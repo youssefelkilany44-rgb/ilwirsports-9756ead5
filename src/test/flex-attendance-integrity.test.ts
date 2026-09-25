@@ -25,6 +25,27 @@ describe("flex attendance integrity (release 20260925)", () => {
     expect(fns).toMatch(/Only the QR scan ceremony/);
   });
 
+  it("platform-admin gates use isPlatformAdmin (admin|super_admin), never exact-admin", () => {
+    for (const fn of [
+      "organizerResolveDispute",
+      "autoConfirmStaleFlexResults",
+      "closeFlexSeason",
+      "getFlexMatchDisputeTimeline",
+    ]) {
+      const idx = fns.indexOf(`export const ${fn}`);
+      expect(idx, fn).toBeGreaterThan(-1);
+      const nextExport = fns.indexOf("\nexport const ", idx + 10);
+      const body = nextExport > 0 ? fns.slice(idx, nextExport) : fns.slice(idx);
+      expect(body, fn).toMatch(/isPlatformAdmin/);
+      expect(body, fn).not.toMatch(/_role: "admin"/);
+    }
+  });
+  it("rotate fails closed when the token lookup RPC errors", () => {
+    const idx = fns.indexOf("export const rotateFlexMatchQR");
+    const block = fns.slice(idx, idx + 4000);
+    expect(block).toMatch(/tokenRpcError/);
+    expect(block).toMatch(/qr_token_lookup_failed/);
+  });
   it("rotateFlexMatchQR reaches the token only via the reviewed RPC", () => {
     expect(fns).toMatch(/get_flex_match_qr_token/);
     expect(fns).toMatch(/qr_token_still_valid/);
@@ -35,10 +56,15 @@ describe("flex attendance integrity (release 20260925)", () => {
     expect(rotateBlock).not.toMatch(/\.select\([^)]*qr_token(?!_expires_at)[^)]*\)/);
   });
 
-  it("scanFlexMatchQR admits doubles partners onto their own side", () => {
-    expect(fns).toMatch(/partner_a:flex_players!flex_matches_partner_a_id_fkey/);
-    expect(fns).toMatch(/userId === paUser/);
-    expect(fns).toMatch(/userId === pbUser/);
+  it("scanFlexMatchQR never writes scan columns directly (RPC-only ceremony)", () => {
+    const scanIdx = fns.indexOf("export const scanFlexMatchQR");
+    const scanBlock = fns.slice(scanIdx, scanIdx + 9000);
+    expect(scanBlock).toMatch(/\.rpc\("record_flex_scan"/);
+    expect(scanBlock).not.toMatch(/side_a_scanned_at: now/);
+    expect(scanBlock).not.toMatch(/side_b_scanned_at: now/);
+    // Partner-side resolution now lives in the RPC (fixture-proven); the app
+    // only consumes the decided side.
+    expect(scanBlock).toMatch(/const mySide = \(s\.side === "b" \? "b" : "a"\)/);
   });
 
   it("rotateFlexMatchQR exists as the expired-token recovery path", () => {

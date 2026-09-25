@@ -44,6 +44,7 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 import { AdminSurfaceGuide } from "@/components/admin/AdminSurfaceGuide";
+import { DisputeNote } from "@/components/admin/DisputeNote";
 
 type SetRow = { a: string; b: string };
 
@@ -310,9 +311,7 @@ export function MatchExceptionsCenter() {
                       {(d.season as any)?.league?.name ?? "Flex ladder"} ·{" "}
                       {(d.season as any)?.name ?? "Season"}
                     </span>
-                    <span className="block truncate text-[11px] text-mist">
-                      {(d.result as any)?.[0]?.dispute_note ?? "No note attached."}
-                    </span>
+                    <DisputeNote note={(d.result as any)?.dispute_note} variant="list" />
                   </span>
                   <ChevronRight className="size-4 shrink-0 text-mist" />
                 </motion.button>
@@ -443,27 +442,22 @@ export function MatchExceptionsCenter() {
                     {dispute.side_b?.profiles?.display_name ?? "Side B"}
                   </span>
                 </div>
-                {dispute.result?.[0]?.sets && (
+                {dispute.result?.sets && (
                   <p className="mt-1.5 text-center font-mono text-sm font-bold tabular-nums text-pearl">
-                    {(dispute.result[0].sets as Array<{ a: number; b: number }>)
+                    {(dispute.result.sets as Array<{ a: number; b: number }>)
                       .map((s) => `${s.a}–${s.b}`)
                       .join("  ·  ")}
                   </p>
                 )}
-                {dispute.result?.[0]?.reported_at && (
+                {dispute.result?.reported_at && (
                   <p className="mt-1 text-center font-mono text-[9px] uppercase tracking-[0.18em] text-mist">
-                    Reported {new Date(dispute.result[0].reported_at).toLocaleDateString()}
+                    Reported {new Date(dispute.result.reported_at).toLocaleDateString()}
                   </p>
                 )}
               </div>
             )}
 
-            {dispute?.result?.[0]?.dispute_note && (
-              <div className="flex items-start gap-2 rounded-xl border border-gold/30 bg-gold/8 p-3 text-[12px] text-gold">
-                <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
-                <span>“{dispute.result[0].dispute_note}”</span>
-              </div>
-            )}
+            <DisputeNote note={dispute?.result?.dispute_note} variant="detail" />
 
             <div className="flex overflow-hidden rounded-full border border-border">
               {(

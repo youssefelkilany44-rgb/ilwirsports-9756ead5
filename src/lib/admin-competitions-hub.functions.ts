@@ -121,12 +121,36 @@ export const getMatchExceptionsHub = createServerFn({ method: "GET" })
         missingScores: (missingLeagueScores ?? 0) + (missingTournamentScores ?? 0),
         clientErrors24h: clientErrors24h ?? 0,
       },
-      disputes: (disputeRows.data ?? []) as any[],
+      disputes: ((disputeRows.data ?? []) as any[]).map((d) => ({
+        ...d,
+        result: toOneDisputeResult(d.result),
+      })),
       sheetDisputes: (sheetDisputeRows.data ?? []) as any[],
       missing: (missingRows.data ?? []) as any[],
       draftLeagues: (draftLeagues.data ?? []) as any[],
     };
   });
+
+export type FlexDisputeResult = {
+  dispute_note: string | null;
+  sets: Array<{ a: number; b: number }> | null;
+  reported_at: string | null;
+  status: string | null;
+} | null;
+
+/**
+ * PostgREST embeds a UNIQUE-FK reverse relation as a one-to-one OBJECT
+ * (resource_embedding one-to-one), but callers may also hand us a
+ * single-element array (older client shapes) or null (no result row yet).
+ * Normalize once at this boundary so renderers never index into the wrong
+ * shape — `result[0]` on an object silently hides the dispute note.
+ */
+export function toOneDisputeResult(
+  v: FlexDisputeResult | FlexDisputeResult[] | null | undefined,
+): FlexDisputeResult {
+  if (Array.isArray(v)) return (v[0] ?? null) as FlexDisputeResult;
+  return (v ?? null) as FlexDisputeResult;
+}
 
 /** Set scoreline for an admin override — same shape the organizer enters. */
 const SET_SCORE_SCHEMA = z.object({

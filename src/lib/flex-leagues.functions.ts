@@ -809,6 +809,20 @@ async function leagueIdForSeason(
   return ((data as any)?.league_id as string | undefined) ?? null;
 }
 
+/**
+ * Platform-admin check mirroring assertStaff (admin.functions.ts): wherever
+ * `admin` is allowed, `super_admin` is allowed. Used for flex staff surfaces
+ * only — organizer checks, participant checks and financial permissions are
+ * intentionally NOT widened by this helper.
+ */
+async function isPlatformAdmin(supabase: any, userId: string): Promise<boolean> {
+  const [{ data: admin }, { data: superAdmin }] = await Promise.all([
+    supabase.rpc("has_role", { _user_id: userId, _role: "admin" }),
+    supabase.rpc("has_role", { _user_id: userId, _role: "super_admin" }),
+  ]);
+  return admin === true || superAdmin === true;
+}
+
 async function loadMatchAndAssertOpponent(supabase: any, matchId: string, userId: string) {
   const { data: m, error } = await supabase
     .from("flex_matches")
@@ -917,9 +931,12 @@ export const rotateFlexMatchQR = createServerFn({ method: "POST" })
     // participant-checked RPC (reviewed into the privilege baseline), and read
     // the non-secret expiry through the ordinary RLS client — the expiry is
     // already in the public column grant. No raw qr_token SELECT anywhere.
-    const { data: existingToken } = await supabase.rpc("get_flex_match_qr_token" as never, {
-      _match_id: data.match_id,
-    } as never);
+    // Fail closed: an RPC error must never read as "no token, safe to rotate".
+    const { data: existingToken, error: tokenRpcError } = await supabase.rpc(
+      "get_flex_match_qr_token" as never,
+      { _match_id: data.match_id } as never,
+    );
+    if (tokenRpcError) throw new Error(`qr_token_lookup_failed: ${tokenRpcError.message}`);
     const { data: tokenState, error: tokenStateError } = await supabase
       .from("flex_matches")
       .select("qr_token_expires_at")
@@ -1303,11 +1320,10 @@ export const organizerResolveDispute = createServerFn({ method: "POST" })
       .eq("id", match.season_id)
       .maybeSingle();
     const orgId = (org as any)?.leagues?.organizer_id as string | undefined;
-    const { data: adminCheck } = await supabase.rpc("has_role", {
-      _user_id: userId,
-      _role: "admin",
-    });
-    if (orgId !== userId && !adminCheck) throw new Error("not_organizer");
+    // Organizer-owned action with a platform-admin fallback (admin|super_admin).
+    if (orgId !== userId && !(await isPlatformAdmin(supabase, userId))) {
+      throw new Error("not_organizer");
+    }
 
     const { data: result } = await supabase
       .from("flex_match_results")
@@ -1367,14 +1383,11 @@ export const autoConfirmStaleFlexResults = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { userId } = context as { userId: string };
-    // Admin or server-cron only. We accept any authenticated caller but
-    // protect with an admin-role check unless the route handler bypasses.
+    // Platform-admin or server-cron only. We accept any authenticated caller
+    // but protect with the admin|super_admin check unless the route handler
+    // bypasses.
     const { supabase } = context as { supabase: any };
-    const { data: adminCheck } = await supabase.rpc("has_role", {
-      _user_id: userId,
-      _role: "admin",
-    });
-    if (!adminCheck) throw new Error("not_admin");
+    if (!(await isPlatformAdmin(supabase, userId))) throw new Error("not_admin");
     return await runAutoConfirmStaleFlexResults();
   });
 
@@ -1435,11 +1448,7 @@ export const closeFlexSeason = createServerFn({ method: "POST" })
     if (!season) throw new Error("season_not_found");
     const leagueRow = (season as any).leagues;
     if (leagueRow.organizer_id !== userId) {
-      const { data: adminCheck } = await supabase.rpc("has_role", {
-        _user_id: userId,
-        _role: "admin",
-      });
-      if (!adminCheck) throw new Error("not_organizer");
+      if (!(await isPlatformAdmin(supabase, userId))) throw new Error("not_organizer");
     }
 
     // Idempotent, and ordered so a failure is recoverable.
@@ -1845,96 +1854,32 @@ export const scanFlexMatchQR = createServerFn({ method: "POST" })
       throw new Error(JSON.stringify({ code: "rate_limited", retry_after_seconds: retryAfter }));
     }
 
-    // qr_token is not client-readable; read it server-side with the admin client.
-    const { supabaseAdmin: flexAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: m, error }: { data: any; error: any } = await (flexAdmin as any)
-      .from("flex_matches")
-      .select(
-        "id, status, qr_token, qr_token_expires_at, side_a_scanned_at, side_b_scanned_at, season_id, " +
-          "side_a:flex_players!flex_matches_side_a_player_id_fkey(id, user_id), " +
-          "side_b:flex_players!flex_matches_side_b_player_id_fkey(id, user_id), " +
-          "partner_a:flex_players!flex_matches_partner_a_id_fkey(id, user_id), " +
-          "partner_b:flex_players!flex_matches_partner_b_id_fkey(id, user_id)",
-      )
-      .eq("id", data.match_id)
-      .maybeSingle();
+    // Token verification AND the timestamp write both happen inside the
+    // record_flex_scan RPC (SECURITY DEFINER, migration 20260925120000).
+    // Direct client UPDATE of the scan columns is revoked at the database, so
+    // presenting the token through the RPC is the only ceremony path — the
+    // scan columns can no longer be written without token knowledge. This also
+    // collapses the old read-then-write race: the RPC decides from the row it
+    // just wrote, and concurrent scans serialise on the row lock.
+    const { data: scan, error: scanErr } = await supabase.rpc("record_flex_scan" as never, {
+      _match_id: data.match_id,
+      _token: data.qr_token,
+    } as never);
+    if (scanErr || !scan) {
+      const code =
+        /match_not_found|match_not_ready|invalid_qr_token|qr_token_expired|not_participant/.exec(
+          (scanErr as any)?.message ?? "",
+        )?.[0] ?? "scan_failed";
+      await writeAudit("unknown", code);
+      throw new Error(code);
+    }
+    const s = scan as any;
+    const mySide = (s.side === "b" ? "b" : "a") as "a" | "b";
+    const bothScanned = !!s.both_scanned;
 
-    if (error || !m) {
-      await writeAudit("unknown", "match_not_found");
-      throw new Error("match_not_found");
-    }
-    if (m.status !== "accepted") {
-      await writeAudit("unknown", "match_not_ready");
-      throw new Error("match_not_ready");
-    }
-    if (!m.qr_token || m.qr_token !== data.qr_token) {
-      await writeAudit("unknown", "invalid_qr_token");
-      throw new Error("invalid_qr_token");
-    }
-    if (m.qr_token_expires_at && new Date(m.qr_token_expires_at).getTime() < Date.now()) {
-      await writeAudit("unknown", "qr_token_expired");
-      throw new Error("qr_token_expired");
-    }
-
-    const aUser = (m.side_a as any)?.user_id as string | undefined;
-    const bUser = (m.side_b as any)?.user_id as string | undefined;
-    const paUser = (m.partner_a as any)?.user_id as string | undefined;
-    const pbUser = (m.partner_b as any)?.user_id as string | undefined;
-    // Doubles partners are match participants per policy; each partner scans
-    // for their own side. One timestamp per side still binds the ceremony.
-    const isA = userId === aUser || userId === paUser;
-    const isB = userId === bUser || userId === pbUser;
-    if (!isA && !isB) {
-      await writeAudit("unknown", "not_participant");
-      throw new Error("not_participant");
-    }
-
-    const mySide: "a" | "b" = isA ? "a" : "b";
-
-    if (isA && m.side_a_scanned_at) {
+    if (s.already_scanned) {
       await writeAudit(mySide, "already_scanned");
-      return {
-        ok: true,
-        alreadyScanned: true,
-        attended: !!(m.side_a_scanned_at && m.side_b_scanned_at),
-      };
-    }
-    if (isB && m.side_b_scanned_at) {
-      await writeAudit(mySide, "already_scanned");
-      return {
-        ok: true,
-        alreadyScanned: true,
-        attended: !!(m.side_a_scanned_at && m.side_b_scanned_at),
-      };
-    }
-
-    const now = new Date().toISOString();
-    const patch = isA ? { side_a_scanned_at: now } : { side_b_scanned_at: now };
-    // Read the row back FROM THE WRITE, not from the snapshot taken above.
-    //
-    // Both players stand at the same court and scan within seconds of each
-    // other, so the two calls routinely overlap: each one loaded `m` before the
-    // other's UPDATE committed, and each therefore saw the opponent's
-    // scanned_at as null. Deciding from `m` meant both sides computed
-    // bothScanned = false, the match never flipped to "attended", no
-    // flex_match_attendance rows were written, and neither player could repair
-    // it — the `already_scanned` short-circuit above returns early on a retry.
-    // The mutual-scan case, which is the whole point of the feature, was the
-    // case most likely to break.
-    //
-    // Postgres serialises the two UPDATEs, so whichever commits second sees the
-    // first player's column and flips the match. The work below is idempotent
-    // (status set to the same value; attendance upserted on match_id,user_id),
-    // so a rare double-fire is harmless.
-    const { data: after, error: pErr } = await supabase
-      .from("flex_matches")
-      .update(patch)
-      .eq("id", data.match_id)
-      .select("side_a_scanned_at, side_b_scanned_at")
-      .single();
-    if (pErr) {
-      await writeAudit(mySide, `update_error:${pErr.message}`);
-      throw new Error(pErr.message);
+      return { ok: true, alreadyScanned: true, attended: bothScanned };
     }
     await writeAudit(mySide, "scan_recorded");
 
@@ -1967,13 +1912,20 @@ export const scanFlexMatchQR = createServerFn({ method: "POST" })
       throw new Error(attendanceError.message);
     }
 
-    const newA = (after as any)?.side_a_scanned_at ?? (isA ? now : (m.side_a_scanned_at ?? null));
-    const newB = (after as any)?.side_b_scanned_at ?? (isB ? now : (m.side_b_scanned_at ?? null));
-    const bothScanned = !!(newA && newB);
-
-    const leagueId = await leagueIdForSeason(supabase, m.season_id);
+    // Side owners for notifications (public, RLS-readable projection).
+    const { data: sides } = await supabase
+      .from("flex_matches")
+      .select(
+        "season_id, " +
+          "side_a:flex_players!flex_matches_side_a_player_id_fkey(user_id), " +
+          "side_b:flex_players!flex_matches_side_b_player_id_fkey(user_id)",
+      )
+      .eq("id", data.match_id)
+      .maybeSingle();
+    const aUser = (sides as any)?.side_a?.user_id as string | undefined;
+    const bUser = (sides as any)?.side_b?.user_id as string | undefined;
+    const leagueId = await leagueIdForSeason(supabase, (sides as any)?.season_id);
     if (bothScanned) {
-      await supabase.from("flex_matches").update({ status: "attended" }).eq("id", data.match_id);
       await notifySafe({
         userIds: [aUser, bUser].filter(Boolean) as string[],
         category: "sessions",
@@ -1984,7 +1936,7 @@ export const scanFlexMatchQR = createServerFn({ method: "POST" })
         dedupeKey: `flex_match_attended:${data.match_id}`,
       });
     } else {
-      const waiting = isA ? (bUser ? [bUser] : []) : aUser ? [aUser] : [];
+      const waiting = mySide === "a" ? (bUser ? [bUser] : []) : aUser ? [aUser] : [];
       if (waiting.length) {
         await notifySafe({
           userIds: waiting,
@@ -2030,12 +1982,10 @@ export const getFlexMatchDisputeTimeline = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => z.object({ match_id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as { supabase: any; userId: string };
-    const { data: isAdmin, error: rErr } = await supabase.rpc("has_role", {
-      _user_id: userId,
-      _role: "admin",
-    });
-    if (rErr) throw new Error(`role_check_failed: ${rErr.message}`);
-    if (!isAdmin) throw new Error("Forbidden: admin role required");
+    // Platform-admin only (admin|super_admin, mirroring assertStaff).
+    if (!(await isPlatformAdmin(supabase, userId))) {
+      throw new Error("Forbidden: admin role required");
+    }
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: match, error: mErr } = await supabaseAdmin

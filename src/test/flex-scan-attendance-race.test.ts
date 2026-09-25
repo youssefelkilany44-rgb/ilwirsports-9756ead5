@@ -1,18 +1,23 @@
 /**
  * Two players scanning at the same moment must still register attendance.
  *
- * scanFlexMatchQR read the match row, wrote its own scanned_at, and then decided
- * whether BOTH sides had scanned using the row it had read BEFORE the write.
- * Both players are standing at the same court scanning within seconds of each
- * other, so the two calls overlap constantly: each loaded the row before the
- * other's UPDATE committed, each saw the opponent's column as null, and each
- * computed bothScanned = false. The match never reached "attended", no
- * flex_match_attendance rows were written, and a retry could not repair it —
- * the `already_scanned` branch returns early once your own column is set.
+ * scanFlexMatchQR used to read the match row, write its own scanned_at, and
+ * then decide whether BOTH sides had scanned using the row it had read BEFORE
+ * the write. Both players are standing at the same court scanning within
+ * seconds of each other, so the two calls overlap constantly: each loaded the
+ * row before the other's UPDATE committed, each saw the opponent's column as
+ * null, and each computed bothScanned = false. The match never reached
+ * "attended".
  *
- * The fix reads the row back from the UPDATE itself. These tests pin the
- * property at the source, because the failure only appears under a real
- * interleaving that a unit test cannot reproduce faithfully.
+ * Worse, the timestamp columns were directly writable by any participant, so
+ * the ceremony could be bypassed without ever presenting the token.
+ *
+ * The fix moves verification AND the write into the record_flex_scan RPC
+ * (SECURITY DEFINER, migration 20260925120000): token-checked, side-resolved
+ * (partners included), decided-from-the-written-row, and serialised on the
+ * row lock. Direct client UPDATE of the scan columns is revoked. These tests
+ * pin the property at the source; the concurrency proof lives in
+ * flex-write-authority-postgres.test.ts on a real engine.
  */
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
@@ -32,32 +37,29 @@ const scanFn = (() => {
   return src.slice(start, end);
 })();
 
-describe("scanFlexMatchQR decides attendance from the write, not the pre-read", () => {
-  it("asks the UPDATE to return both scan columns", () => {
+describe("scanFlexMatchQR verifies and writes through the record_flex_scan RPC", () => {
+  it("calls the RPC with match id and presented token, never a direct UPDATE", () => {
+    expect(scanFn).toMatch(/\.rpc\("record_flex_scan"/);
+    expect(scanFn).toMatch(/_match_id: data\.match_id/);
+    expect(scanFn).toMatch(/_token: data\.qr_token/);
+    expect(scanFn).not.toMatch(/\.update\(patch\)/);
+  });
+
+  it("maps RPC rejections to the documented ceremony error codes", () => {
     expect(scanFn).toMatch(
-      /\.update\(patch\)[\s\S]{0,120}\.select\("side_a_scanned_at, side_b_scanned_at"\)/,
+      /match_not_found\|match_not_ready\|invalid_qr_token\|qr_token_expired\|not_participant/,
     );
   });
 
-  it("captures the returned row rather than discarding it", () => {
-    expect(scanFn).toMatch(/const \{ data: after, error: pErr \}/);
-    expect(scanFn).toMatch(/\.single\(\)/);
+  it("derives attendance from the RPC-decided outcome", () => {
+    expect(scanFn).toMatch(/const bothScanned = !!s\.both_scanned/);
+    expect(scanFn).toMatch(/if \(s\.already_scanned\)/);
   });
 
-  it("derives bothScanned from the returned row", () => {
-    expect(scanFn).toMatch(/after[\s\S]{0,60}side_a_scanned_at/);
-    expect(scanFn).toMatch(/after[\s\S]{0,60}side_b_scanned_at/);
-    expect(scanFn).toMatch(/const bothScanned = !!\(newA && newB\)/);
-  });
-
-  it("still writes attendance and flips the match when both sides are present", () => {
-    expect(scanFn).toMatch(/if \(bothScanned\)/);
-    expect(scanFn).toMatch(/status: "attended"/);
+  it("still writes the scanner's own attendance row idempotently", () => {
     expect(scanFn).toMatch(/from\("flex_match_attendance"\)\s*\.upsert/);
-  });
-
-  it("keeps the attendance upsert idempotent, so a double-fire is harmless", () => {
     expect(scanFn).toMatch(/onConflict: "match_id,user_id"/);
+    expect(scanFn).toMatch(/ignoreDuplicates: true/);
   });
 });
 
