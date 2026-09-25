@@ -13,14 +13,14 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 const h = vi.hoisted(() => {
   const notifyUsers = vi.fn().mockResolvedValue({ ok: true });
-  const eq = vi.fn();
-  const select = vi.fn(() => ({ eq }));
+  const inRoles = vi.fn();
+  const select = vi.fn(() => ({ in: inRoles }));
   const from = vi.fn(() => ({ select }));
   const getUserById = vi.fn();
   const sendEmail = vi.fn().mockResolvedValue({ sent: true, messageId: "m1" });
-  return { notifyUsers, eq, select, from, getUserById, sendEmail };
+  return { notifyUsers, inRoles, select, from, getUserById, sendEmail };
 });
-const { notifyUsers, eq, select, from, getUserById, sendEmail } = h;
+const { notifyUsers, inRoles, select, from, getUserById, sendEmail } = h;
 
 vi.mock("@/lib/notify.server", () => ({ notifyUsers: h.notifyUsers }));
 vi.mock("@/integrations/supabase/client.server", () => ({
@@ -32,7 +32,8 @@ import { notifyAdmins } from "@/lib/notify-admins.server";
 
 afterEach(() => {
   notifyUsers.mockClear();
-  eq.mockReset();
+  inRoles.mockReset();
+  notifyUsers.mockResolvedValue({ ok: true });
   select.mockClear();
   from.mockClear();
   getUserById.mockReset();
@@ -41,7 +42,7 @@ afterEach(() => {
 
 describe("notifyAdmins", () => {
   it("resolves admin ids (deduped) and forwards to notifyUsers", async () => {
-    eq.mockResolvedValueOnce({
+    inRoles.mockResolvedValueOnce({
       data: [{ user_id: "a1" }, { user_id: "a2" }, { user_id: "a1" }],
     });
     const res = await notifyAdmins({
@@ -52,7 +53,7 @@ describe("notifyAdmins", () => {
       event: "admin_store_sale",
     });
     expect(from).toHaveBeenCalledWith("user_roles");
-    expect(eq).toHaveBeenCalledWith("role", "admin");
+    expect(inRoles).toHaveBeenCalledWith("role", ["admin", "super_admin"]);
     expect(res).toEqual({ admins: 2, delivered: true, emailed: 0 });
     expect(notifyUsers).toHaveBeenCalledTimes(1);
     const arg = notifyUsers.mock.calls[0][0];
@@ -64,7 +65,7 @@ describe("notifyAdmins", () => {
   });
 
   it("alsoEmail: true → emails every admin via the event-notification template (deduped, absolute url)", async () => {
-    eq.mockResolvedValueOnce({ data: [{ user_id: "a1" }, { user_id: "a2" }] });
+    inRoles.mockResolvedValueOnce({ data: [{ user_id: "a1" }, { user_id: "a2" }] });
     getUserById.mockImplementation(async (uid: string) => ({
       data: { user: { email: `${uid}@ilwir.test` } },
     }));
@@ -85,7 +86,7 @@ describe("notifyAdmins", () => {
   });
 
   it("alsoEmail: true skips admins with no email, still counts the ones sent", async () => {
-    eq.mockResolvedValueOnce({ data: [{ user_id: "a1" }, { user_id: "a2" }] });
+    inRoles.mockResolvedValueOnce({ data: [{ user_id: "a1" }, { user_id: "a2" }] });
     getUserById.mockImplementation(async (uid: string) => ({
       data: { user: { email: uid === "a1" ? "a1@ilwir.test" : null } },
     }));
@@ -101,7 +102,7 @@ describe("notifyAdmins", () => {
   });
 
   it("no-ops (no notifyUsers) when there are zero admins", async () => {
-    eq.mockResolvedValueOnce({ data: [] });
+    inRoles.mockResolvedValueOnce({ data: [] });
     const res = await notifyAdmins({
       title: "x",
       body: "y",
@@ -113,10 +114,18 @@ describe("notifyAdmins", () => {
   });
 
   it("fails closed (never throws) when the query rejects", async () => {
-    eq.mockRejectedValueOnce(new Error("db down"));
+    inRoles.mockRejectedValueOnce(new Error("db down"));
     const res = await notifyAdmins({ title: "x", body: "y", url: "/z", dedupeKey: "k" });
     expect(res).toEqual({ admins: 0, delivered: false, emailed: 0 });
     expect(notifyUsers).not.toHaveBeenCalled();
+  });
+
+  it("does not claim delivery when history enqueue fails, while still emailing admins", async () => {
+    inRoles.mockResolvedValueOnce({ data: [{ user_id: "a1" }] });
+    notifyUsers.mockResolvedValueOnce({ ok: false });
+    getUserById.mockResolvedValueOnce({ data: { user: { email: "a1@ilwir.test" } } });
+    const res = await notifyAdmins({ title: "Sale", body: "Paid", url: "/admin/orders/o1", dedupeKey: "k1", alsoEmail: true });
+    expect(res).toEqual({ admins: 1, delivered: false, emailed: 1 });
   });
 });
 

@@ -363,6 +363,9 @@ export const verifyClubMembershipPayment = createServerFn({ method: "POST" })
     if (st !== "paid" && st !== "completed" && st !== "succeeded") {
       return { ok: false, status: st || "pending" };
     }
+    if (pr.reference_number !== m.id) {
+      throw new Error("Provider reference does not match this membership request");
+    }
     // Amount authority: provider major-units vs the server snapshot.
     const { verifyProviderAmount } = await import("@/lib/provider-amount-check");
     const verdict = verifyProviderAmount(pr as any, {
@@ -499,7 +502,7 @@ export const approveClubMembership = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { data: row, error: rErr } = await context.supabase
       .from("club_memberships")
-      .select("id, club_id, user_id, plan_id, status, club_membership_plans(period)")
+      .select("id, club_id, user_id, plan_id, status, payment_method, payment_ref, amount_cents, currency, club_membership_plans(period,fee_cents,currency)")
       .eq("id", data.membershipId)
       .maybeSingle();
     if (rErr) throw new Error(rErr.message);
@@ -514,6 +517,12 @@ export const approveClubMembership = createServerFn({ method: "POST" })
       throw new Error(
         `Cannot approve a membership with status "${row.status}". Only pending_payment memberships can be approved after payment.`,
       );
+    }
+    const plan = (row as any).club_membership_plans;
+    if (row.payment_method !== "duitnow_receipt" || !row.payment_ref?.trim() ||
+        !Number.isInteger(row.amount_cents) || (row.amount_cents ?? 0) <= 0 ||
+        !plan || row.amount_cents !== plan.fee_cents || row.currency !== plan.currency) {
+      throw new Error("Only a submitted DuitNow receipt can be approved manually; HitPay requires provider verification");
     }
 
     const period = ((row as any).club_membership_plans?.period ?? "one_time") as z.infer<
@@ -543,15 +552,23 @@ export const approveClubMembership = createServerFn({ method: "POST" })
 
     // Add to club_members roster if missing (RLS-safe: admin can insert via has_role on club).
     // Use admin client because club_members policies likely require the joining user themselves.
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error: rosterErr } = await supabaseAdmin
+      .from("club_members")
+      .upsert(
+        { club_id: row.club_id, user_id: row.user_id, role: "member" },
+        { onConflict: "club_id,user_id" },
+      );
+    if (rosterErr) {
+      const { error: rollbackErr } = await supabaseAdmin
+        .from("club_memberships")
+        .update({ status: "pending_payment", started_at: null, expires_at: null, approved_by: null, approved_at: null })
+        .eq("id", row.id)
+        .eq("status", "active");
+      if (rollbackErr) throw new Error(`Membership access failed; reconciliation required: ${rosterErr.message}`);
+      throw new Error(`Membership roster could not be written — retry approval: ${rosterErr.message}`);
+    }
     try {
-      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-      await supabaseAdmin
-        .from("club_members")
-        .upsert(
-          { club_id: row.club_id, user_id: row.user_id, role: "member" },
-          { onConflict: "club_id,user_id" },
-        );
-
       const { data: club } = await supabaseAdmin
         .from("clubs")
         .select("name")
@@ -569,10 +586,7 @@ export const approveClubMembership = createServerFn({ method: "POST" })
         dedupeKey: `club_membership_approved:${row.id}`,
       });
     } catch (e) {
-      console.warn(
-        "[approveClubMembership] post-approve side effects failed",
-        (e as Error).message,
-      );
+      console.warn("[approveClubMembership] notify failed", (e as Error).message);
     }
     return { ok: true };
   });
@@ -595,4 +609,3 @@ export const rejectClubMembership = createServerFn({ method: "POST" })
     if (!updated) throw new Error("Not authorised to reject this membership");
     return { ok: true };
   });
-

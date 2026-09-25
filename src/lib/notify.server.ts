@@ -472,7 +472,7 @@ export async function notifyUsers(args: NotifyArgs): Promise<NotifyResult> {
     const { data, error } = await supabaseAdmin
       .from("fcm_tokens")
       .select("user_id,token,platform")
-      .in("user_id", eligibleIds);
+      .in("user_id", Array.from(historyByUser.keys()));
     if (error) throw new Error(error.message);
     tokens = (data ?? []) as Array<{ user_id: string; token: string; platform: string | null }>;
     result.tokens = tokens.length;

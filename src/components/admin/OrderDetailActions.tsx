@@ -15,12 +15,14 @@ export function OrderActions({
   rates,
   onAction,
   pending,
+  canRefund,
 }: {
   status: string;
   order: any;
   rates: any[];
   onAction: (action: string, payload: any) => void;
   pending: boolean;
+  canRefund: boolean;
 }) {
   const [trackingNumber, setTrackingNumber] = useState(order.tracking_number ?? "");
   const [carrier, setCarrier] = useState(order.carrier ?? "");
@@ -122,13 +124,7 @@ export function OrderActions({
       {!isTerminal && (
         <div className="flex flex-wrap gap-2">
           {status === "pending" && (
-            <ActionBtn
-              color="green"
-              onClick={() => onAction("status", { id: order.id, status: "paid" })}
-              pending={pending}
-            >
-              Confirm Payment
-            </ActionBtn>
+            <span className="text-xs text-muted-foreground">Waiting for verified payment.</span>
           )}
           {status === "paid" && (
             <ActionBtn
@@ -215,7 +211,7 @@ export function OrderActions({
             </div>
           )}
 
-          {(status === "paid" || status === "packed" || status === "shipped") && (
+          {canRefund && (status === "paid" || status === "packed" || status === "shipped") && (
             !showRefund ? (
               <ActionBtn
                 color="orange"

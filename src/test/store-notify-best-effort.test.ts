@@ -4,8 +4,9 @@ import { notifyCustomerBestEffort } from "@/lib/notify-best-effort";
 /**
  * 006 S-A03/S-A05: every store-lane mutation notifies best-effort — the
  * committed write above must never become a 500 because a push failed.
- * cancelOrder, updatePaymentStatus, approveManualPayment and
- * rejectManualPayment all route create_notification through this helper
+ * cancelOrder, updatePaymentStatus and rejectManualPayment route
+ * create_notification through this helper; approveManualPayment delegates to
+ * updatePaymentStatus so one approval cannot notify the same buyer twice.
  * (verified structurally below); the helper itself is proven
  * behaviourally here against a fake transport.
  */
@@ -125,7 +126,7 @@ describe("notifyCustomerBestEffort: notify degrades to a log, never a throw", ()
     expect(src).toContain("notifyCustomerBestEffort");
     // No raw create_notification rpc call may remain in the four guarded
     // mutations — the helper is the single choke point.
-    const guarded = ["cancelOrder", "updatePaymentStatus", "approveManualPayment", "rejectManualPayment"];
+    const guarded = ["cancelOrder", "rejectManualPayment"];
     for (const name of guarded) {
       const start = src.indexOf(`export const ${name}`);
       const next = src.indexOf("export const", start + 20);
@@ -133,5 +134,10 @@ describe("notifyCustomerBestEffort: notify degrades to a log, never a throw", ()
       expect(body).not.toContain('rpc("create_notification"');
       expect(body).toContain("notifyCustomerBestEffort");
     }
+    const manual = src.slice(src.indexOf("export const approveManualPayment"), src.indexOf("export const rejectManualPayment"));
+    expect(manual).toContain("updatePaymentStatusCore(");
+    expect(manual).not.toContain("notifyCustomerBestEffort(");
+    const paymentCore = src.slice(src.indexOf("export async function updatePaymentStatusCore"), src.indexOf("// ============ INVENTORY ADJUST"));
+    expect(paymentCore).toContain("notifyCustomerBestEffort(");
   });
 });

@@ -17,7 +17,6 @@ export type OrderAction = {
 };
 
 const ADVANCE: Record<string, OrderAction> = {
-  pending_review: { label: "Approve & Mark Paid", next: "paid" },
   paid: { label: "Mark Packed", next: "packed" },
   packed: { label: "Ship Order", next: "shipped", needsTracking: true },
   shipped: { label: "Mark Delivered", next: "delivered" },
@@ -54,6 +53,8 @@ export function orderWaitingReason(status: string | null | undefined): string | 
   switch (status) {
     case "pending":
       return "Waiting for the customer to pay. Moves to Paid automatically when HitPay confirms — no action needed unless the customer says they already paid.";
+    case "pending_review":
+      return "Receipt awaiting review. Open the order or Payments and verify the DuitNow proof before approving.";
     case "shipped":
       return "With the courier. Mark Delivered once tracking shows it arrived.";
     case "delivered":

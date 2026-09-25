@@ -5,6 +5,7 @@
  * so a regression in minimal-mode + category gating is caught instantly.
  */
 import { describe, it, expect } from "vitest";
+import { readFileSync } from "node:fs";
 import { allowsCategory } from "@/lib/notify.server";
 
 const base = {
@@ -48,4 +49,10 @@ describe("allowsCategory", () => {
     const min = { ...base, notif_minimal_mode: true, notif_messages: false };
     expect(allowsCategory(min, "messages")).toBe(false);
   });
+});
+
+it("only loads FCM tokens for recipients whose history row was newly inserted", () => {
+  const source = readFileSync("src/lib/notify.server.ts", "utf8");
+  const tokenLoad = source.slice(source.indexOf("// -------- Step 3: tokens"), source.indexOf("// -------- Step 3b:"));
+  expect(tokenLoad).toContain('.in("user_id", Array.from(historyByUser.keys()))');
 });

@@ -152,6 +152,13 @@ describe("PACKET-A1: Admin Order Status Transition CAS & Concurrency Guard", () 
     expect(admin.__calls.updatePayload).toBeNull();
   });
 
+  it.each(["pending", "pending_review"])("rejects staff-only %s -> paid without verified payment", async (status) => {
+    const admin = makeMockAdmin({ prev: { status, tracking_number: null } });
+    await expect(updateOrderStatusCore(admin, { id: ORDER_ID, status: "paid" }, { userId: STAFF_ID }))
+      .rejects.toThrow(/payment.*verified/i);
+    expect(admin.__calls.updatePayload).toBeNull();
+  });
+
   it("Test 4: Missing order throws 'Order not found'", async () => {
     const admin = makeMockAdmin({
       roles: ["admin"],

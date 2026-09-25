@@ -29,17 +29,18 @@ export async function notifyAdmins(args: {
 }): Promise<{ admins: number; delivered: boolean; emailed: number }> {
   try {
     const { notifyUsers } = await import("@/lib/notify.server");
-    const { data: admins } = await supabaseAdmin
+    const { data: admins, error: rolesError } = await supabaseAdmin
       .from("user_roles")
       .select("user_id")
-      .eq("role", "admin");
+      .in("role", ["admin", "super_admin"]);
+    if (rolesError) throw new Error(rolesError.message);
     const ids = Array.from(
       new Set(
         ((admins ?? []) as Array<{ user_id: string }>).map((r) => r.user_id).filter(Boolean),
       ),
     );
     if (ids.length === 0) return { admins: 0, delivered: false, emailed: 0 };
-    await notifyUsers({
+    const notification = await notifyUsers({
       userIds: ids,
       category: "general",
       title: args.title,
@@ -76,7 +77,8 @@ export async function notifyAdmins(args: {
         }
       }
     }
-    return { admins: ids.length, delivered: true, emailed };
+    // This confirms queue/history acceptance, not device receipt.
+    return { admins: ids.length, delivered: notification.ok === true, emailed };
   } catch (e) {
     console.warn("[notify-admins] failed", (e as Error).message);
     return { admins: 0, delivered: false, emailed: 0 };

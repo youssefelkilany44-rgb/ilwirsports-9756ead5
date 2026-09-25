@@ -3,7 +3,7 @@ import { nextOrderAction, canCancelOrder } from "@/lib/order-status-flow";
 
 describe("nextOrderAction", () => {
   it("advances the fulfilment chain one step per status", () => {
-    expect(nextOrderAction("pending_review")).toMatchObject({ next: "paid" });
+    expect(nextOrderAction("pending_review")).toBeNull();
     expect(nextOrderAction("paid")).toMatchObject({ next: "packed" });
     expect(nextOrderAction("shipped")).toMatchObject({ next: "delivered" });
   });

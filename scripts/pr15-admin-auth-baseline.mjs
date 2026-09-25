@@ -1,15 +1,17 @@
-// Read-only admin-session diagnostic. No credentials, token, customer data or
-// support message content are printed or saved. Explicit target required.
+// QA admin-session diagnostic. Visiting admin login with a valid session may
+// write a login-audit row. No credentials, token or message body are saved.
 import { execFileSync } from "node:child_process";
 import { chromium } from "@playwright/test";
 
 const base = process.env.PR15_BROWSER_BASE_URL;
-if (base !== "https://ilwirsports.app" && base !== "http://127.0.0.1:4185")
-  throw new Error("This QA-token diagnostic is restricted to the live baseline or local candidate");
+if (base !== "https://ilwirsports.app")
+  throw new Error("This QA-token diagnostic is restricted to the published domain");
 const orderId = "198b5947-2df1-4ccc-baab-cd6194e66bdc"; // Owned sandbox QA order.
 const versionResponse = await fetch(`${base}/version.json`, { signal: AbortSignal.timeout(15000) });
 if (!versionResponse.ok) throw new Error(`Version preflight HTTP ${versionResponse.status}`);
 const { build } = await versionResponse.json();
+if (process.env.PR15_EXPECTED_SHA && build !== process.env.PR15_EXPECTED_SHA)
+  throw new Error("Deployed build does not match the expected source commit");
 const browser = await chromium.launch({
   executablePath:
     process.env.PR15_CHROME_PATH || "C:/Program Files/Google/Chrome/Application/chrome.exe",

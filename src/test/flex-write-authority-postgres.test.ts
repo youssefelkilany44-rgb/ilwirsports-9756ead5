@@ -365,6 +365,24 @@ describe("scan timestamps are RPC-only (direct UPDATE denied)", () => {
 });
 
 describe("QR issuance/rotation is a trigger compare-and-swap", () => {
+  it("replaces an unscannable legacy token with missing expiry, but cannot scan it", () => {
+    if (!DOCKER_OK) return;
+    const m = query(`INSERT INTO public.flex_matches (season_id, side_a_player_id, side_b_player_id, status, qr_token)
+      SELECT season_id, side_a_player_id, side_b_player_id, 'accepted', 'legacy-bad-token' FROM public.flex_matches WHERE id='${M1}' RETURNING id;`);
+    denies(rpcScan(ALICE, m, TOKEN_ROT_A), "invalid_qr_token");
+    const rotate = asUser(BOB, `UPDATE public.flex_matches SET qr_token='${TOKEN_ROT_B}', qr_token_expires_at=now()+interval '1 hour' WHERE id='${m}';`);
+    expect(rotate.ok, rotate.out).toBe(true);
+    expect(rpcScan(ALICE, m, TOKEN_ROT_B).ok).toBe(true);
+  });
+
+  it("refuses expiry-only renewal and uppercase unscannable issuance", () => {
+    if (!DOCKER_OK) return;
+    const m = query(`INSERT INTO public.flex_matches (season_id, side_a_player_id, side_b_player_id, status, qr_token, qr_token_expires_at)
+      SELECT season_id, side_a_player_id, side_b_player_id, 'accepted', '${TOKEN_ROT_A}', now()-interval '1 hour' FROM public.flex_matches WHERE id='${M1}' RETURNING id;`);
+    denies(asUser(BOB, `UPDATE public.flex_matches SET qr_token_expires_at=now()+interval '1 hour' WHERE id='${m}';`), "flex_match_qr_invalid_issuance");
+    denies(asUser(BOB, `UPDATE public.flex_matches SET qr_token=upper('${TOKEN_ROT_B}'), qr_token_expires_at=now()+interval '1 hour' WHERE id='${m}';`), "flex_match_qr_invalid_issuance");
+    expect(row(m).split("|")[3]).toBe(TOKEN_ROT_A);
+  });
   it("refuses unscannable, missing-expiry, and unbounded QR issuance", () => {
     if (!DOCKER_OK) return;
     const m = query(`INSERT INTO public.flex_matches (season_id, side_a_player_id, side_b_player_id, status)

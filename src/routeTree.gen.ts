@@ -298,6 +298,7 @@ import { Route as ApiPublicLogErrorRouteImport } from './routes/api.public.log-e
 import { Route as ApiPublicFirebaseConfigRouteImport } from './routes/api.public.firebase-config'
 import { Route as ApiPublicDebugRuntimeRouteImport } from './routes/api/public/debug-runtime'
 import { Route as ApiAdminGenerateHeroRouteImport } from './routes/api/admin/generate-hero'
+import { Route as AdminSupportThreadIdRouteImport } from './routes/admin.support_.$threadId'
 import { Route as AdminStoreWishlistRouteImport } from './routes/admin.store.wishlist'
 import { Route as AdminStoreVersionsRouteImport } from './routes/admin.store.versions'
 import { Route as AdminStoreSettingsRouteImport } from './routes/admin.store.settings'
@@ -1884,6 +1885,11 @@ const ApiAdminGenerateHeroRoute = ApiAdminGenerateHeroRouteImport.update({
   path: '/api/admin/generate-hero',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminSupportThreadIdRoute = AdminSupportThreadIdRouteImport.update({
+  id: '/support_/$threadId',
+  path: '/support/$threadId',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminStoreWishlistRoute = AdminStoreWishlistRouteImport.update({
   id: '/wishlist',
   path: '/wishlist',
@@ -2737,6 +2743,7 @@ export interface FileRoutesByFullPath {
   '/admin/store/settings': typeof AdminStoreSettingsRoute
   '/admin/store/versions': typeof AdminStoreVersionsRoute
   '/admin/store/wishlist': typeof AdminStoreWishlistRoute
+  '/admin/support/$threadId': typeof AdminSupportThreadIdRoute
   '/api/admin/generate-hero': typeof ApiAdminGenerateHeroRoute
   '/api/public/debug-runtime': typeof ApiPublicDebugRuntimeRoute
   '/api/public/firebase-config': typeof ApiPublicFirebaseConfigRoute
@@ -3125,6 +3132,7 @@ export interface FileRoutesByTo {
   '/admin/store/settings': typeof AdminStoreSettingsRoute
   '/admin/store/versions': typeof AdminStoreVersionsRoute
   '/admin/store/wishlist': typeof AdminStoreWishlistRoute
+  '/admin/support/$threadId': typeof AdminSupportThreadIdRoute
   '/api/admin/generate-hero': typeof ApiAdminGenerateHeroRoute
   '/api/public/debug-runtime': typeof ApiPublicDebugRuntimeRoute
   '/api/public/firebase-config': typeof ApiPublicFirebaseConfigRoute
@@ -3520,6 +3528,7 @@ export interface FileRoutesById {
   '/admin/store/settings': typeof AdminStoreSettingsRoute
   '/admin/store/versions': typeof AdminStoreVersionsRoute
   '/admin/store/wishlist': typeof AdminStoreWishlistRoute
+  '/admin/support_/$threadId': typeof AdminSupportThreadIdRoute
   '/api/admin/generate-hero': typeof ApiAdminGenerateHeroRoute
   '/api/public/debug-runtime': typeof ApiPublicDebugRuntimeRoute
   '/api/public/firebase-config': typeof ApiPublicFirebaseConfigRoute
@@ -3914,6 +3923,7 @@ export interface FileRouteTypes {
     | '/admin/store/settings'
     | '/admin/store/versions'
     | '/admin/store/wishlist'
+    | '/admin/support/$threadId'
     | '/api/admin/generate-hero'
     | '/api/public/debug-runtime'
     | '/api/public/firebase-config'
@@ -4302,6 +4312,7 @@ export interface FileRouteTypes {
     | '/admin/store/settings'
     | '/admin/store/versions'
     | '/admin/store/wishlist'
+    | '/admin/support/$threadId'
     | '/api/admin/generate-hero'
     | '/api/public/debug-runtime'
     | '/api/public/firebase-config'
@@ -4696,6 +4707,7 @@ export interface FileRouteTypes {
     | '/admin/store/settings'
     | '/admin/store/versions'
     | '/admin/store/wishlist'
+    | '/admin/support_/$threadId'
     | '/api/admin/generate-hero'
     | '/api/public/debug-runtime'
     | '/api/public/firebase-config'
@@ -7036,6 +7048,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAdminGenerateHeroRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin/support_/$threadId': {
+      id: '/admin/support_/$threadId'
+      path: '/support/$threadId'
+      fullPath: '/admin/support/$threadId'
+      preLoaderRoute: typeof AdminSupportThreadIdRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/store/wishlist': {
       id: '/admin/store/wishlist'
       path: '/wishlist'
@@ -8105,6 +8124,7 @@ interface AdminRouteChildren {
   AdminIndexRoute: typeof AdminIndexRoute
   AdminFlexDisputesMatchIdRoute: typeof AdminFlexDisputesMatchIdRoute
   AdminInviteTokenRoute: typeof AdminInviteTokenRoute
+  AdminSupportThreadIdRoute: typeof AdminSupportThreadIdRoute
   AdminOrdersIdSlipRoute: typeof AdminOrdersIdSlipRoute
 }
 
@@ -8189,6 +8209,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminIndexRoute: AdminIndexRoute,
   AdminFlexDisputesMatchIdRoute: AdminFlexDisputesMatchIdRoute,
   AdminInviteTokenRoute: AdminInviteTokenRoute,
+  AdminSupportThreadIdRoute: AdminSupportThreadIdRoute,
   AdminOrdersIdSlipRoute: AdminOrdersIdSlipRoute,
 }
 

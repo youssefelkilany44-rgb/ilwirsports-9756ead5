@@ -569,28 +569,44 @@ export const approveRegistration = createServerFn({ method: "POST" })
     const { supabase, userId } = context;
     const { data: team } = await supabase
       .from("league_teams")
-      .select("id, season_id, captain_user_id")
+      .select("id, season_id, captain_user_id, status, amount_cents")
       .eq("id", data.team_id)
       .single();
     if (!team) throw new Error("Team not found");
     const { leagueId, organizerId } = await organizerOfSeason(supabase, team.season_id);
     if (organizerId !== userId) throw new Error("Forbidden");
 
-    const { error } = await supabase
+    if (team.status === "confirmed") return { ok: true, already: true };
+    const { data: season, error: seasonErr } = await supabase
+      .from("league_seasons")
+      .select("entry_fee_cents")
+      .eq("id", team.season_id)
+      .maybeSingle();
+    if (seasonErr || !season) throw new Error("Season not found");
+    if (team.status !== "pending_payment" || season.entry_fee_cents > 0 || team.amount_cents > 0) {
+      throw new Error("Paid team registration requires verified payment; it cannot be confirmed by manual approval");
+    }
+
+    const { data: updated, error } = await supabase
       .from("league_teams")
       .update({ status: "confirmed", approved_by: userId, approved_at: new Date().toISOString() })
-      .eq("id", data.team_id);
+      .eq("id", data.team_id)
+      .eq("status", "pending_payment")
+      .select("id")
+      .maybeSingle();
     if (error) throw new Error(error.message);
+    if (!updated) throw new Error("Team registration changed; refresh before approving");
 
     // Best-effort notification.
     try {
-      await supabase.from("notifications").insert({
+      const { error: notifyError } = await supabase.from("notifications").insert({
         user_id: team.captain_user_id,
         type: "league_team_confirmed",
         title: "Your team is confirmed",
         body: "Your league registration has been approved.",
         link: `/leagues/${leagueId}`,
       });
+      if (notifyError) console.warn("[approveRegistration] captain notification failed", notifyError.message);
     } catch {
       /* ignore */
     }

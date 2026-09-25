@@ -469,12 +469,16 @@ function RegistrationsTab({ seasonId, leagueId }: { seasonId: string; leagueId: 
                 >
                   Decline
                 </button>
-                <button
-                  onClick={() => approve(t.id)}
-                  className="min-h-11 rounded-full bg-primary text-primary-foreground px-3 py-2 text-xs font-semibold inline-flex items-center gap-1"
-                >
-                  <Check className="size-3.5" /> Approve
-                </button>
+                {t.amount_cents > 0 ? (
+                  <span className="text-xs text-muted-foreground">Awaiting verified payment</span>
+                ) : (
+                  <button
+                    onClick={() => approve(t.id)}
+                    className="min-h-11 rounded-full bg-primary text-primary-foreground px-3 py-2 text-xs font-semibold inline-flex items-center gap-1"
+                  >
+                    <Check className="size-3.5" /> Approve
+                  </button>
+                )}
               </>
             )}
           </div>

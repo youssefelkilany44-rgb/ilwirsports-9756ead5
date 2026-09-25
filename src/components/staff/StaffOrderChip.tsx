@@ -7,6 +7,7 @@ import { StaffOnly } from "@/components/staff/StaffOnly";
 import { StaffChip, StaffChipMetaRow } from "@/components/staff/StaffChip";
 import { getStaffOrderDetail, getStaffOrderRefundStatus, initiateOrderRefund } from "@/lib/staff-surfaces.functions";
 import { replayHitpayCompletedWebhook } from "@/lib/hitpay-replay.functions";
+import { useIsAdmin } from "@/lib/use-is-admin";
 import {
   Dialog,
   DialogContent,
@@ -17,6 +18,7 @@ import {
 } from "@/components/ui/dialog";
 
 function Inner({ orderId }: { orderId: string }) {
+  const canIssueRefund = useIsAdmin() === true;
   const qc = useQueryClient();
   const fetchDetail = useServerFn(getStaffOrderDetail);
   const callRefund = useServerFn(initiateOrderRefund);
@@ -44,8 +46,9 @@ function Inner({ orderId }: { orderId: string }) {
 
   const refundMut = useMutation({
     mutationFn: () => callRefund({ data: { orderId, reason } }),
-    onSuccess: () => {
-      toast.success("Refund initiated");
+    onSuccess: (result) => {
+      if (result.status === "refunded") toast.success("Refund confirmed");
+      else toast.warning("Refund outcome needs reconciliation; do not retry with a new key.");
       setRefundOpen(false);
       setReason("");
       qc.invalidateQueries({ queryKey: ["staff-order-detail", orderId] });
@@ -111,7 +114,7 @@ function Inner({ orderId }: { orderId: string }) {
       }
       actions={
         <>
-          <Dialog open={refundOpen} onOpenChange={setRefundOpen}>
+          {canIssueRefund && <Dialog open={refundOpen} onOpenChange={setRefundOpen}>
             <DialogTrigger asChild>
               <button className="rounded-md border border-red-400/40 bg-red-500/10 px-2.5 py-1 text-[11px] font-medium text-red-200 hover:bg-red-500/20">
                 Issue refund
@@ -138,7 +141,7 @@ function Inner({ orderId }: { orderId: string }) {
                 </button>
               </DialogFooter>
             </DialogContent>
-          </Dialog>
+          </Dialog>}
 
           <button
             disabled={replayMut.isPending}

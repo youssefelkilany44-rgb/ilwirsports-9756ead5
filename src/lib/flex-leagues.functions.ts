@@ -948,7 +948,7 @@ export const rotateFlexMatchQR = createServerFn({ method: "POST" })
       : null;
     // Rotation is a recovery path for a missing/expired token, not a way to
     // churn a live token mid-ceremony.
-    if ((existingToken as unknown as string | null) && (!expiresMs || expiresMs >= Date.now())) {
+    if ((existingToken as unknown as string | null) && expiresMs !== null && expiresMs >= Date.now()) {
       throw new Error("qr_token_still_valid");
     }
     const qrToken = crypto.randomUUID();

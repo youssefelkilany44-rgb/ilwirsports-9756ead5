@@ -524,73 +524,11 @@ export const approveManualPayment = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     await assertAdmin(supabase, userId);
-
-    const { data: payment } = await supabaseAdmin
-      .from("payments")
-      .select("id, order_id, user_id, amount_cents, currency")
-      .eq("id", data.payment_id)
-      .maybeSingle();
-    if (!payment) throw new Error("Payment not found");
-
-    await supabaseAdmin.from("payments").update({ status: "succeeded" }).eq("id", payment.id);
-    await markOrderPaidWithFallback(payment.order_id!);
-
-    // Money-funnel parity with the HitPay webhook: a manually-approved DuitNow
-    // payment is real revenue and MUST land in store_events, or the store
-    // analytics funnel silently undercounts every non-HitPay sale. Deduped by
-    // (event, order_id) so it can never double-count. Best-effort — never blocks
-    // the approval.
-    if (payment.order_id) {
-      try {
-        const { recordStoreEvent } = await import("@/lib/store-events.server");
-        await recordStoreEvent({
-          event: "payment_success",
-          order_id: payment.order_id,
-          user_id: (payment.user_id as string) ?? null,
-          amount_cents: (payment as any).amount_cents ?? null,
-          currency: (payment as any).currency ?? null,
-          mode: "live",
-          event_id: payment.order_id,
-        });
-      } catch (e) {
-        console.warn("[approveManualPayment] store_events(paid) failed", (e as Error).message);
-      }
-    }
-
-    // Guarded like every other notify in this file: the rows above are
-    // written; a failed notification degrades to a log, never a 500
-    // (and guest payments carry no user to notify).
-    await notifyCustomerBestEffort(supabaseAdmin as any, {
-      userId: payment.user_id as string | null,
-      type: "payment_approved",
-      title: "Payment approved ✅",
-      body: `Your DuitNow payment has been verified. Your order is being prepared.`,
-      link: "/orders",
-      logTag: "approveManualPayment",
-    });
-    try {
-      const { notifyUsers } = await import("@/lib/notify.server");
-      await notifyUsers({
-        userIds: [payment.user_id as string],
-        category: "general",
-        title: "Payment approved ✅",
-        body: "Your DuitNow payment was verified. Your order is being prepared.",
-        url: "/orders",
-        source: "admin.approveManualPayment",
-        dedupeKey: `payment_status:${data.payment_id}:approved`,
-      });
-    } catch (e) {
-      console.warn("[approveManualPayment] notify failed", (e as Error).message);
-    }
-    await auditSafe({
-      actorUserId: userId,
-      action: "payment.manual_approve",
-      targetTable: "payments",
-      targetId: payment.id,
-      before: { ...payment, status: "pending" },
-      after: { ...payment, status: "succeeded" },
-    });
-    return { ok: true };
+    // Use the same receipt/order binding and payment CAS as the detail view.
+    return updatePaymentStatusCore(
+      { id: data.payment_id, status: "succeeded" },
+      { userId, supabase },
+    );
   });
 
 export const rejectManualPayment = createServerFn({ method: "POST" })
@@ -2119,6 +2057,9 @@ export async function updateOrderStatusCore(
   // straight here.
   const transition = checkOrderTransition((prev as any).status, data.status);
   if (!transition.ok) throw new Error(transition.reason);
+  if (data.status === "paid" && (prev as any).status !== "paid") {
+    throw new Error("Payment must be verified through the provider or reviewed receipt before marking an order paid");
+  }
 
   const update: any = { status: data.status };
   if (data.notes !== undefined) update.notes = data.notes;
@@ -3083,6 +3024,52 @@ export const assignOrderShipping = createServerFn({ method: "POST" })
 
 // ============ PAYMENT STATUS ============
 
+export function assertManualPaymentApproval(
+  payment: { provider?: string | null; status?: string | null; provider_ref?: string | null; order_id?: string | null; amount_cents?: number | null; currency?: string | null },
+  order: { status?: string | null; total_cents?: number | null; currency?: string | null } | null,
+): void {
+  if (payment.provider !== "duitnow" || payment.status !== "pending_review" ||
+      !payment.provider_ref?.trim() || !payment.order_id ||
+      order?.status !== "pending_review" ||
+      typeof payment.amount_cents !== "number" || !Number.isInteger(payment.amount_cents) || payment.amount_cents <= 0 ||
+      payment.amount_cents !== order.total_cents || payment.currency !== order.currency) {
+    throw new Error("Receipt and payment/order amount must be verified before approval");
+  }
+}
+
+async function finishManualPaymentApproval(payment: { order_id: string | null; user_id?: string | null; amount_cents?: number | null; currency?: string | null }) {
+  if (!payment.order_id) throw new Error("Payment is not linked to an order");
+  await markOrderPaidWithFallback(payment.order_id);
+  try {
+    const { recordStoreEvent } = await import("@/lib/store-events.server");
+    await recordStoreEvent({
+      event: "payment_success",
+      order_id: payment.order_id,
+      user_id: payment.user_id ?? null,
+      amount_cents: payment.amount_cents ?? null,
+      currency: payment.currency ?? null,
+      mode: "live",
+      event_id: payment.order_id,
+    });
+  } catch (e) {
+    console.warn("[updatePaymentStatus] store_events(paid) failed", (e as Error).message);
+  }
+  try {
+    const { notifyAdmins } = await import("@/lib/notify-admins.server");
+    await notifyAdmins({
+      title: "Order paid",
+      body: "A DuitNow receipt was approved. Open the order to fulfil it.",
+      url: `/admin/orders/${payment.order_id}`,
+      dedupeKey: `admin_store_sale:${payment.order_id}`,
+      event: "admin_store_sale",
+      source: "admin.approveManualPayment",
+      alsoEmail: true,
+    });
+  } catch (e) {
+    console.warn("[updatePaymentStatus] admin alert failed", (e as Error).message);
+  }
+}
+
 export const listOrderPayments = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { order_id: string }) => z.object({ order_id: z.string().uuid() }).parse(d))
@@ -3111,22 +3098,81 @@ export const updatePaymentStatus = createServerFn({ method: "POST" })
       })
       .parse(d),
   )
-  .handler(async ({ data, context }) => {
+  .handler(async ({ data, context }) => updatePaymentStatusCore(data, {
+    userId: context.userId,
+    supabase: context.supabase,
+  }));
+
+export async function updatePaymentStatusCore(
+  data: { id: string; status: "pending" | "succeeded" | "failed" | "refunded" | "pending_review"; provider_ref?: string; restock?: boolean },
+  context: { userId: string; supabase: any; providerRefundVerified?: boolean },
+): Promise<{ ok: true }> {
     const { supabase, userId } = context;
     await assertStaff(supabase, userId, ["admin", "store_manager"]);
+    if (data.status === "succeeded" || data.status === "refunded") {
+      await assertAdmin(supabase, userId);
+    }
     // Read the prior status first so the write below is a compare-and-set.
     // Without it, two staff refunding at once — or one double-click — each ran
     // the refund side effects (restock, commission reversal) a second time.
     const { data: priorPayment, error: priorError } = await supabaseAdmin
       .from("payments")
-      .select("status")
+      .select("status, provider, provider_ref, order_id, user_id, amount_cents, currency")
       .eq("id", data.id)
       .maybeSingle();
     if (priorError) throw new Error(priorError.message);
     if (!priorPayment) throw new Error("This payment could not be found.");
     const previousStatus = (priorPayment as any).status as typeof data.status;
     if (previousStatus === data.status) {
+      // The payment CAS may have won while the subsequent order update failed.
+      // Reconcile ONLY a receipt-bound manual payment; do not touch a closed
+      // order or invent a new provider success on retry.
+      if (data.status === "succeeded" && priorPayment.provider === "duitnow" && priorPayment.order_id) {
+        const { data: pendingOrder, error: pendingErr } = await supabaseAdmin
+          .from("orders")
+          .select("status, total_cents, currency")
+          .eq("id", priorPayment.order_id)
+          .maybeSingle();
+        if (pendingErr) throw new Error(pendingErr.message);
+        if (pendingOrder?.status === "paid") return { ok: true };
+        assertManualPaymentApproval({ ...priorPayment, status: "pending_review" }, pendingOrder);
+        await finishManualPaymentApproval(priorPayment);
+        if (priorPayment.user_id) {
+          await notifyCustomerBestEffort(supabaseAdmin as any, {
+            userId: priorPayment.user_id, type: "payment_update", title: "Payment succeeded",
+            body: "Your payment was marked as succeeded.", link: "/orders", logTag: "updatePaymentStatus",
+          });
+          try {
+            const { notifyUsers } = await import("@/lib/notify.server");
+            await notifyUsers({
+              userIds: [priorPayment.user_id], category: "general",
+              title: "Payment succeeded", body: "Your payment was marked as succeeded.",
+              url: "/orders", source: "admin.updatePaymentStatus",
+              dedupeKey: `payment_status:${data.id}:succeeded`,
+            });
+          } catch (e) {
+            console.warn("[updatePaymentStatus] retry notify failed", (e as Error).message);
+          }
+        }
+        return { ok: true };
+      }
       throw new Error(`This payment is already marked ${data.status}. No change was made.`);
+    }
+    if (previousStatus === "refunded" || (previousStatus === "succeeded" && data.status !== "refunded")) {
+      throw new Error("Verified payment state cannot be changed by a staff status edit");
+    }
+    if (data.status === "succeeded") {
+      if (data.provider_ref !== undefined) throw new Error("Receipt reference cannot be replaced during approval");
+      const { data: order, error: orderError } = await supabaseAdmin
+        .from("orders")
+        .select("status, total_cents, currency")
+        .eq("id", priorPayment.order_id)
+        .maybeSingle();
+      if (orderError) throw new Error(orderError.message);
+      assertManualPaymentApproval(priorPayment, order);
+    }
+    if (data.status === "refunded" && context.providerRefundVerified !== true) {
+      throw new Error("Refunds require the verified provider refund workflow");
     }
     const update: any = { status: data.status };
     if (data.provider_ref !== undefined) update.provider_ref = data.provider_ref;
@@ -3161,23 +3207,7 @@ export const updatePaymentStatus = createServerFn({ method: "POST" })
     // auto-sync order status when payment succeeds/refunds
     if (payment?.order_id) {
       if (data.status === "succeeded") {
-        await markOrderPaidWithFallback(payment.order_id);
-        // Money-funnel parity with the HitPay webhook (deduped by order_id) so
-        // an admin marking a payment succeeded still counts as revenue.
-        try {
-          const { recordStoreEvent } = await import("@/lib/store-events.server");
-          await recordStoreEvent({
-            event: "payment_success",
-            order_id: payment.order_id,
-            user_id: (payment.user_id as string) ?? null,
-            amount_cents: (payment as any).amount_cents ?? null,
-            currency: (payment as any).currency ?? null,
-            mode: "live",
-            event_id: payment.order_id,
-          });
-        } catch (e) {
-          console.warn("[updatePaymentStatus] store_events(paid) failed", (e as Error).message);
-        }
+        await finishManualPaymentApproval(payment);
       } else if (data.status === "refunded") {
         // Read the order's current status BEFORE flipping to refunded so we know
         // whether stock was ever consumed (only paid/packed decremented it).
@@ -3338,7 +3368,7 @@ export const updatePaymentStatus = createServerFn({ method: "POST" })
     }
     if (restockError) throw restockError;
     return { ok: true };
-  });
+}
 
 // ============ INVENTORY ADJUST ============
 

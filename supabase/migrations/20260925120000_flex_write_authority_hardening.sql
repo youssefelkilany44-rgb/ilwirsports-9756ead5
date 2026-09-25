@@ -64,7 +64,7 @@ BEGIN
   IF m.qr_token IS NULL OR m.qr_token IS DISTINCT FROM _token::text THEN
     RAISE EXCEPTION 'invalid_qr_token' USING ERRCODE = '42501';
   END IF;
-  IF m.qr_token_expires_at IS NOT NULL AND m.qr_token_expires_at <= clock_timestamp() THEN
+  IF m.qr_token_expires_at IS NULL OR m.qr_token_expires_at <= clock_timestamp() THEN
     RAISE EXCEPTION 'qr_token_expired' USING ERRCODE = '42501';
   END IF;
 
@@ -233,11 +233,13 @@ BEGIN
       RAISE EXCEPTION 'flex_match_qr_update_forbidden' USING ERRCODE = '42501';
     END IF;
     IF OLD.qr_token IS NOT NULL
-       AND (OLD.qr_token_expires_at IS NULL OR OLD.qr_token_expires_at >= clock_timestamp()) THEN
+       AND OLD.qr_token_expires_at IS NOT NULL
+       AND OLD.qr_token_expires_at >= clock_timestamp() THEN
       RAISE EXCEPTION 'flex_match_qr_still_valid' USING ERRCODE = '42501';
     END IF;
     IF NEW.qr_token IS NULL
-       OR NEW.qr_token !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+       OR (OLD.qr_token IS NOT NULL AND NEW.qr_token = OLD.qr_token)
+       OR NEW.qr_token !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
        OR NEW.qr_token_expires_at IS NULL
        OR NEW.qr_token_expires_at <= clock_timestamp()
        OR NEW.qr_token_expires_at > clock_timestamp() + interval '25 hours' THEN

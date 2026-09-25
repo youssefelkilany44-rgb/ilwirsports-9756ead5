@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { updatePaymentStatus } from "@/lib/admin.functions";
+import { updatePaymentStatusCore } from "@/lib/admin.functions";
 import type { PaymentRow, RefundRailId } from "./rail";
 import { getRefundAdapter } from "./adapters";
 import { orderPaymentMode } from "@/lib/payment-mode";
@@ -214,6 +214,13 @@ export async function executeRefundOrder(
     railId = "hitpay-online";
   }
 
+  // A submitted DuitNow receipt proves the purchase, not that a bank refund
+  // was sent. This API has no operator-bank-reference workflow; fail before
+  // claiming the refund ledger rather than parking a fictitious provider call.
+  if (railId === "manual-duitnow" && !(paymentRow as any).payment_ref?.trim()) {
+    throw new Error("MANUAL_REFUND_REQUIRES_BANK_TRANSFER: reconcile the completed bank refund with an administrator before recording settlement");
+  }
+
   // 6b. Resolve the payment environment BEFORE claiming the idempotency key,
   // so an unrefundable (unknown-mode) order does not burn the key on a stuck
   // "processing" row.
@@ -412,15 +419,15 @@ export async function executeRefundOrder(
   // durable audit row instead.
   if (finalStatus === "refunded") {
     if (isFullyRefunded) {
-      await (updatePaymentStatus as any).handler({
-        data: {
+      await updatePaymentStatusCore(
+        {
           id: paymentRow.id,
           status: "refunded",
           provider_ref: adapterResult.providerRef,
           restock: input.restock === true,
         },
-        context: { supabase, userId },
-      });
+        { supabase, userId, providerRefundVerified: true },
+      );
     } else {
       const { logPaymentAudit } = await import("@/lib/payment-audit.server");
       await logPaymentAudit({

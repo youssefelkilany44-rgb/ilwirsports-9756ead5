@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import {
   getOrderDetailAdmin,
   updateOrderStatus,
+  approveManualPayment,
   addOrderNote,
   cancelOrder,
   listShippingRates,
@@ -37,6 +38,7 @@ import {
 import { AdminAccessDeniedNotice, isAdminDenied } from "@/components/admin/AdminAccessDeniedNotice";
 import { OrderActions } from "@/components/admin/OrderDetailActions";
 import { OrderNotes } from "@/components/admin/OrderDetailNotes";
+import { useIsAdmin } from "@/lib/use-is-admin";
 
 export const Route = createFileRoute("/admin/orders/$id")({ component: OrderDetailPage });
 
@@ -53,7 +55,7 @@ const STATUS_COLORS: Record<string, string> = {
   abandoned: "bg-gray-500/20 text-gray-300 ring-gray-400/30",
 };
 
-const PAYMENT_STATUSES = ["pending", "succeeded", "failed", "refunded", "pending_review"] as const;
+const PAYMENT_STATUSES = ["pending", "failed", "pending_review"] as const;
 
 function money(c: number, cur = "MYR") {
   return new Intl.NumberFormat("en-MY", { style: "currency", currency: cur }).format(
@@ -73,6 +75,7 @@ function mailtoLink(email?: string | null, orderId?: string) {
 
 function OrderDetailPage() {
   const { id } = Route.useParams() as { id: string };
+  const canRefund = useIsAdmin() === true;
   const fetchDetail = useServerFn(getOrderDetailAdmin);
   const updOrder = useServerFn(updateOrderStatus);
   const addNote = useServerFn(addOrderNote);
@@ -80,6 +83,7 @@ function OrderDetailPage() {
   const listRates = useServerFn(listShippingRates);
   const assignShip = useServerFn(assignOrderShipping);
   const updPayment = useServerFn(updatePaymentStatus);
+  const approveReceipt = useServerFn(approveManualPayment);
   const qc = useQueryClient();
   // Opt-in restock (Shopify-style): when cancelling/refunding, the admin decides
   // whether the units return to sellable stock. Off by default — no phantom restock.
@@ -149,6 +153,16 @@ function OrderDetailPage() {
       toast.success(`Payment marked ${v.status}`);
     },
     onError: (e: any) => toast.error(e?.message ?? "Could not update payment"),
+  });
+
+  const approveReceiptMut = useMutation({
+    mutationFn: (payment_id: string) => approveReceipt({ data: { payment_id } }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["admin-order-detail", id] });
+      qc.invalidateQueries({ queryKey: ["admin-orders"] });
+      toast.success("Receipt approved");
+    },
+    onError: (e: any) => toast.error(e?.message ?? "Could not approve receipt"),
   });
 
   const refundFn = useServerFn(refundOrder);
@@ -384,6 +398,7 @@ function OrderDetailPage() {
                 refundMut.mutate(payload as any);
             }}
             pending={statusMut.isPending || shipMut.isPending || cancelMutation.isPending || refundMut.isPending}
+            canRefund={canRefund}
           />
         </Section>
 
@@ -519,7 +534,7 @@ function OrderDetailPage() {
                     )}
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
-                    {p.provider === "duitnow" && p.status === "pending_review" && (
+                    {canRefund && p.provider === "duitnow" && p.status === "pending_review" && (
                       <button
                         onClick={() => {
                           if (!p.receipt_url) {
@@ -535,10 +550,9 @@ function OrderDetailPage() {
                           ) {
                             return;
                           }
-                          paymentMut.mutate({ id: p.id, status: "succeeded" });
-                          statusMut.mutate({ id: o.id, status: "paid" });
+                          approveReceiptMut.mutate(p.id);
                         }}
-                        disabled={paymentMut.isPending || statusMut.isPending || !p.receipt_url}
+                        disabled={approveReceiptMut.isPending || !p.receipt_url}
                         title={p.receipt_url ? "Approve receipt and mark order paid" : "Awaiting receipt upload"}
                         className="inline-flex items-center gap-1 rounded-lg bg-green-500/20 px-3 py-1.5 text-[10px] uppercase tracking-widest text-green-200 ring-1 ring-green-400/30 hover:bg-green-500/30 disabled:opacity-40"
                       >
@@ -570,10 +584,11 @@ function OrderDetailPage() {
                           restock: next === "refunded" ? restockOnReverse : undefined,
                         });
                       }}
-                      disabled={paymentMut.isPending}
+                      disabled={paymentMut.isPending || p.status === "succeeded" || p.status === "refunded"}
+                      title={p.status === "succeeded" || p.status === "refunded" ? "Verified money state is locked; use the refund workflow" : "Update an unverified payment"}
                       className="rounded-lg border border-border bg-card px-2 py-1 text-xs text-foreground"
                     >
-                      {PAYMENT_STATUSES.map((s) => (
+                      {[...new Set([p.status, ...PAYMENT_STATUSES])].map((s) => (
                         <option key={s} value={s}>
                           {s}
                         </option>
@@ -655,5 +670,3 @@ function TimelineEntry({
     </div>
   );
 }
-
-

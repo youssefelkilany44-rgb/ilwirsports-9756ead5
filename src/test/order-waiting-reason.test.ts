@@ -17,10 +17,15 @@ describe("orderWaitingReason", () => {
   });
 
   it("stays silent whenever a forward button already explains the state", () => {
-    for (const s of ["pending_review", "paid", "packed"]) {
+    for (const s of ["paid", "packed"]) {
       expect(nextOrderAction(s)).not.toBeNull();
       expect(orderWaitingReason(s)).toBeNull();
     }
+  });
+
+  it("sends a receipt pending review to the verified approval path", () => {
+    expect(nextOrderAction("pending_review")).toBeNull();
+    expect(orderWaitingReason("pending_review")).toMatch(/verify the DuitNow proof/);
   });
 
   it("explains every terminal state so no card is left blank", () => {

@@ -1,5 +1,5 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useEffect } from "react";
 import { ArrowLeft, Inbox, Loader2, ShieldAlert } from "lucide-react";
 import { useAdminSupportThreads } from "@/hooks/useAdminSupportThreads";
 import { supportThreadLabel } from "@/lib/support-thread-identity";
@@ -18,17 +18,16 @@ export const Route = createFileRoute("/admin/support")({
   component: AdminSupportPage,
 });
 
-function AdminSupportPage() {
+export function AdminSupportPage({ threadId }: { threadId?: string }) {
   const isAdmin = useIsAdmin();
   const navigate = useNavigate();
   const { threads, loading, error, retry } = useAdminSupportThreads(isAdmin === true);
-  const [selected, setSelected] = useState<string | null>(null);
 
   useEffect(() => {
     if (isAdmin === false) navigate({ to: "/" });
   }, [isAdmin, navigate]);
 
-  const selectedThread = threads.find((thread) => thread.id === selected);
+  const selectedThread = threads.find((thread) => thread.id === threadId);
 
   if (isAdmin === null) {
     return (
@@ -90,9 +89,9 @@ function AdminSupportPage() {
               {threads.map((t) => (
                 <li key={t.id}>
                   <button
-                    onClick={() => setSelected(t.id)}
+                    onClick={() => navigate({ to: "/admin/support/$threadId" as never, params: { threadId: t.id } as never })}
                     className={`flex w-full items-center justify-between gap-2 border-b border-border/40 px-3 py-2 text-left text-sm transition ${
-                      selected === t.id
+                      threadId === t.id
                         ? "bg-emerald-glow/10 text-pearl"
                         : "text-mist hover:bg-card/60 hover:text-pearl"
                     }`}
@@ -123,7 +122,7 @@ function AdminSupportPage() {
             />
           ) : (
             <div className="grid h-[70dvh] place-items-center rounded-2xl border border-border/60 bg-card/40 text-mist">
-              Select a thread to reply.
+              {threadId && !loading ? "Thread not found or unavailable." : "Select a thread to reply."}
             </div>
           )}
         </section>

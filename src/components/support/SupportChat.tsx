@@ -330,6 +330,7 @@ export function SupportChat({
       .single();
     if (insErr) {
       setMessages((p) => p.filter((m) => m.id !== optimistic.id));
+      setText(body);
       setError(insErr.message);
     } else if (data) {
       setMessages((p) => p.map((m) => (m.id === optimistic.id ? (data as Msg) : m)));

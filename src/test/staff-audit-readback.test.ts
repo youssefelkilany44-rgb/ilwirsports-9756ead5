@@ -39,16 +39,15 @@ describe("T003-022 / FR-003-021: staff audit trail writing and read-back", () =>
     expect(block).toContain("reason: data.reason");
   });
 
-  it("writes before, after, reason, and actor for order refund action", () => {
+  it("routes staff refund through the provider-verified idempotent ledger", () => {
     const start = surfacesSrc.indexOf("export const initiateOrderRefund =");
     const end = surfacesSrc.indexOf("export const getStaffSessionDetail =");
     const fn = surfacesSrc.slice(start, end);
 
-    expect(fn).toContain('action: "order.refund_initiated"');
-    expect(fn).toContain("before,");
-    expect(fn).toContain("after,");
+    expect(fn).toContain("executeRefundOrder(");
     expect(fn).toContain("reason: data.reason");
-    expect(fn).toContain("actorUserId: userId");
+    expect(fn).toContain("idempotencyKey: `refund:${data.orderId}:full`");
+    expect(fn).not.toContain('status: "pending_refund"');
   });
 
   it("exports getStaffEntityAudit allowing staff to read back full audit rows", () => {

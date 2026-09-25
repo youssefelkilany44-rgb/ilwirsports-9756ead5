@@ -113,7 +113,7 @@ vi.mock("@/lib/refund/adapters", () => ({
 }));
 
 vi.mock("@/lib/admin.functions", () => ({
-  updatePaymentStatus: { handler: (...args: any[]) => (st.updateHandler as any)(...args) },
+  updatePaymentStatusCore: (...args: any[]) => (st.updateHandler as any)(...args),
 }));
 
 vi.mock("@/lib/payment-audit.server", () => ({
@@ -164,6 +164,16 @@ beforeEach(() => {
     amount,
   }));
   st.updateHandler.mockResolvedValue({ ok: true });
+});
+
+it("refuses a manual bank refund without a completed transfer reference before claiming the ledger", async () => {
+  delete st.paymentsByOrder[ORDER_ID].payment_ref;
+  st.paymentsByOrder[ORDER_ID].provider_ref = "original-purchase-receipt";
+  await expect(executeRefundOrder(
+    { orderId: ORDER_ID, idempotencyKey: "manual-no-bank-transfer" }, adminContext(),
+  )).rejects.toThrow(/MANUAL_REFUND_REQUIRES_BANK_TRANSFER/);
+  expect(st.ledger).toHaveLength(0);
+  expect(st.adapterRefund).not.toHaveBeenCalled();
 });
 
 describe("R0: partial refunds accumulate against a cumulative cap", () => {
@@ -288,15 +298,15 @@ describe("R0: partial refunds accumulate against a cumulative cap", () => {
 
     // Full settlement: exactly one delegation, opt-in restock defaults to false.
     expect(st.updateHandler).toHaveBeenCalledTimes(1);
-    expect(st.updateHandler).toHaveBeenCalledWith({
-      data: {
+    expect(st.updateHandler).toHaveBeenCalledWith(
+      {
         id: PAYMENT_ID,
         status: "refunded",
         provider_ref: "prov-key-final",
         restock: false,
       },
-      context: expect.objectContaining({ userId: "admin-uid" }),
-    });
+      expect.objectContaining({ userId: "admin-uid", providerRefundVerified: true }),
+    );
     // No partial-refund audit on the full-settlement path.
     expect(st.auditRows.filter((r: any) => r.action === "admin_partial_refund")).toHaveLength(0);
   });
@@ -310,7 +320,8 @@ describe("R0: partial refunds accumulate against a cumulative cap", () => {
     expect(res.status).toBe("refunded");
     expect(st.updateHandler).toHaveBeenCalledTimes(1);
     expect(st.updateHandler).toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.objectContaining({ restock: true }) }),
+      expect.objectContaining({ restock: true }),
+      expect.objectContaining({ providerRefundVerified: true }),
     );
   });
 });

@@ -347,46 +347,12 @@ export const initiateOrderRefund = createServerFn({ method: "POST" })
   .handler(async ({ context, data }) => {
     const { supabase, userId } = context;
     await assertPermission(supabase, userId, "canRefund");
-
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: before } = await supabaseAdmin
-      .from("orders")
-      .select("*")
-      .eq("id", data.orderId)
-      .maybeSingle();
-    if (!before) throw new Error("Order not found");
-
-    // Mark as pending_refund — the actual HitPay refund call is delegated to
-    // the existing payments-admin worker (if present). Status flip alone is
-    // safe + auditable.
-    const { error } = await supabaseAdmin
-      .from("orders")
-      .update({ status: "pending_refund" as any })
-      .eq("id", data.orderId);
-    if (error) throw error;
-
-    const { data: after } = await supabaseAdmin
-      .from("orders")
-      .select("*")
-      .eq("id", data.orderId)
-      .maybeSingle();
-
-    try {
-      const { writeAdminAudit } = await import("@/lib/admin-audit.server");
-      await writeAdminAudit({
-        actorUserId: userId,
-        action: "order.refund_initiated",
-        targetTable: "orders",
-        targetId: data.orderId,
-        before,
-        after,
-        metadata: { reason: data.reason },
-      });
-    } catch (e) {
-      console.warn("[initiateOrderRefund] audit failed", e);
-    }
-
-    return { ok: true };
+    // Same stable key and verified provider/ledger path as the admin detail.
+    const { executeRefundOrder } = await import("@/lib/refund/refund-order");
+    return executeRefundOrder(
+      { orderId: data.orderId, reason: data.reason, idempotencyKey: `refund:${data.orderId}:full` },
+      context,
+    );
   });
 
 export const getStaffOrderRefundStatus = createServerFn({ method: "POST" })

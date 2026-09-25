@@ -20,20 +20,20 @@ function bodyOf(name: string): string {
 }
 
 describe("admin manual-paid paths emit payment_success (funnel parity)", () => {
-  it("approveManualPayment (DuitNow) records the revenue event, deduped by order_id", () => {
+  it("approveManualPayment (DuitNow) delegates to the one CAS/revenue path", () => {
     const body = bodyOf("approveManualPayment");
-    expect(body).toContain('event: "payment_success"');
-    expect(body).toContain("recordStoreEvent");
-    expect(body).toContain("event_id: payment.order_id");
+    expect(body).toContain("updatePaymentStatusCore(");
+    expect(body).toContain('status: "succeeded"');
   });
 
   it("updatePaymentStatus records the revenue event when a payment is marked succeeded", () => {
-    const body = bodyOf("updatePaymentStatus");
-    // The event lives inside the `succeeded` branch that flips the order to paid.
+    const helper = admin.slice(admin.indexOf("async function finishManualPaymentApproval"), admin.indexOf("export const listOrderPayments"));
+    const body = admin.slice(admin.indexOf("export async function updatePaymentStatusCore"), admin.indexOf("// ============ INVENTORY ADJUST"));
     expect(body).toContain('data.status === "succeeded"');
-    expect(body).toContain('event: "payment_success"');
-    expect(body).toContain("event_id: payment.order_id");
-    // It must select the money fields it stamps onto the event.
+    expect(body).toContain("finishManualPaymentApproval(payment)");
+    expect(helper).toContain('event: "payment_success"');
+    expect(helper).toContain("event_id: payment.order_id");
+    expect(helper).toContain("alsoEmail: true");
     expect(body).toContain("amount_cents, currency");
   });
 });
