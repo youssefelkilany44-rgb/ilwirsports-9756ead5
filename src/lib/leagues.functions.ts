@@ -310,7 +310,7 @@ export const registerForLeagueSeason = createServerFn({ method: "POST" })
         season_id: z.string().uuid(),
         team_name: z.string().min(2).max(60),
         club_id: z.string().uuid().nullable().optional(),
-        player_ids: z.array(z.string()).optional(),
+        player_ids: z.array(z.string().uuid()).optional(),
         roster_size: z.number().int().positive().optional(),
         sport_slug: z.string().optional(),
         payment_method: z.enum(["free", "hitpay", "duitnow_receipt"]).optional(),
@@ -328,19 +328,8 @@ export const registerForLeagueSeason = createServerFn({ method: "POST" })
     if (sErr || !season) throw new Error("Season not found");
     if (season.status !== "open") throw new Error("Registration closed");
 
-    // Capacity BEFORE pricing or rows: reserve-then-pay starts with a slot.
-    // The race backstop is… nothing on this table (no partial unique index
-    // caps team count), so this check is the gate and the organizer console
-    // is the overflow review. Over-registration past max_teams is refused
-    // here rather than silently accepted.
-    const maxTeams = Number((season as any).max_teams ?? 8);
-    if (maxTeams > 0) {
-      const { count: teamCount } = await supabase
-        .from("league_teams")
-        .select("id", { count: "exact", head: true })
-        .eq("season_id", data.season_id);
-      if ((teamCount ?? 0) >= maxTeams) throw new Error("season_full");
-    }
+    // Capacity is checked under the season lock by the registration RPC;
+    // captain-scoped RLS cannot count the other teams accurately here.
 
     // Enforce FR-050 per-sport roster limits server-side (T130 / T208)
     let sportSlug = (season.leagues as any)?.sport ?? data.sport_slug ?? null;
@@ -400,15 +389,8 @@ export const registerForLeagueSeason = createServerFn({ method: "POST" })
     // SERVER-SIDE PERK GATE — entry.prioritySlot / fees.prioritySlot (Elite).
     // Fail-closed: only holders auto-confirm and skip the organizer approval queue.
     const priority = hasPerk(tier, "entry.prioritySlot") && hasPerk(tier, "fees.prioritySlot");
-    const isFree = amount === 0;
     // Priority is queue placement, never a payment waiver. A paid entry stays
     // pending until the verified HitPay webhook confirms it.
-    const status: "confirmed" | "pending_payment" = isFree ? "confirmed" : "pending_payment";
-    const stamped = isFree;
-
-    const payment_method = isFree ? "free" : (data.payment_method ?? "duitnow_receipt");
-    const payment_ref =
-      payment_method === "duitnow_receipt" ? data.payment_ref?.trim() || null : null;
 
     // Validate club_id if specified: captain must belong to community club
     let verifiedClubId: string | null = null;
@@ -435,9 +417,8 @@ export const registerForLeagueSeason = createServerFn({ method: "POST" })
     // captains who hold the perk at registration time get the Featured flag.
     const featured = hasPerk(tier, "team.featuredBadge");
 
-    const { data: team, error: tErr } = await supabase
-      .from("league_teams")
-      .insert({
+    const { data: team, error: tErr } = await (supabaseAdmin as any).rpc("register_league_team", {
+      _team: {
         season_id: data.season_id,
         name: data.team_name,
         club_id: verifiedClubId,
@@ -445,14 +426,10 @@ export const registerForLeagueSeason = createServerFn({ method: "POST" })
         discount_pct,
         discount_source_tier,
         amount_cents: amount,
-        status,
-        payment_method,
-        payment_ref,
         featured,
-        ...(stamped ? { approved_by: userId, approved_at: new Date().toISOString() } : {}),
-      })
-      .select("id, status, featured")
-      .single();
+      },
+      _players: [userId, ...uniquePlayerIds],
+    });
     if (tErr || !team) {
       // UNIQUE(season_id, captain_user_id): one captain, one team per season.
       // The pre-check above cannot win a race, so the constraint is the
@@ -461,22 +438,6 @@ export const registerForLeagueSeason = createServerFn({ method: "POST" })
         throw new Error("already_registered: you already entered a team in this season");
       }
       throw new Error(tErr?.message ?? "Registration failed");
-    }
-
-    // Create the captain + submitted players immediately so registration
-    // cannot exist as a rosterless team. A DB transaction/RPC remains the
-    // concurrency hardening path, but this closes the optional-input bypass
-    // and makes the current route honest.
-    const rosterRows = [userId, ...uniquePlayerIds].map((playerId) => ({
-      team_id: team.id,
-      user_id: playerId,
-      added_by: userId,
-    }));
-    const { error: rosterInsertError } = await supabase.from("league_team_players").insert(rosterRows);
-    if (rosterInsertError) {
-      // Do not leave a team-name shell behind when its required roster failed.
-      await supabase.from("league_teams").delete().eq("id", team.id).eq("captain_user_id", userId);
-      throw new Error(`roster_registration_failed: ${rosterInsertError.message}`);
     }
 
     return {
@@ -939,9 +900,8 @@ export const startLeagueTeamCheckout = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId, claims } = context;
 
-    const { data: team } = await supabase
-      .from("league_teams")
-      .select("id, name, season_id, captain_user_id, amount_cents, status")
+    const { data: team } = await (supabase.from("league_teams") as any)
+      .select("id, name, season_id, captain_user_id, amount_cents, currency, status")
       .eq("id", data.team_id)
       .maybeSingle();
     if (!team) throw new Error("Team not found");
@@ -951,6 +911,15 @@ export const startLeagueTeamCheckout = createServerFn({ method: "POST" })
 
     const amount = Number(team.amount_cents ?? 0);
     if (amount <= 0) throw new Error("entry_is_free");
+    let currency = (team as any).currency;
+    if (currency == null) {
+      const repaired = await (supabaseAdmin as any).rpc("bind_legacy_team_currency", { _team_id: team.id });
+      if (repaired.error) throw new Error("entry_price_snapshot_requires_review");
+      currency = repaired.data;
+    }
+    if (typeof currency !== "string" || !/^[A-Z]{3}$/.test(currency)) {
+      throw new Error("entry_price_snapshot_requires_review");
+    }
 
     const { data: season } = await supabase
       .from("league_seasons")
@@ -959,7 +928,6 @@ export const startLeagueTeamCheckout = createServerFn({ method: "POST" })
       .maybeSingle();
     if (!season) throw new Error("Season not found");
 
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const customerEmail =
       (claims?.email as string | undefined) ??
       (await supabaseAdmin.auth.admin.getUserById(userId)).data.user?.email ??
@@ -970,7 +938,7 @@ export const startLeagueTeamCheckout = createServerFn({ method: "POST" })
       userId,
       customerEmail,
       amountCents: amount,
-      currency: (season as any).currency ?? "MYR",
+      currency,
       notesTag: entryTag(ENTRY_TAG_LEAGUE, team.id),
       name: `League Entry · ${leagueName} · ${team.name}`,
       redirectPath: `/leagues/${season.league_id}?entry_paid=${team.id}`,

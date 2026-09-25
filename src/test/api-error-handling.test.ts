@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { createAppQueryClient, extractStatus, isAuthError } from "@/lib/query-client";
+import { createAppQueryClient, extractStatus, isAuthError, userMessage } from "@/lib/query-client";
 
 class HttpError extends Error {
   status: number;
@@ -34,6 +34,55 @@ function makeClient(onToast = vi.fn()) {
   });
   return { client, onToast };
 }
+
+describe("incident error ownership", () => {
+  it.each([
+    {},
+    { message: "{}" },
+    { message: "[object Object]" },
+    { message: "upstream request timeout" },
+    { message: "   " },
+  ])("normalizes opaque infrastructure errors", (error) => {
+    expect(userMessage(error, "Unavailable, please retry")).toBe("Unavailable, please retry");
+  });
+  it("preserves actionable business errors", () =>
+    expect(userMessage(new Error("Sold out in your size"), "Retry")).toBe("Sold out in your size"));
+  it("optional promotion failures do not toast while login runs", async () => {
+    const { client, onToast } = makeClient();
+    await client
+      .fetchQuery({
+        queryKey: ["store-offers"],
+        retry: false,
+        meta: { errorHandledLocally: true },
+        queryFn: async () => {
+          throw new Error("Store promo banner read failed: upstream request timeout");
+        },
+      })
+      .catch(() => undefined);
+    expect(onToast).not.toHaveBeenCalled();
+    client.clear();
+  });
+  it("coalesces identical terminal failures without hiding their query errors", async () => {
+    const { client, onToast } = makeClient();
+    await Promise.all(
+      ["a", "b"].map((key) =>
+        client
+          .fetchQuery({
+            queryKey: [key],
+            retry: false,
+            queryFn: async () => {
+              throw { message: "{}" };
+            },
+          })
+          .catch(() => undefined),
+      ),
+    );
+    expect(onToast).toHaveBeenCalledTimes(1);
+    expect(client.getQueryState(["a"])?.status).toBe("error");
+    expect(client.getQueryState(["b"])?.status).toBe("error");
+    client.clear();
+  });
+});
 
 async function runQuery(client: ReturnType<typeof createAppQueryClient>, queryFn: any) {
   try {

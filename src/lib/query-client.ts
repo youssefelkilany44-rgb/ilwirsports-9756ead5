@@ -89,12 +89,13 @@ export function isAuthError(err: unknown) {
 // names) must never reach a customer-facing toast — fall back to safe copy.
 // Human-readable server copy (e.g. "Sold out in your size") still passes.
 const TECHNICAL_MESSAGE =
-  /environment variable|SUPABASE_|SERVICE_ROLE|PUBLISHABLE_KEY|Lovable Cloud|PGRST\d|relation "|schema cache|column "|permission denied for|row-level security|apikey|TypeError|ReferenceError|SyntaxError|Cannot read |fetch failed|NetworkError|edge function/i;
+  /environment variable|SUPABASE_|SERVICE_ROLE|PUBLISHABLE_KEY|Lovable Cloud|PGRST\d|relation "|schema cache|column "|permission denied for|row-level security|apikey|TypeError|ReferenceError|SyntaxError|Cannot read |fetch failed|NetworkError|edge function|upstream|timeout|read failed/i;
 
 export function userMessage(err: unknown, fallback: string) {
   const msg = (err as any)?.message;
-  if (typeof msg === "string" && msg.length > 0 && msg.length < 200 && !TECHNICAL_MESSAGE.test(msg))
-    return msg;
+  if (typeof msg === "string" && msg.trim().length > 0 && msg.length < 200 &&
+      !/^(\{.*\}|\[.*\])$/.test(msg.trim()) && !TECHNICAL_MESSAGE.test(msg))
+    return msg.trim();
   return fallback;
 }
 
@@ -121,7 +122,7 @@ async function toastError(message: string) {
   if (typeof window === "undefined") return;
   try {
     const { toast } = await import("sonner");
-    toast.error(message);
+    toast.error(message, { id: `request-error:${message}` });
   } catch {
     // ignore
   }
@@ -199,7 +200,15 @@ export function withAuthFallbackArray<T>(
 }
 
 export function createAppQueryClient(opts?: { onToast?: (msg: string) => void }) {
-  const notify = opts?.onToast ?? ((m: string) => void toastError(m));
+  let lastMessage = "";
+  let lastTime = 0;
+  const notify = (message: string) => {
+    if (message === lastMessage && Date.now() - lastTime < 5000) return;
+    lastMessage = message;
+    lastTime = Date.now();
+    if (opts?.onToast) opts.onToast(message);
+    else void toastError(message);
+  };
   return new QueryClient({
     queryCache: new QueryCache({
       onError: (error, query) => {
@@ -215,6 +224,7 @@ export function createAppQueryClient(opts?: { onToast?: (msg: string) => void })
           return;
         }
         if (query.state.data !== undefined) return;
+        if (query.meta?.errorHandledLocally === true) return;
         notify(userMessage(error, "Couldn't load. Tap retry to try again."));
       },
     }),

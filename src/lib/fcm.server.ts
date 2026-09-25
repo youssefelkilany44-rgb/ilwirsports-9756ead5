@@ -160,6 +160,7 @@ async function mintAccessToken(): Promise<string | null> {
   const jwt = `${signingInput}.${signature}`;
 
   const res = await fetch(sa.token_uri || "https://oauth2.googleapis.com/token", {
+    signal: AbortSignal.timeout(15000),
     method: "POST",
     headers: { "content-type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({
@@ -287,6 +288,7 @@ export async function sendFcmMessage(input: FcmSendInput): Promise<FcmSendResult
   const { message } = buildFcmPayload(input);
 
   const res = await fetch(`https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`, {
+    signal: AbortSignal.timeout(15000),
     method: "POST",
     headers: {
       Authorization: `Bearer ${accessToken}`,

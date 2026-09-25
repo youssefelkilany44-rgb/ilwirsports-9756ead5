@@ -95,22 +95,8 @@ function Console() {
   const readinessFn = useServerFn(getSeasonCloseReadiness);
   const auditOverrideFn = useServerFn(recordSeasonCloseOverride);
 
-  if (!uid) {
-    return (
-      <SignInToContinue message="Sign in to open the league console." />
-    );
-  }
-  if (!league) {
-    return (
-      <div className="min-h-screen grid place-items-center">
-        <Loader2 className="size-5 animate-spin" />
-      </div>
-    );
-  }
-  if (league.organizer_id !== uid && (league as any).organizer_user_id !== uid) {
-    return <div className="p-8 text-center text-muted-foreground">Organizers only.</div>;
-  }
-  const seasons = (league.league_seasons ?? []) as Array<{
+  const isOrganizer = !!uid && !!league && (league.organizer_id === uid || (league as any).organizer_user_id === uid);
+  const seasons = (league?.league_seasons ?? []) as Array<{
     id: string;
     name: string;
     status: string;
@@ -122,8 +108,12 @@ function Console() {
   const { data: readiness } = useQuery({
     queryKey: ["season-close-readiness", activeSeason?.id],
     queryFn: () => (activeSeason ? readinessFn({ data: { season_id: activeSeason.id } }) : null),
-    enabled: !!activeSeason?.id && activeSeason?.status === "active",
+    enabled: isOrganizer && !!activeSeason?.id && activeSeason?.status === "active",
   });
+
+  if (!uid) return <SignInToContinue message="Sign in to open the league console." />;
+  if (!league) return <div className="min-h-screen grid place-items-center"><Loader2 className="size-5 animate-spin" /></div>;
+  if (!isOrganizer) return <div className="p-8 text-center text-muted-foreground">Organizers only.</div>;
 
   async function closeSeason() {
     if (!activeSeason) return;

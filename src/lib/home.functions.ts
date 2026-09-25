@@ -303,12 +303,12 @@ export const getHomeFeed = createServerFn({ method: "POST" }).handler(async () =
   const profile = safe<any>("profile", results[5], null);
   // For head:true count queries, the count lives on the value, not on data.
   const myJoinsCount =
-    results[6].status === "fulfilled" ? Number((results[6].value as any)?.count ?? 0) : 0;
+    results[6].status === "fulfilled" && !(results[6].value as any)?.stale ? (results[6].value as any)?.count ?? null : null;
   const mvpCount =
-    results[7].status === "fulfilled" ? Number((results[7].value as any)?.count ?? 0) : 0;
+    results[7].status === "fulfilled" && !(results[7].value as any)?.stale ? (results[7].value as any)?.count ?? null : null;
   const featuredTournament = safe<any>("tournament", results[8], null);
   const myClubsCount =
-    results[9].status === "fulfilled" ? Number((results[9].value as any)?.count ?? 0) : 0;
+    results[9].status === "fulfilled" && !(results[9].value as any)?.stale ? (results[9].value as any)?.count ?? null : null;
 
   // live sessions = starting within next 90 minutes
   const cutoff = Date.now() + 90 * 60 * 1000;

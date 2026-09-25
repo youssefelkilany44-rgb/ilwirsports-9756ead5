@@ -2,7 +2,6 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { updatePaymentStatusCore } from "@/lib/admin.functions";
 import type { PaymentRow, RefundRailId } from "./rail";
 import { getRefundAdapter } from "./adapters";
 import { orderPaymentMode } from "@/lib/payment-mode";
@@ -148,25 +147,14 @@ export async function executeRefundOrder(
     // Idempotency key parameter binding: a replay must describe the exact
     // same (order, amount) that was previously executed. A key reused with
     // different parameters is rejected, never silently absorbed.
-    if (existing.order_id !== input.orderId || existing.amount_cents !== refundAmount) {
+    if (existing.order_id !== input.orderId || existing.amount_cents !== refundAmount ||
+        (existing.restock_requested != null && existing.restock_requested !== (input.restock === true))) {
       throw new Error(
         "IDEMPOTENCY_KEY_REUSED_WITH_DIFFERENT_PAYLOAD: The idempotency key has already been used with different order or amount parameters.",
       );
     }
     if (existing.status === "refunded") {
-      const settledTotal = (pastRefunds ?? [])
-        .filter((r: any) => r.status === "refunded")
-        .reduce((sum: number, r: any) => sum + (r.amount_cents || 0), 0);
-      if (settledTotal >= totalCaptured) {
-        if (paymentRow.status !== "refunded") {
-          throw new Error("REFUND_SETTLEMENT_RECONCILIATION_REQUIRED: provider refund recorded but payment is not settled");
-        }
-        const { data: order, error: orderErr } = await (supabaseAdmin as any)
-          .from("orders").select("status").eq("id", input.orderId).maybeSingle();
-        if (orderErr || order?.status !== "refunded") {
-          throw new Error("REFUND_SETTLEMENT_RECONCILIATION_REQUIRED: provider refund recorded but order status needs review; verify stock separately");
-        }
-      }
+      await settleRecordedRefund(input.idempotencyKey);
     }
     return {
       status: existing.status as any,
@@ -250,6 +238,8 @@ export async function executeRefundOrder(
   // so two parallel distinct-key requests cannot both observe a stale total
   // and both call the provider.
   const { error: claimErr } = await (supabaseAdmin as any).from("refund_requests").insert({
+    payment_id: paymentRow.id,
+    restock_requested: input.restock === true,
     order_id: input.orderId,
     idempotency_key: input.idempotencyKey,
     rail_id: railId,
@@ -434,16 +424,9 @@ export async function executeRefundOrder(
   // durable audit row instead.
   if (finalStatus === "refunded") {
     if (isFullyRefunded) {
-      await updatePaymentStatusCore(
-        {
-          id: paymentRow.id,
-          status: "refunded",
-          provider_ref: adapterResult.providerRef,
-          restock: input.restock === true,
-        },
-        { supabase, userId, providerRefundVerified: true },
-      );
+      await settleRecordedRefund(input.idempotencyKey);
     } else {
+      await settleRecordedRefund(input.idempotencyKey);
       const { logPaymentAudit } = await import("@/lib/payment-audit.server");
       await logPaymentAudit({
         payment_id: paymentRow.id,
@@ -463,6 +446,13 @@ export async function executeRefundOrder(
     amount: refundAmount,
     alreadyApplied: false,
   };
+}
+
+async function settleRecordedRefund(key: string): Promise<void> {
+  const { data, error } = await (supabaseAdmin as any).rpc("settle_order_refund", { _key: key });
+  if (error || data?.settled !== true) {
+    throw new Error(`REFUND_SETTLEMENT_RECONCILIATION_REQUIRED: ${error?.message ?? "settlement not confirmed"}. Retry the same refund key; do not issue another refund.`);
+  }
 }
 
 /**

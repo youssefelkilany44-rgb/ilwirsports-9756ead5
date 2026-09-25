@@ -168,7 +168,8 @@ function useDailyReminders(settings: DeenSettings | undefined) {
       const today = browserLocalDateKey();
       let fired: Record<string, string> = {};
       try {
-        fired = JSON.parse(localStorage.getItem(REMINDER_STORAGE_KEY) || "{}");
+        const stored = JSON.parse(localStorage.getItem(REMINDER_STORAGE_KEY) || "{}");
+        if (stored && typeof stored === "object" && !Array.isArray(stored)) fired = stored;
       } catch {}
       const checks: { key: string; time: string; title: string; body: string; on: boolean }[] = [
         {
@@ -204,7 +205,7 @@ function useDailyReminders(settings: DeenSettings | undefined) {
           } catch {}
         }
       }
-      localStorage.setItem(REMINDER_STORAGE_KEY, JSON.stringify(fired));
+      try { localStorage.setItem(REMINDER_STORAGE_KEY, JSON.stringify(fired)); } catch { /* Storage can be disabled. */ }
     };
 
     fire();
@@ -538,12 +539,19 @@ function DeenPage() {
     queryKey: ["deen-feed"],
     // The prayer "day" follows the user's own timezone (Istanbul at 23:00
     // must not see Kuala Lumpur's date for their feed and streak).
-    queryFn: withAuthFallback<any>(() =>
-      feedFn({
+    queryFn: withAuthFallback<any>(async () => {
+      const feed = await feedFn({
         data: { timezone: Intl.DateTimeFormat().resolvedOptions().timeZone },
-      } as any),
-    ),
+      } as any);
+      if (!feed || !Array.isArray(feed.prayers) || !Array.isArray(feed.weekly) ||
+          !Array.isArray(feed.bookmarks) || !Array.isArray(feed.cards) || !Array.isArray(feed.duas)) {
+        throw new Error("Deen feed unavailable: invalid response");
+      }
+      return feed;
+    }),
     retry: 1,
+    throwOnError: false,
+    meta: { errorHandledLocally: true },
   });
 
   const settings = data?.settings as DeenSettings | undefined;
@@ -654,7 +662,7 @@ function DeenPage() {
   // PrayerContextPanel / RSVP. Do NOT reintroduce a Deen-only prayer
   // resolver; the authority/method decision lives inside the composer.
   const { coords, request: requestLocation, clear: clearLocation } = usePrayerLocation();
-  const PRAYER_MAX_RETRIES = 4;
+   const PRAYER_MAX_RETRIES = 1;
   const prayerRetryDelay = (attempt: number) => Math.min(8_000, 500 * 2 ** attempt);
   // DEF-07: the schedule anchor is the browser-LOCAL calendar date, not the
   // UTC date. At 00:05 MYT the UTC slice is still yesterday, which fetched
@@ -670,6 +678,8 @@ function DeenPage() {
     staleTime: 30 * 60 * 1000,
     retry: PRAYER_MAX_RETRIES,
     retryDelay: prayerRetryDelay,
+    throwOnError: false,
+    meta: { errorHandledLocally: true },
   });
 
   const {

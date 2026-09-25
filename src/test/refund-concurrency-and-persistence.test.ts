@@ -119,7 +119,8 @@ vi.mock("@/integrations/supabase/client.server", () => {
       }
     }
   }
-  return { supabaseAdmin: { from: (table: string) => new Builder(table) } };
+  return { supabaseAdmin: { from: (table: string) => new Builder(table),
+    rpc: vi.fn(async () => ({ data: { settled: true }, error: null })) } };
 });
 
 vi.mock("@/lib/refund/adapters", () => ({

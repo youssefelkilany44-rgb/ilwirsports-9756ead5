@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { parseMajorUnitsToCents } from "@/lib/provider-amount-check";
 import { logPaymentAudit } from "@/lib/payment-audit.server";
 import { verifyProviderAmount } from "@/lib/provider-amount-check";
 import { createHmac, timingSafeEqual } from "crypto";
@@ -1295,35 +1296,20 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
                 if (error) throw new Error(error.message);
                 return (data ?? []).reduce((total, row) => total + Number(row.amount_cents), 0);
               },
-              appendDelta: async (deltaCents, cumulativeCents) => {
-                const { error } = await supabaseAdmin.from("refund_requests").insert({
-                  order_id: orderId,
-                  idempotency_key: `hitpay:snapshot:${providerRef}:${cumulativeCents}`,
-                  rail_id: "hitpay-online", amount_cents: deltaCents, status: "refunded",
-                  provider_ref: providerRef,
-                  reason: `HitPay charge.updated ${eventType} cumulative ${cumulativeCents}`,
-                  response_payload: { provider_refunded_cumulative_cents: cumulativeCents, source: "hitpay_webhook" },
-                } as any);
-                if (error?.code === "23505") return "duplicate";
+              appendDelta: async (_deltaCents, cumulativeCents) => {
+                const { data, error } = await (supabaseAdmin as any).rpc("record_hitpay_refund_snapshot", {
+                  _payment_id: priorPayment.id, _cumulative: cumulativeCents,
+                });
                 if (error) throw new Error(error.message);
-                return "inserted";
+                if (data?.settled !== true && data?.stale !== true) throw new Error("Refund snapshot not confirmed");
+                return data?.inserted ? "inserted" : "duplicate";
               },
               settleFull: async () => {
-                if (order!.status !== "refunded") {
-                  const { data, error } = await supabaseAdmin.from("orders")
-                    .update({ status: "refunded" }).eq("id", orderId)
-                    .in("status", ["paid", "packed", "shipped", "delivered", "cancelled", "refund_requested"])
-                    .select("id").maybeSingle();
-                  if (error || !data) throw new Error(error?.message ?? "Order refund CAS failed");
-                }
-                if (priorPayment.status !== "refunded") {
-                  const { data, error } = await supabaseAdmin.from("payments")
-                    .update({ status: "refunded" }).eq("id", priorPayment.id)
-                    .eq("status", priorPayment.status).select("id").maybeSingle();
-                  if (error || !data) throw new Error(error?.message ?? "Payment refund CAS failed");
-                }
-                const { error } = await supabaseAdmin.rpc("create_order_refund_reversal" as any, { _order_id: orderId });
+                const { data, error } = await (supabaseAdmin as any).rpc("record_hitpay_refund_snapshot", {
+                  _payment_id: priorPayment.id, _cumulative: capturedCents,
+                });
                 if (error) throw new Error(error.message);
+                if (data?.settled !== true) throw new Error("Refund settlement not confirmed");
                 try {
                   const { recordStoreEvent } = await import("@/lib/store-events.server");
                   await recordStoreEvent({
@@ -1347,6 +1333,16 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
                 });
               },
             });
+            if (decision.kind === "duplicate") {
+              // Equal partial snapshots can follow a recorded provider refund
+              // whose local settlement failed. Acknowledge only after repair.
+              const { data, error } = await (supabaseAdmin as any).rpc("record_hitpay_refund_snapshot", {
+                _payment_id: priorPayment.id, _cumulative: parseMajorUnitsToCents(payload.refunded_amount),
+              });
+              if (error || (data?.settled !== true && data?.stale !== true)) {
+                throw new Error(error?.message ?? "Refund reconciliation not confirmed");
+              }
+            }
             if (decision.kind === "reconcile") {
               return acknowledgeReconciliation({ event_type: eventType, order_id: orderId,
                 payment_id: priorPayment.id, signature_valid: true, http_status: 200, payload,
@@ -1915,6 +1911,10 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
                   approved_at: new Date().toISOString(),
                 };
                 if (binding.kind === "league_entry") {
+                  const snapshot = await (supabaseAdmin as any).rpc("bind_legacy_team_currency", {
+                    _team_id: String(binding.target_id),
+                  });
+                  if (snapshot.error) throw new Error("league_entry_snapshot_requires_review");
                   // Scoped to the captain: a webhook must never confirm a team
                   // the payer does not own, however the binding arrived.
                   const { data: teamRows, error: teamErr } = await supabaseAdmin
@@ -1922,6 +1922,9 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
                     .update(stamp)
                     .eq("id", String(binding.target_id))
                     .eq("captain_user_id", payer)
+                    .eq("amount_cents", bindingCents)
+                    .eq("currency" as any, bindingCcy)
+                    .in("status", ["pending_payment", "confirmed"])
                     .select("id");
                   if (teamErr) throw new Error(`league_teams confirm failed: ${teamErr.message}`);
                   if (!teamRows || teamRows.length === 0) {

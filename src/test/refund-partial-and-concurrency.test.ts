@@ -20,6 +20,7 @@ const st = vi.hoisted(() => ({
   auditRows: [] as any[],
   adapterRefund: vi.fn(),
   updateHandler: vi.fn(),
+  settle: vi.fn(),
   idSeq: 0,
   orderStatus: "paid",
 }));
@@ -104,7 +105,12 @@ vi.mock("@/integrations/supabase/client.server", () => {
       }
     }
   }
-  return { supabaseAdmin: { from: (table: string) => new Builder(table) } };
+  return {
+    supabaseAdmin: {
+      from: (table: string) => new Builder(table),
+      rpc: (...args: any[]) => st.settle(...args),
+    },
+  };
 });
 
 vi.mock("@/lib/refund/adapters", () => ({
@@ -167,6 +173,7 @@ beforeEach(() => {
     amount,
   }));
   st.updateHandler.mockResolvedValue({ ok: true });
+  st.settle.mockReset().mockResolvedValue({ data: { settled: true }, error: null });
 });
 
 it("refuses a manual bank refund without a completed transfer reference before claiming the ledger", async () => {
@@ -277,7 +284,7 @@ describe("R0: partial refunds accumulate against a cumulative cap", () => {
     expect(st.updateHandler).not.toHaveBeenCalled();
   });
 
-  it("final refund of the remaining 3,000 reaches 100% and delegates to updatePaymentStatus with status refunded", async () => {
+  it("final refund reaches 100% and calls atomic local settlement", async () => {
     seedLedgerRow({
       order_id: ORDER_ID,
       idempotency_key: "key-part-1",
@@ -303,16 +310,9 @@ describe("R0: partial refunds accumulate against a cumulative cap", () => {
     expect(ledgerTotal()).toBe(10_000);
 
     // Full settlement: exactly one delegation, opt-in restock defaults to false.
-    expect(st.updateHandler).toHaveBeenCalledTimes(1);
-    expect(st.updateHandler).toHaveBeenCalledWith(
-      {
-        id: PAYMENT_ID,
-        status: "refunded",
-        provider_ref: "prov-key-final",
-        restock: false,
-      },
-      expect.objectContaining({ userId: "admin-uid", providerRefundVerified: true }),
-    );
+    expect(st.settle).toHaveBeenCalledWith("settle_order_refund", { _key: "key-final" });
+    expect(st.ledger.at(-1).restock_requested).toBe(false);
+    expect(st.updateHandler).not.toHaveBeenCalled();
     // No partial-refund audit on the full-settlement path.
     expect(st.auditRows.filter((r: any) => r.action === "admin_partial_refund")).toHaveLength(0);
   });
@@ -324,11 +324,8 @@ describe("R0: partial refunds accumulate against a cumulative cap", () => {
     );
 
     expect(res.status).toBe("refunded");
-    expect(st.updateHandler).toHaveBeenCalledTimes(1);
-    expect(st.updateHandler).toHaveBeenCalledWith(
-      expect.objectContaining({ restock: true }),
-      expect.objectContaining({ providerRefundVerified: true }),
-    );
+    expect(st.ledger[0]).toMatchObject({ restock_requested: true, payment_id: PAYMENT_ID });
+    expect(st.settle).toHaveBeenCalledWith("settle_order_refund", { _key: "key-full-restock" });
   });
 });
 
@@ -392,7 +389,7 @@ describe("R0: idempotency key parameter binding", () => {
     expect(st.adapterRefund).not.toHaveBeenCalled();
   });
 
-  it("does not report full refund completion when the ledger settled but payment or order did not", async () => {
+  it("retries failed local settlement without issuing another provider refund", async () => {
     seedLedgerRow({
       order_id: ORDER_ID,
       idempotency_key: "full-incomplete",
@@ -401,19 +398,36 @@ describe("R0: idempotency key parameter binding", () => {
       provider_ref: "prov-ref",
     });
     const input = { orderId: ORDER_ID, idempotencyKey: "full-incomplete" };
+    st.settle.mockResolvedValueOnce({
+      data: null,
+      error: { message: "injected_reversal_failure" },
+    });
     await expect(executeRefundOrder(input, adminContext())).rejects.toThrow(
       /REFUND_SETTLEMENT_RECONCILIATION_REQUIRED/,
     );
-    st.paymentsByOrder[ORDER_ID].status = "refunded";
-    await expect(executeRefundOrder(input, adminContext())).rejects.toThrow(
-      /order status needs review/,
-    );
-    st.orderStatus = "refunded";
     await expect(executeRefundOrder(input, adminContext())).resolves.toMatchObject({
       status: "refunded",
       alreadyApplied: true,
     });
     expect(st.adapterRefund).not.toHaveBeenCalled();
+    expect(st.settle).toHaveBeenCalledTimes(2);
+  });
+  it("binds restock intent to the original key", async () => {
+    seedLedgerRow({
+      order_id: ORDER_ID,
+      idempotency_key: "intent",
+      amount_cents: TOTAL_CAPTURED,
+      status: "refunded",
+      restock_requested: true,
+    });
+    await expect(
+      executeRefundOrder(
+        { orderId: ORDER_ID, idempotencyKey: "intent", restock: false },
+        adminContext(),
+      ),
+    ).rejects.toThrow("IDEMPOTENCY_KEY_REUSED_WITH_DIFFERENT_PAYLOAD");
+    expect(st.adapterRefund).not.toHaveBeenCalled();
+    expect(st.settle).not.toHaveBeenCalled();
   });
 });
 

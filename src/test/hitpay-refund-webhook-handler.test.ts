@@ -104,7 +104,24 @@ vi.mock("@/integrations/supabase/client.server", () => ({
       };
       return q;
     },
-    rpc: async (name: string) => {
+    rpc: async (name: string, args?: { _payment_id: string; _cumulative: number }) => {
+      if (name === "record_hitpay_refund_snapshot" && args) {
+        expect(args._payment_id).toBe(PAYMENT);
+        const prior = state.ledger.reduce((n, r) => n + r.amount_cents, 0);
+        if (args._cumulative > prior)
+          state.ledger.push({
+            amount_cents: args._cumulative - prior,
+            idempotency_key: `hitpay:snapshot:${REF}:${args._cumulative}`,
+          });
+        if (args._cumulative === 10000 && state.payment.status !== "refunded") {
+          state.payment.status = "refunded";
+          state.order.status = "refunded";
+          state.paymentUpdates.push("refunded");
+          state.orderUpdates.push("refunded");
+          state.reversals++;
+        }
+        return { data: { inserted: args._cumulative > prior, settled: true }, error: null };
+      }
       if (name === "create_order_refund_reversal") state.reversals++;
       return { data: null, error: null };
     },

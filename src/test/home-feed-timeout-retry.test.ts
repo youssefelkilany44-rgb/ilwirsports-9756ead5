@@ -18,9 +18,11 @@ describe("home feed — stalled query never blocks the UI", () => {
     expect(route).toMatch(/7000/);
   });
 
-  it("falls back to normalized empty feed on timeout (no throw)", () => {
+  it("keeps unavailable distinct from successful empty and owns its retry UI", () => {
     expect(route).toMatch(/home-feed\.timeout/);
-    expect(route).toMatch(/normalizeHomeFeed\(null\)/);
+    expect(route.includes('throw new Error("Home feed unavailable")')).toBe(true);
+    expect(route.includes("throwOnError: false")).toBe(true);
+    expect(route.includes("errorHandledLocally: true")).toBe(true);
   });
 
   it.skip("never returns the skeleton once data has resolved", () => {

@@ -1,4 +1,15 @@
 import { describe, expect, it, vi } from "vitest";
+const registerRpc = vi.hoisted(() =>
+  vi.fn(async (_name, args) => ({
+    data: {
+      id: "team-1",
+      status: args._team.amount_cents > 0 ? "pending_payment" : "confirmed",
+      featured: true,
+    },
+    error: null,
+  })),
+);
+vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: { rpc: registerRpc } }));
 
 vi.mock("@/integrations/supabase/auth-middleware", () => ({
   requireSupabaseAuth: { _types: undefined, server: () => ({}) },
@@ -35,7 +46,11 @@ function registrationClient(entryFeeCents = 10000) {
   const deleteTeamEqCaptain = vi.fn().mockResolvedValue({ error: null });
   const deleteTeamEqId = vi.fn(() => ({ eq: deleteTeamEqCaptain }));
   const teamSingle = vi.fn().mockResolvedValue({
-    data: { id: "team-1", status: entryFeeCents > 0 ? "pending_payment" : "confirmed", featured: true },
+    data: {
+      id: "team-1",
+      status: entryFeeCents > 0 ? "pending_payment" : "confirmed",
+      featured: true,
+    },
     error: null,
   });
 
@@ -90,7 +105,7 @@ describe("Session 3 team registration integrity", () => {
   });
 
   it("keeps an Elite paid registration pending until the webhook confirms payment", async () => {
-    const { supabase, insertRoster } = registrationClient(10000);
+    const { supabase } = registrationClient(10000);
     const result = await (registerForLeagueSeason as any)({
       data: {
         season_id: seasonId,
@@ -104,10 +119,16 @@ describe("Session 3 team registration integrity", () => {
 
     expect(result.status).toBe("pending_payment");
     expect(result.priority_slot).toBe(true);
-    expect(insertRoster).toHaveBeenCalledWith(
-      expect.arrayContaining([
-        expect.objectContaining({ team_id: "team-1", user_id: userId, added_by: userId }),
-      ]),
+    expect(registerRpc).toHaveBeenCalledWith(
+      "register_league_team",
+      expect.objectContaining({
+        _team: expect.objectContaining({
+          captain_user_id: userId,
+          amount_cents: 7500,
+          discount_pct: 25,
+        }),
+        _players: [userId, ...players],
+      }),
     );
   });
 
@@ -133,7 +154,10 @@ describe("Session 3 team registration integrity", () => {
     };
 
     await expect(
-      (startLeagueTeamCheckout as any)({ data: { team_id: "team-1" }, context: { supabase, userId } }),
+      (startLeagueTeamCheckout as any)({
+        data: { team_id: "team-1" },
+        context: { supabase, userId },
+      }),
     ).rejects.toThrow("entry_not_payable");
   });
 });

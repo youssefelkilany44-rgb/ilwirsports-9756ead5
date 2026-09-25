@@ -1,5 +1,20 @@
 # Tasks — Spec 014 Final Public Release Closure
 
+## PR15 Checkpoint 5837886109 Continuation (2026-09-26)
+
+This is the existing Spec014 implementation delta, not a new phase/spec.
+
+- [x] Direct join_session lifecycle and end_at validation under its existing lock; guarded rejoin preserved. PostgreSQL negative controls and lock-wait regression.
+- [x] Team captain/organizer direct-price/status bypass closed; service-only atomic team+roster RPC, season-locked capacity across normal and club inserts, immutable snapshots and evidence-bound legacy currency recovery.
+- [x] Support messages commit durable per-recipient push/internal-email jobs plus redacted inbox/history; existing cron drains with leases, bounded attempts, preferences/quiet hours, provider idempotency and honest acceptance state.
+- [x] Refund provider-success/local-failure recovery atomically settles payment/order/opt-in stock/reversal. Signed webhook snapshots share the boundary, no second provider refund; ambiguous legacy intent stays held for review.
+- [x] Home unavailable vs zero, optional promo error isolation, normalized/deduped toasts, Deen local recovery and storage guards, and actual leagues Hook-order violation repaired.
+- [x] Bounded independent source review; focused 30 files, 287 passing tests, 3 historical skips; 22/22 PostgreSQL and 9/9 support worker; targeted lint.
+- [ ] Final frozen candidate typecheck/build, branch commit/push and owner evidence packet.
+- [!] Live incident correlation: Data API HTTP503 requests captured; managed error tool returns oauth configuration error. Actual Deen exception and normal-login success remain unproven.
+- [!] CI cause verification: pre-runner empty-step failures; annotations checks=read and current billing plan=read denied. No blind retry or paid-budget change.
+- [!] Separate owner migration/maintenance, main merge, owner Publish, identity/SANDBOX then existing live acceptance gates remain unchanged.
+
 **Base:** `3f47df11d168c800292787479edecda80e35fa2b` · **Implementer:** OpenCode
 **Read first:** `spec.md`, `plan.md` §3 (untouchable boundaries) and §4 (do-not-create list),
 `reconciliation.md`, `checklists/requirements.md`.

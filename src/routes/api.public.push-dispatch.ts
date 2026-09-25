@@ -48,6 +48,13 @@ async function guarded({ request }: { request: Request }) {
 const CRITICAL_CATEGORIES = new Set(["messages", "mentions", "sessions"]);
 
 async function handler() {
+  // Separate durable transactional lane; email still runs without FCM config.
+  const { dispatchSupportDeliveries } = await import("@/lib/support-delivery.server");
+  try {
+    await dispatchSupportDeliveries();
+  } catch {
+    return Response.json({ ok: false, reason: "support_dispatch_unavailable" }, { status: 503 });
+  }
   const { sendFcmMessage, fcmConfigStatus } = await fcm();
   const status = fcmConfigStatus();
   if (!status.serviceAccount || !status.projectId) {
@@ -290,5 +297,4 @@ async function loadTokensAndPrefs(userIds: string[] | null): Promise<{
   }
   return { tokens: rows, prefsByUser };
 }
-
 

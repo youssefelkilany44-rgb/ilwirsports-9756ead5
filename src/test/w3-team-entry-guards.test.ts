@@ -16,9 +16,11 @@ function body(src: string, marker: string): string {
 
 describe("registerForLeagueSeason guards", () => {
   const fn = body(LEAGUES, "export const registerForLeagueSeason");
-  it("checks capacity before pricing/rows", () => {
-    expect(fn).toMatch(/season_full/);
-    expect(fn.indexOf("season_full")).toBeLessThan(fn.indexOf(".insert({"));
+  it("delegates registration to the locked database capacity boundary", () => {
+    expect(fn.includes('rpc("register_league_team"')).toBe(true);
+    const sql = readFileSync("supabase/migrations/20260926101000_team_registration_authority.sql", "utf8");
+    expect(sql.indexOf("FOR UPDATE")).toBeLessThan(sql.indexOf("season_full"));
+    expect(sql.includes("BEFORE INSERT OR UPDATE ON public.league_teams")).toBe(true);
   });
   it("maps the (season_id, captain_user_id) race to a sentence", () => {
     expect(fn).toMatch(/already_registered/);

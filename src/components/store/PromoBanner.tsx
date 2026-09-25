@@ -23,22 +23,22 @@ export function PromoBanner() {
   const { t } = useI18n();
   const fetchOffers = useServerFn(getStoreOffersPublic);
   const logEvent = useServerFn(logPromoBannerEvent);
-  const [flagOn, setFlagOn] = useState(true);
+  const [flagOn, setFlagOn] = useState(false);
   const [dismissed, setDismissed] = useState<string | null>(null);
   const [loggedImpressionFor, setLoggedImpressionFor] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from("feature_flags")
         .select("enabled")
         .eq("key", FLAG_KEY)
         .maybeSingle();
       if (cancelled) return;
       // Default-on if the row is missing; explicit `false` disables.
-      setFlagOn(data ? !!data.enabled : true);
-    })();
+      setFlagOn(!error && (data ? !!data.enabled : true));
+    })().catch(() => { /* Optional promotion must not break navigation. */ });
     return () => {
       cancelled = true;
     };
@@ -46,10 +46,14 @@ export function PromoBanner() {
 
   // STORE_OFFERS_KEY is shared with Cart: one key, one request for the same
   // getStoreOffersPublic payload (see store-offers-key contract test).
-  const { data } = useQuery({
+  const { data, isError } = useQuery({
     queryKey: STORE_OFFERS_KEY,
     queryFn: () => fetchOffers(),
     staleTime: 60_000,
+    enabled: flagOn,
+    retry: false,
+    throwOnError: false,
+    meta: { errorHandledLocally: true },
   });
 
   const banner: PromoBannerT | null = data?.banner ?? null;
@@ -70,13 +74,13 @@ export function PromoBanner() {
     if (loggedImpressionFor === banner.id) return;
     setLoggedImpressionFor(banner.id);
     try {
-      logEvent({ data: { banner_id: banner.id, event: "impression" } });
+      void logEvent({ data: { banner_id: banner.id, event: "impression" } }).catch(() => undefined);
     } catch {
       /* noop */
     }
   }, [banner, live, dismissed, loggedImpressionFor, logEvent]);
 
-  if (!flagOn || !banner || !live || dismissed === "1") return null;
+  if (isError || !flagOn || !banner || !live || dismissed === "1") return null;
 
   const palette =
     banner.variant === "gold"

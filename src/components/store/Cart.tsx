@@ -271,6 +271,9 @@ export function Cart({ source, mode }: CartProps) {
     queryKey: STORE_OFFERS_KEY,
     queryFn: () => fetchOffers(),
     staleTime: 60_000,
+    retry: false,
+    throwOnError: false,
+    meta: { errorHandledLocally: true },
   });
   const cartLinesForOffers = (data?.items ?? []).map((it) => ({
     product_id: it.product.id,

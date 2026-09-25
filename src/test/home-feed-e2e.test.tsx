@@ -26,7 +26,7 @@ function FeedConsumer({ raw }: { raw: unknown }) {
   return (
     <div>
       <p data-testid="sessions-count">{feed.sessions.length}</p>
-      <p data-testid="stats-sessions">{feed.stats.sessions}</p>
+      <p data-testid="stats-sessions">{feed.stats.sessions ?? "Unavailable"}</p>
       <p data-testid="featured-name">{feed.featuredTournament?.name ?? "none"}</p>
     </div>
   );
@@ -75,6 +75,10 @@ describe("home feed malformed payload e2e", () => {
     // No fallback should appear — the normalize layer absorbs everything.
     expect(screen.queryByTestId("fallback")).toBeNull();
     expect(screen.getByTestId("sessions-count")).toBeTruthy();
+    expect(screen.getByTestId("stats-sessions").textContent).toBe("Unavailable");
+  });
+  it("preserves a genuine successful zero count", () => {
+    render(<FeedConsumer raw={{ stats: { sessions: 0, mvps: 0, clubs: 0 } }} />);
     expect(screen.getByTestId("stats-sessions").textContent).toBe("0");
   });
 

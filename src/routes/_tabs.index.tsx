@@ -519,9 +519,8 @@ function HomePage() {
     // briefly disagrees with the guard's verdict.
     queryFn: async () => {
       // Hard 7s timeout: if the server fn hangs (cold worker, slow DB, one of
-      // the parallel queries stalls) we degrade to an empty feed instead of
-      // pinning the user on an infinite skeleton. Real data fills in on the
-      // next successful refetch.
+      // the parallel queries stalls) stop waiting without caching empty success.
+      // React Query retains previously loaded data until the controlled retry.
       degradedRef.current = null;
       // Wrap the server-fn call so that if the timeout wins the race, a
       // later rejection (e.g. 401 thrown Response → "[object Response]")
@@ -545,18 +544,19 @@ function HomePage() {
           });
           degradedRef.current = "timeout";
         }
-        return normalizeHomeFeed(null);
+        throw new Error("Home feed unavailable");
       }
       return result;
     },
-    retry: (count, err) => !isAuthError(err) && count < 2,
+    retry: false,
+    throwOnError: false,
+    meta: { errorHandledLocally: true },
     staleTime: 60_000,
     gcTime: 10 * 60_000,
     placeholderData: (prev) => prev,
   });
 
-  // Surface a degraded-feed banner + one-shot toast when the query falls back
-  // to an empty payload (timeout or non-auth error). Clears as soon as a
+  // Surface a degraded-feed banner + one-shot toast on failed reads. Clears on a
   // successful refetch lands.
   useEffect(() => {
     if (isFetching) return;
@@ -610,6 +610,7 @@ function HomePage() {
               {degraded === "timeout" ? t("home.feedSlow") : t("home.feedError")}
             </p>
             <p className="text-mist">{t("home.limited")}</p>
+            {data && <p className="text-mist">Showing previously loaded data. Retry to refresh.</p>}
           </div>
           <button
             type="button"
