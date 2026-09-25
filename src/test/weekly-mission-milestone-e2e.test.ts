@@ -43,7 +43,9 @@ describe("weekly mission completion → milestone unlock (e2e source guard)", ()
     const fnIdx = serverSrc.indexOf("export const completeMission");
     const fnBlock = serverSrc.slice(fnIdx, fnIdx + SLICE);
     expect(fnBlock).toMatch(/let\s+xpAwarded\s*=\s*0/);
-    expect(fnBlock).toMatch(/xpAwarded\s*=\s*data\.xp/);
+    // Server-authoritative amount (stored plan), never client data.xp.
+    expect(fnBlock).toMatch(/_amount:\s*missionXp/);
+    expect(fnBlock).not.toMatch(/_amount:\s*data\.xp/);
   });
 
   it("profile route renders the gated MilestoneCard block (no replay on refresh)", () => {
