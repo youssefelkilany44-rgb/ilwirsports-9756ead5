@@ -59,8 +59,11 @@ describe("scanner never touches the check-in token", () => {
       const src = readFileSync(f, "utf8");
       const lines = src.split("\n");
       lines.forEach((line, i) => {
-        if (/\.select\(/.test(line) && /qr_token/.test(line)) hits.push(`${f}:${i + 1}`);
-        if (/select\(["'][^"']*qr_token/.test(line)) hits.push(`${f}:${i + 1}`);
+        // qr_token_expires_at is a non-secret timestamp in the public column
+        // grant (migration 20260924211019) — only the token itself is secret.
+        if (/\.select\(/.test(line) && /qr_token(?!_expires_at)/.test(line))
+          hits.push(`${f}:${i + 1}`);
+        if (/select\(["'][^"']*qr_token(?!_expires_at)/.test(line)) hits.push(`${f}:${i + 1}`);
       });
     }
     const live = hits.filter(

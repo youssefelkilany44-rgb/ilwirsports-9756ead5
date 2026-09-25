@@ -913,12 +913,16 @@ export const rotateFlexMatchQR = createServerFn({ method: "POST" })
     // Token issuance belongs to the opponent side (mirrors acceptFlexMatch).
     if (!isOpponent) throw new Error("not_opponent");
     if (match.status !== "accepted") throw new Error("match_not_accepted");
-    // qr_token is column-revoked for clients — read it server-side exactly
-    // like scanFlexMatchQR does, or this recovery path 404s on every call.
-    const { supabaseAdmin: rotateAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: tokenState, error: tokenStateError } = await (rotateAdmin as any)
+    // The token column is revoked for clients, so reach it only through the
+    // participant-checked RPC (reviewed into the privilege baseline), and read
+    // the non-secret expiry through the ordinary RLS client — the expiry is
+    // already in the public column grant. No raw qr_token SELECT anywhere.
+    const { data: existingToken } = await supabase.rpc("get_flex_match_qr_token" as never, {
+      _match_id: data.match_id,
+    } as never);
+    const { data: tokenState, error: tokenStateError } = await supabase
       .from("flex_matches")
-      .select("qr_token, qr_token_expires_at")
+      .select("qr_token_expires_at")
       .eq("id", data.match_id)
       .maybeSingle();
     if (tokenStateError || !tokenState) throw new Error("match_not_found");
@@ -927,7 +931,7 @@ export const rotateFlexMatchQR = createServerFn({ method: "POST" })
       : null;
     // Rotation is a recovery path for a missing/expired token, not a way to
     // churn a live token mid-ceremony.
-    if ((tokenState as any).qr_token && (!expiresMs || expiresMs >= Date.now())) {
+    if ((existingToken as unknown as string | null) && (!expiresMs || expiresMs >= Date.now())) {
       throw new Error("qr_token_still_valid");
     }
     const qrToken = crypto.randomUUID();

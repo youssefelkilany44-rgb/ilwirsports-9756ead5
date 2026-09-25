@@ -25,9 +25,14 @@ describe("flex attendance integrity (release 20260925)", () => {
     expect(fns).toMatch(/Only the QR scan ceremony/);
   });
 
-  it("rotateFlexMatchQR reads the revoked token column server-side", () => {
-    expect(fns).toMatch(/rotateAdmin/);
+  it("rotateFlexMatchQR reaches the token only via the reviewed RPC", () => {
+    expect(fns).toMatch(/get_flex_match_qr_token/);
     expect(fns).toMatch(/qr_token_still_valid/);
+    // No raw qr_token SELECT: the grant-boundary test forbids it.
+    // (qr_token_expires_at is explicitly allowed — public grant, non-secret.)
+    const rotateIdx = fns.indexOf("rotateFlexMatchQR");
+    const rotateBlock = fns.slice(rotateIdx, rotateIdx + 4000);
+    expect(rotateBlock).not.toMatch(/\.select\([^)]*qr_token(?!_expires_at)[^)]*\)/);
   });
 
   it("scanFlexMatchQR admits doubles partners onto their own side", () => {
