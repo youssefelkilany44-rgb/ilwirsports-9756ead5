@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "observedAt": "2026-09-26T06:33:00+08:00",
+  "observedAt": "2026-09-26T08:51:00+08:00",
   "canonicalTasks": "specs/014-final-public-release-closure/tasks.md",
-  "scopeVersion": "census-pending",
+  "scopeVersion": "store-checklist-v1; broader-census-pending",
   "executionState": "BLOCKED_WAITING_OWNER_AND_BACKEND",
   "workers": { "R26-CENSUS": "completed_partial_and_closed", "R26-PREFLIGHT": "completed_partial_and_closed", "R26-STORE-ACCEPTANCE": "stopped_without_final_mapping_no_edits" },
   "taskMarkerCensus": {
@@ -20,20 +20,24 @@
     "014_note": "84 ID-tagged entries, excluding 10 duplicated summary markers. Checked mixes source and historical runtime evidence."
   },
   "sourceSha": "0a4a683c7c9e8e64c9264c43129c9fb1b2e8e698",
-  "checkpointHead": "3eed8c651223fbd368d2c5f4ecb9892f33296a66",
+  "checkpointHead": "e65c6c47c128df79821ac489be60c327f6ce72ea",
+  "checkpointHeadNote": "Last verified remote head before this documentation commit; resolve branch ref for the current head.",
   "lastMainRef": "1b62140d4d6c833aa6c9235e3d23ea4086264ec4",
   "candidatePublished": false,
   "rolloutReady": false,
   "hitpayLiveAuthorized": false,
   "coverage": {
     "source": { "passed": null, "required": null, "percent": null },
-    "storeRuntime": { "passed": null, "required": null, "percent": null },
+    "storeRuntime": { "passed": 0, "required": 22, "run": 0, "percent": null, "status": "NOT_RUN_BLOCKED", "scope": "store-release-execution-checklist.md only" },
     "appRuntime": { "passed": null, "required": null, "percent": null }
   },
-  "coverageLimitation": "Requirements and current-build acceptance denominators are not reconciled. Historical checked boxes do not prove runtime coverage.",
+  "coverageLimitation": "The finite Store release set has 22 cases, all not run; broader requirements/current-build acceptance denominators remain unreconciled. Historical checked boxes do not prove runtime coverage.",
   "evidence": [
     { "id": "R26-SOURCE", "class": "LOCAL_TEST", "result": "accepted_four_closures", "reference": "pr15-incident-source-closure.md", "rerunThisContinuation": false },
     { "id": "R26-CI", "class": "BROWSER_OBSERVED", "result": "pre_runner_billing_limit", "jobUrl": "https://github.com/youssefelkilany44-rgb/ilwirsports-9756ead5/actions/runs/36186700048/job/108241660785", "includedMinutesUsed": 2000, "includedMinutes": 2000, "storageUsedGB": 0.5, "storageIncludedGB": 0.5, "actionsBudgetUSD": 0, "stopUsage": true, "paymentFailureIndependentlyConfirmed": false },
+    { "id": "R26-CI-DECISION", "class": "BROWSER_OBSERVED_AND_PROPOSAL", "result": "owner_pending", "prChecksTabCount": 44, "billableJobCount": null, "classicBranchProtection": false, "rulesets": false, "proposalFile": "ci-allowance-decision.md", "billingChanged": false, "rerun": false },
+    { "id": "R26-STORE-CHECKLIST", "class": "SOURCE_MAPPING", "file": "store-release-execution-checklist.md", "cases": 22, "run": 0, "passed": 0, "candidatePublished": false },
+    { "id": "R26-SUPPORT", "class": "GMAIL_SENT_VERIFIED", "threadId": "1a0dac969891461c", "recipient": "support@lovable.dev", "attachments": 2, "replyObservedInOneRead": false, "resent": false },
     { "id": "R26-CLOUD", "class": "BROWSER_OBSERVED", "result": "disk_pressure_warning", "projectId": "30f83fcd-12f5-4c50-9ee3-df47d5332543", "instance": "Tiny / Shared CPU / up to 0.5 GB RAM", "postgresVersion": "17.6.1.121", "region": "Asia Pacific (Sydney)", "diskPressureHoursDisplayed": ["18:00-19:00", "22:00-23:00", "02:00-03:00"], "displayTimezone": null, "cpuPressureDetected": false, "memoryPressureDetected": false, "storageUsage": null, "rootCauseEstablished": false },
     { "id": "R26-SQL", "class": "REAL_DB", "query": "SELECT 1 AS readonly_connectivity_probe;", "result": 1, "proves": "connector SQL reachability only" },
     { "id": "R26-AUTH", "class": "HTTP_PROBE", "result": "bounded_timeout_or_network_failure", "durationMs": 15009, "httpStatus": null },
@@ -43,6 +47,6 @@
     { "id": "R26-FLEX-WRAPPER", "class": "SOURCE", "result": "Flex migration lacks outer transaction/lock_timeout found in four later files; rollout packet corrected, migration blobs unchanged" },
     { "id": "R26-READONLY-PREFLIGHT", "class": "LOCAL_TEST", "file": "supabase/verify/pr15-release-metadata-readonly.sql", "engine": "PGlite PostgreSQL 18.3", "selectQueries": 8, "missingRelationControls": 19, "missingFunctionControls": 3, "positiveFragmentControls": 3, "readOnlyTransactionPassed": true, "productionExecuted": false, "limitation": "Diagnostic syntax and control proof only; live target PostgreSQL17 metadata and migrations unverified" }
   ],
-  "next": ["Correlate Cloud logs without paid or destructive actions", "Complete current-code scope and acceptance mapping", "Complete read-only migration target compatibility and recovery preflight", "Obtain exact coordinated release approval after prerequisites"],
-  "notDone": ["backend health", "CI execution", "target schema preflight", "backup and cutover approval", "production migrations", "main integration", "PR15 publish", "candidate sandbox Store/support acceptance", "whole-app acceptance"]
+  "next": ["Wait for Lovable support recovery guidance or measured service recovery", "Owner chooses capped CI pilot or waits for allowance reset", "After recovery, complete read-only migration target compatibility and recovery preflight", "Obtain exact coordinated release approval after prerequisites"],
+  "notDone": ["support resolution", "backend health", "CI execution", "target schema preflight", "backup and cutover approval", "production migrations", "main integration", "PR15 publish", "candidate sandbox Store/support acceptance", "whole-app acceptance"]
 }

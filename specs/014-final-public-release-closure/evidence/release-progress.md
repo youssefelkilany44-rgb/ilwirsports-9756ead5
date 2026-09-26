@@ -1,11 +1,13 @@
 # Release Progress
 
 Derived view of `release-progress.json`; Spec014 `tasks.md` remains canonical.
-Checkpoint: 2026-09-26 06:33 MYT. Product source unchanged; release is NOT complete.
+Checkpoint: 2026-09-26 08:51 MYT. Product source unchanged; release is NOT complete.
 
-Execution: BLOCKED_WAITING_OWNER_AND_BACKEND. No production-change approval or
-support-submission approval has been received. Stop unproductive probes until
-actual recovery or an owner decision changes the next executable step.
+Execution: BLOCKED_WAITING_OWNER_AND_BACKEND. Lovable support email was SENT
+and verified in Gmail thread `1a0dac969891461c` with two attachments; no
+reply was visible in the single thread read. No production-change or paid-CI
+approval has been received. Stop unproductive probes until actual recovery or
+an owner decision changes the next executable step.
 
 - [x] Correct repair checkout and HEAD reverified; previous uncommitted HANDOFF preserved.
 - [x] Four accepted source closures retained as LOCAL_TESTED, not deployed proof.
@@ -13,6 +15,8 @@ actual recovery or an owner decision changes the next executable step.
 - [x] Lovable workspace/project access established; Cloud disk-pressure warning inspected.
 - [x] Pending read-only SQL probe returned 1; no production writes.
 - [x] Candidate-scoped metadata SELECTs prepared and locally exercised with positive/negative controls; NOT executed on production.
+- [x] Finite 22-case Store acceptance checklist saved; 0 run, 0 passed.
+- [x] CI cost/allowance decision packet saved; no billing or workflow change.
 - [ ] Requirements/acceptance census and deduplicated denominators reconciled.
 - [ ] Auth, Data API and server-function health demonstrated; Cloud cause established.
 - [ ] CI permitted to execute and passing, or explicit protection-compatible owner alternative.
@@ -22,14 +26,19 @@ actual recovery or an owner decision changes the next executable step.
 - [ ] Store/HitPay sandbox/orders/refunds/support/email/real-device push chain proven.
 - [ ] Remaining applicable whole-app acceptance proven.
 
-SOURCE_COVERAGE / STORE_RUNTIME_COVERAGE / APP_RUNTIME_COVERAGE: UNKNOWN.
-Do not derive product readiness from historical task-checkbox totals. Blocked cases stay in scope.
+SOURCE_COVERAGE / APP_RUNTIME_COVERAGE: UNKNOWN. Finite Store checklist:
+0/22 run and 0/22 passed, all currently BLOCKED; this is not a readiness
+percentage. Do not derive product readiness from historical task-checkbox totals.
+Blocked cases stay in scope. Execution details:
+`store-release-execution-checklist.md`; CI choice: `ci-allowance-decision.md`.
 
 ## Operational Evidence
 
 R26-CI: included Actions minutes and storage exhausted; paid Actions budget $0,
 Stop usage enabled. Current annotation mentions payments OR spending limit;
-payment failure itself is unconfirmed. No billing change or rerun.
+payment failure itself is unconfirmed. PR #15 labels its tab `Checks (44)`;
+that is not a billable-job count. Repository
+has no classic branch protection and no ruleset. No billing change or rerun.
 
 R26-CLOUD: Tiny shared CPU/up to 0.5 GB RAM. Disk pressure shown in three hourly
 periods in the displayed 24-hour window, CPU/memory no pressure. Storage usage
@@ -89,7 +98,7 @@ BEGIN/COMMIT and local lock timeout; the September 25 Flex file does not.
 Exact approval must cover runner transaction/error semantics or a reviewed
 wrapper. No accepted migration blob was edited and no migration was executed.
 
-### Diagnostic Support Draft (UNSENT)
+### Diagnostic Support Message (SENT)
 
 Destination: Lovable technical support, existing ILWIRSPORTS.APP project
 30f83fcd-12f5-4c50-9ee3-df47d5332543 / backend mvsmlwgemeyhdeaecimf.
@@ -106,9 +115,12 @@ Please correlate database availability, connections and disk metrics and propose
 a non-destructive recovery with any downtime/cost explicit. This request does
 not authorize restarting, resizing, changing billing, credentials, SQL or data.
 
-Owner has been asked for support-submission permission and the CI allowance
-decision. No ticket sent and no account settings changed. Paid increases and
-protection bypass are not authorized by diagnostic access.
+Gmail thread/message `1a0dac969891461c` was verified SENT to
+`support@lovable.dev` with the incident subject and two attachments. The
+single read showed no support reply. Do not resend. The technical text above
+is the pre-send diagnostic packet; the Gmail thread is the transmission
+evidence. CI allowance decision remains owner-pending; no account setting was
+changed. Paid increases and protection bypass are not authorized by read access.
 
 Both read-only workers returned partial results and were closed. Root independently
 recounted 001-012 list markers and Spec014 ID-tagged headings; numbers are in the JSON.
@@ -134,7 +146,7 @@ Worker-reported evidence discrepancy, not yet adjudicated: historical browser
 store-matrix.md claims 49 rows while store-matrix.json contains 42. Both are
 older/local-only and cannot establish candidate deployed coverage.
 
-Finish the read-only investigation and target preflight. Obtain one exact approval
+After an actual recovery signal, finish the read-only target preflight. Obtain one exact approval
 for the coordinated SQL/main cutover after prerequisites. Agent may Publish only
 after that approval and gates. HitPay stays SANDBOX; LIVE/paid changes separately gated.
 
