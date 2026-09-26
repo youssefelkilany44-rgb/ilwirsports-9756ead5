@@ -51,7 +51,7 @@ function acquireUnreadSubscription(qc: QueryClient, uid: string) {
     };
     const onVisible = () => { if (!document.hidden) schedule(true); };
     const stop = createSafeChannel(`chat-unread:${uid}`, (ch) => {
-      for (const table of ["dm_messages", "dm_threads", "session_chat_messages", "session_dm_messages", "sessions"]) {
+      for (const table of ["dm_messages", "dm_threads", "session_chat_messages", "session_dm_messages", "sessions", "club_chat_messages", "club_chat_channels", "clubs"]) {
         ch.on("postgres_changes", { event: "*", schema: "public", table }, () => schedule(true));
       }
       for (const [table, column] of [["dm_reads", "user_id"], ["session_chat_reads", "user_id"], ["session_dm_reads", "reader_user_id"]]) {
@@ -59,6 +59,7 @@ function acquireUnreadSubscription(qc: QueryClient, uid: string) {
       }
       ch.on("postgres_changes", { event: "*", schema: "public", table: "friendships", filter: `addressee_id=eq.${uid}` }, () => schedule(true));
       ch.on("postgres_changes", { event: "*", schema: "public", table: "session_participants", filter: `user_id=eq.${uid}` }, () => schedule(true));
+      ch.on("postgres_changes", { event: "*", schema: "public", table: "club_members", filter: `user_id=eq.${uid}` }, () => schedule(true));
     }, (status) => { if (status === "SUBSCRIBED") schedule(true); });
     document.addEventListener("visibilitychange", onVisible);
     window.addEventListener("focus", onVisible);

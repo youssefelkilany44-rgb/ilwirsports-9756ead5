@@ -2,6 +2,7 @@ import type { Locale } from "@/lib/i18n";
 
 const en = {
   "chats.unreadUnavailable": "Unread counts could not refresh.",
+  "chats.loadOlder": "Earlier messages",
   "commerce.quote.volume": "Volume discount",
   "commerce.quote.member": "Member discount",
   "commerce.quote.welcome": "First-purchase discount",
@@ -295,6 +296,7 @@ type DomainDictionary = Record<DomainTranslationKey, string>;
 const ms: DomainDictionary = {
   ...en,
   "chats.unreadUnavailable": "Bilangan mesej belum dibaca tidak dapat dikemas kini.",
+  "chats.loadOlder": "Mesej terdahulu",
   "commerce.quote.volume": "Diskaun kuantiti",
   "commerce.quote.member": "Diskaun ahli",
   "commerce.quote.welcome": "Diskaun pembelian pertama",
@@ -577,6 +579,7 @@ const ms: DomainDictionary = {
 const ar: DomainDictionary = {
   ...en,
   "chats.unreadUnavailable": "تعذر تحديث عدد الرسائل غير المقروءة.",
+  "chats.loadOlder": "الرسائل السابقة",
   "commerce.quote.volume": "خصم الكمية",
   "commerce.quote.member": "خصم العضوية",
   "commerce.quote.welcome": "خصم أول عملية شراء",
@@ -852,6 +855,7 @@ const ar: DomainDictionary = {
 const id: DomainDictionary = {
   ...en,
   "chats.unreadUnavailable": "Jumlah pesan belum dibaca tidak dapat diperbarui.",
+  "chats.loadOlder": "Pesan sebelumnya",
   "commerce.quote.volume": "Diskon jumlah",
   "commerce.quote.member": "Diskon anggota",
   "commerce.quote.welcome": "Diskon pembelian pertama",
@@ -1134,6 +1138,7 @@ const id: DomainDictionary = {
 const tr: DomainDictionary = {
   ...en,
   "chats.unreadUnavailable": "Okunmamış mesaj sayıları güncellenemedi.",
+  "chats.loadOlder": "Önceki mesajlar",
   "commerce.quote.volume": "Adet indirimi",
   "commerce.quote.member": "Üye indirimi",
   "commerce.quote.welcome": "İlk alışveriş indirimi",
@@ -1412,6 +1417,7 @@ const tr: DomainDictionary = {
 const ur: DomainDictionary = {
   ...en,
   "chats.unreadUnavailable": "غیر پڑھے گئے پیغامات کی تعداد اپ ڈیٹ نہیں ہو سکی۔",
+  "chats.loadOlder": "پچھلے پیغامات",
   "commerce.quote.volume": "تعداد پر رعایت",
   "commerce.quote.member": "رکنیت کی رعایت",
   "commerce.quote.welcome": "پہلی خریداری کی رعایت",
@@ -1691,6 +1697,7 @@ const ur: DomainDictionary = {
 const fr: DomainDictionary = {
   ...en,
   "chats.unreadUnavailable": "Impossible d'actualiser le nombre de messages non lus.",
+  "chats.loadOlder": "Messages précédents",
   "commerce.quote.volume": "Remise sur quantité",
   "commerce.quote.member": "Remise membre",
   "commerce.quote.welcome": "Remise premier achat",

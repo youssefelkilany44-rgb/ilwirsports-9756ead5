@@ -62,6 +62,17 @@ describe("shared chats unread hook", () => {
     expect(result.current.summary?.total).toBe(4);
     expect(result.current.isError).toBe(true);
   });
+  it("reconciles club previews and membership through the same channel without inventing a counter", async () => {
+    renderHook(useChatsUnreadSnapshot, { wrapper });
+    await tick();
+    const invalidate = vi.spyOn(qc, "invalidateQueries");
+    for (const table of ["club_chat_messages", "club_chat_channels", "club_members", "clubs"]) state.callbacks.get(table)!();
+    await tick(1501);
+    expect(state.channel).toHaveBeenCalledTimes(1);
+    expect(state.rpc).toHaveBeenCalledTimes(2);
+    expect(invalidate).toHaveBeenCalledWith({ queryKey:["chats-overview","actor-a"] }, { cancelRefetch:false });
+    expect(qc.getQueryData(["chats-unread","actor-a"])).toMatchObject({ actor_id:"actor-a" });
+  });
   it("drops the old actor immediately and rejects its late in-flight response", async () => {
     let finish!: (value: unknown) => void;
     state.rpc.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));

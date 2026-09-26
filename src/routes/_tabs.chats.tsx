@@ -1,5 +1,4 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { classifySessionChatLifecycle } from "@/lib/session-chat-lifecycle";
 import { FeatureGate } from "@/components/feature/FeatureGate";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -20,7 +19,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { useUserId } from "@/hooks/use-user-id";
 import { useChatsUnreadSnapshot } from "@/hooks/use-chats-unread-total";
 import { readForSessionActor as readForActor } from "@/lib/session-query-actor";
-import { getClientUserId } from "@/lib/require-auth-client";
+import { loadInboxPages } from "@/lib/chat-inbox-pages";
+import { projectInboxRecords, type ChatRow } from "@/lib/chat-inbox-projection";
 import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -40,7 +40,6 @@ import { SupportPinnedRows } from "@/components/support/SupportPinnedRow";
 import { ErrorState } from "@/components/ui/empty-state";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 import { useI18n } from "@/lib/i18n";
-import { qualifiesAsMyClub } from "@/lib/club-directory";
 import {
   chatSegmentOf,
   filterBySegment,
@@ -51,12 +50,7 @@ import {
   visibleSegments,
   type ChatSegment,
 } from "@/lib/chat-inbox";
-import {
-  groupSessionDmThreads,
-  previewFor,
-  threadKey,
-  type SessionDmMessageRow,
-} from "@/lib/session-dm-inbox";
+import { threadKey } from "@/lib/session-dm-inbox";
 import { formatDmTimestamp } from "@/lib/dm-format";
 
 export const Route = createFileRoute("/_tabs/chats")({
@@ -68,41 +62,6 @@ export const Route = createFileRoute("/_tabs/chats")({
 });
 
 type TopTab = "chats" | "requests";
-
-type ChatRow = {
-  id: string;
-  kind: "session" | "club" | "direct" | "session_dm";
-  refId: string;
-  title: string;
-  preview: string;
-  avatar?: string | null;
-  badge?: "session" | "club";
-  unread?: number;
-  ts?: string | null;
-  isGroup?: boolean;
-  isHost?: boolean;
-  lifecycle?: "active" | "upcoming" | "ended" | "cancelled" | "locked" | "blocked";
-  readOnly?: boolean;
-  /** For direct messages: the other user's handle/username slug or fallback id used in /u/$handle, and userId for /dm/$userId */
-  otherUserId?: string;
-  /** For direct messages: the other user's display tier for ring + name styling. */
-  otherTier?: string | null;
-  /** For direct messages: whether the other user has the ILWIR blue tick. */
-  otherVerified?: boolean;
-  /** user_presence.last_seen_at for the other party — real presence, or nothing. */
-  otherLastSeenAt?: string | null;
-  sortTs?: number;
-  previewKey?: string;
-  previewParams?: Record<string, string | number>;
-  /** Epoch ms of an upcoming session's kickoff, for the match-day countdown pill. */
-  startAtMs?: number | null;
-  /** session_dm only: the session the private host thread belongs to. */
-  sessionId?: string;
-  /** session_dm only: the participant side of the thread (its stable key). */
-  participantUserId?: string;
-  /** session_dm only: session title, shown as the chip that gives the thread context. */
-  contextTitle?: string;
-};
 
 function ChatsPage() {
   const uid = useUserId();
@@ -136,7 +95,7 @@ function ChatsPage() {
     refetch,
   } = useQuery<ChatRow[]>({
     queryKey: ["chats-overview", uid],
-    queryFn: () => readForActor(uid ?? null, fetchChats),
+    queryFn: ({ signal }) => readForActor(uid ?? null, () => fetchChats(uid!, signal)),
     enabled: !!uid,
     staleTime: 15_000,
     refetchOnMount: "always",
@@ -798,325 +757,18 @@ function RequestsEmpty() {
 
 /* --------------------------------- data --------------------------------- */
 
-async function fetchChats(): Promise<ChatRow[]> {
-  const uid = getClientUserId();
-  if (!uid) return [];
+async function fetchChats(uid: string, signal?: AbortSignal): Promise<ChatRow[]> {
+  const records = await loadInboxPages(uid, async (after, abort) => {
+    let query = (supabase as any).rpc("get_my_chat_inbox_page", { p_after: after, p_limit: 100 });
+    if (abort) query = query.abortSignal(abort);
+    const { data, error } = await query;
+    if (error) throw new Error("Chat inbox unavailable");
+    return data;
+  }, signal);
 
-  const sessionCols =
-    "id, title, start_at, end_at, venue_name, host_id, status, chat_status, chat_read_only, chat_locked_at";
-
-  const [hosted, joined, clubs] = await Promise.all([
-    supabase
-      .from("sessions")
-      .select(sessionCols)
-      .eq("host_id", uid)
-      .order("start_at", { ascending: false })
-      .limit(40),
-    supabase
-      .from("session_participants")
-      .select(`session_id, status, sessions!inner(${sessionCols})`)
-      .eq("user_id", uid)
-      // Active membership only (conv-B): kicked/left rows are history and must
-      // not keep dead sessions in the inbox. Matches the server chat gate
-      // (is_session_unlocked requires joined/attended).
-      .in("status", ["joined", "attended"])
-      .limit(60),
-    supabase
-      .from("club_members")
-      .select("role, clubs:clubs(id, name, logo_url, listing_kind)")
-      .eq("user_id", uid)
-      .in("role", ["member", "admin", "owner"]),
-  ]);
-
-  const sessionMap = new Map<string, ChatRow>();
-  (hosted.data ?? []).forEach((s: any) => sessionMap.set(s.id, sessionRow(s, true, "joined")));
-  (joined.data ?? []).forEach((row: any) => {
-    const s = row.sessions;
-    if (!s || sessionMap.has(s.id)) return;
-    sessionMap.set(s.id, sessionRow(s, false, row.status));
-  });
-
-  const qualifyingClubs = ((clubs.data ?? []) as any[])
-    .filter((row: any) => row?.clubs && qualifiesAsMyClub({ role: row.role, club: row.clubs }))
-    .map((row: any) => ({ ...row.clubs, role: row.role }));
-
-  const clubRows: ChatRow[] = qualifyingClubs.map((c: any) => {
-    return {
-      id: `club-${c.id}`,
-      kind: "club",
-      refId: c.id,
-      title: c.name,
-      preview: "",
-      previewKey: "chats.message.noMessages",
-      avatar: c.logo_url,
-      badge: "club",
-      isGroup: true,
-      lifecycle: "active",
-    };
-  });
-
-  const clubIds = qualifyingClubs.map((c: any) => c.id);
-  if (clubIds.length > 0) {
-    try {
-      const { data: channels, error: chanErr } = await (supabase as any)
-        .from("club_chat_channels")
-        .select("id, club_id")
-        .in("club_id", clubIds);
-
-      if (!chanErr && channels && channels.length > 0) {
-        const chanMap = new Map<string, string>();
-        for (const ch of channels) chanMap.set(ch.id, ch.club_id);
-        const chanIds = channels.map((ch: any) => ch.id);
-
-        const { data: latestMsgs, error: msgErr } = await (supabase as any)
-          .from("club_chat_messages")
-          .select("channel_id, body, created_at, deleted_at")
-          .in("channel_id", chanIds)
-          .is("deleted_at", null)
-          .order("created_at", { ascending: false });
-
-        if (!msgErr && latestMsgs) {
-          const latestByClub = new Map<string, any>();
-          for (const m of latestMsgs) {
-            const cid = chanMap.get(m.channel_id);
-            if (cid && !latestByClub.has(cid)) {
-              latestByClub.set(cid, m);
-            }
-          }
-          for (const r of clubRows) {
-            const m = latestByClub.get(r.refId);
-            if (m) {
-              r.preview = m.body ?? "";
-              r.previewKey = undefined;
-              r.ts = formatDmTimestamp(m.created_at);
-              r.sortTs = new Date(m.created_at).getTime();
-            }
-          }
-        }
-      }
-    } catch {
-      // Degrades gracefully if relations are pending migration
-    }
-  }
-
-  // ---- DM threads --------------------------------------------------------
-  const directRows: ChatRow[] = [];
-  const { data: threads } = await supabase
-    .from("dm_threads")
-    .select("id, user_a, user_b, last_message_at")
-    .or(`user_a.eq.${uid},user_b.eq.${uid}`)
-    .order("last_message_at", { ascending: false })
-    .limit(80);
-
-  if (threads && threads.length) {
-    const otherIds = Array.from(
-      new Set(threads.map((t: any) => (t.user_a === uid ? t.user_b : t.user_a))),
-    );
-    const threadIds = threads.map((t: any) => t.id);
-
-    const [profilesRes, lastMsgsRes, presenceRes] = await Promise.all([
-      supabase
-        .from("profiles")
-        .select("id, display_name, avatar_url, username, display_tier, is_verified")
-        .in("id", otherIds),
-      supabase
-        .from("dm_messages")
-        .select("thread_id, body, kind, sender_id, created_at, deleted_at")
-        .in("thread_id", threadIds)
-        .order("created_at", { ascending: false })
-        .limit(threadIds.length * 6),
-      // Presence is readable with the caller's own client (own-row write RLS,
-      // public read) — the same read player-identity and the People-you-may-know
-      // rail already do. One batched query, never one per row.
-      supabase.from("user_presence").select("user_id, last_seen_at").in("user_id", otherIds),
-    ]);
-
-    const seenBy = new Map<string, string>();
-    for (const r of presenceRes.data ?? []) {
-      if (r?.user_id && r?.last_seen_at) seenBy.set(r.user_id, r.last_seen_at);
-    }
-    const profById = new Map<string, any>();
-    for (const p of profilesRes.data ?? []) profById.set(p.id, p);
-    const latestBy = new Map<string, any>();
-    for (const m of lastMsgsRes.data ?? []) {
-      if (!latestBy.has(m.thread_id)) latestBy.set(m.thread_id, m);
-    }
-
-    for (const t of threads as any[]) {
-      const otherId = t.user_a === uid ? t.user_b : t.user_a;
-      const prof = profById.get(otherId);
-      const last = latestBy.get(t.id);
-      const ts = last?.created_at ?? t.last_message_at;
-      const previewBody = last?.deleted_at
-        ? "Message deleted"
-        : last?.kind === "image"
-          ? "📷 Photo"
-          : last?.kind === "audio"
-            ? "🎤 Voice message"
-            : last?.kind === "text"
-              ? (last.body ?? "")
-              : last?.kind
-                ? `[${last.kind}]`
-                : "Say salaam";
-      const mine = last && last.sender_id === uid;
-      directRows.push({
-        id: `direct-${t.id}`,
-        kind: "direct",
-        refId: t.id,
-        otherUserId: otherId,
-        otherTier: prof?.display_tier ?? null,
-        otherVerified: !!prof?.is_verified,
-        otherLastSeenAt: seenBy.get(otherId) ?? null,
-
-        title: prof?.display_name ?? prof?.username ?? "Player",
-        preview: previewBody,
-        previewKey:
-          mine && previewBody
-            ? "chats.preview.you"
-            : last?.deleted_at
-              ? "chats.message.deleted"
-              : last?.kind === "image"
-                ? "chats.message.photo"
-                : last?.kind === "audio"
-                  ? "chats.message.voiceMessage"
-                  : undefined,
-        previewParams: mine && previewBody ? { message: previewBody } : undefined,
-        avatar: prof?.avatar_url ?? null,
-        ts: ts ? formatDmTimestamp(ts) : null,
-        sortTs: ts ? new Date(ts).getTime() : 0,
-        lifecycle: "active",
-      });
-    }
-  }
-
-  const hostDmRows = await fetchSessionDmRows(uid);
-
-  // Sort: directs by latest message recency first, then sessions, then clubs.
-  const sessionRows = Array.from(sessionMap.values());
-  directRows.push(...hostDmRows);
-  directRows.sort((a, b) => (b.sortTs ?? 0) - (a.sortTs ?? 0));
-  return [...directRows, ...sessionRows, ...clubRows];
+  return projectInboxRecords(records, uid);
 }
 
-/**
- * Private host↔player threads. They live in their own table and were missing
- * from this list entirely, so a host's private message to a player never
- * reached the player's inbox. See src/lib/session-dm-inbox.ts.
- */
-async function fetchSessionDmRows(uid: string): Promise<ChatRow[]> {
-  const { data: msgs } = await supabase
-    .from("session_dm_messages")
-    .select("session_id, participant_user_id, sender_id, body, media_url, hidden_at, created_at")
-    .order("created_at", { ascending: false })
-    .limit(400);
-  const messages = (msgs ?? []) as SessionDmMessageRow[];
-  if (messages.length === 0) return [];
-
-  const sessionIds = Array.from(new Set(messages.map((m) => m.session_id)));
-  const { data: sessionRows } = await supabase
-    .from("sessions")
-    .select("id, title, host_id")
-    .in("id", sessionIds);
-  const hostBySession = new Map<string, string | null>(
-    (sessionRows ?? []).map((r: any) => [r.id as string, (r.host_id ?? null) as string | null]),
-  );
-  const titleBySession = new Map<string, string>(
-    (sessionRows ?? []).map((r: any) => [r.id as string, (r.title ?? "Session") as string]),
-  );
-
-  const threads = groupSessionDmThreads(messages, uid, hostBySession);
-  if (threads.length === 0) return [];
-
-  const peerIds = Array.from(
-    new Set(threads.map((t) => t.peerUserId).filter((id): id is string => !!id)),
-  );
-  const { data: profs } = await supabase
-    .from("profiles")
-    .select("id, display_name, username, avatar_url, display_tier, is_verified")
-    .in("id", peerIds.length > 0 ? peerIds : ["00000000-0000-0000-0000-000000000000"]);
-  const profById = new Map((profs ?? []).map((p: any) => [p.id as string, p]));
-
-  return threads.map((t) => {
-    const prof = t.peerUserId ? profById.get(t.peerUserId) : null;
-    const preview = previewFor(t);
-    return {
-      id: `session-dm-${threadKey(t.sessionId, t.participantUserId)}`,
-      kind: "session_dm" as const,
-      refId: t.sessionId,
-      sessionId: t.sessionId,
-      participantUserId: t.participantUserId,
-      contextTitle: titleBySession.get(t.sessionId) ?? "Session",
-      title: prof?.display_name ?? prof?.username ?? (t.viewerIsHost ? "Player" : "Host"),
-      preview: t.lastFromMe ? `You: ${preview}` : preview,
-      avatar: prof?.avatar_url ?? null,
-      otherUserId: t.peerUserId ?? undefined,
-      otherTier: prof?.display_tier ?? null,
-      otherVerified: !!prof?.is_verified,
-      ts: formatDmTimestamp(t.lastAt),
-      sortTs: new Date(t.lastAt).getTime(),
-    } satisfies ChatRow;
-  });
-}
-
-function classifyLifecycle(s: any, partStatus: string): NonNullable<ChatRow["lifecycle"]> {
-  // Shared with the bottom-nav unread badge — see src/lib/session-chat-lifecycle.ts.
-  return classifySessionChatLifecycle(s, partStatus) as NonNullable<ChatRow["lifecycle"]>;
-}
-
-function sessionRow(s: any, isHost: boolean, partStatus: string): ChatRow {
-  const start = s.start_at ? new Date(s.start_at) : null;
-  const lifecycle = classifyLifecycle(s, partStatus);
-  const live = lifecycle === "active" && s.status === "live";
-  const readOnly =
-    Boolean(s.chat_read_only) ||
-    lifecycle === "ended" ||
-    lifecycle === "locked" ||
-    lifecycle === "cancelled" ||
-    lifecycle === "blocked";
-  const preview =
-    lifecycle === "cancelled"
-      ? "Session cancelled"
-      : lifecycle === "blocked"
-        ? "You no longer have access"
-        : lifecycle === "ended"
-          ? "Chat archived"
-          : lifecycle === "locked"
-            ? "Chat locked"
-            : live
-              ? "Live now"
-              : isHost
-                ? "You're hosting"
-                : "Pre-match huddle";
-  return {
-    id: `session-${s.id}`,
-    kind: "session",
-    refId: s.id,
-    title: s.title ?? "Session",
-    preview,
-    previewKey:
-      lifecycle === "cancelled"
-        ? "chats.status.sessionCancelled"
-        : lifecycle === "blocked"
-          ? "chats.status.noAccess"
-          : lifecycle === "ended"
-            ? "chats.status.archived"
-            : lifecycle === "locked"
-              ? "chats.status.locked"
-              : live
-                ? "chats.status.liveNow"
-                : isHost
-                  ? "chats.status.hosting"
-                  : "chats.status.prematch",
-    badge: "session",
-    isGroup: true,
-    isHost,
-    ts: start ? formatDmTimestamp(start) : null,
-    unread: 0,
-    lifecycle,
-    readOnly,
-    startAtMs: start ? start.getTime() : null,
-  };
-}
 
 /**
  * Match-day countdown for an upcoming session, at render granularity (not a

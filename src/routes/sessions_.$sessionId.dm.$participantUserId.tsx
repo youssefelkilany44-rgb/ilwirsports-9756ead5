@@ -1,6 +1,6 @@
 import { createFileRoute, redirect, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Send, Loader2, Lock, CheckCheck } from "lucide-react";
+import { ArrowLeft, Send, Loader2, Lock, CheckCheck, ChevronUp } from "lucide-react";
 import { motion, useReducedMotion } from "framer-motion";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -15,21 +15,15 @@ import { BackButton } from "@/components/navigation/BackButton";
 import { useUserId } from "@/hooks/use-user-id";
 import { useVisibleChatRead } from "@/hooks/use-visible-chat-read";
 import { latestReadCursor, isReadThrough } from "@/lib/chat-read-cursor";
+import { useI18n } from "@/lib/i18n";
+import { loadSessionDmPage, mergeSessionDmMessages, reconcileSessionDmPage, type SessionDmMessage as Msg, type SessionDmCursor } from "@/lib/session-dm-history";
+import { usePrivateChatScroll } from "@/hooks/use-private-chat-scroll";
 
 export const Route = createFileRoute("/sessions_/$sessionId/dm/$participantUserId")({
   beforeLoad: async () => requireAuthClient(),
   head: () => ({ meta: [{ title: "Direct Message — ILWIR" }] }),
   component: DmThreadRoute,
 });
-
-type Msg = {
-  id: string;
-  sender_id: string;
-  body: string | null;
-  media_url: string | null;
-  hidden_at: string | null;
-  created_at: string;
-};
 
 type Peer = { id: string; display_name: string | null; avatar_url: string | null };
 
@@ -41,25 +35,34 @@ function DmThreadRoute() {
 }
 
 function DmThreadPage() {
+  const { t } = useI18n();
   const { sessionId, participantUserId } = Route.useParams();
   const [meId, setMeId] = useState<string | null>(null);
   const [hostId, setHostId] = useState<string | null>(null);
   const [sessionTitle, setSessionTitle] = useState<string>("Session");
   const [messages, setMessages] = useState<Msg[]>([]);
+  const [olderCursor, setOlderCursor] = useState<SessionDmCursor | null>(null);
+  const [loadingOlder, setLoadingOlder] = useState(false);
+  const [historyError, setHistoryError] = useState(false);
+  const historyAbort = useRef(new AbortController());
+  const historyPending = useRef(false);
+  const historyEdits = useRef<Map<string, Msg> | null>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    historyAbort.current = controller;
+    return () => controller.abort();
+  }, []);
   const [peer, setPeer] = useState<Peer | null>(null);
   const [text, setText] = useState("");
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [allowed, setAllowed] = useState<boolean | null>(null);
-  const scrollRef = useRef<HTMLDivElement>(null);
   const [mounted, setMounted] = useState(false);
   const [peerReadAt, setPeerReadAt] = useState<string | null>(null);
   const [initialReadAt, setInitialReadAt] = useState<string | null>(null);
   const [peerTypingUntil, setPeerTypingUntil] = useState(0);
   const [nowTick, setNowTick] = useState(() => Date.now());
   const prefersReducedMotion = useReducedMotion();
-  const firstUnreadScrolledRef = useRef(false);
-  const firstUnreadAnchorRef = useRef<HTMLDivElement | null>(null);
   const dmChannelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const lastTypingSentRef = useRef(0);
   useEffect(() => {
@@ -119,17 +122,17 @@ function DmThreadPage() {
         .maybeSingle();
       if (active && prof) setPeer(prof as Peer);
 
-      // Initial messages
-      const { data: msgs } = await supabase
-        .from("session_dm_messages")
-        .select("id, sender_id, body, media_url, hidden_at, created_at")
-        .eq("session_id", sessionId)
-        .eq("participant_user_id", participantUserId)
-        .order("created_at", { ascending: true })
-        .limit(200);
-      if (active) {
-        setMessages((msgs ?? []) as Msg[]);
-        setLoading(false);
+      // Latest messages first; older history remains reachable via a stable cursor.
+      const edits = new Map<string, Msg>();
+      historyEdits.current = edits;
+      try {
+        const page = await loadSessionDmPage(uid!, sessionId, participantUserId, null, historyAbort.current.signal);
+        if (active) { setMessages((current) => mergeSessionDmMessages(current, reconcileSessionDmPage(page.messages, edits))); setOlderCursor(page.before); }
+      } catch {
+        if (active) setHistoryError(true);
+      } finally {
+        if (historyEdits.current === edits) historyEdits.current = null;
+        if (active) setLoading(false);
       }
     })();
     return () => {
@@ -153,7 +156,8 @@ function DmThreadPage() {
         (payload) => {
           const row = payload.new as Msg & { participant_user_id: string };
           if (row.participant_user_id !== participantUserId) return;
-          setMessages((prev) => (prev.some((m) => m.id === row.id) ? prev : [...prev, row]));
+          if (row.sender_id === meId) onOwnMessage();
+          setMessages((prev) => mergeSessionDmMessages(prev, [row]));
           // Sender stopped typing as soon as a message lands.
           if (row.sender_id !== meId) setPeerTypingUntil(0);
         },
@@ -169,6 +173,7 @@ function DmThreadPage() {
         (payload) => {
           const row = payload.new as Msg & { participant_user_id: string };
           if (row.participant_user_id !== participantUserId) return;
+          historyEdits.current?.set(row.id, row);
           setMessages((prev) => prev.map((m) => (m.id === row.id ? { ...m, ...row } : m)));
         },
       )
@@ -272,20 +277,31 @@ function DmThreadPage() {
     return -1;
   }, [messages, initialReadAt, meId]);
 
-  // Autoscroll: on first paint, jump to first unread if one exists;
-  // otherwise pin to bottom. New messages keep pinning to bottom.
-  useEffect(() => {
-    const el = scrollRef.current;
-    if (!el) return;
-    if (!firstUnreadScrolledRef.current && initialReadAt !== null) {
-      firstUnreadScrolledRef.current = true;
-      if (firstUnreadIdx >= 0 && firstUnreadAnchorRef.current) {
-        firstUnreadAnchorRef.current.scrollIntoView({ block: "center" });
-        return;
-      }
+  const { scrollRef, firstUnreadAnchorRef, onScroll, beginHistoryNavigation, preparePrepend, onOwnMessage } =
+    usePrivateChatScroll(messages, initialReadAt, firstUnreadIdx);
+
+  async function loadHistory(older: boolean) {
+    if (!meId || !allowed || historyPending.current || (older && !olderCursor)) return;
+    if (older) beginHistoryNavigation();
+    historyPending.current = true;
+    const edits = new Map<string, Msg>();
+    historyEdits.current = edits;
+    setLoadingOlder(true);
+    try {
+      const page = await loadSessionDmPage(meId, sessionId, participantUserId, older ? olderCursor : null, historyAbort.current.signal);
+      if (historyAbort.current.signal.aborted) return;
+      if (older) preparePrepend();
+      setMessages((current) => mergeSessionDmMessages(current, reconcileSessionDmPage(page.messages, edits)));
+      setOlderCursor(page.before);
+      setHistoryError(false);
+    } catch {
+      if (!historyAbort.current.signal.aborted) setHistoryError(true);
+    } finally {
+      if (historyEdits.current === edits) historyEdits.current = null;
+      historyPending.current = false;
+      if (!historyAbort.current.signal.aborted) setLoadingOlder(false);
     }
-    el.scrollTop = el.scrollHeight;
-  }, [messages.length, initialReadAt, firstUnreadIdx]);
+  }
 
   async function send() {
     const body = text.trim();
@@ -334,9 +350,9 @@ function DmThreadPage() {
   }
 
   return (
-    <div className="flex min-h-dvh flex-col bg-background">
+    <div className="flex h-dvh min-h-0 flex-col overflow-hidden bg-background">
       {/* Header */}
-      <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-border/60 bg-background/95 px-4 py-3 backdrop-blur-md">
+      <header className="sticky top-0 z-20 flex shrink-0 items-center gap-3 border-b border-border/60 bg-background/95 px-4 py-3 backdrop-blur-md">
         <BackButton fallbackTo={`/sessions/${sessionId}`} />
         <div className="flex min-w-0 items-center gap-3">
           <PlayerAvatar
@@ -362,10 +378,24 @@ function DmThreadPage() {
       {/* Messages */}
       <div
         ref={scrollRef}
-        className="flex-1 overflow-y-auto px-4 py-4"
+        className="min-h-0 flex-1 overflow-y-auto px-4 py-4"
+        onScroll={onScroll}
         style={{ scrollbarGutter: "stable" }}
       >
-        {messages.length === 0 ? (
+        {historyError && (
+          <div role="status" className="mb-3 flex items-center justify-between gap-3 text-sm text-muted-foreground">
+            <span>{t("chats.error.description")}</span>
+            <button type="button" disabled={loadingOlder} className="shrink-0 underline" onClick={() => void loadHistory(!!olderCursor)}>{t("common.retry")}</button>
+          </div>
+        )}
+        {olderCursor && (
+          <button type="button" disabled={loadingOlder} onClick={() => void loadHistory(true)}
+            className="mx-auto mb-3 flex min-h-11 items-center gap-2 text-sm text-muted-foreground">
+            {loadingOlder ? <Loader2 className="h-4 w-4 animate-spin" /> : <ChevronUp className="h-4 w-4" />}
+            {t("chats.loadOlder")}
+          </button>
+        )}
+        {messages.length === 0 && !historyError ? (
           <div className="mx-auto mt-12 max-w-xs text-center text-sm text-muted-foreground">
             {isHost
               ? "Start a private conversation with this player."
@@ -416,7 +446,7 @@ function DmThreadPage() {
                           <span className="h-px flex-1 bg-emerald-glow/30" />
                         </div>
                       )}
-                      <li ref={(element) => registerSeen(element, { ...m, eligible: !hidden && m.sender_id === peerId })} className={cn("flex flex-col", mine ? "items-end" : "items-start")}>
+                      <li data-message-id={m.id} ref={(element) => registerSeen(element, { ...m, eligible: !hidden && m.sender_id === peerId })} className={cn("flex flex-col", mine ? "items-end" : "items-start")}>
                         <div
                           className={cn(
                             "max-w-[80%] rounded-2xl px-3.5 py-2 text-sm leading-relaxed",
@@ -466,7 +496,7 @@ function DmThreadPage() {
 
       {/* Composer */}
       <div
-        className="sticky bottom-0 z-20 border-t border-border/60 bg-background/95 px-3 pt-2 backdrop-blur-md transition-[padding] duration-300 ease-[var(--ease-spring)]"
+        className="sticky bottom-0 z-20 shrink-0 border-t border-border/60 bg-background/95 px-3 pt-2 backdrop-blur-md transition-[padding] duration-300 ease-[var(--ease-spring)]"
         style={{
           paddingBottom: "calc(env(safe-area-inset-bottom) + var(--kb-inset, 0px) + 0.5rem)",
         }}
