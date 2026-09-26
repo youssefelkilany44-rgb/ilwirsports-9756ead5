@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "observedAt": "2026-09-26T19:12:00+08:00",
+  "observedAt": "2026-09-26T19:34:16+08:00",
   "canonicalTasks": "specs/014-final-public-release-closure/tasks.md",
   "scopeVersion": "store-checklist-v1; broader-census-pending",
   "executionState": "ACTIVE_SOURCE_REPAIRS_ROLLOUT_OWNER_GATED",
@@ -19,9 +19,9 @@
     "014": [68, 0, 14, 2],
     "014_note": "Historical census before recovery delta: 84 ID-tagged entries, excluding 10 duplicated summary markers. Four new unchecked tasks327-330 are tracked separately. Checked mixes source and historical runtime evidence."
   },
-  "sourceSha": "0a4a683c7c9e8e64c9264c43129c9fb1b2e8e698",
-  "checkpointHead": "c3e5337586fd7ea4788235e351d84d815dcc5a0d",
-  "checkpointHeadNote": "Local merge base for the recovery source delta; sourceSha still identifies the prior accepted closures until the source checkpoint is committed. Resolve branch ref for current head.",
+  "sourceSha": "33a461017d439d8607f40ff23962ca33ba313e46",
+  "checkpointHead": "33a461017d439d8607f40ff23962ca33ba313e46",
+  "checkpointHeadNote": "Remote-verified S-COUNT/AUTH checkpoint. C-UNREAD read-model slice follows; resolve branch ref for the current head.",
   "lastMainRef": "08547e3b24967bace12dcb124a8b630eb50c263d",
   "candidatePublished": false,
   "rolloutReady": false,
@@ -35,6 +35,7 @@
   "coverageLimitation": "The finite Store release set has 22 cases, all not run; broader requirements/current-build acceptance denominators remain unreconciled. Historical checked boxes do not prove runtime coverage.",
   "evidence": [
     { "id": "R26-RECOVERY-REPAIRS", "class": "LOCAL_TESTED", "reference": "recovery-delta-implementation.md", "tasks": ["T-014-327", "T-014-330"], "migrationApplied": false, "candidatePublished": false },
+    { "id": "R26-CUNREAD-READ-MODEL", "class": "LOCAL_TESTED_PARTIAL_TASK", "reference": "recovery-delta-implementation.md", "task": "T-014-328", "focusedFiles": 8, "focusedPassed": 40, "migrationApplied": false, "candidatePublished": false, "remaining": ["observed read-watermark writes", "two-tab marker monotonicity", "inbox preview enumeration alignment", "target17 replay", "deployed navigation/read proof"] },
     { "id": "R26-RECOVERY-SQL", "class": "LIVE_DB_PROVEN", "timeUTC": "2026-09-26T10:07:09Z", "result": "metadata_and_occupancy_read_succeeded", "occupied": 1, "capacity": 14, "anonRosterSelect": false, "proves": "SQL and inspected policies only; not full Auth/Data API health" },
     { "id": "R26-RECOVERY-BROWSER", "class": "DEPLOYED_BASELINE_OBSERVED", "result": "session_detail_QUERY_FAILED_despite_HTTP_200", "heartbeatReturnedOk": true, "candidateAcceptance": false },
     { "id": "R26-SOURCE", "class": "LOCAL_TEST", "result": "accepted_four_closures", "reference": "pr15-incident-source-closure.md", "rerunThisContinuation": false },
@@ -51,6 +52,6 @@
     { "id": "R26-FLEX-WRAPPER", "class": "SOURCE", "result": "Flex migration lacks outer transaction/lock_timeout found in four later files; rollout packet corrected, migration blobs unchanged" },
     { "id": "R26-READONLY-PREFLIGHT", "class": "LOCAL_TEST", "file": "supabase/verify/pr15-release-metadata-readonly.sql", "engine": "PGlite PostgreSQL 18.3", "selectQueries": 8, "missingRelationControls": 19, "missingFunctionControls": 3, "positiveFragmentControls": 3, "readOnlyTransactionPassed": true, "productionExecuted": false, "limitation": "Diagnostic syntax and control proof only; live target PostgreSQL17 metadata and migrations unverified" }
   ],
-  "next": ["Finish C-UNREAD shared authorized read model and PERF bounded optional telemetry/public sports cache", "Continue normal-login/Data API diagnosis and read-only target preflight without waiting solely for support", "Owner chooses capped CI pilot or waits for allowance reset; proposal is not approval", "Obtain exact coordinated release approval after prerequisites, then sandbox candidate acceptance"],
+  "next": ["Finish remaining C-UNREAD read-writer races and preview enumeration; preserve the tested shared read model", "Implement PERF bounded optional telemetry/public sports cache", "Continue normal-login/Data API diagnosis and read-only target preflight without waiting solely for support", "Owner chooses capped CI pilot or waits for allowance reset; proposal is not approval", "Obtain exact coordinated release approval after prerequisites, then sandbox candidate acceptance"],
   "notDone": ["support resolution", "backend health", "CI execution", "target schema preflight", "backup and cutover approval", "production migrations", "main integration", "PR15 publish", "candidate sandbox Store/support acceptance", "whole-app acceptance"]
 }

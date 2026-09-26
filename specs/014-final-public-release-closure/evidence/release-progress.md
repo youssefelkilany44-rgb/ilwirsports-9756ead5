@@ -5,7 +5,8 @@ Checkpoint: 2026-09-26 recovery delta. Product source repaired locally; release 
 
 Execution: ACTIVE_SOURCE_REPAIRS_ROLLOUT_OWNER_GATED. The old global hold is
 superseded by fresh SQL recovery and the owner's concrete repair delta. Source
-S-COUNT and preview-auth repairs are locally tested; C-UNREAD/PERF remain open.
+S-COUNT and preview-auth repairs are locally tested; C-UNREAD's shared read model
+is locally tested but its read-writer/preview work remains open; PERF is open.
 See `recovery-delta-implementation.md`. The support email remains sent, not resent.
 No production-change or paid-CI approval has been inferred.
 
@@ -14,6 +15,7 @@ No production-change or paid-CI approval has been inferred.
 - [x] Current main08547e3 reconciled into repair; auth broker change preserved and race-tested.
 - [x] Public occupancy aggregate and null-aware consumers locally tested; migration NOT APPLIED.
 - [ ] C-UNREAD shared count/read-marker contract implemented and verified.
+  Read-model slice40/40 locally passed; read-writer races and preview enumeration remain.
 - [ ] Optional telemetry batching and stable public sports cache implemented and measured.
 - [x] Current GitHub startup annotation and billing limits read through authorized browser.
 - [x] Lovable workspace/project access established; Cloud disk-pressure warning inspected.

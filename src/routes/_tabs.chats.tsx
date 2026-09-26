@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { classifySessionChatLifecycle } from "@/lib/session-chat-lifecycle";
 import { FeatureGate } from "@/components/feature/FeatureGate";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -17,8 +17,9 @@ import {
   MapPin,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { createSafeChannel } from "@/integrations/supabase/safe-channel";
-import { currentUserId } from "@/lib/current-user";
+import { useUserId } from "@/hooks/use-user-id";
+import { useChatsUnreadSnapshot } from "@/hooks/use-chats-unread-total";
+import { readForSessionActor as readForActor } from "@/lib/session-query-actor";
 import { getClientUserId } from "@/lib/require-auth-client";
 import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
@@ -54,7 +55,6 @@ import {
   groupSessionDmThreads,
   previewFor,
   threadKey,
-  unreadCount,
   type SessionDmMessageRow,
 } from "@/lib/session-dm-inbox";
 import { formatDmTimestamp } from "@/lib/dm-format";
@@ -105,6 +105,8 @@ type ChatRow = {
 };
 
 function ChatsPage() {
+  const uid = useUserId();
+  const unread = useChatsUnreadSnapshot();
   const { t } = useI18n();
   const [tab, setTab] = useState<TopTab>("chats");
   // Segments answer "is this a match or a person?". The eight pills this
@@ -119,142 +121,41 @@ function ChatsPage() {
   const searchInputRef = useRef<HTMLInputElement>(null);
   const focusSearch = () => searchInputRef.current?.focus();
 
-  const qc = useQueryClient();
   const listRequestsFn = useServerFn(listIncomingFriendRequests);
   const { data: requestsList } = useQuery({
-    queryKey: ["friend-requests-incoming"],
-    queryFn: () => listRequestsFn(),
+    queryKey: ["friend-requests-incoming", uid],
+    queryFn: () => readForActor(uid ?? null, () => listRequestsFn()),
+    enabled: !!uid,
     staleTime: 30_000,
   });
-  const requestCount = requestsList?.length ?? 0;
+  const requestCount = unread.summary?.counts.get("request:pending") ?? requestsList?.length ?? 0;
   const {
-    data: rows = [],
+    data: baseRows = [],
     isLoading,
     isError,
     refetch,
   } = useQuery<ChatRow[]>({
-    queryKey: ["chats-overview"],
-    queryFn: fetchChats,
+    queryKey: ["chats-overview", uid],
+    queryFn: () => readForActor(uid ?? null, fetchChats),
+    enabled: !!uid,
     staleTime: 15_000,
     refetchOnMount: "always",
   });
 
-  // Realtime: re-fetch the list whenever a DM message arrives or a read marker changes,
-  // and on session chat messages so unread counts and last-activity sort stay live.
-  useEffect(() => {
-    let cancelled = false;
-    let cleanup: (() => void) | null = null;
-    (async () => {
-      const uid = await currentUserId();
-      if (!uid || cancelled) return;
-      const invalidate = () => qc.invalidateQueries({ queryKey: ["chats-overview"] });
-      cleanup = createSafeChannel(`chats-overview-${uid}`, (ch) =>
-        ch
-          .on(
-            "postgres_changes",
-            { event: "INSERT", schema: "public", table: "dm_messages" },
-            invalidate,
-          )
-          .on(
-            "postgres_changes",
-            { event: "UPDATE", schema: "public", table: "dm_messages" },
-            invalidate,
-          )
-          .on(
-            "postgres_changes",
-            { event: "INSERT", schema: "public", table: "dm_threads" },
-            invalidate,
-          )
-          .on(
-            "postgres_changes",
-            { event: "UPDATE", schema: "public", table: "dm_threads" },
-            invalidate,
-          )
-          .on(
-            "postgres_changes",
-            { event: "*", schema: "public", table: "dm_reads", filter: `user_id=eq.${uid}` },
-            invalidate,
-          )
-          .on(
-            "postgres_changes",
-            { event: "INSERT", schema: "public", table: "session_dm_messages" },
-            invalidate,
-          )
-          .on(
-            "postgres_changes",
-            { event: "UPDATE", schema: "public", table: "session_dm_messages" },
-            invalidate,
-          )
-          .on(
-            "postgres_changes",
-            {
-              event: "*",
-              schema: "public",
-              table: "session_dm_reads",
-              filter: `reader_user_id=eq.${uid}`,
-            },
-            invalidate,
-          )
-          .on(
-            "postgres_changes",
-            { event: "INSERT", schema: "public", table: "session_chat_messages" },
-            invalidate,
-          )
-          .on(
-            "postgres_changes",
-            { event: "UPDATE", schema: "public", table: "session_chat_messages" },
-            invalidate,
-          )
-          .on(
-            "postgres_changes",
-            {
-              event: "*",
-              schema: "public",
-              table: "session_chat_reads",
-              filter: `user_id=eq.${uid}`,
-            },
-            invalidate,
-          )
-          // Lock / unlock / end / cancellation flips the lifecycle chip and
-          // can move a row between the active / history filters — refresh.
-          .on(
-            "postgres_changes",
-            { event: "UPDATE", schema: "public", table: "sessions" },
-            invalidate,
-          )
-          .on(
-            "postgres_changes",
-            {
-              event: "*",
-              schema: "public",
-              table: "friendships",
-              filter: `addressee_id=eq.${uid}`,
-            },
-            () => qc.invalidateQueries({ queryKey: ["friend-requests-incoming"] }),
-          ),
-      );
-      if (cancelled) {
-        try {
-          cleanup?.();
-        } catch {}
-        cleanup = null;
-      }
-    })();
-    return () => {
-      cancelled = true;
-      try {
-        cleanup?.();
-      } catch {}
-    };
-  }, [qc]);
+  const rows = useMemo(() => baseRows.map((row) => ({
+    ...row,
+    unread: unread.summary?.counts.get(row.kind === "session_dm"
+      ? `session_dm:${threadKey(row.refId, row.participantUserId!)}`
+      : `${row.kind}:${row.refId}`),
+  })), [baseRows, unread.summary]);
 
   const debouncedQ = useDebounce(q.trim(), 250);
   const searchActive = debouncedQ.length >= 2 && tab === "chats";
   const runSearch = useServerFn(searchChatsUniverse);
   const { data: searchResults, isFetching: searchLoading } = useQuery<ChatSearchResults>({
-    queryKey: ["chats-universal-search", debouncedQ],
-    queryFn: () => runSearch({ data: { q: debouncedQ } }),
-    enabled: searchActive,
+    queryKey: ["chats-universal-search", uid, debouncedQ],
+    queryFn: () => readForActor(uid ?? null, () => runSearch({ data: { q: debouncedQ } })),
+    enabled: searchActive && !!uid,
     staleTime: 30_000,
   });
 
@@ -402,6 +303,12 @@ function ChatsPage() {
       </header>
 
       <main className="mt-4">
+        {unread.isError && (
+          <div role="status" className="mb-3 flex items-center justify-between gap-3 px-4 text-sm text-mist">
+            <span>{t("chats.unreadUnavailable")}</span>
+            <button type="button" className="shrink-0 underline" onClick={() => void unread.refetch()}>{t("common.retry")}</button>
+          </div>
+        )}
         {tab === "requests" ? (
           requestCount > 0 ? (
             <div className="max-w-[calc(100%-4.75rem)] sm:max-w-full">
@@ -929,53 +836,6 @@ async function fetchChats(): Promise<ChatRow[]> {
     sessionMap.set(s.id, sessionRow(s, false, row.status));
   });
 
-  // Real unread counts: read markers + per-session count of messages from
-  // other users newer than my last_read_at. Skip archived rows where we
-  // already suppress the badge in render.
-  const activeSessionIds = Array.from(sessionMap.values())
-    .filter((r) => !["ended", "cancelled", "locked", "blocked"].includes(r.lifecycle ?? "active"))
-    .map((r) => r.refId);
-
-  if (activeSessionIds.length) {
-    const { data: reads } = await supabase
-      .from("session_chat_reads")
-      .select("session_id, last_read_at")
-      .eq("user_id", uid)
-      .in("session_id", activeSessionIds);
-    const readMap = new Map<string, string>();
-    for (const r of reads ?? []) readMap.set(r.session_id, r.last_read_at);
-
-    const EPOCH = "1970-01-01T00:00:00Z";
-    const counts = await Promise.all(
-      activeSessionIds.map(async (sid) => {
-        const readCutoff = readMap.get(sid) ?? EPOCH;
-        const { data: mine } = await supabase
-          .from("session_chat_messages")
-          .select("created_at")
-          .eq("session_id", sid)
-          .eq("user_id", uid)
-          .order("created_at", { ascending: false })
-          .limit(1)
-          .maybeSingle();
-        const cutoff =
-          mine?.created_at && mine.created_at > readCutoff ? mine.created_at : readCutoff;
-        const { count } = await supabase
-          .from("session_chat_messages")
-          .select("id", { count: "exact", head: true })
-          .eq("session_id", sid)
-          .neq("user_id", uid)
-          .neq("kind", "system")
-          .gt("created_at", cutoff)
-          .is("deleted_at", null);
-        return [sid, count ?? 0] as const;
-      }),
-    );
-    for (const [sid, n] of counts) {
-      const row = sessionMap.get(sid);
-      if (row) row.unread = n;
-    }
-  }
-
   const qualifyingClubs = ((clubs.data ?? []) as any[])
     .filter((row: any) => row?.clubs && qualifiesAsMyClub({ role: row.role, club: row.clubs }))
     .map((row: any) => ({ ...row.clubs, role: row.role }));
@@ -1054,16 +914,11 @@ async function fetchChats(): Promise<ChatRow[]> {
     );
     const threadIds = threads.map((t: any) => t.id);
 
-    const [profilesRes, readsRes, lastMsgsRes, presenceRes] = await Promise.all([
+    const [profilesRes, lastMsgsRes, presenceRes] = await Promise.all([
       supabase
         .from("profiles")
         .select("id, display_name, avatar_url, username, display_tier, is_verified")
         .in("id", otherIds),
-      supabase
-        .from("dm_reads")
-        .select("thread_id, last_read_at")
-        .eq("user_id", uid)
-        .in("thread_id", threadIds),
       supabase
         .from("dm_messages")
         .select("thread_id, body, kind, sender_id, created_at, deleted_at")
@@ -1082,39 +937,10 @@ async function fetchChats(): Promise<ChatRow[]> {
     }
     const profById = new Map<string, any>();
     for (const p of profilesRes.data ?? []) profById.set(p.id, p);
-    const readBy = new Map<string, string>();
-    for (const r of readsRes.data ?? []) readBy.set(r.thread_id, r.last_read_at);
     const latestBy = new Map<string, any>();
     for (const m of lastMsgsRes.data ?? []) {
       if (!latestBy.has(m.thread_id)) latestBy.set(m.thread_id, m);
     }
-
-    // Unread counts in parallel
-    const EPOCH = "1970-01-01T00:00:00Z";
-    const unreadCounts = await Promise.all(
-      threadIds.map(async (tid: string) => {
-        const readCutoff = readBy.get(tid) ?? EPOCH;
-        const { data: mine } = await supabase
-          .from("dm_messages")
-          .select("created_at")
-          .eq("thread_id", tid)
-          .eq("sender_id", uid)
-          .order("created_at", { ascending: false })
-          .limit(1)
-          .maybeSingle();
-        const cutoff =
-          mine?.created_at && mine.created_at > readCutoff ? mine.created_at : readCutoff;
-        const { count } = await supabase
-          .from("dm_messages")
-          .select("id", { count: "exact", head: true })
-          .eq("thread_id", tid)
-          .neq("sender_id", uid)
-          .gt("created_at", cutoff)
-          .is("deleted_at", null);
-        return [tid, count ?? 0] as const;
-      }),
-    );
-    const unreadMap = new Map(unreadCounts);
 
     for (const t of threads as any[]) {
       const otherId = t.user_a === uid ? t.user_b : t.user_a;
@@ -1156,7 +982,6 @@ async function fetchChats(): Promise<ChatRow[]> {
                   : undefined,
         previewParams: mine && previewBody ? { message: previewBody } : undefined,
         avatar: prof?.avatar_url ?? null,
-        unread: unreadMap.get(t.id) ?? 0,
         ts: ts ? formatDmTimestamp(ts) : null,
         sortTs: ts ? new Date(ts).getTime() : 0,
         lifecycle: "active",
@@ -1211,18 +1036,9 @@ async function fetchSessionDmRows(uid: string): Promise<ChatRow[]> {
     .in("id", peerIds.length > 0 ? peerIds : ["00000000-0000-0000-0000-000000000000"]);
   const profById = new Map((profs ?? []).map((p: any) => [p.id as string, p]));
 
-  const { data: reads } = await supabase
-    .from("session_dm_reads")
-    .select("session_id, peer_user_id, last_read_at")
-    .eq("reader_user_id", uid);
-  const readAt = new Map(
-    (reads ?? []).map((r: any) => [`${r.session_id}:${r.peer_user_id}`, r.last_read_at as string]),
-  );
-
   return threads.map((t) => {
     const prof = t.peerUserId ? profById.get(t.peerUserId) : null;
     const preview = previewFor(t);
-    const lastRead = t.peerUserId ? (readAt.get(`${t.sessionId}:${t.peerUserId}`) ?? null) : null;
     return {
       id: `session-dm-${threadKey(t.sessionId, t.participantUserId)}`,
       kind: "session_dm" as const,
@@ -1236,7 +1052,6 @@ async function fetchSessionDmRows(uid: string): Promise<ChatRow[]> {
       otherUserId: t.peerUserId ?? undefined,
       otherTier: prof?.display_tier ?? null,
       otherVerified: !!prof?.is_verified,
-      unread: unreadCount(messages, t, uid, lastRead),
       ts: formatDmTimestamp(t.lastAt),
       sortTs: new Date(t.lastAt).getTime(),
     } satisfies ChatRow;

@@ -1,271 +1,129 @@
-/**
- * Aggregated unread count across DM threads + session chats for the
- * signed-in user. Powers the red dot on the Chats tab in the bottom nav.
- *
- * Reuses the existing dm_reads / session_chat_reads markers — does NOT
- * build a parallel system. Stays live by subscribing to:
- *  - dm_messages INSERT  (postgres_changes; table is in supabase_realtime)
- *  - dm_reads UPDATE/INSERT filtered to me
- *  - session_chat_messages INSERT (now in supabase_realtime)
- *  - session_chat_reads UPDATE/INSERT filtered to me
- *
- * Falls silent (returns 0) when signed-out / SSR.
- */
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { createSafeChannel } from "@/integrations/supabase/safe-channel";
 import { useUserId } from "@/hooks/use-user-id";
-import { isSessionChatActive } from "@/lib/session-chat-lifecycle";
+import { readForSessionActor as readForActor } from "@/lib/session-query-actor";
+import { parseChatUnreadSnapshot, summarizeChatUnreads } from "@/lib/chats-unread-snapshot";
+import { sessionEndMs, SESSION_CHAT_GRACE_MS } from "@/lib/session-chat-lifecycle";
 
-const EPOCH = "1970-01-01T00:00:00Z";
+export const chatsUnreadKey = (uid: string | null | undefined) => ["chats-unread", uid] as const;
+type Subscription = { references: number; dispose: () => void };
+const subscriptions = new WeakMap<QueryClient, Map<string, Subscription>>();
 
-async function computeTotal(uid: string): Promise<number> {
-  let total = 0;
-
-  // --- DMs ---
-  const { data: threads } = await supabase
-    .from("dm_threads")
-    .select("id")
-    .or(`user_a.eq.${uid},user_b.eq.${uid}`)
-    .limit(200);
-  const threadIds = (threads ?? []).map((t: { id: string }) => t.id);
-  if (threadIds.length) {
-    const { data: reads } = await supabase
-      .from("dm_reads")
-      .select("thread_id,last_read_at")
-      .eq("user_id", uid)
-      .in("thread_id", threadIds);
-    const readBy = new Map<string, string>(
-      (reads ?? []).map((r: any) => [r.thread_id, r.last_read_at]),
-    );
-    const counts = await Promise.all(
-      threadIds.map(async (tid) => {
-        const readCutoff = readBy.get(tid) ?? EPOCH;
-        const { data: mine } = await supabase
-          .from("dm_messages")
-          .select("created_at")
-          .eq("thread_id", tid)
-          .eq("sender_id", uid)
-          .order("created_at", { ascending: false })
-          .limit(1)
-          .maybeSingle();
-        const cutoff =
-          mine?.created_at && mine.created_at > readCutoff ? mine.created_at : readCutoff;
-        const { count } = await supabase
-          .from("dm_messages")
-          .select("id", { count: "exact", head: true })
-          .eq("thread_id", tid)
-          .neq("sender_id", uid)
-          .gt("created_at", cutoff)
-          .is("deleted_at", null);
-        return count ?? 0;
-      }),
-    );
-    for (const n of counts) total += n;
+/** Nav and inbox share one subscription, one query and the existing read markers. */
+function acquireUnreadSubscription(qc: QueryClient, uid: string) {
+  const actors = subscriptions.get(qc) ?? new Map<string, Subscription>();
+  subscriptions.set(qc, actors);
+  let entry = actors.get(uid);
+  if (!entry) {
+    let disposed = false;
+    let running = false;
+    let dirty = false;
+    let overviewDirty = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const refresh = async () => {
+      timer = undefined;
+      if (disposed || running || document.hidden) return;
+      running = true;
+      dirty = false;
+      const refreshOverview = overviewDirty;
+      overviewDirty = false;
+      try {
+        // Events during a fetch leave dirty=true; reconcile once afterwards.
+        await Promise.all([
+          qc.invalidateQueries({ queryKey: chatsUnreadKey(uid), exact: true }, { cancelRefetch: false }),
+          ...(refreshOverview ? [
+            qc.invalidateQueries({ queryKey: ["chats-overview", uid] }, { cancelRefetch: false }),
+            qc.invalidateQueries({ queryKey: ["friend-requests-incoming", uid] }, { cancelRefetch: false }),
+          ] : []),
+        ]);
+      } finally {
+        running = false;
+        if (dirty) schedule();
+      }
+    };
+    const schedule = (overview = false) => {
+      dirty = true;
+      overviewDirty ||= overview;
+      if (disposed || running || timer || document.hidden) return;
+      timer = setTimeout(() => { void refresh().catch(() => {}); }, 1500);
+    };
+    const onVisible = () => { if (!document.hidden) schedule(true); };
+    const stop = createSafeChannel(`chat-unread:${uid}`, (ch) => {
+      for (const table of ["dm_messages", "dm_threads", "session_chat_messages", "session_dm_messages", "sessions"]) {
+        ch.on("postgres_changes", { event: "*", schema: "public", table }, () => schedule(true));
+      }
+      for (const [table, column] of [["dm_reads", "user_id"], ["session_chat_reads", "user_id"], ["session_dm_reads", "reader_user_id"]]) {
+        ch.on("postgres_changes", { event: "*", schema: "public", table, filter: `${column}=eq.${uid}` }, () => schedule());
+      }
+      ch.on("postgres_changes", { event: "*", schema: "public", table: "friendships", filter: `addressee_id=eq.${uid}` }, () => schedule(true));
+      ch.on("postgres_changes", { event: "*", schema: "public", table: "session_participants", filter: `user_id=eq.${uid}` }, () => schedule(true));
+    }, (status) => { if (status === "SUBSCRIBED") schedule(true); });
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("focus", onVisible);
+    window.addEventListener("online", onVisible);
+    entry = { references: 0, dispose: () => {
+      disposed = true;
+      if (timer) clearTimeout(timer);
+      stop();
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("focus", onVisible);
+      window.removeEventListener("online", onVisible);
+    } };
+    actors.set(uid, entry);
   }
+  entry.references++;
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    if (--entry!.references === 0) {
+      entry!.dispose();
+      actors.delete(uid);
+      if (!actors.size) subscriptions.delete(qc);
+    }
+  };
+}
 
-  // --- Session chats (active sessions I'm in or hosting) ---
-  // MUST mirror per-row classifyLifecycle in _tabs.chats.tsx, otherwise old
-  // locked / time-ended sessions (status='scheduled' but chat_status='locked'
-  // or end_at past) inflate the tab badge with messages the UI hides.
-  const isActive = (
-    row: { status?: any; chat_status?: any; end_at?: any; start_at?: any } | null | undefined,
-  ) => isSessionChatActive(row as any);
-  const [hosted, joined] = await Promise.all([
-    supabase
-      .from("sessions")
-      .select("id, status, chat_status, end_at, start_at")
-      .eq("host_id", uid)
-      .limit(200),
-    supabase
-      .from("session_participants")
-      .select("session_id, status, sessions!inner(id, status, chat_status, end_at, start_at)")
-      .eq("user_id", uid)
-      .in("status", ["joined", "attended"])
-      .limit(200),
-  ]);
-  const sessionIds = Array.from(
-    new Set<string>([
-      ...((hosted.data ?? []).filter((r: any) => isActive(r)).map((r: any) => r.id) as string[]),
-      ...((joined.data ?? [])
-        .filter((r: any) => isActive(r.sessions))
-        .map((r: any) => r.session_id) as string[]),
-    ]),
-  );
-
-  if (sessionIds.length) {
-    const { data: reads } = await supabase
-      .from("session_chat_reads")
-      .select("session_id,last_read_at")
-      .eq("user_id", uid)
-      .in("session_id", sessionIds);
-    const readBy = new Map<string, string>(
-      (reads ?? []).map((r: any) => [r.session_id, r.last_read_at]),
-    );
-    const counts = await Promise.all(
-      sessionIds.map(async (sid) => {
-        const readCutoff = readBy.get(sid) ?? EPOCH;
-        const { data: mine } = await supabase
-          .from("session_chat_messages")
-          .select("created_at")
-          .eq("session_id", sid)
-          .eq("user_id", uid)
-          .order("created_at", { ascending: false })
-          .limit(1)
-          .maybeSingle();
-        const cutoff =
-          mine?.created_at && mine.created_at > readCutoff ? mine.created_at : readCutoff;
-        const { count } = await supabase
-          .from("session_chat_messages")
-          .select("id", { count: "exact", head: true })
-          .eq("session_id", sid)
-          .neq("user_id", uid)
-          .neq("kind", "system")
-          .gt("created_at", cutoff)
-          .is("deleted_at", null);
-        return count ?? 0;
-      }),
-    );
-    for (const n of counts) total += n;
-  }
-
-  // --- Incoming friend requests (pending) ---
-  const { count: friendReqCount } = await supabase
-    .from("friendships")
-    .select("id", { count: "exact", head: true })
-    .eq("addressee_id", uid)
-    .eq("status", "pending");
-  total += friendReqCount ?? 0;
-
-  return total;
+export function useChatsUnreadSnapshot() {
+  const uid = useUserId();
+  const qc = useQueryClient();
+  const [now, setNow] = useState(Date.now);
+  const query = useQuery({
+    queryKey: chatsUnreadKey(uid),
+    enabled: !!uid,
+    queryFn: () => readForActor(uid ?? null, async () => {
+      if (!uid) throw new Error("Authentication required");
+      const { data, error } = await (supabase as any).rpc("get_my_chat_unreads");
+      if (error) throw new Error("Unread counts are unavailable");
+      return parseChatUnreadSnapshot(data, uid);
+    }),
+    staleTime: 15_000,
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
+  const snapshot = uid && query.data?.actor_id === uid ? query.data : undefined;
+  useEffect(() => {
+    if (!uid) return;
+    return acquireUnreadSubscription(qc, uid);
+  }, [qc, uid]);
+  useEffect(() => { setNow(Date.now()); }, [snapshot]);
+  useEffect(() => {
+    const update = () => setNow(Date.now());
+    const boundaries = (snapshot?.rows ?? []).flatMap((row) => {
+      const end = row.kind === "session" ? sessionEndMs(row.lifecycle) : null;
+      return end && end + SESSION_CHAT_GRACE_MS >= now ? [end + SESSION_CHAT_GRACE_MS + 1] : [];
+    });
+    const delay = boundaries.length ? Math.min(...boundaries) - Date.now() : null;
+    const timer = delay !== null ? setTimeout(update, Math.min(Math.max(delay, 1), 2_147_483_647)) : undefined;
+    window.addEventListener("focus", update);
+    return () => { if (timer) clearTimeout(timer); window.removeEventListener("focus", update); };
+  }, [snapshot, now]);
+  const summary = useMemo(() => snapshot ? summarizeChatUnreads(snapshot, now) : undefined, [snapshot, now]);
+  return { ...query, snapshot, summary };
 }
 
 export function useChatsUnreadTotal(): number {
-  const uid = useUserId();
-  const [total, setTotal] = useState(0);
-
-  useEffect(() => {
-    if (!uid) {
-      setTotal(0);
-      return;
-    }
-    let cancelled = false;
-    // Load guard: computeTotal fans out to 2 queries per thread + 2 per
-    // session, and the unfiltered `sessions` UPDATE subscription below fires
-    // on EVERY session update system-wide. Without coalescing, one busy
-    // minute replays the whole fan-out per user per event (~18k badge-query
-    // class). Trailing debounce collapses bursts into one recompute;
-    // correctness is eventual (~1.5s), never lost. Hidden tabs defer and
-    // reconcile on visible (bounded reconciliation, not polling).
-    const DEBOUNCE_MS = 1500;
-    let timer: ReturnType<typeof setTimeout> | null = null;
-    let hiddenPending = false;
-    const runRefresh = async () => {
-      try {
-        const n = await computeTotal(uid);
-        if (!cancelled) setTotal(n);
-      } catch {
-        /* fail silently */
-      }
-    };
-    const flush = () => {
-      if (timer) {
-        clearTimeout(timer);
-        timer = null;
-      }
-      void runRefresh();
-    };
-    const scheduleRefresh = () => {
-      if (cancelled) return;
-      if (typeof document !== "undefined" && document.hidden) {
-        hiddenPending = true;
-        return;
-      }
-      if (timer) return;
-      timer = setTimeout(() => {
-        timer = null;
-        void runRefresh();
-      }, DEBOUNCE_MS);
-    };
-    const onVisible = () => {
-      if (typeof document !== "undefined" && document.visibilityState === "visible") {
-        if (hiddenPending) {
-          hiddenPending = false;
-          flush();
-        }
-      }
-    };
-    void runRefresh();
-    if (typeof document !== "undefined") {
-      document.addEventListener("visibilitychange", onVisible);
-    }
-
-    const cleanup = createSafeChannel(`chat-unread:${uid}`, (ch) =>
-      ch
-        .on(
-          "postgres_changes",
-          { event: "INSERT", schema: "public", table: "dm_messages" },
-          (p: any) => {
-            if (p?.new?.sender_id && p.new.sender_id !== uid) void scheduleRefresh();
-          },
-        )
-        .on(
-          "postgres_changes",
-          { event: "*", schema: "public", table: "dm_reads", filter: `user_id=eq.${uid}` },
-          () => void scheduleRefresh(),
-        )
-        .on(
-          "postgres_changes",
-          { event: "INSERT", schema: "public", table: "session_chat_messages" },
-          (p: any) => {
-            if (p?.new?.user_id && p.new.user_id !== uid) void scheduleRefresh();
-          },
-        )
-        .on(
-          // Host soft-deletes a message (UPDATE sets deleted_at) — recompute
-          // so the badge ticks down live without a cold refetch.
-          "postgres_changes",
-          { event: "UPDATE", schema: "public", table: "session_chat_messages" },
-          () => void scheduleRefresh(),
-        )
-        .on(
-          "postgres_changes",
-          {
-            event: "*",
-            schema: "public",
-            table: "session_chat_reads",
-            filter: `user_id=eq.${uid}`,
-          },
-          () => void scheduleRefresh(),
-        )
-        .on(
-          // Lock / unlock / end / cancel changes which sessions count toward
-          // the badge under classifyLifecycle — refresh on any sessions row
-          // update so the badge stays accurate without a refresh. Unfiltered
-          // by necessity (the relevant set is per-user and dynamic); the
-          // trailing debounce above keeps global update bursts cheap.
-          "postgres_changes",
-          { event: "UPDATE", schema: "public", table: "sessions" },
-          () => void scheduleRefresh(),
-        )
-        .on(
-          // Incoming friend request created / accepted / declined — keep
-          // the chats badge live without a refresh.
-          "postgres_changes",
-          { event: "*", schema: "public", table: "friendships", filter: `addressee_id=eq.${uid}` },
-          () => void scheduleRefresh(),
-        ),
-    );
-
-    return () => {
-      cancelled = true;
-      if (timer) clearTimeout(timer);
-      if (typeof document !== "undefined") {
-        document.removeEventListener("visibilitychange", onVisible);
-      }
-      cleanup();
-    };
-  }, [uid]);
-
-  return total;
+  return useChatsUnreadSnapshot().summary?.total ?? 0;
 }

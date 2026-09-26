@@ -12,8 +12,12 @@ import { listIncomingFriendRequests, type FriendRequestRow } from "@/lib/social-
 import { respondFriend } from "@/lib/social.functions";
 import { PlayerChip } from "@/components/identity/PlayerChip";
 import { useOpenPlayer } from "@/components/identity/PlayerIdentityProvider";
+import { useUserId } from "@/hooks/use-user-id";
+import { readForSessionActor as readForActor } from "@/lib/session-query-actor";
 
 export function FriendRequestsCard() {
+  const uid = useUserId();
+  const requestsKey = ["friend-requests-incoming", uid] as const;
   const qc = useQueryClient();
   const listFn = useServerFn(listIncomingFriendRequests);
   const respondFn = useServerFn(respondFriend);
@@ -28,29 +32,35 @@ export function FriendRequestsCard() {
   // to null — this card stays out of the way; the notifications list itself
   // owns error display.
   const { data: rowsRaw } = useQuery<unknown>({
-    queryKey: ["friend-requests-incoming"],
-    queryFn: () => listFn(),
+    queryKey: requestsKey,
+    queryFn: () => readForActor(uid ?? null, () => listFn()),
+    enabled: !!uid,
     staleTime: 30_000,
   });
   const rows = Array.isArray(rowsRaw) ? (rowsRaw as FriendRequestRow[]) : [];
 
   const respondMut = useMutation({
-    mutationFn: (vars: { userId: string; accept: boolean }) => respondFn({ data: vars }),
+    mutationFn: (vars: { userId: string; accept: boolean }) => readForActor(uid ?? null, () => respondFn({ data: vars })),
     onMutate: async (vars) => {
-      await qc.cancelQueries({ queryKey: ["friend-requests-incoming"] });
-      const prev = qc.getQueryData<FriendRequestRow[]>(["friend-requests-incoming"]);
-      qc.setQueryData<FriendRequestRow[]>(["friend-requests-incoming"], (old) =>
+      await qc.cancelQueries({ queryKey: requestsKey });
+      const prev = qc.getQueryData<FriendRequestRow[]>(requestsKey);
+      qc.setQueryData<FriendRequestRow[]>(requestsKey, (old) =>
         (old ?? []).filter((r) => r.user_id !== vars.userId),
       );
-      return { prev };
+      return { prev, key: requestsKey, uid };
     },
     onError: (_e, _v, ctx) => {
-      if (ctx?.prev) qc.setQueryData(["friend-requests-incoming"], ctx.prev);
+      if (ctx?.prev) qc.setQueryData(ctx.key, ctx.prev);
       toast.error("Couldn't update request");
     },
     onSuccess: (_d, vars) => {
       toast.success(vars.accept ? "Friend added" : "Request declined");
       qc.invalidateQueries({ queryKey: ["player-quick"] });
+    },
+    onSettled: (_data, _error, _vars, ctx) => {
+      if (!ctx) return;
+      void qc.invalidateQueries({ queryKey: ctx.key });
+      void qc.invalidateQueries({ queryKey: ["chats-unread", ctx.uid] });
     },
   });
 
