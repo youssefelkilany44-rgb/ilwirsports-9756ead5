@@ -21,7 +21,39 @@ export type SlipItem = {
   unit_price_cents?: number | null;
   /** "physical" | "digital" | "power_up" — resolved by getOrderDetailAdmin. */
   product_kind?: string | null;
+  customer_input_snapshot?: {
+    values?: Record<string, string>;
+    display?: Array<{ id: string; label: string; value: string }>;
+  } | null;
+  printing_started_at?: string | null;
+  manufacturing_tracked?: boolean | null;
+  restock_disposition?: string | null;
 };
+
+export function manufacturingCsvRows(orderId: string, items: readonly SlipItem[]): (string | number)[][] {
+  return [
+    ["Order ID", "Item ID", "Product", "Package / size", "Quantity", "Mode", "Printed name",
+      "Player number", "Printing", "Restock"],
+    ...buildPackingSlip(items).physical.map((item) => {
+      const values = item.customer_input_snapshot?.values;
+      return [orderId, item.id ?? "", item.product_title ?? "", item.variant_label ?? "",
+        item.quantity ?? 0, values?.personalization_mode ?? "",
+        values?.printed_name ?? "", values?.player_number ?? "",
+        item.printing_started_at ? "started" : item.manufacturing_tracked ? "not started" : "unknown",
+        item.restock_disposition ?? ""];
+    }),
+  ];
+}
+
+export function formatFrozenItemSummary(items: readonly SlipItem[]): string {
+  if (items.length === 0) return "Your ILWIR order";
+  return items.map((item) => {
+    const details = item.customer_input_snapshot?.display ?? [];
+    const print = details.map((entry) => `${entry.label}: ${entry.value}`).join(" / ");
+    return `${item.product_title ?? "Item"}${item.variant_label ? ` (${item.variant_label})` : ""} x ${item.quantity ?? 1}` +
+      (print ? ` - ${print}` : "");
+  }).join(" | ");
+}
 
 /** Kinds that never travel in a box. */
 const DIGITAL_KINDS = new Set(["digital", "power_up", "membership"]);

@@ -1421,8 +1421,11 @@ Manual root-model switch required before any implementation below.
   Real candidate/375px/RTL/keyboard/back proof remains open. Depends332-333.
 
 ## [ ] T-014-335 (STORE-D) - Manufacturing and restock boundary
-- **Status:** NOT_STARTED. SF09-SF10; immutable print/slip/export, irreversible
-  printing-start and inspected-blank-only restock. Depends333-334.
+- **Status:** SOURCE_PARTIAL / LOCAL_TESTED. SF09-SF10; D4 print/inspection,
+  immutable line and guarded restock, admin/slip/export/receipt source pass
+  focused local gates. See `evidence/store-first/T-014-335.md`. Target17
+  concurrency, provider, DB grants and candidate browser proof remain open;
+  D4 is UNAPPLIED. Depends333-334.
 
 ## [ ] T-014-336 (STORE-UI) - Store layout and reachability
 - **Status:** NOT_STARTED. SF06-SF07; measured screen-family and seven-tab

@@ -2,6 +2,15 @@
 
 ## CURRENT - 2026-09-27 Store-first source checkpoint
 
+T-014-335 has a SOURCE_PARTIAL / LOCAL_TESTED checkpoint at
+`evidence/store-first/T-014-335.md`: D4 guarded whole-line manufacturing and
+blank-only restock, admin/slip/receipt/CSV source; disposable D4 and D2+D4 SQL
+harnesses PASS, focused99/99 plus occupancy5/5, typecheck and production build
+exit0. D4 is UNAPPLIED. Target17 concurrency/provider/real staff browser and
+334 candidate browser gates remain open. Do not activate required Obsidian
+printing or treat 335 as complete. Next: Store UI/order gates336-339, then
+Sessions; owner SQL/deployment approval remains separate.
+
 Same worktree/branch/PR15. T-014-332 and T-014-333 are SOURCE_READY /
 LOCAL_TESTED only; D1/D2 migrations are UNAPPLIED. T-014-333 preserves
 separate same-SKU printed lines, aggregate stock, v1 payment resume and
@@ -17,7 +26,7 @@ hydration recovery and auth transition races now have local source/tests in
 eleven synthetic controls are now local-tested; retained4176 origin failed
 dynamic import/product-link checks. See `evidence/store-first/T-014-334-browser-gate.md`.
 Real375px/RTL/keyboard/back-navigation334 acceptance remains open on an approved
-built candidate. Continue manufacturing/restock335 source while carrying that
+built candidate. Continue Store layout/order gates336-339 while carrying that
 runtime dependency; do not repeat preview/draft work or reset to old SHAs.
 Do not activate required Obsidian printing, apply SQL, merge main or publish
 without the coordinated owner release gate. Runtime scenarios S01-S32 are

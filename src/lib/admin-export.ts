@@ -31,12 +31,20 @@ export function confirmAdminExport(s: ExportSummary): boolean {
   return window.confirm(buildExportSummary(s));
 }
 
-export function downloadCSV(filename: string, rows: (string | number)[][]) {
+export function serializeCSV(rows: (string | number)[][]): string {
   const esc = (v: string | number) => {
     const str = String(v ?? "");
-    return /[",\n]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str;
+    // OWASP's Excel-resistant form: a tab inside a quoted formula-like cell.
+    const safe = typeof v === "string" && /^[\s\u0000-\u001f]*[=+\-@＝＋－＠]/u.test(str)
+      ? `\t${str}` : str;
+    return typeof v === "string" || /[",\n]/.test(safe)
+      ? `"${safe.replace(/"/g, '""')}"` : safe;
   };
-  const csv = rows.map((r) => r.map(esc).join(",")).join("\n");
+  return rows.map((r) => r.map(esc).join(",")).join("\n");
+}
+
+export function downloadCSV(filename: string, rows: (string | number)[][]) {
+  const csv = serializeCSV(rows);
   const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");

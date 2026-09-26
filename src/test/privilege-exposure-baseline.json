@@ -299,6 +299,14 @@
       ],
       "reviewed": false
     },
+    "get_session_occupancy": {
+      "roles": [
+        "anon",
+        "authenticated"
+      ],
+      "reviewed": true,
+      "reason": "Session cards call this aggregate as their own actor. The function caps requests at 100 IDs, checks can_view_session for every row and returns only session ID plus joined count, never roster identities. Actual-migration PGlite controls cover anonymous/public, private/cancelled, member/host/admin and direct roster denial. Production grants remain unverified until owner-applied SQL."
+    },
     "get_session_qr_token": {
       "roles": [
         "authenticated"

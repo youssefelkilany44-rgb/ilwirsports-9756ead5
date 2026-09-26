@@ -5,7 +5,10 @@ import {
   buildPackingSlip,
   isDigitalItem,
   orderReference,
+  manufacturingCsvRows,
+  formatFrozenItemSummary,
 } from "@/lib/packing-slip";
+import { serializeCSV } from "@/lib/admin-export";
 import {
   CARRIERS,
   carrierByName,
@@ -19,6 +22,35 @@ const boost = { id: "2", product_title: "XP Boost", quantity: 1, product_kind: "
 const ebook = { id: "3", product_title: "Playbook PDF", quantity: 1, product_kind: "digital" };
 
 describe("packing slip contents", () => {
+  it("keeps distinct printed lines and the leading-zero number in receipt and warehouse data", () => {
+    const items = [
+      { ...jersey, id: "yusuf", variant_label: "Obsidian / L", quantity: 2,
+        manufacturing_tracked: true, printing_started_at: "2026-09-27T00:00:00Z",
+        customer_input_snapshot: { values: { personalization_mode: "name_number", printed_name: "YUSUF", player_number: "07" },
+          display: [{ id: "printed_name", label: "Name", value: "YUSUF" },
+            { id: "player_number", label: "Number", value: "07" }] } },
+      { ...jersey, id: "ali", variant_label: "Obsidian / L", quantity: 1,
+        manufacturing_tracked: true, customer_input_snapshot: { values: {
+          personalization_mode: "name_number", printed_name: "ALI", player_number: "10" },
+          display: [{ id: "printed_name", label: "Name", value: "ALI" },
+            { id: "player_number", label: "Number", value: "10" }] } },
+      boost,
+    ];
+    const rows = manufacturingCsvRows("order-1", items);
+    expect(rows).toHaveLength(3);
+    expect(rows[1]).toEqual(["order-1", "yusuf", "Signal Jersey", "Obsidian / L", 2,
+      "name_number", "YUSUF", "07", "started", ""]);
+    expect(rows[2]?.[6]).toBe("ALI");
+    expect(serializeCSV(rows)).toContain('"YUSUF","07"');
+    expect(formatFrozenItemSummary(items)).toContain("Number: 07");
+    expect(formatFrozenItemSummary(items)).toContain("Name: ALI");
+  });
+
+  it("escapes spreadsheet formula prefixes while preserving ordinary numeric text", () => {
+    const csv = serializeCSV([["=1+1", " +SUM(A1)", "-2", "@cmd", "＝4", "07", "a,\"b", 2]]);
+    expect(csv).toBe('"\t=1+1","\t +SUM(A1)","\t-2","\t@cmd","\t＝4","07","a,""b",2');
+  });
+
   it("keeps digital lines out of the box", () => {
     const slip = buildPackingSlip([jersey, boost]);
     expect(slip.physical.map((i) => i.product_title)).toEqual(["Signal Jersey"]);

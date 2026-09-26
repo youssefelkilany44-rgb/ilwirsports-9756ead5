@@ -2245,6 +2245,37 @@ export const getMyOrderTimeline = createServerFn({ method: "GET" })
 
 // ============ ORDER DETAIL (ADMIN) ============
 
+export const recordOrderItemManufacturing = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { item_id: string; action: "start_printing" | "inspect_blank";
+    unused?: boolean; unprinted?: boolean; sellable?: boolean }) => z.object({
+    item_id: z.string().uuid(),
+    action: z.enum(["start_printing", "inspect_blank"]),
+    unused: z.boolean().optional(), unprinted: z.boolean().optional(), sellable: z.boolean().optional(),
+  }).parse(input))
+  .handler(async ({ data, context }) => {
+    await assertStaff(context.supabase, context.userId, ["admin", "store_manager"]);
+    const { data: result, error } = await supabaseAdmin.rpc("record_store_item_manufacturing" as any, {
+      _actor: context.userId, _item_id: data.item_id, _action: data.action,
+      _unused: data.unused === true, _unprinted: data.unprinted === true,
+      _sellable: data.sellable === true,
+    } as any);
+    if (error) {
+      const messages: Record<string, string> = {
+        MANUFACTURING_STATE_UNKNOWN: "This older item needs a manual manufacturing review.",
+        MANUFACTURING_ORDER_NOT_ELIGIBLE: "This order can no longer start manufacturing or blank inspection.",
+        ITEM_ALREADY_INSPECTED_FOR_RETURN: "This blank was already inspected for return.",
+        PRINTED_ITEM_NOT_RESTOCKABLE: "Printing has started; this item cannot return to sellable stock.",
+        BLANK_INSPECTION_ATTESTATION_REQUIRED: "Confirm unused, unprinted and sellable before inspection.",
+        MANUFACTURING_SNAPSHOT_MISMATCH: "The saved order details need staff review.",
+        MANUFACTURING_PRINT_MODE_UNSUPPORTED: "This item has no approved printing mode.",
+      };
+      throw new Error(Object.entries(messages).find(([code]) => error.message.includes(code))?.[1]
+        ?? "Could not record manufacturing. Refresh the order and try again.");
+    }
+    return result as { already: boolean; action: string; item_id: string };
+  });
+
 export const getOrderDetailAdmin = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { order_id: string }) =>

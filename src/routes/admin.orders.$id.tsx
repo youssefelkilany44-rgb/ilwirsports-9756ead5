@@ -5,6 +5,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import {
   getOrderDetailAdmin,
+  recordOrderItemManufacturing,
   updateOrderStatus,
   approveManualPayment,
   addOrderNote,
@@ -15,6 +16,8 @@ import {
 } from "@/lib/admin.functions";
 import { refundOrder } from "@/lib/refund/refund-order";
 import { trackRefund } from "@/lib/commerce-events";
+import { manufacturingCsvRows } from "@/lib/packing-slip";
+import { downloadCSV } from "@/lib/admin-export";
 import { CARRIERS, summariseShipment } from "@/lib/shipping-carriers";
 import { orderPaymentMode, paymentModeBadge } from "@/lib/payment-mode";
 import {
@@ -88,6 +91,7 @@ function OrderDetailPage() {
   // Opt-in restock (Shopify-style): when cancelling/refunding, the admin decides
   // whether the units return to sellable stock. Off by default — no phantom restock.
   const [restockOnReverse, setRestockOnReverse] = useState(false);
+  const [blankConfirmed, setBlankConfirmed] = useState<Record<string, boolean>>({});
 
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ["admin-order-detail", id],
@@ -113,6 +117,19 @@ function OrderDetailPage() {
       toast.success(`Order marked ${String(v.status).replace("_", " ")}`);
     },
     onError: (e: any) => toast.error(e?.message ?? "Could not update order status"),
+  });
+
+  const recordManufacturing = useServerFn(recordOrderItemManufacturing);
+  const manufacturingMut = useMutation({
+    mutationFn: (v: { item_id: string; action: "start_printing" | "inspect_blank";
+      unused?: boolean; unprinted?: boolean; sellable?: boolean }) => recordManufacturing({ data: v }),
+    onSuccess: (result) => {
+      qc.invalidateQueries({ queryKey: ["admin-order-detail", id] });
+      setBlankConfirmed((old) => ({ ...old, [result.item_id]: false }));
+      toast.success(result.already ? "Manufacturing state already recorded" :
+        result.action === "start_printing" ? "Printing started for this line" : "Blank inspection recorded");
+    },
+    onError: (e: any) => toast.error(e?.message ?? "Could not record manufacturing"),
   });
 
   const noteMut = useMutation({
@@ -170,12 +187,13 @@ function OrderDetailPage() {
   // minted a fresh key on every click, so a double-click sent a SECOND real
   // refund to the provider. One full refund per order = one key.
   const refundMut = useMutation({
-    mutationFn: (v: { orderId: string; reason?: string }) =>
+    mutationFn: (v: { orderId: string; reason?: string; restock?: boolean }) =>
       refundFn({
         data: {
           orderId: v.orderId,
           idempotencyKey: `refund:${v.orderId}:full`,
           reason: v.reason,
+          restock: v.restock === true,
         },
       }),
     onSuccess: (res: any) => {
@@ -351,6 +369,12 @@ function OrderDetailPage() {
             <Printer className="h-3.5 w-3.5" />
             Packing slip
           </Link>
+          <button type="button"
+            className="inline-flex min-h-11 items-center rounded-lg border border-border px-3 text-xs text-foreground hover:border-gold/40"
+            onClick={() => downloadCSV(`order-${o.id.slice(0, 8)}-manufacturing.csv`,
+              manufacturingCsvRows(o.id, o.order_items ?? []))}>
+            Manufacturing CSV
+          </button>
           {(() => {
             const shipment = summariseShipment(o);
             if (!shipment.hasShipment) return null;
@@ -385,6 +409,13 @@ function OrderDetailPage() {
 
         {/* Actions */}
         <Section icon={<CheckCircle2 className="h-4 w-4" />} title="Actions">
+          {["paid", "packed"].includes(status) && (
+            <label className="mb-4 flex min-h-11 items-center gap-2 text-xs text-muted-foreground">
+              <input type="checkbox" checked={restockOnReverse}
+                onChange={(event) => setRestockOnReverse(event.target.checked)} />
+              Restock only inspected, unprinted sellable units after cancel or full refund
+            </label>
+          )}
           <OrderActions
             status={status}
             order={o}
@@ -395,7 +426,7 @@ function OrderDetailPage() {
               else if (action === "cancel")
                 cancelMutation.mutate({ ...(payload as any), restock: restockOnReverse });
               else if (action === "refund")
-                refundMut.mutate(payload as any);
+                refundMut.mutate({ ...(payload as any), restock: restockOnReverse });
             }}
             pending={statusMut.isPending || shipMut.isPending || cancelMutation.isPending || refundMut.isPending}
             canRefund={canRefund}
@@ -454,9 +485,9 @@ function OrderDetailPage() {
             {(o.order_items ?? []).map((it: any) => (
               <li
                 key={it.id}
-                className="flex items-center justify-between rounded-lg bg-emerald-500/5 p-3 text-sm text-foreground/80"
+                className="flex flex-col gap-3 rounded-lg bg-emerald-500/5 p-3 text-sm text-foreground/80 sm:flex-row sm:items-start sm:justify-between"
               >
-                <span>
+                <div className="min-w-0">
                   {it.quantity}× {it.product_title}
                   {it.variant_label ? ` (${it.variant_label})` : ""}
                   {it.customer_input_snapshot?.display?.map((part: any) => (
@@ -464,8 +495,45 @@ function OrderDetailPage() {
                       {part.label}: {part.value}
                     </span>
                   ))}
-                </span>
-                <span>{money(it.unit_price_cents * it.quantity, o.currency)}</span>
+                  {it.product_kind === "physical" && (
+                    <div className="mt-2 space-y-2 text-xs">
+                      <p className="text-muted-foreground">
+                        {it.printing_started_at ? "Printing started - never restock" :
+                          it.blank_inspected_at ? "Unprinted blank inspected" :
+                          it.manufacturing_tracked ? "Printing not started" : "Manufacturing history unknown - review required"}
+                        {it.restock_disposition ? ` · Restock: ${String(it.restock_disposition).replaceAll("_", " ")}` : ""}
+                      </p>
+                      {it.manufacturing_tracked && !it.printing_started_at && !it.blank_inspected_at &&
+                        !it.restock_disposition && ["paid", "packed"].includes(o.status) && (
+                          <div className="flex flex-wrap items-center gap-2">
+                            {["number_only", "name_number"].includes(
+                              it.customer_input_snapshot?.values?.personalization_mode,
+                            ) && (
+                              <button type="button" disabled={manufacturingMut.isPending}
+                                className="min-h-11 rounded border border-amber-400/40 px-3 text-amber-200 disabled:opacity-50"
+                                onClick={() => {
+                                  if (window.confirm(`Start printing all ${it.quantity} units of this line? This cannot be undone.`)) {
+                                    manufacturingMut.mutate({ item_id: it.id, action: "start_printing" });
+                                  }
+                                }}>Start printing</button>
+                            )}
+                            <label className="flex min-h-11 items-center gap-2">
+                              <input type="checkbox" checked={blankConfirmed[it.id] === true}
+                                onChange={(event) => setBlankConfirmed((old) => ({ ...old, [it.id]: event.target.checked }))} />
+                              All {it.quantity} units unused, unprinted and inspected sellable
+                            </label>
+                            <button type="button" disabled={manufacturingMut.isPending || !blankConfirmed[it.id]}
+                              className="min-h-11 rounded border border-emerald-400/40 px-3 text-emerald-200 disabled:opacity-50"
+                              onClick={() => manufacturingMut.mutate({ item_id: it.id, action: "inspect_blank",
+                                unused: true, unprinted: true, sellable: true })}>
+                              Record inspection
+                            </button>
+                          </div>
+                        )}
+                    </div>
+                  )}
+                </div>
+                <span className="shrink-0">{money(it.unit_price_cents * it.quantity, o.currency)}</span>
               </li>
             ))}
           </ul>
@@ -599,18 +667,6 @@ function OrderDetailPage() {
                         </option>
                       ))}
                     </select>
-                    <label
-                      className="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground"
-                      title="Return this order's units to sellable stock. Leave off if the goods have not physically come back."
-                    >
-                      <input
-                        type="checkbox"
-                        checked={restockOnReverse}
-                        onChange={(e) => setRestockOnReverse(e.target.checked)}
-                        className="h-3.5 w-3.5 rounded border-border bg-card"
-                      />
-                      Restock items on cancel / refund
-                    </label>
                   </div>
                 </li>
               ))}

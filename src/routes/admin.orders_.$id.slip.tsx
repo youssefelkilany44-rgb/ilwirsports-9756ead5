@@ -150,6 +150,17 @@ function PackingSlipPage() {
                     {it.variant_label && (
                       <p className="text-[11px] text-neutral-500">{it.variant_label}</p>
                     )}
+                    {it.customer_input_snapshot?.display?.map((part) => (
+                      <p key={part.id} className="break-words text-[11px] font-semibold">
+                        {part.label}: {part.value}
+                      </p>
+                    ))}
+                    {it.customer_input_snapshot && (
+                      <p className="text-[10px] text-neutral-600">
+                        Printing: {it.printing_started_at ? "Started" : it.manufacturing_tracked ?
+                          "Not confirmed started" : "History unknown - verify"}
+                      </p>
+                    )}
                   </td>
                   <td className="py-3 text-right font-mono text-base font-bold">{it.quantity}</td>
                 </tr>

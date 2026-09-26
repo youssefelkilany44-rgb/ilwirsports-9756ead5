@@ -1,5 +1,10 @@
 # Phase B handoff - Store first
 
+Latest source checkpoint: T-014-335 SOURCE_PARTIAL / LOCAL_TESTED; see
+`evidence/store-first/T-014-335.md`. D4 and the earlier personalized-line
+migrations are UNAPPLIED. Target17, provider, candidate browser and 334
+keyboard/RTL acceptance remain open. Continue Store336-339, then Sessions.
+
 Phase B is active following the owner switch. Luna/Sol owns source/tests/
 integration/review. Preserve the Phase A architecture; no automatic expensive
 planner invocation for routine failures.
@@ -46,8 +51,9 @@ now retains printed lines and shared quote authority, with new 161500 SQL
 UNAPPLIED after D1/D2. Draft actor clearing, explicit support-login transfer,
 guest hydration and auth race repairs are locally tested; see
 `evidence/store-first/T-014-334-draft-recovery.md`. Real375px/RTL/keyboard/back
-browser proof remains open: do not activate a live required configuration. Complete
-T-014-334 before T-014-335 manufacturing.
+browser proof remains open: do not activate a live required configuration. T-014-335
+now has source-only D4 evidence; complete 334 runtime and 335 target/provider
+proof before activation.
 
 Planning checkpoint input: HEAD/remote1914d87eac7b8c8abc86a1f01a6f45cb6638d334;
 main08547e3b24967bace12dcb124a8b630eb50c263d, confirmed2026-09-26. Later docs commit

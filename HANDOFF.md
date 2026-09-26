@@ -1,4 +1,19 @@
-## 2026-09-27 CURRENT - STORE BROWSER GATE
+## 2026-09-27 CURRENT - STORE MANUFACTURING SOURCE CHECKPOINT
+
+- Same repair/runtime-0924 / PR15. T-014-335 is SOURCE_PARTIAL / LOCAL_TESTED,
+  not accepted. D4 whole-line print/blank-inspection and guarded restock,
+  admin manufacturing controls, frozen receipt/slip and CSV source are in
+  `evidence/store-first/T-014-335.md`. Keep 334 browser acceptance open.
+- Actual D4 and D2+D4 disposable PGlite harnesses pass; 99/99 focused commerce
+  tests, 5/5 occupancy privacy tests, TypeScript and production build pass.
+  The public occupancy RPC's reviewed grant is recorded in the privilege
+  baseline. Build-generated `public/version.json` was restored.
+- D1/D2/preview161500/refund102000/D4 are not proven target-applied. No
+  PostgreSQL17 concurrent sessions, real provider refund, warehouse browser,
+  target grants, TestSprite or S01-S32 proof. No main, production SQL, Lovable
+  Publish or live money action. Continue Store gates336-339, then Sessions.
+
+## 2026-09-27 PRIOR - STORE BROWSER GATE
 
 - Same repair/runtime-0924 / PR15; application checkpoint8d1eeea1415672899d9195078fdf784aadb1937b unchanged.
 - Log-only Store probe replaced by failing link/price/search/geometry/CTA checks;

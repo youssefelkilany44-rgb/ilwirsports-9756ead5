@@ -47,16 +47,10 @@ function formatMoney(cents: number, currency: string) {
 async function fetchOrderItemsSummary(orderId: string): Promise<string> {
   const { data } = await supabaseAdmin
     .from("order_items")
-    .select("quantity, product_title, variant_label")
+    .select("quantity, product_title, variant_label, customer_input_snapshot")
     .eq("order_id", orderId);
-  const rows = (data ?? []) as any[];
-  if (rows.length === 0) return "Your ILWIR order";
-  return rows
-    .map(
-      (r) =>
-        `${r.product_title ?? "Item"}${r.variant_label ? ` (${r.variant_label})` : ""} × ${r.quantity ?? 1}`,
-    )
-    .join(" · ");
+  const { formatFrozenItemSummary } = await import("@/lib/packing-slip");
+  return formatFrozenItemSummary((data ?? []) as any[]);
 }
 
 /**

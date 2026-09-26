@@ -212,6 +212,33 @@ async function main() {
       [PRODUCT, JSON.stringify(config)]);
     await assert.rejects(q("update public.orders set commerce_quote=$2::jsonb where id=$1",
       [legacyOrder, JSON.stringify(quote)]), /COMMERCE_INPUTS_CHANGED/);
+    if (process.argv.includes('--manufacturing')) {
+      await db.exec(`
+        alter table public.orders add column stock_restored boolean not null default false;
+        alter table public.order_items add column variant_label text;
+        alter table public.order_items add column package_snapshot jsonb;
+        create table public.user_roles(user_id uuid,role text);
+        create table public.refund_requests(order_id uuid,status text);
+        create table public.store_audit_log(actor uuid,action text,entity text,entity_id uuid,
+          before jsonb,after jsonb);
+      `);
+      const d4 = readFileSync(path.join(__dirname, '..', 'supabase', 'migrations',
+        '20260926162000_store_personalization_manufacturing.sql'), 'utf8');
+      await db.exec(d4);
+      const existing = (await q('select manufacturing_tracked from public.order_items where order_id=$1',
+        [ORDER])).rows;
+      assert.equal(existing.length, 2);
+      assert.ok(existing.every((row) => row.manufacturing_tracked === false));
+      const postD4Order = '88888888-8888-4888-8888-888888888888';
+      await q("insert into public.orders(id,currency) values ($1,'MYR')", [postD4Order]);
+      await q(`insert into public.order_items(order_id,variant_id,quantity,unit_price_cents,
+        product_title,line_key,customer_input_snapshot)
+        values ($1,$2,1,9900,'Kit',$3,$4::jsonb)`,
+      [postD4Order, VARIANT, yusuf.line_key, JSON.stringify(yusuf.customization)]);
+      assert.equal((await q('select manufacturing_tracked from public.order_items where order_id=$1',
+        [postD4Order])).rows[0].manufacturing_tracked, true);
+      console.log('PASS: D2 actual order configuration guard + D4 new/legacy boundary');
+    }
     console.log("PASS: same-SKU lines, cart guard/CAS, ownership, quote match and summed reservation");
   } finally { await db.close(); }
 }
