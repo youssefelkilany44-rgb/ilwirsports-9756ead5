@@ -63,6 +63,25 @@ beforeAll(async () => {
 }, 30_000);
 afterAll(async () => { await db?.close(); });
 describe("bounded actor-owned inbox pages", () => {
+  it.each([
+    ["joined", true], ["attended", true], ["waitlist", false],
+    ["left", false], ["kicked", false], [null, false],
+  ])("session group eligibility for status=%s is %s", async (status, visible) => {
+    await db.exec("BEGIN");
+    try {
+      await db.query("UPDATE session_participants SET status=$1 WHERE session_id=$2 AND user_id=$3", [status, id(3001), id(1)]);
+      expect((await all()).some(row => row.key === `session:${id(3001)}`)).toBe(visible);
+    } finally { await db.exec("ROLLBACK"); }
+  });
+
+  it("retains a host's own group independently of their participant status", async () => {
+    await db.exec("BEGIN");
+    try {
+      await db.query("UPDATE session_participants SET status='left' WHERE session_id=$1 AND user_id=$2", [id(2001), id(1)]);
+      expect((await all()).some(row => row.key === `session:${id(2001)}`)).toBe(true);
+    } finally { await db.exec("ROLLBACK"); }
+  });
+
   it("denies anon/null identity and invalid bounds", async () => {
     await expect(page(0,null,100,"anon")).rejects.toThrow(/permission denied/);
     await expect(page(0)).rejects.toThrow(/Authentication required/);

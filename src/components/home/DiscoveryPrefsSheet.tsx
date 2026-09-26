@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
+import { ErrorState } from "@/components/ui/empty-state";
 import {
   getMySportPrefs,
   getSportsCatalog,
@@ -38,6 +39,11 @@ import {
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/lib/i18n";
+import { useUserId } from "@/hooks/use-user-id";
+import { useMySportPrefs } from "@/hooks/use-my-sport-prefs";
+import { assertSportPrefsActor, sportPrefsKey } from "@/lib/sport-prefs-scope";
+import { getClientUserId } from "@/lib/require-auth-client";
+import { readForSessionActor } from "@/lib/session-query-actor";
 
 const BAND_META: Record<TimeBand, { labelKey: string; hintKey: string; icon: typeof Sun }> = {
   morning: { labelKey: "home.prefs.band.morning", hintKey: "home.prefs.band.morningHint", icon: Sunrise },
@@ -55,11 +61,24 @@ const RESET_UNDO_WINDOW_MS = 8000;
 
 export type PrefsField = "sports" | "skill" | "distance" | "bands" | "barakah";
 
-export function DiscoveryPrefsSheet({
+export function DiscoveryPrefsSheet(props: DiscoveryPrefsSheetProps) {
+  const actor = useUserId() ?? null;
+  return <ActorDiscoveryPrefsSheet key={actor ?? "guest"} {...props} actor={actor} />;
+}
+
+type DiscoveryPrefsSheetProps = {
+  open: boolean;
+  onOpenChange: (v: boolean) => void;
+  focusField?: PrefsField | null;
+  initialReset?: boolean;
+};
+
+function ActorDiscoveryPrefsSheet({
   open,
   onOpenChange,
   focusField,
   initialReset,
+  actor,
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
@@ -67,29 +86,16 @@ export function DiscoveryPrefsSheet({
   focusField?: PrefsField | null;
   /** When true, auto-show the reset confirmation panel on open. */
   initialReset?: boolean;
+  actor: string | null;
 }) {
   const { t } = useI18n();
-  const fetchPrefs = useServerFn(getMySportPrefs);
   const fetchSportsCatalog = useServerFn(getSportsCatalog);
   const savePrefs = useServerFn(upsertMySportPrefs);
   const resetPrefs = useServerFn(resetMySportPrefs);
   const qc = useQueryClient();
 
-  const { data, isLoading } = useQuery({
-    queryKey: ["my-sport-prefs"],
-    queryFn: async () => {
-      try {
-        return await fetchPrefs({ data: {} as any });
-      } catch {
-        return { prefs: null, sports: [] } as Awaited<ReturnType<typeof fetchPrefs>>;
-      }
-    },
-    enabled: open,
-    staleTime: 60_000,
-    gcTime: 30 * 60_000,
-    placeholderData: (prev) => prev,
-    retry: false,
-  });
+  const prefsKey = sportPrefsKey(actor);
+  const { data, isLoading, isError, refetch } = useMySportPrefs(open);
 
   // Public catalog: always loads even when the auth header hasn't hydrated.
   const { data: catalog } = useQuery({
@@ -101,7 +107,7 @@ export function DiscoveryPrefsSheet({
   });
 
   const [favorites, setFavorites] = useState<string[]>([]);
-  const [skill, setSkill] = useState<string>("any");
+  const [skill, setSkill] = useState<NonNullable<PrefsCache["prefs"]>["skill_level"]>("any");
   const [distance, setDistance] = useState<number>(15);
   const [bands, setBands] = useState<string[]>(["evening"]);
   const [barakah, setBarakah] = useState<boolean>(false);
@@ -152,7 +158,7 @@ export function DiscoveryPrefsSheet({
     setBands((prev) => (prev.includes(b) ? prev.filter((x) => x !== b) : [...prev, b]));
   };
 
-  const canSave = favorites.length > 0;
+  const canSave = !!actor && data !== undefined && favorites.length > 0;
 
   const invalidateRails = () => {
     qc.invalidateQueries({ queryKey: ["discovery-feed"] });
@@ -161,20 +167,22 @@ export function DiscoveryPrefsSheet({
 
   // ── Save with optimistic prefs cache update ──
   const mutation = useMutation({
-    mutationKey: ["my-sport-prefs", "save"],
+    mutationKey: ["my-sport-prefs", "save", actor],
     mutationFn: () =>
-      savePrefs({
+      readForSessionActor(actor, () => savePrefs({
         data: {
+          expected_user_id: actor,
           favorite_sport_ids: favorites,
           skill_level: skill,
           preferred_distance_km: distance,
           preferred_time_bands: bands.length ? bands : ["evening"],
           barakah_mode: barakah,
         } as any,
-      }),
+      })),
     onMutate: async () => {
-      await qc.cancelQueries({ queryKey: ["my-sport-prefs"] });
-      const previous = qc.getQueryData<PrefsCache>(["my-sport-prefs"]);
+      await qc.cancelQueries({ queryKey: prefsKey, exact: true });
+      assertSportPrefsActor(actor);
+      const previous = qc.getQueryData<PrefsCache>(prefsKey);
       const optimisticPrefs = {
         favorite_sport_ids: favorites,
         skill_level: skill,
@@ -182,13 +190,15 @@ export function DiscoveryPrefsSheet({
         preferred_time_bands: bands.length ? bands : ["evening"],
         barakah_mode: barakah,
       };
-      qc.setQueryData<PrefsCache>(["my-sport-prefs"], (old) => ({
+      qc.setQueryData<PrefsCache>(prefsKey, (old) => ({
+        actorId: actor,
         sports: old?.sports ?? sports,
         prefs: optimisticPrefs,
       }));
-      return { previous };
+      return { previous, key: prefsKey };
     },
     onSuccess: () => {
+      if (getClientUserId() !== actor) return;
       toast.success(t("home.prefs.saved"), {
         description: t("home.prefs.savedDescription"),
         action: {
@@ -211,26 +221,30 @@ export function DiscoveryPrefsSheet({
     onError: (_e, _v, ctx) => {
       // Roll back the optimistic prefs write so chips/rails revert.
       if (ctx?.previous !== undefined) {
-        qc.setQueryData(["my-sport-prefs"], ctx.previous);
+        qc.setQueryData(ctx.key, ctx.previous);
+      } else if (ctx) {
+        void qc.resetQueries({ queryKey: ctx.key, exact: true });
       }
     },
     onSettled: () => {
-      qc.invalidateQueries({ queryKey: ["my-sport-prefs"] });
+      qc.invalidateQueries({ queryKey: prefsKey, exact: true });
     },
   });
 
   // ── Reset with optimistic clear + undo toast (cross-mount safe) ──
   const restorePrefsFromSnapshot = async (snapshot: PrefsCache) => {
+    if (!actor || snapshot.actorId !== actor || getClientUserId() !== actor) return;
     if (!snapshot?.prefs) {
-      qc.setQueryData(["my-sport-prefs"], snapshot);
+      qc.setQueryData(prefsKey, snapshot);
       invalidateRails();
       pendingResetSnapshot = null;
       setUndoTick((t) => t + 1);
       return;
     }
-    qc.setQueryData<PrefsCache>(["my-sport-prefs"], snapshot);
+    const previous = qc.getQueryData<PrefsCache>(prefsKey);
+    qc.setQueryData<PrefsCache>(prefsKey, snapshot);
     try {
-      await savePrefs({ data: snapshot.prefs as any });
+      await readForSessionActor(actor, () => savePrefs({ data: { ...snapshot.prefs, expected_user_id: actor } as any }));
       const p = snapshot.prefs;
       setFavorites(p.favorite_sport_ids ?? []);
       setSkill(p.skill_level ?? "any");
@@ -240,9 +254,12 @@ export function DiscoveryPrefsSheet({
       invalidateRails();
       toast.success(t("home.prefs.restored"));
     } catch (e: any) {
-      toast.error(e?.message ?? t("home.prefs.restoreFailed"));
+      if (previous !== undefined) qc.setQueryData(prefsKey, previous);
+      else void qc.resetQueries({ queryKey: prefsKey, exact: true });
+      if (getClientUserId() === actor) toast.error(e?.message ?? t("home.prefs.restoreFailed"));
     } finally {
-      pendingResetSnapshot = null;
+      if (pendingResetSnapshot?.snap === snapshot) pendingResetSnapshot = null;
+      void qc.invalidateQueries({ queryKey: prefsKey, exact: true });
       setUndoTick((t) => t + 1);
     }
   };
@@ -262,18 +279,21 @@ export function DiscoveryPrefsSheet({
   }, [open, undoTick]);
 
   const resetMutation = useMutation({
-    mutationKey: ["my-sport-prefs", "reset"],
-    mutationFn: () => resetPrefs({ data: {} as any }),
+    mutationKey: ["my-sport-prefs", "reset", actor],
+    mutationFn: () => readForSessionActor(actor, () => resetPrefs({ data: { expected_user_id: actor } })),
     onMutate: async () => {
-      await qc.cancelQueries({ queryKey: ["my-sport-prefs"] });
-      const previous = qc.getQueryData<PrefsCache>(["my-sport-prefs"]);
-      qc.setQueryData<PrefsCache>(["my-sport-prefs"], (old) => ({
+      await qc.cancelQueries({ queryKey: prefsKey, exact: true });
+      assertSportPrefsActor(actor);
+      const previous = qc.getQueryData<PrefsCache>(prefsKey);
+      qc.setQueryData<PrefsCache>(prefsKey, (old) => ({
+        actorId: actor,
         sports: old?.sports ?? sports,
         prefs: null,
       }));
-      return { previous };
+      return { previous, key: prefsKey };
     },
     onSuccess: (_d, _v, ctx) => {
+      if (getClientUserId() !== actor) return;
       setFavorites([]);
       setSkill("any");
       setDistance(10);
@@ -295,16 +315,18 @@ export function DiscoveryPrefsSheet({
     },
     onError: (_e, _v, ctx) => {
       if (ctx?.previous !== undefined) {
-        qc.setQueryData(["my-sport-prefs"], ctx.previous);
+        qc.setQueryData(ctx.key, ctx.previous);
+      } else if (ctx) {
+        void qc.resetQueries({ queryKey: ctx.key, exact: true });
       }
       setConfirmingReset(false);
     },
     onSettled: () => {
-      qc.invalidateQueries({ queryKey: ["my-sport-prefs"] });
+      qc.invalidateQueries({ queryKey: prefsKey, exact: true });
     },
   });
 
-  const busy = mutation.isPending || resetMutation.isPending;
+  const busy = !actor || data === undefined || mutation.isPending || resetMutation.isPending;
   const saveError = mutation.error as Error | null;
   const resetError = resetMutation.error as Error | null;
 
@@ -363,9 +385,22 @@ export function DiscoveryPrefsSheet({
           <div className="flex justify-center py-10 flex-1 items-center">
             <Loader2 className="h-5 w-5 animate-spin text-emerald-glow" />
           </div>
+        ) : !data ? (
+          <ErrorState
+            title={t("home.error.title")}
+            description={t("home.retryDescription")}
+            action={<Button onClick={() => void refetch()} disabled={!actor}>{t("home.retry")}</Button>}
+          />
         ) : (
           <>
             <div className="flex-1 overflow-y-auto px-6 py-4 space-y-6" data-testid="prefs-scroll-container">
+            {isError && (
+              <ErrorState
+                title={t("home.error.title")}
+                description={t("home.retryDescription")}
+                action={<Button onClick={() => void refetch()}>{t("home.retry")}</Button>}
+              />
+            )}
             {/* Favorite sports */}
             <section id="prefs-field-sports">
               <Label className="text-[10px] font-semibold uppercase tracking-[0.25em] text-mist">
@@ -515,7 +550,7 @@ export function DiscoveryPrefsSheet({
             {/* Inline Undo banner — visible if user reopens sheet during the
                 undo window after a reset. */}
             <AnimatePresence>
-              {pendingResetSnapshot && open && (
+              {pendingResetSnapshot && pendingResetSnapshot.snap.actorId === actor && !!actor && open && (
                 <motion.div
                   key="undo-banner"
                   initial={{ opacity: 0, y: -4 }}
@@ -641,6 +676,7 @@ export function DiscoveryPrefsSheet({
                             setConfirmingReset(false);
                             resetMutation.mutate();
                           }}
+                          disabled={busy}
                           className="inline-flex items-center gap-1 rounded-full border border-amber-300/50 bg-amber-500/25 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-amber-50"
                         >
                           <RotateCcw className="h-3 w-3" /> {t("home.prefs.confirmResetButton")}

@@ -27,6 +27,7 @@ import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
 import { getClientUserId } from "@/lib/require-auth-client";
+import { sportPrefsKey } from "@/lib/sport-prefs-scope";
 import { authBoot } from "@/lib/auth-boot";
 import { toast } from "sonner";
 import { track, trackOnce } from "@/lib/analytics";
@@ -1510,7 +1511,8 @@ function OnboardingPage() {
         session_energy: "balanced",
         preferred_position: picked.position || null,
       };
-      qc.setQueryData(["my-sport-prefs"], (old: any) => ({
+      if (!uspErr && getClientUserId() === userId) qc.setQueryData(sportPrefsKey(userId), (old: any) => ({
+        actorId: userId,
         sports: old?.sports ?? sports.map((s) => ({ id: s.id, name: s.name, slug: s.slug })),
         prefs: seededPrefs,
       }));

@@ -42,25 +42,29 @@ vi.mock("@/lib/i18n", () => ({
 }));
 
 // Mock server functions
+vi.mock("@/hooks/use-user-id", () => ({ useUserId: () => "actor-a" }));
+vi.mock("@/lib/require-auth-client", () => ({ getClientUserId: () => "actor-a" }));
+vi.mock("@/lib/auth-boot", () => ({ authBoot: { subscribe: () => () => {} } }));
 vi.mock("@tanstack/react-start", () => ({
   useServerFn: (fn: any) => fn,
 }));
 
 vi.mock("@/lib/sport-prefs.functions", () => ({
   getMySportPrefs: vi.fn().mockResolvedValue({
+    actorId: "actor-a",
     prefs: {
-      sport_ids: ["sport-1"],
-      skill_levels: ["intermediate"],
-      radius_km: 15,
-      time_bands: ["evening"],
+      favorite_sport_ids: ["sport-1"],
+      skill_level: "intermediate",
+      preferred_distance_km: 15,
+      preferred_time_bands: ["evening"],
       barakah_mode: false,
     },
     sports: [{ id: "sport-1", name: "Futsal", slug: "futsal" }],
   }),
-  getSportsCatalog: vi.fn().mockResolvedValue([
+  getSportsCatalog: vi.fn().mockResolvedValue({ sports: [
     { id: "sport-1", name: "Futsal", slug: "futsal" },
     { id: "sport-2", name: "Badminton", slug: "badminton" },
-  ]),
+  ] }),
   upsertMySportPrefs: vi.fn().mockResolvedValue({ ok: true }),
   resetMySportPrefs: vi.fn().mockResolvedValue({ ok: true }),
   TIME_BANDS: ["morning", "afternoon", "evening", "late_night"] as const,

@@ -144,15 +144,19 @@ describe("conv-B/4 detail page counts only active rows as membership", () => {
 
 describe("conv-B/4 chat inbox excludes departed rows", () => {
   const src = read(ROUTES_DIR, "_tabs.chats.tsx");
+  const sql = read(join(__dirname, "..", "..", "supabase", "migrations"), "20260926150000_chat_inbox_pages.sql");
+  const participantFilter = sql.match(/p\.status IN \(([^)]+)\)/)?.[1];
 
-  it('participant filter is exactly ["joined", "attended"]', () => {
-    expect(src).toMatch(/\.in\("status", \["joined", "attended"\]\)/);
+  it("uses the paged inbox RPC with exactly joined/attended membership", () => {
+    expect(src).toContain('rpc("get_my_chat_inbox_page"');
+    expect(sql).toContain("p.user_id = actor");
+    expect(participantFilter).toBe("'joined','attended'");
   });
 
   it("kicked/left are not inbox-membership statuses", () => {
     // Assert on the filter expression itself (not surrounding comments).
-    expect(src).not.toMatch(/\.in\("status",[^)]*kicked/);
-    expect(src).not.toMatch(/\.in\("status",[^)]*"left"/);
+    expect(participantFilter).toBeDefined();
+    expect(participantFilter).not.toMatch(/kicked|left|waitlist/);
   });
 });
 

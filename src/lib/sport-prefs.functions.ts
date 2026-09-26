@@ -4,10 +4,11 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 export type TimeBand = "morning" | "afternoon" | "evening" | "late_night";
 export const TIME_BANDS: TimeBand[] = ["morning", "afternoon", "evening", "late_night"];
 export const SKILL_LEVELS = ["any", "beginner", "intermediate", "advanced"] as const;
+const normalizeSkill = (skill: unknown) => SKILL_LEVELS.find((level) => level === skill) ?? "any";
 
 export type MyPrefs = {
   favorite_sport_ids: string[];
-  skill_level: string;
+  skill_level: (typeof SKILL_LEVELS)[number];
   preferred_distance_km: number;
   preferred_time_bands: string[];
   barakah_mode: boolean;
@@ -60,6 +61,7 @@ export const getMySportPrefs = createServerFn({ method: "POST" }).handler(async 
         .select("id,name,slug")
         .order("name", { ascending: true });
       return {
+        actorId: null,
         prefs: null as MyPrefs,
         sports: (sportsRes ?? []) as SportLite[],
       };
@@ -74,13 +76,15 @@ export const getMySportPrefs = createServerFn({ method: "POST" }).handler(async 
         .maybeSingle(),
       supabase.from("sports").select("id,name,slug").order("name", { ascending: true }),
     ]);
+    if (prefsRes.error) throw new Error("Preference read failed");
     return {
-      prefs: (prefsRes.data ?? null) as MyPrefs,
+      actorId: userId,
+      prefs: prefsRes.data ? { ...prefsRes.data, skill_level: normalizeSkill(prefsRes.data.skill_level) } as MyPrefs : null,
       sports: (sportsRes.data ?? []) as SportLite[],
     };
   } catch (error) {
     console.error("getMySportPrefs failed:", error);
-    return { prefs: null as MyPrefs, sports: [] as SportLite[] };
+    throw new Error("Couldn't load your preferences. Please try again.");
   }
 });
 
@@ -92,7 +96,7 @@ function sanitize(input: unknown) {
         .slice(0, 12)
     : [];
   const skill = typeof x.skill_level === "string" ? x.skill_level : "any";
-  const skillSafe = (SKILL_LEVELS as readonly string[]).includes(skill) ? skill : "any";
+  const skillSafe = normalizeSkill(skill);
   const distRaw = typeof x.preferred_distance_km === "number" ? x.preferred_distance_km : 10;
   const distance = Math.max(1, Math.min(100, Math.round(distRaw)));
   const bands = Array.isArray(x.preferred_time_bands)
@@ -107,6 +111,7 @@ function sanitize(input: unknown) {
   const posRaw = typeof x.preferred_position === "string" ? x.preferred_position : null;
   const position = posRaw && /^[A-Za-z]{1,8}$/.test(posRaw) ? posRaw : null;
   return {
+    expected_user_id: typeof x.expected_user_id === "string" ? x.expected_user_id : null,
     favorite_sport_ids: fav,
     skill_level: skillSafe,
     preferred_distance_km: distance,
@@ -122,20 +127,24 @@ export const upsertMySportPrefs = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context, data }) => {
     const { supabase, userId } = context as any;
+    const { expected_user_id, ...prefs } = data;
+    if (!userId || expected_user_id !== userId) throw new Error("Your account changed. Please try again.");
     const { error } = await supabase
       .from("user_sport_prefs")
       .upsert(
-        { user_id: userId, ...data, updated_at: new Date().toISOString() },
+        { user_id: userId, ...prefs, updated_at: new Date().toISOString() },
         { onConflict: "user_id" },
       );
     if (error) throw new Error(error.message);
-    return { ok: true, prefs: data };
+    return { ok: true, prefs };
   });
 
 export const resetMySportPrefs = createServerFn({ method: "POST" })
+  .inputValidator((input: unknown) => ({ expected_user_id: (input as { expected_user_id?: unknown } | null)?.expected_user_id }))
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
+  .handler(async ({ context, data }) => {
     const { supabase, userId } = context as any;
+    if (!userId || data.expected_user_id !== userId) throw new Error("Your account changed. Please try again.");
     const { error } = await supabase.from("user_sport_prefs").delete().eq("user_id", userId);
     if (error) throw new Error(error.message);
     return { ok: true };

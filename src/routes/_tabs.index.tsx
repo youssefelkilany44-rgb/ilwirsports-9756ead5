@@ -43,7 +43,9 @@ import { StackedAiRecommendedRail } from "@/components/home/StackedAiRecommended
 import { DiscoveryPrefsSheet } from "@/components/home/DiscoveryPrefsSheet";
 import { getDiscoveryFeed } from "@/lib/discovery.functions";
 import { getAiRecommendations } from "@/lib/ai-recommendations.functions";
-import { getMySportPrefs } from "@/lib/sport-prefs.functions";
+import { useMySportPrefs } from "@/hooks/use-my-sport-prefs";
+import { useUserId } from "@/hooks/use-user-id";
+import { readForSessionActor } from "@/lib/session-query-actor";
 import { buildRails, type DiscoverySession } from "@/lib/discovery";
 import {
   filterSessionsByPrefs,
@@ -1093,7 +1095,7 @@ function DiscoveryFeed() {
   const { t } = useI18n();
   const fetchFeed = useServerFn(getDiscoveryFeed);
   const fetchAi = useServerFn(getAiRecommendations);
-  const fetchPrefs = useServerFn(getMySportPrefs);
+  const actor = useUserId() ?? null;
   const { isAuthenticated } = useAuth();
   const lat = useGeoStore((s) => s.lat);
   const lng = useGeoStore((s) => s.lng);
@@ -1140,33 +1142,12 @@ function DiscoveryFeed() {
     setPrefsOpen(true);
   };
   const savingPrefsCount =
-    useIsMutating({ mutationKey: ["my-sport-prefs", "save"] }) +
-    useIsMutating({ mutationKey: ["my-sport-prefs", "reset"] });
+    useIsMutating({ mutationKey: ["my-sport-prefs", "save", actor] }) +
+    useIsMutating({ mutationKey: ["my-sport-prefs", "reset", actor] });
   const savingPrefs = savingPrefsCount > 0;
 
-  // Pre-load prefs once auth is up so we can auto-open the sheet for new users
-  // who haven't tuned their feed yet.
-  // Hydrate the prefs cache from the server on mount and keep prior cache as
-  // placeholder so the chip row stays stable across reloads while reconciling
-  // with optimistic writes from the Tune sheet.
-  const { data: prefsData } = useQuery({
-    queryKey: ["my-sport-prefs"],
-    queryFn: async () => {
-      try {
-        return await fetchPrefs({ data: {} as any });
-      } catch {
-        // Unauthenticated / session not yet hydrated — return safe defaults
-        // so the home feed never crashes during the auth handshake.
-        return { prefs: null, sports: [] } as Awaited<ReturnType<typeof fetchPrefs>>;
-      }
-    },
-    enabled: isAuthenticated,
-    staleTime: 5 * 60_000,
-    gcTime: 30 * 60_000,
-    placeholderData: (prev) => prev,
-    refetchOnMount: "always",
-    retry: false,
-  });
+  // Personal preferences never share the public catalogue cache or another actor's placeholder.
+  const { data: prefsData } = useMySportPrefs(isAuthenticated);
   useEffect(() => {
     if (!prefsData) return;
     if (prefsData.prefs) return;
@@ -1180,11 +1161,11 @@ function DiscoveryFeed() {
   }, [prefsData]);
 
   const { data } = useQuery({
-    queryKey: ["discovery-feed", lat, lng, area],
-    enabled: isAuthenticated,
+    queryKey: ["discovery-feed", actor, lat, lng, area],
+    enabled: isAuthenticated && !!actor,
     queryFn: async () => {
       try {
-        return await fetchFeed({ data: { lat, lng, area } as any });
+        return await readForSessionActor(actor, () => fetchFeed({ data: { lat, lng, area } as any }));
       } catch (err) {
         if (isAuthError(err)) return null;
         logQueryError(["discovery-feed"], err, { source: "discovery-feed.query" });
@@ -1193,14 +1174,14 @@ function DiscoveryFeed() {
     },
     staleTime: 60_000,
     gcTime: 10 * 60_000,
-    placeholderData: (prev) => prev,
+    placeholderData: undefined,
   });
 
   const sessionsRaw = (data?.sessions ?? []) as DiscoverySession[];
   const geo = data?.geo ?? null;
   const joinedCounts = (data?.joinedCounts ?? {}) as Record<string, number>;
   const friendsJoined = (data?.friendsJoined ?? {}) as Record<string, number>;
-  const effectivePrefs = prefsData?.prefs ?? data?.prefs ?? null;
+  const effectivePrefs = prefsData?.prefs ?? null;
   const radiusKm = Number(effectivePrefs?.preferred_distance_km ?? 0) || 0;
 
   // STEP 1 — deterministic backend filter. Distance / sport / skill / time
@@ -1253,11 +1234,11 @@ function DiscoveryFeed() {
 
   const candidateKey = candidates.map((c) => c.id).join(",");
   const { data: aiData } = useQuery({
-    queryKey: ["discovery-ai", candidateKey],
-    enabled: isAuthenticated && candidates.length >= 3,
+    queryKey: ["discovery-ai", actor, candidateKey],
+    enabled: isAuthenticated && !!actor && candidates.length >= 3,
     queryFn: async () => {
       try {
-        return await fetchAi({ data: { candidates } });
+        return await readForSessionActor(actor, () => fetchAi({ data: { candidates } }));
       } catch (err) {
         if (isAuthError(err)) return null;
         logQueryError(["discovery-ai"], err, { source: "discovery-ai.query" });
@@ -1266,6 +1247,7 @@ function DiscoveryFeed() {
     },
     staleTime: 10 * 60_000,
     gcTime: 30 * 60_000,
+    placeholderData: undefined,
   });
 
   if (!data) return null;
