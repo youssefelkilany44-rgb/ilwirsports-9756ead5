@@ -4,9 +4,9 @@
 
 Start with `HANDOFF.md` and `specs/014-final-public-release-closure/evidence/release-progress.md`.
 Use only `D:\app\ilwirsports2\_codex_work\repair-runtime-0924`, branch `repair/runtime-0924`, PR15.
-Remote-verified source: `a2d9b0504ff78403eae985fa6e7a16d859c5a6b6`; main remains `08547e3b24967bace12dcb124a8b630eb50c263d`.
-Latest milestone: actor-isolated preferences/feed/AI, guarded save/reset/undo and controlled failed-load recovery. Final focused116 passed/1 existing skip, typecheck0, diff-check0;13 validation hashes match. Inbox/history source a8104d3 remains preserved.
-All four September26 migrations are NOT APPLIED. PERF private-data prerequisite is LOCAL_TESTED; public sports cache/optional telemetry are still NOT IMPLEMENTED. No new broad lane at the owner's low-usage checkpoint.
+Remote-verified source: `7090feb6c3f24575502d8031718e4f323f465347`; main remains `08547e3b24967bace12dcb124a8b630eb50c263d`.
+Latest milestone: shared allow-listed public sports catalogue, instance-local coalescing/60s expiry, common browser query and genuine-empty/error distinction. Final focused72/72 across13 files, typecheck0, diff-check0;16 validation hashes match. Actor-isolated preferences a2d9b0504 and inbox/history a8104d3 remain preserved.
+All four September26 migrations are NOT APPLIED; no new migration in this slice. PERF public cache and private-data prerequisite are LOCAL_TESTED; optional telemetry remains NOT IMPLEMENTED and production savings unmeasured. Server invalidation is instance-local; browser refresh occurs on stale mount/focus/reconnect or explicit invalidation, not a 60s polling guarantee. No new broad lane at the owner's low-usage checkpoint.
 T-014-331 records pre-existing onboarding partial-save completion/retry failure; not fixed by cache isolation. TestSprite0.6.0/auth works, but V3 ignores frontend target-url: verify project environment/loaded candidate before running.
 NOT DONE: PERF, T-014-331, target PostgreSQL17/policies/build, exact owner cutover/Publish, candidate browser/TestSprite,22 Store cases and whole-app acceptance. No workers or validation processes remain at checkpoint.
 Historical entries below retain their original evidence dates and are not current release pointers.

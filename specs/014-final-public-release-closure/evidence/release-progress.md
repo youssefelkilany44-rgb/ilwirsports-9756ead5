@@ -8,7 +8,7 @@ superseded by fresh SQL recovery and the owner's concrete repair delta. Source
 S-COUNT and preview-auth repairs are locally tested; C-UNREAD's shared read model
 and visible-read cursors plus inbox/history pagination are locally tested;
 target/browser proof remains open, as does PERF. Its private-preference isolation
-prerequisite is locally tested; public sports caching/batching is not implemented.
+and public sports cache are locally tested; optional telemetry batching is not implemented.
 See `recovery-delta-implementation.md`. The support email remains sent, not resent.
 No production-change or paid-CI approval has been inferred.
 
@@ -21,6 +21,7 @@ No production-change or paid-CI approval has been inferred.
   policy and scroll-race controls. All three chat migrations are source-only;
   final typecheck passed; target/browser proof remains.
 - [ ] Optional telemetry batching and stable public sports cache implemented and measured.
+- [x] Public sports cache locally tested at7090feb6c:72/72, typecheck0,16 matching validation files. Production request/latency savings and candidate browser proof remain unmeasured.
 - [x] Private sports preferences/feed/AI isolated by actor; save/reset intent, rollback/undo and failed-load retry locally tested.
 - [ ] T-014-331: repair existing onboarding partial-save completion/retry sequencing.
 - [x] Current GitHub startup annotation and billing limits read through authorized browser.

@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
-  "observedAt": "2026-09-26T13:49:21Z",
+  "observedAt": "2026-09-26T14:26:20Z",
   "canonicalTasks": "specs/014-final-public-release-closure/tasks.md",
   "scopeVersion": "store-checklist-v1; broader-census-pending",
   "executionState": "ACTIVE_SOURCE_REPAIRS_ROLLOUT_OWNER_GATED",
-  "workers": { "R26-CENSUS": "completed_partial_and_closed", "R26-PREFLIGHT": "completed_partial_and_closed", "R26-STORE-ACCEPTANCE": "stopped_without_final_mapping_no_edits", "R26-SCOUNT": "read_only_review_completed_and_closed_findings_fixed_by_root", "R26-CUNREAD": "reused_read_only_review_two_findings_fixed_by_root_closed", "R26-PERF": "inventory_and_preference_review_completed_two_findings_fixed_one_preexisting_task331_recorded_closed" },
+  "workers": { "R26-CENSUS": "completed_partial_and_closed", "R26-PREFLIGHT": "completed_partial_and_closed", "R26-STORE-ACCEPTANCE": "stopped_without_final_mapping_no_edits", "R26-SCOUNT": "read_only_review_completed_and_closed_findings_fixed_by_root", "R26-CUNREAD": "reused_read_only_review_two_findings_fixed_by_root_closed", "R26-PERF": "preference_findings_fixed_task331_recorded_public_catalogue_review_completed_no_remaining_delta_findings_closed" },
   "taskMarkerCensus": {
     "method": "Literal list markers for 001-012; ID-tagged level-two headings for 014. Not acceptance or current-runtime counts.",
     "columns": ["checked", "unchecked", "blocked", "partial"],
@@ -19,9 +19,9 @@
     "014": [68, 0, 14, 2],
     "014_note": "Historical census before recovery delta: 84 ID-tagged entries, excluding 10 duplicated summary markers. Tasks327-330 are tracked separately;331 records the subsequently found onboarding persistence defect. Checked mixes source and historical runtime evidence."
   },
-  "sourceSha": "a2d9b0504ff78403eae985fa6e7a16d859c5a6b6",
-  "checkpointHead": "a2d9b0504ff78403eae985fa6e7a16d859c5a6b6",
-  "checkpointHeadNote": "Remote-verified product source through private-preference isolation. This pointer update is evidence-only; resolve branch ref for current checkpoint HEAD.",
+  "sourceSha": "7090feb6c3f24575502d8031718e4f323f465347",
+  "checkpointHead": "7090feb6c3f24575502d8031718e4f323f465347",
+  "checkpointHeadNote": "Remote-verified product source through public sports cache and private-preference isolation. This pointer update is evidence-only; resolve branch ref for current checkpoint HEAD.",
   "lastMainRef": "08547e3b24967bace12dcb124a8b630eb50c263d",
   "candidatePublished": false,
   "rolloutReady": false,
@@ -34,6 +34,7 @@
   },
   "coverageLimitation": "The finite Store release set has 22 cases, all not run; broader requirements/current-build acceptance denominators remain unreconciled. Historical checked boxes do not prove runtime coverage.",
   "evidence": [
+    { "id": "R26-PERF-PUBLIC-SPORTS", "class": "LOCAL_TESTED_PARTIAL_TASK", "reference": "recovery-delta-implementation.md", "sourceSha": "7090feb6c3f24575502d8031718e4f323f465347", "task": "T-014-329", "focusedFiles": 13, "focusedPassed": 72, "typecheckExit": 0, "diffCheckExit": 0, "matchingValidationFiles": 16, "serverConcurrentCalls": 10, "observedMockDatabaseReads": 1, "serverCacheTTLms": 60000, "cacheScope": "public_id_name_slug_per_server_instance", "browserRevalidation": "stale_mount_focus_reconnect_or_explicit_invalidation_not_polling", "candidatePublished": false, "remaining": ["optional telemetry batching", "production request and latency measurement", "build and deployed browser proof"] },
     { "id": "R26-PERF-PREFERENCE-PREREQUISITE", "class": "LOCAL_TESTED_PARTIAL_TASK", "reference": "recovery-delta-implementation.md", "sourceSha": "a2d9b0504ff78403eae985fa6e7a16d859c5a6b6", "task": "T-014-329", "focusedFiles": 14, "focusedPassed": 116, "existingSkipped": 1, "typecheckExit": 0, "diffCheckExit": 0, "matchingValidationFiles": 13, "candidatePublished": false, "remaining": ["public sports reference cache", "optional telemetry batching and measured savings", "build and deployed browser proof"] },
     { "id": "R26-ONBOARDING-PARTIAL-SAVE", "class": "CONFIRMED_SOURCE_NOT_IMPLEMENTED", "task": "T-014-331", "result": "completion marker precedes downstream writes; retry shortcut can skip incomplete persistence" },
     { "id": "R26-TESTSPRITE-PREFLIGHT", "class": "CLI_PREFLIGHT", "version": "0.6.0", "authStatusExit": 0, "runExecuted": false, "limitation": "candidate unpublished; V3 frontend target-url ignored, project environment and loaded identity require verification" },
@@ -57,6 +58,6 @@
     { "id": "R26-FLEX-WRAPPER", "class": "SOURCE", "result": "Flex migration lacks outer transaction/lock_timeout found in four later files; rollout packet corrected, migration blobs unchanged" },
     { "id": "R26-READONLY-PREFLIGHT", "class": "LOCAL_TEST", "file": "supabase/verify/pr15-release-metadata-readonly.sql", "engine": "PGlite PostgreSQL 18.3", "selectQueries": 8, "missingRelationControls": 19, "missingFunctionControls": 3, "positiveFragmentControls": 3, "readOnlyTransactionPassed": true, "productionExecuted": false, "limitation": "Diagnostic syntax and control proof only; live target PostgreSQL17 metadata and migrations unverified" }
   ],
-  "next": ["Preserve tested C-UNREAD and actor-isolated preference source; target and candidate-browser proof remains open", "Implement PERF bounded optional telemetry/public sports cache without mixing private preferences", "Repair T-014-331 onboarding completion sequencing with retry/reload tests", "Continue normal-login/Data API diagnosis and read-only target preflight without waiting solely for support; include all four September26 migrations", "Owner chooses capped CI pilot or waits for allowance reset; proposal is not approval", "Obtain exact coordinated release approval after prerequisites, then sandbox candidate acceptance"],
-  "notDone": ["public sports cache and optional telemetry batching", "T-014-331 onboarding partial-save persistence", "support resolution", "backend health", "CI execution", "target schema preflight", "backup and cutover approval", "production migrations", "main integration", "PR15 publish", "candidate sandbox Store/support acceptance", "whole-app acceptance"]
+  "next": ["Preserve tested C-UNREAD, actor-isolated preferences and public sports cache; target and candidate-browser proof remains open", "Implement remaining PERF bounded optional telemetry with explicit consent and event authority boundaries", "Repair T-014-331 onboarding completion sequencing with retry/reload tests", "Continue normal-login/Data API diagnosis and read-only target preflight without waiting solely for support; include all four September26 migrations", "Owner chooses capped CI pilot or waits for allowance reset; proposal is not approval", "Obtain exact coordinated release approval after prerequisites, then sandbox candidate acceptance"],
+  "notDone": ["optional telemetry batching and production cache metrics", "T-014-331 onboarding partial-save persistence", "support resolution", "backend health", "CI execution", "target schema preflight", "backup and cutover approval", "production migrations", "main integration", "PR15 publish", "candidate sandbox Store/support acceptance", "whole-app acceptance"]
 }
