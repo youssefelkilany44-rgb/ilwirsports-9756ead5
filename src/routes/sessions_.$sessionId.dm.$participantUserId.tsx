@@ -12,11 +12,14 @@ import { PlayerAvatar } from "@/components/identity/PlayerAvatar";
 import { MutualContextChip } from "@/components/identity/MutualContextChip";
 import { useMutualContext } from "@/hooks/use-mutual-context";
 import { BackButton } from "@/components/navigation/BackButton";
+import { useUserId } from "@/hooks/use-user-id";
+import { useVisibleChatRead } from "@/hooks/use-visible-chat-read";
+import { latestReadCursor, isReadThrough } from "@/lib/chat-read-cursor";
 
 export const Route = createFileRoute("/sessions_/$sessionId/dm/$participantUserId")({
   beforeLoad: async () => requireAuthClient(),
   head: () => ({ meta: [{ title: "Direct Message — ILWIR" }] }),
-  component: DmThreadPage,
+  component: DmThreadRoute,
 });
 
 type Msg = {
@@ -29,6 +32,13 @@ type Msg = {
 };
 
 type Peer = { id: string; display_name: string | null; avatar_url: string | null };
+
+function DmThreadRoute() {
+  const actor = useUserId();
+  const { sessionId, participantUserId } = Route.useParams();
+  if (!actor) return <div className="grid min-h-dvh place-items-center"><Loader2 className="animate-spin" /></div>;
+  return <DmThreadPage key={`${actor}:${sessionId}:${participantUserId}`} />;
+}
 
 function DmThreadPage() {
   const { sessionId, participantUserId } = Route.useParams();
@@ -175,35 +185,40 @@ function DmThreadPage() {
     };
   }, [sessionId, participantUserId, allowed, meId]);
 
-  // Read receipts: mark this thread as read whenever a new message arrives
-  // (or when first loaded), and observe peer's last_read_at to render "Seen".
-  useEffect(() => {
-    if (!allowed || !meId || !peerId) return;
-
-    const markRead = async () => {
-      // Snapshot my prior last_read_at BEFORE overwriting it, so we can
-      // anchor the "unread divider" on first paint.
-      if (!firstUnreadScrolledRef.current && initialReadAt === null) {
-        const { data: prior } = await supabase
-          .from("session_dm_reads")
-          .select("last_read_at")
-          .eq("session_id", sessionId)
-          .eq("reader_user_id", meId)
-          .eq("peer_user_id", peerId)
-          .maybeSingle();
-        setInitialReadAt(prior?.last_read_at ?? "");
-      }
-      void supabase.from("session_dm_reads").upsert(
-        {
-          session_id: sessionId,
-          reader_user_id: meId,
-          peer_user_id: peerId,
-          last_read_at: new Date().toISOString(),
-        },
+  const { register: registerSeen, retry: retryVisibleRead } = useVisibleChatRead(
+    allowed && !loading && initialReadAt !== null && peerId ? `session-dm:${sessionId}:${peerId}` : null,
+    meId,
+    async (at) => {
+      if (!meId || !peerId) return;
+      const { error } = await supabase.from("session_dm_reads").upsert(
+        { session_id: sessionId, reader_user_id: meId, peer_user_id: peerId, last_read_at: at },
         { onConflict: "session_id,reader_user_id,peer_user_id" },
       );
+      if (error) throw new Error("Read acknowledgement unavailable");
+    },
+  );
+
+  // Read the divider's prior cursor once; observing messages owns acknowledgements.
+  const retryVisibleReadRef = useRef(retryVisibleRead);
+  retryVisibleReadRef.current = retryVisibleRead;
+  useEffect(() => {
+    if (!allowed || !meId || !peerId) return;
+    let cancelled = false;
+    let priorLoaded = false;
+    let priorPending = false;
+    const loadPrior = async () => {
+      if (cancelled || priorLoaded || priorPending) return;
+      priorPending = true;
+      try {
+        const { data, error } = await supabase.from("session_dm_reads").select("last_read_at")
+          .eq("session_id", sessionId).eq("reader_user_id", meId).eq("peer_user_id", peerId).maybeSingle();
+        if (!cancelled && !error) { priorLoaded = true; setInitialReadAt(data?.last_read_at ?? ""); }
+      } finally { priorPending = false; }
     };
-    void markRead();
+    const retryPrior = () => { void loadPrior().catch(() => {}); };
+    retryPrior();
+    window.addEventListener("online", retryPrior);
+    window.addEventListener("focus", retryPrior);
 
     // Initial peer read marker
     void supabase
@@ -214,7 +229,7 @@ function DmThreadPage() {
       .eq("peer_user_id", meId)
       .maybeSingle()
       .then(({ data }) => {
-        if (data?.last_read_at) setPeerReadAt(data.last_read_at);
+        if (!cancelled && data?.last_read_at) setPeerReadAt((prev) => latestReadCursor(prev, data.last_read_at));
       });
 
     const ch = supabase.channel(`dm-reads:${sessionId}:${meId}:${peerId}`).on(
@@ -231,26 +246,28 @@ function DmThreadPage() {
           peer_user_id: string;
           last_read_at: string;
         };
-        if (row.reader_user_id === peerId && row.peer_user_id === meId) {
-          setPeerReadAt(row.last_read_at);
+        if (!cancelled && row.reader_user_id === peerId && row.peer_user_id === meId) {
+          setPeerReadAt((prev) => latestReadCursor(prev, row.last_read_at));
         }
       },
     );
-    safeSubscribe(ch);
+    safeSubscribe(ch, (status) => { if (!cancelled && status === "SUBSCRIBED") { retryPrior(); retryVisibleReadRef.current(); } });
 
     return () => {
+      cancelled = true;
+      window.removeEventListener("online", retryPrior);
+      window.removeEventListener("focus", retryPrior);
       safeRemoveChannel(ch);
     };
-  }, [sessionId, allowed, meId, peerId, messages.length]);
+  }, [sessionId, allowed, meId, peerId]);
 
   // Compute first unread message (from peer, after my prior last_read_at).
   const firstUnreadIdx = useMemo(() => {
     if (initialReadAt === null || !meId) return -1;
-    const readMs = initialReadAt ? new Date(initialReadAt).getTime() : 0;
     for (let i = 0; i < messages.length; i++) {
       const m = messages[i];
       if (m.sender_id === meId) continue;
-      if (new Date(m.created_at).getTime() > readMs) return i;
+      if (!isReadThrough(initialReadAt, m.created_at)) return i;
     }
     return -1;
   }, [messages, initialReadAt, meId]);
@@ -359,11 +376,10 @@ function DmThreadPage() {
             // Last own message id that the peer has read.
             let lastSeenMineId: string | null = null;
             if (peerReadAt) {
-              const peerReadMs = new Date(peerReadAt).getTime();
               for (let i = messages.length - 1; i >= 0; i--) {
                 const mm = messages[i];
                 if (mm.sender_id !== meId) continue;
-                if (new Date(mm.created_at).getTime() <= peerReadMs) {
+                if (isReadThrough(peerReadAt, mm.created_at)) {
                   lastSeenMineId = mm.id;
                   break;
                 }
@@ -400,7 +416,7 @@ function DmThreadPage() {
                           <span className="h-px flex-1 bg-emerald-glow/30" />
                         </div>
                       )}
-                      <li className={cn("flex flex-col", mine ? "items-end" : "items-start")}>
+                      <li ref={(element) => registerSeen(element, { ...m, eligible: !hidden && m.sender_id === peerId })} className={cn("flex flex-col", mine ? "items-end" : "items-start")}>
                         <div
                           className={cn(
                             "max-w-[80%] rounded-2xl px-3.5 py-2 text-sm leading-relaxed",

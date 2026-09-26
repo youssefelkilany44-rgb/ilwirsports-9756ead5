@@ -33,7 +33,6 @@ import {
   useMessageReceipts,
   useSeenObserver,
   useDmReadsQueueFlusher,
-  markMessageAsSeen,
 } from "@/hooks/use-message-receipts";
 import { useLongPress } from "@/hooks/use-long-press";
 import { playPop, isDmSoundMuted, setDmSoundMuted } from "@/lib/pop-sound";
@@ -46,6 +45,8 @@ import { createSignedReadUrl } from "@/lib/storage.functions";
 import { useMediaUpload } from "@/hooks/use-media-upload";
 import { notifyDmRecipient } from "@/lib/dm-notify.functions";
 import { BackButton } from "@/components/navigation/BackButton";
+import { useUserId } from "@/hooks/use-user-id";
+import { isReadThrough, latestReadCursor } from "@/lib/chat-read-cursor";
 
 const SEARCH_PAGE_SIZE = 50;
 
@@ -56,12 +57,15 @@ export const Route = createFileRoute("/dm/$userId")({
 });
 
 function DmRouteComponent() {
+  const actor = useUserId();
+  const { userId } = Route.useParams();
+  if (!actor) return <div className="grid min-h-dvh place-items-center"><Loader2 className="animate-spin" /></div>;
   return (
     <ReportingErrorBoundary
       source="dm-chat-tab"
       fallback={({ error, reset }) => <DmChatErrorFallback error={error} reset={reset} />}
     >
-      <DmPage />
+      <DmPage key={`${actor}:${userId}`} />
     </ReportingErrorBoundary>
   );
 }
@@ -177,12 +181,12 @@ function DmPage() {
     if (!peerReadAt || !meId) return;
     let latestOwn = "";
     for (const m of messages) {
-      if (m.sender_id === meId && !m.pending && !m.failed && m.created_at > latestOwn) {
-        latestOwn = m.created_at;
+      if (m.sender_id === meId && !m.pending && !m.failed) {
+        latestOwn = latestReadCursor(latestOwn, m.created_at) ?? latestOwn;
       }
     }
     if (!latestOwn) return;
-    if (peerReadAt >= latestOwn && lastSeenAtRef.current < latestOwn) {
+    if (isReadThrough(peerReadAt, latestOwn) && !isReadThrough(lastSeenAtRef.current, latestOwn)) {
       lastSeenAtRef.current = latestOwn;
       playPop(meId);
     }
@@ -253,7 +257,6 @@ function DmPage() {
       const msgIds = new Set(loaded.map((m) => m.id));
       setReactions(((reactRes.data ?? []) as Reaction[]).filter((r) => msgIds.has(r.message_id)));
 
-      void markMessageAsSeen(tIdStr, uid);
       setLoading(false);
 
       // Realtime: messages, reactions, presence, typing.
@@ -292,9 +295,6 @@ function DmPage() {
               }
               return [...prev, m];
             });
-            if (m.sender_id !== uid) {
-              void markMessageAsSeen(tIdStr, uid);
-            }
           },
         );
 
@@ -489,7 +489,6 @@ function DmPage() {
       );
       toast.error(insErr.message);
     } else {
-      void markMessageAsSeen(threadId, meId, new Date().toISOString());
       // Fire-and-forget push to recipient if they're not actively online.
       notifyDmRecipient({
         data: { thread_id: threadId, preview: body, message_id: (inserted as any)?.id ?? null },
@@ -579,7 +578,6 @@ function DmPage() {
       );
       toast.error(insErr.message);
     } else {
-      void markMessageAsSeen(threadId, meId, new Date().toISOString());
       notifyDmRecipient({
         data: {
           thread_id: threadId,
@@ -883,7 +881,6 @@ function DmPage() {
               </p>
             )}
             {(() => {
-              const peerReadMs = peerReadAt ? new Date(peerReadAt).getTime() : 0;
               let lastOwnId: string | null = null;
               for (const mm of messages) {
                 if (mm.sender_id === meId && !mm.pending && !mm.failed) lastOwnId = mm.id;
@@ -917,7 +914,7 @@ function DmPage() {
                 }
                 const mine = m.sender_id === meId;
                 const seen =
-                  mine && !m.pending && !m.failed && peerReadMs >= new Date(m.created_at).getTime();
+                  mine && !m.pending && !m.failed && isReadThrough(peerReadAt, m.created_at);
                 const status: "sending" | "failed" | "sent" | "seen" = m.pending
                   ? "sending"
                   : m.failed
@@ -940,7 +937,7 @@ function DmPage() {
                   <div
                     key={m.id}
                     ref={(el) => {
-                      if (!mine && !m.pending && !m.failed) registerSeen(el, m);
+                      registerSeen(el, { ...m, eligible: !mine && !m.pending && !m.failed && !m.deleted_at && m.sender_id === otherId });
                     }}
                     className={cn("group flex flex-col", mine ? "items-end" : "items-start")}
                   >

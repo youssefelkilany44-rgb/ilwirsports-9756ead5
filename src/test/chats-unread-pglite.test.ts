@@ -60,6 +60,7 @@ beforeAll(async () => {
   const sql = readFileSync("supabase/migrations/20260926130000_chat_unread_snapshot.sql","utf8");
   await db.exec(sql);
   await db.exec(sql);
+  await db.exec(readFileSync("supabase/migrations/20260926140000_chat_read_cursors_monotonic.sql", "utf8"));
 }, 30_000);
 afterAll(async () => { await db?.close(); });
 
@@ -90,6 +91,17 @@ describe("chat unread migration", () => {
     expect(count(await snapshot(1),"session_dm",`${id(20)}:${id(1)}`)).toBe(400);
     await db.exec(`INSERT INTO session_dm_reads VALUES('${id(20)}','${id(1)}','${id(2)}','2026-01-03');`);
     expect(count(await snapshot(1),"session_dm",`${id(20)}:${id(1)}`)).toBe(0);
+  });
+  it("keeps a new arrival unread after a visible cursor and a delayed older tab write", async () => {
+    await db.exec(`
+      INSERT INTO dm_threads VALUES('${id(70)}','${id(1)}','${id(2)}');
+      INSERT INTO dm_messages(thread_id,sender_id,created_at) VALUES
+        ('${id(70)}','${id(2)}','2026-09-26T10:00:00.000001Z'),
+        ('${id(70)}','${id(2)}','2026-09-26T10:00:00.000002Z');
+      INSERT INTO dm_reads VALUES('${id(70)}','${id(1)}','2026-09-26T10:00:00.000001Z');
+      UPDATE dm_reads SET last_read_at='2026-09-26T09:59:59Z' WHERE thread_id='${id(70)}';
+    `);
+    expect(count(await snapshot(1),"direct",id(70))).toBe(1);
   });
   it("does not bypass a tightened message policy or table privilege failure", async () => {
     await db.exec("DROP POLICY message_members ON dm_messages");

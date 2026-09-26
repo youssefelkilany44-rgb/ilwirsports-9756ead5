@@ -303,18 +303,7 @@ export const createSession = createServerFn({ method: "POST" })
         message: welcomeErr.message,
       });
     }
-    const { error: readErr } = await supabase
-      .from("session_chat_reads")
-      .upsert(
-        { session_id: row.id, user_id: userId, last_read_at: new Date().toISOString() },
-        { onConflict: "session_id,user_id" },
-      );
-    if (readErr) {
-      console.warn("[createSession] non-critical chat read seed failed", {
-        code: (readErr as any).code,
-        message: readErr.message,
-      });
-    }
+    // A system welcome is not an acknowledgement of incoming chat messages.
 
     // Instant city auto-broadcast (ILWIR+ perk). Fire-and-forget: tier-gated,
     // KL quiet-hours guarded, verified same-city players only, host-excluded,

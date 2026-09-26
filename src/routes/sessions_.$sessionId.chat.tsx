@@ -25,6 +25,9 @@ import { BackButton } from "@/components/navigation/BackButton";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
 import { useChatSystemNotifEnabled } from "@/lib/chat-system-notif-prefs";
 import { HostSurfaceGuideSlot } from "@/components/host/HostSurfaceGuideSlot";
+import { useUserId } from "@/hooks/use-user-id";
+import { useVisibleChatRead } from "@/hooks/use-visible-chat-read";
+import { latestReadCursor, mergeReadCursors, isReadThrough } from "@/lib/chat-read-cursor";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 export const Route = createFileRoute("/sessions_/$sessionId/chat")({
@@ -32,7 +35,7 @@ export const Route = createFileRoute("/sessions_/$sessionId/chat")({
     await requireAuthClient();
   },
   head: () => ({ meta: [{ title: "Session Chat — ILWIR" }] }),
-  component: ChatPage,
+  component: ChatRoute,
 });
 
 /**
@@ -92,6 +95,13 @@ type Msg = {
   failed?: boolean;
 };
 type Reaction = { id: string; message_id: string; user_id: string; emoji: string };
+
+function ChatRoute() {
+  const actor = useUserId();
+  const { sessionId } = Route.useParams();
+  if (!actor) return <div className="grid min-h-dvh place-items-center"><Loader2 className="animate-spin" /></div>;
+  return <ChatPage key={`${actor}:${sessionId}`} />;
+}
 
 function ChatPage() {
   const { sessionId } = Route.useParams();
@@ -225,8 +235,6 @@ function ChatPage() {
       const endMs = s.end_at ? new Date(s.end_at).getTime() : startMs + 3 * 60 * 60 * 1000;
       const isCancelled = s.status === "cancelled";
       const isPast = isCancelled || s.status === "completed" || (endMs > 0 && Date.now() > endMs);
-      const chatCloseAtMs = isPast ? endMs + CHAT_GRACE_MS : Number.POSITIVE_INFINITY;
-      const chatExpiredAtMount = isPast && Date.now() >= chatCloseAtMs;
       if (isPast) {
         setClosedReason(isCancelled ? "cancelled" : "ended");
       }
@@ -374,22 +382,11 @@ function ChatPage() {
       if (active) {
         const m: Record<string, string> = {};
         for (const r of rd ?? []) m[r.user_id] = r.last_read_at;
-        setReads(m);
-        // Snapshot my prior last_read_at BEFORE overwriting, so we can
+        setReads((prev) => mergeReadCursors(prev, m));
+        // Snapshot my prior last_read_at before visible-message acknowledgement, so we can
         // anchor an unread-divider on first paint.
         setInitialReadAt(m[uid] ?? "");
       }
-
-      // Mark read now (skip when chat is read-only history — nothing new to read)
-      if (!chatExpiredAtMount) {
-        void supabase
-          .from("session_chat_reads")
-          .upsert(
-            { session_id: sessionId, user_id: uid, last_read_at: new Date().toISOString() },
-            { onConflict: "session_id,user_id" },
-          );
-      }
-
       setLoading(false);
       // Realtime channel lifecycle is owned by a separate effect keyed on
       // [sessionId, meId, allowed, readOnly] so reopens re-subscribe and
@@ -465,10 +462,9 @@ function ChatPage() {
       // Compute first-unread inline (avoid relying on memo timing).
       let firstUnread = -1;
       if (initialReadAt !== null && meId) {
-        const readMs = initialReadAt ? new Date(initialReadAt).getTime() : 0;
         for (let i = 0; i < messages.length; i++) {
           if (messages[i].user_id === meId) continue;
-          if (new Date(messages[i].created_at).getTime() > readMs) {
+          if (!isReadThrough(initialReadAt, messages[i].created_at)) {
             firstUnread = i;
             break;
           }
@@ -506,32 +502,16 @@ function ChatPage() {
       // SINGLE SOURCE OF TRUTH (matches useSessionsUnread): count messages
       // newer than my last_read_at, excluding mine + system. Derived — not
       // incremented — so the in-chat pill can never drift from the list badge.
-      const readMs = initialReadAt ? new Date(initialReadAt).getTime() : 0;
       let n = 0;
       for (const m of messages as any[]) {
         if (m.user_id === meId) continue;
         if (m.kind === "system") continue;
         if (m.deleted_at) continue;
-        if (new Date(m.created_at).getTime() > readMs) n++;
+        if (!isReadThrough(initialReadAt, m.created_at)) n++;
       }
       setUnreadCount(n);
     }
   }, [loading, messages, meId, rowVirtualizer, initialReadAt]);
-
-  // Mark read when window regains focus
-  useEffect(() => {
-    function onFocus() {
-      if (!meId || !allowed) return;
-      void supabase
-        .from("session_chat_reads")
-        .upsert(
-          { session_id: sessionId, user_id: meId, last_read_at: new Date().toISOString() },
-          { onConflict: "session_id,user_id" },
-        );
-    }
-    window.addEventListener("focus", onFocus);
-    return () => window.removeEventListener("focus", onFocus);
-  }, [meId, sessionId, allowed]);
 
   const reactionsByMsg = useMemo(() => {
     const m = new Map<string, Reaction[]>();
@@ -553,11 +533,10 @@ function ChatPage() {
   // First unread index (from someone else, after my prior last_read_at).
   const firstUnreadIdx = useMemo(() => {
     if (initialReadAt === null || !meId) return -1;
-    const readMs = initialReadAt ? new Date(initialReadAt).getTime() : 0;
     for (let i = 0; i < messages.length; i++) {
       const m = messages[i];
       if (m.user_id === meId) continue;
-      if (new Date(m.created_at).getTime() > readMs) return i;
+      if (!isReadThrough(initialReadAt, m.created_at)) return i;
     }
     return -1;
   }, [messages, initialReadAt, meId]);
@@ -568,11 +547,10 @@ function ChatPage() {
     if (!lastMyMsgId) return out;
     const last = messages.find((m) => m.id === lastMyMsgId);
     if (!last) return out;
-    const lastTs = new Date(last.created_at).getTime();
     const readers: Profile[] = [];
     for (const [uid, lastReadAt] of Object.entries(reads)) {
       if (uid === meId) continue;
-      if (new Date(lastReadAt).getTime() >= lastTs) {
+      if (isReadThrough(lastReadAt, last.created_at)) {
         const p = profileCache.current.get(uid);
         if (p) readers.push(p);
       }
@@ -643,12 +621,6 @@ function ChatPage() {
       toast.error(error.message);
       return;
     }
-    void supabase
-      .from("session_chat_reads")
-      .upsert(
-        { session_id: sessionId, user_id: meId, last_read_at: new Date().toISOString() },
-        { onConflict: "session_id,user_id" },
-      );
     // Safety net: if realtime hasn't reconciled within 4s (e.g. socket
     // hiccup), refetch from the DB by (user_id, body, created_at) and
     // replace the optimistic row with the persisted server row instead of
@@ -757,12 +729,6 @@ function ChatPage() {
       reply_to_id: currentReplyTo,
     });
     if (error) return fail(error.message);
-    void supabase
-      .from("session_chat_reads")
-      .upsert(
-        { session_id: sessionId, user_id: meId, last_read_at: new Date().toISOString() },
-        { onConflict: "session_id,user_id" },
-      );
 
     // Success — clear retry entry
     if (retryId) setFailedUploads((prev) => prev.filter((u) => u.id !== retryId));
@@ -796,14 +762,6 @@ function ChatPage() {
       reply_to_id: currentReplyTo,
     });
     if (error) toast.error(error.message);
-    else {
-      void supabase
-        .from("session_chat_reads")
-        .upsert(
-          { session_id: sessionId, user_id: meId, last_read_at: new Date().toISOString() },
-          { onConflict: "session_id,user_id" },
-        );
-    }
   }
 
   async function toggleReaction(messageId: string, emoji: string) {
@@ -868,6 +826,18 @@ function ChatPage() {
     endMsLive > 0 &&
     now > endMsLive;
   const readOnly = isHostLocked || isCancelled || (isPastLive && !inGrace);
+  const { register: registerSeen, retry: retryVisibleRead } = useVisibleChatRead(
+    allowed && !loading && !readOnly && initialReadAt !== null ? `session:${sessionId}` : null,
+    meId,
+    async (at) => {
+      if (!meId) return;
+      const { error } = await supabase.from("session_chat_reads").upsert(
+        { session_id: sessionId, user_id: meId, last_read_at: at },
+        { onConflict: "session_id,user_id" },
+      );
+      if (error) throw new Error("Read acknowledgement unavailable");
+    },
+  );
   const closingReason: "ended" | "cancelled" | "locked" = isCancelled
     ? "cancelled"
     : sessionMeta.chat_status === "locked"
@@ -977,14 +947,6 @@ function ChatPage() {
             }
             return [...prev, { ...m, profiles: prof }];
           });
-          if (meId && m.user_id !== meId) {
-            void supabase
-              .from("session_chat_reads")
-              .upsert(
-                { session_id: sessionId, user_id: meId, last_read_at: new Date().toISOString() },
-                { onConflict: "session_id,user_id" },
-              );
-          }
         },
       );
 
@@ -1035,7 +997,7 @@ function ChatPage() {
             last_read_at: string;
           } | null;
           if (!r) return;
-          setReads((prev) => ({ ...prev, [r.user_id]: r.last_read_at }));
+          setReads((prev) => ({ ...prev, [r.user_id]: latestReadCursor(prev[r.user_id] ?? null, r.last_read_at) ?? prev[r.user_id] }));
         },
       );
 
@@ -1049,7 +1011,7 @@ function ChatPage() {
       // the subscribe callback again on reconnection).
       try {
         void ch.subscribe((status) => {
-          if (status === "SUBSCRIBED") void resyncMessages();
+          if (!cancelled && status === "SUBSCRIBED") { retryVisibleRead(); void resyncMessages(); }
         });
       } catch {
         /* swallow */
@@ -1084,7 +1046,7 @@ function ChatPage() {
       }
       if (channelRef.current === ch) channelRef.current = null;
     };
-  }, [sessionId, meId, allowed, readOnly]);
+  }, [sessionId, meId, allowed, readOnly, retryVisibleRead]);
 
   // Subscribe to session row changes so chat_status flips propagate instantly.
   // Toast only fires on a REAL chat_status transition — the sessions row touch
@@ -1515,7 +1477,11 @@ function ChatPage() {
                       <div
                         key={virtualRow.key}
                         data-index={virtualRow.index}
-                        ref={rowVirtualizer.measureElement}
+                        ref={(element) => {
+                          rowVirtualizer.measureElement(element);
+                          registerSeen(element, { id: m.id, created_at: m.created_at, sender_id: m.user_id,
+                            eligible: !m.deleted_at && m.kind !== "system" && !m.pending && !m.failed });
+                        }}
                         style={{
                           position: "absolute",
                           top: 0,
