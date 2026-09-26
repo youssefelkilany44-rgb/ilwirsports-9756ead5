@@ -39,6 +39,8 @@ import { useI18n } from "@/lib/i18n";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 import { useAddToCartFlow } from "./useAddToCartFlow";
 import { SizeGuideDialog, SizeGuideTrigger } from "./SizeGuideDialog";
+import { ProductPersonalization } from "./ProductPersonalization";
+import { canonicalizeProductInputs, quoteCustomizationMatches } from "@/lib/product-personalization";
 
 function firstDescriptionSentence(description?: string | null): string {
   const cleaned = String(description ?? "").replace(/\s+/g, " ").trim();
@@ -249,6 +251,47 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const { user } = useAuth();
+  const inputConfig = product?.customer_input_schema ?? null;
+  const draftKey = inputConfig?.enabled && product?.id
+    ? `ilwir_kit_draft:${user?.id ?? "guest"}:${product.id}:${inputConfig.revision}` : null;
+  const [inputDraft, setInputDraft] = useState<{ key: string | null; values: Record<string, string> }>({ key: null, values: {} });
+  const inputValues = inputDraft.key === draftKey ? inputDraft.values : {};
+  const [settledDraft, setSettledDraft] = useState<{ key: string | null; values: Record<string, string> }>({ key: null, values: {} });
+  useEffect(() => {
+    if (!draftKey) return;
+    let values: Record<string, string> = {};
+    try {
+      const raw = window.sessionStorage.getItem(draftKey);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+          values = Object.fromEntries(Object.entries(parsed).filter(([key, value]) =>
+            inputConfig?.fields.some((field) => field.id === key) && typeof value === "string" && value.length <= 80,
+          )) as Record<string, string>;
+        }
+      }
+    } catch { /* Restricted storage leaves a fresh, still-valid form. */ }
+    setInputDraft({ key: draftKey, values });
+  }, [draftKey]);
+  useEffect(() => {
+    if (!draftKey || inputDraft.key !== draftKey) return;
+    try { window.sessionStorage.setItem(draftKey, JSON.stringify(inputDraft.values)); }
+    catch { /* The current in-memory form still works for a signed-in buyer. */ }
+  }, [draftKey, inputDraft]);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSettledDraft({ key: draftKey, values: inputValues }), 450);
+    return () => window.clearTimeout(timer);
+  }, [draftKey, inputValues]);
+  const validInputs = useMemo(() => {
+    if (!inputConfig?.enabled) return null;
+    try { return canonicalizeProductInputs(inputConfig, inputValues); }
+    catch { return null; }
+  }, [inputConfig, inputValues]);
+  const settledInputs = useMemo(() => {
+    if (!inputConfig?.enabled || settledDraft.key !== draftKey) return null;
+    try { return canonicalizeProductInputs(inputConfig, settledDraft.values); }
+    catch { return null; }
+  }, [inputConfig, settledDraft, draftKey]);
   const extrasFn = useServerFn(getProductExtras);
   const bundleFn = useServerFn(getBundleForProduct);
   const addBundle = useServerFn(addBundleToCart);
@@ -262,6 +305,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
   // 'video' → show video in hero frame; else fall through to spin/image logic.
   const [mediaFocus, setMediaFocus] = useState<"video" | null>(null);
   const [added, setAdded] = useState(false);
+  const [kitEditing, setKitEditing] = useState(false);
   const [qty, setQty] = useState(1);
   const [shareState, setShareState] = useState<"idle" | "copied" | "manual" | "error">("idle");
   // Auto-reset the share confirmation. This hook MUST sit above the early
@@ -407,9 +451,14 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
     null;
   const quoteQty = Math.min(100, Math.max(1, qty));
   const effectiveQuote = useCommerceQuote(
-    quoteVariantId ? { items: [{ variant_id: quoteVariantId, quantity: quoteQty }] } : { items: [] },
+    quoteVariantId ? { items: [{ variant_id: quoteVariantId, quantity: quoteQty,
+      ...(inputConfig?.enabled && settledInputs ? { customization: {
+        config_revision: inputConfig.revision, values: settledInputs,
+      } } : {}),
+    }] } : { items: [] },
     user?.id ?? null,
-    source === "live" && !!quoteVariantId,
+    source === "live" && !!quoteVariantId && (!inputConfig?.enabled || !!settledInputs) &&
+      !(product?.slug === "ilwir-obsidian-energy" && inputConfig && !inputConfig.enabled),
   );
 
 
@@ -653,9 +702,15 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
     // Guard against a stale quote for a different variant/quantity.
     effectiveQuote.data.lines?.length === 1 &&
     effectiveQuote.data.lines[0]?.variant_id === quoteVariantId &&
-    effectiveQuote.data.lines[0]?.quantity === quoteQty
+    effectiveQuote.data.lines[0]?.quantity === quoteQty &&
+    (!inputConfig?.enabled || (validInputs !== null &&
+      quoteCustomizationMatches(effectiveQuote.data.lines[0]?.customization,
+        inputConfig.revision, validInputs)))
       ? effectiveQuote.data
       : null;
+  const configuredPurchaseReady =
+    !(product.slug === "ilwir-obsidian-energy" && inputConfig && !inputConfig.enabled) &&
+    (!inputConfig?.enabled || !!(validInputs && quoted));
   const payableGoodsCents = quoted ? quoted.merchandise_total_cents : price * quoteQty;
   const publicGoodsCents = quoted ? quoted.base_subtotal_cents : price * quoteQty;
   const goodsSavedCents = Math.max(0, publicGoodsCents - payableGoodsCents);
@@ -832,6 +887,10 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
   // animation + upsell. Preorder also routes to the bag for the same review step.
   const addSelected = (button: HTMLElement, opts?: { express?: boolean }) => {
     if (!selected || !ensureSizeChosen()) return;
+    if (inputConfig?.enabled && (!validInputs || !quoted)) {
+      document.getElementById("kit-personalization")?.scrollIntoView({ behavior: "smooth", block: "center" });
+      return;
+    }
     const express = opts?.express || isPreorder;
     void addFlow
       .addVariant({
@@ -845,6 +904,9 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
         price: (selected.price_cents ?? product.price_cents) / 100,
         currency: product.currency,
         quantity: qty,
+        ...(inputConfig?.enabled && validInputs ? { customization: {
+          config_revision: inputConfig.revision, values: validInputs,
+        } } : {}),
       })
       .then((result) => {
         if (result?.status === "added") {
@@ -1359,6 +1421,28 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
             )}
           />
 
+          {inputConfig?.enabled && (
+            <ProductPersonalization
+              config={inputConfig}
+              values={inputValues}
+              onChange={(values) => setInputDraft({ key: draftKey, values })}
+              imageUrl={primaryImageUrl || null}
+              packageLabel={selected?.product_packages?.title ?? "Choose package"}
+              sizeLabel={variantId ? (selected?.size ?? "One size") : "Choose size"}
+              quantity={qty}
+              priceLabel={formatPriceCents(quoted?.merchandise_total_cents ?? 0, product.currency)}
+              ready={!!quoted}
+              complete={!!validInputs}
+              obsidian={product.slug === "ilwir-obsidian-energy"}
+              onEditingChange={setKitEditing}
+            />
+          )}
+          {product.slug === "ilwir-obsidian-energy" && inputConfig && !inputConfig.enabled && (
+            <p className="mt-5 text-sm text-amber-200" role="status">
+              Kit printing is temporarily unavailable.
+            </p>
+          )}
+
           {/* XP + reward strip — read-only */}
           {source === "live" &&
             extras.data &&
@@ -1422,7 +1506,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
                   data-testid="pdp-primary-cta"
                   data-psych={psych.effect}
                   onClick={(e) => addSelected(e.currentTarget)}
-                  disabled={!priceReady || !isPurchasable || addFlow.isPending}
+                  disabled={!priceReady || !isPurchasable || !configuredPurchaseReady || addFlow.isPending}
                   className={`shimmer-bar inline-flex min-w-0 flex-1 basis-full items-center justify-center gap-2 rounded-full bg-amber-400 px-6 py-3 text-sm font-semibold text-onyx shadow-[0_0_32px_rgba(212,175,55,0.35)] transition hover:bg-amber-300 disabled:opacity-50 disabled:shimmer-bar-off sm:basis-auto ${
                     added ? "ilwir-buy-pop" : ""
                   }`}
@@ -1459,7 +1543,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
               {mode !== "sandbox" && isPurchasable && !isPreorder && (
                 <button
                   onClick={(e) => addSelected(e.currentTarget, { express: true })}
-                  disabled={addFlow.isPending}
+                  disabled={!configuredPurchaseReady || addFlow.isPending}
                   className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-full border border-amber-400/30 bg-amber-400/5 px-6 py-2.5 text-xs font-medium text-amber-200 hover:bg-amber-400/10"
                 >
                   <Lock className="h-3.5 w-3.5" /> {t("store.pdp.buyNowExpress")}
@@ -1872,7 +1956,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
           in the overlap band (a tap on "Pre-order" landed on the Clubs tab). */}
       <div
         className={`fixed inset-x-0 z-30 mx-auto max-w-screen-sm md:max-w-2xl lg:max-w-4xl xl:max-w-5xl rounded-t-2xl border border-border bg-onyx/95 px-3 min-[360px]:px-4 pt-2 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] shadow-[0_-10px_30px_-12px_rgba(0,0,0,0.6)] backdrop-blur-md ${
-          inlineCtaOut ? "" : "lg:hidden"
+          kitEditing ? "hidden" : inlineCtaOut ? "" : "lg:hidden"
         }`}
         style={{ bottom: "calc(var(--action-bar-offset) + var(--kb-inset, 0px))" }}
       >
@@ -1932,7 +2016,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
             data-testid="pdp-primary-cta"
             data-psych={psych.effect}
             onClick={(e) => addSelected(e.currentTarget)}
-            disabled={!priceReady || !isPurchasable || addFlow.isPending}
+            disabled={!priceReady || !isPurchasable || !configuredPurchaseReady || addFlow.isPending}
             aria-label={
               !priceReady
                 ? t("store.pdp.setPriceBeforeCheckout")
@@ -1993,7 +2077,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
         {mode !== "sandbox" && isPurchasable && !isPreorder && (
           <button
             onClick={(e) => addSelected(e.currentTarget, { express: true })}
-            disabled={addFlow.isPending}
+            disabled={!configuredPurchaseReady || addFlow.isPending}
             className="mt-2 inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full border border-amber-400/30 bg-amber-400/5 px-6 py-2 text-xs font-medium text-amber-200 hover:bg-amber-400/10"
           >
             <Lock className="h-3.5 w-3.5" /> {t("store.pdp.buyNowExpress")}

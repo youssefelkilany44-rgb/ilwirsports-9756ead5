@@ -45,6 +45,28 @@ function payment(): Omit<GuestPaymentResult, "guest_token"> {
 }
 
 describe("guest checkout payment resume", () => {
+  it("freezes the exact printed kit through a failed payment startup and retry", async () => {
+    const personalized: GuestOrderInput = { ...input, items: [{ ...input.items[0],
+      customization: { config_revision: "44444444-4444-4444-4444-444444444444",
+        values: { personalization_mode: "name_number", printed_name: "YUSUF", player_number: "07" } },
+    }] };
+    const createOrder = vi.fn(async () => order);
+    const startPayment = vi.fn().mockRejectedValueOnce(new Error("provider unavailable"))
+      .mockResolvedValueOnce(payment());
+    let attempt: GuestOrderAttempt | null = null;
+    await expect(createOrResumeGuestPayment({
+      attempt, input: personalized, quote, createOrder, startPayment,
+      onOrderCreated: (saved) => { attempt = saved; },
+    })).rejects.toThrow("provider unavailable");
+    personalized.items[0].customization!.values.player_number = "08";
+    const resumed = await createOrResumeGuestPayment({
+      attempt, input: personalized, quote, createOrder, startPayment,
+    });
+    expect(resumed.attempt.input.items[0].customization?.values.player_number).toBe("07");
+    expect(createOrder).toHaveBeenCalledTimes(1);
+    expect(startPayment).toHaveBeenCalledTimes(2);
+  });
+
   it("retries payment startup without creating a second order", async () => {
     const createOrder = vi.fn(async () => order);
     const startPayment = vi

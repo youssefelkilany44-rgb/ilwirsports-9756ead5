@@ -58,6 +58,7 @@ vi.mock("@/lib/analytics", () => ({ track: vi.fn() }));
 vi.mock("@/lib/commerce-events", () => ({ trackAddToCart: vi.fn() }));
 
 import { useAddToCartFlow } from "@/components/store/useAddToCartFlow";
+import { readGuestPersonalizationDraft } from "@/lib/guest-personalization-draft";
 
 function InnerProbe({
   user,
@@ -113,6 +114,7 @@ const INPUT = {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  window.sessionStorage.clear();
   mocks.addLive.mockResolvedValue({ ok: true });
   mocks.addPreview.mockResolvedValue({ ok: true });
   mocks.getSession.mockResolvedValue({ data: { session: { user: { id: "u1" } } } });
@@ -121,6 +123,22 @@ beforeEach(() => {
 afterEach(() => cleanup());
 
 describe("DEF-02 PDP add-to-cart identity contract", () => {
+  it("keeps a guest printed name out of the checkout URL and carries the exact 07", async () => {
+    const api = await getApi(null);
+    await act(async () => {
+      await api.addVariant({ ...INPUT, customization: {
+        config_revision: "22222222-2222-4222-8222-222222222222",
+        values: { personalization_mode: "name_number", printed_name: "YUSUF", player_number: "07" },
+      } });
+    });
+    const destination = mocks.navigate.mock.calls[0]?.[0];
+    expect(destination.to).toBe("/checkout/guest");
+    expect(destination.search.draft).toEqual(expect.any(String));
+    expect(JSON.stringify(destination.search)).not.toMatch(/YUSUF|07/);
+    expect(readGuestPersonalizationDraft(destination.search.draft, INPUT.variantId,
+      window.sessionStorage)?.customization.values.player_number).toBe("07");
+  });
+
   it("anonymous shopper routes to guest checkout without touching the authed mutation", async () => {
     const api = await getApi(null);
     let result: unknown;

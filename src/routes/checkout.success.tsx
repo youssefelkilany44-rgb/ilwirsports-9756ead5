@@ -17,6 +17,7 @@ import { useMembership } from "@/hooks/use-membership";
 import { computeMembershipUpsell, formatPriceCents } from "@/lib/store-pricing";
 import { CommerceQuoteSummary } from "@/components/store/CommerceQuoteSummary";
 import type { HashedCommerceQuote } from "@/lib/commerce-quote";
+import type { ProductCustomizationSnapshot } from "@/lib/product-personalization";
 
 export const Route = createFileRoute("/checkout/success")({
   validateSearch: (s) =>
@@ -59,8 +60,10 @@ type PurchaseItem = {
   id?: string;
   variant_id?: string;
   product_title?: string;
+  variant_label?: string;
   unit_price_cents?: number;
   quantity?: number;
+  customer_input_snapshot?: ProductCustomizationSnapshot | null;
 };
 
 type PurchaseOrder = {
@@ -72,6 +75,23 @@ type PurchaseOrder = {
   currency?: string | null;
   order_items?: PurchaseItem[] | null;
 };
+
+export function OrderItemsSummary({ items, currency }: { items: PurchaseItem[] | null | undefined; currency: string }) {
+  if (!items?.length) return null;
+  return <section aria-label="Order items" className="border-y border-border py-3 text-sm">
+    {items.map((item, index) => <div key={item.id ?? index} className="flex justify-between gap-4 py-2">
+      <div className="min-w-0">
+        <p className="font-semibold text-pearl">{item.product_title ?? "Item"} x {item.quantity ?? 1}</p>
+        {item.variant_label && <p className="text-xs text-mist">{item.variant_label}</p>}
+        {item.customer_input_snapshot?.display?.map((part) =>
+          <p key={part.id} className="break-words text-xs text-gold/90">{part.label}: {part.value}</p>)}
+      </div>
+      <span className="shrink-0 tabular-nums text-pearl">
+        {formatPriceCents((item.unit_price_cents ?? 0) * (item.quantity ?? 1), currency)}
+      </span>
+    </div>)}
+  </section>;
+}
 
 function SuccessPage() {
   const { order_id, token } = Route.useSearch();
@@ -236,6 +256,7 @@ function SuccessPage() {
     >
       <div className="flex flex-col gap-3">
         {sandboxNotice}
+        <OrderItemsSummary items={purchaseOrder?.order_items} currency={purchaseOrder?.currency ?? "MYR"} />
         {purchaseOrder?.commerce_quote && <CommerceQuoteSummary quote={purchaseOrder.commerce_quote} />}
         {order_id ? <ReceiptStatusIndicator orderId={order_id} /> : null}
         {upsell && (
@@ -322,21 +343,7 @@ function GuestReceiptView({
       icon={DiamondIcon}
     >
       <div className="flex flex-col gap-3">
-        {o?.order_items?.length ? (
-          <div className="rounded-2xl border border-border bg-card p-4 text-sm">
-            {o.order_items.map((it: any) => (
-              <div key={it.id} className="flex items-center justify-between py-1">
-                <span>
-                  {it.product_title}
-                  {it.variant_label ? ` · ${it.variant_label}` : ""} × {it.quantity}
-                </span>
-                <span className="tabular-nums">
-                  {formatPriceCents((it.unit_price_cents ?? 0) * (it.quantity ?? 1), o.currency ?? "MYR")}
-                </span>
-              </div>
-            ))}
-          </div>
-        ) : null}
+        <OrderItemsSummary items={o?.order_items} currency={o?.currency ?? "MYR"} />
         {o?.commerce_quote && <CommerceQuoteSummary quote={o.commerce_quote} />}
         {(() => {
           const guestUpsell =

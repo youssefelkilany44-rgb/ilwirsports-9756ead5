@@ -124,6 +124,16 @@ export type ProductCustomizationSnapshot = {
   restock_policy: "blank_only_v1";
 };
 
+export function quoteCustomizationMatches(
+  snapshot: Pick<ProductCustomizationSnapshot, "config_revision" | "values"> | null | undefined,
+  revision: string,
+  values: Record<string, string>,
+): boolean {
+  if (!snapshot || snapshot.config_revision !== revision) return false;
+  return Object.keys(snapshot.values).length === Object.keys(values).length &&
+    Object.entries(values).every(([key, value]) => snapshot.values[key] === value);
+}
+
 export const publishedProductInputSchema = productInputBaseSchema
   .extend({ revision: z.string().uuid() })
   .superRefine(validateConfiguration);

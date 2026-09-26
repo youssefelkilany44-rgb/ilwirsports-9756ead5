@@ -2,6 +2,7 @@ import { describe, expect, it, beforeEach, afterEach, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import React from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { OBSIDIAN_INPUT_PRESET } from "@/lib/product-personalization";
 
 const mocks = vi.hoisted(() => ({
   storefrontProduct: null as any,
@@ -9,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   track: vi.fn(),
   user: { id: "user-1" } as { id: string } | null,
   addVariant: vi.fn(),
+  quoteResponder: null as null | ((request: any) => any),
 }));
 
 vi.mock("@tanstack/react-start", () => ({
@@ -46,6 +48,11 @@ vi.mock("@/lib/store-offers.functions", () => ({
 
 vi.mock("@/lib/store-reviews.functions", () => ({
   submitProductReview: vi.fn(),
+}));
+
+vi.mock("@/lib/commerce-quote.functions", () => ({
+  getCommerceQuote: vi.fn(async ({ data }: any) => mocks.quoteResponder?.(data) ?? null),
+  getGuestCommerceQuote: vi.fn(async ({ data }: any) => mocks.quoteResponder?.(data) ?? null),
 }));
 
 vi.mock("@/components/store/useStorefrontData", () => ({
@@ -187,11 +194,51 @@ beforeEach(() => {
   mocks.track.mockReset();
   mocks.addVariant.mockReset().mockResolvedValue({ status: "added", variantId: "var-1" });
   mocks.user = { id: "user-1" };
+  mocks.quoteResponder = null;
 });
 
 afterEach(() => cleanup());
 
 describe("ProductDetail buy-now vs add-to-cart routing", () => {
+  it("blocks an unconfigured kit at both purchase controls", () => {
+    const fixture = createProductFixture();
+    Object.assign(fixture.product, { slug: "ilwir-obsidian-energy",
+      customer_input_schema: { ...OBSIDIAN_INPUT_PRESET,
+        revision: "11111111-1111-1111-1111-111111111111" } });
+    renderPDP(fixture);
+    expect(screen.getByRole("region", { name: "Kit personalization" })).toBeTruthy();
+    expect(screen.getAllByTestId("pdp-primary-cta").every((button) =>
+      (button as HTMLButtonElement).disabled)).toBe(true);
+    expect(mocks.addVariant).not.toHaveBeenCalled();
+  });
+
+  it("submits the exact printed kit after a matching server quote", async () => {
+    const fixture = createProductFixture();
+    Object.assign(fixture.product, { slug: "ilwir-obsidian-energy",
+      customer_input_schema: { ...OBSIDIAN_INPUT_PRESET,
+        revision: "11111111-1111-1111-1111-111111111111" } });
+    mocks.quoteResponder = (request) => {
+      const line = request.items[0];
+      return { currency: "MYR", lines: [{ ...line, customization: line.customization
+        ? { schema_version: 1, config_revision: line.customization.config_revision,
+          values: line.customization.values, display: [], restock_policy: "blank_only_v1" }
+        : null }], merchandise_total_cents: 8900, base_subtotal_cents: 8900,
+        product_discounts: [], order_discounts: [], shipping_discounts: [],
+        grand_total_cents: 8900, applied_rule_ids: [], membership_snapshot: { tier: "free" } };
+    };
+    renderPDP(fixture);
+    fireEvent.click(screen.getByRole("button", { name: "Name + number" }));
+    fireEvent.change(screen.getByLabelText("Printed name"), { target: { value: "yusuf" } });
+    fireEvent.change(screen.getByLabelText("Player number"), { target: { value: "07" } });
+    await waitFor(() => expect((screen.getAllByTestId("pdp-primary-cta")[0] as HTMLButtonElement).disabled)
+      .toBe(false), { timeout: 4000 });
+    fireEvent.click(screen.getAllByTestId("pdp-primary-cta")[0]);
+    await waitFor(() => expect(mocks.addVariant).toHaveBeenCalledWith(expect.objectContaining({
+      customization: { config_revision: "11111111-1111-1111-1111-111111111111",
+        values: { personalization_mode: "name_number", printed_name: "YUSUF", player_number: "07" } },
+    })));
+  });
+
   it("exposes the paid-order popularity signal for browser verification", () => {
     renderPDP(createProductFixture({ badges: ["best_seller"] }));
 

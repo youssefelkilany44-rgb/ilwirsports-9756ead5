@@ -459,6 +459,11 @@ function OrderDetailPage() {
                 <span>
                   {it.quantity}× {it.product_title}
                   {it.variant_label ? ` (${it.variant_label})` : ""}
+                  {it.customer_input_snapshot?.display?.map((part: any) => (
+                    <span key={part.id} className="block break-words text-xs text-amber-200">
+                      {part.label}: {part.value}
+                    </span>
+                  ))}
                 </span>
                 <span>{money(it.unit_price_cents * it.quantity, o.currency)}</span>
               </li>

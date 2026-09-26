@@ -6,8 +6,11 @@ Same worktree/branch/PR15. T-014-332 and T-014-333 are SOURCE_READY /
 LOCAL_TESTED only; D1/D2 migrations are UNAPPLIED. T-014-333 preserves
 separate same-SKU printed lines, aggregate stock, v1 payment resume and
 member cart/checkout quote transport. Focused85/85, typecheck and disposable
-PGlite replay pass; see `evidence/store-first/T-014-333.md`. Next is
-T-014-334 guest browser transport and premium PDP/receipt, then manufacturing.
+PGlite replay pass; see `evidence/store-first/T-014-333.md`. T-014-334 has a
+SOURCE_PARTIAL / LOCAL_TESTED checkpoint: PDP modes, quote-gated CTA, opaque
+guest draft, receipt/admin snapshot display and quick-add route. See
+`evidence/store-first/T-014-334.md`. Its browser/preview/recovery matrix remains
+open. Next is to complete T-014-334, then manufacturing/restock T-014-335.
 Do not activate required Obsidian printing, apply SQL, merge main or publish
 without the coordinated owner release gate. Runtime scenarios S01-S32 are
 NOT RUN; no provider or target17 concurrency proof is inherited.

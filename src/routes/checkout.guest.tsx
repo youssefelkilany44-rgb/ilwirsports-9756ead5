@@ -29,6 +29,8 @@ import { CommerceQuoteSummary } from "@/components/store/CommerceQuoteSummary";
 import { formatPriceCents } from "@/lib/store-pricing";
 import { useI18n } from "@/lib/i18n";
 import type { HashedCommerceQuote } from "@/lib/commerce-quote";
+import type { CommerceLineRequest } from "@/lib/commerce-line-request";
+import { readGuestPersonalizationDraft } from "@/lib/guest-personalization-draft";
 
 export const Route = createFileRoute("/checkout/guest")({
   head: () => ({ meta: [{ title: "Secure checkout — ILWIR" }] }),
@@ -38,13 +40,19 @@ export const Route = createFileRoute("/checkout/guest")({
         variant: z.string().uuid().optional(),
         qty: z.coerce.number().int().min(1).max(20).optional(),
         slug: z.string().optional(),
+        draft: z.string().uuid().optional(),
       })
       .parse(s),
-  component: GuestCheckoutPage,
+  component: GuestCheckoutRoute,
 });
 
+function GuestCheckoutRoute() {
+  const { variant, qty, slug, draft } = Route.useSearch();
+  return <GuestCheckoutPage key={[variant, qty, slug, draft].join(":")} />;
+}
+
 const CART_KEY = "ilwir_guest_cart";
-type CartLine = { variant_id: string; quantity: number; title?: string; variant_label?: string };
+type CartLine = CommerceLineRequest & { title?: string; variant_label?: string };
 
 export type GuestOrderInput = {
   email: string;
@@ -57,7 +65,7 @@ export type GuestOrderInput = {
   notes: null;
   reward_code: string | null;
   expected_quote_hash: string;
-  items: Array<{ variant_id: string; quantity: number }>;
+  items: CommerceLineRequest[];
 };
 
 export type GuestOrderResult = {
@@ -201,7 +209,7 @@ function writeLocalCart(lines: CartLine[]) {
 
 function GuestCheckoutPage() {
   const { t } = useI18n();
-  const { variant, qty, slug } = Route.useSearch();
+  const { variant, qty, slug, draft } = Route.useSearch();
   const nav = useNavigate();
   const [email, setEmail] = useState("");
   const [shippingName, setShippingName] = useState("");
@@ -211,7 +219,15 @@ function GuestCheckoutPage() {
   const [postcode, setPostcode] = useState("");
   const [country, setCountry] = useState("Malaysia");
   const [cart, setCart] = useState<CartLine[]>(() => {
-    if (variant) return [{ variant_id: variant, quantity: Math.max(1, qty ?? 1) }];
+    if (variant) {
+      let saved = null;
+      if (draft && typeof window !== "undefined") {
+        try { saved = readGuestPersonalizationDraft(draft, variant, window.sessionStorage); }
+        catch { /* Browser storage may be disabled; quote remains fail-closed. */ }
+      }
+      return [{ variant_id: variant, quantity: Math.max(1, qty ?? saved?.quantity ?? 1),
+        ...(saved && saved.slug === slug ? { customization: saved.customization } : {}) }];
+    }
     return readLocalCart();
   });
   const [pay, setPay] = useState<GuestPaymentResult | null>(null);
@@ -233,15 +249,16 @@ function GuestCheckoutPage() {
       cart.map((l) => ({
         variant_id: l.variant_id,
         quantity: Math.max(1, Math.min(20, l.quantity)),
+        ...(l.customization ? { customization: l.customization } : {}),
       })),
     [cart],
   );
 
-  const updateQty = (variant_id: string, delta: number) => {
+  const updateQty = (index: number, delta: number) => {
     setCart((prev) => {
       const next = prev
-        .map((l) =>
-          l.variant_id === variant_id ? { ...l, quantity: Math.max(0, l.quantity + delta) } : l,
+        .map((l, row) =>
+          row === index ? { ...l, quantity: Math.max(0, l.quantity + delta) } : l,
         )
         .filter((l) => l.quantity > 0);
       if (!variant) writeLocalCart(next);
@@ -372,6 +389,9 @@ function GuestCheckoutPage() {
 
   const productTitle = (productQ.data as any)?.product?.title ?? "ILWIR item";
   const isMulti = cart.length > 1;
+  const guestKit = cart.length === 1 ? cart[0].customization : null;
+  const guestVariant = (productQ.data as any)?.product?.product_variants
+    ?.find((item: any) => item.id === cart[0]?.variant_id);
 
   return (
     <div className="mx-auto max-w-lg px-5 py-8">
@@ -389,22 +409,52 @@ function GuestCheckoutPage() {
         remember. Wear the code. Just represent.
       </p>
 
+      {draft && variant && !guestKit && (
+        <div role="alert" className="mt-5 border-l-2 border-amber-300 bg-amber-400/10 px-4 py-3 text-sm text-amber-100">
+          Your kit details are no longer available in this tab. Reconfigure before paying.
+          {slug && <button type="button" className="ml-2 min-h-11 font-semibold underline"
+            onClick={() => nav({ to: "/product/$slug", params: { slug } })}>Configure kit</button>}
+        </div>
+      )}
+
+      {guestKit && (
+        <section aria-label="Your kit" className="mt-5 border-y border-amber-400/20 py-4 text-sm">
+          <h2 className="text-xs font-semibold uppercase text-amber-300">Your kit</h2>
+          <p className="mt-2 text-pearl">{guestVariant?.product_packages?.title ?? productTitle} · {guestVariant?.size ?? "One size"}</p>
+          <p className="mt-1 text-pearl/75">
+            {[guestKit.values.personalization_mode, guestKit.values.printed_name,
+              guestKit.values.player_number].filter(Boolean).join(" / ")}
+          </p>
+          <p className="mt-1 text-pearl/75">Quantity {cart[0].quantity}</p>
+          <p className="mt-2 font-semibold text-pearl">
+            {activeQuote ? formatPriceCents(activeQuote.grand_total_cents, activeQuote.currency) : "Checking price"}
+          </p>
+        </section>
+      )}
+
       {isMulti && (
         <ul className="mt-4 divide-y divide-white/5 rounded-2xl border border-white/10 bg-black/30">
-          {cart.map((l) => (
+          {cart.map((l, index) => (
             <li
-              key={l.variant_id}
+              key={`${l.variant_id}:${index}`}
               className="flex items-center justify-between gap-3 px-4 py-3 text-sm text-pearl/90"
             >
               <div className="min-w-0 flex-1 truncate">
                 {l.title ?? "Item"}
                 {l.variant_label ? ` · ${l.variant_label}` : ""}
                 <span className="ml-2 text-[11px] text-pearl">{l.variant_id.slice(0, 8)}</span>
+                {l.customization && (
+                  <span className="block text-[11px] text-amber-200">
+                    {[l.customization.values.personalization_mode,
+                      l.customization.values.printed_name,
+                      l.customization.values.player_number].filter(Boolean).join(" / ")}
+                  </span>
+                )}
               </div>
               <div className="flex items-center gap-1">
                 <button
                   type="button"
-                  onClick={() => updateQty(l.variant_id, -1)}
+                  onClick={() => updateQty(index, -1)}
                   disabled={!!orderAttempt}
                   aria-label={`Decrease ${l.title ?? "item"} quantity`}
                   className="h-11 w-11 rounded-full border border-white/10 text-pearl/70 hover:bg-white/5"
@@ -414,7 +464,7 @@ function GuestCheckoutPage() {
                 <span className="w-8 text-center font-mono">{l.quantity}</span>
                 <button
                   type="button"
-                  onClick={() => updateQty(l.variant_id, +1)}
+                  onClick={() => updateQty(index, +1)}
                   disabled={!!orderAttempt}
                   aria-label={`Increase ${l.title ?? "item"} quantity`}
                   className="h-11 w-11 rounded-full border border-white/10 text-pearl/70 hover:bg-white/5"
@@ -647,6 +697,9 @@ function GuestCheckoutPage() {
             <div role={quoteQuery.isError ? "alert" : "status"}>
               <p>{t(quoteQuery.isError ? "commerce.quote.error" : "commerce.quote.loading")}</p>
               {quoteQuery.isError && <button type="button" onClick={() => quoteQuery.refetch()} className="min-h-11 underline">{t("common.retry")}</button>}
+              {quoteQuery.isError && slug && <button type="button"
+                onClick={() => nav({ to: "/product/$slug", params: { slug } })}
+                className="ml-3 min-h-11 font-semibold underline">Review kit</button>}
             </div>}
           <button
             type="submit"

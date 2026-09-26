@@ -21,7 +21,8 @@ No automatic expensive planner or implementation worker before that boundary.
    open optional telemetry, onboarding or unrelated redesign unless a demonstrated
    Store/security/compatible-release dependency. Sessions is next after Store.
 6. Original S01-S22 plus S23-S32 =32 NOT_RUN cases. T-014-332 and333 are
-   SOURCE_READY/LOCAL_TESTED but not runtime accepted; 334-339 remain open.
+   SOURCE_READY/LOCAL_TESTED but not runtime accepted; 334 is SOURCE_PARTIAL /
+   LOCAL_TESTED and 335-339 remain open.
    No provider,
    inbox/device, target schema or deployed candidate proof is inherited from planning.
 7. Nine branch migrations plus proposed3 are not the target's applied history.
@@ -39,8 +40,10 @@ T-014-332 uses a separate input-draft table to eliminate SEO draft deletion
 races; see evidence/store-first/T-014-332.md. T-014-333 binds member cart and
 quote/order lines to exact customization with aggregate SKU stock; see
 evidence/store-first/T-014-333.md. D1/D2 SQL are UNAPPLIED. Guest browser
-transport and premium PDP/receipt are still missing: do not activate a live
-required configuration. Next source task is T-014-334.
+transport and premium PDP/receipt now have a partial local source checkpoint;
+see evidence/store-first/T-014-334.md. Preview parity and browser/recovery
+proof remain open: do not activate a live required configuration. Complete
+T-014-334 before T-014-335 manufacturing.
 
 Planning checkpoint input: HEAD/remote1914d87eac7b8c8abc86a1f01a6f45cb6638d334;
 main08547e3b24967bace12dcb124a8b630eb50c263d, confirmed2026-09-26. Later docs commit

@@ -8,6 +8,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { track } from "@/lib/analytics";
 import { trackAddToCart } from "@/lib/commerce-events";
 import { addPreviewCartItem } from "@/lib/store-preview.functions";
+import { saveGuestPersonalizationDraft } from "@/lib/guest-personalization-draft";
+import type { CommerceLineRequest } from "@/lib/commerce-line-request";
 import type { StorefrontMode, StorefrontSource } from "./types";
 
 type NavigateFn = ReturnType<typeof useNavigate>;
@@ -31,6 +33,7 @@ export type AddVariantInput = {
   itemName?: string;
   price?: number;
   currency?: string;
+  customization?: CommerceLineRequest["customization"];
 };
 
 type AddVariantResult =
@@ -117,11 +120,11 @@ export function useAddToCartFlow({ source, mode, user, navigate, qc }: AddToCart
   const addLive = useServerFn(addToCart);
   const pendingRef = useRef(false);
   const mutation = useMutation({
-    mutationFn: ({ variantId, quantity }: Pick<AddVariantInput, "variantId" | "quantity">) => {
+    mutationFn: ({ variantId, quantity, customization }: Pick<AddVariantInput, "variantId" | "quantity" | "customization">) => {
       if (source === "preview" || mode === "sandbox") {
         return addPreview({ data: { variant_id: variantId, quantity: quantity ?? 1 } });
       }
-      return addLive({ data: { variant_id: variantId, quantity: quantity ?? 1 } });
+      return addLive({ data: { variant_id: variantId, quantity: quantity ?? 1, customization } });
     },
   });
 
@@ -136,20 +139,33 @@ export function useAddToCartFlow({ source, mode, user, navigate, qc }: AddToCart
     itemName,
     price,
     currency,
+    customization,
   }: AddVariantInput): Promise<AddVariantResult | null> => {
     if (pendingRef.current) return null;
 
     if (source === "live" && mode === "real" && !user) {
+      let draft: string | null = null;
+      if (customization) {
+        try {
+          draft = saveGuestPersonalizationDraft({
+            variant_id: variantId, slug, quantity, customization,
+          }, window.sessionStorage);
+        } catch { /* Restricted browser storage: keep the shopper on this PDP. */ }
+        if (!draft) {
+          toast.error("Your kit details could not be saved in this browser. Please try again.");
+          return { status: "failed", variantId };
+        }
+      }
       navigate({
         to: "/checkout/guest" as any,
-        search: { variant: variantId, qty: quantity, slug } as any,
+        search: { variant: variantId, qty: quantity, slug, ...(draft ? { draft } : {}) } as any,
       });
       return { status: "guest", variantId };
     }
 
     pendingRef.current = true;
     try {
-      await mutation.mutateAsync({ variantId, quantity });
+      await mutation.mutateAsync({ variantId, quantity, customization });
       await qc.invalidateQueries({
         queryKey: [source === "preview" || mode === "sandbox" ? "preview-cart" : "cart"],
       });

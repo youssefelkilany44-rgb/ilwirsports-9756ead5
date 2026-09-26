@@ -9,7 +9,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { motion } from "framer-motion";
-import { Search, ShoppingBag, Heart, ArrowRight, BookHeart, Crown, Zap, HandHeart, Users, Clock, Plus, Loader2, Package } from "lucide-react";
+import { Search, ShoppingBag, Heart, ArrowRight, BookHeart, Crown, Zap, HandHeart, Users, Clock, Plus, Loader2, Package, PencilLine } from "lucide-react";
 import { useCartCount } from "@/hooks/use-cart-count";
 import { SmartImage } from "@/components/SmartImage";
 import { WishlistButton } from "@/components/store/WishlistButton";
@@ -972,6 +972,13 @@ export function StorefrontProductCard({
       ? { src: p.video_url, poster: p.video_poster_url ?? img ?? null }
       : null;
   const selectVariant = async (variant: (typeof variants)[number], fromRect?: DOMRect | null) => {
+    if (p.customer_input_schema != null) {
+      navigate({
+        to: (source === "preview" ? "/admin/store/preview/product/$slug" : "/product/$slug") as any,
+        params: { slug: p.slug },
+      } as never);
+      return;
+    }
     await addVariant({
       variantId: variant.id,
       slug: p.slug,
@@ -1075,7 +1082,7 @@ export function StorefrontProductCard({
           ref={triggerRef}
           type="button"
           disabled={isPending}
-          aria-label={t("store.quickAdd.add")}
+          aria-label={p.customer_input_schema != null ? `Configure ${p.title}` : t("store.quickAdd.add")}
           aria-busy={isPending}
           onClick={(event) => {
             event.preventDefault();
@@ -1093,7 +1100,9 @@ export function StorefrontProductCard({
           {isPending ? (
             <Loader2 className="h-4 w-4 animate-spin" />
           ) : (
-            <Plus className="h-4 w-4 stroke-[2.5]" />
+            p.customer_input_schema != null
+              ? <PencilLine className="h-4 w-4" />
+              : <Plus className="h-4 w-4 stroke-[2.5]" />
           )}
         </button>
       )}
