@@ -3,7 +3,44 @@
 Source-grep cannot prove a screen. These probes open the app in a real Chromium
 and measure the DOM. Use them before claiming any mobile / RTL / a11y result.
 
-## Run
+## Asserted Store smoke gate (2026-09-27)
+
+`final-store-browser-check.mjs` now fails on missing product links/prices,
+unresponsive search, runtime errors, page overflow, missing product imagery,
+and clipped/covered/disabled/undersized purchase controls. It does not submit
+cart, order, payment or admin changes. An available in-stock fixture is required;
+a correctly disabled unavailable item does not prove the purchase path.
+
+Use an existing approved origin and installed browser. Do not install a browser,
+start another server or deploy just to bypass a failed environment precondition.
+
+```powershell
+$env:QA_CHROME = 'C:\Program Files\Google\Chrome\Application\chrome.exe'
+node scripts/qa/final-store-browser-check.mjs --self-test
+# Supply the SHA actually approved for the candidate; no default production URL.
+$env:QA_EXPECTED_SHA = '<40-character-candidate-sha>'
+$env:QA_PRODUCT_SLUG = 'ilwir-obsidian-energy'
+$env:QA_REQUIRE_PERSONALIZATION = '1'
+node scripts/qa/final-store-browser-check.mjs https://approved-preview.example candidate
+```
+
+Default widths:320/360/375/390/414/768/1280, each LTR and DOM RTL. `QA_WIDTHS`
+can narrow a diagnostic run; it does not prove omitted widths. `QA_OUT` controls
+artifact location. `PW_CHROMIUM_EXE` remains a browser-path fallback.
+
+- Exit0 self-test is synthetic HARNESS_CONTROLS_PASS, never Store acceptance.
+- Candidate exit0 requires all selected checks and a matching version.json SHA.
+  The declared version is a preflight, not cryptographic bundle or deployment proof.
+- Exit1 is FAIL with a report and a screenshot when a page is available. The run
+  stops at the first failed viewport; remaining viewports are not tested.
+- Exit2 is UNVERIFIED_BUILD when checks pass without an expected SHA.
+- Native keyboard/safe-area, translated RTL,200% text, short heights, auth,
+  reload/back recovery, cart, provider and manufacturing remain separate proofs.
+
+The existing dev origin4176 failed this gate on2026-09-27: client-entry dynamic
+import failure and no product links. Do not treat its skeleton as working Store UI.
+
+## Historical Run Notes
 
 ```bash
 # 1. Start the dev server on a port that is actually free.

@@ -1413,8 +1413,12 @@ Manual root-model switch required before any implementation below.
   `evidence/store-first/T-014-333.md`. Depends332.
 
 ## [ ] T-014-334 (STORE-C) - Premium configuration and transport
-- **Status:** NOT_STARTED. SF04-SF06; exact preview/YOUR KIT and private
-  guest/member/cart/checkout recovery. Depends332-333.
+- **Status:** SOURCE_PARTIAL / LOCAL_TESTED. SF04-SF06; preview/YOUR KIT,
+  guest/member/cart/checkout transport and private draft/auth recovery have
+  source checkpoints. See `evidence/store-first/T-014-334-draft-recovery.md`
+  and `evidence/store-first/T-014-334-browser-gate.md`. Eleven browser harness
+  controls pass; retained dev origin fails hydration/product-link acceptance.
+  Real candidate/375px/RTL/keyboard/back proof remains open. Depends332-333.
 
 ## [ ] T-014-335 (STORE-D) - Manufacturing and restock boundary
 - **Status:** NOT_STARTED. SF09-SF10; immutable print/slip/export, irreversible

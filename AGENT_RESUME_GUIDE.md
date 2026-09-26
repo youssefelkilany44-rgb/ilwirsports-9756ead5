@@ -13,9 +13,12 @@ guest draft, receipt/admin snapshot display and quick-add route. See
 is now covered by `evidence/store-first/T-014-334-preview.md`; its new 161500 SQL
 is UNAPPLIED. Draft clearing, explicit one-time support-login transfer, guest
 hydration recovery and auth transition races now have local source/tests in
-`evidence/store-first/T-014-334-draft-recovery.md`. Next: real375px/RTL/keyboard/
-back-navigation334 acceptance, then manufacturing/restock335. Do not repeat
-the preview/draft implementation or reset to old SHAs.
+`evidence/store-first/T-014-334-draft-recovery.md`. Asserted browser gate and
+eleven synthetic controls are now local-tested; retained4176 origin failed
+dynamic import/product-link checks. See `evidence/store-first/T-014-334-browser-gate.md`.
+Real375px/RTL/keyboard/back-navigation334 acceptance remains open on an approved
+built candidate. Continue manufacturing/restock335 source while carrying that
+runtime dependency; do not repeat preview/draft work or reset to old SHAs.
 Do not activate required Obsidian printing, apply SQL, merge main or publish
 without the coordinated owner release gate. Runtime scenarios S01-S32 are
 NOT RUN; no provider or target17 concurrency proof is inherited.

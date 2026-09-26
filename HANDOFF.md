@@ -1,4 +1,18 @@
-## 2026-09-27 CURRENT - STORE PRIVATE DRAFT RECOVERY
+## 2026-09-27 CURRENT - STORE BROWSER GATE
+
+- Same repair/runtime-0924 / PR15; application checkpoint8d1eeea1415672899d9195078fdf784aadb1937b unchanged.
+- Log-only Store probe replaced by failing link/price/search/geometry/CTA checks;
+  eleven synthetic browser controls passed. No customer journey pass inferred.
+- Retained4176 origin failed375 LTR: missing product links and client dynamic
+  import failure; old declared version1b62140d4. Screenshot inspected. No server
+  restarted/created and no installation. See `evidence/store-first/T-014-334-browser-gate.md`.
+- T-014-334 remains SOURCE_PARTIAL, candidate/device/browser acceptance open.
+  Continue335 source while carrying334 runtime dependency; do not loop on the
+  known non-hydrating dev origin or call stale production the candidate.
+- NOT DONE: manufacturing335, remaining Store tasks/S01-S32, approved candidate
+  runtime, owner SQL/deployment/provider gates. No production actions in this slice.
+
+## 2026-09-27 PRIOR - STORE PRIVATE DRAFT RECOVERY
 
 - Same repair/runtime-0924 / PR15, input089d724307e75607c65c56740195d62e3aa29f88.
   Local auth snapshot/race fixes, account-bound private draft cleanup, one-time
