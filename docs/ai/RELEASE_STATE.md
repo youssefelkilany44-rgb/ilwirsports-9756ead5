@@ -2,10 +2,12 @@
 
 ## Current Repair Pointer - 2026-09-26
 
-Read repository `HANDOFF.md` first. PR15 source `a8104d3cd95f448b2625b30341ee7b3bd5f043b8`
+Read repository `HANDOFF.md` first. PR15 source `a2d9b0504ff78403eae985fa6e7a16d859c5a6b6`
 is remote-verified on `repair/runtime-0924`, not main or deployed. The active checklist is
 `specs/014-final-public-release-closure/evidence/release-progress.md`. Four September26
 migrations remain NOT APPLIED; Store candidate acceptance remains0/22. Earlier sections below are historical.
+Latest private-preference prerequisite:116 passed/1 existing skip, typecheck0; no candidate deployment.
+PERF caching/batching and T-014-331 onboarding partial-save recovery remain open.
 
 ## CURRENT MAIN CONVERGENCE
 

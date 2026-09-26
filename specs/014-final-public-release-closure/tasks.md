@@ -1374,10 +1374,16 @@ bounded workers map callers/tests. No new spec, production writes or retention w
 ## [ ] T-014-329 (PERF) - Bounded optional telemetry and public sports cache
 - **Contract:** extend existing analytics boundary with consent, validated event identity/auth, size/age limits and best-effort delivery; exclude money/security/outbox authority. Cache only stable public sports references with shared keys and bounded freshness/invalidation. No data deletion, retention cron or production DDL.
 - **Proof:** batch boundaries/deduplication/consent/account-switch controls and public-cache caller tests; measure request differences or report unavailable metrics without invented savings.
-- **Status:** INVENTORIED_NOT_IMPLEMENTED. Existing analytics persists one event/request; sports keys/TTLs vary. Root owns this boundary. Do not batch all `track()` events or use advertising consent as an invented analytics-consent contract.
+- **Status:** PARTIAL, PRIVATE_PREFERENCE_PREREQUISITE_LOCAL_TESTED at a2d9b0504. Shared personal query keys and reset-undo state were unsafe across accounts. Actor-keyed Home/sheet/feed/AI caches, guarded in-flight reads, server-checked save/reset actor intent, isolated rollback/undo and cold-load retry are implemented. Failed onboarding writes no longer seed preferences. Final focused gate116 passed/1 historical skip across14 files, including15 SQL inbox controls; final typecheck0/diff-check0. Public sports caching and telemetry batching remain NOT IMPLEMENTED; no measured savings claimed. Existing analytics persists one event/request; public sports keys/TTLs vary. Do not batch all `track()` events or invent a consent contract.
 
 ## [ ] T-014-330 (AUTH) - Preview broker delayed-response safety
 - **Contract:** preserve main's broker response synchronization while preventing an older get/set response from overriding a newer login/logout/account switch.
 - **Scope:** `src/integrations/supabase/previewAuthStorage.ts` and focused adapter tests.
 - **Proof:** delayed get after logout/login, delayed set after account switch including same-value ABA, tombstone, valid broker response, non-preview fallback.
 - **Status:** LOCAL_TESTED. Current main reconciled into repair branch. Three race failures reproduced before the revision guard; five tests now pass, including main's broker synchronization and non-preview fallback. Deployed preview acceptance not yet run.
+
+## [ ] T-014-331 (ONBOARDING) - Preserve incomplete-save recovery
+- **Finding:** pre-existing `onboarding.tsx` sets `profiles.onboarded=true` before private-profile and sports/preferences writes. Downstream failures may still report completion; retry's already-onboarded shortcut can skip unfinished work. Preference cache isolation does not fix persistence sequencing.
+- **Scope:** bounded route-local completion ordering and focused interaction tests. Retain current UPDATE-self/legacy INSERT rules, actor binding, completed partial writes and retry state; no RLS widening or automatic historical account rewrite.
+- **Proof required:** downstream failure and incomplete sports lookup, retry/reload, account departure, duplicate submission, successful completion exactly once. Existing source guard expects the early flag and must be deliberately updated alongside executable behavior, not simply removed.
+- **Status:** CONFIRMED_SOURCE_NOT_IMPLEMENTED. Review evidence in `recovery-delta-implementation.md`; do not count existing onboarding funnel tests as persistence proof.
