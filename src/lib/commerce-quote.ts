@@ -1,7 +1,9 @@
 import type { MembershipTier } from "@/lib/membership-perks";
 import { ALLOWED_STORE_CURRENCIES } from "@/lib/store-product-schema";
+import type { ProductCustomizationSnapshot } from "@/lib/product-personalization";
 
 export const COMMERCE_QUOTE_VERSION = "2026-09-06.1";
+export const PERSONALIZED_COMMERCE_QUOTE_VERSION = "2026-09-27.2";
 
 export type CommerceLineInput = {
   variant_id: string;
@@ -12,6 +14,8 @@ export type CommerceLineInput = {
   currency: string;
   preorder: boolean;
   gift_offer_id?: string;
+  line_key?: string;
+  customization?: ProductCustomizationSnapshot;
 };
 
 export type ProductDiscountRule = {
@@ -68,7 +72,7 @@ export type CommerceQuote = {
   currency: string;
   applied_rule_ids: string[];
   membership_snapshot: CommerceQuoteInput["membership"];
-  quote_version: typeof COMMERCE_QUOTE_VERSION;
+  quote_version: typeof COMMERCE_QUOTE_VERSION | typeof PERSONALIZED_COMMERCE_QUOTE_VERSION;
   promotion?: { code: string; discount_code_id: string | null };
 };
 
@@ -116,9 +120,21 @@ export function calculateCommerceQuote(input: CommerceQuoteInput): CommerceQuote
   const currency = input.lines[0].currency;
   if (!(ALLOWED_STORE_CURRENCIES as readonly string[]).includes(currency)) throw new Error("QUOTE_INVALID_CURRENCY");
   const seen = new Set<string>();
-  const lines = [...input.lines].sort((a, b) => a.variant_id.localeCompare(b.variant_id)).map((line) => {
-    if (!line.variant_id || !line.product_id || seen.has(line.variant_id)) throw new Error("QUOTE_DUPLICATE_OR_MISSING_VARIANT");
-    seen.add(line.variant_id);
+  const personalized = input.lines.some((line) => line.customization !== undefined);
+  const lines = [...input.lines].sort((a, b) =>
+    a.variant_id.localeCompare(b.variant_id) || (a.line_key ?? "").localeCompare(b.line_key ?? ""),
+  ).map((line) => {
+    const identity = `${line.variant_id}\u0000${line.line_key ?? ""}`;
+    if (!line.variant_id || !line.product_id || seen.has(identity)) throw new Error("QUOTE_DUPLICATE_OR_MISSING_VARIANT");
+    if ((line.customization === undefined) !== (line.line_key === undefined) ||
+        (line.line_key !== undefined && !/^[a-f0-9]{64}$/.test(line.line_key)) ||
+        (line.customization && (line.customization.schema_version !== 1 ||
+          !/^[a-f0-9-]{36}$/.test(line.customization.config_revision) ||
+          line.customization.restock_policy !== "blank_only_v1" || line.product_kind !== "physical" ||
+          !!line.gift_offer_id))) {
+      throw new Error("QUOTE_INVALID_CUSTOMIZATION");
+    }
+    seen.add(identity);
     if (line.currency !== currency) throw new Error("QUOTE_MIXED_CURRENCIES");
     if (!Number.isSafeInteger(line.quantity) || line.quantity < 1 || line.quantity > 100) throw new Error("QUOTE_INVALID_QUANTITY");
     if (!["physical", "power_up"].includes(line.product_kind) || typeof line.preorder !== "boolean") throw new Error("QUOTE_INVALID_PRODUCT_KIND");
@@ -220,7 +236,8 @@ export function calculateCommerceQuote(input: CommerceQuoteInput): CommerceQuote
     grand_total_cents: cents(eligibleSubtotal - winner.amount_cents + shipping - shippingDiscountCents + tax, "total"),
     currency,
     applied_rule_ids: [...new Set([...productDiscounts, ...orderDiscounts, ...shippingDiscounts].map((discount) => discount.rule_id))].sort(),
-    membership_snapshot: { ...input.membership }, quote_version: COMMERCE_QUOTE_VERSION,
+    membership_snapshot: { ...input.membership },
+    quote_version: personalized ? PERSONALIZED_COMMERCE_QUOTE_VERSION : COMMERCE_QUOTE_VERSION,
   };
 }
 

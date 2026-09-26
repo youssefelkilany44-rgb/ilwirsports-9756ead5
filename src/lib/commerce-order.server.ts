@@ -83,8 +83,10 @@ export async function createQuotedOrder(input: OrderInput, userId: string | null
   if (!userId && !guestEmail) throw new Error("An email address is required.");
   const { data: variants, error: variantError } = await client.from("product_variants")
     .select("id, size, color, products:product_id(title), product_packages:package_id(code, title, included_items, campaign_eligible)")
-    .in("id", quote.lines.map((line) => line.variant_id));
-  if (variantError || variants?.length !== quote.lines.length) throw new Error("Order items could not be confirmed.");
+    .in("id", [...new Set(quote.lines.map((line) => line.variant_id))]);
+  if (variantError || variants?.length !== new Set(quote.lines.map((line) => line.variant_id)).size) {
+    throw new Error("Order items could not be confirmed.");
+  }
   const byId = new Map((variants as any[]).map((variant) => [variant.id, variant]));
   const guestToken = userId ? null : crypto.randomUUID();
   const { data: order, error: orderError } = await client.from("orders").insert({
@@ -105,6 +107,8 @@ export async function createQuotedOrder(input: OrderInput, userId: string | null
       const variant = byId.get(line.variant_id)!;
       return {
         order_id: order.id, variant_id: line.variant_id, quantity: line.quantity,
+        line_key: line.line_key ?? "",
+        customer_input_snapshot: line.customization ?? null,
         unit_price_cents: line.unit_price_cents,
         product_title: `${line.gift_offer_id ? "Free gift: " : ""}${variant.products?.title ?? ""}`,
         variant_label: [variant.product_packages?.title, variant.size, variant.color].filter(Boolean).join(" / ") || null,

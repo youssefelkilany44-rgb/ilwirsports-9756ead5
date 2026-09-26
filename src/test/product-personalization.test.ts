@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   OBSIDIAN_INPUT_PRESET,
   assertObsidianProductInput,
+  buildProductCustomization,
   canonicalizeProductInputs,
   parseProductInputDraft,
 } from "@/lib/product-personalization";
@@ -56,6 +57,25 @@ describe("merchant product input contract", () => {
 });
 
 describe("customer print canonicalization", () => {
+  it("derives stable distinct line identities from authoritative configuration", async () => {
+    const variant = "11111111-1111-1111-1111-111111111111";
+    const yusuf = await buildProductCustomization(published, {
+      personalization_mode: "name_number", printed_name: "yusuf", player_number: "07",
+    }, variant);
+    const same = await buildProductCustomization(published, {
+      player_number: "07", printed_name: "YUSUF", personalization_mode: "name_number",
+    }, variant);
+    const ali = await buildProductCustomization(published, {
+      personalization_mode: "name_number", printed_name: "ALI", player_number: "10",
+    }, variant);
+    expect(yusuf?.line_key).toBe(same?.line_key);
+    expect(yusuf?.line_key).not.toBe(ali?.line_key);
+    expect(yusuf?.customization.values.player_number).toBe("07");
+    expect(yusuf?.customization.display.find((field) => field.id === "personalization_mode")?.value)
+      .toBe("Name + number");
+    await expect(buildProductCustomization(null, { printed_name: "ALI" }, variant)).rejects.toThrow();
+  });
+
   it("keeps Standard empty and rejects hidden fields", () => {
     expect(canonicalizeProductInputs(published, { personalization_mode: "standard" }))
       .toEqual({ personalization_mode: "standard" });

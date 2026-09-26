@@ -6,9 +6,11 @@ import {
   assertCartStockGate,
   CART_PAID_HISTORY_STATUSES,
 } from "@/lib/cart-stock-gate";
+import { buildProductCustomization, parsePublishedProductInput } from "@/lib/product-personalization";
+import { CommerceLineRequestSchema } from "@/lib/commerce-line-request";
 
 const CART_VARIANT_PRODUCT_SELECT =
-  "preorder, product_kind, is_active, status, archived_at, draft_of, catalog_visible";
+  "preorder, product_kind, is_active, status, archived_at, draft_of, catalog_visible, slug, customer_input_schema";
 
 async function getOrCreateCartId(supabase: any, userId: string): Promise<string> {
   const { data: existing } = await supabase
@@ -51,7 +53,7 @@ export const getCart = createServerFn({ method: "GET" })
     const { data: items, error } = await supabaseAdmin
       .from("cart_items")
       .select(
-        "id, quantity, variant_id, created_at, product_variants:variant_id(id, size, color, price_cents, stock, reserved, product_packages:package_id(code, title, included_items, campaign_eligible), products:product_id(id, slug, title, price_cents, currency, product_kind, product_images(url, position)))",
+        "id, quantity, variant_id, line_key, customer_input_snapshot, created_at, product_variants:variant_id(id, size, color, price_cents, stock, reserved, product_packages:package_id(code, title, included_items, campaign_eligible), products:product_id(id, slug, title, price_cents, currency, product_kind, product_images(url, position)))",
       )
       .eq("cart_id", cartId)
       .order("created_at", { ascending: false });
@@ -143,14 +145,9 @@ export const getCart = createServerFn({ method: "GET" })
 
 export const addToCart = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { variant_id: string; quantity?: number }) =>
-    z
-      .object({
-        variant_id: z.string().uuid(),
-        quantity: z.number().int().min(1).max(20).default(1),
-      })
-      .parse(d),
-  )
+  .inputValidator((d: unknown) => CommerceLineRequestSchema.extend({
+    quantity: z.number().int().min(1).max(20).default(1),
+  }).parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
     const cartId = await getOrCreateCartId(supabase, userId);
@@ -168,32 +165,40 @@ export const addToCart = createServerFn({ method: "POST" })
     if (vErr) throw new Error(vErr.message);
     if (!variant) throw new Error("This item is no longer available.");
 
-    const { data: existing } = await supabase
+    const { data: existing, error: existingError } = await supabaseAdmin
       .from("cart_items")
-      .select("id, quantity")
+      .select("quantity")
       .eq("cart_id", cartId)
-      .eq("variant_id", data.variant_id)
-      .maybeSingle();
+      .eq("variant_id", data.variant_id);
+    if (existingError) throw new Error(existingError.message);
 
-    const desired = (existing?.quantity ?? 0) + data.quantity;
+    const alreadyInCart = (existing ?? []).reduce((sum, item) => sum + item.quantity, 0);
+    const desired = alreadyInCart + data.quantity;
     assertCartStockGate({
       quantity: desired,
-      alreadyInCart: existing?.quantity ?? 0,
+      alreadyInCart,
       variant,
       product: asCartProduct((variant as any).products),
     });
 
-    if (existing) {
-      const { error } = await supabase
-        .from("cart_items")
-        .update({ quantity: desired })
-        .eq("id", existing.id);
-      if (error) throw new Error(error.message);
-      return { ok: true };
+    const product = (variant as any).products;
+    let config = null;
+    if (product?.customer_input_schema != null) {
+      try { config = parsePublishedProductInput(product.customer_input_schema); }
+      catch { throw new Error("Product configuration is unavailable. Please try again later."); }
     }
-    const { error } = await supabase
-      .from("cart_items")
-      .insert({ cart_id: cartId, variant_id: data.variant_id, quantity: data.quantity });
+    if (product?.slug === "ilwir-obsidian-energy" && config && !config.enabled) {
+      throw new Error("Kit printing is temporarily unavailable. Please check back later.");
+    }
+    if (data.customization && data.customization.config_revision !== config?.revision) {
+      throw new Error("This product changed. Please reconfigure your kit.");
+    }
+    const configured = await buildProductCustomization(config, data.customization?.values ?? null, data.variant_id);
+    const { error } = await supabaseAdmin.rpc("add_store_cart_line", {
+      _cart_id: cartId, _user_id: userId, _variant_id: data.variant_id,
+      _quantity: data.quantity, _line_key: configured?.line_key ?? "",
+      _snapshot: configured?.customization ?? null,
+    });
     if (error) throw new Error(error.message);
     return { ok: true };
   });

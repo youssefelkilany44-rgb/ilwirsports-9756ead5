@@ -329,12 +329,23 @@ export const createOrderFromCart = createServerFn({ method: "POST" })
     if (cartError) throw new Error("Your cart could not be loaded.");
     if (!cart) throw new Error("Cart not found");
     const { data: items, error: itemsError } = await supabase.from("cart_items")
-      .select("variant_id, quantity").eq("cart_id", cart.id);
+      .select("variant_id, quantity, customer_input_snapshot").eq("cart_id", cart.id);
     if (itemsError) throw new Error("Your cart could not be loaded.");
     if (!items?.length) throw new Error("Your cart is empty");
     const { createQuotedOrder } = await import("@/lib/commerce-order.server");
     const order = await createQuotedOrder({
-      ...data, shipping_country: data.shipping_country ?? "MY", items,
+      ...data, shipping_country: data.shipping_country ?? "MY", items: items.map((item: {
+        variant_id: string; quantity: number; customer_input_snapshot: unknown;
+      }) => ({
+        variant_id: item.variant_id, quantity: item.quantity,
+        ...(item.customer_input_snapshot && typeof item.customer_input_snapshot === "object" &&
+          !Array.isArray(item.customer_input_snapshot) ? {
+          customization: {
+            config_revision: String((item.customer_input_snapshot as Record<string, unknown>).config_revision ?? ""),
+            values: (item.customer_input_snapshot as Record<string, unknown>).values as Record<string, string>,
+          },
+        } : {}),
+      })),
     }, userId);
     const { error: clearError } = await supabase.from("cart_items").delete().eq("cart_id", cart.id);
     if (clearError) console.warn("[commerce] Purchased cart requires cleanup", cart.id);

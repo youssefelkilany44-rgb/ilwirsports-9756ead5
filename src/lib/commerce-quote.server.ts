@@ -1,7 +1,9 @@
-import { calculateCommerceQuote, hashCommerceQuote, type CommerceLineInput, type CommerceQuoteInput, type HashedCommerceQuote } from "@/lib/commerce-quote";
+import { calculateCommerceQuote, hashCommerceQuote, PERSONALIZED_COMMERCE_QUOTE_VERSION, type CommerceLineInput, type CommerceQuoteInput, type HashedCommerceQuote } from "@/lib/commerce-quote";
 import { resolveActiveMembershipTier } from "@/lib/membership.functions";
 import { resolveShippingRegion } from "@/lib/store-shipping";
 import { resolveProductCapabilities } from "@/lib/product-capabilities";
+import { buildProductCustomization, parsePublishedProductInput } from "@/lib/product-personalization";
+import type { CommerceLineRequest } from "@/lib/commerce-line-request";
 
 type QueryError = { message: string } | null;
 type QuoteClient = {
@@ -22,7 +24,7 @@ function membershipUnavailable(reason: string): MembershipUnavailableError {
 }
 
 export type QuoteRequest = {
-  items: Array<{ variant_id: string; quantity: number }>;
+  items: CommerceLineRequest[];
   shipping_country?: string;
   reward_code?: string | null;
 };
@@ -44,7 +46,7 @@ export async function resolveCommerceQuote(
     quantityByVariant.set(item.variant_id, (quantityByVariant.get(item.variant_id) ?? 0) + item.quantity);
   }
   const { data: variants, error: variantError } = await client.from("product_variants")
-    .select("id, price_cents, stock, reserved, package_id, products:product_id(id, slug, price_cents, currency, product_kind, preorder, is_active, status, catalog_visible, archived_at, draft_of, early_access_until)")
+    .select("id, price_cents, stock, reserved, package_id, products:product_id(id, slug, price_cents, currency, product_kind, preorder, is_active, status, catalog_visible, archived_at, draft_of, early_access_until, customer_input_schema)")
     .in("id", [...quantityByVariant.keys()]);
   requireRead(variantError, "variants");
   if (!variants || variants.length !== quantityByVariant.size) throw new Error("QUOTE_ITEMS_UNAVAILABLE");
@@ -64,7 +66,11 @@ export async function resolveCommerceQuote(
     requireRead(claimError, "welcome_claim");
     welcomeEligible = welcomeEligible && !claim;
   }
-  const lines: CommerceLineInput[] = variants.map((variant: any) => {
+  const byVariant = new Map((variants as any[]).map((variant) => [variant.id, variant]));
+  const linesByIdentity = new Map<string, CommerceLineInput>();
+  for (const item of request.items) {
+    const variant: any = byVariant.get(item.variant_id);
+    if (!variant) throw new Error("QUOTE_ITEMS_UNAVAILABLE");
     const product = variant.products;
     const quantity = quantityByVariant.get(variant.id)!;
     // §6 seam: capability checks replace the inline product_kind switch.
@@ -79,12 +85,38 @@ export async function resolveCommerceQuote(
       if (!Number.isSafeInteger(variant.stock) || !Number.isSafeInteger(variant.reserved) ||
           variant.stock - variant.reserved < quantity) throw new Error("QUOTE_INSUFFICIENT_STOCK");
     }
-    return {
+    let publishedConfig = null;
+    if (product.customer_input_schema != null) {
+      try { publishedConfig = parsePublishedProductInput(product.customer_input_schema); }
+      catch { throw new Error("QUOTE_INPUT_CONFIGURATION_INVALID"); }
+    }
+    if (product.slug === "ilwir-obsidian-energy" && publishedConfig && !publishedConfig.enabled) {
+      throw new Error("Kit printing is temporarily unavailable. Please check back later.");
+    }
+    if (publishedConfig?.enabled && !item.customization) {
+      throw new Error("Choose your kit printing before checkout.");
+    }
+    if (item.customization && item.customization.config_revision !== publishedConfig?.revision) {
+      throw new Error("This product changed. Please reconfigure your kit.");
+    }
+    const configured = await buildProductCustomization(
+      publishedConfig, item.customization?.values ?? null, variant.id,
+    );
+    const identity = `${variant.id}\u0000${configured?.line_key ?? ""}`;
+    const existing = linesByIdentity.get(identity);
+    if (existing) {
+      existing.quantity += item.quantity;
+      if (existing.quantity > 100) throw new Error("QUOTE_INVALID_QUANTITY");
+      continue;
+    }
+    linesByIdentity.set(identity, {
       variant_id: variant.id, product_id: product.id, product_kind: product.product_kind,
-      preorder: product.preorder === true, quantity, currency: product.currency,
+      preorder: product.preorder === true, quantity: item.quantity, currency: product.currency,
       unit_price_cents: variant.price_cents ?? product.price_cents,
-    };
-  });
+      ...(configured ?? {}),
+    });
+  }
+  const lines: CommerceLineInput[] = [...linesByIdentity.values()];
   const { data: tiers, error: tierError } = await client.from("store_volume_tiers")
     .select("id, product_id, min_qty, discount_pct, active").eq("active", true);
   requireRead(tierError, "product_rules");
@@ -103,13 +135,14 @@ export async function resolveCommerceQuote(
   if (giftOffer?.reward_type === "product" && giftOffer.currency === lines[0].currency && subtotal >= giftOffer.threshold_cents) {
     if (!giftOffer.gift_product_id) throw new Error("QUOTE_GIFT_UNAVAILABLE");
     const { data: gifts, error } = await client.from("product_variants")
-      .select("id, stock, reserved, products:product_id(id, currency, product_kind, preorder, is_active, status)")
+      .select("id, stock, reserved, products:product_id(id, currency, product_kind, preorder, is_active, status, customer_input_schema)")
       .eq("product_id", giftOffer.gift_product_id).order("id");
     requireRead(error, "gift_variants");
     const rotation: string[] = Array.isArray(giftOffer.gift_variant_rotation) ? giftOffer.gift_variant_rotation : [];
     const permitted = rotation.length ? rotation : giftOffer.gift_variant_id ? [giftOffer.gift_variant_id] : null;
     const gift = gifts?.find((v: any) => (!permitted || permitted.includes(v.id)) && !quantityByVariant.has(v.id) &&
       v.products?.is_active && v.products.status === "published" && v.products.currency === lines[0].currency &&
+      v.products.customer_input_schema == null &&
       (resolveProductCapabilities(v.products).catalogBypass || v.products.preorder === true || v.stock - v.reserved >= 1));
     if (!gift) throw new Error("QUOTE_GIFT_UNAVAILABLE");
     lines.push({ variant_id: gift.id, product_id: gift.products.id, product_kind: gift.products.product_kind,
@@ -154,7 +187,9 @@ export async function persistCommerceQuote(
   orderId: string,
   quote: HashedCommerceQuote,
 ): Promise<void> {
-  const { data, error } = await client.rpc("finalize_commerce_quote", { _order_id: orderId, _quote: quote });
+  const finalize = quote.quote_version === PERSONALIZED_COMMERCE_QUOTE_VERSION
+    ? "finalize_personalized_commerce_quote" : "finalize_commerce_quote";
+  const { data, error } = await client.rpc(finalize, { _order_id: orderId, _quote: quote });
   if (error && typeof error === "object" && "message" in error &&
       typeof error.message === "string" && /INSUFFICIENT_STOCK/.test(error.message)) {
     throw new Error("An item just sold out. Review your cart and try again.");

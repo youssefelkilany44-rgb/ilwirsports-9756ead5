@@ -1,4 +1,4 @@
-import { COMMERCE_QUOTE_VERSION, hashCommerceQuote, type HashedCommerceQuote } from "@/lib/commerce-quote";
+import { COMMERCE_QUOTE_VERSION, PERSONALIZED_COMMERCE_QUOTE_VERSION, hashCommerceQuote, type HashedCommerceQuote } from "@/lib/commerce-quote";
 import { assertHitpayReady, hitpayPaymentRequestsUrl, resolveHitpayMode } from "@/lib/hitpay-mode";
 
 export async function requirePayableQuote(order: any, now = Date.now()): Promise<HashedCommerceQuote> {
@@ -9,7 +9,8 @@ export async function requirePayableQuote(order: any, now = Date.now()): Promise
         (!Number.isFinite(Date.parse(order.guest_expires_at)) || Date.parse(order.guest_expires_at) <= now))) {
     throw new Error("This order can no longer be paid. Review your order before continuing.");
   }
-  if (!quote || quote.quote_version !== COMMERCE_QUOTE_VERSION || !/^[a-f0-9]{64}$/.test(quote.quote_hash)) {
+  if (!quote || ![COMMERCE_QUOTE_VERSION, PERSONALIZED_COMMERCE_QUOTE_VERSION].includes(quote.quote_version) ||
+      !/^[a-f0-9]{64}$/.test(quote.quote_hash)) {
     throw new Error("This order needs a current price confirmation before payment.");
   }
   const { quote_hash, ...contents } = quote;

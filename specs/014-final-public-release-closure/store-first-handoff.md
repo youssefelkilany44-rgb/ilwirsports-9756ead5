@@ -20,8 +20,8 @@ No automatic expensive planner or implementation worker before that boundary.
 5. Preserve source7090feb6c, private preference/auth/occupancy/chat repairs. Do not
    open optional telemetry, onboarding or unrelated redesign unless a demonstrated
    Store/security/compatible-release dependency. Sessions is next after Store.
-6. Original S01-S22 plus S23-S32 =32 NOT_RUN cases. T-014-332 is
-   SOURCE_READY/LOCAL_TESTED but not runtime accepted; 333-339 remain open.
+6. Original S01-S22 plus S23-S32 =32 NOT_RUN cases. T-014-332 and333 are
+   SOURCE_READY/LOCAL_TESTED but not runtime accepted; 334-339 remain open.
    No provider,
    inbox/device, target schema or deployed candidate proof is inherited from planning.
 7. Nine branch migrations plus proposed3 are not the target's applied history.
@@ -36,12 +36,14 @@ No automatic expensive planner or implementation worker before that boundary.
 
 Phase B source input: HEAD 2127aad3dff000a0bd098ce1ca0229e03d2ae53a.
 T-014-332 uses a separate input-draft table to eliminate SEO draft deletion
-races; see evidence/store-first/T-014-332.md. Its SQL is UNAPPLIED. Store
-checkout does not yet accept or preserve input values: do not activate a live
-required configuration. Next source task is T-014-333, then customer UI T-014-334.
+races; see evidence/store-first/T-014-332.md. T-014-333 binds member cart and
+quote/order lines to exact customization with aggregate SKU stock; see
+evidence/store-first/T-014-333.md. D1/D2 SQL are UNAPPLIED. Guest browser
+transport and premium PDP/receipt are still missing: do not activate a live
+required configuration. Next source task is T-014-334.
 
 Planning checkpoint input: HEAD/remote1914d87eac7b8c8abc86a1f01a6f45cb6638d334;
 main08547e3b24967bace12dcb124a8b630eb50c263d, confirmed2026-09-26. Later docs commit
 changes checkpoint SHA, not product source. Resolve current remote instead.
-NOT DONE: T-014-333 through339 and all release/runtime gates. No SQL, main
+NOT DONE: T-014-334 through339 and all release/runtime gates. No SQL, main
 merge, Lovable Publish or live HitPay action has been performed.

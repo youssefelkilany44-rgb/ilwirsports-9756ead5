@@ -2,9 +2,10 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { QuoteRequest } from "@/lib/commerce-quote.server";
+import { CommerceLineRequestSchema } from "@/lib/commerce-line-request";
 
 export const CommerceQuoteRequestSchema = z.object({
-  items: z.array(z.object({ variant_id: z.string().uuid(), quantity: z.number().int().min(1).max(100) })).min(1).max(100),
+  items: z.array(CommerceLineRequestSchema).min(1).max(100),
   shipping_country: z.string().trim().min(2).max(80).optional(),
   reward_code: z.string().trim().min(2).max(40).nullable().optional(),
 });

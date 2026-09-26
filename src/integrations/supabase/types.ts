@@ -757,22 +757,28 @@ export type Database = {
       cart_items: {
         Row: {
           cart_id: string
+          customer_input_snapshot: Json | null
           created_at: string
           id: string
+          line_key: string
           quantity: number
           variant_id: string
         }
         Insert: {
           cart_id: string
+          customer_input_snapshot?: Json | null
           created_at?: string
           id?: string
+          line_key?: string
           quantity?: number
           variant_id: string
         }
         Update: {
           cart_id?: string
+          customer_input_snapshot?: Json | null
           created_at?: string
           id?: string
+          line_key?: string
           quantity?: number
           variant_id?: string
         }
@@ -4895,7 +4901,9 @@ export type Database = {
       }
       order_items: {
         Row: {
+          customer_input_snapshot: Json | null
           id: string
+          line_key: string
           order_id: string
           package_snapshot: Json | null
           product_title: string
@@ -4905,7 +4913,9 @@ export type Database = {
           variant_label: string | null
         }
         Insert: {
+          customer_input_snapshot?: Json | null
           id?: string
+          line_key?: string
           order_id: string
           package_snapshot?: Json | null
           product_title: string
@@ -4915,7 +4925,9 @@ export type Database = {
           variant_label?: string | null
         }
         Update: {
+          customer_input_snapshot?: Json | null
           id?: string
+          line_key?: string
           order_id?: string
           package_snapshot?: Json | null
           product_title?: string
@@ -12592,6 +12604,21 @@ export type Database = {
       }
     }
     Functions: {
+      add_store_cart_line: {
+        Args: {
+          _cart_id: string
+          _user_id: string
+          _variant_id: string
+          _quantity: number
+          _line_key: string
+          _snapshot: Json | null
+        }
+        Returns: string
+      }
+      finalize_personalized_commerce_quote: {
+        Args: { _order_id: string; _quote: Json }
+        Returns: Json
+      }
       publish_store_product_input_draft: {
         Args: { _product_id: string; _expected_slug: string; _expected_revision: string; _actor_user_id: string }
         Returns: Json

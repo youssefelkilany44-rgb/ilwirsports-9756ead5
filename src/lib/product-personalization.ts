@@ -116,6 +116,13 @@ export const productInputDraftSchema = productInputBaseSchema.superRefine(valida
 
 export type ProductInputDraft = z.infer<typeof productInputDraftSchema>;
 export type PublishedProductInput = ProductInputDraft & { revision: string };
+export type ProductCustomizationSnapshot = {
+  schema_version: 1;
+  config_revision: string;
+  values: Record<string, string>;
+  display: Array<{ id: string; label: string; value: string }>;
+  restock_policy: "blank_only_v1";
+};
 
 export const publishedProductInputSchema = productInputBaseSchema
   .extend({ revision: z.string().uuid() })
@@ -237,4 +244,45 @@ export function canonicalizeProductInputs(configInput: unknown, valuesInput: unk
     }
   }
   return result;
+}
+
+/** Only a published contract can create a purchasable customization identity. */
+export async function buildProductCustomization(
+  configInput: unknown,
+  valuesInput: unknown,
+  variantId: string,
+): Promise<{ line_key: string; customization: ProductCustomizationSnapshot } | null> {
+  if (configInput == null) {
+    if (valuesInput != null &&
+        (typeof valuesInput !== "object" || Array.isArray(valuesInput) || Object.keys(valuesInput).length > 0)) {
+      throw new Error("This product does not accept custom inputs");
+    }
+    return null;
+  }
+  const config = parsePublishedProductInput(configInput);
+  const values = canonicalizeProductInputs(config, valuesInput);
+  if (!config.enabled) return null;
+  if (!/^[0-9a-f-]{36}$/.test(variantId)) throw new Error("Invalid variant identity");
+  const orderedValues = Object.fromEntries(Object.entries(values).sort(([a], [b]) =>
+    a < b ? -1 : a > b ? 1 : 0));
+  const snapshot: ProductCustomizationSnapshot = {
+    schema_version: 1,
+    config_revision: config.revision,
+    values: orderedValues,
+    display: [...config.fields].sort((a, b) => a.order - b.order)
+      .filter((field) => values[field.id] !== undefined)
+      .map((field) => ({
+        id: field.id,
+        label: field.label.en,
+        value: field.type === "choice"
+          ? field.options.find((option) => option.id === values[field.id])!.label.en
+          : values[field.id],
+      })),
+    restock_policy: "blank_only_v1",
+  };
+  const pairs = Object.entries(orderedValues).map(([id, value]) => `${id}=${value}`).join("\n");
+  const identity = `${variantId}\n${config.revision}\n${pairs}`;
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(identity));
+  const line_key = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+  return { line_key, customization: snapshot };
 }

@@ -18,6 +18,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
 import { z } from "zod";
+import { CommerceLineRequestSchema } from "@/lib/commerce-line-request";
 
 const CANONICAL_APP_ORIGIN = "https://ilwirsports.app";
 function resolveAppOrigin(): string {
@@ -44,10 +45,7 @@ function resolveAppOrigin(): string {
   return CANONICAL_APP_ORIGIN;
 }
 
-const LineSchema = z.object({
-  variant_id: z.string().uuid(),
-  quantity: z.number().int().min(1).max(20),
-});
+const LineSchema = CommerceLineRequestSchema.extend({ quantity: z.number().int().min(1).max(20) });
 
 const GuestOrderSchema = z.object({
   expected_quote_hash: z.string().regex(/^[a-f0-9]{64}$/),

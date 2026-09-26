@@ -46,6 +46,8 @@ import { getStoreOffersPublic } from "@/lib/store-offers.functions";
 import { computeGwpState, computeVolumeDiscount, formatMoney } from "@/lib/store-offers";
 import { useCommerceQuote } from "@/hooks/useCommerceQuote";
 import { CommerceQuoteSummary } from "./CommerceQuoteSummary";
+import { cartRowsToQuoteItems } from "@/lib/commerce-line-request";
+import type { ProductCustomizationSnapshot } from "@/lib/product-personalization";
 import { trackRemoveFromCart, trackViewCart } from "@/lib/commerce-events";
 import { STORE_OFFERS_KEY } from "@/lib/store-offers-key";
 
@@ -59,6 +61,7 @@ export interface CartProps {
 
 type NormalizedCartItem = {
   id: string;
+  customization: ProductCustomizationSnapshot | null;
   quantity: number;
   unit_price_cents: number;
   line_cents: number;
@@ -112,6 +115,7 @@ function normalizeLive(raw: any): NormalizedCart {
     const unit = v?.price_cents ?? p?.price_cents ?? 0;
     return {
       id: it.id,
+      customization: it.customer_input_snapshot ?? null,
       quantity: it.quantity,
       unit_price_cents: unit,
       line_cents: unit * it.quantity,
@@ -154,6 +158,7 @@ function normalizeLive(raw: any): NormalizedCart {
 function normalizePreview(raw: any): NormalizedCart {
   const items: NormalizedCartItem[] = (raw?.items ?? []).map((it: any) => ({
     id: it.id,
+    customization: null,
     quantity: it.quantity,
     unit_price_cents: it.unit_price_cents,
     line_cents: it.line_cents,
@@ -241,7 +246,7 @@ export function Cart({ source, mode }: CartProps) {
     return source === "preview" ? normalizePreview(raw) : normalizeLive(raw);
   }, [raw, source]);
   const quoteQuery = useCommerceQuote({
-    items: (raw?.items ?? []).map((item: any) => ({ variant_id: item.variant_id ?? item.product_variants?.id, quantity: item.quantity })),
+    items: cartRowsToQuoteItems(raw?.items ?? []),
     shipping_country: "MY",
   }, user?.id ?? null, source === "live" && !!user);
 
@@ -491,6 +496,11 @@ export function Cart({ source, mode }: CartProps) {
                         .filter(Boolean)
                         .join(" / ") || t("store.cart.defaultVariant")}
                 </p>
+                {it.customization?.display?.length ? (
+                  <p className="mt-1 text-xs text-gold/90">
+                    {it.customization.display.map((part) => part.value).join(" / ")}
+                  </p>
+                ) : null}
                 <p className="mt-auto text-sm font-bold text-pearl">
                   {fmt(it.line_cents, currency)}
                 </p>

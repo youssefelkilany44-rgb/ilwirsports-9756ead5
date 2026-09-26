@@ -1405,8 +1405,12 @@ Manual root-model switch required before any implementation below.
   `evidence/store-first/T-014-332.md`. Contract in store-first-tasks.md.
 
 ## [ ] T-014-333 (STORE-B) - Custom line identity and frozen quote
-- **Status:** NOT_STARTED. SF03-SF05; atomic custom cart lines, v1/v2 quote
-  compatibility, same-SKU stock demand. Depends332.
+- **Status:** SOURCE_READY / LOCAL_TESTED, release-gated. Atomic custom cart
+  lines, v1/v2 quote compatibility, exact frozen snapshots and aggregate SKU
+  stock are implemented. Focused85/85, typecheck and disposable SQL replay
+  passed. Target17/RLS/independent-session, deployed browser/HitPay and guest
+  browser transport are NOT DONE. D2 SQL is UNAPPLIED. Evidence:
+  `evidence/store-first/T-014-333.md`. Depends332.
 
 ## [ ] T-014-334 (STORE-C) - Premium configuration and transport
 - **Status:** NOT_STARTED. SF04-SF06; exact preview/YOUR KIT and private

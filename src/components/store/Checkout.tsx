@@ -60,6 +60,7 @@ import { usePaymentSettings } from "@/lib/store-payment-settings";
 import { trackBeginCheckout, trackAddShippingInfo, trackAddPaymentInfo } from "@/lib/commerce-events";
 import { useCommerceQuote } from "@/hooks/useCommerceQuote";
 import { CommerceQuoteSummary } from "./CommerceQuoteSummary";
+import { cartRowsToQuoteItems } from "@/lib/commerce-line-request";
 
 export type CheckoutSource = "live" | "preview";
 export type CheckoutMode = "real" | "sandbox";
@@ -98,6 +99,8 @@ function fmt(cents: number, c = "MYR") {
 
 type NormalizedCartItem = {
   id: string;
+  line_key: string;
+  customization: { display: Array<{ id: string; label: string; value: string }> } | null;
   title: string;
   quantity: number;
   unit_cents: number;
@@ -151,6 +154,8 @@ function normalizeLive(raw: any): NormalizedCart {
           .join(" · ") || null;
       return {
         id: it.variant_id ?? it.id,
+        line_key: it.line_key ?? "",
+        customization: it.customer_input_snapshot ?? null,
         title: p?.title ?? it.product?.title ?? it.title ?? "Item",
         quantity: qty,
         unit_cents: unit,
@@ -183,6 +188,8 @@ function normalizePreview(raw: any): NormalizedCart {
       const unit = it.unit_price_cents ?? (qty > 0 ? Math.round((it.line_cents ?? 0) / qty) : 0);
       return {
         id: it.variant_id ?? it.id,
+        line_key: "",
+        customization: null,
         title: it.product?.title ?? "Item",
         quantity: qty,
         unit_cents: unit,
@@ -266,7 +273,9 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
   const [rewardError, setRewardError] = useState<string | null>(null);
   const [method, setMethod] = useState<"hitpay" | "duitnow">("hitpay");
   const quoteQuery = useCommerceQuote({
-    items: (cart?.items ?? []).map((item) => ({ variant_id: item.id, quantity: item.quantity })),
+    items: source === "live"
+      ? cartRowsToQuoteItems(cartQuery.data?.items ?? [])
+      : (cart?.items ?? []).map((item) => ({ variant_id: item.id, quantity: item.quantity })),
     shipping_country: form.shipping_country,
     reward_code: appliedReward?.code ?? null,
   }, user?.id ?? null, source === "live" && !!user && step === "ship");
@@ -806,7 +815,7 @@ function Summary({
             {t("checkout.orderSummary", { count: itemCount })}
           </p>
           {cart.items.map((it) => (
-            <div key={it.id} className="flex items-center gap-3">
+            <div key={`${it.id}:${it.line_key}`} className="flex items-center gap-3">
               <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-onyx/40 ring-1 ring-border">
                 {it.image_url ? (
                   <img src={it.image_url} alt={it.title} className="h-full w-full object-cover" />
@@ -824,6 +833,11 @@ function Summary({
                 {it.variant_label && (
                   <p className="truncate text-[11px] text-mist">{it.variant_label}</p>
                 )}
+                {it.customization?.display?.length ? (
+                  <p className="text-[11px] text-gold/90">
+                    {it.customization.display.map((part) => part.value).join(" / ")}
+                  </p>
+                ) : null}
                 {it.quantity > 1 && (
                   <p className="text-[10px] text-mist">
                     {fmt(it.unit_cents, cart.currency)} × {it.quantity}

@@ -1,6 +1,18 @@
 ﻿# FINAL MAIN CONVERGENCE POINTER - 2026-09-12
 
-## CURRENT - 2026-09-26 Store-first phase boundary
+## CURRENT - 2026-09-27 Store-first source checkpoint
+
+Same worktree/branch/PR15. T-014-332 and T-014-333 are SOURCE_READY /
+LOCAL_TESTED only; D1/D2 migrations are UNAPPLIED. T-014-333 preserves
+separate same-SKU printed lines, aggregate stock, v1 payment resume and
+member cart/checkout quote transport. Focused85/85, typecheck and disposable
+PGlite replay pass; see `evidence/store-first/T-014-333.md`. Next is
+T-014-334 guest browser transport and premium PDP/receipt, then manufacturing.
+Do not activate required Obsidian printing, apply SQL, merge main or publish
+without the coordinated owner release gate. Runtime scenarios S01-S32 are
+NOT RUN; no provider or target17 concurrency proof is inherited.
+
+## PRIOR - 2026-09-26 Store-first phase boundary
 
 Read `specs/014-final-public-release-closure/store-first-handoff.md` first.
 Phase A planning is complete; owner manually switches the root before Phase B.

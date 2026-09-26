@@ -1,5 +1,6 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import { resolveCommerceQuote, persistCommerceQuote } from "@/lib/commerce-quote.server";
+import { OBSIDIAN_INPUT_PRESET } from "@/lib/product-personalization";
 
 const membership = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/membership.functions", () => ({ resolveActiveMembershipTier: membership }));
@@ -62,4 +63,61 @@ it("refuses a persistence RPC failure or mismatched read-back hash", async () =>
   await expect(persistCommerceQuote(db, "order", quote)).rejects.toThrow("QUOTE_PERSISTENCE_FAILED");
   await expect(persistCommerceQuote(db, "order", quote)).rejects.toThrow("QUOTE_PERSISTENCE_FAILED");
   await expect(persistCommerceQuote(db, "order", quote)).resolves.toBeUndefined();
+});
+
+it("keeps two printed lines for one SKU while gating their combined stock", async () => {
+  const variantId = "11111111-1111-1111-1111-111111111111";
+  const revision = "33333333-3333-3333-3333-333333333333";
+  const config = { ...OBSIDIAN_INPUT_PRESET, revision };
+  const makeClient = (stock: number) => client({ product_variants: { data: [{
+    id: variantId, price_cents: 7900, stock, reserved: 0, package_id: "package-1",
+    products: {
+      id: "p1", slug: "ilwir-obsidian-energy", currency: "MYR", product_kind: "physical",
+      preorder: false, is_active: true, status: "published", catalog_visible: true,
+      customer_input_schema: config,
+    },
+  }], error: null } });
+  const items = [
+    { variant_id: variantId, quantity: 2, customization: { config_revision: revision,
+      values: { personalization_mode: "name_number", printed_name: "yusuf", player_number: "07" } } },
+    { variant_id: variantId, quantity: 1, customization: { config_revision: revision,
+      values: { personalization_mode: "name_number", printed_name: "ALI", player_number: "10" } } },
+  ];
+  const quote = await resolveCommerceQuote(makeClient(3), { items }, "user-1");
+  expect(quote.quote_version).toBe("2026-09-27.2");
+  expect(quote.lines).toHaveLength(2);
+  expect(quote.lines.map((line) => line.customization?.values.printed_name).sort()).toEqual(["ALI", "YUSUF"]);
+  expect(quote.product_discounts[0]?.amount_cents).toBe(2370);
+  await expect(resolveCommerceQuote(makeClient(2), { items }, "user-1"))
+    .rejects.toThrow("QUOTE_INSUFFICIENT_STOCK");
+  await expect(resolveCommerceQuote(makeClient(3), { items: [{ ...items[0], customization: {
+    ...items[0].customization, config_revision: "44444444-4444-4444-4444-444444444444",
+  } }] }, "user-1")).rejects.toThrow("reconfigure");
+  await expect(resolveCommerceQuote(makeClient(3), {
+    items: [{ variant_id: variantId, quantity: 1 }],
+  }, "user-1")).rejects.toThrow("Choose your kit printing");
+});
+
+it("does not silently add a configured product as an unprinted gift", async () => {
+  const db = client({ store_gwp_offers: { data: {
+    id: "offer-1", reward_type: "product", threshold_cents: 1,
+    currency: "MYR", gift_product_id: "gift-product", gift_variant_id: "gift-variant",
+  }, error: null } });
+  const originalFrom = db.from;
+  let variantReads = 0;
+  db.from = vi.fn((table: string) => {
+    if (table === "product_variants" && ++variantReads === 2) {
+      const result = { data: [{
+        id: "gift-variant", stock: 10, reserved: 0,
+        products: { id: "gift-product", currency: "MYR", product_kind: "physical",
+          preorder: false, is_active: true, status: "published",
+          customer_input_schema: { ...OBSIDIAN_INPUT_PRESET, revision: "33333333-3333-3333-3333-333333333333" } },
+      }], error: null };
+      const query: any = { then: (resolve: any) => Promise.resolve(result).then(resolve) };
+      for (const method of ["select", "eq", "order"]) query[method] = () => query;
+      return query;
+    }
+    return originalFrom(table);
+  });
+  await expect(resolveCommerceQuote(db, request, "user-1")).rejects.toThrow("QUOTE_GIFT_UNAVAILABLE");
 });
