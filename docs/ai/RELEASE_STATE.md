@@ -1,5 +1,12 @@
 # Release State
 
+## Current Repair Pointer - 2026-09-26
+
+Read repository `HANDOFF.md` first. PR15 source `a8104d3cd95f448b2625b30341ee7b3bd5f043b8`
+is remote-verified on `repair/runtime-0924`, not main or deployed. The active checklist is
+`specs/014-final-public-release-closure/evidence/release-progress.md`. Four September26
+migrations remain NOT APPLIED; Store candidate acceptance remains0/22. Earlier sections below are historical.
+
 ## CURRENT MAIN CONVERGENCE
 
 Read [`RELEASE_POINTER.md`](RELEASE_POINTER.md) first. The reviewed feature

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "observedAt": "2026-09-26T20:21:39+08:00",
+  "observedAt": "2026-09-26T13:03:13Z",
   "canonicalTasks": "specs/014-final-public-release-closure/tasks.md",
   "scopeVersion": "store-checklist-v1; broader-census-pending",
   "executionState": "ACTIVE_SOURCE_REPAIRS_ROLLOUT_OWNER_GATED",
@@ -19,9 +19,9 @@
     "014": [68, 0, 14, 2],
     "014_note": "Historical census before recovery delta: 84 ID-tagged entries, excluding 10 duplicated summary markers. Four new unchecked tasks327-330 are tracked separately. Checked mixes source and historical runtime evidence."
   },
-  "sourceSha": "6dbe59c9d17c07b30eaa89ccd0ce8982395a405e",
-  "checkpointHead": "6dbe59c9d17c07b30eaa89ccd0ce8982395a405e",
-  "checkpointHeadNote": "Remote-verified product source through visible-read cursor repair. This pointer update is evidence-only; resolve branch ref for current checkpoint HEAD.",
+  "sourceSha": "a8104d3cd95f448b2625b30341ee7b3bd5f043b8",
+  "checkpointHead": "a8104d3cd95f448b2625b30341ee7b3bd5f043b8",
+  "checkpointHeadNote": "Remote-verified product source through inbox/private-history repair. This pointer update is evidence-only; resolve branch ref for current checkpoint HEAD.",
   "lastMainRef": "08547e3b24967bace12dcb124a8b630eb50c263d",
   "candidatePublished": false,
   "rolloutReady": false,
@@ -34,6 +34,7 @@
   },
   "coverageLimitation": "The finite Store release set has 22 cases, all not run; broader requirements/current-build acceptance denominators remain unreconciled. Historical checked boxes do not prove runtime coverage.",
   "evidence": [
+    { "id": "R26-CUNREAD-INBOX-HISTORY", "class": "LOCAL_TESTED_PARTIAL_TASK", "reference": "recovery-delta-implementation.md", "sourceSha": "a8104d3cd95f448b2625b30341ee7b3bd5f043b8", "task": "T-014-328", "focusedFiles": 14, "focusedPassed": 85, "typecheckExit": 0, "diffCheckExit": 0, "matchingValidationFiles": 16, "migrationApplied": false, "candidatePublished": false, "remaining": ["target17/full policy graph and independent-session concurrency", "legacy marker precheck", "build", "deployed row/navigation/read and responsive proof"] },
     { "id": "R26-RECOVERY-REPAIRS", "class": "LOCAL_TESTED", "reference": "recovery-delta-implementation.md", "tasks": ["T-014-327", "T-014-330"], "migrationApplied": false, "candidatePublished": false },
     { "id": "R26-CUNREAD-READ-MODEL", "class": "LOCAL_TESTED_PARTIAL_TASK", "reference": "recovery-delta-implementation.md", "task": "T-014-328", "focusedFiles": 8, "focusedPassed": 40, "migrationApplied": false, "candidatePublished": false, "remaining": ["inbox preview enumeration alignment", "target17 replay", "deployed navigation/read proof"] },
     { "id": "R26-CUNREAD-VISIBLE-CURSORS", "class": "LOCAL_TESTED_PARTIAL_TASK", "reference": "recovery-delta-implementation.md", "sourceSha": "6dbe59c9d17c07b30eaa89ccd0ce8982395a405e", "task": "T-014-328", "focusedFiles": 13, "focusedPassed": 79, "typecheckExit": 0, "diffCheckExit": 0, "matchingValidationFiles": 13, "migrationApplied": false, "candidatePublished": false, "remaining": ["inbox/thread enumeration", "private-DM message window", "target17 and independent-session concurrency", "legacy marker precheck", "build", "deployed navigation/read proof"] },
@@ -53,6 +54,6 @@
     { "id": "R26-FLEX-WRAPPER", "class": "SOURCE", "result": "Flex migration lacks outer transaction/lock_timeout found in four later files; rollout packet corrected, migration blobs unchanged" },
     { "id": "R26-READONLY-PREFLIGHT", "class": "LOCAL_TEST", "file": "supabase/verify/pr15-release-metadata-readonly.sql", "engine": "PGlite PostgreSQL 18.3", "selectQueries": 8, "missingRelationControls": 19, "missingFunctionControls": 3, "positiveFragmentControls": 3, "readOnlyTransactionPassed": true, "productionExecuted": false, "limitation": "Diagnostic syntax and control proof only; live target PostgreSQL17 metadata and migrations unverified" }
   ],
-  "next": ["Finish C-UNREAD preview/thread enumeration and private-DM message window; preserve tested snapshot and visible cursors", "Implement PERF bounded optional telemetry/public sports cache", "Continue normal-login/Data API diagnosis and read-only target preflight without waiting solely for support", "Owner chooses capped CI pilot or waits for allowance reset; proposal is not approval", "Obtain exact coordinated release approval after prerequisites, then sandbox candidate acceptance"],
+  "next": ["Preserve tested C-UNREAD source; target and candidate-browser proof remains open", "Implement PERF bounded optional telemetry/public sports cache", "Continue normal-login/Data API diagnosis and read-only target preflight without waiting solely for support; include all four September26 migrations", "Owner chooses capped CI pilot or waits for allowance reset; proposal is not approval", "Obtain exact coordinated release approval after prerequisites, then sandbox candidate acceptance"],
   "notDone": ["support resolution", "backend health", "CI execution", "target schema preflight", "backup and cutover approval", "production migrations", "main integration", "PR15 publish", "candidate sandbox Store/support acceptance", "whole-app acceptance"]
 }

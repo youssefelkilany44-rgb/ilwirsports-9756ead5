@@ -1,5 +1,15 @@
 ﻿# FINAL MAIN CONVERGENCE POINTER - 2026-09-12
 
+## CURRENT - 2026-09-26 Repair Continuation
+
+Start with `HANDOFF.md` and `specs/014-final-public-release-closure/evidence/release-progress.md`.
+Use only `D:\app\ilwirsports2\_codex_work\repair-runtime-0924`, branch `repair/runtime-0924`, PR15.
+Remote-verified source: `a8104d3cd95f448b2625b30341ee7b3bd5f043b8`; main remains `08547e3b24967bace12dcb124a8b630eb50c263d`.
+Inbox/history pagination and read/scroll races:85/85 focused tests, typecheck0, diff-check0; not deployed.
+All four September26 migrations are NOT APPLIED. Next source lane is PERF; no rebuild of accepted chat/occupancy/auth fixes.
+NOT DONE: target PostgreSQL17/policies/build, exact owner cutover/Publish, candidate browser/TestSprite,22 Store cases and whole-app acceptance.
+Historical entries below retain their original evidence dates and are not current release pointers.
+
 ## 2026-09-22 - Store Bundles admin-journey repair (local, not pushed)
 
 - DID: moved `/admin/store/bundles` from the generic authenticated route tree
