@@ -1,5 +1,12 @@
 # Plan — Spec 014
 
+## Current amendment - 2026-09-26 Store first
+
+Use [store-first-plan.md](store-first-plan.md) and the execution contracts in
+[store-first-tasks.md](store-first-tasks.md). Existing repaired source remains
+accepted at its recorded evidence level. Older implementer ownership and
+performance-first sequencing below are historical, not the current instruction.
+
 **Base:** `3f47df11d168c800292787479edecda80e35fa2b` · **Branch:** `speckit/014-final-public-release-closure`
 **Implementer:** OpenCode · **Planner (this document):** not the implementer
 

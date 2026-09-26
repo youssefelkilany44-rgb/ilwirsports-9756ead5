@@ -1387,3 +1387,43 @@ bounded workers map callers/tests. No new spec, production writes or retention w
 - **Scope:** bounded route-local completion ordering and focused interaction tests. Retain current UPDATE-self/legacy INSERT rules, actor binding, completed partial writes and retry state; no RLS widening or automatic historical account rewrite.
 - **Proof required:** downstream failure and incomplete sports lookup, retry/reload, account departure, duplicate submission, successful completion exactly once. Existing source guard expects the early flag and must be deliberately updated alongside executable behavior, not simply removed.
 - **Status:** CONFIRMED_SOURCE_NOT_IMPLEMENTED. Review evidence in `recovery-delta-implementation.md`; do not count existing onboarding funnel tests as persistence proof.
+
+## Phase A.3: Store-first two-model amendment (2026-09-26)
+
+Current owner priority overrides older root-only-Astra/performance-first wording.
+Preserve327-331 and their evidence;329 optional telemetry and331 are deferred
+unless a demonstrated Store/security/release dependency. No old task is deleted.
+Full per-task contracts: [store-first-tasks.md](store-first-tasks.md).
+Manual root-model switch required before any implementation below.
+
+## [ ] T-014-332 (STORE-A) - Merchant-configured printing
+- **Status:** NOT_STARTED. SF01-SF02; private draft and safe published schema,
+  owner-approved included printing. Contract in store-first-tasks.md.
+
+## [ ] T-014-333 (STORE-B) - Custom line identity and frozen quote
+- **Status:** NOT_STARTED. SF03-SF05; atomic custom cart lines, v1/v2 quote
+  compatibility, same-SKU stock demand. Depends332.
+
+## [ ] T-014-334 (STORE-C) - Premium configuration and transport
+- **Status:** NOT_STARTED. SF04-SF06; exact preview/YOUR KIT and private
+  guest/member/cart/checkout recovery. Depends332-333.
+
+## [ ] T-014-335 (STORE-D) - Manufacturing and restock boundary
+- **Status:** NOT_STARTED. SF09-SF10; immutable print/slip/export, irreversible
+  printing-start and inspected-blank-only restock. Depends333-334.
+
+## [ ] T-014-336 (STORE-UI) - Store layout and reachability
+- **Status:** NOT_STARTED. SF06-SF07; measured screen-family and seven-tab
+  regression, actual keyboard/device proof separate. Depends334.
+
+## [ ] T-014-337 (STORE-E) - Paid order and notification/support integration
+- **Status:** NOT_STARTED. SF08-SF12; preserve existing money/outbox repairs;
+  prove exact provider/admin/inbox/device/support outcomes. Depends333-335.
+
+## [ ] T-014-338 (STORE-RELEASE) - Compatible coordinated release
+- **Status:** NOT_STARTED. SF13; full pending schema/history, target17/legacy
+  controls, combined gates and exact owner approval. Depends332-337.
+
+## [ ] T-014-339 (STORE-PROOF) - Published acceptance and Sessions handoff
+- **Status:** NOT_STARTED. SF01-SF13; originalS01-S22 plusS23-S32, no acceptance
+  invented from planning; Sessions follows Store operating proof. Depends338.

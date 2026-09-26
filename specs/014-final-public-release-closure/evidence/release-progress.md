@@ -1,6 +1,22 @@
 # Release Progress
 
 Derived view of `release-progress.json`; Spec014 `tasks.md` remains canonical.
+
+## Current: Store-first planning boundary (2026-09-26)
+
+PHASE_A_COMPLETE_AWAITING_MANUAL_MODEL_SWITCH. Read ../store-first-handoff.md.
+Owner clarification resolved all3 manufacturing questions; scoped analysis clean,
+not source/release green. Eight execution tasks332-339 remain0/8; source332-337
+are0/6, with338 release gate and339 runtime acceptance. Store runtime
+original0/22 plus extension0/10 =0/32, none run on the unpublished candidate.
+Latest verified pre-docs HEAD/remote1914d87eac7b8c8abc86a1f01a6f45cb6638d334;
+product7090feb6c and main08547e3b unchanged. Phase-A edits are planning artifacts
+only. Optional telemetry and onboarding next actions below are superseded by
+Store-first priority. No accepted repair or outstanding requirement is removed.
+NOT DONE: implementation, target17/schema/backup/CI/approval, rollout and32-case
+provider/inbox/device acceptance. Sessions and broader app proof remain separate.
+
+## Prior recovery checkpoint
 Checkpoint: 2026-09-26 recovery delta. Product source repaired locally; release is NOT complete.
 
 Execution: ACTIVE_SOURCE_REPAIRS_ROLLOUT_OWNER_GATED. The old global hold is

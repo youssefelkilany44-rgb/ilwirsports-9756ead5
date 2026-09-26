@@ -7,7 +7,7 @@ coordinated approval, Publish and exact `/version.json` build identity. HitPay
 stays SANDBOX. Use only owned QA accounts, products, orders and devices; never
 mutate a real customer order. Stop dependent cases at the first failed smoke.
 
-Status for all 22 cases: **NOT_RUN / BLOCKED**. Historical preorder/QR sandbox
+Status for all 32 cases (original22 + Store-first10): **NOT_RUN / BLOCKED**. Historical preorder/QR sandbox
 orders do not pass a case here. For each run, save timestamp, deployed SHA,
 actor/fixture alias (no secrets), route, action, screenshot/DOM assertions,
 server order/event IDs, authoritative readback, negative control and cleanup
@@ -62,6 +62,28 @@ not-applicable controls explicitly rather than silently omitting them.
 | S21 Customer message | QA Free, Plus, Pro and Elite accounts; `/settings/support/contact`; send one distinct owned order question per tier. | Message appears in matching staff `/admin/support` thread, unread count increments, admin internal email and real-device FCM arrive with correct deep link; no cross-tier/customer leak. | Four owned tier accounts, staff inbox/device; message/thread/outbox plus email/device receipt and access-denial control; resolve/archive owned threads. |
 | S22 Staff reply | Staff; `/admin/support/<owned-thread-id>` reply, refresh customer chat. | One durable reply visible to correct customer, customer email/FCM/deep link received when preferences allow; retry does not duplicate; failed status read never invents payment/refund state. | Owned S21 thread and customer device/inbox; message IDs, delivery provider/inbox/device proof, wrong-customer control; close owned thread. |
 
+## Store-first extension - owner clarified 2026-09-26
+
+The original S01-S22 rows above are preserved. All new cases below are NOT_RUN.
+Source requirements/normalization are in ../store-first-spec.md. Use dedicated
+QA fixtures with real approved media, not unauthorized edits to live Obsidian.
+Actor branch matrix supplements S07/S11/S21: guest, Free/Plus/Pro/Elite; active
+monthly/yearly, expired/unavailable entitlement and first/repeat welcome eligibility.
+Record each distinct commercial/auth subcase, not just one attractive screenshot.
+
+| ID / requirement | Actor; route; input/action | Expected UI and durable output | Fixture / evidence / cleanup |
+| --- | --- | --- | --- |
+| S23 Typed config/premium preview | Staff `/admin/store/products` draft/preview and guest `/product/<owned-slug>`; configure all three modes across approved package/size options; type `yusuf`, `07`. | Draft invisible publicly until approved publication; preview/live agree; uppercase `YUSUF`, exact `07`, character counter and YOUR KIT package/size/mode/quantity/server-price visible; no surcharge. | Owned Obsidian-shaped fixture and real asset/labelled illustrative fallback; before/after draft/published revisions, DOM, screenshot, quote; deactivate only owned fixture after dependent orders reconcile. |
+| S24 Config/printing negatives | Guest/member plus read-only staff; same PDP and config endpoint; missing fields,13 chars, accents/control/markup, unknown field, cross-product/stale revision, price injection; member attempts config write. | Useful validation without losing valid draft; no order/money change or privilege bypass; config publication denied to unauthorized actor. Standard needs no name/number. | Owned draft+published controls; rejected request and DB absence/readback; clear only owned unsent drafts, no public fuzzing. |
+| S25 Distinct lines/shared stock | Owned shoppers; PDP -> `/cart`; L/YUSUF/07 and L/ALI/10, then identical YUSUF/07 qty2; concurrent final-unit attempt. | Two distinct print lines; identical line quantity merges atomically; total demand by SKU and finite stock/reservations exact; no accidental coalescing or negative availability. | Owned finite variant and two actors; cart/quote/item IDs+snapshot, serialized race proof/stock deltas; cancel/release owned pending reservations once. |
+| S26 CTA parity and quick-add | Guest/member; list/quick-add, PDP inline and sticky CTAs, cart/guest checkout; modes/package/size/quantity changes and failed validation. | Required configuration cannot be bypassed; shared validator, no duplicate order on double-click; identical YOUR KIT text through checkout; quantity2 clearly means identical prints. | Owned configured/plain product; form/transport/quote readback, mobile+desktop; cancel owned pending attempt. |
+| S27 Private draft recovery | Guest then owned member; PDP -> checkout -> error/back/refresh/login return; logout/account switch and storage unavailable. | Exact print recovered only for intended actor/flow; no leak to another account, URL, logs or analytics; missing draft has recovery message, not invented fields. | Two QA identities, sanitized URL/storage-key assertions with no token values; clear owned local drafts and sign out. |
+| S28 Frozen quote/payment compatibility | Guest/member; configured checkout -> real HitPay SANDBOX -> success/resume; config changes in owned fixture, tampered print/quote, v1 plain order resume. | v2 bound snapshot preserved with provider-linked order and amount; invalid/stale new submission refused; frozen paid/resumed order uses original print; valid legacy v1 untouched. | Fresh owned v1/v2 sandbox orders, signed event/reference/quote+order readbacks; reconcile/cancel/refund owned fixtures through normal allowed paths. |
+| S29 Manufacturing output | Entitled staff direct `/admin/orders/<id>` and `/admin/orders/<id>/slip`; customer receipt/history; existing export. | Identical package/size/quantity/YUSUF/07 from immutable order, valid totals and test-mode; authorized export preserves digit text without formula execution; wrong actor denied. | Owned paid configured order; DOM/slip/export parse plus order snapshot; retain sanitized QA evidence, no production export. |
+| S30 Printing/restock boundary | Staff on owned paid custom order; inspected blank vs start-print; full/partial refund, duplicate webhook and concurrent start/restock. | Printed batch never increases normal sellable stock; unprinted unused inspected batch eligible once; partial refund never auto-restocks; provider settlement independent of denied stock; mixed same-SKU lines handled separately. | Separate owned finite/preorder/plain/custom lines and target17 concurrency fixture; marker/audit/provider/refund/stock deltas and role negatives; reconcile every owned refund, retain audit records. |
+| S31 Store screen-family geometry | Guest/member/staff; store, PDP, cart, guest/member checkout, pending/failed/success receipt, orders, admin orders, support. | Full controls/last fields/focus/price reachable and hit-testable at320/360/375/390/414/768/1280 widths, short480/568 heights,200% text, RTL, landscape, keyboard and modal/error states; no unexpected page overflow/double bottom gap. | Owned fixtures and identified build; screenshots+rectangles+focus/hit tests, occluded local negative-control harness; physical mobile keyboard proof separate, reset viewport. |
+| S32 Shared-shell regression | QA guest/member; all seven direct tabs and representative dialogs after shared-layout changes. | Navigation, Back/deep links, safe-area/keyboard and focus remain coherent; no Store sticky region on unrelated surfaces or hidden nav. | Read-only existing QA routes, identified build, seven navigation/focus screenshots/measurements; no unrelated mutations, restore viewport. |
+
 ## Gate and accounting
 
 Execution order: S01-S04 and S14 read-only smoke first; then S05-S13; then
@@ -69,5 +91,9 @@ S15-S22. S16-S19 require fresh owned paid/pending fixtures; do not run against
 the historical MYR81.10 preorder order. Record each case PASS/FAIL/BLOCKED/NA
 with evidence links and cleanup. `PASS` requires both UI and authoritative
 durable effect where specified; an unprovable provider/device step stays
-BLOCKED. Current completed count: **0/22**. This denominator covers this
-finite Store release set only, not whole-app or historical Spec014 tasks.
+BLOCKED. Current completed count: **0/32** (original0/22 plus extension0/10).
+Run S23/S24 configuration and S31 read-only checks before dependent purchase
+cases; S25-S28 accompany checkout; S29/S30 accompany merchant/refund; S32 closes
+the shell regression. This denominator covers this finite Store release set
+only, not whole-app or historical Spec014 tasks. Phase-A baseline read-only PDP
+inspection does not pass any case on the unpublished implementation candidate.

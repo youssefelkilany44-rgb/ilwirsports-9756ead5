@@ -1,0 +1,40 @@
+# Phase B handoff - Store first
+
+Phase A contract is ready; do not implement until the owner manually switches
+the root model. After the switch, Luna/Sol owns source/tests/integration/review.
+No automatic expensive planner or implementation worker before that boundary.
+
+1. Same checkout `D:\app\ilwirsports2\_codex_work\repair-runtime-0924`, branch
+   `repair/runtime-0924`, PR15. Verify current refs/dirty files and model/routing;
+   never reset to an old prose SHA. Start from the current branch tip.
+2. Read store-first-spec.md, store-first-plan.md, store-first-tasks.md and
+   store-first-analysis.md. Existing014 spec/plan/tasks point here. No new plan cycle.
+3. Owner decisions locked: all packages Standard/Number only/Name + number,
+   included price; uppercase ASCII letters/spaces/hyphens/apostrophes, max12;
+   digit text0-99 retaining07; irreversible no-stock-return after printing starts;
+   unused/unprinted/inspected blanks only. Premium live or labelled illustrative
+   preview and YOUR KIT must exactly match cart/order/manufacturing snapshots.
+4. Execute332 ->333 ->334 ->335,336,337 ->338 ->339. One writer; <=2 bounded cheap
+   workers only with nonoverlapping contracts, one browser, one heavy command.
+   Read actual diffs and gates; routine failures do not require an Astra recall.
+5. Preserve source7090feb6c, private preference/auth/occupancy/chat repairs. Do not
+   open optional telemetry, onboarding or unrelated redesign unless a demonstrated
+   Store/security/compatible-release dependency. Sessions is next after Store.
+6. Original S01-S22 plus S23-S32 =32 NOT_RUN cases. Execution tasks0/8; source
+   implementation tasks332-337 are0/6, with338 release gate and339 acceptance. No provider,
+   inbox/device, target schema or deployed candidate proof is inherited from planning.
+7. Nine branch migrations plus proposed3 are not the target's applied history.
+   Get read-only complete target history and capture backup/definitions/runner
+   behavior, target17/legacy/concurrency proof, combined source gates and one exact
+   owner code/SQL/activation approval. No main/SQL/Publish yet. Agent can Publish
+   after the approved prerequisites, not before. HitPay remains SANDBOX.
+8. No paidCI/TestSprite inferred from a proposal. No live money, real customer
+   mutation, new server/browser/worktree or credentials changes. Existing support
+   email already sent; do not resend or treat an unanswered email as proof the
+   service is still down. Fresh bounded health smoke belongs to338.
+
+Planning checkpoint input: HEAD/remote1914d87eac7b8c8abc86a1f01a6f45cb6638d334;
+main08547e3b24967bace12dcb124a8b630eb50c263d, confirmed2026-09-26. Later docs commit
+changes checkpoint SHA, not product source. Resolve current remote instead.
+NOT DONE: all implementation and release/runtime gates. Next action after the
+manual model switch: T-014-332 failing tests and typed product draft contract.

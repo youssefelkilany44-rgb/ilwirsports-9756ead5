@@ -1,4 +1,29 @@
-## 2026-09-26 RECOVERY DELTA - SOURCE REPAIRS ACTIVE (CURRENT)
+## 2026-09-26 CURRENT - STORE-FIRST MANUAL MODEL SWITCH
+
+- Owner overrides older permanent-Astra/root-only and PERF-first directions.
+  Phase A planning is complete; stop until the owner manually switches root to
+  Luna/Sol. No implementation workers were dispatched in this phase.
+- Start `specs/014-final-public-release-closure/store-first-handoff.md` and its
+  spec/plan/tasks/checklist/analysis links. Tasks332-339 are NOT_STARTED (0/8).
+  Owner resolved included pricing, ASCII uppercase12-character names, digit-text
+  numbers including07 and irreversible no-restock-after-printing rules. Premium
+  live/illustrative preview and YOUR KIT are part of the scoped contract.
+- Preserve tested product7090feb6c, preferences/auth/occupancy/chat work. Optional
+  telemetry329 and onboarding331 remain recorded but deferred unless an actual
+  Store/security/compatible-deploy dependency is shown. Store first, Sessions next.
+- Refreshed HEAD/remote1914d87eac7b8c8abc86a1f01a6f45cb6638d334 and
+  main08547e3b24967bace12dcb124a8b630eb50c263d before this docs-only checkpoint.
+  Resolve current branch tip for the planning commit; product source unchanged.
+- Runtime ledger preserves original22 and appends10:0/32 run/passed. No SQL,
+  source implementation, new app tests/build, main integration or Publish here.
+  Exact target/backup/CI/approval/provider/inbox/device gates remain open. Nine
+  branch migrations are not proof of complete target history; new3 are proposals.
+- NEXT after manual switch: T-014-332; use existing orchestration with task-scoped
+  routing, one writer/browser/heavy command and <=2 independent cheap workers.
+  No automatic expensive planner loop. Branch checkpoints authorized; production
+  approval remains separate. NOT DONE: source implementation and runtime acceptance.
+
+## 2026-09-26 RECOVERY DELTA - SOURCE REPAIRS (PRIOR CHECKPOINT)
 
 - Current product source `7090feb6c3f24575502d8031718e4f323f465347` pushed and remote-verified at2026-09-26T14:26Z; main remains08547e3. Public sports reads now share an id/name/slug-only cache, coalesced per server instance with60s expiry and generation-safe invalidation. Browser consumers share one versioned canonical query; four selectors retain the allowed subset while settings/preferences retain all sports. Genuine empty responses stay distinct from read failures. Final72/72 across13 files, typecheck0, diff-check0;16 validation hashes match. Read-only Luna review completed; worker closed. No new migration.
 - Prior private-preference source `a2d9b0504ff78403eae985fa6e7a16d859c5a6b6` remains preserved: actor-isolated preferences/feed/AI, checked save/reset intent, scoped rollback/undo and cold-load recovery. Prior116 passed/1 historical skip is separate overlapping evidence, not added to72.

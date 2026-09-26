@@ -2,8 +2,9 @@
   "schemaVersion": 1,
   "observedAt": "2026-09-26T14:26:20Z",
   "canonicalTasks": "specs/014-final-public-release-closure/tasks.md",
-  "scopeVersion": "store-checklist-v1; broader-census-pending",
-  "executionState": "ACTIVE_SOURCE_REPAIRS_ROLLOUT_OWNER_GATED",
+  "scopeVersion": "store-checklist-v2-original22-plus10; broader-census-pending",
+  "executionState": "PHASE_A_COMPLETE_AWAITING_MANUAL_MODEL_SWITCH",
+  "storeFirstPlanning": { "date": "2026-09-26", "analysis": "CLEAN_SCOPED_PLAN_NOT_IMPLEMENTATION", "ownerClarificationsResolved": 3, "manualModelSwitchRequired": true, "handoff": "../store-first-handoff.md", "tasks": { "first": "T-014-332", "last": "T-014-339", "done": 0, "required": 8 }, "sourceTasks": { "first": "T-014-332", "last": "T-014-337", "done": 0, "required": 6 }, "releaseTask": "T-014-338", "runtimeTask": "T-014-339", "preDocsHead": "1914d87eac7b8c8abc86a1f01a6f45cb6638d334", "sourceChanged": false },
   "workers": { "R26-CENSUS": "completed_partial_and_closed", "R26-PREFLIGHT": "completed_partial_and_closed", "R26-STORE-ACCEPTANCE": "stopped_without_final_mapping_no_edits", "R26-SCOUNT": "read_only_review_completed_and_closed_findings_fixed_by_root", "R26-CUNREAD": "reused_read_only_review_two_findings_fixed_by_root_closed", "R26-PERF": "preference_findings_fixed_task331_recorded_public_catalogue_review_completed_no_remaining_delta_findings_closed" },
   "taskMarkerCensus": {
     "method": "Literal list markers for 001-012; ID-tagged level-two headings for 014. Not acceptance or current-runtime counts.",
@@ -28,11 +29,11 @@
   "hitpayLiveAuthorized": false,
   "coverage": {
     "source": { "passed": null, "required": null, "percent": null },
-    "storeRuntime": { "passed": 0, "required": 22, "run": 0, "percent": null, "status": "NOT_RUN_UNPUBLISHED", "scope": "store-release-execution-checklist.md only" },
+    "storeRuntime": { "passed": 0, "required": 32, "originalRequired": 22, "extensionRequired": 10, "run": 0, "percent": null, "status": "NOT_RUN_UNPUBLISHED", "scope": "store-release-execution-checklist.md S01-S32; original IDs preserved" },
     "recoveryDeltaSource": { "locallyTested": 2, "required": 4, "percent": 50, "scope": "T-014-327 through330 only; not product readiness; migration/build/deployed proof remain separate" },
     "appRuntime": { "passed": null, "required": null, "percent": null }
   },
-  "coverageLimitation": "The finite Store release set has 22 cases, all not run; broader requirements/current-build acceptance denominators remain unreconciled. Historical checked boxes do not prove runtime coverage.",
+  "coverageLimitation": "The finite Store set preserves original22 and appends10 customization/layout cases, all not run. Broader requirements/current-build acceptance denominators remain unreconciled. Historical checked boxes and requirement-quality checklist checks do not prove runtime coverage.",
   "evidence": [
     { "id": "R26-PERF-PUBLIC-SPORTS", "class": "LOCAL_TESTED_PARTIAL_TASK", "reference": "recovery-delta-implementation.md", "sourceSha": "7090feb6c3f24575502d8031718e4f323f465347", "task": "T-014-329", "focusedFiles": 13, "focusedPassed": 72, "typecheckExit": 0, "diffCheckExit": 0, "matchingValidationFiles": 16, "serverConcurrentCalls": 10, "observedMockDatabaseReads": 1, "serverCacheTTLms": 60000, "cacheScope": "public_id_name_slug_per_server_instance", "browserRevalidation": "stale_mount_focus_reconnect_or_explicit_invalidation_not_polling", "candidatePublished": false, "remaining": ["optional telemetry batching", "production request and latency measurement", "build and deployed browser proof"] },
     { "id": "R26-PERF-PREFERENCE-PREREQUISITE", "class": "LOCAL_TESTED_PARTIAL_TASK", "reference": "recovery-delta-implementation.md", "sourceSha": "a2d9b0504ff78403eae985fa6e7a16d859c5a6b6", "task": "T-014-329", "focusedFiles": 14, "focusedPassed": 116, "existingSkipped": 1, "typecheckExit": 0, "diffCheckExit": 0, "matchingValidationFiles": 13, "candidatePublished": false, "remaining": ["public sports reference cache", "optional telemetry batching and measured savings", "build and deployed browser proof"] },
@@ -58,6 +59,6 @@
     { "id": "R26-FLEX-WRAPPER", "class": "SOURCE", "result": "Flex migration lacks outer transaction/lock_timeout found in four later files; rollout packet corrected, migration blobs unchanged" },
     { "id": "R26-READONLY-PREFLIGHT", "class": "LOCAL_TEST", "file": "supabase/verify/pr15-release-metadata-readonly.sql", "engine": "PGlite PostgreSQL 18.3", "selectQueries": 8, "missingRelationControls": 19, "missingFunctionControls": 3, "positiveFragmentControls": 3, "readOnlyTransactionPassed": true, "productionExecuted": false, "limitation": "Diagnostic syntax and control proof only; live target PostgreSQL17 metadata and migrations unverified" }
   ],
-  "next": ["Preserve tested C-UNREAD, actor-isolated preferences and public sports cache; target and candidate-browser proof remains open", "Implement remaining PERF bounded optional telemetry with explicit consent and event authority boundaries", "Repair T-014-331 onboarding completion sequencing with retry/reload tests", "Continue normal-login/Data API diagnosis and read-only target preflight without waiting solely for support; include all four September26 migrations", "Owner chooses capped CI pilot or waits for allowance reset; proposal is not approval", "Obtain exact coordinated release approval after prerequisites, then sandbox candidate acceptance"],
+  "next": ["Stop at manual model switch; do not auto-resume into implementation", "After owner switches root, implement T-014-332 through339 using store-first-handoff.md and exact task contracts", "Preserve tested repairs; optional telemetry329 and onboarding331 are deferred unless demonstrated Store/security/deploy dependency", "Inventory complete target migration history including nine branch additions and proposed personalization dependencies; source/main delta is not applied history", "Obtain exact coordinated code/schema/activation approval after source and target gates; paidCI proposal remains unapproved", "Verify candidate32-case Store/support/provider/inbox/device acceptance, then Sessions"],
   "notDone": ["optional telemetry batching and production cache metrics", "T-014-331 onboarding partial-save persistence", "support resolution", "backend health", "CI execution", "target schema preflight", "backup and cutover approval", "production migrations", "main integration", "PR15 publish", "candidate sandbox Store/support acceptance", "whole-app acceptance"]
 }

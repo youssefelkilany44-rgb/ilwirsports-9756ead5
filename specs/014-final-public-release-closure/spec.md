@@ -1,5 +1,13 @@
 # Spec 014 — Final Public Release Closure
 
+## Current amendment - 2026-09-26 Store first
+
+The owner's two-model contract and resolved manufacturing decisions are in
+[store-first-spec.md](store-first-spec.md). It supersedes older model ownership
+and work priority, not completed repairs or existing requirements. Phase A is
+planning only; Phase B starts after the owner's manual model switch. See
+[store-first-handoff.md](store-first-handoff.md). Historical baseline below.
+
 **Status:** Phase A (planning) complete · **Authored:** 2026-09-20 · **Author lane:** Notion release-control planner (not the implementer)
 **Base SHA:** `3f47df11d168c800292787479edecda80e35fa2b` (main, merge of PR #8 "Merge final Store + HitPay release convergence", 2026-09-20T12:03:08Z, +3486 / −196)
 **Planning branch:** `speckit/014-final-public-release-closure`

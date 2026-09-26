@@ -1,6 +1,22 @@
 ﻿# FINAL MAIN CONVERGENCE POINTER - 2026-09-12
 
-## CURRENT - 2026-09-26 Repair Continuation
+## CURRENT - 2026-09-26 Store-first phase boundary
+
+Read `specs/014-final-public-release-closure/store-first-handoff.md` first.
+Phase A planning is complete; owner manually switches the root before Phase B.
+Luna/Sol then owns implementation/integration, with <=2 scoped workers and one
+writer/browser/heavy command. Execution tasks332-339 are0/8, source332-337 are0/6;
+runtime0/32 (original22
+preserved plus10 extensions). Do not implement until the manual switch.
+Store configuration/printing/checkout/admin/notifications/support/layout is first;
+Sessions follows. Preserve source7090feb6c and all accepted privacy/auth/chat/count
+repairs. PERF telemetry/onboarding are deferred unless an actual Store/security
+dependency. No new spec/worktree/server or automatic expensive planner invocation.
+Same repair/runtime-0924 worktree and PR15. Main/SQL/Publish require the exact
+coordinated approval; branch checkpoint allowed. See plan for proposed migration
+train; no new migration body or application code was written in Phase A.
+
+## PRIOR - 2026-09-26 Repair Continuation
 
 Start with `HANDOFF.md` and `specs/014-final-public-release-closure/evidence/release-progress.md`.
 Use only `D:\app\ilwirsports2\_codex_work\repair-runtime-0924`, branch `repair/runtime-0924`, PR15.
