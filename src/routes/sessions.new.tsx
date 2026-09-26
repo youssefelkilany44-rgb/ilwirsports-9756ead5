@@ -6,11 +6,11 @@ import {
   Link,
   Outlet,
 } from "@tanstack/react-router";
-import { ALLOWED_SPORTS, SPORT_META, getSportMeta } from "@/lib/allowed-sports";
+import { SPORT_META, getSportMeta } from "@/lib/allowed-sports";
+import { useSportsCatalog } from "@/hooks/use-sports-catalog";
 import { useApp } from "@/lib/store";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { withAuthFallbackArray } from "@/lib/query-client";
+import { useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { motion, AnimatePresence } from "framer-motion";
 import { HostLimitNudge } from "@/components/membership/HostLimitNudge";
@@ -271,19 +271,7 @@ function NewSessionPage() {
     toast.success("Draft cleared");
   };
 
-  const { data: sports } = useQuery({
-    queryKey: ["sports"],
-    queryFn: withAuthFallbackArray<{ id: string; name: string; slug: string }>(async () => {
-      const { data, error } = await supabase
-        .from("sports")
-        .select("id,name,slug")
-        .in("name", ALLOWED_SPORTS as unknown as string[])
-        .order("name");
-      if (error) throw error;
-      return (data ?? []) as { id: string; name: string; slug: string }[];
-    }),
-    staleTime: 5 * 60 * 1000,
-  });
+  const { data: sports } = useSportsCatalog({ allowedOnly: true });
 
   const sportMeta = getSportMeta(form.sport_name);
 

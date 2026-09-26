@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -17,7 +17,6 @@ import { Label } from "@/components/ui/label";
 import { ErrorState } from "@/components/ui/empty-state";
 import {
   getMySportPrefs,
-  getSportsCatalog,
   upsertMySportPrefs,
   resetMySportPrefs,
   TIME_BANDS,
@@ -41,6 +40,7 @@ import { cn } from "@/lib/utils";
 import { useI18n } from "@/lib/i18n";
 import { useUserId } from "@/hooks/use-user-id";
 import { useMySportPrefs } from "@/hooks/use-my-sport-prefs";
+import { useSportsCatalog } from "@/hooks/use-sports-catalog";
 import { assertSportPrefsActor, sportPrefsKey } from "@/lib/sport-prefs-scope";
 import { getClientUserId } from "@/lib/require-auth-client";
 import { readForSessionActor } from "@/lib/session-query-actor";
@@ -89,7 +89,6 @@ function ActorDiscoveryPrefsSheet({
   actor: string | null;
 }) {
   const { t } = useI18n();
-  const fetchSportsCatalog = useServerFn(getSportsCatalog);
   const savePrefs = useServerFn(upsertMySportPrefs);
   const resetPrefs = useServerFn(resetMySportPrefs);
   const qc = useQueryClient();
@@ -98,13 +97,7 @@ function ActorDiscoveryPrefsSheet({
   const { data, isLoading, isError, refetch } = useMySportPrefs(open);
 
   // Public catalog: always loads even when the auth header hasn't hydrated.
-  const { data: catalog } = useQuery({
-    queryKey: ["sports-catalog"],
-    queryFn: () => fetchSportsCatalog({ data: {} as any }),
-    enabled: open,
-    staleTime: 10 * 60_000,
-    gcTime: 60 * 60_000,
-  });
+  const catalogQuery = useSportsCatalog({ enabled: open, localErrors: true });
 
   const [favorites, setFavorites] = useState<string[]>([]);
   const [skill, setSkill] = useState<NonNullable<PrefsCache["prefs"]>["skill_level"]>("any");
@@ -148,7 +141,7 @@ function ActorDiscoveryPrefsSheet({
     return () => window.cancelAnimationFrame(id);
   }, [open, focusField, isLoading]);
 
-  const sports = catalog?.sports?.length ? catalog.sports : (data?.sports ?? []);
+  const sports = catalogQuery.data ?? data?.sports ?? [];
   const favSet = useMemo(() => new Set(favorites), [favorites]);
 
   const toggleFav = (id: string) => {
@@ -394,11 +387,11 @@ function ActorDiscoveryPrefsSheet({
         ) : (
           <>
             <div className="flex-1 overflow-y-auto px-6 py-4 space-y-6" data-testid="prefs-scroll-container">
-            {isError && (
+            {(isError || catalogQuery.isError) && (
               <ErrorState
                 title={t("home.error.title")}
                 description={t("home.retryDescription")}
-                action={<Button onClick={() => void refetch()}>{t("home.retry")}</Button>}
+                action={<Button onClick={() => { void refetch(); void catalogQuery.refetch(); }}>{t("home.retry")}</Button>}
               />
             )}
             {/* Favorite sports */}
@@ -427,7 +420,7 @@ function ActorDiscoveryPrefsSheet({
                     </motion.button>
                   );
                 })}
-                {sports.length === 0 && (
+                {sports.length === 0 && !catalogQuery.isError && !catalogQuery.isLoading && (
                   <p className="text-[12px] text-mist">{t("home.prefs.noSports")}</p>
                 )}
               </div>

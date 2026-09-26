@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
   actor: "actor-a" as string | null,
-  read: vi.fn(), save: vi.fn(), reset: vi.fn(), success: vi.fn(), error: vi.fn(),
+  read: vi.fn(), catalog: vi.fn(), save: vi.fn(), reset: vi.fn(), success: vi.fn(), error: vi.fn(),
   listeners: new Set<() => void>(),
 }));
 vi.mock("@/hooks/use-user-id", () => ({ useUserId: () => state.actor }));
@@ -17,7 +17,7 @@ vi.mock("@/lib/i18n", () => ({ useI18n: () => ({ t: (key: string) => key }) }));
 vi.mock("sonner", () => ({ toast: { success: state.success, error: state.error } }));
 vi.mock("@/lib/sport-prefs.functions", () => ({
   getMySportPrefs: () => state.read(),
-  getSportsCatalog: async () => ({ sports: [{ id: "football", name: "Football", slug: "football" }] }),
+  getSportsCatalog: () => state.catalog(),
   upsertMySportPrefs: (input: unknown) => state.save(input),
   resetMySportPrefs: (input: unknown) => state.reset(input),
   TIME_BANDS: ["morning", "afternoon", "evening", "late_night"],
@@ -41,6 +41,7 @@ const reset = async () => {
 beforeEach(() => {
   vi.clearAllMocks(); state.actor = "actor-a"; state.listeners.clear();
   state.read.mockReset().mockImplementation(async () => response());
+  state.catalog.mockReset().mockResolvedValue({ sports: [{ id: "football", name: "Football", slug: "football" }] });
   state.save.mockReset().mockResolvedValue({ ok: true });
   state.reset.mockReset().mockImplementation(async () => {
     state.read.mockImplementation(async () => ({ ...response(), prefs: null }));
@@ -52,6 +53,15 @@ beforeEach(() => {
 afterEach(() => { cleanup(); qc.clear(); });
 
 describe("preference sheet actor-safe interactions", () => {
+  it("shows catalogue failure separately from preferences and retries without false empty success", async () => {
+    state.catalog.mockRejectedValueOnce(new Error("catalogue offline"));
+    render(view());
+    const retry = await screen.findByRole("button", { name: "home.retry" });
+    expect(screen.queryByText("home.prefs.noSports")).toBeNull();
+    fireEvent.click(retry);
+    await screen.findByRole("button", { name: "Football" });
+    expect(state.catalog).toHaveBeenCalledTimes(2);
+  });
   it("blocks editing after a cold read failure and retries to the saved values", async () => {
     state.read.mockRejectedValueOnce(new Error("offline"));
     render(view());

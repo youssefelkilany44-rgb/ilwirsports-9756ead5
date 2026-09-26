@@ -7,6 +7,7 @@ import { ArrowLeft, ArrowRight, CalendarCheck, Check, ChevronDown, Footprints, H
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useUserId } from "@/hooks/use-user-id";
+import { useSportsCatalog } from "@/hooks/use-sports-catalog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { BackButton } from "@/components/navigation/BackButton";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
@@ -252,15 +253,7 @@ interface UserSportRow {
 }
 
 function useSports() {
-  return useQuery<SportRow[]>({
-    queryKey: ["sports", "all"],
-    queryFn: async () => {
-      const { data, error } = await supabase.from("sports").select("id, name, slug").order("name");
-      if (error) throw error;
-      return data ?? [];
-    },
-    staleTime: 10 * 60_000,
-  });
+  return useSportsCatalog();
 }
 
 function useUserSports(uid: string | null) {

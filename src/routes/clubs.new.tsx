@@ -1,5 +1,5 @@
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
-import { ALLOWED_SPORTS } from "@/lib/allowed-sports";
+import { useSportsCatalog } from "@/hooks/use-sports-catalog";
 import { useEffect, useState, useMemo } from "react";
 import { track } from "@/lib/analytics";
 import { useServerFn } from "@tanstack/react-start";
@@ -83,17 +83,7 @@ function NewClubPage() {
   const limit = hasPerk(tier, "clubs.unlimited") ? Infinity : hasPerk(tier, "clubs.three") ? 3 : 1;
   const atLimit = typeof ownedCount === "number" && ownedCount >= limit;
 
-  const { data: sports = [] } = useQuery({
-    queryKey: ["sports"],
-    queryFn: async () => {
-      const { data } = await supabase
-        .from("sports")
-        .select("id, name, slug")
-        .in("name", ALLOWED_SPORTS as unknown as string[])
-        .order("name");
-      return data ?? [];
-    },
-  });
+  const { data: sports = [] } = useSportsCatalog({ allowedOnly: true });
 
   const steps = useMemo(
     () =>

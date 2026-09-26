@@ -7,6 +7,7 @@ vi.mock("@tanstack/react-start",()=>({createServerFn:()=>{
 }}));
 vi.mock("@tanstack/react-start/server",()=>({getRequest:()=>({headers:{get:()=>state.token}})}));
 vi.mock("@supabase/supabase-js",()=>({createClient:()=>({from:state.from,auth:{getClaims:state.claims}})}));
+vi.mock("@/lib/sports-catalog.server",()=>({readPublicSportsCatalog:async()=>[]}));
 import { getMySportPrefs, upsertMySportPrefs, resetMySportPrefs } from "@/lib/sport-prefs.functions";
 const actor="00000000-0000-4000-8000-000000000001";
 const ctx=()=>({userId:actor,supabase:{from:state.from}});

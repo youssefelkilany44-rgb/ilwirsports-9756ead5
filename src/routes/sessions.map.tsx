@@ -2,21 +2,19 @@ import { createFileRoute, Link, redirect, useNavigate, useSearch } from "@tansta
 import { isUUID } from "@/lib/routes";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { motion, AnimatePresence } from "framer-motion";
 import { ArrowLeft, CalendarDays, ChevronRight, Clock, Crown, Flame, Loader2, MapPin, MapPinOff, Radar, Search, ShieldCheck, Users2, X as XIcon } from "lucide-react";
 import { deterministicReason, getSessionFacts } from "@/lib/recommendation-text";
 import { z } from "zod";
 import { cn } from "@/lib/utils";
-import { supabase } from "@/integrations/supabase/client";
 import { requireAuthClient } from "@/lib/require-auth-client";
 import { listNearbySessions } from "@/lib/sessions.functions";
 import { useGeoStore } from "@/lib/geo";
 import { useAuth } from "@/lib/auth";
 import { readForSessionActor } from "@/lib/session-query-actor";
-import { ALLOWED_SPORTS } from "@/lib/allowed-sports";
-import { withAuthFallbackArray } from "@/lib/query-client";
+import { useSportsCatalog } from "@/hooks/use-sports-catalog";
 import { transitions, dur, ease } from "@/lib/motion";
 import { haptic } from "@/lib/haptics";
 import { attachResizeListeners, createInvalidator, installModalLock } from "@/lib/leaflet-resize";
@@ -108,18 +106,7 @@ function SessionsMapPage() {
   const geoReady = geo.lat != null && geo.lng != null;
   const usingCachedLocation = geoReady && geo.fromCache;
 
-  const { data: sports } = useQuery({
-    queryKey: ["sports"],
-    queryFn: withAuthFallbackArray<{ id: string; name: string; slug: string }>(async () => {
-      const { data, error } = await supabase
-        .from("sports")
-        .select("id,name,slug")
-        .in("name", ALLOWED_SPORTS as unknown as string[])
-        .order("name");
-      if (error) throw error;
-      return data ?? [];
-    }),
-  });
+  const { data: sports } = useSportsCatalog({ allowedOnly: true });
 
   // Map UI 'weekend' to backend 'week' (filtered to Fri/Sat/Sun client-side).
   const backendWhen: "any" | "today" | "tomorrow" | "week" = when === "weekend" ? "week" : when;

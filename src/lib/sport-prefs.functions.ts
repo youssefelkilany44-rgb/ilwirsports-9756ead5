@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import type { PublicSport } from "@/lib/sports-catalog";
 
 export type TimeBand = "morning" | "afternoon" | "evening" | "late_night";
 export const TIME_BANDS: TimeBand[] = ["morning", "afternoon", "evening", "late_night"];
@@ -14,28 +15,13 @@ export type MyPrefs = {
   barakah_mode: boolean;
 } | null;
 
-export type SportLite = { id: string; name: string; slug: string | null };
+export type SportLite = PublicSport;
 
 // Public, no-auth catalog so the prefs sheet can always render the chip list
 // even when the auth header hasn't hydrated yet (avoids "no sports loaded").
 export const getSportsCatalog = createServerFn({ method: "POST" }).handler(async () => {
-  try {
-    // Use the admin client so the public catalog renders regardless of
-    // RLS/GRANT state on the sports table (it's non-sensitive reference data).
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data, error } = await supabaseAdmin
-      .from("sports")
-      .select("id,name,slug")
-      .order("name", { ascending: true });
-    if (error) {
-      console.error("getSportsCatalog query error:", error);
-      return { sports: [] as SportLite[] };
-    }
-    return { sports: (data ?? []) as SportLite[] };
-  } catch (error) {
-    console.error("getSportsCatalog failed:", error);
-    return { sports: [] as SportLite[] };
-  }
+  const { readPublicSportsCatalog } = await import("@/lib/sports-catalog.server");
+  return { sports: await readPublicSportsCatalog() };
 });
 
 export const getMySportPrefs = createServerFn({ method: "POST" }).handler(async () => {
@@ -55,15 +41,12 @@ export const getMySportPrefs = createServerFn({ method: "POST" }).handler(async 
       const { data } = await supabase.auth.getClaims(token);
       userId = (data?.claims?.sub as string | undefined) ?? null;
     }
+    const { readPublicSportsCatalog } = await import("@/lib/sports-catalog.server");
     if (!userId) {
-      const { data: sportsRes } = await supabase
-        .from("sports")
-        .select("id,name,slug")
-        .order("name", { ascending: true });
       return {
         actorId: null,
         prefs: null as MyPrefs,
-        sports: (sportsRes ?? []) as SportLite[],
+        sports: await readPublicSportsCatalog(),
       };
     }
     const [prefsRes, sportsRes] = await Promise.all([
@@ -74,13 +57,13 @@ export const getMySportPrefs = createServerFn({ method: "POST" }).handler(async 
         )
         .eq("user_id", userId)
         .maybeSingle(),
-      supabase.from("sports").select("id,name,slug").order("name", { ascending: true }),
+      readPublicSportsCatalog(),
     ]);
     if (prefsRes.error) throw new Error("Preference read failed");
     return {
       actorId: userId,
       prefs: prefsRes.data ? { ...prefsRes.data, skill_level: normalizeSkill(prefsRes.data.skill_level) } as MyPrefs : null,
-      sports: (sportsRes.data ?? []) as SportLite[],
+      sports: sportsRes,
     };
   } catch (error) {
     console.error("getMySportPrefs failed:", error);
