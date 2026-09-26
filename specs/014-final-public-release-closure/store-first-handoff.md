@@ -1,8 +1,8 @@
 # Phase B handoff - Store first
 
-Phase A contract is ready; do not implement until the owner manually switches
-the root model. After the switch, Luna/Sol owns source/tests/integration/review.
-No automatic expensive planner or implementation worker before that boundary.
+Phase B is active following the owner switch. Luna/Sol owns source/tests/
+integration/review. Preserve the Phase A architecture; no automatic expensive
+planner invocation for routine failures.
 
 1. Same checkout `D:\app\ilwirsports2\_codex_work\repair-runtime-0924`, branch
    `repair/runtime-0924`, PR15. Verify current refs/dirty files and model/routing;
@@ -41,8 +41,11 @@ races; see evidence/store-first/T-014-332.md. T-014-333 binds member cart and
 quote/order lines to exact customization with aggregate SKU stock; see
 evidence/store-first/T-014-333.md. D1/D2 SQL are UNAPPLIED. Guest browser
 transport and premium PDP/receipt now have a partial local source checkpoint;
-see evidence/store-first/T-014-334.md. Preview parity and browser/recovery
-proof remain open: do not activate a live required configuration. Complete
+see evidence/store-first/T-014-334.md and T-014-334-preview.md. Preview source
+now retains printed lines and shared quote authority, with new 161500 SQL
+UNAPPLIED after D1/D2. Browser/recovery proof remains open: do not activate a
+live required configuration. Next is draft clearing on sign-out/account switch
+and explicit one-time login transfer. Complete
 T-014-334 before T-014-335 manufacturing.
 
 Planning checkpoint input: HEAD/remote1914d87eac7b8c8abc86a1f01a6f45cb6638d334;

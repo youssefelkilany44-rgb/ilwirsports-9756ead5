@@ -5951,6 +5951,8 @@ export type Database = {
       }
       preview_cart_items: {
         Row: {
+          line_key: string
+          customer_input_snapshot: Json | null
           cart_id: string
           created_at: string
           id: string
@@ -5958,6 +5960,8 @@ export type Database = {
           variant_id: string
         }
         Insert: {
+          line_key?: string
+          customer_input_snapshot?: Json | null
           cart_id: string
           created_at?: string
           id?: string
@@ -5965,6 +5969,8 @@ export type Database = {
           variant_id: string
         }
         Update: {
+          line_key?: string
+          customer_input_snapshot?: Json | null
           cart_id?: string
           created_at?: string
           id?: string
@@ -6018,6 +6024,8 @@ export type Database = {
       }
       preview_order_items: {
         Row: {
+          line_key: string
+          customer_input_snapshot: Json | null
           id: string
           order_id: string
           product_title: string
@@ -6027,6 +6035,8 @@ export type Database = {
           variant_label: string | null
         }
         Insert: {
+          line_key?: string
+          customer_input_snapshot?: Json | null
           id?: string
           order_id: string
           product_title: string
@@ -6036,6 +6046,8 @@ export type Database = {
           variant_label?: string | null
         }
         Update: {
+          line_key?: string
+          customer_input_snapshot?: Json | null
           id?: string
           order_id?: string
           product_title?: string
@@ -6056,6 +6068,7 @@ export type Database = {
       }
       preview_orders: {
         Row: {
+          commerce_quote: Json | null
           created_at: string
           currency: string
           discount_cents: number
@@ -6078,6 +6091,7 @@ export type Database = {
           xp_redeemed: number
         }
         Insert: {
+          commerce_quote?: Json | null
           created_at?: string
           currency?: string
           discount_cents?: number
@@ -6100,6 +6114,7 @@ export type Database = {
           xp_redeemed?: number
         }
         Update: {
+          commerce_quote?: Json | null
           created_at?: string
           currency?: string
           discount_cents?: number
@@ -12604,6 +12619,22 @@ export type Database = {
       }
     }
     Functions: {
+      ensure_store_preview_cart: {
+        Args: { _actor: string }
+        Returns: string
+      }
+      mutate_store_preview_cart: {
+        Args: { _actor: string; _cart: string; _item: string | null; _quantity: number | null }
+        Returns: boolean
+      }
+      add_store_preview_line: {
+        Args: { _actor: string; _cart: string; _variant: string; _quantity: number; _line_key: string; _snapshot: Json | null }
+        Returns: string
+      }
+      checkout_store_preview_cart: {
+        Args: { _actor: string; _cart: string; _expected_rows: Json; _quote: Json; _items: Json; _shipping: Json }
+        Returns: string
+      }
       add_store_cart_line: {
         Args: {
           _cart_id: string

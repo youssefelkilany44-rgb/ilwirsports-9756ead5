@@ -16,7 +16,6 @@ import {
   ShieldCheck,
   Truck,
   MessageCircle,
-  Crown,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { FullPageLoader } from "@/components/ui/loading";
@@ -33,17 +32,9 @@ import {
   clearPreviewCart,
 } from "@/lib/store-preview.functions";
 import type { StorefrontSource, StorefrontMode } from "./types";
-import { useMembership } from "@/hooks/use-membership";
-import {
-  memberDiscountPct,
-  formatPriceCents,
-  eliteGetsFreeShipping,
-  sequenceStoreDiscounts,
-  type DiscountSequencingResult,
-} from "@/lib/store-pricing";
-import { TIER_LABEL } from "@/lib/membership-perks";
+import { formatPriceCents } from "@/lib/store-pricing";
 import { getStoreOffersPublic } from "@/lib/store-offers.functions";
-import { computeGwpState, computeVolumeDiscount, formatMoney } from "@/lib/store-offers";
+import { computeGwpState, formatMoney } from "@/lib/store-offers";
 import { useCommerceQuote } from "@/hooks/useCommerceQuote";
 import { CommerceQuoteSummary } from "./CommerceQuoteSummary";
 import { cartRowsToQuoteItems } from "@/lib/commerce-line-request";
@@ -158,7 +149,7 @@ function normalizeLive(raw: any): NormalizedCart {
 function normalizePreview(raw: any): NormalizedCart {
   const items: NormalizedCartItem[] = (raw?.items ?? []).map((it: any) => ({
     id: it.id,
-    customization: null,
+    customization: it.customer_input_snapshot ?? null,
     quantity: it.quantity,
     unit_price_cents: it.unit_price_cents,
     line_cents: it.line_cents,
@@ -203,10 +194,6 @@ export function Cart({ source, mode }: CartProps) {
   const nav = useNavigate();
   const { user } = useAuth();
   const lapsed = useIsAuthLapsed();
-  const { tier } = useMembership();
-  // Pricing helpers require a concrete tier. This fallback is calculation-only;
-  // membership presentation stays hidden until the authoritative read resolves.
-  const pricingTier = tier ?? "free";
 
   const queryKey = source === "live" ? ["cart"] : ["preview-cart"];
   const checkoutHref = source === "live" ? "/checkout" : "/admin/store/preview/checkout";
@@ -248,7 +235,7 @@ export function Cart({ source, mode }: CartProps) {
   const quoteQuery = useCommerceQuote({
     items: cartRowsToQuoteItems(raw?.items ?? []),
     shipping_country: "MY",
-  }, user?.id ?? null, source === "live" && !!user);
+  }, user?.id ?? null, !!user, source);
 
   // Rewards only live + real cart
   const rewards = useQuery({
@@ -280,37 +267,11 @@ export function Cart({ source, mode }: CartProps) {
     throwOnError: false,
     meta: { errorHandledLocally: true },
   });
-  const cartLinesForOffers = (data?.items ?? []).map((it) => ({
-    product_id: it.product.id,
-    product_title: it.product.title,
-    quantity: it.quantity,
-    line_cents: it.line_cents,
-  }));
   const gwpState = computeGwpState(data?.subtotal_cents ?? 0, offers.data?.gwp ?? null);
-  const volumeState = computeVolumeDiscount(cartLinesForOffers, offers.data?.tiers ?? []);
 
   // Spec 006 §9.2 / S-D01: Sequenced discounts — max(welcome, member) with ONE
   // sentence naming the winner. Stacking and competing upgrade teasers removed.
   const currency = data?.currency ?? "MYR";
-  const eligibleSubtotal = useMemo(() => {
-    return Math.max(
-      0,
-      (data?.subtotal_cents ?? 0) - (data?.bundle_discount ?? 0) - volumeState.discount_cents,
-    );
-  }, [data?.subtotal_cents, data?.bundle_discount, volumeState.discount_cents]);
-
-  const sequencedDiscounts = useMemo(() => {
-    return sequenceStoreDiscounts({
-      subtotalCents: eligibleSubtotal,
-      welcomePct: data?.signup_pct ?? 0,
-      tier: pricingTier,
-      currency,
-    });
-  }, [eligibleSubtotal, data?.signup_pct, pricingTier, currency]);
-
-  const cartTotalCents = useMemo(() => {
-    return Math.max(0, eligibleSubtotal - sequencedDiscounts.discountCents);
-  }, [eligibleSubtotal, sequencedDiscounts.discountCents]);
 
   const updateMut = useMutation({
     mutationFn: async (v: { id: string; quantity: number }) => {
@@ -560,7 +521,7 @@ export function Cart({ source, mode }: CartProps) {
             aria-label="Order summary"
             className="sticky bottom-[calc(var(--bottom-nav-h)+0.75rem)] mt-5 space-y-2 rounded-2xl border border-gold/20 bg-gradient-to-b from-card to-card/90 p-4 shadow-[0_10px_40px_rgba(0,0,0,0.45)] backdrop-blur-md"
           >
-            {source === "live" ? (
+            {(
               quoteQuery.data && !quoteQuery.isFetching ? <>
                 {quoteQuery.data.shipping_region && <FreeShipBar
                   subtotalCents={quoteQuery.data.shipping_qualifying_subtotal_cents}
@@ -572,54 +533,12 @@ export function Cart({ source, mode }: CartProps) {
                 <p>{t(quoteQuery.isError ? "commerce.quote.error" : "commerce.quote.loading")}</p>
                 {quoteQuery.isError && <Button variant="ghost" onClick={() => quoteQuery.refetch()}><RefreshCw className="me-2 h-4 w-4" />{t("common.retry")}</Button>}
               </div>
-            ) : <>
-            {/* Preview-only legacy summary; it cannot authorize a real payment. */}
-            <FreeShipBar
-              subtotalCents={data?.subtotal_cents ?? 0}
-              freeAboveCents={data?.free_above_cents ?? null}
-              currency={currency}
-            />
-            <Row label={t("cart.subtotal")} value={fmt(data?.subtotal_cents ?? 0, currency)} />
-            <Row
-              label={t("cart.shipping")}
-              value={
-                eliteGetsFreeShipping(pricingTier)
-                  ? t("store.cart.freeElite")
-                  : data?.all_digital
-                    ? t("cart.free")
-                    : t("cart.shippingAtAddress")
-              }
-            />
-            <SequencedDiscountRow result={sequencedDiscounts} currency={currency} />
-            {(data?.bundle_discount ?? 0) > 0 && (
-              <Row
-                label={t("store.cart.bundleDiscount")}
-                value={`− ${fmt(data!.bundle_discount!, currency)}`}
-              />
             )}
-            {volumeState.discount_cents > 0 && (
-              <Row
-                label={t("store.cart.volumeSavings", {
-                  percent: volumeState.applied[0]?.discount_pct ?? 0,
-                })}
-                value={`− ${fmt(volumeState.discount_cents, currency)}`}
-              />
-            )}
-            <Row label="Tax" value={fmt(0, currency)} testId="cart-tax" dataCents={0} />
-            <div className="my-2 h-px bg-gradient-to-r from-transparent via-gold/40 to-transparent" />
-            <Row
-              label={t("cart.total")}
-              value={fmt(cartTotalCents, currency)}
-              bold
-              testId="cart-total"
-              dataCents={cartTotalCents}
-            />
-            </>}
 
             <Button
               className="mt-3 w-full bg-gradient-to-r from-gold to-amber-400 text-emerald-950 hover:from-amber-300 hover:to-gold"
               onClick={goCheckout}
-              disabled={source === "live" && (!quoteQuery.data || quoteQuery.isError || quoteQuery.isFetching || updateMut.isPending)}
+              disabled={!quoteQuery.data || quoteQuery.isError || quoteQuery.isFetching || updateMut.isPending}
             >
               {t("cart.checkout")} <ArrowRight className="ml-2 h-4 w-4" />
             </Button>
@@ -653,61 +572,6 @@ function TrustChip({ icon: Icon, label }: { icon: any; label: string }) {
     <div className="flex items-center justify-center gap-1 rounded-full border border-emerald-900/40 bg-black/40 px-2 py-1 text-emerald-200/70">
       <Icon className="h-3 w-3 text-emerald-300/80" />
       <span className="uppercase tracking-[0.16em]">{label}</span>
-    </div>
-  );
-}
-
-function Row({
-  label,
-  value,
-  bold,
-  testId,
-  dataCents,
-}: {
-  label: string;
-  value: string;
-  bold?: boolean;
-  testId?: string;
-  dataCents?: number;
-}) {
-  return (
-    <div className="flex items-center justify-between">
-      <span className={bold ? "font-bold text-pearl" : "text-sm text-mist"}>{label}</span>
-      <span
-        data-testid={testId}
-        data-cents={dataCents}
-        className={bold ? "font-bold text-pearl" : "text-sm text-pearl"}
-      >
-        {value}
-      </span>
-    </div>
-  );
-}
-
-function SequencedDiscountRow({
-  result,
-  currency,
-}: {
-  result: DiscountSequencingResult;
-  currency: string;
-}) {
-  if (result.winner === "none" || result.discountCents <= 0) {
-    return null;
-  }
-  return (
-    <div
-      data-testid="cart-sequenced-discount"
-      data-winner={result.winner}
-      data-discount-cents={result.discountCents}
-      className="flex items-center justify-between text-[12px] text-amber-200"
-    >
-      <span className="inline-flex items-center gap-1.5 uppercase tracking-[0.14em]">
-        <Crown className="h-3 w-3 text-gold shrink-0" aria-hidden="true" />
-        <span>{result.sentence}</span>
-      </span>
-      <span className="font-mono tabular-nums font-semibold">
-        −{formatPriceCents(result.discountCents, currency)}
-      </span>
     </div>
   );
 }

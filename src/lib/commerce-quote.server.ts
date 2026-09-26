@@ -38,6 +38,7 @@ export async function resolveCommerceQuote(
   client: QuoteClient,
   request: QuoteRequest,
   userId: string | null,
+  previewCatalogue?: { variants: any[] },
 ): Promise<HashedCommerceQuote> {
   if (!request.items.length || request.items.length > 100) throw new Error("QUOTE_INVALID_LINES");
   const quantityByVariant = new Map<string, number>();
@@ -45,7 +46,11 @@ export async function resolveCommerceQuote(
     if (!Number.isSafeInteger(item.quantity) || item.quantity < 1 || item.quantity > 100) throw new Error("QUOTE_INVALID_QUANTITY");
     quantityByVariant.set(item.variant_id, (quantityByVariant.get(item.variant_id) ?? 0) + item.quantity);
   }
-  const { data: variants, error: variantError } = await client.from("product_variants")
+  // Only the staff preview server supplies this catalogue. Public request schemas
+  // never accept it, and preview orders never call the live finalizer.
+  const { data: variants, error: variantError } = previewCatalogue
+    ? { data: previewCatalogue.variants, error: null }
+    : await client.from("product_variants")
     .select("id, price_cents, stock, reserved, package_id, products:product_id(id, slug, price_cents, currency, product_kind, preorder, is_active, status, catalog_visible, archived_at, draft_of, early_access_until, customer_input_schema)")
     .in("id", [...quantityByVariant.keys()]);
   requireRead(variantError, "variants");
@@ -77,10 +82,11 @@ export async function resolveCommerceQuote(
     // Semantics preserved exactly (power_up bypasses visibility; physical
     // non-preorder is stock-gated).
     const caps = resolveProductCapabilities(product);
-    if (!product?.is_active || product.status !== "published" || product.archived_at || product.draft_of ||
-        (!product.catalog_visible && !caps.catalogBypass)) throw new Error("QUOTE_ITEMS_UNAVAILABLE");
+    if (!product || product.archived_at || product.status === "archived" ||
+        (!previewCatalogue && (!product.is_active || product.status !== "published" || product.draft_of ||
+        (!product.catalog_visible && !caps.catalogBypass)))) throw new Error("QUOTE_ITEMS_UNAVAILABLE");
     if (product.slug === "ilwir-obsidian-energy" && !variant.package_id) throw new Error("QUOTE_PACKAGE_UNAVAILABLE");
-    if (tier === "free" && product.early_access_until && Date.parse(product.early_access_until) > Date.now()) throw new Error("QUOTE_MEMBERSHIP_REQUIRED");
+    if (!previewCatalogue && tier === "free" && product.early_access_until && Date.parse(product.early_access_until) > Date.now()) throw new Error("QUOTE_MEMBERSHIP_REQUIRED");
     if (caps.needsStockGate) {
       if (!Number.isSafeInteger(variant.stock) || !Number.isSafeInteger(variant.reserved) ||
           variant.stock - variant.reserved < quantity) throw new Error("QUOTE_INSUFFICIENT_STOCK");

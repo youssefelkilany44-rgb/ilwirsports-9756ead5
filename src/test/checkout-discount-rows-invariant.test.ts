@@ -1,8 +1,16 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi, afterEach } from "vitest";
+import { createElement } from "react";
+import { cleanup, render, screen } from "@testing-library/react";
+import { CommerceQuoteSummary } from "@/components/store/CommerceQuoteSummary";
+import { calculateCommerceQuote } from "@/lib/commerce-quote";
+import { BENEFIT_LABEL_KEYS } from "@/lib/commerce-benefit-label";
 import { computeStoreOrderTotals } from "@/lib/store-pricing";
 import type { MembershipTier } from "@/lib/membership-perks";
+
+vi.mock("@/lib/i18n", () => ({ useI18n: () => ({ t: (key: string) => key }) }));
+afterEach(cleanup);
 
 /**
  * REGRESSION LOCK for the "two discount rows, Total subtracts one" bug.
@@ -14,7 +22,9 @@ import type { MembershipTier } from "@/lib/membership-perks";
  * the same saving, while the Total only subtracted it once — page math visibly
  * contradicting the Total is a checkout-abandonment bug.
  *
- * These tests encode the rendering rules of `SummaryRows` in Checkout.tsx:
+ * The legacy arithmetic matrix below remains covered. Both checkout sources
+ * now render CommerceQuoteSummary; mounted assertions below cover that owner.
+ * Historical SummaryRows rules:
  *   member row  → effectiveSource === "member" && percentDiscountCents > 0
  *   reward %row → effectiveSource === "reward" && percentDiscountCents > 0
  *   reward $row → rewardAmountAppliedCents > 0
@@ -24,7 +34,7 @@ import type { MembershipTier } from "@/lib/membership-perks";
 
 const TIERS: MembershipTier[] = ["free", "plus", "pro", "elite"];
 
-/** Mirrors the exact render conditions in Checkout.tsx SummaryRows. */
+/** Legacy pricing-helper regression; not the current checkout renderer. */
 function renderedDiscountRows(totals: ReturnType<typeof computeStoreOrderTotals>) {
   const rows: Array<{ kind: string; cents: number }> = [];
   if (totals.effectiveSource === "member" && totals.percentDiscountCents > 0) {
@@ -140,17 +150,35 @@ describe("checkout discount rows — what is shown is what is subtracted", () =>
   });
 });
 
-describe("Checkout.tsx — static guards on the discount rows", () => {
+describe("Checkout.tsx uses server-resolved discount rows", () => {
   const src = readFileSync(
     resolve(__dirname, "../components/store/Checkout.tsx"),
     "utf8",
   );
 
-  it("gates the member row on effectiveSource", () => {
-    expect(src).toMatch(/effectiveSource === "member"/);
+  it("uses the shared quote renderer without a second client pricing path", () => {
+    expect(src.includes("<CommerceQuoteSummary quote={quoteQuery.data}")).toBe(true);
+    expect(src.includes("computeStoreOrderTotals")).toBe(false);
   });
 
-  it("gates the reward percent row on effectiveSource", () => {
-    expect(src).toMatch(/effectiveSource === "reward"/);
+  it.each([false, true])("renders exactly the winning discount and authoritative total (promo=%s)", (promo) => {
+    const quote = { ...calculateCommerceQuote({
+      lines: [{ variant_id: "kit-L", product_id: "kit", product_kind: "physical",
+        quantity: 1, unit_price_cents: 10000, currency: "MYR", preorder: false }],
+      membership: { tier: "pro", welcome_eligible: false }, product_rules: [],
+      shipping: { region: "MY", rate_cents: 1000, free_above_cents: 25000, currency: "MYR" },
+      ...(promo ? { promo: { id: "PROMO10", kind: "percent" as const, value: 10 } } : {}),
+      tax_cents: 0,
+    }), quote_hash: "a".repeat(64) };
+    const { container } = render(createElement(CommerceQuoteSummary, { quote }));
+    const savingRows = [...container.querySelectorAll("dd")].filter((el) => el.textContent?.startsWith("-"));
+    expect(savingRows).toHaveLength(1);
+    expect(quote.order_discounts).toHaveLength(1);
+    expect(screen.getByText(BENEFIT_LABEL_KEYS[quote.order_discounts[0].source])).toBeTruthy();
+    expect(Number(savingRows[0].textContent!.replace(/[^\d.]/g, "")) * 100)
+      .toBe(quote.order_discounts[0].amount_cents);
+    expect(Number(screen.getByTestId("commerce-grand-total").textContent!.replace(/[^\d.]/g, "")) * 100)
+      .toBe(quote.grand_total_cents);
+    expect(quote.grand_total_cents).toBe(promo ? 10000 : 10500);
   });
 });

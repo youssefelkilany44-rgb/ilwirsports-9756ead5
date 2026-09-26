@@ -45,15 +45,11 @@ import {
 
 import { openWhatsAppShare } from "@/lib/external-open";
 import { useOnceAction } from "@/hooks/use-once-action";
-import { useMembership } from "@/hooks/use-membership";
-import { computeStoreOrderTotals, formatPriceCents } from "@/lib/store-pricing";
+import { formatPriceCents } from "@/lib/store-pricing";
 import {
-  resolveShippingRegion,
-  computeShippingFromRate,
   SUPPORTED_SHIPPING_COUNTRIES,
   type ShippingRate,
 } from "@/lib/store-shipping";
-import { TIER_LABEL, type MembershipTier } from "@/lib/membership-perks";
 import { useI18n } from "@/lib/i18n";
 import { useAuth } from "@/lib/auth";
 import { usePaymentSettings } from "@/lib/store-payment-settings";
@@ -179,17 +175,17 @@ function normalizeLive(raw: any): NormalizedCart {
 
 function normalizePreview(raw: any): NormalizedCart {
   const items = (raw?.items ?? []) as any[];
-  const digital = items.length > 0 && items.every((it) => it.product?.product_kind === "power_up");
+  const digital = items.length > 0 && items.every((it) => it.product?.kind === "power_up");
   const subtotal = raw?.subtotal_cents ?? 0;
-  const shipping = digital ? 0 : subtotal === 0 ? 0 : subtotal >= 25000 ? 0 : 1000;
+  const shipping = raw?.shipping_cents ?? 0;
   return {
     items: (raw?.items ?? []).map((it: any): NormalizedCartItem => {
       const qty = it.quantity ?? 1;
       const unit = it.unit_price_cents ?? (qty > 0 ? Math.round((it.line_cents ?? 0) / qty) : 0);
       return {
         id: it.variant_id ?? it.id,
-        line_key: "",
-        customization: null,
+        line_key: it.line_key ?? "",
+        customization: it.customer_input_snapshot ?? null,
         title: it.product?.title ?? "Item",
         quantity: qty,
         unit_cents: unit,
@@ -203,10 +199,10 @@ function normalizePreview(raw: any): NormalizedCart {
     }),
     subtotal,
     shipping,
-    currency: "MYR",
+    currency: items[0]?.product?.currency ?? "MYR",
     digital,
     shipping_rates: [],
-    free_above_cents: 25000,
+    free_above_cents: raw?.free_above_cents ?? null,
     // The admin preview cart is a synthetic basket with no buyer behind it, so
     // there is no first-purchase history to grant a welcome discount against
     // and no bundle evaluation. Explicit zeros, not defaults.
@@ -221,10 +217,6 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
   const nav = useNavigate();
   const qc = useQueryClient();
   const { user } = useAuth();
-  const { tier } = useMembership();
-  // Used only for deterministic price math; no membership label is shown
-  // until the real tier read has resolved.
-  const pricingTier = tier ?? "free";
 
   const fetchLive = useServerFn(getCart);
   const fetchPreview = useServerFn(getPreviewCart);
@@ -273,12 +265,10 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
   const [rewardError, setRewardError] = useState<string | null>(null);
   const [method, setMethod] = useState<"hitpay" | "duitnow">("hitpay");
   const quoteQuery = useCommerceQuote({
-    items: source === "live"
-      ? cartRowsToQuoteItems(cartQuery.data?.items ?? [])
-      : (cart?.items ?? []).map((item) => ({ variant_id: item.id, quantity: item.quantity })),
+    items: cartRowsToQuoteItems(cartQuery.data?.items ?? []),
     shipping_country: form.shipping_country,
     reward_code: appliedReward?.code ?? null,
-  }, user?.id ?? null, source === "live" && !!user && step === "ship");
+  }, user?.id ?? null, !!user && step === "ship", source);
   const beginCheckoutTracked = useRef(false);
 
   const applyRewardMut = useMutation({
@@ -362,11 +352,11 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
       return;
     }
     setFieldErrors({});
-    if (source === "live") {
-      if (!quoteQuery.data || quoteQuery.isFetching || quoteQuery.isError) {
+    if (!quoteQuery.data || quoteQuery.isFetching || quoteQuery.isError) {
         toast.error(t("commerce.quote.wait"));
         return;
-      }
+    }
+    if (source === "live") {
       // Canonical GA4: valid shipping/contact info submitted (live only,
       // server quote value — the same number the server will charge).
       trackAddShippingInfo({
@@ -391,40 +381,7 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
     }
   };
 
-  // Preview-only mirror of the legacy trigger order of operations (see
-  // computeStoreOrderTotals). Live checkout shows the SAME number the server
-  // charges via the persisted CommerceQuoteSummary above — never this.
-  // Shipping is country-aware: resolve the selected country to a region and pull
-  // its public rate (falls back to the cart's MY rate when rates are absent).
-  const shippingRegion = resolveShippingRegion(form.shipping_country);
-  const countryRate = (cart?.shipping_rates ?? []).find((r) => r.region === shippingRegion);
-  const baseShippingCents = cart
-    ? cart.digital
-      ? 0
-      : countryRate
-        ? computeShippingFromRate(countryRate, cart.subtotal)
-        : cart.shipping
-    : 0;
-  const totals = source === "preview" && cart
-    ? computeStoreOrderTotals({
-        subtotalCents: cart.subtotal,
-        baseShippingCents,
-        tier: pricingTier,
-        // The first-purchase welcome discount and the bundle discount are both
-        // applied server-side at order creation and written to
-        // signup_discount_cents / bundle_discount_cents. This preview omitted
-        // both, so a first-time buyer was quoted a total here that was higher
-        // than the amount the server actually charged — the same class of
-        // mismatch the member-tier comment above describes. The cart already
-        // passes these; checkout did not.
-        signupCents: cart.signup_discount ?? 0,
-        bundleCents: cart.bundle_discount ?? 0,
-        rewardPercent: appliedReward?.percent ?? 0,
-        rewardAmountCents: appliedReward?.amountCents ?? 0,
-        rewardFreeShipping: appliedReward?.freeShipping ?? false,
-      })
-    : null;
-  const total = source === "live" ? (order?.commerce_quote?.grand_total_cents ?? quoteQuery.data?.grand_total_cents ?? 0) : totals?.totalCents ?? 0;
+  const total = order?.commerce_quote?.grand_total_cents ?? quoteQuery.data?.grand_total_cents ?? 0;
 
   useEffect(() => {
     if (beginCheckoutTracked.current || !cart || cart.items.length === 0) return;
@@ -707,7 +664,8 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
               </p>
             </div>
 
-            {source === "live" ? (
+            <CheckoutItemsSummary cart={cart} />
+            {(
               // Zero-flicker quote: settled data stays mounted through background
               // refetches (never swap back to a loader), and the loader itself is
               // a size-matched skeleton so skeleton→content has no layout shift
@@ -728,19 +686,13 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
                 <div aria-hidden="true" className="border-t border-border pt-3"><div className="flex justify-between gap-4"><span className="h-4 w-1/4 rounded bg-white/10" /><span className="h-4 w-20 shrink-0 rounded bg-white/10" /></div></div>
               </div>
               )
-            ) : <Summary
-              cart={cart}
-              appliedReward={appliedReward}
-              total={total}
-              totals={totals}
-              tier={pricingTier}
-            />}
+            )}
           </div>
 
           <Button
             type="submit"
             className="w-full"
-            disabled={source === "live" && (liveOrderMut.isPending || !quoteQuery.data || quoteQuery.isFetching || quoteQuery.isError)}
+            disabled={liveOrderMut.isPending || !quoteQuery.data || quoteQuery.isFetching || quoteQuery.isError}
           >
             {source === "live" && liveOrderMut.isPending
               ? t("checkout.creatingOrder")
@@ -759,6 +711,7 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
           total={total}
           appliedReward={appliedReward}
           liveOrder={order}
+          expectedQuoteHash={quoteQuery.data?.quote_hash}
           onSandboxComplete={(orderId) => {
             qc.invalidateQueries({ queryKey: ["preview-cart"] });
             nav({
@@ -787,26 +740,9 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
   );
 }
 
-function Summary({
-  cart,
-  appliedReward,
-  total,
-  totals,
-  tier,
-}: {
-  cart: NormalizedCart;
-  appliedReward: { code: string; percent: number } | null;
-  total: number;
-  totals: ReturnType<typeof computeStoreOrderTotals> | null;
-  tier: MembershipTier;
-}) {
+export function CheckoutItemsSummary({ cart }: { cart: NormalizedCart }) {
   const { t } = useI18n();
   const itemCount = cart.items.reduce((n, it) => n + it.quantity, 0);
-  // Show the member discount row when the tier perk is what actually applied
-  // (a reward code that ties or beats it is shown via its own row instead).
-  const showMemberRow =
-    !!totals && totals.effectiveSource === "member" && totals.percentDiscountCents > 0;
-  const shippingWaived = !!totals && totals.shippingWaived;
   return (
     <div className="space-y-3">
       {cart.items.length > 0 && (
@@ -852,52 +788,6 @@ function Summary({
           <div className="h-px bg-border" />
         </div>
       )}
-      <div className="space-y-1">
-        <Row label={t("cart.subtotal")} value={fmt(cart.subtotal, cart.currency)} />
-        {showMemberRow && (
-          <Row
-            label={t("store.cart.tierMemberDiscount", {
-              tier: TIER_LABEL[tier],
-              percent: totals!.memberPct,
-            })}
-            value={`- ${fmt(totals!.percentDiscountCents, cart.currency)}`}
-          />
-        )}
-        {appliedReward &&
-          totals &&
-          totals.effectiveSource === "reward" &&
-          totals.percentDiscountCents > 0 && (
-            <Row
-              label={t("checkout.rewardLine", {
-                code: appliedReward.code,
-                percent: appliedReward.percent,
-              })}
-              value={`- ${fmt(totals.percentDiscountCents, cart.currency)}`}
-            />
-          )}
-        {totals && totals.rewardAmountAppliedCents > 0 && appliedReward && (
-          <Row
-            label={t("checkout.rewardLine", {
-              code: appliedReward.code,
-              percent: appliedReward.percent,
-            })}
-            value={`- ${fmt(totals.rewardAmountAppliedCents, cart.currency)}`}
-          />
-        )}
-        {!cart.digital && (
-          <Row
-            label={t("cart.shipping")}
-            value={
-              shippingWaived || !totals?.shippingCents
-                ? t("cart.free")
-                : fmt(totals.shippingCents, cart.currency)
-            }
-          />
-        )}
-        <Row label="Tax" value={fmt(0, cart.currency)} />
-        <div className="my-2 h-px bg-border" />
-        <Row label={t("cart.total")} value={fmt(total, cart.currency)} bold />
-      </div>
     </div>
   );
 }
@@ -911,6 +801,7 @@ function PaymentStep({
   total,
   appliedReward,
   liveOrder,
+  expectedQuoteHash,
   method,
   setMethod,
   onSandboxComplete,
@@ -925,6 +816,7 @@ function PaymentStep({
   total: number;
   appliedReward: { code: string; percent: number } | null;
   liveOrder: any;
+  expectedQuoteHash?: string;
   method: "hitpay" | "duitnow";
   setMethod: (m: "hitpay" | "duitnow") => void;
   onSandboxComplete: (orderId: string) => void;
@@ -949,6 +841,7 @@ function PaymentStep({
       cart={cart}
       total={total}
       appliedReward={appliedReward}
+      expectedQuoteHash={expectedQuoteHash}
       onComplete={onSandboxComplete}
     />
   );
@@ -1285,12 +1178,14 @@ function SandboxPaymentStep({
   cart,
   total,
   appliedReward,
+  expectedQuoteHash,
   onComplete,
 }: {
   form: any;
   cart: NormalizedCart;
   total: number;
   appliedReward: { code: string; percent: number } | null;
+  expectedQuoteHash?: string;
   onComplete: (orderId: string) => void;
 }) {
   const { t } = useI18n();
@@ -1322,6 +1217,8 @@ function SandboxPaymentStep({
           shipping_country: form.shipping_country || "MY",
           notes: form.notes,
           payment_method: payMethod,
+          expected_quote_hash: expectedQuoteHash ?? "",
+          reward_code: appliedReward?.code ?? null,
         },
       }),
     onSuccess: (res: any) => {

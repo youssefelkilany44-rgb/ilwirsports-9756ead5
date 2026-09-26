@@ -122,7 +122,7 @@ export function useAddToCartFlow({ source, mode, user, navigate, qc }: AddToCart
   const mutation = useMutation({
     mutationFn: ({ variantId, quantity, customization }: Pick<AddVariantInput, "variantId" | "quantity" | "customization">) => {
       if (source === "preview" || mode === "sandbox") {
-        return addPreview({ data: { variant_id: variantId, quantity: quantity ?? 1 } });
+        return addPreview({ data: { variant_id: variantId, quantity: quantity ?? 1, customization } });
       }
       return addLive({ data: { variant_id: variantId, quantity: quantity ?? 1, customization } });
     },

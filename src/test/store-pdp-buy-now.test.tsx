@@ -55,6 +55,10 @@ vi.mock("@/lib/commerce-quote.functions", () => ({
   getGuestCommerceQuote: vi.fn(async ({ data }: any) => mocks.quoteResponder?.(data) ?? null),
 }));
 
+vi.mock("@/lib/store-preview.functions", () => ({
+  getPreviewCommerceQuote: vi.fn(async ({ data }: any) => mocks.quoteResponder?.(data) ?? null),
+}));
+
 vi.mock("@/components/store/useStorefrontData", () => ({
   useStorefrontProduct: () => ({
     data: mocks.storefrontProduct,
@@ -179,12 +183,12 @@ function createProductFixture({
   };
 }
 
-function renderPDP(fixture: ReturnType<typeof createProductFixture>) {
+function renderPDP(fixture: ReturnType<typeof createProductFixture>, source: "live" | "preview" = "live") {
   mocks.storefrontProduct = fixture;
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
-      <ProductDetail slug="alpha-jersey" source="live" mode="real" />
+      <ProductDetail slug="alpha-jersey" source={source} mode={source === "preview" ? "sandbox" : "real"} />
     </QueryClientProvider>,
   );
 }
@@ -212,7 +216,7 @@ describe("ProductDetail buy-now vs add-to-cart routing", () => {
     expect(mocks.addVariant).not.toHaveBeenCalled();
   });
 
-  it("submits the exact printed kit after a matching server quote", async () => {
+  it.each(["live", "preview"] as const)("submits the exact printed kit with a gift after a matching %s quote", async (source) => {
     const fixture = createProductFixture();
     Object.assign(fixture.product, { slug: "ilwir-obsidian-energy",
       customer_input_schema: { ...OBSIDIAN_INPUT_PRESET,
@@ -222,11 +226,11 @@ describe("ProductDetail buy-now vs add-to-cart routing", () => {
       return { currency: "MYR", lines: [{ ...line, customization: line.customization
         ? { schema_version: 1, config_revision: line.customization.config_revision,
           values: line.customization.values, display: [], restock_policy: "blank_only_v1" }
-        : null }], merchandise_total_cents: 8900, base_subtotal_cents: 8900,
+        : null }, { variant_id: "gift-1", quantity: 1, gift_offer_id: "offer-1" }], merchandise_total_cents: 8900, base_subtotal_cents: 8900,
         product_discounts: [], order_discounts: [], shipping_discounts: [],
         grand_total_cents: 8900, applied_rule_ids: [], membership_snapshot: { tier: "free" } };
     };
-    renderPDP(fixture);
+    renderPDP(fixture, source);
     fireEvent.click(screen.getByRole("button", { name: "Name + number" }));
     fireEvent.change(screen.getByLabelText("Printed name"), { target: { value: "yusuf" } });
     fireEvent.change(screen.getByLabelText("Player number"), { target: { value: "07" } });

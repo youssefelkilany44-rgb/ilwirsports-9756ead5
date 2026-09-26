@@ -9,8 +9,11 @@ member cart/checkout quote transport. Focused85/85, typecheck and disposable
 PGlite replay pass; see `evidence/store-first/T-014-333.md`. T-014-334 has a
 SOURCE_PARTIAL / LOCAL_TESTED checkpoint: PDP modes, quote-gated CTA, opaque
 guest draft, receipt/admin snapshot display and quick-add route. See
-`evidence/store-first/T-014-334.md`. Its browser/preview/recovery matrix remains
-open. Next is to complete T-014-334, then manufacturing/restock T-014-335.
+`evidence/store-first/T-014-334.md`. Preview configured-line/shared-quote source
+is now covered by `evidence/store-first/T-014-334-preview.md`; its new 161500 SQL
+is UNAPPLIED. Browser/recovery remains open. Next: sign-out/account-switch draft
+clearing and explicit one-time login transfer in T-014-334, then manufacturing/
+restock T-014-335. Do not repeat the preview implementation or reset to old SHAs.
 Do not activate required Obsidian printing, apply SQL, merge main or publish
 without the coordinated owner release gate. Runtime scenarios S01-S32 are
 NOT RUN; no provider or target17 concurrency proof is inherited.

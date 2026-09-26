@@ -1,4 +1,18 @@
-## 2026-09-26 CURRENT - STORE-FIRST MANUAL MODEL SWITCH
+## 2026-09-27 CURRENT - STORE PERSONALIZATION PREVIEW CHECKPOINT
+
+- Phase B is active on repair/runtime-0924 / PR15; previous manual-switch hold
+  below is historical. Input c93e6984c; resolve current branch for new checkpoint.
+- Preview now preserves printed lines and frozen order snapshots, uses the shared
+  server quote, and applies staff/actor checks plus atomic cart consumption.
+  Evidence: `evidence/store-first/T-014-334-preview.md` (146 focused tests).
+- New 20260926161500 preview migration is UNAPPLIED, after D1/D2 and before
+  planned manufacturing D4. This is not production schema or concurrency proof.
+- NOT DONE: T-014-334 draft clearing/login-transfer/browser recovery, T-014-335
+  no-restock manufacturing, remaining Store tasks and S01-S32 runtime acceptance.
+  Next exact implementation is draft lifecycle/recovery; no new lane/replan.
+- No main integration, SQL application, Lovable Publish, live money or paid test.
+
+## 2026-09-26 PRIOR - STORE-FIRST MANUAL MODEL SWITCH
 
 - Owner overrides older permanent-Astra/root-only and PERF-first directions.
   Phase A planning is complete; stop until the owner manually switches root to

@@ -47,8 +47,9 @@ function PreviewShell() {
     mutationFn: (version_id: string | null) => setPref({ data: { version_id } }),
     onSuccess: (_data, vars) => {
       qc.invalidateQueries({ queryKey: ["preview-version-pref"] });
-      qc.invalidateQueries({ queryKey: ["preview-storefront"] });
-      qc.invalidateQueries({ queryKey: ["preview-product"] });
+      qc.invalidateQueries({ queryKey: ["storefront", "preview"] });
+      qc.invalidateQueries({ queryKey: ["preview-cart"] });
+      qc.invalidateQueries({ queryKey: ["commerce-quote", "preview"] });
       toast.success(vars ? "Preview version pinned" : "Preview reset to live");
     },
     onError: (e: any) => {

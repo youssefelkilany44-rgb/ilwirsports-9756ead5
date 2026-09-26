@@ -457,8 +457,9 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
       } } : {}),
     }] } : { items: [] },
     user?.id ?? null,
-    source === "live" && !!quoteVariantId && (!inputConfig?.enabled || !!settledInputs) &&
+    !!quoteVariantId && (!inputConfig?.enabled || !!settledInputs) &&
       !(product?.slug === "ilwir-obsidian-energy" && inputConfig && !inputConfig.enabled),
+    source,
   );
 
 
@@ -696,15 +697,16 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
   // Server-resolved effective money for the selected variant × quantity.
   // `merchandise_total_cents` excludes shipping, so it is exactly what the goods
   // cost after every entitlement the server decided to apply.
+  const purchasedQuoteLines = effectiveQuote.data?.lines?.filter((line) => !line.gift_offer_id) ?? [];
   const quoted =
     effectiveQuote.data &&
     effectiveQuote.data.currency?.toUpperCase() === (product.currency ?? "MYR").toUpperCase() &&
     // Guard against a stale quote for a different variant/quantity.
-    effectiveQuote.data.lines?.length === 1 &&
-    effectiveQuote.data.lines[0]?.variant_id === quoteVariantId &&
-    effectiveQuote.data.lines[0]?.quantity === quoteQty &&
+    purchasedQuoteLines.length === 1 &&
+    purchasedQuoteLines[0]?.variant_id === quoteVariantId &&
+    purchasedQuoteLines[0]?.quantity === quoteQty &&
     (!inputConfig?.enabled || (validInputs !== null &&
-      quoteCustomizationMatches(effectiveQuote.data.lines[0]?.customization,
+      quoteCustomizationMatches(purchasedQuoteLines[0]?.customization,
         inputConfig.revision, validInputs)))
       ? effectiveQuote.data
       : null;

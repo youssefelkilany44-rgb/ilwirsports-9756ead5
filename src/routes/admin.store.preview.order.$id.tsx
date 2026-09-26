@@ -65,6 +65,11 @@ function OrderPage() {
                       <span className="text-foreground">
                         {it.product_title}
                         {it.variant_label ? ` · ${it.variant_label}` : ""} × {it.quantity}
+                        {it.customer_input_snapshot?.display?.map((part: any) => (
+                          <span key={part.id} className="block break-words text-xs text-gold">
+                            {part.label}: {part.value}
+                          </span>
+                        ))}
                       </span>
                       <span className="text-muted-foreground">
                         MYR {((it.unit_price_cents * it.quantity) / 100).toFixed(2)}
