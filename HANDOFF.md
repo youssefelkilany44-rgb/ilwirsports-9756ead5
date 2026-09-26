@@ -1,4 +1,19 @@
-## 2026-09-27 CURRENT - STORE PERSONALIZATION PREVIEW CHECKPOINT
+## 2026-09-27 CURRENT - STORE PRIVATE DRAFT RECOVERY
+
+- Same repair/runtime-0924 / PR15, input089d724307e75607c65c56740195d62e3aa29f88.
+  Local auth snapshot/race fixes, account-bound private draft cleanup, one-time
+  explicit support-login transfer, size/quantity/07 recovery and guest hydration
+  are implemented. See `evidence/store-first/T-014-334-draft-recovery.md` for
+  actual gates and remaining evidence. No second auth listener was added.
+- Final gates:192 passing tests, one existing skip, zero failures; typecheck0,
+  raw Vite client/SSR/Nitro build0, disposable preview migration harness PASS,
+  diff-check0. The interrupted earlier build is not the passing build evidence.
+- T-014-334 stays partial: actual375px/RTL/keyboard/back-navigation browser
+  matrix is next, then335 manufacturing no-restock. Do not redo draft source.
+- No new SQL. Existing D1/D2/161500 migrations remain UNAPPLIED; no main,
+  Publish, live HitPay, paid testing or provider/runtime acceptance here.
+
+## 2026-09-27 PRIOR - STORE PERSONALIZATION PREVIEW CHECKPOINT
 
 - Phase B is active on repair/runtime-0924 / PR15; previous manual-switch hold
   below is historical. Input c93e6984c; resolve current branch for new checkpoint.

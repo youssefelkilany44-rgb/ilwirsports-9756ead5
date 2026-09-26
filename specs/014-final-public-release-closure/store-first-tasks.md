@@ -158,7 +158,9 @@ missing storage, preview/live parity, malicious payload and quick-add rejection.
 **Browser proof:** S23-S28 on owned fixtures; unchanged exact custom payload from
 form to frozen order, preview screenshot and keyboard/validation interaction.
 **Skills:** react-patterns, react-testing, accessibility.
-**Evidence:** `evidence/store-first/T-014-334.md`.
+**Evidence:** `evidence/store-first/T-014-334.md`, `T-014-334-preview.md` and
+`T-014-334-draft-recovery.md`. Draft/auth/hydration source is locally tested;
+real375px/RTL/keyboard browser matrix remains open. SOURCE_PARTIAL, not done.
 **Done:** exact UI->server->receipt data and recovery tested, no hidden bypass.
 **Stop:** no suitable jersey asset means use labelled illustrative fallback, not
 invent product photo; unclear auth/storage semantics requires targeted resolution.

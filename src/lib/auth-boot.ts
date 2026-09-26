@@ -20,6 +20,7 @@ import { withTimeout } from "@/lib/timeout";
 import { clearAuthLapse, markAuthLapse } from "@/lib/auth-lapse";
 import { consumeDeepLink, peekDeepLink } from "@/lib/deferred-deeplink";
 import { navLog } from "@/lib/nav-log";
+import { reconcilePersonalizationActor } from "@/lib/personalization-draft-session";
 
 /**
  * Replay any stashed premium deep link after a successful sign-in.
@@ -74,6 +75,8 @@ export type AuthBootState = {
    * AUTH_LOADING != ANONYMOUS.
    */
   authConfirmed: boolean;
+  /** Changes on actor boundaries, including transitions batched into one React render. */
+  actorRevision: number;
 };
 
 function safeStorage(): Storage | null {
@@ -143,12 +146,13 @@ function writeSnapshot(user: User | null) {
 
 const initialSnapshot = readSnapshot();
 
-const state: AuthBootState = {
+let state: AuthBootState = {
   ready: false,
   session: null,
   user: null,
   optimisticUser: initialSnapshot,
   authConfirmed: false,
+  actorRevision: 0,
 };
 
 const listeners = new Set<Listener>();
@@ -164,8 +168,17 @@ function emit() {
 }
 
 function setState(patch: Partial<AuthBootState>) {
-  Object.assign(state, patch);
+  state = { ...state, ...patch };
   emit();
+}
+
+function acceptSession(session: Session | null, signedOut = false) {
+  const user = session?.user ?? null;
+  reconcilePersonalizationActor(user?.id ?? null,
+    state.authConfirmed ? state.user?.id ?? null : undefined, signedOut);
+  const changed = signedOut || (state.authConfirmed && state.user?.id !== user?.id);
+  setState({ session, user, authConfirmed: true, actorRevision: state.actorRevision + (changed ? 1 : 0) });
+  writeSnapshot(user);
 }
 
 let readyPromise: Promise<void> | null = null;
@@ -190,6 +203,7 @@ function startBoot(): Promise<void> {
 
   readyPromise = new Promise<void>((resolve) => {
     let settled = false;
+    let authEventRevision = 0;
     const finish = () => {
       if (settled) return;
       settled = true;
@@ -201,15 +215,16 @@ function startBoot(): Promise<void> {
     const timer = window.setTimeout(finish, BOOT_TIMEOUT_MS);
 
     withTimeout(getInitialSession(), BOOT_TIMEOUT_MS, "auth boot")
-      .then(({ data }) => {
+      .then(({ data, error }) => {
+        if (authEventRevision !== 0) return;
+        if (error) throw error;
         const session = data.session ?? null;
-        const user = session?.user ?? null;
-        setState({ session, user, authConfirmed: true });
-        writeSnapshot(user);
+        acceptSession(session);
         window.clearTimeout(timer);
         finish();
       })
       .catch((err) => {
+        if (authEventRevision !== 0) return;
         window.clearTimeout(timer);
         // Only clear session if no optimistic user exists
         if (!state.optimisticUser) {
@@ -233,9 +248,9 @@ function startBoot(): Promise<void> {
     // session/user state, snapshot persistence, lapse marker, deeplink replay.
     if (typeof supabase.auth?.onAuthStateChange === "function") {
       supabase.auth.onAuthStateChange((event, session) => {
+        authEventRevision += 1;
         const user = session?.user ?? null;
-        setState({ session: session ?? null, user, authConfirmed: true });
-        writeSnapshot(user);
+        acceptSession(session ?? null, event === "SIGNED_OUT");
         navLog("auth", `event=${event}`, { hasUser: !!user });
         if (user) {
           clearAuthLapse();

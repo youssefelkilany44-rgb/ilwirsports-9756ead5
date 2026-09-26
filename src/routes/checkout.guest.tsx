@@ -9,7 +9,7 @@
  */
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { STORE_CURRENCY } from "@/lib/orders.functions";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { z } from "zod";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -31,6 +31,7 @@ import { useI18n } from "@/lib/i18n";
 import type { HashedCommerceQuote } from "@/lib/commerce-quote";
 import type { CommerceLineRequest } from "@/lib/commerce-line-request";
 import { readGuestPersonalizationDraft } from "@/lib/guest-personalization-draft";
+import { useAuth } from "@/lib/auth";
 
 export const Route = createFileRoute("/checkout/guest")({
   head: () => ({ meta: [{ title: "Secure checkout — ILWIR" }] }),
@@ -48,7 +49,19 @@ export const Route = createFileRoute("/checkout/guest")({
 
 function GuestCheckoutRoute() {
   const { variant, qty, slug, draft } = Route.useSearch();
-  return <GuestCheckoutPage key={[variant, qty, slug, draft].join(":")} />;
+  const { user, authConfirmed, loading, actorRevision } = useAuth();
+  const { t } = useI18n();
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  // Both SSR and the first hydration render must avoid private browser storage.
+  if (!mounted || !authConfirmed) return (
+    <div className="mx-auto max-w-lg space-y-4 px-5 py-16" role="status">
+      <p>{t("common.loading")}</p>
+      {mounted && !loading && <button type="button" className="min-h-11 underline"
+        onClick={() => window.location.reload()}>{t("common.retry")}</button>}
+    </div>
+  );
+  return <GuestCheckoutPage key={[user?.id ?? "guest", actorRevision, variant, qty, slug, draft].join(":")} />;
 }
 
 const CART_KEY = "ilwir_guest_cart";
@@ -225,12 +238,14 @@ function GuestCheckoutPage() {
         try { saved = readGuestPersonalizationDraft(draft, variant, window.sessionStorage); }
         catch { /* Browser storage may be disabled; quote remains fail-closed. */ }
       }
+      if (saved?.slug !== slug) saved = null;
       return [{ variant_id: variant, quantity: Math.max(1, qty ?? saved?.quantity ?? 1),
-        ...(saved && saved.slug === slug ? { customization: saved.customization } : {}) }];
+        ...(saved ? { customization: saved.customization } : {}) }];
     }
     return readLocalCart();
   });
   const [pay, setPay] = useState<GuestPaymentResult | null>(null);
+  const missingKit = !!(draft && variant && !cart[0]?.customization);
   const [orderAttempt, setOrderAttempt] = useState<GuestOrderAttempt | null>(null);
   const orderAttemptRef = useRef<GuestOrderAttempt | null>(null);
   const [paymentStatus, setPaymentStatus] = useState<"idle" | "starting" | "ready" | "closed" | "error">("idle");
@@ -285,9 +300,9 @@ function GuestCheckoutPage() {
   const quoteQuery = useCommerceQuote(
     { items, shipping_country: country, reward_code: appliedReward?.code ?? null },
     null,
-    !pay && !orderAttempt,
+    !pay && !orderAttempt && !missingKit,
   );
-  const activeQuote = orderAttempt?.quote ?? quoteQuery.data;
+  const activeQuote = orderAttempt?.quote ?? (missingKit ? null : quoteQuery.data);
   const digitalOnly = !!activeQuote && activeQuote.shipping_region === null;
   const applyReward = useMutation({
     mutationFn: (code: string) =>
@@ -317,6 +332,7 @@ function GuestCheckoutPage() {
     // could create a second order after startup fails before state rerenders.
     retry: false,
     mutationFn: async () => {
+      if (missingKit) throw new Error("Reconfigure your kit before paying.");
       const savedAttempt = orderAttemptRef.current ?? orderAttempt;
       const quoteForSubmit = savedAttempt?.quote ?? activeQuote;
       if (!savedAttempt && items.length === 0) throw new Error("Nothing to check out.");
@@ -409,7 +425,7 @@ function GuestCheckoutPage() {
         remember. Wear the code. Just represent.
       </p>
 
-      {draft && variant && !guestKit && (
+      {missingKit && (
         <div role="alert" className="mt-5 border-l-2 border-amber-300 bg-amber-400/10 px-4 py-3 text-sm text-amber-100">
           Your kit details are no longer available in this tab. Reconfigure before paying.
           {slug && <button type="button" className="ml-2 min-h-11 font-semibold underline"
@@ -693,17 +709,17 @@ function GuestCheckoutPage() {
             )}
           </div>
 
-          {activeQuote && (orderAttempt || !quoteQuery.isFetching) ? <CommerceQuoteSummary quote={activeQuote} /> :
+          {!missingKit && (activeQuote && (orderAttempt || !quoteQuery.isFetching) ? <CommerceQuoteSummary quote={activeQuote} /> :
             <div role={quoteQuery.isError ? "alert" : "status"}>
               <p>{t(quoteQuery.isError ? "commerce.quote.error" : "commerce.quote.loading")}</p>
               {quoteQuery.isError && <button type="button" onClick={() => quoteQuery.refetch()} className="min-h-11 underline">{t("common.retry")}</button>}
               {quoteQuery.isError && slug && <button type="button"
                 onClick={() => nav({ to: "/product/$slug", params: { slug } })}
                 className="ml-3 min-h-11 font-semibold underline">Review kit</button>}
-            </div>}
+            </div>)}
           <button
             type="submit"
-            disabled={submit.isPending || !activeQuote || (!orderAttempt && (quoteQuery.isFetching || quoteQuery.isError))}
+            disabled={missingKit || submit.isPending || !activeQuote || (!orderAttempt && (quoteQuery.isFetching || quoteQuery.isError))}
             className="mt-4 w-full rounded-full bg-amber-400 px-6 py-3 text-sm font-semibold text-onyx shadow-[0_0_32px_rgba(212,175,55,0.35)] transition hover:bg-amber-300 disabled:opacity-50"
           >
             {submit.isPending ? "Preparing checkout…" : orderAttempt ? "Retry secure payment" : "Continue to secure payment"}

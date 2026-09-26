@@ -3,12 +3,15 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import React from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { OBSIDIAN_INPUT_PRESET } from "@/lib/product-personalization";
+import { personalizationDraftKey, reconcilePersonalizationActor } from "@/lib/personalization-draft-session";
 
 const mocks = vi.hoisted(() => ({
   storefrontProduct: null as any,
   navigate: vi.fn(),
   track: vi.fn(),
   user: { id: "user-1" } as { id: string } | null,
+  authConfirmed: true,
+  actorRevision: 0,
   addVariant: vi.fn(),
   quoteResponder: null as null | ((request: any) => any),
 }));
@@ -74,7 +77,7 @@ vi.mock("@tanstack/react-router", () => ({
 }));
 
 vi.mock("@/lib/auth", () => ({
-  useAuth: () => ({ user: mocks.user }),
+  useAuth: () => ({ user: mocks.user, authConfirmed: mocks.authConfirmed, actorRevision: mocks.actorRevision }),
 }));
 
 vi.mock("@/lib/analytics", () => ({
@@ -194,16 +197,99 @@ function renderPDP(fixture: ReturnType<typeof createProductFixture>, source: "li
 }
 
 beforeEach(() => {
+  window.sessionStorage.clear();
   mocks.navigate.mockReset();
   mocks.track.mockReset();
   mocks.addVariant.mockReset().mockResolvedValue({ status: "added", variantId: "var-1" });
   mocks.user = { id: "user-1" };
+  mocks.authConfirmed = true;
+  mocks.actorRevision = 0;
   mocks.quoteResponder = null;
 });
 
 afterEach(() => cleanup());
 
 describe("ProductDetail buy-now vs add-to-cart routing", () => {
+  const revision = "11111111-1111-1111-1111-111111111111";
+  function personalizedFixture() {
+    const fixture = createProductFixture({ variants: [{ id: "var-1", size: "M", stock: 5 }, { id: "var-2", size: "L", stock: 5 }] });
+    Object.assign(fixture.product, { slug: "ilwir-obsidian-energy",
+      customer_input_schema: { ...OBSIDIAN_INPUT_PRESET, revision } });
+    return fixture;
+  }
+
+  it("does not restore a guest's print before the session is confirmed", () => {
+    mocks.user = null;
+    mocks.authConfirmed = false;
+    window.sessionStorage.setItem(personalizationDraftKey(null, "product-1", revision), JSON.stringify({
+      personalization_mode: "name_number", printed_name: "PRIVATE", player_number: "07" }));
+    renderPDP(personalizedFixture());
+    expect(screen.queryByDisplayValue("PRIVATE")).toBeNull();
+    expect(screen.getByRole("button", { name: "Name + number" })).toBeDisabled();
+    expect(screen.getAllByTestId("pdp-primary-cta").every((button) => (button as HTMLButtonElement).disabled)).toBe(true);
+  });
+
+  it("restores the exact print, size and quantity after remount", async () => {
+    const fixture = personalizedFixture();
+    const first = renderPDP(fixture);
+    fireEvent.click(screen.getByRole("button", { name: "Name + number" }));
+    fireEvent.change(screen.getByLabelText("Printed name"), { target: { value: "yusuf" } });
+    fireEvent.change(screen.getByLabelText("Player number"), { target: { value: "07" } });
+    fireEvent.click(screen.getByRole("button", { name: "L" }));
+    fireEvent.click(screen.getAllByRole("button", { name: "store.cart.increaseQuantity:" })[0]);
+    const draftKey = personalizationDraftKey("user-1", "product-1", revision);
+    await waitFor(() => expect(JSON.parse(window.sessionStorage.getItem(draftKey)!).values.player_number).toBe("07"));
+    first.unmount();
+    renderPDP(fixture);
+    expect(screen.getByLabelText("Printed name")).toHaveValue("YUSUF");
+    expect(screen.getByLabelText("Player number")).toHaveValue("07");
+    expect(screen.getByRole("button", { name: "L" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("region", { name: "Kit personalization" }).querySelector("dl")).toHaveTextContent("Quantity2");
+    expect(JSON.parse(window.sessionStorage.getItem(draftKey)!)).toMatchObject({ variant_id: "var-2", quantity: 2 });
+  });
+
+  it("clears the mounted print when the confirmed account switches", () => {
+    reconcilePersonalizationActor("user-1", undefined);
+    const fixture = personalizedFixture();
+    const view = renderPDP(fixture);
+    fireEvent.click(screen.getByRole("button", { name: "Name + number" }));
+    fireEvent.change(screen.getByLabelText("Printed name"), { target: { value: "YUSUF" } });
+    reconcilePersonalizationActor("user-2", "user-1");
+    mocks.user = { id: "user-2" };
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    view.rerender(<QueryClientProvider client={qc}><ProductDetail slug="alpha-jersey" source="live" mode="real" /></QueryClientProvider>);
+    expect(screen.queryByDisplayValue("YUSUF")).toBeNull();
+    expect(window.sessionStorage.getItem(personalizationDraftKey("user-1", "product-1", revision))).toBeNull();
+    expect(screen.getAllByTestId("pdp-primary-cta").every((button) => (button as HTMLButtonElement).disabled)).toBe(true);
+  });
+
+  it("preserves a print only through the explicit support-login return", () => {
+    mocks.user = null;
+    reconcilePersonalizationActor(null, undefined);
+    const fixture = personalizedFixture();
+    const view = renderPDP(fixture);
+    fireEvent.click(screen.getByRole("button", { name: "Name + number" }));
+    fireEvent.change(screen.getByLabelText("Printed name"), { target: { value: "YUSUF" } });
+    fireEvent.change(screen.getByLabelText("Player number"), { target: { value: "07" } });
+    fireEvent.click(screen.getByRole("button", { name: "store.pdp.support.cta" }));
+    expect(mocks.navigate).toHaveBeenCalledWith({ to: "/login", search: { redirect: "/product/alpha-jersey" } });
+    expect(JSON.stringify(mocks.navigate.mock.calls)).not.toContain("YUSUF");
+    reconcilePersonalizationActor("user-1", null);
+    mocks.user = { id: "user-1" };
+    mocks.actorRevision++;
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    view.rerender(<QueryClientProvider client={qc}><ProductDetail slug="alpha-jersey" source="live" mode="real" /></QueryClientProvider>);
+    expect(screen.getByLabelText("Printed name")).toHaveValue("YUSUF");
+    expect(screen.getByLabelText("Player number")).toHaveValue("07");
+    expect(window.sessionStorage.getItem("ilwir_kit_login_return:v1")).toBeNull();
+    // A -> B -> A before React renders must not resurrect the in-memory print.
+    reconcilePersonalizationActor("user-2", "user-1");
+    reconcilePersonalizationActor("user-1", "user-2");
+    mocks.actorRevision += 2;
+    view.rerender(<QueryClientProvider client={qc}><ProductDetail slug="alpha-jersey" source="live" mode="real" /></QueryClientProvider>);
+    expect(screen.queryByDisplayValue("YUSUF")).toBeNull();
+  });
+
   it("blocks an unconfigured kit at both purchase controls", () => {
     const fixture = createProductFixture();
     Object.assign(fixture.product, { slug: "ilwir-obsidian-energy",

@@ -63,6 +63,7 @@ export function AuthBootGate({ children, label }: Props) {
 
   useEffect(() => {
     const unsub = authBoot.subscribe(setState);
+    setState(authBoot.getState());
     if (readFailureSeam()) {
       setError("Simulated authBoot failure (e2e)");
       return unsub;

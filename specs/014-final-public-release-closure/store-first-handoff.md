@@ -43,9 +43,10 @@ evidence/store-first/T-014-333.md. D1/D2 SQL are UNAPPLIED. Guest browser
 transport and premium PDP/receipt now have a partial local source checkpoint;
 see evidence/store-first/T-014-334.md and T-014-334-preview.md. Preview source
 now retains printed lines and shared quote authority, with new 161500 SQL
-UNAPPLIED after D1/D2. Browser/recovery proof remains open: do not activate a
-live required configuration. Next is draft clearing on sign-out/account switch
-and explicit one-time login transfer. Complete
+UNAPPLIED after D1/D2. Draft actor clearing, explicit support-login transfer,
+guest hydration and auth race repairs are locally tested; see
+`evidence/store-first/T-014-334-draft-recovery.md`. Real375px/RTL/keyboard/back
+browser proof remains open: do not activate a live required configuration. Complete
 T-014-334 before T-014-335 manufacturing.
 
 Planning checkpoint input: HEAD/remote1914d87eac7b8c8abc86a1f01a6f45cb6638d334;

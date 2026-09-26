@@ -60,6 +60,8 @@ export function useAuth() {
       }
       setSnapshot(s);
     });
+    // An auth event may have arrived between render and this subscription.
+    setSnapshot(authBoot.getState());
     void authBoot.ready();
     const t = window.setTimeout(() => {
       // DEF-04: a resolved auth must never pay the watchdog tax. Without this
@@ -99,6 +101,7 @@ export function useAuth() {
      * shouldShowAuthWall in session-detail-state.ts.
      */
     authConfirmed: !!snapshot.authConfirmed,
+    actorRevision: snapshot.actorRevision,
     isAuthenticated: !!user || optimisticAuthenticated,
     isConfirmedAuthenticated: !!user,
     signOut: () => supabase.auth.signOut(),

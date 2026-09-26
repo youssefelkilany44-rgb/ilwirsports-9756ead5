@@ -41,6 +41,9 @@ import { useAddToCartFlow } from "./useAddToCartFlow";
 import { SizeGuideDialog, SizeGuideTrigger } from "./SizeGuideDialog";
 import { ProductPersonalization } from "./ProductPersonalization";
 import { canonicalizeProductInputs, quoteCustomizationMatches } from "@/lib/product-personalization";
+import { markPersonalizationLoginReturn, personalizationDraftKey } from "@/lib/personalization-draft-session";
+
+const EMPTY_INPUT_VALUES: Record<string, string> = {};
 
 function firstDescriptionSentence(description?: string | null): string {
   const cleaned = String(description ?? "").replace(/\s+/g, " ").trim();
@@ -243,6 +246,12 @@ const APPAREL_ORDER: Record<string, number> = {
 };
 
 export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
+  const { user, authConfirmed, actorRevision } = useAuth();
+  return <ProductDetailForActor key={`${authConfirmed ? user?.id ?? "guest" : "pending"}:${actorRevision}`}
+    slug={slug} source={source} mode={mode} />;
+}
+
+function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
   const { t } = useI18n();
   const { data, isLoading, isError, error, refetch, isFetching } = useStorefrontProduct(source, slug);
   const product = data?.product;
@@ -250,34 +259,46 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
   const related = (data as any)?.related ?? [];
   const qc = useQueryClient();
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, authConfirmed } = useAuth();
   const inputConfig = product?.customer_input_schema ?? null;
-  const draftKey = inputConfig?.enabled && product?.id
-    ? `ilwir_kit_draft:${user?.id ?? "guest"}:${product.id}:${inputConfig.revision}` : null;
+  const draftKey = authConfirmed && inputConfig?.enabled && product?.id
+    ? personalizationDraftKey(user?.id ?? null, product.id, inputConfig.revision) : null;
+  const [variantId, setVariantId] = useState<string | null>(null);
+  const [qty, setQty] = useState(1);
   const [inputDraft, setInputDraft] = useState<{ key: string | null; values: Record<string, string> }>({ key: null, values: {} });
-  const inputValues = inputDraft.key === draftKey ? inputDraft.values : {};
+  const inputValues = draftKey && inputDraft.key === draftKey ? inputDraft.values : EMPTY_INPUT_VALUES;
   const [settledDraft, setSettledDraft] = useState<{ key: string | null; values: Record<string, string> }>({ key: null, values: {} });
   useEffect(() => {
     if (!draftKey) return;
     let values: Record<string, string> = {};
+    let restoredVariant: string | null = null;
+    let restoredQuantity = 1;
     try {
       const raw = window.sessionStorage.getItem(draftKey);
       if (raw) {
         const parsed = JSON.parse(raw);
         if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-          values = Object.fromEntries(Object.entries(parsed).filter(([key, value]) =>
+          const savedValues = parsed.version === 1 ? parsed.values : parsed;
+          values = Object.fromEntries(Object.entries(savedValues ?? {}).filter(([key, value]) =>
             inputConfig?.fields.some((field) => field.id === key) && typeof value === "string" && value.length <= 80,
           )) as Record<string, string>;
+          if (parsed.version === 1) {
+            restoredVariant = product?.product_variants?.find((variant) => variant.id === parsed.variant_id)?.id ?? null;
+            if (Number.isInteger(parsed.quantity) && parsed.quantity >= 1 && parsed.quantity <= 20) restoredQuantity = parsed.quantity;
+          }
         }
       }
     } catch { /* Restricted storage leaves a fresh, still-valid form. */ }
     setInputDraft({ key: draftKey, values });
+    setVariantId(restoredVariant);
+    setQty(restoredQuantity);
   }, [draftKey]);
   useEffect(() => {
     if (!draftKey || inputDraft.key !== draftKey) return;
-    try { window.sessionStorage.setItem(draftKey, JSON.stringify(inputDraft.values)); }
+    try { window.sessionStorage.setItem(draftKey, JSON.stringify({ version: 1, values: inputDraft.values,
+      variant_id: variantId, quantity: qty })); }
     catch { /* The current in-memory form still works for a signed-in buyer. */ }
-  }, [draftKey, inputDraft]);
+  }, [draftKey, inputDraft, variantId, qty]);
   useEffect(() => {
     const timer = window.setTimeout(() => setSettledDraft({ key: draftKey, values: inputValues }), 450);
     return () => window.clearTimeout(timer);
@@ -300,13 +321,11 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
   const badgeEnabled = useBadgeSettings();
   const badgeDebug = useBadgeDebug();
 
-  const [variantId, setVariantId] = useState<string | null>(null);
   const [activeImage, setActiveImage] = useState<string | null>(null);
   // 'video' → show video in hero frame; else fall through to spin/image logic.
   const [mediaFocus, setMediaFocus] = useState<"video" | null>(null);
   const [added, setAdded] = useState(false);
   const [kitEditing, setKitEditing] = useState(false);
-  const [qty, setQty] = useState(1);
   const [shareState, setShareState] = useState<"idle" | "copied" | "manual" | "error">("idle");
   // Auto-reset the share confirmation. This hook MUST sit above the early
   // returns (loading / error / empty) below — when it lived after them, the
@@ -362,9 +381,13 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
         ? new URLSearchParams(window.location.search).get("order")
         : null;
 
-    if (supportUserId === undefined) return; // auth still hydrating
+    if (!authConfirmed || supportUserId === undefined) return; // auth still hydrating
 
     if (!supportUserId) {
+      if (source === "live") {
+        try { markPersonalizationLoginReturn(draftKey, window.sessionStorage); }
+        catch { /* Support remains available when browser storage is denied. */ }
+      }
       const returnTo = `/product/${slug}${orderHint ? `?order=${encodeURIComponent(orderHint)}` : ""}`;
       navigate({ to: "/login", search: { redirect: returnTo } as never });
       return;
@@ -457,7 +480,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
       } } : {}),
     }] } : { items: [] },
     user?.id ?? null,
-    !!quoteVariantId && (!inputConfig?.enabled || !!settledInputs) &&
+    !!quoteVariantId && (!inputConfig?.enabled || (authConfirmed && !!settledInputs)) &&
       !(product?.slug === "ilwir-obsidian-energy" && inputConfig && !inputConfig.enabled),
     source,
   );
@@ -712,7 +735,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
       : null;
   const configuredPurchaseReady =
     !(product.slug === "ilwir-obsidian-energy" && inputConfig && !inputConfig.enabled) &&
-    (!inputConfig?.enabled || !!(validInputs && quoted));
+    (!inputConfig?.enabled || !!(authConfirmed && draftKey && inputDraft.key === draftKey && validInputs && quoted));
   const payableGoodsCents = quoted ? quoted.merchandise_total_cents : price * quoteQty;
   const publicGoodsCents = quoted ? quoted.base_subtotal_cents : price * quoteQty;
   const goodsSavedCents = Math.max(0, publicGoodsCents - payableGoodsCents);
@@ -1424,6 +1447,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
           />
 
           {inputConfig?.enabled && (
+            <fieldset disabled={!authConfirmed} className="min-w-0 border-0 p-0">
             <ProductPersonalization
               config={inputConfig}
               values={inputValues}
@@ -1438,6 +1462,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
               obsidian={product.slug === "ilwir-obsidian-energy"}
               onEditingChange={setKitEditing}
             />
+            </fieldset>
           )}
           {product.slug === "ilwir-obsidian-energy" && inputConfig && !inputConfig.enabled && (
             <p className="mt-5 text-sm text-amber-200" role="status">

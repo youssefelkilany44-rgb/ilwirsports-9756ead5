@@ -67,6 +67,16 @@ describe("<AuthBootGate />", () => {
   });
   afterEach(() => cleanup());
 
+  it("catches readiness between render and subscription instead of leaving the shell loading", () => {
+    function Shell() {
+      React.useLayoutEffect(() => setReady(true), []);
+      return <AuthBootGate><div data-testid="protected">SECRET</div></AuthBootGate>;
+    }
+    render(<Shell />);
+    expect(screen.queryByTestId("auth-boot-loading")).toBeNull();
+    expect(screen.getByTestId("protected")).toBeInTheDocument();
+  });
+
   it("shows the loading UI while authBoot is not ready and hides children", () => {
     render(
       <AuthBootGate label="Loading admin">

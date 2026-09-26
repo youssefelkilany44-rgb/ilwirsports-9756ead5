@@ -11,9 +11,11 @@ SOURCE_PARTIAL / LOCAL_TESTED checkpoint: PDP modes, quote-gated CTA, opaque
 guest draft, receipt/admin snapshot display and quick-add route. See
 `evidence/store-first/T-014-334.md`. Preview configured-line/shared-quote source
 is now covered by `evidence/store-first/T-014-334-preview.md`; its new 161500 SQL
-is UNAPPLIED. Browser/recovery remains open. Next: sign-out/account-switch draft
-clearing and explicit one-time login transfer in T-014-334, then manufacturing/
-restock T-014-335. Do not repeat the preview implementation or reset to old SHAs.
+is UNAPPLIED. Draft clearing, explicit one-time support-login transfer, guest
+hydration recovery and auth transition races now have local source/tests in
+`evidence/store-first/T-014-334-draft-recovery.md`. Next: real375px/RTL/keyboard/
+back-navigation334 acceptance, then manufacturing/restock335. Do not repeat
+the preview/draft implementation or reset to old SHAs.
 Do not activate required Obsidian printing, apply SQL, merge main or publish
 without the coordinated owner release gate. Runtime scenarios S01-S32 are
 NOT RUN; no provider or target17 concurrency proof is inherited.
