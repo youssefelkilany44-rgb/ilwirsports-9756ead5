@@ -19,9 +19,9 @@
     "014": [68, 0, 14, 2],
     "014_note": "Historical census before recovery delta: 84 ID-tagged entries, excluding 10 duplicated summary markers. Four new unchecked tasks327-330 are tracked separately. Checked mixes source and historical runtime evidence."
   },
-  "sourceSha": "33a461017d439d8607f40ff23962ca33ba313e46",
-  "checkpointHead": "33a461017d439d8607f40ff23962ca33ba313e46",
-  "checkpointHeadNote": "Remote-verified S-COUNT/AUTH checkpoint. C-UNREAD read-model slice follows; resolve branch ref for the current head.",
+  "sourceSha": "5af5ba8bd263deadd3f9d63bebf669a557fbb184",
+  "checkpointHead": "5af5ba8bd263deadd3f9d63bebf669a557fbb184",
+  "checkpointHeadNote": "Remote-verified product source through C-UNREAD read-model slice. This pointer update is evidence-only; resolve branch ref for current checkpoint HEAD.",
   "lastMainRef": "08547e3b24967bace12dcb124a8b630eb50c263d",
   "candidatePublished": false,
   "rolloutReady": false,
