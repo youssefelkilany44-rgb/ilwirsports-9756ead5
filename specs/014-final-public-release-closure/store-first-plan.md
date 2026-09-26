@@ -23,14 +23,15 @@ getProductDraftContent and publishProductContent. Existing draft content lives
 in private `product_seo_drafts`, not public metadata. ProductDialog is
 `src/routes/admin.store.products/-product-dialog.tsx`.
 
-Extend that existing draft/publish workflow with a dedicated typed
-`customer_input_schema` JSONB field on products and product_seo_drafts, rather
-than broadening public metadata. Publish config through a service-only atomic
-transaction/RPC authorized by existing admin/store_manager policy. Compare the
-expected draft revision, lock product/draft, update published content/config and
-consume only the matching draft. Preserve existing FAQ/pillars on a config-only
-save and distinguish omitted/explicit-null/disabled. Generic upsert must not be
-able to bypass this authority. No schema activation in Phase A or by DDL defaults.
+Extend the product with a typed published `customer_input_schema` JSONB field,
+not broad public metadata. Implementation review found that sharing
+`product_seo_drafts` would let an existing SEO clear/publish race erase a newer
+personalization draft. Use the separate private `store_product_input_drafts`
+table instead. A service-only atomic RPC checks the expected draft revision
+and observed product slug under row locks, updates the published config, then
+consumes only the matching input draft. The existing FAQ/pillars workflow is
+unchanged. Generic product upsert cannot bypass this authority. No schema
+activation occurs by DDL default.
 
 Add only that safe published field to the existing `store_public_products` view
 and `PUBLIC_PRODUCT_COLUMNS` in `src/lib/store-public-catalogue.server.ts`.

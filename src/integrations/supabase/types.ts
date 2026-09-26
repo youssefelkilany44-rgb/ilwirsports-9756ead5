@@ -6312,6 +6312,38 @@ export type Database = {
           },
         ]
       }
+      store_product_input_drafts: {
+        Row: {
+          product_id: string
+          draft: Json
+          revision: string
+          updated_by: string
+          updated_at: string
+        }
+        Insert: {
+          product_id: string
+          draft: Json
+          revision: string
+          updated_by: string
+          updated_at?: string
+        }
+        Update: {
+          product_id?: string
+          draft?: Json
+          revision?: string
+          updated_by?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "store_product_input_drafts_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: true
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       product_variants: {
         Row: {
           color: string | null
@@ -6435,6 +6467,7 @@ export type Database = {
           club_id: string | null
           collection_id: string | null
           compare_at_price_cents: number | null
+          customer_input_schema: Json | null
           created_at: string
           currency: string
           description: string | null
@@ -6473,6 +6506,7 @@ export type Database = {
           club_id?: string | null
           collection_id?: string | null
           compare_at_price_cents?: number | null
+          customer_input_schema?: Json | null
           created_at?: string
           currency?: string
           description?: string | null
@@ -6511,6 +6545,7 @@ export type Database = {
           club_id?: string | null
           collection_id?: string | null
           compare_at_price_cents?: number | null
+          customer_input_schema?: Json | null
           created_at?: string
           currency?: string
           description?: string | null
@@ -12421,6 +12456,7 @@ export type Database = {
           club_id: string | null
           collection_id: string | null
           compare_at_price_cents: number | null
+          customer_input_schema: Json | null
           created_at: string | null
           currency: string | null
           description: string | null
@@ -12456,6 +12492,7 @@ export type Database = {
           club_id?: string | null
           collection_id?: string | null
           compare_at_price_cents?: number | null
+          customer_input_schema?: never
           created_at?: string | null
           currency?: string | null
           description?: string | null
@@ -12491,6 +12528,7 @@ export type Database = {
           club_id?: string | null
           collection_id?: string | null
           compare_at_price_cents?: number | null
+          customer_input_schema?: never
           created_at?: string | null
           currency?: string | null
           description?: string | null
@@ -12554,6 +12592,14 @@ export type Database = {
       }
     }
     Functions: {
+      publish_store_product_input_draft: {
+        Args: { _product_id: string; _expected_slug: string; _expected_revision: string; _actor_user_id: string }
+        Returns: Json
+      }
+      save_store_product_input_draft: {
+        Args: { _product_id: string; _expected_slug: string; _expected_revision: string | null; _draft: Json; _actor_user_id: string }
+        Returns: string
+      }
       _notif_category_allowed: {
         Args: {
           _cat: Database["public"]["Enums"]["notification_category"]

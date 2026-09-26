@@ -25,7 +25,7 @@
 
 /** Explicit projection. Never `*` — a column added later must be a decision. */
 export const PUBLIC_PRODUCT_COLUMNS =
-  "id, slug, title, description, price_cents, compare_at_price_cents, currency, status, product_kind, preorder, metadata, spin_frames, video_url, video_poster_url, video_aspect, video_width, video_height, primary_media, thumb_url, club_id, collection_id, sort, faq, pillars, unlock_level, upsell_product_id, drop_at, publish_at, is_active, catalog_visible, created_at, updated_at, early_access_until";
+  "id, slug, title, description, price_cents, compare_at_price_cents, currency, status, product_kind, preorder, metadata, spin_frames, video_url, video_poster_url, video_aspect, video_width, video_height, primary_media, thumb_url, club_id, collection_id, sort, faq, pillars, unlock_level, upsell_product_id, drop_at, publish_at, is_active, catalog_visible, created_at, updated_at, early_access_until, customer_input_schema";
 
 export const PUBLIC_IMAGE_COLUMNS = "id, product_id, url, alt, position";
 export const PUBLIC_VARIANT_COLUMNS =

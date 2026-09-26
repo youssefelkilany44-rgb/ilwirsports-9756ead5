@@ -17,6 +17,11 @@ import {
 } from "@/lib/store-product-truth";
 import { productSchema } from "@/lib/store-product-schema";
 import {
+  assertObsidianProductInput,
+  parseProductInputDraft,
+  productInputDraftSchema,
+} from "@/lib/product-personalization";
+import {
   archivePatch,
   refuseHardDeleteIfOrdered,
   refuseKindChangeIfOrdered,
@@ -1285,10 +1290,11 @@ export const upsertProductDraftContent = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     await assertStaff(supabase, userId, ["admin", "store_manager"]);
-    // Empty draft → clear the row entirely (nothing pending).
+    // SEO drafts are independent of customer-input drafts.
     const empty = !data.faq && !data.pillars;
     if (empty) {
-      await supabaseAdmin.from("product_seo_drafts").delete().eq("product_id", data.product_id);
+      const { error } = await supabaseAdmin.from("product_seo_drafts").delete().eq("product_id", data.product_id);
+      if (error) throw new Error(error.message);
       return { ok: true, cleared: true };
     }
     const { error } = await supabaseAdmin.from("product_seo_drafts").upsert({
@@ -1317,6 +1323,102 @@ export const getProductDraftContent = createServerFn({ method: "GET" })
       .eq("product_id", data.product_id)
       .maybeSingle();
     return row ?? null;
+  });
+
+/** A configuration draft is private until a separate, revision-checked publish. */
+export const getStoreProductInputDraft = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ product_id: z.string().uuid() }).strict().parse(d))
+  .handler(async ({ data, context }) => {
+    await assertStaff(context.supabase, context.userId, ["admin", "store_manager"]);
+    const { data: row, error } = await supabaseAdmin
+      .from("store_product_input_drafts")
+      .select("draft, revision")
+      .eq("product_id", data.product_id)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    return row;
+  });
+
+export const saveStoreProductInputDraft = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z.object({
+      product_id: z.string().uuid(),
+      expected_revision: z.string().uuid().nullable(),
+      draft: productInputDraftSchema,
+    }).strict().parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    await assertStaff(supabase, userId, ["admin", "store_manager"]);
+    const { data: product, error: productError } = await supabaseAdmin
+      .from("products").select("id, slug").eq("id", data.product_id).maybeSingle();
+    if (productError) throw new Error(productError.message);
+    if (!product) throw new Error("Product not found");
+    const draft = product.slug === "ilwir-obsidian-energy"
+      ? assertObsidianProductInput(data.draft)
+      : parseProductInputDraft(data.draft);
+    const { data: revision, error } = await supabaseAdmin.rpc("save_store_product_input_draft", {
+      _product_id: data.product_id,
+      _expected_slug: product.slug,
+      _expected_revision: data.expected_revision,
+      _draft: draft,
+      _actor_user_id: userId,
+    });
+    if (error) throw new Error(error.message);
+    await auditSafe({
+      actorUserId: userId, action: "store.product_input_draft_save",
+      targetTable: "products", targetId: data.product_id,
+      metadata: { draft_revision: revision },
+    });
+    return { revision: revision as string };
+  });
+
+export const publishStoreProductInputDraft = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z.object({
+      product_id: z.string().uuid(),
+      expected_revision: z.string().uuid(),
+    }).strict().parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    await assertStaff(supabase, userId, ["admin", "store_manager"]);
+    const { data: product, error: productError } = await supabaseAdmin
+      .from("products").select("id, slug").eq("id", data.product_id).maybeSingle();
+    if (productError) throw new Error(productError.message);
+    if (!product) throw new Error("Product not found");
+    const { data: draftRow, error: draftError } = await supabaseAdmin
+      .from("store_product_input_drafts")
+      .select("draft, revision")
+      .eq("product_id", data.product_id).maybeSingle();
+    if (draftError) throw new Error(draftError.message);
+    if (!draftRow || draftRow.revision !== data.expected_revision) {
+      throw new Error("Product input draft changed; reload before publishing");
+    }
+    const draft = product.slug === "ilwir-obsidian-energy"
+      ? assertObsidianProductInput(draftRow.draft)
+      : parseProductInputDraft(draftRow.draft);
+    const { data: published, error } = await supabaseAdmin.rpc("publish_store_product_input_draft", {
+      _product_id: data.product_id,
+      _expected_slug: product.slug,
+      _expected_revision: data.expected_revision,
+      _actor_user_id: userId,
+    });
+    if (error) throw new Error(error.message);
+    await auditSafe({
+      actorUserId: userId, action: "store.product_input_publish",
+      targetTable: "products", targetId: data.product_id,
+      metadata: {
+        schema_version: draft.version,
+        published_revision: published && typeof published === "object" && !Array.isArray(published)
+          ? published.revision
+          : null,
+      },
+    });
+    return published;
   });
 
 /** List every product with a pending draft — used for the admin filter tab. */
@@ -1373,7 +1475,8 @@ export const publishProductContent = createServerFn({ method: "POST" })
       .select()
       .single();
     if (error) throw new Error(error.message);
-    await supabaseAdmin.from("product_seo_drafts").delete().eq("product_id", data.id);
+    const { error: clearError } = await supabaseAdmin.from("product_seo_drafts").delete().eq("product_id", data.id);
+    if (clearError) throw new Error(clearError.message);
     await auditSafe({
       actorUserId: userId,
       action: "store.product_content_publish",

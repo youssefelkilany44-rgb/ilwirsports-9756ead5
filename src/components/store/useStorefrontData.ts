@@ -5,6 +5,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { listProducts, getProduct } from "@/lib/store.functions";
 import { getPreviewStorefront, getPreviewProduct } from "@/lib/store-preview.functions";
 import { getLiveStorefrontContent } from "@/lib/store-public.functions";
+import { parsePublishedProductInput } from "@/lib/product-personalization";
 import type {
   StorefrontProduct,
   StorefrontRelated,
@@ -67,6 +68,8 @@ export function normalizeProduct(p: any): StorefrontProduct {
     video_aspect: typeof p.video_aspect === "number" && p.video_aspect > 0 ? p.video_aspect : null,
     primary_media: p.primary_media === "video" ? "video" : "image",
     metadata: p.metadata && typeof p.metadata === "object" ? p.metadata : null,
+    customer_input_schema: p.customer_input_schema == null
+      ? null : parsePublishedProductInput(p.customer_input_schema),
     // Honest badges + the real stock count are computed server-side; carry them
     // through so the card can render them. Dropping these here silently killed
     // the whole low_stock/best_seller/sale/new badge system on the grid.

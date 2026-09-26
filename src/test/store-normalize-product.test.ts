@@ -29,6 +29,7 @@
 import { describe, expect, it } from "vitest";
 import { normalizeProduct } from "@/components/store/useStorefrontData";
 import { availableUnits, isVariantPurchasable } from "@/lib/store-availability";
+import { OBSIDIAN_INPUT_PRESET } from "@/lib/product-personalization";
 
 const product = (variants: any[]) => ({
   id: "p1",
@@ -112,6 +113,13 @@ describe("normalizeProduct — variant fields survive the mapper", () => {
     });
     expect(out.badges).toEqual(["low_stock"]);
     expect(out.total_stock).toBe(1);
+  });
+
+  it("preserves a published customer-input contract instead of silently making it optional", () => {
+    const config = { ...OBSIDIAN_INPUT_PRESET, revision: "b7c1737c-de21-4f24-8617-069adac2a002" };
+    const out = normalizeProduct({ ...product([{ id: "v1", stock: 2 }]), customer_input_schema: config });
+    expect(out.customer_input_schema).toEqual(config);
+    expect(() => normalizeProduct({ ...product([]), customer_input_schema: { enabled: true } })).toThrow();
   });
 
   it("handles a product with no variants without throwing", () => {

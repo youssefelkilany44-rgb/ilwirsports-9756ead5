@@ -49,6 +49,7 @@ export type StorefrontProduct = {
   video_aspect?: number | null;
   primary_media?: "image" | "video" | null;
   metadata?: Record<string, unknown> | null;
+  customer_input_schema?: import("@/lib/product-personalization").PublishedProductInput | null;
   /** Server-computed badges (from real data only). */
   badges?: import("@/lib/store-badges").ProductBadge[] | null;
   /** Sum of real variant.stock (nullable when unknown). */

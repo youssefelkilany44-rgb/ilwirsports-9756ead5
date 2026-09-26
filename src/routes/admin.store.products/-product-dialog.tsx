@@ -53,6 +53,7 @@ import type { SingleImportPreview } from "./-import-sources-panel";
 import { inputCls } from "./-constants";
 import { saveProductWithContent } from "@/lib/store-product-save";
 import { visibleProductFields, type ProductFieldId } from "@/lib/product-field-visibility";
+import { ProductInputEditor } from "./-product-input-editor";
 
 export function ProductDialog({
   editing,
@@ -522,6 +523,12 @@ export function ProductDialog({
         </div>
 
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <ProductInputEditor
+            productId={editing.id}
+            slug={v.slug}
+            published={editing.customer_input_schema}
+          />
+
           <label className="block sm:col-span-2">
             <span className="mb-1 block text-[11px] uppercase tracking-widest text-muted-foreground">
               Title

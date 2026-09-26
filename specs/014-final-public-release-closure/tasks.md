@@ -1397,8 +1397,12 @@ Full per-task contracts: [store-first-tasks.md](store-first-tasks.md).
 Manual root-model switch required before any implementation below.
 
 ## [ ] T-014-332 (STORE-A) - Merchant-configured printing
-- **Status:** NOT_STARTED. SF01-SF02; private draft and safe published schema,
-  owner-approved included printing. Contract in store-first-tasks.md.
+- **Status:** SOURCE_READY / LOCAL_TESTED, release-gated. Typed config,
+  private revision-checked draft/publish, public allow-list and shared input
+  renderer are implemented. PGlite role/CAS replay, focused tests and
+  typecheck passed. Admin/live browser and target-schema proof are NOT DONE;
+  do not activate Obsidian configuration yet. Evidence:
+  `evidence/store-first/T-014-332.md`. Contract in store-first-tasks.md.
 
 ## [ ] T-014-333 (STORE-B) - Custom line identity and frozen quote
 - **Status:** NOT_STARTED. SF03-SF05; atomic custom cart lines, v1/v2 quote

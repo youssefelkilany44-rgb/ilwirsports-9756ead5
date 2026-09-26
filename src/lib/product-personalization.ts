@@ -1,0 +1,240 @@
+import { z } from "zod";
+
+const fieldId = z.string().regex(/^[a-z][a-z0-9_]{0,31}$/);
+const plainText = (max: number) =>
+  z.string().min(1).max(max).refine((value) => !/[<>\u0000-\u001f\u007f]/.test(value), {
+    message: "Only plain text is allowed",
+  });
+
+const localizedText = z
+  .object({ en: plainText(80), ar: plainText(80).optional() })
+  .strict();
+const condition = z
+  .object({ fieldId, values: z.array(fieldId).min(1).max(8) })
+  .strict();
+const commonField = {
+  id: fieldId,
+  label: localizedText,
+  help: localizedText.optional(),
+  order: z.number().int().min(0).max(99),
+  required: z.boolean(),
+  when: condition.optional(),
+};
+const choiceField = z
+  .object({
+    ...commonField,
+    type: z.literal("choice"),
+    options: z
+      .array(z.object({ id: fieldId, label: localizedText }).strict())
+      .min(2)
+      .max(8),
+  })
+  .strict();
+const textField = z
+  .object({
+    ...commonField,
+    type: z.literal("text"),
+    minLength: z.number().int().min(0).max(80),
+    maxLength: z.number().int().min(1).max(80),
+    characterSet: z.enum(["ascii_print_name", "ascii_printable"]),
+    normalize: z.enum(["uppercase", "none"]),
+  })
+  .strict();
+const digitField = z
+  .object({
+    ...commonField,
+    type: z.literal("digit_text"),
+    maxLength: z.number().int().min(1).max(4),
+    minValue: z.number().int().min(0).max(9999),
+    maxValue: z.number().int().min(0).max(9999),
+  })
+  .strict();
+
+const productInputBaseSchema = z
+  .object({
+    version: z.literal(1),
+    enabled: z.boolean(),
+    fields: z.array(z.discriminatedUnion("type", [choiceField, textField, digitField])).max(8),
+  })
+  .strict();
+
+function validateConfiguration(
+  { enabled, fields }: z.infer<typeof productInputBaseSchema>,
+  ctx: z.RefinementCtx,
+) {
+    if (enabled && fields.length === 0) {
+      ctx.addIssue({ code: "custom", message: "Enabled input configuration needs fields" });
+    }
+    const seen = new Set<string>();
+    const earlierChoices = new Map<string, { options: Set<string>; order: number }>();
+    const displayOrders = new Set<number>();
+    for (const [index, field] of fields.entries()) {
+      if (seen.has(field.id)) {
+        ctx.addIssue({ code: "custom", path: ["fields", index, "id"], message: "Duplicate field" });
+      }
+      seen.add(field.id);
+      if (displayOrders.has(field.order)) {
+        ctx.addIssue({ code: "custom", path: ["fields", index, "order"], message: "Duplicate display order" });
+      }
+      displayOrders.add(field.order);
+      if (field.when) {
+        const parent = earlierChoices.get(field.when.fieldId);
+        if (!parent || parent.order >= field.order || field.when.values.some((value) => !parent.options.has(value))) {
+          ctx.addIssue({
+            code: "custom",
+            path: ["fields", index, "when"],
+            message: "Condition must refer to an earlier choice and its options",
+          });
+        }
+      }
+      if (field.type === "choice") {
+        const options = field.options.map((option) => option.id);
+        if (new Set(options).size !== options.length) {
+          ctx.addIssue({ code: "custom", path: ["fields", index, "options"], message: "Duplicate option" });
+        }
+        earlierChoices.set(field.id, { options: new Set(options), order: field.order });
+      }
+      if (field.type === "text" && field.minLength > field.maxLength) {
+        ctx.addIssue({ code: "custom", path: ["fields", index], message: "Invalid text length" });
+      }
+      if (field.type === "digit_text" && field.minValue > field.maxValue) {
+        ctx.addIssue({ code: "custom", path: ["fields", index], message: "Invalid number range" });
+      }
+      if (field.id === "printed_name" &&
+        (field.type !== "text" || field.characterSet !== "ascii_print_name" ||
+          field.normalize !== "uppercase" || field.maxLength > 12)) {
+        ctx.addIssue({ code: "custom", path: ["fields", index], message: "Printed name rules cannot be relaxed" });
+      }
+      if (field.id === "player_number" &&
+        (field.type !== "digit_text" || field.maxLength > 2 || field.maxValue > 99)) {
+        ctx.addIssue({ code: "custom", path: ["fields", index], message: "Player number rules cannot be relaxed" });
+      }
+    }
+}
+
+export const productInputDraftSchema = productInputBaseSchema.superRefine(validateConfiguration);
+
+export type ProductInputDraft = z.infer<typeof productInputDraftSchema>;
+export type PublishedProductInput = ProductInputDraft & { revision: string };
+
+export const publishedProductInputSchema = productInputBaseSchema
+  .extend({ revision: z.string().uuid() })
+  .superRefine(validateConfiguration);
+
+export function parseProductInputDraft(input: unknown): ProductInputDraft {
+  return productInputDraftSchema.parse(input);
+}
+
+export function parsePublishedProductInput(input: unknown): PublishedProductInput {
+  return publishedProductInputSchema.parse(input);
+}
+
+export function assertObsidianProductInput(input: unknown): ProductInputDraft {
+  const config = productInputDraftSchema.parse(input);
+  if (!config.enabled) return config;
+  const byId = new Map(config.fields.map((field) => [field.id, field]));
+  const mode = byId.get("personalization_mode");
+  const name = byId.get("printed_name");
+  const number = byId.get("player_number");
+  if (config.fields.length !== 3 || mode?.type !== "choice" ||
+      name?.type !== "text" || number?.type !== "digit_text") {
+    throw new Error("Obsidian requires mode, printed name and player number fields");
+  }
+  if (
+    mode.required !== true || mode.when ||
+    mode.options.map((option) => option.id).join(",") !== "standard,number_only,name_number" ||
+    name.required !== true || name.when?.fieldId !== mode.id ||
+    name.when.values.join(",") !== "name_number" ||
+    number.required !== true || number.minValue !== 0 || number.maxValue !== 99 ||
+    number.maxLength !== 2 || number.when?.fieldId !== mode.id ||
+    number.when.values.join(",") !== "number_only,name_number"
+  ) {
+    throw new Error("Obsidian modes and required print fields must match the approved offer");
+  }
+  return config;
+}
+
+export const OBSIDIAN_INPUT_PRESET: ProductInputDraft = {
+  version: 1,
+  enabled: true,
+  fields: [
+    {
+      id: "personalization_mode", type: "choice", label: { en: "Personalization" },
+      order: 0, required: true,
+      options: [
+        { id: "standard", label: { en: "Standard" } },
+        { id: "number_only", label: { en: "Number only" } },
+        { id: "name_number", label: { en: "Name + number" } },
+      ],
+    },
+    {
+      id: "printed_name", type: "text", label: { en: "Printed player name" },
+      help: { en: "12 characters maximum. Printed in uppercase." }, order: 1,
+      required: true, when: { fieldId: "personalization_mode", values: ["name_number"] },
+      minLength: 1, maxLength: 12, characterSet: "ascii_print_name", normalize: "uppercase",
+    },
+    {
+      id: "player_number", type: "digit_text", label: { en: "Player number" },
+      help: { en: "0-99. Leading zeros stay as entered." }, order: 2,
+      required: true,
+      when: { fieldId: "personalization_mode", values: ["number_only", "name_number"] },
+      maxLength: 2, minValue: 0, maxValue: 99,
+    },
+  ],
+};
+
+export function canonicalizeProductInputs(configInput: unknown, valuesInput: unknown) {
+  const config = publishedProductInputSchema.parse(configInput);
+  if (!config.enabled) {
+    if (valuesInput != null &&
+        (typeof valuesInput !== "object" || Array.isArray(valuesInput) || Object.keys(valuesInput).length > 0)) {
+      throw new Error("This product does not accept custom inputs");
+    }
+    return {} as Record<string, string>;
+  }
+  if (!valuesInput || typeof valuesInput !== "object" || Array.isArray(valuesInput)) {
+    throw new Error("Product inputs are required");
+  }
+  const submitted = valuesInput as Record<string, unknown>;
+  const known = new Set(config.fields.map((field) => field.id));
+  for (const id of Object.keys(submitted)) {
+    if (!known.has(id)) throw new Error(`Unknown product field: ${id}`);
+  }
+  const result: Record<string, string> = {};
+  for (const field of [...config.fields].sort((a, b) => a.order - b.order)) {
+    const active = !field.when || field.when.values.includes(result[field.when.fieldId]);
+    const raw = submitted[field.id];
+    if (!active) {
+      if (raw !== undefined && raw !== "") throw new Error(`Inactive product field: ${field.id}`);
+      continue;
+    }
+    if (raw === undefined || raw === "") {
+      if (field.required) throw new Error(`${field.label.en} is required`);
+      continue;
+    }
+    if (typeof raw !== "string") throw new Error(`${field.label.en} must be text`);
+    if (field.type === "choice") {
+      if (!field.options.some((option) => option.id === raw)) throw new Error(`Invalid ${field.label.en}`);
+      result[field.id] = raw;
+    } else if (field.type === "text") {
+      const value = field.normalize === "uppercase" ? raw.trim().toUpperCase() : raw.trim();
+      if (value.length < field.minLength || value.length > field.maxLength) {
+        throw new Error(`${field.label.en} must be ${field.minLength}-${field.maxLength} characters`);
+      }
+      if (field.characterSet === "ascii_print_name") {
+        if (!/^[A-Z '\-]+$/.test(value) || !/[A-Z]/.test(value)) {
+          throw new Error(`${field.label.en} accepts English letters, spaces, hyphens and apostrophes only`);
+        }
+      } else if (!/^[\x20-\x7e]+$/.test(value) || /[<>]/.test(value)) {
+        throw new Error(`Invalid ${field.label.en}`);
+      }
+      result[field.id] = value;
+    } else {
+      if (!new RegExp(`^[0-9]{1,${field.maxLength}}$`).test(raw)) throw new Error(`Invalid ${field.label.en}`);
+      const numeric = Number(raw);
+      if (numeric < field.minValue || numeric > field.maxValue) throw new Error(`Invalid ${field.label.en}`);
+      result[field.id] = raw;
+    }
+  }
+  return result;
+}
