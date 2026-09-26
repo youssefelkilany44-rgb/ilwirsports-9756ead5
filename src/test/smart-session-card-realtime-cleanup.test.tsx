@@ -50,6 +50,7 @@ vi.mock("@/components/cards/PremiumSessionCard", () => ({
 }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
+    rpc: async (_name: string, args: { _session_ids: string[] }) => ({ data: args._session_ids.map((session_id) => ({ session_id, joined_count: 1 })), error: null }),
     auth: {
       getSession: async () => ({ data: { session: null }, error: null }),
       getUser: async () => ({ data: { user: null }, error: null }),

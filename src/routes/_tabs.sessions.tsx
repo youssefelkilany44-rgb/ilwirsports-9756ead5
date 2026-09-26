@@ -30,6 +30,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { safeSubscribe, safeRemoveChannel } from "@/integrations/supabase/safe-channel";
 import { currentUserId } from "@/lib/current-user";
 import { useUserId } from "@/hooks/use-user-id";
+import { readForSessionActor } from "@/lib/session-query-actor";
 import { SessionMapView } from "@/components/sessions/SessionMapView";
 import { useScrollFps } from "@/lib/perf";
 import { withAuthFallbackArray } from "@/lib/query-client";
@@ -179,6 +180,7 @@ type MineSub = "active" | "hosting" | "history";
 type NearbySub = "nearby" | "trending";
 
 function SessionsPage() {
+  const viewerId = useUserId();
   const { t } = useI18n();
   const search = Route.useSearch();
   const navigate = useNavigate({ from: "/sessions" });
@@ -379,6 +381,7 @@ function SessionsPage() {
   } = useInfiniteQuery({
     queryKey: [
       "nearby-sessions",
+      viewerId,
       { sportId, fee, when, query: debouncedQuery, radiusKm, lat: geo.lat, lng: geo.lng },
     ],
     initialPageParam: null as string | null,
@@ -387,7 +390,7 @@ function SessionsPage() {
       const { markAuthLapse, isAuthLapsed } = await import("@/lib/auth-lapse");
       if (isAuthLapsed()) return { items: [], nextCursor: null };
       try {
-        return (await fetchNearby({
+        return (await readForSessionActor(viewerId ?? null, () => fetchNearby({
           data: {
             lat: geo.lat,
             lng: geo.lng,
@@ -399,7 +402,7 @@ function SessionsPage() {
             limit: 30,
             cursor: pageParam,
           },
-        })) as any;
+        }))) as any;
       } catch (err) {
         if (isAuthError(err)) {
           if (authBoot.getState().user) {
@@ -436,20 +439,21 @@ function SessionsPage() {
       }
     },
     getNextPageParam: (last: any) => last?.nextCursor ?? undefined,
-    placeholderData: (prev) => prev,
+    enabled: viewerId !== undefined,
+    placeholderData: (prev, previousQuery) => previousQuery?.queryKey[1] === viewerId ? prev : undefined,
     staleTime: 30_000,
   });
 
   // Grouped "my sessions" query — drives My Sessions tab.
   const fetchGrouped = useServerFn(listMySessionsGrouped);
   const { data: grouped, isLoading: groupedLoading } = useQuery({
-    queryKey: ["my-sessions-grouped"],
+    queryKey: ["my-sessions-grouped", viewerId],
     queryFn: async () => {
       const { isAuthError } = await import("@/lib/query-client");
       const { markAuthLapse, isAuthLapsed } = await import("@/lib/auth-lapse");
       if (isAuthLapsed()) return null;
       try {
-        return (await fetchGrouped({ data: {} })) as any;
+        return (await readForSessionActor(viewerId ?? null, () => fetchGrouped({ data: {} }))) as any;
       } catch (err) {
         if (isAuthError(err)) {
           markAuthLapse();
@@ -458,7 +462,7 @@ function SessionsPage() {
         throw err;
       }
     },
-    enabled: isMineTab,
+    enabled: isMineTab && !!viewerId,
     staleTime: 30_000,
   });
 
@@ -492,7 +496,7 @@ function SessionsPage() {
       cancelled = true;
       if (channel) safeRemoveChannel(channel);
     };
-  }, [isMineTab, qc]);
+  }, [isMineTab, qc, viewerId]);
   useVenueBadgeFallbackHint((data?.pages ?? []).flatMap((p: any) => p?.items ?? []));
   const list = useMemo<any[]>(() => {
     const all = (data?.pages ?? []).flatMap((p: any) => p?.items ?? []);
@@ -502,8 +506,9 @@ function SessionsPage() {
       if (visibility !== "any" && s.visibility && s.visibility !== visibility) return false;
       if (barakah && !s.prayer_break) return false;
       if (liveOnly) {
+        if (s.joined_count == null) return false;
         const cap = Math.max(1, s.capacity ?? 0);
-        const taken = Math.max(0, s.joined_count ?? 0);
+        const taken = Math.max(0, s.joined_count);
         if (taken >= cap) return false;
       }
       return true;
@@ -518,7 +523,11 @@ function SessionsPage() {
     }
     // Trending sub-tab: sort by joined_count desc client-side.
     if (!isMineTab && subTab === "trending") {
-      sorted = [...sorted].sort((a, b) => (b.joined_count ?? 0) - (a.joined_count ?? 0));
+      sorted = [...sorted].sort((a, b) => {
+        if (a.joined_count == null) return b.joined_count == null ? 0 : 1;
+        if (b.joined_count == null) return -1;
+        return b.joined_count - a.joined_count;
+      });
     }
     return sorted;
   }, [data, skill, gender, visibility, barakah, liveOnly, sortMode, isMineTab, subTab]);
@@ -598,24 +607,26 @@ function SessionsPage() {
   // reload. Per-card subscriptions also exist; this catches the case where
   // a card is virtualized out of view but still present in the data set.
   useEffect(() => {
-    if (typeof window === "undefined") return;
+    if (typeof window === "undefined" || !viewerId) return;
+    let active = true;
+    const revisions = new Map<string, number>();
     const ch = supabase
-      .channel("sessions-list-participants")
+      .channel(`sessions-list-participants:${viewerId}`)
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "session_participants" },
         async (payload: any) => {
           const sid = payload?.new?.session_id ?? payload?.old?.session_id;
           if (!sid || !listIdsRef.current.has(sid)) return;
-          const { count } = await supabase
-            .from("session_participants")
-            .select("id", { count: "exact", head: true })
-            .eq("session_id", sid)
-            .in("status", ["joined", "attended"]);
-          if (typeof count !== "number") return;
+          const revision = (revisions.get(sid) ?? 0) + 1;
+          revisions.set(sid, revision);
+          const { readSessionOccupancy } = await import("@/lib/session-occupancy");
+          const counts = await readSessionOccupancy(supabase, [sid], viewerId).catch(() => new Map<string, number>());
+          if (!active || revisions.get(sid) !== revision) return;
+          const count = counts.get(sid) ?? null;
           // Patch the cached pages in place so virtualized rows pick up
           // the new joined_count on next render.
-          qc.setQueriesData<any>({ queryKey: ["nearby-sessions"] }, (prev: any) => {
+          qc.setQueriesData<any>({ queryKey: ["nearby-sessions", viewerId] }, (prev: any) => {
             if (!prev?.pages) return prev;
             return {
               ...prev,
@@ -631,9 +642,10 @@ function SessionsPage() {
       );
     safeSubscribe(ch);
     return () => {
+      active = false;
       safeRemoveChannel(ch);
     };
-  }, [qc]);
+  }, [qc, viewerId]);
 
   // List-level realtime: reflect host lock/unlock (joins_locked) and
   // status changes on every visible card — no manual refresh needed.
@@ -661,8 +673,8 @@ function SessionsPage() {
               })),
             };
           };
-          qc.setQueriesData<any>({ queryKey: ["nearby-sessions"] }, patch);
-          qc.setQueriesData<any>({ queryKey: ["my-sessions-grouped"] }, (prev: any) => {
+          qc.setQueriesData<any>({ queryKey: ["nearby-sessions", viewerId] }, patch);
+          qc.setQueriesData<any>({ queryKey: ["my-sessions-grouped", viewerId] }, (prev: any) => {
             if (!prev || typeof prev !== "object") return prev;
             const out: any = {};
             for (const k of Object.keys(prev)) {
@@ -683,7 +695,7 @@ function SessionsPage() {
     return () => {
       safeRemoveChannel(ch);
     };
-  }, [qc]);
+  }, [qc, viewerId]);
 
   // Sentinel-based infinite scroll.
   const sentinelRef = useRef<HTMLDivElement | null>(null);

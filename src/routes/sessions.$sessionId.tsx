@@ -42,9 +42,9 @@ import { ChampionCelebration } from "@/components/celebrate/ChampionCelebration"
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { safeSubscribe, safeRemoveChannel } from "@/integrations/supabase/safe-channel";
-import { getClientUserId } from "@/lib/require-auth-client";
 import { requireAuthClient } from "@/lib/require-auth-client";
 import { useAuth } from "@/lib/auth";
+import { readForSessionActor } from "@/lib/session-query-actor";
 import {
   cancelSession,
   cancelSessionAccessRequest,
@@ -253,8 +253,8 @@ function SessionDetailPageInner() {
     error,
     refetch,
   } = useQuery({
-    queryKey: ["session", sessionId],
-    queryFn: () => fetchDetail({ data: { id: sessionId } }),
+    queryKey: ["session", sessionId, authUser?.id ?? null],
+    queryFn: () => readForSessionActor(authUser?.id ?? null, () => fetchDetail({ data: { id: sessionId } })),
     // Resilience: a transient refetch (e.g. right after a lock/venue edit,
     // during a token refresh, or a momentary network blip) must NOT eject
     // the host from the sheet with "Session not found". Retry transient
@@ -263,7 +263,6 @@ function SessionDetailPageInner() {
     retry: 2,
     retryDelay: (attempt) => Math.min(1000 * 2 ** attempt, 4000),
     refetchOnWindowFocus: false,
-    placeholderData: (prev) => prev,
   });
   // Preserve the last-known-good session across refetches. If a background
   // refetch returns { session: null, error: "NOT_FOUND"|"QUERY_FAILED" }
@@ -273,6 +272,14 @@ function SessionDetailPageInner() {
   const lastGoodRef = useRef<any>(null);
   const lastGoodAtRef = useRef<number>(0);
   const missStreakRef = useRef<number>(0);
+  const detailScope = `${sessionId}:${authUser?.id ?? "guest"}`;
+  const lastGoodScope = useRef(detailScope);
+  if (lastGoodScope.current !== detailScope) {
+    lastGoodScope.current = detailScope;
+    lastGoodRef.current = null;
+    lastGoodAtRef.current = 0;
+    missStreakRef.current = 0;
+  }
   if (rawData && (rawData as any).session) {
     lastGoodRef.current = rawData;
     lastGoodAtRef.current = Date.now();
@@ -287,9 +294,9 @@ function SessionDetailPageInner() {
   const data = rawData && (rawData as any).session ? rawData : (lastGoodRef.current ?? rawData);
 
   const { data: me } = useQuery({
-    queryKey: ["me"],
+    queryKey: ["me", authUser?.id ?? null],
     queryFn: async () => {
-      const __uid = getClientUserId();
+      const __uid = authUser?.id;
       return __uid ? ({ id: __uid } as any) : null;
     },
   });
@@ -309,14 +316,8 @@ function SessionDetailPageInner() {
     : undefined;
   useVenueBadgeFallbackHint(s ? [s] : null);
   const participants = ((data as any)?.participants ?? []) as any[];
-  // Canonical active-roster count: joined + attended (canonical seam mirrored server-side in getSessionJoinedCount).
-  // Graceful fallback: if participants failed to load (permissions/network), fall back to
-  // the server-side joined_count on the session record so joined count + RSVP still render.
-  const participantsJoinedCount = participants.filter(
-    (p) => p.status === "joined" || p.status === "attended",
-  ).length;
-  const fallbackJoinedCount = Number((sBase as any)?.joined_count ?? 0) || 0;
-  const joinedCount = participants.length > 0 ? participantsJoinedCount : fallbackJoinedCount;
+  // Aggregate truth is independent of roster visibility and truncation.
+  const joinedCount: number | null = typeof sBase?.joined_count === "number" ? sBase.joined_count : null;
   const isHost = !!s && me?.id === s.host_id;
   // Active membership ONLY (conv-B): getSessionDetail returns every row
   // including left/kicked history. A bare user_id match would treat a `left`
@@ -670,7 +671,7 @@ function SessionDetailPageInner() {
       session_id: sessionId,
       flow,
       fee_cents: s.fee_cents ?? 0,
-      capacity_left: Math.max(0, (s.capacity ?? 0) - joinedCount),
+      capacity_left: joinedCount === null ? null : Math.max(0, (s.capacity ?? 0) - joinedCount),
       __dedupe_key: `${sessionId}:${flow}`,
       __dedupe_ms: 3000,
     });
@@ -1221,7 +1222,7 @@ function SessionDetailPageInner() {
               </div>
 
               <Row icon={<Users className="h-4 w-4 text-emerald-core" />}>
-                {joinedCount} / {s.capacity} joined
+                {joinedCount ?? "—"} / {s.capacity} joined
               </Row>
             </div>
 

@@ -50,7 +50,7 @@ type Props = {
   open: boolean;
   onClose: () => void;
   session: SessionLite;
-  joinedCount: number;
+  joinedCount: number | null;
   player: { id: string; displayName?: string | null; avatarUrl?: string | null };
   /** When true (post-session w/ MVP), default to mvp_completed mood. */
   isMvp?: boolean;
@@ -84,7 +84,7 @@ const MOOD_META: Record<
 
 const PILLARS = ["Iman", "Leadership", "Workrate", "Ikhlas", "Respect"];
 
-function deriveMood(session: SessionLite, joinedCount: number, isMvp?: boolean): PlayerShareMood {
+function deriveMood(session: SessionLite, joinedCount: number | null, isMvp?: boolean): PlayerShareMood {
   if (isMvp) return "mvp_completed";
   const now = Date.now();
   const start = new Date(session.start_at).getTime();
@@ -92,6 +92,7 @@ function deriveMood(session: SessionLite, joinedCount: number, isMvp?: boolean):
   if (now >= start && now <= end) return "live";
   if (now > end || session.status === "completed") return "mvp_completed";
   const cap = session.capacity ?? 0;
+  if (joinedCount === null) return "joined";
   const left = Math.max(0, cap - joinedCount);
   if (cap > 0 && left > 0 && left <= 3) return "last_spots";
   if (cap > 0 && joinedCount < cap / 2) return "squad_needed";
@@ -166,7 +167,7 @@ export function PlayerShareSheet({ open, onClose, session, joinedCount, player, 
   const ensureInviteFn = useServerFn(getSessionShareInvite);
 
   const capacity = session.capacity ?? 0;
-  const spotsLeft = Math.max(0, capacity - joinedCount);
+  const spotsLeft = joinedCount === null ? null : Math.max(0, capacity - joinedCount);
 
   // Gated sessions (private / club / unlisted) require an invite TOKEN
   // in the canonical `/invite/<TOKEN>` URL. Fetch (or, for the host,
@@ -542,8 +543,8 @@ type RenderArgs = {
   caption: string;
   playerName: string;
   avatarUrl: string | null;
-  joinedCount: number;
-  spotsLeft: number;
+  joinedCount: number | null;
+  spotsLeft: number | null;
   capacity: number;
   deepLink: string;
 };
@@ -710,7 +711,7 @@ async function renderPoster(args: RenderArgs): Promise<Blob> {
   g.textAlign = "left";
   const headlines: Record<PlayerShareMood, string> = {
     joined: "I JOINED.",
-    squad_needed: `NEED ${Math.max(1, args.spotsLeft)} BROTHERS`,
+    squad_needed: args.spotsLeft === null ? "JOIN THE SQUAD" : `NEED ${Math.max(1, args.spotsLeft)} BROTHERS`,
     last_spots: `${args.spotsLeft} SPOTS LEFT`,
     live: "PLAYING NOW.",
     mvp_completed: "MVP. ALHAMDULILLAH.",
@@ -755,7 +756,7 @@ async function renderPoster(args: RenderArgs): Promise<Blob> {
   wrapText(g, args.caption, pad + 44 + 36, capY + 6, W - pad * 2 - 88 - 36, 48, 3);
 
   // 10. Spots / capacity chip (if relevant)
-  if (args.capacity > 0 && args.mood !== "mvp_completed") {
+  if (args.capacity > 0 && args.joinedCount !== null && args.spotsLeft !== null && args.mood !== "mvp_completed") {
     const chipY = capY + 200;
     const chipW = 380;
     g.fillStyle = "rgba(16,185,129,0.12)";

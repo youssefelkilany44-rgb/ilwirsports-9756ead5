@@ -1,7 +1,7 @@
 import { createFileRoute, Link, redirect, useNavigate, useSearch } from "@tanstack/react-router";
 import { isUUID } from "@/lib/routes";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { motion, AnimatePresence } from "framer-motion";
@@ -14,6 +14,7 @@ import { requireAuthClient } from "@/lib/require-auth-client";
 import { listNearbySessions } from "@/lib/sessions.functions";
 import { useGeoStore } from "@/lib/geo";
 import { useAuth } from "@/lib/auth";
+import { readForSessionActor } from "@/lib/session-query-actor";
 import { ALLOWED_SPORTS } from "@/lib/allowed-sports";
 import { withAuthFallbackArray } from "@/lib/query-client";
 import { transitions, dur, ease } from "@/lib/motion";
@@ -66,7 +67,7 @@ type Marker = {
   title: string;
   featured?: boolean;
   /** Activity tone — drives glow color: green=open, gold=filling, red=last spots, blue=mine */
-  tone?: "open" | "filling" | "last" | "mine";
+  tone?: "open" | "filling" | "last" | "mine" | "unknown";
 };
 
 function SessionsMapPage() {
@@ -83,7 +84,11 @@ function SessionsMapPage() {
     (RADIUS_OPTIONS.find((r) => r === search.radius) ?? 25) as RadiusKm,
   );
   const [mode, setMode] = useState<DiscoveryMode>(search.mode ?? "discover");
-  const [selected, setSelected] = useState<any | null>(null);
+  const [selection, setSelection] = useState<{ actorId: string | null; value: any } | null>(null);
+  const selected = selection?.actorId === (user?.id ?? null) ? selection?.value : null;
+  const setSelected = useCallback((value: any | null) => {
+    setSelection(value ? { actorId: user?.id ?? null, value } : null);
+  }, [user?.id]);
   const [sheetSnap, setSheetSnap] = useState<"peek" | "mid" | "full">("mid");
   const focusedForIdRef = useRef<string | null>(null);
 
@@ -124,11 +129,12 @@ function SessionsMapPage() {
     useInfiniteQuery({
       queryKey: [
         "nearby-sessions-map",
+        user?.id ?? null,
         { sportId, when, query, radiusKm, lat: geo.lat, lng: geo.lng },
       ],
       initialPageParam: null as string | null,
       queryFn: async ({ pageParam }) =>
-        (await fetchNearby({
+        (await readForSessionActor(user?.id ?? null, () => fetchNearby({
           data: {
             lat: geo.lat,
             lng: geo.lng,
@@ -140,10 +146,10 @@ function SessionsMapPage() {
             limit: 30,
             cursor: pageParam,
           },
-        })) as any,
+        }))) as any,
       getNextPageParam: (last: any) => last?.nextCursor ?? undefined,
       enabled: geoReady,
-      placeholderData: (prev) => prev,
+      placeholderData: (prev, previousQuery) => previousQuery?.queryKey[1] === (user?.id ?? null) ? prev : undefined,
       staleTime: 30_000,
     });
 
@@ -171,7 +177,8 @@ function SessionsMapPage() {
   const toneFor = (s: any): Marker["tone"] => {
     if (mode === "hosting" || (user?.id && s.host_id === user.id)) return "mine";
     const cap = Number(s.capacity ?? 0);
-    const joined = Number(s.joined_count ?? 0);
+    const joined = s.joined_count;
+    if (typeof joined !== "number") return "unknown";
     if (cap > 0) {
       const remaining = cap - joined;
       if (remaining > 0 && remaining <= 2) return "last";
@@ -679,6 +686,7 @@ function DarkLeafletMap({
       layerRef.current = cluster;
       // Tone palette: open=emerald, filling=gold, last=rose, mine=cyan.
       const TONE: Record<string, { fill: string; ring: string }> = {
+        unknown: { fill: "oklch(0.62 0 0)", ring: "oklch(0.85 0 0)" },
         open: { fill: "oklch(0.78 0.16 156)", ring: "oklch(0.95 0.04 156)" },
         filling: { fill: "oklch(0.82 0.15 86)", ring: "oklch(0.95 0.06 86)" },
         last: { fill: "oklch(0.70 0.18 18)", ring: "oklch(0.95 0.04 18)" },
@@ -902,7 +910,7 @@ function BottomSheet({
                         )}
                         <span className="inline-flex items-center gap-1">
                           <Users2 className="h-3 w-3" />
-                          {s.joined_count ?? 0}/{s.capacity ?? "—"}
+                          {s.joined_count ?? "—"}/{s.capacity ?? "—"}
                         </span>
                       </div>
                     </div>
@@ -1038,12 +1046,12 @@ function SelectedSessionSheet({
   onClose: () => void;
 }) {
   const facts = useMemo(() => {
-    if (!session) return null;
+    if (!session || session.joined_count == null) return null;
     try {
       return getSessionFacts(session as any, {
         geo,
         radiusKm,
-        joined: Number(session.joined_count ?? 0),
+        joined: session.joined_count,
         friendsJoined: 0,
       });
     } catch {
@@ -1060,7 +1068,7 @@ function SelectedSessionSheet({
     // Shared isUUID guard prevents non-UUID ids from triggering PostgREST 400s.
     sessionId: isUUID(session?.id) ? session!.id : null,
     hostId: session?.host_id ?? null,
-    joinedSeed: session ? Number(session.joined_count ?? 0) : null,
+    joinedSeed: session?.joined_count ?? null,
     capacitySeed: session ? Number(session.capacity ?? 0) : null,
   });
 
@@ -1068,9 +1076,9 @@ function SelectedSessionSheet({
 
   const cap = part.total || Number(session.capacity ?? 0);
   const joined = part.joined;
-  const remaining = cap > 0 ? Math.max(0, cap - joined) : null;
+  const remaining = cap > 0 && joined !== null ? Math.max(0, cap - joined) : null;
   const lastSpots = remaining != null && remaining > 0 && remaining <= 2;
-  const almostFull = cap > 0 && joined / cap >= 0.7 && !lastSpots;
+  const almostFull = cap > 0 && joined !== null && joined / cap >= 0.7 && !lastSpots;
   const isMine = part.isHost;
   const alreadyJoined = part.myStatus === "joined" || part.myStatus === "attended";
   const onWaitlist = part.myStatus === "waitlist";
@@ -1094,10 +1102,12 @@ function SelectedSessionSheet({
       ? "View your spot"
       : onWaitlist
         ? "View waitlist status"
-        : remaining === 0
+        : joined === null
+          ? "View session"
+          : remaining === 0
           ? "Join waitlist"
           : "Join now";
-  const primaryHash = isMine || alreadyJoined || onWaitlist ? undefined : "join";
+  const primaryHash = isMine || alreadyJoined || onWaitlist || joined === null ? undefined : "join";
   const primaryAria = `${primaryLabel} for ${session.title}`;
 
   return (
@@ -1194,7 +1204,7 @@ function SelectedSessionSheet({
                 <SheetMeta icon={<Clock className="h-3.5 w-3.5" />} label={timeLabel || "—"} />
                 <SheetMeta
                   icon={<Users2 className="h-3.5 w-3.5" />}
-                  label={`${joined}/${cap || "—"} joined`}
+                  label={joined === null ? "Capacity unavailable" : `${joined}/${cap || "—"} joined`}
                   hint={
                     remaining != null
                       ? `${remaining} spot${remaining === 1 ? "" : "s"} left`

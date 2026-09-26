@@ -29,7 +29,7 @@ export type SessionDetailActionBarProps = {
   /** Resolved end Date, or null when the session has no end_at. */
   end: Date | null;
   myPart: any | undefined;
-  joinedCount: number;
+  joinedCount: number | null;
   acting: boolean;
   accessState: { isClubMember?: boolean; hasInvite?: boolean } | null | undefined;
   /**
@@ -263,8 +263,13 @@ export function SessionDetailActionBar({
                     disabled={acting || s.status === "cancelled"}
                     className="w-full uppercase tracking-[0.22em]"
                   >
-                    {directJoinCtaLabel({ acting, full: joinedCount >= s.capacity })}
+                    {directJoinCtaLabel({ acting, full: joinedCount !== null && joinedCount >= s.capacity })}
                   </PremiumButton>
+                  {joinedCount === null && (
+                    <span className="text-center text-[11px] text-mist">
+                      Availability is unavailable. Joining may place you on the waitlist.
+                    </span>
+                  )}
                   {accessUnknown ? (
                     <span className="text-center text-[11px] text-mist">
                       We couldn&apos;t confirm your access just now — you can still try to join.

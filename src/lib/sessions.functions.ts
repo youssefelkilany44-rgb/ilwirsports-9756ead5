@@ -13,6 +13,7 @@ import { assertSessionPayment } from "@/lib/session-payment-rules";
 import { coHostCan } from "@/lib/sessions/co-host-authority";
 import { resolveActiveMembershipTier } from "@/lib/membership.functions";
 import { notifyCustomerBestEffort } from "@/lib/notify-best-effort";
+import { readSessionOccupancy } from "@/lib/session-occupancy";
 export { sanitizePlayFormat, PLAY_FORMATS_BY_SPORT } from "@/lib/play-format";
 
 type CallerSupabaseResult =
@@ -402,13 +403,10 @@ export const getSessionJoinedCount = createServerFn({ method: "POST" })
   .inputValidator((d: { sessionId: string }) => z.object({ sessionId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const { supabase } = context as any;
-    const { count, error } = await supabase
-      .from("session_participants")
-      .select("id", { count: "exact", head: true })
-      .eq("session_id", data.sessionId)
-      .in("status", ["joined", "attended"]);
-    if (error) throw new Error(error.message);
-    return { count: count ?? 0 };
+    const counts = await readSessionOccupancy(supabase, [data.sessionId]);
+    const count = counts.get(data.sessionId);
+    if (count === undefined) throw new Error("Session capacity is unavailable");
+    return { count };
   });
 
 export const cancelSession = createServerFn({ method: "POST" })
@@ -1127,41 +1125,8 @@ export const listNearbySessions = createServerFn({ method: "POST" })
       (level === "error" ? console.error : console.log)(JSON.stringify(line));
     };
 
-    // ── Edge cache: only ANONYMOUS, cursor-less discovery pages are cacheable.
-    // Authenticated requests can include private club sessions → never cached.
-    // Cursor pagination is user-position-dependent → skipped. This is the hot
-    // crawler/first-paint path; a 60s TTL keeps it <50ms under load.
-    let edgeCacheEligible = false;
-    try {
-      const { getRequest } = await import("@tanstack/react-start/server");
-      const auth = getRequest()?.headers.get("authorization") ?? "";
-      edgeCacheEligible = !auth && !data.cursor;
-    } catch {
-      /* no request context (e.g. unit test) → skip caching */
-    }
-    if (edgeCacheEligible) {
-      const { getFromEdgeCache, EDGE_TAGS } = await import("@/lib/edge-cache");
-      const filters: Record<string, unknown> = {
-        when: data.when,
-        fee: data.fee,
-        sport_id: data.sport_id ?? "",
-        query: data.query ?? "",
-        lat: data.lat ?? "",
-        lng: data.lng ?? "",
-        radius_km: data.radius_km,
-        limit: data.limit,
-      };
-      const cached = getFromEdgeCache<{
-        items: unknown[];
-        nextCursor: string | null;
-      }>(EDGE_TAGS.SESSIONS, filters);
-      if (cached) {
-        log("info", "edge-cache-hit", { rows: cached.items.length });
-        return cached;
-      }
-      // Remember filters for the put after the DB round-trip below.
-      (data as any).__edgeFilters = filters;
-    }
+    // Visibility and occupancy are mutable. A process-local cache cannot be
+    // invalidated by joins or privacy changes served on another instance.
 
     try {
       const { createClient } = await import("@supabase/supabase-js");
@@ -1242,14 +1207,11 @@ export const listNearbySessions = createServerFn({ method: "POST" })
       const venueIds = Array.from(
         new Set((rows ?? []).map((r: any) => r.venue_id).filter(Boolean)),
       ) as string[];
-      const [partsRes, profilesRes, venuesRes, activityRes] = await Promise.all([
-        ids.length
-          ? supabase
-              .from("session_participants")
-              .select("session_id")
-              .in("session_id", ids)
-              .in("status", ["joined", "attended"])
-          : Promise.resolve({ data: [] as any[] }),
+      const [countMap, profilesRes, venuesRes, activityRes] = await Promise.all([
+        readSessionOccupancy(supabase, ids).catch(() => {
+          log("warn", "occupancy unavailable");
+          return new Map<string, number>();
+        }),
         hostIds.length
           ? supabase
               .from("profiles")
@@ -1269,10 +1231,6 @@ export const listNearbySessions = createServerFn({ method: "POST" })
             })
           : Promise.resolve({ data: [] as any[] }),
       ]);
-      const countMap: Record<string, number> = {};
-      for (const p of (partsRes as any).data ?? []) {
-        countMap[p.session_id] = (countMap[p.session_id] ?? 0) + 1;
-      }
       const hostMap: Record<
         string,
         { name: string | null; avatar: string | null; tier: string | null; verified: boolean }
@@ -1341,7 +1299,7 @@ export const listNearbySessions = createServerFn({ method: "POST" })
         return {
           ...r,
           distance_km,
-          joined_count: countMap[r.id] ?? 0,
+          joined_count: countMap.get(r.id) ?? null,
           host_name: host?.name ?? null,
           host_avatar_url: host?.avatar ?? null,
           host_id: r.host_id ?? null,
@@ -1361,16 +1319,6 @@ export const listNearbySessions = createServerFn({ method: "POST" })
       const nextCursor = rows && rows.length === data.limit ? rows[rows.length - 1].start_at : null;
       log("info", "ok", { rows: rows?.length ?? 0, returned: filtered.length });
       const payload = { items: filtered, nextCursor };
-      // Populate the edge cache for the anonymous hot path (best-effort).
-      const edgeFilters = (data as any).__edgeFilters;
-      if (edgeFilters) {
-        try {
-          const { putInEdgeCache, EDGE_TAGS } = await import("@/lib/edge-cache");
-          putInEdgeCache(EDGE_TAGS.SESSIONS, edgeFilters, payload, [EDGE_TAGS.SESSIONS]);
-        } catch {
-          /* cache write is best-effort */
-        }
-      }
       return payload;
     } catch (err: any) {
       log("error", "unhandled", { message: err?.message ?? String(err), name: err?.name });
@@ -1437,6 +1385,11 @@ export const getSessionDetail = createServerFn({ method: "POST" })
         return { session: null, participants: [], host: null, error: "QUERY_FAILED" };
       }
       if (!session) return { session: null, participants: [], host: null, error: "NOT_FOUND" };
+      const occupancy = await readSessionOccupancy(supabase, [data.id]).catch(() => {
+        log("warn", "occupancy unavailable");
+        return new Map<string, number>();
+      });
+      (session as any).joined_count = occupancy.get(data.id) ?? null;
 
       // ── Club-vs-Club fixture hydration ─────────────────────────────────
       // Challenge sessions carry home/away clubs; resolve crests + names and
@@ -1564,10 +1517,10 @@ export const getSessionDetail = createServerFn({ method: "POST" })
 
       const [{ data: parts, error: partsError }, { data: host, error: hostError }] =
         await Promise.all([
-          supabase
+          auth ? supabase
             .from("session_participants")
             .select("id, user_id, status, joined_at, rsvp_status, rsvp_eta_min, rsvp_at, position")
-            .eq("session_id", data.id),
+            .eq("session_id", data.id) : Promise.resolve({ data: [], error: null }),
           supabase
             .from("profiles")
             .select("id, display_name, avatar_url, username, is_verified, display_tier")

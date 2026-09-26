@@ -158,15 +158,15 @@ export function ctaForState(state: SessionState): string {
   if (state === "completed") return "Session ended — catch the next one:";
   return "Join the session:";
 }
-export function validateForPoster(session: SessionLite, joinedCount: number) {
+export function validateForPoster(session: SessionLite, joinedCount: number | null) {
   const sport = (session.sports?.name ?? "Session").trim() || "Session";
   const title = (session.title ?? "").trim() || "ILWIR Session";
   const venueName = session.venue_name?.trim() || null;
   const venueAddr = session.venue_address?.trim() || null;
   const venueLine = venueName ?? venueAddr ?? "Venue TBA";
   const capacity = Math.max(0, session.capacity ?? 0);
-  const joined = Math.max(0, joinedCount);
-  const slotsLeft = capacity > 0 ? Math.max(0, capacity - joined) : 0;
+  const joined = joinedCount === null ? null : Math.max(0, joinedCount);
+  const slotsLeft = capacity > 0 && joined !== null ? Math.max(0, capacity - joined) : null;
   const hostDisplay = session.host?.display_name?.trim() || "";
   const hostUsername = session.host?.username?.trim() || "";
   const hostName =
@@ -196,7 +196,7 @@ export function validateForPoster(session: SessionLite, joinedCount: number) {
 export async function renderSharePoster(
   session: SessionLite,
   url: string,
-  joinedCount: number,
+  joinedCount: number | null,
 ): Promise<Blob> {
   const W = 1080;
   const H = 1350;
@@ -532,7 +532,7 @@ export async function renderSharePoster(
   }
   rowY += rowH;
   const capText =
-    capacity > 0 ? `${slotsLeft} slots left • ${joinedCount}/${capacity}` : "Open session";
+    joinedCount === null ? "View session for availability" : capacity > 0 ? `${slotsLeft} slots left • ${joinedCount}/${capacity}` : "Open session";
   const skillText = skill ? `${capitalize(skill)} skill` : "All levels";
   const combined = `${capText}  ·  ${skillText}`;
   // Final row only renders if it fits; otherwise we drop it silently to

@@ -1,4 +1,15 @@
-## 2026-09-26 08:51 MYT - FINITE STORE AND CI DECISION CHECKPOINT (CURRENT)
+## 2026-09-26 RECOVERY DELTA - SOURCE REPAIRS ACTIVE (CURRENT)
+
+- Existing goal amendment overrides the old global hold. Work only in `repair-runtime-0924`, branch `repair/runtime-0924`, PR15. Main08547e3 was reviewed and merged INTO repair at c3e5337; never the reverse. Only version metadata and preview-auth broker sync came from main.
+- Implemented S-COUNT: bounded visibility-gated aggregate, no public roster grant, real joined/attended count, no synthetic host or error-to-zero. Null-aware list/detail/map/card/share consumers, actor-scoped caches/placeholders/selection, same-client-and-actor microtask batching without a mutable count cache. Both queries and direct occupancy reads reject in-flight A-B-A identity changes. New migration `20260926120000_session_occupancy_aggregate.sql` remains NOT APPLIED. Existing four closures unchanged.
+- Implemented preview-auth delayed get/set revision guard preserving main's broker synchronization. Three red race controls reproduced, now five pass. Current source/runtime evidence and exact next contracts: `specs/014-final-public-release-closure/evidence/recovery-delta-implementation.md`.
+- Final affected run31/31 across six files passed; earlier53/53,28/28,20/20,24/24 overlap and are not additive. PGlite actual new migration replay5/5; engine18 is NOT PostgreSQL17 target proof. Exact final-source incremental typecheck and diff-check passed. No new build or deployed/TestSprite acceptance claimed.
+- Fresh SQL confirms session3c2f065a is occupied1/capacity14, anon roster SELECT=false, policies/helper readable. Browser exact session retry returns QUERY_FAILED inside HTTP200; heartbeat ok. Normal login/refresh/Data API full health remains unproven. No support message resent.
+- NEXT: C-UNREAD (shared auth.uid invoker aggregate/read-marker semantics; session-private DMs included, no club marker invented), then PERF (optional allow-listed telemetry only; stable public sports cache). Keep root one writer. Worker inventories are saved in the evidence note; no worker patch is awaiting integration.
+- Owner gates unchanged: no production SQL/main merge/Publish/paidCI/LIVE money without exact required approval. Proposed $5 is NOT approval.22 Store cases remain0 run/0 passed on repaired candidate. Source delta2/4 locally tested is not product readiness.
+- NOT DONE: C-UNREAD/PERF, PG17 new-RPC replay, current build, target/recovery preflight, exact cutover, candidate responsive UI/TestSprite/Store/provider/device/full-app acceptance. Do not idle solely for support while independent source work remains.
+
+## 2026-09-26 08:51 MYT - FINITE STORE AND CI DECISION CHECKPOINT (PRIOR)
 
 - PR #15 remains open on `repair/runtime-0924`; before this docs update remote HEAD was `e65c6c47c128df79821ac489be60c327f6ce72ea` and `origin/main` was `1b62140d4d6c833aa6c9235e3d23ea4086264ec4`. No product source or migration blob changed. Resolve the current branch ref rather than treating a prose SHA as permanent.
 - Lovable support message is verified SENT in Gmail thread/message `1a0dac969891461c` to `support@lovable.dev` with the incident subject and two attachments. One read showed no reply. Do not resend. Managed Auth-to-PostgreSQL failure remains without a proven underlying cause or approved recovery action.

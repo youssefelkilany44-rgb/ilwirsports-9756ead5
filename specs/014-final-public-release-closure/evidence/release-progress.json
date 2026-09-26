@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
-  "observedAt": "2026-09-26T08:51:00+08:00",
+  "observedAt": "2026-09-26T19:12:00+08:00",
   "canonicalTasks": "specs/014-final-public-release-closure/tasks.md",
   "scopeVersion": "store-checklist-v1; broader-census-pending",
-  "executionState": "BLOCKED_WAITING_OWNER_AND_BACKEND",
-  "workers": { "R26-CENSUS": "completed_partial_and_closed", "R26-PREFLIGHT": "completed_partial_and_closed", "R26-STORE-ACCEPTANCE": "stopped_without_final_mapping_no_edits" },
+  "executionState": "ACTIVE_SOURCE_REPAIRS_ROLLOUT_OWNER_GATED",
+  "workers": { "R26-CENSUS": "completed_partial_and_closed", "R26-PREFLIGHT": "completed_partial_and_closed", "R26-STORE-ACCEPTANCE": "stopped_without_final_mapping_no_edits", "R26-SCOUNT": "read_only_review_completed_and_closed_findings_fixed_by_root", "R26-CUNREAD": "read_only_inventory_completed_and_closed", "R26-PERF": "read_only_inventory_completed_and_closed" },
   "taskMarkerCensus": {
     "method": "Literal list markers for 001-012; ID-tagged level-two headings for 014. Not acceptance or current-runtime counts.",
     "columns": ["checked", "unchecked", "blocked", "partial"],
@@ -17,22 +17,26 @@
     "013": null,
     "013_note": "Tasks exist as non-checkbox headings; zero checkbox matches does not mean zero tasks.",
     "014": [68, 0, 14, 2],
-    "014_note": "84 ID-tagged entries, excluding 10 duplicated summary markers. Checked mixes source and historical runtime evidence."
+    "014_note": "Historical census before recovery delta: 84 ID-tagged entries, excluding 10 duplicated summary markers. Four new unchecked tasks327-330 are tracked separately. Checked mixes source and historical runtime evidence."
   },
   "sourceSha": "0a4a683c7c9e8e64c9264c43129c9fb1b2e8e698",
-  "checkpointHead": "e65c6c47c128df79821ac489be60c327f6ce72ea",
-  "checkpointHeadNote": "Last verified remote head before this documentation commit; resolve branch ref for the current head.",
-  "lastMainRef": "1b62140d4d6c833aa6c9235e3d23ea4086264ec4",
+  "checkpointHead": "c3e5337586fd7ea4788235e351d84d815dcc5a0d",
+  "checkpointHeadNote": "Local merge base for the recovery source delta; sourceSha still identifies the prior accepted closures until the source checkpoint is committed. Resolve branch ref for current head.",
+  "lastMainRef": "08547e3b24967bace12dcb124a8b630eb50c263d",
   "candidatePublished": false,
   "rolloutReady": false,
   "hitpayLiveAuthorized": false,
   "coverage": {
     "source": { "passed": null, "required": null, "percent": null },
-    "storeRuntime": { "passed": 0, "required": 22, "run": 0, "percent": null, "status": "NOT_RUN_BLOCKED", "scope": "store-release-execution-checklist.md only" },
+    "storeRuntime": { "passed": 0, "required": 22, "run": 0, "percent": null, "status": "NOT_RUN_UNPUBLISHED", "scope": "store-release-execution-checklist.md only" },
+    "recoveryDeltaSource": { "locallyTested": 2, "required": 4, "percent": 50, "scope": "T-014-327 through330 only; not product readiness; migration/build/deployed proof remain separate" },
     "appRuntime": { "passed": null, "required": null, "percent": null }
   },
   "coverageLimitation": "The finite Store release set has 22 cases, all not run; broader requirements/current-build acceptance denominators remain unreconciled. Historical checked boxes do not prove runtime coverage.",
   "evidence": [
+    { "id": "R26-RECOVERY-REPAIRS", "class": "LOCAL_TESTED", "reference": "recovery-delta-implementation.md", "tasks": ["T-014-327", "T-014-330"], "migrationApplied": false, "candidatePublished": false },
+    { "id": "R26-RECOVERY-SQL", "class": "LIVE_DB_PROVEN", "timeUTC": "2026-09-26T10:07:09Z", "result": "metadata_and_occupancy_read_succeeded", "occupied": 1, "capacity": 14, "anonRosterSelect": false, "proves": "SQL and inspected policies only; not full Auth/Data API health" },
+    { "id": "R26-RECOVERY-BROWSER", "class": "DEPLOYED_BASELINE_OBSERVED", "result": "session_detail_QUERY_FAILED_despite_HTTP_200", "heartbeatReturnedOk": true, "candidateAcceptance": false },
     { "id": "R26-SOURCE", "class": "LOCAL_TEST", "result": "accepted_four_closures", "reference": "pr15-incident-source-closure.md", "rerunThisContinuation": false },
     { "id": "R26-CI", "class": "BROWSER_OBSERVED", "result": "pre_runner_billing_limit", "jobUrl": "https://github.com/youssefelkilany44-rgb/ilwirsports-9756ead5/actions/runs/36186700048/job/108241660785", "includedMinutesUsed": 2000, "includedMinutes": 2000, "storageUsedGB": 0.5, "storageIncludedGB": 0.5, "actionsBudgetUSD": 0, "stopUsage": true, "paymentFailureIndependentlyConfirmed": false },
     { "id": "R26-CI-DECISION", "class": "BROWSER_OBSERVED_AND_PROPOSAL", "result": "owner_pending", "prChecksTabCount": 44, "billableJobCount": null, "classicBranchProtection": false, "rulesets": false, "proposalFile": "ci-allowance-decision.md", "billingChanged": false, "rerun": false },
@@ -47,6 +51,6 @@
     { "id": "R26-FLEX-WRAPPER", "class": "SOURCE", "result": "Flex migration lacks outer transaction/lock_timeout found in four later files; rollout packet corrected, migration blobs unchanged" },
     { "id": "R26-READONLY-PREFLIGHT", "class": "LOCAL_TEST", "file": "supabase/verify/pr15-release-metadata-readonly.sql", "engine": "PGlite PostgreSQL 18.3", "selectQueries": 8, "missingRelationControls": 19, "missingFunctionControls": 3, "positiveFragmentControls": 3, "readOnlyTransactionPassed": true, "productionExecuted": false, "limitation": "Diagnostic syntax and control proof only; live target PostgreSQL17 metadata and migrations unverified" }
   ],
-  "next": ["Wait for Lovable support recovery guidance or measured service recovery", "Owner chooses capped CI pilot or waits for allowance reset", "After recovery, complete read-only migration target compatibility and recovery preflight", "Obtain exact coordinated release approval after prerequisites"],
+  "next": ["Finish C-UNREAD shared authorized read model and PERF bounded optional telemetry/public sports cache", "Continue normal-login/Data API diagnosis and read-only target preflight without waiting solely for support", "Owner chooses capped CI pilot or waits for allowance reset; proposal is not approval", "Obtain exact coordinated release approval after prerequisites, then sandbox candidate acceptance"],
   "notDone": ["support resolution", "backend health", "CI execution", "target schema preflight", "backup and cutover approval", "production migrations", "main integration", "PR15 publish", "candidate sandbox Store/support acceptance", "whole-app acceptance"]
 }

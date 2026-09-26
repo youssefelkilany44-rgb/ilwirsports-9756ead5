@@ -1,16 +1,20 @@
 # Release Progress
 
 Derived view of `release-progress.json`; Spec014 `tasks.md` remains canonical.
-Checkpoint: 2026-09-26 08:51 MYT. Product source unchanged; release is NOT complete.
+Checkpoint: 2026-09-26 recovery delta. Product source repaired locally; release is NOT complete.
 
-Execution: BLOCKED_WAITING_OWNER_AND_BACKEND. Lovable support email was SENT
-and verified in Gmail thread `1a0dac969891461c` with two attachments; no
-reply was visible in the single thread read. No production-change or paid-CI
-approval has been received. Stop unproductive probes until actual recovery or
-an owner decision changes the next executable step.
+Execution: ACTIVE_SOURCE_REPAIRS_ROLLOUT_OWNER_GATED. The old global hold is
+superseded by fresh SQL recovery and the owner's concrete repair delta. Source
+S-COUNT and preview-auth repairs are locally tested; C-UNREAD/PERF remain open.
+See `recovery-delta-implementation.md`. The support email remains sent, not resent.
+No production-change or paid-CI approval has been inferred.
 
 - [x] Correct repair checkout and HEAD reverified; previous uncommitted HANDOFF preserved.
 - [x] Four accepted source closures retained as LOCAL_TESTED, not deployed proof.
+- [x] Current main08547e3 reconciled into repair; auth broker change preserved and race-tested.
+- [x] Public occupancy aggregate and null-aware consumers locally tested; migration NOT APPLIED.
+- [ ] C-UNREAD shared count/read-marker contract implemented and verified.
+- [ ] Optional telemetry batching and stable public sports cache implemented and measured.
 - [x] Current GitHub startup annotation and billing limits read through authorized browser.
 - [x] Lovable workspace/project access established; Cloud disk-pressure warning inspected.
 - [x] Pending read-only SQL probe returned 1; no production writes.
@@ -26,8 +30,9 @@ an owner decision changes the next executable step.
 - [ ] Store/HitPay sandbox/orders/refunds/support/email/real-device push chain proven.
 - [ ] Remaining applicable whole-app acceptance proven.
 
-SOURCE_COVERAGE / APP_RUNTIME_COVERAGE: UNKNOWN. Finite Store checklist:
-0/22 run and 0/22 passed, all currently BLOCKED; this is not a readiness
+SOURCE_COVERAGE / APP_RUNTIME_COVERAGE: UNKNOWN. Recovery delta only:2/4 tasks
+locally tested (50%), not deployed readiness. Finite Store checklist:
+0/22 run and 0/22 passed, candidate unpublished; this is not a readiness
 percentage. Do not derive product readiness from historical task-checkbox totals.
 Blocked cases stay in scope. Execution details:
 `store-release-execution-checklist.md`; CI choice: `ci-allowance-decision.md`.
@@ -44,9 +49,11 @@ R26-CLOUD: Tiny shared CPU/up to 0.5 GB RAM. Disk pressure shown in three hourly
 periods in the displayed 24-hour window, CPU/memory no pressure. Storage usage
 unavailable. An upgrade recommendation is not an approved resize or root-cause proof.
 
-R26-SQL: SELECT 1 succeeded through connector. R26-AUTH: latest bounded external
-health probe timed out after 15009ms. These observations are compatible: SQL
-reachability is not Auth/Data API or application health.
+R26-RECOVERY-SQL: fresh metadata and occupancy reads succeeded; target session
+is1/14 and anon cannot select the roster. R26-RECOVERY-BROWSER: the exact public
+session's retry still returns QUERY_FAILED inside HTTP200; a heartbeat returned
+ok. Normal login/refresh and representative Data API health are not yet proven.
+The earlier15s timeout remains historical evidence, not a current global hold.
 
 ## Next Boundary
 

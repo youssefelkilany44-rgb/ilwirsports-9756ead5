@@ -83,7 +83,7 @@ export function getSessionFacts(
     now?: Date;
     geo?: { lat: number; lng: number } | null;
     radiusKm: number;
-    joined?: number;
+    joined?: number | null;
     friendsJoined?: number;
   },
 ): SessionFacts {
@@ -93,8 +93,8 @@ export function getSessionFacts(
     opts.geo && s.lat != null && s.lng != null
       ? Number(haversine(opts.geo.lat, opts.geo.lng, s.lat, s.lng).toFixed(1))
       : null;
-  const joined = opts.joined ?? 0;
-  const spotsLeft = s.capacity ? Math.max(0, s.capacity - joined) : null;
+  const joined = opts.joined;
+  const spotsLeft = s.capacity && joined != null ? Math.max(0, s.capacity - joined) : null;
   return {
     weekday: getWeekdayName(start),
     timeBand: getTimeBand(start),

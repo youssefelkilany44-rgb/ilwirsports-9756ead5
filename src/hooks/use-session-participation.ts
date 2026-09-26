@@ -26,6 +26,7 @@ import { createSafeChannel } from "@/integrations/supabase/safe-channel";
 import { useAuth } from "@/lib/auth";
 import { computeCapacity, type CapacityState } from "@/lib/capacity";
 import { looksLikeUuid } from "@/lib/routes";
+import { readSessionOccupancy } from "@/lib/session-occupancy";
 
 export type MyParticipation = "joined" | "waitlist" | "left" | "kicked" | "attended" | null;
 
@@ -36,7 +37,7 @@ export type ParticipationError =
   | null;
 
 export type ParticipationState = CapacityState & {
-  joined: number;
+  joined: number | null;
   myStatus: MyParticipation;
   isHost: boolean;
   isParticipating: boolean; // joined or waitlist
@@ -55,7 +56,9 @@ export function useSessionParticipation(opts: {
 }): ParticipationState {
   const { sessionId, hostId, joinedSeed, capacitySeed, notifyOnError = true } = opts;
   const { user } = useAuth();
-  const [joined, setJoined] = useState<number>(joinedSeed ?? 0);
+  const scope = `${sessionId ?? ""}:${user?.id ?? "guest"}`;
+  const [stateScope, setStateScope] = useState(scope);
+  const [joined, setJoined] = useState<number | null>(joinedSeed ?? null);
   const [myStatus, setMyStatus] = useState<MyParticipation>(null);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<ParticipationError>(null);
@@ -67,8 +70,9 @@ export function useSessionParticipation(opts: {
   };
 
   useEffect(() => {
-    if (typeof joinedSeed === "number") setJoined(joinedSeed);
-  }, [joinedSeed]);
+    setStateScope(scope);
+    setJoined(joinedSeed ?? null);
+  }, [scope, joinedSeed]);
 
   useEffect(() => {
     if (!sessionId) {
@@ -89,31 +93,35 @@ export function useSessionParticipation(opts: {
       return;
     }
     setError(null);
+    setMyStatus(null);
+    setLoaded(false);
     let cancelled = false;
+    let latestRequest = 0;
 
     const refetch = async () => {
+      const request = ++latestRequest;
       try {
-        const { count, error: countErr } = await supabase
-          .from("session_participants")
-          .select("user_id", { count: "exact", head: true })
-          .eq("session_id", sessionId)
-          .in("status", ["joined", "attended"]);
-        if (countErr) throw countErr;
-        if (!cancelled && typeof count === "number") setJoined(count);
+        const counts = await readSessionOccupancy(supabase, [sessionId], user?.id ?? "guest");
+        if (cancelled || request !== latestRequest) return;
+        const count = counts.get(sessionId);
+        if (count === undefined) throw new Error("Session capacity is unavailable");
+        setJoined(count);
         if (user?.id) {
-          const { data: mine } = await supabase
+          const { data: mine, error: mineError } = await supabase
             .from("session_participants")
             .select("status")
             .eq("session_id", sessionId)
             .eq("user_id", user.id)
             .maybeSingle();
-          if (!cancelled) setMyStatus((mine?.status as MyParticipation) ?? null);
+          if (mineError) throw mineError;
+          if (!cancelled && request === latestRequest) setMyStatus((mine?.status as MyParticipation) ?? null);
         } else if (!cancelled) {
           setMyStatus(null);
         }
-        if (!cancelled) setError(null);
+        if (!cancelled && request === latestRequest) setError(null);
       } catch (e: any) {
-        if (!cancelled) {
+        if (!cancelled && request === latestRequest) {
+          setJoined(null);
           const message = e?.message ?? "Failed to load participants";
           // PostgREST surfaces invalid-uuid / bad-filter as HTTP 400 with code 22P02.
           const status = Number(e?.status ?? e?.code);
@@ -141,12 +149,14 @@ export function useSessionParticipation(opts: {
           }
         }
       } finally {
-        if (!cancelled) setLoaded(true);
+        if (!cancelled && request === latestRequest) setLoaded(true);
       }
     };
 
     refetch();
-    const cleanup = createSafeChannel(`participation:${sessionId}`, (ch) =>
+    const onFocus = () => void refetch();
+    window.addEventListener("focus", onFocus);
+    const cleanup = user?.id ? createSafeChannel(`participation:${sessionId}`, (ch) =>
       ch.on(
         "postgres_changes",
         {
@@ -159,17 +169,21 @@ export function useSessionParticipation(opts: {
           if (!cancelled) refetch();
         },
       ),
-    );
+    ) : () => {};
 
     return () => {
       cancelled = true;
+      window.removeEventListener("focus", onFocus);
       cleanup();
     };
   }, [sessionId, user?.id, notifyOnError, retryTick]);
 
-  const cap = computeCapacity({ capacity: capacitySeed ?? null, joinedCount: joined });
+  const current = stateScope === scope;
+  const visibleJoined = current ? joined : joinedSeed ?? null;
+  const visibleStatus = current ? myStatus : null;
+  const cap = computeCapacity({ capacity: capacitySeed ?? null, joinedCount: visibleJoined });
   const isHost = !!user?.id && !!hostId && user.id === hostId;
-  const isParticipating = myStatus === "joined" || myStatus === "waitlist";
+  const isParticipating = visibleStatus === "joined" || visibleStatus === "waitlist";
 
-  return { ...cap, joined, myStatus, isHost, isParticipating, loaded, error, retry };
+  return { ...cap, joined: visibleJoined, myStatus: visibleStatus, isHost, isParticipating, loaded: current && loaded, error: current ? error : null, retry };
 }

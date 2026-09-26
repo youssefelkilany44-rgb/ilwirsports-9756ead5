@@ -1352,3 +1352,32 @@ Only STILL_PRESENT items were implemented. Nothing deployed, no production SQL.
   traffic during the push window) fails and aborts. Split procedure (Step A COMMIT, then Step B) remains REQUIRED;
   only `psql -f` without `-1` is a no-split path. Packet §Boundary rewritten to fact.
 - **Status:** DONE (DOC).
+
+## Phase A.2: Recovery delta (owner amendment 2026-09-26)
+
+Scope: PR15 review `#issuecomment-5845216202` and the owner's recovery amendment.
+Preserve the accepted closures and 22 Store cases. Root remains the sole writer;
+bounded workers map callers/tests. No new spec, production writes or retention work.
+
+## [ ] T-014-327 (S-COUNT) - Truthful public session occupancy
+- **Contract:** use an authoritative privacy-preserving aggregate over caller-visible sessions; joined/attended seating semantics, no private roster/QR leakage, no fabricated host or zero on failure. Public guest/member/host parity; list/detail/map/remaining copy and cache freshness agree. Personal CTA remains based on own participation.
+- **Scope:** `sessions.functions.ts`, existing session count boundary and its card/map/detail consumers; minimal forward migration only if required, never applied without approval.
+- **Proof:** zero/populated/error/private/status/host controls, cache invalidation, existing last-place concurrency evidence, focused source tests and later deployed 360/375/390/desktop checks.
+- **Status:** LOCAL_TESTED, deployment/PG17 replay pending. Aggregate, null-aware list/detail/map/share/card consumers and identity guards implemented. Guest/privacy/true-zero/error/recount tests pass; no production SQL. See `evidence/recovery-delta-implementation.md`. Live baseline: capacity14/include_host=true/occupied1; anon roster SELECT false.
+
+## [ ] T-014-328 (C-UNREAD) - Shared authorized unread contract
+- **Contract:** inbox rows/filter/nav share applicable direct/session/session-private/club unread plus existing request semantics. Preserve membership/lifecycle/mute/archive/delete/read-cursor rules; coalesce work, no N+1 per thread or new polling system; preserve known count on failure and clear on identity change.
+- **Scope:** existing unread hook/server read model, inbox and read-marker call sites; no duplicate badge or invented tables.
+- **Proof:** each supported conversation kind, read/new-arrival race, deletion, reconnect/two tabs/account switch and restricted member controls. Screenshot row cause remains unproven until matched to its stored kind.
+- **Status:** INVENTORIED_NOT_IMPLEMENTED. Direct/session/session-private markers identified; club read markers do not exist in inspected schema. Use authenticated invoker read model and the existing lifecycle helper; exact next contract saved in `evidence/recovery-delta-implementation.md`.
+
+## [ ] T-014-329 (PERF) - Bounded optional telemetry and public sports cache
+- **Contract:** extend existing analytics boundary with consent, validated event identity/auth, size/age limits and best-effort delivery; exclude money/security/outbox authority. Cache only stable public sports references with shared keys and bounded freshness/invalidation. No data deletion, retention cron or production DDL.
+- **Proof:** batch boundaries/deduplication/consent/account-switch controls and public-cache caller tests; measure request differences or report unavailable metrics without invented savings.
+- **Status:** INVENTORIED_NOT_IMPLEMENTED. Existing analytics persists one event/request; sports keys/TTLs vary. Root owns this boundary. Do not batch all `track()` events or use advertising consent as an invented analytics-consent contract.
+
+## [ ] T-014-330 (AUTH) - Preview broker delayed-response safety
+- **Contract:** preserve main's broker response synchronization while preventing an older get/set response from overriding a newer login/logout/account switch.
+- **Scope:** `src/integrations/supabase/previewAuthStorage.ts` and focused adapter tests.
+- **Proof:** delayed get after logout/login, delayed set after account switch including same-value ABA, tombstone, valid broker response, non-preview fallback.
+- **Status:** LOCAL_TESTED. Current main reconciled into repair branch. Three race failures reproduced before the revision guard; five tests now pass, including main's broker synchronization and non-preview fallback. Deployed preview acceptance not yet run.

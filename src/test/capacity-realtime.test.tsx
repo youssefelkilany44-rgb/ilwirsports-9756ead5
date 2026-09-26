@@ -17,6 +17,10 @@ let pgChangeCb: (() => void) | null = null;
 let subscribeCb: ((status: string) => void) | null = null;
 let removedChannels = 0;
 let channelsCreated = 0;
+let viewer: string | null = "user-capacity-test";
+let countUnavailable = false;
+vi.mock("@/lib/require-auth-client", () => ({ getClientUserId: () => viewer }));
+vi.mock("@/lib/auth-boot", () => ({ authBoot: { subscribe: () => () => {} } }));
 
 vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => vi.fn(),
@@ -32,7 +36,7 @@ vi.mock("@tanstack/react-router", () => ({
 // participants table, so the auth state must be explicit here.
 vi.mock("@/lib/auth", () => ({
   useAuth: () => ({
-    user: { id: "user-capacity-test" },
+    user: viewer ? { id: viewer } : null,
     loading: false,
     session: null,
     isAuthenticated: true,
@@ -42,6 +46,10 @@ vi.mock("@/lib/auth", () => ({
 }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
+    rpc: async (_name: string, args: { _session_ids: string[] }) => ({
+      data: countUnavailable ? null : args._session_ids.map((session_id) => ({ session_id, joined_count: nextCount })),
+      error: countUnavailable ? { code: "42501" } : null,
+    }),
     auth: {
       getSession: async () => ({ data: { session: null }, error: null }),
       getUser: async () => ({ data: { user: null }, error: null }),
@@ -114,6 +122,8 @@ afterEach(() => {
   nextCount = 0;
   removedChannels = 0;
   channelsCreated = 0;
+  viewer = "user-capacity-test";
+  countUnavailable = false;
 });
 
 const flush = async () => {
@@ -132,6 +142,35 @@ const expectCount = (taken: number, total: number) => {
 };
 
 describe("PremiumSessionCard › realtime capacity", () => {
+  it("loads real guest occupancy without subscribing to the private roster", async () => {
+    viewer = null;
+    nextCount = 1;
+    render(<PremiumSessionCard s={{ ...base, capacity: 14, joined_count: null }} />);
+    await flush();
+    expectCount(1, 14);
+    expect(channelsCreated).toBe(0);
+  });
+
+  it("never renders a failed count as zero or as all places available", async () => {
+    viewer = null;
+    countUnavailable = true;
+    render(<PremiumSessionCard s={{ ...base, capacity: 14, joined_count: null }} />);
+    await flush();
+    const card = within(screen.getByTestId("premium-session-card"));
+    expect(card.getByTestId("capacity-error")).toBeTruthy();
+    expect(card.queryByText("0/14")).toBeNull();
+    expect(card.queryByText("14 left")).toBeNull();
+    expect(card.queryByTestId("capacity-progress")).toBeNull();
+  });
+
+  it("displays a proven empty session as zero", async () => {
+    viewer = null;
+    nextCount = 0;
+    render(<PremiumSessionCard s={{ ...base, capacity: 14 }} />);
+    await flush();
+    expectCount(0, 14);
+  });
+
   it("updates instantly when a postgres_changes event fires", async () => {
     nextCount = 2;
     render(<PremiumSessionCard s={base} />);

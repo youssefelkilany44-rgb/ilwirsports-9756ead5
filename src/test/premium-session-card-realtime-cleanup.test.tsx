@@ -20,6 +20,8 @@ type FakeChannel = {
 };
 
 const channels: FakeChannel[] = [];
+vi.mock("@/lib/require-auth-client", () => ({ getClientUserId: () => "00000000-0000-4000-8000-000000000001" }));
+vi.mock("@/lib/auth-boot", () => ({ authBoot: { subscribe: () => () => {} } }));
 
 vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => vi.fn(),
@@ -35,6 +37,7 @@ vi.mock("@/hooks/use-user-id", () => ({
 }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
+    rpc: async (_name: string, args: { _session_ids: string[] }) => ({ data: args._session_ids.map((session_id) => ({ session_id, joined_count: 1 })), error: null }),
     auth: {
       getSession: async () => ({ data: { session: null }, error: null }),
       getUser: async () => ({ data: { user: null }, error: null }),

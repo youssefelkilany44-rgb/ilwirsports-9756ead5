@@ -1,4 +1,5 @@
-export function CapacityBar({ taken, total }: { taken: number; total: number }) {
+export function CapacityBar({ taken, total }: { taken: number | null; total: number }) {
+  if (taken === null) return <p className="text-xs text-mist" role="status">Capacity unavailable</p>;
   const pct = Math.min(100, (taken / Math.max(1, total)) * 100);
   const full = taken >= total;
   return (

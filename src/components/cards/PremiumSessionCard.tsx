@@ -23,6 +23,7 @@ import { cn } from "@/lib/utils";
 import { tap, transitions } from "@/lib/motion";
 import { getSportMeta } from "@/lib/allowed-sports";
 import { supabase } from "@/integrations/supabase/client";
+import { readSessionOccupancy } from "@/lib/session-occupancy";
 import {
   reconnectSessionCapacity,
   subscribeSessionCapacity,
@@ -285,13 +286,15 @@ function PremiumSessionCardImpl({
   // Realtime joined count -----------------------------------------------------
   // Track count + loading + error + subscription health so the capacity row
   // never gets stuck on a stale value and surfaces a retry path.
-  // Signed-out visitors cannot read the participants table (RLS is
-  // authenticated-only, by design). For them the server-provided
-  // `joined_count` is the only truth — querying anyway produced a
-  // "permission denied" error state on every public session card.
+  // Both guests and members use the aggregate; the private roster stays private.
   const userId = useUserId();
   const initialCount = typeof s.joined_count === "number" ? s.joined_count : null;
-  const [liveCount, setLiveCount] = React.useState<number | null>(initialCount);
+  const countScope = `${s.id}:${userId ?? "guest"}`;
+  const [countSnapshot, setCountSnapshot] = React.useState({ scope: countScope, value: initialCount });
+  const liveCount = countSnapshot.scope === countScope ? countSnapshot.value : initialCount;
+  const setLiveCount = React.useCallback((value: number | null) => {
+    setCountSnapshot({ scope: countScope, value });
+  }, [countScope]);
   const [capLoading, setCapLoading] = React.useState<boolean>(initialCount === null);
   const [capError, setCapError] = React.useState<string | null>(null);
   const [subStatus, setSubStatus] = React.useState<"idle" | "joining" | "live" | "error">("idle");
@@ -299,24 +302,22 @@ function PremiumSessionCardImpl({
   const [retryAttempt, setRetryAttempt] = React.useState(0);
   const [nextRetryAt, setNextRetryAt] = React.useState<number | null>(null);
   const lastReportedStatusRef = React.useRef<string | null>(null);
+  const countRequest = React.useRef(0);
 
   // Sync prop -> state when the parent gives us a fresh count.
   React.useEffect(() => {
-    if (typeof s.joined_count === "number") {
-      setLiveCount(s.joined_count);
-      setCapLoading(false);
-    }
-  }, [s.joined_count]);
+    setLiveCount(typeof s.joined_count === "number" ? s.joined_count : null);
+    setCapLoading(s.joined_count == null);
+  }, [s.id, s.joined_count, userId, setLiveCount]);
 
   const fetchCount = React.useCallback(async () => {
+    const request = ++countRequest.current;
     try {
       setCapError(null);
-      const { count, error } = await supabase
-        .from("session_participants")
-        .select("id", { count: "exact", head: true })
-        .eq("session_id", s.id)
-        .in("status", ["joined", "attended"]);
-      if (error) throw error;
+      const counts = await readSessionOccupancy(supabase, [s.id], userId ?? "guest");
+      if (request !== countRequest.current) return;
+      const count = counts.get(s.id);
+      if (count === undefined) throw new Error("Session capacity is unavailable");
       if (typeof count === "number") {
         setLiveCount(count);
         setCapLoading(false);
@@ -329,12 +330,14 @@ function PremiumSessionCardImpl({
         });
       }
     } catch (e: any) {
+      if (request !== countRequest.current) return;
       const msg = e?.message ?? "Could not load capacity";
+      setLiveCount(null);
       setCapError(msg);
       setCapLoading(false);
       track("session_card.capacity_fetch_error", { session_id: s.id, message: msg });
     }
-  }, [s.id]);
+  }, [s.id, setLiveCount, userId]);
 
   // Helper: report subscription status change exactly once per transition.
   const reportSub = React.useCallback(
@@ -352,12 +355,18 @@ function PremiumSessionCardImpl({
 
   React.useEffect(() => {
     if (typeof window === "undefined") return;
+    if (userId === undefined) return;
     if (userId === null) {
-      // Signed out: keep the server-rendered count, no live subscription.
-      setCapLoading(false);
-      setCapError(null);
+      // Guests cannot receive private roster realtime events. Refresh the
+      // aggregate on focus/manual refresh without a second polling system.
+      void fetchCount();
+      const onFocus = () => void fetchCount();
+      window.addEventListener("focus", onFocus);
       setSubStatus("idle");
-      return;
+      return () => {
+        countRequest.current += 1;
+        window.removeEventListener("focus", onFocus);
+      };
     }
     let cancelled = false;
     setSubStatus("joining");
@@ -390,6 +399,7 @@ function PremiumSessionCardImpl({
     );
     return () => {
       cancelled = true;
+      countRequest.current += 1;
       cleanup();
     };
   }, [s.id, refreshNonce, fetchCount, reportSub, retryAttempt, userId]);
@@ -503,7 +513,9 @@ function PremiumSessionCardImpl({
   const secondaryLocation = location.secondary;
 
   // Slots-left pill tone shifts as the session fills.
-  const slotsTone = full
+  const slotsTone = liveCount === null
+    ? { bg: "var(--muted)", fg: "var(--mist)" }
+    : full
     ? { bg: "color-mix(in oklab, oklch(0.65 0.20 25) 22%, transparent)", fg: "oklch(0.85 0.15 22)" }
     : almostFull
       ? { bg: "color-mix(in oklab, var(--gold) 18%, transparent)", fg: "var(--gold)" }
@@ -698,9 +710,9 @@ function PremiumSessionCardImpl({
           <div className="flex shrink-0 flex-col items-end gap-1">
             <span
               className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-bold tabular-nums text-mist"
-              aria-label={t("sessions.card.joinedAria", { count: taken, total })}
+              aria-label={liveCount === null ? t("sessions.card.capacityLoadFailed") : t("sessions.card.joinedAria", { count: taken, total })}
             >
-              {taken}/{total}
+              {liveCount === null ? "—" : taken}/{hasCapacity ? total : "—"}
             </span>
             <motion.span
               key={`left-${remaining}-${full ? "f" : "o"}`}
@@ -712,10 +724,10 @@ function PremiumSessionCardImpl({
               aria-live="polite"
               aria-atomic="true"
               aria-label={
-                full ? t("sessions.card.fullAria") : t("sessions.card.slotsLeftAria", { count: remaining })
+                liveCount === null ? t("sessions.card.capacityLoadFailed") : full ? t("sessions.card.fullAria") : t("sessions.card.slotsLeftAria", { count: remaining })
               }
             >
-              {full ? t("sessions.card.full") : t("sessions.card.left", { count: remaining })}
+              {liveCount === null ? "—" : !hasCapacity ? t("sessions.card.open") : full ? t("sessions.card.full") : t("sessions.card.left", { count: remaining })}
             </motion.span>
           </div>
         </div>
@@ -852,7 +864,7 @@ function PremiumSessionCardImpl({
                 <span className="inline-block h-3 w-10 animate-pulse rounded bg-muted" />
                 <span className="text-mist">/ {hasCapacity ? total : "—"} joined</span>
               </span>
-            ) : capError && liveCount === null ? (
+            ) : liveCount === null ? (
               <span
                 className="inline-flex items-center gap-1.5 text-rose-300"
                 data-testid="capacity-error"
@@ -946,16 +958,16 @@ function PremiumSessionCardImpl({
                     : "var(--card-glow)",
               }}
             >
-              {!hasCapacity
-                ? t("sessions.card.open")
-                : capLoading && liveCount === null
-                  ? "…"
+              {liveCount === null
+                ? "—"
+                : !hasCapacity
+                  ? t("sessions.card.open")
                   : full
                     ? t("sessions.card.waitlistOpen")
                     : t("sessions.card.left", { count: remaining })}
             </span>
           </div>
-          <div className="h-1.5 overflow-hidden rounded-full bg-muted">
+          {liveCount !== null && <div className="h-1.5 overflow-hidden rounded-full bg-muted" data-testid="capacity-progress">
             <motion.div
               className="h-full rounded-full"
               initial={false}
@@ -968,7 +980,7 @@ function PremiumSessionCardImpl({
                     : "linear-gradient(90deg, var(--card-core), var(--card-glow))",
               }}
             />
-          </div>
+          </div>}
         </div>
 
         {/* "You left / You were removed" panel — shown when the viewer's

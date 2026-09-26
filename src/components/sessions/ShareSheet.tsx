@@ -311,11 +311,11 @@ const tile =
 export function ShareSheet({
   session,
   isHost = false,
-  joinedCount = 0,
+  joinedCount = null,
 }: {
   session: SessionLite;
   isHost?: boolean;
-  joinedCount?: number;
+  joinedCount?: number | null;
 }) {
   // For non-PUBLIC sessions the canonical share URL is `/invite/<TOKEN>`.
   // When the host opens the sheet we ensure a primary, non-revoked link
@@ -375,7 +375,7 @@ export function ShareSheet({
 
   const state = useMemo(() => deriveState(session), [session]);
   const spotsLeft =
-    typeof session.capacity === "number"
+    typeof session.capacity === "number" && joinedCount !== null
       ? Math.max(0, session.capacity - joinedCount)
       : undefined;
   const [previewOpen, setPreviewOpen] = useState(false);
@@ -598,7 +598,7 @@ function SharePreviewDialog({
   session: SessionLite;
   url: string;
   isHost: boolean;
-  joinedCount: number;
+  joinedCount: number | null;
   state: SessionState;
 }) {
   const [previewState, setPreviewState] = useState<SessionState>(state);
@@ -642,7 +642,7 @@ function SharePreviewDialog({
   const sport = session.sports?.name ?? "Session";
   const skill = session.skill_level ?? session.min_skill ?? null;
   const capacity = session.capacity ?? 0;
-  const slotsLeft = capacity > 0 ? Math.max(0, capacity - joinedCount) : null;
+  const slotsLeft = capacity > 0 && joinedCount !== null ? Math.max(0, capacity - joinedCount) : null;
   const stateInfo = STATE_COPY[previewState];
 
   const rotatingCta = useMemo(() => {
@@ -795,7 +795,7 @@ function SharePreviewDialog({
             <StatTile
               icon={<Users className="h-3.5 w-3.5" />}
               label="Joined"
-              value={capacity > 0 ? `${joinedCount}/${capacity}` : `${joinedCount} in`}
+              value={joinedCount === null ? "Unavailable" : capacity > 0 ? `${joinedCount}/${capacity}` : `${joinedCount} in`}
               sub={
                 slotsLeft != null && slotsLeft > 0
                   ? `${slotsLeft} spots left`
