@@ -15,6 +15,21 @@ and whole-app acceptance are separate gates. No old five-migration or
 ## CURRENT SOURCE CHECKPOINT - 2026-09-27
 
 PR15 feature branch `repair/runtime-0924` is remote-verified at
+`719098fa7840150c83d516e34c65444754aaea36`. The Store paid-delivery worker
+now retries paid-order receipts and merchant notices after `refund_requested`
+or confirmed `refunded` states, with captured-payment, amount, currency, quote
+and HitPay-attempt checks preserved. Merchant copy reflects the current
+refund state. Four focused receipt/notification suites pass 53/53;
+TypeScript `--noEmit` and `git diff --check` pass. This is source/local proof;
+T337 remains partial and runtime-open. No target SQL, provider, inbox, deploy,
+main merge or Lovable Publish occurred. S01-S32 remain unrun.
+
+NEXT: Continue remaining T337 integration gates and T338 migration/CI review,
+then converge and independently review the frozen PR15 range.
+
+## PRIOR SOURCE CHECKPOINT - Obsidian Unicode normalization - 2026-09-27
+
+PR15 feature branch `repair/runtime-0924` is remote-verified at
 `1cea27a68f850705ac131512fab201547f438c1b`. This checkpoint fixes ASCII-only
 printed-name normalization: Unicode case mappings can no longer turn an
 unsupported input into valid A-Z text. Three focused suites pass 14/14,
