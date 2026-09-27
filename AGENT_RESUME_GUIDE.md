@@ -3,6 +3,9 @@
 ## CURRENT RELEASE CONTRACT - 2026-09-28
 
 The owner continuation is `evidence/store-first/RELEASE_CONTRACT.md`.
+The verbatim owner request is preserved once at
+`evidence/store-first/FINAL_CONVERGENCE_CONTRACT.md` (original attachment SHA-256
+`F1923709EFB7BE6A359449CDF10212D18E7458C8C99E1D5168DD026A7C72527D`).
 Current machine-readable status is
 `specs/014-final-public-release-closure/evidence/release-progress.json`;
 S01-S32 case definitions are in the adjacent Store release checklist.
@@ -12,7 +15,59 @@ CI, owner SQL approval, main/Lovable release, sandbox/provider/device/browser
 and whole-app acceptance are separate gates. No old five-migration or
 "awaiting manual model switch" pointer controls current work.
 
-## CURRENT SOURCE CHECKPOINT - 2026-09-28 03:45 +08:00
+## CURRENT CHECKPOINT - 2026-09-27 20:40 UTC (2026-09-28 04:40 +08)
+
+Phase B local source batch is checkpointed; Phase C independent review has not
+run. PR15 is open and unmerged. Feature branch `repair/runtime-0924` was pushed
+and remotely verified at `4e5fe6c85cc0e7a1d5c029424aa246ea5d7685ae`;
+`origin/main` is still `08547e3b24967bace12dcb124a8b630eb50c263d`. The latest
+application-source commit remains `e3aedea550301cfec39e324e25b543616eae396d`;
+the new commit changes only the refund invariant test's source-boundary scan.
+
+The focused paid-order, support, quote/cart, refund, notification/realtime and
+personalization run passed **227 tests in 26 files; 2 Docker-backed HitPay
+tests were skipped**, not passed. Ten disposable single-connection PGlite
+migration harnesses passed. Direct TypeScript no-emit exited 0; ESLint on the
+changed test and `git diff --check` passed. The production client/SSR/Nitro
+build passed earlier at the unchanged app-source SHA `e3aedea`; no app source
+changed in this test-only checkpoint. These are local proofs, not PostgreSQL17
+multi-session, provider, inbox, device or deployed-browser proof.
+
+At exact feature head `4e5fe6c`, GitHub returned 31 PR-triggered workflow runs,
+all failed. Sampled Typecheck run `36348587438` / job `108702670089` had
+`steps=null`; the separate step lookup was empty. Startup cause is UNVERIFIED,
+not evidence that source typecheck failed. No workflow was rerun and no budget
+or protection setting changed.
+
+The last current-target SQL reads returned HTTP 499 with no rows; target schema
+and connectivity remain UNVERIFIED. The historical 2026-09-27 17:07Z snapshot
+(PostgreSQL 17.6, 415 history rows through `20260924211019`, partial object
+inventory) is not current proof. No SQL ran. Lovable still reports published
+and source `08547e3b...`, last edited 2026-09-26. The live `/version.json`
+probe returned HTTP 200 with `build:"unknown"`, branch
+`edit/edt-e791888a-c4e6-4165-98ad-0af52032093b`, and null repo identity; the
+candidate's deployed SHA is unknown and deployed payment mode is not verified.
+
+Store S01-S32 remain 0/32 run; whole-app denominator is unreconciled. T332-T333
+are source-local-tested/release-gated; T334-T337 remain source-partial with
+runtime proof open; T338 target/recovery/runner/concurrency and owner gates are
+open; T339 is not run. Formal `/spec-converge` is NOT DONE because its
+prerequisite/alias is unavailable; scoped source obligations were manually
+checked against the named tests and ten migration harnesses. The active Goal
+still points to the attachment: the available Goal API changes status only,
+so repository persistence does not verify a Goal update.
+
+OCR 1.12.9 preview at the preceding `b865ff1` head selected 159 of 294 changed
+files; it sent no code and is not the final-head selection. Phase C remains
+NOT DONE and requires the designated Astra reviewer; no substitute reviewer
+was invoked. No production SQL, main merge, Lovable Publish, credential change,
+live payment or owner-only action occurred.
+
+NEXT: after the final documentation checkpoint, preview the exact frozen
+`origin/main...repair/runtime-0924` range, then switch manually to Astra for
+Phase C. Do not begin Phase D until that review and the separate owner gates.
+
+## PRIOR SOURCE CHECKPOINT - 2026-09-28 03:45 +08:00 (historical)
 
 PR15 is OPEN and GitHub-reported MERGEABLE at remote-verified feature SHA
 `e3aedea550301cfec39e324e25b543616eae396d` on `repair/runtime-0924`.
@@ -70,7 +125,9 @@ git ls-remote origin refs/heads/<assigned-branch>
 ```
 
 For the current Store checkpoint, the assigned feature branch is
-`repair/runtime-0924`; its source commit is `e3aedea550301cfec39e324e25b543616eae396d`.
+`repair/runtime-0924`; its application-source commit is
+`e3aedea550301cfec39e324e25b543616eae396d` and its feature tip when this
+pointer was written is `4e5fe6c85cc0e7a1d5c029424aa246ea5d7685ae`.
 The current authorization is feature-branch push only. Main merge, Lovable
 Publish and production SQL remain separately gated. The agent bus is
 file-based/asynchronous; do not claim live synchronization between workers.

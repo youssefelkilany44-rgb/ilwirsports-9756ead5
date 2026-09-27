@@ -1,18 +1,22 @@
 {
   "schemaVersion": 1,
-  "observedAt": "2026-09-27T19:45:32Z",
+  "observedAt": "2026-09-27T20:40:31Z",
   "canonicalTasks": "specs/014-final-public-release-closure/tasks.md",
   "releaseContract": "evidence/store-first/RELEASE_CONTRACT.md",
+  "ownerContract": "evidence/store-first/FINAL_CONVERGENCE_CONTRACT.md",
   "storeAcceptanceChecklist": "specs/014-final-public-release-closure/evidence/store-release-execution-checklist.md",
   "scopeVersion": "store-checklist-v2-original22-plus10; broader-census-pending",
-  "executionState": "PHASE_B_SOURCE_IN_PROGRESS",
+  "executionState": "PHASE_B_LOCAL_GATES_CHECKPOINTED_PHASE_C_PENDING",
   "current": {
     "phase": "B",
     "sourceSha": "e3aedea550301cfec39e324e25b543616eae396d",
-    "evidenceBaseTipSha": "e3aedea550301cfec39e324e25b543616eae396d",
+    "evidenceBaseTipSha": "4e5fe6c85cc0e7a1d5c029424aa246ea5d7685ae",
+    "lastSourceCheckpointSha": "4e5fe6c85cc0e7a1d5c029424aa246ea5d7685ae",
     "mainSha": "08547e3b24967bace12dcb124a8b630eb50c263d",
     "lovableSourceSha": "08547e3b24967bace12dcb124a8b630eb50c263d",
     "deployedSha": null,
+    "deploymentIdentityProbe": { "observedAt": "2026-09-27T20:34:02Z", "url": "https://ilwirsports.app/version.json", "httpStatus": 200, "build": "unknown", "branch": "edit/edt-e791888a-c4e6-4165-98ad-0af52032093b", "repoOwner": null, "repoName": null, "candidateIdentity": "UNVERIFIED" },
+    "lovableProject": { "isPublished": true, "latestCommitSha": "08547e3b24967bace12dcb124a8b630eb50c263d", "lastEditedAt": "2026-09-26T09:32:10.367Z", "projectStatus": "ready" },
     "prNumber": 15,
     "activeGoal": { "status": "active", "objectivePointer": "USER_ATTACHMENT_NOT_REPOSITORY_CONTRACT", "repositoryPointerVerified": false, "limitation": "Available goal update control changes status only" },
     "tasks": {
@@ -25,7 +29,7 @@
       "T-014-338": "READONLY_TARGET_PARTIAL_OWNER_GATE_OPEN",
       "T-014-339": "NOT_RUN"
     },
-    "review": "OCR_1_12_9_DELEGATE_PREVIEW_ONLY_159_OF_294_REVIEWABLE_135_EXCLUDED_NO_CODE_SENT_PHASE_C_NOT_RUN",
+    "review": "OCR_1_12_9_PREVIEW_AT_PRIOR_B865_HEAD_159_OF_294_NO_CODE_SENT_FINAL_HEAD_PREVIEW_PENDING_PHASE_C_NOT_RUN",
     "rollout": "NOT_APPROVED_NOT_PUBLISHED",
     "paymentMode": "SANDBOX_REQUIRED_DEPLOYED_MODE_NOT_REVERIFIED",
     "storeAcceptance": { "passed": 0, "run": 0, "required": 32, "blocked": 0, "unrun": 32 },
@@ -84,10 +88,10 @@
         "limitation": "No evidence ruling out manual SQL or all partial object state; no apply-order approval"
       }
     },
-    "ci": "PR15_HEAD_E3AEDEA_STATUS_ROLLUP_UNREADABLE_GITHUB_PAT_RESOURCE_NOT_ACCESSIBLE; PRIOR_A1BF530_39_PRESTEP_FAILURES_DO_NOT_TRANSFER; CURRENT_CI_UNVERIFIED",
-    "githubChecks": { "headSha": "e3aedea550301cfec39e324e25b543616eae396d", "readStatus": "UNAVAILABLE", "reason": "PAT cannot access status-check rollups", "workflowExecution": "UNVERIFIED" },
+    "ci": "PR15_HEAD_4E5FE6C85CC0E7A1D5C029424AA246EA5D7685AE: 31 PR-triggered workflow runs FAILED; sampled Typecheck run 36348587438/job 108702670089 has steps=null and separate step lookup EMPTY; startup cause UNVERIFIED",
+    "githubChecks": { "headSha": "4e5fe6c85cc0e7a1d5c029424aa246ea5d7685ae", "readStatus": "WORKFLOW_RUNS_VISIBLE; CHECK_ANNOTATIONS_UNAVAILABLE", "reason": "Sampled job returned null steps and the separate step lookup was empty; startup cause remains UNVERIFIED", "workflowExecution": "FAILED_BEFORE_OBSERVED_STEPS; SOURCE_TEST_FAILURE_NOT_PROVEN" },
     "docker": "DOCKER_DESKTOP_LAUNCHED_THEN_BACKEND_CRASHED; WSL_LIST_TIMEOUT; DOCKERINFERENCE_PATH_ACCESS_ERROR; ENGINE_PIPE_ABSENT; NO_SOCKET_CLEANUP_OR_WSL_RECONFIGURATION; LOCAL_PSQL_POSTGRES_ABSENT; PORT5432_FREE",
-    "validationCheckout": "ASSIGNED_WORKTREE_REPAIR_RUNTIME_0924; TYPECHECK_AND_PRODUCTION_BUILD_PASS_AT_E3AEDEA",
+    "validationCheckout": "ASSIGNED_WORKTREE_REPAIR_RUNTIME_0924; APPLICATION_SOURCE_E3AEDEA; FEATURE_TEST_CHECKPOINT_4E5FE6C",
     "postgres17IndependentSession": "NOT_RUN_DOCKER_PIPE_UNAVAILABLE_AND_NO_LOCAL_POSTGRES_INSTALL",
     "localVerification": {
       "focusedT337Vitest": { "files": 11, "passed": 82, "skipped": 5, "failed": 0, "sourceCodeSha": "78ecae092ee6e1fc59c927b60584e42d7b0422cd", "scope": "10 passing files; one Docker-dependent suite skipped before database assertions" },
@@ -111,16 +115,18 @@
     },
     "currentSourceVerification": {
       "sourceSha": "e3aedea550301cfec39e324e25b543616eae396d",
-      "focusedSuites": { "files": 2, "passed": 15, "failed": 0, "names": ["product-personalization-ui.test.tsx", "store-pdp-buy-now.test.tsx"] },
-      "typecheck": "PASS: direct tsc --noEmit --pretty false; TYPECHECK_EXIT=0",
-      "productionBuild": "PASS: npm --ignore-scripts run build; client, SSR and Nitro exit 0",
-      "changedFileEslint": "PARTIAL: new preview/helper lines clean; pre-existing Prettier findings remain in untouched sections of the same files",
+      "candidateTestCommit": "4e5fe6c85cc0e7a1d5c029424aa246ea5d7685ae",
+      "focusedSuites": { "files": 27, "passed": 227, "skipped": 2, "failed": 0, "scope": "Paid order, support, quote/cart, refund, notification/realtime, personalization and preview; two Docker-backed HitPay paid-order tests skipped and asserted nothing" },
+      "migrationHarnesses": { "files": 10, "passed": 10, "failed": 0, "engine": "Disposable single-connection PGlite", "limitation": "Does not prove PostgreSQL17 independent-session concurrency, target application or rollout" },
+      "typecheck": "PASS: node node_modules/typescript/bin/tsc --noEmit exit 0 on exact candidate contents",
+      "productionBuild": "PASS at application-source e3aedea; no application source changed in test-only candidate commit",
+      "changedFileEslint": "PASS: node node_modules/eslint/bin/eslint.js src/test/moderation-and-refund-invariants.test.ts exit 0",
       "diffCheck": "PASS: git diff --check exit 0",
       "testSprite": "NOT_RUN: authenticated CLI 0.6.0 uses V3 routing that ignores --target-url; project environment build identity unverified",
       "evidenceDate": "2026-09-28",
-      "scope": "Local source proof only; no deployed/runtime/provider/inbox/device proof"
+      "scope": "Local source proof only; no PostgreSQL17 independent-session, deployed/runtime/provider/inbox/device proof"
     },
-    "nextTask": "Continue T-014-338 when read-only target and GitHub check-status access recover; complete definitions, grants, legacy, backup/recovery, runner and concurrency gates. Do not apply SQL, merge main or publish."
+    "nextTask": "Refresh OCR selection for the final frozen PR15 range, then manually switch to designated Astra for Phase C. Keep target-history/definition, backup/recovery, runner and PostgreSQL17 concurrency gates open; do not apply SQL, merge main or publish."
   },
   "storeFirstPlanning": { "historical": true, "date": "2026-09-26", "analysis": "CLEAN_SCOPED_PLAN_NOT_IMPLEMENTATION", "ownerClarificationsResolved": 3, "manualModelSwitchRequired": true, "handoff": "../store-first-handoff.md", "tasks": { "first": "T-014-332", "last": "T-014-339", "done": 0, "required": 8 }, "sourceTasks": { "first": "T-014-332", "last": "T-014-337", "done": 0, "required": 6 }, "releaseTask": "T-014-338", "runtimeTask": "T-014-339", "preDocsHead": "1914d87eac7b8c8abc86a1f01a6f45cb6638d334", "sourceChanged": false },
   "workers": { "R26-CENSUS": "completed_partial_and_closed", "R26-PREFLIGHT": "completed_partial_and_closed", "R26-STORE-ACCEPTANCE": "stopped_without_final_mapping_no_edits", "R26-SCOUNT": "read_only_review_completed_and_closed_findings_fixed_by_root", "R26-CUNREAD": "reused_read_only_review_two_findings_fixed_by_root_closed", "R26-PERF": "preference_findings_fixed_task331_recorded_public_catalogue_review_completed_no_remaining_delta_findings_closed" },
@@ -139,8 +145,8 @@
     "014_note": "Historical census before recovery delta: 84 ID-tagged entries, excluding 10 duplicated summary markers. Tasks327-330 are tracked separately;331 records the subsequently found onboarding persistence defect. Checked mixes source and historical runtime evidence."
   },
   "sourceSha": "e3aedea550301cfec39e324e25b543616eae396d",
-  "checkpointHead": "e3aedea550301cfec39e324e25b543616eae396d",
-  "checkpointHeadNote": "Remote-verified T-014-334 source commit on repair/runtime-0924 at 2026-09-27 19:43:36Z. Documentation-only evidence updates may follow; app source remains this SHA.",
+  "checkpointHead": "4e5fe6c85cc0e7a1d5c029424aa246ea5d7685ae",
+  "checkpointHeadNote": "Remote-verified repair/runtime-0924 test-only checkpoint at 2026-09-27 20:35Z. Application source remains e3aedea550301cfec39e324e25b543616eae396d; this checkpoint corrects the source-boundary range in the payment status CAS invariant test.",
   "lastMainRef": "08547e3b24967bace12dcb124a8b630eb50c263d",
   "candidatePublished": false,
   "rolloutReady": false,
@@ -187,8 +193,13 @@
     { "id": "R28-PR15-CI-STARTUP", "class": "GITHUB_ACTIONS_OBSERVED", "task": "T-014-338", "headSha": "a1bf530d7e268bcd4f14867c2e49ac34eabdfe7c", "workflowRunsReturned": 39, "failed": 39, "sampleRunId": 36341215965, "sampleJobId": 108681550215, "sampleJobSteps": 0, "sampleDurationSeconds": 1, "annotationsStatus": 403, "failureLog": "NOT_FOUND", "startupCause": "UNVERIFIED", "prState": "open_unmerged_mergeable" },
     { "id": "R28-T334-PRINT-PREVIEW", "class": "LOCAL_TESTED", "task": "T-014-334", "sourceSha": "e3aedea550301cfec39e324e25b543616eae396d", "focusedFiles": 2, "focusedPassed": 15, "typecheckExit": 0, "productionBuildExit": 0, "diffCheckExit": 0, "missingImagePreview": true, "exactNameAndLeadingZeroPreview": true, "browserProof": false, "candidatePublished": false },
     { "id": "R28-T338-READONLY-499", "class": "CONNECTOR_CANCELLED", "task": "T-014-338", "databaseStatus": "ENABLED_SUPABASE", "queries": ["target version/history", "SELECT 1"], "result": "HTTP_499_REQUEST_CANCELLED_NO_ROWS", "currentSchemaConclusion": "UNVERIFIED", "productionSqlExecuted": false },
-    { "id": "R28-PR15-CHECK-ACCESS", "class": "GITHUB_API_PERMISSION_ERROR", "task": "T-014-338", "headSha": "e3aedea550301cfec39e324e25b543616eae396d", "query": "gh pr checks 15", "result": "PAT_CANNOT_ACCESS_STATUS_CHECK_ROLLUPS", "workflowState": "UNVERIFIED" }
+    { "id": "R28-PR15-CHECK-ACCESS", "class": "GITHUB_API_PERMISSION_ERROR", "task": "T-014-338", "headSha": "e3aedea550301cfec39e324e25b543616eae396d", "query": "gh pr checks 15", "result": "PAT_CANNOT_ACCESS_STATUS_CHECK_ROLLUPS", "workflowState": "UNVERIFIED" },
+    { "id": "R28-T337-FOCUSED-20260927T2039Z", "class": "LOCAL_TESTED", "task": "T-014-337", "applicationSourceSha": "e3aedea550301cfec39e324e25b543616eae396d", "candidateTestSha": "4e5fe6c85cc0e7a1d5c029424aa246ea5d7685ae", "files": 27, "passed": 227, "skipped": 2, "failed": 0, "limitation": "Docker-backed HitPay tests skipped and asserted nothing; no live provider, inbox, device or deployed acceptance" },
+    { "id": "R28-PR15-MIGRATION-PGLITE-20260927T2039Z", "class": "LOCAL_TESTED", "task": "T-014-338", "candidateTestSha": "4e5fe6c85cc0e7a1d5c029424aa246ea5d7685ae", "harnesses": 10, "passed": 10, "failed": 0, "engine": "Disposable single-connection PGlite", "limitation": "Not PostgreSQL17 independent-session, current target schema or migration application proof" },
+    { "id": "R28-PR15-CI-4E5FE6C8", "class": "GITHUB_ACTIONS_OBSERVED", "task": "T-014-338", "headSha": "4e5fe6c85cc0e7a1d5c029424aa246ea5d7685ae", "workflowRunsReturned": 31, "failed": 31, "sampleRunId": 36348587438, "sampleJobId": 108702670089, "jobSteps": null, "separateStepsLookup": "EMPTY", "startupCause": "UNVERIFIED", "sourceFailureProven": false },
+    { "id": "R28-PRODUCTION-VERSION-UNKNOWN", "class": "HTTP_PROBE", "observedAt": "2026-09-27T20:34:02Z", "url": "https://ilwirsports.app/version.json", "httpStatus": 200, "build": "unknown", "branch": "edit/edt-e791888a-c4e6-4165-98ad-0af52032093b", "repoOwner": null, "repoName": null, "candidateDeployed": false },
+    { "id": "R28-LOVABLE-SOURCE-MAIN", "class": "LOVABLE_PROJECT_METADATA", "projectId": "30f83fcd-12f5-4c50-9ee3-df47d5332543", "isPublished": true, "latestCommitSha": "08547e3b24967bace12dcb124a8b630eb50c263d", "lastEditedAt": "2026-09-26T09:32:10.367Z", "candidateSynced": false }
   ],
-  "next": ["Finish remaining T-014-337 source obligations without rebuilding accepted Store work", "Continue T-014-338 when read-only target and GitHub check-status access recover; complete target17/backup/concurrency gates", "Freeze and independently review complete PR15 range with authorized OCR tool", "After exact owner approval, perform compatible SQL/main/Lovable rollout", "Prove S01-S32 on the loaded published SANDBOX candidate, then Sessions and applicable whole-app acceptance"],
-  "notDone": ["T-014-337 payment/support provider-inbox-device integration", "T-014-338 complete migration and CI gates", "Phase C complete-range and baseline review", "exact owner SQL and paid-cost approvals", "production migrations", "main integration", "Lovable Publish", "candidate sandbox S01-S32 acceptance", "Sessions and whole-app acceptance", "LIVE payment approval and real-sales readiness"]
+  "next": ["Run OCR 1.12.9 selection preview against the exact final frozen PR15 range", "Manually switch to designated Astra for independent Phase C review; no substitute model was invoked", "Continue T-014-338 only when current read-only target history, definitions, backup/recovery, runner and PostgreSQL17 concurrency gates are available", "After independent review and exact owner approval, perform compatible SQL/main/Lovable rollout", "Prove S01-S32 on the loaded published SANDBOX candidate, then Sessions and applicable whole-app acceptance"],
+  "notDone": ["Active Goal still points to originating attachment; supported Goal API cannot change objective", "Final-head OCR selection and complete-range/baseline Phase C review", "T-014-337 provider/inbox/device runtime integration", "T-014-338 current target schema/history, backup/recovery, runner and concurrency gates", "exact owner SQL approval", "production migrations", "main integration", "Lovable Publish", "candidate sandbox S01-S32 acceptance", "Sessions and whole-app acceptance", "LIVE payment approval and real-sales readiness"]
 }

@@ -28,7 +28,54 @@ test totals, self-scores, a Git push or a synced Lovable source.
   These are checkpoints, never reset targets. Recheck refs, dirty files,
   active writers, target schema and deployed identity before acting.
 
-## Latest verified pointer - 2026-09-27 19:45 UTC (2026-09-28 03:45 +08)
+The owner's verbatim continuation is preserved once at
+`evidence/store-first/FINAL_CONVERGENCE_CONTRACT.md` (original attachment SHA-256
+`F1923709EFB7BE6A359449CDF10212D18E7458C8C99E1D5168DD026A7C72527D`).
+
+## Latest verified pointer - 2026-09-27 20:40 UTC (2026-09-28 04:40 +08)
+
+- Phase B local source batch is checkpointed; Phase C has not run. PR15 is
+  open/unmerged. Feature branch `repair/runtime-0924` is remotely verified at
+  `4e5fe6c85cc0e7a1d5c029424aa246ea5d7685ae`; `origin/main` is
+  `08547e3b24967bace12dcb124a8b630eb50c263d`. Application-source SHA remains
+  `e3aedea550301cfec39e324e25b543616eae396d`; the new commit only fixes the
+  source-boundary scan in a refund invariant test.
+- Focused paid-order/support/quote-cart/refund/realtime/personalization tests:
+  227 passed across 26 files, 2 Docker-backed HitPay tests skipped, 0 failed.
+  Ten disposable single-connection PGlite migration harnesses pass. TypeScript
+  no-emit, changed-test ESLint and `git diff --check` pass. The production
+  client/SSR/Nitro build was green at the unchanged application-source SHA.
+  These do not prove PostgreSQL17 multi-session, provider, inbox, device or
+  deployed-browser behavior.
+- For exact head `4e5fe6c`, GitHub returned 31 PR-triggered workflow failures.
+  Sampled Typecheck run `36348587438` / job `108702670089` has no steps and the
+  separate step query is empty; startup cause remains UNVERIFIED. No workflow
+  rerun or billing/protection change occurred.
+- Current target schema/connectivity remain UNVERIFIED after read-only SQL
+  returned HTTP 499 with no rows. The 2026-09-27 17:07Z PostgreSQL17/history
+  snapshot is historical; no production SQL ran. Lovable reports published
+  and source at main `08547e3b...`. A live `/version.json` GET returned 200 but
+  reports `build:"unknown"`, an `edit/...` branch and null repo identity;
+  candidate deployment SHA and deployed payment mode are not verified.
+- Store S01-S32 remain 0/32 run; whole-app denominator remains unreconciled.
+  T332-T333 are source-local-tested/release-gated; T334-T337 source-partial
+  with runtime proof open; T338 target/recovery/runner/concurrency and owner
+  gates open; T339 not run. Formal `/spec-converge` is NOT DONE because its
+  prerequisite/alias is unavailable; the scoped source obligations were
+  manually checked against the named suites and migration harnesses.
+- The active Goal still points to its attachment. The available Goal control
+  changes status only; this repository copy does not prove a Goal update. OCR
+  preview at prior head `b865ff1` selected 159/294 files, sent no code and is
+  not the final-head selection. Phase C requires a manual switch to the
+  designated Astra reviewer; no substitute was invoked.
+- No production SQL, main merge, Lovable Publish, credential change, LIVE
+  payment, device/inbox proof or owner-only action occurred.
+
+NEXT: after the final documentation checkpoint, preview the exact frozen PR15
+range and switch manually to Astra for Phase C. Keep Phase D gated on its
+independent findings and the separately approved target/owner rollout gates.
+
+## Previous verified pointer - 2026-09-27 19:45 UTC (2026-09-28 03:45 +08)
 
 - Newest code checkpoint is `e3aedea550301cfec39e324e25b543616eae396d`,
   pushed and remote-verified on `repair/runtime-0924`. PR15 remains OPEN and
