@@ -1,5 +1,24 @@
 ## 2026-09-27 CURRENT - STORE RELEASE CONTRACT
 
+### Latest verified snapshot - 2026-09-27 12:07 UTC
+
+PR15 is open at `f65d42601a5a6ee1decb73a467f75a808a72e1d6`, matching the
+remote `repair/runtime-0924` branch. `origin/main` and Lovable's integrated
+source remain `08547e3b24967bace12dcb124a8b630eb50c263d`; application source
+remains `dd11dc94b239f7dda4f731af0af59761cd9cb16f`. The old 70ed paragraph
+below is retained as history only.
+
+Current workflow-run first page: 32 failures. Typecheck run `36315892063`, job
+`108610408764`, has no steps and no retrievable log; CUA failed to initialize,
+so startup annotations and current account usage are unknown. Docker CLI
+29.7.2 cannot reach its Linux engine. Target SELECT-only snapshot is PG17.6,
+415 versions through `20260924211019`, zero later migration records, and
+missing Store/support outbox, input-draft, occupancy and manufacturing
+objects. This is not complete migration/backup/runner/concurrency evidence.
+T337/T338 partial; T339 and S01-S32 unrun; whole-app denominator unreconciled.
+No SQL, main merge, Publish or runtime payment/device proof. The Goal still
+points to the user attachment; supported Goal controls cannot edit objectives.
+
 Use `evidence/store-first/RELEASE_CONTRACT.md` as the current owner contract
 and `specs/014-final-public-release-closure/evidence/release-progress.json`
 as the current machine-readable status. The prior checkpoints below remain

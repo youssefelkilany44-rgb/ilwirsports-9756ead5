@@ -12,32 +12,49 @@ CI, owner SQL approval, main/Lovable release, sandbox/provider/device/browser
 and whole-app acceptance are separate gates. No old five-migration or
 "awaiting manual model switch" pointer controls current work.
 
-## CURRENT SOURCE CHECKPOINT - 2026-09-27
+## CURRENT SOURCE CHECKPOINT - 2026-09-27 12:07 UTC
 
-PR15 source checkpoint `dd11dc94b239f7dda4f731af0af59761cd9cb16f` is
-remote-verified on `repair/runtime-0924`; later commits update release evidence
-only, so re-read the branch tip before continuing. Store paid-delivery retries
-continue after refund-requested or confirmed-refunded states, preserving
-captured-payment, amount, currency, quote and HitPay-attempt checks. The
-outbox trigger now queues only paid orders with a complete Store quote whose
-hash, total and currency match the order; shared sports entry-fee orders are
-excluded. The exact migration passes its disposable PGlite harness, including
-non-Store and malformed-quote negative controls. Four focused
-receipt/notification suites passed 53/53 at that code checkpoint. A fresh
-focused T337 run against pre-update tip `21fbfa0663cdce21ca6fb67e70202847729389ef`
-passed 79/79 across eight webhook, outbox, cron, support and notification
-suites; the exact paid-outbox SQL harness passed again. Source code remains at
-`dd11dc94b239f7dda4f731af0af59761cd9cb16f`; the newer commits are evidence
-only. At the subsequent evidence tip `70ed6cb1a3bcc84a0e682f0bfe780f9704857ab0`,
-GitHub reported 32/32 PR checks failed. Sampled Typecheck run `36314392491`,
-job `108606227749`, has no steps and its log blob is unavailable; the runner
-cause is unverified and this is not evidence that TypeScript ran. The prior
-evidence-base tip matched origin. This is source/local proof; T337 remains
-partial and runtime-open. No target SQL, provider, inbox, deploy, main merge or
-Lovable Publish occurred. S01-S32 remain unrun.
+PR15 is open on `repair/runtime-0924`. The clean local HEAD and remote branch
+both equal `f65d42601a5a6ee1decb73a467f75a808a72e1d6`; `origin/main` is
+`08547e3b24967bace12dcb124a8b630eb50c263d`. A name-status diff from source
+checkpoint `dd11dc94b239f7dda4f731af0af59761cd9cb16f` to HEAD contains release
+evidence/documentation only. Lovable reports integrated source `08547e3b...`,
+not this feature; loaded custom-domain identity remains unverified.
 
-NEXT: Continue remaining T337 integration gates and T338 migration/CI review,
-then converge and independently review the frozen PR15 range.
+The current GitHub workflow-run first page for `f65d426` returned 32 failures.
+Typecheck run `36315892063`, job `108610408764`, has no steps; its log fetch
+returns BlobNotFound. This is not a TypeScript failure and the runner cause is
+unknown. Authorized browser initialization failed, so the startup annotation
+and current Actions account usage/budget could not be inspected. No rerun,
+budget change or bypass occurred.
+
+A fresh SELECT-only target snapshot reports PostgreSQL 17.6, 415 migration
+records through `20260924211019`, and zero recorded versions at or after
+`20260925120000`. `store_paid_delivery_jobs`, `support_delivery_jobs`,
+`store_product_input_drafts`, `claim_store_paid_delivery_jobs`,
+`claim_support_deliveries`, `get_session_occupancy` and
+`record_store_item_manufacturing` are absent. This is a bounded snapshot, not
+the full manual-fragment, grants, backup/recovery or migration-runner gate.
+
+Docker CLI 29.7.2 cannot reach `dockerDesktopLinuxEngine`; no container was
+started, restarted or removed. The previously documented validation checkout
+`C:\Users\joo\AppData\Local\Temp\opencode\ilwir-validate-a37b96d` is absent.
+The latest direct `tsc --noEmit` attempt was stopped near 2.97 GB working set
+without a result. Do not reuse the old isolated-checkout result as current
+proof. The existing focused T337 run is 79/79 and the ten actual-SQL PGlite
+harnesses plus four occupancy/chat PGlite files are green at source
+`dd11dc94...`; none proves PostgreSQL17 multi-session, provider, inbox, device
+or deployed behavior.
+
+T337 remains partial; T338 remains partial and owner-gated; T339 is not run.
+S01-S32 are 0/32 run; whole-app acceptance denominator is unreconciled. No SQL,
+main merge, Publish, provider payment, device receipt or LIVE-money readiness
+is claimed. The active Goal still points to the user attachment; the available
+Goal API cannot change its objective, so the repository pointer is not verified.
+
+NEXT: unblock the existing disposable PostgreSQL17 lane and current Actions
+startup evidence; finish T337/T338 source and release gates, then route the
+frozen PR range to the designated independent reviewer.
 
 ## PRIOR SOURCE CHECKPOINT - Obsidian Unicode normalization - 2026-09-27
 

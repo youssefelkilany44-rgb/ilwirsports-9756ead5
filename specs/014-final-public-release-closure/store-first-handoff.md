@@ -3,14 +3,19 @@
 Current owner contract: `evidence/store-first/RELEASE_CONTRACT.md`.
 Current progress ledger: `specs/014-final-public-release-closure/evidence/release-progress.json`.
 The numbered Phase-A handoff below is historical context where it conflicts
-with those current pointers. As of feature SHA `c90fb6aab7abb3ea9d1c8d0d0b97c3e1ddcfaa30`,
-T332/333 have local source proof; T334-338 are partial; T339 and S01-S32
-candidate acceptance have not run. Target17, provider, inbox/device,
-candidate browser and 334/336 keyboard/RTL acceptance remain open.
-Read-only Lovable preflight on 2026-09-27 found D1-D4 and paid/support
-outbox dependencies absent; see `evidence/store-first/T-014-337.md` and
-`T-014-338.md`. Continue T337/T338 source and exact release gates, then T339
-after approved rollout and Sessions afterward.
+with these current pointers. At 2026-09-27 12:07 UTC, PR15 is open at feature
+SHA `f65d42601a5a6ee1decb73a467f75a808a72e1d6`, matching the remote branch;
+main and Lovable integrated source remain `08547e3b24967bace12dcb124a8b630eb50c263d`.
+Product source remains `dd11dc94b239f7dda4f731af0af59761cd9cb16f`; later commits
+are evidence-only. T332/333 have local source proof; T334-338 are partial;
+T339 and S01-S32 acceptance have not run. The prior full target preflight found
+D1-D4 dependencies absent; the latest bounded read reconfirmed absent outboxes
+and no recorded later migrations, but
+does not complete the target-definition, backup/recovery, runner or
+multi-session preflight. Docker's Linux engine and the current Actions browser
+diagnostic are unavailable. Continue T337/T338 without repeating passed
+harnesses; T339 follows only after the approved compatible rollout, then
+Sessions and applicable whole-app acceptance.
 
 Phase B is active following the owner switch. Luna/Sol owns source/tests/
 integration/review. Preserve the Phase A architecture; no automatic expensive
