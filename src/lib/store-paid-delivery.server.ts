@@ -33,7 +33,11 @@ type PaidPayment = {
   currency: string;
 };
 
-const PAID_ORDER_STATUSES = new Set(["paid", "packed", "shipped", "delivered"]);
+const PAID_ORDER_STATUSES = new Set([
+  "paid", "packed", "shipped", "delivered", "refund_requested", "refunded",
+]);
+// A refunded payment was captured and provider-verified before its status changed.
+const CAPTURED_PAYMENT_STATUSES = ["succeeded", "refunded"] as const;
 
 async function resolvePaidOrder(db: SupabaseClient, orderId: string): Promise<{
   order: PaidOrder;
@@ -47,7 +51,7 @@ async function resolvePaidOrder(db: SupabaseClient, orderId: string): Promise<{
   }
   const { data: payments, error: paymentError } = await db.from("payments")
     .select("id,provider,provider_ref,amount_cents,currency")
-    .eq("order_id", orderId).eq("status", "succeeded").limit(2);
+    .eq("order_id", orderId).in("status", [...CAPTURED_PAYMENT_STATUSES]).limit(2);
   if (paymentError || !payments || payments.length !== 1) {
     throw new Error("store_paid_payment_unavailable");
   }
@@ -90,15 +94,24 @@ async function sendMerchantEmail(db: SupabaseClient, job: PaidDeliveryJob,
 
   const manual = payment.provider === "duitnow";
   const who = order.shipping_name || (order.guest_email ? "a guest" : "a member");
+  let title = manual ? "Order paid" : "New sale 🛒";
+  let body = manual
+    ? "A DuitNow receipt was approved. Open the order to fulfil it."
+    : `${order.currency} ${(order.total_cents / 100).toFixed(2)} order paid by ${who}.`;
+  if (order.status === "refund_requested") {
+    title = "Paid order - refund requested";
+    body = `${order.currency} ${(order.total_cents / 100).toFixed(2)} order paid by ${who}; refund requested.`;
+  } else if (order.status === "refunded") {
+    title = "Order refunded";
+    body = `${order.currency} ${(order.total_cents / 100).toFixed(2)} paid order for ${who} was refunded.`;
+  }
   return sendTransactionalEmailServer({
     templateName: "event-notification",
     recipientEmail: data.user.email,
     idempotencyKey: `admin_store_sale:${order.id}:email:${job.recipient_user_id}`,
     templateData: {
-      title: manual ? "Order paid" : "New sale 🛒",
-      body: manual
-        ? "A DuitNow receipt was approved. Open the order to fulfil it."
-        : `${order.currency} ${(order.total_cents / 100).toFixed(2)} order paid by ${who}.`,
+      title,
+      body,
       url: `https://ilwirsports.app/admin/orders/${order.id}`,
     },
   });

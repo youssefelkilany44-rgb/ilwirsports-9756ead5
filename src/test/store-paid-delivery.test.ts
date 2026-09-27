@@ -300,7 +300,7 @@ describe("store paid delivery worker", () => {
     expect(paymentRead?.filters).toEqual(
       expect.arrayContaining([
         { kind: "eq", column: "order_id", value: "order-1" },
-        { kind: "eq", column: "status", value: "succeeded" },
+        { kind: "in", column: "status", value: ["succeeded", "refunded"] },
       ]),
     );
     const roleRead = state.reads.find((read) => read.table === "user_roles");
@@ -312,6 +312,55 @@ describe("store paid delivery worker", () => {
     );
     expectLeaseBound(updateFor("job-1"), merchantJob);
     expect(updateFor("job-1").patch).toEqual({ status: "accepted", last_error: null });
+  });
+
+  it.each([
+    {
+      label: "refund requested",
+      paidOrder: order({ status: "refund_requested" }),
+      paidPayment: payment(),
+      title: "Paid order - refund requested",
+      body: "MYR 79.00 order paid by Captain; refund requested.",
+    },
+    {
+      label: "fully refunded",
+      paidOrder: order({ status: "refunded" }),
+      paidPayment: payment({ status: "refunded" }),
+      title: "Order refunded",
+      body: "MYR 79.00 paid order for Captain was refunded.",
+    },
+  ])(
+    "delivers an already-paid job after the order is $label",
+    async ({ paidOrder, paidPayment, title, body }) => {
+      const merchantJob = job();
+      state.jobs.push(merchantJob);
+      state.orders.set(paidOrder.id, paidOrder);
+      state.payments.set(paidOrder.id, [paidPayment]);
+      state.roles.set("admin-1", [{ role: "admin" }]);
+      state.userEmails.set("admin-1", "owner@example.com");
+
+      expect(await dispatchStorePaidDeliveries()).toBe(1);
+
+      expect(state.sendEmail).toHaveBeenCalledWith(expect.objectContaining({
+        templateData: expect.objectContaining({ title, body }),
+      }));
+      expect(updateFor(merchantJob.id).patch).toEqual({ status: "accepted", last_error: null });
+    },
+  );
+
+  it("delivers the original buyer receipt after a confirmed full refund", async () => {
+    const buyerJob = job({ kind: "buyer_receipt", recipient_user_id: null });
+    state.jobs.push(buyerJob);
+    state.orders.set("order-1", order({
+      status: "refunded", guest_email: "guest@example.com", guest_token: "guest-token",
+    }));
+    state.payments.set("order-1", [payment({ status: "refunded" })]);
+
+    expect(await dispatchStorePaidDeliveries()).toBe(1);
+    expect(state.guestReceipt).toHaveBeenCalledWith(expect.objectContaining({
+      orderId: "order-1", guestEmail: "guest@example.com", totalCents: 7900, currency: "MYR",
+    }));
+    expect(updateFor(buyerJob.id).patch).toEqual({ status: "accepted", last_error: null });
   });
 
   it.each([
@@ -431,6 +480,12 @@ describe("store paid delivery worker", () => {
       order: order({ status: "pending" }),
       payment: payment({ status: "pending" }),
       error: "store_paid_order_unavailable",
+    },
+    {
+      label: "failed payment",
+      order: order(),
+      payment: payment({ status: "failed" }),
+      error: "store_paid_payment_unavailable",
     },
     {
       label: "amount mismatch",
