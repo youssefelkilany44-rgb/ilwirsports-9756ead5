@@ -15,7 +15,9 @@ paid-webhook PostgreSQL test fails at Docker `run` timeout before assertions;
 the daemon answers but test containers remain `Created`. A separate disposable
 PGlite run of the actual support-outbox migration proves local fan-out, service
 claim isolation and lease replay with a failing predecessor control. Neither
-is provider/target/browser acceptance. See T337 evidence.
+is provider/target/browser acceptance. The actual refund-local-settlement SQL
+also passes a disposable partial/full/replay and over-capture harness with
+stubbed reversal/restock dependencies. See T337 evidence.
 Owner-confirmed Obsidian modes/price/printing rules remain locked; 30/30 focused
 personalization/quote tests pass. This is not a full migration precheck: target
 SQL remains unapplied, D1-D4 fields absent, and provider/device/browser gates

@@ -18,7 +18,9 @@
   merge, Publish or live-money action. Bounded HitPay PostgreSQL integration
   retry failed at Docker `run` timeout before assertions; see T337 evidence.
   The actual support-outbox SQL passes a disposable fan-out/role/lease harness;
-  that is not provider, target17 or device delivery proof.
+  refund-local-settlement SQL passes partial/full/replay and over-capture
+  controls with stubbed downstream callbacks. Neither is provider, target17,
+  independent-session or device delivery proof.
   Continue 337-338 before 339.
 
 ## 2026-09-27 PRIOR - MERCHANT NOTIFICATION SOURCE CHECKPOINT
