@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "observedAt": "2026-09-27T10:15:01Z",
+  "observedAt": "2026-09-27T10:25:14Z",
   "canonicalTasks": "specs/014-final-public-release-closure/tasks.md",
   "releaseContract": "evidence/store-first/RELEASE_CONTRACT.md",
   "storeAcceptanceChecklist": "specs/014-final-public-release-closure/evidence/store-release-execution-checklist.md",
@@ -30,7 +30,7 @@
     "storeAcceptance": { "passed": 0, "run": 0, "required": 32, "blocked": 0, "unrun": 32 },
     "appAcceptance": { "passed": 0, "run": 0, "required": null, "blocked": null, "status": "DENOMINATOR_UNRECONCILED" },
     "migrationEvidence": { "laterLocalFiles": 14, "targetHistoryLatest": "20260924211019", "targetApplication": "NOT_PROVEN_APPLIED", "targetReadOnlyObservedAt": "2026-09-27" },
-    "ci": "FAILED_PRE_STEP_CAUSE_UNVERIFIED_AT_C90FB6AAB",
+    "ci": "FAILED_EMPTY_STEPS_CAUSE_UNVERIFIED_AT_7E7A8A6E",
     "postgres17IndependentSession": "NOT_RUN_DOCKER_DAEMON_UNAVAILABLE",
     "nextTask": "T-014-337 source integration and T-014-338 exact release gates"
   },
@@ -65,6 +65,7 @@
   },
   "coverageLimitation": "The finite Store set preserves original22 and appends10 customization/layout cases, all not run. Broader requirements/current-build acceptance denominators remain unreconciled. Historical checked boxes and requirement-quality checklist checks do not prove runtime coverage.",
   "evidence": [
+    { "id": "R26-CI-EMPTY-STEPS-7E7A8A6E", "class": "GITHUB_ACTIONS_OBSERVED", "task": "T-014-338", "headSha": "7e7a8a6e6bac7841789e60722bad28d1393be64c", "runId": 36312006520, "jobId": 108599649397, "workflow": "Typecheck", "runConclusion": "failure", "runDurationSeconds": 3, "jobSteps": 0, "logsUrl": null, "cause": "UNVERIFIED", "rerun": false },
     { "id": "R26-STORE-OUTBOX-STORE-BOUNDARY", "class": "LOCAL_TESTED", "task": "T-014-337", "sourceSha": "dd11dc94b239f7dda4f731af0af59761cd9cb16f", "migrationHarness": "PGLITE_PASS_SINGLE_CONNECTION", "focusedFiles": 4, "focusedPassed": 53, "typecheckExit": 0, "diffCheckExit": 0, "candidatePublished": false, "remaining": ["target PostgreSQL 17 independent-session proof", "owner-approved migration and deployed sandbox", "provider email acceptance and inbox proof", "S01-S32 runtime acceptance"] },
     { "id": "R26-PAID-DELIVERY-REFUND-REPLAY", "class": "LOCAL_TESTED", "task": "T-014-337", "sourceSha": "719098fa7840150c83d516e34c65444754aaea36", "focusedFiles": 4, "focusedPassed": 53, "typecheckExit": 0, "diffCheckExit": 0, "candidatePublished": false, "remaining": ["target PostgreSQL 17", "owner-approved migration and deployed sandbox", "provider email acceptance and inbox proof", "S01-S32 runtime acceptance"] },
     { "id": "R26-OBSIDIAN-ASCII-NORMALIZATION", "class": "LOCAL_TESTED", "task": "T-014-332/T-014-334", "sourceSha": "1cea27a68f850705ac131512fab201547f438c1b", "focusedFiles": 3, "focusedPassed": 14, "typecheckExit": 0, "diffCheckExit": 0, "candidatePublished": false, "remaining": ["deployed PDP proof", "cart/checkout/payment/order/admin/manufacturing runtime acceptance"] , "lint": "ESLint reports baseline formatting errors and existing no-control-regex at unchanged product-personalization.ts:5; no lint-clean claim" },
