@@ -1,3 +1,5 @@
+import { strToU8, zipSync } from "fflate";
+
 /**
  * What goes on a packing slip, decided once and testable without a printer.
  *
@@ -30,29 +32,149 @@ export type SlipItem = {
   restock_disposition?: string | null;
 };
 
-export function manufacturingCsvRows(orderId: string, items: readonly SlipItem[]): (string | number)[][] {
+export function manufacturingExportRows(
+  orderId: string,
+  items: readonly SlipItem[],
+): (string | number)[][] {
   return [
-    ["Order ID", "Item ID", "Product", "Package / size", "Quantity", "Mode", "Printed name",
-      "Player number", "Printing", "Restock"],
+    [
+      "Order ID",
+      "Item ID",
+      "Product",
+      "Package / size",
+      "Quantity",
+      "Mode",
+      "Printed name",
+      "Player number",
+      "Printing",
+      "Restock",
+    ],
     ...buildPackingSlip(items).physical.map((item) => {
       const values = item.customer_input_snapshot?.values;
-      return [orderId, item.id ?? "", item.product_title ?? "", item.variant_label ?? "",
-        item.quantity ?? 0, values?.personalization_mode ?? "",
-        values?.printed_name ?? "", values?.player_number ?? "",
-        item.printing_started_at ? "started" : item.manufacturing_tracked ? "not started" : "unknown",
-        item.restock_disposition ?? ""];
+      return [
+        orderId,
+        item.id ?? "",
+        item.product_title ?? "",
+        item.variant_label ?? "",
+        item.quantity ?? 0,
+        values?.personalization_mode ?? "",
+        values?.printed_name ?? "",
+        values?.player_number ?? "",
+        item.printing_started_at
+          ? "started"
+          : item.manufacturing_tracked
+            ? "not started"
+            : "unknown",
+        item.restock_disposition ?? "",
+      ];
     }),
   ];
 }
 
+function escapeXml(value: string): string {
+  const xmlSafe = Array.from(value)
+    .filter((character) => {
+      const codePoint = character.codePointAt(0)!;
+      return (
+        codePoint === 0x9 ||
+        codePoint === 0xa ||
+        codePoint === 0xd ||
+        (codePoint >= 0x20 && codePoint <= 0xd7ff) ||
+        (codePoint >= 0xe000 && codePoint <= 0xfffd) ||
+        (codePoint >= 0x10000 && codePoint <= 0x10ffff)
+      );
+    })
+    .join("");
+  return xmlSafe
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&apos;");
+}
+
+function columnName(index: number): string {
+  let value = index + 1;
+  let name = "";
+  while (value > 0) {
+    value--;
+    name = String.fromCharCode(65 + (value % 26)) + name;
+    value = Math.floor(value / 26);
+  }
+  return name;
+}
+
+export function manufacturingWorkbookBytes(
+  rows: readonly (readonly (string | number)[])[],
+): Uint8Array {
+  const sheetRows = rows
+    .map((row, rowIndex) => {
+      const cells = row
+        .map((value, columnIndex) => {
+          const ref = `${columnName(columnIndex)}${rowIndex + 1}`;
+          if (typeof value === "number" && Number.isFinite(value)) {
+            return `<c r="${ref}"><v>${value}</v></c>`;
+          }
+          return `<c r="${ref}" t="inlineStr"><is><t xml:space="preserve">${escapeXml(String(value ?? ""))}</t></is></c>`;
+        })
+        .join("");
+      return `<row r="${rowIndex + 1}">${cells}</row>`;
+    })
+    .join("");
+  const files = {
+    "[Content_Types].xml": strToU8(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+      <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+        <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+        <Default Extension="xml" ContentType="application/xml"/>
+        <Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
+        <Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
+      </Types>`),
+    "_rels/.rels": strToU8(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+      <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+        <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>
+      </Relationships>`),
+    "xl/workbook.xml": strToU8(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+      <workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+        <sheets><sheet name="Manufacturing" sheetId="1" r:id="rId1"/></sheets>
+      </workbook>`),
+    "xl/_rels/workbook.xml.rels": strToU8(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+      <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+        <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>
+      </Relationships>`),
+    "xl/worksheets/sheet1.xml": strToU8(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+      <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>${sheetRows}</sheetData></worksheet>`),
+  };
+  return zipSync(files);
+}
+
+export function downloadManufacturingWorkbook(
+  filename: string,
+  rows: readonly (readonly (string | number)[])[],
+): void {
+  const bytes = manufacturingWorkbookBytes(rows);
+  const blob = new Blob([bytes.slice().buffer as ArrayBuffer], {
+    type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 0);
+}
+
 export function formatFrozenItemSummary(items: readonly SlipItem[]): string {
   if (items.length === 0) return "Your ILWIR order";
-  return items.map((item) => {
-    const details = item.customer_input_snapshot?.display ?? [];
-    const print = details.map((entry) => `${entry.label}: ${entry.value}`).join(" / ");
-    return `${item.product_title ?? "Item"}${item.variant_label ? ` (${item.variant_label})` : ""} x ${item.quantity ?? 1}` +
-      (print ? ` - ${print}` : "");
-  }).join(" | ");
+  return items
+    .map((item) => {
+      const details = item.customer_input_snapshot?.display ?? [];
+      const print = details.map((entry) => `${entry.label}: ${entry.value}`).join(" / ");
+      return (
+        `${item.product_title ?? "Item"}${item.variant_label ? ` (${item.variant_label})` : ""} x ${item.quantity ?? 1}` +
+        (print ? ` - ${print}` : "")
+      );
+    })
+    .join(" | ");
 }
 
 /** Kinds that never travel in a box. */

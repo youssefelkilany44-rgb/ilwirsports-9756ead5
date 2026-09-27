@@ -238,7 +238,54 @@ describe("S-Z10 / T009: guest-account.server totalCents audit enforcement", () =
         shippingName: "Guest User", totalCents: 7900, currency: "MYR",
       });
       expect(result.welcome.sent).toBe(true);
-      expect(mockGenerateLink).toHaveBeenCalledTimes(1);
+      expect(mockGenerateLink).not.toHaveBeenCalled();
+    });
+
+    it("uses the same secure receipt URL on replay without minting auth links", async () => {
+      mockOrderLinkResult
+        .mockResolvedValueOnce({ data: { user_id: "new-guest-user-id" }, error: null })
+        .mockResolvedValueOnce({ data: null, error: null });
+      mockOrderOwnerResult.mockResolvedValue({ data: { user_id: "new-guest-user-id" }, error: null });
+
+      const args = {
+        orderId: "order-replayed-delivery",
+        guestEmail: "guest@example.com",
+        guestToken: "token-123",
+        shippingName: "Guest User",
+        totalCents: 7900,
+        currency: "MYR",
+      };
+      await handleGuestOrderPaid(args);
+      await handleGuestOrderPaid(args);
+
+      expect(mockGenerateLink).not.toHaveBeenCalled();
+      const replayWelcome = mockSendEmail.mock.calls
+        .filter((call) => call[0].templateName === "guest-welcome")
+        .at(-1)?.[0];
+      expect(replayWelcome.templateData.secureOrderLink).toBe(true);
+      expect(replayWelcome.templateData.magicLink).toBe(
+        "https://ilwirsports.app/checkout/success?order_id=order-replayed-delivery&token=token-123",
+      );
+    });
+
+    it("does not rotate account auth tokens across separate paid orders", async () => {
+      await handleGuestOrderPaid({
+        orderId: "order-a", guestEmail: "guest@example.com", guestToken: "token-a",
+        shippingName: "Guest User", totalCents: 7900, currency: "MYR",
+      });
+      await handleGuestOrderPaid({
+        orderId: "order-b", guestEmail: "guest@example.com", guestToken: "token-b",
+        shippingName: "Guest User", totalCents: 7900, currency: "MYR",
+      });
+
+      expect(mockGenerateLink).not.toHaveBeenCalled();
+      const accessLinks = mockSendEmail.mock.calls
+        .filter((call) => call[0].templateName === "guest-welcome")
+        .map((call) => call[0].templateData.magicLink);
+      expect(accessLinks).toEqual([
+        "https://ilwirsports.app/checkout/success?order_id=order-a&token=token-a",
+        "https://ilwirsports.app/checkout/success?order_id=order-b&token=token-b",
+      ]);
     });
 
     it("rejects a concurrent link to a different account", async () => {
@@ -252,15 +299,24 @@ describe("S-Z10 / T009: guest-account.server totalCents audit enforcement", () =
       expect(mockGenerateLink).not.toHaveBeenCalled();
     });
 
-    it("keeps welcome pending when the magic link cannot be generated", async () => {
-      mockGenerateLink.mockResolvedValue({ data: { properties: {} }, error: null });
+    it("uses sign-in fallback rather than an expired guest receipt link", async () => {
       const result = await handleGuestOrderPaid({
         orderId: "order-no-magic-link", guestEmail: "guest@example.com", guestToken: "token-123",
+        guestExpiresAt: new Date(Date.now() - 1000).toISOString(),
         shippingName: "Guest User", totalCents: 7900, currency: "MYR",
       });
       expect(result.receipt.sent).toBe(true);
-      expect(result.welcome).toMatchObject({ sent: false, reason: "guest_access_unavailable" });
-      expect(mockSendEmail).toHaveBeenCalledTimes(1);
+      expect(result.welcome.sent).toBe(true);
+      const welcomeCall = mockSendEmail.mock.calls.find((call) => call[0].templateName === "guest-welcome")?.[0];
+      expect(welcomeCall.templateData.secureOrderLink).toBe(false);
+      expect(welcomeCall.templateData.needsEmailSignIn).toBe(true);
+      expect(welcomeCall.templateData.magicLink).toBe(
+        "https://ilwirsports.app/login?redirect=%2Forders",
+      );
+      const receiptCall = mockSendEmail.mock.calls.find((call) => call[0].templateName === "order-receipt")?.[0];
+      expect(receiptCall.templateData.magicLink).toBeUndefined();
+      expect(mockGenerateLink).not.toHaveBeenCalled();
+      expect(mockSendEmail).toHaveBeenCalledTimes(2);
     });
   });
 

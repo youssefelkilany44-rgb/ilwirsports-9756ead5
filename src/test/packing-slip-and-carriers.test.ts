@@ -5,10 +5,12 @@ import {
   buildPackingSlip,
   isDigitalItem,
   orderReference,
-  manufacturingCsvRows,
+  manufacturingExportRows,
+  manufacturingWorkbookBytes,
   formatFrozenItemSummary,
 } from "@/lib/packing-slip";
 import { serializeCSV } from "@/lib/admin-export";
+import { strFromU8, unzipSync } from "fflate";
 import {
   CARRIERS,
   carrierByName,
@@ -36,12 +38,16 @@ describe("packing slip contents", () => {
             { id: "player_number", label: "Number", value: "10" }] } },
       boost,
     ];
-    const rows = manufacturingCsvRows("order-1", items);
+    const rows = manufacturingExportRows("order-1", items);
     expect(rows).toHaveLength(3);
     expect(rows[1]).toEqual(["order-1", "yusuf", "Signal Jersey", "Obsidian / L", 2,
       "name_number", "YUSUF", "07", "started", ""]);
     expect(rows[2]?.[6]).toBe("ALI");
-    expect(serializeCSV(rows)).toContain('"YUSUF","07"');
+    const files = unzipSync(manufacturingWorkbookBytes(rows));
+    const worksheet = strFromU8(files["xl/worksheets/sheet1.xml"]!);
+    expect(worksheet).toContain('<c r="H2" t="inlineStr"><is><t xml:space="preserve">07</t></is></c>');
+    expect(worksheet).toContain('<c r="E2"><v>2</v></c>');
+    expect(worksheet).not.toContain("<f>");
     expect(formatFrozenItemSummary(items)).toContain("Number: 07");
     expect(formatFrozenItemSummary(items)).toContain("Name: ALI");
   });
@@ -49,6 +55,18 @@ describe("packing slip contents", () => {
   it("escapes spreadsheet formula prefixes while preserving ordinary numeric text", () => {
     const csv = serializeCSV([["=1+1", " +SUM(A1)", "-2", "@cmd", "＝4", "07", "a,\"b", 2]]);
     expect(csv).toBe('"\t=1+1","\t +SUM(A1)","\t-2","\t@cmd","\t＝4","07","a,""b",2');
+  });
+
+  it("stores manufacturing personalization as safe text and escapes XML markup", () => {
+    const bytes = manufacturingWorkbookBytes([[
+      "Player number", "Printed name", "Formula-like input", "XML input",
+    ], ["00", "YUSUF", "=HYPERLINK(\"https://example.test\")", "A&B <C>\u0001"]]);
+    const worksheet = strFromU8(unzipSync(bytes)["xl/worksheets/sheet1.xml"]!);
+    expect(worksheet).toContain('<c r="A2" t="inlineStr"><is><t xml:space="preserve">00</t></is></c>');
+    expect(worksheet).toContain('<c r="C2" t="inlineStr"><is><t xml:space="preserve">=HYPERLINK(&quot;https://example.test&quot;)</t></is></c>');
+    expect(worksheet).toContain("A&amp;B &lt;C&gt;");
+    expect(worksheet).not.toContain("\u0001");
+    expect(worksheet).not.toContain("<f>");
   });
 
   it("keeps digital lines out of the box", () => {

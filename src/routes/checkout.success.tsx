@@ -335,7 +335,7 @@ function GuestReceiptView({
       title={o ? `Bismillah — order #${ref_} is in.` : "Order received"}
       subtitle={
         o
-          ? `${formatPriceCents(o.total_cents ?? 0, o.currency ?? "MYR")} · shipping to ${o.shipping_city ?? "you"}. ${guestStatusLine} Check your email for the magic-link sign-in and full receipt.`
+          ? `${formatPriceCents(o.total_cents ?? 0, o.currency ?? "MYR")} · shipping to ${o.shipping_city ?? "you"}. ${guestStatusLine} Your secure receipt is below. Use the button below to request a separate sign-in link if you need one.`
           : guestOrder.isError
             ? "We couldn't load this receipt. Retry below, or use the link from your email."
             : "Loading your receipt…"

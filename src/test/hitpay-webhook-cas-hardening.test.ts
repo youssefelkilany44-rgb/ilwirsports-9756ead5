@@ -51,6 +51,10 @@ vi.mock("@/integrations/supabase/client.server", () => ({
           filters.push([c, v]);
           return builder;
         },
+        in: (c: string, values: unknown[]) => {
+          filters.push([c, values]);
+          return builder;
+        },
         is: (c: string, v: unknown) => {
           filters.push([c, v]);
           return builder;

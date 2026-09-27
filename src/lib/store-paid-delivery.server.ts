@@ -18,6 +18,7 @@ type PaidOrder = {
   user_id: string | null;
   guest_email: string | null;
   guest_token: string | null;
+  guest_expires_at: string | null;
   shipping_name: string | null;
   total_cents: number;
   currency: string;
@@ -44,7 +45,7 @@ async function resolvePaidOrder(db: SupabaseClient, orderId: string): Promise<{
   payment: PaidPayment;
 }> {
   const { data: order, error: orderError } = await db.from("orders")
-    .select("id,status,user_id,guest_email,guest_token,shipping_name,total_cents,currency,payment_mode,commerce_quote")
+    .select("id,status,user_id,guest_email,guest_token,guest_expires_at,shipping_name,total_cents,currency,payment_mode,commerce_quote")
     .eq("id", orderId).maybeSingle();
   if (orderError || !order || !PAID_ORDER_STATUSES.has(String(order.status))) {
     throw new Error("store_paid_order_unavailable");
@@ -123,6 +124,7 @@ async function sendBuyerReceipt(order: PaidOrder): Promise<SendResult> {
       orderId: order.id,
       guestEmail: order.guest_email,
       guestToken: order.guest_token ?? "",
+      guestExpiresAt: order.guest_expires_at,
       shippingName: order.shipping_name,
       totalCents: order.total_cents,
       currency: order.currency,

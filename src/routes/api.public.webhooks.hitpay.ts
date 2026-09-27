@@ -12,6 +12,7 @@ import {
 import { resolveHitpayMode, resolveWebhookSalts, webhookDeliveryMode } from "@/lib/hitpay-mode";
 import { orderPaymentMode } from "@/lib/payment-mode";
 import { advanceHitpayRefundSnapshot } from "@/lib/refund/hitpay-snapshot.server";
+import { resolveStorePaidDeliveryOutboxOwnership } from "@/lib/store-paid-delivery-contract";
 import {
   paidTransitionStatusPredicate,
   resolvePaidOrderCasMiss,
@@ -265,6 +266,36 @@ async function reportNonFatal(step: string, orderId: string | null, error: unkno
 }
 
 async function deliverPaidStoreMessages(orderId: string, order: Record<string, any>, eventType: string | null, replay = false) {
+  let outboxOwnership = resolveStorePaidDeliveryOutboxOwnership({
+    data: null,
+    error: { code: "lookup_unavailable" },
+  });
+  try {
+    // This table belongs to the unapplied outbox migration and is absent from
+    // generated target-schema types; keep the cast at this server boundary.
+    const lookup = await supabaseAdmin.from("store_paid_delivery_jobs" as any)
+      .select("kind")
+      .eq("order_id", orderId)
+      .in("kind", ["merchant_email", "buyer_receipt"]);
+    outboxOwnership = resolveStorePaidDeliveryOutboxOwnership({
+      data: lookup.data as { kind: string }[] | null,
+      error: lookup.error,
+    });
+    if (outboxOwnership.lookupFailed) {
+      try {
+        await reportNonFatal("paid_delivery_outbox_lookup", orderId, lookup.error, eventType);
+      } catch {
+        // Failure telemetry is best-effort and must not interrupt a paid order.
+      }
+    }
+  } catch (error) {
+    try {
+      await reportNonFatal("paid_delivery_outbox_lookup", orderId, error, eventType);
+    } catch {
+      // Failure telemetry is best-effort and must not interrupt a paid order.
+    }
+  }
+
   try {
     const { notifyAdmins } = await import("@/lib/notify-admins.server");
     const cents = Number(order.total_cents ?? 0);
@@ -277,11 +308,15 @@ async function deliverPaidStoreMessages(orderId: string, order: Record<string, a
       event: "admin_store_sale",
       source: "webhooks.hitpay",
       dedupeKey: `admin_store_sale:${orderId}`,
-      alsoEmail: true,
+      alsoEmail: !outboxOwnership.merchantEmailOwned,
     });
   } catch (e) {
     await reportNonFatal("admin_sale_notify", orderId, e, eventType);
   }
+
+  // Durable job rows own only the corresponding email. An absent row keeps
+  // historical paid orders on the legacy replay path.
+  if (outboxOwnership.buyerReceiptOwned) return;
 
   // A guest order may have gained a user_id after the first delivery. Its
   // original guest receipt and welcome keys still belong to that order.
@@ -292,6 +327,7 @@ async function deliverPaidStoreMessages(orderId: string, order: Record<string, a
         orderId,
         guestEmail: String(order.guest_email),
         guestToken: String(order.guest_token ?? ""),
+        guestExpiresAt: order.guest_expires_at ?? null,
         shippingName: order.shipping_name ?? null,
         totalCents: order.total_cents,
         currency: order.currency ?? "MYR",
@@ -325,7 +361,7 @@ async function replayPaidStoreMessages(
   if (!orderId || !providerRef || (eventType !== "completed" && eventType !== "succeeded")) return;
   const { data: order, error: orderError } = await supabaseAdmin
     .from("orders")
-    .select("id, status, user_id, guest_email, guest_token, shipping_name, total_cents, currency, payment_mode")
+    .select("id, status, user_id, guest_email, guest_token, guest_expires_at, shipping_name, total_cents, currency, payment_mode")
     .eq("id", orderId)
     .maybeSingle();
   if (orderError) throw new Error(`paid-message replay order lookup: ${orderError.message}`);
@@ -1652,7 +1688,7 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
             // still comes from the single helper source of truth.
             .eq("status", paidTransitionStatusPredicate() as "pending")
             .select(
-              "id, user_id, notes, total_cents, currency, guest_email, guest_token, shipping_name, status",
+              "id, user_id, notes, total_cents, currency, guest_email, guest_token, guest_expires_at, shipping_name, status",
             )
             .maybeSingle();
 

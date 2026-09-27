@@ -121,6 +121,15 @@ describe("customer print canonicalization", () => {
     }
   });
 
+  it.each(["\nALI", "ALI\n", "\tALI", "ALI\t", "\u00a0ALI", "ALI\u00a0"])(
+    "rejects unsupported whitespace in printed names: %j",
+    (printed_name) => {
+      expect(() => canonicalizeProductInputs(published, {
+        personalization_mode: "name_number", printed_name, player_number: "07",
+      })).toThrow(/English letters/);
+    },
+  );
+
   it("rejects stale, malformed and disabled input rather than guessing defaults", () => {
     expect(() => canonicalizeProductInputs({ ...published, revision: "invalid" }, {
       personalization_mode: "standard",

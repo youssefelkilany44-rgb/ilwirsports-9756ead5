@@ -17,8 +17,7 @@ import {
 } from "@/lib/admin.functions";
 import { refundOrder } from "@/lib/refund/refund-order";
 import { trackRefund } from "@/lib/commerce-events";
-import { manufacturingCsvRows } from "@/lib/packing-slip";
-import { downloadCSV } from "@/lib/admin-export";
+import { downloadManufacturingWorkbook, manufacturingExportRows } from "@/lib/packing-slip";
 import { CARRIERS, summariseShipment } from "@/lib/shipping-carriers";
 import { orderPaymentMode, paymentModeBadge } from "@/lib/payment-mode";
 import {
@@ -382,9 +381,9 @@ function OrderDetailPage() {
           </Link>
           <button type="button"
             className="inline-flex min-h-11 items-center rounded-lg border border-border px-3 text-xs text-foreground hover:border-gold/40"
-            onClick={() => downloadCSV(`order-${o.id.slice(0, 8)}-manufacturing.csv`,
-              manufacturingCsvRows(o.id, o.order_items ?? []))}>
-            Manufacturing CSV
+            onClick={() => downloadManufacturingWorkbook(`order-${o.id.slice(0, 8)}-manufacturing.xlsx`,
+              manufacturingExportRows(o.id, o.order_items ?? []))}>
+            Manufacturing workbook
           </button>
           {(() => {
             const shipment = summariseShipment(o);

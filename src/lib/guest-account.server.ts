@@ -138,6 +138,7 @@ export interface GuestPaidArgs {
   orderId: string;
   guestEmail: string;
   guestToken: string;
+  guestExpiresAt?: string | null;
   shippingName: string | null;
   totalCents: number;
   currency: string;
@@ -171,7 +172,6 @@ export async function handleGuestOrderPaid(args: GuestPaidArgs): Promise<{
 
   const email = args.guestEmail.trim().toLowerCase();
   const origin = appOrigin();
-  const receiptRedirect = `${origin}/orders`;
 
   let userId: string | null = null;
   let hasExistingAccount = false;
@@ -230,7 +230,16 @@ export async function handleGuestOrderPaid(args: GuestPaidArgs): Promise<{
     }
   }
 
-  const magicLink = orderLinked ? await generateMagicLink(email, receiptRedirect) : null;
+  // Payment retries and separate orders must not rotate a user's one-time auth
+  // token. Keep paid mail on the stable per-order guest receipt credential.
+  const expiresAt = args.guestExpiresAt ? Date.parse(args.guestExpiresAt) : null;
+  const guestReceiptLink =
+    orderLinked &&
+    args.guestToken &&
+    (expiresAt === null || (Number.isFinite(expiresAt) && expiresAt > Date.now()))
+      ? `${origin}/checkout/success?order_id=${encodeURIComponent(args.orderId)}&token=${encodeURIComponent(args.guestToken)}`
+      : null;
+  const orderAccessLink = guestReceiptLink ?? `${origin}/login?redirect=%2Forders`;
   const itemsSummary = await fetchOrderItemsSummary(args.orderId);
   const totalFormatted = formatPriceCents(args.totalCents, args.currency);
   const breakdown = await fetchOrderBreakdown(args.orderId, args.currency);
@@ -248,7 +257,7 @@ export async function handleGuestOrderPaid(args: GuestPaidArgs): Promise<{
         currency: args.currency,
         itemsSummary,
         shippingName: args.shippingName ?? "there",
-        magicLink: magicLink ?? undefined,
+        magicLink: guestReceiptLink ?? undefined,
         isGuest: true,
         ...breakdown,
       },
@@ -260,7 +269,7 @@ export async function handleGuestOrderPaid(args: GuestPaidArgs): Promise<{
 
   // (b) Welcome / sign-in email
   let welcome: SendResult = { sent: false, reason: "guest_access_unavailable" };
-  if (magicLink) {
+  if (orderLinked) {
     try {
       welcome = await sendTransactionalEmailServer({
         templateName: "guest-welcome",
@@ -268,7 +277,9 @@ export async function handleGuestOrderPaid(args: GuestPaidArgs): Promise<{
         idempotencyKey: `guest-welcome:${args.orderId}`,
         templateData: {
           shippingName: args.shippingName ?? "there",
-          magicLink,
+          magicLink: orderAccessLink,
+          secureOrderLink: !!guestReceiptLink,
+          needsEmailSignIn: !guestReceiptLink,
           hasExistingAccount,
         },
       });

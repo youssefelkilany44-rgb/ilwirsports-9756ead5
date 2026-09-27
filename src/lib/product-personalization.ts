@@ -238,7 +238,11 @@ export function canonicalizeProductInputs(configInput: unknown, valuesInput: unk
       if (!field.options.some((option) => option.id === raw)) throw new Error(`Invalid ${field.label.en}`);
       result[field.id] = raw;
     } else if (field.type === "text") {
-      const trimmed = raw.trim();
+      const isPrintedName = field.characterSet === "ascii_print_name";
+      if (isPrintedName && !/^[A-Za-z '-]*$/.test(raw)) {
+        throw new Error(`${field.label.en} accepts English letters, spaces, hyphens and apostrophes only`);
+      }
+      const trimmed = isPrintedName ? raw.replace(/^ +| +$/g, "") : raw.trim();
       const value = field.normalize === "uppercase" ? uppercaseAsciiLetters(trimmed) : trimmed;
       if (value.length < field.minLength || value.length > field.maxLength) {
         throw new Error(`${field.label.en} must be ${field.minLength}-${field.maxLength} characters`);
