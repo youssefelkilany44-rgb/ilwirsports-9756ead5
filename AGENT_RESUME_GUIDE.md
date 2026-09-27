@@ -7,6 +7,9 @@ revokes authenticated league-team DELETE as well as INSERT, protects the
 registered club/featured perk and free-approval metadata, and blocks a
 non-service paid-team status reversal. `withdrawClubTeam` refuses confirmed
 paid withdrawal before refund/support and checks caller authorization first.
+Read-only target PostgreSQL 17.6 metadata confirms old authenticated
+INSERT/UPDATE/DELETE grants and organizer policy; its prior guard lacks
+featured/approval/status checks. No live mutation was attempted.
 Actual-SQL disposable PGlite predecessor and role controls pass; focused
 Team League tests 38/38 and TypeScript pass. See `evidence/store-first/T-014-338.md`.
 The Docker PostgreSQL 17 paid-webhook test still times out at container start;

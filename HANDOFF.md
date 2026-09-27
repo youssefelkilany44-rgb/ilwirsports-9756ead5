@@ -5,7 +5,9 @@
   club/featured perk or paid approval/status. A confirmed paid club team now
   requires refund/support handling before withdrawal; auth is checked before
   paid-state disclosure. Existing free approval and prepayment withdrawal are
-  preserved. See `evidence/store-first/T-014-338.md`.
+  preserved. Read-only target metadata confirms the old authenticated
+  INSERT/UPDATE/DELETE grants, organizer policy and missing field checks; no
+  target mutation was attempted. See `evidence/store-first/T-014-338.md`.
 - Actual-SQL disposable PGlite predecessor/negative/positive controls pass;
   focused Team League tests38/38 and TypeScript pass. Not PostgreSQL17
   independent-session, full target RLS, provider, browser or TestSprite proof.

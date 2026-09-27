@@ -147,3 +147,21 @@ SELECT
     AS new_trigger_names_available,
   (SELECT count(*) FROM supabase_migrations.schema_migrations
     WHERE version >= '20260925120000') AS later_migrations_recorded;
+
+-- 11. League-team client authority in the old schema. Any true privilege or
+-- false guard check is a review signal; this query never mutates a team.
+SELECT
+  has_table_privilege('authenticated', 'public.league_teams', 'INSERT') AS auth_insert,
+  has_table_privilege('authenticated', 'public.league_teams', 'UPDATE') AS auth_update,
+  has_table_privilege('authenticated', 'public.league_teams', 'DELETE') AS auth_delete,
+  EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
+    AND tablename = 'league_teams' AND policyname = 'league_teams organizer manages'
+    AND cmd = 'ALL') AS organizer_all_policy,
+  EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid = 'public.league_teams'::regclass
+    AND tgname = 'guard_league_team_update' AND tgenabled = 'O') AS old_guard_active,
+  position('NEW.featured' IN pg_get_functiondef(
+    'public.guard_league_team_update()'::regprocedure)) > 0 AS old_guard_checks_featured,
+  position('NEW.approved_by' IN pg_get_functiondef(
+    'public.guard_league_team_update()'::regprocedure)) > 0 AS old_guard_checks_approval,
+  position('NEW.status' IN pg_get_functiondef(
+    'public.guard_league_team_update()'::regprocedure)) > 0 AS old_guard_checks_status;
