@@ -28,7 +28,6 @@ export async function notifyAdmins(args: {
   alsoEmail?: boolean;
 }): Promise<{ admins: number; delivered: boolean; emailed: number }> {
   try {
-    const { notifyUsers } = await import("@/lib/notify.server");
     const { data: admins, error: rolesError } = await supabaseAdmin
       .from("user_roles")
       .select("user_id")
@@ -40,16 +39,24 @@ export async function notifyAdmins(args: {
       ),
     );
     if (ids.length === 0) return { admins: 0, delivered: false, emailed: 0 };
-    const notification = await notifyUsers({
-      userIds: ids,
-      category: "general",
-      title: args.title,
-      body: args.body,
-      url: args.url,
-      source: args.source ?? "notify-admins",
-      event: args.event,
-      dedupeKey: args.dedupeKey,
-    });
+    let delivered = false;
+    try {
+      const { notifyUsers } = await import("@/lib/notify.server");
+      const notification = await notifyUsers({
+        userIds: ids,
+        category: "general",
+        title: args.title,
+        body: args.body,
+        url: args.url,
+        source: args.source ?? "notify-admins",
+        event: args.event,
+        dedupeKey: args.dedupeKey,
+        suppressEmailFallback: args.alsoEmail === true,
+      });
+      delivered = notification.ok === true;
+    } catch (e) {
+      console.warn("[notify-admins] push/history failed", (e as Error).message);
+    }
 
     let emailed = 0;
     if (args.alsoEmail) {
@@ -78,7 +85,7 @@ export async function notifyAdmins(args: {
       }
     }
     // This confirms queue/history acceptance, not device receipt.
-    return { admins: ids.length, delivered: notification.ok === true, emailed };
+    return { admins: ids.length, delivered, emailed };
   } catch (e) {
     console.warn("[notify-admins] failed", (e as Error).message);
     return { admins: 0, delivered: false, emailed: 0 };

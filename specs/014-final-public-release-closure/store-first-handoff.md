@@ -1,7 +1,9 @@
 # Phase B handoff - Store first
 
-Latest source checkpoints: T-014-335 and T-014-336 SOURCE_PARTIAL /
-LOCAL_TESTED; see `evidence/store-first/T-014-335.md` and `T-014-336.md`.
+Latest source checkpoints: T-014-335, T-014-336 and T-014-337 SOURCE_PARTIAL /
+LOCAL_TESTED; see their `evidence/store-first/T-014-*.md` records. T337 only
+fixes independent/duplicate merchant notification paths; payment/support
+integration and live delivery remain open.
 D4 and the earlier personalized-line migrations are UNAPPLIED. Target17,
 provider, candidate browser and 334/336 keyboard/RTL acceptance remain open.
 Continue Store337-339, then Sessions.

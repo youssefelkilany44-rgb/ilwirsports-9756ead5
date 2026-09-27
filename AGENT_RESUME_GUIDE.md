@@ -1,6 +1,18 @@
 ﻿# FINAL MAIN CONVERGENCE POINTER - 2026-09-12
 
-## CURRENT - 2026-09-27 Store-first source checkpoint
+## CURRENT - 2026-09-27 Store merchant notification checkpoint
+
+T-014-337 is SOURCE_PARTIAL / LOCAL_TESTED at
+`evidence/store-first/T-014-337.md`: paid-sale push/history failure no longer
+skips the independent admin email, and an admin without a device no longer
+gets duplicate fallback plus explicit paid-sale email. The failing-before
+regression and focused29/29 tests pass; TypeScript passes. The larger
+`hitpay-webhook-paid-order.test.ts` run stalled and was interrupted, so its
+payment proof is NOT GREEN. No provider, inbox, physical device, target SQL,
+deployed browser or S07-S22/S26-S30 proof. Classify that test hang and finish
+337 before 338-339; do not mark Store accepted.
+
+## PRIOR - 2026-09-27 Store-first source checkpoint
 
 T-014-336 has a SOURCE_PARTIAL / LOCAL_TESTED checkpoint at
 `evidence/store-first/T-014-336.md`: measured PDP buy-bar clearance and

@@ -294,6 +294,8 @@ type NotifyArgs = {
    * users that end up on the email path. Defaults to `{ title, body, url }`.
    */
   emailDataBuilder?: (userId: string) => Record<string, unknown>;
+  /** Caller sends its own independent email leg for this event. */
+  suppressEmailFallback?: boolean;
 };
 
 export type NotifyStep = {
@@ -500,7 +502,7 @@ export async function notifyUsers(args: NotifyArgs): Promise<NotifyResult> {
   const eventDef = args.event ? getEventByName(args.event) : undefined;
   const emailTemplate = eventDef?.emailTemplate ?? null;
 
-  if (emailFallbackUserIds.length > 0 && emailTemplate) {
+  if (emailFallbackUserIds.length > 0 && emailTemplate && !args.suppressEmailFallback) {
     try {
       const emailByUser = new Map<string, string>();
       for (const uid of emailFallbackUserIds) {
@@ -536,7 +538,9 @@ export async function notifyUsers(args: NotifyArgs): Promise<NotifyResult> {
     result.steps.push({
       step: "email_fallback",
       ok: true,
-      detail: `${emailFallbackUserIds.length} user(s) with no devices; no template configured`,
+      detail: args.suppressEmailFallback
+        ? `${emailFallbackUserIds.length} user(s) handled by caller email leg`
+        : `${emailFallbackUserIds.length} user(s) with no devices; no template configured`,
     });
   }
 

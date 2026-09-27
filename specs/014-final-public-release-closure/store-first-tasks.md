@@ -268,6 +268,9 @@ background/closed proof. Correct enabled card/QR rail applicability recorded;
 unsupported provider-negative injection remains BLOCKED, no production fuzzing.
 **Skills:** engineering-payments-billing-engineer, unified-notifications-ops, email-ops.
 **Evidence:** `evidence/store-first/T-014-337.md`.
+**Source checkpoint (2026-09-27):** merchant email/push independence and
+duplicate-fallback fix LOCAL_TESTED; task remains open for the payment,
+support, provider, inbox and device controls above.
 **Done:** source integration gates green; runtime checkbox only after published
 provider/inbox/device proof. **Stop:** access/device/provider fixture or new SQL/
 risk approval missing; continue independent source task instead of retry loops.

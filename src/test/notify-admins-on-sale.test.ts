@@ -59,6 +59,7 @@ describe("notifyAdmins", () => {
     const arg = notifyUsers.mock.calls[0][0];
     expect(arg.userIds).toEqual(["a1", "a2"]);
     expect(arg.dedupeKey).toBe("admin_store_sale:o1");
+    expect(arg.suppressEmailFallback).toBe(false);
     expect(arg.title).toBe("New sale 🛒");
     // No alsoEmail → no email path.
     expect(sendEmail).not.toHaveBeenCalled();
@@ -83,6 +84,7 @@ describe("notifyAdmins", () => {
     expect(c0.recipientEmail).toBe("a1@ilwir.test");
     expect(c0.idempotencyKey).toBe("admin_store_sale:o1:email:a1");
     expect(c0.templateData.url).toBe("https://ilwirsports.app/admin/orders/o1");
+    expect(notifyUsers.mock.calls[0][0].suppressEmailFallback).toBe(true);
   });
 
   it("alsoEmail: true skips admins with no email, still counts the ones sent", async () => {
@@ -126,6 +128,46 @@ describe("notifyAdmins", () => {
     getUserById.mockResolvedValueOnce({ data: { user: { email: "a1@ilwir.test" } } });
     const res = await notifyAdmins({ title: "Sale", body: "Paid", url: "/admin/orders/o1", dedupeKey: "k1", alsoEmail: true });
     expect(res).toEqual({ admins: 1, delivered: false, emailed: 1 });
+  });
+
+  it("still emails every admin when the push/history call throws", async () => {
+    inRoles.mockResolvedValueOnce({ data: [{ user_id: "a1" }, { user_id: "a2" }] });
+    notifyUsers.mockRejectedValueOnce(new Error("push unavailable"));
+    getUserById.mockImplementation(async (uid: string) => ({
+      data: { user: { email: `${uid}@ilwir.test` } },
+    }));
+
+    const res = await notifyAdmins({
+      title: "Sale",
+      body: "Paid",
+      url: "/admin/orders/o1",
+      dedupeKey: "admin_store_sale:o1",
+      alsoEmail: true,
+    });
+
+    expect(res).toEqual({ admins: 2, delivered: false, emailed: 2 });
+    expect(sendEmail).toHaveBeenCalledTimes(2);
+  });
+
+  it("continues to the next admin when one merchant email fails", async () => {
+    inRoles.mockResolvedValueOnce({ data: [{ user_id: "a1" }, { user_id: "a2" }] });
+    getUserById.mockImplementation(async (uid: string) => ({
+      data: { user: { email: `${uid}@ilwir.test` } },
+    }));
+    sendEmail.mockRejectedValueOnce(new Error("provider unavailable"));
+    sendEmail.mockResolvedValueOnce({ sent: true });
+
+    const res = await notifyAdmins({
+      title: "Sale",
+      body: "Paid",
+      url: "/admin/orders/o1",
+      dedupeKey: "admin_store_sale:o1",
+      alsoEmail: true,
+    });
+
+    expect(res).toEqual({ admins: 2, delivered: true, emailed: 1 });
+    expect(sendEmail).toHaveBeenCalledTimes(2);
+    expect(sendEmail.mock.calls[1][0].recipientEmail).toBe("a2@ilwir.test");
   });
 });
 

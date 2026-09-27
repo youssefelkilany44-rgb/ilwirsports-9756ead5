@@ -1,4 +1,16 @@
-## 2026-09-27 CURRENT - PDP LAYOUT SOURCE CHECKPOINT
+## 2026-09-27 CURRENT - MERCHANT NOTIFICATION SOURCE CHECKPOINT
+
+- Same repair/runtime-0924 / PR15. T-014-337 is SOURCE_PARTIAL /
+  LOCAL_TESTED, not provider/inbox/device accepted. A thrown push/history
+  call no longer prevents independent paid-sale email to each admin; no-device
+  admins no longer get duplicate fallback plus explicit merchant email.
+  See `evidence/store-first/T-014-337.md`.
+- Regression failed before fix; focused notification/support/order-status
+  tests29/29 and TypeScript pass. The larger HitPay paid-order test hung and
+  was interrupted, so its payment assertions are NOT GREEN. No target SQL,
+  main merge, Publish or live money action. Continue 337, then 338-339.
+
+## 2026-09-27 PRIOR - PDP LAYOUT SOURCE CHECKPOINT
 
 - Same repair/runtime-0924 / PR15. T-014-336 is SOURCE_PARTIAL /
   LOCAL_TESTED, not customer-accepted. PDP purchase-bar clearance measures
