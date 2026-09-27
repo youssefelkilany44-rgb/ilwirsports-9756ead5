@@ -2496,3 +2496,14 @@ editor/Publish, and authoritative production state remain BLOCKED_EXTERNAL/NOT_P
 - EVIDENCE: rating-history transition and server-boundary packet passed 2 files / 14 tests; TypeScript PASS; git diff --check PASS before staging. No production SQL or deploy was performed.
 - NOT PROVEN: deployed profile/refetch behavior, live RLS/role behavior, TestSprite deployment proof, and owner-gated database migrations.
 - NEXT: require a deployed Pro/Free profile probe before calling P1-E runtime-green.
+
+## 2026-09-27 - PR15 migration verification continuation
+
+- WORKTREE: `D:/app/ilwirsports2/_codex_work/repair-runtime-0924`
+- TESTED BRANCH / BASE: `repair/runtime-0924` / `57624676bab4ac9f1d0797106dc9067a959b4a7f`; source code checkpoint remains `dd11dc94b239f7dda4f731af0af59761cd9cb16f` (intervening commits are documentation-only).
+- DID: reran all ten disposable PGlite actual-SQL migration harnesses; all passed. Reran four occupancy/chat PGlite Vitest files serially; 30/30 tests passed. Updated the Spec 014 progress ledger with current CI evidence and explicit limits.
+- FAILED: default parallel Vitest workers exhausted Node memory; the same four suites passed with one worker. This run stopped its direct `tsc --noEmit` after the process reached about 2.97 GB working set without completing; no typecheck result.
+- BLOCKED: PostgreSQL 17 independent-session/concurrency, live migration-runner behavior, Docker-backed signed-webhook integration, target migration application, CI runner recovery, owner approvals, deployed Store acceptance, and provider/device proofs.
+- EVIDENCE: no source edits; local disposable PGlite and focused test evidence only. No production SQL, main integration, Lovable Publish, credential changes, or live payment.
+- NOT DONE: T-014-337/T-014-338 gates, T-014-339, S01-S32 candidate acceptance, whole-app acceptance denominator, and independent complete-range review.
+- NEXT: obtain a provisioned PostgreSQL 17 multi-session runner and CI/target evidence; do not treat PGlite passes as release clearance.
