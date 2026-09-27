@@ -14,8 +14,9 @@ and whole-app acceptance are separate gates. No old five-migration or
 
 ## CURRENT SOURCE CHECKPOINT - 2026-09-27
 
-PR15 feature branch `repair/runtime-0924` is remote-verified at
-`dd11dc94b239f7dda4f731af0af59761cd9cb16f`. Store paid-delivery retries
+PR15 source checkpoint `dd11dc94b239f7dda4f731af0af59761cd9cb16f` is
+remote-verified on `repair/runtime-0924`; later commits update release evidence
+only, so re-read the branch tip before continuing. Store paid-delivery retries
 continue after refund-requested or confirmed-refunded states, preserving
 captured-payment, amount, currency, quote and HitPay-attempt checks. The
 outbox trigger now queues only paid orders with a complete Store quote whose
