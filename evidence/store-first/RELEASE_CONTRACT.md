@@ -28,46 +28,42 @@ test totals, self-scores, a Git push or a synced Lovable source.
   These are checkpoints, never reset targets. Recheck refs, dirty files,
   active writers, target schema and deployed identity before acting.
 
-## Latest verified pointer - 2026-09-27 16:20 UTC (2026-09-28 00:20 +08)
+## Latest verified pointer - 2026-09-27 17:16 UTC (2026-09-28 01:16 +08)
 
-- PR15 is open, unmerged and reported mergeable. At evidence capture, local and
-  remote `repair/runtime-0924` were `614f31bfc4c841725847eb0f8af35699930310c8`;
-  `origin/main` was `08547e3b24967bace12dcb124a8b630eb50c263d` (0 behind / 81
-  ahead). The latest application source checkpoint is
-  `78ecae092ee6e1fc59c927b60584e42d7b0422cd`; the changes after it at that
-  capture were documentation-only. The current evidence-pointer update adds
-  only documentation and SELECT-only probes.
-- Lovable reports published=true and integrated source
-  `08547e3b24967bace12dcb124a8b630eb50c263d`. This is not proof of the
-  loaded custom-domain build.
-- For exact PR head `614f31b`, the GitHub workflow-runs endpoint returned 32
-  completed failures. Its 39 jobs all returned `steps: null` and no logs URL;
-  a separate step lookup returned an empty list. Combined commit status was
-  empty. This is pre-step/no-diagnostic evidence; the startup cause remains
-  unknown, so it does not prove source/test failures or establish a billing
-  cause. Do not copy historical run IDs onto this SHA.
-- Fresh SELECT-only target evidence: PostgreSQL 17.6, 415 history rows through
-  `20260924211019`, zero versions at/after `20260925120000`. The D1-D5 probe
-  checked 53 expected objects: all 47 migration-added objects were absent;
-  six expected base relations/views were present. The existing
-  `restock_order_items(uuid)` function is SECURITY DEFINER, owned by postgres,
-  granted only to postgres/service_role, and matches the reviewed predecessor
-  definition MD5 `d9f0d21fb68a04390a7315e3220c38f2`. This is partial read-only
-  preflight, not proof against every manual fragment or a complete
-  grants/backup/recovery/runner/concurrency review.
-- Docker CLI 29.7.2 still cannot reach `dockerDesktopLinuxEngine`; Docker
-  Desktop status could not be retrieved. No container was changed. The
-  PostgreSQL 17 independent-session lane remains unrun.
-- Prior source evidence on `78ecae092`: 10 focused suites 119/119, follow-ups
-  22/22 and 23/23, and `tsc --noEmit` passed. The production build passed
-  before final copy/comment-only edits. Changed-file ESLint remains failing
-  (927 errors, 1 warning). These are prior local results, not deployed proof.
+- PR15 is open, unmerged and GitHub-reported mergeable. Local and remote
+  `repair/runtime-0924` are `7f83dcc075c67819da95f848359979e57ebfbbfa`;
+  `origin/main` is `08547e3b24967bace12dcb124a8b630eb50c263d` (0 behind / 82
+  ahead). Application source remains `78ecae092ee6e1fc59c927b60584e42d7b0422cd`;
+  no app-source change exists after that checkpoint.
+- Current local evidence at that source: 11 payment/webhook/refund/support/
+  notification test files report 82 passed, 5 skipped and 0 failed; the
+  Docker-dependent suite's database assertions were skipped. Eight
+  personalisation/quote/cart/receipt/manufacturing suites pass 72/72. These
+  tests do not prove provider acceptance, inbox receipt, physical-device push
+  or a deployed order.
+- Fresh target SELECT: PostgreSQL 17.6, 415 migration-history rows through
+  `20260924211019`, and zero rows since `20260925120000`. The D1-D5 inventory
+  remains partial; its earlier 53-object pass found 47 migration-added objects
+  absent. No SQL was executed.
+- On exact head `7f83dcc`, GitHub returned 38 failed workflow runs. A sampled
+  Admin Redirect Trace run had three jobs, zero steps, blank runner names and
+  a three-second lifetime. Job-log retrieval returned BlobNotFound; check-run
+  detail returned 403. This is pre-step evidence for the sample; the overall
+  CI cause remains unverified.
+- The actual Docker Desktop launcher started UI/backend processes, but logs
+  show `wsl.exe -l -v --all` timing out and the backend crashing while
+  initializing `dockerInference` because its existing path could not be
+  accessed. The engine pipe and app/backend processes are now absent. No local
+  psql/PostgreSQL binary or port-5432 listener was found. No socket cleanup or
+  WSL reconfiguration was attempted; PostgreSQL17 independent-session proof
+  remains NOT RUN.
 - T337/T338 remain partial; T339 is not run. S01-S32 are 0/32 run and the
-  broader app denominator is unreconciled. Lovable's custom-domain loaded
-  build remains unverified; no production SQL, main merge, Publish,
-  provider/inbox/device proof, or LIVE-money readiness is claimed.
-- The active Goal still points to the originating attachment. The available
-  Goal control can update status only; do not claim it was retargeted.
+  broader app denominator is unreconciled. Loaded custom-domain identity,
+  independent Phase C review, complete target grants/backup/recovery/runner,
+  compatible rollout, SANDBOX provider, inbox/device and browser proof remain
+  open. No production SQL, main merge, Publish or LIVE-money readiness is
+  claimed. The active Goal still points to its originating attachment; the
+  supported Goal control changes status only.
 
 Read `AGENTS.md`, `AGENT_RESUME_GUIDE.md`, `HANDOFF.md`, the existing
 Store-first spec/plan/tasks/analysis, and task evidence T-014-332 through339

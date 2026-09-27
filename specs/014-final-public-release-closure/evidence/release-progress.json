@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "observedAt": "2026-09-27T16:20:38Z",
+  "observedAt": "2026-09-27T17:25:49Z",
   "canonicalTasks": "specs/014-final-public-release-closure/tasks.md",
   "releaseContract": "evidence/store-first/RELEASE_CONTRACT.md",
   "storeAcceptanceChecklist": "specs/014-final-public-release-closure/evidence/store-release-execution-checklist.md",
@@ -9,7 +9,7 @@
   "current": {
     "phase": "B",
     "sourceSha": "78ecae092ee6e1fc59c927b60584e42d7b0422cd",
-    "evidenceBaseTipSha": "614f31bfc4c841725847eb0f8af35699930310c8",
+    "evidenceBaseTipSha": "7f83dcc075c67819da95f848359979e57ebfbbfa",
     "mainSha": "08547e3b24967bace12dcb124a8b630eb50c263d",
     "lovableSourceSha": "08547e3b24967bace12dcb124a8b630eb50c263d",
     "deployedSha": null,
@@ -35,7 +35,7 @@
       "targetHistoryRows": 415,
       "targetHistoryLatest": "20260924211019",
       "targetApplication": "NOT_PROVEN_APPLIED",
-      "targetReadOnlyObservedAt": "2026-09-27T16:08Z",
+      "targetReadOnlyObservedAt": "2026-09-27T17:07Z",
       "targetMarkerSnapshotObservedAt": "2026-09-27T12:05Z",
       "targetObjectInventoryObservedAt": "2026-09-27T16:07Z",
       "targetObjectInventory": {
@@ -65,14 +65,24 @@
         "serviceRoleExecute": true
       },
       "targetLegacyCounts": { "orders": 66, "orderItems": 53, "cartItems": 5, "leagueTeams": 0, "refundRequests": 0, "duplicatePreviewCarts": 0, "duplicatePreviewLines": 0 },
-      "laterVersionsRecorded": 0
+      "laterVersionsRecorded": 0,
+      "candidateManifest": {
+        "migrationFiles": 14,
+        "manifestCommit": "f65d42601a5a6ee1decb73a467f75a808a72e1d6",
+        "verifiedFeatureHead": "7f83dcc075c67819da95f848359979e57ebfbbfa",
+        "migrationDiffSinceManifestCommit": "EMPTY",
+        "targetLedgerResult": "ZERO_RECORDED_AT_OR_AFTER_20260925120000",
+        "targetSnapshotObservedAt": "2026-09-27T17:07:00Z",
+        "limitation": "No evidence ruling out manual SQL or all partial object state; no apply-order approval"
+      }
     },
-    "ci": "PR15_HEAD_614F31BFC4C841725847EB0F8AF35699930310C8_32_RUNS_39_JOBS_ALL_NULL_STEPS_NO_LOG_URL; COMBINED_STATUS_EMPTY; STARTUP_CAUSE_UNVERIFIED",
-    "docker": "CLIENT_29.7.2_SERVER_PIPE_MISSING_dockerDesktopLinuxEngine; DOCKER_DESKTOP_STATUS_UNAVAILABLE; NO_CONTAINER_CHANGED",
+    "ci": "PR15_HEAD_7F83DCC_38_FAILED_RUNS; SAMPLED_ADMIN_REDIRECT_3_JOBS_ZERO_STEPS_BLANK_RUNNERS_3_SECONDS; LOG_FETCH_BLOBNOTFOUND; CHECK_RUN_DETAIL_403; ROOT_CAUSE_UNVERIFIED",
+    "docker": "DOCKER_DESKTOP_LAUNCHED_THEN_BACKEND_CRASHED; WSL_LIST_TIMEOUT; DOCKERINFERENCE_PATH_ACCESS_ERROR; ENGINE_PIPE_ABSENT; NO_SOCKET_CLEANUP_OR_WSL_RECONFIGURATION; LOCAL_PSQL_POSTGRES_ABSENT; PORT5432_FREE",
     "validationCheckout": "PRIOR_TEMP_CHECKOUT_REPORTED_ABSENT; TYPECHECK_PASS_ON_78ECAE; BUILD_PASS_BEFORE_FINAL_COPY_COMMENT_ONLY_EDITS",
-    "postgres17IndependentSession": "NOT_RUN_DOCKER_DAEMON_UNAVAILABLE",
+    "postgres17IndependentSession": "NOT_RUN_DOCKER_PIPE_UNAVAILABLE_AND_NO_LOCAL_POSTGRES_INSTALL",
     "localVerification": {
-      "focusedT337Vitest": { "files": 8, "passed": 79, "failed": 0, "sourceCodeSha": "dd11dc94b239f7dda4f731af0af59761cd9cb16f" },
+      "focusedT337Vitest": { "files": 11, "passed": 82, "skipped": 5, "failed": 0, "sourceCodeSha": "78ecae092ee6e1fc59c927b60584e42d7b0422cd", "scope": "10 passing files; one Docker-dependent suite skipped before database assertions" },
+      "personalizationCommerceVitest": { "files": 8, "passed": 72, "failed": 0, "sourceCodeSha": "78ecae092ee6e1fc59c927b60584e42d7b0422cd", "scope": "Quote, cart lines, guest resume/drafts, product input, receipts and packing/manufacturing rendering" },
       "paidOutboxActualSqlPgliteHarness": "PASS",
       "continuationMigrationPgliteHarnesses": { "files": 10, "passed": 10, "failed": 0, "sourceCodeSha": "dd11dc94b239f7dda4f731af0af59761cd9cb16f", "scope": "Disposable single-connection PGlite; not PostgreSQL 17 multi-session, live runner, or target migration proof" },
       "occupancyChatPgliteVitest": { "files": 4, "passed": 30, "failed": 0, "sourceCodeSha": "dd11dc94b239f7dda4f731af0af59761cd9cb16f" },
@@ -90,7 +100,7 @@
       "evidenceDate": "2026-09-27",
       "scope": "Prior local source evidence; no deployed/runtime proof"
     },
-    "nextTask": "Classify the exact-head 32 GitHub workflow failures and restore an approved disposable PostgreSQL17 multi-session lane; complete T-014-337/T-014-338 definitions, grants, runner, legacy, backup/recovery and concurrency gates before an exact owner packet. Do not apply SQL, merge main or publish."
+    "nextTask": "Restore an approved disposable PostgreSQL17 multi-session lane or authorized isolated target; continue remaining read-only T-014-338 definitions, grants, legacy, backup/recovery and runner gates. Do not apply SQL, merge main or publish."
   },
   "storeFirstPlanning": { "historical": true, "date": "2026-09-26", "analysis": "CLEAN_SCOPED_PLAN_NOT_IMPLEMENTATION", "ownerClarificationsResolved": 3, "manualModelSwitchRequired": true, "handoff": "../store-first-handoff.md", "tasks": { "first": "T-014-332", "last": "T-014-339", "done": 0, "required": 8 }, "sourceTasks": { "first": "T-014-332", "last": "T-014-337", "done": 0, "required": 6 }, "releaseTask": "T-014-338", "runtimeTask": "T-014-339", "preDocsHead": "1914d87eac7b8c8abc86a1f01a6f45cb6638d334", "sourceChanged": false },
   "workers": { "R26-CENSUS": "completed_partial_and_closed", "R26-PREFLIGHT": "completed_partial_and_closed", "R26-STORE-ACCEPTANCE": "stopped_without_final_mapping_no_edits", "R26-SCOUNT": "read_only_review_completed_and_closed_findings_fixed_by_root", "R26-CUNREAD": "reused_read_only_review_two_findings_fixed_by_root_closed", "R26-PERF": "preference_findings_fixed_task331_recorded_public_catalogue_review_completed_no_remaining_delta_findings_closed" },

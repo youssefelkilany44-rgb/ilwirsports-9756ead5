@@ -3,18 +3,18 @@
 Current owner contract: `evidence/store-first/RELEASE_CONTRACT.md`.
 Current progress ledger: `specs/014-final-public-release-closure/evidence/release-progress.json`.
 The numbered Phase-A handoff below is historical context where it conflicts
-with these current pointers. At 2026-09-27 12:07 UTC, PR15 is open at feature
-SHA `f65d42601a5a6ee1decb73a467f75a808a72e1d6`, matching the remote branch;
-main and Lovable integrated source remain `08547e3b24967bace12dcb124a8b630eb50c263d`.
-Product source remains `dd11dc94b239f7dda4f731af0af59761cd9cb16f`; later commits
-are evidence-only. T332/333 have local source proof; T334-338 are partial;
-T339 and S01-S32 acceptance have not run. The prior full target preflight found
-D1-D4 dependencies absent; the latest bounded read reconfirmed absent outboxes
-and no recorded later migrations, but
-does not complete the target-definition, backup/recovery, runner or
-multi-session preflight. Docker's Linux engine and the current Actions browser
-diagnostic are unavailable. Continue T337/T338 without repeating passed
-harnesses; T339 follows only after the approved compatible rollout, then
+with these current pointers. At 2026-09-27 17:16 UTC, PR15 is open at feature
+SHA `7f83dcc075c67819da95f848359979e57ebfbbfa`, matching the remote branch;
+main remains `08547e3b24967bace12dcb124a8b630eb50c263d`. Application source
+remains `78ecae092ee6e1fc59c927b60584e42d7b0422cd`; later commits are
+evidence/verification-only. T337 focused tests are 82 passed / 5 skipped and
+personalization/commerce tests 72/72. T337/T338 remain partial; T339 and
+S01-S32 have not run. Fresh target history is 415 rows through
+`20260924211019`, with none since `20260925120000`; target inventory and
+backup/recovery/runner/concurrency review remain incomplete. Docker Desktop
+did not start an engine, so PostgreSQL17 multi-session proof remains blocked.
+See the current release contract and JSON ledger; do not repeat passed
+harnesses. T339 follows only after an approved compatible rollout, then
 Sessions and applicable whole-app acceptance.
 
 Phase B is active following the owner switch. Luna/Sol owns source/tests/

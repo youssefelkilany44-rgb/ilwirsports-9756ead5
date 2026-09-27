@@ -6,6 +6,25 @@ Historical narrative snapshots below. Current contract:
 `store-release-execution-checklist.md`. The Phase-A switch instruction below
 is superseded; Spec014 `tasks.md` remains the canonical task list.
 
+## Current Checkpoint - 2026-09-28 01:25 +08
+
+Feature `repair/runtime-0924` / PR15 is at `7f83dcc075c67819da95f848359979e57ebfbbfa`,
+0 behind and 82 ahead of `origin/main` `08547e3b24967bace12dcb124a8b630eb50c263d`.
+App source remains `78ecae092ee6e1fc59c927b60584e42d7b0422cd`. Current local
+T337-focused tests: 82 passed, 5 skipped; personalization/commerce tests: 72/72.
+Fresh target SELECT reports PostgreSQL17.6, 415 migration rows through
+`20260924211019`, none since `20260925120000`; no SQL was applied. PR head has
+38 failed workflow runs; a sampled run had zero steps and no assigned runner,
+with logs unavailable. Docker Desktop backend logs show a WSL distro-list timeout
+and an inference-manager path-access crash; the Linux engine pipe is absent.
+No cleanup or WSL reconfiguration was attempted, so PostgreSQL17
+independent-session proof remains unrun. The 14-file T338 manifest was
+revalidated: its recorded source commit is an ancestor of this feature head
+and there is no later migration-file diff. T338 remains owner-gated; this does
+not approve application order or rule out manual SQL. T337/T338 are partial,
+T339 is not run, S01-S32 remain 0/32, and whole-app denominator is unresolved.
+See the JSON ledger and release contract for exact evidence classes and limits.
+
 ## Historical: Store-first planning boundary (2026-09-26)
 
 PHASE_A_COMPLETE_AWAITING_MANUAL_MODEL_SWITCH. Read ../store-first-handoff.md.

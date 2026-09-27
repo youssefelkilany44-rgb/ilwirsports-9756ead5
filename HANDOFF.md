@@ -1,38 +1,39 @@
 ## 2026-09-28 CURRENT - STORE RELEASE CONTRACT
 
-### Latest verified snapshot - 2026-09-27 16:20 UTC
+### Latest verified snapshot - 2026-09-27 17:16 UTC
 
-PR15 is open and unmerged at `614f31bfc4c841725847eb0f8af35699930310c8`;
-`origin/main` is `08547e3b24967bace12dcb124a8b630eb50c263d` (0 behind / 81
-ahead). Application source is `78ecae092ee6e1fc59c927b60584e42d7b0422cd`;
-the evidence update after it is docs-only. On exact PR head `614f31b`, GitHub
-returned 32 failed workflow runs (39 jobs total); every job returned
-`steps: null` and no logs URL, and a separate steps lookup returned an empty
-list. Combined status is empty. The evidence is pre-step/no-diagnostic; the
-startup cause is unknown, not proven to be a source/test or billing failure.
+PR15 is open, unmerged and GitHub-reported mergeable at
+`7f83dcc075c67819da95f848359979e57ebfbbfa`; `origin/main` is
+`08547e3b24967bace12dcb124a8b630eb50c263d` (0 behind / 82 ahead). Product
+source remains `78ecae092ee6e1fc59c927b60584e42d7b0422cd`; the later feature
+commit is evidence/verification-only. Current local tests: T337-focused 82
+passed, 5 skipped (Docker-dependent), and personalization/quote/cart/receipt/
+manufacturing 72/72. No provider, inbox, device or deployed-order proof.
 
-Fresh target SELECTs: PG17.6, 415 migration-history rows through
-`20260924211019`, zero versions at/after `20260925120000`. The D1-D5 inventory
-found 47 migration-added objects absent and six expected base relations/views
-present. Existing D4 replacement target `restock_order_items(uuid)` matches
-the reviewed predecessor hash and postgres/service_role-only ACL. Docker
-29.7.2 still cannot reach its Linux engine; the independent-session lane is
-unrun. T337/T338 remain partial; T339 and S01-S32 are unrun; whole-app
-denominator is unreconciled. No production SQL, main merge, Publish, provider,
-inbox/device or loaded-candidate proof is claimed.
+Fresh target SELECT: PostgreSQL 17.6, 415 migration rows through
+`20260924211019`, zero rows since `20260925120000`; the prior D1-D5 inventory
+is partial and has 47 migration-added objects absent. No SQL was run. The
+actual Docker Desktop launcher started UI/backend processes, but logs report
+`wsl.exe -l -v --all` timing out and a backend crash initializing
+`dockerInference` because its existing path could not be accessed. The engine
+pipe and app/backend processes are now absent; local psql and a 5432 listener
+are absent. No socket cleanup or WSL reconfiguration was attempted, so
+PostgreSQL17 independent-session proof remains unrun.
 
-Lovable reports published=true on integrated SHA
-`08547e3b24967bace12dcb124a8b630eb50c263d`; this is not proof of the loaded
-custom-domain build. The active Goal still points to the originating
-attachment; the supported Goal control cannot edit its objective.
+GitHub reports 38 failed workflow runs for exact head `7f83dcc`. A sampled
+Admin Redirect Trace run had three jobs with zero steps, blank runner names
+and a three-second lifetime; log fetch returned BlobNotFound and check-run
+detail returned 403. That sample is pre-step evidence; CI root cause remains
+unverified. T337/T338 remain partial; T339 and S01-S32 are unrun; whole-app
+denominator is unreconciled. No production SQL, main merge, Publish or live
+payment is claimed.
 
-Use `evidence/store-first/RELEASE_CONTRACT.md` as the owner contract and
-`specs/014-final-public-release-closure/evidence/release-progress.json` as the
-machine-readable status. The dated checkpoints below are history only. Latest
-source evidence recorded on `78ecae092`: 10 focused suites 119/119, follow-ups
-22/22 and 23/23, full `tsc --noEmit` passed; build passed before final
-copy/comment-only edits; changed-file ESLint remains 927 errors / 1 warning.
-No deployed candidate or runtime acceptance is implied.
+Lovable's reported integrated SHA is still `08547e3b24967bace12dcb124a8b630eb50c263d`;
+loaded custom-domain identity is unverified. The active Goal still points to
+the originating attachment; the supported Goal control cannot edit its
+objective. Use `evidence/store-first/RELEASE_CONTRACT.md` and
+`specs/014-final-public-release-closure/evidence/release-progress.json` as
+current pointers; later checkpoints below are historical.
 
 ## 2026-09-27 PRIOR - PR15 CI PRE-STEP FAILURE CHECKPOINT
 

@@ -1,6 +1,6 @@
 ﻿# FINAL MAIN CONVERGENCE POINTER - 2026-09-12
 
-## CURRENT RELEASE CONTRACT - 2026-09-27
+## CURRENT RELEASE CONTRACT - 2026-09-28
 
 The owner continuation is `evidence/store-first/RELEASE_CONTRACT.md`.
 Current machine-readable status is
@@ -12,46 +12,50 @@ CI, owner SQL approval, main/Lovable release, sandbox/provider/device/browser
 and whole-app acceptance are separate gates. No old five-migration or
 "awaiting manual model switch" pointer controls current work.
 
-## CURRENT SOURCE CHECKPOINT - 2026-09-27 23:10 +08:00
+## CURRENT SOURCE CHECKPOINT - 2026-09-28 01:16 +08:00
 
-PR15 remains open and unmerged on `repair/runtime-0924`. Source commit
-`78ecae092ee6e1fc59c927b60584e42d7b0422cd` is the verified remote feature SHA;
-`origin/main` remains `08547e3b24967bace12dcb124a8b630eb50c263d`. This checkpoint
-adds row-based paid-email outbox ownership with legacy/missing-table fallback,
-keeps paid guest delivery from minting/replacing one-time auth links, checks
-guest receipt expiry and routes expired-link recovery to
-`/login?redirect=%2Forders`, rejects unsupported raw printed-name characters,
-and exports manufacturing rows as typed XLSX cells so `07`/`00` remain text.
-Product price/snapshot and irreversible restock rules are unchanged.
+PR15 remains open, unmerged and GitHub-reported mergeable on
+`repair/runtime-0924`. Local and remote feature HEAD are
+`7f83dcc075c67819da95f848359979e57ebfbbfa`; `origin/main` is
+`08547e3b24967bace12dcb124a8b630eb50c263d` (0 behind / 82 ahead). The latest
+application source remains `78ecae092ee6e1fc59c927b60584e42d7b0422cd`; later
+commits are evidence/verification-only, with no app-source delta.
 
-Verification: 10 focused Store/commerce suites passed 119/119; the affected
-guest receipt/copy suites passed 22/22 after the final recovery-link change;
-outbox/webhook suites passed 23/23 after the final telemetry-catch change.
-Full TypeScript `--noEmit` exited 0. `npm.cmd run build` exited 0 for client,
-SSR and Cloudflare/Nitro bundles before the final email-copy and comment-only
-adjustments; those last changes are covered by focused tests and typecheck.
-`git diff --check` is clean. Four focused helper/test files pass ESLint; the
-broader changed-file ESLint run is not clean (927 errors and 1 warning,
-including many Prettier and `any` findings), so lint is not GREEN.
+Fresh focused local evidence at the current source: T337 payment/webhook/refund/
+support/notification suites report 82 passed, 0 failed, 5 skipped across 11
+files; the skipped Docker-dependent suite did not prove webhook DB assertions.
+Eight personalisation/quote/cart/receipt/manufacturing suites pass 72/72.
+These are local tests, not provider, inbox, physical-device or deployed-order
+proof. The feature test path remains `LOCAL_TESTED`, not runtime complete.
 
-No TestSprite run: this candidate is not deployed, and the CLI cannot test the
-local build. The latest independent reviewer thread returned no review payload;
-the prior actionable guest-token, expiry and copy findings were changed and
-covered locally, but Phase C independent re-review remains NOT DONE. Current
-CI for `78ecae092` was not checked. No production SQL, main merge, Lovable
-Publish, provider payment, inbox/device proof or LIVE-money readiness is
-claimed. The last bounded read-only target snapshot found the paid-delivery
-outbox migration absent; schema state was not refreshed during this checkpoint.
+Fresh SELECT-only target history reports PostgreSQL 17.6, 415 rows through
+`20260924211019`, and zero rows since `20260925120000`. The prior D1-D5 object
+inventory remains partial (47 migration-added objects absent). No SQL was run.
+The actual Docker Desktop launcher started the UI/backend, but logs show
+`wsl.exe -l -v --all` timing out and the backend crashing while initializing
+`dockerInference` because its existing path could not be accessed. The engine
+pipe is absent and app/backend processes have since exited. No local
+PostgreSQL/psql binary or 5432 listener was found. No socket cleanup, WSL
+reconfiguration or container action was attempted; independent-session proof
+remains NOT RUN.
 
-T337/T338 remain partial and owner-gated; T339 is not run. S01-S32 remain
-0/32 run and the broader app denominator is unreconciled. Docker/PostgreSQL17
-multi-session, target grants/backup/recovery/runner, provider, inbox, device and
-deployed-browser gates remain open. No completion keyword is authorized.
+On exact head `7f83dcc`, GitHub returned 38 workflow runs with failure. A
+sampled Admin Redirect Trace run had three jobs, zero steps, blank runner names,
+and a three-second start-to-completion interval; its log fetch returned
+BlobNotFound and check-run detail returned 403. This is pre-step evidence for
+that sample, not proof that every workflow or source test failed; the CI root
+cause remains unverified.
 
-NEXT: independently re-review `c4fcaddee40ccee48e2e6dd8af7eb3d56c857df1`
-through `78ecae092ee6e1fc59c927b60584e42d7b0422cd`, then complete the exact
-owner-approved database/deploy gates; do not merge main, publish Lovable or
-execute SQL from this checkpoint.
+T337/T338 remain partial and owner-gated; T339 is not run. S01-S32 remain 0/32
+run and the broader app denominator is unreconciled. Phase C independent review,
+target definition/grant/backup/recovery/runner/concurrency gates, compatible
+main/Lovable release, SANDBOX provider, inbox/device and loaded-browser proof
+remain open. No production SQL, main merge, Publish or LIVE-money readiness is
+claimed.
+
+NEXT: restore an approved disposable PostgreSQL 17 multi-session lane or an
+owner-authorized isolated target; continue the remaining read-only T338 gates
+without changing target schema, main or Lovable publication.
 
 ### Agent Feature-Branch Push Protocol
 
