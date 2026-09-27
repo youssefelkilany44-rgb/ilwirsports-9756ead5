@@ -1,4 +1,4 @@
-import type { PublishedProductInput } from "@/lib/product-personalization";
+import { uppercaseAsciiLetters, type PublishedProductInput } from "@/lib/product-personalization";
 import { ProductInputFields } from "./ProductInputFields";
 
 type Props = {
@@ -55,7 +55,8 @@ export function ProductPersonalization({ config, values, onChange, imageUrl,
               <label htmlFor="kit-printed-name" className="mb-1.5 block text-xs font-semibold text-pearl">Printed name</label>
               <input id="kit-printed-name" type="text" autoComplete="off" maxLength={12}
                 value={name} aria-invalid={invalidName} aria-describedby="kit-name-help"
-                onChange={(event) => onChange({ ...values, printed_name: event.target.value.toUpperCase() })}
+                onChange={(event) =>
+                  onChange({ ...values, printed_name: uppercaseAsciiLetters(event.target.value) })}
                 className="min-h-12 w-full rounded-md border border-border bg-card px-3 text-sm font-semibold uppercase text-pearl outline-none focus:border-gold" />
               <div id="kit-name-help" className="mt-1 flex justify-between gap-3 text-[11px] text-mist">
                 <span>{invalidName ? "A-Z, spaces, hyphens and apostrophes only" : "Printed in uppercase"}</span>

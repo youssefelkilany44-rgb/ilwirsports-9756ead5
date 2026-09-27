@@ -1,4 +1,4 @@
-import type { ProductInputDraft } from "@/lib/product-personalization";
+import { uppercaseAsciiLetters, type ProductInputDraft } from "@/lib/product-personalization";
 
 export function ProductInputFields({
   config,
@@ -64,7 +64,7 @@ export function ProductInputFields({
                 maxLength={field.maxLength}
                 onChange={(event) => update(field.id,
                   field.type === "text" && field.normalize === "uppercase"
-                    ? event.target.value.toUpperCase() : event.target.value)}
+                    ? uppercaseAsciiLetters(event.target.value) : event.target.value)}
                 aria-invalid={!!errors[field.id]}
                 aria-describedby={[help && helpId, errors[field.id] && errorId].filter(Boolean).join(" ") || undefined}
                 className="min-h-11 w-full rounded-md border border-border bg-background px-3 text-sm text-foreground"

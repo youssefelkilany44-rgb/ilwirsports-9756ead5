@@ -37,6 +37,14 @@ it("keeps modes distinct and previews the exact uppercase name and leading-zero 
   expect(screen.getByTestId("kit-values").textContent).toBe('{"personalization_mode":"standard"}');
 });
 
+it("does not silently turn unsupported print characters into English letters", () => {
+  render(<Kit />);
+  fireEvent.click(screen.getByRole("button", { name: "Name + number" }));
+  fireEvent.change(screen.getByLabelText("Printed name"), { target: { value: "Stra\u00dfe" } });
+  expect(screen.getByLabelText("Printed name")).toHaveAttribute("aria-invalid", "true");
+  expect(screen.getByTestId("kit-values").textContent).toContain('"printed_name":"STRA\u00dfE"');
+});
+
 it("matches the frozen quote by values, not JSON insertion order", () => {
   const values = { personalization_mode: "name_number", printed_name: "YUSUF", player_number: "07" };
   const differentlyOrdered = { player_number: "07", printed_name: "YUSUF", personalization_mode: "name_number" };

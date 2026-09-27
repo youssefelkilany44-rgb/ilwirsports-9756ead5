@@ -200,6 +200,10 @@ export const OBSIDIAN_INPUT_PRESET: ProductInputDraft = {
   ],
 };
 
+export function uppercaseAsciiLetters(value: string): string {
+  return value.replace(/[a-z]/g, (letter) => letter.toUpperCase());
+}
+
 export function canonicalizeProductInputs(configInput: unknown, valuesInput: unknown) {
   const config = publishedProductInputSchema.parse(configInput);
   if (!config.enabled) {
@@ -234,15 +238,16 @@ export function canonicalizeProductInputs(configInput: unknown, valuesInput: unk
       if (!field.options.some((option) => option.id === raw)) throw new Error(`Invalid ${field.label.en}`);
       result[field.id] = raw;
     } else if (field.type === "text") {
-      const value = field.normalize === "uppercase" ? raw.trim().toUpperCase() : raw.trim();
+      const trimmed = raw.trim();
+      const value = field.normalize === "uppercase" ? uppercaseAsciiLetters(trimmed) : trimmed;
       if (value.length < field.minLength || value.length > field.maxLength) {
         throw new Error(`${field.label.en} must be ${field.minLength}-${field.maxLength} characters`);
       }
       if (field.characterSet === "ascii_print_name") {
-        if (!/^[A-Z '\-]+$/.test(value) || !/[A-Z]/.test(value)) {
+        if (!/^[A-Za-z '-]+$/.test(trimmed) || !/[A-Za-z]/.test(trimmed)) {
           throw new Error(`${field.label.en} accepts English letters, spaces, hyphens and apostrophes only`);
         }
-      } else if (!/^[\x20-\x7e]+$/.test(value) || /[<>]/.test(value)) {
+      } else if (!/^[\x20-\x7e]+$/.test(trimmed) || /[<>]/.test(trimmed)) {
         throw new Error(`Invalid ${field.label.en}`);
       }
       result[field.id] = value;

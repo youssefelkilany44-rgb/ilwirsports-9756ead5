@@ -107,7 +107,9 @@ describe("customer print canonicalization", () => {
   });
 
   it("rejects unsupported names and invalid digit formats rather than silently coercing", () => {
-    for (const name of ["ABCDEFGHIJKLM", "-----", "\u0623\u062d\u0645\u062f", "Jos\u00e9", "A<script>", "A\nB"]) {
+    for (const name of [
+      "ABCDEFGHIJKLM", "-----", "\u0623\u062d\u0645\u062f", "Jos\u00e9", "Stra\u00dfe", "\u0131", "\u212a", "A<script>", "A\nB",
+    ]) {
       expect(() => canonicalizeProductInputs(published, {
         personalization_mode: "name_number", printed_name: name, player_number: "07",
       }), name).toThrow();
