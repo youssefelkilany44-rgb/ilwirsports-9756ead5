@@ -28,9 +28,11 @@ focused T337 run against pre-update tip `21fbfa0663cdce21ca6fb67e70202847729389e
 passed 79/79 across eight webhook, outbox, cron, support and notification
 suites; the exact paid-outbox SQL harness passed again. Source code remains at
 `dd11dc94b239f7dda4f731af0af59761cd9cb16f`; the newer commits are evidence
-only. At that PR head, checks were 32/32 failed. The sampled Typecheck job has no
-steps and its log blob is unavailable, so the runner-side cause is unverified.
-That pre-update feature tip matched origin. This is source/local proof; T337 remains
+only. At the subsequent evidence tip `70ed6cb1a3bcc84a0e682f0bfe780f9704857ab0`,
+GitHub reported 32/32 PR checks failed. Sampled Typecheck run `36314392491`,
+job `108606227749`, has no steps and its log blob is unavailable; the runner
+cause is unverified and this is not evidence that TypeScript ran. The prior
+evidence-base tip matched origin. This is source/local proof; T337 remains
 partial and runtime-open. No target SQL, provider, inbox, deploy, main merge or
 Lovable Publish occurred. S01-S32 remain unrun.
 

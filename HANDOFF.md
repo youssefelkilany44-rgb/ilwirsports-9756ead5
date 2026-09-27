@@ -4,7 +4,7 @@ Use `evidence/store-first/RELEASE_CONTRACT.md` as the current owner contract
 and `specs/014-final-public-release-closure/evidence/release-progress.json`
 as the current machine-readable status. The prior checkpoints below remain
 dated history, not current source or rollout identity. At this checkpoint,
-the pre-update remote PR15 tip was `21fbfa0663cdce21ca6fb67e70202847729389ef`,
+the pre-update remote PR15 tip was `70ed6cb1a3bcc84a0e682f0bfe780f9704857ab0`,
 with source code checkpoint `dd11dc94b239f7dda4f731af0af59761cd9cb16f` and
 main `08547e3b24967bace12dcb124a8b630eb50c263d`. The worktree was clean before
 this evidence update. Eight focused T337 suites pass 79/79 and the exact
