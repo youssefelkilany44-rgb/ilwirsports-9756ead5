@@ -435,7 +435,8 @@ function OrderDetailPage() {
               <div key={job.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 pb-3">
                 <div className="min-w-0">
                   <p className="font-medium text-foreground">
-                    {job.kind === "merchant_email" ? "Merchant alert" : "Customer receipt and sign-in"}
+                    {job.kind === "merchant_email" ? "Merchant alert"
+                      : o.guest_email ? "Customer receipt and sign-in" : "Customer receipt"}
                     <span className="ml-2 text-muted-foreground">{job.status === "accepted" ? "Provider accepted" : job.status}</span>
                   </p>
                   {job.status === "failed" && (

@@ -21,9 +21,12 @@ type PaidOrder = {
   shipping_name: string | null;
   total_cents: number;
   currency: string;
+  payment_mode: string | null;
+  commerce_quote: { quote_hash?: unknown; grand_total_cents?: unknown; currency?: unknown } | null;
 };
 
 type PaidPayment = {
+  id: string;
   provider: string;
   provider_ref: string | null;
   amount_cents: number;
@@ -37,13 +40,13 @@ async function resolvePaidOrder(db: SupabaseClient, orderId: string): Promise<{
   payment: PaidPayment;
 }> {
   const { data: order, error: orderError } = await db.from("orders")
-    .select("id,status,user_id,guest_email,guest_token,shipping_name,total_cents,currency")
+    .select("id,status,user_id,guest_email,guest_token,shipping_name,total_cents,currency,payment_mode,commerce_quote")
     .eq("id", orderId).maybeSingle();
   if (orderError || !order || !PAID_ORDER_STATUSES.has(String(order.status))) {
     throw new Error("store_paid_order_unavailable");
   }
   const { data: payments, error: paymentError } = await db.from("payments")
-    .select("provider,provider_ref,amount_cents,currency")
+    .select("id,provider,provider_ref,amount_cents,currency")
     .eq("order_id", orderId).eq("status", "succeeded").limit(2);
   if (paymentError || !payments || payments.length !== 1) {
     throw new Error("store_paid_payment_unavailable");
@@ -53,6 +56,23 @@ async function resolvePaidOrder(db: SupabaseClient, orderId: string): Promise<{
       !Number.isInteger(order.total_cents) || order.total_cents < 0 ||
       payment.amount_cents !== order.total_cents || payment.currency !== order.currency) {
     throw new Error("store_paid_payment_mismatch");
+  }
+  if (payment.provider === "hitpay") {
+    const quote = (order as PaidOrder).commerce_quote;
+    const mode = (order as PaidOrder).payment_mode;
+    if ((mode !== "sandbox" && mode !== "live") ||
+        typeof quote?.quote_hash !== "string" || !quote.quote_hash ||
+        quote.grand_total_cents !== order.total_cents || quote.currency !== order.currency) {
+      throw new Error("store_paid_attempt_mismatch");
+    }
+    const { data: attempt, error: attemptError } = await db.from("store_payment_attempts")
+      .select("state,provider_ref,payment_id,quote_hash")
+      .eq("order_id", orderId).eq("mode", mode).maybeSingle();
+    if (attemptError) throw new Error("store_paid_attempt_unavailable");
+    if (!attempt || attempt.state !== "ready" || attempt.provider_ref !== payment.provider_ref ||
+        attempt.payment_id !== payment.id || attempt.quote_hash !== quote.quote_hash) {
+      throw new Error("store_paid_attempt_mismatch");
+    }
   }
   return { order: order as PaidOrder, payment };
 }

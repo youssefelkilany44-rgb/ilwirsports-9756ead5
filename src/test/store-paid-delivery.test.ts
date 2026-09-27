@@ -18,14 +18,25 @@ type FakeOrder = {
   shipping_name: string | null;
   total_cents: number;
   currency: string;
+  payment_mode: string | null;
+  commerce_quote: { quote_hash: string; grand_total_cents: number; currency: string } | null;
 };
 
 type FakePayment = {
+  id: string;
   provider: string;
   provider_ref: string | null;
   amount_cents: number;
   currency: string;
   status: string;
+};
+
+type FakeAttempt = {
+  mode: string;
+  state: string;
+  provider_ref: string | null;
+  payment_id: string | null;
+  quote_hash: string;
 };
 
 type Filter = { kind: "eq" | "in" | "gt"; column: string; value: unknown };
@@ -40,6 +51,7 @@ const state = vi.hoisted(() => ({
   jobs: [] as FakeJob[],
   orders: new Map<string, FakeOrder>(),
   payments: new Map<string, FakePayment[]>(),
+  attempts: new Map<string, FakeAttempt>(),
   roles: new Map<string, Array<{ role: string }>>(),
   userEmails: new Map<string, string | null>(),
   saveResponses: new Map<string, { data: unknown; error: unknown }>(),
@@ -94,12 +106,15 @@ function order(overrides: Partial<FakeOrder> = {}): FakeOrder {
     shipping_name: "Captain",
     total_cents: 7900,
     currency: "MYR",
+    payment_mode: "sandbox",
+    commerce_quote: { quote_hash: "quote-1", grand_total_cents: 7900, currency: "MYR" },
     ...overrides,
   };
 }
 
 function payment(overrides: Partial<FakePayment> = {}): FakePayment {
   return {
+    id: "payment-1",
     provider: "hitpay",
     provider_ref: "hitpay-ref-1",
     amount_cents: 7900,
@@ -182,6 +197,12 @@ function resolveQuery(
     );
     return { data: requestedLimit ? rows.slice(0, requestedLimit) : rows, error: null };
   }
+  if (table === "store_payment_attempts") {
+    const orderId = filters.find((filter) => filter.column === "order_id")?.value;
+    const attempt = state.attempts.get(String(orderId));
+    return { data: attempt && filterRows(filters.filter((filter) => filter.column !== "order_id"), [attempt])[0] || null,
+      error: null };
+  }
   if (table === "user_roles") {
     const userId = filters.find((filter) => filter.column === "user_id")?.value;
     const rows = filterRows(
@@ -220,6 +241,10 @@ beforeEach(() => {
   state.jobs.length = 0;
   state.orders.clear();
   state.payments.clear();
+  state.attempts.clear();
+  state.attempts.set("order-1", {
+    mode: "sandbox", state: "ready", provider_ref: "hitpay-ref-1", payment_id: "payment-1", quote_hash: "quote-1",
+  });
   state.roles.clear();
   state.userEmails.clear();
   state.saveResponses.clear();
@@ -437,6 +462,64 @@ describe("store paid delivery worker", () => {
       last_error: error,
     });
     expect(state.updates.every((update) => update.table === "store_paid_delivery_jobs")).toBe(true);
+  });
+
+  it.each([
+    { label: "missing attempt", attempt: null, order: order() },
+    { label: "different provider reference", attempt: {
+      mode: "sandbox", state: "ready", provider_ref: "other-ref", payment_id: "payment-1", quote_hash: "quote-1",
+    }, order: order() },
+    { label: "different payment row", attempt: {
+      mode: "sandbox", state: "ready", provider_ref: "hitpay-ref-1", payment_id: "other-payment", quote_hash: "quote-1",
+    }, order: order() },
+    { label: "different quote", attempt: {
+      mode: "sandbox", state: "ready", provider_ref: "hitpay-ref-1", payment_id: "payment-1", quote_hash: "other-quote",
+    }, order: order() },
+    { label: "different mode", attempt: {
+      mode: "sandbox", state: "ready", provider_ref: "hitpay-ref-1", payment_id: "payment-1", quote_hash: "quote-1",
+    }, order: order({ payment_mode: "live" }) },
+  ])("rejects a paid HitPay order with $label before email", async ({ attempt, order: paidOrder }) => {
+    state.jobs.push(job());
+    state.orders.set("order-1", paidOrder);
+    state.payments.set("order-1", [payment()]);
+    if (attempt) state.attempts.set("order-1", attempt);
+    else state.attempts.delete("order-1");
+    state.roles.set("admin-1", [{ role: "admin" }]);
+    state.userEmails.set("admin-1", "owner@example.com");
+
+    expect(await dispatchStorePaidDeliveries()).toBe(0);
+    expect(state.sendEmail).not.toHaveBeenCalled();
+    expect(updateFor("job-1").patch).toMatchObject({
+      status: "queued", last_error: "store_paid_attempt_mismatch",
+    });
+  });
+
+  it("rejects a HitPay order whose frozen quote no longer matches its amount", async () => {
+    state.jobs.push(job());
+    state.orders.set("order-1", order({ commerce_quote: {
+      quote_hash: "quote-1", grand_total_cents: 1, currency: "MYR",
+    } }));
+    state.payments.set("order-1", [payment()]);
+    state.roles.set("admin-1", [{ role: "admin" }]);
+    state.userEmails.set("admin-1", "owner@example.com");
+
+    expect(await dispatchStorePaidDeliveries()).toBe(0);
+    expect(state.sendEmail).not.toHaveBeenCalled();
+    expect(updateFor("job-1").patch).toMatchObject({ last_error: "store_paid_attempt_mismatch" });
+  });
+
+  it("keeps an approved DuitNow receipt independent of HitPay attempt rows", async () => {
+    state.jobs.push(job());
+    state.orders.set("order-1", order({ payment_mode: null, commerce_quote: null }));
+    state.payments.set("order-1", [payment({ provider: "duitnow", provider_ref: "receipt/private/1" })]);
+    state.attempts.delete("order-1");
+    state.roles.set("admin-1", [{ role: "admin" }]);
+    state.userEmails.set("admin-1", "owner@example.com");
+
+    expect(await dispatchStorePaidDeliveries()).toBe(1);
+    expect(state.sendEmail).toHaveBeenCalledWith(expect.objectContaining({
+      templateData: expect.objectContaining({ title: "Order paid" }),
+    }));
   });
 
   it("processes independent jobs with separate lease-bound saves", async () => {

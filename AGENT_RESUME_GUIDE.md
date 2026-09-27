@@ -1,6 +1,22 @@
 ﻿# FINAL MAIN CONVERGENCE POINTER - 2026-09-12
 
-## CURRENT - 2026-09-27 Store paid-email durability checkpoint
+## CURRENT - 2026-09-27 Store paid-email attempt binding and target preflight
+
+The paid-email worker now binds HitPay notifications to the exact ready
+`store_payment_attempts` row, frozen quote, order mode, provider reference
+and payment ID. Five negative controls failed before the fix and pass after;
+approved DuitNow remains independent. A read-only Lovable PostgreSQL 17.6
+check found the new outbox table/functions absent, while its dependencies
+exist; migration history still ends at `20260924211019`. Fourteen local
+migration files follow that recorded version. The target has three current
+admin/super-admin recipients and ten already-paid orders, which are not
+backfilled by the new migration. Affected tests pass 56/56, the actual-SQL
+PGlite harness and TypeScript pass. `b0952901d` had 39/39 GitHub workflows
+fail before usable steps in the sampled job; exact Actions-side cause is
+unverified. No target SQL, main merge, Lovable publish, provider or inbox
+proof. See `evidence/store-first/T-014-337.md` and `T-014-338.md`.
+
+## PRIOR - 2026-09-27 Store paid-email durability checkpoint
 
 On `repair/runtime-0924` / PR15, an unapplied service-only paid-email outbox
 captures merchant and buyer jobs atomically when an order first becomes paid.

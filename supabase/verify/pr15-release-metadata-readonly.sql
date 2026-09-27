@@ -165,3 +165,20 @@ SELECT
     'public.guard_league_team_update()'::regprocedure)) > 0 AS old_guard_checks_approval,
   position('NEW.status' IN pg_get_functiondef(
     'public.guard_league_team_update()'::regprocedure)) > 0 AS old_guard_checks_status;
+
+-- 12. Paid Store email outbox preflight. Missing objects are expected before
+-- the new migration, not permission to publish source first. Counts are
+-- aggregate only; do not extract recipient addresses or historical order IDs.
+SELECT current_setting('server_version') AS postgres_version,
+  to_regclass('public.orders')::text AS orders_table,
+  to_regclass('public.payments')::text AS payments_table,
+  to_regclass('public.user_roles')::text AS roles_table,
+  to_regclass('public.store_payment_attempts')::text AS attempts_table,
+  to_regclass('public.store_paid_delivery_jobs')::text AS paid_delivery_table,
+  to_regprocedure('public.claim_store_paid_deliveries()')::text AS paid_delivery_claim,
+  to_regprocedure('public.enqueue_store_paid_delivery()')::text AS paid_delivery_enqueue,
+  (SELECT count(*) FROM supabase_migrations.schema_migrations
+    WHERE version = '20260927100000') AS paid_delivery_history_count,
+  (SELECT count(DISTINCT user_id) FROM public.user_roles
+    WHERE role IN ('admin', 'super_admin')) AS merchant_email_recipients,
+  (SELECT count(*) FROM public.orders WHERE status = 'paid') AS already_paid_orders;
