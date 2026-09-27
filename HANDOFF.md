@@ -5,9 +5,11 @@
   call no longer prevents independent paid-sale email to each admin; no-device
   admins no longer get duplicate fallback plus explicit merchant email.
   See `evidence/store-first/T-014-337.md`.
-- Regression failed before fix; focused notification/support/order-status
-  tests29/29 and TypeScript pass. The larger HitPay paid-order test hung and
-  was interrupted, so its payment assertions are NOT GREEN. No target SQL,
+- Regressions failed before fixes; focused notification/support/order-status
+  tests31/31 and TypeScript pass. Invalid stored timezone now falls back to
+  KL so support jobs do not exhaust retries from `Intl` errors. The larger
+  HitPay paid-order test hung and was interrupted, so its payment assertions
+  are NOT GREEN. No target SQL,
   main merge, Publish or live money action. Continue 337, then 338-339.
 
 ## 2026-09-27 PRIOR - PDP LAYOUT SOURCE CHECKPOINT

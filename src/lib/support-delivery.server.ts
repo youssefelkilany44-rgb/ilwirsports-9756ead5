@@ -18,14 +18,23 @@ export function supportQuietNow(prefs: Record<string, unknown>, now = new Date()
   const start = prefs.notif_quiet_start;
   const end = prefs.notif_quiet_end;
   if (typeof start !== "string" || typeof end !== "string" || start === end) return false;
-  const local = new Intl.DateTimeFormat("en-GB", {
-    timeZone:
-      typeof prefs.reminder_timezone === "string" ? prefs.reminder_timezone : "Asia/Kuala_Lumpur",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    hourCycle: "h23",
-  }).format(now);
+  const formatLocal = (timeZone: string) =>
+    new Intl.DateTimeFormat("en-GB", {
+      timeZone,
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hourCycle: "h23",
+    }).format(now);
+  const timeZone =
+    typeof prefs.reminder_timezone === "string" ? prefs.reminder_timezone : "Asia/Kuala_Lumpur";
+  let local: string;
+  try {
+    local = formatLocal(timeZone);
+  } catch (error) {
+    if (!(error instanceof RangeError)) throw error;
+    local = formatLocal("Asia/Kuala_Lumpur");
+  }
   return start < end ? local >= start && local < end : local >= start || local < end;
 }
 

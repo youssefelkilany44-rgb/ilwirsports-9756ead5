@@ -187,4 +187,35 @@ describe("support durable external delivery", () => {
     expect(supportQuietNow(prefs, new Date("2026-09-26T15:00:00Z"))).toBe(true);
     expect(supportQuietNow(prefs, new Date("2026-09-26T04:00:00Z"))).toBe(false);
   });
+
+  it("uses the KL default when a stored timezone is invalid", () => {
+    const prefs = {
+      notif_quiet_start: "22:00:00",
+      notif_quiet_end: "08:00:00",
+      reminder_timezone: "Invalid/Time_Zone",
+    };
+    expect(supportQuietNow(prefs, new Date("2026-09-26T15:00:00Z"))).toBe(true);
+    expect(supportQuietNow(prefs, new Date("2026-09-26T04:00:00Z"))).toBe(false);
+  });
+
+  it("requeues both support channels during quiet hours with an invalid stored zone", async () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date("2026-09-26T15:00:00Z"));
+      state.prefs = {
+        notif_quiet_start: "22:00:00",
+        notif_quiet_end: "08:00:00",
+        reminder_timezone: "Invalid/Time_Zone",
+      };
+      state.jobs.push(job("email"));
+
+      expect(await dispatchSupportDeliveries()).toBe(0);
+      expect(state.send).not.toHaveBeenCalled();
+      expect(state.email).not.toHaveBeenCalled();
+      expect(state.writes.filter((write) => write.status === "queued")).toHaveLength(2);
+      expect(state.writes.every((write) => write.last_error === "quiet_hours")).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
