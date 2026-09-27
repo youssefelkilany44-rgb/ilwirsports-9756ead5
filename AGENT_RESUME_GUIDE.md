@@ -1,6 +1,22 @@
 ﻿# FINAL MAIN CONVERGENCE POINTER - 2026-09-12
 
-## CURRENT - 2026-09-27 PR15 CI pre-step failure checkpoint
+## CURRENT - 2026-09-27 Store paid-webhook crash-window checkpoint
+
+On `repair/runtime-0924` / PR15, a signed completed Store retry no longer
+vanishes solely because a dedupe claim survived a worker crash. A still-pending
+order goes through the existing provider evidence and payment/order CAS; a
+settled order rechecks both stored money rows and mode before retrying the
+stable merchant and buyer message keys. Linked guest orders retain their guest
+receipt path. Positive regressions failed before the fix; amount, reference
+and unpaid-ledger controls stay closed. Focused tests 48/48 across five files,
+TypeScript `--noEmit`, and `git diff --check` pass. See
+`evidence/store-first/T-014-337.md`. This is source/local proof only: no
+provider/inbox delivery, no durable email-failure replay without a subsequent
+callback, and no Docker PostgreSQL paid-webhook integration. T337 remains open.
+The CI pre-step failure, unapplied migrations, and owner main/Publish gates
+below remain unchanged.
+
+## PRIOR - 2026-09-27 PR15 CI pre-step failure checkpoint
 
 PR15 source SHA `c6b1ea0ebceadcd718289bf843888a8eb579e07d` has 33
 reported failed GitHub workflows; the prior `c83a5b457` SHA had 32/32 failed.

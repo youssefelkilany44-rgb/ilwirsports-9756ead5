@@ -49,11 +49,13 @@ describe("RISK-C dedupe claim cannot swallow an unfulfilled delivery", () => {
     expect(src(IDEM)).toContain("HITPAY_DEDUPE_UNAVAILABLE");
   });
 
-  it("duplicates are answered 200 ONLY after the money already moved", () => {
+  it("a duplicate Store delivery may resume pending money, but settled money is not rewritten", () => {
     const hook = src(HOOK);
-    // The duplicate branch answers "duplicate ignored" — and every money
-    // branch below it is CAS/idempotent, so a duplicate can only arrive
-    // for an event whose effects already committed (or were released).
+    // A claimed event can crash before payment/order CAS. Such a retry must
+    // pass through the normal amount/reference/mode gates and CAS; settled
+    // orders replay only the idempotent message keys.
+    expect(hook).toContain('resumePendingStore = retryOrder?.status === "pending"');
+    expect(hook).toContain('await replayPaidStoreMessages(orderId, providerRef, payload, verifiedWith, eventType)');
     expect(hook).toContain('return new Response("duplicate ignored", { status: 200 });');
     // The paid CAS and the entitlement claim RPC converge retries.
     expect(hook).toContain("resolvePaidOrderCasMiss");

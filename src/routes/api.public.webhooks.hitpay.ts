@@ -264,6 +264,93 @@ async function reportNonFatal(step: string, orderId: string | null, error: unkno
   });
 }
 
+async function deliverPaidStoreMessages(orderId: string, order: Record<string, any>, eventType: string | null, replay = false) {
+  try {
+    const { notifyAdmins } = await import("@/lib/notify-admins.server");
+    const cents = Number(order.total_cents ?? 0);
+    const currency = String(order.currency ?? "MYR");
+    const who = order.shipping_name || (order.guest_email ? "a guest" : "a member");
+    await notifyAdmins({
+      title: "New sale 🛒",
+      body: `${currency} ${(cents / 100).toFixed(2)} order paid by ${who}.`,
+      url: `/admin/orders/${orderId}`,
+      event: "admin_store_sale",
+      source: "webhooks.hitpay",
+      dedupeKey: `admin_store_sale:${orderId}`,
+      alsoEmail: true,
+    });
+  } catch (e) {
+    await reportNonFatal("admin_sale_notify", orderId, e, eventType);
+  }
+
+  // A guest order may have gained a user_id after the first delivery. Its
+  // original guest receipt and welcome keys still belong to that order.
+  if (order.guest_email && (replay || !order.user_id)) {
+    try {
+      const { handleGuestOrderPaid } = await import("@/lib/guest-account.server");
+      await handleGuestOrderPaid({
+        orderId,
+        guestEmail: String(order.guest_email),
+        guestToken: String(order.guest_token ?? ""),
+        shippingName: order.shipping_name ?? null,
+        totalCents: order.total_cents,
+        currency: order.currency ?? "MYR",
+      });
+    } catch (e) {
+      await reportNonFatal("guest_account_and_receipt_email", orderId, e, eventType);
+    }
+  } else if (order.user_id) {
+    try {
+      const { sendMemberOrderReceipt } = await import("@/lib/guest-account.server");
+      await sendMemberOrderReceipt({
+        userId: order.user_id as string,
+        orderId,
+        shippingName: order.shipping_name ?? null,
+        totalCents: order.total_cents,
+        currency: order.currency ?? "MYR",
+      });
+    } catch (e) {
+      await reportNonFatal("member_receipt_email", orderId, e, eventType);
+    }
+  }
+}
+
+async function replayPaidStoreMessages(
+  orderId: string | null,
+  providerRef: string | null,
+  payload: Record<string, string>,
+  verifiedWith: string | null,
+  eventType: string | null,
+) {
+  if (!orderId || !providerRef || (eventType !== "completed" && eventType !== "succeeded")) return;
+  const { data: order, error: orderError } = await supabaseAdmin
+    .from("orders")
+    .select("id, status, user_id, guest_email, guest_token, shipping_name, total_cents, currency, payment_mode")
+    .eq("id", orderId)
+    .maybeSingle();
+  if (orderError) throw new Error(`paid-message replay order lookup: ${orderError.message}`);
+  if (!order || !FULFILLED_ORDER_STATUSES.has(String(order.status))) return;
+
+  const { data: payment, error: paymentError } = await supabaseAdmin
+    .from("payments")
+    .select("status, provider_ref, amount_cents, currency")
+    .eq("order_id", orderId)
+    .eq("provider", "hitpay")
+    .maybeSingle();
+  if (paymentError) throw new Error(`paid-message replay payment lookup: ${paymentError.message}`);
+  if (!payment || payment.status !== "succeeded" || payment.provider_ref !== providerRef) return;
+  if (verifyProviderAmount(payload, order as any).state !== "match") return;
+  if (verifyProviderAmount(payload, {
+    total_cents: Number(payment.amount_cents),
+    currency: String(payment.currency ?? ""),
+  }).state !== "match") return;
+  const orderMode = orderPaymentMode(order as { payment_mode?: string | null });
+  const deliveryMode = deliveryModeFromSalt(verifiedWith);
+  if (orderMode !== "unknown" && deliveryMode !== "unknown" && orderMode !== deliveryMode) return;
+
+  await deliverPaidStoreMessages(orderId, order as Record<string, any>, eventType, true);
+}
+
 export const Route = createFileRoute("/api/public/webhooks/hitpay")({
   server: {
     handlers: {
@@ -471,16 +558,42 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
             throw e;
           }
           if (duplicate) {
-            await logEvent({
-              event_type: eventType,
-              order_id: orderId,
-              payment_id: providerRef,
-              signature_valid: true,
-              http_status: 200,
-              payload,
-              error: "duplicate ignored",
-            });
-            return new Response("duplicate ignored", { status: 200 });
+            // A claim is not a completed transaction. If its worker died
+            // before the pending->paid CAS, resume through the normal Store
+            // amount/reference/mode gates and the payment/order CAS below.
+            let resumePendingStore = false;
+            try {
+              if (orderId && providerRef && (eventType === "completed" || eventType === "succeeded")) {
+                const { data: retryOrder, error: retryError } = await supabaseAdmin
+                  .from("orders")
+                  .select("status")
+                  .eq("id", orderId)
+                  .maybeSingle();
+                if (retryError) throw new Error(`deduped Store order lookup: ${retryError.message}`);
+                resumePendingStore = retryOrder?.status === "pending";
+              }
+              // The first worker may instead have committed paid and died
+              // before its emails. Retry stable provider-idempotent keys only
+              // after checking the persisted order and payment evidence.
+              if (!resumePendingStore) {
+                await replayPaidStoreMessages(orderId, providerRef, payload, verifiedWith, eventType);
+              }
+            } catch (e) {
+              await reportNonFatal("paid_message_replay", orderId, e, eventType);
+              return new Response("Paid message replay unavailable", { status: 500 });
+            }
+            if (!resumePendingStore) {
+              await logEvent({
+                event_type: eventType,
+                order_id: orderId,
+                payment_id: providerRef,
+                signature_valid: true,
+                http_status: 200,
+                payload,
+                error: "duplicate ignored",
+              });
+              return new Response("duplicate ignored", { status: 200 });
+            }
           }
         }
 
@@ -1174,6 +1287,12 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
           // Same redelivery shape as every other park: durable row, 200.
           const currentStatus = String((orderForCheck as any).status ?? "");
           if (FULFILLED_ORDER_STATUSES.has(currentStatus)) {
+            try {
+              await replayPaidStoreMessages(orderId, providerRef, payload, verifiedWith, eventType);
+            } catch (e) {
+              await reportNonFatal("paid_message_replay", orderId, e, eventType);
+              return new Response("Paid message replay unavailable", { status: 500 });
+            }
             await logAudit({
               payment_id: providerRef,
               action: "webhook_already_fulfilled_ignored",
@@ -1613,23 +1732,24 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
             // (insert-if-absent / conditional confirm), so a first delivery
             // that crashed between the CAS and its effects converges here
             // instead of stranding the customer as permanently
-            // paid-but-unfulfilled. Receipt/notify emails intentionally do NOT
-            // rerun — they were sent on the winning delivery. (RISK-A)
+            // paid-but-unfulfilled. Receipt/admin messages replay with stable
+            // provider idempotency keys after rechecking payment evidence. (RISK-A)
             if (resolution.outcome === "already_fulfilled") {
               try {
                 await fulfilCompetitionEntitlement(orderId, alreadyFulfilledOrderRow);
+                await replayPaidStoreMessages(orderId, providerRef, payload, verifiedWith, eventType);
               } catch {
                 if (dedupeKey && eventType) {
                   await releaseDedupeClaim(dedupeKey, eventType, orderId, payload);
                 }
-                return new Response("Competition entitlement not fulfilled", { status: 500 });
+                return new Response("Paid-order convergence unavailable", { status: 500 });
               }
               await logAudit({
                 payment_id: providerRef,
                 action: "webhook_cas_already_fulfilled",
                 previous_status: String(currentStatus ?? ""),
                 new_status: String(currentStatus ?? ""),
-                reason: `order ${orderId}: '${eventType}' lost the paid CAS; order already '${currentStatus}'. Side effects skipped.`,
+                reason: `order ${orderId}: '${eventType}' lost the paid CAS; order already '${currentStatus}'. Idempotent effects converged.`,
               });
               return acknowledgeReconciliation({
                 event_type: eventType,
@@ -1708,66 +1828,7 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
             await reportNonFatal("store_events_paid", orderId, e, eventType);
           }
 
-          // ---- Notify the owner/admins that a sale happened (best-effort) ----
-          // A solo store owner wants a ping on every real sale. Fires for both
-          // guest and member orders; deduped by order id so webhook retries
-          // never double-notify. Never breaks the paid order.
-          try {
-            const { notifyAdmins } = await import("@/lib/notify-admins.server");
-            const cents = Number((order as any)?.total_cents ?? 0);
-            const currency = String((order as any)?.currency ?? "MYR");
-            const amount = `${currency} ${(cents / 100).toFixed(2)}`;
-            const who =
-              (order as any)?.shipping_name ||
-              ((order as any)?.guest_email ? "a guest" : "a member");
-            await notifyAdmins({
-              title: "New sale 🛒",
-              body: `${amount} order paid by ${who}.`,
-              url: `/admin/orders/${orderId}`,
-              event: "admin_store_sale",
-              source: "webhooks.hitpay",
-              dedupeKey: `admin_store_sale:${orderId}`,
-              // Business-critical: the owner must get an email on every paid
-              // order even if their device push is unregistered.
-              alsoEmail: true,
-            });
-          } catch (e) {
-            await reportNonFatal("admin_sale_notify", orderId, e, eventType);
-          }
-
-          // ---- Guest → stealth account creation + magic link + emails ----
-          // Safe path: never auto-login, never reveal account existence,
-          // never merge insecurely. Failure NEVER breaks the paid order.
-          if (order && !order.user_id && (order as any).guest_email) {
-            try {
-              const { handleGuestOrderPaid } = await import("@/lib/guest-account.server");
-              await handleGuestOrderPaid({
-                orderId: orderId,
-                guestEmail: String((order as any).guest_email),
-                guestToken: String((order as any).guest_token ?? ""),
-                shippingName: (order as any).shipping_name ?? null,
-                totalCents: (order as any).total_cents,
-                currency: (order as any).currency ?? "MYR",
-              });
-            } catch (e) {
-              // Email/account failure never fails the paid order.
-              await reportNonFatal("guest_account_and_receipt_email", orderId, e, eventType);
-            }
-          } else if (order?.user_id) {
-            // Member order — send order receipt (best-effort).
-            try {
-              const { sendMemberOrderReceipt } = await import("@/lib/guest-account.server");
-              await sendMemberOrderReceipt({
-                userId: order.user_id as string,
-                orderId,
-                shippingName: (order as any).shipping_name ?? null,
-                totalCents: (order as any).total_cents,
-                currency: (order as any).currency ?? "MYR",
-              });
-            } catch (e) {
-              await reportNonFatal("member_receipt_email", orderId, e, eventType);
-            }
-          }
+          await deliverPaidStoreMessages(orderId, order as Record<string, any>, eventType);
 
           // P1-1 + RISK-A: fulfilment authority lives HERE (a function
           // declaration at the paid-block scope), before BOTH the CAS-winner

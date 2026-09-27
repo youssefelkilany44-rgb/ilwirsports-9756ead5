@@ -31,6 +31,9 @@ const state = vi.hoisted(() => ({
   webhookEvents: [] as Array<Record<string, unknown>>,
   audits: [] as Array<Record<string, unknown>>,
   releases: 0,
+  adminNotices: 0,
+  memberReceipts: 0,
+  guestReceipts: 0,
 }));
 
 vi.mock("@/integrations/supabase/client.server", () => ({
@@ -141,11 +144,20 @@ vi.mock("@/lib/payment-audit.server", () => ({
   },
 }));
 vi.mock("@/lib/store-events.server", () => ({ recordStoreEvent: async () => ({ ok: true }) }));
-vi.mock("@/lib/notify-admins.server", () => ({ notifyAdmins: async () => ({ ok: true }) }));
+vi.mock("@/lib/notify-admins.server", () => ({ notifyAdmins: async () => {
+  state.adminNotices++;
+  return { ok: true };
+} }));
 vi.mock("@/lib/notify.server", () => ({ notifyUsers: async () => ({ ok: true }) }));
 vi.mock("@/lib/guest-account.server", () => ({
-  handleGuestOrderPaid: async () => ({ ok: true }),
-  sendMemberOrderReceipt: async () => ({ ok: true }),
+  handleGuestOrderPaid: async () => {
+    state.guestReceipts++;
+    return { ok: true };
+  },
+  sendMemberOrderReceipt: async () => {
+    state.memberReceipts++;
+    return { ok: true };
+  },
 }));
 vi.mock("@/lib/membership-emails.server", () => ({ sendMembershipReceipt: async () => ({ ok: true }) }));
 vi.mock("@/lib/entry-checkout.server", () => ({
@@ -220,6 +232,9 @@ beforeEach(() => {
   state.webhookEvents = [];
   state.audits = [];
   state.releases = 0;
+  state.adminNotices = 0;
+  state.memberReceipts = 0;
+  state.guestReceipts = 0;
 });
 
 afterEach(() => {
@@ -255,6 +270,104 @@ describe("PACKET C0: order-status CAS — late deliveries never downgrade settle
         expect.objectContaining({ http_status: 200, error: expect.stringContaining("stale_failure_ignored") }),
       ]),
     );
+  });
+
+  it("replays missed merchant and member messages after a deduped paid delivery", async () => {
+    seedSettledOrder({ orderId: "ord_replay", orderStatus: "paid", paymentStatus: "succeeded", providerRef: "pr_replay" });
+    state.orders.get("ord_replay")!.user_id = "member_1";
+    state.dedupe.add("pr_replay:completed");
+
+    const { response } = await invoke({
+      status: "completed", amount: "50.00", currency: "MYR",
+      reference_number: "ord_replay", payment_request_id: "pr_replay",
+    });
+
+    expect(response.status).toBe(200);
+    expect(state.adminNotices).toBe(1);
+    expect(state.memberReceipts).toBe(1);
+    expect(state.orders.get("ord_replay")?.status).toBe("paid");
+  });
+
+  it("lets a deduped completed delivery recover a still-pending Store order", async () => {
+    seedSettledOrder({ orderId: "ord_pending_replay", orderStatus: "pending", paymentStatus: "pending", providerRef: "pr_pending_replay" });
+    state.dedupe.add("pr_pending_replay:completed");
+
+    const { response } = await invoke({
+      status: "completed", amount: "50.00", currency: "MYR",
+      reference_number: "ord_pending_replay", payment_request_id: "pr_pending_replay",
+    });
+
+    expect(response.status).toBe(200);
+    expect(state.orders.get("ord_pending_replay")?.status).toBe("paid");
+    expect(state.payments.get("pay_ord_pending_replay")?.status).toBe("succeeded");
+    expect(state.adminNotices).toBe(1);
+  });
+
+  it("a deduped pending retry still rejects mismatched money evidence", async () => {
+    seedSettledOrder({ orderId: "ord_pending_bad", orderStatus: "pending", paymentStatus: "pending", providerRef: "pr_pending_bad" });
+    state.dedupe.add("pr_pending_bad:completed");
+
+    const { response } = await invoke({
+      status: "completed", amount: "1.00", currency: "MYR",
+      reference_number: "ord_pending_bad", payment_request_id: "pr_pending_bad",
+    });
+
+    expect(response.status).toBe(200);
+    expect(state.orders.get("ord_pending_bad")?.status).toBe("pending");
+    expect(state.payments.get("pay_ord_pending_bad")?.status).toBe("pending");
+    expect(state.adminNotices).toBe(0);
+  });
+
+  it("never replays messages against a mismatched provider reference", async () => {
+    seedSettledOrder({ orderId: "ord_wrong_ref", orderStatus: "paid", paymentStatus: "succeeded", providerRef: "pr_real" });
+    state.orders.get("ord_wrong_ref")!.user_id = "member_1";
+    state.dedupe.add("pr_other:completed");
+
+    const { response } = await invoke({
+      status: "completed", amount: "50.00", currency: "MYR",
+      reference_number: "ord_wrong_ref", payment_request_id: "pr_other",
+    });
+
+    expect(response.status).toBe(200);
+    expect(state.adminNotices).toBe(0);
+    expect(state.memberReceipts).toBe(0);
+  });
+
+  it("never replays paid messages for a mismatched amount or unpaid ledger", async () => {
+    seedSettledOrder({ orderId: "ord_wrong_amount", orderStatus: "paid", paymentStatus: "succeeded", providerRef: "pr_wrong_amount" });
+    state.orders.get("ord_wrong_amount")!.user_id = "member_1";
+    state.dedupe.add("pr_wrong_amount:completed");
+    await invoke({
+      status: "completed", amount: "1.00", currency: "MYR",
+      reference_number: "ord_wrong_amount", payment_request_id: "pr_wrong_amount",
+    });
+    expect(state.adminNotices).toBe(0);
+    expect(state.memberReceipts).toBe(0);
+
+    seedSettledOrder({ orderId: "ord_unpaid_ledger", orderStatus: "paid", paymentStatus: "pending", providerRef: "pr_unpaid_ledger" });
+    state.orders.get("ord_unpaid_ledger")!.user_id = "member_1";
+    state.dedupe.add("pr_unpaid_ledger:completed");
+    await invoke({
+      status: "completed", amount: "50.00", currency: "MYR",
+      reference_number: "ord_unpaid_ledger", payment_request_id: "pr_unpaid_ledger",
+    });
+    expect(state.adminNotices).toBe(0);
+    expect(state.memberReceipts).toBe(0);
+  });
+
+  it("replays a guest receipt even after the guest order was linked to an account", async () => {
+    seedSettledOrder({ orderId: "ord_guest_replay", orderStatus: "paid", paymentStatus: "succeeded", providerRef: "pr_guest_replay" });
+    Object.assign(state.orders.get("ord_guest_replay")!, { user_id: "linked_user", guest_email: "guest@example.test" });
+    state.dedupe.add("pr_guest_replay:completed");
+
+    const { response } = await invoke({
+      status: "completed", amount: "50.00", currency: "MYR",
+      reference_number: "ord_guest_replay", payment_request_id: "pr_guest_replay",
+    });
+
+    expect(response.status).toBe(200);
+    expect(state.guestReceipts).toBe(1);
+    expect(state.memberReceipts).toBe(0);
   });
 
   it("a late failed event does not move a refunded order back to failed", async () => {

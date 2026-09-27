@@ -181,13 +181,17 @@ describe("HitPay webhook wires the admin sale ping", () => {
     expect(src).toMatch(/import\(\s*["']@\/lib\/notify-admins\.server["']\s*\)/);
   });
 
-  it("calls notifyAdmins with a per-order dedupe key inside the paid branch", () => {
-    const paidIdx = src.indexOf('newPaymentStatus === "succeeded"');
-    expect(paidIdx).toBeGreaterThan(-1);
-    const branch = src.slice(paidIdx);
-    expect(branch).toMatch(/notifyAdmins\(/);
-    expect(branch).toMatch(/dedupeKey:\s*`admin_store_sale:\$\{orderId\}`/);
-    // The paid-order admin ping must ALSO email (device push can be unregistered).
-    expect(branch).toMatch(/alsoEmail:\s*true/);
+  it("uses the same per-order admin email key on paid and replay paths", () => {
+    const helper = src.slice(
+      src.indexOf("async function deliverPaidStoreMessages"),
+      src.indexOf("async function replayPaidStoreMessages"),
+    );
+    expect(helper).toMatch(/notifyAdmins\(/);
+    expect(helper).toMatch(/dedupeKey:\s*`admin_store_sale:\$\{orderId\}`/);
+    expect(helper).toMatch(/alsoEmail:\s*true/);
+    const paidBranch = src.slice(src.lastIndexOf('if (newPaymentStatus === "succeeded") {'));
+    expect(paidBranch).toMatch(/await deliverPaidStoreMessages\(orderId, order/);
+    const replay = src.slice(src.indexOf("async function replayPaidStoreMessages"), src.indexOf("export const Route"));
+    expect(replay).toMatch(/await deliverPaidStoreMessages\(orderId, order/);
   });
 });
