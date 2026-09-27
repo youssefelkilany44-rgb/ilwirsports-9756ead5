@@ -12,7 +12,10 @@ trigger names; legacy team/refund/preview duplicate counts are zero, with
 66 orders/53 items/5 cart rows. All 13 branch migration versions remain absent
 from recorded history, not proof against manual SQL. A bounded retry of the
 paid-webhook PostgreSQL test fails at Docker `run` timeout before assertions;
-the daemon answers but test containers remain `Created`. See T337 evidence.
+the daemon answers but test containers remain `Created`. A separate disposable
+PGlite run of the actual support-outbox migration proves local fan-out, service
+claim isolation and lease replay with a failing predecessor control. Neither
+is provider/target/browser acceptance. See T337 evidence.
 Owner-confirmed Obsidian modes/price/printing rules remain locked; 30/30 focused
 personalization/quote tests pass. This is not a full migration precheck: target
 SQL remains unapplied, D1-D4 fields absent, and provider/device/browser gates

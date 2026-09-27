@@ -17,6 +17,8 @@
   paid-order, provider, browser and device gates remain open. No SQL, main
   merge, Publish or live-money action. Bounded HitPay PostgreSQL integration
   retry failed at Docker `run` timeout before assertions; see T337 evidence.
+  The actual support-outbox SQL passes a disposable fan-out/role/lease harness;
+  that is not provider, target17 or device delivery proof.
   Continue 337-338 before 339.
 
 ## 2026-09-27 PRIOR - MERCHANT NOTIFICATION SOURCE CHECKPOINT
