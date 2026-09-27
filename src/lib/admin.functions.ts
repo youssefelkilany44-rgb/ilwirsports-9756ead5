@@ -2293,7 +2293,7 @@ export const getOrderDetailAdmin = createServerFn({ method: "GET" })
     if (oErr) throw new Error(oErr.message);
     if (!order) throw new Error("Order not found");
 
-    const [paymentsRes, notesRes, timelineRes] = await Promise.all([
+    const [paymentsRes, notesRes, timelineRes, deliveryRes] = await Promise.all([
       supabaseAdmin
         .from("payments")
         .select("*")
@@ -2310,6 +2310,11 @@ export const getOrderDetailAdmin = createServerFn({ method: "GET" })
         .eq("entity", "order")
         .eq("entity_id", data.order_id)
         .eq("action", "order_status_change")
+        .order("created_at", { ascending: true }),
+      supabaseAdmin
+        .from("store_paid_delivery_jobs" as any)
+        .select("id,kind,status,attempts,next_attempt_at,last_error")
+        .eq("order_id", data.order_id)
         .order("created_at", { ascending: true }),
     ]);
 
@@ -2361,12 +2366,49 @@ export const getOrderDetailAdmin = createServerFn({ method: "GET" })
       order: { ...(order as any), order_items: itemsWithKind },
       payments,
       notes: (notesRes as any)?.data ?? [],
+      delivery: deliveryRes.error
+        ? { state: "unavailable", jobs: [] }
+        : { state: "ready", jobs: deliveryRes.data ?? [] },
       timeline: (timelineRes.data ?? []).map((r: any) => ({
         status: r.after?.status ?? "updated",
         tracking_number: r.after?.tracking_number ?? null,
         at: r.created_at as string,
       })),
     } as any;
+  });
+
+export const retryPaidDeliveryJobAdmin = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { order_id: string; job_id: string }) =>
+    z.object({ order_id: z.string().uuid(), job_id: z.string().uuid() }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    await assertStaff(context.supabase, context.userId, ["admin", "store_manager"]);
+    const { data: job, error } = await supabaseAdmin
+      .from("store_paid_delivery_jobs" as any)
+      .update({
+        status: "queued",
+        attempts: 0,
+        next_attempt_at: new Date().toISOString(),
+        lease_id: null,
+        lease_until: null,
+        last_error: null,
+      })
+      .eq("id", data.job_id)
+      .eq("order_id", data.order_id)
+      .eq("status", "failed")
+      .select("id")
+      .maybeSingle();
+    if (error || !job) throw new Error("Failed delivery job was not requeued. Refresh the order and try again.");
+    const audit = await supabaseAdmin.from("store_audit_log").insert({
+      action: "store_paid_delivery_retry",
+      actor: context.userId,
+      entity: "order",
+      entity_id: data.order_id,
+      after: { job_id: data.job_id },
+    });
+    if (audit.error) throw new Error("Delivery requeued, but audit recording failed. Contact support.");
+    return { requeued: true };
   });
 
 export const addOrderNote = createServerFn({ method: "POST" })

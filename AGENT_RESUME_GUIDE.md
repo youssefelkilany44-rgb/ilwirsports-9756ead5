@@ -1,6 +1,25 @@
 ﻿# FINAL MAIN CONVERGENCE POINTER - 2026-09-12
 
-## CURRENT - 2026-09-27 Store paid-webhook crash-window checkpoint
+## CURRENT - 2026-09-27 Store paid-email durability checkpoint
+
+On `repair/runtime-0924` / PR15, an unapplied service-only paid-email outbox
+captures merchant and buyer jobs atomically when an order first becomes paid.
+The authenticated push cron drains it independently of support and FCM; the
+worker rechecks money and current recipient role, leases jobs, retries failed
+acceptance and exposes failures/requeue in admin order detail. Cron still
+attempts FCM if a transactional lane fails, then reports 503. The actual SQL
+passed a disposable PGlite predecessor/role/replay harness; focused new
+email/cron/guest tests passed 24/24, adjacent admin/personalization tests
+76/76, TypeScript and the pre-final-edit full build passed. This is
+source/local proof only.
+Owner-reviewed migration must precede source deploy; no SQL, main merge or
+Lovable publish occurred here. Target PostgreSQL, real cron, email inbox,
+device and paid-sandbox proofs remain open. See
+`evidence/store-first/T-014-337.md`. Owner-confirmed Obsidian modes and
+zero-surcharge printing rules match source; deployed product setup, visual
+behavior and purchase persistence still require proof.
+
+## PRIOR - 2026-09-27 Store paid-webhook crash-window checkpoint
 
 On `repair/runtime-0924` / PR15, a signed completed Store retry no longer
 vanishes solely because a dedupe claim survived a worker crash. A still-pending

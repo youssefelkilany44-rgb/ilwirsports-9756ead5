@@ -48,17 +48,31 @@ async function guarded({ request }: { request: Request }) {
 const CRITICAL_CATEGORIES = new Set(["messages", "mentions", "sessions"]);
 
 async function handler() {
-  // Separate durable transactional lane; email still runs without FCM config.
+  // Both transactional lanes drain even when the other one fails. Their email
+  // jobs do not depend on FCM credentials or device tokens.
   const { dispatchSupportDeliveries } = await import("@/lib/support-delivery.server");
+  const { dispatchStorePaidDeliveries } = await import("@/lib/store-paid-delivery.server");
+  let supportFailed = false;
+  let storeFailed = false;
   try {
     await dispatchSupportDeliveries();
   } catch {
-    return Response.json({ ok: false, reason: "support_dispatch_unavailable" }, { status: 503 });
+    supportFailed = true;
   }
+  try {
+    await dispatchStorePaidDeliveries();
+  } catch {
+    storeFailed = true;
+  }
+  const deliveryFailure = supportFailed && storeFailed
+    ? "transactional_dispatch_unavailable"
+    : supportFailed ? "support_dispatch_unavailable"
+      : storeFailed ? "store_paid_dispatch_unavailable" : null;
   const { sendFcmMessage, fcmConfigStatus } = await fcm();
   const status = fcmConfigStatus();
   if (!status.serviceAccount || !status.projectId) {
-    return Response.json({ ok: false, reason: "fcm_not_configured", status }, { status: 200 });
+    return Response.json({ ok: false, reason: deliveryFailure ?? "fcm_not_configured", status },
+      { status: deliveryFailure ? 503 : 200 });
   }
 
   const nowIso = new Date().toISOString();
@@ -71,7 +85,8 @@ async function handler() {
     .limit(5);
 
   if (dueErr) return Response.json({ ok: false, error: dueErr.message }, { status: 500 });
-  if (!due || due.length === 0) return Response.json({ ok: true, dispatched: 0 });
+  if (!due || due.length === 0) return Response.json({ ok: !deliveryFailure, dispatched: 0,
+    ...(deliveryFailure ? { reason: deliveryFailure } : {}) }, { status: deliveryFailure ? 503 : 200 });
 
   const results: Array<{ id: string; sent: number; failed: number; skipped: number }> = [];
 
@@ -251,7 +266,8 @@ async function handler() {
     results.push({ id: campaign.id, sent, failed, skipped });
   }
 
-  return Response.json({ ok: true, dispatched: results.length, results });
+  return Response.json({ ok: !deliveryFailure, dispatched: results.length, results,
+    ...(deliveryFailure ? { reason: deliveryFailure } : {}) }, { status: deliveryFailure ? 503 : 200 });
 }
 
 type Prefs = {
@@ -297,4 +313,3 @@ async function loadTokensAndPrefs(userIds: string[] | null): Promise<{
   }
   return { tokens: rows, prefsByUser };
 }
-

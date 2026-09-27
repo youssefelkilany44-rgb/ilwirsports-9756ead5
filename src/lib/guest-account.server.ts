@@ -1,7 +1,7 @@
 /**
  * Guest → account pipeline.
  *
- * Called from the HitPay webhook when a guest order transitions to `paid`.
+ * Called from the HitPay webhook and the paid-order delivery worker.
  * Runs entirely server-side with the service role. Failure NEVER breaks the
  * paid order — the webhook catches and logs.
  *
@@ -14,7 +14,7 @@
  *     write the new order's user_id, nothing else.
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { sendTransactionalEmailServer } from "@/lib/email/send.server";
+import { sendTransactionalEmailServer, type SendResult } from "@/lib/email/send.server";
 import { formatPriceCents } from "@/lib/store-pricing";
 
 export function isTotalProven(totalCents: unknown): totalCents is number {
@@ -143,7 +143,10 @@ export interface GuestPaidArgs {
   currency: string;
 }
 
-export async function handleGuestOrderPaid(args: GuestPaidArgs) {
+export async function handleGuestOrderPaid(args: GuestPaidArgs): Promise<{
+  receipt: SendResult;
+  welcome: SendResult;
+}> {
   if (!isTotalProven(args.totalCents)) {
     try {
       await supabaseAdmin.from("store_audit_log").insert({
@@ -162,7 +165,8 @@ export async function handleGuestOrderPaid(args: GuestPaidArgs) {
     } catch (e) {
       console.warn("[guest-account] audit log insert failed", (e as Error).message);
     }
-    return;
+    const refused: SendResult = { sent: false, reason: "unproven_total" };
+    return { receipt: refused, welcome: refused };
   }
 
   const email = args.guestEmail.trim().toLowerCase();
@@ -219,8 +223,9 @@ export async function handleGuestOrderPaid(args: GuestPaidArgs) {
   const breakdown = await fetchOrderBreakdown(args.orderId, args.currency);
 
   // (a) Order receipt email
+  let receipt: SendResult = { sent: false, reason: "not_attempted" };
   try {
-    await sendTransactionalEmailServer({
+    receipt = await sendTransactionalEmailServer({
       templateName: "order-receipt",
       recipientEmail: email,
       idempotencyKey: `order-receipt:${args.orderId}`,
@@ -237,11 +242,13 @@ export async function handleGuestOrderPaid(args: GuestPaidArgs) {
     });
   } catch (e) {
     console.warn("[guest-account] order-receipt send failed", (e as Error).message);
+    receipt = { sent: false, reason: "receipt_send_failed" };
   }
 
   // (b) Welcome / sign-in email
+  let welcome: SendResult = { sent: false, reason: "not_attempted" };
   try {
-    await sendTransactionalEmailServer({
+    welcome = await sendTransactionalEmailServer({
       templateName: "guest-welcome",
       recipientEmail: email,
       idempotencyKey: `guest-welcome:${args.orderId}`,
@@ -253,7 +260,9 @@ export async function handleGuestOrderPaid(args: GuestPaidArgs) {
     });
   } catch (e) {
     console.warn("[guest-account] guest-welcome send failed", (e as Error).message);
+    welcome = { sent: false, reason: "welcome_send_failed" };
   }
+  return { receipt, welcome };
 }
 
 export interface MemberReceiptArgs {
@@ -264,7 +273,7 @@ export interface MemberReceiptArgs {
   currency: string;
 }
 
-export async function sendMemberOrderReceipt(args: MemberReceiptArgs) {
+export async function sendMemberOrderReceipt(args: MemberReceiptArgs): Promise<SendResult> {
   if (!isTotalProven(args.totalCents)) {
     try {
       await supabaseAdmin.from("store_audit_log").insert({
@@ -283,15 +292,15 @@ export async function sendMemberOrderReceipt(args: MemberReceiptArgs) {
     } catch (e) {
       console.warn("[guest-account] audit log insert failed", (e as Error).message);
     }
-    return;
+    return { sent: false, reason: "unproven_total" };
   }
 
   // Look up email from auth.
   const { data, error } = await supabaseAdmin.auth.admin.getUserById(args.userId);
-  if (error || !data.user?.email) return;
+  if (error || !data.user?.email) return { sent: false, reason: "member_email_unavailable" };
   const itemsSummary = await fetchOrderItemsSummary(args.orderId);
   const totalFormatted = formatPriceCents(args.totalCents, args.currency);
-  await sendTransactionalEmailServer({
+  return sendTransactionalEmailServer({
     templateName: "order-receipt",
     recipientEmail: data.user.email,
     idempotencyKey: `order-receipt:${args.orderId}`,

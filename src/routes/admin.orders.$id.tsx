@@ -5,6 +5,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import {
   getOrderDetailAdmin,
+  retryPaidDeliveryJobAdmin,
   recordOrderItemManufacturing,
   updateOrderStatus,
   approveManualPayment,
@@ -87,6 +88,7 @@ function OrderDetailPage() {
   const assignShip = useServerFn(assignOrderShipping);
   const updPayment = useServerFn(updatePaymentStatus);
   const approveReceipt = useServerFn(approveManualPayment);
+  const retryDelivery = useServerFn(retryPaidDeliveryJobAdmin);
   const qc = useQueryClient();
   // Opt-in restock (Shopify-style): when cancelling/refunding, the admin decides
   // whether the units return to sellable stock. Off by default — no phantom restock.
@@ -182,6 +184,15 @@ function OrderDetailPage() {
     onError: (e: any) => toast.error(e?.message ?? "Could not approve receipt"),
   });
 
+  const retryDeliveryMut = useMutation({
+    mutationFn: (job_id: string) => retryDelivery({ data: { order_id: id, job_id } }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["admin-order-detail", id] });
+      toast.success("Email delivery queued for retry");
+    },
+    onError: (e: any) => toast.error(e?.message ?? "Could not retry email delivery"),
+  });
+
   const refundFn = useServerFn(refundOrder);
   // The idempotency key MUST be stable for the same order. An attempt counter
   // minted a fresh key on every click, so a double-click sent a SECOND real
@@ -275,7 +286,7 @@ function OrderDetailPage() {
     );
   }
 
-  const { order: o, payments, notes, timeline } = d;
+  const { order: o, payments, notes, timeline, delivery } = d;
   const status = o.status as string;
 
   return (
@@ -403,6 +414,42 @@ function OrderDetailPage() {
             <TimelineEntry status="created" at={o.created_at} />
             {timeline.map((t: any, i: number) => (
               <TimelineEntry key={i} status={t.status} at={t.at} tracking={t.tracking_number} />
+            ))}
+          </div>
+        </Section>
+
+        <Section icon={<Mail className="h-4 w-4" />} title="Order email">
+          <div className="space-y-3 text-xs" aria-live="polite">
+            <button type="button" onClick={() => refetch()}
+              className="min-h-11 rounded border border-border px-3 text-foreground hover:border-emerald-400/50">
+              Refresh status
+            </button>
+            {delivery?.state !== "ready" ? (
+              <p className="text-amber-200">Delivery status unavailable. Confirm the Store delivery migration and retry.</p>
+            ) : delivery.jobs.length === 0 ? (
+              <p className="text-muted-foreground">
+                {status === "paid" ? "No email jobs recorded for this paid order. Investigate before fulfilment."
+                  : "No paid-order email jobs yet."}
+              </p>
+            ) : delivery.jobs.map((job: any) => (
+              <div key={job.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 pb-3">
+                <div className="min-w-0">
+                  <p className="font-medium text-foreground">
+                    {job.kind === "merchant_email" ? "Merchant alert" : "Customer receipt and sign-in"}
+                    <span className="ml-2 text-muted-foreground">{job.status === "accepted" ? "Provider accepted" : job.status}</span>
+                  </p>
+                  {job.status === "failed" && (
+                    <p className="mt-1 text-rose-300">{job.last_error || "Delivery failed"} · {job.attempts} attempts</p>
+                  )}
+                </div>
+                {job.status === "failed" && (
+                  <button type="button" disabled={retryDeliveryMut.isPending}
+                    onClick={() => retryDeliveryMut.mutate(job.id)}
+                    className="min-h-11 rounded border border-amber-400/40 px-3 text-amber-200 hover:bg-amber-500/10 disabled:opacity-50">
+                    Retry email
+                  </button>
+                )}
+              </div>
             ))}
           </div>
         </Section>

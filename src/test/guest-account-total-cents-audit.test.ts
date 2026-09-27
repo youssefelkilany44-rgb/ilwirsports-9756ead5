@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { formatPriceCents } from "@/lib/store-pricing";
 
-const mockSendEmail = vi.fn().mockResolvedValue({ success: true, messageId: "msg_123" });
+const mockSendEmail = vi.fn().mockResolvedValue({ sent: true, messageId: "msg_123" });
 const mockInsert = vi.fn().mockResolvedValue({ data: null, error: null });
 const mockUpdate = vi.fn().mockReturnValue({
   eq: vi.fn().mockReturnValue({
@@ -85,6 +85,7 @@ import {
 describe("S-Z10 / T009: guest-account.server totalCents audit enforcement", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockSendEmail.mockResolvedValue({ sent: true, messageId: "msg_123" });
   });
 
   describe("isTotalProven helper contract", () => {
@@ -106,7 +107,7 @@ describe("S-Z10 / T009: guest-account.server totalCents audit enforcement", () =
 
   describe("handleGuestOrderPaid sender", () => {
     it("NEGATIVE CONTROL: refuses send with null totalCents, dispatches 0 emails, and writes 1 audit row", async () => {
-      await handleGuestOrderPaid({
+      const result = await handleGuestOrderPaid({
         orderId: "order-null-total-1",
         guestEmail: "guest@example.com",
         guestToken: "token-123",
@@ -117,6 +118,7 @@ describe("S-Z10 / T009: guest-account.server totalCents audit enforcement", () =
 
       // Assert zero emails dispatched
       expect(mockSendEmail).not.toHaveBeenCalled();
+      expect(result.receipt).toMatchObject({ sent: false, reason: "unproven_total" });
 
       // Assert exactly one audit log row inserted
       expect(mockFrom).toHaveBeenCalledWith("store_audit_log");
@@ -135,7 +137,7 @@ describe("S-Z10 / T009: guest-account.server totalCents audit enforcement", () =
     });
 
     it("NEGATIVE CONTROL: refuses send with undefined totalCents", async () => {
-      await handleGuestOrderPaid({
+      const result = await handleGuestOrderPaid({
         orderId: "order-undef-total",
         guestEmail: "guest@example.com",
         guestToken: "token-123",
@@ -145,6 +147,7 @@ describe("S-Z10 / T009: guest-account.server totalCents audit enforcement", () =
       });
 
       expect(mockSendEmail).not.toHaveBeenCalled();
+      expect(result.welcome).toMatchObject({ sent: false, reason: "unproven_total" });
       expect(mockInsert).toHaveBeenCalledTimes(1);
       expect(mockInsert).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -155,7 +158,7 @@ describe("S-Z10 / T009: guest-account.server totalCents audit enforcement", () =
     });
 
     it("happy path: dispatches order receipt and welcome emails with proven total formatted via formatPriceCents", async () => {
-      await handleGuestOrderPaid({
+      const result = await handleGuestOrderPaid({
         orderId: "order-valid-1",
         guestEmail: "guest@example.com",
         guestToken: "token-123",
@@ -166,6 +169,8 @@ describe("S-Z10 / T009: guest-account.server totalCents audit enforcement", () =
 
       expect(mockInsert).not.toHaveBeenCalled();
       expect(mockSendEmail).toHaveBeenCalledTimes(2);
+      expect(result.receipt.sent).toBe(true);
+      expect(result.welcome.sent).toBe(true);
 
       const receiptCall = mockSendEmail.mock.calls.find(
         (c) => c[0].templateName === "order-receipt",
@@ -174,11 +179,24 @@ describe("S-Z10 / T009: guest-account.server totalCents audit enforcement", () =
       expect(receiptCall.templateData.totalFormatted).toBe("MYR 79.00");
       expect(receiptCall.templateData.totalFormatted).toBe(formatPriceCents(7900, "MYR"));
     });
+
+    it("returns a failed receipt even when the welcome email succeeds", async () => {
+      mockSendEmail
+        .mockResolvedValueOnce({ sent: false, reason: "send_failed:temporary" })
+        .mockResolvedValueOnce({ sent: true, messageId: "welcome_1" });
+      const result = await handleGuestOrderPaid({
+        orderId: "order-partial-email", guestEmail: "guest@example.com",
+        guestToken: "token-123", shippingName: "Guest User",
+        totalCents: 7900, currency: "MYR",
+      });
+      expect(result.receipt).toMatchObject({ sent: false });
+      expect(result.welcome).toMatchObject({ sent: true });
+    });
   });
 
   describe("sendMemberOrderReceipt sender", () => {
     it("NEGATIVE CONTROL: refuses send with null totalCents, dispatches 0 emails, and writes 1 audit row", async () => {
-      await sendMemberOrderReceipt({
+      const result = await sendMemberOrderReceipt({
         userId: "member-1",
         orderId: "order-null-member-1",
         shippingName: "Member User",
@@ -187,6 +205,7 @@ describe("S-Z10 / T009: guest-account.server totalCents audit enforcement", () =
       });
 
       expect(mockSendEmail).not.toHaveBeenCalled();
+      expect(result).toMatchObject({ sent: false, reason: "unproven_total" });
       expect(mockFrom).toHaveBeenCalledWith("store_audit_log");
       expect(mockInsert).toHaveBeenCalledTimes(1);
       expect(mockInsert).toHaveBeenCalledWith(
@@ -205,7 +224,7 @@ describe("S-Z10 / T009: guest-account.server totalCents audit enforcement", () =
     });
 
     it("happy path: dispatches member receipt with formatPriceCents", async () => {
-      await sendMemberOrderReceipt({
+      const result = await sendMemberOrderReceipt({
         userId: "member-1",
         orderId: "order-valid-member-1",
         shippingName: "Member User",
@@ -215,6 +234,7 @@ describe("S-Z10 / T009: guest-account.server totalCents audit enforcement", () =
 
       expect(mockInsert).not.toHaveBeenCalled();
       expect(mockSendEmail).toHaveBeenCalledTimes(1);
+      expect(result.sent).toBe(true);
       expect(mockSendEmail).toHaveBeenCalledWith(
         expect.objectContaining({
           templateName: "order-receipt",
