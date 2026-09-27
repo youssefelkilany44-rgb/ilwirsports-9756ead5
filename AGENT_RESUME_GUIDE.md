@@ -31,8 +31,8 @@ Full TypeScript `--noEmit` exited 0. `npm.cmd run build` exited 0 for client,
 SSR and Cloudflare/Nitro bundles before the final email-copy and comment-only
 adjustments; those last changes are covered by focused tests and typecheck.
 `git diff --check` is clean. Four focused helper/test files pass ESLint; the
-broader changed-file ESLint run is not clean (927 diagnostics, including many
-Prettier and `any` findings), so lint is not GREEN.
+broader changed-file ESLint run is not clean (927 errors and 1 warning,
+including many Prettier and `any` findings), so lint is not GREEN.
 
 No TestSprite run: this candidate is not deployed, and the CLI cannot test the
 local build. The latest independent reviewer thread returned no review payload;
