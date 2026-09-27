@@ -1,4 +1,19 @@
-## 2026-09-27 CURRENT - MERCHANT NOTIFICATION SOURCE CHECKPOINT
+## 2026-09-27 CURRENT - STORE MIGRATION COMPATIBILITY CHECKPOINT
+
+- Same repair/runtime-0924 / PR15. T-014-338 is SOURCE_PARTIAL /
+  LOCAL_TESTED, not release-approved. Read-only target `join_session` used the
+  compact lock-guard spelling that the initial 20260926100000 SQL rejected.
+  The migration and SELECT-only preflight now accept only that spelling and the
+  spaced source spelling; unknown/unmarked contracts fail closed.
+- Disposable PGlite actual-SQL positive, negative and replay controls pass;
+  focused Obsidian personalization/quote tests30/30 and TypeScript pass.
+  The kit summary distinguishes merchandise price from delivery. See
+  `evidence/store-first/T-014-338.md`.
+- Target D1-D4 schema is still absent; full migration/legacy/concurrency,
+  paid-order, provider, browser and device gates remain open. No SQL, main
+  merge, Publish or live-money action. Continue 337-338 before 339.
+
+## 2026-09-27 PRIOR - MERCHANT NOTIFICATION SOURCE CHECKPOINT
 
 - Same repair/runtime-0924 / PR15. T-014-337 is SOURCE_PARTIAL /
   LOCAL_TESTED, not provider/inbox/device accepted. A thrown push/history

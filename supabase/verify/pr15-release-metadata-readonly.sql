@@ -62,15 +62,18 @@ ORDER BY p.proname, arguments;
 
 -- 5. Precondition text required by two migrations that patch existing bodies.
 -- A true fragment check is necessary, not a complete semantic/ordering review.
-WITH expected(signature, fragment) AS (VALUES
-  ('public.join_session(uuid)', 'ilwir.join_authorized'),
-  ('public.join_session(uuid)', 'IF COALESCE(_joins_locked, false)'),
+WITH expected(signature, fragment, alternate_fragment) AS (VALUES
+  ('public.join_session(uuid)', 'ilwir.join_authorized', NULL),
+  ('public.join_session(uuid)', 'IF COALESCE(_joins_locked, false)',
+   'IF COALESCE(_joins_locked,false)'),
   ('public.create_order_refund_reversal(uuid)',
-   'SELECT * INTO v_orig FROM public.orders WHERE id = _order_id;')
+   'SELECT * INTO v_orig FROM public.orders WHERE id = _order_id;', NULL)
 )
-SELECT e.signature, e.fragment, p.oid IS NOT NULL AS function_exists,
+SELECT e.signature, e.fragment, e.alternate_fragment,
+       p.oid IS NOT NULL AS function_exists,
        CASE WHEN p.oid IS NULL THEN NULL
          ELSE position(e.fragment IN pg_get_functiondef(p.oid)) > 0
+           OR coalesce(position(e.alternate_fragment IN pg_get_functiondef(p.oid)) > 0, false)
        END AS required_fragment_present
 FROM expected e LEFT JOIN pg_proc p ON p.oid = to_regprocedure(e.signature)
 ORDER BY e.signature, e.fragment;

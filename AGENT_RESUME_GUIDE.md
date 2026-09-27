@@ -1,6 +1,18 @@
 ﻿# FINAL MAIN CONVERGENCE POINTER - 2026-09-12
 
-## CURRENT - 2026-09-27 Store merchant notification checkpoint
+## CURRENT - 2026-09-27 Store migration compatibility checkpoint
+
+T-014-338 has a SOURCE_PARTIAL / LOCAL_TESTED checkpoint at
+`evidence/store-first/T-014-338.md`. Read-only target inspection found the
+compact `join_session` guard anchor; the first 20260926100000 SQL would have
+aborted. The amended migration and read-only preflight accept only the two
+inspected spellings. Disposable PGlite positive/negative/replay controls pass.
+Owner-confirmed Obsidian modes/price/printing rules remain locked; 30/30 focused
+personalization/quote tests pass. This is not a full migration precheck: target
+SQL remains unapplied, D1-D4 fields absent, and provider/device/browser gates
+open. Continue T337/338; do not merge, publish or run production SQL.
+
+## PRIOR - 2026-09-27 Store merchant notification checkpoint
 
 T-014-337 is SOURCE_PARTIAL / LOCAL_TESTED at
 `evidence/store-first/T-014-337.md`: paid-sale push/history failure no longer

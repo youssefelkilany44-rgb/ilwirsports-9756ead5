@@ -1434,12 +1434,17 @@ Manual root-model switch required before any implementation below.
   RTL and physical keyboard/browser proof remain open. Depends334.
 
 ## [ ] T-014-337 (STORE-E) - Paid order and notification/support integration
-- **Status:** NOT_STARTED. SF08-SF12; preserve existing money/outbox repairs;
-  prove exact provider/admin/inbox/device/support outcomes. Depends333-335.
+- **Status:** SOURCE_PARTIAL / LOCAL_TESTED. SF08-SF12; independent merchant
+  notification and support timezone repairs have focused source proof. Provider,
+  paid-order integration, inbox/device and support runtime outcomes remain open.
+  See `evidence/store-first/T-014-337.md`. Depends333-335.
 
 ## [ ] T-014-338 (STORE-RELEASE) - Compatible coordinated release
-- **Status:** NOT_STARTED. SF13; full pending schema/history, target17/legacy
-  controls, combined gates and exact owner approval. Depends332-337.
+- **Status:** SOURCE_PARTIAL / LOCAL_TESTED. SF13; compact live
+  `join_session` SQL-anchor blocker corrected with disposable positive, negative
+  and replay controls. Full pending schema/history, target17/legacy and
+  concurrency controls, combined gates and exact owner approval remain open.
+  See `evidence/store-first/T-014-338.md`. Depends332-337.
 
 ## [ ] T-014-339 (STORE-PROOF) - Published acceptance and Sessions handoff
 - **Status:** NOT_STARTED. SF01-SF13; originalS01-S22 plusS23-S32, no acceptance

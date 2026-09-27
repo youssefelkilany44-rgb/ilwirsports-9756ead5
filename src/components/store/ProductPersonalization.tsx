@@ -107,8 +107,9 @@ export function ProductPersonalization({ config, values, onChange, imageUrl,
             </div>
           ))}
           <dt className="text-mist">Quantity</dt><dd className="text-right tabular-nums text-pearl">{quantity}</dd>
-          <dt className="text-mist">Total</dt><dd className="text-right font-semibold text-pearl">{ready ? priceLabel : "Checking price"}</dd>
+          <dt className="text-mist">Kit price</dt><dd className="text-right font-semibold text-pearl">{ready ? priceLabel : "Checking price"}</dd>
         </dl>
+        {obsidian && <p className="mt-2 text-[11px] text-mist">Delivery is calculated at checkout.</p>}
         {!complete && <p className="mt-2 text-xs text-amber-200">Choose the required details to continue.</p>}
       </div>
     </section>

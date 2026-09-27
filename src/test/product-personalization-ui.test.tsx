@@ -29,6 +29,8 @@ it("keeps modes distinct and previews the exact uppercase name and leading-zero 
   expect(screen.getByText("5/12")).toBeTruthy();
   expect(screen.getAllByText("07").length).toBeGreaterThan(0);
   expect(screen.getByText("MYR 198.00")).toBeTruthy();
+  expect(screen.getByText("Kit price")).toBeTruthy();
+  expect(screen.getByText("Delivery is calculated at checkout.")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Standard" }));
   expect(screen.queryByLabelText("Printed name")).toBeNull();
   expect(screen.queryByLabelText("Player number")).toBeNull();

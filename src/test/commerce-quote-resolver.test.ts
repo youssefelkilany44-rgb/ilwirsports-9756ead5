@@ -88,6 +88,16 @@ it("keeps two printed lines for one SKU while gating their combined stock", asyn
   expect(quote.lines).toHaveLength(2);
   expect(quote.lines.map((line) => line.customization?.values.printed_name).sort()).toEqual(["ALI", "YUSUF"]);
   expect(quote.product_discounts[0]?.amount_cents).toBe(2370);
+  const modeValues: Record<string, string>[] = [
+    { personalization_mode: "standard" },
+    { personalization_mode: "number_only", player_number: "07" },
+    { personalization_mode: "name_number", printed_name: "YUSUF", player_number: "07" },
+  ];
+  const modeQuotes = await Promise.all(modeValues.map((values) =>
+    resolveCommerceQuote(makeClient(3), { items: [{ variant_id: variantId, quantity: 1,
+      customization: { config_revision: revision, values } }] }, "user-1")));
+  expect(modeQuotes.map((priced) => priced.lines[0].unit_price_cents)).toEqual([7900, 7900, 7900]);
+  expect(new Set(modeQuotes.map((priced) => priced.grand_total_cents)).size).toBe(1);
   await expect(resolveCommerceQuote(makeClient(2), { items }, "user-1"))
     .rejects.toThrow("QUOTE_INSUFFICIENT_STOCK");
   await expect(resolveCommerceQuote(makeClient(3), { items: [{ ...items[0], customization: {
