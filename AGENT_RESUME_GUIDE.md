@@ -12,7 +12,48 @@ CI, owner SQL approval, main/Lovable release, sandbox/provider/device/browser
 and whole-app acceptance are separate gates. No old five-migration or
 "awaiting manual model switch" pointer controls current work.
 
-## CURRENT SOURCE CHECKPOINT - 2026-09-27 12:07 UTC
+## CURRENT SOURCE CHECKPOINT - 2026-09-27 23:10 +08:00
+
+PR15 remains open and unmerged on `repair/runtime-0924`. Source commit
+`78ecae092ee6e1fc59c927b60584e42d7b0422cd` is the verified remote feature SHA;
+`origin/main` remains `08547e3b24967bace12dcb124a8b630eb50c263d`. This checkpoint
+adds row-based paid-email outbox ownership with legacy/missing-table fallback,
+keeps paid guest delivery from minting/replacing one-time auth links, checks
+guest receipt expiry and routes expired-link recovery to
+`/login?redirect=%2Forders`, rejects unsupported raw printed-name characters,
+and exports manufacturing rows as typed XLSX cells so `07`/`00` remain text.
+Product price/snapshot and irreversible restock rules are unchanged.
+
+Verification: 10 focused Store/commerce suites passed 119/119; the affected
+guest receipt/copy suites passed 22/22 after the final recovery-link change;
+outbox/webhook suites passed 23/23 after the final telemetry-catch change.
+Full TypeScript `--noEmit` exited 0. `npm.cmd run build` exited 0 for client,
+SSR and Cloudflare/Nitro bundles before the final email-copy and comment-only
+adjustments; those last changes are covered by focused tests and typecheck.
+`git diff --check` is clean. Four focused helper/test files pass ESLint; the
+broader changed-file ESLint run is not clean (927 diagnostics, including many
+Prettier and `any` findings), so lint is not GREEN.
+
+No TestSprite run: this candidate is not deployed, and the CLI cannot test the
+local build. The latest independent reviewer thread returned no review payload;
+the prior actionable guest-token, expiry and copy findings were changed and
+covered locally, but Phase C independent re-review remains NOT DONE. Current
+CI for `78ecae092` was not checked. No production SQL, main merge, Lovable
+Publish, provider payment, inbox/device proof or LIVE-money readiness is
+claimed. The last bounded read-only target snapshot found the paid-delivery
+outbox migration absent; schema state was not refreshed during this checkpoint.
+
+T337/T338 remain partial and owner-gated; T339 is not run. S01-S32 remain
+0/32 run and the broader app denominator is unreconciled. Docker/PostgreSQL17
+multi-session, target grants/backup/recovery/runner, provider, inbox, device and
+deployed-browser gates remain open. No completion keyword is authorized.
+
+NEXT: independently re-review `c4fcaddee40ccee48e2e6dd8af7eb3d56c857df1`
+through `78ecae092ee6e1fc59c927b60584e42d7b0422cd`, then complete the exact
+owner-approved database/deploy gates; do not merge main, publish Lovable or
+execute SQL from this checkpoint.
+
+## PRIOR SOURCE CHECKPOINT - 2026-09-27 12:07 UTC (historical)
 
 PR15 is open on `repair/runtime-0924`. The clean local HEAD and remote branch
 both equal `f65d42601a5a6ee1decb73a467f75a808a72e1d6`; `origin/main` is
