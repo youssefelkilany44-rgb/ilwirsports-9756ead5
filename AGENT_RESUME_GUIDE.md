@@ -15,14 +15,17 @@ CI, owner SQL approval, main/Lovable release, sandbox/provider/device/browser
 and whole-app acceptance are separate gates. No old five-migration or
 "awaiting manual model switch" pointer controls current work.
 
-## CURRENT CHECKPOINT - 2026-09-27 20:40 UTC (2026-09-28 04:40 +08)
+## CURRENT CHECKPOINT - 2026-09-27 20:56 UTC (2026-09-28 04:56 +08)
 
 Phase B local source batch is checkpointed; Phase C independent review has not
 run. PR15 is open and unmerged. Feature branch `repair/runtime-0924` was pushed
-and remotely verified at `4e5fe6c85cc0e7a1d5c029424aa246ea5d7685ae`;
-`origin/main` is still `08547e3b24967bace12dcb124a8b630eb50c263d`. The latest
-application-source commit remains `e3aedea550301cfec39e324e25b543616eae396d`;
-the new commit changes only the refund invariant test's source-boundary scan.
+and remotely verified at documentation head
+`62f45e46a4106d7726564ecb26defa14680b17d2`; `origin/main` is still
+`08547e3b24967bace12dcb124a8b630eb50c263d`. The latest application-source
+commit remains `e3aedea550301cfec39e324e25b543616eae396d`; source/test
+checkpoint `4e5fe6c85cc0e7a1d5c029424aa246ea5d7685ae` only fixes the refund
+invariant test's source-boundary scan. The subsequent pushed checkpoint is
+documentation-only.
 
 The focused paid-order, support, quote/cart, refund, notification/realtime and
 personalization run passed **227 tests in 26 files; 2 Docker-backed HitPay
@@ -33,11 +36,13 @@ build passed earlier at the unchanged app-source SHA `e3aedea`; no app source
 changed in this test-only checkpoint. These are local proofs, not PostgreSQL17
 multi-session, provider, inbox, device or deployed-browser proof.
 
-At exact feature head `4e5fe6c`, GitHub returned 31 PR-triggered workflow runs,
-all failed. Sampled Typecheck run `36348587438` / job `108702670089` had
+At exact source/test head `4e5fe6c`, GitHub returned 31 PR-triggered workflow
+runs, all failed. Sampled Typecheck run `36348587438` / job `108702670089` had
 `steps=null`; the separate step lookup was empty. Startup cause is UNVERIFIED,
-not evidence that source typecheck failed. No workflow was rerun and no budget
-or protection setting changed.
+not evidence that source typecheck failed. The first snapshot for docs head
+`62f45e4` showed 31 runs: 28 failed and 3 queued; no cause was inferred from
+that summary. No workflow was manually rerun and no budget or protection
+setting changed.
 
 The last current-target SQL reads returned HTTP 499 with no rows; target schema
 and connectivity remain UNVERIFIED. The historical 2026-09-27 17:07Z snapshot
@@ -57,14 +62,15 @@ checked against the named tests and ten migration harnesses. The active Goal
 still points to the attachment: the available Goal API changes status only,
 so repository persistence does not verify a Goal update.
 
-OCR 1.12.9 preview at the preceding `b865ff1` head selected 159 of 294 changed
-files; it sent no code and is not the final-head selection. Phase C remains
+OCR 1.12.9 preview ran on the exact range `08547e3...` to
+`62f45e46a4106d7726564ecb26defa14680b17d2`: 296 files, +22,041/-2,985;
+159 files selected for review. Preview only; no code was sent. Phase C remains
 NOT DONE and requires the designated Astra reviewer; no substitute reviewer
 was invoked. No production SQL, main merge, Lovable Publish, credential change,
 live payment or owner-only action occurred.
 
-NEXT: after the final documentation checkpoint, preview the exact frozen
-`origin/main...repair/runtime-0924` range, then switch manually to Astra for
+NEXT: after this evidence-pointer checkpoint is pushed, refresh the selection
+preview against that exact final feature SHA and switch manually to Astra for
 Phase C. Do not begin Phase D until that review and the separate owner gates.
 
 ## PRIOR SOURCE CHECKPOINT - 2026-09-28 03:45 +08:00 (historical)

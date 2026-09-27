@@ -32,14 +32,15 @@ The owner's verbatim continuation is preserved once at
 `evidence/store-first/FINAL_CONVERGENCE_CONTRACT.md` (original attachment SHA-256
 `F1923709EFB7BE6A359449CDF10212D18E7458C8C99E1D5168DD026A7C72527D`).
 
-## Latest verified pointer - 2026-09-27 20:40 UTC (2026-09-28 04:40 +08)
+## Latest verified pointer - 2026-09-27 20:56 UTC (2026-09-28 04:56 +08)
 
 - Phase B local source batch is checkpointed; Phase C has not run. PR15 is
   open/unmerged. Feature branch `repair/runtime-0924` is remotely verified at
-  `4e5fe6c85cc0e7a1d5c029424aa246ea5d7685ae`; `origin/main` is
+  docs head `62f45e46a4106d7726564ecb26defa14680b17d2`; `origin/main` is
   `08547e3b24967bace12dcb124a8b630eb50c263d`. Application-source SHA remains
-  `e3aedea550301cfec39e324e25b543616eae396d`; the new commit only fixes the
-  source-boundary scan in a refund invariant test.
+  `e3aedea550301cfec39e324e25b543616eae396d`; source/test checkpoint
+  `4e5fe6c85cc0e7a1d5c029424aa246ea5d7685ae` only fixes the source-boundary
+  scan in a refund invariant test. The subsequent checkpoint is documentation-only.
 - Focused paid-order/support/quote-cart/refund/realtime/personalization tests:
   227 passed across 26 files, 2 Docker-backed HitPay tests skipped, 0 failed.
   Ten disposable single-connection PGlite migration harnesses pass. TypeScript
@@ -47,10 +48,12 @@ The owner's verbatim continuation is preserved once at
   client/SSR/Nitro build was green at the unchanged application-source SHA.
   These do not prove PostgreSQL17 multi-session, provider, inbox, device or
   deployed-browser behavior.
-- For exact head `4e5fe6c`, GitHub returned 31 PR-triggered workflow failures.
+- At exact source/test head `4e5fe6c`, GitHub returned 31 PR-triggered workflow failures.
   Sampled Typecheck run `36348587438` / job `108702670089` has no steps and the
   separate step query is empty; startup cause remains UNVERIFIED. No workflow
   rerun or billing/protection change occurred.
+- The first GitHub snapshot at docs head `62f45e4` showed 31 runs: 28 failed,
+  3 queued. That summary does not identify failure causes.
 - Current target schema/connectivity remain UNVERIFIED after read-only SQL
   returned HTTP 499 with no rows. The 2026-09-27 17:07Z PostgreSQL17/history
   snapshot is historical; no production SQL ran. Lovable reports published
@@ -65,14 +68,15 @@ The owner's verbatim continuation is preserved once at
   manually checked against the named suites and migration harnesses.
 - The active Goal still points to its attachment. The available Goal control
   changes status only; this repository copy does not prove a Goal update. OCR
-  preview at prior head `b865ff1` selected 159/294 files, sent no code and is
-  not the final-head selection. Phase C requires a manual switch to the
-  designated Astra reviewer; no substitute was invoked.
+  1.12.9 preview ran on `08547e3...` to `62f45e46a4106d7726564ecb26defa14680b17d2`:
+  296 files (+22,041/-2,985), 159 selected, no code sent. Refresh once after
+  the final documentation pointer push. Phase C requires a manual switch to
+  the designated Astra reviewer; no substitute was invoked.
 - No production SQL, main merge, Lovable Publish, credential change, LIVE
   payment, device/inbox proof or owner-only action occurred.
 
-NEXT: after the final documentation checkpoint, preview the exact frozen PR15
-range and switch manually to Astra for Phase C. Keep Phase D gated on its
+NEXT: after the final documentation checkpoint, refresh the exact frozen PR15
+range preview and switch manually to Astra for Phase C. Keep Phase D gated on its
 independent findings and the separately approved target/owner rollout gates.
 
 ## Previous verified pointer - 2026-09-27 19:45 UTC (2026-09-28 03:45 +08)

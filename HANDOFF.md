@@ -1,4 +1,4 @@
-## 2026-09-28 CURRENT RELEASE POINTER - 2026-09-27 20:40 UTC
+## 2026-09-28 CURRENT RELEASE POINTER - 2026-09-27 20:56 UTC
 
 Use `evidence/store-first/RELEASE_CONTRACT.md` and
 `specs/014-final-public-release-closure/evidence/release-progress.json` as the
@@ -8,16 +8,19 @@ SHA-256
 `F1923709EFB7BE6A359449CDF10212D18E7458C8C99E1D5168DD026A7C72527D`.
 
 PR15 is open and unmerged. Feature `repair/runtime-0924` is remote-verified at
-`4e5fe6c85cc0e7a1d5c029424aa246ea5d7685ae`; `main` is
+documentation head `62f45e46a4106d7726564ecb26defa14680b17d2`; `main` is
 `08547e3b24967bace12dcb124a8b630eb50c263d`. Application source remains
-`e3aedea550301cfec39e324e25b543616eae396d`; the latest commit only fixes the
-refund invariant test's function-boundary scan.
+`e3aedea550301cfec39e324e25b543616eae396d`; source/test checkpoint
+`4e5fe6c85cc0e7a1d5c029424aa246ea5d7685ae` only fixes the refund invariant
+test's function-boundary scan. The later checkpoint is documentation-only.
 
 Local gates: 227 passed / 26 files, 2 Docker-backed HitPay tests skipped;
 10/10 disposable PGlite migration harnesses; TypeScript, changed-test ESLint
 and diff-check pass. Production build is green at the unchanged application
-source SHA. GitHub reports 31 failures at the exact feature head; sampled
-Typecheck job had zero steps, and startup cause is UNVERIFIED.
+source SHA. At source/test head 4e5fe6c, 31 workflows failed; a sampled
+Typecheck job had no steps and startup cause is UNVERIFIED. The first GitHub
+snapshot at docs head 62f45e4 showed 28 failures and 3 queued out of 31; no
+cause is inferred from that summary.
 
 Target schema/current history remain UNVERIFIED after HTTP 499 read attempts;
 no SQL ran. Lovable source remains at main, not the feature. Live
@@ -26,12 +29,15 @@ branch, so the loaded candidate is not verified. S01-S32 are 0/32; the app
 acceptance denominator is unreconciled. Goal objective remains attached to the
 original user file because the supported Goal API cannot edit it.
 
-Phase B local source batch is checkpointed. Phase C independent Astra review,
+OCR 1.12.9 preview on `08547e3...` to `62f45e46a4106d7726564ecb26defa14680b17d2`
+reported 296 changed files (+22,041/-2,985), with 159 selected; no code was
+sent. Phase B local source batch is checkpointed. Phase C independent Astra review,
 target/recovery/runner/concurrency gates, owner SQL approval, main/Lovable
 release, SANDBOX/provider/inbox/device and deployed-browser acceptance remain
 open. No production SQL, merge, Publish, credential change or LIVE payment.
-The OCR preview at the prior head is not the final-head selection and no code
-was sent. See the current ledger; all following dated sections are history.
+Refresh the preview after the final documentation pointer push, then switch to
+the designated Astra reviewer. See the current ledger; following dated
+sections are history.
 
 ## 2026-09-27 HISTORICAL - STORE RELEASE CONTRACT CHECKPOINT
 
