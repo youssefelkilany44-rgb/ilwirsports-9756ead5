@@ -1,4 +1,21 @@
-## 2026-09-27 CURRENT - PR15 CI PRE-STEP FAILURE CHECKPOINT
+## 2026-09-27 CURRENT - STORE RELEASE CONTRACT
+
+Use `evidence/store-first/RELEASE_CONTRACT.md` as the current owner contract
+and `specs/014-final-public-release-closure/evidence/release-progress.json`
+as the current machine-readable status. The prior checkpoints below remain
+dated history, not current source or rollout identity. At this checkpoint,
+feature/PR15 is `c90fb6aab7abb3ea9d1c8d0d0b97c3e1ddcfaa30`, main is
+`08547e3b24967bace12dcb124a8b630eb50c263d`, and the feature worktree
+was clean before this pointer edit. T332/333 source is locally tested;
+T334-338 have source/local partial evidence but runtime/release gates remain
+open; T339 is not run. S01-S32 remain 0 passed / 0 run / 32 required. The
+14 later local migration files are not target-applied by Git evidence;
+read-only target evidence is dated. No new SQL, main merge, Publish,
+provider, physical-device or loaded-candidate acceptance is claimed.
+Next: reconcile current CI/target gate and continue Store T337/T338 source
+obligations, then freeze and independently review.
+
+## 2026-09-27 PRIOR - PR15 CI PRE-STEP FAILURE CHECKPOINT
 
 - PR15 at `c6b1ea0ebceadcd718289bf843888a8eb579e07d` is GitHub-mergeable
   by ancestry but all 33 visible workflows failed; 32/32 failed on a prior

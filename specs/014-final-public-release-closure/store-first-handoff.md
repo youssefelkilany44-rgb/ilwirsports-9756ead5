@@ -1,14 +1,16 @@
 # Phase B handoff - Store first
 
-Latest source checkpoints: T-014-335, T-014-336 and T-014-337 SOURCE_PARTIAL /
-LOCAL_TESTED; see their `evidence/store-first/T-014-*.md` records. T337 only
-fixes independent/duplicate merchant notification paths; payment/support
-integration and live delivery remain open.
-D4 and the earlier personalized-line migrations are UNAPPLIED. Target17,
-provider, candidate browser and 334/336 keyboard/RTL acceptance remain open.
-Read-only Lovable preflight on 2026-09-27 confirms the D1-D4 columns and
-support outbox/occupancy RPC are absent; see `evidence/store-first/T-014-337.md`.
-Continue Store337-339, then Sessions.
+Current owner contract: `evidence/store-first/RELEASE_CONTRACT.md`.
+Current progress ledger: `specs/014-final-public-release-closure/evidence/release-progress.json`.
+The numbered Phase-A handoff below is historical context where it conflicts
+with those current pointers. As of feature SHA `c90fb6aab7abb3ea9d1c8d0d0b97c3e1ddcfaa30`,
+T332/333 have local source proof; T334-338 are partial; T339 and S01-S32
+candidate acceptance have not run. Target17, provider, inbox/device,
+candidate browser and 334/336 keyboard/RTL acceptance remain open.
+Read-only Lovable preflight on 2026-09-27 found D1-D4 and paid/support
+outbox dependencies absent; see `evidence/store-first/T-014-337.md` and
+`T-014-338.md`. Continue T337/T338 source and exact release gates, then T339
+after approved rollout and Sessions afterward.
 
 Phase B is active following the owner switch. Luna/Sol owns source/tests/
 integration/review. Preserve the Phase A architecture; no automatic expensive
@@ -31,11 +33,11 @@ planner invocation for routine failures.
    open optional telemetry, onboarding or unrelated redesign unless a demonstrated
    Store/security/compatible-release dependency. Sessions is next after Store.
 6. Original S01-S22 plus S23-S32 =32 NOT_RUN cases. T-014-332 and333 are
-   SOURCE_READY/LOCAL_TESTED but not runtime accepted; 334 is SOURCE_PARTIAL /
-   LOCAL_TESTED and 335-339 remain open.
+   SOURCE_READY/LOCAL_TESTED but not runtime accepted; 334-338 are partial
+   and 339 remains not run.
    No provider,
    inbox/device, target schema or deployed candidate proof is inherited from planning.
-7. Nine branch migrations plus proposed3 are not the target's applied history.
+7. The 14 later local migration files are not the target's applied history.
    Get read-only complete target history and capture backup/definitions/runner
    behavior, target17/legacy/concurrency proof, combined source gates and one exact
    owner code/SQL/activation approval. No main/SQL/Publish yet. Agent can Publish
@@ -45,7 +47,7 @@ planner invocation for routine failures.
    email already sent; do not resend or treat an unanswered email as proof the
    service is still down. Fresh bounded health smoke belongs to338.
 
-Phase B source input: HEAD 2127aad3dff000a0bd098ce1ca0229e03d2ae53a.
+Historical Phase B source input: HEAD 2127aad3dff000a0bd098ce1ca0229e03d2ae53a.
 T-014-332 uses a separate input-draft table to eliminate SEO draft deletion
 races; see evidence/store-first/T-014-332.md. T-014-333 binds member cart and
 quote/order lines to exact customization with aggregate SKU stock; see

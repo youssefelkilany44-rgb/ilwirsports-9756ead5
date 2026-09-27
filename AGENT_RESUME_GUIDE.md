@@ -1,6 +1,18 @@
 ﻿# FINAL MAIN CONVERGENCE POINTER - 2026-09-12
 
-## CURRENT - 2026-09-27 Store guest paid-order access checkpoint
+## CURRENT RELEASE CONTRACT - 2026-09-27
+
+The owner continuation is `evidence/store-first/RELEASE_CONTRACT.md`.
+Current machine-readable status is
+`specs/014-final-public-release-closure/evidence/release-progress.json`;
+S01-S32 case definitions are in the adjacent Store release checklist.
+The pre-Phase-B entries below and old PR body are historical. Recheck actual
+feature/main refs, target schema and loaded build. Phase B is active; source,
+CI, owner SQL approval, main/Lovable release, sandbox/provider/device/browser
+and whole-app acceptance are separate gates. No old five-migration or
+"awaiting manual model switch" pointer controls current work.
+
+## PRIOR - 2026-09-27 Store guest paid-order access checkpoint
 
 Guest paid-order delivery now requires a confirmed link between the exact
 order and the email's account before generating or sending a welcome link.

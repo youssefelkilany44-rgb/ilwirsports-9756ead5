@@ -1,8 +1,12 @@
 # Release Progress
 
-Derived view of `release-progress.json`; Spec014 `tasks.md` remains canonical.
+Historical narrative snapshots below. Current contract:
+`evidence/store-first/RELEASE_CONTRACT.md`. Current machine-readable status:
+`release-progress.json`. S01-S32 case definitions:
+`store-release-execution-checklist.md`. The Phase-A switch instruction below
+is superseded; Spec014 `tasks.md` remains the canonical task list.
 
-## Current: Store-first planning boundary (2026-09-26)
+## Historical: Store-first planning boundary (2026-09-26)
 
 PHASE_A_COMPLETE_AWAITING_MANUAL_MODEL_SWITCH. Read ../store-first-handoff.md.
 Owner clarification resolved all3 manufacturing questions; scoped analysis clean,
