@@ -44,7 +44,6 @@ const OrderReceipt: React.FC<OrderReceiptProps> = ({
   shippingFormatted,
   taxFormatted,
 }) => {
-  const trackHref = magicLink ?? deepLink("/orders");
   const shortRef = orderId.slice(0, 8).toUpperCase();
   const curUpper = (currency || "MYR").toUpperCase();
   const displayTotal =
@@ -97,13 +96,19 @@ const OrderReceipt: React.FC<OrderReceiptProps> = ({
                 We've set up an ILWIR account for you so you can track this order. Tap the button
                 below — no password required.
               </Text>
-              <Link href={trackHref} style={s.buttonPrimary}>
+              <Link href={magicLink} style={s.buttonPrimary}>
                 Track my order
               </Link>
             </Section>
+          ) : isGuest ? (
+            <Section style={{ marginTop: 24 }}>
+              <Text style={s.text}>
+                Your payment is confirmed. We'll send a separate sign-in link when your order is ready to view.
+              </Text>
+            </Section>
           ) : (
             <Section style={{ marginTop: 24 }}>
-              <Link href={trackHref} style={s.buttonPrimary}>
+              <Link href={deepLink("/orders")} style={s.buttonPrimary}>
                 View order
               </Link>
             </Section>

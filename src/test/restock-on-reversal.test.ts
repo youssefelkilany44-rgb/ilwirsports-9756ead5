@@ -141,7 +141,8 @@ describe("server threads opt-in restock, gated to consumed+unshipped", () => {
 
 describe("admin UI exposes the explicit restock control", () => {
   it("renders the opt-in checkbox and threads it into cancel + refund", () => {
-    expect(ui).toContain("Restock items on cancel / refund");
+    expect(ui).toContain("Restock only inspected, unprinted sellable units after cancel or full refund");
+    expect(ui).toContain("Printing started - never restock");
     expect(ui).toContain("restock: restockOnReverse");
     // 2026-09-19: the select handler was refactored to a `next` variable
     // (was `e.target.value` inline); the restock-only-on-refund rule is unchanged.

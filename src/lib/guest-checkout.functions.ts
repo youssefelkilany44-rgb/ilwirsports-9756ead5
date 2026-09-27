@@ -240,6 +240,7 @@ export const resendGuestSignInLink = createServerFn({ method: "POST" })
     }
 
     const { handleGuestResendLink } = await import("@/lib/guest-account.server");
-    await handleGuestResendLink({ email, shippingName: (order as any).shipping_name ?? null });
+    await handleGuestResendLink({ orderId: data.order_id, email,
+      shippingName: (order as any).shipping_name ?? null });
     return { ok: true };
   });

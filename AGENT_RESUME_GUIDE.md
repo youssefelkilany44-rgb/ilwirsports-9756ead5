@@ -1,6 +1,23 @@
 ﻿# FINAL MAIN CONVERGENCE POINTER - 2026-09-12
 
-## CURRENT - 2026-09-27 Store paid-email attempt binding and target preflight
+## CURRENT - 2026-09-27 Store guest paid-order access checkpoint
+
+Guest paid-order delivery now requires a confirmed link between the exact
+order and the email's account before generating or sending a welcome link.
+Account creation, order-link and magic-link failures leave the welcome job
+retryable while the paid receipt can still be sent; the guest receipt no
+longer offers a dead `/orders` CTA. Token-authorized resend also verifies
+order ownership/email and refuses false success. Four paid-order negative
+controls failed before the repair. Focused email/worker tests pass 42/42,
+personalization tests 26/26, restock/preview tests 28/28, actual D1/D4
+disposable SQL harnesses and TypeScript pass. The restock test was updated
+from a stale label to the current inspected/unprinted/never-restock rule.
+Owner-confirmed Obsidian modes, zero surcharge, uppercase ASCII name, exact
+`07`, and irreversible printing rule are present in source; this is NOT
+published-product, provider, inbox or deployed-browser proof. PR15 CI and
+owner SQL/main/Publish gates remain open. See `evidence/store-first/T-014-337.md`.
+
+## PRIOR - 2026-09-27 Store paid-email attempt binding and target preflight
 
 The paid-email worker now binds HitPay notifications to the exact ready
 `store_payment_attempts` row, frozen quote, order mode, provider reference

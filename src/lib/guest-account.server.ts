@@ -205,19 +205,32 @@ export async function handleGuestOrderPaid(args: GuestPaidArgs): Promise<{
   // Link the order to the resolved user_id (never overwrites, never merges
   // any other account data). Guest columns stay so the signed receipt link
   // keeps working until expiry.
+  let orderLinked = false;
   if (userId) {
     try {
-      await supabaseAdmin
+      const { data, error } = await supabaseAdmin
         .from("orders")
         .update({ user_id: userId })
         .eq("id", args.orderId)
-        .is("user_id", null);
+        .is("user_id", null)
+        .select("user_id")
+        .maybeSingle();
+      if (error) console.warn("[guest-account] order link write failed", error.message);
+      orderLinked = !error && data?.user_id === userId;
+      if (!orderLinked) {
+        const { data: current, error: readError } = await supabaseAdmin
+          .from("orders")
+          .select("user_id")
+          .eq("id", args.orderId)
+          .maybeSingle();
+        orderLinked = !readError && current?.user_id === userId;
+      }
     } catch (e) {
       console.warn("[guest-account] order link failed", (e as Error).message);
     }
   }
 
-  const magicLink = await generateMagicLink(email, receiptRedirect);
+  const magicLink = orderLinked ? await generateMagicLink(email, receiptRedirect) : null;
   const itemsSummary = await fetchOrderItemsSummary(args.orderId);
   const totalFormatted = formatPriceCents(args.totalCents, args.currency);
   const breakdown = await fetchOrderBreakdown(args.orderId, args.currency);
@@ -246,21 +259,23 @@ export async function handleGuestOrderPaid(args: GuestPaidArgs): Promise<{
   }
 
   // (b) Welcome / sign-in email
-  let welcome: SendResult = { sent: false, reason: "not_attempted" };
-  try {
-    welcome = await sendTransactionalEmailServer({
-      templateName: "guest-welcome",
-      recipientEmail: email,
-      idempotencyKey: `guest-welcome:${args.orderId}`,
-      templateData: {
-        shippingName: args.shippingName ?? "there",
-        magicLink: magicLink ?? undefined,
-        hasExistingAccount,
-      },
-    });
-  } catch (e) {
-    console.warn("[guest-account] guest-welcome send failed", (e as Error).message);
-    welcome = { sent: false, reason: "welcome_send_failed" };
+  let welcome: SendResult = { sent: false, reason: "guest_access_unavailable" };
+  if (magicLink) {
+    try {
+      welcome = await sendTransactionalEmailServer({
+        templateName: "guest-welcome",
+        recipientEmail: email,
+        idempotencyKey: `guest-welcome:${args.orderId}`,
+        templateData: {
+          shippingName: args.shippingName ?? "there",
+          magicLink,
+          hasExistingAccount,
+        },
+      });
+    } catch (e) {
+      console.warn("[guest-account] guest-welcome send failed", (e as Error).message);
+      welcome = { sent: false, reason: "welcome_send_failed" };
+    }
   }
   return { receipt, welcome };
 }
@@ -319,17 +334,33 @@ export async function sendMemberOrderReceipt(args: MemberReceiptArgs): Promise<S
 export { formatMoney };
 
 /** Resend a passwordless sign-in link for an existing/stealth account. */
-export async function handleGuestResendLink(args: { email: string; shippingName: string | null }) {
+export async function handleGuestResendLink(args: { orderId: string; email: string; shippingName: string | null }) {
+  const email = args.email.trim().toLowerCase();
+  const unavailable = "Unable to send a sign-in link right now. Please try again later.";
+  let accountId: string | null = null;
+  try {
+    accountId = await findAuthUserIdByEmail(email);
+  } catch {
+    throw new Error(unavailable);
+  }
+  if (!accountId) throw new Error(unavailable);
+  const { data: order, error } = await supabaseAdmin.from("orders")
+    .select("user_id,guest_email").eq("id", args.orderId).maybeSingle();
+  if (error || order?.user_id !== accountId ||
+      order.guest_email?.trim().toLowerCase() !== email) throw new Error(unavailable);
   const origin = appOrigin();
-  const magicLink = await generateMagicLink(args.email, `${origin}/orders`);
-  await sendTransactionalEmailServer({
+  const magicLink = await generateMagicLink(email, `${origin}/orders`);
+  if (!magicLink) throw new Error(unavailable);
+  const result = await sendTransactionalEmailServer({
     templateName: "guest-welcome",
-    recipientEmail: args.email,
-    idempotencyKey: `guest-resend:${args.email}:${Math.floor(Date.now() / 60000)}`,
+    recipientEmail: email,
+    idempotencyKey: `guest-resend:${email}:${Math.floor(Date.now() / 60000)}`,
     templateData: {
       shippingName: args.shippingName ?? "there",
-      magicLink: magicLink ?? undefined,
+      magicLink,
       hasExistingAccount: true,
     },
   });
+  if (!result.sent) throw new Error(unavailable);
+  return result;
 }

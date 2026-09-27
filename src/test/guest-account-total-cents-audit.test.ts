@@ -3,9 +3,13 @@ import { formatPriceCents } from "@/lib/store-pricing";
 
 const mockSendEmail = vi.fn().mockResolvedValue({ sent: true, messageId: "msg_123" });
 const mockInsert = vi.fn().mockResolvedValue({ data: null, error: null });
+const mockOrderLinkResult = vi.fn().mockResolvedValue({ data: { user_id: "new-guest-user-id" }, error: null });
+const mockOrderOwnerResult = vi.fn().mockResolvedValue({ data: null, error: null });
 const mockUpdate = vi.fn().mockReturnValue({
   eq: vi.fn().mockReturnValue({
-    is: vi.fn().mockResolvedValue({ data: null, error: null }),
+    is: vi.fn().mockReturnValue({
+      select: vi.fn().mockReturnValue({ maybeSingle: (...args: any[]) => mockOrderLinkResult(...args) }),
+    }),
   }),
 });
 const mockSelect = vi.fn().mockReturnValue({
@@ -19,12 +23,12 @@ const mockFrom = vi.fn((table: string) => {
   if (table === "orders") {
     return {
       update: mockUpdate,
-      // fetchOrderBreakdown read (011-T012): null row = no breakdown lines.
-      select: vi.fn().mockReturnValue({
+      select: vi.fn((columns: string) => ({
         eq: vi.fn().mockReturnValue({
-          maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null }),
+          maybeSingle: columns.startsWith("user_id") ? mockOrderOwnerResult
+            : vi.fn().mockResolvedValue({ data: null, error: null }),
         }),
-      }),
+      })),
     };
   }
   if (table === "order_items") {
@@ -78,6 +82,7 @@ vi.mock("@/lib/email/send.server", () => ({
 
 import {
   handleGuestOrderPaid,
+  handleGuestResendLink,
   sendMemberOrderReceipt,
   isTotalProven,
 } from "@/lib/guest-account.server";
@@ -86,6 +91,14 @@ describe("S-Z10 / T009: guest-account.server totalCents audit enforcement", () =
   beforeEach(() => {
     vi.clearAllMocks();
     mockSendEmail.mockResolvedValue({ sent: true, messageId: "msg_123" });
+    mockOrderLinkResult.mockResolvedValue({ data: { user_id: "new-guest-user-id" }, error: null });
+    mockOrderOwnerResult.mockResolvedValue({ data: null, error: null });
+    mockListUsers.mockResolvedValue({ data: { users: [] }, error: null });
+    mockCreateUser.mockResolvedValue({ data: { user: { id: "new-guest-user-id" } }, error: null });
+    mockGenerateLink.mockResolvedValue({
+      data: { properties: { action_link: "https://ilwirsports.app/auth/verify?token=xyz" } },
+      error: null,
+    });
   });
 
   describe("isTotalProven helper contract", () => {
@@ -192,6 +205,63 @@ describe("S-Z10 / T009: guest-account.server totalCents audit enforcement", () =
       expect(result.receipt).toMatchObject({ sent: false });
       expect(result.welcome).toMatchObject({ sent: true });
     });
+
+    it("does not claim guest access when account creation fails", async () => {
+      mockCreateUser.mockResolvedValue({ data: { user: null }, error: { message: "unavailable" } });
+      const result = await handleGuestOrderPaid({
+        orderId: "order-no-account", guestEmail: "guest@example.com", guestToken: "token-123",
+        shippingName: "Guest User", totalCents: 7900, currency: "MYR",
+      });
+      expect(result.receipt.sent).toBe(true);
+      expect(result.welcome).toMatchObject({ sent: false, reason: "guest_access_unavailable" });
+      expect(mockGenerateLink).not.toHaveBeenCalled();
+      expect(mockSendEmail).toHaveBeenCalledTimes(1);
+    });
+
+    it("does not send a welcome email when the paid order cannot be linked", async () => {
+      mockOrderLinkResult.mockResolvedValue({ data: null, error: { message: "write failed" } });
+      const result = await handleGuestOrderPaid({
+        orderId: "order-no-link", guestEmail: "guest@example.com", guestToken: "token-123",
+        shippingName: "Guest User", totalCents: 7900, currency: "MYR",
+      });
+      expect(result.receipt.sent).toBe(true);
+      expect(result.welcome).toMatchObject({ sent: false, reason: "guest_access_unavailable" });
+      expect(mockGenerateLink).not.toHaveBeenCalled();
+      expect(mockSendEmail).toHaveBeenCalledTimes(1);
+    });
+
+    it("accepts a concurrent order link only when it belongs to the same account", async () => {
+      mockOrderLinkResult.mockResolvedValue({ data: null, error: null });
+      mockOrderOwnerResult.mockResolvedValue({ data: { user_id: "new-guest-user-id" }, error: null });
+      const result = await handleGuestOrderPaid({
+        orderId: "order-already-linked", guestEmail: "guest@example.com", guestToken: "token-123",
+        shippingName: "Guest User", totalCents: 7900, currency: "MYR",
+      });
+      expect(result.welcome.sent).toBe(true);
+      expect(mockGenerateLink).toHaveBeenCalledTimes(1);
+    });
+
+    it("rejects a concurrent link to a different account", async () => {
+      mockOrderLinkResult.mockResolvedValue({ data: null, error: null });
+      mockOrderOwnerResult.mockResolvedValue({ data: { user_id: "another-account" }, error: null });
+      const result = await handleGuestOrderPaid({
+        orderId: "order-wrong-account", guestEmail: "guest@example.com", guestToken: "token-123",
+        shippingName: "Guest User", totalCents: 7900, currency: "MYR",
+      });
+      expect(result.welcome).toMatchObject({ sent: false, reason: "guest_access_unavailable" });
+      expect(mockGenerateLink).not.toHaveBeenCalled();
+    });
+
+    it("keeps welcome pending when the magic link cannot be generated", async () => {
+      mockGenerateLink.mockResolvedValue({ data: { properties: {} }, error: null });
+      const result = await handleGuestOrderPaid({
+        orderId: "order-no-magic-link", guestEmail: "guest@example.com", guestToken: "token-123",
+        shippingName: "Guest User", totalCents: 7900, currency: "MYR",
+      });
+      expect(result.receipt.sent).toBe(true);
+      expect(result.welcome).toMatchObject({ sent: false, reason: "guest_access_unavailable" });
+      expect(mockSendEmail).toHaveBeenCalledTimes(1);
+    });
   });
 
   describe("sendMemberOrderReceipt sender", () => {
@@ -243,6 +313,61 @@ describe("S-Z10 / T009: guest-account.server totalCents audit enforcement", () =
           }),
         }),
       );
+    });
+  });
+
+  describe("guest sign-in resend", () => {
+    it("does not report success or dispatch a dead link", async () => {
+      mockGenerateLink.mockResolvedValue({ data: { properties: {} }, error: null });
+      mockOrderOwnerResult.mockResolvedValue({
+        data: { user_id: "new-guest-user-id", guest_email: "guest@example.com" }, error: null,
+      });
+      mockListUsers.mockResolvedValue({
+        data: { users: [{ id: "new-guest-user-id", email: "guest@example.com" }] }, error: null,
+      });
+      await expect(handleGuestResendLink({ orderId: "order-1", email: "guest@example.com", shippingName: null }))
+        .rejects.toThrow("Unable to send a sign-in link");
+      expect(mockSendEmail).not.toHaveBeenCalled();
+    });
+
+    it("does not report success when the email provider rejects the link", async () => {
+      mockSendEmail.mockResolvedValue({ sent: false, reason: "send_failed" });
+      mockOrderOwnerResult.mockResolvedValue({
+        data: { user_id: "new-guest-user-id", guest_email: "guest@example.com" }, error: null,
+      });
+      mockListUsers.mockResolvedValue({
+        data: { users: [{ id: "new-guest-user-id", email: "guest@example.com" }] }, error: null,
+      });
+      await expect(handleGuestResendLink({ orderId: "order-1", email: "guest@example.com", shippingName: null }))
+        .rejects.toThrow("Unable to send a sign-in link");
+    });
+
+    it("refuses a sign-in link if the token-bearing order belongs to another account", async () => {
+      mockOrderOwnerResult.mockResolvedValue({
+        data: { user_id: "another-account", guest_email: "guest@example.com" }, error: null,
+      });
+      mockListUsers.mockResolvedValue({
+        data: { users: [{ id: "new-guest-user-id", email: "guest@example.com" }] }, error: null,
+      });
+      await expect(handleGuestResendLink({ orderId: "order-1", email: "guest@example.com", shippingName: null }))
+        .rejects.toThrow("Unable to send a sign-in link");
+      expect(mockGenerateLink).not.toHaveBeenCalled();
+      expect(mockSendEmail).not.toHaveBeenCalled();
+    });
+
+    it("resends only after order ownership and recipient email agree", async () => {
+      mockOrderOwnerResult.mockResolvedValue({
+        data: { user_id: "new-guest-user-id", guest_email: "guest@example.com" }, error: null,
+      });
+      mockListUsers.mockResolvedValue({
+        data: { users: [{ id: "new-guest-user-id", email: "guest@example.com" }] }, error: null,
+      });
+      await expect(handleGuestResendLink({ orderId: "order-1", email: "guest@example.com", shippingName: null }))
+        .resolves.toMatchObject({ sent: true });
+      expect(mockSendEmail).toHaveBeenCalledWith(expect.objectContaining({
+        templateName: "guest-welcome",
+        templateData: expect.objectContaining({ magicLink: expect.stringContaining("/auth/verify") }),
+      }));
     });
   });
 
