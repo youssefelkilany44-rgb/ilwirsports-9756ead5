@@ -25,6 +25,7 @@ const CONTAINER = `ilwir-hitpay-paid-${process.pid}`;
 const PG_USER = "postgres";
 const PG_DB = "postgres";
 const PG_PASSWORD = "hitpay_test_pw_paid";
+const DOCKER_TIMEOUT_MS = 15_000;
 const TEST_SALT = "hitpay_money_test_salt_24681357";
 const ORDER_ID = "ord_money_1";
 const USER_ID = "usr_money_1";
@@ -57,7 +58,7 @@ function psqlExec(sql: string): string {
   return execFileSync(
     "docker",
     ["exec", CONTAINER, "psql", "-U", PG_USER, "-d", PG_DB, "-v", "VERBOSITY=verbose", "-v", "ON_ERROR_STOP=1", "-c", sql],
-    { stdio: "pipe" },
+    { stdio: "pipe", timeout: DOCKER_TIMEOUT_MS },
   ).toString("utf8");
 }
 
@@ -65,7 +66,7 @@ function psqlQuery(sql: string): string {
   return execFileSync(
     "docker",
     ["exec", CONTAINER, "psql", "-U", PG_USER, "-d", PG_DB, "-tAc", sql],
-    { stdio: "pipe" },
+    { stdio: "pipe", timeout: DOCKER_TIMEOUT_MS },
   )
     .toString("utf8")
     .trim();
@@ -194,23 +195,23 @@ describePg("A3 money test: signed completed webhook moves a seeded order to paid
     () => {
       pgState.container = CONTAINER;
       try {
-        execFileSync("docker", ["rm", "-f", CONTAINER], { stdio: "pipe" });
+        execFileSync("docker", ["rm", "-f", CONTAINER], { stdio: "pipe", timeout: DOCKER_TIMEOUT_MS });
       } catch {
         /* no stale container — fine */
       }
       execFileSync(
         "docker",
         ["run", "-d", "--name", CONTAINER, "-e", `POSTGRES_PASSWORD=${PG_PASSWORD}`, "postgres:16-alpine"],
-        { stdio: "pipe" },
+        { stdio: "pipe", timeout: DOCKER_TIMEOUT_MS },
       );
       const deadline = Date.now() + 60_000;
       for (;;) {
         try {
-          execFileSync("docker", ["exec", CONTAINER, "pg_isready", "-U", PG_USER], { stdio: "pipe" });
+          execFileSync("docker", ["exec", CONTAINER, "pg_isready", "-U", PG_USER], { stdio: "pipe", timeout: DOCKER_TIMEOUT_MS });
           const out = execFileSync(
             "docker",
             ["exec", CONTAINER, "psql", "-U", PG_USER, "-d", PG_DB, "-tAc", "SELECT 1;"],
-            { stdio: "pipe" },
+            { stdio: "pipe", timeout: DOCKER_TIMEOUT_MS },
           )
             .toString()
             .trim();
@@ -243,7 +244,7 @@ describePg("A3 money test: signed completed webhook moves a seeded order to paid
   afterAll(
     () => {
       try {
-        execFileSync("docker", ["rm", "-f", CONTAINER], { stdio: "pipe" });
+        execFileSync("docker", ["rm", "-f", CONTAINER], { stdio: "pipe", timeout: DOCKER_TIMEOUT_MS });
       } catch {
         /* teardown best-effort */
       }

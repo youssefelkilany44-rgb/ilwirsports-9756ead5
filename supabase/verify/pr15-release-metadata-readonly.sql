@@ -108,3 +108,42 @@ WHERE schemaname = 'public'
     'league_teams', 'league_team_players', 'refund_requests', 'support_threads',
     'support_messages', 'support_delivery_jobs', 'notification_history')
 ORDER BY tablename, policyname;
+
+-- 9. Historical row shapes that require explicit review, never silent repair.
+-- Zero is a point-in-time observation; rerun immediately before cutover.
+SELECT
+  (SELECT count(*) FROM public.league_teams) AS legacy_team_rows,
+  (SELECT count(*) FROM public.refund_requests) AS legacy_refund_rows,
+  (SELECT count(*) FROM public.refund_requests WHERE status = 'refunded') AS refunded_legacy_rows,
+  (SELECT count(*) FROM (
+    SELECT user_id FROM public.preview_carts GROUP BY user_id HAVING count(*) > 1
+  ) duplicate_carts) AS preview_users_with_duplicate_carts,
+  (SELECT count(*) FROM (
+    SELECT cart_id, variant_id FROM public.preview_cart_items
+    GROUP BY cart_id, variant_id HAVING count(*) > 1
+  ) duplicate_lines) AS preview_duplicate_variant_lines,
+  (SELECT count(*) FROM public.orders) AS order_rows,
+  (SELECT count(*) FROM public.order_items) AS order_item_rows,
+  (SELECT count(*) FROM public.cart_items) AS cart_item_rows;
+
+-- 10. D1/D2 additive-view and line-identity preconditions, plus trigger
+-- collisions for the two migrations that CREATE TRIGGER without a prior DROP.
+SELECT
+  (SELECT array_agg(a.attname::text ORDER BY a.attnum) FROM pg_attribute a
+   WHERE a.attrelid = to_regclass('public.store_public_products')
+     AND a.attnum > 0 AND NOT a.attisdropped) = string_to_array(
+       'id,slug,title,description,price_cents,compare_at_price_cents,currency,club_id,collection_id,is_active,status,publish_at,preorder,drop_at,sort,spin_frames,early_access_until,upsell_product_id,video_url,video_poster_url,video_aspect,video_width,video_height,unlock_level,faq,pillars,primary_media,product_kind,catalog_visible,thumb_url,created_at,updated_at,metadata', ',')
+    AS public_products_view_order_matches,
+  EXISTS (SELECT 1 FROM pg_constraint
+    WHERE conrelid = to_regclass('public.cart_items')
+      AND conname = 'cart_items_cart_id_variant_id_key'
+      AND pg_get_constraintdef(oid, true) = 'UNIQUE (cart_id, variant_id)')
+    AS old_cart_unique_constraint_matches,
+  NOT EXISTS (SELECT 1 FROM pg_trigger
+    WHERE (tgrelid = to_regclass('public.league_teams')
+       AND tgname = 'guard_league_team_registration')
+       OR (tgrelid = to_regclass('public.refund_requests')
+       AND tgname = 'guard_refund_claim'))
+    AS new_trigger_names_available,
+  (SELECT count(*) FROM supabase_migrations.schema_migrations
+    WHERE version >= '20260925120000') AS later_migrations_recorded;

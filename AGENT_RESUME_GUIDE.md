@@ -7,6 +7,12 @@ T-014-338 has a SOURCE_PARTIAL / LOCAL_TESTED checkpoint at
 compact `join_session` guard anchor; the first 20260926100000 SQL would have
 aborted. The amended migration and read-only preflight accept only the two
 inspected spellings. Disposable PGlite positive/negative/replay controls pass.
+New target checks confirm the D1 view column order, cart constraint and
+trigger names; legacy team/refund/preview duplicate counts are zero, with
+66 orders/53 items/5 cart rows. All 13 branch migration versions remain absent
+from recorded history, not proof against manual SQL. A bounded retry of the
+paid-webhook PostgreSQL test fails at Docker `run` timeout before assertions;
+the daemon answers but test containers remain `Created`. See T337 evidence.
 Owner-confirmed Obsidian modes/price/printing rules remain locked; 30/30 focused
 personalization/quote tests pass. This is not a full migration precheck: target
 SQL remains unapplied, D1-D4 fields absent, and provider/device/browser gates

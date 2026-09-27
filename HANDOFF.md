@@ -5,13 +5,19 @@
   compact lock-guard spelling that the initial 20260926100000 SQL rejected.
   The migration and SELECT-only preflight now accept only that spelling and the
   spaced source spelling; unknown/unmarked contracts fail closed.
+- Read-only target checks also confirm D1 public-view order, the D2 cart
+  constraint and no trigger-name collisions; legacy team/refund/preview
+  duplicate counts are zero. Recorded history has zero of the 13 branch
+  versions. These observations are point-in-time, not a full migration pass.
 - Disposable PGlite actual-SQL positive, negative and replay controls pass;
   focused Obsidian personalization/quote tests30/30 and TypeScript pass.
   The kit summary distinguishes merchandise price from delivery. See
   `evidence/store-first/T-014-338.md`.
 - Target D1-D4 schema is still absent; full migration/legacy/concurrency,
   paid-order, provider, browser and device gates remain open. No SQL, main
-  merge, Publish or live-money action. Continue 337-338 before 339.
+  merge, Publish or live-money action. Bounded HitPay PostgreSQL integration
+  retry failed at Docker `run` timeout before assertions; see T337 evidence.
+  Continue 337-338 before 339.
 
 ## 2026-09-27 PRIOR - MERCHANT NOTIFICATION SOURCE CHECKPOINT
 
