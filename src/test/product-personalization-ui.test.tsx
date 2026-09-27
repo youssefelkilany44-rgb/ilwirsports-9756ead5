@@ -9,14 +9,26 @@ afterEach(cleanup);
 const revision = "11111111-1111-1111-1111-111111111111";
 const config = { ...OBSIDIAN_INPUT_PRESET, revision };
 
-function Kit() {
+function Kit({ imageUrl = "/kit.jpg" }: { imageUrl?: string | null } = {}) {
   const [values, setValues] = useState<Record<string, string>>({});
-  return <>
-    <ProductPersonalization config={config} values={values} onChange={setValues}
-      imageUrl="/kit.jpg" packageLabel="Player" sizeLabel="L" quantity={2}
-      priceLabel="MYR 198.00" ready={true} complete={true} obsidian={true} />
-    <output data-testid="kit-values">{JSON.stringify(values)}</output>
-  </>;
+  return (
+    <>
+      <ProductPersonalization
+        config={config}
+        values={values}
+        onChange={setValues}
+        imageUrl={imageUrl}
+        packageLabel="Player"
+        sizeLabel="L"
+        quantity={2}
+        priceLabel="MYR 198.00"
+        ready={true}
+        complete={true}
+        obsidian={true}
+      />
+      <output data-testid="kit-values">{JSON.stringify(values)}</output>
+    </>
+  );
 }
 
 it("keeps modes distinct and previews the exact uppercase name and leading-zero number", () => {
@@ -28,6 +40,9 @@ it("keeps modes distinct and previews the exact uppercase name and leading-zero 
   expect(screen.getByTestId("kit-values").textContent).toContain('"player_number":"07"');
   expect(screen.getByText("5/12")).toBeTruthy();
   expect(screen.getAllByText("07").length).toBeGreaterThan(0);
+  expect(screen.getByRole("img", { name: "Reference product image" })).toBeTruthy();
+  expect(screen.getByLabelText("Illustrative print placement")).toHaveTextContent("YUSUF");
+  expect(screen.getByLabelText("Illustrative print placement")).toHaveTextContent("07");
   expect(screen.getByText("MYR 198.00")).toBeTruthy();
   expect(screen.getByText("Kit price")).toBeTruthy();
   expect(screen.getByText("Delivery is calculated at checkout.")).toBeTruthy();
@@ -35,6 +50,16 @@ it("keeps modes distinct and previews the exact uppercase name and leading-zero 
   expect(screen.queryByLabelText("Printed name")).toBeNull();
   expect(screen.queryByLabelText("Player number")).toBeNull();
   expect(screen.getByTestId("kit-values").textContent).toBe('{"personalization_mode":"standard"}');
+  expect(screen.queryByLabelText("Illustrative print placement")).toBeNull();
+});
+
+it("keeps an explicitly illustrative print preview available without a product image", () => {
+  render(<Kit imageUrl={null} />);
+  fireEvent.click(screen.getByRole("button", { name: "Number only" }));
+  fireEvent.change(screen.getByLabelText("Player number"), { target: { value: "07" } });
+  expect(screen.queryByRole("img", { name: "Reference product image" })).toBeNull();
+  expect(screen.getByLabelText("Illustrative print placement")).toHaveTextContent("07");
+  expect(screen.getByText("Illustrative print placement")).toBeTruthy();
 });
 
 it("does not silently turn unsupported print characters into English letters", () => {

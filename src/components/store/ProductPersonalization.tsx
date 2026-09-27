@@ -1,4 +1,5 @@
 import { uppercaseAsciiLetters, type PublishedProductInput } from "@/lib/product-personalization";
+import { Shirt } from "lucide-react";
 import { ProductInputFields } from "./ProductInputFields";
 
 type Props = {
@@ -81,13 +82,45 @@ export function ProductPersonalization({ config, values, onChange, imageUrl,
         <ProductInputFields config={config} values={values} onChange={onChange} />
       )}
 
-      {obsidian && imageUrl && mode && mode !== "standard" && (
-        <div className="relative mt-5 aspect-[4/3] max-h-72 overflow-hidden rounded-md border border-gold/20 bg-onyx">
-          <img src={imageUrl} alt="Kit product view" className="h-full w-full object-contain opacity-70" />
-          <div className="absolute inset-x-0 bottom-0 bg-black/75 px-4 py-3 text-center" aria-live="polite">
-            <p className="text-[10px] font-semibold uppercase text-mist">Indicative print preview</p>
-            {needsName && <p className="mt-1 break-words font-display text-sm font-bold text-gold">{name || "YOUR NAME"}</p>}
-            <p className="font-display text-3xl font-bold tabular-nums text-pearl">{number || "--"}</p>
+      {obsidian && mode && mode !== "standard" && (
+        <div className="mt-5 grid grid-cols-2 gap-3">
+          {imageUrl && (
+            <figure className="relative aspect-[4/3] min-w-0 overflow-hidden rounded-md border border-border bg-onyx">
+              <img
+                src={imageUrl}
+                alt="Reference product image"
+                className="h-full w-full object-contain p-2"
+              />
+              <figcaption className="absolute inset-x-0 bottom-0 bg-black/75 px-2 py-1.5 text-center text-[9px] font-semibold uppercase text-mist">
+                Product reference
+              </figcaption>
+            </figure>
+          )}
+          <div
+            aria-label="Illustrative print placement"
+            className={`relative grid aspect-[4/3] min-w-0 place-items-center overflow-hidden rounded-md border border-gold/25 bg-onyx ${!imageUrl ? "col-span-2" : ""}`}
+          >
+            <Shirt
+              aria-hidden="true"
+              className="absolute h-[88%] w-[88%] text-emerald-300/45"
+              strokeWidth={1.15}
+            />
+            <div
+              className="relative z-10 mt-1 flex max-w-[85%] flex-col items-center text-center"
+              aria-live="polite"
+            >
+              {needsName && (
+                <span className="max-w-full break-words font-display text-xs font-bold uppercase text-gold sm:text-sm">
+                  {name || "NAME"}
+                </span>
+              )}
+              <span className="font-display text-3xl font-bold tabular-nums text-pearl sm:text-4xl">
+                {number || "00"}
+              </span>
+            </div>
+            <span className="absolute inset-x-1 bottom-2 text-center text-[8px] font-semibold uppercase leading-tight text-mist sm:text-[9px]">
+              Illustrative print placement
+            </span>
           </div>
         </div>
       )}
