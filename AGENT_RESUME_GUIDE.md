@@ -1,6 +1,18 @@
 ﻿# FINAL MAIN CONVERGENCE POINTER - 2026-09-12
 
-## CURRENT - 2026-09-27 Team League authority checkpoint
+## CURRENT - 2026-09-27 Flex local SQL checkpoint
+
+`scripts/verify-flex-write-authority-migration.cjs` now runs the actual
+unapplied 20260925120000 SQL in disposable PGlite. Predecessor forged-scan/
+insert controls, post-migration client denials, token-checked scans/replay,
+anonymous/outsider/expired rejection and super-admin QR access pass. Alongside
+the prior eight actual-SQL harnesses and four occupancy/chat PGlite suites,
+all 13 branch migration files now have some local execution coverage. This
+does not clear the Docker-blocked PostgreSQL17 multi-session suite, target
+schema/legacy/backup/runner checks, or owner-gated SQL/main/Publish. See
+`evidence/store-first/T-014-338.md` and continue T337/338 before T339.
+
+## PRIOR - 2026-09-27 Team League authority checkpoint
 
 On `repair/runtime-0924` / PR15, the unapplied 20260926101000 migration now
 revokes authenticated league-team DELETE as well as INSERT, protects the

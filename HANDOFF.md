@@ -1,4 +1,14 @@
-## 2026-09-27 CURRENT - TEAM LEAGUE AUTHORITY CHECKPOINT
+## 2026-09-27 CURRENT - FLEX LOCAL SQL CHECKPOINT
+
+- The actual unapplied 20260925120000 Flex migration passes a disposable
+  PGlite predecessor/role/token/scan/replay harness. With the prior eight
+  actual-SQL harnesses and four occupancy/chat PGlite suites, all 13 branch
+  migration files have local execution coverage. This is not combined-train,
+  target PostgreSQL17 concurrency, legacy-data or rollout proof. Docker still
+  hangs creating/inspecting local PostgreSQL test containers. No daemon or
+  container was restarted or removed. See `evidence/store-first/T-014-338.md`.
+
+## 2026-09-27 PRIOR - TEAM LEAGUE AUTHORITY CHECKPOINT
 
 - PR15 feature branch only. The unapplied 20260926101000 migration closes
   authenticated league-team DELETE and organizer mutation of the registered
