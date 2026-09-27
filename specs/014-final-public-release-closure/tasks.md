@@ -1428,8 +1428,10 @@ Manual root-model switch required before any implementation below.
   D4 is UNAPPLIED. Depends333-334.
 
 ## [ ] T-014-336 (STORE-UI) - Store layout and reachability
-- **Status:** NOT_STARTED. SF06-SF07; measured screen-family and seven-tab
-  regression, actual keyboard/device proof separate. Depends334.
+- **Status:** SOURCE_PARTIAL / LOCAL_TESTED. SF06-SF07; PDP bar height and
+  hidden-nav shell gap now measured/guarded locally. See
+  `evidence/store-first/T-014-336.md`. Full Store screen-family, seven-tab
+  RTL and physical keyboard/browser proof remain open. Depends334.
 
 ## [ ] T-014-337 (STORE-E) - Paid order and notification/support integration
 - **Status:** NOT_STARTED. SF08-SF12; preserve existing money/outbox repairs;

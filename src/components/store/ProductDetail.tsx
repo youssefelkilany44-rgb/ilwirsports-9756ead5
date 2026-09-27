@@ -40,6 +40,7 @@ import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 import { useAddToCartFlow } from "./useAddToCartFlow";
 import { SizeGuideDialog, SizeGuideTrigger } from "./SizeGuideDialog";
 import { ProductPersonalization } from "./ProductPersonalization";
+import { publishPdpBuyBarHeight, releasePdpBuyBarHeight } from "./pdp-buy-bar-height";
 import { canonicalizeProductInputs, quoteCustomizationMatches } from "@/lib/product-personalization";
 import { markPersonalizationLoginReturn, personalizationDraftKey } from "@/lib/personalization-draft-session";
 
@@ -349,6 +350,22 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
   // reveal the sticky bar on desktop once it scrolls out of view.
   const inlineCtaRef = useRef<HTMLDivElement | null>(null);
   const [inlineCtaOut, setInlineCtaOut] = useState(false);
+  const pdpRootRef = useRef<HTMLDivElement | null>(null);
+  const [stickyBarNode, setStickyBarNode] = useState<HTMLDivElement | null>(null);
+  useEffect(() => {
+    const root = pdpRootRef.current;
+    if (!root || !stickyBarNode) return;
+    const measure = () => publishPdpBuyBarHeight(stickyBarNode, root.style);
+    measure();
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
+    observer?.observe(stickyBarNode);
+    window.addEventListener("resize", measure);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener("resize", measure);
+      releasePdpBuyBarHeight(root.style);
+    };
+  }, [stickyBarNode, kitEditing, inlineCtaOut]);
   useEffect(() => {
     const el = inlineCtaRef.current;
     if (!el || typeof IntersectionObserver === "undefined") return;
@@ -985,8 +1002,9 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
 
   return (
     <div
+      ref={pdpRootRef}
       data-testid="pdp-success"
-      className="relative min-h-screen bg-onyx pb-[calc(var(--action-bar-offset)+9rem)] text-pearl md:pb-32"
+      className="relative min-h-screen bg-onyx pb-[calc(var(--action-bar-offset)+var(--pdp-buy-bar-height,9rem)+1rem)] text-pearl"
       // BottomNav is suppressed on /product/*, so the global
       // --action-bar-offset (nav height + gap) would double-reserve 68px+
       // of empty space under the sticky buy bar. Re-scope it here to just
@@ -1977,11 +1995,12 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
       )}
 
       {/* === Sticky mobile CTA + CH1 mini trust rail ===
-          Sits ABOVE the persistent bottom nav via --action-bar-offset (design
-          system: z-40 nav, z-30 action bars). Previously pinned to bottom-0,
-          which let the z-50 tab bar paint over the buy button and steal taps
-          in the overlap band (a tap on "Pre-order" landed on the Clubs tab). */}
+          Product routes suppress BottomNav. The scoped action-bar offset keeps
+          this bar above the home indicator, and its measured height reserves
+          the matching scroll-end space. */}
       <div
+        ref={setStickyBarNode}
+        data-testid="pdp-sticky-bar"
         className={`fixed inset-x-0 z-30 mx-auto max-w-screen-sm md:max-w-2xl lg:max-w-4xl xl:max-w-5xl rounded-t-2xl border border-border bg-onyx/95 px-3 min-[360px]:px-4 pt-2 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] shadow-[0_-10px_30px_-12px_rgba(0,0,0,0.6)] backdrop-blur-md ${
           kitEditing ? "hidden" : inlineCtaOut ? "" : "lg:hidden"
         }`}

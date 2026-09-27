@@ -1,4 +1,17 @@
-## 2026-09-27 CURRENT - STORE MANUFACTURING SOURCE CHECKPOINT
+## 2026-09-27 CURRENT - PDP LAYOUT SOURCE CHECKPOINT
+
+- Same repair/runtime-0924 / PR15. T-014-336 is SOURCE_PARTIAL /
+  LOCAL_TESTED, not customer-accepted. PDP purchase-bar clearance measures
+  rendered height; AppShell no longer reserves a hidden nav on `/product/*`.
+  See `evidence/store-first/T-014-336.md`.
+- Focused layout/nav tests23/23, Chrome harness controls15/15, TypeScript and
+  final production build pass. Emitted CSS contains the dynamic rule. No
+  hydrating candidate or real width/RTL/keyboard screen-family pass is claimed.
+- T334/335 runtime gates, T336 full UI and T337-339 remain open. No SQL,
+  main merge, Publish, TestSprite or live money action. Continue T337 source
+  and carry the browser/target17 dependencies.
+
+## 2026-09-27 PRIOR - STORE MANUFACTURING SOURCE CHECKPOINT
 
 - Same repair/runtime-0924 / PR15. T-014-335 is SOURCE_PARTIAL / LOCAL_TESTED,
   not accepted. D4 whole-line print/blank-inspection and guarded restock,

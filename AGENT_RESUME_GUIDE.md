@@ -2,6 +2,14 @@
 
 ## CURRENT - 2026-09-27 Store-first source checkpoint
 
+T-014-336 has a SOURCE_PARTIAL / LOCAL_TESTED checkpoint at
+`evidence/store-first/T-014-336.md`: measured PDP buy-bar clearance and
+PDP-only removal of the hidden-nav shell gap. Focused23/23, Chrome harness
+controls15/15, TypeScript/build exit0. No candidate screen/device proof;
+S31-S32 remain NOT_RUN. AppShell's hardcoded LTR direction needs the seven-tab
+RTL review. Continue T337 payment/merchant/notification source without
+calling 334-336 accepted or applying SQL.
+
 T-014-335 has a SOURCE_PARTIAL / LOCAL_TESTED checkpoint at
 `evidence/store-first/T-014-335.md`: D4 guarded whole-line manufacturing and
 blank-only restock, admin/slip/receipt/CSV source; disposable D4 and D2+D4 SQL

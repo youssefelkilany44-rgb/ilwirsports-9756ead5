@@ -10,7 +10,7 @@
  *  - bar bottom = var(--action-bar-offset) token + var(--kb-inset), never px/rem
  *  - bar carries its own safe-area padding
  *  - BottomNav suppresses itself on /product/* AND releases the height token
- *  - page reserves scroll-end space (offset + 9rem) so no PDP content is trapped
+ *  - page reserves the measured bar height, not a fixed 9rem guess
  *  - every bar control >= 44px touch target with visible keyboard focus
  *  - bar is width-ramped (no horizontal overflow) and Ask pill hides on /product
  */
@@ -58,9 +58,19 @@ describe("DEF-08 PDP sticky CTA layout contract", () => {
     expect(nav).toContain("releaseBottomNavHeight(root)");
   });
 
-  it("page reserves scroll-end space so content is not trapped under the bar", () => {
+  it("does not reserve a hidden bottom nav again in the PDP shell", () => {
+    const shell = src("components/layout/AppShell.tsx");
+    expect(shell).toContain('path.startsWith("/product/")');
+    expect(shell).toContain('isProductDetail\n            ? "var(--kb-inset, 0px)"');
+    expect(shell).toContain('data-testid="app-shell-content"');
+  });
+
+  it("page reserves the measured bar height so wrapped controls do not trap content", () => {
     const pdp = src("components/store/ProductDetail.tsx");
-    expect(pdp).toContain("pb-[calc(var(--action-bar-offset)+9rem)]");
+    expect(pdp).toContain("pb-[calc(var(--action-bar-offset)+var(--pdp-buy-bar-height,9rem)+1rem)]");
+    expect(pdp).toContain("ref={setStickyBarNode}");
+    expect(pdp).toContain("new ResizeObserver(measure)");
+    expect(pdp).not.toContain("pb-[calc(var(--action-bar-offset)+9rem)]");
   });
 
   it("every sticky-bar control meets the 44px minimum touch target", () => {

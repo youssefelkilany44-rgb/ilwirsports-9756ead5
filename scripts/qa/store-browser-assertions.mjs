@@ -34,6 +34,37 @@ export async function assertNoPageOverflow(page) {
   return geometry;
 }
 
+export async function assertStickyBarClearance(page) {
+  const geometry = await page.evaluate(() => {
+    const root = document.querySelector('[data-testid="pdp-success"]');
+    const bar = root?.querySelector('[data-testid="pdp-sticky-bar"]');
+    if (!root || !bar) return null;
+    if (getComputedStyle(bar).display === "none") return { hidden: true };
+    return {
+      hidden: false,
+      barHeight: bar.getBoundingClientRect().height,
+      bottom: Number.parseFloat(getComputedStyle(bar).bottom),
+      padding: Number.parseFloat(getComputedStyle(root).paddingBottom),
+    };
+  });
+  assert.ok(geometry, "PDP buy-bar clearance target missing");
+  if (geometry.hidden) return geometry;
+  assert.ok(Number.isFinite(geometry.bottom) && Number.isFinite(geometry.padding) &&
+    geometry.padding >= geometry.barHeight + geometry.bottom + 8,
+  `Insufficient PDP scroll clearance: ${JSON.stringify(geometry)}`);
+  return geometry;
+}
+
+export async function assertPdpShellPadding(page) {
+  const geometry = await page.getByTestId("app-shell-content").evaluate((node) => ({
+    actual: Number.parseFloat(getComputedStyle(node).paddingBottom),
+    keyboard: Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--kb-inset")) || 0,
+  }));
+  assert.ok(Number.isFinite(geometry.actual) && geometry.actual <= geometry.keyboard + 1,
+    `Hidden bottom-nav gap on PDP: ${JSON.stringify(geometry)}`);
+  return geometry;
+}
+
 export async function assertFullTarget(locator, { minimumSize = 44 } = {}) {
   await locator.scrollIntoViewIfNeeded({ timeout: 5000 });
   // Check actionability without submitting a cart or purchase.
@@ -97,6 +128,14 @@ export async function verifyGateControls(browser) {
     await assert.rejects(() => assertFullTarget(button), /text overflows/);
     await page.setContent('<div style="width:600px">Overflow fixture</div>');
     await assert.rejects(() => assertNoPageOverflow(page), /Horizontal overflow/);
+    await page.setContent('<div data-testid="pdp-success" style="padding-bottom:278px"><div data-testid="pdp-sticky-bar" style="position:fixed;bottom:16px;height:246px;width:100%">Buy fixture</div></div>');
+    assert.equal((await assertStickyBarClearance(page)).barHeight, 246);
+    await page.locator('[data-testid="pdp-success"]').evaluate((node) => { node.style.paddingBottom = "144px"; });
+    await assert.rejects(() => assertStickyBarClearance(page), /Insufficient PDP scroll clearance/);
+    await page.setContent('<div data-testid="app-shell-content" style="padding-bottom:0"></div>');
+    await assertPdpShellPadding(page);
+    await page.locator('[data-testid="app-shell-content"]').evaluate((node) => { node.style.paddingBottom = "80px"; });
+    await assert.rejects(() => assertPdpShellPadding(page), /Hidden bottom-nav gap/);
     const base = "https://qa.invalid";
     await page.setContent('<a href="/store/orders">Orders MYR 89.00</a><a href="https://foreign.invalid/product/item">MYR 89.00</a><a href="/product/loading">Loading</a>');
     assert.deepEqual(await pricedProductLinks(page, base), []);
@@ -107,6 +146,8 @@ export async function verifyGateControls(browser) {
     }
     return ["uncovered-control", "covered-control-rejected", "clipped-control-rejected",
       "transparent-control-rejected", "undersized-control-rejected", "disabled-control-rejected", "text-overflow-rejected",
-      "overflow-rejected", "false-product-links-rejected", "real-priced-link", "invalid-price-rejected"];
+      "overflow-rejected", "measured-sticky-clearance", "under-padded-sticky-rejected",
+      "pdp-shell-clearance", "hidden-nav-gap-rejected",
+      "false-product-links-rejected", "real-priced-link", "invalid-price-rejected"];
   } finally { await page.close(); }
 }

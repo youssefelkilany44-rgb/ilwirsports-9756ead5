@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { assertFullTarget, assertNoPageOverflow, displayedPrice, pricedProductLinks, verifyGateControls } from "./store-browser-assertions.mjs";
+import { assertFullTarget, assertNoPageOverflow, assertPdpShellPadding, assertStickyBarClearance, displayedPrice, pricedProductLinks, verifyGateControls } from "./store-browser-assertions.mjs";
 
 const selfTest = process.argv[2] === "--self-test";
 const baseUrl = selfTest ? null : new URL(process.argv[2]).origin;
@@ -72,6 +72,8 @@ try {
         await page.getByTestId("pdp-success").waitFor({ state: "visible", timeout: 15000 });
         await page.evaluate((dir) => { document.documentElement.dir = dir; }, direction);
         probe.pdpGeometry = await assertNoPageOverflow(page);
+        probe.stickyClearance = await assertStickyBarClearance(page);
+        probe.shellPadding = await assertPdpShellPadding(page);
         probe.price = displayedPrice(await page.locator('[data-testid="pdp-effective-price"], [data-testid="pdp-price"]').first().innerText());
         assert.ok(await page.locator('[data-testid="pdp-gallery-hero-stills"] img, [data-testid="pdp-success"] [role="img"] > img').evaluateAll((nodes) => nodes.some((node) =>
           node.getClientRects().length && node.complete && node.naturalWidth > 0)), "No rendered product image");

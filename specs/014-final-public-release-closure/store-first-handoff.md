@@ -1,9 +1,10 @@
 # Phase B handoff - Store first
 
-Latest source checkpoint: T-014-335 SOURCE_PARTIAL / LOCAL_TESTED; see
-`evidence/store-first/T-014-335.md`. D4 and the earlier personalized-line
-migrations are UNAPPLIED. Target17, provider, candidate browser and 334
-keyboard/RTL acceptance remain open. Continue Store336-339, then Sessions.
+Latest source checkpoints: T-014-335 and T-014-336 SOURCE_PARTIAL /
+LOCAL_TESTED; see `evidence/store-first/T-014-335.md` and `T-014-336.md`.
+D4 and the earlier personalized-line migrations are UNAPPLIED. Target17,
+provider, candidate browser and 334/336 keyboard/RTL acceptance remain open.
+Continue Store337-339, then Sessions.
 
 Phase B is active following the owner switch. Luna/Sol owns source/tests/
 integration/review. Preserve the Phase A architecture; no automatic expensive

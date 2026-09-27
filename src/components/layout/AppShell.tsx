@@ -36,6 +36,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const path = useRouterState({ select: (s) => s.location.pathname });
   const accent = accentForPath(path);
   const isAdmin = accent === "admin";
+  const isProductDetail = path.startsWith("/product/");
   const flags = useFeatureFlags();
 
   useEffect(() => {
@@ -70,8 +71,11 @@ export function AppShell({ children }: { children: ReactNode }) {
             wrapper keeps the responsive width ramp + bottom padding but is a
             plain div; the comment on the class ramp is preserved below. */}
         <div
+          data-testid="app-shell-content"
           className="mx-auto w-full max-w-screen-sm md:max-w-2xl lg:max-w-4xl xl:max-w-5xl flex-1"
-          style={{ paddingBottom: "calc(var(--bottom-nav-h) + var(--kb-inset, 0px) + 1.5rem)" }}
+          style={{ paddingBottom: isProductDetail
+            ? "var(--kb-inset, 0px)"
+            : "calc(var(--bottom-nav-h) + var(--kb-inset, 0px) + 1.5rem)" }}
         >
           {children}
         </div>
