@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "observedAt": "2026-09-27T10:25:14Z",
+  "observedAt": "2026-09-27T10:47:31Z",
   "canonicalTasks": "specs/014-final-public-release-closure/tasks.md",
   "releaseContract": "evidence/store-first/RELEASE_CONTRACT.md",
   "storeAcceptanceChecklist": "specs/014-final-public-release-closure/evidence/store-release-execution-checklist.md",
@@ -9,6 +9,7 @@
   "current": {
     "phase": "B",
     "sourceSha": "dd11dc94b239f7dda4f731af0af59761cd9cb16f",
+    "evidenceBaseTipSha": "21fbfa0663cdce21ca6fb67e70202847729389ef",
     "mainSha": "08547e3b24967bace12dcb124a8b630eb50c263d",
     "lovableSourceSha": "08547e3b24967bace12dcb124a8b630eb50c263d",
     "deployedSha": null,
@@ -29,10 +30,23 @@
     "paymentMode": "SANDBOX_REQUIRED_DEPLOYED_MODE_NOT_REVERIFIED",
     "storeAcceptance": { "passed": 0, "run": 0, "required": 32, "blocked": 0, "unrun": 32 },
     "appAcceptance": { "passed": 0, "run": 0, "required": null, "blocked": null, "status": "DENOMINATOR_UNRECONCILED" },
-    "migrationEvidence": { "laterLocalFiles": 14, "targetHistoryLatest": "20260924211019", "targetApplication": "NOT_PROVEN_APPLIED", "targetReadOnlyObservedAt": "2026-09-27" },
-    "ci": "FAILED_EMPTY_STEPS_CAUSE_UNVERIFIED_AT_7E7A8A6E",
+    "migrationEvidence": {
+      "laterLocalFiles": 14,
+      "targetHistoryRows": 415,
+      "targetHistoryLatest": "20260924211019",
+      "targetApplication": "NOT_PROVEN_APPLIED",
+      "targetReadOnlyObservedAt": "2026-09-27",
+      "targetLegacyCounts": { "orders": 66, "orderItems": 53, "cartItems": 5, "leagueTeams": 0, "refundRequests": 0, "duplicatePreviewCarts": 0, "duplicatePreviewLines": 0 },
+      "laterVersionsRecorded": 0
+    },
+    "ci": "PR15_HEAD_21FBFA06:32_OF_32_FAILED; SAMPLED_TYPECHECK_JOB_EMPTY_STEPS_LOG_UNAVAILABLE_CAUSE_UNVERIFIED; PR_UNSTABLE",
     "postgres17IndependentSession": "NOT_RUN_DOCKER_DAEMON_UNAVAILABLE",
-    "nextTask": "T-014-337 source integration and T-014-338 exact release gates"
+    "localVerification": {
+      "focusedT337Vitest": { "files": 8, "passed": 79, "failed": 0, "sourceCodeSha": "dd11dc94b239f7dda4f731af0af59761cd9cb16f" },
+      "paidOutboxActualSqlPgliteHarness": "PASS",
+      "scopeLimit": "Mocked/source and single-connection local tests; no provider, inbox, device, independent-session or target migration proof"
+    },
+    "nextTask": "T-014-337 Docker-backed signed-webhook integration; T-014-338 PostgreSQL17/CI/backup/runner gates"
   },
   "storeFirstPlanning": { "historical": true, "date": "2026-09-26", "analysis": "CLEAN_SCOPED_PLAN_NOT_IMPLEMENTATION", "ownerClarificationsResolved": 3, "manualModelSwitchRequired": true, "handoff": "../store-first-handoff.md", "tasks": { "first": "T-014-332", "last": "T-014-339", "done": 0, "required": 8 }, "sourceTasks": { "first": "T-014-332", "last": "T-014-337", "done": 0, "required": 6 }, "releaseTask": "T-014-338", "runtimeTask": "T-014-339", "preDocsHead": "1914d87eac7b8c8abc86a1f01a6f45cb6638d334", "sourceChanged": false },
   "workers": { "R26-CENSUS": "completed_partial_and_closed", "R26-PREFLIGHT": "completed_partial_and_closed", "R26-STORE-ACCEPTANCE": "stopped_without_final_mapping_no_edits", "R26-SCOUNT": "read_only_review_completed_and_closed_findings_fixed_by_root", "R26-CUNREAD": "reused_read_only_review_two_findings_fixed_by_root_closed", "R26-PERF": "preference_findings_fixed_task331_recorded_public_catalogue_review_completed_no_remaining_delta_findings_closed" },

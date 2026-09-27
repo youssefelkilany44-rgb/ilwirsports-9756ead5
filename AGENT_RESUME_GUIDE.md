@@ -23,11 +23,16 @@ outbox trigger now queues only paid orders with a complete Store quote whose
 hash, total and currency match the order; shared sports entry-fee orders are
 excluded. The exact migration passes its disposable PGlite harness, including
 non-Store and malformed-quote negative controls. Four focused
-receipt/notification suites pass 53/53; TypeScript `--noEmit` and
-`git diff --check` pass. The feature push SHA was verified against origin.
-This is source/local proof; T337 remains partial and runtime-open. No target
-SQL, provider, inbox, deploy, main merge or Lovable Publish occurred. S01-S32
-remain unrun.
+receipt/notification suites passed 53/53 at that code checkpoint. A fresh
+focused T337 run against pre-update tip `21fbfa0663cdce21ca6fb67e70202847729389ef`
+passed 79/79 across eight webhook, outbox, cron, support and notification
+suites; the exact paid-outbox SQL harness passed again. Source code remains at
+`dd11dc94b239f7dda4f731af0af59761cd9cb16f`; the newer commits are evidence
+only. At that PR head, checks were 32/32 failed. The sampled Typecheck job has no
+steps and its log blob is unavailable, so the runner-side cause is unverified.
+That pre-update feature tip matched origin. This is source/local proof; T337 remains
+partial and runtime-open. No target SQL, provider, inbox, deploy, main merge or
+Lovable Publish occurred. S01-S32 remain unrun.
 
 NEXT: Continue remaining T337 integration gates and T338 migration/CI review,
 then converge and independently review the frozen PR15 range.
