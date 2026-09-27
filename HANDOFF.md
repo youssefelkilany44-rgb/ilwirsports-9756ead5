@@ -1,4 +1,14 @@
-## 2026-09-27 CURRENT - FLEX LOCAL SQL CHECKPOINT
+## 2026-09-27 CURRENT - PR15 CI PRE-STEP FAILURE CHECKPOINT
+
+- PR15 at `c6b1ea0ebceadcd718289bf843888a8eb579e07d` is GitHub-mergeable
+  by ancestry but all 33 visible workflows failed; 32/32 failed on a prior
+  SHA too. Sampled Typecheck, DB preflight, Vite build and Seven Tabs jobs
+  recorded zero steps and no retrievable logs. Check annotations are 403 to
+  the current token, so exact cause is UNVERIFIED. Local TypeScript and full
+  client/SSR/Nitro production build exit0. Do not confuse that with CI green.
+  Owner should inspect Typecheck run `36289674997` in Actions before release.
+
+## 2026-09-27 PRIOR - FLEX LOCAL SQL CHECKPOINT
 
 - The actual unapplied 20260925120000 Flex migration passes a disposable
   PGlite predecessor/role/token/scan/replay harness. With the prior eight

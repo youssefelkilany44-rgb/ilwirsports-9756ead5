@@ -1,6 +1,18 @@
 ﻿# FINAL MAIN CONVERGENCE POINTER - 2026-09-12
 
-## CURRENT - 2026-09-27 Flex local SQL checkpoint
+## CURRENT - 2026-09-27 PR15 CI pre-step failure checkpoint
+
+PR15 source SHA `c6b1ea0ebceadcd718289bf843888a8eb579e07d` has 33
+reported failed GitHub workflows; the prior `c83a5b457` SHA had 32/32 failed.
+Sampled Typecheck, DB preflight, Vite build and Seven Tabs jobs have no steps
+or retrievable logs. The exact Actions-side cause is unverified because job
+annotations return 403 with this token. Direct local TypeScript and the full
+client/SSR/Nitro production build pass; this does not override CI failure.
+Do not merge or publish. Owner/Actions-capable reviewer should inspect the
+Typecheck run `36289674997` job banner and restore CI before release approval.
+See `evidence/store-first/T-014-338.md`. No main/SQL/Publish action occurred.
+
+## PRIOR - 2026-09-27 Flex local SQL checkpoint
 
 `scripts/verify-flex-write-authority-migration.cjs` now runs the actual
 unapplied 20260925120000 SQL in disposable PGlite. Predecessor forged-scan/
