@@ -6,12 +6,14 @@ T-014-337 is SOURCE_PARTIAL / LOCAL_TESTED at
 `evidence/store-first/T-014-337.md`: paid-sale push/history failure no longer
 skips the independent admin email, and an admin without a device no longer
 gets duplicate fallback plus explicit paid-sale email. The failing-before
-regressions and focused31/31 tests pass; TypeScript passes. Support delivery
+regressions and focused49/49 tests pass; TypeScript passes. Support delivery
 now falls back to KL for an invalid stored timezone rather than exhausting
-email/push retries. The larger `hitpay-webhook-paid-order.test.ts` run stalled
-and was interrupted, so its
-payment proof is NOT GREEN. No provider, inbox, physical device, target SQL,
-deployed browser or S07-S22/S26-S30 proof. Classify that test hang and finish
+email/push retries; order-status resolved RPC errors now surface accurately.
+Read-only Lovable target has main/connected SHA08547e3b, PostgreSQL17.6 and
+no D1-D4 columns, support outbox or occupancy RPC (base-column controls pass).
+The larger `hitpay-webhook-paid-order.test.ts` run stalled and was interrupted,
+so its payment proof is NOT GREEN. No provider, inbox, physical device, target
+SQL, deployed browser or S07-S22/S26-S30 proof. Classify that test hang and finish
 337 before 338-339; do not mark Store accepted.
 
 ## PRIOR - 2026-09-27 Store-first source checkpoint

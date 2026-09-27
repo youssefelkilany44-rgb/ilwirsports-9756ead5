@@ -21,7 +21,7 @@ import { checkOrderTransition } from "@/lib/order-transitions";
  */
 
 vi.mock("@/lib/notify.server", () => ({
-  notifyUsers: vi.fn(async () => ({ delivered: true })),
+  notifyUsers: vi.fn(async () => ({ ok: true, history: 1 })),
 }));
 
 import { notifyUsers } from "@/lib/notify.server";
@@ -29,7 +29,7 @@ import { notifyUsers } from "@/lib/notify.server";
 type Insert = { table: string; row: Record<string, unknown> };
 type Rpc = { fn: string; args: Record<string, unknown> };
 
-function makeFakeAdmin(opts?: { auditError?: string }): OrderStatusAdminLike & {
+function makeFakeAdmin(opts?: { auditError?: string; rpcError?: string }): OrderStatusAdminLike & {
   inserts: Insert[];
   rpcs: Rpc[];
 } {
@@ -48,7 +48,7 @@ function makeFakeAdmin(opts?: { auditError?: string }): OrderStatusAdminLike & {
     }),
     rpc: async (fn: string, args: Record<string, unknown>) => {
       rpcs.push({ fn, args });
-      return { error: null };
+      return { error: opts?.rpcError === fn ? { message: `${fn} failed` } : null };
     },
   };
 }
@@ -183,6 +183,54 @@ describe("S-A02: every chain hop writes an audit row naming the actor", () => {
       );
       // Notifications still attempted: the packer already packed.
       expect(res.notified).toBe(true);
+    } finally {
+      errSpy.mockRestore();
+    }
+  });
+
+  it("reports a resolved customer notification RPC error without rolling back fulfilment", async () => {
+    const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const admin = makeFakeAdmin({ rpcError: "create_notification" });
+      const res = await recordOrderStatusSideEffects(admin, hop());
+      expect(res.auditWriteOk).toBe(true);
+      expect(errSpy).toHaveBeenCalledWith(
+        "Non-fatal: create_notification failed",
+        expect.objectContaining({ message: "create_notification failed" }),
+      );
+    } finally {
+      errSpy.mockRestore();
+    }
+  });
+
+  it("does not claim notification acceptance when history dispatch returns a failure", async () => {
+    vi.mocked(notifyUsers).mockResolvedValueOnce({ ok: false, history: 0 } as never);
+    const res = await recordOrderStatusSideEffects(makeFakeAdmin(), hop());
+    expect(res.auditWriteOk).toBe(true);
+    expect(res.notified).toBe(false);
+  });
+
+  it("does not claim delivery when every recipient preference filters the event", async () => {
+    vi.mocked(notifyUsers).mockResolvedValueOnce({ ok: true, history: 0 } as never);
+    const res = await recordOrderStatusSideEffects(makeFakeAdmin(), hop());
+    expect(res.auditWriteOk).toBe(true);
+    expect(res.notified).toBe(false);
+  });
+
+  it("reports a resolved tracking support-message error without undoing shipment", async () => {
+    const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const admin = makeFakeAdmin({ rpcError: "post_order_support_message" });
+      const res = await recordOrderStatusSideEffects(
+        admin,
+        hop({ prevStatus: "packed", nextStatus: "shipped", trackingNumber: "TRK-123" }),
+      );
+      expect(res.auditWriteOk).toBe(true);
+      expect(res.notified).toBe(true);
+      expect(errSpy).toHaveBeenCalledWith(
+        "Non-fatal: post_order_support_message failed",
+        "post_order_support_message failed",
+      );
     } finally {
       errSpy.mockRestore();
     }

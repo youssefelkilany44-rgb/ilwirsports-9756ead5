@@ -40,6 +40,7 @@ export interface OrderStatusHop {
 
 export interface OrderStatusSideEffects {
   auditWriteOk: boolean;
+  /** A new notification-history row was accepted, not device receipt. */
   notified: boolean;
 }
 
@@ -83,18 +84,19 @@ export async function recordOrderStatusSideEffects(
   if (hop.userId) {
     if (hop.nextStatus === "shipped" && hop.trackingNumber) {
       try {
-        await admin.rpc("post_order_support_message", {
+        const { error } = await admin.rpc("post_order_support_message", {
           _user_id: hop.userId,
           _order_id: hop.orderId,
           _body: `tracking number ${hop.trackingNumber}`,
         });
+        if (error) console.error("Non-fatal: post_order_support_message failed", error.message);
       } catch (rpcErr) {
         console.error("Non-fatal: post_order_support_message failed", rpcErr);
       }
     }
 
     try {
-      await admin.rpc("create_notification", {
+      const { error } = await admin.rpc("create_notification", {
         _user_id: hop.userId,
         _type: "order_update",
         _title: `Order ${hop.nextStatus}`,
@@ -104,6 +106,7 @@ export async function recordOrderStatusSideEffects(
             : `Your order status was updated to ${hop.nextStatus}.`,
         _link: "/orders",
       });
+      if (error) console.error("Non-fatal: create_notification failed", error);
     } catch (rpcErr) {
       console.error("Non-fatal: create_notification failed", rpcErr);
     }
@@ -113,7 +116,7 @@ export async function recordOrderStatusSideEffects(
       const prefix = hop.nextStatus === "paid" || hop.nextStatus === "shipped"
         ? `order_${hop.nextStatus}`
         : `order_status_${hop.nextStatus}`;
-      await notifyUsers({
+      const result = await notifyUsers({
         userIds: [hop.userId],
         category: "general",
         title: orderStatusTitle(hop.nextStatus),
@@ -126,7 +129,8 @@ export async function recordOrderStatusSideEffects(
         event: hop.nextStatus === "paid" ? "order_paid" : hop.nextStatus === "shipped" ? "order_shipped" : undefined,
         dedupeKey: `${prefix}:${hop.orderId}`,
       });
-      notified = true;
+      notified = result.history > 0;
+      if (!result.ok) console.warn("[order-status] notify history was not accepted", hop.orderId);
     } catch (e) {
       console.warn("[order-status] notify failed", (e as Error).message);
     }

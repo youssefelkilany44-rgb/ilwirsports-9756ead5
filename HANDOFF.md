@@ -6,10 +6,12 @@
   admins no longer get duplicate fallback plus explicit merchant email.
   See `evidence/store-first/T-014-337.md`.
 - Regressions failed before fixes; focused notification/support/order-status
-  tests31/31 and TypeScript pass. Invalid stored timezone now falls back to
-  KL so support jobs do not exhaust retries from `Intl` errors. The larger
-  HitPay paid-order test hung and was interrupted, so its payment assertions
-  are NOT GREEN. No target SQL,
+  and admin status/CAS tests49/49 and TypeScript pass. Invalid stored timezone
+  falls back to KL; resolved notification RPC errors are no longer silent.
+  The larger HitPay paid-order test hung and was interrupted, so its payment
+  assertions are NOT GREEN. Read-only Lovable target: integrated SHA/main 08547e3b,
+  PG17.6, latest recorded migration20260924211019; D1-D4 columns and support
+  outbox/occupancy RPC are absent (base-column controls present). No target SQL,
   main merge, Publish or live money action. Continue 337, then 338-339.
 
 ## 2026-09-27 PRIOR - PDP LAYOUT SOURCE CHECKPOINT

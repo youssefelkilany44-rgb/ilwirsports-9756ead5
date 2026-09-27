@@ -6,6 +6,8 @@ fixes independent/duplicate merchant notification paths; payment/support
 integration and live delivery remain open.
 D4 and the earlier personalized-line migrations are UNAPPLIED. Target17,
 provider, candidate browser and 334/336 keyboard/RTL acceptance remain open.
+Read-only Lovable preflight on 2026-09-27 confirms the D1-D4 columns and
+support outbox/occupancy RPC are absent; see `evidence/store-first/T-014-337.md`.
 Continue Store337-339, then Sessions.
 
 Phase B is active following the owner switch. Luna/Sol owns source/tests/
