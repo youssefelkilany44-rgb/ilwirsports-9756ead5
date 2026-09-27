@@ -12,6 +12,23 @@ CI, owner SQL approval, main/Lovable release, sandbox/provider/device/browser
 and whole-app acceptance are separate gates. No old five-migration or
 "awaiting manual model switch" pointer controls current work.
 
+## CURRENT SOURCE CHECKPOINT - 2026-09-27
+
+PR15 feature branch `repair/runtime-0924` is remote-verified at
+`1cea27a68f850705ac131512fab201547f438c1b`. This checkpoint fixes ASCII-only
+printed-name normalization: Unicode case mappings can no longer turn an
+unsupported input into valid A-Z text. Three focused suites pass 14/14,
+TypeScript `--noEmit` exits 0, and `git diff --check` is clean. The code is
+source/local tested only; candidate is not published. ESLint is not clean:
+the targeted run reports existing Prettier baseline violations and
+`no-control-regex` at unchanged `src/lib/product-personalization.ts:5`.
+T332/T334 runtime acceptance remains open; S01-S32 are still unrun. No SQL,
+main merge, Lovable Publish, provider, inbox or device proof occurred.
+
+NEXT: Continue T337/T338 Store release obligations, then run complete scoped
+spec convergence and independently review the frozen PR15 range. Keep SQL,
+main, Publish and paid-provider gates separate.
+
 ## PRIOR - 2026-09-27 Store guest paid-order access checkpoint
 
 Guest paid-order delivery now requires a confirmed link between the exact
