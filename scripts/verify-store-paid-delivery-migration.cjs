@@ -19,30 +19,53 @@ async function main() {
       CREATE ROLE anon;
       CREATE ROLE authenticated;
       CREATE ROLE service_role BYPASSRLS;
-      CREATE TABLE public.orders(id uuid PRIMARY KEY, status text NOT NULL);
+      CREATE TABLE public.orders(
+        id uuid PRIMARY KEY, status text NOT NULL, commerce_quote jsonb,
+        total_cents integer NOT NULL DEFAULT 0, currency text NOT NULL DEFAULT 'MYR'
+      );
       CREATE TABLE public.user_roles(user_id uuid NOT NULL, role text NOT NULL);
       INSERT INTO public.user_roles VALUES
         ('${id(1)}','admin'), ('${id(1)}','super_admin'),
         ('${id(2)}','super_admin'), ('${id(3)}','member');
-      INSERT INTO public.orders VALUES ('${id(10)}','pending');
+      INSERT INTO public.orders(id,status,commerce_quote) VALUES ('${id(10)}','pending',NULL);
       UPDATE public.orders SET status='paid' WHERE id='${id(10)}';
     `);
     assert.equal((await db.query("SELECT to_regclass('public.store_paid_delivery_jobs') AS t")).rows[0].t, null);
 
     await db.exec(migration);
     assert.equal(await count(db), 0, "old paid orders are not silently backfilled");
-    await db.query("INSERT INTO public.orders(id,status) VALUES ($1,'pending')", [id(11)]);
+    await db.query("INSERT INTO public.orders(id,status,commerce_quote) VALUES ($1,'pending',NULL)", [id(11)]);
     assert.equal(await count(db), 0, "unpaid checkout is not announced as a sale");
     await db.query("UPDATE public.orders SET status='failed' WHERE id=$1", [id(11)]);
     assert.equal(await count(db), 0, "failed checkout does not enqueue");
     await db.query("UPDATE public.orders SET status='paid' WHERE id=$1", [id(11)]);
+    assert.equal(await count(db), 0, "non-Store paid order without a commerce quote is not queued");
+
+    await db.query("INSERT INTO public.orders(id,status,commerce_quote) VALUES ($1,'paid',NULL)", [id(12)]);
+    assert.equal(await count(db), 0, "insert-already-paid non-Store order is not queued");
+
+    const storeQuote = { quote_hash: "a".repeat(64), grand_total_cents: 7900, currency: "MYR" };
+    const serializedStoreQuote = JSON.stringify(storeQuote);
+    await db.query("INSERT INTO public.orders(id,status,commerce_quote) VALUES ($1,'paid',$2::jsonb)",
+      [id(15), JSON.stringify({ quote_hash: "incomplete" })]);
+    assert.equal(await count(db), 0, "incomplete quote is not enough to classify a Store order");
+    await db.query("INSERT INTO public.orders(id,status,commerce_quote) VALUES ($1,'paid',$2::jsonb)",
+      [id(16), JSON.stringify({ ...storeQuote, grand_total_cents: 1 })]);
+    await db.query("INSERT INTO public.orders(id,status,commerce_quote) VALUES ($1,'paid',$2::jsonb)",
+      [id(17), JSON.stringify({ ...storeQuote, currency: "USD" })]);
+    assert.equal(await count(db), 0, "quote total and currency must match the order");
+
+    await db.query("INSERT INTO public.orders(id,status,commerce_quote,total_cents,currency) VALUES ($1,'pending',$2::jsonb,7900,'MYR')",
+      [id(13), serializedStoreQuote]);
+    await db.query("UPDATE public.orders SET status='paid' WHERE id=$1", [id(13)]);
     assert.equal(await count(db), 3, "one buyer and two distinct admins queued atomically");
     assert.equal(await count(db, "WHERE kind='merchant_email'"), 2);
     assert.equal(await count(db, "WHERE kind='buyer_receipt'"), 1);
-    await db.query("UPDATE public.orders SET status='packed' WHERE id=$1", [id(11)]);
-    await db.query("UPDATE public.orders SET status='paid' WHERE id=$1", [id(11)]);
+    await db.query("UPDATE public.orders SET status='packed' WHERE id=$1", [id(13)]);
+    await db.query("UPDATE public.orders SET status='paid' WHERE id=$1", [id(13)]);
     assert.equal(await count(db), 3, "status replay cannot duplicate jobs");
-    await db.query("INSERT INTO public.orders(id,status) VALUES ($1,'paid')", [id(12)]);
+    await db.query("INSERT INTO public.orders(id,status,commerce_quote,total_cents,currency) VALUES ($1,'paid',$2::jsonb,7900,'MYR')",
+      [id(14), serializedStoreQuote]);
     assert.equal(await count(db), 6, "insert-already-paid uses the same queue boundary");
 
     await db.exec("SET ROLE anon");

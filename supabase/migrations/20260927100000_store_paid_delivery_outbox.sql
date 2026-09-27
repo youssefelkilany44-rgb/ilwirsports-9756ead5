@@ -39,6 +39,14 @@ BEGIN
   IF TG_OP = 'UPDATE' THEN
     IF OLD.status::text = 'paid' THEN RETURN NEW; END IF;
   END IF;
+  -- orders is shared with sports entry fees. Only a complete, server-priced
+  -- Store quote identifies an order eligible for Store delivery messages.
+  IF jsonb_typeof(NEW.commerce_quote) IS DISTINCT FROM 'object'
+     OR COALESCE(NEW.commerce_quote->>'quote_hash', '') !~ '^[a-f0-9]{64}$'
+     OR NEW.commerce_quote->>'grand_total_cents' IS DISTINCT FROM NEW.total_cents::text
+     OR NEW.commerce_quote->>'currency' IS DISTINCT FROM NEW.currency THEN
+    RETURN NEW;
+  END IF;
 
   INSERT INTO public.store_paid_delivery_jobs(order_id, kind, recipient_user_id)
     SELECT NEW.id, 'merchant_email', staff.user_id
