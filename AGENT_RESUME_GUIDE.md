@@ -1,6 +1,20 @@
 ﻿# FINAL MAIN CONVERGENCE POINTER - 2026-09-12
 
-## CURRENT - 2026-09-27 Store migration compatibility checkpoint
+## CURRENT - 2026-09-27 Team League authority checkpoint
+
+On `repair/runtime-0924` / PR15, the unapplied 20260926101000 migration now
+revokes authenticated league-team DELETE as well as INSERT, protects the
+registered club/featured perk and free-approval metadata, and blocks a
+non-service paid-team status reversal. `withdrawClubTeam` refuses confirmed
+paid withdrawal before refund/support and checks caller authorization first.
+Actual-SQL disposable PGlite predecessor and role controls pass; focused
+Team League tests 38/38 and TypeScript pass. See `evidence/store-first/T-014-338.md`.
+The Docker PostgreSQL 17 paid-webhook test still times out at container start;
+no production SQL, independent-session, provider, target RLS, deployed browser
+or TestSprite acceptance is claimed. Continue Store T337/338, then T339;
+main/SQL/Publish remain coordinated owner gates.
+
+## PRIOR - 2026-09-27 Store migration compatibility checkpoint
 
 T-014-338 has a SOURCE_PARTIAL / LOCAL_TESTED checkpoint at
 `evidence/store-first/T-014-338.md`. Read-only target inspection found the

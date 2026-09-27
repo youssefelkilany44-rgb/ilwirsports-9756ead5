@@ -323,6 +323,24 @@ describe("reversible before season start", () => {
     );
   });
 
+  it("does not withdraw a confirmed paid team without a refund", async () => {
+    const db = enteredDb();
+    db.tables.teams[0].amount_cents = 1000;
+    await expect(withdrawClubTeam(db, { teamId: "team_1", userId: "u_cap" })).rejects.toThrow(
+      /refund and support process/i,
+    );
+    expect(db.tables.teams[0].status).toBe("confirmed");
+  });
+
+  it("does not disclose a paid team's state to an unauthorized member", async () => {
+    const db = enteredDb();
+    db.tables.teams[0].amount_cents = 1000;
+    db.tables.members.push({ club_id: CLUB.id, user_id: "u_mem", role: "member" });
+    await expect(withdrawClubTeam(db, { teamId: "team_1", userId: "u_mem" })).rejects.toThrow(
+      "Only the club captain or vice-captain",
+    );
+  });
+
   it("after the season starts the entry locks", async () => {
     const db = enteredDb();
     db.tables.seasons[0].status = "active";

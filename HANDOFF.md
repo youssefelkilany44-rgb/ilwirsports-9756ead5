@@ -1,4 +1,17 @@
-## 2026-09-27 CURRENT - STORE MIGRATION COMPATIBILITY CHECKPOINT
+## 2026-09-27 CURRENT - TEAM LEAGUE AUTHORITY CHECKPOINT
+
+- PR15 feature branch only. The unapplied 20260926101000 migration closes
+  authenticated league-team DELETE and organizer mutation of the registered
+  club/featured perk or paid approval/status. A confirmed paid club team now
+  requires refund/support handling before withdrawal; auth is checked before
+  paid-state disclosure. Existing free approval and prepayment withdrawal are
+  preserved. See `evidence/store-first/T-014-338.md`.
+- Actual-SQL disposable PGlite predecessor/negative/positive controls pass;
+  focused Team League tests38/38 and TypeScript pass. Not PostgreSQL17
+  independent-session, full target RLS, provider, browser or TestSprite proof.
+  No production SQL, main merge, Publish, credentials or live money changed.
+
+## 2026-09-27 PRIOR - STORE MIGRATION COMPATIBILITY CHECKPOINT
 
 - Same repair/runtime-0924 / PR15. T-014-338 is SOURCE_PARTIAL /
   LOCAL_TESTED, not release-approved. Read-only target `join_session` used the

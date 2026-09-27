@@ -3,7 +3,7 @@ SET LOCAL lock_timeout = '5s';
 ALTER TABLE public.league_teams ADD COLUMN IF NOT EXISTS currency text;
 -- Legacy rows have no trustworthy currency snapshot. Do not guess one from
 -- today's mutable season. Checkout will require review for those rows.
-REVOKE INSERT ON public.league_teams FROM anon, authenticated;
+REVOKE INSERT, DELETE ON public.league_teams FROM PUBLIC, anon, authenticated;
 
 CREATE OR REPLACE FUNCTION public.guard_league_team_registration()
 RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
@@ -28,9 +28,22 @@ BEGIN
           OR e.amount_cents IS DISTINCT FROM OLD.amount_cents OR e.user_id IS DISTINCT FROM OLD.captain_user_id))
     ) THEN RAISE EXCEPTION 'league_team_price_snapshot_immutable' USING ERRCODE = '42501'; END IF;
     IF auth.role() IS DISTINCT FROM 'service_role' AND (
+       NEW.featured IS DISTINCT FROM OLD.featured
+       OR NEW.club_id IS DISTINCT FROM OLD.club_id
+       OR ((NEW.approved_by IS DISTINCT FROM OLD.approved_by
+         OR NEW.approved_at IS DISTINCT FROM OLD.approved_at)
+         AND NOT (OLD.status = 'pending_payment' AND NEW.status = 'confirmed'
+           AND OLD.amount_cents = 0 AND NEW.approved_by = auth.uid()
+           AND NEW.approved_at IS NOT NULL))
+    ) THEN
+      RAISE EXCEPTION 'league_team_protected_fields' USING ERRCODE = '42501';
+    END IF;
+    IF auth.role() IS DISTINCT FROM 'service_role' AND (
        NEW.payment_ref IS DISTINCT FROM OLD.payment_ref
        OR NEW.payment_method IS DISTINCT FROM OLD.payment_method
        OR (NEW.status = 'confirmed' AND OLD.status <> 'confirmed' AND OLD.amount_cents > 0)
+       OR (OLD.status = 'confirmed' AND OLD.amount_cents > 0
+         AND NEW.status IS DISTINCT FROM OLD.status)
     ) THEN
       RAISE EXCEPTION 'league_team_payment_authority_required' USING ERRCODE = '42501';
     END IF;

@@ -277,6 +277,9 @@ export async function withdrawClubTeam(
   } else if (!isTeamCaptain) {
     throw new Error("Only the club captain or vice-captain can withdraw this team.");
   }
+  if (team.status === "confirmed" && Number(team.amount_cents ?? 0) > 0) {
+    throw new Error("A paid team must use the refund and support process before withdrawal.");
+  }
 
   const { error } = await db.from("league_teams").update({ status: "withdrawn" }).eq("id", args.teamId);
   if (error) throw new Error((error as any)?.message ?? "Withdraw failed");
