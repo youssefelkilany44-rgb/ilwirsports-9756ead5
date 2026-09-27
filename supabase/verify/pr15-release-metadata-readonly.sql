@@ -182,3 +182,112 @@ SELECT current_setting('server_version') AS postgres_version,
   (SELECT count(DISTINCT user_id) FROM public.user_roles
     WHERE role IN ('admin', 'super_admin')) AS merchant_email_recipients,
   (SELECT count(*) FROM public.orders WHERE status = 'paid') AS already_paid_orders;
+
+-- 13. Full D1-D5 object inventory. Before the train these new objects should
+-- be absent; base relations and the replacement target are listed separately
+-- so an unrecorded partial application cannot be mistaken for a clean target.
+WITH checks(kind, name, present) AS (
+  SELECT 'relation', x, to_regclass(x) IS NOT NULL
+  FROM unnest(ARRAY[
+    'public.store_product_input_drafts', 'public.store_paid_delivery_jobs',
+    'public.store_public_products', 'public.cart_items', 'public.order_items',
+    'public.preview_cart_items', 'public.preview_order_items', 'public.preview_orders'
+  ]) AS expected(x)
+  UNION ALL
+  SELECT 'index', x, to_regclass('public.' || x) IS NOT NULL
+  FROM unnest(ARRAY[
+    'cart_items_variant_line_uidx', 'preview_cart_line_lookup',
+    'store_paid_one_buyer_receipt', 'store_paid_delivery_due'
+  ]) AS expected(x)
+  UNION ALL
+  SELECT 'function', x, to_regprocedure(x) IS NOT NULL
+  FROM unnest(ARRAY[
+    'public.save_store_product_input_draft(uuid,text,uuid,jsonb,uuid)',
+    'public.publish_store_product_input_draft(uuid,text,uuid,uuid)',
+    'public.store_inputs_match_config(jsonb,jsonb)',
+    'public.guard_store_cart_line()',
+    'public.add_store_cart_line(uuid,uuid,uuid,integer,text,jsonb)',
+    'public.guard_store_order_line_configuration()',
+    'public.guard_store_quote_activation()',
+    'public.finalize_personalized_commerce_quote(uuid,jsonb)',
+    'public.ensure_store_preview_cart(uuid)',
+    'public.mutate_store_preview_cart(uuid,uuid,uuid,integer)',
+    'public.add_store_preview_line(uuid,uuid,uuid,integer,text,jsonb)',
+    'public.checkout_store_preview_cart(uuid,uuid,jsonb,jsonb,jsonb,jsonb)',
+    'public.guard_store_item_manufacturing()',
+    'public.record_store_item_manufacturing(uuid,uuid,text,boolean,boolean,boolean)',
+    'public.enqueue_store_paid_delivery()',
+    'public.claim_store_paid_deliveries()'
+  ]) AS expected(x)
+  UNION ALL
+  SELECT 'column', x, EXISTS (
+    SELECT 1 FROM information_schema.columns c
+    WHERE c.table_schema = 'public'
+      AND c.table_name = split_part(x, '.', 1)
+      AND c.column_name = split_part(x, '.', 2)
+  )
+  FROM unnest(ARRAY[
+    'products.customer_input_schema', 'store_public_products.customer_input_schema',
+    'cart_items.line_key', 'cart_items.customer_input_snapshot',
+    'order_items.line_key', 'order_items.customer_input_snapshot',
+    'order_items.manufacturing_tracked', 'order_items.printing_started_at',
+    'order_items.printing_started_by', 'order_items.blank_inspected_at',
+    'order_items.blank_inspected_by', 'order_items.restock_disposition',
+    'preview_cart_items.line_key', 'preview_cart_items.customer_input_snapshot',
+    'preview_order_items.line_key', 'preview_order_items.customer_input_snapshot',
+    'preview_orders.commerce_quote'
+  ]) AS expected(x)
+  UNION ALL
+  SELECT 'constraint', x, EXISTS (
+    SELECT 1 FROM pg_constraint c
+    JOIN pg_class t ON t.oid = c.conrelid
+    JOIN pg_namespace n ON n.oid = t.relnamespace
+    WHERE n.nspname = 'public'
+      AND t.relname = split_part(x, '.', 1)
+      AND c.conname = split_part(x, '.', 2)
+  )
+  FROM unnest(ARRAY[
+    'cart_items.cart_items_input_line_pair_check',
+    'order_items.order_items_input_line_pair_check',
+    'store_paid_delivery_jobs.store_paid_delivery_recipient_shape'
+  ]) AS expected(x)
+  UNION ALL
+  SELECT 'trigger', x, EXISTS (
+    SELECT 1 FROM pg_trigger t
+    JOIN pg_class r ON r.oid = t.tgrelid
+    JOIN pg_namespace n ON n.oid = r.relnamespace
+    WHERE n.nspname = 'public'
+      AND r.relname = split_part(x, '.', 1)
+      AND t.tgname = split_part(x, '.', 2)
+      AND NOT t.tgisinternal
+  )
+  FROM unnest(ARRAY[
+    'cart_items.guard_store_cart_line',
+    'order_items.guard_store_order_line_configuration',
+    'order_items.guard_store_item_manufacturing',
+    'orders.guard_store_quote_activation',
+    'orders.enqueue_store_paid_delivery'
+  ]) AS expected(x)
+)
+SELECT jsonb_agg(jsonb_build_object('kind', kind, 'name', name, 'present', present)
+  ORDER BY kind, name) AS object_presence
+FROM checks;
+
+-- 14. D4 replaces a pre-existing service-only refund restock function. It
+-- must still match the reviewed 20260923093000 predecessor immediately before
+-- cutover; an unexpected body, owner or grant is a STOP, not an auto-repair.
+SELECT p.oid IS NOT NULL AS function_exists,
+       p.prosecdef AS security_definer,
+       pg_get_userbyid(p.proowner) AS function_owner,
+       p.proacl::text AS function_acl,
+       md5(pg_get_functiondef(p.oid)) AS target_definition_md5,
+       md5(pg_get_functiondef(p.oid)) = 'd9f0d21fb68a04390a7315e3220c38f2'
+         AS matches_reviewed_20260923093000_baseline,
+       CASE WHEN p.oid IS NULL THEN NULL
+         ELSE has_function_privilege('anon', p.oid, 'EXECUTE') END AS anon_execute,
+       CASE WHEN p.oid IS NULL THEN NULL
+         ELSE has_function_privilege('authenticated', p.oid, 'EXECUTE') END AS authenticated_execute,
+       CASE WHEN p.oid IS NULL THEN NULL
+         ELSE has_function_privilege('service_role', p.oid, 'EXECUTE') END AS service_role_execute
+FROM (SELECT to_regprocedure('public.restock_order_items(uuid)') AS oid) target
+LEFT JOIN pg_proc p ON p.oid = target.oid;

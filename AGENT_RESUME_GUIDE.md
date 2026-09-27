@@ -2590,3 +2590,25 @@ editor/Publish, and authoritative production state remain BLOCKED_EXTERNAL/NOT_P
 - EVIDENCE: no source edits; local disposable PGlite and focused test evidence only. No production SQL, main integration, Lovable Publish, credential changes, or live payment.
 - NOT DONE: T-014-337/T-014-338 gates, T-014-339, S01-S32 candidate acceptance, whole-app acceptance denominator, and independent complete-range review.
 - NEXT: obtain a provisioned PostgreSQL 17 multi-session runner and CI/target evidence; do not treat PGlite passes as release clearance.
+
+## 2026-09-28 - PR15 current Store release evidence pointer
+
+- WORKTREE: `D:/app/ilwirsports2/_codex_work/repair-runtime-0924`
+- BRANCH / PRE-UPDATE REMOTE HEAD: `repair/runtime-0924` / `614f31bfc4c841725847eb0f8af35699930310c8`; `origin/main` remains `08547e3b24967bace12dcb124a8b630eb50c263d` (0 behind / 81 ahead).
+- SOURCE: `78ecae092ee6e1fc59c927b60584e42d7b0422cd`; verified ancestor of the feature head. Changes after that source checkpoint were evidence/documentation only.
+- DID: refreshed PR/Lovable/target refs; added SELECT-only D1-D5 object inventory and D4 predecessor ACL/hash probes; aligned the current release contract, Spec 014 ledger, HANDOFF, T337 and T338 pointers. No production SQL, main merge, Publish or credentials changed.
+- EVIDENCE: exact PR head returned 32 completed workflow failures across 39 jobs; all 39 had `steps: null`, no logs URL, and the separate steps endpoint returned an empty list. Combined status was empty; startup cause remains unknown. Target PG17.6 has 415 migration rows through `20260924211019`, zero later versions; 47/53 checked D1-D5 objects absent and six base relations/views present. D4 restock function matches reviewed predecessor MD5 `d9f0d21fb68a04390a7315e3220c38f2`, service-role-only aside from postgres. Prior source tests: 119/119, 22/22, 23/23; full `tsc --noEmit` passed; build passed before final copy/comment-only edits.
+- FAILED: Docker 29.7.2 has no reachable Linux engine; Docker Desktop status unavailable. Changed-file ESLint remains 927 errors plus 1 warning.
+- BLOCKED: no PostgreSQL17 multi-session runner, exact-head CI failure classification, complete independent Phase C review, full migration/runner/backup/recovery gates, provider/inbox/device proof, deployed candidate.
+- NOT DONE: T337/T338/T339 closure; S01-S32 and broader acceptance; exact owner migration approval; main integration, Lovable Publish and live payment readiness.
+- NEXT: restore an approved disposable PostgreSQL17 multi-session lane and classify the 32 exact-head workflow failures before presenting the ordered owner packet.
+- SKILLS TABLE:
+
+  | Skill | Invoked how | What it changed |
+  |---|---|---|
+  | fable-5.1-intelligence-superpowers | Read in the prior continuation | Preserved source-first evidence and failure-mode discipline. |
+  | code-review | Read `SKILL.md` in the prior continuation | Scoped the release evidence and separated confirmed blockers from unknown causes. |
+  | database-migrations | Read in the prior continuation | Kept schema evidence SELECT-only and distinguished recorded history from object presence. |
+  | security-review | Read in the prior continuation | Checked the existing D4 function owner, SECURITY DEFINER and effective role grants. |
+
+- SELF-SCORE: 7/10 for the bounded pointer refresh; not a release-readiness score.

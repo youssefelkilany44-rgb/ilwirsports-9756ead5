@@ -1,43 +1,38 @@
-## 2026-09-27 CURRENT - STORE RELEASE CONTRACT
+## 2026-09-28 CURRENT - STORE RELEASE CONTRACT
 
-### Latest verified snapshot - 2026-09-27 12:07 UTC
+### Latest verified snapshot - 2026-09-27 16:20 UTC
 
-PR15 is open at `f65d42601a5a6ee1decb73a467f75a808a72e1d6`, matching the
-remote `repair/runtime-0924` branch. `origin/main` and Lovable's integrated
-source remain `08547e3b24967bace12dcb124a8b630eb50c263d`; application source
-remains `dd11dc94b239f7dda4f731af0af59761cd9cb16f`. The old 70ed paragraph
-below is retained as history only.
+PR15 is open and unmerged at `614f31bfc4c841725847eb0f8af35699930310c8`;
+`origin/main` is `08547e3b24967bace12dcb124a8b630eb50c263d` (0 behind / 81
+ahead). Application source is `78ecae092ee6e1fc59c927b60584e42d7b0422cd`;
+the evidence update after it is docs-only. On exact PR head `614f31b`, GitHub
+returned 32 failed workflow runs (39 jobs total); every job returned
+`steps: null` and no logs URL, and a separate steps lookup returned an empty
+list. Combined status is empty. The evidence is pre-step/no-diagnostic; the
+startup cause is unknown, not proven to be a source/test or billing failure.
 
-Current workflow-run first page: 32 failures. Typecheck run `36315892063`, job
-`108610408764`, has no steps and no retrievable log; CUA failed to initialize,
-so startup annotations and current account usage are unknown. Docker CLI
-29.7.2 cannot reach its Linux engine. Target SELECT-only snapshot is PG17.6,
-415 versions through `20260924211019`, zero later migration records, and
-missing Store/support outbox, input-draft, occupancy and manufacturing
-objects. This is not complete migration/backup/runner/concurrency evidence.
-T337/T338 partial; T339 and S01-S32 unrun; whole-app denominator unreconciled.
-No SQL, main merge, Publish or runtime payment/device proof. The Goal still
-points to the user attachment; supported Goal controls cannot edit objectives.
+Fresh target SELECTs: PG17.6, 415 migration-history rows through
+`20260924211019`, zero versions at/after `20260925120000`. The D1-D5 inventory
+found 47 migration-added objects absent and six expected base relations/views
+present. Existing D4 replacement target `restock_order_items(uuid)` matches
+the reviewed predecessor hash and postgres/service_role-only ACL. Docker
+29.7.2 still cannot reach its Linux engine; the independent-session lane is
+unrun. T337/T338 remain partial; T339 and S01-S32 are unrun; whole-app
+denominator is unreconciled. No production SQL, main merge, Publish, provider,
+inbox/device or loaded-candidate proof is claimed.
 
-Use `evidence/store-first/RELEASE_CONTRACT.md` as the current owner contract
-and `specs/014-final-public-release-closure/evidence/release-progress.json`
-as the current machine-readable status. The prior checkpoints below remain
-dated history, not current source or rollout identity. At this checkpoint,
-the pre-update remote PR15 tip was `70ed6cb1a3bcc84a0e682f0bfe780f9704857ab0`,
-with source code checkpoint `dd11dc94b239f7dda4f731af0af59761cd9cb16f` and
-main `08547e3b24967bace12dcb124a8b630eb50c263d`. The worktree was clean before
-this evidence update. Eight focused T337 suites pass 79/79 and the exact
-paid-outbox PGlite harness passes; this is not signed-provider or delivery
-runtime proof. Current PR checks are 32/32 failed; the sampled Typecheck job
-has no steps and its log is unavailable, so the cause is unverified. A fresh
-SELECT-only PostgreSQL 17.6 read reports 415 migration records through
-`20260924211019`, no recorded feature versions, absent Store/support outbox
-and Store draft/manufacturing/occupancy objects, and 14 later branch migration
-files. T332/333 source is locally tested; T334-338 remain partial; T339 is not
-run. S01-S32 remain 0 passed / 0 run / 32 required. No SQL, main merge,
-Publish, provider, physical-device or loaded-candidate acceptance is claimed.
-Next: resolve the bounded Docker-backed webhook and PostgreSQL17 lane, finish
-T337/T338 release gates, then freeze and independently review.
+Lovable reports published=true on integrated SHA
+`08547e3b24967bace12dcb124a8b630eb50c263d`; this is not proof of the loaded
+custom-domain build. The active Goal still points to the originating
+attachment; the supported Goal control cannot edit its objective.
+
+Use `evidence/store-first/RELEASE_CONTRACT.md` as the owner contract and
+`specs/014-final-public-release-closure/evidence/release-progress.json` as the
+machine-readable status. The dated checkpoints below are history only. Latest
+source evidence recorded on `78ecae092`: 10 focused suites 119/119, follow-ups
+22/22 and 23/23, full `tsc --noEmit` passed; build passed before final
+copy/comment-only edits; changed-file ESLint remains 927 errors / 1 warning.
+No deployed candidate or runtime acceptance is implied.
 
 ## 2026-09-27 PRIOR - PR15 CI PRE-STEP FAILURE CHECKPOINT
 

@@ -1,6 +1,6 @@
 # ILWIR Store-first release contract
 
-Owner continuation, 2026-09-27. This is the current operating contract for
+Owner continuation, 2026-09-28. This is the current operating contract for
 PR15, not a new specification or a reset of Phase A. Dated task reports remain
 historical evidence. The machine-readable current ledger is
 `specs/014-final-public-release-closure/evidence/release-progress.json`; the
@@ -28,34 +28,46 @@ test totals, self-scores, a Git push or a synced Lovable source.
   These are checkpoints, never reset targets. Recheck refs, dirty files,
   active writers, target schema and deployed identity before acting.
 
-## Latest verified pointer - 2026-09-27 12:07 UTC
+## Latest verified pointer - 2026-09-27 16:20 UTC (2026-09-28 00:20 +08)
 
-- PR15 is open and unmerged. Local/remote feature SHA is
-  `f65d42601a5a6ee1decb73a467f75a808a72e1d6`; `origin/main` is
-  `08547e3b24967bace12dcb124a8b630eb50c263d`. Product source remains
-  `dd11dc94b239f7dda4f731af0af59761cd9cb16f`; branch-tip changes since it are
-  release evidence only.
-- Lovable reports integrated SHA `08547e3b24967bace12dcb124a8b630eb50c263d`
-  and published=true. This is not proof of the loaded custom-domain build.
-- GitHub's current first returned page has 32 workflow failures for the
-  feature SHA. Typecheck run `36315892063` / job `108610408764` has no steps;
-  logs return BlobNotFound. CUA could not initialize, so the startup annotation
-  and current Actions account usage/budget remain unknown. No retry or billing
-  change occurred.
-- Read-only target snapshot: PostgreSQL 17.6, 415 history rows through
-  `20260924211019`, zero rows at/after `20260925120000`; paid/support outboxes,
-  Store input-draft table, occupancy RPC and manufacturing RPC are absent.
-  This does not rule out all manual fragments and is not a full grants,
-  backup/recovery, migration-runner or concurrency preflight.
-- Docker CLI 29.7.2 cannot reach `dockerDesktopLinuxEngine`; no container was
-  changed. The previously cited validation checkout is absent. The latest full
-  local typecheck attempt was stopped near 2.97 GB with no result.
-- T337 and T338 remain partial; T339 is not run. S01-S32 are 0/32 run and the
-  broader app denominator is unreconciled. No production SQL, main merge,
-  Publish, provider/inbox/device proof, or LIVE-money readiness is claimed.
+- PR15 is open, unmerged and reported mergeable. At evidence capture, local and
+  remote `repair/runtime-0924` were `614f31bfc4c841725847eb0f8af35699930310c8`;
+  `origin/main` was `08547e3b24967bace12dcb124a8b630eb50c263d` (0 behind / 81
+  ahead). The latest application source checkpoint is
+  `78ecae092ee6e1fc59c927b60584e42d7b0422cd`; the changes after it at that
+  capture were documentation-only. The current evidence-pointer update adds
+  only documentation and SELECT-only probes.
+- Lovable reports published=true and integrated source
+  `08547e3b24967bace12dcb124a8b630eb50c263d`. This is not proof of the
+  loaded custom-domain build.
+- For exact PR head `614f31b`, the GitHub workflow-runs endpoint returned 32
+  completed failures. Its 39 jobs all returned `steps: null` and no logs URL;
+  a separate step lookup returned an empty list. Combined commit status was
+  empty. This is pre-step/no-diagnostic evidence; the startup cause remains
+  unknown, so it does not prove source/test failures or establish a billing
+  cause. Do not copy historical run IDs onto this SHA.
+- Fresh SELECT-only target evidence: PostgreSQL 17.6, 415 history rows through
+  `20260924211019`, zero versions at/after `20260925120000`. The D1-D5 probe
+  checked 53 expected objects: all 47 migration-added objects were absent;
+  six expected base relations/views were present. The existing
+  `restock_order_items(uuid)` function is SECURITY DEFINER, owned by postgres,
+  granted only to postgres/service_role, and matches the reviewed predecessor
+  definition MD5 `d9f0d21fb68a04390a7315e3220c38f2`. This is partial read-only
+  preflight, not proof against every manual fragment or a complete
+  grants/backup/recovery/runner/concurrency review.
+- Docker CLI 29.7.2 still cannot reach `dockerDesktopLinuxEngine`; Docker
+  Desktop status could not be retrieved. No container was changed. The
+  PostgreSQL 17 independent-session lane remains unrun.
+- Prior source evidence on `78ecae092`: 10 focused suites 119/119, follow-ups
+  22/22 and 23/23, and `tsc --noEmit` passed. The production build passed
+  before final copy/comment-only edits. Changed-file ESLint remains failing
+  (927 errors, 1 warning). These are prior local results, not deployed proof.
+- T337/T338 remain partial; T339 is not run. S01-S32 are 0/32 run and the
+  broader app denominator is unreconciled. Lovable's custom-domain loaded
+  build remains unverified; no production SQL, main merge, Publish,
+  provider/inbox/device proof, or LIVE-money readiness is claimed.
 - The active Goal still points to the originating attachment. The available
-  Goal control can update status only; the objective pointer cannot be changed
-  or verified through supported controls. Do not claim the Goal was retargeted.
+  Goal control can update status only; do not claim it was retargeted.
 
 Read `AGENTS.md`, `AGENT_RESUME_GUIDE.md`, `HANDOFF.md`, the existing
 Store-first spec/plan/tasks/analysis, and task evidence T-014-332 through339

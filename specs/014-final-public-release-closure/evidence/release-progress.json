@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "observedAt": "2026-09-27T12:07:03Z",
+  "observedAt": "2026-09-27T16:20:38Z",
   "canonicalTasks": "specs/014-final-public-release-closure/tasks.md",
   "releaseContract": "evidence/store-first/RELEASE_CONTRACT.md",
   "storeAcceptanceChecklist": "specs/014-final-public-release-closure/evidence/store-release-execution-checklist.md",
@@ -8,8 +8,8 @@
   "executionState": "PHASE_B_SOURCE_IN_PROGRESS",
   "current": {
     "phase": "B",
-    "sourceSha": "dd11dc94b239f7dda4f731af0af59761cd9cb16f",
-    "evidenceBaseTipSha": "f65d42601a5a6ee1decb73a467f75a808a72e1d6",
+    "sourceSha": "78ecae092ee6e1fc59c927b60584e42d7b0422cd",
+    "evidenceBaseTipSha": "614f31bfc4c841725847eb0f8af35699930310c8",
     "mainSha": "08547e3b24967bace12dcb124a8b630eb50c263d",
     "lovableSourceSha": "08547e3b24967bace12dcb124a8b630eb50c263d",
     "deployedSha": null,
@@ -25,7 +25,7 @@
       "T-014-338": "READONLY_TARGET_PARTIAL_OWNER_GATE_OPEN",
       "T-014-339": "NOT_RUN"
     },
-    "review": "OCR_1_12_9_PREVIEW_ONLY_156_OF_286_SELECTED_PHASE_C_NOT_RUN",
+    "review": "OCR_1_12_9_DELEGATE_PREVIEW_ONLY_159_OF_293_SELECTED_NO_CODE_SENT_PHASE_C_NOT_RUN",
     "rollout": "NOT_APPROVED_NOT_PUBLISHED",
     "paymentMode": "SANDBOX_REQUIRED_DEPLOYED_MODE_NOT_REVERIFIED",
     "storeAcceptance": { "passed": 0, "run": 0, "required": 32, "blocked": 0, "unrun": 32 },
@@ -35,14 +35,41 @@
       "targetHistoryRows": 415,
       "targetHistoryLatest": "20260924211019",
       "targetApplication": "NOT_PROVEN_APPLIED",
-      "targetReadOnlyObservedAt": "2026-09-27",
+      "targetReadOnlyObservedAt": "2026-09-27T16:08Z",
       "targetMarkerSnapshotObservedAt": "2026-09-27T12:05Z",
+      "targetObjectInventoryObservedAt": "2026-09-27T16:07Z",
+      "targetObjectInventory": {
+        "checked": 53,
+        "present": 6,
+        "absent": 47,
+        "presentExpectedBaseObjects": [
+          "public.cart_items",
+          "public.order_items",
+          "public.preview_cart_items",
+          "public.preview_order_items",
+          "public.preview_orders",
+          "public.store_public_products"
+        ],
+        "scope": "D1-D5 migration-added relations, indexes, functions, columns, constraints and triggers; partial read-only inventory"
+      },
+      "d4RestockBaseline": {
+        "function": "public.restock_order_items(uuid)",
+        "exists": true,
+        "securityDefiner": true,
+        "owner": "postgres",
+        "acl": "{postgres=X/postgres,service_role=X/postgres}",
+        "definitionMd5": "d9f0d21fb68a04390a7315e3220c38f2",
+        "matchesReviewed20260923093000Baseline": true,
+        "anonExecute": false,
+        "authenticatedExecute": false,
+        "serviceRoleExecute": true
+      },
       "targetLegacyCounts": { "orders": 66, "orderItems": 53, "cartItems": 5, "leagueTeams": 0, "refundRequests": 0, "duplicatePreviewCarts": 0, "duplicatePreviewLines": 0 },
       "laterVersionsRecorded": 0
     },
-    "ci": "PR15_HEAD_f65d4260_CURRENT_WORKFLOW_FIRST_PAGE_32_OF_32_FAILED; TYPECHECK_RUN_36315892063_JOB_108610408764_NO_STEPS_LOG_BLOB_NOT_FOUND; CUA_STARTUP_ANNOTATION_AND_CURRENT_USAGE_UNAVAILABLE; ROOT_CAUSE_UNVERIFIED",
-    "docker": "CLIENT_29.7.2_SERVER_UNAVAILABLE_PIPE_dockerDesktopLinuxEngine; NO_CONTAINER_CHANGED",
-    "validationCheckout": "C:/Users/joo/AppData/Local/Temp/opencode/ilwir-validate-a37b96d_ABSENT; direct_tsc_latest_attempt_aborted_near_2.97GB_no_result",
+    "ci": "PR15_HEAD_614F31BFC4C841725847EB0F8AF35699930310C8_32_RUNS_39_JOBS_ALL_NULL_STEPS_NO_LOG_URL; COMBINED_STATUS_EMPTY; STARTUP_CAUSE_UNVERIFIED",
+    "docker": "CLIENT_29.7.2_SERVER_PIPE_MISSING_dockerDesktopLinuxEngine; DOCKER_DESKTOP_STATUS_UNAVAILABLE; NO_CONTAINER_CHANGED",
+    "validationCheckout": "PRIOR_TEMP_CHECKOUT_REPORTED_ABSENT; TYPECHECK_PASS_ON_78ECAE; BUILD_PASS_BEFORE_FINAL_COPY_COMMENT_ONLY_EDITS",
     "postgres17IndependentSession": "NOT_RUN_DOCKER_DAEMON_UNAVAILABLE",
     "localVerification": {
       "focusedT337Vitest": { "files": 8, "passed": 79, "failed": 0, "sourceCodeSha": "dd11dc94b239f7dda4f731af0af59761cd9cb16f" },
@@ -52,7 +79,18 @@
       "typecheck": "ABORTED_RESOURCE: direct tsc --noEmit reached approximately 2.97 GB working set without completing; no pass/fail result",
       "scopeLimit": "Mocked/source and single-connection local tests; no provider, inbox, device, independent-session or target migration proof"
     },
-    "nextTask": "Restore approved disposable PostgreSQL17 multi-session and Actions startup diagnostics; finish T-014-337/T-014-338 gates and exact owner packet. Do not apply SQL, merge main or publish from this checkpoint."
+    "currentSourceVerification": {
+      "sourceSha": "78ecae092ee6e1fc59c927b60584e42d7b0422cd",
+      "focusedSuites": { "files": 10, "passed": 119, "failed": 0 },
+      "guestCopyFollowUp": { "passed": 22, "failed": 0 },
+      "outboxWebhookFollowUp": { "passed": 23, "failed": 0 },
+      "typecheck": "PASS: tsc --noEmit exit 0",
+      "productionBuild": "PASS before final copy/comment-only edits",
+      "changedFileEslint": "FAIL: 927 errors, 1 warning",
+      "evidenceDate": "2026-09-27",
+      "scope": "Prior local source evidence; no deployed/runtime proof"
+    },
+    "nextTask": "Classify the exact-head 32 GitHub workflow failures and restore an approved disposable PostgreSQL17 multi-session lane; complete T-014-337/T-014-338 definitions, grants, runner, legacy, backup/recovery and concurrency gates before an exact owner packet. Do not apply SQL, merge main or publish."
   },
   "storeFirstPlanning": { "historical": true, "date": "2026-09-26", "analysis": "CLEAN_SCOPED_PLAN_NOT_IMPLEMENTATION", "ownerClarificationsResolved": 3, "manualModelSwitchRequired": true, "handoff": "../store-first-handoff.md", "tasks": { "first": "T-014-332", "last": "T-014-339", "done": 0, "required": 8 }, "sourceTasks": { "first": "T-014-332", "last": "T-014-337", "done": 0, "required": 6 }, "releaseTask": "T-014-338", "runtimeTask": "T-014-339", "preDocsHead": "1914d87eac7b8c8abc86a1f01a6f45cb6638d334", "sourceChanged": false },
   "workers": { "R26-CENSUS": "completed_partial_and_closed", "R26-PREFLIGHT": "completed_partial_and_closed", "R26-STORE-ACCEPTANCE": "stopped_without_final_mapping_no_edits", "R26-SCOUNT": "read_only_review_completed_and_closed_findings_fixed_by_root", "R26-CUNREAD": "reused_read_only_review_two_findings_fixed_by_root_closed", "R26-PERF": "preference_findings_fixed_task331_recorded_public_catalogue_review_completed_no_remaining_delta_findings_closed" },
@@ -70,9 +108,9 @@
     "014": [68, 0, 14, 2],
     "014_note": "Historical census before recovery delta: 84 ID-tagged entries, excluding 10 duplicated summary markers. Tasks327-330 are tracked separately;331 records the subsequently found onboarding persistence defect. Checked mixes source and historical runtime evidence."
   },
-  "sourceSha": "dd11dc94b239f7dda4f731af0af59761cd9cb16f",
-  "checkpointHead": "dd11dc94b239f7dda4f731af0af59761cd9cb16f",
-  "checkpointHeadNote": "Remote-verified PR15 feature checkpoint. Store paid-delivery retries continue across refund states; the outbox now rejects shared non-Store orders and quote/hash/amount/currency mismatches. Latest code push verified on repair/runtime-0924.",
+  "sourceSha": "78ecae092ee6e1fc59c927b60584e42d7b0422cd",
+  "checkpointHead": "614f31bfc4c841725847eb0f8af35699930310c8",
+  "checkpointHeadNote": "Remote-verified PR15 feature head at the 2026-09-27 16:20Z evidence capture; product source is 78ecae092ee6e1fc59c927b60584e42d7b0422cd. The subsequent release-pointer checkpoint is documentation and SELECT-only probes.",
   "lastMainRef": "08547e3b24967bace12dcb124a8b630eb50c263d",
   "candidatePublished": false,
   "rolloutReady": false,
@@ -85,6 +123,8 @@
   },
   "coverageLimitation": "The finite Store set preserves original22 and appends10 customization/layout cases, all not run. Broader requirements/current-build acceptance denominators remain unreconciled. Historical checked boxes and requirement-quality checklist checks do not prove runtime coverage.",
   "evidence": [
+    { "id": "PR15-HEAD-614F31-STATUS-20260927", "class": "GITHUB_ACTIONS_OBSERVED", "task": "T-014-338", "headSha": "614f31bfc4c841725847eb0f8af35699930310c8", "workflowRunsReturned": 32, "failed": 32, "jobsReturned": 39, "jobsWithNullSteps": 39, "jobsWithoutLogsUrl": 39, "separateStepsLookup": "EMPTY", "combinedStatusEntries": 0, "startupCause": "UNVERIFIED", "prState": "open_unmerged_mergeable" },
+    { "id": "TARGET-D1-D5-OBJECTS-20260927", "class": "LIVE_DB_PROVEN_READ_ONLY", "task": "T-014-338", "postgresVersion": "17.6", "historyRows": 415, "latestVersion": "20260924211019", "laterVersions": 0, "objectsChecked": 53, "presentExpectedBaseObjects": 6, "absentMigrationAddedObjects": 47, "d4RestockBaselineMd5": "d9f0d21fb68a04390a7315e3220c38f2", "productionExecuted": false },
     { "id": "R26-CI-EMPTY-STEPS-7E7A8A6E", "class": "GITHUB_ACTIONS_OBSERVED", "task": "T-014-338", "headSha": "7e7a8a6e6bac7841789e60722bad28d1393be64c", "runId": 36312006520, "jobId": 108599649397, "workflow": "Typecheck", "runConclusion": "failure", "runDurationSeconds": 3, "jobSteps": 0, "logsUrl": null, "cause": "UNVERIFIED", "rerun": false },
     { "id": "R26-STORE-OUTBOX-STORE-BOUNDARY", "class": "LOCAL_TESTED", "task": "T-014-337", "sourceSha": "dd11dc94b239f7dda4f731af0af59761cd9cb16f", "migrationHarness": "PGLITE_PASS_SINGLE_CONNECTION", "focusedFiles": 4, "focusedPassed": 53, "typecheckExit": 0, "diffCheckExit": 0, "candidatePublished": false, "remaining": ["target PostgreSQL 17 independent-session proof", "owner-approved migration and deployed sandbox", "provider email acceptance and inbox proof", "S01-S32 runtime acceptance"] },
     { "id": "R26-PAID-DELIVERY-REFUND-REPLAY", "class": "LOCAL_TESTED", "task": "T-014-337", "sourceSha": "719098fa7840150c83d516e34c65444754aaea36", "focusedFiles": 4, "focusedPassed": 53, "typecheckExit": 0, "diffCheckExit": 0, "candidatePublished": false, "remaining": ["target PostgreSQL 17", "owner-approved migration and deployed sandbox", "provider email acceptance and inbox proof", "S01-S32 runtime acceptance"] },
