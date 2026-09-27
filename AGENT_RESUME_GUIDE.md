@@ -15,14 +15,18 @@ and whole-app acceptance are separate gates. No old five-migration or
 ## CURRENT SOURCE CHECKPOINT - 2026-09-27
 
 PR15 feature branch `repair/runtime-0924` is remote-verified at
-`719098fa7840150c83d516e34c65444754aaea36`. The Store paid-delivery worker
-now retries paid-order receipts and merchant notices after `refund_requested`
-or confirmed `refunded` states, with captured-payment, amount, currency, quote
-and HitPay-attempt checks preserved. Merchant copy reflects the current
-refund state. Four focused receipt/notification suites pass 53/53;
-TypeScript `--noEmit` and `git diff --check` pass. This is source/local proof;
-T337 remains partial and runtime-open. No target SQL, provider, inbox, deploy,
-main merge or Lovable Publish occurred. S01-S32 remain unrun.
+`dd11dc94b239f7dda4f731af0af59761cd9cb16f`. Store paid-delivery retries
+continue after refund-requested or confirmed-refunded states, preserving
+captured-payment, amount, currency, quote and HitPay-attempt checks. The
+outbox trigger now queues only paid orders with a complete Store quote whose
+hash, total and currency match the order; shared sports entry-fee orders are
+excluded. The exact migration passes its disposable PGlite harness, including
+non-Store and malformed-quote negative controls. Four focused
+receipt/notification suites pass 53/53; TypeScript `--noEmit` and
+`git diff --check` pass. The feature push SHA was verified against origin.
+This is source/local proof; T337 remains partial and runtime-open. No target
+SQL, provider, inbox, deploy, main merge or Lovable Publish occurred. S01-S32
+remain unrun.
 
 NEXT: Continue remaining T337 integration gates and T338 migration/CI review,
 then converge and independently review the frozen PR15 range.

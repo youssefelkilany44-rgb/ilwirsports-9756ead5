@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "observedAt": "2026-09-27T09:59:42Z",
+  "observedAt": "2026-09-27T10:15:01Z",
   "canonicalTasks": "specs/014-final-public-release-closure/tasks.md",
   "releaseContract": "evidence/store-first/RELEASE_CONTRACT.md",
   "storeAcceptanceChecklist": "specs/014-final-public-release-closure/evidence/store-release-execution-checklist.md",
@@ -8,7 +8,7 @@
   "executionState": "PHASE_B_SOURCE_IN_PROGRESS",
   "current": {
     "phase": "B",
-    "sourceSha": "719098fa7840150c83d516e34c65444754aaea36",
+    "sourceSha": "dd11dc94b239f7dda4f731af0af59761cd9cb16f",
     "mainSha": "08547e3b24967bace12dcb124a8b630eb50c263d",
     "lovableSourceSha": "08547e3b24967bace12dcb124a8b630eb50c263d",
     "deployedSha": null,
@@ -50,9 +50,9 @@
     "014": [68, 0, 14, 2],
     "014_note": "Historical census before recovery delta: 84 ID-tagged entries, excluding 10 duplicated summary markers. Tasks327-330 are tracked separately;331 records the subsequently found onboarding persistence defect. Checked mixes source and historical runtime evidence."
   },
-  "sourceSha": "719098fa7840150c83d516e34c65444754aaea36",
-  "checkpointHead": "719098fa7840150c83d516e34c65444754aaea36",
-  "checkpointHeadNote": "Remote-verified PR15 feature checkpoint. Obsidian names reject Unicode case folding; paid delivery retries continue through refund states with captured-payment checks. Latest code push verified on repair/runtime-0924.",
+  "sourceSha": "dd11dc94b239f7dda4f731af0af59761cd9cb16f",
+  "checkpointHead": "dd11dc94b239f7dda4f731af0af59761cd9cb16f",
+  "checkpointHeadNote": "Remote-verified PR15 feature checkpoint. Store paid-delivery retries continue across refund states; the outbox now rejects shared non-Store orders and quote/hash/amount/currency mismatches. Latest code push verified on repair/runtime-0924.",
   "lastMainRef": "08547e3b24967bace12dcb124a8b630eb50c263d",
   "candidatePublished": false,
   "rolloutReady": false,
@@ -65,6 +65,7 @@
   },
   "coverageLimitation": "The finite Store set preserves original22 and appends10 customization/layout cases, all not run. Broader requirements/current-build acceptance denominators remain unreconciled. Historical checked boxes and requirement-quality checklist checks do not prove runtime coverage.",
   "evidence": [
+    { "id": "R26-STORE-OUTBOX-STORE-BOUNDARY", "class": "LOCAL_TESTED", "task": "T-014-337", "sourceSha": "dd11dc94b239f7dda4f731af0af59761cd9cb16f", "migrationHarness": "PGLITE_PASS_SINGLE_CONNECTION", "focusedFiles": 4, "focusedPassed": 53, "typecheckExit": 0, "diffCheckExit": 0, "candidatePublished": false, "remaining": ["target PostgreSQL 17 independent-session proof", "owner-approved migration and deployed sandbox", "provider email acceptance and inbox proof", "S01-S32 runtime acceptance"] },
     { "id": "R26-PAID-DELIVERY-REFUND-REPLAY", "class": "LOCAL_TESTED", "task": "T-014-337", "sourceSha": "719098fa7840150c83d516e34c65444754aaea36", "focusedFiles": 4, "focusedPassed": 53, "typecheckExit": 0, "diffCheckExit": 0, "candidatePublished": false, "remaining": ["target PostgreSQL 17", "owner-approved migration and deployed sandbox", "provider email acceptance and inbox proof", "S01-S32 runtime acceptance"] },
     { "id": "R26-OBSIDIAN-ASCII-NORMALIZATION", "class": "LOCAL_TESTED", "task": "T-014-332/T-014-334", "sourceSha": "1cea27a68f850705ac131512fab201547f438c1b", "focusedFiles": 3, "focusedPassed": 14, "typecheckExit": 0, "diffCheckExit": 0, "candidatePublished": false, "remaining": ["deployed PDP proof", "cart/checkout/payment/order/admin/manufacturing runtime acceptance"] , "lint": "ESLint reports baseline formatting errors and existing no-control-regex at unchanged product-personalization.ts:5; no lint-clean claim" },
     { "id": "R26-PERF-PUBLIC-SPORTS", "class": "LOCAL_TESTED_PARTIAL_TASK", "reference": "recovery-delta-implementation.md", "sourceSha": "7090feb6c3f24575502d8031718e4f323f465347", "task": "T-014-329", "focusedFiles": 13, "focusedPassed": 72, "typecheckExit": 0, "diffCheckExit": 0, "matchingValidationFiles": 16, "serverConcurrentCalls": 10, "observedMockDatabaseReads": 1, "serverCacheTTLms": 60000, "cacheScope": "public_id_name_slug_per_server_instance", "browserRevalidation": "stale_mount_focus_reconnect_or_explicit_invalidation_not_polling", "candidatePublished": false, "remaining": ["optional telemetry batching", "production request and latency measurement", "build and deployed browser proof"] },
