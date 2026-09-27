@@ -15,7 +15,39 @@ CI, owner SQL approval, main/Lovable release, sandbox/provider/device/browser
 and whole-app acceptance are separate gates. No old five-migration or
 "awaiting manual model switch" pointer controls current work.
 
-## CURRENT CHECKPOINT - 2026-09-27 20:56 UTC (2026-09-28 04:56 +08)
+## VERIFIED RESUME CHECKPOINT - 2026-09-28
+
+At entry to this refresh, `repair/runtime-0924` was clean at
+`5939615fa22e993a9c8c6f4658c4f0ad93646ca2`, matching the remote feature ref;
+`origin/main` was `08547e3b24967bace12dcb124a8b630eb50c263d` (0 behind / 90
+ahead). Resolve `git rev-parse HEAD` again after this documentation-only
+checkpoint; never treat the entry SHA as the new tip. Application code remains
+at `e3aedea550301cfec39e324e25b543616eae396d`; the only later `src/` diff is
+the test-only correction in `src/test/moderation-and-refund-invariants.test.ts`.
+
+Manual source convergence across T-014-332 through T-014-337 found no new
+source-only obligation to implement. Existing tasks remain source-tested or
+partial exactly as recorded below; provider, deployed browser, inbox/device,
+target schema and PostgreSQL17 independent-session gates are not source passes.
+The 14 migration additions and their SHA-256 values/order are recorded in
+`evidence/store-first/T-014-338.md`. Static inspection found no
+`CREATE INDEX CONCURRENTLY` or `pg-delta: transaction=false`. The configured
+production migration runner is still unknown.
+
+The `spec-implement` and `spec-converge` instructions are installed, but their
+PowerShell prerequisite helper and executable aliases are absent here; neither
+formal command was run. The existing requirements checklists have 28 unchecked
+items (not implementation-task counts). Source/spec/task cross-check was
+manual; existing task files were left unchanged because the remaining
+obligations are already represented by T-014-338/T-014-339. Independent Phase C
+Astra review remains NOT DONE; available child-model routes do not include
+Astra, so do not silently substitute another reviewer.
+
+No SQL, main merge, Publish, credential change or live-payment action occurred.
+Store acceptance remains 0/32; T-014-339 is NOT_RUN. Refresh OCR selection
+after this docs-only change before the designated Phase C review.
+
+## PREVIOUS CHECKPOINT - 2026-09-27 20:56 UTC (2026-09-28 04:56 +08)
 
 Phase B local source batch is checkpointed; Phase C independent review has not
 run. PR15 is open and unmerged. Feature branch `repair/runtime-0924` was pushed
