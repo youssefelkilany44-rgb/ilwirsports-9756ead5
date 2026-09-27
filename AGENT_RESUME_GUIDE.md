@@ -12,47 +12,43 @@ CI, owner SQL approval, main/Lovable release, sandbox/provider/device/browser
 and whole-app acceptance are separate gates. No old five-migration or
 "awaiting manual model switch" pointer controls current work.
 
-## CURRENT SOURCE CHECKPOINT - 2026-09-28 02:47 +08:00
+## CURRENT SOURCE CHECKPOINT - 2026-09-28 03:45 +08:00
 
-PR15 is open and GitHub-reported mergeable. Source commit
-`a1bf530d7e268bcd4f14867c2e49ac34eabdfe7c` is remote-verified on
-`repair/runtime-0924`; `origin/main` remains
-`08547e3b24967bace12dcb124a8b630eb50c263d`. This source delta removes the
-AppShell forced-LTR override and corrects the no-link guest receipt copy. The
-release evidence updates that follow this source commit are documentation-only.
+PR15 is OPEN and GitHub-reported MERGEABLE at remote-verified feature SHA
+`e3aedea550301cfec39e324e25b543616eae396d` on `repair/runtime-0924`.
+`origin/main` remains `08547e3b24967bace12dcb124a8b630eb50c263d`. This narrow
+T-014-334 follow-up separates promotional product reference media from a
+clearly illustrative live print-placement preview; entered name/number are
+shown exactly, including leading zeros, and the preview remains if media is
+missing. No order, money, migration or release behavior changed.
 
-At the source checkpoint, the RTL/a11y and receipt suites pass 18/18,
-TypeScript `--noEmit` exits 0, the client/SSR/Nitro build exits 0, and
-`git diff --check` passes. Targeted lint reports only unrelated baseline
-findings in these files; the new lines are clean. These are local tests, not
-browser, provider, inbox, device or deployed-order proof.
+Personalization UI/PDP suites: 15/15. TypeScript `--noEmit`: exit 0.
+Production client/SSR/Nitro build: exit 0. `git diff --check`: exit 0.
+Targeted ESLint still reports pre-existing Prettier findings in untouched
+sections of these same files; added code lines are clean. These are local
+source checks, not browser, provider, inbox, device or deployed-order proof.
 
-GitHub lists 39 failed workflow runs for exact head `a1bf530`. A sampled job
-completed in one second with zero steps; annotation access returned 403 and
-the job log was not found. The CI startup cause remains UNVERIFIED. Do not
-classify this as a code/test failure or as CI-green.
+Lovable reported its Supabase database enabled, but two read-only SQL requests
+(target schema/history and `SELECT 1`) returned HTTP 499 with no result. Current
+schema is UNVERIFIED; the last usable 2026-09-27 17:07Z snapshot is historical.
+Do not retry-loop or infer health/absence. No production SQL ran. The latest
+GitHub check-state request is also UNVERIFIED: this PAT cannot read check
+rollups. The 39 pre-step failures previously observed were tied to `a1bf530`,
+not this new head.
 
-The last SELECT-only target snapshot is 2026-09-27 17:07Z: PostgreSQL 17.6,
-415 migration rows through `20260924211019`, zero recorded later versions and
-a partial D1-D5 inventory with 47 migration-added objects absent. No SQL ran;
-the snapshot was not refreshed by this code checkpoint. PostgreSQL17
-independent-session proof remains NOT RUN.
+T-014-334 and T-014-337 remain SOURCE_PARTIAL; T338 remains partial and
+owner-gated; T339 is NOT_RUN. Store acceptance is 0/32 and whole-app denominator
+is unreconciled. Phase C review, complete target/recovery/runner/concurrency
+gates, exact owner SQL approval, main/Lovable release, SANDBOX/provider,
+inbox/device and loaded-browser proof remain open. No SQL, main merge, Publish
+or LIVE-money readiness is claimed.
 
-T-014-336/337 remain SOURCE_PARTIAL / LOCAL_TESTED; T338 remains partial and
-owner-gated; T339 is NOT_RUN. Store acceptance remains 0/32 and whole-app
-denominator is unreconciled. Phase C review, target definition/grant/backup/
-recovery/runner/concurrency gates, exact owner approval, main/Lovable release,
-SANDBOX provider, inbox/device and loaded-browser proof remain open. No SQL,
-main merge, Publish or LIVE-money readiness is claimed.
+TestSprite CLI 0.6.0 is authenticated, but its V3 route ignores `--target-url`;
+no run was sent to an unverified project environment. Formal `/spec-converge`
+was not run because the prerequisite script is absent.
 
-TestSprite CLI 0.6.0 is authenticated, but the current V3 route ignores
-`--target-url`; no run was sent to the unverified project environment. Formal
-`/spec-converge` was not run because its required prerequisite script is absent;
-manual review found no new task in the touched T336/T337 source slice.
-
-NEXT: continue T-014-338's bounded CI-startup classification and read-only
-release gates; do not change the target schema, merge main or publish without
-the exact remaining owner approval and prerequisites.
+NEXT: continue the bounded T-014-338 gates after read-only database and GitHub
+check-status access recover; no production mutation, main merge or Publish.
 
 ### Agent Feature-Branch Push Protocol
 
@@ -74,7 +70,7 @@ git ls-remote origin refs/heads/<assigned-branch>
 ```
 
 For the current Store checkpoint, the assigned feature branch is
-`repair/runtime-0924`; its source commit is `a1bf530d7e268bcd4f14867c2e49ac34eabdfe7c`.
+`repair/runtime-0924`; its source commit is `e3aedea550301cfec39e324e25b543616eae396d`.
 The current authorization is feature-branch push only. Main merge, Lovable
 Publish and production SQL remain separately gated. The agent bus is
 file-based/asynchronous; do not claim live synchronization between workers.

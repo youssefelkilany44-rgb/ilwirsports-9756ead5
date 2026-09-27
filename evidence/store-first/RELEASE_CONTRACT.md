@@ -28,7 +28,39 @@ test totals, self-scores, a Git push or a synced Lovable source.
   These are checkpoints, never reset targets. Recheck refs, dirty files,
   active writers, target schema and deployed identity before acting.
 
-## Latest verified pointer - 2026-09-27 18:47 UTC (2026-09-28 02:47 +08)
+## Latest verified pointer - 2026-09-27 19:45 UTC (2026-09-28 03:45 +08)
+
+- Newest code checkpoint is `e3aedea550301cfec39e324e25b543616eae396d`,
+  pushed and remote-verified on `repair/runtime-0924`. PR15 remains OPEN and
+  GitHub-reported MERGEABLE; `origin/main` remains
+  `08547e3b24967bace12dcb124a8b630eb50c263d`. This is a narrow T-014-334 UI
+  follow-up: keep the promotional product image as reference and show a
+  clearly illustrative live print-placement shirt preview, with exact typed
+  name/number and a no-image fallback. No money, order, SQL or release behavior
+  changed.
+- On the new source: personalization/PDP tests 15/15, TypeScript `--noEmit`
+  exit 0, production client/SSR/Nitro build exit 0, `git diff --check` exit 0.
+  Targeted ESLint still reports existing Prettier findings in untouched
+  sections of these files; the new code/helper lines are clean. No deployed
+  browser screenshot or TestSprite run.
+- Two read-only Lovable database queries (schema/history and `SELECT 1`) were
+  cancelled with HTTP 499 after a successful metadata status response. The
+  schema is currently UNVERIFIED; the 2026-09-27 17:07Z snapshot is historical
+  only. No target SQL ran. A current PR-check query is also UNVERIFIED because
+  the GitHub PAT cannot read status-check rollups. Prior pre-step CI evidence
+  belongs to `a1bf530`, not this head.
+- T-014-334 remains SOURCE_PARTIAL; T-014-337/338 remain partial; T-014-339
+  remains NOT_RUN. S01-S32 remain 0/32; broader app denominator is
+  unreconciled. Phase C independent review, target/recovery/runner gates,
+  owner SQL approval, main/Lovable release, SANDBOX/provider/inbox/device and
+  loaded-browser proof, Sessions and whole-app acceptance remain open. No
+  production SQL, main merge, Publish or LIVE-money readiness is claimed.
+
+NEXT: recover bounded read-only target and check-status evidence, then continue
+T-014-338; do not treat 499, stale target evidence or missing GitHub scopes as
+green and do not apply SQL, merge main or publish.
+
+## Previous verified pointer - 2026-09-27 18:47 UTC (2026-09-28 02:47 +08)
 
 - PR15 is open and GitHub-reported mergeable. The source checkpoint
   `a1bf530d7e268bcd4f14867c2e49ac34eabdfe7c` is pushed to

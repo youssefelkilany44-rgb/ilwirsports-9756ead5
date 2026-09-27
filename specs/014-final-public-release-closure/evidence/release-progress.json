@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "observedAt": "2026-09-27T18:47:35Z",
+  "observedAt": "2026-09-27T19:45:32Z",
   "canonicalTasks": "specs/014-final-public-release-closure/tasks.md",
   "releaseContract": "evidence/store-first/RELEASE_CONTRACT.md",
   "storeAcceptanceChecklist": "specs/014-final-public-release-closure/evidence/store-release-execution-checklist.md",
@@ -8,8 +8,8 @@
   "executionState": "PHASE_B_SOURCE_IN_PROGRESS",
   "current": {
     "phase": "B",
-    "sourceSha": "a1bf530d7e268bcd4f14867c2e49ac34eabdfe7c",
-    "evidenceBaseTipSha": "a1bf530d7e268bcd4f14867c2e49ac34eabdfe7c",
+    "sourceSha": "e3aedea550301cfec39e324e25b543616eae396d",
+    "evidenceBaseTipSha": "e3aedea550301cfec39e324e25b543616eae396d",
     "mainSha": "08547e3b24967bace12dcb124a8b630eb50c263d",
     "lovableSourceSha": "08547e3b24967bace12dcb124a8b630eb50c263d",
     "deployedSha": null,
@@ -25,7 +25,7 @@
       "T-014-338": "READONLY_TARGET_PARTIAL_OWNER_GATE_OPEN",
       "T-014-339": "NOT_RUN"
     },
-    "review": "OCR_1_12_9_DELEGATE_PREVIEW_ONLY_159_OF_293_SELECTED_NO_CODE_SENT_PHASE_C_NOT_RUN",
+    "review": "OCR_1_12_9_DELEGATE_PREVIEW_ONLY_159_OF_294_REVIEWABLE_135_EXCLUDED_NO_CODE_SENT_PHASE_C_NOT_RUN",
     "rollout": "NOT_APPROVED_NOT_PUBLISHED",
     "paymentMode": "SANDBOX_REQUIRED_DEPLOYED_MODE_NOT_REVERIFIED",
     "storeAcceptance": { "passed": 0, "run": 0, "required": 32, "blocked": 0, "unrun": 32 },
@@ -35,6 +35,14 @@
       "targetHistoryRows": 415,
       "targetHistoryLatest": "20260924211019",
       "targetApplication": "NOT_PROVEN_APPLIED",
+      "targetReadAttempt": {
+        "recordedAt": "2026-09-27T19:45:32Z",
+        "attemptedBefore": "2026-09-27T19:10:27Z; exact attempt time not retained",
+        "databaseStatus": "ENABLED_SUPABASE",
+        "queries": ["target version/history", "SELECT 1"],
+        "result": "HTTP_499_REQUEST_CANCELLED_NO_ROWS",
+        "conclusion": "CURRENT_TARGET_SCHEMA_AND_CONNECTIVITY_UNVERIFIED; HISTORICAL_2026_09_27_SNAPSHOT_ONLY"
+      },
       "targetReadOnlyObservedAt": "2026-09-27T17:07Z",
       "targetMarkerSnapshotObservedAt": "2026-09-27T12:05Z",
       "targetObjectInventoryObservedAt": "2026-09-27T16:07Z",
@@ -69,16 +77,17 @@
       "candidateManifest": {
         "migrationFiles": 14,
         "manifestCommit": "f65d42601a5a6ee1decb73a467f75a808a72e1d6",
-        "verifiedFeatureHead": "a1bf530d7e268bcd4f14867c2e49ac34eabdfe7c",
+        "verifiedFeatureHead": "e3aedea550301cfec39e324e25b543616eae396d",
         "migrationDiffSinceManifestCommit": "EMPTY",
         "targetLedgerResult": "ZERO_RECORDED_AT_OR_AFTER_20260925120000",
         "targetSnapshotObservedAt": "2026-09-27T17:07:00Z",
         "limitation": "No evidence ruling out manual SQL or all partial object state; no apply-order approval"
       }
     },
-    "ci": "PR15_HEAD_A1BF530_39_FAILED_RUNS; SAMPLED_RUN_36341215965_ONE_JOB_ZERO_STEPS_ONE_SECOND; ANNOTATIONS_403; LOG_NOT_FOUND; STARTUP_CAUSE_UNVERIFIED",
+    "ci": "PR15_HEAD_E3AEDEA_STATUS_ROLLUP_UNREADABLE_GITHUB_PAT_RESOURCE_NOT_ACCESSIBLE; PRIOR_A1BF530_39_PRESTEP_FAILURES_DO_NOT_TRANSFER; CURRENT_CI_UNVERIFIED",
+    "githubChecks": { "headSha": "e3aedea550301cfec39e324e25b543616eae396d", "readStatus": "UNAVAILABLE", "reason": "PAT cannot access status-check rollups", "workflowExecution": "UNVERIFIED" },
     "docker": "DOCKER_DESKTOP_LAUNCHED_THEN_BACKEND_CRASHED; WSL_LIST_TIMEOUT; DOCKERINFERENCE_PATH_ACCESS_ERROR; ENGINE_PIPE_ABSENT; NO_SOCKET_CLEANUP_OR_WSL_RECONFIGURATION; LOCAL_PSQL_POSTGRES_ABSENT; PORT5432_FREE",
-    "validationCheckout": "PRIOR_TEMP_CHECKOUT_REPORTED_ABSENT; TYPECHECK_PASS_ON_78ECAE; BUILD_PASS_BEFORE_FINAL_COPY_COMMENT_ONLY_EDITS",
+    "validationCheckout": "ASSIGNED_WORKTREE_REPAIR_RUNTIME_0924; TYPECHECK_AND_PRODUCTION_BUILD_PASS_AT_E3AEDEA",
     "postgres17IndependentSession": "NOT_RUN_DOCKER_PIPE_UNAVAILABLE_AND_NO_LOCAL_POSTGRES_INSTALL",
     "localVerification": {
       "focusedT337Vitest": { "files": 11, "passed": 82, "skipped": 5, "failed": 0, "sourceCodeSha": "78ecae092ee6e1fc59c927b60584e42d7b0422cd", "scope": "10 passing files; one Docker-dependent suite skipped before database assertions" },
@@ -86,7 +95,7 @@
       "paidOutboxActualSqlPgliteHarness": "PASS",
       "continuationMigrationPgliteHarnesses": { "files": 10, "passed": 10, "failed": 0, "sourceCodeSha": "dd11dc94b239f7dda4f731af0af59761cd9cb16f", "scope": "Disposable single-connection PGlite; not PostgreSQL 17 multi-session, live runner, or target migration proof" },
       "occupancyChatPgliteVitest": { "files": 4, "passed": 30, "failed": 0, "sourceCodeSha": "dd11dc94b239f7dda4f731af0af59761cd9cb16f" },
-      "typecheck": "PRIOR_ATTEMPT_ABORTED_RESOURCE; superseded by currentSourceVerification TYPECHECK_EXIT=0 at a1bf530d",
+      "typecheck": "PASS: currentSourceVerification TYPECHECK_EXIT=0 at e3aedea",
       "scopeLimit": "Mocked/source and single-connection local tests; no provider, inbox, device, independent-session or target migration proof"
     },
     "priorSourceVerification": {
@@ -101,17 +110,17 @@
       "scope": "Historical local source evidence; no deployed/runtime proof"
     },
     "currentSourceVerification": {
-      "sourceSha": "a1bf530d7e268bcd4f14867c2e49ac34eabdfe7c",
-      "focusedSuites": { "files": 2, "passed": 18, "failed": 0, "names": ["full-app-a11y-scan.test.ts", "email-receipt-and-cart-abandonment.test.ts"] },
+      "sourceSha": "e3aedea550301cfec39e324e25b543616eae396d",
+      "focusedSuites": { "files": 2, "passed": 15, "failed": 0, "names": ["product-personalization-ui.test.tsx", "store-pdp-buy-now.test.tsx"] },
       "typecheck": "PASS: direct tsc --noEmit --pretty false; TYPECHECK_EXIT=0",
       "productionBuild": "PASS: npm --ignore-scripts run build; client, SSR and Nitro exit 0",
-      "changedFileEslint": "PARTIAL: no findings on changed lines; unrelated pre-existing file findings remain",
+      "changedFileEslint": "PARTIAL: new preview/helper lines clean; pre-existing Prettier findings remain in untouched sections of the same files",
       "diffCheck": "PASS: git diff --check exit 0",
       "testSprite": "NOT_RUN: authenticated CLI 0.6.0 uses V3 routing that ignores --target-url; project environment build identity unverified",
-      "evidenceDate": "2026-09-27",
+      "evidenceDate": "2026-09-28",
       "scope": "Local source proof only; no deployed/runtime/provider/inbox/device proof"
     },
-    "nextTask": "Continue T-014-338 bounded CI startup classification and read-only target17 definitions, grants, legacy, backup/recovery, runner and concurrency gates. Do not apply SQL, merge main or publish."
+    "nextTask": "Continue T-014-338 when read-only target and GitHub check-status access recover; complete definitions, grants, legacy, backup/recovery, runner and concurrency gates. Do not apply SQL, merge main or publish."
   },
   "storeFirstPlanning": { "historical": true, "date": "2026-09-26", "analysis": "CLEAN_SCOPED_PLAN_NOT_IMPLEMENTATION", "ownerClarificationsResolved": 3, "manualModelSwitchRequired": true, "handoff": "../store-first-handoff.md", "tasks": { "first": "T-014-332", "last": "T-014-339", "done": 0, "required": 8 }, "sourceTasks": { "first": "T-014-332", "last": "T-014-337", "done": 0, "required": 6 }, "releaseTask": "T-014-338", "runtimeTask": "T-014-339", "preDocsHead": "1914d87eac7b8c8abc86a1f01a6f45cb6638d334", "sourceChanged": false },
   "workers": { "R26-CENSUS": "completed_partial_and_closed", "R26-PREFLIGHT": "completed_partial_and_closed", "R26-STORE-ACCEPTANCE": "stopped_without_final_mapping_no_edits", "R26-SCOUNT": "read_only_review_completed_and_closed_findings_fixed_by_root", "R26-CUNREAD": "reused_read_only_review_two_findings_fixed_by_root_closed", "R26-PERF": "preference_findings_fixed_task331_recorded_public_catalogue_review_completed_no_remaining_delta_findings_closed" },
@@ -129,9 +138,9 @@
     "014": [68, 0, 14, 2],
     "014_note": "Historical census before recovery delta: 84 ID-tagged entries, excluding 10 duplicated summary markers. Tasks327-330 are tracked separately;331 records the subsequently found onboarding persistence defect. Checked mixes source and historical runtime evidence."
   },
-  "sourceSha": "a1bf530d7e268bcd4f14867c2e49ac34eabdfe7c",
-  "checkpointHead": "a1bf530d7e268bcd4f14867c2e49ac34eabdfe7c",
-  "checkpointHeadNote": "Remote-verified PR15 source commit on repair/runtime-0924 at 2026-09-27 18:35Z. Documentation-only evidence updates may follow; app source remains this SHA.",
+  "sourceSha": "e3aedea550301cfec39e324e25b543616eae396d",
+  "checkpointHead": "e3aedea550301cfec39e324e25b543616eae396d",
+  "checkpointHeadNote": "Remote-verified T-014-334 source commit on repair/runtime-0924 at 2026-09-27 19:43:36Z. Documentation-only evidence updates may follow; app source remains this SHA.",
   "lastMainRef": "08547e3b24967bace12dcb124a8b630eb50c263d",
   "candidatePublished": false,
   "rolloutReady": false,
@@ -175,8 +184,11 @@
     { "id": "R26-READONLY-PREFLIGHT", "class": "LOCAL_TEST", "file": "supabase/verify/pr15-release-metadata-readonly.sql", "engine": "PGlite PostgreSQL 18.3", "selectQueries": 8, "missingRelationControls": 19, "missingFunctionControls": 3, "positiveFragmentControls": 3, "readOnlyTransactionPassed": true, "productionExecuted": false, "limitation": "Diagnostic syntax and control proof only; live target PostgreSQL17 metadata and migrations unverified" },
     { "id": "R28-T336-RTL-SOURCE", "class": "LOCAL_TESTED", "task": "T-014-336", "sourceSha": "a1bf530d7e268bcd4f14867c2e49ac34eabdfe7c", "focusedFiles": 1, "focusedPassed": 12, "typecheckExit": 0, "productionBuildExit": 0, "diffCheckExit": 0, "browserDeviceProof": false, "remaining": ["seven-tab mobile/keyboard/RTL geometry", "physical-device matrix", "S31-S32 deployed acceptance"] },
     { "id": "R28-T337-GUEST-RECEIPT-COPY", "class": "LOCAL_TESTED", "task": "T-014-337", "sourceSha": "a1bf530d7e268bcd4f14867c2e49ac34eabdfe7c", "focusedFiles": 1, "focusedPassed": 6, "typecheckExit": 0, "productionBuildExit": 0, "diffCheckExit": 0, "positivePrivateLinkControl": true, "providerInboxDeviceProof": false },
-    { "id": "R28-PR15-CI-STARTUP", "class": "GITHUB_ACTIONS_OBSERVED", "task": "T-014-338", "headSha": "a1bf530d7e268bcd4f14867c2e49ac34eabdfe7c", "workflowRunsReturned": 39, "failed": 39, "sampleRunId": 36341215965, "sampleJobId": 108681550215, "sampleJobSteps": 0, "sampleDurationSeconds": 1, "annotationsStatus": 403, "failureLog": "NOT_FOUND", "startupCause": "UNVERIFIED", "prState": "open_unmerged_mergeable" }
+    { "id": "R28-PR15-CI-STARTUP", "class": "GITHUB_ACTIONS_OBSERVED", "task": "T-014-338", "headSha": "a1bf530d7e268bcd4f14867c2e49ac34eabdfe7c", "workflowRunsReturned": 39, "failed": 39, "sampleRunId": 36341215965, "sampleJobId": 108681550215, "sampleJobSteps": 0, "sampleDurationSeconds": 1, "annotationsStatus": 403, "failureLog": "NOT_FOUND", "startupCause": "UNVERIFIED", "prState": "open_unmerged_mergeable" },
+    { "id": "R28-T334-PRINT-PREVIEW", "class": "LOCAL_TESTED", "task": "T-014-334", "sourceSha": "e3aedea550301cfec39e324e25b543616eae396d", "focusedFiles": 2, "focusedPassed": 15, "typecheckExit": 0, "productionBuildExit": 0, "diffCheckExit": 0, "missingImagePreview": true, "exactNameAndLeadingZeroPreview": true, "browserProof": false, "candidatePublished": false },
+    { "id": "R28-T338-READONLY-499", "class": "CONNECTOR_CANCELLED", "task": "T-014-338", "databaseStatus": "ENABLED_SUPABASE", "queries": ["target version/history", "SELECT 1"], "result": "HTTP_499_REQUEST_CANCELLED_NO_ROWS", "currentSchemaConclusion": "UNVERIFIED", "productionSqlExecuted": false },
+    { "id": "R28-PR15-CHECK-ACCESS", "class": "GITHUB_API_PERMISSION_ERROR", "task": "T-014-338", "headSha": "e3aedea550301cfec39e324e25b543616eae396d", "query": "gh pr checks 15", "result": "PAT_CANNOT_ACCESS_STATUS_CHECK_ROLLUPS", "workflowState": "UNVERIFIED" }
   ],
-  "next": ["Finish T-014-337 source obligations without rebuilding accepted Store work", "Complete T-014-338 current CI/target17/backup/concurrency and exact approval packet", "Freeze and independently review complete PR15 range with authorized OCR tool", "After exact owner approval, perform compatible SQL/main/Lovable rollout", "Prove S01-S32 on the loaded published SANDBOX candidate, then Sessions and applicable whole-app acceptance"],
+  "next": ["Finish remaining T-014-337 source obligations without rebuilding accepted Store work", "Continue T-014-338 when read-only target and GitHub check-status access recover; complete target17/backup/concurrency gates", "Freeze and independently review complete PR15 range with authorized OCR tool", "After exact owner approval, perform compatible SQL/main/Lovable rollout", "Prove S01-S32 on the loaded published SANDBOX candidate, then Sessions and applicable whole-app acceptance"],
   "notDone": ["T-014-337 payment/support provider-inbox-device integration", "T-014-338 complete migration and CI gates", "Phase C complete-range and baseline review", "exact owner SQL and paid-cost approvals", "production migrations", "main integration", "Lovable Publish", "candidate sandbox S01-S32 acceptance", "Sessions and whole-app acceptance", "LIVE payment approval and real-sales readiness"]
 }
