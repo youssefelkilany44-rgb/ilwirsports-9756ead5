@@ -103,7 +103,9 @@ const OrderReceipt: React.FC<OrderReceiptProps> = ({
           ) : isGuest ? (
             <Section style={{ marginTop: 24 }}>
               <Text style={s.text}>
-                Your payment is confirmed. We'll send a separate sign-in link when your order is ready to view.
+                Your payment is confirmed. This receipt does not include a secure order link. Sign
+                in to ILWIR using the email you used at checkout. If your order is not listed,
+                contact ILWIR support.
               </Text>
             </Section>
           ) : (

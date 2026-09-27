@@ -12,13 +12,36 @@ const ORDER_ID = "11111111-2222-3333-4444-555555555555";
 
 describe("OrderReceipt itemized breakdown", () => {
   it("does not promise guest order access before a sign-in link exists", async () => {
-    const html = await render(React.createElement(OrderReceipt, {
-      orderId: ORDER_ID, totalFormatted: "MYR 79.00", isGuest: true,
-    }));
+    const html = await render(
+      React.createElement(OrderReceipt, {
+        orderId: ORDER_ID,
+        totalFormatted: "MYR 79.00",
+        isGuest: true,
+      }),
+    );
     expect(html).toContain("Your payment is confirmed");
+    expect(html).toContain("This receipt does not include a secure order link.");
+    expect(html).toContain("Sign in to ILWIR using the email you used at checkout.");
+    expect(html).toContain("If your order is not listed, contact ILWIR support.");
+    expect(html).not.toContain("send a separate sign-in link");
     expect(html).not.toContain("View order");
     expect(html).not.toContain("Track my order");
     expect(html).not.toContain('href="https://ilwirsports.app/orders"');
+  });
+
+  it("keeps the private order CTA when a guest receipt link exists", async () => {
+    const html = await render(
+      React.createElement(OrderReceipt, {
+        orderId: ORDER_ID,
+        totalFormatted: "MYR 79.00",
+        isGuest: true,
+        magicLink: `https://ilwirsports.app/checkout/success?order_id=${ORDER_ID}&token=private-token`,
+      }),
+    );
+
+    expect(html).toContain("Track my order");
+    expect(html).toContain("checkout/success?order_id=");
+    expect(html).not.toContain("This receipt does not include a secure order link.");
   });
 
   it("renders Subtotal, Discount, Shipping, Tax and Total when itemized fields are provided", async () => {

@@ -190,6 +190,12 @@ describe("RTL-1 · Arabic & Urdu directionality", () => {
     expect(attrs).toMatch(/getLocaleDocumentAttributes/);
   });
 
+  it("AppShell inherits the root locale direction instead of forcing LTR", () => {
+    const appShell = readFileSync(join(SRC, "components/layout/AppShell.tsx"), "utf8");
+    expect(appShell).not.toMatch(/\bdir\s*=\s*["']ltr["']/);
+    expect(appShell).toContain('data-testid="app-shell-content"');
+  });
+
   it("client-side locale switch also applies document attributes immediately", () => {
     const i18n = readFileSync(join(SRC, "lib/i18n.tsx"), "utf8");
     expect(i18n).toMatch(/setLocale[\s\S]{0,200}applyLocaleDocumentAttributes\(locale\)/);
