@@ -53,6 +53,31 @@ through `78ecae092ee6e1fc59c927b60584e42d7b0422cd`, then complete the exact
 owner-approved database/deploy gates; do not merge main, publish Lovable or
 execute SQL from this checkpoint.
 
+### Agent Feature-Branch Push Protocol
+
+Agents must use their assigned isolated branch/worktree and avoid overlapping
+file ownership. Never push `main`, force-push, or push from a dirty/unreviewed
+tree. Before pushing, fetch and prove the remote tip is an ancestor of the
+candidate; if not, stop and integrate/review the new commits instead of
+overwriting them. After a reviewed commit, push only the named feature ref and
+verify the exact remote SHA:
+
+```powershell
+git status --short
+git branch --show-current
+git fetch origin <assigned-branch>
+git rev-list --left-right --count FETCH_HEAD...HEAD
+git merge-base --is-ancestor FETCH_HEAD HEAD
+git push origin HEAD:refs/heads/<assigned-branch>
+git ls-remote origin refs/heads/<assigned-branch>
+```
+
+For the current Store checkpoint, the assigned feature branch is
+`repair/runtime-0924`; its source commit is `78ecae092ee6e1fc59c927b60584e42d7b0422cd`.
+The current authorization is feature-branch push only. Main merge, Lovable
+Publish and production SQL remain separately gated. The agent bus is
+file-based/asynchronous; do not claim live synchronization between workers.
+
 ## PRIOR SOURCE CHECKPOINT - 2026-09-27 12:07 UTC (historical)
 
 PR15 is open on `repair/runtime-0924`. The clean local HEAD and remote branch
