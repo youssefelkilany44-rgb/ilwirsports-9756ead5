@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "observedAt": "2026-09-27T17:25:49Z",
+  "observedAt": "2026-09-27T18:47:35Z",
   "canonicalTasks": "specs/014-final-public-release-closure/tasks.md",
   "releaseContract": "evidence/store-first/RELEASE_CONTRACT.md",
   "storeAcceptanceChecklist": "specs/014-final-public-release-closure/evidence/store-release-execution-checklist.md",
@@ -8,8 +8,8 @@
   "executionState": "PHASE_B_SOURCE_IN_PROGRESS",
   "current": {
     "phase": "B",
-    "sourceSha": "78ecae092ee6e1fc59c927b60584e42d7b0422cd",
-    "evidenceBaseTipSha": "7f83dcc075c67819da95f848359979e57ebfbbfa",
+    "sourceSha": "a1bf530d7e268bcd4f14867c2e49ac34eabdfe7c",
+    "evidenceBaseTipSha": "a1bf530d7e268bcd4f14867c2e49ac34eabdfe7c",
     "mainSha": "08547e3b24967bace12dcb124a8b630eb50c263d",
     "lovableSourceSha": "08547e3b24967bace12dcb124a8b630eb50c263d",
     "deployedSha": null,
@@ -69,14 +69,14 @@
       "candidateManifest": {
         "migrationFiles": 14,
         "manifestCommit": "f65d42601a5a6ee1decb73a467f75a808a72e1d6",
-        "verifiedFeatureHead": "7f83dcc075c67819da95f848359979e57ebfbbfa",
+        "verifiedFeatureHead": "a1bf530d7e268bcd4f14867c2e49ac34eabdfe7c",
         "migrationDiffSinceManifestCommit": "EMPTY",
         "targetLedgerResult": "ZERO_RECORDED_AT_OR_AFTER_20260925120000",
         "targetSnapshotObservedAt": "2026-09-27T17:07:00Z",
         "limitation": "No evidence ruling out manual SQL or all partial object state; no apply-order approval"
       }
     },
-    "ci": "PR15_HEAD_7F83DCC_38_FAILED_RUNS; SAMPLED_ADMIN_REDIRECT_3_JOBS_ZERO_STEPS_BLANK_RUNNERS_3_SECONDS; LOG_FETCH_BLOBNOTFOUND; CHECK_RUN_DETAIL_403; ROOT_CAUSE_UNVERIFIED",
+    "ci": "PR15_HEAD_A1BF530_39_FAILED_RUNS; SAMPLED_RUN_36341215965_ONE_JOB_ZERO_STEPS_ONE_SECOND; ANNOTATIONS_403; LOG_NOT_FOUND; STARTUP_CAUSE_UNVERIFIED",
     "docker": "DOCKER_DESKTOP_LAUNCHED_THEN_BACKEND_CRASHED; WSL_LIST_TIMEOUT; DOCKERINFERENCE_PATH_ACCESS_ERROR; ENGINE_PIPE_ABSENT; NO_SOCKET_CLEANUP_OR_WSL_RECONFIGURATION; LOCAL_PSQL_POSTGRES_ABSENT; PORT5432_FREE",
     "validationCheckout": "PRIOR_TEMP_CHECKOUT_REPORTED_ABSENT; TYPECHECK_PASS_ON_78ECAE; BUILD_PASS_BEFORE_FINAL_COPY_COMMENT_ONLY_EDITS",
     "postgres17IndependentSession": "NOT_RUN_DOCKER_PIPE_UNAVAILABLE_AND_NO_LOCAL_POSTGRES_INSTALL",
@@ -86,10 +86,10 @@
       "paidOutboxActualSqlPgliteHarness": "PASS",
       "continuationMigrationPgliteHarnesses": { "files": 10, "passed": 10, "failed": 0, "sourceCodeSha": "dd11dc94b239f7dda4f731af0af59761cd9cb16f", "scope": "Disposable single-connection PGlite; not PostgreSQL 17 multi-session, live runner, or target migration proof" },
       "occupancyChatPgliteVitest": { "files": 4, "passed": 30, "failed": 0, "sourceCodeSha": "dd11dc94b239f7dda4f731af0af59761cd9cb16f" },
-      "typecheck": "ABORTED_RESOURCE: direct tsc --noEmit reached approximately 2.97 GB working set without completing; no pass/fail result",
+      "typecheck": "PRIOR_ATTEMPT_ABORTED_RESOURCE; superseded by currentSourceVerification TYPECHECK_EXIT=0 at a1bf530d",
       "scopeLimit": "Mocked/source and single-connection local tests; no provider, inbox, device, independent-session or target migration proof"
     },
-    "currentSourceVerification": {
+    "priorSourceVerification": {
       "sourceSha": "78ecae092ee6e1fc59c927b60584e42d7b0422cd",
       "focusedSuites": { "files": 10, "passed": 119, "failed": 0 },
       "guestCopyFollowUp": { "passed": 22, "failed": 0 },
@@ -98,9 +98,20 @@
       "productionBuild": "PASS before final copy/comment-only edits",
       "changedFileEslint": "FAIL: 927 errors, 1 warning",
       "evidenceDate": "2026-09-27",
-      "scope": "Prior local source evidence; no deployed/runtime proof"
+      "scope": "Historical local source evidence; no deployed/runtime proof"
     },
-    "nextTask": "Restore an approved disposable PostgreSQL17 multi-session lane or authorized isolated target; continue remaining read-only T-014-338 definitions, grants, legacy, backup/recovery and runner gates. Do not apply SQL, merge main or publish."
+    "currentSourceVerification": {
+      "sourceSha": "a1bf530d7e268bcd4f14867c2e49ac34eabdfe7c",
+      "focusedSuites": { "files": 2, "passed": 18, "failed": 0, "names": ["full-app-a11y-scan.test.ts", "email-receipt-and-cart-abandonment.test.ts"] },
+      "typecheck": "PASS: direct tsc --noEmit --pretty false; TYPECHECK_EXIT=0",
+      "productionBuild": "PASS: npm --ignore-scripts run build; client, SSR and Nitro exit 0",
+      "changedFileEslint": "PARTIAL: no findings on changed lines; unrelated pre-existing file findings remain",
+      "diffCheck": "PASS: git diff --check exit 0",
+      "testSprite": "NOT_RUN: authenticated CLI 0.6.0 uses V3 routing that ignores --target-url; project environment build identity unverified",
+      "evidenceDate": "2026-09-27",
+      "scope": "Local source proof only; no deployed/runtime/provider/inbox/device proof"
+    },
+    "nextTask": "Continue T-014-338 bounded CI startup classification and read-only target17 definitions, grants, legacy, backup/recovery, runner and concurrency gates. Do not apply SQL, merge main or publish."
   },
   "storeFirstPlanning": { "historical": true, "date": "2026-09-26", "analysis": "CLEAN_SCOPED_PLAN_NOT_IMPLEMENTATION", "ownerClarificationsResolved": 3, "manualModelSwitchRequired": true, "handoff": "../store-first-handoff.md", "tasks": { "first": "T-014-332", "last": "T-014-339", "done": 0, "required": 8 }, "sourceTasks": { "first": "T-014-332", "last": "T-014-337", "done": 0, "required": 6 }, "releaseTask": "T-014-338", "runtimeTask": "T-014-339", "preDocsHead": "1914d87eac7b8c8abc86a1f01a6f45cb6638d334", "sourceChanged": false },
   "workers": { "R26-CENSUS": "completed_partial_and_closed", "R26-PREFLIGHT": "completed_partial_and_closed", "R26-STORE-ACCEPTANCE": "stopped_without_final_mapping_no_edits", "R26-SCOUNT": "read_only_review_completed_and_closed_findings_fixed_by_root", "R26-CUNREAD": "reused_read_only_review_two_findings_fixed_by_root_closed", "R26-PERF": "preference_findings_fixed_task331_recorded_public_catalogue_review_completed_no_remaining_delta_findings_closed" },
@@ -118,9 +129,9 @@
     "014": [68, 0, 14, 2],
     "014_note": "Historical census before recovery delta: 84 ID-tagged entries, excluding 10 duplicated summary markers. Tasks327-330 are tracked separately;331 records the subsequently found onboarding persistence defect. Checked mixes source and historical runtime evidence."
   },
-  "sourceSha": "78ecae092ee6e1fc59c927b60584e42d7b0422cd",
-  "checkpointHead": "614f31bfc4c841725847eb0f8af35699930310c8",
-  "checkpointHeadNote": "Remote-verified PR15 feature head at the 2026-09-27 16:20Z evidence capture; product source is 78ecae092ee6e1fc59c927b60584e42d7b0422cd. The subsequent release-pointer checkpoint is documentation and SELECT-only probes.",
+  "sourceSha": "a1bf530d7e268bcd4f14867c2e49ac34eabdfe7c",
+  "checkpointHead": "a1bf530d7e268bcd4f14867c2e49ac34eabdfe7c",
+  "checkpointHeadNote": "Remote-verified PR15 source commit on repair/runtime-0924 at 2026-09-27 18:35Z. Documentation-only evidence updates may follow; app source remains this SHA.",
   "lastMainRef": "08547e3b24967bace12dcb124a8b630eb50c263d",
   "candidatePublished": false,
   "rolloutReady": false,
@@ -161,7 +172,10 @@
     { "id": "R26-AUTH-DB", "class": "BROWSER_OBSERVED", "timeUTC": "2026-09-25T22:02:45Z", "requestId": "01a0da97-793c-7026-bf5d-b8a0718a7026", "httpStatus": 504, "result": "Auth refresh token lookup failed connecting to local PostgreSQL; IPv6 loopback port 5432 i/o timeout", "limitation": "Underlying resource or service cause and safe recovery action not established" },
     { "id": "R26-PG-TIMEOUT", "class": "BROWSER_OBSERVED", "logId": "1736bda3-7de2-42e6-ad66-6f3eb1599ba6", "timestampMicroseconds": 1790374083996000, "result": "canceling statement due to statement timeout", "limitation": "Displayed raw record contains no SQL text or query plan" },
     { "id": "R26-FLEX-WRAPPER", "class": "SOURCE", "result": "Flex migration lacks outer transaction/lock_timeout found in four later files; rollout packet corrected, migration blobs unchanged" },
-    { "id": "R26-READONLY-PREFLIGHT", "class": "LOCAL_TEST", "file": "supabase/verify/pr15-release-metadata-readonly.sql", "engine": "PGlite PostgreSQL 18.3", "selectQueries": 8, "missingRelationControls": 19, "missingFunctionControls": 3, "positiveFragmentControls": 3, "readOnlyTransactionPassed": true, "productionExecuted": false, "limitation": "Diagnostic syntax and control proof only; live target PostgreSQL17 metadata and migrations unverified" }
+    { "id": "R26-READONLY-PREFLIGHT", "class": "LOCAL_TEST", "file": "supabase/verify/pr15-release-metadata-readonly.sql", "engine": "PGlite PostgreSQL 18.3", "selectQueries": 8, "missingRelationControls": 19, "missingFunctionControls": 3, "positiveFragmentControls": 3, "readOnlyTransactionPassed": true, "productionExecuted": false, "limitation": "Diagnostic syntax and control proof only; live target PostgreSQL17 metadata and migrations unverified" },
+    { "id": "R28-T336-RTL-SOURCE", "class": "LOCAL_TESTED", "task": "T-014-336", "sourceSha": "a1bf530d7e268bcd4f14867c2e49ac34eabdfe7c", "focusedFiles": 1, "focusedPassed": 12, "typecheckExit": 0, "productionBuildExit": 0, "diffCheckExit": 0, "browserDeviceProof": false, "remaining": ["seven-tab mobile/keyboard/RTL geometry", "physical-device matrix", "S31-S32 deployed acceptance"] },
+    { "id": "R28-T337-GUEST-RECEIPT-COPY", "class": "LOCAL_TESTED", "task": "T-014-337", "sourceSha": "a1bf530d7e268bcd4f14867c2e49ac34eabdfe7c", "focusedFiles": 1, "focusedPassed": 6, "typecheckExit": 0, "productionBuildExit": 0, "diffCheckExit": 0, "positivePrivateLinkControl": true, "providerInboxDeviceProof": false },
+    { "id": "R28-PR15-CI-STARTUP", "class": "GITHUB_ACTIONS_OBSERVED", "task": "T-014-338", "headSha": "a1bf530d7e268bcd4f14867c2e49ac34eabdfe7c", "workflowRunsReturned": 39, "failed": 39, "sampleRunId": 36341215965, "sampleJobId": 108681550215, "sampleJobSteps": 0, "sampleDurationSeconds": 1, "annotationsStatus": 403, "failureLog": "NOT_FOUND", "startupCause": "UNVERIFIED", "prState": "open_unmerged_mergeable" }
   ],
   "next": ["Finish T-014-337 source obligations without rebuilding accepted Store work", "Complete T-014-338 current CI/target17/backup/concurrency and exact approval packet", "Freeze and independently review complete PR15 range with authorized OCR tool", "After exact owner approval, perform compatible SQL/main/Lovable rollout", "Prove S01-S32 on the loaded published SANDBOX candidate, then Sessions and applicable whole-app acceptance"],
   "notDone": ["T-014-337 payment/support provider-inbox-device integration", "T-014-338 complete migration and CI gates", "Phase C complete-range and baseline review", "exact owner SQL and paid-cost approvals", "production migrations", "main integration", "Lovable Publish", "candidate sandbox S01-S32 acceptance", "Sessions and whole-app acceptance", "LIVE payment approval and real-sales readiness"]

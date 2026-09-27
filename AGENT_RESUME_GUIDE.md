@@ -12,50 +12,47 @@ CI, owner SQL approval, main/Lovable release, sandbox/provider/device/browser
 and whole-app acceptance are separate gates. No old five-migration or
 "awaiting manual model switch" pointer controls current work.
 
-## CURRENT SOURCE CHECKPOINT - 2026-09-28 01:16 +08:00
+## CURRENT SOURCE CHECKPOINT - 2026-09-28 02:47 +08:00
 
-PR15 remains open, unmerged and GitHub-reported mergeable on
-`repair/runtime-0924`. Local and remote feature HEAD are
-`7f83dcc075c67819da95f848359979e57ebfbbfa`; `origin/main` is
-`08547e3b24967bace12dcb124a8b630eb50c263d` (0 behind / 82 ahead). The latest
-application source remains `78ecae092ee6e1fc59c927b60584e42d7b0422cd`; later
-commits are evidence/verification-only, with no app-source delta.
+PR15 is open and GitHub-reported mergeable. Source commit
+`a1bf530d7e268bcd4f14867c2e49ac34eabdfe7c` is remote-verified on
+`repair/runtime-0924`; `origin/main` remains
+`08547e3b24967bace12dcb124a8b630eb50c263d`. This source delta removes the
+AppShell forced-LTR override and corrects the no-link guest receipt copy. The
+release evidence updates that follow this source commit are documentation-only.
 
-Fresh focused local evidence at the current source: T337 payment/webhook/refund/
-support/notification suites report 82 passed, 0 failed, 5 skipped across 11
-files; the skipped Docker-dependent suite did not prove webhook DB assertions.
-Eight personalisation/quote/cart/receipt/manufacturing suites pass 72/72.
-These are local tests, not provider, inbox, physical-device or deployed-order
-proof. The feature test path remains `LOCAL_TESTED`, not runtime complete.
+At the source checkpoint, the RTL/a11y and receipt suites pass 18/18,
+TypeScript `--noEmit` exits 0, the client/SSR/Nitro build exits 0, and
+`git diff --check` passes. Targeted lint reports only unrelated baseline
+findings in these files; the new lines are clean. These are local tests, not
+browser, provider, inbox, device or deployed-order proof.
 
-Fresh SELECT-only target history reports PostgreSQL 17.6, 415 rows through
-`20260924211019`, and zero rows since `20260925120000`. The prior D1-D5 object
-inventory remains partial (47 migration-added objects absent). No SQL was run.
-The actual Docker Desktop launcher started the UI/backend, but logs show
-`wsl.exe -l -v --all` timing out and the backend crashing while initializing
-`dockerInference` because its existing path could not be accessed. The engine
-pipe is absent and app/backend processes have since exited. No local
-PostgreSQL/psql binary or 5432 listener was found. No socket cleanup, WSL
-reconfiguration or container action was attempted; independent-session proof
-remains NOT RUN.
+GitHub lists 39 failed workflow runs for exact head `a1bf530`. A sampled job
+completed in one second with zero steps; annotation access returned 403 and
+the job log was not found. The CI startup cause remains UNVERIFIED. Do not
+classify this as a code/test failure or as CI-green.
 
-On exact head `7f83dcc`, GitHub returned 38 workflow runs with failure. A
-sampled Admin Redirect Trace run had three jobs, zero steps, blank runner names,
-and a three-second start-to-completion interval; its log fetch returned
-BlobNotFound and check-run detail returned 403. This is pre-step evidence for
-that sample, not proof that every workflow or source test failed; the CI root
-cause remains unverified.
+The last SELECT-only target snapshot is 2026-09-27 17:07Z: PostgreSQL 17.6,
+415 migration rows through `20260924211019`, zero recorded later versions and
+a partial D1-D5 inventory with 47 migration-added objects absent. No SQL ran;
+the snapshot was not refreshed by this code checkpoint. PostgreSQL17
+independent-session proof remains NOT RUN.
 
-T337/T338 remain partial and owner-gated; T339 is not run. S01-S32 remain 0/32
-run and the broader app denominator is unreconciled. Phase C independent review,
-target definition/grant/backup/recovery/runner/concurrency gates, compatible
-main/Lovable release, SANDBOX provider, inbox/device and loaded-browser proof
-remain open. No production SQL, main merge, Publish or LIVE-money readiness is
-claimed.
+T-014-336/337 remain SOURCE_PARTIAL / LOCAL_TESTED; T338 remains partial and
+owner-gated; T339 is NOT_RUN. Store acceptance remains 0/32 and whole-app
+denominator is unreconciled. Phase C review, target definition/grant/backup/
+recovery/runner/concurrency gates, exact owner approval, main/Lovable release,
+SANDBOX provider, inbox/device and loaded-browser proof remain open. No SQL,
+main merge, Publish or LIVE-money readiness is claimed.
 
-NEXT: restore an approved disposable PostgreSQL 17 multi-session lane or an
-owner-authorized isolated target; continue the remaining read-only T338 gates
-without changing target schema, main or Lovable publication.
+TestSprite CLI 0.6.0 is authenticated, but the current V3 route ignores
+`--target-url`; no run was sent to the unverified project environment. Formal
+`/spec-converge` was not run because its required prerequisite script is absent;
+manual review found no new task in the touched T336/T337 source slice.
+
+NEXT: continue T-014-338's bounded CI-startup classification and read-only
+release gates; do not change the target schema, merge main or publish without
+the exact remaining owner approval and prerequisites.
 
 ### Agent Feature-Branch Push Protocol
 
@@ -77,7 +74,7 @@ git ls-remote origin refs/heads/<assigned-branch>
 ```
 
 For the current Store checkpoint, the assigned feature branch is
-`repair/runtime-0924`; its source commit is `78ecae092ee6e1fc59c927b60584e42d7b0422cd`.
+`repair/runtime-0924`; its source commit is `a1bf530d7e268bcd4f14867c2e49ac34eabdfe7c`.
 The current authorization is feature-branch push only. Main merge, Lovable
 Publish and production SQL remain separately gated. The agent bus is
 file-based/asynchronous; do not claim live synchronization between workers.

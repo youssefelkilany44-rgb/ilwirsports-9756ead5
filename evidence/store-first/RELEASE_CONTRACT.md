@@ -28,7 +28,45 @@ test totals, self-scores, a Git push or a synced Lovable source.
   These are checkpoints, never reset targets. Recheck refs, dirty files,
   active writers, target schema and deployed identity before acting.
 
-## Latest verified pointer - 2026-09-27 17:16 UTC (2026-09-28 01:16 +08)
+## Latest verified pointer - 2026-09-27 18:47 UTC (2026-09-28 02:47 +08)
+
+- PR15 is open and GitHub-reported mergeable. The source checkpoint
+  `a1bf530d7e268bcd4f14867c2e49ac34eabdfe7c` is pushed to
+  `repair/runtime-0924`; `origin/main` remains
+  `08547e3b24967bace12dcb124a8b630eb50c263d`. This checkpoint changes only
+  AppShell direction inheritance and truthful no-link guest receipt copy, with
+  focused regressions. Documentation-only evidence updates follow it.
+- At that exact source head, GitHub returned 39 failed workflow runs. A sampled
+  job completed in one second with zero steps; annotations returned 403 and its
+  failure log was not found. CI startup cause is unverified; this does not
+  override local validation. The RTL/a11y and receipt suites pass
+  18/18, TypeScript `--noEmit` exits 0, and the client/SSR/Nitro build exits 0.
+  Targeted lint still reports unrelated baseline findings in the same files;
+  changed lines have no lint errors. `git diff --check` passes.
+- T-014-336 and T-014-337 remain SOURCE_PARTIAL / LOCAL_TESTED. Real browser and
+  device geometry, provider acceptance, inbox receipt, target17 concurrency and
+  S01-S32 remain open. TestSprite CLI 0.6.0 is authenticated, but its V3 routing
+  ignores `--target-url`; no run was sent to an unverified project environment.
+- The last read-only target snapshot remains the 2026-09-27 17:07Z capture:
+  PostgreSQL 17.6, 415 history rows through `20260924211019`, no later recorded
+  versions, and a partial D1-D5 inventory with 47 migration-added objects
+  absent. No production SQL ran. These older target facts were not refreshed
+  by this source checkpoint.
+- Formal `/spec-converge` was not run: the repository and installed skill
+  directory lack the required prerequisite script. Manual review of the
+  touched T-014-336/T-014-337 scope found no additional source task to append;
+  full release convergence remains open.
+
+T-014-338, T-014-339, Phase C review, target/recovery/runner gates, owner SQL
+approval, main integration, Lovable Publish, SANDBOX customer/provider/device
+proof, Sessions and whole-app acceptance remain NOT DONE. No LIVE-money
+readiness is claimed.
+
+NEXT: continue T-014-338's bounded CI startup classification and read-only
+release gates; do not apply SQL, merge main or publish without exact owner
+approval and the remaining prerequisites.
+
+## Previous verified pointer (historical) - 2026-09-27 17:16 UTC (2026-09-28 01:16 +08)
 
 - PR15 is open, unmerged and GitHub-reported mergeable. Local and remote
   `repair/runtime-0924` are `7f83dcc075c67819da95f848359979e57ebfbbfa`;

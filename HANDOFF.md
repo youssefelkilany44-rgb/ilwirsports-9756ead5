@@ -1,39 +1,46 @@
 ## 2026-09-28 CURRENT - STORE RELEASE CONTRACT
 
-### Latest verified snapshot - 2026-09-27 17:16 UTC
+### Latest verified source snapshot - 2026-09-27 18:47 UTC
 
-PR15 is open, unmerged and GitHub-reported mergeable at
-`7f83dcc075c67819da95f848359979e57ebfbbfa`; `origin/main` is
-`08547e3b24967bace12dcb124a8b630eb50c263d` (0 behind / 82 ahead). Product
-source remains `78ecae092ee6e1fc59c927b60584e42d7b0422cd`; the later feature
-commit is evidence/verification-only. Current local tests: T337-focused 82
-passed, 5 skipped (Docker-dependent), and personalization/quote/cart/receipt/
-manufacturing 72/72. No provider, inbox, device or deployed-order proof.
+PR15 is open and GitHub-reported mergeable. Source commit
+`a1bf530d7e268bcd4f14867c2e49ac34eabdfe7c` is remote-verified on
+`repair/runtime-0924`; `origin/main` remains
+`08547e3b24967bace12dcb124a8b630eb50c263d`. The source change only removes
+AppShell's forced LTR direction and corrects no-link guest receipt guidance.
+This handoff update and the per-task evidence addenda are documentation-only.
 
-Fresh target SELECT: PostgreSQL 17.6, 415 migration rows through
-`20260924211019`, zero rows since `20260925120000`; the prior D1-D5 inventory
-is partial and has 47 migration-added objects absent. No SQL was run. The
-actual Docker Desktop launcher started UI/backend processes, but logs report
-`wsl.exe -l -v --all` timing out and a backend crash initializing
-`dockerInference` because its existing path could not be accessed. The engine
-pipe and app/backend processes are now absent; local psql and a 5432 listener
-are absent. No socket cleanup or WSL reconfiguration was attempted, so
-PostgreSQL17 independent-session proof remains unrun.
+The RTL/a11y and receipt suites pass 18/18, TypeScript `--noEmit` exits 0, the
+client/SSR/Nitro production build exits 0, and `git diff --check` passes.
+Targeted lint has unrelated existing findings in the same files; changed lines
+are clean. These checks do not prove browser, provider, inbox, device or
+deployed-order behavior.
 
-GitHub reports 38 failed workflow runs for exact head `7f83dcc`. A sampled
-Admin Redirect Trace run had three jobs with zero steps, blank runner names
-and a three-second lifetime; log fetch returned BlobNotFound and check-run
-detail returned 403. That sample is pre-step evidence; CI root cause remains
-unverified. T337/T338 remain partial; T339 and S01-S32 are unrun; whole-app
-denominator is unreconciled. No production SQL, main merge, Publish or live
-payment is claimed.
+GitHub lists 39 failed workflow runs for exact source head `a1bf530`. One
+sampled job completed in one second with zero steps; annotations returned 403
+and the log was not found. The CI startup cause is unverified. Do not call this
+code-green from CI or CI-green from local tests.
 
-Lovable's reported integrated SHA is still `08547e3b24967bace12dcb124a8b630eb50c263d`;
-loaded custom-domain identity is unverified. The active Goal still points to
-the originating attachment; the supported Goal control cannot edit its
-objective. Use `evidence/store-first/RELEASE_CONTRACT.md` and
-`specs/014-final-public-release-closure/evidence/release-progress.json` as
-current pointers; later checkpoints below are historical.
+The last read-only target snapshot remains 2026-09-27 17:07Z: PostgreSQL 17.6,
+415 history rows through `20260924211019`, zero later recorded versions, and a
+partial D1-D5 inventory with 47 migration-added objects absent. No SQL ran;
+the snapshot is not refreshed current evidence. PostgreSQL17 independent
+session proof remains NOT_RUN.
+
+T-014-336/337 remain SOURCE_PARTIAL / LOCAL_TESTED; T338 remains partial and
+owner-gated; T339 is NOT_RUN. Store S01-S32 remain 0/32 and whole-app
+denominator is unreconciled. Phase C review, target definitions/grants/backup/
+recovery/runner/concurrency gates, exact SQL approval, main/Lovable release,
+SANDBOX provider, inbox/device and loaded-browser proof remain open. No
+production SQL, main merge, Publish or LIVE-money readiness is claimed.
+
+TestSprite CLI 0.6.0 is authenticated, but V3 ignores `--target-url`; no run
+was sent to an unverified project environment. Formal `/spec-converge` did not
+run because its prerequisite script is absent; manual review found no new task
+in the changed T336/T337 source slice. The active Goal still points to its
+originating attachment; the supported Goal control cannot edit its objective.
+Use `evidence/store-first/RELEASE_CONTRACT.md` and
+`specs/014-final-public-release-closure/evidence/release-progress.json` as the
+current pointers; following sections are historical.
 
 ## 2026-09-27 PRIOR - PR15 CI PRE-STEP FAILURE CHECKPOINT
 
