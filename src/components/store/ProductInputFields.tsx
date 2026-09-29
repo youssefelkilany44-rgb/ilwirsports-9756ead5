@@ -1,4 +1,4 @@
-import { uppercaseAsciiLetters, type ProductInputDraft } from "@/lib/product-personalization";
+import { normalizePrintApostrophes, uppercaseAsciiLetters, type ProductInputDraft } from "@/lib/product-personalization";
 
 export function ProductInputFields({
   config,
@@ -60,20 +60,33 @@ export function ProductInputFields({
                 type="text"
                 inputMode={field.type === "digit_text" ? "numeric" : "text"}
                 autoComplete="off"
+                {...(field.type === "digit_text" ? { pattern: "[0-9]*" } : {})}
+                {...(field.type === "text" && field.characterSet === "ascii_print_name"
+                  ? { autoCorrect: "off", autoCapitalize: "characters", spellCheck: false } : {})}
                 value={values[field.id] ?? ""}
-                maxLength={field.maxLength}
-                onChange={(event) => update(field.id,
-                  field.type === "text" && field.normalize === "uppercase"
-                    ? uppercaseAsciiLetters(event.target.value) : event.target.value)}
-                aria-invalid={!!errors[field.id]}
+                onChange={(event) => {
+                  const raw = field.type === "text" && field.characterSet === "ascii_print_name"
+                    ? normalizePrintApostrophes(event.target.value) : event.target.value;
+                  update(field.id, field.type === "text" && field.normalize === "uppercase"
+                    ? uppercaseAsciiLetters(raw) : raw);
+                }}
+                aria-invalid={!!errors[field.id] || (values[field.id] ?? "").length > field.maxLength}
                 aria-describedby={[help && helpId, errors[field.id] && errorId].filter(Boolean).join(" ") || undefined}
                 className="min-h-11 w-full rounded-md border border-border bg-background px-3 text-sm text-foreground"
               />
             )}
             <div className="flex items-start justify-between gap-3 text-xs text-muted-foreground">
               <span id={helpId}>{help}</span>
-              {field.type === "text" && <span aria-live="polite">{(values[field.id] ?? "").length}/{field.maxLength}</span>}
+              {field.type === "text" && <span aria-live="polite"
+                className={(values[field.id] ?? "").length > field.maxLength ? "text-red-400" : ""}>
+                {(values[field.id] ?? "").length}/{field.maxLength}</span>}
             </div>
+            {field.type !== "choice" && !errors[field.id] && (values[field.id] ?? "").length > field.maxLength && (
+              <p role="alert" className="text-xs text-red-400">
+                {field.type === "digit_text" ? `${field.maxLength} digits max.` : `${field.maxLength} characters max.`}
+                {" "}Remove {(values[field.id] ?? "").length - field.maxLength}.
+              </p>
+            )}
             {errors[field.id] && <p id={errorId} role="alert" className="text-xs text-red-400">{errors[field.id]}</p>}
           </div>
         );

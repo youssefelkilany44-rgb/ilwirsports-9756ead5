@@ -11,6 +11,34 @@ ALTER TABLE public.order_items
   ADD COLUMN IF NOT EXISTS blank_inspected_by uuid,
   ADD COLUMN IF NOT EXISTS restock_disposition text;
 
+-- SQL-01: 20260906110000 guard_quoted_order_items rejects every item write on
+-- a quoted order, which aborted restock/manufacturing/refund settlement. An
+-- UPDATE that changes ONLY the D4 bookkeeping columns is exempt here; the
+-- guard_store_item_manufacturing trigger below still restricts those columns
+-- to the migration-owned RPCs. Everything else is the 20260906 body verbatim.
+CREATE OR REPLACE FUNCTION public.guard_quoted_order_items()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+DECLARE _old_order uuid; _new_order uuid;
+BEGIN
+  IF TG_OP = 'UPDATE' AND
+     (to_jsonb(NEW) - ARRAY['manufacturing_tracked','printing_started_at','printing_started_by',
+        'blank_inspected_at','blank_inspected_by','restock_disposition'])
+     = (to_jsonb(OLD) - ARRAY['manufacturing_tracked','printing_started_at','printing_started_by',
+        'blank_inspected_at','blank_inspected_by','restock_disposition']) THEN
+    RETURN NEW;
+  END IF;
+  IF TG_OP <> 'INSERT' THEN _old_order := OLD.order_id; END IF;
+  IF TG_OP <> 'DELETE' THEN _new_order := NEW.order_id; END IF;
+  -- Same order lock as finalization: an item cannot slip in after its snapshot.
+  PERFORM id FROM public.orders WHERE id IN (_old_order, _new_order) ORDER BY id FOR UPDATE;
+  IF EXISTS (SELECT 1 FROM public.orders WHERE id IN (_old_order, _new_order)
+    AND (commerce_quote IS NOT NULL OR reservation_expires_at IS NOT NULL)) THEN
+    RAISE EXCEPTION 'COMMERCE_QUOTE_ITEMS_IMMUTABLE';
+  END IF;
+  IF TG_OP = 'DELETE' THEN RETURN OLD; END IF;
+  RETURN NEW;
+END $$;
+
 -- All old rows remain unknown. Only insertion after this migration initializes
 -- a new pending custom batch; no historical manufacturing state is invented.
 CREATE OR REPLACE FUNCTION public.guard_store_item_manufacturing()
@@ -153,9 +181,12 @@ BEGIN
   IF NOT FOUND THEN RAISE EXCEPTION 'ORDER_NOT_FOUND'; END IF;
   IF coalesce(_order.stock_restored,false) THEN RETURN 0; END IF;
   PERFORM 1 FROM public.order_items WHERE order_id = _order_id ORDER BY id FOR UPDATE;
+  -- Lines already dispositioned by an earlier call are final (the manufacturing
+  -- guard makes restock_disposition write-once); only undecided lines remain.
   FOR _item IN SELECT oi.*, p.product_kind, p.preorder, pv.stock
     FROM public.order_items oi JOIN public.product_variants pv ON pv.id = oi.variant_id
-    JOIN public.products p ON p.id = pv.product_id WHERE oi.order_id = _order_id ORDER BY oi.id
+    JOIN public.products p ON p.id = pv.product_id
+    WHERE oi.order_id = _order_id AND oi.restock_disposition IS NULL ORDER BY oi.id
   LOOP
     _reason := NULL;
     SELECT line INTO _line FROM jsonb_array_elements(_order.commerce_quote->'lines') line
@@ -173,13 +204,16 @@ BEGIN
     ELSIF coalesce(_item.preorder,false) OR coalesce(_item.product_kind,'') <> 'physical' THEN _reason := 'not_stock_backed';
     END IF;
     IF _item.stock IS NULL THEN _reason := 'unlimited_stock'; END IF;
-    IF _item.printing_started_at IS NOT NULL THEN _reason := 'printing_started';
-    ELSIF NOT _item.manufacturing_tracked OR
-      (_item.customer_input_snapshot IS NOT NULL AND
-       _item.customer_input_snapshot->>'restock_policy' IS DISTINCT FROM 'blank_only_v1') THEN
-      _reason := 'manufacturing_unknown';
-    ELSIF _item.blank_inspected_at IS NULL OR _item.blank_inspected_by IS NULL THEN
-      _reason := 'inspection_required';
+    -- SQL-02: fail closed only for personalized lines. Plain stock lines keep
+    -- the 20260923 restock behaviour and never need a blank inspection.
+    IF _item.customer_input_snapshot IS NOT NULL THEN
+      IF _item.printing_started_at IS NOT NULL THEN _reason := 'printing_started';
+      ELSIF NOT _item.manufacturing_tracked OR
+        _item.customer_input_snapshot->>'restock_policy' IS DISTINCT FROM 'blank_only_v1' THEN
+        _reason := 'manufacturing_unknown';
+      ELSIF _item.blank_inspected_at IS NULL OR _item.blank_inspected_by IS NULL THEN
+        _reason := 'inspection_required';
+      END IF;
     END IF;
     IF _reason IS NULL THEN
       _deltas := jsonb_set(_deltas, ARRAY[_item.variant_id::text],
@@ -194,7 +228,11 @@ BEGIN
       WHERE id = _delta.key::uuid AND stock IS NOT NULL;
     IF NOT FOUND THEN RAISE EXCEPTION 'RESTOCK_VARIANT_CHANGED'; END IF;
   END LOOP;
-  UPDATE public.orders SET stock_restored = true WHERE id = _order_id;
+  -- MONEY-07: an uninspected personalized blank must not latch the order as
+  -- restored; the latch stays open so the held units are never silently lost.
+  UPDATE public.orders SET stock_restored = true WHERE id = _order_id
+    AND NOT EXISTS (SELECT 1 FROM public.order_items
+      WHERE order_id = _order_id AND restock_disposition = 'inspection_required');
   RETURN _restored;
 END $$;
 REVOKE ALL ON FUNCTION public.restock_order_items(uuid) FROM PUBLIC, anon, authenticated;

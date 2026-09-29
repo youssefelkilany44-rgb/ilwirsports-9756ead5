@@ -180,12 +180,19 @@ export async function dispatchStorePaidDeliveries(): Promise<number> {
       await save({ status: "accepted", last_error: null });
       accepted++;
     } catch (failure) {
-      await save({
-        status: job.attempts >= 5 ? "failed" : "queued",
-        next_attempt_at: new Date(Date.now() + 60_000 * 2 ** job.attempts).toISOString(),
-        last_error: failure instanceof Error && /^store_paid_/.test(failure.message)
-          ? failure.message : "store_paid_dispatch_failed",
-      });
+      // A lost lease (or failed write) on one job must not abort the batch:
+      // the job returns to the queue when its lease expires.
+      try {
+        await save({
+          status: job.attempts >= 5 ? "failed" : "queued",
+          next_attempt_at: new Date(Date.now() + 60_000 * 2 ** job.attempts).toISOString(),
+          last_error: failure instanceof Error && /^store_paid_/.test(failure.message)
+            ? failure.message : "store_paid_dispatch_failed",
+        });
+      } catch (saveFailure) {
+        console.warn("[store-paid-delivery] failure state not saved", job.id,
+          saveFailure instanceof Error ? saveFailure.message : String(saveFailure));
+      }
     }
   }
   return accepted;

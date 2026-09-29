@@ -165,9 +165,10 @@ describe("T127–T131 — Team Wizard & Roster Rules (FR-117–FR-119c)", () => 
       recipient: "ILWIR",
       currency: "MYR",
     });
-    expect(feeElite.memberDiscountPct).toBe(10);
-    expect(feeElite.memberDiscountCents).toBe(1000);
-    expect(feeElite.finalCents).toBe(9000);
+    // League perk table (MEM-07): Elite 25%, same as the server charge.
+    expect(feeElite.memberDiscountPct).toBe(25);
+    expect(feeElite.memberDiscountCents).toBe(2500);
+    expect(feeElite.finalCents).toBe(7500);
 
     const feePro = competitionFee({
       item: "Team Entry · Al-Madinah First XI",
@@ -177,8 +178,8 @@ describe("T127–T131 — Team Wizard & Roster Rules (FR-117–FR-119c)", () => 
       recipient: "ILWIR",
       currency: "MYR",
     });
-    expect(feePro.memberDiscountPct).toBe(5);
-    expect(feePro.memberDiscountCents).toBe(500);
-    expect(feePro.finalCents).toBe(9500);
+    expect(feePro.memberDiscountPct).toBe(10);
+    expect(feePro.memberDiscountCents).toBe(1000);
+    expect(feePro.finalCents).toBe(9000);
   });
 });

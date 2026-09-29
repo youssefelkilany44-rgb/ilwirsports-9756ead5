@@ -18,6 +18,8 @@ import { markFlexOrderState } from "@/lib/flex-order-state.functions";
 import { HitPayEmbed } from "@/components/payments/HitPayEmbed";
 import { MemberFeeDiscount } from "@/components/membership/MemberFeeDiscount";
 import { CheckoutCommissionBreakdown } from "@/components/organizer/CheckoutCommissionBreakdown";
+import { useMembership } from "@/hooks/use-membership";
+import { applyLeagueMemberDiscount, leagueDiscountPct } from "@/lib/competition-pricing";
 
 const DIV_BLURB: Record<string, string> = {
   E: "Elite — invite/seeded top division",
@@ -90,6 +92,12 @@ export function FlexJoinSheet({
   const entry = season.entry_fee_cents ?? 0;
   const currency = (season.currency ?? "MYR").toUpperCase();
   const isPaid = entry > 0;
+  // MEM-04: the same league perk table the server charges with. Only shown
+  // once membership is resolved; the server re-resolves and is authoritative.
+  const membership = useMembership();
+  const memberPct =
+    membership.isResolved && !membership.isError ? leagueDiscountPct(membership.tier) : 0;
+  const chargedCents = applyLeagueMemberDiscount(entry, memberPct);
   const priceLabel = useMemo(
     () =>
       new Intl.NumberFormat("en-MY", {
@@ -375,6 +383,19 @@ export function FlexJoinSheet({
                   <MemberFeeDiscount feeCents={entry} />
                 </div>
               )}
+              {isPaid && chargedCents !== entry && (
+                <div
+                  className="mt-1.5 flex items-center justify-between"
+                  data-testid="flex-entry-charged-amount"
+                >
+                  <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                    You pay
+                  </span>
+                  <span className="font-display text-sm font-bold text-emerald-glow">
+                    {currency === "MYR" ? "RM" : currency} {(chargedCents / 100).toFixed(2)}
+                  </span>
+                </div>
+              )}
               <div className="mt-2 grid grid-cols-2 gap-1.5 text-[10px] text-muted-foreground">
                 <Bullet>
                   Division · {divisionCode === "smart_placement" ? "Smart" : divisionCode}
@@ -445,7 +466,7 @@ export function FlexJoinSheet({
                 )}
 
                 <CheckoutCommissionBreakdown
-                  amountCents={entry}
+                  amountCents={chargedCents}
                   commissionRateBps={commissionRateBps}
                   currency={currency === "MYR" ? "RM" : currency}
                 />

@@ -67,8 +67,9 @@ describe("MemberFeeDiscount — tier contract integrity", () => {
     expect(badge).toContain("Pro saves 10% · Elite 25%");
   });
 
-  it("savings are computed server-truth style: rounded cents, no float drift", () => {
-    expect(badge).toMatch(/Math\.round\(\(feeCents \* pct\) \/ 100\)/);
+  it("savings use the server charge helper: saved = base − charged (MEM-04)", () => {
+    expect(badge).toContain('import { applyLeagueMemberDiscount } from "@/lib/competition-pricing"');
+    expect(badge).toMatch(/feeCents - applyLeagueMemberDiscount\(feeCents, pct\)/);
   });
 
   it("renders nothing while membership loads (no flash of wrong price)", () => {

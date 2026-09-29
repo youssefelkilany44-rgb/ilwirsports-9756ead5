@@ -744,8 +744,11 @@ describe("record_flex_scan RPC: ceremony at the boundary", () => {
       ).ok,
     ).toBe(true);
     expect(row(m).split("|")[3]).toBe(TOKEN_ROT_B);
+    // STD-02: the issuer (side B) can never verify itself.
+    denies(rpcScan(BOB, m, TOKEN_ROT_B), "issuer_cannot_self_scan");
+    expect(row(m).split("|")[0]).toBe("accepted");
+    // Side A's in-person scan of side B's QR proves both sides.
     expect(rpcScan(ALICE, m, TOKEN_ROT_B).ok).toBe(true);
-    expect(rpcScan(BOB, m, TOKEN_ROT_B).ok).toBe(true);
     expect(row(m).split("|")[0]).toBe("attended");
     const result = asUser(
       ALICE,
@@ -833,30 +836,38 @@ describe("record_flex_scan RPC: ceremony at the boundary", () => {
     denies(rpcScan(MALLORY, M1, TOKEN_M1), "not_participant");
     expect(row(M1)).toBe(before);
   });
-  it("side A scans, then side B scans -> attended exactly once", () => {
+  it("STD-02: issuer side B self-scan is refused WITHOUT any write", () => {
+    if (!DOCKER_OK) return;
+    const before = row(M1);
+    denies(rpcScan(BOB, M1, TOKEN_M1), "issuer_cannot_self_scan");
+    expect(row(M1)).toBe(before);
+  });
+  it("STD-02: issuer's doubles partner is refused too", () => {
+    if (!DOCKER_OK) return;
+    const before = row(M2);
+    denies(rpcScan(DAVE, M2, TOKEN_M2), "issuer_cannot_self_scan");
+    expect(row(M2)).toBe(before);
+  });
+  it("opposing side A scans the issuer's QR -> both stamped, attended exactly once", () => {
     if (!DOCKER_OK) return;
     const ra = rpcScan(ALICE, M1, TOKEN_M1);
     expect(ra.ok, ra.out).toBe(true);
     expect(ra.out).toMatch(/"already_scanned": false/);
-    expect(ra.out).toMatch(/"both_scanned": false/);
-    expect(row(M1).split("|")[0]).toBe("accepted");
-    const rb = rpcScan(BOB, M1, TOKEN_M1);
-    expect(rb.ok, rb.out).toBe(true);
-    expect(rb.out).toMatch(/"both_scanned": true/);
+    expect(ra.out).toMatch(/"both_scanned": true/);
     expect(row(M1).split("|")[0]).toBe("attended");
   });
-  it("repeat scan is idempotent already_scanned", () => {
+  it("repeat scan after the single verifying scan writes nothing", () => {
     if (!DOCKER_OK) return;
-    // Fresh accepted match: M1 is already attended from the test above, and
-    // scans only collect while accepted.
+    // Fresh accepted match: M1 is already attended from the test above.
     const m =
       query(`INSERT INTO public.flex_matches (season_id, side_a_player_id, side_b_player_id, status, qr_token, qr_token_expires_at)
       SELECT season_id, side_a_player_id, side_b_player_id, 'accepted', gen_random_uuid(), now() + interval '1 hour' FROM public.flex_matches WHERE id = '${M1}' RETURNING id;`);
     const tok = row(m).split("|")[3];
     expect(rpcScan(ALICE, m, tok).ok).toBe(true);
-    const r = rpcScan(ALICE, m, tok);
-    expect(r.ok, r.out).toBe(true);
-    expect(r.out).toMatch(/"already_scanned": true/);
+    const before = row(m);
+    expect(before.split("|")[0]).toBe("attended");
+    denies(rpcScan(ALICE, m, tok), "match_not_ready");
+    expect(row(m)).toBe(before);
   });
   it("scan on a non-accepted match is refused", () => {
     if (!DOCKER_OK) return;
@@ -871,15 +882,15 @@ describe("record_flex_scan RPC: ceremony at the boundary", () => {
     expect(r.ok, r.out).toBe(true);
     expect(r.out).toMatch(/"side": "a"/);
   });
-  it("doubles partner scans for their own side", () => {
+  it("doubles partner on the opposing side scans the issuer's QR", () => {
     if (!DOCKER_OK) return;
     const r = rpcScan(CARLA, M2, TOKEN_M2);
     expect(r.ok, r.out).toBe(true);
     expect(r.out).toMatch(/"side": "a"/);
     const cols = row(M2).split("|");
     expect(cols[1]).not.toBe("-");
-    expect(cols[2]).toBe("-");
-    expect(cols[0]).toBe("accepted");
+    expect(cols[2]).not.toBe("-");
+    expect(cols[0]).toBe("attended");
   });
 });
 

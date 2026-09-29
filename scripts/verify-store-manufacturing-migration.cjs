@@ -49,12 +49,12 @@ async function main() {
       create table public.products(id uuid primary key,product_kind text,preorder boolean);
       create table public.product_variants(id uuid primary key,product_id uuid,stock integer);
       create table public.orders(id uuid primary key,status text,stock_restored boolean not null default false,
-        commerce_quote jsonb);
+        commerce_quote jsonb,reservation_expires_at timestamptz);
       create table public.order_items(id uuid primary key,order_id uuid,variant_id uuid,
         quantity integer,unit_price_cents integer,product_title text,variant_label text,
         package_snapshot jsonb,line_key text,customer_input_snapshot jsonb);
       create table public.payments(id uuid primary key,order_id uuid,status text,
-        amount_cents integer,provider_ref text);
+        amount_cents integer,provider_ref text,created_at timestamptz default now());
       create table public.refund_requests(id uuid primary key default gen_random_uuid(),
         order_id uuid,status text,amount_cents integer,idempotency_key text unique,
         rail_id text,provider_ref text,reason text,created_at timestamptz default now(),
@@ -74,6 +74,13 @@ async function main() {
       grant all on public.order_items,public.orders,public.products,public.product_variants,
         public.user_roles,public.refund_requests,public.payments,public.store_audit_log to service_role;
     `);
+    // Install the LIVE 20260906 guard_quoted_order_items verbatim (SQL-01): the
+    // train must work with it, not with a fixture that omits it.
+    const base = readMigration('20260906110000_commerce_quote_snapshot.sql');
+    const guardStart = base.indexOf('CREATE OR REPLACE FUNCTION public.guard_quoted_order_items()');
+    const guardEnd = base.indexOf('EXECUTE FUNCTION public.guard_quoted_order_items();', guardStart);
+    assert.ok(guardStart > 0 && guardEnd > guardStart, 'base guard_quoted_order_items not found');
+    await db.exec(base.slice(guardStart, guardEnd + 'EXECUTE FUNCTION public.guard_quoted_order_items();'.length));
     await q('insert into public.user_roles values ($1,$2)', [ids.actor, 'store_manager']);
     await q("insert into public.products values ($1,'physical',false)", [ids.product]);
     await q('insert into public.product_variants values ($1,$2,10)', [ids.variant, ids.product]);
@@ -89,8 +96,11 @@ async function main() {
     assert.equal(await scalar('select manufacturing_tracked from public.order_items where id=$1', [unknown.item]), false);
     assert.equal(await scalar('select public.restock_order_items($1)', [unknown.order]), 0);
     assert.equal(await scalar('select restock_disposition from public.order_items where id=$1', [unknown.item]), 'manufacturing_unknown');
-    assert.equal(await scalar('select public.restock_order_items($1)', [unknownPlain.order]), 0);
-    assert.equal(await scalar('select restock_disposition from public.order_items where id=$1', [unknownPlain.item]), 'manufacturing_unknown');
+    // SQL-02: a legacy plain physical line on a quoted order restocks as before.
+    const stockBeforePlain = await scalar('select stock from public.product_variants where id=$1', [ids.variant]);
+    assert.equal(await scalar('select public.restock_order_items($1)', [unknownPlain.order]), 1);
+    assert.equal(await scalar('select restock_disposition from public.order_items where id=$1', [unknownPlain.item]), 'restored');
+    assert.equal(await scalar('select stock from public.product_variants where id=$1', [ids.variant]), stockBeforePlain + 1);
 
     const printed = await addOrder(3, 'YUSUF', '07');
     const blank = await addOrder(4, 'ALI', '10');
@@ -99,8 +109,14 @@ async function main() {
     const plainNoInspection = await addOrder(8, null, null);
     const standard = await addOrder(7, 'STANDARD', '12', 'paid', noPrint);
     // An already-frozen line cannot be rewritten to avoid its printed identity.
-    await assert.rejects(q('update public.order_items set quantity=2 where id=$1', [printed.item]), /ORDER_LINE_IMMUTABLE/);
-    await assert.rejects(q('update public.order_items set quantity=2 where id=$1', [ordinary.item]), /ORDER_LINE_IMMUTABLE/);
+    // Commercial columns on a quoted order stay frozen by the base guard (SQL-01 keeps this).
+    for (const [col, val] of [['quantity', '2'], ['unit_price_cents', '1'], ['variant_id', `'${ids.product}'`],
+      ['customer_input_snapshot', `'{}'::jsonb`]]) {
+      await assert.rejects(q(`update public.order_items set ${col}=${val} where id=$1`, [printed.item]),
+        /COMMERCE_QUOTE_ITEMS_IMMUTABLE/);
+    }
+    await assert.rejects(q('update public.order_items set quantity=2, restock_disposition=null where id=$1',
+      [ordinary.item]), /COMMERCE_QUOTE_ITEMS_IMMUTABLE/);
     await assert.rejects(as('authenticated', () => q('select public.restock_order_items($1)', [printed.order])), /permission denied/);
     await assert.rejects(as('authenticated', () => q('select public.record_store_item_manufacturing($1,$2,$3)',
       [ids.actor, printed.item, 'start_printing'])), /permission denied/);
@@ -126,17 +142,22 @@ async function main() {
     await assert.rejects(q('update public.order_items set printing_started_at=null where id=$1', [printed.item]),
       /MANUFACTURING_HISTORY_IMMUTABLE/);
     await assert.rejects(q('delete from public.order_items where id=$1', [printed.item]),
-      /MANUFACTURING_HISTORY_IMMUTABLE/);
+      /COMMERCE_QUOTE_ITEMS_IMMUTABLE|MANUFACTURING_HISTORY_IMMUTABLE/);
     await assert.rejects(as('service_role', () => q('update public.order_items set blank_inspected_at=now() where id=$1',
       [uninspected.item])), /MANUFACTURING_RPC_REQUIRED/);
 
     const before = await scalar('select stock from public.product_variants where id=$1', [ids.variant]);
     for (const [order, expected] of [[printed.order, 0], [blank.order, 1], [uninspected.order, 0],
-      [ordinary.order, 1], [plainNoInspection.order, 0], [standard.order, 1]]) {
+      [ordinary.order, 1], [plainNoInspection.order, 1], [standard.order, 1]]) {
       assert.equal(await scalar('select public.restock_order_items($1)', [order]), expected);
       assert.equal(await scalar('select public.restock_order_items($1)', [order]), 0);
     }
-    assert.equal(await scalar('select stock from public.product_variants where id=$1', [ids.variant]), before + 3);
+    // Plain physical lines restock without a blank inspection (SQL-02).
+    assert.equal(await scalar('select stock from public.product_variants where id=$1', [ids.variant]), before + 4);
+    assert.equal(await scalar('select restock_disposition from public.order_items where id=$1', [plainNoInspection.item]), 'restored');
+    // MONEY-07: the uninspected personalized line restored nothing and did not latch the order.
+    assert.equal(await scalar('select stock_restored from public.orders where id=$1', [uninspected.order]), false);
+    assert.equal(await scalar('select stock_restored from public.orders where id=$1', [printed.order]), true);
     assert.equal(await scalar('select restock_disposition from public.order_items where id=$1', [printed.item]), 'printing_started');
     assert.equal(await scalar('select restock_disposition from public.order_items where id=$1', [blank.item]), 'restored');
     assert.equal(await scalar('select restock_disposition from public.order_items where id=$1', [uninspected.item]), 'inspection_required');

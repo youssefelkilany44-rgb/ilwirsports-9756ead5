@@ -13,6 +13,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { hasPerk, type MembershipTier } from "@/lib/membership-perks";
 import { resolveActiveMembershipTier } from "@/lib/membership.functions";
+import { applyLeagueMemberDiscount, leagueMemberDiscount } from "@/lib/competition-pricing";
 import { notifyClubCompetitionPublished } from "./tournaments.functions";
 import { assertCanOrganize, loadCanOrganize } from "@/lib/organizer-capability";
 import { startEntryCheckout, entryTag, ENTRY_TAG_LEAGUE } from "@/lib/entry-checkout.server";
@@ -375,16 +376,10 @@ export const registerForLeagueSeason = createServerFn({ method: "POST" })
       );
     }
     const tier: MembershipTier = tierResult.tier;
-    if (hasPerk(tier, "fees.leagueDiscount25")) {
-      discount_pct = 25;
-      discount_source_tier = "elite";
-    } else if (hasPerk(tier, "fees.leagueDiscount10")) {
-      discount_pct = 10;
-      discount_source_tier = "pro";
-    }
-    if (amount > 0 && discount_pct > 0) {
-      amount = Math.max(0, Math.round(amount * (1 - discount_pct / 100)));
-    }
+    // Shared league perk table (Pro 10 / Elite 25) — also used by Flex entry
+    // and every fee display, so displayed == charged (MEM-04 / MEM-07).
+    ({ pct: discount_pct, sourceTier: discount_source_tier } = leagueMemberDiscount(tier));
+    amount = applyLeagueMemberDiscount(amount, discount_pct);
 
     // SERVER-SIDE PERK GATE — entry.prioritySlot / fees.prioritySlot (Elite).
     // Fail-closed: only holders auto-confirm and skip the organizer approval queue.

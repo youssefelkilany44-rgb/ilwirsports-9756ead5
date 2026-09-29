@@ -975,15 +975,13 @@ function QrTrustGate({
             </div>
           )}
         </div>
+        {/* STD-02: no self-verify link. The issuer cannot scan its own QR
+            (record_flex_scan rejects issuer_cannot_self_scan); only the
+            opposing side's in-person scan verifies the match. */}
         <p className="text-center text-[11px] text-mist leading-relaxed">
-          Show this QR to the other side in person. They scan it; then verify your side here. Both
-          verified = score unlocked.
+          Show this QR to your opponent in person. Their scan verifies both sides and unlocks the
+          score.
         </p>
-        {!expired && !bScannedAt && (
-          <a href={url} className="min-h-11 inline-flex items-center rounded-full border border-emerald-core/50 px-4 text-xs font-bold text-emerald-glow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow">
-            Verify my side on this device
-          </a>
-        )}
         <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-emerald-glow/70">
           No scan · No score · No exceptions
         </p>

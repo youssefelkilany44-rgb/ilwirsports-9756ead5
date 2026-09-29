@@ -156,6 +156,8 @@ export const getStoreBrainInsights = createServerFn({ method: "GET" })
         "id, status, currency, created_at, order_items(product_id, product_title, quantity, unit_price_cents)",
       )
       .eq("status", "paid")
+      // SF09: sandbox orders never count as sales.
+      .or("payment_mode.is.null,payment_mode.neq.sandbox")
       .gte("created_at", since)
       .lt("created_at", windowEnd)
       .limit(2000);

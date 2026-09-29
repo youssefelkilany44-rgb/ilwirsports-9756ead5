@@ -130,15 +130,15 @@ async function main() {
       status,qr_token,qr_token_expires_at) VALUES
       ('${id(43)}','${id(21)}','${id(31)}','${id(32)}','accepted','${id(53)}',now()-interval '1 minute')`);
     await assert.rejects(asUser(1, "SELECT public.record_flex_scan($1,$2)", [id(43), id(53)]), /qr_token_expired/);
+    // Phase C STD-02: side B holds (issues) the QR and can never scan it itself;
+    // one in-person scan by the opposing side A proves both players were present.
+    await assert.rejects(asUser(2, "SELECT public.record_flex_scan($1,$2)", [id(41), token]), /issuer_cannot_self_scan/);
     const first = (await asUser(1, "SELECT public.record_flex_scan($1,$2) AS result", [id(41), token])).rows[0].result;
     assert.equal(first.side, "a");
-    assert.equal(first.both_scanned, false);
+    assert.equal(first.both_scanned, true);
+    assert.equal(first.status, "attended");
     const replay = (await asUser(1, "SELECT public.record_flex_scan($1,$2) AS result", [id(41), token])).rows[0].result;
     assert.equal(replay.already_scanned, true);
-    const second = (await asUser(2, "SELECT public.record_flex_scan($1,$2) AS result", [id(41), token])).rows[0].result;
-    assert.equal(second.side, "b");
-    assert.equal(second.both_scanned, true);
-    assert.equal(second.status, "attended");
     assert.equal((await asUser(9, "SELECT public.get_flex_match_qr_token($1) AS token", [id(41)])).rows[0].token, token);
     assert.equal((await asUser(10, "SELECT public.get_flex_match_qr_token($1) AS token", [id(41)])).rows[0].token, null);
     assert.equal((await asUser(2, "SELECT public.get_flex_match_qr_token($1) AS token", [id(41)])).rows[0].token, token);

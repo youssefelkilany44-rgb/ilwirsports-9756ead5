@@ -32,6 +32,7 @@ import type { HashedCommerceQuote } from "@/lib/commerce-quote";
 import type { CommerceLineRequest } from "@/lib/commerce-line-request";
 import { readGuestPersonalizationDraft } from "@/lib/guest-personalization-draft";
 import { useAuth } from "@/lib/auth";
+import { SAME_PRINT_NOTICE, isPersonalizedKit, kitSummary } from "@/components/store/kit-summary";
 
 export const Route = createFileRoute("/checkout/guest")({
   head: () => ({ meta: [{ title: "Secure checkout — ILWIR" }] }),
@@ -437,14 +438,26 @@ function GuestCheckoutPage() {
         <section aria-label="Your kit" className="mt-5 border-y border-amber-400/20 py-4 text-sm">
           <h2 className="text-xs font-semibold uppercase text-amber-300">Your kit</h2>
           <p className="mt-2 text-pearl">{guestVariant?.product_packages?.title ?? productTitle} · {guestVariant?.size ?? "One size"}</p>
-          <p className="mt-1 text-pearl/75">
-            {[guestKit.values.personalization_mode, guestKit.values.printed_name,
-              guestKit.values.player_number].filter(Boolean).join(" / ")}
-          </p>
+          <p className="mt-1 text-pearl/75">{kitSummary(guestKit.values)}</p>
           <p className="mt-1 text-pearl/75">Quantity {cart[0].quantity}</p>
-          <p className="mt-2 font-semibold text-pearl">
-            {activeQuote ? formatPriceCents(activeQuote.grand_total_cents, activeQuote.currency) : "Checking price"}
-          </p>
+          {cart[0].quantity > 1 && isPersonalizedKit(guestKit.values) && (
+            <p role="note" className="mt-1 text-xs leading-snug text-amber-200">{SAME_PRINT_NOTICE}</p>
+          )}
+          {activeQuote ? (
+            <p className="mt-2 font-semibold text-pearl">
+              {formatPriceCents(activeQuote.grand_total_cents, activeQuote.currency)}
+            </p>
+          ) : quoteQuery.isError ? (
+            <p role="alert" className="mt-2 flex flex-wrap items-center gap-x-3 text-rose-300">
+              <span>{t("commerce.quote.error")}</span>
+              <button type="button" onClick={() => quoteQuery.refetch()}
+                className="min-h-11 cursor-pointer font-semibold text-amber-300 underline underline-offset-2">
+                {t("common.retry")}
+              </button>
+            </p>
+          ) : (
+            <p role="status" className="mt-2 font-semibold text-pearl/75">{t("commerce.quote.loading")}</p>
+          )}
         </section>
       )}
 
@@ -461,9 +474,8 @@ function GuestCheckoutPage() {
                 <span className="ml-2 text-[11px] text-pearl">{l.variant_id.slice(0, 8)}</span>
                 {l.customization && (
                   <span className="block text-[11px] text-amber-200">
-                    {[l.customization.values.personalization_mode,
-                      l.customization.values.printed_name,
-                      l.customization.values.player_number].filter(Boolean).join(" / ")}
+                    {kitSummary(l.customization.values)}
+                    {l.quantity > 1 && isPersonalizedKit(l.customization.values) ? " · same print on each" : ""}
                   </span>
                 )}
               </div>

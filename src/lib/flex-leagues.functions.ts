@@ -18,6 +18,8 @@ import {
   seasonFinalsPath,
 } from "@/lib/flex-links";
 import { validateReportedWinner } from "@/lib/flex-set-score";
+import { resolveActiveMembershipTier } from "@/lib/membership.functions";
+import { applyLeagueMemberDiscount, leagueMemberDiscount } from "@/lib/competition-pricing";
 
 // ─── Defaults ────────────────────────────────────────────────────────────────
 const DEFAULT_DIVISIONS: Array<{
@@ -547,7 +549,25 @@ export const startFlexEntryCheckout = createServerFn({ method: "POST" })
       .eq("id", data.season_id)
       .maybeSingle();
     if (!season) throw new Error("season_not_found");
-    const entry = Number(season.entry_fee_cents ?? 0);
+    const baseEntry = Number(season.entry_fee_cents ?? 0);
+    if (baseEntry <= 0) throw new Error("season_is_free");
+
+    // MEM-04: member discount is resolved and applied SERVER-side, fail closed,
+    // with the same league perk table as Team League (leagues.functions
+    // registerLeagueTeam): Pro 10% / Elite 25%. The discounted amount is what
+    // the order, the fulfilment binding, the payments row and HitPay all carry,
+    // so the webhook's binding==order and order==provider amount checks compare
+    // against this snapshot. Displayed number == charged number.
+    const tierResult = await resolveActiveMembershipTier(supabase as any, userId);
+    if (!tierResult.ok) {
+      throw new Error(
+        `MEMBERSHIP_RESOLUTION_FAILED: flex entry pricing refused until membership is verified (${tierResult.reason})`,
+      );
+    }
+    const { pct: discount_pct, sourceTier: discount_source_tier } = leagueMemberDiscount(
+      tierResult.tier,
+    );
+    const entry = applyLeagueMemberDiscount(baseEntry, discount_pct);
     if (entry <= 0) throw new Error("season_is_free");
 
     // Refuse if already an active flex_players row.
@@ -612,7 +632,11 @@ export const startFlexEntryCheckout = createServerFn({ method: "POST" })
         amount_cents: entry,
         currency,
         state: "pending",
-      });
+        // Discount snapshot (columns added in 20260925120000), mirroring
+        // league_teams.discount_pct / discount_source_tier for Team League.
+        discount_pct,
+        discount_source_tier,
+      } as any);
     if (flexBindErr) throw new Error(flexBindErr?.message ?? "entitlement_binding_failed");
 
     // Record the payment environment. Without this the row keeps the column
@@ -675,7 +699,7 @@ export const startFlexEntryCheckout = createServerFn({ method: "POST" })
       actor_id: userId,
       action: "flex_entry_checkout_started",
       new_status: "pending_hitpay",
-      reason: `order:${order.id} ${notesTag}`,
+      reason: `order:${order.id} ${notesTag} base=${baseEntry} discount_pct=${discount_pct} tier=${discount_source_tier ?? "none"} charged=${entry}`,
     } as any);
 
     return {
@@ -683,6 +707,9 @@ export const startFlexEntryCheckout = createServerFn({ method: "POST" })
       order_id: order.id as string,
       payment_request_id: json.id as string,
       mode,
+      amount_cents: entry,
+      base_amount_cents: baseEntry,
+      discount_pct,
     };
   });
 
@@ -1867,7 +1894,7 @@ export const scanFlexMatchQR = createServerFn({ method: "POST" })
     } as never);
     if (scanErr || !scan) {
       const code =
-        /match_not_found|match_not_ready|invalid_qr_token|qr_token_expired|not_participant/.exec(
+        /match_not_found|match_not_ready|invalid_qr_token|qr_token_expired|not_participant|issuer_cannot_self_scan/.exec(
           (scanErr as any)?.message ?? "",
         )?.[0] ?? "scan_failed";
       await writeAudit("unknown", code);

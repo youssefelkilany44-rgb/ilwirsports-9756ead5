@@ -375,7 +375,10 @@ describe("Wave 1 Store HitPay webhook evidence gate", () => {
 
     expect(response.status).toBe(200);
     expect(body).toContain("reconciliation");
-    expectNoFinancialMutation();
+    // MONEY-02: the verified capture is recorded so it can be refunded; the
+    // closed order itself is never reopened.
+    expect(state.orderUpdates).toEqual([]);
+    expect(state.paymentUpdates).toEqual([{ status: "succeeded" }]);
     expect(state.webhookEventRows).toEqual(expect.arrayContaining([
       expect.objectContaining({ event_type: "webhook_paid_after_order_closed" }),
     ]));
@@ -396,7 +399,7 @@ describe("Wave 1 Store HitPay webhook evidence gate", () => {
 
     expect(response.status).toBe(200);
     expectDurableWebhookEvent(200);
-    expectNoFinancialMutation();
+    expect(state.orderUpdates).toEqual([]);
   });
 
   it("returns retryable failure and releases dedupe when durable reconciliation logging fails", async () => {

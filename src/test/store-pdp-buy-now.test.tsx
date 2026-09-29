@@ -1,5 +1,5 @@
 import { describe, expect, it, beforeEach, afterEach, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import React from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { OBSIDIAN_INPUT_PRESET } from "@/lib/product-personalization";
@@ -260,7 +260,12 @@ describe("ProductDetail buy-now vs add-to-cart routing", () => {
     view.rerender(<QueryClientProvider client={qc}><ProductDetail slug="alpha-jersey" source="live" mode="real" /></QueryClientProvider>);
     expect(screen.queryByDisplayValue("YUSUF")).toBeNull();
     expect(window.sessionStorage.getItem(personalizationDraftKey("user-1", "product-1", revision))).toBeNull();
-    expect(screen.getAllByTestId("pdp-primary-cta").every((button) => (button as HTMLButtonElement).disabled)).toBe(true);
+    // STORE-06: an incomplete kit keeps the CTA tappable (aria-disabled) so it
+    // can guide; it must still never add.
+    expect(screen.getAllByTestId("pdp-primary-cta").every((button) =>
+      button.getAttribute("aria-disabled") === "true" || (button as HTMLButtonElement).disabled)).toBe(true);
+    screen.getAllByTestId("pdp-primary-cta").forEach((button) => fireEvent.click(button));
+    expect(mocks.addVariant).not.toHaveBeenCalled();
   });
 
   it("preserves a print only through the explicit support-login return", () => {
@@ -296,10 +301,38 @@ describe("ProductDetail buy-now vs add-to-cart routing", () => {
       customer_input_schema: { ...OBSIDIAN_INPUT_PRESET,
         revision: "11111111-1111-1111-1111-111111111111" } });
     renderPDP(fixture);
-    expect(screen.getByRole("region", { name: "Kit personalization" })).toBeTruthy();
-    expect(screen.getAllByTestId("pdp-primary-cta").every((button) =>
-      (button as HTMLButtonElement).disabled)).toBe(true);
+    const kit = screen.getByRole("region", { name: "Kit personalization" });
+    expect(kit).toBeTruthy();
+    const ctas = screen.getAllByTestId("pdp-primary-cta") as HTMLButtonElement[];
+    // STORE-06: tappable, announced as unavailable, labelled with the reason.
+    expect(ctas.every((button) => !button.disabled && button.getAttribute("aria-disabled") === "true")).toBe(true);
+    expect(ctas.every((button) => button.textContent?.includes("Choose your printing"))).toBe(true);
+    // The express "buy now" is hidden until the kit is complete.
+    expect(screen.queryByText("store.pdp.buyNowExpress")).toBeNull();
+    // Kit price is a neutral prompt, never a spinner, before an option is chosen.
+    expect(within(kit).getByTestId("kit-price")).toHaveTextContent("Choose a printing option");
+    const scrollSpy = vi.fn();
+    Element.prototype.scrollIntoView = scrollSpy;
+    fireEvent.click(ctas[0]);
+    expect(scrollSpy).toHaveBeenCalledWith({ behavior: "auto", block: "center" });
+    expect(document.activeElement).toBe(within(kit).getByRole("button", { name: "Standard" }));
     expect(mocks.addVariant).not.toHaveBeenCalled();
+  });
+
+  it("shows a retryable error instead of an endless price check when the kit quote fails", async () => {
+    const fixture = createProductFixture();
+    Object.assign(fixture.product, { slug: "ilwir-obsidian-energy",
+      customer_input_schema: { ...OBSIDIAN_INPUT_PRESET,
+        revision: "11111111-1111-1111-1111-111111111111" } });
+    mocks.quoteResponder = () => { throw new Error("This product changed. Please reconfigure your kit."); };
+    renderPDP(fixture);
+    fireEvent.click(screen.getByRole("button", { name: "Number only" }));
+    fireEvent.change(screen.getByLabelText("Player number"), { target: { value: "07" } });
+    const kit = screen.getByRole("region", { name: "Kit personalization" });
+    await waitFor(() => expect(within(kit).getByTestId("kit-price"))
+      .toHaveTextContent("This product changed. Please reconfigure your kit."), { timeout: 4000 });
+    expect(within(within(kit).getByTestId("kit-price")).getByRole("button", { name: "Retry" })).toBeTruthy();
+    expect(within(kit).getByTestId("kit-price")).not.toHaveTextContent("Checking price");
   });
 
   it.each(["live", "preview"] as const)("submits the exact printed kit with a gift after a matching %s quote", async (source) => {

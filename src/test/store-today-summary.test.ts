@@ -75,6 +75,32 @@ describe("today is the SHOP's today", () => {
       expect(summariseStoreToday([order({ status })], NOW).paidTodayCents).toBe(0);
     }
   });
+
+  it("SF09: never counts a sandbox order as money, but keeps live and unknown", () => {
+    const summary = summariseStoreToday(
+      [
+        order({ id: "sb", total_cents: 50000, payment_mode: "sandbox" }),
+        order({ id: "live", total_cents: 7900, payment_mode: "live" }),
+        order({ id: "legacy", total_cents: 1000, payment_mode: null }),
+      ],
+      NOW,
+    );
+    expect(summary.paidTodayCents).toBe(8900);
+    expect(summary.paidWeekCents).toBe(8900);
+    expect(summary.ordersPaidToday).toBe(2);
+  });
+});
+
+describe("SF09: merchant statistics exclude sandbox orders", () => {
+  const admin = readFileSync("src/lib/store-admin.functions.ts", "utf8");
+  const brain = readFileSync("src/lib/store-brain.functions.ts", "utf8");
+  it("filters the analytics live-orders read and the brain paid-orders read", () => {
+    const filter = '.or("payment_mode.is.null,payment_mode.neq.sandbox")';
+    const liveRead = admin.slice(admin.indexOf('.select("status, total_cents, created_at, payment_mode")'));
+    expect(liveRead.slice(0, 400)).toContain(filter);
+    const brainRead = brain.slice(brain.indexOf('.eq("status", "paid")'));
+    expect(brainRead.slice(0, 200)).toContain(filter);
+  });
 });
 
 describe("work owed", () => {
@@ -130,21 +156,21 @@ describe("the surface behind it", () => {
   const shell = readFileSync("src/routes/admin.store.tsx", "utf8");
 
   it("is admin-gated and reads with the service client", () => {
-    const fn = server.slice(server.indexOf("export const getStoreToday"), server.indexOf("export const getStoreToday") + 1600);
+    const fn = server.slice(server.indexOf("export const getStoreToday"), server.indexOf("export const getStoreToday") + 1800);
     expect(fn).toContain("requireSupabaseAuth");
     expect(fn).toContain("await assertAdmin(supabase, userId)");
     expect(fn).toContain("supabaseAdmin");
   });
 
   it("throws rather than reporting a quiet morning it could not verify", () => {
-    const fn = server.slice(server.indexOf("export const getStoreToday"), server.indexOf("export const getStoreToday") + 1600);
+    const fn = server.slice(server.indexOf("export const getStoreToday"), server.indexOf("export const getStoreToday") + 1800);
     expect(fn).toContain("STORE_TODAY_UNAVAILABLE");
     expect(fn).not.toMatch(/if \(error\) return \{/);
   });
 
   it("projects the payment timestamp used by revenue and fulfilment summaries", () => {
-    const fn = server.slice(server.indexOf("export const getStoreToday"), server.indexOf("export const getStoreToday") + 1600);
-    expect(fn).toContain('select("id, status, total_cents, currency, created_at, paid_at, updated_at")');
+    const fn = server.slice(server.indexOf("export const getStoreToday"), server.indexOf("export const getStoreToday") + 1800);
+    expect(fn).toContain('select("id, status, total_cents, currency, created_at, paid_at, updated_at, payment_mode")');
   });
 
   it("leads the overview, before stock counts and before the tile menu", () => {
@@ -168,10 +194,10 @@ describe("the surface behind it", () => {
   });
 
   it("falls back when paid_at is missing but fails loudly otherwise", () => {
-    const fn = server.slice(server.indexOf("export const getStoreToday"), server.indexOf("export const getStoreToday") + 1600);
+    const fn = server.slice(server.indexOf("export const getStoreToday"), server.indexOf("export const getStoreToday") + 1800);
     expect(fn).toContain("PGRST204");
     expect(fn).toContain("42703");
-    expect(fn).toContain('select("id, status, total_cents, currency, created_at, updated_at")');
+    expect(fn).toContain('select("id, status, total_cents, currency, created_at, updated_at, payment_mode")');
   });
 });
 

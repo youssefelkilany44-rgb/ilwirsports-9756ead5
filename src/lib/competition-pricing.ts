@@ -2,8 +2,9 @@
  * Competition pricing — the single display-side fee breakdown for league,
  * Team League, and tournament entry fees (FR-030, FR-032, FR-032a).
  *
- * Constitution Principle II: the member percentage is IMPORTED from
- * `store-pricing.ts` and is never re-declared here. One table, one formula.
+ * Constitution Principle II: the member percentage comes from the league
+ * perk table (`leagueMemberDiscount` below, Pro 10 / Elite 25), which the
+ * server charge paths import too. One table, one formula (MEM-07).
  * The authoritative discount is applied server-side by the payment rail;
  * this module mirrors the math so card, detail screen, wizard step 7, and
  * the payment summary all show one number.
@@ -18,8 +19,37 @@
  * entry has no shipment; shipping has no meaning for an entry fee (spec D2).
  * Do not "complete the parity" — the store concept does not port.
  */
-import { memberDiscountPct, formatPriceCents } from "@/lib/store-pricing";
-import type { MembershipTier } from "@/lib/membership-perks";
+import { formatPriceCents } from "@/lib/store-pricing";
+import { hasPerk, type MembershipTier } from "@/lib/membership-perks";
+
+/**
+ * League/competition entry member discount — the ONE table shared by the
+ * server charge (leagues.functions registerLeagueTeam, flex-leagues
+ * startFlexEntryCheckout) and every display surface (MEM-04 / MEM-07).
+ * Elite 25% (fees.leagueDiscount25), Pro 10% (fees.leagueDiscount10).
+ * This is NOT the Store percentage (Pro 5 / Elite 10) — entry fees and
+ * merchandise are priced by different perks.
+ */
+export function leagueMemberDiscount(tier: MembershipTier | null | undefined): {
+  pct: 0 | 10 | 25;
+  sourceTier: "pro" | "elite" | null;
+} {
+  if (!tier) return { pct: 0, sourceTier: null };
+  if (hasPerk(tier, "fees.leagueDiscount25")) return { pct: 25, sourceTier: "elite" };
+  if (hasPerk(tier, "fees.leagueDiscount10")) return { pct: 10, sourceTier: "pro" };
+  return { pct: 0, sourceTier: null };
+}
+
+export function leagueDiscountPct(tier: MembershipTier | null | undefined): number {
+  return leagueMemberDiscount(tier).pct;
+}
+
+/** Amount actually charged after the league member discount (server + display). */
+export function applyLeagueMemberDiscount(baseCents: number, pct: number): number {
+  const base = Math.max(0, Math.round(baseCents || 0));
+  if (base <= 0 || pct <= 0) return base;
+  return Math.max(0, Math.round(base * (1 - pct / 100)));
+}
 
 export type CompetitionRecipient = "ILWIR" | "club" | "organizer";
 
@@ -86,9 +116,12 @@ export function competitionFee(input: CompetitionFeeInput): FeeBreakdown {
   // Mirrors store-pricing.ts:130-131 — `rewardAmount0 > 0 || rewardFreeShip ?
   // 0 : memberDiscountPct(tier)` extended to percent promos, which are the
   // competition surface's most common code.
-  const memberPct = promo ? 0 : memberDiscountPct(input.tier);
+  // MEM-07: league perk percentage (Pro 10 / Elite 25), the same table the
+  // server charges with — never the Store percentage.
+  const memberPct = promo ? 0 : leagueDiscountPct(input.tier);
 
-  const memberDiscountCents = Math.round((base * memberPct) / 100);
+  // Mirror the server rounding exactly: charged = round(base * (1 - pct/100)).
+  const memberDiscountCents = base - applyLeagueMemberDiscount(base, memberPct);
 
   // A percent promo is a discount off base; an amount promo subtracts fixed
   // cents capped at what remains; free_shipping carries no money value for an

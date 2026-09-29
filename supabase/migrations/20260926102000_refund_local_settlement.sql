@@ -35,16 +35,36 @@ BEGIN
   END IF;
   SELECT * INTO o FROM public.orders WHERE id = NEW.order_id FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'refund_order_missing'; END IF;
+  -- SQL-03 compatibility: callers that predate payment_id/restock_requested
+  -- (the deployed admin claim and HitPay webhook inserts) must not lose a
+  -- provider refund. Bind the order's captured payment and never restock
+  -- implicitly; over-capture protection below still applies.
+  IF NEW.payment_id IS NULL THEN
+    SELECT id INTO NEW.payment_id FROM public.payments
+     WHERE order_id = o.id AND status::text IN ('paid', 'succeeded')
+     ORDER BY created_at DESC, id DESC LIMIT 1;
+  END IF;
+  NEW.restock_requested := coalesce(NEW.restock_requested, false);
   SELECT * INTO p FROM public.payments WHERE id = NEW.payment_id AND order_id = o.id FOR UPDATE;
   IF NOT FOUND OR p.status::text NOT IN ('paid', 'succeeded')
-     OR (NEW.status <> 'processing' AND NOT (
-       NEW.status = 'refunded' AND NEW.restock_requested = false
-       AND current_setting('ilwir.refund_snapshot', true) = NEW.order_id::text))
-     OR NEW.restock_requested IS NULL
-     OR NEW.amount_cents <= 0 THEN RAISE EXCEPTION 'refund_claim_invalid'; END IF;
+     OR NEW.status NOT IN ('processing', 'refunded')
+     OR NEW.amount_cents IS NULL OR NEW.amount_cents <= 0 THEN RAISE EXCEPTION 'refund_claim_invalid'; END IF;
+  -- A pre-settled row is only a provider-confirmed refund: the snapshot RPC
+  -- (GUC-bound) or a service-role webhook insert that carries the provider
+  -- reference. It never requests restock.
+  IF NEW.status = 'refunded' THEN
+    IF NEW.restock_requested
+       OR NOT (current_setting('ilwir.refund_snapshot', true) = NEW.order_id::text
+         OR (nullif(btrim(NEW.provider_ref), '') IS NOT NULL
+             AND auth.role() IS NOT DISTINCT FROM 'service_role')) THEN
+      RAISE EXCEPTION 'refund_claim_invalid';
+    END IF;
+  END IF;
   IF EXISTS (SELECT 1 FROM public.refund_requests WHERE order_id = o.id
     AND status IN ('processing', 'UNVERIFIED')) THEN RAISE EXCEPTION 'REFUND_ALREADY_IN_FLIGHT'; END IF;
-  IF EXISTS (SELECT 1 FROM public.refund_requests WHERE order_id = o.id
+  -- Money already moved at the provider is always recorded; only a NEW app
+  -- claim waits for earlier provider refunds to settle locally.
+  IF NEW.status = 'processing' AND EXISTS (SELECT 1 FROM public.refund_requests WHERE order_id = o.id
     AND status = 'refunded' AND settled_at IS NULL) THEN RAISE EXCEPTION 'REFUND_SETTLEMENT_RECONCILIATION_REQUIRED'; END IF;
   SELECT coalesce(sum(amount_cents), 0) INTO refunded FROM public.refund_requests
     WHERE order_id = o.id AND status = 'refunded';

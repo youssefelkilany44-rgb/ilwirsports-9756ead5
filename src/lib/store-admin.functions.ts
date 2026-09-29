@@ -79,7 +79,7 @@ export const getStoreToday = createServerFn({ method: "GET" })
     const since = new Date(Date.now() - 30 * 86_400_000).toISOString();
     let { data, error } = await supabaseAdmin
       .from("orders")
-      .select("id, status, total_cents, currency, created_at, paid_at, updated_at")
+      .select("id, status, total_cents, currency, created_at, paid_at, updated_at, payment_mode")
       .or(`created_at.gte.${since},status.in.(pending,paid,packed,failed,refund_requested)`)
       .order("created_at", { ascending: false })
       .limit(2000);
@@ -90,7 +90,7 @@ export const getStoreToday = createServerFn({ method: "GET" })
       if (isMissingPaidAt) {
         const retry = await supabaseAdmin
           .from("orders")
-          .select("id, status, total_cents, currency, created_at, updated_at")
+          .select("id, status, total_cents, currency, created_at, updated_at, payment_mode")
           .or(`created_at.gte.${since},status.in.(pending,paid,packed,failed,refund_requested)`)
           .order("created_at", { ascending: false })
           .limit(2000);
@@ -789,8 +789,11 @@ export const getStoreAnalytics = createServerFn({ method: "POST" })
     const [liveOrders, previewOrders, liveVersions] = await Promise.all([
       supabaseAdmin
         .from("orders")
-        .select("status, total_cents, created_at")
+        .select("status, total_cents, created_at, payment_mode")
         .gte("created_at", since)
+        // SF09: sandbox orders are never merchant sales. Unknown (pre-column)
+        // rows stay visible rather than silently disappearing.
+        .or("payment_mode.is.null,payment_mode.neq.sandbox")
         .limit(5000),
       supabaseAdmin
         .from("preview_orders")

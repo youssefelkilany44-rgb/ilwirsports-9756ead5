@@ -665,6 +665,14 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
             </div>
 
             <CheckoutItemsSummary cart={cart} />
+            {/* A failed refetch keeps stale data mounted but disables Continue;
+                say why and offer Retry instead of a silent dead button. */}
+            {quoteQuery.data && quoteQuery.isError && (
+              <div role="alert" data-testid="commerce-quote-stale-error" className="space-y-1 text-sm">
+                <p className="text-rose-300">{t("commerce.quote.error")}</p>
+                <Button type="button" variant="ghost" onClick={() => quoteQuery.refetch()}><RefreshCw className="me-2 h-4 w-4" />{t("common.retry")}</Button>
+              </div>
+            )}
             {(
               // Zero-flicker quote: settled data stays mounted through background
               // refetches (never swap back to a loader), and the loader itself is

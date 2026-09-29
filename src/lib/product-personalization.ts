@@ -204,6 +204,16 @@ export function uppercaseAsciiLetters(value: string): string {
   return value.replace(/[a-z]/g, (letter) => letter.toUpperCase());
 }
 
+/** Mobile keyboards insert typographic apostrophes (’ ‘ ʼ); print uses ASCII '. */
+export function normalizePrintApostrophes(value: string): string {
+  return value.replace(/[\u2018\u2019\u02BC]/g, "'");
+}
+
+/** Shared client/server normalization for a printed name before validation. */
+export function normalizePrintedNameInput(value: string): string {
+  return uppercaseAsciiLetters(normalizePrintApostrophes(value));
+}
+
 export function canonicalizeProductInputs(configInput: unknown, valuesInput: unknown) {
   const config = publishedProductInputSchema.parse(configInput);
   if (!config.enabled) {
@@ -239,10 +249,11 @@ export function canonicalizeProductInputs(configInput: unknown, valuesInput: unk
       result[field.id] = raw;
     } else if (field.type === "text") {
       const isPrintedName = field.characterSet === "ascii_print_name";
-      if (isPrintedName && !/^[A-Za-z '-]*$/.test(raw)) {
+      const text = isPrintedName ? normalizePrintApostrophes(raw) : raw;
+      if (isPrintedName && !/^[A-Za-z '-]*$/.test(text)) {
         throw new Error(`${field.label.en} accepts English letters, spaces, hyphens and apostrophes only`);
       }
-      const trimmed = isPrintedName ? raw.replace(/^ +| +$/g, "") : raw.trim();
+      const trimmed = isPrintedName ? text.replace(/^ +| +$/g, "") : text.trim();
       const value = field.normalize === "uppercase" ? uppercaseAsciiLetters(trimmed) : trimmed;
       if (value.length < field.minLength || value.length > field.maxLength) {
         throw new Error(`${field.label.en} must be ${field.minLength}-${field.maxLength} characters`);

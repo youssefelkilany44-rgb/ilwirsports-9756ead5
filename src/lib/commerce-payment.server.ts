@@ -22,6 +22,16 @@ export async function requirePayableQuote(order: any, now = Date.now()): Promise
   return quote;
 }
 
+/**
+ * HitPay `expiry_date` is "YYYY-MM-DD HH:mm:ss" in SGT (UTC+8, no DST). The
+ * hosted page must never outlive the stock reservation, or a customer can pay
+ * for an order the sweeper has already abandoned.
+ */
+export function hitpayExpiryDate(reservationExpiresAt: string): string {
+  const sgt = new Date(Math.floor(Date.parse(reservationExpiresAt) / 1000) * 1000 + 8 * 3600_000);
+  return sgt.toISOString().slice(0, 19).replace("T", " ");
+}
+
 /** The caller verifies ownership/token before entering this shared Store path. */
 export async function startQuotedStorePayment(order: any, email: string, redirectUrl: string, origin: string) {
   const quote = await requirePayableQuote(order);
@@ -57,6 +67,7 @@ export async function startQuotedStorePayment(order: any, email: string, redirec
         reference_number: order.id, redirect_url: redirectUrl,
         webhook: `${origin}/api/public/webhooks/hitpay`, name: order.shipping_name || "ILWIR Order",
         email: email.trim().toLowerCase(), phone: order.shipping_phone || "",
+        expiry_date: hitpayExpiryDate(order.reservation_expires_at),
       }),
     });
   } catch {

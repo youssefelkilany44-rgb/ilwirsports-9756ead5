@@ -62,7 +62,7 @@ describe("guest checkout private draft recovery", () => {
     let root: ReturnType<typeof hydrateRoot> | undefined;
     try {
       await act(async () => { root = hydrateRoot(container, page(client), { onRecoverableError }); });
-      expect(container.textContent).toContain("YUSUF / 07");
+      expect(container.textContent).toContain("Name + number · Name YUSUF · No. 07");
       expect(onRecoverableError).not.toHaveBeenCalled();
     } finally {
       act(() => root?.unmount());
@@ -91,7 +91,7 @@ describe("guest checkout private draft recovery", () => {
   it("restores 07 for the confirmed guest then drops it and shipping PII on account switch", () => {
     const client = new QueryClient();
     const view = render(page(client));
-    expect(screen.getByRole("region", { name: "Your kit" })).toHaveTextContent("YUSUF / 07");
+    expect(screen.getByRole("region", { name: "Your kit" })).toHaveTextContent("Name + number · Name YUSUF · No. 07");
     const email = document.querySelector<HTMLInputElement>('input[type="email"]')!;
     fireEvent.change(email, { target: { value: "private@example.com" } });
     reconcilePersonalizationActor("member-A", null);

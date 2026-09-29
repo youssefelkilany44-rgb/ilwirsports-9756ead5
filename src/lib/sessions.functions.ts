@@ -1354,8 +1354,8 @@ export const getSessionDetail = createServerFn({ method: "POST" })
       // DOES NOT EXIST in production (42703) — the money column is
       // fee_cents; skill_level, tags, venue_slug, venue_radius_expanded are
       // also absent and MUST NOT be added without a landed migration.
-      // payment_qr_url is player-facing by design (payment UI shows the
-      // host's receiving QR to payers); qr_token stays excluded — the only
+      // payment_qr_url is selected but nulled below unless the viewer is the
+      // host or a joined/waitlisted participant (STD-01); qr_token stays excluded — the only
       // QR secret, consumed solely via getMyAttendancePass / check-in RPCs.
       const { data: session, error } = await supabase
         .from("sessions")
@@ -1439,10 +1439,12 @@ export const getSessionDetail = createServerFn({ method: "POST" })
         s.venue_city = joined || fromAddress || s.venue_name || null;
       }
 
+      // Resolved from the verified JWT (never from input); gates payment_qr_url below.
+      let viewerId: string | null = null;
       if (auth) {
         try {
           const { data: viewerData, error: viewerError } = await supabase.auth.getUser();
-          const viewerId = viewerData?.user?.id ?? null;
+          viewerId = viewerError ? null : (viewerData?.user?.id ?? null);
           if (viewerError) {
             log("warn", "viewer lookup failed", { message: viewerError.message });
           } else if (viewerId) {
@@ -1528,6 +1530,22 @@ export const getSessionDetail = createServerFn({ method: "POST" })
         });
 
       let participants: any[] = partsError ? [] : (parts ?? []);
+
+      // STD-01: the host's receiving QR encodes bank/phone identity (AGENTS.md:
+      // never expose payment data). Serve it only to the host or a caller who
+      // is joined/waitlisted in this session; anonymous and unrelated viewers
+      // get null. Fail closed: no verified viewer → no QR.
+      {
+        const canSeePaymentQr =
+          !!viewerId &&
+          (viewerId === (session as any).host_id ||
+            participants.some(
+              (p: any) =>
+                p?.user_id === viewerId && (p?.status === "joined" || p?.status === "waitlist"),
+            ));
+        if (!canSeePaymentQr) (session as any).payment_qr_url = null;
+      }
+
       if (participants.length > 0) {
         const userIds = Array.from(
           new Set(participants.map((p: any) => p.user_id).filter(Boolean)),

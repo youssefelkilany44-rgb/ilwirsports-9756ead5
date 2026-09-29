@@ -31,7 +31,21 @@
 --   * Platform-admin gates admit admin OR super_admin (flex scope only).
 --     Organizer checks, financial permissions and destructive direct DELETE
 --     are intentionally untouched.
+--
+-- RELEASE GATE (SQL-05): APPLY TOGETHER WITH PR15 CODE PUBLISH. The REVOKE in
+-- section 2 removes client UPDATE on side_a/b_scanned_at; the previously
+-- deployed client writes those columns directly, so every flex QR scan from
+-- old code fails ("permission denied for table flex_matches") until the new
+-- code (scanFlexMatchQR -> record_flex_scan) is live. Ship both in the same
+-- window with flex scans frozen.
+--
+-- STD-02: record_flex_scan refuses the issuing side (side B) —
+-- 'issuer_cannot_self_scan'. Side A's in-person scan of side B's QR stamps
+-- both sides.
 -- ============================================================================
+
+BEGIN;
+SET LOCAL lock_timeout = '5s';
 
 -- --------------------------------------------------------------------------
 -- 1) record_flex_scan: the ONLY client-reachable writer of scan timestamps.
@@ -58,7 +72,10 @@ BEGIN
   IF NOT FOUND THEN
     RAISE EXCEPTION 'match_not_found' USING ERRCODE = 'P0001';
   END IF;
-  IF m.status <> 'accepted' THEN
+  -- A replay after the single proving scan (status already 'attended') is an
+  -- idempotent no-op below, not an error.
+  IF m.status <> 'accepted'
+     AND NOT (m.status = 'attended' AND m.side_a_scanned_at IS NOT NULL) THEN
     RAISE EXCEPTION 'match_not_ready' USING ERRCODE = '42501';
   END IF;
   IF m.qr_token IS NULL OR m.qr_token IS DISTINCT FROM _token::text THEN
@@ -84,22 +101,25 @@ BEGIN
     RAISE EXCEPTION 'not_participant' USING ERRCODE = '42501';
   END IF;
 
-  IF side = 'a' THEN
-    IF m.side_a_scanned_at IS NOT NULL THEN
-      already := true;
-    ELSE
-      UPDATE public.flex_matches
-         SET side_a_scanned_at = now()
-       WHERE id = _match_id AND side_a_scanned_at IS NULL;
-    END IF;
+  -- STD-02: the token issuer can never verify itself. Issuance is side-B-only
+  -- (guard_flex_match_update below refuses any non-side-B mint), so side B —
+  -- owner or partner — is the issuing side, and a scan from it is a self-scan
+  -- (one-tap on the issuer's own device, or a remotely shared link). Only the
+  -- OPPOSING side may present the token.
+  IF side = 'b' THEN
+    RAISE EXCEPTION 'issuer_cannot_self_scan' USING ERRCODE = '42501';
+  END IF;
+
+  -- The opposing side scanning the issuer's live QR is the in-person proof for
+  -- BOTH sides: the scanner is present, and the issuer is present because the
+  -- QR was read from the issuer's device. One real scan stamps both columns.
+  IF m.side_a_scanned_at IS NOT NULL THEN
+    already := true;
   ELSE
-    IF m.side_b_scanned_at IS NOT NULL THEN
-      already := true;
-    ELSE
-      UPDATE public.flex_matches
-         SET side_b_scanned_at = now()
-       WHERE id = _match_id AND side_b_scanned_at IS NULL;
-    END IF;
+    UPDATE public.flex_matches
+       SET side_a_scanned_at = now(),
+           side_b_scanned_at = COALESCE(side_b_scanned_at, now())
+     WHERE id = _match_id AND side_a_scanned_at IS NULL;
   END IF;
 
   SELECT * INTO m FROM public.flex_matches WHERE id = _match_id;
@@ -277,8 +297,13 @@ BEGIN
     END IF;
   END IF;
 
+  -- STD-02: side B (the QR issuer) is stamped by side A's in-person scan of
+  -- the issuer's QR, in the same statement that stamps side A. Clients hold no
+  -- UPDATE privilege on scan columns, so only record_flex_scan reaches this.
   IF NEW.side_b_scanned_at IS DISTINCT FROM OLD.side_b_scanned_at THEN
-    IF NOT is_side_b OR OLD.side_b_scanned_at IS NOT NULL OR NEW.side_b_scanned_at IS NULL THEN
+    IF NOT (is_side_b
+            OR (is_side_a AND OLD.side_a_scanned_at IS NULL AND NEW.side_a_scanned_at IS NOT NULL))
+       OR OLD.side_b_scanned_at IS NOT NULL OR NEW.side_b_scanned_at IS NULL THEN
       RAISE EXCEPTION 'flex_match_side_b_scan_forbidden' USING ERRCODE = '42501';
     END IF;
   END IF;
@@ -593,3 +618,32 @@ AS $$
 $$;
 REVOKE ALL ON FUNCTION public.get_flex_match_qr_token(uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.get_flex_match_qr_token(uuid) TO authenticated;
+
+-- --------------------------------------------------------------------------
+-- MEM-04: Flex entry member-discount snapshot on the server-owned fulfilment
+-- binding (mirrors league_teams.discount_pct / discount_source_tier). Written
+-- by startFlexEntryCheckout; amount_cents already carries the discounted
+-- charge the webhook compares against. Additive; guarded so the file still
+-- replays on fixtures without the table.
+-- --------------------------------------------------------------------------
+DO $$ BEGIN
+  IF to_regclass('public.order_entitlements') IS NOT NULL THEN
+    ALTER TABLE public.order_entitlements
+      ADD COLUMN IF NOT EXISTS discount_pct integer NOT NULL DEFAULT 0,
+      ADD COLUMN IF NOT EXISTS discount_source_tier text;
+    IF NOT EXISTS (
+      SELECT 1 FROM pg_constraint
+      WHERE conname = 'order_entitlements_discount_snapshot_check'
+        AND conrelid = 'public.order_entitlements'::regclass
+    ) THEN
+      ALTER TABLE public.order_entitlements
+        ADD CONSTRAINT order_entitlements_discount_snapshot_check CHECK (
+          (discount_pct = 0 AND discount_source_tier IS NULL)
+          OR (discount_pct = 10 AND discount_source_tier = 'pro')
+          OR (discount_pct = 25 AND discount_source_tier = 'elite')
+        );
+    END IF;
+  END IF;
+END $$;
+
+COMMIT;

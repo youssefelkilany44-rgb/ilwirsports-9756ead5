@@ -38,8 +38,10 @@ import { cleanImportedProductTitle, parseProductCopy } from "@/lib/store-product
 import { useI18n } from "@/lib/i18n";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 import { useAddToCartFlow } from "./useAddToCartFlow";
+import { addToCartErrorMessage } from "./shopper-error-message";
 import { SizeGuideDialog, SizeGuideTrigger } from "./SizeGuideDialog";
 import { ProductPersonalization } from "./ProductPersonalization";
+import { SAME_PRINT_NOTICE } from "./kit-summary";
 import { publishPdpBuyBarHeight, releasePdpBuyBarHeight } from "./pdp-buy-bar-height";
 import { canonicalizeProductInputs, quoteCustomizationMatches } from "@/lib/product-personalization";
 import { markPersonalizationLoginReturn, personalizationDraftKey } from "@/lib/personalization-draft-session";
@@ -712,7 +714,7 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
   const ensureSizeChosen = () => {
     if (!variantId && variants.length > 1) {
       setNeedSize(true);
-      sizeSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+      sizeSectionRef.current?.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "center" });
       return false;
     }
     return true;
@@ -753,6 +755,17 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
   const configuredPurchaseReady =
     !(product.slug === "ilwir-obsidian-energy" && inputConfig && !inputConfig.enabled) &&
     (!inputConfig?.enabled || !!(authConfirmed && draftKey && inputDraft.key === draftKey && validInputs && quoted));
+  // Incomplete kit keeps the CTA tappable so it can guide the shopper to the
+  // missing field instead of sitting disabled with no reason.
+  const kitIncomplete = !!inputConfig?.enabled && authConfirmed && !validInputs;
+  const kitCtaLabel = inputConfig?.fields.some((field) => field.id === "personalization_mode") &&
+    !inputValues.personalization_mode ? "Choose your printing" : "Finish your kit";
+  const kitPersonalized = !!validInputs && Object.keys(validInputs).length > 0 &&
+    validInputs.personalization_mode !== "standard";
+  const kitQuoteError = inputConfig?.enabled && validInputs && !quoted && effectiveQuote.isError
+    ? addToCartErrorMessage(effectiveQuote.error)
+      .replace("Could not add this item to your bag. Please try again.", "We couldn't confirm the kit price.")
+    : null;
   const payableGoodsCents = quoted ? quoted.merchandise_total_cents : price * quoteQty;
   const publicGoodsCents = quoted ? quoted.base_subtotal_cents : price * quoteQty;
   const goodsSavedCents = Math.max(0, publicGoodsCents - payableGoodsCents);
@@ -930,7 +943,16 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
   const addSelected = (button: HTMLElement, opts?: { express?: boolean }) => {
     if (!selected || !ensureSizeChosen()) return;
     if (inputConfig?.enabled && (!validInputs || !quoted)) {
-      document.getElementById("kit-personalization")?.scrollIntoView({ behavior: "smooth", block: "center" });
+      const kit = document.getElementById("kit-personalization");
+      kit?.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "center" });
+      const q = (sel: string) => kit?.querySelector<HTMLElement>(sel) ?? null;
+      const modeChosen = !!q('[role="group"] [aria-pressed="true"]');
+      const emptyField = [q("#kit-printed-name"), q("#kit-player-number")]
+        .find((el) => el instanceof HTMLInputElement && !el.value) ?? null;
+      const target = q('[aria-invalid="true"]') ??
+        (!modeChosen ? q('[role="group"] button') : null) ??
+        emptyField ?? q('[data-testid="kit-price"] button');
+      target?.focus({ preventScroll: true });
       return;
     }
     const express = opts?.express || isPreorder;
@@ -1477,6 +1499,8 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
               priceLabel={formatPriceCents(quoted?.merchandise_total_cents ?? 0, product.currency)}
               ready={!!quoted}
               complete={!!validInputs}
+              quoteError={kitQuoteError}
+              onRetryQuote={() => void effectiveQuote.refetch()}
               obsidian={product.slug === "ilwir-obsidian-energy"}
               onEditingChange={setKitEditing}
             />
@@ -1551,7 +1575,9 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
                   data-testid="pdp-primary-cta"
                   data-psych={psych.effect}
                   onClick={(e) => addSelected(e.currentTarget)}
-                  disabled={!priceReady || !isPurchasable || !configuredPurchaseReady || addFlow.isPending}
+                  disabled={!priceReady || !isPurchasable || (!configuredPurchaseReady && !kitIncomplete) || addFlow.isPending}
+                  aria-disabled={kitIncomplete || undefined}
+                  aria-describedby={kitIncomplete ? "pdp-kit-reason-inline" : undefined}
                   className={`shimmer-bar inline-flex min-w-0 flex-1 basis-full items-center justify-center gap-2 rounded-full bg-amber-400 px-6 py-3 text-sm font-semibold text-onyx shadow-[0_0_32px_rgba(212,175,55,0.35)] transition hover:bg-amber-300 disabled:opacity-50 disabled:shimmer-bar-off sm:basis-auto ${
                     added ? "ilwir-buy-pop" : ""
                   }`}
@@ -1562,6 +1588,8 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
                       ? t("store.pdp.added")
                       : !priceReady
                         ? t("store.pdp.setPriceBeforeCheckout")
+                        : kitIncomplete
+                          ? kitCtaLabel
                         : mode === "sandbox"
                           ? t("store.pdp.addSandboxCart")
                           : isPreorder
@@ -1584,8 +1612,16 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
                   />
                 </div>
               </div>
+              {kitIncomplete && (
+                <p id="pdp-kit-reason-inline" className="mt-2 text-xs text-amber-200">
+                  Finish your kit details to continue.
+                </p>
+              )}
+              {qty > 1 && kitPersonalized && (
+                <p role="note" className="mt-2 text-xs leading-snug text-amber-200">{SAME_PRINT_NOTICE}</p>
+              )}
 
-              {mode !== "sandbox" && isPurchasable && !isPreorder && (
+              {mode !== "sandbox" && isPurchasable && !isPreorder && !kitIncomplete && (
                 <button
                   onClick={(e) => addSelected(e.currentTarget, { express: true })}
                   disabled={!configuredPurchaseReady || addFlow.isPending}
@@ -2001,7 +2037,7 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
       <div
         ref={setStickyBarNode}
         data-testid="pdp-sticky-bar"
-        className={`fixed inset-x-0 z-30 mx-auto max-w-screen-sm md:max-w-2xl lg:max-w-4xl xl:max-w-5xl rounded-t-2xl border border-border bg-onyx/95 px-3 min-[360px]:px-4 pt-2 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] shadow-[0_-10px_30px_-12px_rgba(0,0,0,0.6)] backdrop-blur-md ${
+        className={`fixed inset-x-0 z-30 mx-auto max-w-screen-sm md:max-w-2xl lg:max-w-4xl xl:max-w-5xl rounded-t-2xl border border-border bg-onyx/95 px-3 min-[360px]:px-4 pt-2 pb-3 shadow-[0_-10px_30px_-12px_rgba(0,0,0,0.6)] backdrop-blur-md ${
           kitEditing ? "hidden" : inlineCtaOut ? "" : "lg:hidden"
         }`}
         style={{ bottom: "calc(var(--action-bar-offset) + var(--kb-inset, 0px))" }}
@@ -2062,12 +2098,15 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
             data-testid="pdp-primary-cta"
             data-psych={psych.effect}
             onClick={(e) => addSelected(e.currentTarget)}
-            disabled={!priceReady || !isPurchasable || !configuredPurchaseReady || addFlow.isPending}
+            disabled={!priceReady || !isPurchasable || (!configuredPurchaseReady && !kitIncomplete) || addFlow.isPending}
+            aria-disabled={kitIncomplete || undefined}
             aria-label={
               !priceReady
                 ? t("store.pdp.setPriceBeforeCheckout")
                 : added
                   ? t("store.pdp.added")
+                  : kitIncomplete
+                    ? kitCtaLabel
                   : mode === "sandbox"
                     ? t("store.pdp.addSandbox")
                     : isPreorder
@@ -2084,6 +2123,8 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
                 ? t("store.pdp.setPriceBeforeCheckout")
                 : added
                   ? t("store.pdp.added")
+                  : kitIncomplete
+                    ? kitCtaLabel
                   : mode === "sandbox"
                     ? t("store.pdp.addSandbox")
                     : isPreorder
@@ -2093,7 +2134,7 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
             {/* Price rides in a muted sibling so the action label stays an
                 exact, speakable "Buy now"/"Add to cart" — not a compound
                 string a screen reader or QA probe has to parse. */}
-            {priceReady && !added && (
+            {priceReady && !added && !kitIncomplete && (
               <span
                 data-testid="pdp-sticky-price"
                 className="shrink-0 font-mono text-[13px] font-bold tabular-nums opacity-80"
@@ -2120,7 +2161,12 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
             </button>
           )}
         </div>
-        {mode !== "sandbox" && isPurchasable && !isPreorder && (
+        {qty > 1 && kitPersonalized && (
+          <p role="note" className="mt-1.5 px-1 text-center text-[11px] leading-snug text-amber-200">
+            {SAME_PRINT_NOTICE}
+          </p>
+        )}
+        {mode !== "sandbox" && isPurchasable && !isPreorder && !kitIncomplete && (
           <button
             onClick={(e) => addSelected(e.currentTarget, { express: true })}
             disabled={!configuredPurchaseReady || addFlow.isPending}

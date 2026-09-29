@@ -52,17 +52,27 @@ async function handler() {
   // jobs do not depend on FCM credentials or device tokens.
   const { dispatchSupportDeliveries } = await import("@/lib/support-delivery.server");
   const { dispatchStorePaidDeliveries } = await import("@/lib/store-paid-delivery.server");
+  const { reportServerError } = await import("@/lib/error-reporter.server");
+  const report = (lane: string, e: unknown) => reportServerError({
+    source: "push-dispatch",
+    message: `${lane}_dispatch_failed: ${e instanceof Error ? e.message : String(e)}`,
+    stack: e instanceof Error ? e.stack : null,
+    route: "/api/public/push-dispatch",
+    context: { lane },
+  });
   let supportFailed = false;
   let storeFailed = false;
   try {
     await dispatchSupportDeliveries();
-  } catch {
+  } catch (e) {
     supportFailed = true;
+    await report("support_delivery", e);
   }
   try {
     await dispatchStorePaidDeliveries();
-  } catch {
+  } catch (e) {
     storeFailed = true;
+    await report("store_paid_delivery", e);
   }
   const deliveryFailure = supportFailed && storeFailed
     ? "transactional_dispatch_unavailable"

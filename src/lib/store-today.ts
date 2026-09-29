@@ -15,6 +15,7 @@
  */
 import { fulfilmentUrgency, AWAITING_DISPATCH } from "@/lib/order-fulfilment-sla";
 import { localDateInTz } from "@/lib/time-zone";
+import { isTestOrder } from "@/lib/payment-mode";
 
 /** The shop is in Malaysia. "Today" is Kuala Lumpur's today, not the server's. */
 export const STORE_TZ = "Asia/Kuala_Lumpur";
@@ -27,6 +28,8 @@ export type StoreOrderRow = {
   created_at: string;
   paid_at?: string | null;
   updated_at?: string | null;
+  /** orders.payment_mode; sandbox rows are never counted as money (SF09). */
+  payment_mode?: string | null;
 };
 
 export type StoreToday = {
@@ -88,7 +91,9 @@ export function summariseStoreToday(
     const status = (order.status ?? "").toLowerCase();
     const cents = Number(order.total_cents ?? 0);
 
-    if (PAID_STATES.has(status)) {
+    // SF09: a sandbox order moved no money. It still shows in the operational
+    // counts below (so it can be cleaned up), never in the cash figures.
+    if (PAID_STATES.has(status) && !isTestOrder(order)) {
       const settledDate = localDateInTz(new Date(settledAt(order)), STORE_TZ);
       const age = daysBetweenLocalDates(settledDate, today);
       // Only backwards. A row timestamped in the future is a data problem, not

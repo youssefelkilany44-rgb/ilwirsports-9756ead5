@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { parseMajorUnitsToCents } from "@/lib/provider-amount-check";
 import { logPaymentAudit } from "@/lib/payment-audit.server";
 import { verifyProviderAmount } from "@/lib/provider-amount-check";
-import { createHmac, timingSafeEqual } from "crypto";
+import { createHash, createHmac, timingSafeEqual } from "crypto";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import {
   recordHitpayWebhookEvent,
@@ -225,6 +225,108 @@ async function releaseDedupeClaim(
   return result;
 }
 
+/** Hard cap on an (unauthenticated) webhook body. HitPay payloads are a few KB. */
+const MAX_WEBHOOK_BODY_BYTES = 64 * 1024;
+
+async function reportWebhookError(message: string, context: Record<string, unknown>) {
+  try {
+    const { reportServerError } = await import("@/lib/error-reporter.server");
+    await reportServerError({ source: "webhooks.hitpay", message, route: "/api/public/webhooks/hitpay", context });
+  } catch {
+    console.warn("[hitpay] error report failed", message);
+  }
+}
+
+/**
+ * Admin FCM/in-app fan-out has no durable outbox (the store paid-delivery
+ * outbox only owns email kinds). notifyAdmins never throws and reports
+ * `delivered`; retry once with the same dedupe key, then make the loss visible.
+ */
+async function notifyAdminsWithRetry(args: Parameters<typeof import("@/lib/notify-admins.server").notifyAdmins>[0]) {
+  const { notifyAdmins } = await import("@/lib/notify-admins.server");
+  let result = await notifyAdmins(args);
+  if (result.admins > 0 && !result.delivered) result = await notifyAdmins(args);
+  if (result.admins > 0 && !result.delivered) {
+    await reportWebhookError(`admin notification not delivered after retry: ${args.dedupeKey}`, { event: args.event ?? null });
+  }
+  return result;
+}
+
+/**
+ * MONEY-02: a verified capture landed on an order that is already closed
+ * (reservation expired / swept). Record the capture on the payment ledger so
+ * the admin refund path can find it, and tell an admin a decision is owed.
+ * Only a payment row bound to this exact provider reference and amount moves.
+ */
+async function recordPaidAfterClose(
+  orderId: string,
+  providerRef: string | null,
+  payload: Record<string, string>,
+  closedStatus: string,
+) {
+  try {
+    const { data: payment, error } = await supabaseAdmin
+      .from("payments")
+      .select("id, status, provider_ref, amount_cents, currency")
+      .eq("order_id", orderId)
+      .eq("provider", "hitpay")
+      .maybeSingle();
+    if (error) throw new Error(`payment lookup: ${error.message}`);
+    const bound = !!payment && !!providerRef &&
+      String(payment.provider_ref ?? "").trim() === providerRef &&
+      verifyProviderAmount(payload, {
+        total_cents: Number(payment.amount_cents),
+        currency: String(payment.currency ?? ""),
+      }).state === "match";
+    if (bound && (payment!.status === "pending" || payment!.status === "failed")) {
+      const { data: updated, error: updateError } = await supabaseAdmin
+        .from("payments")
+        .update({ status: "succeeded" })
+        .eq("id", payment!.id)
+        .eq("status", payment!.status)
+        .select("id")
+        .maybeSingle();
+      if (updateError || !updated) throw new Error(`payment capture record: ${updateError?.message ?? "no row"}`);
+      await logAudit({
+        payment_id: payment!.id,
+        action: "webhook_paid_after_close_captured",
+        previous_status: payment!.status,
+        new_status: "succeeded",
+        reason: `order ${orderId}: verified capture on a '${closedStatus}' order ref=${providerRef}`,
+      });
+    } else if (!bound) {
+      await reportWebhookError(`paid_after_close capture not bound to payment row for order ${orderId}`, { order_id: orderId });
+    }
+  } catch (e) {
+    await reportNonFatal("paid_after_close_capture", orderId, e);
+  }
+  try {
+    await notifyAdminsWithRetry({
+      title: "Paid after reservation expired — refund or reinstate",
+      body: `Order ${orderId.slice(0, 8)} was paid after it closed ('${closedStatus}'). Refund or reinstate it.`,
+      url: `/admin/orders/${orderId}`,
+      event: "admin_paid_after_close",
+      source: "webhooks.hitpay",
+      dedupeKey: `admin_paid_after_close:${orderId}`,
+      alsoEmail: true,
+    });
+  } catch (e) {
+    await reportNonFatal("admin_paid_after_close_notify", orderId, e);
+  }
+}
+
+/** A duplicate RPC result is only success if the entitlement is actually live. */
+async function membershipEntitlementLive(userId: string, tier: string): Promise<boolean> {
+  const { data, error } = await supabaseAdmin
+    .from("memberships")
+    .select("status, period_end")
+    .eq("user_id", userId)
+    .eq("tier", tier as any)
+    .maybeSingle();
+  if (error) throw new Error(`membership entitlement lookup failed: ${error.message}`);
+  return !!data && data.status === "active" && !!data.period_end && Date.parse(String(data.period_end)) > Date.now();
+}
+
 /**
  * A background step failed, and the paid order must survive it — but nobody may
  * have to read a server log to find out.
@@ -297,11 +399,10 @@ async function deliverPaidStoreMessages(orderId: string, order: Record<string, a
   }
 
   try {
-    const { notifyAdmins } = await import("@/lib/notify-admins.server");
     const cents = Number(order.total_cents ?? 0);
     const currency = String(order.currency ?? "MYR");
     const who = order.shipping_name || (order.guest_email ? "a guest" : "a member");
-    await notifyAdmins({
+    await notifyAdminsWithRetry({
       title: "New sale 🛒",
       body: `${currency} ${(cents / 100).toFixed(2)} order paid by ${who}.`,
       url: `/admin/orders/${orderId}`,
@@ -430,10 +531,17 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
           request.headers.get("x-signature") ||
           null;
 
+        const declaredLength = Number(request.headers.get("content-length") ?? "");
+        if (Number.isFinite(declaredLength) && declaredLength > MAX_WEBHOOK_BODY_BYTES) {
+          return new Response("Payload too large", { status: 413 });
+        }
         let rawBody = "";
         let payload: Record<string, string> = {};
         try {
           rawBody = await request.text();
+          if (new TextEncoder().encode(rawBody).length > MAX_WEBHOOK_BODY_BYTES) {
+            return new Response("Payload too large", { status: 413 });
+          }
           if (ct.includes("application/json")) {
             const parsed = JSON.parse(rawBody || "{}");
             if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
@@ -528,7 +636,11 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
             order_id: orderId,
             signature_valid: false,
             http_status: 401,
-            payload,
+            // Unauthenticated bytes are never persisted: length + hash only.
+            payload: {
+              unverified_body_length: rawBody.length,
+              unverified_body_sha256: createHash("sha256").update(rawBody).digest("hex"),
+            },
             error: `Invalid signature (tried ${salts.length} salt${salts.length === 1 ? "" : "s"})`,
           });
           await logAudit({
@@ -678,7 +790,92 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
                       ? "cancelled"
                       : null;
 
+              // MEM-03: a full refund of a membership charge revokes the paid
+              // entitlement now and stops the provider subscription. A partial
+              // refund is money evidence only: held for reconciliation.
+              if (intent && eventType === "partially_refunded") {
+                await reportWebhookError(`membership partial refund held for reconciliation: intent ${intent.id}`, {
+                  intent_id: intent.id, tier: intent.tier,
+                });
+                return acknowledgeReconciliation({
+                  event_type: eventType,
+                  order_id: orderId ?? recurringBillingId,
+                  payment_id: providerRef,
+                  signature_valid: true,
+                  http_status: 200,
+                  payload,
+                  error: "membership_partial_refund: held for reconciliation (entitlement unchanged)",
+                }, "Membership partial refund held for reconciliation", dedupeKey, dedupeEventType);
+              }
+              if (intent && eventType === "refunded") {
+                const nowIso = new Date().toISOString();
+                const { data: revoked, error: revokeError } = await supabaseAdmin
+                  .from("memberships")
+                  .update({ status: "expired", period_end: nowIso, cancel_at_period_end: true, updated_at: nowIso })
+                  .eq("user_id", intent.user_id)
+                  .eq("tier", intent.tier)
+                  .select("recurring_billing_id")
+                  .maybeSingle();
+                if (revokeError) throw new Error(`membership refund revoke failed: ${revokeError.message}`);
+                const { error: refundEventError } = await supabaseAdmin.from("membership_billing_events").insert({
+                  provider: "hitpay",
+                  event_id: `hitpay:refund:${providerRef ?? intent.id}`,
+                  event_type: "refunded",
+                  provider_ref: providerRef,
+                  user_id: intent.user_id,
+                  tier: intent.tier,
+                  payload: payload as any,
+                });
+                if (refundEventError && (refundEventError as { code?: string }).code !== "23505") {
+                  await reportNonFatal("membership_refund_event", intent.id, refundEventError, eventType);
+                }
+                const subscriptionId = String(
+                  (revoked as any)?.recurring_billing_id ?? recurringBillingId ?? intent.recurring_billing_id ?? "",
+                ).trim();
+                if (subscriptionId) {
+                  try {
+                    const { hitpayCancelRecurring } = await import("@/lib/membership-billing.functions");
+                    if (!(await hitpayCancelRecurring(subscriptionId))) {
+                      throw new Error(`provider cancel refused for ${subscriptionId}`);
+                    }
+                  } catch (e) {
+                    await reportWebhookError(
+                      `membership refund: provider subscription cancel failed: ${(e as Error).message}`,
+                      { intent_id: intent.id, recurring_billing_id: subscriptionId },
+                    );
+                  }
+                }
+                await logAudit({
+                  payment_id: providerRef,
+                  action: "webhook_membership_refund_revoked",
+                  previous_status: "active",
+                  new_status: "expired",
+                  reason: `membership ${intent.tier} for intent ${intent.id} revoked on full provider refund`,
+                });
+              }
+
               if (status) {
+                // MEM-02: a `mem_` reference alone does not prove an initial
+                // charge — HitPay may echo the subscription reference on
+                // renewals. Once the initial event is applied (intent
+                // completed), a later paid charge with its own per-charge id
+                // is a renewal keyed by that id. The age gate keeps a late
+                // redelivery of the initial charge (webhook after the return
+                // page completed the intent) on the shared initial key.
+                const persistedIds = new Set(
+                  [intent.recurring_billing_id, intent.provider_ref, recurringBillingId]
+                    .map((v) => String(v ?? "").trim()).filter(Boolean),
+                );
+                const RENEWAL_MIN_AGE_MS = 7 * 24 * 3600_000;
+                const initialAlreadyApplied =
+                  isMembershipInitial &&
+                  status === "active" &&
+                  intent.status === "completed" &&
+                  !!providerRef &&
+                  !persistedIds.has(providerRef) &&
+                  Date.now() - Date.parse(String(intent.updated_at ?? "")) > RENEWAL_MIN_AGE_MS;
+                const chargeIsInitial = isMembershipInitial && !initialAlreadyApplied;
+                const chargeIsRenewal = !chargeIsInitial;
                 // Cancellation and past-due notifications describe a state
                 // transition, not a successful charge. Positive entitlement
                 // activation requires exact persisted intent evidence.
@@ -769,7 +966,7 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
                 // period twice. Key renewals by charge id alone when a real
                 // per-charge ref exists; fall back to the topic-qualified key
                 // when it does not (never collapse distinct charges).
-                const eventId = isMembershipInitial && status === "active"
+                const eventId = chargeIsInitial && status === "active"
                   ? `hitpay:membership-initial:${intent.id}`
                   : providerRef
                     ? `hitpay:${dedupeRef}`
@@ -781,7 +978,7 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
                 // still billing on the provider side. Park it for
                 // reconciliation (money evidence already in webhook_events);
                 // the RPC guard below is defense-in-depth for the same rule.
-                if (!isMembershipInitial && status === "active" && recurringBillingId) {
+                if (chargeIsRenewal && status === "active" && recurringBillingId) {
                   const { data: canonicalRow, error: canonicalError } = await supabaseAdmin
                     .from("memberships")
                     .select("recurring_billing_id")
@@ -821,6 +1018,31 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
                 if (rpcError || !rpcResult || (rpcResult as any).ok !== true) {
                   throw new Error(`membership event RPC failed: ${rpcError?.message ?? "no successful result"}`);
                 }
+                // MEM-01: `ok:true` with `skipped` (e.g. 'superseded') means the
+                // paid charge did NOT grant entitlement. A duplicate is only a
+                // success if the entitlement is actually live. Never complete
+                // the intent or tell the member they are active in that case.
+                if (status === "active") {
+                  const skipped = (rpcResult as any).skipped;
+                  const notApplied = !!skipped ||
+                    ((rpcResult as any).duplicate === true &&
+                      !(await membershipEntitlementLive(intent.user_id, String(intent.tier))));
+                  if (notApplied) {
+                    const reason = skipped ? `skipped:${String(skipped)}` : "duplicate_without_live_entitlement";
+                    await reportWebhookError(`membership paid charge not applied (${reason})`, {
+                      intent_id: intent.id, tier: intent.tier, event_id: eventId,
+                    });
+                    return acknowledgeReconciliation({
+                      event_type: eventType,
+                      order_id: orderId ?? recurringBillingId,
+                      payment_id: providerRef,
+                      signature_valid: true,
+                      http_status: 200,
+                      payload,
+                      error: `membership_not_applied: ${reason}; paid charge held for reconciliation`,
+                    }, "Membership payment not applied — held for reconciliation", dedupeKey, eventType);
+                  }
+                }
 
                 // Adopt the recurring_billing_id on the membership row ONLY
                 // when the row has none (first activation wins). Never
@@ -838,7 +1060,7 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
                   }
                 }
 
-                if (isMembershipInitial) {
+                if (chargeIsInitial) {
                   const { data: intentUpdate, error: intentUpdateError } = await supabaseAdmin
                     .from("membership_billing_intents")
                     .update({
@@ -867,12 +1089,12 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
                     const notificationResult = await notifyUsers({
                       userIds: [intent.user_id as string],
                       category: "general",
-                      title: isMembershipRenewal ? "Membership renewed ✅" : "Membership active 🎉",
-                      body: `${isMembershipRenewal ? "Renewed" : "Welcome to"} ILWIR ${String(intent.tier).toUpperCase()}.`,
+                      title: chargeIsRenewal ? "Membership renewed ✅" : "Membership active 🎉",
+                      body: `${chargeIsRenewal ? "Renewed" : "Welcome to"} ILWIR ${String(intent.tier).toUpperCase()}.`,
                       url: "/membership",
                       source: "webhooks.hitpay",
-                      event: isMembershipRenewal ? "membership_renewed" : "membership_active",
-                      dedupeKey: `membership_${isMembershipRenewal ? "renewed" : "active"}:${dedupeRef}`,
+                      event: chargeIsRenewal ? "membership_renewed" : "membership_active",
+                      dedupeKey: `membership_${chargeIsRenewal ? "renewed" : "active"}:${dedupeRef}`,
                       });
                     if (notificationResult && (notificationResult as any).ok === false) {
                       await reportNonFatal("membership notification", intent.id, (notificationResult as any).error ?? "notification failed", eventType);
@@ -889,7 +1111,7 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
                       userId: intent.user_id as string,
                       tier: String(intent.tier),
                       eventId,
-                      isRenewal: !!isMembershipRenewal,
+                      isRenewal: chargeIsRenewal,
                     });
                   } catch (e) {
                     console.warn("[hitpay/mem] receipt failed", (e as Error).message);
@@ -909,7 +1131,7 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
               error: `membership_fulfilment_failed: ${(e as Error).message}`,
             });
             if (dedupeKey && eventType) {
-              await releaseDedupeClaim(dedupeKey, eventType, orderId ?? recurringBillingId, payload);
+              await releaseDedupeClaim(dedupeKey, dedupeEventType ?? eventType, orderId ?? recurringBillingId, payload);
             }
             return new Response("Membership event failed", { status: 500 });
           }
@@ -1306,6 +1528,9 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
               new_status: closedStatus,
               reason: `order ${orderId}: payment succeeded but the order is '${closedStatus}'. Money was taken; reinstate or refund.`,
             });
+            // The order stays closed; only the verified capture is recorded so
+            // the admin refund path can find it, and an admin is told.
+            await recordPaidAfterClose(orderId, providerRef, payload, closedStatus);
             return acknowledgeReconciliation({
               event_type: eventType,
               order_id: orderId,
@@ -2118,14 +2343,25 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
           }
         } else if (newPaymentStatus === "failed") {
           // The stale-failure CAS above already parked settled orders before
-          // any write, so reaching here means the order is still open and this
-          // failure may land.
-          const { data: failedOrder } = await supabaseAdmin
-            .from("orders")
-            .update({ status: "failed" as any })
-            .eq("id", orderId)
-            .select("user_id, total_cents, currency")
-            .maybeSingle();
+          // any write, so reaching here means the order is still open.
+          //
+          // MONEY-03: a `failed` payment-request event is a declined attempt,
+          // not a dead request — the customer can retry on the same HitPay
+          // page. Leave the order pending (stock stays reserved); reservation
+          // expiry closes it. Terminal topics (cancelled/expired) still close.
+          const declinedAttempt = eventType === "failed";
+          const { data: failedOrder } = declinedAttempt
+            ? await supabaseAdmin
+              .from("orders")
+              .select("user_id, total_cents, currency")
+              .eq("id", orderId)
+              .maybeSingle()
+            : await supabaseAdmin
+              .from("orders")
+              .update({ status: "failed" as any })
+              .eq("id", orderId)
+              .select("user_id, total_cents, currency")
+              .maybeSingle();
           try {
             const { recordStoreEvent } = await import("@/lib/store-events.server");
             await recordStoreEvent({

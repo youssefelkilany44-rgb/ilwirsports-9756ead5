@@ -108,22 +108,41 @@ function removeDuplicateSourceInjector(plugins: PluginOption[]): PluginOption[] 
 export default async function ilwirConfig(env: ConfigEnv): Promise<UserConfig> {
   if (env.command === "build") {
     // Build hosts may call vite directly (bypassing npm's prebuild hook).
-    // Fail rather than publish a static /version.json with build=unknown.
-    execFileSync(process.execPath, ["scripts/bump-version.mjs"], { stdio: "pipe" });
-    const { build } = JSON.parse(readFileSync("public/version.json", "utf8"));
-    if (typeof build !== "string" || !/^[a-f0-9]{40}$/.test(build)) {
-      throw new Error(
-        "Missing build commit SHA; provide GITHUB_SHA (or a git checkout) before publishing",
+    // STD-09: the SHA check is a hard failure only where a SHA is guaranteed
+    // (CI, or an explicit REQUIRE_BUILD_SHA opt-in). Lovable's builder may have
+    // neither git metadata nor GITHUB_SHA, and must never be blocked by
+    // version stamping — it warns and continues there.
+    const requireSha = !!(process.env.CI || process.env.REQUIRE_BUILD_SHA);
+    const shaProblem = (message: string) => {
+      if (requireSha) throw new Error(message);
+      console.warn(`[ilwir build] WARNING: ${message} (continuing; set CI or REQUIRE_BUILD_SHA to enforce)`);
+    };
+    let build: unknown = undefined;
+    try {
+      execFileSync(process.execPath, ["scripts/bump-version.mjs"], { stdio: "pipe" });
+      build = JSON.parse(readFileSync("public/version.json", "utf8")).build;
+    } catch (err) {
+      console.warn(
+        `[ilwir build] WARNING: version stamping failed: ${(err as Error)?.message ?? String(err)}`,
       );
     }
-    let checkoutSha = "";
-    try {
-      checkoutSha = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
-    } catch {
-      // Some build hosts export GITHUB_SHA without git metadata.
-    }
-    if (checkoutSha && build !== checkoutSha) {
-      throw new Error("Build SHA does not match the checked-out source commit");
+    if (typeof build !== "string" || !/^[a-f0-9]{40}$/.test(build)) {
+      shaProblem(
+        "Missing build commit SHA; provide GITHUB_SHA (or a git checkout) before publishing",
+      );
+    } else {
+      let checkoutSha = "";
+      try {
+        checkoutSha = execFileSync("git", ["rev-parse", "HEAD"], {
+          encoding: "utf8",
+          stdio: ["ignore", "pipe", "ignore"],
+        }).trim();
+      } catch {
+        // Some build hosts export GITHUB_SHA without git metadata.
+      }
+      if (checkoutSha && build !== checkoutSha) {
+        shaProblem("Build SHA does not match the checked-out source commit");
+      }
     }
   }
   const config = await createConfig(env);

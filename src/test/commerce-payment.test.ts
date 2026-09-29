@@ -70,6 +70,16 @@ describe("Store payment boundary", () => {
     expect(payload.get("amount")).toBe("212.63"); expect(payload.get("currency")).toBe("MYR");
     expect(fake.fetch).toHaveBeenCalledTimes(1);
   });
+  it("MONEY-02: the HitPay page expires with the stock reservation (SGT expiry_date)", async () => {
+    const saved = { ...await order(), reservation_expires_at: "2099-01-01T10:15:30.900Z" };
+    fake.rpc.mockResolvedValueOnce({ data: { claimed: true, attempt_token: "attempt-1" }, error: null })
+      .mockResolvedValueOnce({ data: null, error: { message: "ledger down" } });
+    fake.fetch.mockResolvedValue(new Response(JSON.stringify({ id: "pay-1", url: "https://sandbox.hit-pay.com/pay/1" }), { status: 200 }));
+    await expect(startQuotedStorePayment(saved, "qa@example.test", "https://example.test/done", "https://example.test")).rejects.toThrow();
+    const payload = fake.fetch.mock.calls[0][1].body as URLSearchParams;
+    // 10:15:30Z -> 18:15:30 SGT, truncated (never later than the reservation).
+    expect(payload.get("expiry_date")).toBe("2099-01-01 18:15:30");
+  });
   it("only returns the URL after ledger completion and a fresh payable-order read", async () => {
     const saved = await order();
     fake.rpc.mockResolvedValueOnce({ data: { claimed: true, attempt_token: "attempt-1" }, error: null })

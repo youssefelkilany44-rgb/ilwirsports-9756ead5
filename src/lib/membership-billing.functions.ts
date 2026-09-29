@@ -933,6 +933,32 @@ export const confirmMembershipCheckoutReturn = createServerFn({ method: "POST" }
     if (rErr || !rpcResult || (rpcResult as any).ok !== true) {
       throw new Error(`membership return RPC failed: ${rErr?.message ?? "no successful result"}`);
     }
+    // MEM-01: `skipped` (e.g. 'superseded') means the paid charge did NOT
+    // grant entitlement. A duplicate (webhook got there first) is success
+    // only when the entitlement is actually live. Otherwise: no completion,
+    // no receipt, and a non-success answer so the page never says "active".
+    const skipped = (rpcResult as any).skipped;
+    let notApplied = !!skipped;
+    if (!notApplied && (rpcResult as any).duplicate === true) {
+      const { data: live, error: liveError } = await supabaseAdmin
+        .from("memberships")
+        .select("status, period_end")
+        .eq("user_id", intent.user_id)
+        .eq("tier", intent.tier)
+        .maybeSingle();
+      if (liveError) throw new Error("Membership checkout is still syncing");
+      notApplied = !(live && live.status === "active" && live.period_end &&
+        Date.parse(String(live.period_end)) > Date.now());
+    }
+    if (notApplied) {
+      const { reportServerError } = await import("@/lib/error-reporter.server");
+      await reportServerError({
+        source: "membership.return",
+        message: `membership return not applied (${skipped ? `skipped:${String(skipped)}` : "duplicate_without_live_entitlement"})`,
+        context: { intent_id: intent.id, tier: intent.tier },
+      });
+      return { ok: false as const, tier: null, reason: "not_applied" as const };
+    }
 
     const { data: intentUpdate, error: intentUpdateError } = await supabaseAdmin
       .from("membership_billing_intents")

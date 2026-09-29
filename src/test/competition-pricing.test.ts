@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { competitionFee } from "@/lib/competition-pricing";
+import {
+  applyLeagueMemberDiscount,
+  competitionFee,
+  leagueDiscountPct,
+  leagueMemberDiscount,
+} from "@/lib/competition-pricing";
 import type { MembershipTier } from "@/lib/membership-perks";
 
 /**
@@ -24,22 +29,33 @@ function fee(tier: MembershipTier, extra: Partial<Parameters<typeof competitionF
   });
 }
 
-describe("competitionFee — member discount (imported table)", () => {
-  it("elite receives 10% off the base", () => {
+describe("competitionFee — member discount (league perk table, MEM-07)", () => {
+  it("elite receives 25% off the base — the same % the server charges", () => {
     const f = fee("elite");
+    expect(f.memberDiscountPct).toBe(25);
+    expect(f.memberDiscountCents).toBe(2_500);
+    expect(f.finalCents).toBe(7_500);
+  });
+
+  it("pro receives 10% off the base — the same % the server charges", () => {
+    const f = fee("pro");
     expect(f.memberDiscountPct).toBe(10);
     expect(f.memberDiscountCents).toBe(1_000);
     expect(f.finalCents).toBe(9_000);
   });
 
-  it("pro receives 5% off the base", () => {
-    const f = fee("pro");
-    expect(f.memberDiscountPct).toBe(5);
-    expect(f.memberDiscountCents).toBe(500);
-    expect(f.finalCents).toBe(9_500);
+  it("display final equals the server charge formula for every tier and odd bases", () => {
+    for (const tier of ["free", "plus", "pro", "elite"] as MembershipTier[]) {
+      for (const base of [1, 99, 1_001, 4_999, 12_345]) {
+        const f = fee(tier, { basePriceCents: base });
+        const { pct } = leagueMemberDiscount(tier);
+        expect(f.finalCents).toBe(applyLeagueMemberDiscount(base, pct));
+        expect(f.memberDiscountPct).toBe(leagueDiscountPct(tier));
+      }
+    }
   });
 
-  it("plus (ILWIR+) receives 0% — same as the Store", () => {
+  it("plus (ILWIR+) receives 0%", () => {
     const f = fee("plus");
     expect(f.memberDiscountPct).toBe(0);
     expect(f.memberDiscountCents).toBe(0);
@@ -88,9 +104,9 @@ describe("competitionFee — service fee is its own line (FR-032a)", () => {
   it("service fee rides on top and is never folded into the base", () => {
     const f = fee("elite", { serviceFeeCents: 200 });
     expect(f.basePriceCents).toBe(BASE); // base unchanged
-    expect(f.memberDiscountCents).toBe(1_000); // discount on base, not base+fee
+    expect(f.memberDiscountCents).toBe(2_500); // discount on base, not base+fee
     expect(f.serviceFeeCents).toBe(200);
-    expect(f.finalCents).toBe(9_000 + 200);
+    expect(f.finalCents).toBe(7_500 + 200);
   });
 
   it("null service fee means no line", () => {

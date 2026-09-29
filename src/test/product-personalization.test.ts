@@ -140,3 +140,22 @@ describe("customer print canonicalization", () => {
     })).toThrow();
   });
 });
+
+describe("STORE-04: shared canonicalizer normalizes typographic apostrophes", () => {
+  it.each(["O\u2019NEIL", "O\u2018NEIL", "O\u02BCNEIL", "o\u2019neil"])("accepts %s as O'NEIL", (name) => {
+    expect(canonicalizeProductInputs(published, {
+      personalization_mode: "name_number", printed_name: name, player_number: "07",
+    })).toEqual({ personalization_mode: "name_number", printed_name: "O'NEIL", player_number: "07" });
+  });
+
+  it("still rejects over-length names and 3-digit numbers (no truncation)", () => {
+    expect(() => canonicalizeProductInputs(published, {
+      personalization_mode: "name_number", printed_name: "MUHAMMADYUSUF", player_number: "07",
+    })).toThrow(/1-12 characters/);
+    expect(() => canonicalizeProductInputs(published, {
+      personalization_mode: "number_only", player_number: "107",
+    })).toThrow();
+    expect(canonicalizeProductInputs(published, { personalization_mode: "number_only", player_number: "00" }))
+      .toEqual({ personalization_mode: "number_only", player_number: "00" });
+  });
+});

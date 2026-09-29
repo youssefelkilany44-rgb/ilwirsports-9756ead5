@@ -183,7 +183,15 @@ export const getOrderByToken = createServerFn({ method: "GET" })
       .eq("id", data.order_id)
       .eq("guest_token", data.token)
       .maybeSingle();
-    if (error) throw new Error(error.message);
+    if (error) {
+      const { reportServerError } = await import("@/lib/error-reporter.server");
+      await reportServerError({
+        source: "guest-checkout.receipt",
+        message: `guest receipt read failed: ${error.message}`,
+        context: { order_id: data.order_id, code: (error as { code?: string }).code ?? null },
+      });
+      throw new Error("We couldn't load this receipt right now. Please try again.");
+    }
     if (!order) throw new Error("Order not found");
     if (
       (order as any).guest_expires_at &&
