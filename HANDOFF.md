@@ -1,4 +1,14 @@
-## 2026-09-28 CURRENT RELEASE POINTER - 2026-09-27 20:56 UTC
+## 2026-09-30 CURRENT — PHASE C COMPLETE, PUSHED; PHASE D READY (awaiting owner Publish)
+
+`main` = `repair/runtime-0924` = `5efc11598f9accaca69ffbcf004d96e1c4b719ba` (fast-forward, no force).
+Lovable `latest_commit_sha` = 5efc11598 (verified via read-only get_project). NOT published by agents.
+Phase C review + repairs: `evidence/store-first/PHASE_C_REVIEW_2026-09-30.md`.
+Phase D prompt: `evidence/store-first/PHASE_D_PROMPT.md`.
+BLOCKER for Phase D: the 17-file SQL train (20260925120000..20260930102000) is NOT applied to the
+live DB; the published code needs it. Owner must apply it (Lovable Cloud SQL) in the same window
+as Publish. HitPay SANDBOX. Everything below is history.
+
+## 2026-09-28 HISTORICAL RELEASE POINTER - 2026-09-27 20:56 UTC
 
 Use `evidence/store-first/RELEASE_CONTRACT.md` and
 `specs/014-final-public-release-closure/evidence/release-progress.json` as the
