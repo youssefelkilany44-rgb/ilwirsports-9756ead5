@@ -1,4 +1,32 @@
-## 2026-09-30 21:04 +08 CURRENT — RENEWED PHASE D LIVE STEP 0 FAILED
+## 2026-09-30 21:18 +08 CURRENT — ACTUAL BROWSER PDP CONNECTION CLOSED
+
+The owner explicitly asked for live user-experience testing **without the Lovable connector**
+and requested use of Manus Desktop. The attached Desktop operator remains outdated/incompatible
+with Work Locally; no desktop file, command, browser or computer-use action was attempted
+through it. Instead, a real Chromium renderer in the sandbox was launched with a new empty-
+cookie context, blocked service workers, and a 375×812 viewport. At 13:15:40 UTC, navigating
+to `https://ilwirsports.app/product/ilwir-obsidian-energy` exceeded 45 seconds; Chrome visibly
+rendered **“This site can’t be reached” / `ERR_CONNECTION_CLOSED`** and a Reload button, not
+the product page. The only failed request was the product URL with `net::ERR_CONNECTION_CLOSED`;
+there was no app document or app console error to inspect. Screenshot:
+`evidence/store-first/phase-d/step0-eyes-375-20260930.png`; sanitized browser observation:
+`evidence/store-first/phase-d/step0-eyes-20260930.json`. A separate desktop-width
+sandbox cloud browser at 13:20 UTC also displayed Chrome's `ERR_CONNECTION_CLOSED` page for
+the PDP; screenshot `evidence/store-first/phase-d/step0-desktop-cloud-error-20260930.webp`.
+This corroborates the tested route error but is not a fresh incognito context or the owner's
+Windows Desktop.
+
+At 13:13 UTC, GitHub `main=0d572aa9b4aadb3c1790a916681dd63c2bb77747`, while
+cache-busted live `/version.json` remained `build:"unknown"`. Both fallback PDP markers are
+unprovable now, the earlier printing-prompt observation failed, the 17-version migration readback
+has no authorized browser-only path, and HitPay sandbox host remains unverified. Per Phase D
+section 3, **STOP**: no QA login, purchases, other A–F flows, forms or DB mutations occurred;
+0/32 Store cases and 0 other live journeys passed. Report updated with each case BLOCKED and
+the screenshot-backed P0 PDP failure. No speculative fix/publish/SQL application. Next action
+is an owner-maintained, non-Lovable deployment/DB readback and repair of the live PDP origin;
+upgrade/reconnect Desktop before using the owner's local browser. REAL_SALES_READY=NO.
+
+## 2026-09-30 21:04 +08 EARLIER — RENEWED PHASE D LIVE STEP 0 FAILED
 
 At the owner's renewed request, checked `https://ilwirsports.app` again before any QA journey.
 GitHub `main` at 12:59 UTC was `aaff652800f924450fcc7ae5d96ee50c93f1bf18`, but the

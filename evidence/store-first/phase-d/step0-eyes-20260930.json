@@ -1,0 +1,28 @@
+{
+  "checked_at_utc": "2026-09-30T13:15:40.795Z",
+  "route": "https://ilwirsports.app/product/ilwir-obsidian-energy",
+  "elapsed_ms": 72557,
+  "http_status": null,
+  "deployment_id": null,
+  "navigation_error": "TimeoutError: page.goto: Timeout 45000ms exceeded.",
+  "viewport": "375x812",
+  "fresh_empty_cookie_context": true,
+  "service_workers_blocked": true,
+  "registered_service_workers": null,
+  "browser_visible_result": "Chromium displayed This site can't be reached; ilwirsports.app unexpectedly closed the connection; ERR_CONNECTION_CLOSED; Reload button.",
+  "product_heading_present": false,
+  "printing_prompt_before_package": "NOT OBSERVED: no product document loaded",
+  "name_13_character_error": "NOT RUN: printing input unavailable",
+  "console_errors": [],
+  "failed_requests": [
+    {
+      "origin": "https://ilwirsports.app",
+      "path": "/product/ilwir-obsidian-energy",
+      "error": "net::ERR_CONNECTION_CLOSED"
+    }
+  ],
+  "screenshot": "step0-eyes-375-20260930.png",
+  "qa_logins": 0,
+  "checkout_attempts": 0,
+  "database_readback": "NOT RUN: Step 0 failed; user prohibited Lovable connector"
+}
