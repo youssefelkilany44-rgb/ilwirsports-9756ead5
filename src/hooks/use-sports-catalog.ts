@@ -17,7 +17,10 @@ export function useSportsCatalog({ enabled = true, allowedOnly = false, localErr
     refetchOnReconnect: true,
     retry: false,
     placeholderData: undefined,
-    throwOnError: localErrors ? false : (_error, query) => query.state.data === undefined,
+    // A sport-filter chip list is never worth a full-screen crash: Sessions,
+    // Map, Create and Clubs must stay usable (empty filter + retry on focus)
+    // even if the catalogue read fails. Callers already default to [].
+    throwOnError: false,
     meta: { errorHandledLocally: localErrors },
   });
 }

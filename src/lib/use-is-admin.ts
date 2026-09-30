@@ -34,7 +34,9 @@ export function useHasAnyStaffRole(allowed: readonly string[]) {
         const ok = allowedKey.split(",").some((r) => roles.includes(r));
         if (!cancel) setIsAdmin(ok);
       } catch (e) {
-        console.error("[useIsAdmin] role resolution failed", e);
+        // Non-staff fallback is correct and safe; warn (not error) so a
+        // transient role read never surfaces as a user-facing backend error.
+        console.warn("[useIsAdmin] role resolution failed", e);
         if (!cancel) setIsAdmin(false);
       }
     }

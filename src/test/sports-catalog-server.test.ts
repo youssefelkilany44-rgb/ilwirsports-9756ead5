@@ -1,6 +1,7 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 const state = vi.hoisted(() => ({ from: vi.fn(), select: vi.fn(), order: vi.fn(), read: vi.fn(), privateRead: vi.fn(), actor: "actor-a" }));
 vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: { from: state.from } }));
+process.env.SUPABASE_URL ??= "https://example.supabase.co"; process.env.SUPABASE_PUBLISHABLE_KEY ??= "anon";
 vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
 vi.mock("@tanstack/react-start", () => ({ createServerFn: () => {
   const chain: any = { handler: (fn: unknown) => fn, middleware: () => chain, inputValidator: () => chain };
@@ -9,7 +10,10 @@ vi.mock("@tanstack/react-start", () => ({ createServerFn: () => {
 vi.mock("@tanstack/react-start/server", () => ({ getRequest: () => ({ headers: { get: () => `Bearer ${state.actor}` } }) }));
 vi.mock("@supabase/supabase-js", () => ({ createClient: () => ({
   auth: { getClaims: async (token: string) => ({ data: { claims: { sub: token } } }) },
-  from: () => ({ select: () => ({ eq: (_field: string, actor: string) => ({ maybeSingle: () => state.privateRead(actor) }) }) }),
+  // Public sports catalogue now reads with the publishable key (no service role).
+  from: (table: string) => table === "sports"
+    ? state.from(table)
+    : ({ select: () => ({ eq: (_field: string, actor: string) => ({ maybeSingle: () => state.privateRead(actor) }) }) }),
 }) }));
 import { readPublicSportsCatalog, invalidatePublicSportsCatalog } from "@/lib/sports-catalog.server";
 import { getMySportPrefs, getSportsCatalog } from "@/lib/sport-prefs.functions";

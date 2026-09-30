@@ -43,6 +43,12 @@ describe("shared public sports observers", () => {
     await act(async () => { await result.current.refetch(); }); await tick();
     expect(result.current.isError).toBe(false); expect(result.current.data).toEqual([]);
   });
+  it("never throws to the route error boundary when the catalogue fails on first load", async () => {
+    fetchCatalog.mockRejectedValueOnce(new Error("Missing Supabase environment variable(s): SUPABASE_SERVICE_ROLE_KEY"));
+    const { result } = renderHook(() => ({ ...useSportsCatalog({ allowedOnly: true }) }), { wrapper }); await tick();
+    expect(result.current.isError).toBe(true);
+    expect(result.current.data).toBeUndefined();
+  });
   it("rejects malformed public data and never imports another query's private cache", async () => {
     qc.setQueryData(["my-sport-prefs", "actor-a"], { prefs: { favorite_sport_ids: ["private"] } });
     fetchCatalog.mockResolvedValueOnce({ sports: null, prefs: { secret: true } });
