@@ -1,7 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
-import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { verifyPushTrackToken } from "@/lib/push-track-token.server";
 
 /**
  * Tracking endpoint pinged by the FCM service worker when a notification is
@@ -54,6 +52,8 @@ export const Route = createFileRoute("/api/public/push-track")({
           .safeParse(body);
         if (!parsed.success) return new Response("Bad request", { status: 400 });
         const { campaignId, notificationId, trackToken, type } = parsed.data;
+        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+        const { verifyPushTrackToken } = await import("@/lib/push-track-token.server");
 
         // Per-user history stamp
         // Only the device that received the push holds the server-signed token
