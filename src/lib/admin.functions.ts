@@ -1362,7 +1362,7 @@ export const saveStoreProductInputDraft = createServerFn({ method: "POST" })
     const { data: revision, error } = await supabaseAdmin.rpc("save_store_product_input_draft", {
       _product_id: data.product_id,
       _expected_slug: product.slug,
-      _expected_revision: data.expected_revision,
+      _expected_revision: data.expected_revision as string,
       _draft: draft,
       _actor_user_id: userId,
     });
