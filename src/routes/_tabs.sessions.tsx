@@ -59,6 +59,9 @@ import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 installManageSessionHydrationProbe("route:_tabs.sessions");
 
+// Coalesces unfiltered `sessions` UPDATE events (lock/status) into one patch.
+const SESSIONS_LIST_UPDATE_DEBOUNCE_MS = 3_000;
+
 export const Route = createFileRoute("/_tabs/sessions")({
   validateSearch: (
     s: Record<string, unknown>,
@@ -589,56 +592,45 @@ function SessionsPage() {
     listIdsRef.current = new Set(list.map((s: any) => s.id));
   }, [list]);
 
-  // List-level realtime: when ANY session_participants row changes for a
-  // session in the current visible list, invalidate the joined_count for
-  // that session in the cache so cards/skeletons refresh without manual
-  // reload. Per-card subscriptions also exist; this catches the case where
-  // a card is virtualized out of view but still present in the data set.
-  useEffect(() => {
-    if (typeof window === "undefined" || !viewerId) return;
-    let active = true;
-    const revisions = new Map<string, number>();
-    const ch = supabase
-      .channel(`sessions-list-participants:${viewerId}`)
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "session_participants" },
-        async (payload: any) => {
-          const sid = payload?.new?.session_id ?? payload?.old?.session_id;
-          if (!sid || !listIdsRef.current.has(sid)) return;
-          const revision = (revisions.get(sid) ?? 0) + 1;
-          revisions.set(sid, revision);
-          const { readSessionOccupancy } = await import("@/lib/session-occupancy");
-          const counts = await readSessionOccupancy(supabase, [sid], viewerId).catch(() => new Map<string, number>());
-          if (!active || revisions.get(sid) !== revision) return;
-          const count = counts.get(sid) ?? null;
-          // Patch the cached pages in place so virtualized rows pick up
-          // the new joined_count on next render.
-          qc.setQueriesData<any>({ queryKey: ["nearby-sessions", viewerId] }, (prev: any) => {
-            if (!prev?.pages) return prev;
-            return {
-              ...prev,
-              pages: prev.pages.map((p: any) => ({
-                ...p,
-                items: (p.items ?? []).map((it: any) =>
-                  it.id === sid ? { ...it, joined_count: count } : it,
-                ),
-              })),
-            };
-          });
-        },
-      );
-    safeSubscribe(ch);
-    return () => {
-      active = false;
-      safeRemoveChannel(ch);
-    };
-  }, [qc, viewerId]);
+  // Occupancy: every rendered PremiumSessionCard listens through the shared,
+  // server-filtered session-capacity hub (session_id=eq.<id>), and a card
+  // remounting after virtualization re-reads its count. No list-level
+  // unfiltered session_participants channel (it fanned every join in the
+  // app out to every client as an occupancy RPC).
 
   // List-level realtime: reflect host lock/unlock (joins_locked) and
-  // status changes on every visible card — no manual refresh needed.
+  // status changes on every listed card — no manual refresh needed. Updates
+  // for listed ids are coalesced into one cache patch per window.
   useEffect(() => {
     if (typeof window === "undefined") return;
+    const pendingUpdates = new Map<string, { joins_locked: unknown; status: unknown }>();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const flush = () => {
+      timer = undefined;
+      if (!pendingUpdates.size) return;
+      const updates = new Map(pendingUpdates);
+      pendingUpdates.clear();
+      const apply = (it: any) => {
+        const next = it?.id ? updates.get(it.id) : undefined;
+        return next ? { ...it, ...next } : it;
+      };
+      qc.setQueriesData<any>({ queryKey: ["nearby-sessions", viewerId] }, (prev: any) => {
+        if (!prev?.pages) return prev;
+        return {
+          ...prev,
+          pages: prev.pages.map((p: any) => ({ ...p, items: (p.items ?? []).map(apply) })),
+        };
+      });
+      qc.setQueriesData<any>({ queryKey: ["my-sessions-grouped", viewerId] }, (prev: any) => {
+        if (!prev || typeof prev !== "object") return prev;
+        const out: any = {};
+        for (const k of Object.keys(prev)) {
+          const arr = prev[k];
+          out[k] = Array.isArray(arr) ? arr.map(apply) : arr;
+        }
+        return out;
+      });
+    };
     const ch = supabase
       .channel("sessions-list-updates")
       .on(
@@ -647,40 +639,13 @@ function SessionsPage() {
         (payload: any) => {
           const fresh = payload?.new;
           if (!fresh?.id || !listIdsRef.current.has(fresh.id)) return;
-          const patch = (prev: any) => {
-            if (!prev?.pages) return prev;
-            return {
-              ...prev,
-              pages: prev.pages.map((p: any) => ({
-                ...p,
-                items: (p.items ?? []).map((it: any) =>
-                  it.id === fresh.id
-                    ? { ...it, joins_locked: fresh.joins_locked, status: fresh.status }
-                    : it,
-                ),
-              })),
-            };
-          };
-          qc.setQueriesData<any>({ queryKey: ["nearby-sessions", viewerId] }, patch);
-          qc.setQueriesData<any>({ queryKey: ["my-sessions-grouped", viewerId] }, (prev: any) => {
-            if (!prev || typeof prev !== "object") return prev;
-            const out: any = {};
-            for (const k of Object.keys(prev)) {
-              const arr = prev[k];
-              out[k] = Array.isArray(arr)
-                ? arr.map((it: any) =>
-                    it?.id === fresh.id
-                      ? { ...it, joins_locked: fresh.joins_locked, status: fresh.status }
-                      : it,
-                  )
-                : arr;
-            }
-            return out;
-          });
+          pendingUpdates.set(fresh.id, { joins_locked: fresh.joins_locked, status: fresh.status });
+          timer ??= setTimeout(flush, SESSIONS_LIST_UPDATE_DEBOUNCE_MS);
         },
       );
     safeSubscribe(ch);
     return () => {
+      if (timer) clearTimeout(timer);
       safeRemoveChannel(ch);
     };
   }, [qc, viewerId]);

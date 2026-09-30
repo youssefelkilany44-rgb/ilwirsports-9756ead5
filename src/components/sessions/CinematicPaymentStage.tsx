@@ -24,6 +24,7 @@ import {
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { currentUserId } from "@/lib/current-user";
+import { useUserId } from "@/hooks/use-user-id";
 import {
   choosePayAtVenue,
   decidePayment,
@@ -76,6 +77,16 @@ function statusToStep(status?: string | null): number {
   return -1;
 }
 
+export const PAYMENT_SAFETY_POLL_MS = 60_000;
+/** Host decisions that end the wait; any later change is the player's own action (which invalidates). */
+const TERMINAL_PAYMENT_STATUSES = new Set(["approved", "rejected", "refunded"]);
+
+export function paymentPollInterval(status: string | null | undefined): number | false {
+  if (typeof document !== "undefined" && document.hidden) return false;
+  if (status && TERMINAL_PAYMENT_STATUSES.has(status)) return false;
+  return PAYMENT_SAFETY_POLL_MS;
+}
+
 export function CinematicPaymentStage({
   sessionId,
   feeLabel,
@@ -101,11 +112,17 @@ export function CinematicPaymentStage({
   const [refundOpen, setRefundOpen] = useState(false);
   const [hostRejectOpen, setHostRejectOpen] = useState(false);
 
+  // Shares the session route's ["my-payment", sessionId, uid] entry: the
+  // route's user-filtered participant_payments channel invalidates exactly
+  // this key, so realtime is the primary refresh and one request serves both
+  // observers. Polling is only a slow safety net for a dropped socket.
+  const uid = useUserId();
   const myPay = useQuery({
-    queryKey: ["my-payment", sessionId],
+    queryKey: ["my-payment", sessionId, uid ?? undefined],
     queryFn: () => myPayFn({ data: { session_id: sessionId } }),
-    enabled: !hostMode,
-    refetchInterval: 12_000,
+    enabled: !hostMode && !!uid,
+    refetchInterval: (query) => paymentPollInterval((query.state.data as any)?.status),
+    refetchIntervalInBackground: false,
   });
   const status: string | null = (myPay.data as any)?.status ?? null;
   const paymentRowId: string | undefined = paymentId ?? (myPay.data as any)?.id;

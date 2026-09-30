@@ -8,6 +8,14 @@ import { parseChatUnreadSnapshot, summarizeChatUnreads } from "@/lib/chats-unrea
 import { sessionEndMs, SESSION_CHAT_GRACE_MS } from "@/lib/session-chat-lifecycle";
 
 export const chatsUnreadKey = (uid: string | null | undefined) => ["chats-unread", uid] as const;
+// Message-table events are unfiltered (RLS scopes delivery), so every visible
+// message can trigger a snapshot RPC; a 5s trailing window coalesces bursts.
+export const CHATS_UNREAD_DEBOUNCE_MS = 5_000;
+const DEBOUNCE_MS = CHATS_UNREAD_DEBOUNCE_MS;
+// Only tables that carry unread messages. sessions/clubs/club_chat_channels/
+// dm_threads were dropped: public or thread-metadata rows fanned every user's
+// edit out to every client without changing anyone's unread count.
+export const CHATS_UNREAD_MESSAGE_TABLES = ["dm_messages", "session_chat_messages", "session_dm_messages", "club_chat_messages"] as const;
 type Subscription = { references: number; dispose: () => void };
 const subscriptions = new WeakMap<QueryClient, Map<string, Subscription>>();
 
@@ -40,27 +48,27 @@ function acquireUnreadSubscription(qc: QueryClient, uid: string) {
         ]);
       } finally {
         running = false;
-        if (dirty) schedule();
+        if (dirty) scheduleRefresh();
       }
     };
-    const schedule = (overview = false) => {
+    const scheduleRefresh = (overview = false) => {
       dirty = true;
       overviewDirty ||= overview;
       if (disposed || running || timer || document.hidden) return;
-      timer = setTimeout(() => { void refresh().catch(() => {}); }, 1500);
+      timer = setTimeout(() => { void refresh().catch(() => {}); }, DEBOUNCE_MS);
     };
-    const onVisible = () => { if (!document.hidden) schedule(true); };
+    const onVisible = () => { if (!document.hidden) scheduleRefresh(true); };
     const stop = createSafeChannel(`chat-unread:${uid}`, (ch) => {
-      for (const table of ["dm_messages", "dm_threads", "session_chat_messages", "session_dm_messages", "sessions", "club_chat_messages", "club_chat_channels", "clubs"]) {
-        ch.on("postgres_changes", { event: "*", schema: "public", table }, () => schedule(true));
+      for (const table of CHATS_UNREAD_MESSAGE_TABLES) {
+        ch.on("postgres_changes", { event: "*", schema: "public", table }, () => scheduleRefresh(true));
       }
       for (const [table, column] of [["dm_reads", "user_id"], ["session_chat_reads", "user_id"], ["session_dm_reads", "reader_user_id"]]) {
-        ch.on("postgres_changes", { event: "*", schema: "public", table, filter: `${column}=eq.${uid}` }, () => schedule());
+        ch.on("postgres_changes", { event: "*", schema: "public", table, filter: `${column}=eq.${uid}` }, () => scheduleRefresh());
       }
-      ch.on("postgres_changes", { event: "*", schema: "public", table: "friendships", filter: `addressee_id=eq.${uid}` }, () => schedule(true));
-      ch.on("postgres_changes", { event: "*", schema: "public", table: "session_participants", filter: `user_id=eq.${uid}` }, () => schedule(true));
-      ch.on("postgres_changes", { event: "*", schema: "public", table: "club_members", filter: `user_id=eq.${uid}` }, () => schedule(true));
-    }, (status) => { if (status === "SUBSCRIBED") schedule(true); });
+      ch.on("postgres_changes", { event: "*", schema: "public", table: "friendships", filter: `addressee_id=eq.${uid}` }, () => scheduleRefresh(true));
+      ch.on("postgres_changes", { event: "*", schema: "public", table: "session_participants", filter: `user_id=eq.${uid}` }, () => scheduleRefresh(true));
+      ch.on("postgres_changes", { event: "*", schema: "public", table: "club_members", filter: `user_id=eq.${uid}` }, () => scheduleRefresh(true));
+    }, (status) => { if (status === "SUBSCRIBED") scheduleRefresh(true); });
     document.addEventListener("visibilitychange", onVisible);
     window.addEventListener("focus", onVisible);
     window.addEventListener("online", onVisible);

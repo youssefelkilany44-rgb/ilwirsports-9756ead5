@@ -107,15 +107,45 @@ export function isServerHiccupError(err: unknown): boolean {
   );
 }
 
+const BACKEND_UNAVAILABLE_MESSAGE =
+  /timed? ?out|timeout|statement timeout|canceling statement|aborted|aborterror|failed to fetch|fetch failed|networkerror|network error|network request failed|load failed|err_network|econnreset|econnrefused|socket hang up|upstream|service unavailable|bad gateway|gateway time|server hiccup|server function returned 5\d\d/i;
+
+/**
+ * True when the failure means the backend is overloaded or unreachable
+ * (timeouts, aborts, transport/network failures, any 5xx). Retrying or
+ * writing telemetry to the same database during these makes an outage worse.
+ */
+export function isBackendUnavailableError(err: unknown): boolean {
+  if (!err) return false;
+  const status = extractStatus(err);
+  if (status !== undefined && status >= 500 && status < 600) return true;
+  if (status === 408) return true;
+  const e = err as any;
+  const name = typeof e?.name === "string" ? e.name : "";
+  if (name === "TimeoutError" || name === "AbortError") return true;
+  if (e?.code === "57014") return true; // Postgres query_canceled (statement timeout)
+  const msg = typeof e?.message === "string" ? e.message : typeof err === "string" ? err : "";
+  if (name === "TypeError" && /fetch|network|load failed/i.test(msg)) return true;
+  return BACKEND_UNAVAILABLE_MESSAGE.test(msg);
+}
+
+/**
+ * Query retry policy: at most ONE retry, and only for errors that are not a
+ * sign of backend overload. Never retry auth failures, any 4xx, 5xx,
+ * timeouts, aborts, or network errors.
+ */
 export function serverFnRetry(failureCount: number, error: unknown): boolean {
   if (isAuthError(error) || isAuthLapsed()) return false;
   const status = extractStatus(error);
-  if (status && status >= 400 && status < 500 && status !== 408 && status !== 429) return false;
-  return isServerHiccupError(error) ? failureCount < 4 : failureCount < 3;
+  if (status !== undefined && status >= 400) return false;
+  if (isBackendUnavailableError(error)) return false;
+  return failureCount < 1;
 }
 
+/** Exponential backoff 2s → 30s cap, with up to 25% jitter (still capped). */
 export function serverFnRetryDelay(attemptIndex: number): number {
-  return Math.min(750 * 2 ** attemptIndex, 8_000);
+  const base = Math.min(2_000 * 2 ** attemptIndex, 30_000);
+  return Math.min(base + Math.round(base * 0.25 * Math.random()), 30_000);
 }
 
 async function toastError(message: string) {
@@ -214,9 +244,12 @@ export function createAppQueryClient(opts?: { onToast?: (msg: string) => void })
       onError: (error, query) => {
         // Always log structured query errors so production crashes are
         // diagnosable, even when the UI silently falls back to cached data.
-        void import("./query-logger").then(({ logQueryError }) =>
-          logQueryError(query.queryKey, error, { source: "query-cache" }),
-        );
+        // (query-logger only forwards non-overload errors to the DB reporter.)
+        void import("./query-logger")
+          .then(({ logQueryError }) =>
+            logQueryError(query.queryKey, error, { source: "query-cache" }),
+          )
+          .catch(() => {});
         if (isAuthError(error)) {
           // Set the global lapse flag so other queries short-circuit instead
           // of hammering the server while the auth guard navigates to /login.
@@ -241,16 +274,25 @@ export function createAppQueryClient(opts?: { onToast?: (msg: string) => void })
         // P0 (audit 8.1): every unhandled mutation error gets a user-visible
         // toast AND a structured report so offline/network failures don't
         // leave silent broken UIs. Custom onError still wins for the toast.
-        void import("./error-reporter")
-          .then(({ reportClientError }) =>
-            reportClientError({
-              source: "mutation",
-              message: error instanceof Error ? error.message : String(error),
-              stack: error instanceof Error ? (error.stack ?? null) : null,
-              context: { mutationKey: mutation.options.mutationKey ?? null },
-            }),
-          )
-          .catch(() => {});
+        // Overload/network failures are console-only: writing a report to the
+        // same struggling database would amplify the outage.
+        if (isBackendUnavailableError(error)) {
+          console.warn("[mutation-error] backend unavailable; not reported", {
+            mutationKey: mutation.options.mutationKey ?? null,
+            message: error instanceof Error ? error.message : String(error),
+          });
+        } else {
+          void import("./error-reporter")
+            .then(({ reportClientError }) =>
+              reportClientError({
+                source: "mutation",
+                message: error instanceof Error ? error.message : String(error),
+                stack: error instanceof Error ? (error.stack ?? null) : null,
+                context: { mutationKey: mutation.options.mutationKey ?? null },
+              }),
+            )
+            .catch(() => {});
+        }
         if (mutation.options.onError) return;
         notify(userMessage(error, "Action failed. Please try again."));
       },
@@ -258,7 +300,8 @@ export function createAppQueryClient(opts?: { onToast?: (msg: string) => void })
     defaultOptions: {
       queries: {
         retry: serverFnRetry,
-        // Exponential backoff capped at 30s: 1s, 2s, 4s, 8s … max 30s.
+        // Single retry (see serverFnRetry) after 2s–2.5s; the helper's
+        // backoff is 2s, 4s, 8s … capped at 30s with jitter.
         retryDelay: serverFnRetryDelay,
         // Offline-first: keep firing even when the browser reports offline so
         // queued queries resolve from cache / resume on reconnect instead of

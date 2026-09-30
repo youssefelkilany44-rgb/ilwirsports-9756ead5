@@ -12,13 +12,31 @@ const STATUS_TONE: Record<string, { Icon: any; cls: string; label: string }> = {
   cancelled: { Icon: XCircle, cls: "text-rose-400", label: "Cancelled" },
 };
 
+/** /orders renders one indicator per pending row — keep the per-row poll slow. */
+export const RECEIPT_POLL_MS = 30_000;
+
+/** Statuses the webhook never moves out of — polling them again is pure DB load. */
+const TERMINAL_RECEIPT_STATUSES = new Set(["succeeded", "paid", "failed", "cancelled", "refunded"]);
+
+export function receiptStatusKey(data: { payment_status?: string | null; order_status?: string | null } | undefined) {
+  return data?.payment_status ?? data?.order_status ?? "pending";
+}
+
+export function receiptPollInterval(
+  data: { payment_status?: string | null; order_status?: string | null } | undefined,
+): number | false {
+  if (data && TERMINAL_RECEIPT_STATUSES.has(receiptStatusKey(data))) return false;
+  return RECEIPT_POLL_MS;
+}
+
 export function ReceiptStatusIndicator({ orderId }: { orderId: string }) {
   const fn = useServerFn(getOrderReceiptStatus);
   const qc = useQueryClient();
   const { data, isLoading, isError } = useQuery({
     queryKey: ["order-receipt-status", orderId],
     queryFn: () => fn({ data: { order_id: orderId } }),
-    refetchInterval: 6000,
+    refetchInterval: (query) => receiptPollInterval(query.state.data),
+    refetchIntervalInBackground: false,
     enabled: !!orderId,
   });
 
@@ -60,7 +78,7 @@ export function ReceiptStatusIndicator({ orderId }: { orderId: string }) {
     );
   }
 
-  const key = data.payment_status ?? data.order_status ?? "pending";
+  const key = receiptStatusKey(data);
   const tone = STATUS_TONE[key] ?? {
     Icon: AlertCircle,
     cls: "text-mist",

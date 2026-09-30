@@ -1,10 +1,8 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useServerFn } from "@tanstack/react-start";
+import { useQueryClient } from "@tanstack/react-query";
 import { Zap, Clock, Store, Crown } from "lucide-react";
 import { useEffect, useState } from "react";
-import { getMyActiveBoost } from "@/lib/store-boosts.functions";
-import { useAuth } from "@/lib/auth";
 import { useI18n } from "@/lib/i18n";
+import { MY_ACTIVE_BOOST_KEY, useMyActiveBoost } from "@/components/store/BoostBanner";
 
 function fmt(ms: number) {
   if (ms <= 0) return "Expired";
@@ -26,17 +24,9 @@ function fmt(ms: number) {
  */
 export function BoostDetailsCard({ className = "" }: { className?: string }) {
   const { t } = useI18n();
-  const fn = useServerFn(getMyActiveBoost);
-  const { user } = useAuth();
   const qc = useQueryClient();
-  const { data } = useQuery({
-    queryKey: ["my-active-boost"],
-    queryFn: () => fn().catch(() => null),
-    enabled: !!user,
-    retry: false,
-    refetchInterval: 60_000,
-    staleTime: 30_000,
-  });
+  // Same shared query as BoostBanner — one request on /profile, not two.
+  const { data } = useMyActiveBoost();
 
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -47,7 +37,7 @@ export function BoostDetailsCard({ className = "" }: { className?: string }) {
       setNow(n);
       if (n >= expiresAt) {
         clearInterval(t);
-        qc.invalidateQueries({ queryKey: ["my-active-boost"] });
+        qc.invalidateQueries({ queryKey: MY_ACTIVE_BOOST_KEY });
       }
     }, 1000);
     return () => clearInterval(t);

@@ -123,8 +123,8 @@ export function track(name: string, props?: Record<string, unknown>) {
       }
     }
 
-    // Fire-and-forget persistence. Never block the UI or surface errors.
-    void persist(event);
+    // Batched, fire-and-forget persistence. Never block the UI or surface errors.
+    enqueuePersist(event);
   }
 }
 
@@ -138,19 +138,102 @@ export function trackOnce(key: string, name: string, props?: Record<string, unkn
   return true;
 }
 
-async function persist(event: AnalyticsEvent) {
+// ---------------------------------------------------------------------------
+// Batched DB persistence. One array insert per flush instead of one insert per
+// track() call. Flushes every 15s, when ≥20 events are queued, and when the
+// page is hidden. A failed flush drops that batch (no retry storm) and pauses
+// flushing for 60s so an overloaded database is not hammered further.
+// ---------------------------------------------------------------------------
+type PendingRow = {
+  name: string;
+  props: Record<string, unknown>;
+  session_id: string;
+  path: string | null;
+};
+
+const FLUSH_INTERVAL_MS = 15_000;
+const FLUSH_AT = 20;
+const MAX_PENDING = 200;
+const FAILURE_PAUSE_MS = 60_000;
+// High-volume perf events: drop entirely, or keep a random sample.
+const DROP_PERSIST = new Set(["perf.image_load"]);
+const PERSIST_SAMPLE_RATE: Record<string, number> = { "perf.tab_switch_tti": 0.1 };
+
+let pending: PendingRow[] = [];
+let flushTimer: ReturnType<typeof setTimeout> | null = null;
+let pausedUntil = 0;
+let lifecycleBound = false;
+
+function shouldPersist(name: string): boolean {
+  if (DROP_PERSIST.has(name)) return false;
+  const rate = PERSIST_SAMPLE_RATE[name];
+  if (rate !== undefined) return Math.random() < rate;
+  return true;
+}
+
+function bindLifecycle() {
+  if (lifecycleBound || typeof window === "undefined") return;
+  lifecycleBound = true;
   try {
-    const uid = await currentUserId();
-    await supabase.from("analytics_events").insert({
-      name: event.name,
-      props: (event.props ?? {}) as any,
-      user_id: uid,
-      session_id: getSessionId(),
-      path: typeof location !== "undefined" ? location.pathname : null,
+    window.addEventListener("pagehide", () => void flushAnalytics());
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "hidden") void flushAnalytics();
     });
   } catch {
-    // Analytics must never break the app.
+    // ignore
   }
+}
+
+function scheduleFlush() {
+  if (flushTimer) return;
+  flushTimer = setTimeout(() => {
+    flushTimer = null;
+    void flushAnalytics();
+  }, FLUSH_INTERVAL_MS);
+}
+
+function enqueuePersist(event: AnalyticsEvent) {
+  if (!shouldPersist(event.name)) return;
+  bindLifecycle();
+  pending.push({
+    name: event.name,
+    props: event.props ?? {},
+    session_id: getSessionId(),
+    path: typeof location !== "undefined" ? location.pathname : null,
+  });
+  if (pending.length > MAX_PENDING) pending.splice(0, pending.length - MAX_PENDING);
+  if (pending.length >= FLUSH_AT) void flushAnalytics();
+  else scheduleFlush();
+}
+
+/** Flush queued analytics rows as ONE array insert. Never throws. */
+export async function flushAnalytics(): Promise<void> {
+  if (flushTimer) {
+    clearTimeout(flushTimer);
+    flushTimer = null;
+  }
+  if (pending.length === 0) return;
+  if (Date.now() < pausedUntil) {
+    scheduleFlush();
+    return;
+  }
+  const batch = pending;
+  pending = [];
+  try {
+    const uid = await currentUserId();
+    const { error } = await supabase
+      .from("analytics_events")
+      .insert(batch.map((r) => ({ ...r, props: r.props as any, user_id: uid })));
+    if (error) pausedUntil = Date.now() + FAILURE_PAUSE_MS;
+  } catch {
+    // Analytics must never break the app. Batch is dropped.
+    pausedUntil = Date.now() + FAILURE_PAUSE_MS;
+  }
+  if (pending.length > 0) scheduleFlush();
+}
+
+export function __getPendingAnalyticsForTests(): readonly PendingRow[] {
+  return pending;
 }
 
 export function getAnalyticsBuffer(): readonly AnalyticsEvent[] {
@@ -163,4 +246,10 @@ export function getLastEvent(): AnalyticsEvent | null {
 
 export function __resetAnalyticsBufferForTests() {
   buffer.length = 0;
+  pending = [];
+  pausedUntil = 0;
+  if (flushTimer) {
+    clearTimeout(flushTimer);
+    flushTimer = null;
+  }
 }

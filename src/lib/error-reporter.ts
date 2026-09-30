@@ -1,6 +1,7 @@
 import { supabase } from "@/integrations/supabase/client";
 import { currentSession } from "@/lib/current-user";
 import { getLastServerFnBreadcrumb } from "@/lib/server-fn-client-breadcrumb";
+import { isBackendUnavailableError } from "@/lib/query-client";
 
 export type ReportPayload = {
   source: string;
@@ -11,8 +12,46 @@ export type ReportPayload = {
 };
 
 const recent = new Map<string, number>();
-const DEDUPE_MS = 30_000;
+const DEDUPE_MS = 5 * 60_000;
 const BROWSER_INSTANCE_KEY = "ilwir.err.instance";
+
+// Client-side circuit breaker: reports are written to the same database the
+// app reads from. If reporting itself keeps failing, the DB is struggling —
+// stop adding load for a while.
+const BREAKER_FAILURE_THRESHOLD = 3;
+const BREAKER_WINDOW_MS = 60_000;
+const BREAKER_OPEN_MS = 5 * 60_000;
+let reportFailures: number[] = [];
+let breakerOpenUntil = 0;
+
+function breakerOpen(now = Date.now()): boolean {
+  return now < breakerOpenUntil;
+}
+
+function recordReportFailure(now = Date.now()) {
+  reportFailures = reportFailures.filter((t) => now - t < BREAKER_WINDOW_MS);
+  reportFailures.push(now);
+  if (reportFailures.length >= BREAKER_FAILURE_THRESHOLD) {
+    breakerOpenUntil = now + BREAKER_OPEN_MS;
+    reportFailures = [];
+    console.warn("[error-reporter] circuit open; pausing reports for 5 minutes");
+  }
+}
+
+/** True when the report describes backend overload (timeout/abort/network/5xx). */
+function describesBackendUnavailable(p: ReportPayload): boolean {
+  const status = p.context?.status;
+  return isBackendUnavailableError({
+    message: p.message,
+    status: typeof status === "number" ? status : undefined,
+  });
+}
+
+export function __resetErrorReporterForTests() {
+  recent.clear();
+  reportFailures = [];
+  breakerOpenUntil = 0;
+}
 
 /**
  * Random, non-identifying browser-instance hash used only to correlate error
@@ -93,7 +132,7 @@ async function postFallback(
   hash: string | null,
 ): Promise<void> {
   try {
-    await fetch("/api/public/log-error", {
+    const res = await fetch("/api/public/log-error", {
       method: "POST",
       headers: { "content-type": "application/json" },
       keepalive: true,
@@ -109,18 +148,33 @@ async function postFallback(
         context: capContextForTransport(p.context),
       }),
     });
+    if (!res.ok) recordReportFailure();
   } catch {
     // best-effort only
+    recordReportFailure();
   }
 }
 
 export async function reportClientError(p: ReportPayload): Promise<void> {
   try {
-    const dedupeKey = buildDedupeKey(p.source, p.message, p.stack);
+    // Overload signals are console-only — never write them to the DB.
+    if (describesBackendUnavailable(p)) {
+      console.warn("[error-reporter] backend unavailable; not reported", {
+        source: p.source,
+        message: p.message.slice(0, 300),
+      });
+      return;
+    }
     const now = Date.now();
+    if (breakerOpen(now)) return;
+
+    const dedupeKey = buildDedupeKey(p.source, p.message, p.stack);
     const last = recent.get(dedupeKey);
     if (last && now - last < DEDUPE_MS) return;
     recent.set(dedupeKey, now);
+    if (recent.size > 200) {
+      for (const [k, t] of recent) if (now - t >= DEDUPE_MS) recent.delete(k);
+    }
 
     const hash = getBrowserInstanceHash();
     const sess = await currentSession();
@@ -156,9 +210,19 @@ export async function reportClientError(p: ReportPayload): Promise<void> {
       _browser_instance_hash: hash,
     } as any);
     if (error) {
-      await supabase.rpc("report_client_error", args as any);
+      recordReportFailure();
+      // Only fall back to the legacy RPC for non-overload failures (e.g. the
+      // new RPC missing); a timeout/5xx means the DB is struggling.
+      if (breakerOpen() || isBackendUnavailableError(error)) return;
+      const { error: legacyError } = await supabase.rpc("report_client_error", args as any);
+      if (legacyError) recordReportFailure();
     }
   } catch (e) {
-    console.warn("[error-reporter] failed", e);
+    try {
+      recordReportFailure();
+      console.warn("[error-reporter] failed", e);
+    } catch {
+      // never throw from the reporter
+    }
   }
 }

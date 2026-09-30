@@ -20,21 +20,34 @@ function formatRemaining(ms: number, t: (key: string, values?: Record<string, st
   return t("store.boost.timeLeft", { time });
 }
 
-export function BoostBanner({ className = "" }: { className?: string }) {
-  const { t } = useI18n();
+export const MY_ACTIVE_BOOST_KEY = ["my-active-boost"] as const;
+/** A boost changes on purchase/expiry only; expiry is handled by the local countdown. */
+export const MY_ACTIVE_BOOST_POLL_MS = 5 * 60_000;
+
+/**
+ * The ONE active-boost query, shared by BoostBanner and BoostDetailsCard
+ * (both mount on /profile): same key + same options = one request.
+ */
+export function useMyActiveBoost() {
   const fn = useServerFn(getMyActiveBoost);
   const { user } = useAuth();
-  const qc = useQueryClient();
-  const { data, refetch } = useQuery({
-    queryKey: ["my-active-boost"],
+  return useQuery({
+    queryKey: MY_ACTIVE_BOOST_KEY,
     queryFn: () => fn().catch(() => null),
     enabled: !!user,
     retry: false,
-    refetchInterval: 60_000,
-    staleTime: 30_000,
+    refetchInterval: MY_ACTIVE_BOOST_POLL_MS,
+    refetchIntervalInBackground: false,
+    staleTime: MY_ACTIVE_BOOST_POLL_MS,
     refetchOnWindowFocus: true,
     refetchOnReconnect: true,
   });
+}
+
+export function BoostBanner({ className = "" }: { className?: string }) {
+  const { t } = useI18n();
+  const qc = useQueryClient();
+  const { data } = useMyActiveBoost();
 
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -45,19 +58,18 @@ export function BoostBanner({ className = "" }: { className?: string }) {
       setNow(n);
       if (n >= expiresAt) {
         clearInterval(t);
-        qc.invalidateQueries({ queryKey: ["my-active-boost"] });
+        qc.invalidateQueries({ queryKey: MY_ACTIVE_BOOST_KEY });
       }
     }, 1000);
     return () => clearInterval(t);
   }, [data, qc]);
 
-  // Re-sync immediately when the tab regains focus or becomes visible
-  // so the countdown never drifts after a background pause.
+  // Re-sync the countdown clock immediately when the tab regains focus or
+  // becomes visible so it never drifts after a background pause. The data
+  // itself refreshes via refetchOnWindowFocus (stale-gated), not a forced
+  // refetch on every focus event.
   useEffect(() => {
-    const resync = () => {
-      setNow(Date.now());
-      refetch();
-    };
+    const resync = () => setNow(Date.now());
     const onVis = () => {
       if (document.visibilityState === "visible") resync();
     };
@@ -67,7 +79,7 @@ export function BoostBanner({ className = "" }: { className?: string }) {
       window.removeEventListener("focus", resync);
       document.removeEventListener("visibilitychange", onVis);
     };
-  }, [refetch]);
+  }, []);
 
   if (!data) return null;
   const remaining = Math.max(0, new Date(data.expiresAt).getTime() - now);

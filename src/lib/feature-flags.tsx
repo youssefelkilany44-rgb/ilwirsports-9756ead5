@@ -1,8 +1,7 @@
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { readFlagCache, resolveFlags, writeFlagCache } from "@/lib/feature-flag-cache";
-import { createSafeChannel } from "@/integrations/supabase/safe-channel";
 
 export type FeatureKey =
   | "home"
@@ -117,35 +116,27 @@ async function fetchFlags(): Promise<FlagMap> {
   return map;
 }
 
+/**
+ * Flags change a few times a month. The old UNFILTERED realtime channel on
+ * feature_flags held a subscription open for every connected client and
+ * re-read the table on each change; a 10-minute stale window plus a
+ * stale-gated refetch when the tab regains focus is plenty for a kill switch.
+ */
+export const FEATURE_FLAGS_STALE_MS = 10 * 60_000;
+
 export function FeatureFlagsProvider({ children }: { children: ReactNode }) {
   const { data } = useQuery({
     queryKey: ["feature_flags"],
     queryFn: fetchFlags,
-    staleTime: 60_000,
+    staleTime: FEATURE_FLAGS_STALE_MS,
     refetchOnWindowFocus: true,
     // A kill switch that gives up after one failure is not a kill switch.
     retry: 3,
   });
-  const [live, setLive] = useState<FlagMap | null>(null);
+  // No realtime push anymore, so there is no `live` map above the fetch.
+  const live: FlagMap | null = null;
   // Read once per mount: the owner's last known decision, from this browser.
   const [cached] = useState<FlagMap | null>(() => readFlagCache<FlagMap>());
-
-  useEffect(() => {
-    return createSafeChannel("feature_flags_rt", (ch) =>
-      ch.on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "feature_flags" },
-        async () => {
-          try {
-            const fresh = await fetchFlags();
-            setLive(fresh);
-          } catch {
-            /* ignore */
-          }
-        },
-      ),
-    );
-  }, []);
 
   const value = useMemo<FlagMap>(
     () => resolveFlags(live, data, cached, DEFAULTS),

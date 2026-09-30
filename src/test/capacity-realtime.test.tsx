@@ -166,9 +166,40 @@ describe("PremiumSessionCard › realtime capacity", () => {
   it("displays a proven empty session as zero", async () => {
     viewer = null;
     nextCount = 0;
-    render(<PremiumSessionCard s={{ ...base, capacity: 14 }} />);
+    // No list count, so the card must read occupancy (a list-provided count
+    // is trusted on first show and not re-read).
+    render(<PremiumSessionCard s={{ ...base, capacity: 14, joined_count: null }} />);
     await flush();
     expectCount(0, 14);
+  });
+
+  it("trusts a list-provided count on first mount and re-reads only on events", async () => {
+    let rpcCalls = 0;
+    const { supabase } = await import("@/integrations/supabase/client");
+    const original = supabase.rpc;
+    (supabase as any).rpc = async (...args: any[]) => { rpcCalls++; return (original as any)(...args); };
+    try {
+      nextCount = 7;
+      render(<PremiumSessionCard s={{ ...base, id: "s-trust" }} />);
+      await flush();
+      expect(rpcCalls).toBe(0);
+      expectCount(2, 8);
+      await act(async () => {
+        pgChangeCb && pgChangeCb();
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+      expect(rpcCalls).toBe(1);
+      expectCount(7, 8);
+      // A later mount with the same list count (virtualized row returning)
+      // was unsubscribed meanwhile, so it re-reads.
+      cleanup();
+      render(<PremiumSessionCard s={{ ...base, id: "s-trust" }} />);
+      await flush();
+      expect(rpcCalls).toBe(2);
+    } finally {
+      (supabase as any).rpc = original;
+    }
   });
 
   it("updates instantly when a postgres_changes event fires", async () => {
@@ -201,7 +232,7 @@ describe("PremiumSessionCard › realtime capacity", () => {
 
   it("recovers from CHANNEL_ERROR → SUBSCRIBED without getting stuck", async () => {
     nextCount = 3;
-    render(<PremiumSessionCard s={base} />);
+    render(<PremiumSessionCard s={{ ...base, joined_count: null }} />);
     await flush();
     expectCount(3, 8);
 

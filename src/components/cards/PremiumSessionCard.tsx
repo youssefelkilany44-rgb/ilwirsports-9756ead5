@@ -225,6 +225,16 @@ import {
   formatRelativeStart as relativeStart,
 } from "@/lib/format-datetime";
 
+// `${session}:${viewer}:${count}` keys whose list-provided count has already
+// been shown once; see the capacity effect. Bounded so long sessions of
+// scrolling cannot grow it without limit.
+const shownPropCounts = new Set<string>();
+const SHOWN_PROP_COUNTS_MAX = 2_000;
+function rememberShownPropCount(key: string) {
+  if (shownPropCounts.size >= SHOWN_PROP_COUNTS_MAX) shownPropCounts.clear();
+  shownPropCounts.add(key);
+}
+
 function PremiumSessionCardImpl({
   s,
   highlighted = false,
@@ -301,7 +311,6 @@ function PremiumSessionCardImpl({
   const [refreshNonce, setRefreshNonce] = React.useState(0);
   const [retryAttempt, setRetryAttempt] = React.useState(0);
   const [nextRetryAt, setNextRetryAt] = React.useState<number | null>(null);
-  const lastReportedStatusRef = React.useRef<string | null>(null);
   const countRequest = React.useRef(0);
 
   // Sync prop -> state when the parent gives us a fresh count.
@@ -321,13 +330,6 @@ function PremiumSessionCardImpl({
       if (typeof count === "number") {
         setLiveCount(count);
         setCapLoading(false);
-        track("session_card.capacity_refresh", {
-          session_id: s.id,
-          count,
-          source: "fetch",
-          __dedupe_key: `cap-fetch:${s.id}:${count}`,
-          __dedupe_ms: 800,
-        });
       }
     } catch (e: any) {
       if (request !== countRequest.current) return;
@@ -339,27 +341,21 @@ function PremiumSessionCardImpl({
     }
   }, [s.id, setLiveCount, userId]);
 
-  // Helper: report subscription status change exactly once per transition.
-  const reportSub = React.useCallback(
-    (status: "live" | "offline" | "error" | "joining", extra?: Record<string, unknown>) => {
-      if (lastReportedStatusRef.current === status) return;
-      lastReportedStatusRef.current = status;
-      track("session_card.capacity_sub_status", {
-        session_id: s.id,
-        status,
-        ...(extra ?? {}),
-      });
-    },
-    [s.id],
-  );
-
   React.useEffect(() => {
     if (typeof window === "undefined") return;
     if (userId === undefined) return;
+    // A list-provided count is fresh the first time it is shown, so that
+    // mount skips the occupancy read. A later mount with the same count (a
+    // virtualized row scrolling back, a revisit) re-reads, because this card
+    // was not subscribed while it was unmounted. Realtime events, focus,
+    // retries and manual refresh always re-read.
+    const propCountKey = typeof s.joined_count === "number" ? `${countScope}:${s.joined_count}` : null;
+    const trustProp = propCountKey !== null && !shownPropCounts.has(propCountKey);
+    if (propCountKey) rememberShownPropCount(propCountKey);
     if (userId === null) {
       // Guests cannot receive private roster realtime events. Refresh the
       // aggregate on focus/manual refresh without a second polling system.
-      void fetchCount();
+      if (!trustProp) void fetchCount();
       const onFocus = () => void fetchCount();
       window.addEventListener("focus", onFocus);
       setSubStatus("idle");
@@ -370,10 +366,9 @@ function PremiumSessionCardImpl({
     }
     let cancelled = false;
     setSubStatus("joining");
-    reportSub("joining", { attempt: retryAttempt });
 
-    // Always fetch a fresh count on mount/refresh — don't trust stale props.
-    fetchCount();
+    // Reconnects (retry/refresh) may have missed events, so they re-read.
+    if (!trustProp || retryAttempt > 0 || refreshNonce > 0) void fetchCount();
 
     const cleanup = subscribeSessionCapacity(
       s.id,
@@ -387,11 +382,9 @@ function PremiumSessionCardImpl({
           setCapError(null);
           setRetryAttempt(0);
           setNextRetryAt(null);
-          reportSub("live");
         } else if (status === "error") {
           setSubStatus("error");
           setCapError("Live updates disconnected");
-          reportSub("error", { reason: status });
         } else {
           setSubStatus("joining");
         }
@@ -402,7 +395,10 @@ function PremiumSessionCardImpl({
       countRequest.current += 1;
       cleanup();
     };
-  }, [s.id, refreshNonce, fetchCount, reportSub, retryAttempt, userId]);
+    // The prop count is read at (re)subscribe time only; a prop count change
+    // is applied by the prop->state sync effect above, not by a refetch.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [s.id, refreshNonce, fetchCount, retryAttempt, userId]);
 
   // Backoff retry: when the channel errors, schedule another reconnect
   // attempt using `nextBackoffMs` and surface the wait time so the UI can

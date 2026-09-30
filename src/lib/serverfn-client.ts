@@ -110,20 +110,16 @@ function emit500Telemetry(
   payload: unknown,
 ) {
   const count = sessionCount(endpoint);
-  void import("@/lib/analytics")
-    .then(({ track }) => {
-      track("serverfn_500_frequency", {
-        endpoint,
-        status: status ?? 500,
-        count,
-        error_type: error instanceof Error ? error.name : "SERVER_FN_500",
-        message: exceptionMessage(error).slice(0, 180),
-        fallback: isServerFnSoftFallback(payload),
-        __dedupe_key: `${endpoint}:${count}`,
-        __dedupe_ms: 250,
-      });
-    })
-    .catch(() => {});
+  // Console only: a 5xx means the backend is struggling, so we must not add
+  // an analytics insert to the same database for every failure.
+  console.warn("[serverfn_500_frequency]", {
+    endpoint,
+    status: status ?? 500,
+    count,
+    error_type: error instanceof Error ? error.name : "SERVER_FN_500",
+    message: exceptionMessage(error).slice(0, 180),
+    fallback: isServerFnSoftFallback(payload),
+  });
   return count;
 }
 

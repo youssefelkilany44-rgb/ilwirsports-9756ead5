@@ -553,7 +553,10 @@ function HomePage() {
     retry: false,
     throwOnError: false,
     meta: { errorHandledLocally: true },
-    staleTime: 60_000,
+    // DB-load: the feed fans out to several reads per call — reuse it for
+    // 5 min across tab switches and never re-run on window focus.
+    staleTime: 5 * 60_000,
+    refetchOnWindowFocus: false,
     gcTime: 10 * 60_000,
     placeholderData: (prev) => prev,
   });

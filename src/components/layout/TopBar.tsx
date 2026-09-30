@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { Link, useRouterState } from "@tanstack/react-router";
+import { Link } from "@tanstack/react-router";
 import { Bell, Bot } from "lucide-react";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 import { motion } from "framer-motion";
@@ -34,24 +34,10 @@ export function TopBar() {
   const { barakah, toggleBarakah } = useApp();
   const { user } = useAuth();
   const qc = useQueryClient();
-  const pathname = useRouterState({ select: (s) => s.location.pathname });
-
-  // Live unread notification count from notification_history.
-  const { count: liveUnread, refetch } = useUnreadNotifications();
-
-  useEffect(() => {
-    void refetch();
-  }, [pathname, refetch]);
-
-  useEffect(() => {
-    const refresh = () => void refetch();
-    window.addEventListener("focus", refresh);
-    document.addEventListener("visibilitychange", refresh);
-    return () => {
-      window.removeEventListener("focus", refresh);
-      document.removeEventListener("visibilitychange", refresh);
-    };
-  }, [refetch]);
+  // Live unread count from the shared ["unread-notifications", uid] query.
+  // Freshness comes from the realtime hub invalidating that key — no
+  // pathname/focus/visibility recounts here (each one cost 2 exact COUNTs).
+  const { count: liveUnread } = useUnreadNotifications();
 
   const unreadCount = liveUnread;
   const hasUnread = unreadCount > 0;

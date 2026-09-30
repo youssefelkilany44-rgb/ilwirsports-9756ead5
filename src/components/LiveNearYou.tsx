@@ -1,12 +1,10 @@
 import * as React from "react";
 import { Link } from "@tanstack/react-router";
-import { useQueryClient } from "@tanstack/react-query";
 import { Radar, MapPin, Flame, Users, TrendingUp, Satellite, WifiOff, Info } from "lucide-react";
 import { motion, useMotionValue, useTransform, animate } from "framer-motion";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
 import { useGeoStore } from "@/lib/geo";
 import { haversine } from "@/lib/geo";
-import { createSafeChannel } from "@/integrations/supabase/safe-channel";
 import { track } from "@/lib/analytics";
 import type { DiscoverySession } from "@/lib/discovery";
 import { fillPct } from "@/lib/discovery";
@@ -259,31 +257,10 @@ export function LiveNearYou({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sessions, stableLat, stableLng, radiusKm]);
 
-  // Realtime: invalidate discovery feed when sessions or participants change.
-  // Debounced so a burst of joins doesn't thrash the query.
-  const queryClient = useQueryClient();
-  React.useEffect(() => {
-    let timer: ReturnType<typeof setTimeout> | null = null;
-    const invalidate = () => {
-      if (timer) clearTimeout(timer);
-      timer = setTimeout(() => {
-        queryClient.invalidateQueries({ queryKey: ["discovery-feed"] });
-      }, 600);
-    };
-    const cleanup = createSafeChannel("live-near-you", (ch) =>
-      ch
-        .on("postgres_changes", { event: "*", schema: "public", table: "sessions" }, invalidate)
-        .on(
-          "postgres_changes",
-          { event: "*", schema: "public", table: "session_participants" },
-          invalidate,
-        ),
-    );
-    return () => {
-      if (timer) clearTimeout(timer);
-      cleanup();
-    };
-  }, [queryClient]);
+  // No realtime channel here: an unfiltered sessions/participants listener
+  // refetched the whole discovery feed on every user's change. The feed query
+  // (_tabs.index.tsx "discovery-feed") refreshes via its 60s staleTime and
+  // window focus instead.
 
   // Analytics: discovery latency + GPS confidence accuracy.
   // Tracks how often cached vs precise location drives the nearby list.

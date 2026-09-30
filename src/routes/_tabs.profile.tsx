@@ -241,10 +241,13 @@ function ProfilePage() {
   } = useMembership();
   const { data, isLoading, isFetching, error, refetch } = useQuery({
     queryKey: ["identity", user?.id],
-    queryFn: () => callServerFnWithRetry("getIdentity", () => fn(), { maxRetries: 2 }),
+    // Single attempt: nesting retries inside the query retry multiplied load
+    // on an overloaded backend.
+    queryFn: () => callServerFnWithRetry("getIdentity", () => fn(), { maxRetries: 0 }),
     enabled: !!user,
     staleTime: 30_000,
-    retry: false,
+    retry: serverFnRetry,
+    retryDelay: serverFnRetryDelay,
   });
 
   const signOut = async () => {

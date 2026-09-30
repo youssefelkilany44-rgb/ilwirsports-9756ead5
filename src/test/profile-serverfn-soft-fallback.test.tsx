@@ -45,6 +45,7 @@ function FallbackHarness({ serverFn }: { serverFn: () => Promise<any> }) {
 describe("profile serverFn soft fallback", () => {
   it("renders the UI with an empty fallback when getPlanCompletions throws once", async () => {
     vi.useRealTimers();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const transient = Object.assign(new Error("server function returned 500"), { status: 500 });
     const serverFn = vi.fn().mockRejectedValueOnce(transient);
 
@@ -55,10 +56,14 @@ describe("profile serverFn soft fallback", () => {
     );
     expect(serverFn).toHaveBeenCalledTimes(1);
     expect(getLastServerFnDebugSnapshot()?.status).toBe("soft-fallback");
-    expect(trackMock).toHaveBeenCalledWith(
-      "serverfn_500_frequency",
+    // 5xx telemetry is console-only: no analytics DB insert per 500.
+    expect(warn).toHaveBeenCalledWith(
+      "[serverfn_500_frequency]",
       expect.objectContaining({ endpoint: "getPlanCompletions", count: 1, status: 500 }),
     );
+    await new Promise((r) => setTimeout(r, 0));
+    expect(trackMock).not.toHaveBeenCalled();
+    warn.mockRestore();
   });
 
   it("retries a single transient 500 with exponential backoff before using successful data", async () => {

@@ -57,7 +57,7 @@ describe("shared chats unread hook", () => {
     state.rpc.mockResolvedValue({ data: null, error: { code: "network" } });
     for (let i=0;i<20;i++) state.callbacks.get("session_dm_messages")!();
     state.callbacks.get("session_dm_reads")!();
-    await tick(1501);
+    await tick(5001);
     expect(state.rpc).toHaveBeenCalledTimes(2);
     expect(result.current.summary?.total).toBe(4);
     expect(result.current.isError).toBe(true);
@@ -66,12 +66,30 @@ describe("shared chats unread hook", () => {
     renderHook(useChatsUnreadSnapshot, { wrapper });
     await tick();
     const invalidate = vi.spyOn(qc, "invalidateQueries");
-    for (const table of ["club_chat_messages", "club_chat_channels", "club_members", "clubs"]) state.callbacks.get(table)!();
-    await tick(1501);
+    for (const table of ["club_chat_messages", "club_members"]) state.callbacks.get(table)!();
+    await tick(5001);
     expect(state.channel).toHaveBeenCalledTimes(1);
     expect(state.rpc).toHaveBeenCalledTimes(2);
     expect(invalidate).toHaveBeenCalledWith({ queryKey:["chats-overview","actor-a"] }, { cancelRefetch:false });
     expect(qc.getQueryData(["chats-unread","actor-a"])).toMatchObject({ actor_id:"actor-a" });
+  });
+  it("only message tables are unfiltered and a burst waits the full 5s window for one RPC", async () => {
+    const configs: Array<{ table: string; filter?: string }> = [];
+    state.channel.mockImplementation((_name, configure) => {
+      const channel = { on: (_event: string, config: { table: string; filter?: string }, cb: () => void) => { configs.push(config); state.callbacks.set(config.table, cb); return channel; } };
+      configure(channel);
+      return state.stop;
+    });
+    renderHook(useChatsUnreadSnapshot, { wrapper });
+    await tick();
+    const unfiltered = configs.filter((c) => !c.filter).map((c) => c.table).sort();
+    expect(unfiltered).toEqual(["club_chat_messages", "dm_messages", "session_chat_messages", "session_dm_messages"]);
+    for (const table of ["sessions", "clubs", "club_chat_channels", "dm_threads"]) expect(state.callbacks.has(table)).toBe(false);
+    for (let i = 0; i < 10; i++) state.callbacks.get("session_chat_messages")!();
+    await tick(4999);
+    expect(state.rpc).toHaveBeenCalledTimes(1);
+    await tick(2);
+    expect(state.rpc).toHaveBeenCalledTimes(2);
   });
   it("drops the old actor immediately and rejects its late in-flight response", async () => {
     let finish!: (value: unknown) => void;
@@ -98,13 +116,13 @@ describe("shared chats unread hook", () => {
     let finish!: (value: unknown) => void;
     state.rpc.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
     state.callbacks.get("dm_messages")!();
-    await tick(1501);
+    await tick(5001);
     expect(state.rpc).toHaveBeenCalledTimes(2);
     state.callbacks.get("session_dm_reads")!();
-    await tick(2000);
+    await tick(5000);
     expect(state.rpc).toHaveBeenCalledTimes(2);
     await act(async () => { finish(reply("actor-a",2)); });
-    await tick(1501);
+    await tick(5001);
     expect(state.rpc).toHaveBeenCalledTimes(3);
   });
   it("expires group-chat unread at the shared lifecycle boundary without polling", async () => {

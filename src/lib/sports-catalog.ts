@@ -16,6 +16,7 @@ export function parsePublicSports(value: unknown): PublicSport[] {
 
 // Canonical DB names are not localized. View filters are projections of this same all-sports data.
 export const SPORTS_CATALOG_KEY = ["sports-catalog", "v1", "canonical", "all"] as const;
-export const SPORTS_CATALOG_STALE_MS = 60_000;
+// The catalogue is admin-edited and rarely changes; explicit invalidation covers edits.
+export const SPORTS_CATALOG_STALE_MS = 30 * 60_000;
 const allowed = new Set<string>(ALLOWED_SPORTS);
 export const selectAllowedSports = (sports: PublicSport[]) => sports.filter((sport) => allowed.has(sport.name));

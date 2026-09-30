@@ -13,13 +13,14 @@ export function useSportsCatalog({ enabled = true, allowedOnly = false, localErr
     staleTime: SPORTS_CATALOG_STALE_MS,
     gcTime: 30 * 60_000,
     refetchOnMount: true,
-    refetchOnWindowFocus: true,
+    refetchOnWindowFocus: false,
     refetchOnReconnect: true,
     retry: false,
     placeholderData: undefined,
     // A sport-filter chip list is never worth a full-screen crash: Sessions,
     // Map, Create and Clubs must stay usable (empty filter + retry on focus)
-    // even if the catalogue read fails. Callers already default to [].
+    // even if the catalogue read fails. Callers already default to [] and
+    // recover on the next (stale) mount or explicit refetch.
     throwOnError: false,
     meta: { errorHandledLocally: localErrors },
   });
