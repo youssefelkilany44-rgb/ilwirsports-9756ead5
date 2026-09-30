@@ -107,13 +107,13 @@ const profileSummarySchema = z.object({});
 export const joinSessionAction: ActionDef<z.infer<typeof joinSchema>> = {
   id: "join_session",
   title: "Join session",
-  description: "RSVP the signed-in player to a public session. Requires confirm=true.",
+  description: "Request a place or join the waitlist. Requires confirm=true.",
   schema: joinSchema,
   requiresConfirmation: true,
   previewFor: () => [
-    "Reserve your spot in this session.",
-    "Generate your QR check-in code.",
-    "If the session has a fee, you'll be reminded to bring it.",
+    "Ask the session to reserve a seat, or place you on its waitlist if full.",
+    "Your QR check-in pass becomes available only when you're eligible.",
+    "A paid session may require payment approval before check-in or chat.",
   ],
   execute: async ({ ctx, input }) => {
     if (!ctx.userId)
@@ -122,44 +122,49 @@ export const joinSessionAction: ActionDef<z.infer<typeof joinSchema>> = {
         code: "unauthenticated",
         message: "Please sign in first.",
       };
-    const { data: s } = await ctx.supabase
+    const { data: s, error: sessionError } = await ctx.supabase
       .from("sessions")
-      .select("id, title, host_id, capacity, status, visibility")
+      .select("id, title, host_id, status, visibility")
       .eq("id", input.session_id)
       .maybeSingle();
-    if (!s) return { ok: false, code: "not_found", message: "Session not found." };
-    if ((s as any).status === "cancelled")
+    if (sessionError || !s) return { ok: false, code: "not_found", message: "Session not found." };
+    if (!["scheduled", "live"].includes(String(s.status)))
       return {
         ok: false,
-        code: "cancelled",
-        message: "This session was cancelled.",
-      };
-    if ((s as any).host_id === ctx.userId)
-      return {
-        ok: false,
-        code: "is_host",
-        message: "You host this session — you're already in.",
+        code: "session_closed",
+        message: "This session is closed or has ended.",
       };
 
-    const { error } = await ctx.supabase.from("session_participants").upsert(
-      {
-        session_id: input.session_id,
-        user_id: ctx.userId,
-        status: "confirmed",
-      },
-      { onConflict: "session_id,user_id" },
-    );
-    if (error)
+    // runAskAction has already enforced confirm=true. Only join_session may
+    // change participation: it locks the session, rechecks lifecycle, enforces
+    // moderation/access/capacity and returns joined or waitlist atomically.
+    const { data: status, error } = await ctx.supabase.rpc("join_session", {
+      _session_id: input.session_id,
+    });
+    if (error) {
+      const message = error.message ?? "";
       return {
         ok: false,
-        code: "join_failed",
+        code: /closed|ended/i.test(message)
+          ? "session_closed"
+          : /locked/i.test(message)
+            ? "joins_locked"
+            : /kicked|removed/i.test(message)
+              ? "kicked"
+              : "join_failed",
         message: "Couldn't join — please try from the app.",
       };
+    }
+    if (status !== "joined" && status !== "attended" && status !== "waitlist")
+      return { ok: false, code: "join_failed", message: "Could not confirm your place." };
     return {
       ok: true,
-      code: "joined",
-      message: `You're in "${(s as any).title}". See you there.`,
-      data: { session_id: input.session_id },
+      code: status === "waitlist" ? "waitlisted" : "joined",
+      message:
+        status === "waitlist"
+          ? `You're on the waitlist for "${s.title}".`
+          : `You're in "${s.title}". See you there.`,
+      data: { session_id: input.session_id, status },
     };
   },
   deepLinkPath: (input) => `/sessions/${input.session_id}`,
@@ -168,13 +173,12 @@ export const joinSessionAction: ActionDef<z.infer<typeof joinSchema>> = {
 export const leaveSessionAction: ActionDef<z.infer<typeof leaveSchema>> = {
   id: "leave_session",
   title: "Leave session",
-  description: "Cancel the signed-in player's RSVP. Requires confirm=true.",
+  description: "Open the session page to leave safely and notify the waitlist.",
   schema: leaveSchema,
-  requiresConfirmation: true,
+  requiresConfirmation: false,
   previewFor: () => [
-    "Free up your spot.",
-    "Your QR check-in will be invalidated.",
-    "Refunds (if any) follow the host's policy.",
+    "Open the session page to leave via its checked server action.",
+    "A vacated seat can promote the next waitlisted player.",
   ],
   execute: async ({ ctx, input }) => {
     if (!ctx.userId)
@@ -196,21 +200,14 @@ export const leaveSessionAction: ActionDef<z.infer<typeof leaveSchema>> = {
         message: "Hosts can't leave — cancel from the app.",
       };
     }
-    const { error } = await ctx.supabase
-      .from("session_participants")
-      .update({ status: "cancelled" })
-      .eq("session_id", input.session_id)
-      .eq("user_id", ctx.userId);
-    if (error)
-      return {
-        ok: false,
-        code: "leave_failed",
-        message: "Couldn't leave — please try from the app.",
-      };
+    // The historical direct write used an invalid participant status and
+    // skipped kicked-state protection and waitlist promotion. Do not invent a
+    // weaker client-side fallback: leaveSession/cancelParticipation on the
+    // session page is the authoritative flow until a dedicated leave RPC ships.
     return {
-      ok: true,
-      code: "left",
-      message: `You've left "${(s as any).title}".`,
+      ok: false,
+      code: "continue_in_app",
+      message: `Open "${s.title}" in the app to leave safely. No participation was changed.`,
     };
   },
   deepLinkPath: (input) => `/sessions/${input.session_id}`,

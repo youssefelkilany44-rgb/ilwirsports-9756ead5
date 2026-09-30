@@ -1,0 +1,55 @@
+name: Session Core Contract
+
+# A separate, unconditional job: every PR and main push must exercise the
+# session SQL boundary. Repository branch-protection enforcement is configured
+# outside this workflow and must be verified separately by the owner.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: session-core-contract-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  session-core-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Run role-scoped session SQL contract on disposable PGlite
+        run: node scripts/verify-session-core-contract.cjs
+      - name: Verify join lifecycle patch on disposable PGlite
+        run: node scripts/verify-session-join-lifecycle-migration.cjs
+      - name: Run source and behavior regressions
+        run: >-
+          npx vitest run
+          src/test/session-core-contract.test.ts
+          src/test/session-mcp-join-contract.test.ts
+          src/test/session-ask-ilwir-contract.test.ts
+          src/test/session-detail-payment-qr-access.test.ts
+          src/test/join-session-current-schema-regression.test.ts
+          src/test/session-occupancy-pglite.test.ts
+          src/test/sessions-cancel-waitlist-integrity.test.ts
+          src/test/session-chat-rls-narrow.test.ts
+          src/test/attendance-challenge-authority.test.ts
+          src/test/attendance-challenge-p1-pglite.test.ts
+          src/test/attendance-verification.test.ts
+          --reporter=dot
+      - name: Verify serial join and cancellation races on disposable PostgreSQL
+        run: |
+          docker info >/dev/null
+          npx vitest run src/test/pr15-closure-postgres.test.ts \
+            --testNamePattern='rejects direct admission|rejects expiry|serializes last slot|rechecks lifecycle' \
+            --reporter=dot

@@ -10,6 +10,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 let authHeader = "";
 let viewerId: string | null = null;
 let participantRows: Array<{ user_id: string; status: string }> = [];
+let adminReads = 0;
+let callerSessionProjection = "";
+let adminQrReadFails = false;
 
 const SESSION_ID = "11111111-1111-4111-8111-111111111111";
 const HOST = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -34,9 +37,12 @@ vi.mock("@/lib/venue-badge.server", () => ({
   attachVenueBadges: async (_s: unknown, rows: any[]) => rows,
 }));
 
-function builder(table: string) {
+function builder(table: string, admin = false) {
   const q: any = {
-    select: () => q,
+    select: (columns: string) => {
+      if (table === "sessions" && !admin) callerSessionProjection = columns;
+      return q;
+    },
     eq: () => q,
     in: () => q,
     insert: async () => ({ error: null }),
@@ -49,10 +55,10 @@ function builder(table: string) {
             slug: "evening-futsal",
             host_id: HOST,
             status: "open",
-            payment_qr_url: QR,
+            ...(admin ? { payment_qr_url: QR } : {}),
             venue_name: "Court",
           },
-          error: null,
+          error: admin && adminQrReadFails ? { code: "QR_READ_FAILED" } : null,
         };
       }
       if (table === "profiles") return { data: { id: HOST, display_name: "Host" }, error: null };
@@ -76,6 +82,14 @@ vi.mock("@supabase/supabase-js", () => ({
     },
   }),
 }));
+vi.mock("@/integrations/supabase/client.server", () => ({
+  supabaseAdmin: {
+    from: (table: string) => {
+      adminReads += 1;
+      return builder(table, true);
+    },
+  },
+}));
 
 beforeEach(() => {
   process.env.SUPABASE_URL = "https://sb.test";
@@ -83,6 +97,9 @@ beforeEach(() => {
   authHeader = "";
   viewerId = null;
   participantRows = [];
+  adminReads = 0;
+  callerSessionProjection = "";
+  adminQrReadFails = false;
   vi.spyOn(console, "log").mockImplementation(() => {});
 });
 afterEach(() => vi.restoreAllMocks());
@@ -97,6 +114,8 @@ describe("getSessionDetail payment_qr_url access (STD-01)", () => {
     const r = await detail();
     expect(r.session).not.toBeNull();
     expect(r.session.payment_qr_url).toBeNull();
+    expect(callerSessionProjection).not.toContain("payment_qr_url");
+    expect(adminReads).toBe(0);
   });
 
   it("signed-in outsider gets null", async () => {
@@ -104,6 +123,7 @@ describe("getSessionDetail payment_qr_url access (STD-01)", () => {
     viewerId = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
     participantRows = [{ user_id: "dddddddd-dddd-4ddd-8ddd-dddddddddddd", status: "joined" }];
     expect((await detail()).session.payment_qr_url).toBeNull();
+    expect(adminReads).toBe(0);
   });
 
   it("left/kicked participant gets null", async () => {
@@ -111,12 +131,14 @@ describe("getSessionDetail payment_qr_url access (STD-01)", () => {
     viewerId = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
     participantRows = [{ user_id: viewerId, status: "left" }];
     expect((await detail()).session.payment_qr_url).toBeNull();
+    expect(adminReads).toBe(0);
   });
 
   it("host sees the QR", async () => {
     authHeader = "Bearer x";
     viewerId = HOST;
     expect((await detail()).session.payment_qr_url).toBe(QR);
+    expect(adminReads).toBe(1);
   });
 
   it.each(["joined", "waitlist"])("%s participant sees the QR", async (status) => {
@@ -124,5 +146,14 @@ describe("getSessionDetail payment_qr_url access (STD-01)", () => {
     viewerId = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
     participantRows = [{ user_id: viewerId, status }];
     expect((await detail()).session.payment_qr_url).toBe(QR);
+    expect(adminReads).toBe(1);
+  });
+
+  it("fails closed when the authorized server-only QR read fails", async () => {
+    authHeader = "Bearer x";
+    viewerId = HOST;
+    adminQrReadFails = true;
+    expect((await detail()).session.payment_qr_url).toBeNull();
+    expect(adminReads).toBe(1);
   });
 });

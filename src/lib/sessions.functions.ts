@@ -1354,13 +1354,14 @@ export const getSessionDetail = createServerFn({ method: "POST" })
       // DOES NOT EXIST in production (42703) — the money column is
       // fee_cents; skill_level, tags, venue_slug, venue_radius_expanded are
       // also absent and MUST NOT be added without a landed migration.
-      // payment_qr_url is selected but nulled below unless the viewer is the
-      // host or a joined/waitlisted participant (STD-01); qr_token stays excluded — the only
-      // QR secret, consumed solely via getMyAttendancePass / check-in RPCs.
+      // Private payment_qr_url is intentionally absent from this caller-scoped
+      // projection. Fetch it with the server-only client below only after a
+      // verified host/participant check; direct client column access is revoked.
+      // qr_token remains a separate check-in secret accessed by its own RPC.
       const { data: session, error } = await supabase
         .from("sessions")
         .select(
-          "id, title, description, sport_id, venue_id, host_id, start_at, end_at, status, capacity, fee_cents, currency, slug, lat, lng, venue_name, venue_address, visibility, access, club_id, joins_locked, venue_type, play_format, min_skill, gender, payment_qr_url, is_golden, golden_source, min_confirmed, auto_release_unconfirmed, ai_calls_enabled, photographer, home_club_id, away_club_id, flex_match_id, parent_session_id, recurrence_rule, sport_settings, created_at, updated_at, sports(name,slug), venues(city)",
+          "id, title, description, sport_id, venue_id, host_id, start_at, end_at, status, capacity, fee_cents, currency, slug, lat, lng, venue_name, venue_address, visibility, access, club_id, joins_locked, venue_type, play_format, min_skill, gender, is_golden, golden_source, min_confirmed, auto_release_unconfirmed, ai_calls_enabled, photographer, home_club_id, away_club_id, flex_match_id, parent_session_id, recurrence_rule, sport_settings, created_at, updated_at, sports(name,slug), venues(city)",
         )
         .eq("id", data.id)
         .maybeSingle();
@@ -1531,10 +1532,11 @@ export const getSessionDetail = createServerFn({ method: "POST" })
 
       let participants: any[] = partsError ? [] : (parts ?? []);
 
-      // STD-01: the host's receiving QR encodes bank/phone identity (AGENTS.md:
-      // never expose payment data). Serve it only to the host or a caller who
-      // is joined/waitlisted in this session; anonymous and unrelated viewers
-      // get null. Fail closed: no verified viewer → no QR.
+      // STD-01: the host's receiving QR encodes bank/phone identity. Never
+      // include it in the public/caller-scoped projection: RLS only filters
+      // rows, so a column grant would let outsiders bypass this check via the
+      // Data API. Fetch with service role only after verifying the JWT and
+      // host/active participation; all other viewers get null.
       {
         const canSeePaymentQr =
           !!viewerId &&
@@ -1543,7 +1545,24 @@ export const getSessionDetail = createServerFn({ method: "POST" })
               (p: any) =>
                 p?.user_id === viewerId && (p?.status === "joined" || p?.status === "waitlist"),
             ));
-        if (!canSeePaymentQr) (session as any).payment_qr_url = null;
+        (session as any).payment_qr_url = null;
+        if (canSeePaymentQr) {
+          try {
+            const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+            const { data: qrRow, error: qrError } = await supabaseAdmin
+              .from("sessions")
+              .select("payment_qr_url")
+              .eq("id", data.id)
+              .maybeSingle();
+            if (qrError) {
+              log("warn", "payment QR read failed", { code: qrError.code });
+            } else {
+              (session as any).payment_qr_url = qrRow?.payment_qr_url ?? null;
+            }
+          } catch (qrError) {
+            log("warn", "payment QR read failed", { message: (qrError as Error).message });
+          }
+        }
       }
 
       if (participants.length > 0) {

@@ -1,0 +1,30 @@
+{
+  "observed_at_utc": "2026-09-30T11:44:54.903Z",
+  "asset_checked_at_utc": "2026-09-30T11:51:43.061Z",
+  "route": "https://ilwirsports.app/product/ilwir-obsidian-energy",
+  "viewport": "375x812",
+  "fresh_browser_context": true,
+  "service_workers_blocked": true,
+  "active_service_workers": 0,
+  "pdp_http_status": 200,
+  "product_heading_rendered": true,
+  "required_choose_printing_option_before_package_visible": false,
+  "old_choose_your_kit_visible": true,
+  "console_errors": 0,
+  "non_app_request_abort": "https://www.google-analytics.com/g/collect (net::ERR_ABORTED)",
+  "live_version_json": {
+    "build": "unknown",
+    "branch": "edit/edt-cb55f1f1-a10f-4288-b94f-b26a401890c4",
+    "timestamp": 1790764658
+  },
+  "github_main_at_check": "9fc883a6571067e0a4a6f010b0e6b440e86da000",
+  "loaded_product_chunk": {
+    "path": "https://ilwirsports.app/assets/ProductDetail-DT8G0Y_n.js",
+    "http_status": 200,
+    "contains_printing_prompt": true,
+    "contains_customer_input_schema_field": true,
+    "contains_obsidian_product_marker": true,
+    "contains_printing_unavailable_copy": true
+  },
+  "interpretation": "Exact published commit and product input configuration were not independently verified. The missing rendered selector is a failed fallback identity gate, not proof that the JavaScript component was absent."
+}
