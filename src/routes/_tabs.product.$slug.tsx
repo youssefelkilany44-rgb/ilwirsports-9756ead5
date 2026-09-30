@@ -119,8 +119,15 @@ export const Route = createFileRoute("/_tabs/product/$slug")({
     // The component renders ProductUnavailable for null, but a throw in the
     // backend (missing env key, DB outage) would bypass it to the root
     // error screen on a revenue surface. Degrade to null instead.
+    // Bound the SSR wait: a slow/unreachable database must never hold the
+    // edge request open until the connection is dropped (ERR_CONNECTION_CLOSED
+    // on 2026-09-30). The client still loads the product through its own
+    // queries with retry; SEO simply degrades for that one render.
     try {
-      return await getProductSeo({ data: { slug: params.slug } });
+      return await Promise.race([
+        getProductSeo({ data: { slug: params.slug } }),
+        new Promise<null>((resolve) => setTimeout(() => resolve(null), 6_000)),
+      ]);
     } catch (err) {
       console.error("[product.$slug] seo loader degraded to null", err);
       return null;
