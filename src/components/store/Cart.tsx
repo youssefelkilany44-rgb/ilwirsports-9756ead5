@@ -227,6 +227,9 @@ export function Cart({ source, mode }: CartProps) {
         throw err;
       }
     },
+    // The bag has its own inline error + Retry state (data-testid="cart-error");
+    // a failed read must never blank the whole Store screen.
+    throwOnError: false,
   });
   const data: NormalizedCart = useMemo(() => {
     if (!raw) return EMPTY;
