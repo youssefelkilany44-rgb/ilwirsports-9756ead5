@@ -1,3 +1,4 @@
+import { pgrstQuote } from "@/lib/postgrest-quote";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { checkOrderTransition } from "@/lib/order-transitions";
@@ -213,6 +214,10 @@ export const listAuthEmailSendLog = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     await assertAdmin(supabase, userId);
+    const senderOrFilter = (raw: string) => {
+      const v = pgrstQuote(`%${raw.replace(/[%_\\]/g, "\\$&")}%`);
+      return `metadata->>from.ilike.${v},metadata->>sender.ilike.${v},metadata->>from_email.ilike.${v}`;
+    };
     const since = new Date(Date.now() - (data.since_hours ?? 24 * 7) * 60 * 60_000).toISOString();
     const authTemplates = ["recovery", "signup", "otp"];
 
@@ -232,7 +237,7 @@ export const listAuthEmailSendLog = createServerFn({ method: "POST" })
     if (data.subject) q = q.ilike("metadata->>subject", `%${data.subject}%`);
     if (data.sender) {
       q = q.or(
-        `metadata->>from.ilike.%${data.sender}%,metadata->>sender.ilike.%${data.sender}%,metadata->>from_email.ilike.%${data.sender}%`,
+        senderOrFilter(data.sender),
       );
     }
 
@@ -254,7 +259,7 @@ export const listAuthEmailSendLog = createServerFn({ method: "POST" })
     if (data.subject) statsQ = statsQ.ilike("metadata->>subject", `%${data.subject}%`);
     if (data.sender) {
       statsQ = statsQ.or(
-        `metadata->>from.ilike.%${data.sender}%,metadata->>sender.ilike.%${data.sender}%,metadata->>from_email.ilike.%${data.sender}%`,
+        senderOrFilter(data.sender),
       );
     }
     const { data: statRows } = await statsQ;

@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { verifyPushTrackToken } from "@/lib/push-track-token.server";
 
 /**
  * Tracking endpoint pinged by the FCM service worker when a notification is
@@ -40,6 +41,7 @@ export const Route = createFileRoute("/api/public/push-track")({
           .object({
             campaignId: z.string().uuid().optional(),
             notificationId: z.string().uuid().optional(),
+            trackToken: z.string().max(128).optional(),
             type: z.enum([
               "opened",
               "clicked",
@@ -51,10 +53,12 @@ export const Route = createFileRoute("/api/public/push-track")({
           })
           .safeParse(body);
         if (!parsed.success) return new Response("Bad request", { status: 400 });
-        const { campaignId, notificationId, type } = parsed.data;
+        const { campaignId, notificationId, trackToken, type } = parsed.data;
 
         // Per-user history stamp
-        if (notificationId) {
+        // Only the device that received the push holds the server-signed token
+        // for this notificationId; without it, history rows are never touched.
+        if (notificationId && verifyPushTrackToken(notificationId, trackToken)) {
           const stamp = new Date().toISOString();
           let patch: Record<string, unknown> | null = null;
           let stampCol: string | null = null;

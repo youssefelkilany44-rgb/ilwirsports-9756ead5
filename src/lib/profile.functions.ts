@@ -831,17 +831,9 @@ export const togglePlanItem = createServerFn({ method: "POST" })
       return { ok: false, error: "Missions cannot be unticked once completed." };
     }
     if (data.category === "challenge") {
-      // Legacy challenge path — no XP, just record completion for backward compat.
-      const { supabase, userId } = context as any;
-      const ws = weekStartIso();
-      const { error } = await supabase
-        .from("plan_item_completions")
-        .upsert(
-          { user_id: userId, week_start: ws, category: data.category, title: data.title },
-          { onConflict: "user_id,week_start,category,title", ignoreDuplicates: true },
-        );
-      if (error) return { ok: false, error: error.message };
-      return { ok: true, error: null };
+      // Legacy free-text challenges are retired: completions award XP via a
+      // DB trigger, so a caller-chosen title must never be recorded here.
+      return { ok: false, error: "Challenges can no longer be completed here." };
     }
     // Delegate to the new locked, XP-aware path. XP comes from the stored plan only.
     const { supabase, userId } = context as any;

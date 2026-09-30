@@ -1,3 +1,4 @@
+import { pgrstQuote } from "@/lib/postgrest-quote";
 /**
  * Server functions for STORE PASS H — GWP + Barakah, volume tiers,
  * promo banner, and admin performance view. Public reads use the
@@ -627,7 +628,10 @@ const ListEvalsInput = z.object({
   to: z.string().optional().nullable(),
   outcome: z.enum(["any", "gift_hit", "barakah", "volume"]).optional(),
   cursor: z
-    .object({ v: z.union([z.number(), z.string()]), id: z.string() })
+    .object({
+      v: z.union([z.number(), z.string().max(64).regex(/^[0-9A-Za-z:.+\-TZ ]+$/)]),
+      id: z.string().uuid(),
+    })
     .nullable()
     .optional(),
 });
@@ -674,8 +678,8 @@ export const listOfferEvaluations = createServerFn({ method: "POST" })
 
     if (data.cursor) {
       // Keyset pagination on (sortKey, id) — matches ORDER BY above.
-      const cv = data.cursor.v;
-      const cid = data.cursor.id;
+      const cv = pgrstQuote(String(data.cursor.v));
+      const cid = pgrstQuote(data.cursor.id);
       const cmp = asc ? "gt" : "lt";
       // (sortKey, id) > (cv, cid) ⇔ sortKey > cv OR (sortKey = cv AND id > cid)
       q = q.or(`${sortKey}.${cmp}.${cv},and(${sortKey}.eq.${cv},id.${cmp}.${cid})`);

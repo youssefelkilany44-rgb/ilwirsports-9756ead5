@@ -1,3 +1,4 @@
+import { pgrstQuote } from "@/lib/postgrest-quote";
 /**
  * Admin · AI Confirm Calls — audit log reader + dry-run simulator.
  *
@@ -67,20 +68,20 @@ export const listAiCallAudits = createServerFn({ method: "POST" })
     // session_id is stored in metadata.session_id and also resource_id when
     // it's a session-level event; user_id only lives in metadata.user_id.
     if (data.session_id) {
-      q = q.or(`resource_id.eq.${data.session_id},metadata->>session_id.eq.${data.session_id}`);
+      q = q.or(`resource_id.eq.${pgrstQuote(data.session_id)},metadata->>session_id.eq.${pgrstQuote(data.session_id)}`);
     }
     if (data.user_id) q = q.eq("metadata->>user_id", data.user_id);
     if (data.webhook_status) q = q.eq("metadata->>status", data.webhook_status);
     if (data.bland_call_id) q = q.eq("metadata->>bland_call_id", data.bland_call_id);
     if (data.q) {
-      const needle = data.q.replace(/[%_]/g, "\\$&");
+      const needle = pgrstQuote(`%${data.q.replace(/[%_\\]/g, "\\$&")}%`);
       q = q.or(
         [
-          `actor_email.ilike.%${needle}%`,
-          `resource_id.ilike.%${needle}%`,
-          `metadata->>session_id.ilike.%${needle}%`,
-          `metadata->>user_id.ilike.%${needle}%`,
-          `metadata->>bland_call_id.ilike.%${needle}%`,
+          `actor_email.ilike.${needle}`,
+          `resource_id.ilike.${needle}`,
+          `metadata->>session_id.ilike.${needle}`,
+          `metadata->>user_id.ilike.${needle}`,
+          `metadata->>bland_call_id.ilike.${needle}`,
         ].join(","),
       );
     }

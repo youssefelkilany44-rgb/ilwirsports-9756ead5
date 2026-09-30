@@ -1,3 +1,4 @@
+import { pgrstQuote } from "@/lib/postgrest-quote";
 /**
  * Admin Article CMS server fns. Admin-only (has_role check). Authoring
  * flow for SEO articles surfaced at /blog/$slug.
@@ -694,7 +695,7 @@ export async function buildReadinessReport(p: ReadinessInput) {
   if (p.slug || p.title) {
     let dQ = supabaseAdmin.from("articles").select("id").in("status", ["published", "scheduled"]);
     if (p.id) dQ = dQ.neq("id", p.id);
-    if (p.slug && p.title) dQ = dQ.or(`slug.eq.${p.slug},title.eq.${p.title.replace(/,/g, "")}`);
+    if (p.slug && p.title) dQ = dQ.or(`slug.eq.${pgrstQuote(p.slug)},title.eq.${pgrstQuote(p.title)}`);
     else if (p.slug) dQ = dQ.eq("slug", p.slug);
     else if (p.title) dQ = dQ.eq("title", p.title);
     const { data: dRows } = await dQ.limit(1);
