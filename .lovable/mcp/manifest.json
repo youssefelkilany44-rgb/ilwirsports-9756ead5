@@ -1753,7 +1753,7 @@
       {
         "name": "join_session_with_confirmation",
         "title": "Ask ILWIR: join session (with confirmation)",
-        "description": "Two-step join. Call with confirm=false first to preview what will happen. Call with confirm=true to actually join. Never joins silently.",
+        "description": "Two-step join. Call with confirm=false first to preview what will happen. Call with confirm=true to join or be waitlisted. Never joins silently.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": false,
