@@ -56,17 +56,21 @@ export interface RefundOrderResult {
  * Server-side Admin Authorization Gate (FR-044, S-R05)
  * Refuses non-admin callers server-side.
  */
+export const REFUND_ROLES = ["admin", "store_manager"] as const;
+
 export async function assertRefundAdmin(supabase: any, userId: string): Promise<void> {
-  const { data, error } = await supabase.rpc("has_role", {
-    _user_id: userId,
-    _role: "admin",
-  });
-  if (error) {
-    throw new Error(`AUTH_CHECK_FAILED: ${error.message}`);
+  // Owner decision 2026-09-30: admin AND store_manager may issue refunds.
+  for (const role of REFUND_ROLES) {
+    const { data, error } = await supabase.rpc("has_role", {
+      _user_id: userId,
+      _role: role,
+    });
+    if (error) {
+      throw new Error(`AUTH_CHECK_FAILED: ${error.message}`);
+    }
+    if (data) return;
   }
-  if (!data) {
-    throw new Error("FORBIDDEN_NOT_ADMIN: Only administrators can execute refunds.");
-  }
+  throw new Error("FORBIDDEN_NOT_ADMIN: Only administrators or store managers can execute refunds.");
 }
 
 /**

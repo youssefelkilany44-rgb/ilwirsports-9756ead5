@@ -41,7 +41,7 @@ import {
 import { AdminAccessDeniedNotice, isAdminDenied } from "@/components/admin/AdminAccessDeniedNotice";
 import { OrderActions } from "@/components/admin/OrderDetailActions";
 import { OrderNotes } from "@/components/admin/OrderDetailNotes";
-import { useIsAdmin } from "@/lib/use-is-admin";
+import { useHasAnyStaffRole } from "@/lib/use-is-admin";
 
 export const Route = createFileRoute("/admin/orders/$id")({ component: OrderDetailPage });
 
@@ -78,7 +78,8 @@ function mailtoLink(email?: string | null, orderId?: string) {
 
 function OrderDetailPage() {
   const { id } = Route.useParams() as { id: string };
-  const canRefund = useIsAdmin() === true;
+  // Owner decision 2026-09-30: admin and store_manager can refund (matches assertRefundAdmin).
+  const canRefund = useHasAnyStaffRole(["admin", "store_manager"]) === true;
   const fetchDetail = useServerFn(getOrderDetailAdmin);
   const updOrder = useServerFn(updateOrderStatus);
   const addNote = useServerFn(addOrderNote);

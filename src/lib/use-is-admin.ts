@@ -11,6 +11,12 @@ import { getStaffDiagnostics } from "@/lib/admin.functions";
  * Never reads from localStorage / sessionStorage.
  */
 export function useIsAdmin() {
+  return useHasAnyStaffRole(["admin"]);
+}
+
+/** True when the signed-in user holds ANY of the given roles (DB-resolved). */
+export function useHasAnyStaffRole(allowed: readonly string[]) {
+  const allowedKey = allowed.join(",");
   const [isAdmin, setIsAdmin] = useState<boolean | null>(null);
 
   useEffect(() => {
@@ -24,7 +30,9 @@ export function useIsAdmin() {
           return;
         }
         const diag = await getStaffDiagnostics();
-        if (!cancel) setIsAdmin(!!diag?.isAdmin);
+        const roles: string[] = Array.isArray(diag?.roles) ? diag.roles : [];
+        const ok = allowedKey.split(",").some((r) => roles.includes(r));
+        if (!cancel) setIsAdmin(ok);
       } catch (e) {
         console.error("[useIsAdmin] role resolution failed", e);
         if (!cancel) setIsAdmin(false);
@@ -46,7 +54,7 @@ export function useIsAdmin() {
       cancel = true;
       sub.subscription.unsubscribe();
     };
-  }, []);
+  }, [allowedKey]);
 
   return isAdmin;
 }

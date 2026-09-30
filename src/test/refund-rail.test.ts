@@ -64,7 +64,20 @@ describe("Refund Rail (Phase 9: S-R01 .. S-R14)", () => {
 
       expect(thrownErr).toBeDefined();
       expect(thrownErr.message).toContain("FORBIDDEN_NOT_ADMIN");
-      expect(thrownErr.message).toContain("Only administrators can execute refunds");
+      expect(thrownErr.message).toContain("Only administrators or store managers can execute refunds");
+    });
+
+    it("allows a store_manager (owner decision 2026-09-30)", async () => {
+      const { assertRefundAdmin } = await import("../lib/refund/refund-order");
+      const calls: string[] = [];
+      const sb = {
+        rpc: (_n: string, args: { _role: string }) => {
+          calls.push(args._role);
+          return Promise.resolve({ data: args._role === "store_manager", error: null });
+        },
+      };
+      await expect(assertRefundAdmin(sb, "sm-user")).resolves.toBeUndefined();
+      expect(calls).toEqual(["admin", "store_manager"]);
     });
   });
 

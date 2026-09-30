@@ -11,8 +11,24 @@ SET search_path = pg_catalog, public AS $$
 DECLARE s public.league_seasons%ROWTYPE; n integer;
 BEGIN
   IF TG_OP = 'UPDATE' THEN
+    -- Owner decision 2026-09-30: captain transfer is ALLOWED, but only through
+    -- the service path (transferCaptain server fn checks roster-manager and
+    -- that the new captain is rostered). Clients can never re-point it.
+    IF NEW.captain_user_id IS DISTINCT FROM OLD.captain_user_id THEN
+      IF auth.role() IS DISTINCT FROM 'service_role'
+         OR NEW.captain_user_id IS NULL
+         OR NOT EXISTS (SELECT 1 FROM public.league_team_players p
+                         WHERE p.team_id = OLD.id AND p.user_id = NEW.captain_user_id) THEN
+        RAISE EXCEPTION 'league_team_price_snapshot_immutable' USING ERRCODE = '42501';
+      END IF;
+      -- Keep the paid-entry binding on the team's captain so currency/entry
+      -- checks keep matching after the transfer.
+      UPDATE public.order_entitlements e
+         SET user_id = NEW.captain_user_id
+       WHERE e.kind = 'league_entry' AND e.target_id = OLD.id
+         AND e.user_id = OLD.captain_user_id;
+    END IF;
     IF NEW.season_id IS DISTINCT FROM OLD.season_id
-       OR NEW.captain_user_id IS DISTINCT FROM OLD.captain_user_id
        OR NEW.amount_cents IS DISTINCT FROM OLD.amount_cents
        OR NEW.discount_pct IS DISTINCT FROM OLD.discount_pct
        OR NEW.discount_source_tier IS DISTINCT FROM OLD.discount_source_tier THEN

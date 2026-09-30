@@ -39,6 +39,7 @@ async function main() {
       GRANT SELECT ON public.league_seasons, public.order_entitlements TO authenticated, service_role;
       GRANT SELECT, INSERT, UPDATE, DELETE ON public.league_teams TO authenticated, service_role;
       GRANT SELECT, INSERT ON public.league_team_players TO service_role;
+      GRANT INSERT, UPDATE ON public.order_entitlements TO service_role;
       CREATE FUNCTION public.guard_league_team_update() RETURNS trigger
         LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
         BEGIN
@@ -104,6 +105,16 @@ async function main() {
     assert.equal((await db.query("SELECT count(*)::integer AS n FROM public.league_team_players WHERE team_id=$1", [result.id])).rows[0].n, 2);
     await assert.rejects(db.query("SELECT public.register_league_team($1::jsonb,$2::uuid[])",
       [JSON.stringify({ ...JSON.parse(payload), captain_user_id: id(9) }), [id(9)]]), /season_full/);
+    // Owner decision 2026-09-30: captain transfer allowed via service path to a rostered player.
+    await db.query("INSERT INTO public.order_entitlements VALUES ('league_entry',$1,$2,1000,'MYR')", [result.id, id(2)]);
+    await assert.rejects(db.query("UPDATE public.league_teams SET captain_user_id=$1 WHERE id=$2", [id(1), result.id]), /league_team_price_snapshot_immutable/);
+    await db.query("UPDATE public.league_teams SET captain_user_id=$1 WHERE id=$2", [id(9), result.id]);
+    assert.equal((await db.query("SELECT captain_user_id FROM public.league_teams WHERE id=$1", [result.id])).rows[0].captain_user_id, id(9));
+    assert.equal((await db.query("SELECT user_id FROM public.order_entitlements WHERE target_id=$1", [result.id])).rows[0].user_id, id(9));
+    await db.exec("RESET ROLE");
+    await db.exec(`GRANT SELECT ON public.league_team_players TO authenticated; SET ROLE authenticated;
+      SET request.jwt.claim.role='authenticated'; SET request.jwt.claim.sub='${id(9)}';`);
+    await assert.rejects(db.query("UPDATE public.league_teams SET captain_user_id=$1 WHERE id=$2", [id(2), result.id]), /league_team_price_snapshot_immutable/);
     await db.exec("RESET ROLE");
     process.stdout.write("team registration authority migration: PASS (predecessor, roles, free approval, price, capacity, roster rollback)\n");
   } finally {
