@@ -1,4 +1,24 @@
-## 2026-09-30 CURRENT — PHASE D SOURCE HARDENED; LIVE ACCEPTANCE BLOCKED
+## 2026-09-30 21:04 +08 CURRENT — RENEWED PHASE D LIVE STEP 0 FAILED
+
+At the owner's renewed request, checked `https://ilwirsports.app` again before any QA journey.
+GitHub `main` at 12:59 UTC was `aaff652800f924450fcc7ae5d96ee50c93f1bf18`, but the
+cache-busted live `/version.json` remained `build:"unknown"` with `Cache-Control: no-store`.
+A new no-cookie, service-worker-blocked Chromium context at 375×812 could not load the Obsidian
+PDP: navigation timed out after 30s. Independent HTTP GETs to the product route returned zero
+bytes after 9, 18 and 20 seconds. `/`, `/store` and `/sessions` returned HTTP 200, which does
+not pass any acceptance case. Previous fresh 375px PDP evidence showed the required printing
+prompt absent, although the loaded JavaScript contained it. Exact deployed SHA and product
+configuration remain UNVERIFIED. Lovable OAuth is still unauthenticated; the ILWIR SPORTS
+connector is disabled. Thus no fresh 17-row database SELECT, HitPay sandbox-host proof or
+authorized project readback is available. Per Phase D section 3, STOP before QA login/mutation.
+**0/32 Store, 0 membership/Team/Flex/session/other live journeys passed.** The expanded
+`evidence/store-first/PHASE_D_REPORT_2026-09-30.md` gives an individual BLOCKED/FAIL status
+for each Store S01–S32 and each matrix A–F item; the sanitized new gate record is
+`evidence/store-first/phase-d/step0-recheck-20260930.json`. No further production SQL,
+publish, payment or GitHub source change occurred in this recheck. Await read-only Lovable
+authorization and renewed successful identity/DB/HitPay gates before any live suite.
+
+## 2026-09-30 EARLIER — PHASE D SOURCE HARDENED; LIVE ACCEPTANCE BLOCKED
 
 GitHub `main` was fast-forwarded without force from `9fc883a6571067e0a4a6f010b0e6b440e86da000`
 to source commit `872677834565963acb160ee270cda669a1dc8b3a` (remote API readback).

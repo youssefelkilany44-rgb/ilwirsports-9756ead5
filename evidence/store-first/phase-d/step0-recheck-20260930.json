@@ -1,0 +1,36 @@
+{
+  "checked_at_utc": "2026-09-30T12:58:46Z–2026-09-30T13:02:13Z",
+  "github_main_sha": "aaff652800f924450fcc7ae5d96ee50c93f1bf18",
+  "live_version_json": {
+    "http_status": 200,
+    "cache_control": "no-store",
+    "build": "unknown",
+    "branch": "edit/edt-cb55f1f1-a10f-4288-b94f-b26a401890c4",
+    "timestamp": 1790764658,
+    "identity_proof": "FAIL: build is not the current main SHA"
+  },
+  "fresh_pdp_fallback": {
+    "route": "https://ilwirsports.app/product/ilwir-obsidian-energy",
+    "browser": "new Chromium browser context with zero initial cookies and service workers blocked",
+    "viewport": "375x812",
+    "navigation_result": "Timeout waiting for domcontentloaded after 30 seconds; no current DOM or screenshot captured",
+    "same_route_curl": [
+      "cache-busted GET: HTTP 000, 0 bytes after 18 seconds",
+      "cache-busted GET: HTTP 000, 0 bytes after 9 seconds",
+      "plain GET: HTTP 000, 0 bytes after 20 seconds"
+    ],
+    "phase_c_ui_markers_this_recheck": "NOT OBSERVED: the product route did not respond",
+    "prior_observation": "At 2026-09-30T11:44:54Z an independent fresh 375px context rendered the product, but the required printing prompt was absent; see live-identity-observation.json and obsidian-pdp-375-fresh.png"
+  },
+  "other_public_html_health_not_acceptance": {
+    "/": "HTTP 200 in 8.08 seconds",
+    "/store": "HTTP 200 in 8.18 seconds",
+    "/sessions": "HTTP 200 in 4.60 seconds"
+  },
+  "database_17_migration_gate": "BLOCKED: Lovable OAuth unauthenticated; ILWIR SPORTS connector disabled; no fresh read-only schema_migrations SELECT",
+  "hitpay_sandbox_host_gate": "BLOCKED: no gated QA checkout and no authenticated payment configuration readback",
+  "service_worker_gate": "ATTEMPTED: new context, empty cookie jar, service workers blocked; registration count could not be read after PDP navigation timeout",
+  "live_acceptance_journeys_started": 0,
+  "live_acceptance_journeys_passed": 0,
+  "verdict": "STOP under Phase D section 3 Step 0; no production data mutation or QA login attempted in this recheck"
+}

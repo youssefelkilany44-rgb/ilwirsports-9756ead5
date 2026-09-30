@@ -1,6 +1,6 @@
 # ILWIR SPORTS — Phase D test & publish report — 2026-09-30
 
-**Verdict:** **PHASE D NOT ACCEPTED / REAL_SALES_READY: NO.** The owner reported publishing, but the deployed candidate still does not provide the brief's required identity proof: `version.json` reports `build:"unknown"`, and the visible Phase-C fallback printing selector is absent in a fresh 375px context. The loaded product JavaScript does contain the printing implementation, so the root cause is **UNVERIFIED** (exact publication/configuration readback requires authenticated Lovable access). All production-dependent journeys remain BLOCKED or NOT RUN and are not counted as passed.
+**Verdict:** **PHASE D NOT ACCEPTED / REAL_SALES_READY: NO.** The owner reported publishing, but the deployed candidate still does not provide the brief's required identity proof: `version.json` reports `build:"unknown"`. In the earlier fresh 375px PDP check the required Phase-C printing selector was absent; in the new 20:58–21:02 +08 Step 0 recheck, the PDP itself timed out before a DOM could be captured. The earlier loaded product JavaScript did contain printing code, so exact published identity/root cause remain **UNVERIFIED**. All production-dependent journeys remain BLOCKED or NOT RUN and are not counted as passed.
 
 This continuation did complete the explicitly requested **session-core source hardening** in an isolated GitHub clone. It discovered and repaired several source/SQL contract gaps, added the dedicated contract workflow and read-only live smoke, and validated them locally at source commit [`872677834565963acb160ee270cda669a1dc8b3a`](https://github.com/youssefelkilany44-rgb/ilwirsports-9756ead5/commit/872677834565963acb160ee270cda669a1dc8b3a). That commit was **fast-forward pushed to GitHub `main`** and read back through the GitHub API. It is **not** proof of Lovable Publish. The new database migration is **proposed only**; it was not applied to production.
 
@@ -18,6 +18,18 @@ This continuation did complete the explicitly requested **session-core source ha
 4. Added a single source contract, executable disposable PGlite role/SQL harness, behavior tests for both assistant entry points, a dedicated CI workflow, a production-targetable read-only live smoke, and the binding AGENTS rule.
 5. Rebuilt a provisional owner-requirements ledger from available repository sources. It explicitly does not claim the inaccessible Windows draft/transcripts were reviewed.
 6. Fast-forward pushed source commit `872677834` to GitHub `main` without force; checked the live version again afterward and it remained `unknown`.
+7. At the user's renewed request, performed a new read-only Step 0 check: `main=aaff652800f924450fcc7ae5d96ee50c93f1bf18`, live `build=unknown`; a fresh no-cookie, service-worker-blocked 375px Chromium navigation to the Obsidian PDP timed out at 30 seconds. Independent HTTP GETs to the PDP timed out with zero bytes at 9, 18 and 20 seconds; `/`, `/store`, `/sessions` returned 200. **Stopped before QA login, mutation, or journey acceptance as section 3 requires.**
+
+## LIVE STEP 0 RECHECK — 2026-09-30 20:58–21:02 +08
+
+| Required gate | Observation | Decision |
+| --- | --- | --- |
+| 0.1 exact SHA or both Phase-C PDP fallback markers | GitHub `main=aaff652800f924450fcc7ae5d96ee50c93f1bf18`; cache-busted live `version.json` returned HTTP 200 / `Cache-Control: no-store` / `build:"unknown"`. Fresh PDP did not return a document within 30s; no new marker or 13-letter error can be observed. Earlier fresh evidence showed printing prompt absent. | **FAIL: no identity proof. STOP.** A GitHub push is not Lovable Publish. Do not assume the origin is definitively an old build. |
+| 0.2 all 17 migration history rows, target read-only SELECT | [Historical apply record](SQL_APPLY_2026-09-30.md) exists, but Lovable OAuth remains unauthenticated and the ILWIR SPORTS connector is disabled. | **BLOCKED / not independently reverified.** |
+| 0.3 HitPay sandbox checkout host | No QA checkout was opened after failed Gate 0.1; no authenticated payment host/config readback. | **BLOCKED / not verified.** |
+| 0.4 fresh incognito context | A new Chromium context used empty storage/cookies and `serviceWorkers:"block"`, 375×812. PDP navigation timed out before service-worker registration could be counted. | **ATTEMPTED, not a completed page-based acceptance.** |
+
+See the [sanitized timestamped recheck record](phase-d/step0-recheck-20260930.json). A production timeout is a live failure, but an HTTP 200 on other routes and an old screenshot are not substitutes for the required four gates.
 
 ## EVIDENCE
 
@@ -25,11 +37,11 @@ This continuation did complete the explicitly requested **session-core source ha
 
 | Check | Result | Status |
 | --- | --- | --- |
-| GitHub `main` after source push | `872677834565963acb160ee270cda669a1dc8b3a` (previously `9fc883a6571067e0a4a6f010b0e6b440e86da000`) | PASS — fast-forward GitHub only, **not deployment**. |
+| GitHub `main` at renewed recheck | `aaff652800f924450fcc7ae5d96ee50c93f1bf18`; source commit `872677834` is its ancestor | PASS — fast-forward GitHub only, **not deployment**. |
 | Live `version.json` | `build:"unknown"`, branch `edit/edt-cb55f1f1-a10f-4288-b94f-b26a401890c4`, timestamp `1790764658` | **FAILED identity proof**. |
-| Fresh Obsidian PDP fallback | “Choose a printing option” absent; old “CHOOSE YOUR KIT” visible | **FAILED fallback gate**. [375px screenshot](phase-d/obsidian-pdp-375-fresh.png) and [sanitized DOM/asset observation](phase-d/live-identity-observation.json). |
+| Obsidian PDP fallback | Earlier: “Choose a printing option” absent; old “CHOOSE YOUR KIT” visible. Renewed check: route timed out before DOM; HTTP probes returned zero bytes. | **FAILED identity proof / current route timeout**. [Earlier 375px screenshot](phase-d/obsidian-pdp-375-fresh.png), [earlier DOM/asset observation](phase-d/live-identity-observation.json), [new timeout evidence](phase-d/step0-recheck-20260930.json). |
 | Loaded ProductDetail asset | HTTP 200; includes prompt, `customer_input_schema`, Obsidian marker and unavailable copy | PASS as asset observation; does not prove current `main` or product config. |
-| Lovable project and DB readback | Browser private/no access; connectors require login | BLOCKED — latest/published SHA, live product config, 17 migration rows and payment host not independently verified. |
+| Lovable project and DB readback | OAuth unauthenticated as of renewed check; ILWIR SPORTS connector disabled; browser project private/no access | BLOCKED — latest/published SHA, live product config, 17 migration rows and payment host not independently verified. |
 | Recorded 17-file SQL evidence | Repository report lists 20260925120000 through 20260930102000 and post-apply checks | HISTORICAL EVIDENCE ONLY — [recorded apply report](SQL_APPLY_2026-09-30.md), not a fresh target readback. |
 | HitPay environment | Brief and repository say SANDBOX | UNVERIFIED LIVE HOST — no checkout request was initiated after Gate 0. |
 | GitHub Actions | [New Session Core Contract run `36715695258`](https://github.com/youssefelkilany44-rgb/ilwirsports-9756ead5/actions/runs/36715695258) failed with **zero executed steps** | BLOCKED — runner never tested the code; not an application-test failure or CI proof. |
@@ -65,13 +77,14 @@ This continuation did complete the explicitly requested **session-core source ha
 
 | Severity | Defect / reproduction | Fix status | Retest |
 | --- | --- | --- | --- |
-| Release blocker | `version.json` cannot identify published `main`; required visible PDP printing fallback absent in fresh context | No speculative production/config mutation. Authenticated readback needed. | Still FAIL/BLOCKED. |
-| P1 security/privacy | Earlier sessions column grant made `payment_qr_url` directly selectable on visible rows; handler selection also included it before actor check | `872677834` — source fixed + proposed forward migration + PGlite negative control | Local PASS; live unapplied/unverified. |
-| P1 authority/capacity | Authenticated user could directly insert own participant row under historical policy/grant, bypassing join authorization/capacity | `872677834` — assistant direct inserts removed; proposed ACL revoke | Local pre/post PGlite PASS; live unapplied. |
-| P1 capacity | Promotion counted only `joined`, not `attended`; could overfill and promoted missing-end-time sessions | `872677834` — proposed locked replacement counts both and fails closed | Local PGlite PASS; live unapplied. |
-| P1 entry point | MCP and Ask ILWIR directly inserted/upserted participant rows; Ask used invalid `confirmed` status and could reject full sessions instead of waitlisting | `872677834` — both join routes use `join_session`; behavior tests added | PASS locally. |
-| P1 lifecycle | Ask ILWIR leave wrote invalid `cancelled` and skipped waitlist promotion | `872677834` — non-mutating fail-closed app handoff | PASS locally; a dedicated leave RPC remains a future enhancement. |
-| CI/release | GitHub runs show zero executed steps; required branch protection unavailable on current private-repo plan | Workflow added, no bypass claimed | BLOCKED externally. |
+| Release blocker | Cache-bust `GET /version.json`; compare `build:"unknown"` with current main SHA. Earlier fresh 375px PDP rendered no required printing prompt. | No speculative production/config mutation. Authenticated readback needed. | Still FAIL/BLOCKED. |
+| Release blocker — origin route | New no-cookie Chromium `goto(/product/ilwir-obsidian-energy)` timed out after 30s; plain and cache-busted GETs returned HTTP 000/zero bytes at 9–20s while three other public HTML routes returned 200. | No speculative fix without authenticated deploy/runtime diagnostics; exact source cause unknown. | **FAILED live**; no retest pass or fix commit. |
+| P1 security/privacy | **Disposable pre-repair SQL negative control, not live:** as `anon`, SELECT `payment_qr_url` for a public session row returns the private receiving QR; earlier handler also selected it before actor check. | `872677834` — source fixed + proposed forward migration + PGlite denial control. | Local PASS; live unapplied/unverified. |
+| P1 authority/capacity | **Disposable pre-repair SQL:** as `authenticated`, INSERT an own `session_participants` row into a private/full session without calling `join_session`; historical grant/policy allows it. | `872677834` — assistant direct inserts removed; proposed ACL revoke. | Local pre/post PGlite PASS; live unapplied. |
+| P1 capacity | **Disposable pre-repair SQL:** one `attended` player already occupies last seat, then call `promote_next_waitlist_player`; old function promotes another player and active occupancy exceeds capacity; missing-end-time fixture also promotes. | `872677834` — proposed locked replacement counts joined+attended and fails closed. | Local PGlite PASS; live unapplied. |
+| P1 entry point | **Source/mocked behavior:** invoke MCP confirm on full session or Ask ILWIR join; former paths directly inserted/upserted and Ask used invalid `confirmed` status instead of an authoritative waitlist outcome. | `872677834` — both join routes use `join_session`; behavior tests added. | PASS locally; not run live. |
+| P1 lifecycle | **Source/mocked behavior:** invoke Ask ILWIR leave; former direct UPDATE set invalid `cancelled` status and skipped promotion. | `872677834` — non-mutating fail-closed app handoff. | PASS locally; a dedicated leave RPC remains a future enhancement. |
+| CI/release | Open [run `36715695258`](https://github.com/youssefelkilany44-rgb/ilwirsports-9756ead5/actions/runs/36715695258): session-core job concluded failure with zero steps; repository protection/ruleset read APIs returned 403. | Workflow added, no bypass claimed. | BLOCKED externally; tests never started in CI. |
 
 ## ACCEPTANCE MATRIX
 
@@ -89,20 +102,121 @@ No row below counts source tests as production acceptance. “Run” means live 
 
 ### Store S01–S32 status
 
-| IDs | Passed | Status |
-| --- | ---: | --- |
-| S01–S32 | 0/32 | All NOT RUN / BLOCKED. Full row-level requirements and next evidence are preserved in [the owner ledger](OWNER_REQUIREMENTS_LEDGER.md) and [finite checklist](../../specs/014-final-public-release-closure/evidence/store-release-execution-checklist.md). |
+**G0 = section 3 identity proof failed.** Every row below is **NOT RUN / BLOCKED by G0**. Other missing prerequisites (live 17-row SELECT, verified sandbox host, provider/inbox/device fixtures) compound the blocker; no 200 response or historical order is counted. Exact actor/input/output/cleanup expectations are in the [finite checklist](../../specs/014-final-public-release-closure/evidence/store-release-execution-checklist.md).
+
+| Case | Required journey | Result |
+| --- | --- | --- |
+| S01 | QA member/staff login, refresh, logout, wrong-password error | BLOCKED G0; no QA login. |
+| S02 | Staff boundary for order detail and support; member denial | BLOCKED G0. |
+| S03 | Guest catalogue, search/filter, product navigation and catalogue truth | BLOCKED G0; `/store` HTTP 200 is not a case pass. |
+| S04 | Physical PDP gallery, sizes/variants, quote and preorder | BLOCKED G0; target PDP currently times out. |
+| S05 | Two owned shoppers race for one finite stock unit | BLOCKED G0; no reservation. |
+| S06 | Digital product, benefit and no shipping promise | BLOCKED G0. |
+| S07 | Guest/member quote, valid/invalid promo and shipping equality | BLOCKED G0. |
+| S08 | Guest invalid/valid form and double-click idempotency | BLOCKED G0. |
+| S09 | Guest sandbox payment, webhook, paid order and receipt | BLOCKED G0 and sandbox host unverified. |
+| S10 | Abandon/resume/requote and amount/variant tamper denial | BLOCKED G0. |
+| S11 | Member paid checkout and tier discount equality | BLOCKED G0. |
+| S12 | Digital entitlement only after paid, exactly once | BLOCKED G0. |
+| S13 | Guest token/member history, cross-actor denial | BLOCKED G0. |
+| S14 | Staff order View, exact detail, slip and timeline | BLOCKED G0. |
+| S15 | Sale fanout: unread, email, real device FCM and link | BLOCKED G0; no inbox/device proof. |
+| S16 | Packing, shipping, delivery, tracking and customer parity | BLOCKED G0; no owned paid order. |
+| S17 | Pending cancellation and once-only reservation release | BLOCKED G0. |
+| S18 | Provider-confirmed refund, authorization and once-only restock | BLOCKED G0; no sandbox refund. |
+| S19 | Provider refund failure and truthful reconciliation retry | BLOCKED G0; no safe provider failure fixture. |
+| S20 | Guest PDP/support context retained through login | BLOCKED G0. |
+| S21 | Free/Plus/Pro/Elite customer support thread and staff delivery | BLOCKED G0; no tier message/device proof. |
+| S22 | Staff reply, correct customer, exactly once, email/FCM | BLOCKED G0. |
+| S23 | Typed printing config, three modes, preview/live, YUSUF/07 | BLOCKED G0; PDP route times out. |
+| S24 | Printing negatives, 13 chars, accents, tampering and unauthorized config | BLOCKED G0; no fuzzing against unverified deployment. |
+| S25 | Distinct print lines, identical-line merge and shared stock | BLOCKED G0. |
+| S26 | Inline/sticky/quick-add CTA validation parity | BLOCKED G0. |
+| S27 | Private draft recovery across error/login and actor switch | BLOCKED G0. |
+| S28 | Frozen v2 quote/payment and legacy v1 compatibility | BLOCKED G0. |
+| S29 | Order/slip/receipt/export exact print, `07`, role denial | BLOCKED G0. |
+| S30 | Printed versus inspected blank restock and partial refund cap | BLOCKED G0. |
+| S31 | Store geometry at 320–1440, 200%, RTL, keyboard, reduced motion | BLOCKED G0; only an earlier 375px PDP gate screenshot exists, not full geometry proof. |
+| S32 | Seven-tab/shared-shell navigation and dialog regression | BLOCKED G0. |
+
+### Matrix A–F item accounting (live outcomes only)
+
+| Phase/item | Exact user journey or check | Live result |
+| --- | --- | --- |
+| A1 | Guest/Free/Plus/Pro/Elite/admin storefront, PDP gallery, sizes and stock | BLOCKED G0; 0 actors run. |
+| A2 | Standard/number/name-number printing, `07`/`00`, 13-letter, curly apostrophe, digits/emoji | BLOCKED G0. |
+| A3 | YOUR KIT preview and qty-two identical-print notice | BLOCKED G0. |
+| A4 | Two distinct names, separate cart lines, shared stock | BLOCKED G0. |
+| A5 | Cart/shipping/promo/member discount; UI = provider = order cents | BLOCKED G0; no checkout. |
+| A6 | Sandbox success/decline/abandon/retry/expiry/late-pay alert | BLOCKED G0; payment host not verified. |
+| A7 | Receipt inbox, guest order link and customer status | BLOCKED G0. |
+| A8 | Admin/store_manager order View, slip/export, fulfil and notifications | BLOCKED G0. |
+| A9 | Full/partial/plain/printed refunds and actor denial | BLOCKED G0. |
+| A10 | Digital boost granted only after paid, additive XP | BLOCKED G0. |
+| A11 | Sandbox orders excluded from real-sales stats | BLOCKED G0. |
+| A12 | Every admin Store tab/control, truthful data and state handling | BLOCKED G0; not clicked. |
+| B1 | Guest/Free/Plus/Pro/Elite membership routes, feature gates, discounts | BLOCKED G0; 0/5 actor types run. |
+| B2 | Each paid tier monthly/yearly purchase, entitlement/period/perks/receipt/push | BLOCKED G0. |
+| B3 | Reset-to-Free then same-tier rebuy; Pro→Elite→Pro | BLOCKED G0. |
+| B4 | Cancel at period end retains then drops perks | BLOCKED G0. |
+| B5 | Sandbox membership refund revokes tier and subscription | BLOCKED G0. |
+| B6 | Real sandbox renewal webhook extends period | BLOCKED G0; no provider payload. |
+| B7 | Admin view and self-grant PostgREST PATCH denial | BLOCKED G0; no role-scoped live proof. |
+| C1 | Organizer create league | BLOCKED G0. |
+| C2 | Create fee/capacity/currency season, publish, open console | BLOCKED G0. |
+| C3 | Free/Pro/Elite captain roster bounds, league discount and charge equality | BLOCKED G0. |
+| C4 | Free-league approval and capacity-full denial | BLOCKED G0. |
+| C5 | Captain transfer roster-positive/negative and paid withdrawal/refund | BLOCKED G0. |
+| C6 | Fixtures, squad lock, results and standings | BLOCKED G0. |
+| C7 | Organizer controls, nonmember mutation denial, 375px screens | BLOCKED G0. |
+| D1 | Free/Pro/Elite entry fees and discounted HitPay charges | BLOCKED G0. |
+| D2 | Division, proposal, acceptance and session link | BLOCKED G0. |
+| D3 | Two real phones: opposing-side scan verifies both teams | BLOCKED G0 and two-device fixture missing. |
+| D4 | Issuer self-scan denied, expired QR denied, replay harmless | BLOCKED G0 and physical scan fixture missing. |
+| D5 | Report, opponent confirmation/dispute | BLOCKED G0. |
+| D6 | Organizer dispute resolution | BLOCKED G0. |
+| D7 | Once-only Elo/standings/XP and leaderboards | BLOCKED G0. |
+| D8 | No remote same-device verification shortcut | BLOCKED G0; not checked live. |
+| E1 | Session create with pin and host enrolment | BLOCKED G0; no QA session created. |
+| E2 | Host edit/settings; stranger denial | BLOCKED G0. |
+| E3 | Discover home/map/sessions/sport pages | BLOCKED G0; `/sessions` HTTP 200 alone is insufficient. |
+| E4 | Join/waitlist/leave/rejoin state and DB readbacks | BLOCKED G0. |
+| E5 | Private invite/request, club-only and gender restriction | BLOCKED G0. |
+| E6 | Full→waitlist promotion, locked/cancelled/ended denial | BLOCKED G0; local SQL contract is not a live pass. |
+| E7 | Participant QR presented, authorized scan, host-alone cannot validate | BLOCKED G0 and real counterpart/device proof. |
+| E8 | Chat, DMs, unread bubbles and actor isolation | BLOCKED G0. |
+| E9 | Host payment QR visible only to host/participants | BLOCKED G0; proposed privacy migration unapplied. |
+| E10 | Recap and once-only XP | BLOCKED G0. |
+| E11 | Session-core source/SQL contract | **LOCAL PASS only** (39 PGlite assertions, focused tests); live result BLOCKED G0. |
+| E12 | Enforced required CI gate | **FAIL**: workflow run `36715695258` executed zero steps; enforcement unavailable. |
+| E13 | Production QA smoke | Spec discovery only; **NOT RUN / BLOCKED G0**. |
+| F1 | Club create/join request/fee and pending-fee write denial | BLOCKED G0. |
+| F2 | Tournaments | BLOCKED G0. |
+| F3 | Group/private chats and unread parity | BLOCKED G0. |
+| F4 | Deen privacy/free worship experience | BLOCKED G0. |
+| F5 | Profile correctness and privacy | BLOCKED G0. |
+| F6 | Rewards and XP truth | BLOCKED G0. |
+| F7 | Settings rows and logical Back | BLOCKED G0. |
+| F8 | Notifications bell/deep links | BLOCKED G0. |
+| F9 | Support customer→staff→customer with email/push/inbox/device proof | BLOCKED G0. |
+| F10 | `ads.txt`, policy pages and no premature ads prompt | BLOCKED G0; no full route/control check. |
+| F11 | Sitemap 200 and correct public links | BLOCKED G0. |
+| F12 | All seven bottom tabs and their controls | BLOCKED G0. |
+| F13 | Every admin tab, button, form and error state | BLOCKED G0. |
+
+**Route/control coverage statement:** not every route, button, link, menu, tab or valid/invalid form was visited. The matrix above **accounts for** the required items; it does **not confirm execution or product correctness**. Section 3 explicitly stops dependent tests on a failed gate, and Step 0 has not passed.
 
 ## UI/UX FINDINGS AT 375PX
 
 | Screen | Finding | Evidence / status |
 | --- | --- | --- |
-| Obsidian PDP | Product title and the older “CHOOSE YOUR KIT” package chooser render. The required pre-package “Choose a printing option” prompt does not. | Screenshot/DOM captured in a fresh context. **FAIL for fallback identity**, not a full PDP UX pass. |
+| Obsidian PDP — earlier check | Product title and the older “CHOOSE YOUR KIT” package chooser rendered. The required pre-package “Choose a printing option” prompt did not. | Screenshot/DOM captured in the 11:44 UTC fresh context. **FAIL for fallback identity**, not a full PDP UX pass. |
+| Obsidian PDP — renewed check | No HTML/DOM arrived before the 30-second fresh-context timeout; no new geometry screenshot exists. | **FAIL/UNAVAILABLE** at 13:00 UTC. Do not reuse the earlier screenshot as evidence that the route loaded now. |
 | Remaining customer/admin screens | Not exercised after the mandatory gate failed. | NOT DONE — no inferred geometry, hit-test, RTL, keyboard, 200% text or reduced-motion result. |
 
 ## BLOCKED
 
-- Fresh Lovable read-only access: latest/published SHA, live product `customer_input_schema`, 17 migration history rows and HitPay sandbox checkout host.
+- Fresh Lovable read-only access (OAuth still unauthenticated): latest/published SHA, live product `customer_input_schema`, 17 migration history rows and HitPay sandbox checkout host. Diagnose the new PDP route timeout before repeating fallback marker checks.
 - Production application of the new session migration: requires explicit owner review/approval of exact SQL and hash. It is not authorized merely by “continue.”
 - GitHub merge-blocking enforcement: workflow exists but the private repo's plan does not expose classic branch protection; CI currently starts no steps.
 - Windows worktree, draft ledger and owner transcripts: Manus Desktop operator is older than 0.6.0 and must be upgraded/reconnected. This task did not use or work around that desktop.
@@ -118,12 +232,27 @@ No row below counts source tests as production acceptance. “Run” means live 
 
 ## NEXT
 
-1. **Upgrade Manus Desktop and reconnect** so the Windows draft ledger and owner transcripts can be read and the provisional owner ledger rebuilt exhaustively.
-2. Authenticate read-only Lovable/project DB access; verify latest/published SHA, live input config, all 17 migrations and HitPay sandbox host. If publication is not current, owner publishes the reviewed commit; if it is current, repair the product configuration rather than repeatedly publishing.
+1. Authenticate read-only Lovable/project DB access; diagnose the current PDP route timeout and verify latest/published SHA, live input config, all 17 migrations and HitPay sandbox host. If publication is not current, owner publishes the reviewed commit; if it is current, repair the product/configuration rather than repeatedly publishing.
+2. **Upgrade Manus Desktop and reconnect** so the Windows draft ledger and owner transcripts can be read and the provisional owner ledger rebuilt exhaustively.
 3. Review the exact new migration `20260930103000_session_core_privacy_waitlist.sql` and SHA-256 above; obtain explicit owner approval before target application, then record preflight, apply, history row and post-readback.
 4. GitHub `main` already includes source commit `872677834`; verify Lovable's synchronized source SHA separately, restore functioning GitHub Actions, and establish an enforceable required check through an available ruleset/plan. A local green run is not a substitute.
 5. Rerun the mandatory gates and then the full owned-QA acceptance matrix in order: read-only Store/auth/admin smoke, personalization/geometry, checkout/payment, fulfil/refund, memberships, Team/Flex, sessions, other surfaces and complete notification chain.
 6. Keep HitPay SANDBOX. A later production payment-mode change is a separate, consequential owner approval after every acceptance blocker closes.
+
+## SECTION 0–9 COVERAGE VERSUS EXECUTION
+
+| Binding section | Accounted for here | Executed/accepted |
+| --- | --- | --- |
+| 0. Purpose and scope | Product, actors, owner restrictions identified. | Scope only; no live acceptance. |
+| 1. Handoff state | GitHub SHA rechecked; prior 17-file record separated from live proof. | Live schema/Published SHA unverified. |
+| 2. Owner decisions | Sandbox, captain transfer, opposing-side scan, store_manager refund, print rules preserved. | No decision changed or claimed live-proven. |
+| 3. Step 0 gates | Four gates tabulated with timestamped evidence. | Identity FAIL; schema/payment BLOCKED; fresh context attempted. Dependent suite STOP. |
+| 4. How to test | QA-only, viewport, DOM, network, DB and notification evidence bar applied to status rules. | One earlier 375px PDP and one renewed timeout; no full viewport/device/DB suite. |
+| 5. A–F matrix | Every numbered Store S01–S32 and each A–F journey group given an explicit outcome above. | 0 live journeys accepted; button/route/form exhaustiveness **not achieved**. |
+| 6. Defect loop | Existing source fixes locally tested and pushed; new PDP timeout reproduced on live. | Live-to-fix-to-Publish-to-retest loop for current blocker **NOT COMPLETED**; no speculative fix. |
+| 7. Known open | Carried forward explicitly under NOT DONE. | No silent closure. |
+| 8. Report | This versioned report includes evidence, failures, blockers, next steps and readiness NO. | Written; acceptance remains incomplete. |
+| 9. Requirements ledger | [Provisional ledger](OWNER_REQUIREMENTS_LEDGER.md) groups available requirements. | Local-only draft/transcripts inaccessible until Desktop upgrade; exhaustive owner-history coverage **NOT CONFIRMED**. |
 
 ## SKILLS TABLE
 
