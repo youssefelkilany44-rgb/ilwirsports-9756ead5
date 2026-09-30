@@ -229,6 +229,7 @@ bootstrap().then((messaging) => {
           url,
           campaignId: data.campaignId || null,
           notificationId: data.notificationId || null,
+          trackToken: data.trackToken || null,
           category: data.category || null,
           targetType: data.targetType || null,
           targetId: data.targetId || null,
@@ -267,6 +268,7 @@ bootstrap().then((messaging) => {
       track({
         campaignId: data.campaignId || undefined,
         notificationId: data.notificationId || undefined,
+        trackToken: data.trackToken || undefined,
         type: "delivered",
       });
     } catch (e) {
@@ -316,11 +318,13 @@ self.addEventListener("notificationclick", (event) => {
   const url = targetUrl;
   const campaignId = d.campaignId;
   const notificationId = d.notificationId;
+  const trackToken = d.trackToken;
   event.waitUntil(
     (async () => {
       await track({
         campaignId: campaignId || undefined,
         notificationId: notificationId || undefined,
+        trackToken: trackToken || undefined,
         type: "clicked",
       });
       try {
@@ -332,6 +336,7 @@ self.addEventListener("notificationclick", (event) => {
             await track({
               campaignId: campaignId || undefined,
               notificationId: notificationId || undefined,
+              trackToken: trackToken || undefined,
               type: "route_resolved",
             });
             return;
@@ -341,6 +346,7 @@ self.addEventListener("notificationclick", (event) => {
         await track({
           campaignId: campaignId || undefined,
           notificationId: notificationId || undefined,
+          trackToken: trackToken || undefined,
           type: "route_resolved",
         });
       } catch (e) {
@@ -353,6 +359,7 @@ self.addEventListener("notificationclick", (event) => {
         await track({
           campaignId: campaignId || undefined,
           notificationId: notificationId || undefined,
+          trackToken: trackToken || undefined,
           type: "route_failed",
         });
         // Fallback notification so the user knows the tap was received and

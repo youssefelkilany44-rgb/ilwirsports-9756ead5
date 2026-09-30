@@ -1,3 +1,4 @@
+import { signPushTrackToken } from "./push-track-token.server";
 /**
  * Firebase Admin helpers (server only).
  * Mints an OAuth2 access token from the service-account JSON via a signed
@@ -221,7 +222,11 @@ export function buildFcmPayload(input: FcmSendInput): { message: Record<string, 
   const data: Record<string, string> = {};
   if (input.url) data.url = input.url;
   if (input.campaignId) data.campaignId = input.campaignId;
-  if (input.notificationId) data.notificationId = input.notificationId;
+  if (input.notificationId) {
+    data.notificationId = input.notificationId;
+    const tt = signPushTrackToken(input.notificationId);
+    if (tt) data.trackToken = tt;
+  }
   if (input.iconUrl) data.icon = input.iconUrl;
   if (input.category) data.category = input.category;
   // Urgent-attendance one-tap actions (Lane C). Present ONLY when the

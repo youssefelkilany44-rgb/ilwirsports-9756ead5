@@ -10,6 +10,20 @@ import { errorResult, guardError, jsonResult, requireAdmin, supabaseServiceRole 
 
 const MAX_ROWS = 1000;
 
+/** Secret/credential tables that stay out of generic inspection even for admins. */
+const DENIED_TABLES = new Set([
+  "app_secrets",
+  "email_unsubscribe_tokens",
+  "fcm_tokens",
+  "push_subscriptions",
+  "signed_action_consumptions",
+  "attendance_qr_challenges",
+  "session_qr_nonces",
+  "membership_provider_subscriptions",
+  "hitpay_webhook_events",
+  "profiles_private",
+]);
+
 export default defineTool({
   name: "admin_select",
   title: "Admin: select rows",
@@ -21,7 +35,11 @@ export default defineTool({
       .min(1)
       .max(128)
       .regex(/^[a-zA-Z_][a-zA-Z0-9_]*$/, "invalid table name"),
-    columns: z.string().default("*"),
+    columns: z
+      .string()
+      .max(1000)
+      .regex(/^(\*|[a-zA-Z_][a-zA-Z0-9_]*)(\s*,\s*[a-zA-Z_][a-zA-Z0-9_]*)*$/, "columns must be * or a comma list of column names")
+      .default("*"),
     filters: z
       .array(
         z.object({
@@ -40,6 +58,9 @@ export default defineTool({
   handler: async (input, ctx) => {
     const g = await requireAdmin(ctx);
     if (!g.ok) return guardError(g);
+    if (DENIED_TABLES.has(input.table.toLowerCase())) {
+      return errorResult("table not available for generic inspection", "forbidden_table");
+    }
     try {
       let q = supabaseServiceRole().from(input.table).select(input.columns);
       for (const f of input.filters) {

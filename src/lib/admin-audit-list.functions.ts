@@ -1,3 +1,4 @@
+import { pgrstQuote } from "@/lib/postgrest-quote";
 /**
  * Admin Mission Control — Audit log reader.
  *
@@ -14,7 +15,10 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 const InputSchema = z.object({
   actions: z.array(z.string()).optional(),
-  targetTables: z.array(z.string()).optional(),
+  targetTables: z
+    .array(z.string().max(128).regex(/^[a-zA-Z0-9_.:-]+$/, "invalid table name"))
+    .max(50)
+    .optional(),
   actorId: z.string().uuid().optional(),
   from: z.string().datetime().optional(),
   to: z.string().datetime().optional(),
@@ -46,7 +50,7 @@ export const listAdminAuditMutations = createServerFn({ method: "POST" })
     if (data.actions && data.actions.length > 0) q = q.in("action", data.actions);
     if (data.targetTables && data.targetTables.length > 0)
       q = q.or(
-        data.targetTables.map((t) => `target_table.eq.${t},resource_type.eq.${t}`).join(","),
+        data.targetTables.map((t) => `target_table.eq.${pgrstQuote(t)},resource_type.eq.${pgrstQuote(t)}`).join(","),
       );
     if (data.actorId) q = q.eq("actor_id", data.actorId);
     if (data.from) q = q.gte("created_at", data.from);

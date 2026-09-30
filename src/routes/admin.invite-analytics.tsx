@@ -22,8 +22,10 @@ const STAGES: Stage[] = ["opened", "completed", "closed", "cancelled"];
 
 function toCsv(rows: Row[]) {
   const esc = (v: unknown) => {
-    const s = v == null ? "" : String(v);
-    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    let s = v == null ? "" : String(v);
+    // Neutralise spreadsheet formulas (=, +, -, @, tab, CR) planted in analytics props.
+    if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+    return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
   const header = [
     "created_at",
