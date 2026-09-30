@@ -1,4 +1,40 @@
-## 2026-09-30 CURRENT — PHASE C COMPLETE, PUSHED; PHASE D READY (awaiting owner Publish)
+## 2026-09-30 CURRENT — PHASE D SOURCE HARDENED; LIVE ACCEPTANCE BLOCKED
+
+GitHub `main` was fast-forwarded without force from `9fc883a6571067e0a4a6f010b0e6b440e86da000`
+to source commit `872677834565963acb160ee270cda669a1dc8b3a` (remote API readback).
+No Lovable agent, production SQL, Publish, HitPay charge/key change, or Desktop operation occurred.
+The new `supabase/migrations/20260930103000_session_core_privacy_waitlist.sql` is **proposed and
+NOT APPLIED**, SHA-256 `1fec8a5c1fc803188039afc6df9319605e04782c273a1882763d98bb073b7d5e`.
+It revokes direct client payment/check-in QR reads and participant INSERT, and fixes promotion
+capacity/lifecycle; explicit owner approval and target preflight are needed before application.
+
+Source proof: PGlite actual-SQL role harness 39 assertions pass, join lifecycle verifier four
+cases pass, focused Vitest 96/96 pass, definitive TypeScript exit0, new-file lint exit0, full
+Vite client/SSR/Nitro build exit0; `public/version.json` was restored. The new
+`.github/workflows/session-core-contract.yml` ran at GitHub Actions run 36715695258 but failed
+with **zero steps**; no CI-green or enforceable required-check claim (private-repo
+protection/rulesets API both 403). Docker PostgreSQL17 concurrency fixture was unavailable in
+the sandbox, so only its CI step is configured, not locally proven. The read-only
+`e2e/session-core-live.spec.ts` lists 12 tests but has NOT run against production.
+
+Live `version.json` still says `build:"unknown"` after push; the fresh 375px Obsidian PDP lacks
+the required printing selector, although its loaded ProductDetail JS chunk contains the selector
+code. Root cause UNVERIFIED: Lovable project and DB connectors require login, so current published
+SHA, actual product config, live 17-migration history and HitPay SANDBOX host are not refreshed.
+The prior `evidence/store-first/SQL_APPLY_2026-09-30.md` claims those 17 versions applied but is
+not a fresh readback. **0/32 Store cases and 0 full live journeys passed**; no device/provider
+delivery claim. The Windows Desktop operator is outdated (<0.6.0); upgrade/reconnect before
+reading the local draft ledger or owner transcripts. A provisional, explicitly non-exhaustive
+`evidence/store-first/OWNER_REQUIREMENTS_LEDGER.md` and full
+`evidence/store-first/PHASE_D_REPORT_2026-09-30.md` preserve the status and exact next gates.
+
+NEXT: authenticate read-only Lovable project/DB access; compare published SHA, product
+`customer_input_schema`, 17 versions and payment host. If the intended commit is not published,
+owner Publish after coordination; if it is, investigate config rather than repeating Publish.
+Approve exact new migration separately before any target write. Restore Actions/required check,
+then run owned-QA/browser/provider/inbox/two-device acceptance. REAL_SALES_READY=NO.
+
+## 2026-09-30 HISTORICAL — PHASE C COMPLETE, PUSHED; PHASE D READY (prior handoff)
 
 `main` = `repair/runtime-0924` = `5efc11598f9accaca69ffbcf004d96e1c4b719ba` (fast-forward, no force).
 Lovable `latest_commit_sha` = 5efc11598 (verified via read-only get_project). NOT published by agents.
