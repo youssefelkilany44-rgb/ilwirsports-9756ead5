@@ -347,7 +347,7 @@ export const clearPreviewCart = createServerFn({ method: "POST" })
     await assertAdmin(supabase, userId);
     const cartId = await ensurePreviewCart(userId);
     const { error } = await supabaseAdmin.rpc("mutate_store_preview_cart", {
-      _actor: userId, _cart: cartId, _item: null, _quantity: null,
+      _actor: userId, _cart: cartId, _item: null as unknown as string, _quantity: null as unknown as number,
     });
     if (error) throw new Error(error.message);
     return { ok: true };
