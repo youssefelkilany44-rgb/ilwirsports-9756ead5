@@ -43,7 +43,7 @@ export const Route = createFileRoute("/country/$code")({
       ],
     };
   },
-    errorComponent: ({ error }) => (
+    errorComponent: ({ error: rawError }) => { const error = rawError instanceof Error ? rawError : new Error(String(rawError)); return (
       <div className="p-8 text-rose-300">
         Failed to load this page — please try again.
         {/* RT-03: raw loader messages can carry backend internals; DEV only. */}
@@ -51,7 +51,7 @@ export const Route = createFileRoute("/country/$code")({
           <pre className="mt-2 max-w-full overflow-hidden text-[10px]">{error.message}</pre>
         )}
       </div>
-    ),
+    ); },
   notFoundComponent: () => (
     <div className="p-8 text-muted-foreground">No content for this country yet.</div>
   ),

@@ -15,9 +15,9 @@ export const Route = createFileRoute("/_authenticated/wishlist")({
     ],
   }),
   component: WishlistView,
-  errorComponent: ({ error }) => (
+  errorComponent: ({ error: rawError }) => { const error = rawError instanceof Error ? rawError : new Error(String(rawError)); return (
     <div className="mx-auto max-w-2xl p-6 text-pearl">Could not load wishlist: {error.message}</div>
-  ),
+  ); },
   notFoundComponent: () => <div className="p-6 text-pearl">Not found.</div>,
 });
 

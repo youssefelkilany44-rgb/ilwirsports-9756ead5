@@ -1,6 +1,6 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
 
-export const Route = createFileRoute("/memberships" as never)({
+export const Route = createFileRoute("/memberships")({
   beforeLoad: ({ location }) => {
     throw redirect({
       to: "/membership",

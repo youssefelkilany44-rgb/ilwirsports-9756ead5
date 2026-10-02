@@ -7,6 +7,7 @@
  * fallbacks. This route adds loading + error UI and a "back to source"
  * link so users can always return to where they invoked Ask ILWIR.
  */
+import type { ErrorComponentProps } from "@tanstack/react-router";
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Loader2, AlertTriangle } from "lucide-react";
@@ -24,7 +25,8 @@ export const Route = createFileRoute("/deep/walkthrough/$id")({
   errorComponent: WalkthroughError,
 });
 
-function WalkthroughError({ error, reset }: { error: Error; reset: () => void }) {
+function WalkthroughError({ error: rawError, reset }: ErrorComponentProps) {
+  const error = rawError instanceof Error ? rawError : new Error(String(rawError));
   useEffect(() => {
     reportWalkthroughEvent({
       event: "fetch_failed",
