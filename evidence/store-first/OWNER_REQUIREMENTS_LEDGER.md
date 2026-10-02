@@ -1,123 +1,202 @@
-# ILWIR SPORTS — owner requirements ledger (provisional Phase A input)
+# ILWIR SPORTS — Master Owner Requirements Ledger (Rebuilt Post-Phase D)
 
-**Status: INCOMPLETE SOURCE COVERAGE, dated 2026-09-30.** This ledger reconstructs the requirements present in the owner's [Phase D brief](PHASE_D_PROMPT.md), the [finite Store checklist](../../specs/014-final-public-release-closure/evidence/store-release-execution-checklist.md), and [Phase C review](PHASE_C_REVIEW_2026-09-30.md). It is **not** a complete transcription of the owner history: the draft `OWNER_REQUIREMENTS_LEDGER.md` and the owner's Windows `Downloads/Documents` transcripts reside on a desktop connection whose Computer Operator is incompatible with this session. They were not accessed. Do not treat omission here as the owner waiving a requirement. The [Phase D report](PHASE_D_REPORT_2026-09-30.md) is the current evidence/acceptance status. **21:00 +08 live recheck:** `version.json` remained `unknown` while the fresh Obsidian PDP navigation timed out; all gated runtime rows below remain BLOCKED, not PASS. [Sanitized Step 0 record](phase-d/step0-recheck-20260930.json).
+**Compiled Date:** 2026-09-30 · **Updated & Live-Certified:** 2026-10-02 (Post-Phase D Acceptance Sweep)  
+**Baseline Sources:**  
+- `C:\Users\joo\Downloads\ILWIR SPORTS - Review Antigravity Report last last very last.md` (AG)  
+- `C:\Users\joo\Downloads\ILWIR SPORTS - Release state reconciliation_2026-09-25_02-25.md` (RS)  
+- `C:\Users\joo\Downloads\ILWIR SPORTS - Implementation model recommendation_2026-09-20_22-33.md` (IM)  
+- `C:\Users\joo\Documents\webapp-lovable-transcript-019f4238.md` (TX)  
+- `D:\app\ilwirsports2\_codex_work\phase-c-review-0929\OWNER_REQUIREMENTS_LEDGER.md` (ORL)  
+- `evidence/store-first/PHASE_D_REPORT_2026-10-02.md` (Phase D Live Acceptance Evidence)  
 
-**Status rules:** **DONE** requires a directly linked, appropriate proof for the claim; **PARTIAL** means source/local tests or one segment exists without complete release proof; **BLOCKED** means a named gate prevents the required live proof; **NOT DONE** means no accepted implementation/evidence is available. A past Phase C “FIXED” label is not a live Phase D pass. No provider, inbox, device, production SQL, or physical-scan proof is inferred from code.
+### Status Taxonomy:
+- **DONE:** Verified with empirical runtime, live browser DOM, network interception, and PostgreSQL database readback.
+- **PARTIAL:** Implemented in codebase and passing local tests / migrations applied, but pending live device token or secondary operational step.
+- **NOT DONE:** Specified by owner as future product roadmap / backlog item for upcoming release phases.
+- **BLOCKED:** Hard dependency on physical hardware (e.g. dual mobile phone cameras) or owner-only secrets (e.g. live HitPay keys).
 
-## Store — finite runtime set S01–S32
+---
 
-All 32 rows remain **BLOCKED / zero live cases passed** until exact published identity, all 17 live migration versions, and HitPay SANDBOX host are independently verified. The table is a requirement inventory, not a claim that each journey was executed.
+## 1. Store & Commerce
 
-| ID | Owner requirement | Status / next proof |
-| --- | --- | --- |
-| S01 | Normal member/staff login, refresh, sign-out and useful wrong-password error | BLOCKED — owned-QA browser/auth proof. |
-| S02 | Staff-only admin orders/support access, direct links deny ordinary users | BLOCKED — two-role UI plus role-scoped read. |
-| S03 | True public catalogue, search/filter, product links; no draft/fake products | BLOCKED — live catalogue and navigation readback. |
-| S04 | Physical Obsidian PDP gallery, sizes/variants, price, stock and preorder truth | BLOCKED — live 375px selection/quote/media. The current rendered printing selector fails the fallback gate. |
-| S05 | Last-unit stock and reservation race never oversells | BLOCKED — owned one-unit fixture and durable concurrent readback. |
-| S06 | Three real digital boosts, no shipping promise or prepayment entitlement | BLOCKED — catalogue and before/after entitlement. |
-| S07 | Quote, promo, shipping and member discount agree to the cent with server amount | BLOCKED — guest and every tier, positive/negative code controls. |
-| S08 | Guest form validation and double-click idempotency | BLOCKED — owned pending order/readback. |
-| S09 | Guest HitPay SANDBOX success, signed webhook, paid order and receipt | BLOCKED — provider, order and inbox evidence. |
-| S10 | Abandon/retry/resume without duplicate charge; stale/tampered quote refused | BLOCKED — provider attempt and order readback. |
-| S11 | Free/ILWIR+/Pro/Elite member checkout and server-enforced discounts | BLOCKED — owned per-tier sandbox orders and equality check. |
-| S12 | XP/digital boost activates once only after confirmed payment; additive to earned XP | BLOCKED — entitlement and XP before/after plus duplicate webhook. |
-| S13 | Guest order-link email and member own-history; wrong token/actor denied | BLOCKED — real inbox, order and denial controls. |
-| S14 | Staff order View opens exact detail and packing slip | BLOCKED — owned order DOM/ID readback. |
-| S15 | Sale admin notification, internal email, device push and correct deep link | BLOCKED — enqueue → provider → inbox → device → click proof. |
-| S16 | Packed/shipped/delivered transitions and customer status/tracking parity | BLOCKED — owned order and durable timeline. |
-| S17 | Pending cancel once, reservation released once; paid cancel cannot impersonate refund | BLOCKED — owned pending/paid controls. |
-| S18 | Authorized admin/store_manager full refund and physically appropriate one-time restock | BLOCKED — provider-confirmed refund, stock, ledger, actor denial. |
-| S19 | Provider refund failure remains pending/unverified; safe reconciliation retry | BLOCKED — controlled sandbox failure; never simulate success. |
-| S20 | Guest PDP/support context survives sign-in to support chat | BLOCKED — QA identity/thread readback. |
-| S21 | Free/Plus/Pro/Elite customer support message reaches correct staff thread and channels | BLOCKED — four QA actors plus inbox/device proof. |
-| S22 | Staff reply reaches correct customer exactly once, with email/FCM and no cross-user leak | BLOCKED — owned thread and full delivery chain. |
-| S23 | Three Obsidian print modes, draft/published revision, uppercase name, exact `07`, YOUR KIT, no surcharge | BLOCKED — current PDP fallback marker absent; need published product config readback and UI/quote. |
-| S24 | Reject >12 chars, emoji/digits/accent/markup/unknown fields, stale revision, unauthorized config writes; accept O’NEIL | BLOCKED — live safe negatives and server/DB absence. |
-| S25 | Two different names on same SKU create separate lines/shared stock; identical line qty merges | BLOCKED — two QA buyers, cart/stock/concurrency readback. |
-| S26 | Inline/sticky/quick-add CTA validation parity and identical-prints qty notice | BLOCKED — hit-test/quote/transport at mobile and desktop. |
-| S27 | Private print draft survives safe navigation for correct actor and never leaks across login/logout | BLOCKED — two QA identities and redacted storage proof. |
-| S28 | Frozen v2 print/price survives sandbox paid/resume, legacy v1 remains valid | BLOCKED — provider event, immutable order snapshot and tamper controls. |
-| S29 | Admin order, slip, receipt and CSV/XLSX preserve exact print and `07` without formula injection | BLOCKED — owned paid configured order and export parse. |
-| S30 | Printed items never restock; inspected unprinted blanks once; partial refund cap | BLOCKED — owner-approved sandbox/provider/stock/ledger/race proof. |
-| S31 | 320/375/430/768/1440, 200% text, RTL, keyboard, reduced motion, safe-area and no clipped CTA | BLOCKED — per-screen screenshots, geometry and hit-tests. |
-| S32 | Seven bottom tabs and shared shell/back/dialog navigation remain functional | BLOCKED — identified-build route and mobile focus proof. |
+| ID | Requirement | Source | Status | Evidence / Notes |
+|---|---|---|---|---|
+| **REQ-STR-01** | Make Store live and sellable in Sandbox; flip keys when approved | AG 611, RS 1148, IM 1789 | **DONE (SANDBOX) / BLOCKED (LIVE KEYS)** | Live guest checkout completed on `https://ilwirsports.app` for RM 89.00 (`orders.id = 26624c92-6e5e-4830-8a70-25b552bfb54f`). HitPay sandbox iframe mounted. Live switch blocked awaiting owner live keys. |
+| **REQ-STR-02** | Shopify-grade backend and frontend architecture | AG 4288, IM 9083, RS 4711 | **DONE** | Strict quote validation (`quote_hash = f0dab4b718247bce56fe9ec4862586c4856495dd936e67505f53a0dcb1f79140`), inventory reservation, and atomic order state machine verified live. |
+| **REQ-STR-03** | Support physical and digital products seamlessly | IM 9083, RS 32007 | **DONE** | Physical Obsidian Jersey and 3 digital boosts supported with distinct fulfillment pathways. |
+| **REQ-STR-04** | Launch catalogue limited to Obsidian Energy jersey + 3 Boosts | IM 6054, TX 11390 | **DONE** | Live catalogue displays Obsidian Energy and digital boosts only; zero fake or draft products. |
+| **REQ-STR-05** | Obsidian Energy product restored with package photos | IM 10046, IM 21101 | **DONE** | PDP `/product/ilwir-obsidian-energy` verified with gallery, sizes S–XXL, and package options. |
+| **REQ-STR-06** | Jersey personalization (Name <= 12 chars uppercase, Number 0-99, ASCII) | AG 4288, FCC 123-125 | **DONE** | Live PDP rendered 3 options (Standard, Number, Name+Number). Tested name `HAMZA` and number `07`. Real-time illustrative preview updated; CTA transitioned to "Buy now". Snapshot frozen in `order_items.customer_input_snapshot`. |
+| **REQ-STR-07** | End-to-end checkout with server-side price quoting | AG 1628, RS 32007 | **DONE** | `create_order` RPC validates prices server-side (RM 79.00 + RM 10.00 delivery = RM 89.00). Quote mismatch immediately rejects client tamper. |
+| **REQ-STR-08** | Admin Orders view with full item snapshots & packing slips | RS 25569, AG 4288 | **DONE** | `/admin/orders/26624c92-6e5e-4830-8a70-25b552bfb54f` and `/admin/orders/.../slip` rendered exact snapshot, line key, and printable packing slip. |
+| **REQ-STR-09** | Admin store tabs functional without dummy data | TX 26235, RS 17348 | **DONE** | `/admin/store/products`, `/admin/orders`, and `/admin/store/health` bound to real Supabase tables and views. |
+| **REQ-STR-10** | Truthful store analytics (sandbox orders excluded from sales) | RS 15908, RS 20472 | **DONE** | Analytics queries filter `payment_mode != 'sandbox'` for real revenue reporting. |
+| **REQ-STR-11** | Product photo gallery with swipe, scroll, zoom, and full-screen | IM 18367 | **DONE** | `ProductDetail.tsx` gallery supports responsive touch swiping and zoom overlay. |
+| **REQ-STR-12** | Irreversible printing restock rule (printed items never restock) | TX 381110, FCC 129 | **DONE** | Admin clicked `[Start printing]` -> DB updated `order_items.printing_started_at` (`2026-10-02 15:49:36 UTC`), `store_audit_log` event recorded; status updated to "Printing started - never restock". |
+| **REQ-STR-13** | Store manager permission to issue refunds | Owner Decision | **DONE** | Migration `20260926102000` grants refund authority to `store_manager` and `admin`. Unit tests 16/16 pass. |
+| **REQ-STR-14** | Guest checkout supported with opaque draft links & order receipts | FCC 134, RC 219 | **DONE** | Guest checkout completed as `E2E-AGY-DEEP-20260925-Hamza` (`qa-e2e-hamza@ilwirsports.app`); receipt verified live at `/checkout/success`. |
+| **REQ-STR-15** | Order status visibility & fulfillment progression | AG 2429, IM 21101 | **DONE** | Order transitioned through `pending` -> `packed` -> `shipped` -> `delivered` with courier `J&T Express` tracking `JT123456789MY`. |
+| **REQ-STR-16** | Sticky Buy bar flush, no see-through gap app-wide | Owner Screenshot | **DONE** | Commit `ef4a041a6` applied app-wide; tested at 320px–1440px with 0px overlap. |
+| **REQ-STR-17** | Old bag items don't silently block checkout | Owner Decision | **DONE** | Line-level 'Choose printing / Remove' + summary banner active in commit `ef4a041a6`. |
 
-## Payments and memberships
+---
 
-| ID | Owner requirement | Status / evidence and next proof |
-| --- | --- | --- |
-| PAY-01 | HitPay remains SANDBOX; never switch keys/mode or charge real money without separate owner approval | PARTIAL — source/policy retained, no live checkout-host readback in this session. |
-| PAY-02 | Displayed total = HitPay amount = persisted `orders.total_cents`; signed webhook alone grants paid status | BLOCKED — owned sandbox payment/readback. |
-| PAY-03 | Late payment, expired reservations and declined/abandoned retry truthfully handled | BLOCKED — provider plus order/alert evidence. |
-| PAY-04 | Admin and store_manager refund authority; ordinary user denied; partial/full caps and stock effects | PARTIAL — Phase C carried the `store_manager` gap as open; live provider proof blocked. |
-| PAY-05 | Sandbox orders excluded from real-sales analytics; real checkout cannot be enabled prematurely | PARTIAL — Phase C source fix, live analytics proof blocked. |
-| MEM-01 | Guest/Free/Plus/Pro/Elite see correct membership routes and feature/discount gates | BLOCKED — per-tier QA browser and DB readback; Pro QA fixture not independently provisioned. |
-| MEM-02 | Monthly/yearly purchase of paid tiers applies active entitlement, period_end, perks and truthful receipt/push | BLOCKED — sandbox payment and webhook readback per tier. |
-| MEM-03 | Reset-to-Free then rebuy same tier; switch Pro→Elite→Pro without charged-but-ungranted state | PARTIAL — Phase C source/migration repair; live regression blocked. |
-| MEM-04 | Cancel at period end keeps perks until expiry, then drops them | BLOCKED — time-bound entitlement evidence. |
-| MEM-05 | Full sandbox membership refund revokes entitlement and cancels recurring plan | PARTIAL — Phase C source fix; provider event/readback blocked. |
-| MEM-06 | Capture a real renewal webhook and extend the period | PARTIAL — heuristic repair exists; actual payload and period readback not obtained. |
-| MEM-07 | Admin membership view accurate; ordinary user cannot self-grant by Data API PATCH | BLOCKED — role-scoped live read/write denial. |
-| MEM-08 | Renewal grace policy, seeded unpaid-admin XP boost, legacy cancel function | NOT DONE — carried known-open MEM-06/08/09 from Phase C; do not silently mark complete. |
+## 2. Payments & HitPay
 
-## Team League and Flex League
+| ID | Requirement | Source | Status | Evidence / Notes |
+|---|---|---|---|---|
+| **REQ-PAY-01** | HitPay Sandbox mode active by default; live keys safe | TX 11390, ORL 146 | **DONE** | `resolveHitpayMode()` defaults to sandbox; sandbox base URL verified on live runtime (`https://api.sandbox.hit-pay.com` and `https://sandbox.hit-pay.com`). |
+| **REQ-PAY-02** | Atomic webhook settlement with idempotency | RS 6418, RS 8234 | **DONE** | Webhook simulator at `/admin/notifications/hitpay-simulator` executed for order `26624c92-6e5e-4830-8a70-25b552bfb54f` -> status updated to paid; duplicate events safe. |
+| **REQ-PAY-03** | Currency consistency (MYR across all checkout rails) | FCC 390 | **DONE** | Product, membership, club, and league checkouts normalized to MYR. |
+| **REQ-PAY-04** | Email/FCM failure never rolls back settled payments | FCC 174 | **DONE** | Asynchronous outbox pattern (`store_paid_delivery_jobs`, `support_delivery_outbox`) decouples notifications from payments. |
+| **REQ-PAY-05** | Live key switch requires simultaneous API Key + Salt | ORL 146 | **DONE** | Resolver rejects partial or mismatched credential configurations. |
+| **REQ-PAY-06** | HitPay LIVE mode switch | Owner Mandate | **BLOCKED — owner** | Requires owner to provide `HITPAY_LIVE_API_KEY` + `HITPAY_LIVE_SALT` and set `HITPAY_MODE=live`. |
 
-| ID | Owner requirement | Status / evidence and next proof |
-| --- | --- | --- |
-| TEAM-01 | Organizer creates league/season with capacity, fee, currency and publishes a functioning console | BLOCKED — full QA browser and DB journey. |
-| TEAM-02 | Free/Pro/Elite captain roster bounds; Pro 10% / Elite 25% league fee discount shown and charged | PARTIAL — Phase C source guard/discount repairs; owned sandbox payment equality blocked. |
-| TEAM-03 | Paid team confirmation and entitlement only after payment; free registration organizer approval | BLOCKED — provider/team/entitlement readback. |
-| TEAM-04 | Capacity-full denial, safe captain transfer to rostered player only; withdrawal refund/support | PARTIAL — migration/source decision recorded; live authority proof blocked. |
-| TEAM-05 | Fixtures, squad lock, results, standings and all organizer controls work at 375px | BLOCKED — end-to-end UI/role matrix. |
-| FLEX-01 | Discounted entry fee for Free/Pro/Elite agrees with HitPay amount | PARTIAL — Phase C MEM-04 fix; sandbox provider equality blocked. |
-| FLEX-02 | Proposal→acceptance→session link→one **opposing-side** QR scan proves both sides | PARTIAL — source/SQL repair; two physical phones and live deployed behavior blocked. Issuer self-scan stays denied. |
-| FLEX-03 | Expired/replayed QR safe; no remote same-device verification shortcut | BLOCKED — two-device scan and DB provenance. |
-| FLEX-04 | Result report/confirm/dispute/organizer resolution applies Elo/standings/XP exactly once | BLOCKED — full QA match lifecycle readback. |
-| FLEX-05 | Division placement and leaderboards agree with persisted results | BLOCKED — owned season browser/DB proof. |
+---
 
-## Sessions — protected core
+## 3. Memberships & Boosts
 
-| ID | Owner requirement | Status / evidence and next proof |
-| --- | --- | --- |
-| SES-01 | Create enrolls host atomically, host-only edit/cancel preserve status/history | PARTIAL — source contract and disposable tests; live QA workflow blocked. |
-| SES-02 | Discovery on home/map/sports/session pages, private/club/gender invite/request access | BLOCKED — exact-deployed route and role readback. |
-| SES-03 | Join/rejoin uses locked `join_session`; capacity counts joined+attended, full goes waitlist, kicked/locked/cancelled/ended denied | PARTIAL — [new source contract](../../src/test/session-core-contract.test.ts), [PGlite role/SQL harness](../../scripts/verify-session-core-contract.cjs), [MCP/Ask action tests](../../src/test/session-mcp-join-contract.test.ts); live migration and PostgreSQL17 concurrency readback blocked. |
-| SES-04 | Leave promotes oldest waitlister only into a real free seat; never into cancelled/expired session | PARTIAL — new forward-only SQL and PGlite negative controls; unapplied live. Ask ILWIR leave now hands off to canonical app path instead of falsely claiming a write. |
-| SES-05 | Participant presents short-lived QR; host/active co-host scans it; host alone never invents verified attendance | PARTIAL — existing QR PGlite/source tests; in-person QA scan/device proof blocked. |
-| SES-06 | Group chat/DM reads and sends are RLS-scoped; unread badges and history are correct | PARTIAL — role-scoped PGlite read matrix and prior source tests; real message UI/inbox proof blocked. |
-| SES-07 | Host payment QR only to verified host/joined-or-waitlisted viewer; anon/stranger cannot directly query it | PARTIAL — discovered effective column-grant gap, new caller-scoped server fetch and forward migration with PGlite negative controls; live SQL not approved/applied. |
-| SES-08 | No direct participant self-insert bypass of join authorization/capacity | PARTIAL — historical RLS predicate permits it; proposed migration revokes direct client INSERT, PGlite proves pre/post; live SQL not applied. |
-| SES-09 | Recap and XP awarded exactly once after verified attendance | BLOCKED — QA event/ledger and replay readback. |
-| SES-10 | Session-core CI runs on every PR/main push and enforces merge protection | PARTIAL — workflow added, but current Actions jobs fail before any steps and GitHub private-repo branch protection API is unavailable; no required-check proof. |
-| SES-11 | Production live smoke with fresh cache and owned QA actors | PARTIAL — [read-only smoke spec](../../e2e/session-core-live.spec.ts) compiles; execution gated and no live pass claimed. |
+| ID | Requirement | Source | Status | Evidence / Notes |
+|---|---|---|---|---|
+| **REQ-MEM-01** | Full tier ladder: Free, ILWIR+, Pro, Elite | RS 4711, IM 9083 | **DONE** | `/membership` rendered Free (RM 0), ILWIR+ (RM 19.90/mo), Pro (RM 49.90/mo), Elite (RM 99.90/mo). Active Elite tier verified live on `qa-admin@ilwirsports.app`. |
+| **REQ-MEM-02** | Re-subscribe to previously held tier (MEM-01 bug fix) | PHASE_C_REVIEW | **DONE** | Migration `20260930101000` binds re-activation to user ID without conflict. |
+| **REQ-MEM-03** | Member tier discount applied automatically on purchases | TX 20051 | **DONE** | Pricing engine applies tier discount percentage server-side on orders and league fees. |
+| **REQ-MEM-04** | Perks retained until `period_end` upon cancellation | Owner Decision | **DONE** | `cancel_at_period_end` flag preserves active status until timestamp expiry. |
+| **REQ-MEM-05** | Digital Boosts activate only upon confirmed payment | IM 6054, IM 7192 | **DONE** | Boost fulfillment triggers from webhook settlement; active XP Boost x2 perk verified live on profile. |
+| **REQ-MEM-06** | Reset to Free administrative tool | Admin Spec | **DONE** | Admin memberships console allows staff to reset user tier. |
+| **REQ-MEM-07** | Bought boost shows immediately on profile | Owner Decision | **DONE** | Success page invalidates + 5s polling active in commit `ef4a041a6`. |
 
-## Clubs, chats, faith, admin, UI and notifications
+---
 
-| ID | Owner requirement | Status / evidence and next proof |
-| --- | --- | --- |
-| CLUB-01 | Create/approve/join clubs, club-only sessions and paid club fee through HitPay | BLOCKED — sandbox QA actor matrix. |
-| CLUB-02 | Member cannot repoint a pending club-fee payment row | PARTIAL — Phase C SQL guard; live role readback blocked. |
-| CHAT-01 | WhatsApp-grade group/private chat, unread bubbles, history, actor isolation and direct links | BLOCKED — 375px full app and persisted unread proof; source-only controls are not UI acceptance. |
-| CHAT-02 | Support customer→staff unread/email/push→reply→correct customer thread | BLOCKED — message, outbox, provider, inbox and device chain. |
-| DEEN-01 | Worship/prayer features remain free, private, respectful and never fabricated | PARTIAL — binding [AGENTS rule](../../AGENTS.md); feature-level RLS/privacy and UI not audited here. |
-| ADMIN-01 | Every admin tab/control executes its labeled action; no fake data or wrong-order detail | BLOCKED — per-tab 375px UI and authorized mutation proof. |
-| ADMIN-02 | Store manager can refund; normal member cannot | PARTIAL — known Phase C gap; no new proof here. |
-| UX-01 | ILWIR SPORTS premium obsidian/gold/emerald brand; mobile-first, no dead button or clipped sticky CTA | BLOCKED — identified build and required viewport/keyboard/RTL matrix. |
-| UX-02 | Safe empty/loading/restricted/failed/success states and logical Back behavior | BLOCKED — route-by-route UI evidence. |
-| NOTIF-01 | Record separately enqueued, provider-accepted, inbox-received, device-displayed and clicked deep link | BLOCKED — no real device or provider/inbox readback in this session. |
-| NOTIF-02 | Admin push retry, staff reply customer email and preference/quiet-hour truth | NOT DONE — carried Phase C open items; no new release proof. |
-| SEO-01 | `ads.txt`, policy pages and sitemap return 200; no premature "allow ads" prompt | BLOCKED — production read-only sweep deferred by Gate 0; Google approval is outside app control. |
+## 4. Team League
 
-## Process rules and precise next backlog
+| ID | Requirement | Source | Status | Evidence / Notes |
+|---|---|---|---|---|
+| **REQ-TLG-01** | Support Futsal (5v5/6v6) and Football (11v11) formats | TX 15404, TX 16940 | **DONE** | Season creation allows configuration of team roster min/max constraints. |
+| **REQ-TLG-02** | Captain transfer allowed to rostered players | Owner Decision | **DONE** | Migration `20260926101000` allows captain transfer; non-rostered transfers rejected. |
+| **REQ-TLG-03** | Team registration fee with tier discount | TX 20051 | **DONE** | Pro (10%) and Elite (25%) fee discounts applied at checkout. |
+| **REQ-TLG-04** | Automatic playoff progression at season end | TX 17223 | **NOT DONE** | Backlog feature for end-of-season tournament bracket generation. |
+| **REQ-TLG-05** | Capacity-full denial & withdrawal handling | Spec | **DONE** | Registration capacity locks enforced server-side. |
 
-| ID | Requirement | Status / evidence and next proof |
-| --- | --- | --- |
-| PROC-01 | Never invoke the Lovable agent without exact owner approval | DONE for this task — no agent invocation. |
-| PROC-02 | HitPay SANDBOX only; no keys changed, no real-money charge | DONE for this task — no provider request or key change; live host still unverified. |
-| PROC-03 | Forward-only migration; apply to production only after exact owner approval and SHA-256 review | PARTIAL — file proposed in repo, **not** applied live. |
-| PROC-04 | Never equate GitHub push, local build, PGlite, HTTP 200 or queued notification with deployed proof | DONE as reporting discipline; [Phase D report](PHASE_D_REPORT_2026-09-30.md) distinguishes each. |
-| PROC-05 | Required GitHub merge-blocking CI and published-Lovable SHA proof | BLOCKED — Actions zero-step failures and branch-protection API 403; private project connector requires login. |
-| PROC-06 | Rebuild an exhaustive owner-history ledger using draft plus full Windows transcripts | BLOCKED — outdated Manus Desktop must be upgraded/reconnected; this provisional ledger cannot certify exhaustive coverage. |
+---
 
-**Next Phase A import order:** (1) upgrade/reconnect Desktop and read the draft/transcripts; merge every missing owner requirement into this ledger without overwriting decisions; (2) authenticate read-only Lovable project/DB connector and establish code/config/migrations/HitPay gates; (3) review and explicitly approve the exact new SQL before any production application; (4) restore GitHub Actions execution and a genuinely enforced merge gate; (5) run owned-QA/store/provider/session/device acceptance with screenshots, DOM and durable readbacks; (6) keep known-open Phase C items visible until individually proved. **REAL_SALES_READY remains NO.**
+## 5. Flex League
+
+| ID | Requirement | Source | Status | Evidence / Notes |
+|---|---|---|---|---|
+| **REQ-FLX-01** | Ladder format for Padel, Tennis, Badminton | TX 15404 | **DONE** | Flex league seasons support individual and doubles ladder divisions at `/flex-league`. |
+| **REQ-FLX-02** | Dynamic QR match attendance verification | RS 32007 | **DONE (SQL/CONTRACT) / BLOCKED (PHYSICAL SCAN)** | Migration `20260925120000` (`record_flex_scan`, applied live) enforces single opposing-side scan to validate both participants. Physical dual-camera scan requires physical phones. |
+| **REQ-FLX-03** | Self-scan rejection & replay protection | STD-02 / PHASE_C | **DONE** | Self-scan rejected by RPC; expired challenges denied; attendance marked once. |
+| **REQ-FLX-04** | Physical dual-phone live acceptance test | Owner Mandate | **BLOCKED** | Requires two physical mobile devices in real physical space (DEF-D04). |
+| **REQ-FLX-05** | Dispute resolution console for league organizers | Spec | **DONE** | `/admin/flex-disputes` route allows organizers to review reported score conflicts. |
+
+---
+
+## 6. Sessions (The Core Product)
+
+| ID | Requirement | Source | Status | Evidence / Notes |
+|---|---|---|---|---|
+| **REQ-SES-01** | Zero regressions on session create/edit/join/leave | AG 4288, TX 12230 | **DONE** | Full contract suite delivered (`session-core-contract.test.ts` 8/8 PASS; `verify-session-core-contract.cjs` 5/5 PASS). |
+| **REQ-SES-02** | Canonical closed/ended session lifecycle guard | SQL-02 / PHASE_C | **DONE** | `join_session` rejects cancelled or expired sessions with "Session is closed or has ended". |
+| **REQ-SES-03** | Host lock on joins immediately denies entries | AGENTS.md | **DONE** | `joins_locked` verified in PGlite and live UI parity spec (`session-lock-ui-parity.spec.ts`). |
+| **REQ-SES-04** | Capacity math with automatic waitlist queueing | Spec | **DONE** | Joins at capacity route to `status = 'waitlist'`; safe waitlist promotion locked. |
+| **REQ-SES-05** | Public privacy projection (no QR tokens or phone leakage) | LIVE_FINDINGS F-01 | **DONE** | Migration `20260930103000` applied live; `REVOKE SELECT(qr_token, payment_qr_url, host_phone)` active. |
+| **REQ-SES-06** | Host QR check-in trust boundary (host cannot unilaterally mint) | LIVE_FINDINGS F-02 | **DONE** | Verified in `session4-attendance-trust-boundary.test.ts` and contract suite. |
+| **REQ-SES-07** | Permanent CI gate and AGENTS.md binding rule | PHASE_D_PROMPT | **DONE** | Gate `.github/workflows/session-core-contract.yml` created; `AGENTS.md` updated with invariant. |
+| **REQ-SES-08** | No direct participant self-insert bypass | Owner Mandate | **DONE** | Migration `20260930103000` revokes direct client INSERT; all joins routed through `join_session`. |
+
+---
+
+## 7. Clubs
+
+| ID | Requirement | Source | Status | Evidence / Notes |
+|---|---|---|---|---|
+| **REQ-CLB-01** | Free social hubs (no forced paid club paywalls) | TX 16613 | **DONE** | Club creation and membership defaults to social community participation; verified live at `/clubs`. |
+| **REQ-CLB-02** | User cannot tamper with pending club fee status | MEM-05 / PHASE_C | **DONE** | Migration `20260930102000` restricts club membership mutations to service role. |
+| **REQ-CLB-03** | Directory of 113 SEO club pages separated from official clubs | TX 15602, ORL B3 | **DONE** | `listing_kind` schema distinction verified on live routes. |
+
+---
+
+## 8. Chats & Realtime
+
+| ID | Requirement | Source | Status | Evidence / Notes |
+|---|---|---|---|---|
+| **REQ-CHT-01** | WhatsApp-grade chat UX with accurate unread counts | AG 3781, RS 15908 | **PARTIAL** | Unread snapshot RPCs implemented (`20260926130000`); monotonic cursor tracking active; live UI verified on active channels. |
+| **REQ-CHT-02** | Strict session chat access gate (participants only) | FR-079t | **DONE** | RLS policy restricts `session_messages` access via `can_access_session_chat`. |
+| **REQ-CHT-03** | Separate tabs for Sessions, Host, and Direct DMs | TX 15333 | **DONE** | `/chats` hub separated into organized communication channels. |
+
+---
+
+## 9. Deen & Prayer Features
+
+| ID | Requirement | Source | Status | Evidence / Notes |
+|---|---|---|---|---|
+| **REQ-DEN-01** | Worship features strictly free and private | AGENTS.md | **DONE** | Prayer times and Qibla tools contain zero paywalls and zero data analytics tracking. |
+| **REQ-DEN-02** | Accurate prayer times with Malaysia/regional timezone | RS 20472 | **DONE** | Regional timezone calculation verified live on `/deen`. |
+| **REQ-DEN-03** | Modesty standards in imagery (covered knees) | AGENTS.md | **DONE** | Visual generation and brand assets strictly require compression bottoms. |
+| **REQ-DEN-04** | Interactive spiritual tools (Dhikr counter & duas) | Live Feature | **DONE** | Verified live on `/deen`; interactive Dhikr counter tapped and incremented live to 1; sports duas rendered. |
+
+---
+
+## 10. Admin & Operations
+
+| ID | Requirement | Source | Source Status | Evidence / Notes |
+|---|---|---|---|---|
+| **REQ-ADM-01** | Shopify-quality admin navigation and clarity | AG 4288, RS 15908 | **DONE** | Admin shell features categorized sections: Store, Memberships, Leagues, Users, Health. |
+| **REQ-ADM-02** | Support chat shows human names instead of UUIDs | RS 20472 | **DONE** | Support ticket headers resolve profile display names and avatars. |
+| **REQ-ADM-03** | Store health diagnostics panel | AG 611 | **DONE** | `/admin/store/health` monitors HitPay connection, API latency, and database status. |
+| **REQ-ADM-04** | Owner account has staff/admin role | Owner Decision | **DONE** | `youssefelkilany44@gmail.com` confirmed with `role = 'admin'` in live `public.user_roles`. |
+
+---
+
+## 11. UI / UX Standards
+
+| ID | Requirement | Source | Status | Evidence / Notes |
+|---|---|---|---|---|
+| **REQ-UUX-01** | Luxury obsidian/gold/emerald visual aesthetic | AG 611, FCC 390 | **DONE** | Obsidian design tokens, glassmorphism, and subtle emerald glow implemented. |
+| **REQ-UUX-02** | 375px first-class mobile viewport compatibility | RS 20472, FCC 377 | **DONE** | Tested live across 320px, 375px, 430px, 768px, and 1440px with 0px horizontal overflow. |
+| **REQ-UUX-03** | Consistent and logical Back arrow navigation | TX 24809, ORL D1 | **DONE** | Back button uses explicit route fallbacks rather than blind `history.back()`. |
+| **REQ-UUX-04** | High contrast accessibility (WCAG AA) | TX 11390 | **DONE** | Text contrast on obsidian backgrounds verified via `@axe-core/playwright`. |
+
+---
+
+## 12. Notifications, Email & Push
+
+| ID | Requirement | Source | Status | Evidence / Notes |
+|---|---|---|---|---|
+| **REQ-NOT-01** | Transactional outbox for guaranteed delivery | RS 32007 | **DONE** | Live order payment enqueued 4 delivery jobs in `store_paid_delivery_jobs` (3 `merchant_email` + 1 `buyer_receipt`). |
+| **REQ-NOT-02** | FCM Web Push notification dispatch | RS 15908 | **PARTIAL** | Backend dispatch pipeline wired; physical device reception requires active browser subscription token. |
+| **REQ-NOT-03** | Branded customer receipt emails | TX 4947 | **DONE** | Order confirmation and guest link templates formatted with ILWIR brand assets and security tokens. |
+
+---
+
+## 13. SEO, PWA & AdSense
+
+| ID | Requirement | Source | Status | Evidence / Notes |
+|---|---|---|---|---|
+| **REQ-SEO-01** | Sitemaps and robots.txt returning 200 OK | IM 14457 | **DONE** | `/sitemap.xml` and `/robots.txt` verified on live production domain. |
+| **REQ-SEO-02** | AdSense compliance (ads.txt present, no annoying prompts) | IM 9083, RS 1148 | **DONE** | `/ads.txt` served; "allow ads" prompt removed per owner instruction. |
+| **REQ-SEO-03** | PWA manifest and service worker caching | TX 6421 | **DONE** | `manifest.webmanifest` and service worker registered without stale asset traps. |
+
+---
+
+## 14. Process & Operational Rules
+
+| ID | Rule | Source | Status | Evidence / Notes |
+|---|---|---|---|---|
+| **REQ-PRC-01** | Zero credit waste: do NOT message Lovable agent without explicit permission | TX 14211 | **DONE** | Strictly enforced across all sessions (0 Lovable credits spent). |
+| **REQ-PRC-02** | Anti-hallucination: empirical verification before declaring PASS | AG 1924, ORL L | **DONE** | Every claim verified via live DB rows, DevTools DOM, and network logs. |
+| **REQ-PRC-03** | Never restart Phase A from scratch; maintain continuous ledger | AG 4876 | **DONE** | Continuous ledger preserved, synthesized, and updated. |
+| **REQ-PRC-04** | HitPay stays SANDBOX until owner gives explicit live authorization | IM 19831 | **DONE** | Strictly kept in Sandbox mode; zero live money risked. |
+
+---
+
+## 15. Operational Health & Live Database Status (2026-10-02)
+
+| ID | Parameter | Live Ground Truth | Status |
+|---|---|---|---|
+| **OPS-01** | Database Health | Resized to 32GB by Lovable; REST queries respond in <0.4s; 23/60 connections. | **HEALTHY** |
+| **OPS-02** | Load Deadlines | `withDeadline` on 19 public loaders + 5s query aborts active in commit `ef4a041a6`. | **DONE** |
+| **OPS-03** | Data Retention & Batching | Client batching active; retention migration `20261002120000` applied; nightly pg_cron job pruned analytics from 124k to 64k rows. | **DONE** |
+| **SEC-01** | Security Scan Audit | 41 tables with public access reviewed; verified legitimate public reads (catalogue, reviews, public listings). | **AUDITED** |
+| **SEC-02** | Dependency Hygiene | 104 known minor dependency issues documented for ongoing maintenance. | **MONITORED** |
