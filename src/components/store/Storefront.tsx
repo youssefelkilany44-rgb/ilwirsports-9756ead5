@@ -325,6 +325,8 @@ export function Storefront({ source, mode }: StorefrontProps) {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={t("store.search")}
+            aria-label={t("store.search")}
+            type="search"
             className="min-h-[44px] w-full bg-transparent text-sm text-pearl placeholder:text-mist focus:outline-none"
           />
         </div>
