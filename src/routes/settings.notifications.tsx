@@ -723,8 +723,8 @@ function CategoryRow({
         {to && (
           <Link
             to={to}
-            search={(current: never) => current}
-            params={(current: never) => current}
+            search={true}
+            params={true}
             aria-label={`Open ${label}`}
             className="grid h-7 w-7 place-items-center rounded-full border border-border bg-background/60 text-mist transition hover:text-pearl hover:border-emerald-glow/40"
           >

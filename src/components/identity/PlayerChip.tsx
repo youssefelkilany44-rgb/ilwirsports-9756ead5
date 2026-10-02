@@ -193,8 +193,8 @@ export function PlayerChip({
     return (
       <Link
         to={href}
-        search={(current: never) => current}
-        params={(current: never) => current}
+        search={true}
+        params={true}
         className="block rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-emerald-core"
       >
         {body}
