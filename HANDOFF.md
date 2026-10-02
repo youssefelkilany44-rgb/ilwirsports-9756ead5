@@ -5181,3 +5181,9 @@ in isolated worktree `D:/app/ilwirsports2/_codex_work/release-accelerator-0922`.
   T208 remains the one stable failure (androidRoot null on Windows).
 - PUSHED: `6ac65149..275822200` to origin; PR #12 head confirmed
   `275822200`. Still DRAFT, still DO NOT MERGE / DO NOT PUBLISH.
+
+## 2026-10 — Preview 500 after TanStack security update (fixed)
+- Cause: src/lib/tanstack-version-check.ts required every @tanstack runtime package to equal react-start's version; TanStack versions packages independently, so the startup preflight threw. Now compares each package to the exact version pinned by the installed react-start/react-router release.
+- Newer router-generator rejects cast route ids: removed `as never`/`as any` from createFileRoute in about, contact, faq, memberships, support, clubs_.$clubId.teams.new; routeTree regenerated.
+- Link `search/params={(current: never) => current}` replaced with `true` (same behavior: keep current) across 12 files for new router typings.
+- Evidence: tsgo clean; /, /about, /store, /sessions 200; Playwright home load with no page errors or 5xx. NOT DONE: production build not observed.
