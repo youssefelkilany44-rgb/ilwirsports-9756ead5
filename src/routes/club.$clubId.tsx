@@ -10,11 +10,18 @@ import { createFileRoute, redirect } from "@tanstack/react-router";
 import { PublicClubPage } from "@/components/seo/PublicClubPage";
 import { buildClubSeoHead } from "@/lib/seo-public-meta";
 import { getPublicClub, isSubstantialClub } from "@/lib/seo-public.functions";
+import { withDeadline, SSR_LOADER_DEADLINE_MS } from "@/lib/ssr-deadline";
 import { APP_BRAND, shareUrl } from "@/lib/routes";
 
 export const Route = createFileRoute("/club/$clubId")({
   loader: async ({ params }) => {
-    const data = await getPublicClub({ data: { slug: params.clubId } });
+    // Timeout → null → the existing redirect to the client-rendered in-app page.
+    const data = await withDeadline(
+      getPublicClub({ data: { slug: params.clubId } }),
+      SSR_LOADER_DEADLINE_MS,
+      null,
+      "club.$clubId public-club",
+    );
     if (!data) {
       throw redirect({ to: "/clubs/$clubId", params: { clubId: params.clubId } });
     }

@@ -14,6 +14,7 @@ import {
   slugToCityName,
   slugToSportName,
 } from "@/lib/seo-public.functions";
+import { withDeadline, SSR_LOADER_DEADLINE_MS } from "@/lib/ssr-deadline";
 import { parseLocale, localesForCountry, DEFAULT_LOCALE, type Locale } from "@/lib/locales";
 import {
   t,
@@ -148,7 +149,23 @@ export const Route = createFileRoute("/$locale/$sportCity")({
       });
     const parsed = parseSportCitySlug(params.sportCity);
     if (!parsed) throw notFound();
-    const data = await getCitySeoData({ data: parsed });
+    // Same empty shell the server fn returns on a DB failure.
+    const degraded = {
+      sport: slugToSportName(parsed.sportSlug),
+      city: slugToCityName(parsed.citySlug),
+      ...parsed,
+      clubs: [],
+      sessions: [],
+      tournaments: [],
+      profiles: [],
+      trendingSports: [],
+    };
+    const data = await withDeadline(
+      getCitySeoData({ data: parsed }),
+      SSR_LOADER_DEADLINE_MS,
+      degraded,
+      "$locale.$sportCity city-seo",
+    );
     return { ...data, locale };
   },
   head: ({ params, loaderData }) => {

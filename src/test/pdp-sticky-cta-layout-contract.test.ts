@@ -8,7 +8,8 @@
  * (sticky CTA vs app navigation / safe area) cannot regress:
  *
  *  - bar bottom = var(--action-bar-offset) token + var(--kb-inset), never px/rem
- *  - bar carries its own safe-area padding
+ *    (offset resolves to 0px on nav-less /product/* — docked flush)
+ *  - bar carries its own safe-area padding (--action-bar-pad-bottom)
  *  - BottomNav suppresses itself on /product/* AND releases the height token
  *  - page reserves the measured bar height, not a fixed 9rem guess
  *  - every bar control >= 44px touch target with visible keyboard focus
@@ -41,14 +42,21 @@ describe("DEF-08 PDP sticky CTA layout contract", () => {
 
   it("bar carries its own home-indicator safe-area padding", () => {
     const block = stickyBlock();
-    expect(block).toContain("env(safe-area-inset-bottom");
+    expect(block).toContain('paddingBottom: "var(--action-bar-pad-bottom)"');
+    // The old flat pb-3 would leave the home indicator uncovered once docked.
+    expect(block).not.toMatch(/className=\{`[^`]*\bpb-3\b/);
   });
 
-  it("PDP re-scopes the offset to safe-area + gap (nav is absent here)", () => {
+  it("PDP docks the bar flush (offset 0, safe area inside the bar) — no floating gap", () => {
     const pdp = src("components/store/ProductDetail.tsx");
+    expect(pdp).toContain('"--action-bar-offset": "0px"');
     expect(pdp).toContain(
-      '"--action-bar-offset": "calc(env(safe-area-inset-bottom, 0px) + 16px)"',
+      '"--action-bar-pad-bottom": "max(env(safe-area-inset-bottom, 0px), 0.75rem)"',
     );
+    // NEGATIVE CONTROL: the 16px floating offset that let FAQ rows show
+    // (and take taps) beneath the bar must be gone.
+    expect(pdp).not.toContain("env(safe-area-inset-bottom, 0px) + 16px");
+    expect(stickyBlock()).toContain('data-docked="bottom"');
   });
 
   it("BottomNav suppresses itself on /product/* and releases the height token", () => {
@@ -67,7 +75,7 @@ describe("DEF-08 PDP sticky CTA layout contract", () => {
 
   it("page reserves the measured bar height so wrapped controls do not trap content", () => {
     const pdp = src("components/store/ProductDetail.tsx");
-    expect(pdp).toContain("pb-[calc(var(--action-bar-offset)+var(--pdp-buy-bar-height,9rem)+1rem)]");
+    expect(pdp).toContain("pb-[calc(var(--action-bar-offset)+var(--pdp-buy-bar-height,9rem)+0.75rem)]");
     expect(pdp).toContain("ref={setStickyBarNode}");
     expect(pdp).toContain("new ResizeObserver(measure)");
     expect(pdp).not.toContain("pb-[calc(var(--action-bar-offset)+9rem)]");

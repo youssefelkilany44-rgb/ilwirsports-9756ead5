@@ -25,6 +25,12 @@ const STAT_TTL_MS = 60_000;
 const STAT_STALE_MS = 10 * 60_000; // serve stale up to 10m on failure
 const statCache = new Map<string, { v: number; exp: number; staleUntil: number }>();
 
+// Fail fast under DB overload: a query that cannot answer in 5s is aborted
+// (PostgREST returns { error }) so the feed degrades through the existing
+// fallbacks instead of holding the request/connection open.
+const DB_QUERY_TIMEOUT_MS = 5_000;
+const dbTimeout = () => AbortSignal.timeout(DB_QUERY_TIMEOUT_MS);
+
 function delay(ms: number) {
   return new Promise<void>((r) => setTimeout(r, ms));
 }
@@ -134,13 +140,15 @@ export const getHomeFeed = createServerFn({ method: "POST" }).handler(async () =
     .gte("start_at", nowIso)
     .neq("status", "cancelled")
     .order("start_at", { ascending: true })
-    .limit(8);
+    .limit(8)
+    .abortSignal(dbTimeout());
 
   const productsQ = supabase
     .from("store_public_products")
     .select("id,slug,title,price_cents,currency")
     .order("created_at", { ascending: false })
-    .limit(4);
+    .limit(4)
+    .abortSignal(dbTimeout());
 
   // RT-07 — collapse the serial waterfall. The follow-up reads (product
   // images, participant counts, host profiles) used to wait for the ENTIRE
@@ -163,6 +171,7 @@ export const getHomeFeed = createServerFn({ method: "POST" }).handler(async () =
           "product_id",
           rows.map((p: any) => String(p.id)),
         )
+        .abortSignal(dbTimeout())
         .then(({ data: images }) => {
           const byProduct = new Map<string, any[]>();
           for (const image of images ?? []) {
@@ -188,6 +197,7 @@ export const getHomeFeed = createServerFn({ method: "POST" }).handler(async () =
         .select("session_id")
         .in("session_id", ids)
         .in("status", ["joined", "attended"])
+        .abortSignal(dbTimeout())
         .then(({ data: parts }) => {
           const joinedCounts: Record<string, number> = {};
           for (const p of parts ?? []) {
@@ -212,6 +222,7 @@ export const getHomeFeed = createServerFn({ method: "POST" }).handler(async () =
         .from("profiles")
         .select("id,display_name,username,avatar_url,display_tier,is_verified")
         .in("id", hostIds)
+        .abortSignal(dbTimeout())
         .then(({ data: hostRows }) => {
           const hostMap: Record<
             string,
@@ -241,7 +252,8 @@ export const getHomeFeed = createServerFn({ method: "POST" }).handler(async () =
       .select("id,name,logo_url,banner_url,region,member_count,sports(name)")
       .order("featured", { ascending: false })
       .order("member_count", { ascending: false })
-      .limit(8),
+      .limit(8)
+      .abortSignal(dbTimeout()),
     // Public catalogue contract, not the raw table (migration 20260907040000).
     // The embed is gone with it: images are hydrated above, so a home page can
     // never render a product card with a silently empty image array.
@@ -252,26 +264,37 @@ export const getHomeFeed = createServerFn({ method: "POST" }).handler(async () =
       .eq("active", true)
       .eq("homepage_visible", true)
       .order("sort_order", { ascending: true })
-      .limit(8),
+      .limit(8)
+      .abortSignal(dbTimeout()),
     supabase
       .from("whatsapp_groups")
       .select("id,name,region,members_estimate,verified,invite_url")
       .order("verified", { ascending: false })
       .order("members_estimate", { ascending: false })
-      .limit(5),
+      .limit(5)
+      .abortSignal(dbTimeout()),
     userId
-      ? supabase.from("profiles").select("display_name").eq("id", userId).maybeSingle()
+      ? supabase
+          .from("profiles")
+          .select("display_name")
+          .eq("id", userId)
+          .abortSignal(dbTimeout())
+          .maybeSingle()
       : noopMaybe,
     // Part 1 — Home global stats: counts are app-wide, not personal.
     // Cached for 60s to avoid full scans on every home load.
     cachedGlobalStat("sessions_total", () =>
-      supabase.from("sessions").select("id", { count: "exact", head: true }),
+      supabase
+        .from("sessions")
+        .select("id", { count: "exact", head: true })
+        .abortSignal(dbTimeout()),
     ),
     cachedGlobalStat("mvps_total", () =>
       supabase
         .from("tournament_matches")
         .select("id", { count: "exact", head: true })
-        .not("mvp_user_id", "is", null),
+        .not("mvp_user_id", "is", null)
+        .abortSignal(dbTimeout()),
     ),
     supabase
       .from("tournaments")
@@ -280,9 +303,14 @@ export const getHomeFeed = createServerFn({ method: "POST" }).handler(async () =
       .lte("starts_at", weekIso)
       .order("starts_at", { ascending: true })
       .limit(1)
+      .abortSignal(dbTimeout())
       .maybeSingle(),
     cachedGlobalStat("clubs_joinable", () =>
-      supabase.from("clubs").select("id", { count: "exact", head: true }).eq("is_public", true),
+      supabase
+        .from("clubs")
+        .select("id", { count: "exact", head: true })
+        .eq("is_public", true)
+        .abortSignal(dbTimeout()),
     ),
   ]);
 

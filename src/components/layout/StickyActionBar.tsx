@@ -1,9 +1,10 @@
 /**
  * StickyActionBar — shared sticky bottom action bar for wizard / detail pages.
  *
- * Sits above the persistent bottom navigation using the standard
- * `--action-bar-offset` token (which already accounts for iOS/Android
- * safe-area), and lifts above the on-screen keyboard via `--kb-inset`
+ * Docks via `--action-bar-offset`: directly on top of the bottom nav when it
+ * is rendered, at the screen edge (0px) when it is not. Never a see-through
+ * gap. `--action-bar-pad-bottom` absorbs the home-indicator inset inside the
+ * bar on nav-less routes. Lifts above the on-screen keyboard via `--kb-inset`
  * (set by useKeyboardInset, mounted globally in __root).
  *
  * Visual treatment: glass background, soft top shadow, gradient fade so the
@@ -24,11 +25,12 @@ export const StickyActionBar = React.forwardRef<HTMLDivElement, StickyActionBarP
         ref={ref}
         data-sticky-action-bar
         className={cn(
-          "fixed inset-x-0 z-30 border-t border-border/60 bg-background/85 px-4 pt-3 pb-3 backdrop-blur-xl transition-[bottom] duration-300 ease-[var(--ease-spring)]",
+          "fixed inset-x-0 z-30 border-t border-border/60 bg-background/85 px-4 pt-3 backdrop-blur-xl transition-[bottom] duration-300 ease-[var(--ease-spring)]",
           className,
         )}
         style={{
           bottom: "calc(var(--action-bar-offset) + var(--kb-inset, 0px))",
+          paddingBottom: "var(--action-bar-pad-bottom)",
           boxShadow: "var(--action-bar-shadow)",
         }}
         {...rest}

@@ -1,6 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { orderPaymentMode } from "@/lib/payment-mode";
-import { Mail, Crown } from "lucide-react";
+import { Mail, Crown, Zap } from "lucide-react";
 import { z } from "zod";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -18,6 +18,7 @@ import { computeMembershipUpsell, formatPriceCents } from "@/lib/store-pricing";
 import { CommerceQuoteSummary } from "@/components/store/CommerceQuoteSummary";
 import type { HashedCommerceQuote } from "@/lib/commerce-quote";
 import type { ProductCustomizationSnapshot } from "@/lib/product-personalization";
+import { usePaidOrderBoostSync } from "@/components/store/BoostBanner";
 
 export const Route = createFileRoute("/checkout/success")({
   validateSearch: (s) =>
@@ -170,6 +171,21 @@ function SuccessPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [order_id, purchaseOrder]);
 
+  // A confirmed paid order may have granted an additive XP boost (Power-Up)
+  // and emptied the bag. Refresh both right away instead of waiting for the
+  // 5-minute background boost poll. Server quote lines are the authority for
+  // "this order contains a boost".
+  const qc = useQueryClient();
+  const confirmedStatus = String(purchaseOrder?.payment_status ?? purchaseOrder?.status ?? "").toLowerCase();
+  const confirmedPaid = !!order_id && (confirmedStatus === "paid" || confirmedStatus === "succeeded");
+  const orderHasBoost = !!purchaseOrder?.commerce_quote?.lines?.some((line) => line.product_kind === "power_up");
+  useEffect(() => {
+    if (confirmedPaid) void qc.invalidateQueries({ queryKey: ["cart"] });
+  }, [confirmedPaid, order_id, qc]);
+  const boostActivation = usePaidOrderBoostSync({
+    orderId: order_id, paid: confirmedPaid, hasBoost: orderHasBoost, signedIn: !isGuestView,
+  });
+
   const ref = order_id ? order_id.slice(0, 8) : null;
 
   // A sandbox order must say so on the page the customer reads. Not "unknown"
@@ -256,6 +272,9 @@ function SuccessPage() {
     >
       <div className="flex flex-col gap-3">
         {sandboxNotice}
+        {boostActivation.state !== "idle" && (
+          <BoostActivationNotice state={boostActivation.state} multiplier={boostActivation.multiplier} />
+        )}
         <OrderItemsSummary items={purchaseOrder?.order_items} currency={purchaseOrder?.currency ?? "MYR"} />
         {purchaseOrder?.commerce_quote && <CommerceQuoteSummary quote={purchaseOrder.commerce_quote} />}
         {order_id ? <ReceiptStatusIndicator orderId={order_id} /> : null}
@@ -385,6 +404,30 @@ function GuestReceiptView({
         </PremiumButton>
       </div>
     </CompletionScene>
+  );
+}
+
+function BoostActivationNotice({ state, multiplier }: {
+  state: "activating" | "active" | "delayed";
+  multiplier: number | null;
+}) {
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      data-testid="boost-activation"
+      data-state={state}
+      className="flex items-center gap-2 rounded-xl border border-amber-400/40 bg-amber-500/10 px-4 py-3 text-left text-xs text-amber-100"
+    >
+      <Zap className={`h-4 w-4 shrink-0 text-amber-300 ${state === "activating" ? "animate-pulse motion-reduce:animate-none" : ""}`} aria-hidden="true" />
+      <span>
+        {state === "active"
+          ? `Your ${multiplier}× XP boost is active.`
+          : state === "delayed"
+            ? "Your XP boost is still activating. It will appear on your profile shortly."
+            : "Activating your XP boost…"}
+      </span>
+    </div>
   );
 }
 

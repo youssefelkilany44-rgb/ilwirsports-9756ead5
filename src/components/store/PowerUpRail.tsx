@@ -12,6 +12,7 @@ import { useAuth } from "@/lib/auth";
 import { useI18n } from "@/lib/i18n";
 import { MemberPrice } from "@/components/membership/MemberPrice";
 import { getMyActiveBoost } from "@/lib/store-boosts.functions";
+import { STORE_ACTIVE_BOOST_KEY_PREFIX } from "./BoostBanner";
 import { useAddToCartFlow } from "./useAddToCartFlow";
 import { isVariantPurchasable } from "@/lib/store-availability";
 import type { StorefrontProduct, StorefrontSource, StorefrontMode } from "./types";
@@ -48,7 +49,7 @@ export function PowerUpRail({
   // Live active-boost strip (real data; only for signed-in shoppers on live).
   const boostFn = useServerFn(getMyActiveBoost);
   const { data: activeBoost } = useQuery({
-    queryKey: ["store", "active-boost", source],
+    queryKey: [...STORE_ACTIVE_BOOST_KEY_PREFIX, source],
     queryFn: () => boostFn().catch(() => null),
     retry: false,
     enabled: source === "live" && !!user,

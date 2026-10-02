@@ -84,7 +84,17 @@
   --fab-size: 3.5rem;
   --fab-edge-gutter: clamp(1.25rem, 5vw, 2rem);
   --fab-content-gap: clamp(1rem, 4vw, 1.25rem);
-  --action-bar-offset: calc(var(--bottom-nav-h) + var(--action-bar-gap));
+  /* Sticky action bars DOCK — they never float over a transparent strip.
+     With the tab bar mounted, the bar sits directly on it (its top shadow is
+     the separation, not an 18px see-through gap). With no tab bar, the rule
+     after this block drops the offset to 0 and moves the home-indicator
+     clearance INSIDE the bar as padding, so nothing scrolls beneath it. */
+  --action-bar-offset: var(--bottom-nav-h);
+  /* Home-indicator inset a docked bar must absorb itself: 0 when it sits on
+     the nav (the nav already pads for it), the env() inset when it docks to
+     the screen edge. --action-bar-pad-bottom is the bar's bottom padding. */
+  --action-bar-safe-inset: 0px;
+  --action-bar-pad-bottom: 0.75rem;
   --fab-offset: max(
     calc(env(safe-area-inset-bottom, 0px) + var(--fab-gap)),
     calc(var(--bottom-nav-h) + var(--fab-gap))
@@ -242,6 +252,17 @@
   /* Tab accent map (consumed via CSS var --tab-accent) */
   --tab-accent: var(--emerald-core);
   --tab-accent-glow: var(--emerald-glow);
+}
+
+/* No tab bar rendered (auth, admin, PDP, full-screen chat, arena …): dock
+   sticky bars to the screen edge. BottomNav is the only [data-bottom-nav]
+   element and it is server-rendered, so this matches on first paint. The
+   bar's own padding clears the home indicator, so no content can show in a
+   see-through strip beneath it. */
+:root:not(:has([data-bottom-nav])) {
+  --action-bar-offset: 0px;
+  --action-bar-safe-inset: env(safe-area-inset-bottom, 0px);
+  --action-bar-pad-bottom: max(env(safe-area-inset-bottom, 0px), 0.75rem);
 }
 
 .barakah {

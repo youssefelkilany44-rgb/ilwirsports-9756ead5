@@ -29,6 +29,15 @@ export type QuoteRequest = {
   reward_code?: string | null;
 };
 
+/**
+ * Line-specific configuration refusals. The message is a stable machine code
+ * (`QUOTE_LINE_NEEDS_CONFIGURATION:<variant_id>`, segments joined by `;` when
+ * several lines are affected) because only `message` survives the server-fn
+ * boundary. The bag reads it to point the shopper at the exact line to fix;
+ * the quote itself still refuses — an unconfigured personalised line is never
+ * priced. Every affected line is collected before refusing so the shopper
+ * sees all of them at once. Parsed client-side by parseQuoteLineIssues.
+ */
 function requireRead(error: QueryError, name: string) {
   if (error) throw new Error(`QUOTE_READ_FAILED:${name}`);
 }
@@ -73,6 +82,7 @@ export async function resolveCommerceQuote(
   }
   const byVariant = new Map((variants as any[]).map((variant) => [variant.id, variant]));
   const linesByIdentity = new Map<string, CommerceLineInput>();
+  const lineIssues: string[] = [];
   for (const item of request.items) {
     const variant: any = byVariant.get(item.variant_id);
     if (!variant) throw new Error("QUOTE_ITEMS_UNAVAILABLE");
@@ -100,10 +110,12 @@ export async function resolveCommerceQuote(
       throw new Error("Kit printing is temporarily unavailable. Please check back later.");
     }
     if (publishedConfig?.enabled && !item.customization) {
-      throw new Error("Choose your kit printing before checkout.");
+      lineIssues.push(`QUOTE_LINE_NEEDS_CONFIGURATION:${variant.id}`);
+      continue;
     }
     if (item.customization && item.customization.config_revision !== publishedConfig?.revision) {
-      throw new Error("This product changed. Please reconfigure your kit.");
+      lineIssues.push(`QUOTE_LINE_CONFIG_STALE:${variant.id}`);
+      continue;
     }
     const configured = await buildProductCustomization(
       publishedConfig, item.customization?.values ?? null, variant.id,
@@ -122,6 +134,7 @@ export async function resolveCommerceQuote(
       ...(configured ?? {}),
     });
   }
+  if (lineIssues.length) throw new Error([...new Set(lineIssues)].join(";"));
   const lines: CommerceLineInput[] = [...linesByIdentity.values()];
   const { data: tiers, error: tierError } = await client.from("store_volume_tiers")
     .select("id, product_id, min_qty, discount_pct, active").eq("active", true);

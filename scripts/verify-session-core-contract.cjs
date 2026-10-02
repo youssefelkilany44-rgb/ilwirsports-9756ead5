@@ -46,6 +46,10 @@ async function main() {
     await db.exec(`
       CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role;
       CREATE SCHEMA auth;
+      -- Production also has auth.sessions (GoTrue). Same table name, different
+      -- columns: a migration that discovers columns by table_name alone breaks
+      -- on the live DB (42703, found 2026-10-02). Keep this decoy.
+      CREATE TABLE auth.sessions (id uuid PRIMARY KEY, user_id uuid, aal text);
       CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE
         AS $$ SELECT nullif(current_setting('test.uid', true), '')::uuid $$;
       GRANT USAGE ON SCHEMA auth, public TO anon, authenticated;

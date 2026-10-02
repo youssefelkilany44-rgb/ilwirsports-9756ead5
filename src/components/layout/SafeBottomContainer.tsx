@@ -6,7 +6,9 @@
  * tokens defined in `src/styles.css`:
  *
  *   --bottom-nav-h        height of persistent bottom nav (+ safe-area)
- *   --action-bar-offset   sticky CTA offset above the nav
+ *   --action-bar-offset   where sticky CTAs dock: the nav height, or 0px
+ *                         when no nav is rendered (no see-through gap)
+ *   --action-bar-safe-inset  home-indicator inset a docked bar pads itself
  *   --fab-offset          floating button offset above the nav
  *   --fab-clearance       extra scroll padding so content clears the FAB
  *   --kb-inset            current on-screen keyboard height (see useKeyboardInset)
@@ -27,8 +29,12 @@ export const SafeScrollPadding = React.forwardRef<
     withFab?: boolean;
   }
 >(({ className, style, withActionBar, withFab, ...rest }, ref) => {
-  const extras: string[] = ["var(--bottom-nav-h)", "var(--kb-inset, 0px)"];
-  if (withActionBar) extras.push("var(--action-bar-gap)", "3.25rem");
+  // With a sticky bar, reserve from where the bar docks (on the nav, or the
+  // screen edge on nav-less routes) plus the bar's own safe-area padding and
+  // a typical two-row bar height.
+  const extras: string[] = withActionBar
+    ? ["var(--action-bar-offset)", "var(--action-bar-safe-inset, 0px)", "var(--kb-inset, 0px)", "5rem"]
+    : ["var(--bottom-nav-h)", "var(--kb-inset, 0px)"];
   if (withFab) extras.push("var(--fab-clearance)");
   const paddingBottom = `calc(${extras.join(" + ")} + 1rem)`;
   return (
@@ -77,6 +83,7 @@ export const SafeBottomContainer = React.forwardRef<
     )}
     style={{
       bottom: "calc(var(--action-bar-offset) + var(--kb-inset, 0px))",
+      paddingBottom: "var(--action-bar-safe-inset, 0px)",
       ...style,
     }}
     {...rest}

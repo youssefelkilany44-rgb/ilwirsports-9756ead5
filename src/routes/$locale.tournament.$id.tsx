@@ -6,6 +6,7 @@
 import { createFileRoute, notFound, redirect } from "@tanstack/react-router";
 import { PublicTournamentPage } from "@/components/seo/PublicTournamentPage";
 import { getPublicTournament } from "@/lib/seo-public.functions";
+import { withDeadline, SSR_LOADER_DEADLINE_MS } from "@/lib/ssr-deadline";
 import { APP_ORIGIN, APP_BRAND } from "@/lib/routes";
 import { parseLocale, DEFAULT_LOCALE, ALL_LOCALES, type Locale } from "@/lib/locales";
 import { localizedPath } from "@/lib/seo-i18n";
@@ -29,7 +30,13 @@ export const Route = createFileRoute("/$locale/tournament/$id")({
     const locale = parseLocale(params.locale);
     if (!locale) throw notFound();
     if (!/^[0-9a-f-]{36}$/i.test(params.id)) throw notFound();
-    const data = await getPublicTournament({ data: { id: params.id } });
+    // Timeout → null → the existing redirect to the client-rendered in-app page.
+    const data = await withDeadline(
+      getPublicTournament({ data: { id: params.id } }),
+      SSR_LOADER_DEADLINE_MS,
+      null,
+      "$locale.tournament.$id public-tournament",
+    );
     if (!data) {
       throw redirect({ to: "/tournaments/$tournamentId", params: { tournamentId: params.id } });
     }

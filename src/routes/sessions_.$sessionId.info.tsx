@@ -786,8 +786,9 @@ function SessionInfoPage() {
             data-session-action-bar
             className="fixed inset-x-0 z-30 border-t border-white/10 bg-background/85 px-4 pt-3 backdrop-blur-md transition-[bottom] duration-300 ease-[var(--ease-spring)]"
             style={{
-              bottom: "var(--kb-inset, 0px)",
-              paddingBottom: "calc(0.75rem + env(safe-area-inset-bottom))",
+              bottom: "calc(var(--action-bar-offset) + var(--kb-inset, 0px))",
+              paddingBottom: "var(--action-bar-pad-bottom, max(env(safe-area-inset-bottom), 0.75rem))",
+              boxShadow: "var(--action-bar-shadow)",
             }}
           >
             <div className="mx-auto flex max-w-screen-md items-center gap-2">
@@ -852,8 +853,9 @@ function SessionInfoPage() {
                 data-session-action-bar
                 className="fixed inset-x-0 z-30 border-t border-white/10 bg-background/85 px-4 pt-3 backdrop-blur-md transition-[bottom] duration-300 ease-[var(--ease-spring)]"
                 style={{
-                  bottom: "var(--kb-inset, 0px)",
-                  paddingBottom: "calc(0.75rem + env(safe-area-inset-bottom))",
+                  bottom: "calc(var(--action-bar-offset) + var(--kb-inset, 0px))",
+                  paddingBottom: "var(--action-bar-pad-bottom, max(env(safe-area-inset-bottom), 0.75rem))",
+                  boxShadow: "var(--action-bar-shadow)",
                 }}
               >
                 <div

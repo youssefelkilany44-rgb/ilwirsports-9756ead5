@@ -165,8 +165,12 @@ function NewTournament() {
       </div>
 
       <div
-        className="fixed inset-x-0 z-30 p-4 border-t border-border/60 bg-background/85 backdrop-blur-xl"
-        style={{ bottom: "var(--action-bar-offset)", boxShadow: "var(--action-bar-shadow)" }}
+        className="fixed inset-x-0 z-30 px-4 pt-4 border-t border-border/60 bg-background/85 backdrop-blur-xl"
+        style={{
+          bottom: "calc(var(--action-bar-offset) + var(--kb-inset, 0px))",
+          paddingBottom: "max(var(--action-bar-pad-bottom), 1rem)",
+          boxShadow: "var(--action-bar-shadow)",
+        }}
       >
         <button
           onClick={submit}

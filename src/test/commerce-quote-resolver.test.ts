@@ -102,10 +102,30 @@ it("keeps two printed lines for one SKU while gating their combined stock", asyn
     .rejects.toThrow("QUOTE_INSUFFICIENT_STOCK");
   await expect(resolveCommerceQuote(makeClient(3), { items: [{ ...items[0], customization: {
     ...items[0].customization, config_revision: "44444444-4444-4444-4444-444444444444",
-  } }] }, "user-1")).rejects.toThrow("reconfigure");
+  } }] }, "user-1")).rejects.toThrow(`QUOTE_LINE_CONFIG_STALE:${variantId}`);
   await expect(resolveCommerceQuote(makeClient(3), {
     items: [{ variant_id: variantId, quantity: 1 }],
-  }, "user-1")).rejects.toThrow("Choose your kit printing");
+  }, "user-1")).rejects.toThrow(`QUOTE_LINE_NEEDS_CONFIGURATION:${variantId}`);
+});
+
+it("names every legacy unprinted line with a structured code and never prices the bag", async () => {
+  const printed = "11111111-1111-1111-1111-111111111111";
+  const plain = "55555555-5555-5555-5555-555555555555";
+  const revision = "33333333-3333-3333-3333-333333333333";
+  const product = (id: string, schema: unknown) => ({
+    id, slug: id, currency: "MYR", product_kind: "physical", preorder: false, is_active: true,
+    status: "published", catalog_visible: true, customer_input_schema: schema,
+  });
+  const db = client({ product_variants: { data: [
+    { id: printed, price_cents: 7900, stock: 5, reserved: 0, package_id: "pk", products: product("jersey", { ...OBSIDIAN_INPUT_PRESET, revision }) },
+    { id: plain, price_cents: 2900, stock: 5, reserved: 0, products: product("socks", null) },
+  ], error: null } });
+  const failure = await resolveCommerceQuote(db, { items: [
+    { variant_id: plain, quantity: 1 },
+    { variant_id: printed, quantity: 1 },
+  ] }, null).then(() => null, (error: Error) => error);
+  expect(failure?.message).toBe(`QUOTE_LINE_NEEDS_CONFIGURATION:${printed}`);
+  expect(db.from).not.toHaveBeenCalledWith("store_volume_tiers");
 });
 
 it("does not silently add a configured product as an unprinted gift", async () => {

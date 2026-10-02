@@ -21,8 +21,83 @@ function formatRemaining(ms: number, t: (key: string, values?: Record<string, st
 }
 
 export const MY_ACTIVE_BOOST_KEY = ["my-active-boost"] as const;
+/** PowerUpRail's per-source key; invalidate by this prefix. */
+export const STORE_ACTIVE_BOOST_KEY_PREFIX = ["store", "active-boost"] as const;
 /** A boost changes on purchase/expiry only; expiry is handled by the local countdown. */
 export const MY_ACTIVE_BOOST_POLL_MS = 5 * 60_000;
+/** After a paid boost order the grant lands within seconds of the webhook. */
+export const BOOST_ACTIVATION_POLL_MS = 5_000;
+export const BOOST_ACTIVATION_WINDOW_MS = 2 * 60_000;
+
+/** Refresh every surface that shows the shopper's active boost. */
+export function invalidateActiveBoostQueries(qc: ReturnType<typeof useQueryClient>) {
+  void qc.invalidateQueries({ queryKey: MY_ACTIVE_BOOST_KEY });
+  void qc.invalidateQueries({ queryKey: STORE_ACTIVE_BOOST_KEY_PREFIX });
+}
+
+/**
+ * Short-lived fast poll on the SAME shared boost query, used only while the
+ * checkout success page shows a boost "activating" state. Polls every 5s until
+ * an active boost appears or 2 minutes pass, then stops; the 5-minute
+ * background interval of useMyActiveBoost is untouched.
+ */
+export function useBoostActivationPoll(active: boolean) {
+  const fn = useServerFn(getMyActiveBoost);
+  const { user } = useAuth();
+  const [startedAt, setStartedAt] = useState<number | null>(null);
+  useEffect(() => {
+    if (active && startedAt === null) setStartedAt(Date.now());
+  }, [active, startedAt]);
+  const [timedOut, setTimedOut] = useState(false);
+  useEffect(() => {
+    if (startedAt === null) return;
+    const remaining = startedAt + BOOST_ACTIVATION_WINDOW_MS - Date.now();
+    if (remaining <= 0) { setTimedOut(true); return; }
+    const timer = setTimeout(() => setTimedOut(true), remaining);
+    return () => clearTimeout(timer);
+  }, [startedAt]);
+  const query = useQuery({
+    queryKey: MY_ACTIVE_BOOST_KEY,
+    queryFn: () => fn().catch(() => null),
+    enabled: active && !!user,
+    retry: false,
+    staleTime: MY_ACTIVE_BOOST_POLL_MS,
+    refetchInterval: (q) => {
+      if (!active || timedOut || q.state.data) return false;
+      if (startedAt !== null && Date.now() - startedAt >= BOOST_ACTIVATION_WINDOW_MS) return false;
+      return BOOST_ACTIVATION_POLL_MS;
+    },
+    refetchIntervalInBackground: false,
+  });
+  return { boost: query.data ?? null, timedOut: timedOut && !query.data };
+}
+
+/**
+ * Checkout-success boost sync. On a confirmed paid order, refresh every boost
+ * surface at once (not after the 5-minute poll); when the order contains a
+ * Power-Up, fast-poll until the grant appears and refresh the rail again then.
+ */
+export function usePaidOrderBoostSync({ orderId, paid, hasBoost, signedIn }: {
+  orderId: string | null | undefined;
+  paid: boolean;
+  hasBoost: boolean;
+  signedIn: boolean;
+}): { state: "idle" | "activating" | "active" | "delayed"; multiplier: number | null } {
+  const qc = useQueryClient();
+  useEffect(() => {
+    if (paid && orderId) invalidateActiveBoostQueries(qc);
+  }, [paid, orderId, qc]);
+  const activation = useBoostActivationPoll(signedIn && paid && hasBoost && !!orderId);
+  const live = !!activation.boost;
+  useEffect(() => {
+    if (live) invalidateActiveBoostQueries(qc);
+  }, [live, qc]);
+  if (!paid || !hasBoost) return { state: "idle", multiplier: null };
+  return {
+    state: activation.boost ? "active" : activation.timedOut ? "delayed" : "activating",
+    multiplier: activation.boost?.multiplier ?? null,
+  };
+}
 
 /**
  * The ONE active-boost query, shared by BoostBanner and BoostDetailsCard

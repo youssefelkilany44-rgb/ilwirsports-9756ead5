@@ -47,6 +47,7 @@ import {
   listClubSocialLinks,
   listClubSponsorBoard,
 } from "@/lib/clubs.functions";
+import { withDeadline, SSR_LOADER_DEADLINE_MS } from "@/lib/ssr-deadline";
 import {
   getMyJoinRequest,
   requestToJoinClub,
@@ -59,8 +60,14 @@ export const Route = createFileRoute("/clubs/$clubId")({
   beforeLoad: async ({ location }) => requireAuthClient({ from: location.href }),
   loader: async ({ params }) => {
     try {
-      const res = await getClubPublicPreview({ data: { id: params.clubId } });
-      return { preview: res.found ? res : null };
+      // Timeout → preview null (generic head); the page's own queries load the club.
+      const res = await withDeadline(
+        getClubPublicPreview({ data: { id: params.clubId } }),
+        SSR_LOADER_DEADLINE_MS,
+        null,
+        "clubs.$clubId preview",
+      );
+      return { preview: res?.found ? res : null };
     } catch {
       return { preview: null };
     }

@@ -1623,8 +1623,14 @@ function ChatPage() {
 
             {readOnly ? (
               <div
-                className="fixed inset-x-0 z-30 px-3 transition-[bottom] duration-300 ease-[var(--ease-spring)]"
-                style={{ bottom: "var(--composer-offset)" }}
+                className="fixed inset-x-0 z-30 bg-background/90 px-3 pt-2 backdrop-blur-md transition-[bottom] duration-300 ease-[var(--ease-spring)]"
+                // Nav-less route: dock flush to the screen edge (keyboard lift
+                // only) and pad for the home indicator INSIDE the bar, so no
+                // message ever shows through a strip beneath the composer.
+                style={{
+                  bottom: "var(--kb-inset, 0px)",
+                  paddingBottom: "max(env(safe-area-inset-bottom, 0px), 0.75rem)",
+                }}
               >
                 {/* Soft divider fade above so messages breathe into the bar */}
                 <div
@@ -1646,8 +1652,14 @@ function ChatPage() {
                   e.preventDefault();
                   void send();
                 }}
-                className="fixed inset-x-0 z-30 px-3 transition-[bottom] duration-300 ease-[var(--ease-spring)]"
-                style={{ bottom: "var(--composer-offset)" }}
+                className="fixed inset-x-0 z-30 bg-background/90 px-3 pt-2 backdrop-blur-md transition-[bottom] duration-300 ease-[var(--ease-spring)]"
+                // Nav-less route: dock flush to the screen edge (keyboard lift
+                // only) and pad for the home indicator INSIDE the bar, so no
+                // message ever shows through a strip beneath the composer.
+                style={{
+                  bottom: "var(--kb-inset, 0px)",
+                  paddingBottom: "max(env(safe-area-inset-bottom, 0px), 0.75rem)",
+                }}
               >
                 {/* Cinematic fade so chat content dissolves into composer */}
                 <div

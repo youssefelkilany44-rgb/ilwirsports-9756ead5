@@ -1026,13 +1026,20 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
     <div
       ref={pdpRootRef}
       data-testid="pdp-success"
-      className="relative min-h-screen bg-onyx pb-[calc(var(--action-bar-offset)+var(--pdp-buy-bar-height,9rem)+1rem)] text-pearl"
-      // BottomNav is suppressed on /product/*, so the global
-      // --action-bar-offset (nav height + gap) would double-reserve 68px+
-      // of empty space under the sticky buy bar. Re-scope it here to just
-      // the home-indicator safe area + 16px breathing room; the sticky bar
-      // below keeps reading var(--action-bar-offset) unchanged.
-      style={{ "--action-bar-offset": "calc(env(safe-area-inset-bottom, 0px) + 16px)" } as CSSProperties}
+      // Scroll-end reservation = where the bar docks (0px here: BottomNav is
+      // suppressed on /product/*, so styles.css resolves --action-bar-offset
+      // to 0) + the bar's MEASURED height (which already includes its own
+      // safe-area padding) + a small breathing gap, so the last block scrolls
+      // fully clear of the bar without a slab of empty space.
+      className="relative min-h-screen bg-onyx pb-[calc(var(--action-bar-offset)+var(--pdp-buy-bar-height,9rem)+0.75rem)] text-pearl"
+      // PDP is always nav-less; pin the docked values locally too so a
+      // browser without :has() support still docks the bar flush.
+      style={
+        {
+          "--action-bar-offset": "0px",
+          "--action-bar-pad-bottom": "max(env(safe-area-inset-bottom, 0px), 0.75rem)",
+        } as CSSProperties
+      }
     >
       {/* gold ambient — static, no animation */}
       <div
@@ -2031,16 +2038,23 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
       )}
 
       {/* === Sticky mobile CTA + CH1 mini trust rail ===
-          Product routes suppress BottomNav. The scoped action-bar offset keeps
-          this bar above the home indicator, and its measured height reserves
+          Product routes suppress BottomNav, so --action-bar-offset resolves to
+          0px and the bar docks FLUSH to the screen edge (no see-through strip
+          beneath it). Its own bottom padding, --action-bar-pad-bottom =
+          max(env(safe-area-inset-bottom), 12px), covers the home indicator;
+          --kb-inset lifts it over the keyboard. Its measured height reserves
           the matching scroll-end space. */}
       <div
         ref={setStickyBarNode}
         data-testid="pdp-sticky-bar"
-        className={`fixed inset-x-0 z-30 mx-auto max-w-screen-sm md:max-w-2xl lg:max-w-4xl xl:max-w-5xl rounded-t-2xl border border-border bg-onyx/95 px-3 min-[360px]:px-4 pt-2 pb-3 shadow-[0_-10px_30px_-12px_rgba(0,0,0,0.6)] backdrop-blur-md ${
+        data-docked="bottom"
+        className={`fixed inset-x-0 z-30 mx-auto max-w-screen-sm md:max-w-2xl lg:max-w-4xl xl:max-w-5xl rounded-t-2xl border-x border-t border-border bg-onyx/95 px-3 min-[360px]:px-4 pt-2 shadow-[0_-10px_30px_-12px_rgba(0,0,0,0.6)] backdrop-blur-md ${
           kitEditing ? "hidden" : inlineCtaOut ? "" : "lg:hidden"
         }`}
-        style={{ bottom: "calc(var(--action-bar-offset) + var(--kb-inset, 0px))" }}
+        style={{
+          bottom: "calc(var(--action-bar-offset) + var(--kb-inset, 0px))",
+          paddingBottom: "var(--action-bar-pad-bottom)",
+        }}
       >
         {priceReady && <MobileTrustRail />}
         {priceReady && !added && goodsSavedCents > 0 && (

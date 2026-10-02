@@ -4,8 +4,9 @@
  * inputs, share panels, inline confirmations).
  *
  * It centralizes:
- *   - bottom-nav clearance         (--bottom-nav-h)
- *   - safe-area / breathing gap    (--bottom-safe-gap / --action-bar-gap)
+ *   - docking                      (--action-bar-offset: on the nav, or 0px
+ *                                   at the screen edge when no nav renders)
+ *   - home-indicator safe area     (--action-bar-pad-bottom, inside the bar)
  *   - on-screen keyboard offset    (--kb-inset, set by useKeyboardInset)
  *   - glass separation layer       (gradient fade + emerald hairline)
  *   - spring transition            so the layer lifts smoothly with keyboard
@@ -36,10 +37,20 @@ export interface StickyBottomLayoutProps extends React.HTMLAttributes<HTMLDivEle
 }
 
 const variantShell: Record<StickyBottomVariant, string> = {
-  cta: "border-t border-border/60 bg-background/85 px-4 pt-3 pb-3 backdrop-blur-xl",
-  composer: "border-t border-emerald-glow/15 bg-onyx/70 px-3 pt-2.5 pb-2.5 backdrop-blur-md",
-  glass: "bg-background/60 px-4 py-3 backdrop-blur-xl",
+  cta: "border-t border-border/60 bg-background/85 px-4 pt-3 backdrop-blur-xl",
+  composer: "border-t border-emerald-glow/15 bg-onyx/70 px-3 pt-2.5 backdrop-blur-md",
+  glass: "bg-background/60 px-4 pt-3 backdrop-blur-xl",
   raw: "",
+};
+
+/** Bottom padding per variant. On nav-less routes the bar docks at the screen
+ *  edge, so --action-bar-safe-inset (env inset there, 0 above the nav) makes
+ *  the bar itself cover the home indicator — never a see-through strip. */
+const variantPadBottom: Record<StickyBottomVariant, string | undefined> = {
+  cta: "var(--action-bar-pad-bottom)",
+  composer: "max(var(--action-bar-safe-inset, 0px), 0.625rem)",
+  glass: "var(--action-bar-pad-bottom)",
+  raw: undefined,
 };
 
 export const StickyBottomLayout = React.forwardRef<HTMLDivElement, StickyBottomLayoutProps>(
@@ -70,6 +81,7 @@ export const StickyBottomLayout = React.forwardRef<HTMLDivElement, StickyBottomL
         )}
         style={{
           bottom: offset,
+          paddingBottom: variantPadBottom[variant],
           zIndex: z,
           boxShadow: variant === "raw" ? undefined : "var(--action-bar-shadow)",
           ...style,

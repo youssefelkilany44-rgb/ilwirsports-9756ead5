@@ -11,6 +11,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Compass } from "lucide-react";
 import { previewSessionBySlug } from "@/lib/slug.functions";
+import { withDeadline, SSR_LOADER_DEADLINE_MS } from "@/lib/ssr-deadline";
 import { APP_BRAND, APP_ORIGIN } from "@/lib/routes";
 import { useAuth } from "@/lib/auth";
 import { PublicSessionPreview } from "@/components/sessions/PublicSessionPreview";
@@ -38,8 +39,14 @@ export const Route = createFileRoute("/$locale/session/$slug")({
   loader: async ({ params }) => {
     const locale = parseLocale(params.locale) ?? DEFAULT_LOCALE;
     try {
-      const res = await previewSessionBySlug({ data: { slug: params.slug } });
-      if (!res.found) return { preview: null, locale };
+      // Timeout → preview null (generic head); the component's own query refetches.
+      const res = await withDeadline(
+        previewSessionBySlug({ data: { slug: params.slug } }),
+        SSR_LOADER_DEADLINE_MS,
+        null,
+        "$locale.session.$slug preview",
+      );
+      if (!res?.found) return { preview: null, locale };
       return {
         preview: {
           title: res.title,

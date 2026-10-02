@@ -8,7 +8,8 @@
  */
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Map as MapIcon } from "lucide-react";
-import { getDiscoveryRails } from "@/lib/discovery-rails.functions";
+import { buildFallbackPayload, getDiscoveryRails } from "@/lib/discovery-rails.functions";
+import { withDeadline, SSR_LOADER_DEADLINE_MS } from "@/lib/ssr-deadline";
 import { DiscoveryRails } from "@/components/seo/DiscoveryRails";
 import { APP_BRAND, shareUrl } from "@/lib/routes";
 import { EmptyState, ErrorState } from "@/components/ui/empty-state";
@@ -33,7 +34,14 @@ export const Route = createFileRoute("/discover")({
     ],
     links: [{ rel: "canonical", href: shareUrl.discover() }],
   }),
-  loader: () => getDiscoveryRails({ data: {} }),
+  // Timeout → static taxonomy rails (same payload the server fn serves when the DB is slow).
+  loader: () =>
+    withDeadline(
+      getDiscoveryRails({ data: {} }),
+      SSR_LOADER_DEADLINE_MS,
+      buildFallbackPayload({}),
+      "discover rails",
+    ),
   errorComponent: () => (
     <main className="mx-auto max-w-3xl px-5 pt-10">
       <ErrorState

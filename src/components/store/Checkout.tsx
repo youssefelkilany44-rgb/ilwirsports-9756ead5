@@ -54,7 +54,7 @@ import { useI18n } from "@/lib/i18n";
 import { useAuth } from "@/lib/auth";
 import { usePaymentSettings } from "@/lib/store-payment-settings";
 import { trackBeginCheckout, trackAddShippingInfo, trackAddPaymentInfo } from "@/lib/commerce-events";
-import { useCommerceQuote } from "@/hooks/useCommerceQuote";
+import { parseQuoteLineIssues, useCommerceQuote } from "@/hooks/useCommerceQuote";
 import { CommerceQuoteSummary } from "./CommerceQuoteSummary";
 import { cartRowsToQuoteItems } from "@/lib/commerce-line-request";
 
@@ -667,7 +667,28 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
             <CheckoutItemsSummary cart={cart} />
             {/* A failed refetch keeps stale data mounted but disables Continue;
                 say why and offer Retry instead of a silent dead button. */}
-            {quoteQuery.data && quoteQuery.isError && (
+            {/* A personalised bag line needs its printing chosen (or re-chosen):
+                name the line(s) and send the shopper to the bag to fix them. */}
+            {quoteQuery.isError && parseQuoteLineIssues(quoteQuery.error).length > 0 ? (
+              <div role="alert" data-testid="commerce-quote-line-issues" className="space-y-2 rounded-xl border border-amber-400/40 bg-amber-500/10 p-3 text-sm">
+                <p className="font-semibold text-amber-100">
+                  {t("commerce.lineIssue.summary", { count: parseQuoteLineIssues(quoteQuery.error).length })}
+                </p>
+                <ul className="list-disc ps-5 text-xs text-amber-100/90">
+                  {parseQuoteLineIssues(quoteQuery.error).map((issue) => {
+                    const line = cart?.items.find((item) => item.id === issue.variantId);
+                    return <li key={`${issue.code}:${issue.variantId}`}>
+                      {line ? `${line.title}${line.variant_label ? ` · ${line.variant_label}` : ""}: ` : ""}
+                      {t(issue.code === "QUOTE_LINE_CONFIG_STALE" ? "commerce.lineIssue.stale" : "commerce.lineIssue.needsPrinting")}
+                    </li>;
+                  })}
+                </ul>
+                <Button type="button" variant="outline" className="min-h-[44px]"
+                  onClick={() => nav({ to: (source === "live" ? "/cart" : "/admin/store/preview/cart") as any })}>
+                  {t("commerce.lineIssue.reviewBag")}
+                </Button>
+              </div>
+            ) : quoteQuery.data && quoteQuery.isError && (
               <div role="alert" data-testid="commerce-quote-stale-error" className="space-y-1 text-sm">
                 <p className="text-rose-300">{t("commerce.quote.error")}</p>
                 <Button type="button" variant="ghost" onClick={() => quoteQuery.refetch()}><RefreshCw className="me-2 h-4 w-4" />{t("common.retry")}</Button>
@@ -678,6 +699,7 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
               // refetches (never swap back to a loader), and the loader itself is
               // a size-matched skeleton so skeleton→content has no layout shift
               // at 360px. Error keeps the same reserved height.
+              quoteQuery.isError && parseQuoteLineIssues(quoteQuery.error).length > 0 ? null :
               quoteQuery.data ? <CommerceQuoteSummary quote={quoteQuery.data} /> :
               quoteQuery.isError ? (
               <div role="alert" data-testid="commerce-quote-error" className="min-h-[160px] space-y-2 text-sm">

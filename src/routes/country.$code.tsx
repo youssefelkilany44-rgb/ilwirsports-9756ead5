@@ -6,15 +6,29 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { getCountryHub } from "@/lib/country-hub.functions";
 import { getDiscoveryRails } from "@/lib/discovery-rails.functions";
+import { withDeadline, SSR_LOADER_DEADLINE_MS } from "@/lib/ssr-deadline";
 import { DiscoveryRails } from "@/components/seo/DiscoveryRails";
 import { buildBreadcrumbJsonLd, jsonLdScript } from "@/lib/seo-jsonld";
 import { APP_ORIGIN, APP_BRAND } from "@/lib/routes";
 
 export const Route = createFileRoute("/country/$code")({
   loader: async ({ params }) => {
-    const data = await getCountryHub({ data: { code: params.code } });
+    // Timeout → undefined → retryable error (never a hung request, and never a
+    // 404 on an indexed hub just because the DB was slow). null stays notFound.
+    const data = await withDeadline(
+      getCountryHub({ data: { code: params.code } }),
+      SSR_LOADER_DEADLINE_MS,
+      undefined,
+      "country.$code hub",
+    );
+    if (data === undefined) throw new Error("This page is taking too long to load. Please try again.");
     if (!data || !data.hasContent) throw notFound();
-    const rails = await getDiscoveryRails({ data: { country: params.code } });
+    const rails = await withDeadline(
+      getDiscoveryRails({ data: { country: params.code } }),
+      SSR_LOADER_DEADLINE_MS,
+      null,
+      "country.$code rails",
+    );
     return { ...data, rails };
   },
   head: ({ loaderData, params }) => {

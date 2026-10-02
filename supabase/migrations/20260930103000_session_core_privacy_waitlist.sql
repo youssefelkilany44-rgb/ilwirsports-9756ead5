@@ -34,18 +34,24 @@ BEGIN
     OR has_table_privilege('authenticated', 'public.sessions', 'SELECT') THEN
     RAISE EXCEPTION 'session core preflight: unexpected table-wide sessions SELECT';
   END IF;
-  SELECT string_agg(format('%I', column_name), ', ' ORDER BY ordinal_position)
+  -- pg_attribute (not information_schema): auth.sessions shares the table
+  -- name, and has_column_privilege(..., 'public.sessions', <auth column>)
+  -- raises 42703. Read only this relation's live columns.
+  SELECT string_agg(format('%I', a.attname), ', ' ORDER BY a.attnum)
     INTO anon_cols
-  FROM information_schema.columns
-  WHERE table_schema = 'public' AND table_name = 'sessions'
-    AND column_name NOT IN ('payment_qr_url', 'qr_token')
-    AND has_column_privilege('anon', 'public.sessions', column_name, 'SELECT');
-  SELECT string_agg(format('%I', column_name), ', ' ORDER BY ordinal_position)
+  FROM pg_attribute a
+  WHERE a.attrelid = 'public.sessions'::regclass AND a.attnum > 0 AND NOT a.attisdropped
+    AND a.attname NOT IN ('payment_qr_url', 'qr_token')
+    AND has_column_privilege('anon', 'public.sessions'::regclass, a.attname, 'SELECT');
+  -- pg_attribute (not information_schema): auth.sessions shares the table
+  -- name, and has_column_privilege(..., 'public.sessions', <auth column>)
+  -- raises 42703. Read only this relation's live columns.
+  SELECT string_agg(format('%I', a.attname), ', ' ORDER BY a.attnum)
     INTO auth_cols
-  FROM information_schema.columns
-  WHERE table_schema = 'public' AND table_name = 'sessions'
-    AND column_name NOT IN ('payment_qr_url', 'qr_token')
-    AND has_column_privilege('authenticated', 'public.sessions', column_name, 'SELECT');
+  FROM pg_attribute a
+  WHERE a.attrelid = 'public.sessions'::regclass AND a.attnum > 0 AND NOT a.attisdropped
+    AND a.attname NOT IN ('payment_qr_url', 'qr_token')
+    AND has_column_privilege('authenticated', 'public.sessions'::regclass, a.attname, 'SELECT');
   IF anon_cols IS NULL OR auth_cols IS NULL THEN
     RAISE EXCEPTION 'session core preflight: sessions column allowlist empty';
   END IF;

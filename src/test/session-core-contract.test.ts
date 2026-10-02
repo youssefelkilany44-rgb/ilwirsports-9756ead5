@@ -162,9 +162,10 @@ describe("Phase D session core — canonical wire and privilege contract", () =>
 
   it("revokes both private columns without granting new fields and counts attended seats", () => {
     expect(privacy).toContain(
-      "has_column_privilege('anon', 'public.sessions', column_name, 'SELECT')",
+      "has_column_privilege('anon', 'public.sessions'::regclass, a.attname, 'SELECT')",
     );
-    expect(privacy).toContain("column_name NOT IN ('payment_qr_url', 'qr_token')");
+    expect(privacy).toContain("a.attname NOT IN ('payment_qr_url', 'qr_token')");
+    expect(privacy).toContain("a.attrelid = 'public.sessions'::regclass");
     expect(privacy).toContain("REVOKE SELECT ON public.sessions");
     expect(privacy).toContain(
       "REVOKE INSERT ON public.session_participants FROM PUBLIC, anon, authenticated",

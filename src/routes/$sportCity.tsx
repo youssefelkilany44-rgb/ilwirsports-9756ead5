@@ -27,6 +27,7 @@ import {
   slugToCityName,
   slugToSportName,
 } from "@/lib/seo-public.functions";
+import { withDeadline, SSR_LOADER_DEADLINE_MS } from "@/lib/ssr-deadline";
 
 function buildFaqs(sport: string, city: string) {
   return [
@@ -53,8 +54,23 @@ export const Route = createFileRoute("/$sportCity")({
   loader: async ({ params }) => {
     const parsed = parseSportCitySlug(params.sportCity);
     if (!parsed) throw notFound();
-    const data = await getCitySeoData({ data: parsed });
-    return data;
+    // Same empty shell the server fn returns on a DB failure.
+    const degraded = {
+      sport: slugToSportName(parsed.sportSlug),
+      city: slugToCityName(parsed.citySlug),
+      ...parsed,
+      clubs: [],
+      sessions: [],
+      tournaments: [],
+      profiles: [],
+      trendingSports: [],
+    };
+    return withDeadline(
+      getCitySeoData({ data: parsed }),
+      SSR_LOADER_DEADLINE_MS,
+      degraded,
+      "$sportCity city-seo",
+    );
   },
   head: ({ params, loaderData }) => {
     const parsed = parseSportCitySlug(params.sportCity);

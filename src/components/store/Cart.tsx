@@ -35,7 +35,7 @@ import type { StorefrontSource, StorefrontMode } from "./types";
 import { formatPriceCents } from "@/lib/store-pricing";
 import { getStoreOffersPublic } from "@/lib/store-offers.functions";
 import { computeGwpState, formatMoney } from "@/lib/store-offers";
-import { useCommerceQuote } from "@/hooks/useCommerceQuote";
+import { parseQuoteLineIssues, useCommerceQuote, type QuoteLineIssue } from "@/hooks/useCommerceQuote";
 import { CommerceQuoteSummary } from "./CommerceQuoteSummary";
 import { cartRowsToQuoteItems } from "@/lib/commerce-line-request";
 import type { ProductCustomizationSnapshot } from "@/lib/product-personalization";
@@ -52,6 +52,7 @@ export interface CartProps {
 
 type NormalizedCartItem = {
   id: string;
+  variant_id: string | null;
   customization: ProductCustomizationSnapshot | null;
   quantity: number;
   unit_price_cents: number;
@@ -61,6 +62,7 @@ type NormalizedCartItem = {
     image_url: string | null;
     currency: string;
     id: string | null;
+    slug: string | null;
     kind?: "physical" | "power_up";
   };
   variant: {
@@ -106,6 +108,7 @@ function normalizeLive(raw: any): NormalizedCart {
     const unit = v?.price_cents ?? p?.price_cents ?? 0;
     return {
       id: it.id,
+      variant_id: it.variant_id ?? v?.id ?? null,
       customization: it.customer_input_snapshot ?? null,
       quantity: it.quantity,
       unit_price_cents: unit,
@@ -121,6 +124,7 @@ function normalizeLive(raw: any): NormalizedCart {
             .sort((a: any, b: any) => (a.position ?? 0) - (b.position ?? 0))[0]?.url ?? null,
         currency: p?.currency ?? "MYR",
         id: p?.id ?? null,
+        slug: p?.slug ?? null,
         kind: (p?.product_kind as "physical" | "power_up" | undefined) ?? "physical",
       },
       variant: {
@@ -149,6 +153,7 @@ function normalizeLive(raw: any): NormalizedCart {
 function normalizePreview(raw: any): NormalizedCart {
   const items: NormalizedCartItem[] = (raw?.items ?? []).map((it: any) => ({
     id: it.id,
+    variant_id: it.variant_id ?? null,
     customization: it.customer_input_snapshot ?? null,
     quantity: it.quantity,
     unit_price_cents: it.unit_price_cents,
@@ -158,6 +163,7 @@ function normalizePreview(raw: any): NormalizedCart {
       image_url: it.product?.image_url ?? null,
       currency: it.product?.currency ?? "MYR",
       id: it.product?.id ?? null,
+      slug: it.product?.slug ?? null,
     },
     variant: {
       size: it.variant?.size,
@@ -239,6 +245,14 @@ export function Cart({ source, mode }: CartProps) {
     items: cartRowsToQuoteItems(raw?.items ?? []),
     shipping_country: "MY",
   }, user?.id ?? null, !!user, source);
+  // A personalised line added before kit printing went live (or whose printing
+  // options changed) makes the server refuse the whole quote. Map that refusal
+  // back onto the exact bag line so the shopper can fix or remove it.
+  const lineIssues: QuoteLineIssue[] = quoteQuery.isError ? parseQuoteLineIssues(quoteQuery.error) : [];
+  const issueFor = (it: NormalizedCartItem): QuoteLineIssue | null =>
+    lineIssues.find((issue) => issue.variantId === it.variant_id &&
+      (issue.code === "QUOTE_LINE_NEEDS_CONFIGURATION" ? !it.customization : !!it.customization)) ?? null;
+  const productHref = source === "live" ? "/product/$slug" : "/admin/store/preview/product/$slug";
 
   // Rewards only live + real cart
   const rewards = useQuery({
@@ -430,11 +444,12 @@ export function Cart({ source, mode }: CartProps) {
         </div>
       ) : (
         <div className="mt-5 space-y-3">
-          {items.map((it) => (
-            <div
-              key={it.id}
-              className="flex gap-3 rounded-2xl border border-border bg-gradient-to-br from-card to-muted/40 p-3 ring-1 ring-transparent transition hover:ring-emerald-500/20"
-            >
+          {items.map((it) => {
+            const issue = issueFor(it);
+            return (
+            <div key={it.id} data-testid={issue ? "cart-line-needs-printing" : undefined}
+              className={`rounded-2xl border bg-gradient-to-br from-card to-muted/40 p-3 ring-1 ring-transparent transition hover:ring-emerald-500/20 ${issue ? "border-amber-400/50" : "border-border"}`}>
+            <div className="flex gap-3">
               <div className="h-20 w-20 overflow-hidden rounded-xl bg-onyx/40 ring-1 ring-border">
                 {it.product.image_url && (
                   <img
@@ -501,7 +516,30 @@ export function Cart({ source, mode }: CartProps) {
                 </div>
               </div>
             </div>
-          ))}
+            {issue && (
+              <div role="alert" className="mt-3 rounded-xl border border-amber-400/40 bg-amber-500/10 p-3">
+                <p className="text-xs leading-snug text-amber-100">
+                  {t(issue.code === "QUOTE_LINE_CONFIG_STALE" ? "commerce.lineIssue.stale" : "commerce.lineIssue.needsPrinting")}
+                </p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {it.product.slug && (
+                    <Button type="button" size="sm" className="min-h-[44px] bg-gold text-emerald-950 hover:bg-amber-300"
+                      onClick={() => nav({ to: productHref as any, params: { slug: it.product.slug } as any })}>
+                      {t("commerce.lineIssue.choosePrinting")}
+                    </Button>
+                  )}
+                  <Button type="button" size="sm" variant="outline" className="min-h-[44px]"
+                    disabled={updateMut.isPending}
+                    aria-label={`${t("commerce.lineIssue.remove")}: ${it.product.title}`}
+                    onClick={() => updateMut.mutate({ id: it.id, quantity: 0 })}>
+                    {t("commerce.lineIssue.remove")}
+                  </Button>
+                </div>
+              </div>
+            )}
+            </div>
+            );
+          })}
 
           {bestReward && (
             <div className="mt-5 flex items-start gap-3 rounded-2xl border border-gold/40 bg-gradient-to-r from-gold/10 via-gold/5 to-transparent p-3 text-pearl">
@@ -524,7 +562,12 @@ export function Cart({ source, mode }: CartProps) {
             aria-label="Order summary"
             className="sticky bottom-[calc(var(--bottom-nav-h)+0.75rem)] mt-5 space-y-2 rounded-2xl border border-gold/20 bg-gradient-to-b from-card to-card/90 p-4 shadow-[0_10px_40px_rgba(0,0,0,0.45)] backdrop-blur-md"
           >
-            {(
+            {lineIssues.length > 0 && (
+              <p role="alert" data-testid="cart-line-issues-summary" className="rounded-xl border border-amber-400/40 bg-amber-500/10 px-3 py-2 text-xs font-semibold text-amber-100">
+                {t("commerce.lineIssue.summary", { count: items.filter((it) => issueFor(it)).length || lineIssues.length })}
+              </p>
+            )}
+            {lineIssues.length > 0 ? null : (
               quoteQuery.data && !quoteQuery.isFetching ? <>
                 {quoteQuery.data.shipping_region && <FreeShipBar
                   subtotalCents={quoteQuery.data.shipping_qualifying_subtotal_cents}

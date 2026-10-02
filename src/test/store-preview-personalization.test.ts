@@ -45,7 +45,7 @@ describe("staff preview uses the shared quote contract", () => {
   it("rejects stale configuration and invalid print text", async () => {
     await expect(resolveStorePreviewQuote(client(), { items: [{ ...item(), customization: {
       ...item().customization, config_revision: "44444444-4444-4444-8444-444444444444",
-    } }] })).rejects.toThrow("reconfigure");
+    } }] })).rejects.toThrow("QUOTE_LINE_CONFIG_STALE:");
     await expect(resolveStorePreviewQuote(client(), { items: [item("<script>")] })).rejects.toThrow("English letters");
   });
   it("keeps two prints separate and applies stock to their combined demand", async () => {

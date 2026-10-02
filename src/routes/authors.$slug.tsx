@@ -9,6 +9,7 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { APP_ORIGIN, APP_BRAND } from "@/lib/routes";
 import { jsonLdScript, buildBreadcrumbJsonLd } from "@/lib/seo-jsonld";
 import { getDiscoveryRails } from "@/lib/discovery-rails.functions";
+import { withDeadline, SSR_LOADER_DEADLINE_MS } from "@/lib/ssr-deadline";
 import { DiscoveryRails } from "@/components/seo/DiscoveryRails";
 
 type Author = {
@@ -65,8 +66,13 @@ export const Route = createFileRoute("/authors/$slug")({
     const author = AUTHORS[params.slug];
     if (!author) throw notFound();
     const [articles, rails] = await Promise.all([
-      listAuthorArticles({ data: { author_name: author.name } }),
-      getDiscoveryRails({ data: {} }),
+      withDeadline(
+        listAuthorArticles({ data: { author_name: author.name } }),
+        SSR_LOADER_DEADLINE_MS,
+        [],
+        "authors.$slug articles",
+      ),
+      withDeadline(getDiscoveryRails({ data: {} }), SSR_LOADER_DEADLINE_MS, null, "authors.$slug rails"),
     ]);
     return { author, articles, rails };
   },

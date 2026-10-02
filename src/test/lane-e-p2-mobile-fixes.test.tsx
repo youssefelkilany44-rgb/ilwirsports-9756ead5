@@ -51,12 +51,16 @@ describe("Lane E P2: PDP sticky CTA never truncates at 320px", () => {
 
   it("lifts above the keyboard and clears the home indicator", () => {
     expect(PDP).toContain("calc(var(--action-bar-offset) + var(--kb-inset, 0px))");
-    // STORE-11: the home indicator is cleared once, by the bar's offset — the
-    // bar's own padding must not reserve the safe area a second time.
-    expect(PDP).toContain('"--action-bar-offset": "calc(env(safe-area-inset-bottom, 0px) + 16px)"');
+    // STORE-11 + docking fix: the home indicator is cleared exactly once, by
+    // the bar's OWN bottom padding; the bar docks flush (offset 0) so nothing
+    // can show through a strip beneath it.
+    expect(PDP).toContain('"--action-bar-offset": "0px"');
+    expect(PDP).toContain('paddingBottom: "var(--action-bar-pad-bottom)"');
+    expect(PDP).not.toContain("env(safe-area-inset-bottom, 0px) + 16px");
     expect(PDP).not.toContain("pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))]");
-    // Page reserves room for the taller wrapped bar (bar is always rendered).
-    expect(PDP).toContain("pb-[calc(var(--action-bar-offset)+9rem)]");
+    // Page reserves the MEASURED bar height + a small gap, not a 9rem guess.
+    expect(PDP).toContain("pb-[calc(var(--action-bar-offset)+var(--pdp-buy-bar-height,9rem)+0.75rem)]");
+    expect(PDP).not.toContain("pb-[calc(var(--action-bar-offset)+9rem)]");
   });
 
   it("keeps the upsell modal above the bottom nav (z-50 > nav z-40)", () => {

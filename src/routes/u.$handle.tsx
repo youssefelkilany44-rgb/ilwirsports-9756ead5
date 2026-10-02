@@ -27,6 +27,7 @@ import { BackButton } from "@/components/navigation/BackButton";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { resolveUserHandle } from "@/lib/slug.functions";
+import { withDeadline, SSR_LOADER_DEADLINE_MS } from "@/lib/ssr-deadline";
 import { getPlayerQuickProfile, type PlayerQuickProfile } from "@/lib/player-identity.functions";
 import { getFullProfile, type FullProfileExtras } from "@/lib/profile-full.functions";
 import { requestFriend, respondFriend, unfriend, toggleFollow } from "@/lib/social.functions";
@@ -58,7 +59,14 @@ import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 export const Route = createFileRoute("/u/$handle")({
   loader: async ({ params }) => {
-    const res = await resolveUserHandle({ data: { handle: params.handle } });
+    const res = await withDeadline(
+      resolveUserHandle({ data: { handle: params.handle } }),
+      SSR_LOADER_DEADLINE_MS,
+      null,
+      "u.$handle resolve",
+    );
+    // Timeout must not claim "no such player": surface the retryable ErrorView.
+    if (!res) throw new Error("This profile is taking too long to load. Please try again.");
     if (!res.id) throw notFound();
     return { handle: res.handle, displayName: res.displayName, userId: res.id };
   },

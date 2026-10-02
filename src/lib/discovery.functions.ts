@@ -1,6 +1,12 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
+// Fail fast under DB overload: each query aborts after 5s and resolves to
+// { data: null, error } so the existing `?? []` / `?? null` fallbacks apply
+// instead of the server function holding the connection open.
+const DB_QUERY_TIMEOUT_MS = 5_000;
+const dbTimeout = () => AbortSignal.timeout(DB_QUERY_TIMEOUT_MS);
+
 /**
  * Smart discovery feed: pulls a generous window of upcoming sessions plus
  * the signals (joined counts, friend joins/names, view velocity, prefs,
@@ -33,19 +39,31 @@ export const getDiscoveryFeed = createServerFn({ method: "POST" })
         .lte("start_at", monthIso)
         .neq("status", "cancelled")
         .order("start_at", { ascending: true })
-        .limit(120),
-      supabase.from("user_sport_prefs").select("*").eq("user_id", userId).maybeSingle(),
-      supabase.from("user_follows").select("followed_id").eq("follower_id", userId),
+        .limit(120)
+        .abortSignal(dbTimeout()),
+      supabase
+        .from("user_sport_prefs")
+        .select("*")
+        .eq("user_id", userId)
+        .abortSignal(dbTimeout())
+        .maybeSingle(),
+      supabase
+        .from("user_follows")
+        .select("followed_id")
+        .eq("follower_id", userId)
+        .abortSignal(dbTimeout()),
       supabase
         .from("session_views")
         .select("session_id")
         .gte("viewed_at", sixHoursAgoIso)
-        .limit(2000),
+        .limit(2000)
+        .abortSignal(dbTimeout()),
       supabase
         .from("prayer_logs")
         .select("prayer_date")
         .eq("user_id", userId)
-        .gte("prayer_date", sevenDaysAgo),
+        .gte("prayer_date", sevenDaysAgo)
+        .abortSignal(dbTimeout()),
     ]);
 
     const rawSessions = sessionsRes.data ?? [];
@@ -65,7 +83,8 @@ export const getDiscoveryFeed = createServerFn({ method: "POST" })
       const { data: hostRows } = await supabase
         .from("profiles")
         .select("id,display_name,username,avatar_url,display_tier,is_verified")
-        .in("id", hostIds);
+        .in("id", hostIds)
+        .abortSignal(dbTimeout());
       for (const p of hostRows ?? []) {
         hostMap[(p as any).id] = {
           name: (p as any).display_name ?? (p as any).username ?? null,
@@ -94,7 +113,8 @@ export const getDiscoveryFeed = createServerFn({ method: "POST" })
         .from("session_participants")
         .select("session_id,user_id,status")
         .in("session_id", sessionIds)
-        .in("status", ["joined", "attended"]);
+        .in("status", ["joined", "attended"])
+        .abortSignal(dbTimeout());
       participants = (parts ?? []) as any;
     }
 
@@ -116,7 +136,8 @@ export const getDiscoveryFeed = createServerFn({ method: "POST" })
       const { data: profs } = await supabase
         .from("profiles")
         .select("id,display_name,avatar_url")
-        .in("id", allFriendUserIds);
+        .in("id", allFriendUserIds)
+        .abortSignal(dbTimeout());
       for (const p of profs ?? []) {
         friendNames[(p as any).id] = {
           name: (p as any).display_name ?? "Friend",

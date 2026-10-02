@@ -7,6 +7,7 @@ import {
   type VenueProfileResult,
   type VenueProfileSession,
 } from "@/lib/venues.functions";
+import { withDeadline, SSR_LOADER_DEADLINE_MS } from "@/lib/ssr-deadline";
 import { isSubstantialVenue } from "@/lib/seo-public.functions";
 import { venueSummaryParagraph, venueSummarySentences } from "@/lib/venue-summary";
 import { VenueMeta } from "@/components/sessions/VenueMeta";
@@ -16,7 +17,14 @@ import { BackButton } from "@/components/navigation/BackButton";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 export const Route = createFileRoute("/venues/$slug")({
-  loader: ({ params }) => getVenueProfileBySlugFn({ data: { slug: params.slug } }),
+  // Timeout → undefined: no initialData, so the page's useQuery fetches on the client.
+  loader: ({ params }) =>
+    withDeadline(
+      getVenueProfileBySlugFn({ data: { slug: params.slug } }),
+      SSR_LOADER_DEADLINE_MS,
+      undefined,
+      "venues.$slug profile",
+    ),
   head: ({ params, loaderData }) => {
     const url = `https://ilwirsports.app/venues/${params.slug}`;
     const result = loaderData as VenueProfileResult | undefined;

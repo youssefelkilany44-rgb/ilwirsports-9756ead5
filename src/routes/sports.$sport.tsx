@@ -11,6 +11,7 @@ import {
 } from "@/lib/og-cards";
 import { getSportHub } from "@/lib/sports-hub.functions";
 import { getDiscoveryRails } from "@/lib/discovery-rails.functions";
+import { withDeadline, SSR_LOADER_DEADLINE_MS } from "@/lib/ssr-deadline";
 import { DiscoveryRails } from "@/components/seo/DiscoveryRails";
 import {
   buildSportsOrganizationJsonLd,
@@ -24,9 +25,22 @@ import { APP_ORIGIN, APP_BRAND } from "@/lib/routes";
 
 export const Route = createFileRoute("/sports/$sport")({
   loader: async ({ params }) => {
-    const data = await getSportHub({ data: { sport: params.sport } });
+    // Timeout → undefined → retryable error (never a hung request, and never a
+    // 404 on an indexed hub just because the DB was slow). null stays notFound.
+    const data = await withDeadline(
+      getSportHub({ data: { sport: params.sport } }),
+      SSR_LOADER_DEADLINE_MS,
+      undefined,
+      "sports.$sport hub",
+    );
+    if (data === undefined) throw new Error("This page is taking too long to load. Please try again.");
     if (!data || !data.hasContent) throw notFound();
-    const rails = await getDiscoveryRails({ data: { sport: params.sport } });
+    const rails = await withDeadline(
+      getDiscoveryRails({ data: { sport: params.sport } }),
+      SSR_LOADER_DEADLINE_MS,
+      null,
+      "sports.$sport rails",
+    );
     const content = ensureHubQuality(buildSportHubContent(data));
     return { ...data, rails, content };
   },

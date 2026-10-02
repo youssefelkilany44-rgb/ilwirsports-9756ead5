@@ -5,6 +5,7 @@ import { ProductDetail } from "@/components/store/ProductDetail";
 import { ProductUnavailable } from "@/components/store/ProductUnavailable";
 import { QueryErrorBoundary } from "@/components/QueryErrorBoundary";
 import { getProductSeo, type ProductSeo } from "@/lib/store-public.functions";
+import { withDeadline } from "@/lib/ssr-deadline";
 
 export function buildProductMeta(seo: Pick<NonNullable<ProductSeo>, "title" | "seo_title" | "seo_description">): {
   title: string;
@@ -124,10 +125,12 @@ export const Route = createFileRoute("/_tabs/product/$slug")({
     // on 2026-09-30). The client still loads the product through its own
     // queries with retry; SEO simply degrades for that one render.
     try {
-      return await Promise.race([
+      return await withDeadline(
         getProductSeo({ data: { slug: params.slug } }),
-        new Promise<null>((resolve) => setTimeout(() => resolve(null), 6_000)),
-      ]);
+        6_000,
+        null,
+        "product.$slug seo",
+      );
     } catch (err) {
       console.error("[product.$slug] seo loader degraded to null", err);
       return null;
