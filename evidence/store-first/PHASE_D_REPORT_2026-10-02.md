@@ -125,7 +125,7 @@ Direct inspection of database `mvsmlwgemeyhdeaecimf` confirmed:
 - Displayed: Order `#26624c92`, "TEST ORDER" badge, item breakdown (`Obsidian Energy Jersey - Size L - HAMZA #07`), delivery address, and "Sign in to track orders" magic link button.
 
 ### 4.5. Admin Operations & Manufacturing Execution
-- **Admin Authentication**: Logged in as `qa-admin@ilwirsports.app` / `usf452001` (active Elite tier).
+- **Admin Authentication**: Logged in as `qa-admin@ilwirsports.app` (credential redacted; stored outside the repo) (active Elite tier).
 - **Admin Orders Console (`/admin/orders`)**: Order `#26624C92` rendered under the Pending orders tab.
 - **Webhook Simulator (`/admin/notifications/hitpay-simulator`)**: Dispatched simulated `order_paid` event for UUID `26624c92-6e5e-4830-8a70-25b552bfb54f`.
 - **Transactional Outbox (`store_paid_delivery_jobs`)**: Automatically enqueued 4 delivery tasks:
