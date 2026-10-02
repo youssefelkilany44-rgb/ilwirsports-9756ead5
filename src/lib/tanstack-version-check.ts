@@ -31,9 +31,17 @@ export type TanstackRuntimePreflight = {
 
 export function getTanstackRuntimePreflight(): TanstackRuntimePreflight {
   const expectedVersion = reactStartPkg.version;
+  // TanStack packages are versioned independently; a coordinated release pins
+  // exact sibling versions in its dependencies. Compare each installed package
+  // to the version the installed react-start / react-router release pins.
+  const pinned: Record<string, string | undefined> = {
+    ...((reactRouterPkg as { dependencies?: Record<string, string> }).dependencies ?? {}),
+    ...((reactStartPkg as { dependencies?: Record<string, string> }).dependencies ?? {}),
+    "@tanstack/react-start": reactStartPkg.version,
+  };
   const mismatches = Object.entries(versions)
-    .filter(([, version]) => version !== expectedVersion)
-    .map(([name, version]) => ({ name, version, expected: expectedVersion }));
+    .map(([name, version]) => ({ name, version, expected: pinned[name] ?? expectedVersion }))
+    .filter(({ version, expected }) => version !== expected);
   return {
     ok: mismatches.length === 0,
     expectedVersion,
@@ -41,8 +49,8 @@ export function getTanstackRuntimePreflight(): TanstackRuntimePreflight {
     mismatches,
     message:
       mismatches.length === 0
-        ? `TanStack runtime packages are aligned at ${expectedVersion}.`
-        : `TanStack runtime package mismatch: expected every critical runtime package to match @tanstack/react-start ${expectedVersion}.`,
+        ? `TanStack runtime packages match the @tanstack/react-start ${expectedVersion} release.`
+        : `TanStack runtime package mismatch: installed packages differ from the versions pinned by @tanstack/react-start ${expectedVersion}.`,
   };
 }
 
@@ -71,7 +79,7 @@ export function checkTanstackVersionsOnce(): void {
         .map(minor)
         .filter((m): m is string => !!m),
     );
-    if (minors.size > 1) {
+    if (minors.size > 1 && !getTanstackRuntimePreflight().ok) {
       console.warn(
         "[tanstack-version-check] minor-version mismatch across @tanstack/* packages — " +
           "this commonly breaks server-fn payload parsing (Seroval Error step 3). " +

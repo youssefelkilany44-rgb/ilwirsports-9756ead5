@@ -6,6 +6,7 @@
  * Reads identity from getPlayerQuickProfile (cached, fast) and extras from
  * getFullProfile (deeper, parallel).
  */
+import type { ErrorComponentProps } from "@tanstack/react-router";
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -198,7 +199,8 @@ function NotFoundView() {
   );
 }
 
-function ErrorView({ error }: { error: Error }) {
+function ErrorView({ error: rawError }: Pick<ErrorComponentProps, "error">) {
+  const error = rawError instanceof Error ? rawError : new Error(String(rawError));
   const { t } = useI18n();
   return (
     <div className="grid min-h-dvh place-items-center bg-background px-6 text-center">

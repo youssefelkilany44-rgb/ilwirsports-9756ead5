@@ -25,7 +25,7 @@ import {
   type TeamRosterCandidate,
 } from "@/components/clubs/team-wizard-steps";
 
-export const Route = createFileRoute("/clubs_/$clubId/teams/new" as any)({
+export const Route = createFileRoute("/clubs_/$clubId/teams/new")({
   beforeLoad: async ({ location }) => requireAuthClient({ from: location.href }),
   head: () => ({ meta: [{ title: "Create Team — ILWIR" }] }),
   component: () => (

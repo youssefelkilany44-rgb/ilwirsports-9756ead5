@@ -84,8 +84,8 @@ function CallbackPage() {
       });
       navigate({
         to: dest,
-        search: (current: never) => current,
-        params: (current: never) => current,
+        search: true,
+        params: true,
       });
     };
     go();

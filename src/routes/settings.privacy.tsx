@@ -288,8 +288,8 @@ function PrivacyRow({
   return (
     <Link
       to={to}
-      search={(current: never) => current}
-      params={(current: never) => current}
+      search={true}
+      params={true}
       className="group relative block focus:outline-none"
       aria-label={label}
     >

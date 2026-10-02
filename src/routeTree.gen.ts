@@ -9,633 +9,486 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as TermsRouteImport } from './routes/terms'
-import { Route as SupportRouteImport } from './routes/support'
-import { Route as SportsMalaysiaRouteImport } from './routes/sports-malaysia'
-import { Route as SportsAppMalaysiaRouteImport } from './routes/sports-app-malaysia'
-import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
-import { Route as SitemapVenuesDotxmlRouteImport } from './routes/sitemap-venues[.]xml'
-import { Route as SitemapUkDotxmlRouteImport } from './routes/sitemap-uk[.]xml'
-import { Route as SitemapSportsDotxmlRouteImport } from './routes/sitemap-sports[.]xml'
-import { Route as SitemapSessionsDotxmlRouteImport } from './routes/sitemap-sessions[.]xml'
-import { Route as SitemapProductsDotxmlRouteImport } from './routes/sitemap-products[.]xml'
-import { Route as SitemapPagesDotxmlRouteImport } from './routes/sitemap-pages[.]xml'
-import { Route as SitemapClubsDotxmlRouteImport } from './routes/sitemap-clubs[.]xml'
-import { Route as SitemapBlogDotxmlRouteImport } from './routes/sitemap-blog[.]xml'
-import { Route as SitemapArticlesDotxmlRouteImport } from './routes/sitemap-articles[.]xml'
-import { Route as SignupRouteImport } from './routes/signup'
-import { Route as SettingsRouteImport } from './routes/settings'
-import { Route as RewardsRouteImport } from './routes/rewards'
-import { Route as ResetPasswordRouteImport } from './routes/reset-password'
-import { Route as ProInsightsRouteImport } from './routes/pro-insights'
-import { Route as PrivacyRouteImport } from './routes/privacy'
-import { Route as PosterQaRouteImport } from './routes/poster-qa'
-import { Route as PosterDiffRouteImport } from './routes/poster-diff'
-import { Route as PlayRouteImport } from './routes/play'
-import { Route as PickleballMalaysiaRouteImport } from './routes/pickleball-malaysia'
-import { Route as PadelSubangRouteImport } from './routes/padel-subang'
-import { Route as PadelMalaysiaRouteImport } from './routes/padel-malaysia'
-import { Route as OrdersRouteImport } from './routes/orders'
-import { Route as OnboardingRouteImport } from './routes/onboarding'
-import { Route as NotificationsRouteImport } from './routes/notifications'
-import { Route as MyReportsRouteImport } from './routes/my-reports'
-import { Route as MuslimSportsAppRouteImport } from './routes/muslim-sports-app'
-import { Route as MembershipsRouteImport } from './routes/memberships'
-import { Route as MembershipRouteImport } from './routes/membership'
-import { Route as McpRouteImport } from './routes/mcp'
-import { Route as MarketsRouteImport } from './routes/markets'
-import { Route as LoginRouteImport } from './routes/login'
-import { Route as LeaderboardsRouteImport } from './routes/leaderboards'
-import { Route as HostRouteImport } from './routes/host'
-import { Route as GuidelinesRouteImport } from './routes/guidelines'
-import { Route as GalleryRouteImport } from './routes/gallery'
-import { Route as FutsalMalaysiaRouteImport } from './routes/futsal-malaysia'
-import { Route as FutsalKualaLumpurRouteImport } from './routes/futsal-kuala-lumpur'
-import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
-import { Route as FootballSelangorRouteImport } from './routes/football-selangor'
-import { Route as FootballMalaysiaRouteImport } from './routes/football-malaysia'
-import { Route as FootballKualaLumpurRouteImport } from './routes/football-kuala-lumpur'
-import { Route as FootballJohorRouteImport } from './routes/football-johor'
-import { Route as FindSportsPartnerMalaysiaRouteImport } from './routes/find-sports-partner-malaysia'
-import { Route as FaqRouteImport } from './routes/faq'
-import { Route as EliteRouteImport } from './routes/elite'
-import { Route as DiscoverRouteImport } from './routes/discover'
-import { Route as ContactRouteImport } from './routes/contact'
-import { Route as ConnectRouteImport } from './routes/connect'
-import { Route as CompeteRouteImport } from './routes/compete'
-import { Route as CheckoutRouteImport } from './routes/checkout'
-import { Route as CartRouteImport } from './routes/cart'
-import { Route as BadmintonPetalingJayaRouteImport } from './routes/badminton-petaling-jaya'
-import { Route as BadmintonMalaysiaRouteImport } from './routes/badminton-malaysia'
-import { Route as BadmintonKualaLumpurRouteImport } from './routes/badminton-kuala-lumpur'
-import { Route as AskIlwirRouteImport } from './routes/ask-ilwir'
-import { Route as AdminRouteImport } from './routes/admin'
-import { Route as AboutRouteImport } from './routes/about'
-import { Route as TabsRouteImport } from './routes/_tabs'
-import { Route as SportCityRouteImport } from './routes/$sportCity'
 import { Route as LocaleRouteImport } from './routes/$locale'
+import { Route as SportCityRouteImport } from './routes/$sportCity'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
-import { Route as TournamentsIndexRouteImport } from './routes/tournaments.index'
-import { Route as LeaguesIndexRouteImport } from './routes/leagues.index'
-import { Route as BlogIndexRouteImport } from './routes/blog.index'
-import { Route as AdminIndexRouteImport } from './routes/admin.index'
-import { Route as TabsIndexRouteImport } from './routes/_tabs.index'
+import { Route as TabsRouteImport } from './routes/_tabs'
+import { Route as AboutRouteImport } from './routes/about'
+import { Route as AdminRouteImport } from './routes/admin'
+import { Route as AskIlwirRouteImport } from './routes/ask-ilwir'
+import { Route as BadmintonKualaLumpurRouteImport } from './routes/badminton-kuala-lumpur'
+import { Route as BadmintonMalaysiaRouteImport } from './routes/badminton-malaysia'
+import { Route as BadmintonPetalingJayaRouteImport } from './routes/badminton-petaling-jaya'
+import { Route as CartRouteImport } from './routes/cart'
+import { Route as CheckoutRouteImport } from './routes/checkout'
+import { Route as CompeteRouteImport } from './routes/compete'
+import { Route as ConnectRouteImport } from './routes/connect'
+import { Route as ContactRouteImport } from './routes/contact'
+import { Route as DiscoverRouteImport } from './routes/discover'
+import { Route as EliteRouteImport } from './routes/elite'
+import { Route as FaqRouteImport } from './routes/faq'
+import { Route as FindSportsPartnerMalaysiaRouteImport } from './routes/find-sports-partner-malaysia'
+import { Route as FootballJohorRouteImport } from './routes/football-johor'
+import { Route as FootballKualaLumpurRouteImport } from './routes/football-kuala-lumpur'
+import { Route as FootballMalaysiaRouteImport } from './routes/football-malaysia'
+import { Route as FootballSelangorRouteImport } from './routes/football-selangor'
+import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
+import { Route as FutsalKualaLumpurRouteImport } from './routes/futsal-kuala-lumpur'
+import { Route as FutsalMalaysiaRouteImport } from './routes/futsal-malaysia'
+import { Route as GalleryRouteImport } from './routes/gallery'
+import { Route as GuidelinesRouteImport } from './routes/guidelines'
+import { Route as HostRouteImport } from './routes/host'
+import { Route as LeaderboardsRouteImport } from './routes/leaderboards'
+import { Route as LoginRouteImport } from './routes/login'
+import { Route as MarketsRouteImport } from './routes/markets'
+import { Route as McpRouteImport } from './routes/mcp'
+import { Route as MembershipRouteImport } from './routes/membership'
+import { Route as MembershipsRouteImport } from './routes/memberships'
+import { Route as MuslimSportsAppRouteImport } from './routes/muslim-sports-app'
+import { Route as MyReportsRouteImport } from './routes/my-reports'
+import { Route as NotificationsRouteImport } from './routes/notifications'
+import { Route as OnboardingRouteImport } from './routes/onboarding'
+import { Route as OrdersRouteImport } from './routes/orders'
+import { Route as PadelMalaysiaRouteImport } from './routes/padel-malaysia'
+import { Route as PadelSubangRouteImport } from './routes/padel-subang'
+import { Route as PickleballMalaysiaRouteImport } from './routes/pickleball-malaysia'
+import { Route as PlayRouteImport } from './routes/play'
+import { Route as PosterDiffRouteImport } from './routes/poster-diff'
+import { Route as PosterQaRouteImport } from './routes/poster-qa'
+import { Route as PrivacyRouteImport } from './routes/privacy'
+import { Route as ProInsightsRouteImport } from './routes/pro-insights'
+import { Route as ResetPasswordRouteImport } from './routes/reset-password'
+import { Route as RewardsRouteImport } from './routes/rewards'
+import { Route as SettingsRouteImport } from './routes/settings'
+import { Route as SignupRouteImport } from './routes/signup'
+import { Route as SitemapArticlesDotxmlRouteImport } from './routes/sitemap-articles[.]xml'
+import { Route as SitemapBlogDotxmlRouteImport } from './routes/sitemap-blog[.]xml'
+import { Route as SitemapClubsDotxmlRouteImport } from './routes/sitemap-clubs[.]xml'
+import { Route as SitemapPagesDotxmlRouteImport } from './routes/sitemap-pages[.]xml'
+import { Route as SitemapProductsDotxmlRouteImport } from './routes/sitemap-products[.]xml'
+import { Route as SitemapSessionsDotxmlRouteImport } from './routes/sitemap-sessions[.]xml'
+import { Route as SitemapSportsDotxmlRouteImport } from './routes/sitemap-sports[.]xml'
+import { Route as SitemapUkDotxmlRouteImport } from './routes/sitemap-uk[.]xml'
+import { Route as SitemapVenuesDotxmlRouteImport } from './routes/sitemap-venues[.]xml'
+import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
+import { Route as SportsAppMalaysiaRouteImport } from './routes/sports-app-malaysia'
+import { Route as SportsMalaysiaRouteImport } from './routes/sports-malaysia'
+import { Route as SupportRouteImport } from './routes/support'
+import { Route as TermsRouteImport } from './routes/terms'
 import { Route as LocaleIndexRouteImport } from './routes/$locale.index'
-import { Route as WishlistManageRouteImport } from './routes/wishlist.manage'
-import { Route as VerifyTierRouteImport } from './routes/verify.$tier'
-import { Route as VenuesSlugRouteImport } from './routes/venues.$slug'
-import { Route as UHandleRouteImport } from './routes/u.$handle'
-import { Route as TournamentsNewRouteImport } from './routes/tournaments.new'
-import { Route as TournamentsTournamentIdRouteImport } from './routes/tournaments.$tournamentId'
-import { Route as TournamentIdRouteImport } from './routes/tournament.$id'
-import { Route as StaffArenaRouteImport } from './routes/staff.arena'
-import { Route as SportsSportRouteImport } from './routes/sports.$sport'
-import { Route as SettingsSupportRouteImport } from './routes/settings.support'
-import { Route as SettingsSportsRouteImport } from './routes/settings.sports'
-import { Route as SettingsPrivacyRouteImport } from './routes/settings.privacy'
-import { Route as SettingsPhoneRouteImport } from './routes/settings.phone'
-import { Route as SettingsPayoutsRouteImport } from './routes/settings.payouts'
-import { Route as SettingsNotificationsRouteImport } from './routes/settings.notifications'
-import { Route as SettingsNotificationPreferencesRouteImport } from './routes/settings.notification-preferences'
-import { Route as SettingsDataRouteImport } from './routes/settings.data'
-import { Route as SettingsBarakahRouteImport } from './routes/settings.barakah'
-import { Route as SettingsAdsenseReviewRouteImport } from './routes/settings.adsense-review'
-import { Route as SettingsAdsDebugRouteImport } from './routes/settings.ads-debug'
-import { Route as SettingsAccountRouteImport } from './routes/settings.account'
-import { Route as SessionsNewRouteImport } from './routes/sessions.new'
-import { Route as SessionsMineRouteImport } from './routes/sessions.mine'
-import { Route as SessionsMapRouteImport } from './routes/sessions.map'
-import { Route as SessionsSessionIdRouteImport } from './routes/sessions.$sessionId'
-import { Route as SessionSlugRouteImport } from './routes/session.$slug'
-import { Route as RewardsAchievementsRouteImport } from './routes/rewards.achievements'
-import { Route as RefHandleRouteImport } from './routes/ref.$handle'
-import { Route as QaFixPassRouteImport } from './routes/qa.fix-pass'
-import { Route as QaAiPlanRouteImport } from './routes/qa.ai-plan'
-import { Route as OnboardingPhoneRouteImport } from './routes/onboarding.phone'
-import { Route as OnboardingGenderRouteImport } from './routes/onboarding.gender'
-import { Route as OgSportCityRouteImport } from './routes/og.$sportCity'
-import { Route as MembershipSuccessRouteImport } from './routes/membership.success'
-import { Route as MembershipPlaybookRouteImport } from './routes/membership.playbook'
-import { Route as MembershipOverviewRouteImport } from './routes/membership.overview'
-import { Route as MembershipBillingRouteImport } from './routes/membership.billing'
-import { Route as LeaguesNewRouteImport } from './routes/leagues.new'
-import { Route as LeaguesLeagueIdRouteImport } from './routes/leagues.$leagueId'
-import { Route as JoinSlugRouteImport } from './routes/join.$slug'
-import { Route as InviteCodeRouteImport } from './routes/invite.$code'
-import { Route as GalleryAlbumIdRouteImport } from './routes/gallery_.$albumId'
-import { Route as DmUserIdRouteImport } from './routes/dm.$userId'
-import { Route as DevZoneVerifierRouteImport } from './routes/dev.zone-verifier'
-import { Route as DevProofTilesRouteImport } from './routes/dev.proof-tiles'
-import { Route as DevPermissionDeniedRouteImport } from './routes/dev.permission-denied'
-import { Route as DevArenaTargetSetRouteImport } from './routes/dev.arena-target-set'
-import { Route as DebugTimeFormatAuditRouteImport } from './routes/debug.time-format-audit'
-import { Route as DebugDropoutsRouteImport } from './routes/debug.dropouts'
-import { Route as CountryCodeRouteImport } from './routes/country.$code'
-import { Route as ClubsNewRouteImport } from './routes/clubs.new'
-import { Route as ClubsClubIdRouteImport } from './routes/clubs.$clubId'
-import { Route as ClubClubIdRouteImport } from './routes/club.$clubId'
-import { Route as CheckoutSuccessRouteImport } from './routes/checkout.success'
-import { Route as CheckoutGuestRouteImport } from './routes/checkout.guest'
-import { Route as BlogWomenSportsMalaysiaRouteImport } from './routes/blog.women-sports-malaysia'
-import { Route as BlogSunwayPickleballSceneRouteImport } from './routes/blog.sunway-pickleball-scene'
-import { Route as BlogSubangFutsalPlaybookRouteImport } from './routes/blog.subang-futsal-playbook'
-import { Route as BlogSportsNearMeMalaysiaRouteImport } from './routes/blog.sports-near-me-malaysia'
-import { Route as BlogSportsCommunityMalaysiaRouteImport } from './routes/blog.sports-community-malaysia'
-import { Route as BlogPjBadmintonHallReviewsRouteImport } from './routes/blog.pj-badminton-hall-reviews'
-import { Route as BlogPadelSubangWhereToPlayRouteImport } from './routes/blog.padel-subang-where-to-play'
-import { Route as BlogPadelMalaysia2026GuideRouteImport } from './routes/blog.padel-malaysia-2026-guide'
-import { Route as BlogMatchDayPrayerSchedulingRouteImport } from './routes/blog.match-day-prayer-scheduling'
-import { Route as BlogKlPadelCourtGuideRouteImport } from './routes/blog.kl-padel-court-guide'
-import { Route as BlogHowToHostYourFirstSportsSessionRouteImport } from './routes/blog.how-to-host-your-first-sports-session'
-import { Route as BlogHalalSportsNutritionMalaysiaRouteImport } from './routes/blog.halal-sports-nutrition-malaysia'
-import { Route as BlogFutsalTactics5ASideGuideRouteImport } from './routes/blog.futsal-tactics-5-a-side-guide'
-import { Route as BlogBestFutsalCourtsKualaLumpurRouteImport } from './routes/blog.best-futsal-courts-kuala-lumpur'
-import { Route as BlogBangsarRunningRoutesRouteImport } from './routes/blog.bangsar-running-routes'
-import { Route as BlogBadmintonPetalingJayaCourtsRouteImport } from './routes/blog.badminton-petaling-jaya-courts'
-import { Route as BlogSlugRouteImport } from './routes/blog.$slug'
-import { Route as AuthorsSlugRouteImport } from './routes/authors.$slug'
-import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
-import { Route as AskIlwirConnectRouteImport } from './routes/ask-ilwir.connect'
-import { Route as ApiCrawlerHealthRouteImport } from './routes/api.crawler-health'
-import { Route as AdminXpAuditRouteImport } from './routes/admin.xp-audit'
-import { Route as AdminWishlistAlertsPreviewRouteImport } from './routes/admin.wishlist-alerts-preview'
-import { Route as AdminWebhookLogsRouteImport } from './routes/admin.webhook-logs'
-import { Route as AdminVenuesRouteImport } from './routes/admin.venues'
-import { Route as AdminVenueSignalsRouteImport } from './routes/admin.venue-signals'
-import { Route as AdminVenueCoverageReportsRouteImport } from './routes/admin.venue-coverage-reports'
-import { Route as AdminVenueCoverageRouteImport } from './routes/admin.venue-coverage'
-import { Route as AdminUsersRouteImport } from './routes/admin.users'
-import { Route as AdminSupportRouteImport } from './routes/admin.support'
-import { Route as AdminStoreRouteImport } from './routes/admin.store'
-import { Route as AdminSponsorsRouteImport } from './routes/admin.sponsors'
-import { Route as AdminSplashRouteImport } from './routes/admin.splash'
-import { Route as AdminShippingRouteImport } from './routes/admin.shipping'
-import { Route as AdminSessionEditEmailsRouteImport } from './routes/admin.session-edit-emails'
-import { Route as AdminSeoScanRouteImport } from './routes/admin.seo-scan'
-import { Route as AdminSeoInsightsRouteImport } from './routes/admin.seo-insights'
-import { Route as AdminSeoHubQaRouteImport } from './routes/admin.seo-hub-qa'
-import { Route as AdminSeoFindingsRouteImport } from './routes/admin.seo-findings'
-import { Route as AdminSeoDispatchRouteImport } from './routes/admin.seo-dispatch'
-import { Route as AdminSeoAuditRouteImport } from './routes/admin.seo-audit'
-import { Route as AdminSecurityFindingsRouteImport } from './routes/admin.security-findings'
-import { Route as AdminSandboxChecklistRouteImport } from './routes/admin.sandbox-checklist'
-import { Route as AdminRolesRouteImport } from './routes/admin.roles'
-import { Route as AdminResetPasswordRouteImport } from './routes/admin.reset-password'
-import { Route as AdminReputationVerifyRouteImport } from './routes/admin.reputation-verify'
-import { Route as AdminReportsRouteImport } from './routes/admin.reports'
-import { Route as AdminQrRouteImport } from './routes/admin.qr'
-import { Route as AdminPwaRouteImport } from './routes/admin.pwa'
-import { Route as AdminPushDiagnosticsRouteImport } from './routes/admin.push-diagnostics'
-import { Route as AdminPrayerTzDebugRouteImport } from './routes/admin.prayer-tz-debug'
-import { Route as AdminPlayPageAuditRouteImport } from './routes/admin.play-page-audit'
-import { Route as AdminPersonalMotivationErrorsRouteImport } from './routes/admin.personal-motivation-errors'
-import { Route as AdminPermissionsTestRouteImport } from './routes/admin.permissions-test'
-import { Route as AdminPermissionDeniedAnalyticsRouteImport } from './routes/admin.permission-denied-analytics'
-import { Route as AdminPerfRouteImport } from './routes/admin.perf'
-import { Route as AdminPayoutsRouteImport } from './routes/admin.payouts'
-import { Route as AdminPaymentsHealthRouteImport } from './routes/admin.payments-health'
-import { Route as AdminPaymentsRouteImport } from './routes/admin.payments'
-import { Route as AdminOrganizersRouteImport } from './routes/admin.organizers'
-import { Route as AdminOrdersRouteImport } from './routes/admin.orders'
-import { Route as AdminOperationsCoverageRouteImport } from './routes/admin.operations-coverage'
-import { Route as AdminOnboardingDiagnosticsRouteImport } from './routes/admin.onboarding-diagnostics'
-import { Route as AdminNotificationsRouteImport } from './routes/admin.notifications'
-import { Route as AdminMvpRouteImport } from './routes/admin.mvp'
-import { Route as AdminMosqueMetricsRouteImport } from './routes/admin.mosque-metrics'
-import { Route as AdminMembershipsRouteImport } from './routes/admin.memberships'
-import { Route as AdminLoginRouteImport } from './routes/admin.login'
-import { Route as AdminLeaguesRouteImport } from './routes/admin.leagues'
-import { Route as AdminInviteTokensRouteImport } from './routes/admin.invite-tokens'
-import { Route as AdminInviteAnalyticsRouteImport } from './routes/admin.invite-analytics'
-import { Route as AdminInstallsRouteImport } from './routes/admin.installs'
-import { Route as AdminImportVerifyRouteImport } from './routes/admin.import-verify'
-import { Route as AdminImportAuditRouteImport } from './routes/admin.import-audit'
-import { Route as AdminFunnelRouteImport } from './routes/admin.funnel'
-import { Route as AdminForgotPasswordRouteImport } from './routes/admin.forgot-password'
-import { Route as AdminFeaturesRouteImport } from './routes/admin.features'
-import { Route as AdminErrorsRouteImport } from './routes/admin.errors'
-import { Route as AdminEntityBackfillRouteImport } from './routes/admin.entity-backfill'
-import { Route as AdminEmailHealthRouteImport } from './routes/admin.email-health'
-import { Route as AdminEmailDomainsRouteImport } from './routes/admin.email-domains'
-import { Route as AdminDmSecurityRouteImport } from './routes/admin.dm-security'
-import { Route as AdminDiagnosticsRouteImport } from './routes/admin.diagnostics'
-import { Route as AdminDebugRouteImport } from './routes/admin.debug'
-import { Route as AdminCompetitionsQueueRouteImport } from './routes/admin.competitions-queue'
-import { Route as AdminCompetitionsRouteImport } from './routes/admin.competitions'
-import { Route as AdminClubsRouteImport } from './routes/admin.clubs'
-import { Route as AdminBrandingRouteImport } from './routes/admin.branding'
-import { Route as AdminAuthorizationOutcomesRouteImport } from './routes/admin.authorization-outcomes'
-import { Route as AdminAuthEmailsRouteImport } from './routes/admin.auth-emails'
-import { Route as AdminAuthEmailDiagnosticsRouteImport } from './routes/admin.auth-email-diagnostics'
-import { Route as AdminAuditLogRouteImport } from './routes/admin.audit-log'
-import { Route as AdminAuditRouteImport } from './routes/admin.audit'
-import { Route as AdminArticlesRouteImport } from './routes/admin.articles'
-import { Route as AdminArticleClustersRouteImport } from './routes/admin.article-clusters'
-import { Route as AdminAnnouncementsRouteImport } from './routes/admin.announcements'
-import { Route as AdminAnalyticsRouteImport } from './routes/admin.analytics'
-import { Route as AdminAiCallsRouteImport } from './routes/admin.ai-calls'
-import { Route as TabsStoreRouteImport } from './routes/_tabs.store'
-import { Route as TabsSessionsRouteImport } from './routes/_tabs.sessions'
-import { Route as TabsProfileRouteImport } from './routes/_tabs.profile'
-import { Route as TabsDeenRouteImport } from './routes/_tabs.deen'
-import { Route as TabsClubsRouteImport } from './routes/_tabs.clubs'
-import { Route as TabsChatsRouteImport } from './routes/_tabs.chats'
-import { Route as AuthenticatedWishlistRouteImport } from './routes/_authenticated/wishlist'
-import { Route as AuthenticatedBecomeOrganizerRouteImport } from './routes/_authenticated/become-organizer'
-import { Route as Char91DotwellKnownChar93OauthProtectedResourceRouteImport } from './routes/[.well-known]/oauth-protected-resource'
-import { Route as DotwellKnownAssetlinksDotjsonRouteImport } from './routes/[.]well-known.assetlinks[.]json'
-import { Route as DotwellKnownAppleAppSiteAssociationRouteImport } from './routes/[.]well-known.apple-app-site-association'
-import { Route as Char91DotmcpChar93ListToolsRouteImport } from './routes/[.mcp]/list-tools'
 import { Route as LocaleSportCityRouteImport } from './routes/$locale.$sportCity'
-import { Route as AdminLeaguesIndexRouteImport } from './routes/admin.leagues.index'
-import { Route as TournamentsTournamentIdRegisterRouteImport } from './routes/tournaments.$tournamentId_.register'
-import { Route as TournamentsTournamentIdManageRouteImport } from './routes/tournaments.$tournamentId_.manage'
-import { Route as SportsSportCityRouteImport } from './routes/sports.$sport.$city'
-import { Route as SettingsSupportFaqRouteImport } from './routes/settings.support.faq'
-import { Route as SettingsSupportContactRouteImport } from './routes/settings.support.contact'
-import { Route as SettingsPrivacyVisibilityRouteImport } from './routes/settings.privacy.visibility'
-import { Route as SettingsPrivacyReputationRouteImport } from './routes/settings.privacy.reputation'
-import { Route as SettingsPrivacyOnlineRouteImport } from './routes/settings.privacy.online'
-import { Route as SettingsPrivacyInvitesRouteImport } from './routes/settings.privacy.invites'
-import { Route as SettingsPrivacyBlockedRouteImport } from './routes/settings.privacy.blocked'
-import { Route as SettingsDataExportRouteImport } from './routes/settings.data.export'
-import { Route as SettingsDataDeleteRouteImport } from './routes/settings.data.delete'
-import { Route as SettingsAccountSessionsRouteImport } from './routes/settings.account.sessions'
-import { Route as SettingsAccountEditRouteImport } from './routes/settings.account.edit'
-import { Route as SettingsAccountConnectionsRouteImport } from './routes/settings.account.connections'
-import { Route as SettingsAccountChangePasswordRouteImport } from './routes/settings.account.change-password'
-import { Route as SessionsSessionIdSettingsRouteImport } from './routes/sessions_.$sessionId.settings'
-import { Route as SessionsSessionIdScanRouteImport } from './routes/sessions_.$sessionId.scan'
-import { Route as SessionsSessionIdRequestsRouteImport } from './routes/sessions_.$sessionId.requests'
-import { Route as SessionsSessionIdRecapRouteImport } from './routes/sessions_.$sessionId.recap'
-import { Route as SessionsSessionIdPaymentsRouteImport } from './routes/sessions_.$sessionId.payments'
-import { Route as SessionsSessionIdInfoRouteImport } from './routes/sessions_.$sessionId.info'
-import { Route as SessionsSessionIdHostRouteImport } from './routes/sessions_.$sessionId.host'
-import { Route as SessionsSessionIdChatRouteImport } from './routes/sessions_.$sessionId.chat'
-import { Route as SessionsSessionIdArenaRouteImport } from './routes/sessions_.$sessionId.arena'
-import { Route as SessionsNewPinRouteImport } from './routes/sessions.new.pin'
-import { Route as SessionsSessionIdQrRouteImport } from './routes/sessions.$sessionId.qr'
-import { Route as SessionsSessionIdCheckinRouteImport } from './routes/sessions.$sessionId.checkin'
-import { Route as MatchMatchIdVerifyRouteImport } from './routes/match.$matchId.verify'
-import { Route as MatchMatchIdScanAuditRouteImport } from './routes/match.$matchId.scan-audit'
-import { Route as LovableEmailEventsRouteImport } from './routes/lovable/email/events'
-import { Route as LeaguesLeagueIdConsoleRouteImport } from './routes/leagues.$leagueId.console'
-import { Route as FlexmatchLeagueIdMatchIdRouteImport } from './routes/flexmatch.$leagueId.$matchId'
-import { Route as DeepWalkthroughIdRouteImport } from './routes/deep.walkthrough.$id'
-import { Route as ClubsClubIdRoomRouteImport } from './routes/clubs_.$clubId.room'
-import { Route as ClubsClubIdManageRouteImport } from './routes/clubs_.$clubId.manage'
-import { Route as ClubsClubIdChatRouteImport } from './routes/clubs_.$clubId.chat'
-import { Route as ApiPublicSwErrorRouteImport } from './routes/api.public.sw-error'
-import { Route as ApiPublicSignedActionRouteImport } from './routes/api.public.signed-action'
-import { Route as ApiPublicSeoJsonldCheckRouteImport } from './routes/api/public/seo-jsonld-check'
-import { Route as ApiPublicSeoDispatchRouteImport } from './routes/api/public/seo-dispatch'
-import { Route as ApiPublicSeoCoverageRouteImport } from './routes/api/public/seo-coverage'
-import { Route as ApiPublicSeedSmokeRouteImport } from './routes/api/public/seed-smoke'
-import { Route as ApiPublicSchemaSmokeRouteImport } from './routes/api/public/schema-smoke'
-import { Route as ApiPublicPushTrackRouteImport } from './routes/api.public.push-track'
-import { Route as ApiPublicPushDispatchRouteImport } from './routes/api.public.push-dispatch'
-import { Route as ApiPublicLogErrorRouteImport } from './routes/api.public.log-error'
-import { Route as ApiPublicFirebaseConfigRouteImport } from './routes/api.public.firebase-config'
-import { Route as ApiPublicDebugRuntimeRouteImport } from './routes/api/public/debug-runtime'
-import { Route as ApiAdminGenerateHeroRouteImport } from './routes/api/admin/generate-hero'
-import { Route as AdminSupportThreadIdRouteImport } from './routes/admin.support_.$threadId'
-import { Route as AdminStoreWishlistRouteImport } from './routes/admin.store.wishlist'
-import { Route as AdminStoreVersionsRouteImport } from './routes/admin.store.versions'
-import { Route as AdminStoreSettingsRouteImport } from './routes/admin.store.settings'
-import { Route as AdminStoreProductsRouteImport } from './routes/admin.store.products'
-import { Route as AdminStorePreviewRouteImport } from './routes/admin.store.preview'
-import { Route as AdminStorePdpCheckRouteImport } from './routes/admin.store.pdp-check'
-import { Route as AdminStoreOffersRouteImport } from './routes/admin.store.offers'
-import { Route as AdminStoreMcpControlRouteImport } from './routes/admin.store.mcp-control'
-import { Route as AdminStoreMcpAuditRouteImport } from './routes/admin.store.mcp-audit'
-import { Route as AdminStoreJsonldCheckRouteImport } from './routes/admin.store.jsonld-check'
-import { Route as AdminStoreImportRouteImport } from './routes/admin.store.import'
-import { Route as AdminStoreHomepageRouteImport } from './routes/admin.store.homepage'
-import { Route as AdminStoreHealthRouteImport } from './routes/admin.store.health'
-import { Route as AdminStoreFeedDiffRouteImport } from './routes/admin.store.feed-diff'
-import { Route as AdminStoreCollectionsRouteImport } from './routes/admin.store.collections'
-import { Route as AdminStoreBundlesRouteImport } from './routes/admin.store.bundles'
-import { Route as AdminStoreBrainRouteImport } from './routes/admin.store.brain'
-import { Route as AdminStoreBoostsRouteImport } from './routes/admin.store.boosts'
-import { Route as AdminStoreAutomationRouteImport } from './routes/admin.store.automation'
-import { Route as AdminStoreAuditTrailRouteImport } from './routes/admin.store.audit-trail'
-import { Route as AdminStoreAuditRouteImport } from './routes/admin.store.audit'
-import { Route as AdminStoreAnalyticsRouteImport } from './routes/admin.store.analytics'
-import { Route as AdminOrdersIdRouteImport } from './routes/admin.orders.$id'
-import { Route as AdminNotificationsSwFailuresRouteImport } from './routes/admin.notifications.sw-failures'
-import { Route as AdminNotificationsMonitoringRouteImport } from './routes/admin.notifications.monitoring'
-import { Route as AdminNotificationsDeepLinkTesterRouteImport } from './routes/admin.notifications.deep-link-tester'
-import { Route as AdminNotificationsCampaignsRouteImport } from './routes/admin.notifications.campaigns'
-import { Route as AdminNotificationsAuditRouteImport } from './routes/admin.notifications.audit'
-import { Route as AdminLeaguesLeagueIdRouteImport } from './routes/admin.leagues.$leagueId'
-import { Route as AdminInviteTokenRouteImport } from './routes/admin.invite.$token'
-import { Route as AdminFlexDisputesMatchIdRouteImport } from './routes/admin.flex-disputes.$matchId'
-import { Route as AdminCompetitionsNewRouteImport } from './routes/admin.competitions.new'
-import { Route as AdminArticlesIdRouteImport } from './routes/admin.articles.$id'
-import { Route as TabsProductSlugRouteImport } from './routes/_tabs.product.$slug'
-import { Route as TabsChatsAdminSupportRouteImport } from './routes/_tabs.chats_.admin-support'
-import { Route as AuthenticatedMeOrganizingRouteImport } from './routes/_authenticated/me.organizing'
-import { Route as AuthenticatedAdminUkSeoRouteImport } from './routes/_authenticated/admin.uk-seo'
-import { Route as AuthenticatedAdminSwErrorsRouteImport } from './routes/_authenticated/admin.sw-errors'
-import { Route as AuthenticatedAdminRpcErrorsRouteImport } from './routes/_authenticated/admin.rpc-errors'
-import { Route as AuthenticatedAdminDebugServerfnRouteImport } from './routes/_authenticated/admin.debug-serverfn'
-import { Route as AuthenticatedAdminDebugClubsRouteImport } from './routes/_authenticated/admin.debug-clubs'
-import { Route as Char91DotmcpChar93InvokeToolToolRouteImport } from './routes/[.mcp]/invoke-tool/$tool'
-import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.oauth.consent'
-import { Route as LocaleUHandleRouteImport } from './routes/$locale.u.$handle'
-import { Route as LocaleTournamentIdRouteImport } from './routes/$locale.tournament.$id'
-import { Route as LocaleSessionSlugRouteImport } from './routes/$locale.session.$slug'
+import { Route as Char91DotmcpChar93ListToolsRouteImport } from './routes/[.mcp]/list-tools'
+import { Route as DotwellKnownAppleAppSiteAssociationRouteImport } from './routes/[.]well-known.apple-app-site-association'
+import { Route as DotwellKnownAssetlinksDotjsonRouteImport } from './routes/[.]well-known.assetlinks[.]json'
+import { Route as Char91DotwellKnownChar93OauthProtectedResourceRouteImport } from './routes/[.well-known]/oauth-protected-resource'
+import { Route as AuthenticatedBecomeOrganizerRouteImport } from './routes/_authenticated/become-organizer'
+import { Route as AuthenticatedWishlistRouteImport } from './routes/_authenticated/wishlist'
+import { Route as TabsIndexRouteImport } from './routes/_tabs.index'
+import { Route as TabsChatsRouteImport } from './routes/_tabs.chats'
+import { Route as TabsClubsRouteImport } from './routes/_tabs.clubs'
+import { Route as TabsDeenRouteImport } from './routes/_tabs.deen'
+import { Route as TabsProfileRouteImport } from './routes/_tabs.profile'
+import { Route as TabsSessionsRouteImport } from './routes/_tabs.sessions'
+import { Route as TabsStoreRouteImport } from './routes/_tabs.store'
+import { Route as AdminIndexRouteImport } from './routes/admin.index'
+import { Route as AdminAiCallsRouteImport } from './routes/admin.ai-calls'
+import { Route as AdminAnalyticsRouteImport } from './routes/admin.analytics'
+import { Route as AdminAnnouncementsRouteImport } from './routes/admin.announcements'
+import { Route as AdminArticleClustersRouteImport } from './routes/admin.article-clusters'
+import { Route as AdminArticlesRouteImport } from './routes/admin.articles'
+import { Route as AdminAuditRouteImport } from './routes/admin.audit'
+import { Route as AdminAuditLogRouteImport } from './routes/admin.audit-log'
+import { Route as AdminAuthEmailDiagnosticsRouteImport } from './routes/admin.auth-email-diagnostics'
+import { Route as AdminAuthEmailsRouteImport } from './routes/admin.auth-emails'
+import { Route as AdminAuthorizationOutcomesRouteImport } from './routes/admin.authorization-outcomes'
+import { Route as AdminBrandingRouteImport } from './routes/admin.branding'
+import { Route as AdminClubsRouteImport } from './routes/admin.clubs'
+import { Route as AdminCompetitionsRouteImport } from './routes/admin.competitions'
+import { Route as AdminCompetitionsQueueRouteImport } from './routes/admin.competitions-queue'
+import { Route as AdminDebugRouteImport } from './routes/admin.debug'
+import { Route as AdminDiagnosticsRouteImport } from './routes/admin.diagnostics'
+import { Route as AdminDmSecurityRouteImport } from './routes/admin.dm-security'
+import { Route as AdminEmailDomainsRouteImport } from './routes/admin.email-domains'
+import { Route as AdminEmailHealthRouteImport } from './routes/admin.email-health'
+import { Route as AdminEntityBackfillRouteImport } from './routes/admin.entity-backfill'
+import { Route as AdminErrorsRouteImport } from './routes/admin.errors'
+import { Route as AdminFeaturesRouteImport } from './routes/admin.features'
+import { Route as AdminForgotPasswordRouteImport } from './routes/admin.forgot-password'
+import { Route as AdminFunnelRouteImport } from './routes/admin.funnel'
+import { Route as AdminImportAuditRouteImport } from './routes/admin.import-audit'
+import { Route as AdminImportVerifyRouteImport } from './routes/admin.import-verify'
+import { Route as AdminInstallsRouteImport } from './routes/admin.installs'
+import { Route as AdminInviteAnalyticsRouteImport } from './routes/admin.invite-analytics'
+import { Route as AdminInviteTokensRouteImport } from './routes/admin.invite-tokens'
+import { Route as AdminLeaguesRouteImport } from './routes/admin.leagues'
+import { Route as AdminLoginRouteImport } from './routes/admin.login'
+import { Route as AdminMembershipsRouteImport } from './routes/admin.memberships'
+import { Route as AdminMosqueMetricsRouteImport } from './routes/admin.mosque-metrics'
+import { Route as AdminMvpRouteImport } from './routes/admin.mvp'
+import { Route as AdminNotificationsRouteImport } from './routes/admin.notifications'
+import { Route as AdminOnboardingDiagnosticsRouteImport } from './routes/admin.onboarding-diagnostics'
+import { Route as AdminOperationsCoverageRouteImport } from './routes/admin.operations-coverage'
+import { Route as AdminOrdersRouteImport } from './routes/admin.orders'
+import { Route as AdminOrganizersRouteImport } from './routes/admin.organizers'
+import { Route as AdminPaymentsRouteImport } from './routes/admin.payments'
+import { Route as AdminPaymentsHealthRouteImport } from './routes/admin.payments-health'
+import { Route as AdminPayoutsRouteImport } from './routes/admin.payouts'
+import { Route as AdminPerfRouteImport } from './routes/admin.perf'
+import { Route as AdminPermissionDeniedAnalyticsRouteImport } from './routes/admin.permission-denied-analytics'
+import { Route as AdminPermissionsTestRouteImport } from './routes/admin.permissions-test'
+import { Route as AdminPersonalMotivationErrorsRouteImport } from './routes/admin.personal-motivation-errors'
+import { Route as AdminPlayPageAuditRouteImport } from './routes/admin.play-page-audit'
+import { Route as AdminPrayerTzDebugRouteImport } from './routes/admin.prayer-tz-debug'
+import { Route as AdminPushDiagnosticsRouteImport } from './routes/admin.push-diagnostics'
+import { Route as AdminPwaRouteImport } from './routes/admin.pwa'
+import { Route as AdminQrRouteImport } from './routes/admin.qr'
+import { Route as AdminReportsRouteImport } from './routes/admin.reports'
+import { Route as AdminReputationVerifyRouteImport } from './routes/admin.reputation-verify'
+import { Route as AdminResetPasswordRouteImport } from './routes/admin.reset-password'
+import { Route as AdminRolesRouteImport } from './routes/admin.roles'
+import { Route as AdminSandboxChecklistRouteImport } from './routes/admin.sandbox-checklist'
+import { Route as AdminSecurityFindingsRouteImport } from './routes/admin.security-findings'
+import { Route as AdminSeoAuditRouteImport } from './routes/admin.seo-audit'
+import { Route as AdminSeoDispatchRouteImport } from './routes/admin.seo-dispatch'
+import { Route as AdminSeoFindingsRouteImport } from './routes/admin.seo-findings'
+import { Route as AdminSeoHubQaRouteImport } from './routes/admin.seo-hub-qa'
+import { Route as AdminSeoInsightsRouteImport } from './routes/admin.seo-insights'
+import { Route as AdminSeoScanRouteImport } from './routes/admin.seo-scan'
+import { Route as AdminSessionEditEmailsRouteImport } from './routes/admin.session-edit-emails'
+import { Route as AdminShippingRouteImport } from './routes/admin.shipping'
+import { Route as AdminSplashRouteImport } from './routes/admin.splash'
+import { Route as AdminSponsorsRouteImport } from './routes/admin.sponsors'
+import { Route as AdminStoreRouteImport } from './routes/admin.store'
+import { Route as AdminSupportRouteImport } from './routes/admin.support'
+import { Route as AdminUsersRouteImport } from './routes/admin.users'
+import { Route as AdminVenueCoverageRouteImport } from './routes/admin.venue-coverage'
+import { Route as AdminVenueCoverageReportsRouteImport } from './routes/admin.venue-coverage-reports'
+import { Route as AdminVenueSignalsRouteImport } from './routes/admin.venue-signals'
+import { Route as AdminVenuesRouteImport } from './routes/admin.venues'
+import { Route as AdminWebhookLogsRouteImport } from './routes/admin.webhook-logs'
+import { Route as AdminWishlistAlertsPreviewRouteImport } from './routes/admin.wishlist-alerts-preview'
+import { Route as AdminXpAuditRouteImport } from './routes/admin.xp-audit'
+import { Route as ApiCrawlerHealthRouteImport } from './routes/api.crawler-health'
+import { Route as AskIlwirConnectRouteImport } from './routes/ask-ilwir.connect'
+import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
+import { Route as AuthorsSlugRouteImport } from './routes/authors.$slug'
+import { Route as BlogIndexRouteImport } from './routes/blog.index'
+import { Route as BlogSlugRouteImport } from './routes/blog.$slug'
+import { Route as BlogBadmintonPetalingJayaCourtsRouteImport } from './routes/blog.badminton-petaling-jaya-courts'
+import { Route as BlogBangsarRunningRoutesRouteImport } from './routes/blog.bangsar-running-routes'
+import { Route as BlogBestFutsalCourtsKualaLumpurRouteImport } from './routes/blog.best-futsal-courts-kuala-lumpur'
+import { Route as BlogFutsalTactics5ASideGuideRouteImport } from './routes/blog.futsal-tactics-5-a-side-guide'
+import { Route as BlogHalalSportsNutritionMalaysiaRouteImport } from './routes/blog.halal-sports-nutrition-malaysia'
+import { Route as BlogHowToHostYourFirstSportsSessionRouteImport } from './routes/blog.how-to-host-your-first-sports-session'
+import { Route as BlogKlPadelCourtGuideRouteImport } from './routes/blog.kl-padel-court-guide'
+import { Route as BlogMatchDayPrayerSchedulingRouteImport } from './routes/blog.match-day-prayer-scheduling'
+import { Route as BlogPadelMalaysia2026GuideRouteImport } from './routes/blog.padel-malaysia-2026-guide'
+import { Route as BlogPadelSubangWhereToPlayRouteImport } from './routes/blog.padel-subang-where-to-play'
+import { Route as BlogPjBadmintonHallReviewsRouteImport } from './routes/blog.pj-badminton-hall-reviews'
+import { Route as BlogSportsCommunityMalaysiaRouteImport } from './routes/blog.sports-community-malaysia'
+import { Route as BlogSportsNearMeMalaysiaRouteImport } from './routes/blog.sports-near-me-malaysia'
+import { Route as BlogSubangFutsalPlaybookRouteImport } from './routes/blog.subang-futsal-playbook'
+import { Route as BlogSunwayPickleballSceneRouteImport } from './routes/blog.sunway-pickleball-scene'
+import { Route as BlogWomenSportsMalaysiaRouteImport } from './routes/blog.women-sports-malaysia'
+import { Route as CheckoutGuestRouteImport } from './routes/checkout.guest'
+import { Route as CheckoutSuccessRouteImport } from './routes/checkout.success'
+import { Route as ClubClubIdRouteImport } from './routes/club.$clubId'
+import { Route as ClubsClubIdRouteImport } from './routes/clubs.$clubId'
+import { Route as ClubsNewRouteImport } from './routes/clubs.new'
+import { Route as CountryCodeRouteImport } from './routes/country.$code'
+import { Route as DebugDropoutsRouteImport } from './routes/debug.dropouts'
+import { Route as DebugTimeFormatAuditRouteImport } from './routes/debug.time-format-audit'
+import { Route as DevArenaTargetSetRouteImport } from './routes/dev.arena-target-set'
+import { Route as DevPermissionDeniedRouteImport } from './routes/dev.permission-denied'
+import { Route as DevProofTilesRouteImport } from './routes/dev.proof-tiles'
+import { Route as DevZoneVerifierRouteImport } from './routes/dev.zone-verifier'
+import { Route as DmUserIdRouteImport } from './routes/dm.$userId'
+import { Route as GalleryAlbumIdRouteImport } from './routes/gallery_.$albumId'
+import { Route as InviteCodeRouteImport } from './routes/invite.$code'
+import { Route as JoinSlugRouteImport } from './routes/join.$slug'
+import { Route as LeaguesIndexRouteImport } from './routes/leagues.index'
+import { Route as LeaguesLeagueIdRouteImport } from './routes/leagues.$leagueId'
+import { Route as LeaguesNewRouteImport } from './routes/leagues.new'
+import { Route as MembershipBillingRouteImport } from './routes/membership.billing'
+import { Route as MembershipOverviewRouteImport } from './routes/membership.overview'
+import { Route as MembershipPlaybookRouteImport } from './routes/membership.playbook'
+import { Route as MembershipSuccessRouteImport } from './routes/membership.success'
+import { Route as OgSportCityRouteImport } from './routes/og.$sportCity'
+import { Route as OnboardingGenderRouteImport } from './routes/onboarding.gender'
+import { Route as OnboardingPhoneRouteImport } from './routes/onboarding.phone'
+import { Route as QaAiPlanRouteImport } from './routes/qa.ai-plan'
+import { Route as QaFixPassRouteImport } from './routes/qa.fix-pass'
+import { Route as RefHandleRouteImport } from './routes/ref.$handle'
+import { Route as RewardsAchievementsRouteImport } from './routes/rewards.achievements'
+import { Route as SessionSlugRouteImport } from './routes/session.$slug'
+import { Route as SessionsSessionIdRouteImport } from './routes/sessions.$sessionId'
+import { Route as SessionsMapRouteImport } from './routes/sessions.map'
+import { Route as SessionsMineRouteImport } from './routes/sessions.mine'
+import { Route as SessionsNewRouteImport } from './routes/sessions.new'
+import { Route as SettingsAccountRouteImport } from './routes/settings.account'
+import { Route as SettingsAdsDebugRouteImport } from './routes/settings.ads-debug'
+import { Route as SettingsAdsenseReviewRouteImport } from './routes/settings.adsense-review'
+import { Route as SettingsBarakahRouteImport } from './routes/settings.barakah'
+import { Route as SettingsDataRouteImport } from './routes/settings.data'
+import { Route as SettingsNotificationPreferencesRouteImport } from './routes/settings.notification-preferences'
+import { Route as SettingsNotificationsRouteImport } from './routes/settings.notifications'
+import { Route as SettingsPayoutsRouteImport } from './routes/settings.payouts'
+import { Route as SettingsPhoneRouteImport } from './routes/settings.phone'
+import { Route as SettingsPrivacyRouteImport } from './routes/settings.privacy'
+import { Route as SettingsSportsRouteImport } from './routes/settings.sports'
+import { Route as SettingsSupportRouteImport } from './routes/settings.support'
+import { Route as SportsSportRouteImport } from './routes/sports.$sport'
+import { Route as StaffArenaRouteImport } from './routes/staff.arena'
+import { Route as TournamentIdRouteImport } from './routes/tournament.$id'
+import { Route as TournamentsIndexRouteImport } from './routes/tournaments.index'
+import { Route as TournamentsTournamentIdRouteImport } from './routes/tournaments.$tournamentId'
+import { Route as TournamentsNewRouteImport } from './routes/tournaments.new'
+import { Route as UHandleRouteImport } from './routes/u.$handle'
+import { Route as VenuesSlugRouteImport } from './routes/venues.$slug'
+import { Route as VerifyTierRouteImport } from './routes/verify.$tier'
+import { Route as WishlistManageRouteImport } from './routes/wishlist.manage'
 import { Route as LocaleClubSlugRouteImport } from './routes/$locale.club.$slug'
-import { Route as AdminStorePreviewIndexRouteImport } from './routes/admin.store.preview.index'
-import { Route as TournamentsTournamentIdMatchesMatchIdRouteImport } from './routes/tournaments.$tournamentId.matches.$matchId'
-import { Route as SessionsSessionIdDmParticipantUserIdRouteImport } from './routes/sessions_.$sessionId.dm.$participantUserId'
-import { Route as LovableEmailTransactionalPreviewRouteImport } from './routes/lovable/email/transactional/preview'
-import { Route as LovableEmailAuthWebhookRouteImport } from './routes/lovable/email/auth/webhook'
-import { Route as LovableEmailAuthPreviewRouteImport } from './routes/lovable/email/auth/preview'
-import { Route as LeaguesLeagueIdTeamTeamIdRouteImport } from './routes/leagues_.$leagueId.team.$teamId'
-import { Route as LeaguesLeagueIdRegisterSeasonIdRouteImport } from './routes/leagues.$leagueId.register.$seasonId'
-import { Route as ClubsClubIdTeamsNewRouteImport } from './routes/clubs_.$clubId.teams.new'
-import { Route as ClubsClubIdAnnouncementsNewRouteImport } from './routes/clubs_.$clubId.announcements.new'
-import { Route as ApiPublicWebhooksHitpayRouteImport } from './routes/api.public.webhooks.hitpay'
-import { Route as ApiPublicStoreFeedTiktokDotcsvRouteImport } from './routes/api.public.store-feed.tiktok[.]csv'
-import { Route as ApiPublicStoreFeedMetaDotcsvRouteImport } from './routes/api.public.store-feed.meta[.]csv'
-import { Route as ApiPublicStoreFeedGoogleDotxmlRouteImport } from './routes/api.public.store-feed.google[.]xml'
-import { Route as ApiPublicHooksWishlistAlertsRouteImport } from './routes/api/public/hooks/wishlist-alerts'
-import { Route as ApiPublicHooksWeeklyRecapRouteImport } from './routes/api/public/hooks/weekly-recap'
-import { Route as ApiPublicHooksWeatherCheckRouteImport } from './routes/api/public/hooks/weather-check'
-import { Route as ApiPublicHooksVenueCoverageSnapshotRouteImport } from './routes/api/public/hooks/venue-coverage-snapshot'
-import { Route as ApiPublicHooksSweepPendingOrdersRouteImport } from './routes/api.public.hooks.sweep-pending-orders'
-import { Route as ApiPublicHooksStreakMaintenanceRouteImport } from './routes/api/public/hooks/streak-maintenance'
-import { Route as ApiPublicHooksStorageCleanupRouteImport } from './routes/api/public/hooks/storage-cleanup'
-import { Route as ApiPublicHooksSitemapHealthRouteImport } from './routes/api/public/hooks/sitemap-health'
-import { Route as ApiPublicHooksSessionRemindersTestRouteImport } from './routes/api/public/hooks/session-reminders-test'
-import { Route as ApiPublicHooksSessionRemindersRouteImport } from './routes/api/public/hooks/session-reminders'
-import { Route as ApiPublicHooksSessionMvpAutocloseRouteImport } from './routes/api/public/hooks/session-mvp-autoclose'
-import { Route as ApiPublicHooksSeasonCloseSchedulerRouteImport } from './routes/api/public/hooks/season-close-scheduler'
-import { Route as ApiPublicHooksPublishScheduledRouteImport } from './routes/api/public/hooks/publish-scheduled'
-import { Route as ApiPublicHooksPayoutCronRouteImport } from './routes/api/public/hooks/payout-cron'
-import { Route as ApiPublicHooksMembershipRemindersRouteImport } from './routes/api.public.hooks.membership-reminders'
-import { Route as ApiPublicHooksLockStaleChatsRouteImport } from './routes/api/public/hooks/lock-stale-chats'
-import { Route as ApiPublicHooksGscSnapshotRouteImport } from './routes/api/public/hooks/gsc-snapshot'
-import { Route as ApiPublicHooksGoldenSessionPickRouteImport } from './routes/api/public/hooks/golden-session-pick'
-import { Route as ApiPublicHooksGoldenSessionAwardRouteImport } from './routes/api/public/hooks/golden-session-award'
-import { Route as ApiPublicHooksFlexAutoConfirmRouteImport } from './routes/api/public/hooks/flex-auto-confirm'
-import { Route as ApiPublicHooksDispatchScheduledCampaignsRouteImport } from './routes/api.public.hooks.dispatch-scheduled-campaigns'
-import { Route as ApiPublicHooksCartAbandonmentRouteImport } from './routes/api/public/hooks/cart-abandonment'
-import { Route as ApiPublicHooksBroadcastDispatchRouteImport } from './routes/api/public/hooks/broadcast-dispatch'
-import { Route as ApiPublicHooksBlandCallRouteImport } from './routes/api/public/hooks/bland-call'
-import { Route as AdminStorePreviewCheckoutRouteImport } from './routes/admin.store.preview.checkout'
-import { Route as AdminStorePreviewCartRouteImport } from './routes/admin.store.preview.cart'
-import { Route as AdminStoreAuditEventsProductIdRouteImport } from './routes/admin.store.audit-events.$productId'
-import { Route as AdminOrdersIdSlipRouteImport } from './routes/admin.orders_.$id.slip'
-import { Route as AdminNotificationsCampaignsStatusRouteImport } from './routes/admin.notifications.campaigns.status'
-import { Route as AdminNotificationsCampaignsCampaignIdRouteImport } from './routes/admin.notifications.campaigns.$campaignId'
-import { Route as TabsProductSlugReviewsRouteImport } from './routes/_tabs.product.$slug.reviews'
-import { Route as AuthenticatedMeOrganizingPayoutsRouteImport } from './routes/_authenticated/me.organizing.payouts'
+import { Route as LocaleSessionSlugRouteImport } from './routes/$locale.session.$slug'
+import { Route as LocaleTournamentIdRouteImport } from './routes/$locale.tournament.$id'
+import { Route as LocaleUHandleRouteImport } from './routes/$locale.u.$handle'
+import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.oauth.consent'
+import { Route as Char91DotmcpChar93InvokeToolToolRouteImport } from './routes/[.mcp]/invoke-tool/$tool'
+import { Route as AuthenticatedAdminDebugClubsRouteImport } from './routes/_authenticated/admin.debug-clubs'
+import { Route as AuthenticatedAdminDebugServerfnRouteImport } from './routes/_authenticated/admin.debug-serverfn'
+import { Route as AuthenticatedAdminRpcErrorsRouteImport } from './routes/_authenticated/admin.rpc-errors'
+import { Route as AuthenticatedAdminSwErrorsRouteImport } from './routes/_authenticated/admin.sw-errors'
+import { Route as AuthenticatedAdminUkSeoRouteImport } from './routes/_authenticated/admin.uk-seo'
+import { Route as AuthenticatedMeOrganizingRouteImport } from './routes/_authenticated/me.organizing'
+import { Route as TabsChatsAdminSupportRouteImport } from './routes/_tabs.chats_.admin-support'
+import { Route as TabsProductSlugRouteImport } from './routes/_tabs.product.$slug'
+import { Route as AdminArticlesIdRouteImport } from './routes/admin.articles.$id'
+import { Route as AdminCompetitionsNewRouteImport } from './routes/admin.competitions.new'
+import { Route as AdminFlexDisputesMatchIdRouteImport } from './routes/admin.flex-disputes.$matchId'
+import { Route as AdminInviteTokenRouteImport } from './routes/admin.invite.$token'
+import { Route as AdminLeaguesIndexRouteImport } from './routes/admin.leagues.index'
+import { Route as AdminLeaguesLeagueIdRouteImport } from './routes/admin.leagues.$leagueId'
+import { Route as AdminNotificationsAuditRouteImport } from './routes/admin.notifications.audit'
+import { Route as AdminNotificationsCampaignsRouteImport } from './routes/admin.notifications.campaigns'
+import { Route as AdminNotificationsDeepLinkTesterRouteImport } from './routes/admin.notifications.deep-link-tester'
+import { Route as AdminNotificationsMonitoringRouteImport } from './routes/admin.notifications.monitoring'
+import { Route as AdminNotificationsSwFailuresRouteImport } from './routes/admin.notifications.sw-failures'
+import { Route as AdminOrdersIdRouteImport } from './routes/admin.orders.$id'
+import { Route as AdminStoreAnalyticsRouteImport } from './routes/admin.store.analytics'
+import { Route as AdminStoreAuditRouteImport } from './routes/admin.store.audit'
+import { Route as AdminStoreAuditTrailRouteImport } from './routes/admin.store.audit-trail'
+import { Route as AdminStoreAutomationRouteImport } from './routes/admin.store.automation'
+import { Route as AdminStoreBoostsRouteImport } from './routes/admin.store.boosts'
+import { Route as AdminStoreBrainRouteImport } from './routes/admin.store.brain'
+import { Route as AdminStoreBundlesRouteImport } from './routes/admin.store.bundles'
+import { Route as AdminStoreCollectionsRouteImport } from './routes/admin.store.collections'
+import { Route as AdminStoreFeedDiffRouteImport } from './routes/admin.store.feed-diff'
+import { Route as AdminStoreHealthRouteImport } from './routes/admin.store.health'
+import { Route as AdminStoreHomepageRouteImport } from './routes/admin.store.homepage'
+import { Route as AdminStoreImportRouteImport } from './routes/admin.store.import'
+import { Route as AdminStoreJsonldCheckRouteImport } from './routes/admin.store.jsonld-check'
+import { Route as AdminStoreMcpAuditRouteImport } from './routes/admin.store.mcp-audit'
+import { Route as AdminStoreMcpControlRouteImport } from './routes/admin.store.mcp-control'
+import { Route as AdminStoreOffersRouteImport } from './routes/admin.store.offers'
+import { Route as AdminStorePdpCheckRouteImport } from './routes/admin.store.pdp-check'
+import { Route as AdminStorePreviewRouteImport } from './routes/admin.store.preview'
+import { Route as AdminStoreProductsRouteImport } from './routes/admin.store.products'
+import { Route as AdminStoreSettingsRouteImport } from './routes/admin.store.settings'
+import { Route as AdminStoreVersionsRouteImport } from './routes/admin.store.versions'
+import { Route as AdminStoreWishlistRouteImport } from './routes/admin.store.wishlist'
+import { Route as AdminSupportThreadIdRouteImport } from './routes/admin.support_.$threadId'
+import { Route as ApiAdminGenerateHeroRouteImport } from './routes/api/admin/generate-hero'
+import { Route as ApiPublicDebugRuntimeRouteImport } from './routes/api/public/debug-runtime'
+import { Route as ApiPublicFirebaseConfigRouteImport } from './routes/api.public.firebase-config'
+import { Route as ApiPublicLogErrorRouteImport } from './routes/api.public.log-error'
+import { Route as ApiPublicPushDispatchRouteImport } from './routes/api.public.push-dispatch'
+import { Route as ApiPublicPushTrackRouteImport } from './routes/api.public.push-track'
+import { Route as ApiPublicSchemaSmokeRouteImport } from './routes/api/public/schema-smoke'
+import { Route as ApiPublicSeedSmokeRouteImport } from './routes/api/public/seed-smoke'
+import { Route as ApiPublicSeoCoverageRouteImport } from './routes/api/public/seo-coverage'
+import { Route as ApiPublicSeoDispatchRouteImport } from './routes/api/public/seo-dispatch'
+import { Route as ApiPublicSeoJsonldCheckRouteImport } from './routes/api/public/seo-jsonld-check'
+import { Route as ApiPublicSignedActionRouteImport } from './routes/api.public.signed-action'
+import { Route as ApiPublicSwErrorRouteImport } from './routes/api.public.sw-error'
+import { Route as ClubsClubIdChatRouteImport } from './routes/clubs_.$clubId.chat'
+import { Route as ClubsClubIdManageRouteImport } from './routes/clubs_.$clubId.manage'
+import { Route as ClubsClubIdRoomRouteImport } from './routes/clubs_.$clubId.room'
+import { Route as DeepWalkthroughIdRouteImport } from './routes/deep.walkthrough.$id'
+import { Route as FlexmatchLeagueIdMatchIdRouteImport } from './routes/flexmatch.$leagueId.$matchId'
+import { Route as LeaguesLeagueIdConsoleRouteImport } from './routes/leagues.$leagueId.console'
+import { Route as LovableEmailEventsRouteImport } from './routes/lovable/email/events'
+import { Route as MatchMatchIdScanAuditRouteImport } from './routes/match.$matchId.scan-audit'
+import { Route as MatchMatchIdVerifyRouteImport } from './routes/match.$matchId.verify'
+import { Route as SessionsSessionIdCheckinRouteImport } from './routes/sessions.$sessionId.checkin'
+import { Route as SessionsSessionIdQrRouteImport } from './routes/sessions.$sessionId.qr'
+import { Route as SessionsNewPinRouteImport } from './routes/sessions.new.pin'
+import { Route as SessionsSessionIdArenaRouteImport } from './routes/sessions_.$sessionId.arena'
+import { Route as SessionsSessionIdChatRouteImport } from './routes/sessions_.$sessionId.chat'
+import { Route as SessionsSessionIdHostRouteImport } from './routes/sessions_.$sessionId.host'
+import { Route as SessionsSessionIdInfoRouteImport } from './routes/sessions_.$sessionId.info'
+import { Route as SessionsSessionIdPaymentsRouteImport } from './routes/sessions_.$sessionId.payments'
+import { Route as SessionsSessionIdRecapRouteImport } from './routes/sessions_.$sessionId.recap'
+import { Route as SessionsSessionIdRequestsRouteImport } from './routes/sessions_.$sessionId.requests'
+import { Route as SessionsSessionIdScanRouteImport } from './routes/sessions_.$sessionId.scan'
+import { Route as SessionsSessionIdSettingsRouteImport } from './routes/sessions_.$sessionId.settings'
+import { Route as SettingsAccountChangePasswordRouteImport } from './routes/settings.account.change-password'
+import { Route as SettingsAccountConnectionsRouteImport } from './routes/settings.account.connections'
+import { Route as SettingsAccountEditRouteImport } from './routes/settings.account.edit'
+import { Route as SettingsAccountSessionsRouteImport } from './routes/settings.account.sessions'
+import { Route as SettingsDataDeleteRouteImport } from './routes/settings.data.delete'
+import { Route as SettingsDataExportRouteImport } from './routes/settings.data.export'
+import { Route as SettingsPrivacyBlockedRouteImport } from './routes/settings.privacy.blocked'
+import { Route as SettingsPrivacyInvitesRouteImport } from './routes/settings.privacy.invites'
+import { Route as SettingsPrivacyOnlineRouteImport } from './routes/settings.privacy.online'
+import { Route as SettingsPrivacyReputationRouteImport } from './routes/settings.privacy.reputation'
+import { Route as SettingsPrivacyVisibilityRouteImport } from './routes/settings.privacy.visibility'
+import { Route as SettingsSupportContactRouteImport } from './routes/settings.support.contact'
+import { Route as SettingsSupportFaqRouteImport } from './routes/settings.support.faq'
+import { Route as SportsSportCityRouteImport } from './routes/sports.$sport.$city'
+import { Route as TournamentsTournamentIdManageRouteImport } from './routes/tournaments.$tournamentId_.manage'
+import { Route as TournamentsTournamentIdRegisterRouteImport } from './routes/tournaments.$tournamentId_.register'
 import { Route as AuthenticatedAdminNotificationsHitpaySimulatorRouteImport } from './routes/_authenticated/admin.notifications.hitpay-simulator'
-import { Route as ApiPublicOgUserHandleRouteImport } from './routes/api.public.og.user.$handle'
-import { Route as ApiPublicOgSessionSessionIdRouteImport } from './routes/api.public.og.session.$sessionId'
-import { Route as ApiPublicOgSessionSlugSlugRouteImport } from './routes/api.public.og.session-slug.$slug'
-import { Route as ApiPublicOgRankUserIdRouteImport } from './routes/api/public/og/rank.$userId'
-import { Route as ApiPublicOgJoinSlugRouteImport } from './routes/api.public.og.join.$slug'
-import { Route as ApiPublicOgInviteCodeRouteImport } from './routes/api.public.og.invite.$code'
-import { Route as ApiPublicOgBadgeCodeRouteImport } from './routes/api/public/og/badge.$code'
-import { Route as AdminStorePreviewProductSlugRouteImport } from './routes/admin.store.preview.product.$slug'
+import { Route as AuthenticatedMeOrganizingPayoutsRouteImport } from './routes/_authenticated/me.organizing.payouts'
+import { Route as TabsProductSlugReviewsRouteImport } from './routes/_tabs.product.$slug.reviews'
+import { Route as AdminNotificationsCampaignsCampaignIdRouteImport } from './routes/admin.notifications.campaigns.$campaignId'
+import { Route as AdminNotificationsCampaignsStatusRouteImport } from './routes/admin.notifications.campaigns.status'
+import { Route as AdminOrdersIdSlipRouteImport } from './routes/admin.orders_.$id.slip'
+import { Route as AdminStoreAuditEventsProductIdRouteImport } from './routes/admin.store.audit-events.$productId'
+import { Route as AdminStorePreviewIndexRouteImport } from './routes/admin.store.preview.index'
+import { Route as AdminStorePreviewCartRouteImport } from './routes/admin.store.preview.cart'
+import { Route as AdminStorePreviewCheckoutRouteImport } from './routes/admin.store.preview.checkout'
+import { Route as ApiPublicHooksBlandCallRouteImport } from './routes/api/public/hooks/bland-call'
+import { Route as ApiPublicHooksBroadcastDispatchRouteImport } from './routes/api/public/hooks/broadcast-dispatch'
+import { Route as ApiPublicHooksCartAbandonmentRouteImport } from './routes/api/public/hooks/cart-abandonment'
+import { Route as ApiPublicHooksDispatchScheduledCampaignsRouteImport } from './routes/api.public.hooks.dispatch-scheduled-campaigns'
+import { Route as ApiPublicHooksFlexAutoConfirmRouteImport } from './routes/api/public/hooks/flex-auto-confirm'
+import { Route as ApiPublicHooksGoldenSessionAwardRouteImport } from './routes/api/public/hooks/golden-session-award'
+import { Route as ApiPublicHooksGoldenSessionPickRouteImport } from './routes/api/public/hooks/golden-session-pick'
+import { Route as ApiPublicHooksGscSnapshotRouteImport } from './routes/api/public/hooks/gsc-snapshot'
+import { Route as ApiPublicHooksLockStaleChatsRouteImport } from './routes/api/public/hooks/lock-stale-chats'
+import { Route as ApiPublicHooksMembershipRemindersRouteImport } from './routes/api.public.hooks.membership-reminders'
+import { Route as ApiPublicHooksPayoutCronRouteImport } from './routes/api/public/hooks/payout-cron'
+import { Route as ApiPublicHooksPublishScheduledRouteImport } from './routes/api/public/hooks/publish-scheduled'
+import { Route as ApiPublicHooksSeasonCloseSchedulerRouteImport } from './routes/api/public/hooks/season-close-scheduler'
+import { Route as ApiPublicHooksSessionMvpAutocloseRouteImport } from './routes/api/public/hooks/session-mvp-autoclose'
+import { Route as ApiPublicHooksSessionRemindersRouteImport } from './routes/api/public/hooks/session-reminders'
+import { Route as ApiPublicHooksSessionRemindersTestRouteImport } from './routes/api/public/hooks/session-reminders-test'
+import { Route as ApiPublicHooksSitemapHealthRouteImport } from './routes/api/public/hooks/sitemap-health'
+import { Route as ApiPublicHooksStorageCleanupRouteImport } from './routes/api/public/hooks/storage-cleanup'
+import { Route as ApiPublicHooksStreakMaintenanceRouteImport } from './routes/api/public/hooks/streak-maintenance'
+import { Route as ApiPublicHooksSweepPendingOrdersRouteImport } from './routes/api.public.hooks.sweep-pending-orders'
+import { Route as ApiPublicHooksVenueCoverageSnapshotRouteImport } from './routes/api/public/hooks/venue-coverage-snapshot'
+import { Route as ApiPublicHooksWeatherCheckRouteImport } from './routes/api/public/hooks/weather-check'
+import { Route as ApiPublicHooksWeeklyRecapRouteImport } from './routes/api/public/hooks/weekly-recap'
+import { Route as ApiPublicHooksWishlistAlertsRouteImport } from './routes/api/public/hooks/wishlist-alerts'
+import { Route as ApiPublicStoreFeedGoogleDotxmlRouteImport } from './routes/api.public.store-feed.google[.]xml'
+import { Route as ApiPublicStoreFeedMetaDotcsvRouteImport } from './routes/api.public.store-feed.meta[.]csv'
+import { Route as ApiPublicStoreFeedTiktokDotcsvRouteImport } from './routes/api.public.store-feed.tiktok[.]csv'
+import { Route as ApiPublicWebhooksHitpayRouteImport } from './routes/api.public.webhooks.hitpay'
+import { Route as ClubsClubIdAnnouncementsNewRouteImport } from './routes/clubs_.$clubId.announcements.new'
+import { Route as ClubsClubIdTeamsNewRouteImport } from './routes/clubs_.$clubId.teams.new'
+import { Route as LeaguesLeagueIdRegisterSeasonIdRouteImport } from './routes/leagues.$leagueId.register.$seasonId'
+import { Route as LeaguesLeagueIdTeamTeamIdRouteImport } from './routes/leagues_.$leagueId.team.$teamId'
+import { Route as LovableEmailAuthPreviewRouteImport } from './routes/lovable/email/auth/preview'
+import { Route as LovableEmailAuthWebhookRouteImport } from './routes/lovable/email/auth/webhook'
+import { Route as LovableEmailTransactionalPreviewRouteImport } from './routes/lovable/email/transactional/preview'
+import { Route as SessionsSessionIdDmParticipantUserIdRouteImport } from './routes/sessions_.$sessionId.dm.$participantUserId'
+import { Route as TournamentsTournamentIdMatchesMatchIdRouteImport } from './routes/tournaments.$tournamentId.matches.$matchId'
 import { Route as AdminStorePreviewOrderIdRouteImport } from './routes/admin.store.preview.order.$id'
+import { Route as AdminStorePreviewProductSlugRouteImport } from './routes/admin.store.preview.product.$slug'
+import { Route as ApiPublicOgBadgeCodeRouteImport } from './routes/api/public/og/badge.$code'
+import { Route as ApiPublicOgInviteCodeRouteImport } from './routes/api.public.og.invite.$code'
+import { Route as ApiPublicOgJoinSlugRouteImport } from './routes/api.public.og.join.$slug'
+import { Route as ApiPublicOgRankUserIdRouteImport } from './routes/api/public/og/rank.$userId'
+import { Route as ApiPublicOgSessionSlugSlugRouteImport } from './routes/api.public.og.session-slug.$slug'
+import { Route as ApiPublicOgSessionSessionIdRouteImport } from './routes/api.public.og.session.$sessionId'
+import { Route as ApiPublicOgUserHandleRouteImport } from './routes/api.public.og.user.$handle'
 
-const TermsRoute = TermsRouteImport.update({
-  id: '/terms',
-  path: '/terms',
+const LocaleRoute = LocaleRouteImport.update({
+  id: '/$locale',
+  path: '/$locale',
   getParentRoute: () => rootRouteImport,
 } as any)
-const SupportRoute = SupportRouteImport.update({
-  id: '/support',
-  path: '/support',
+const SportCityRoute = SportCityRouteImport.update({
+  id: '/$sportCity',
+  path: '/$sportCity',
   getParentRoute: () => rootRouteImport,
 } as any)
-const SportsMalaysiaRoute = SportsMalaysiaRouteImport.update({
-  id: '/sports-malaysia',
-  path: '/sports-malaysia',
+const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
+  id: '/_authenticated',
   getParentRoute: () => rootRouteImport,
 } as any)
-const SportsAppMalaysiaRoute = SportsAppMalaysiaRouteImport.update({
-  id: '/sports-app-malaysia',
-  path: '/sports-app-malaysia',
+const TabsRoute = TabsRouteImport.update({
+  id: '/_tabs',
   getParentRoute: () => rootRouteImport,
 } as any)
-const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
-  id: '/sitemap.xml',
-  path: '/sitemap.xml',
+const AboutRoute = AboutRouteImport.update({
+  id: '/about',
+  path: '/about',
   getParentRoute: () => rootRouteImport,
 } as any)
-const SitemapVenuesDotxmlRoute = SitemapVenuesDotxmlRouteImport.update({
-  id: '/sitemap-venues.xml',
-  path: '/sitemap-venues.xml',
+const AdminRoute = AdminRouteImport.update({
+  id: '/admin',
+  path: '/admin',
   getParentRoute: () => rootRouteImport,
 } as any)
-const SitemapUkDotxmlRoute = SitemapUkDotxmlRouteImport.update({
-  id: '/sitemap-uk.xml',
-  path: '/sitemap-uk.xml',
+const AskIlwirRoute = AskIlwirRouteImport.update({
+  id: '/ask-ilwir',
+  path: '/ask-ilwir',
   getParentRoute: () => rootRouteImport,
 } as any)
-const SitemapSportsDotxmlRoute = SitemapSportsDotxmlRouteImport.update({
-  id: '/sitemap-sports.xml',
-  path: '/sitemap-sports.xml',
+const BadmintonKualaLumpurRoute = BadmintonKualaLumpurRouteImport.update({
+  id: '/badminton-kuala-lumpur',
+  path: '/badminton-kuala-lumpur',
   getParentRoute: () => rootRouteImport,
 } as any)
-const SitemapSessionsDotxmlRoute = SitemapSessionsDotxmlRouteImport.update({
-  id: '/sitemap-sessions.xml',
-  path: '/sitemap-sessions.xml',
+const BadmintonMalaysiaRoute = BadmintonMalaysiaRouteImport.update({
+  id: '/badminton-malaysia',
+  path: '/badminton-malaysia',
   getParentRoute: () => rootRouteImport,
 } as any)
-const SitemapProductsDotxmlRoute = SitemapProductsDotxmlRouteImport.update({
-  id: '/sitemap-products.xml',
-  path: '/sitemap-products.xml',
+const BadmintonPetalingJayaRoute = BadmintonPetalingJayaRouteImport.update({
+  id: '/badminton-petaling-jaya',
+  path: '/badminton-petaling-jaya',
   getParentRoute: () => rootRouteImport,
 } as any)
-const SitemapPagesDotxmlRoute = SitemapPagesDotxmlRouteImport.update({
-  id: '/sitemap-pages.xml',
-  path: '/sitemap-pages.xml',
+const CartRoute = CartRouteImport.update({
+  id: '/cart',
+  path: '/cart',
   getParentRoute: () => rootRouteImport,
 } as any)
-const SitemapClubsDotxmlRoute = SitemapClubsDotxmlRouteImport.update({
-  id: '/sitemap-clubs.xml',
-  path: '/sitemap-clubs.xml',
+const CheckoutRoute = CheckoutRouteImport.update({
+  id: '/checkout',
+  path: '/checkout',
   getParentRoute: () => rootRouteImport,
 } as any)
-const SitemapBlogDotxmlRoute = SitemapBlogDotxmlRouteImport.update({
-  id: '/sitemap-blog.xml',
-  path: '/sitemap-blog.xml',
+const CompeteRoute = CompeteRouteImport.update({
+  id: '/compete',
+  path: '/compete',
   getParentRoute: () => rootRouteImport,
 } as any)
-const SitemapArticlesDotxmlRoute = SitemapArticlesDotxmlRouteImport.update({
-  id: '/sitemap-articles.xml',
-  path: '/sitemap-articles.xml',
+const ConnectRoute = ConnectRouteImport.update({
+  id: '/connect',
+  path: '/connect',
   getParentRoute: () => rootRouteImport,
 } as any)
-const SignupRoute = SignupRouteImport.update({
-  id: '/signup',
-  path: '/signup',
+const ContactRoute = ContactRouteImport.update({
+  id: '/contact',
+  path: '/contact',
   getParentRoute: () => rootRouteImport,
 } as any)
-const SettingsRoute = SettingsRouteImport.update({
-  id: '/settings',
-  path: '/settings',
+const DiscoverRoute = DiscoverRouteImport.update({
+  id: '/discover',
+  path: '/discover',
   getParentRoute: () => rootRouteImport,
 } as any)
-const RewardsRoute = RewardsRouteImport.update({
-  id: '/rewards',
-  path: '/rewards',
+const EliteRoute = EliteRouteImport.update({
+  id: '/elite',
+  path: '/elite',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ResetPasswordRoute = ResetPasswordRouteImport.update({
-  id: '/reset-password',
-  path: '/reset-password',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ProInsightsRoute = ProInsightsRouteImport.update({
-  id: '/pro-insights',
-  path: '/pro-insights',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const PrivacyRoute = PrivacyRouteImport.update({
-  id: '/privacy',
-  path: '/privacy',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const PosterQaRoute = PosterQaRouteImport.update({
-  id: '/poster-qa',
-  path: '/poster-qa',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const PosterDiffRoute = PosterDiffRouteImport.update({
-  id: '/poster-diff',
-  path: '/poster-diff',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const PlayRoute = PlayRouteImport.update({
-  id: '/play',
-  path: '/play',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const PickleballMalaysiaRoute = PickleballMalaysiaRouteImport.update({
-  id: '/pickleball-malaysia',
-  path: '/pickleball-malaysia',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const PadelSubangRoute = PadelSubangRouteImport.update({
-  id: '/padel-subang',
-  path: '/padel-subang',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const PadelMalaysiaRoute = PadelMalaysiaRouteImport.update({
-  id: '/padel-malaysia',
-  path: '/padel-malaysia',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const OrdersRoute = OrdersRouteImport.update({
-  id: '/orders',
-  path: '/orders',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const OnboardingRoute = OnboardingRouteImport.update({
-  id: '/onboarding',
-  path: '/onboarding',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const NotificationsRoute = NotificationsRouteImport.update({
-  id: '/notifications',
-  path: '/notifications',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const MyReportsRoute = MyReportsRouteImport.update({
-  id: '/my-reports',
-  path: '/my-reports',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const MuslimSportsAppRoute = MuslimSportsAppRouteImport.update({
-  id: '/muslim-sports-app',
-  path: '/muslim-sports-app',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const MembershipsRoute = MembershipsRouteImport.update({
-  id: '/memberships',
-  path: '/memberships',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const MembershipRoute = MembershipRouteImport.update({
-  id: '/membership',
-  path: '/membership',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const McpRoute = McpRouteImport.update({
-  id: '/mcp',
-  path: '/mcp',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const MarketsRoute = MarketsRouteImport.update({
-  id: '/markets',
-  path: '/markets',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const LoginRoute = LoginRouteImport.update({
-  id: '/login',
-  path: '/login',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const LeaderboardsRoute = LeaderboardsRouteImport.update({
-  id: '/leaderboards',
-  path: '/leaderboards',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const HostRoute = HostRouteImport.update({
-  id: '/host',
-  path: '/host',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const GuidelinesRoute = GuidelinesRouteImport.update({
-  id: '/guidelines',
-  path: '/guidelines',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const GalleryRoute = GalleryRouteImport.update({
-  id: '/gallery',
-  path: '/gallery',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const FutsalMalaysiaRoute = FutsalMalaysiaRouteImport.update({
-  id: '/futsal-malaysia',
-  path: '/futsal-malaysia',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const FutsalKualaLumpurRoute = FutsalKualaLumpurRouteImport.update({
-  id: '/futsal-kuala-lumpur',
-  path: '/futsal-kuala-lumpur',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
-  id: '/forgot-password',
-  path: '/forgot-password',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const FootballSelangorRoute = FootballSelangorRouteImport.update({
-  id: '/football-selangor',
-  path: '/football-selangor',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const FootballMalaysiaRoute = FootballMalaysiaRouteImport.update({
-  id: '/football-malaysia',
-  path: '/football-malaysia',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const FootballKualaLumpurRoute = FootballKualaLumpurRouteImport.update({
-  id: '/football-kuala-lumpur',
-  path: '/football-kuala-lumpur',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const FootballJohorRoute = FootballJohorRouteImport.update({
-  id: '/football-johor',
-  path: '/football-johor',
+const FaqRoute = FaqRouteImport.update({
+  id: '/faq',
+  path: '/faq',
   getParentRoute: () => rootRouteImport,
 } as any)
 const FindSportsPartnerMalaysiaRoute =
@@ -644,962 +497,255 @@ const FindSportsPartnerMalaysiaRoute =
     path: '/find-sports-partner-malaysia',
     getParentRoute: () => rootRouteImport,
   } as any)
-const FaqRoute = FaqRouteImport.update({
-  id: '/faq',
-  path: '/faq',
+const FootballJohorRoute = FootballJohorRouteImport.update({
+  id: '/football-johor',
+  path: '/football-johor',
   getParentRoute: () => rootRouteImport,
 } as any)
-const EliteRoute = EliteRouteImport.update({
-  id: '/elite',
-  path: '/elite',
+const FootballKualaLumpurRoute = FootballKualaLumpurRouteImport.update({
+  id: '/football-kuala-lumpur',
+  path: '/football-kuala-lumpur',
   getParentRoute: () => rootRouteImport,
 } as any)
-const DiscoverRoute = DiscoverRouteImport.update({
-  id: '/discover',
-  path: '/discover',
+const FootballMalaysiaRoute = FootballMalaysiaRouteImport.update({
+  id: '/football-malaysia',
+  path: '/football-malaysia',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ContactRoute = ContactRouteImport.update({
-  id: '/contact',
-  path: '/contact',
+const FootballSelangorRoute = FootballSelangorRouteImport.update({
+  id: '/football-selangor',
+  path: '/football-selangor',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ConnectRoute = ConnectRouteImport.update({
-  id: '/connect',
-  path: '/connect',
+const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
+  id: '/forgot-password',
+  path: '/forgot-password',
   getParentRoute: () => rootRouteImport,
 } as any)
-const CompeteRoute = CompeteRouteImport.update({
-  id: '/compete',
-  path: '/compete',
+const FutsalKualaLumpurRoute = FutsalKualaLumpurRouteImport.update({
+  id: '/futsal-kuala-lumpur',
+  path: '/futsal-kuala-lumpur',
   getParentRoute: () => rootRouteImport,
 } as any)
-const CheckoutRoute = CheckoutRouteImport.update({
-  id: '/checkout',
-  path: '/checkout',
+const FutsalMalaysiaRoute = FutsalMalaysiaRouteImport.update({
+  id: '/futsal-malaysia',
+  path: '/futsal-malaysia',
   getParentRoute: () => rootRouteImport,
 } as any)
-const CartRoute = CartRouteImport.update({
-  id: '/cart',
-  path: '/cart',
+const GalleryRoute = GalleryRouteImport.update({
+  id: '/gallery',
+  path: '/gallery',
   getParentRoute: () => rootRouteImport,
 } as any)
-const BadmintonPetalingJayaRoute = BadmintonPetalingJayaRouteImport.update({
-  id: '/badminton-petaling-jaya',
-  path: '/badminton-petaling-jaya',
+const GuidelinesRoute = GuidelinesRouteImport.update({
+  id: '/guidelines',
+  path: '/guidelines',
   getParentRoute: () => rootRouteImport,
 } as any)
-const BadmintonMalaysiaRoute = BadmintonMalaysiaRouteImport.update({
-  id: '/badminton-malaysia',
-  path: '/badminton-malaysia',
+const HostRoute = HostRouteImport.update({
+  id: '/host',
+  path: '/host',
   getParentRoute: () => rootRouteImport,
 } as any)
-const BadmintonKualaLumpurRoute = BadmintonKualaLumpurRouteImport.update({
-  id: '/badminton-kuala-lumpur',
-  path: '/badminton-kuala-lumpur',
+const LeaderboardsRoute = LeaderboardsRouteImport.update({
+  id: '/leaderboards',
+  path: '/leaderboards',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AskIlwirRoute = AskIlwirRouteImport.update({
-  id: '/ask-ilwir',
-  path: '/ask-ilwir',
+const LoginRoute = LoginRouteImport.update({
+  id: '/login',
+  path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AdminRoute = AdminRouteImport.update({
-  id: '/admin',
-  path: '/admin',
+const MarketsRoute = MarketsRouteImport.update({
+  id: '/markets',
+  path: '/markets',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AboutRoute = AboutRouteImport.update({
-  id: '/about',
-  path: '/about',
+const McpRoute = McpRouteImport.update({
+  id: '/mcp',
+  path: '/mcp',
   getParentRoute: () => rootRouteImport,
 } as any)
-const TabsRoute = TabsRouteImport.update({
-  id: '/_tabs',
+const MembershipRoute = MembershipRouteImport.update({
+  id: '/membership',
+  path: '/membership',
   getParentRoute: () => rootRouteImport,
 } as any)
-const SportCityRoute = SportCityRouteImport.update({
-  id: '/$sportCity',
-  path: '/$sportCity',
+const MembershipsRoute = MembershipsRouteImport.update({
+  id: '/memberships',
+  path: '/memberships',
   getParentRoute: () => rootRouteImport,
 } as any)
-const LocaleRoute = LocaleRouteImport.update({
-  id: '/$locale',
-  path: '/$locale',
+const MuslimSportsAppRoute = MuslimSportsAppRouteImport.update({
+  id: '/muslim-sports-app',
+  path: '/muslim-sports-app',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
-  id: '/_authenticated',
+const MyReportsRoute = MyReportsRouteImport.update({
+  id: '/my-reports',
+  path: '/my-reports',
   getParentRoute: () => rootRouteImport,
 } as any)
-const TournamentsIndexRoute = TournamentsIndexRouteImport.update({
-  id: '/tournaments/',
-  path: '/tournaments/',
+const NotificationsRoute = NotificationsRouteImport.update({
+  id: '/notifications',
+  path: '/notifications',
   getParentRoute: () => rootRouteImport,
 } as any)
-const LeaguesIndexRoute = LeaguesIndexRouteImport.update({
-  id: '/leagues/',
-  path: '/leagues/',
+const OnboardingRoute = OnboardingRouteImport.update({
+  id: '/onboarding',
+  path: '/onboarding',
   getParentRoute: () => rootRouteImport,
 } as any)
-const BlogIndexRoute = BlogIndexRouteImport.update({
-  id: '/blog/',
-  path: '/blog/',
+const OrdersRoute = OrdersRouteImport.update({
+  id: '/orders',
+  path: '/orders',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AdminIndexRoute = AdminIndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => AdminRoute,
+const PadelMalaysiaRoute = PadelMalaysiaRouteImport.update({
+  id: '/padel-malaysia',
+  path: '/padel-malaysia',
+  getParentRoute: () => rootRouteImport,
 } as any)
-const TabsIndexRoute = TabsIndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => TabsRoute,
+const PadelSubangRoute = PadelSubangRouteImport.update({
+  id: '/padel-subang',
+  path: '/padel-subang',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PickleballMalaysiaRoute = PickleballMalaysiaRouteImport.update({
+  id: '/pickleball-malaysia',
+  path: '/pickleball-malaysia',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PlayRoute = PlayRouteImport.update({
+  id: '/play',
+  path: '/play',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PosterDiffRoute = PosterDiffRouteImport.update({
+  id: '/poster-diff',
+  path: '/poster-diff',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PosterQaRoute = PosterQaRouteImport.update({
+  id: '/poster-qa',
+  path: '/poster-qa',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PrivacyRoute = PrivacyRouteImport.update({
+  id: '/privacy',
+  path: '/privacy',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ProInsightsRoute = ProInsightsRouteImport.update({
+  id: '/pro-insights',
+  path: '/pro-insights',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ResetPasswordRoute = ResetPasswordRouteImport.update({
+  id: '/reset-password',
+  path: '/reset-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RewardsRoute = RewardsRouteImport.update({
+  id: '/rewards',
+  path: '/rewards',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SettingsRoute = SettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SignupRoute = SignupRouteImport.update({
+  id: '/signup',
+  path: '/signup',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SitemapArticlesDotxmlRoute = SitemapArticlesDotxmlRouteImport.update({
+  id: '/sitemap-articles.xml',
+  path: '/sitemap-articles.xml',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SitemapBlogDotxmlRoute = SitemapBlogDotxmlRouteImport.update({
+  id: '/sitemap-blog.xml',
+  path: '/sitemap-blog.xml',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SitemapClubsDotxmlRoute = SitemapClubsDotxmlRouteImport.update({
+  id: '/sitemap-clubs.xml',
+  path: '/sitemap-clubs.xml',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SitemapPagesDotxmlRoute = SitemapPagesDotxmlRouteImport.update({
+  id: '/sitemap-pages.xml',
+  path: '/sitemap-pages.xml',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SitemapProductsDotxmlRoute = SitemapProductsDotxmlRouteImport.update({
+  id: '/sitemap-products.xml',
+  path: '/sitemap-products.xml',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SitemapSessionsDotxmlRoute = SitemapSessionsDotxmlRouteImport.update({
+  id: '/sitemap-sessions.xml',
+  path: '/sitemap-sessions.xml',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SitemapSportsDotxmlRoute = SitemapSportsDotxmlRouteImport.update({
+  id: '/sitemap-sports.xml',
+  path: '/sitemap-sports.xml',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SitemapUkDotxmlRoute = SitemapUkDotxmlRouteImport.update({
+  id: '/sitemap-uk.xml',
+  path: '/sitemap-uk.xml',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SitemapVenuesDotxmlRoute = SitemapVenuesDotxmlRouteImport.update({
+  id: '/sitemap-venues.xml',
+  path: '/sitemap-venues.xml',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
+  id: '/sitemap.xml',
+  path: '/sitemap.xml',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SportsAppMalaysiaRoute = SportsAppMalaysiaRouteImport.update({
+  id: '/sports-app-malaysia',
+  path: '/sports-app-malaysia',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SportsMalaysiaRoute = SportsMalaysiaRouteImport.update({
+  id: '/sports-malaysia',
+  path: '/sports-malaysia',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SupportRoute = SupportRouteImport.update({
+  id: '/support',
+  path: '/support',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TermsRoute = TermsRouteImport.update({
+  id: '/terms',
+  path: '/terms',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const LocaleIndexRoute = LocaleIndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => LocaleRoute,
 } as any)
-const WishlistManageRoute = WishlistManageRouteImport.update({
-  id: '/wishlist/manage',
-  path: '/wishlist/manage',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const VerifyTierRoute = VerifyTierRouteImport.update({
-  id: '/verify/$tier',
-  path: '/verify/$tier',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const VenuesSlugRoute = VenuesSlugRouteImport.update({
-  id: '/venues/$slug',
-  path: '/venues/$slug',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const UHandleRoute = UHandleRouteImport.update({
-  id: '/u/$handle',
-  path: '/u/$handle',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const TournamentsNewRoute = TournamentsNewRouteImport.update({
-  id: '/tournaments/new',
-  path: '/tournaments/new',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const TournamentsTournamentIdRoute = TournamentsTournamentIdRouteImport.update({
-  id: '/tournaments/$tournamentId',
-  path: '/tournaments/$tournamentId',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const TournamentIdRoute = TournamentIdRouteImport.update({
-  id: '/tournament/$id',
-  path: '/tournament/$id',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const StaffArenaRoute = StaffArenaRouteImport.update({
-  id: '/staff/arena',
-  path: '/staff/arena',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const SportsSportRoute = SportsSportRouteImport.update({
-  id: '/sports/$sport',
-  path: '/sports/$sport',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const SettingsSupportRoute = SettingsSupportRouteImport.update({
-  id: '/support',
-  path: '/support',
-  getParentRoute: () => SettingsRoute,
-} as any)
-const SettingsSportsRoute = SettingsSportsRouteImport.update({
-  id: '/sports',
-  path: '/sports',
-  getParentRoute: () => SettingsRoute,
-} as any)
-const SettingsPrivacyRoute = SettingsPrivacyRouteImport.update({
-  id: '/privacy',
-  path: '/privacy',
-  getParentRoute: () => SettingsRoute,
-} as any)
-const SettingsPhoneRoute = SettingsPhoneRouteImport.update({
-  id: '/phone',
-  path: '/phone',
-  getParentRoute: () => SettingsRoute,
-} as any)
-const SettingsPayoutsRoute = SettingsPayoutsRouteImport.update({
-  id: '/payouts',
-  path: '/payouts',
-  getParentRoute: () => SettingsRoute,
-} as any)
-const SettingsNotificationsRoute = SettingsNotificationsRouteImport.update({
-  id: '/notifications',
-  path: '/notifications',
-  getParentRoute: () => SettingsRoute,
-} as any)
-const SettingsNotificationPreferencesRoute =
-  SettingsNotificationPreferencesRouteImport.update({
-    id: '/notification-preferences',
-    path: '/notification-preferences',
-    getParentRoute: () => SettingsRoute,
-  } as any)
-const SettingsDataRoute = SettingsDataRouteImport.update({
-  id: '/data',
-  path: '/data',
-  getParentRoute: () => SettingsRoute,
-} as any)
-const SettingsBarakahRoute = SettingsBarakahRouteImport.update({
-  id: '/barakah',
-  path: '/barakah',
-  getParentRoute: () => SettingsRoute,
-} as any)
-const SettingsAdsenseReviewRoute = SettingsAdsenseReviewRouteImport.update({
-  id: '/adsense-review',
-  path: '/adsense-review',
-  getParentRoute: () => SettingsRoute,
-} as any)
-const SettingsAdsDebugRoute = SettingsAdsDebugRouteImport.update({
-  id: '/ads-debug',
-  path: '/ads-debug',
-  getParentRoute: () => SettingsRoute,
-} as any)
-const SettingsAccountRoute = SettingsAccountRouteImport.update({
-  id: '/account',
-  path: '/account',
-  getParentRoute: () => SettingsRoute,
-} as any)
-const SessionsNewRoute = SessionsNewRouteImport.update({
-  id: '/sessions/new',
-  path: '/sessions/new',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const SessionsMineRoute = SessionsMineRouteImport.update({
-  id: '/sessions/mine',
-  path: '/sessions/mine',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const SessionsMapRoute = SessionsMapRouteImport.update({
-  id: '/sessions/map',
-  path: '/sessions/map',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const SessionsSessionIdRoute = SessionsSessionIdRouteImport.update({
-  id: '/sessions/$sessionId',
-  path: '/sessions/$sessionId',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const SessionSlugRoute = SessionSlugRouteImport.update({
-  id: '/session/$slug',
-  path: '/session/$slug',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const RewardsAchievementsRoute = RewardsAchievementsRouteImport.update({
-  id: '/achievements',
-  path: '/achievements',
-  getParentRoute: () => RewardsRoute,
-} as any)
-const RefHandleRoute = RefHandleRouteImport.update({
-  id: '/ref/$handle',
-  path: '/ref/$handle',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const QaFixPassRoute = QaFixPassRouteImport.update({
-  id: '/qa/fix-pass',
-  path: '/qa/fix-pass',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const QaAiPlanRoute = QaAiPlanRouteImport.update({
-  id: '/qa/ai-plan',
-  path: '/qa/ai-plan',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const OnboardingPhoneRoute = OnboardingPhoneRouteImport.update({
-  id: '/phone',
-  path: '/phone',
-  getParentRoute: () => OnboardingRoute,
-} as any)
-const OnboardingGenderRoute = OnboardingGenderRouteImport.update({
-  id: '/gender',
-  path: '/gender',
-  getParentRoute: () => OnboardingRoute,
-} as any)
-const OgSportCityRoute = OgSportCityRouteImport.update({
-  id: '/og/$sportCity',
-  path: '/og/$sportCity',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const MembershipSuccessRoute = MembershipSuccessRouteImport.update({
-  id: '/success',
-  path: '/success',
-  getParentRoute: () => MembershipRoute,
-} as any)
-const MembershipPlaybookRoute = MembershipPlaybookRouteImport.update({
-  id: '/playbook',
-  path: '/playbook',
-  getParentRoute: () => MembershipRoute,
-} as any)
-const MembershipOverviewRoute = MembershipOverviewRouteImport.update({
-  id: '/overview',
-  path: '/overview',
-  getParentRoute: () => MembershipRoute,
-} as any)
-const MembershipBillingRoute = MembershipBillingRouteImport.update({
-  id: '/billing',
-  path: '/billing',
-  getParentRoute: () => MembershipRoute,
-} as any)
-const LeaguesNewRoute = LeaguesNewRouteImport.update({
-  id: '/leagues/new',
-  path: '/leagues/new',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const LeaguesLeagueIdRoute = LeaguesLeagueIdRouteImport.update({
-  id: '/leagues/$leagueId',
-  path: '/leagues/$leagueId',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const JoinSlugRoute = JoinSlugRouteImport.update({
-  id: '/join/$slug',
-  path: '/join/$slug',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const InviteCodeRoute = InviteCodeRouteImport.update({
-  id: '/invite/$code',
-  path: '/invite/$code',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const GalleryAlbumIdRoute = GalleryAlbumIdRouteImport.update({
-  id: '/gallery_/$albumId',
-  path: '/gallery/$albumId',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const DmUserIdRoute = DmUserIdRouteImport.update({
-  id: '/dm/$userId',
-  path: '/dm/$userId',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const DevZoneVerifierRoute = DevZoneVerifierRouteImport.update({
-  id: '/dev/zone-verifier',
-  path: '/dev/zone-verifier',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const DevProofTilesRoute = DevProofTilesRouteImport.update({
-  id: '/dev/proof-tiles',
-  path: '/dev/proof-tiles',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const DevPermissionDeniedRoute = DevPermissionDeniedRouteImport.update({
-  id: '/dev/permission-denied',
-  path: '/dev/permission-denied',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const DevArenaTargetSetRoute = DevArenaTargetSetRouteImport.update({
-  id: '/dev/arena-target-set',
-  path: '/dev/arena-target-set',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const DebugTimeFormatAuditRoute = DebugTimeFormatAuditRouteImport.update({
-  id: '/debug/time-format-audit',
-  path: '/debug/time-format-audit',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const DebugDropoutsRoute = DebugDropoutsRouteImport.update({
-  id: '/debug/dropouts',
-  path: '/debug/dropouts',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const CountryCodeRoute = CountryCodeRouteImport.update({
-  id: '/country/$code',
-  path: '/country/$code',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ClubsNewRoute = ClubsNewRouteImport.update({
-  id: '/clubs/new',
-  path: '/clubs/new',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ClubsClubIdRoute = ClubsClubIdRouteImport.update({
-  id: '/clubs/$clubId',
-  path: '/clubs/$clubId',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ClubClubIdRoute = ClubClubIdRouteImport.update({
-  id: '/club/$clubId',
-  path: '/club/$clubId',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const CheckoutSuccessRoute = CheckoutSuccessRouteImport.update({
-  id: '/success',
-  path: '/success',
-  getParentRoute: () => CheckoutRoute,
-} as any)
-const CheckoutGuestRoute = CheckoutGuestRouteImport.update({
-  id: '/guest',
-  path: '/guest',
-  getParentRoute: () => CheckoutRoute,
-} as any)
-const BlogWomenSportsMalaysiaRoute = BlogWomenSportsMalaysiaRouteImport.update({
-  id: '/blog/women-sports-malaysia',
-  path: '/blog/women-sports-malaysia',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const BlogSunwayPickleballSceneRoute =
-  BlogSunwayPickleballSceneRouteImport.update({
-    id: '/blog/sunway-pickleball-scene',
-    path: '/blog/sunway-pickleball-scene',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const BlogSubangFutsalPlaybookRoute =
-  BlogSubangFutsalPlaybookRouteImport.update({
-    id: '/blog/subang-futsal-playbook',
-    path: '/blog/subang-futsal-playbook',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const BlogSportsNearMeMalaysiaRoute =
-  BlogSportsNearMeMalaysiaRouteImport.update({
-    id: '/blog/sports-near-me-malaysia',
-    path: '/blog/sports-near-me-malaysia',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const BlogSportsCommunityMalaysiaRoute =
-  BlogSportsCommunityMalaysiaRouteImport.update({
-    id: '/blog/sports-community-malaysia',
-    path: '/blog/sports-community-malaysia',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const BlogPjBadmintonHallReviewsRoute =
-  BlogPjBadmintonHallReviewsRouteImport.update({
-    id: '/blog/pj-badminton-hall-reviews',
-    path: '/blog/pj-badminton-hall-reviews',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const BlogPadelSubangWhereToPlayRoute =
-  BlogPadelSubangWhereToPlayRouteImport.update({
-    id: '/blog/padel-subang-where-to-play',
-    path: '/blog/padel-subang-where-to-play',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const BlogPadelMalaysia2026GuideRoute =
-  BlogPadelMalaysia2026GuideRouteImport.update({
-    id: '/blog/padel-malaysia-2026-guide',
-    path: '/blog/padel-malaysia-2026-guide',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const BlogMatchDayPrayerSchedulingRoute =
-  BlogMatchDayPrayerSchedulingRouteImport.update({
-    id: '/blog/match-day-prayer-scheduling',
-    path: '/blog/match-day-prayer-scheduling',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const BlogKlPadelCourtGuideRoute = BlogKlPadelCourtGuideRouteImport.update({
-  id: '/blog/kl-padel-court-guide',
-  path: '/blog/kl-padel-court-guide',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const BlogHowToHostYourFirstSportsSessionRoute =
-  BlogHowToHostYourFirstSportsSessionRouteImport.update({
-    id: '/blog/how-to-host-your-first-sports-session',
-    path: '/blog/how-to-host-your-first-sports-session',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const BlogHalalSportsNutritionMalaysiaRoute =
-  BlogHalalSportsNutritionMalaysiaRouteImport.update({
-    id: '/blog/halal-sports-nutrition-malaysia',
-    path: '/blog/halal-sports-nutrition-malaysia',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const BlogFutsalTactics5ASideGuideRoute =
-  BlogFutsalTactics5ASideGuideRouteImport.update({
-    id: '/blog/futsal-tactics-5-a-side-guide',
-    path: '/blog/futsal-tactics-5-a-side-guide',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const BlogBestFutsalCourtsKualaLumpurRoute =
-  BlogBestFutsalCourtsKualaLumpurRouteImport.update({
-    id: '/blog/best-futsal-courts-kuala-lumpur',
-    path: '/blog/best-futsal-courts-kuala-lumpur',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const BlogBangsarRunningRoutesRoute =
-  BlogBangsarRunningRoutesRouteImport.update({
-    id: '/blog/bangsar-running-routes',
-    path: '/blog/bangsar-running-routes',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const BlogBadmintonPetalingJayaCourtsRoute =
-  BlogBadmintonPetalingJayaCourtsRouteImport.update({
-    id: '/blog/badminton-petaling-jaya-courts',
-    path: '/blog/badminton-petaling-jaya-courts',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const BlogSlugRoute = BlogSlugRouteImport.update({
-  id: '/blog/$slug',
-  path: '/blog/$slug',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AuthorsSlugRoute = AuthorsSlugRouteImport.update({
-  id: '/authors/$slug',
-  path: '/authors/$slug',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AuthCallbackRoute = AuthCallbackRouteImport.update({
-  id: '/auth/callback',
-  path: '/auth/callback',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AskIlwirConnectRoute = AskIlwirConnectRouteImport.update({
-  id: '/connect',
-  path: '/connect',
-  getParentRoute: () => AskIlwirRoute,
-} as any)
-const ApiCrawlerHealthRoute = ApiCrawlerHealthRouteImport.update({
-  id: '/api/crawler-health',
-  path: '/api/crawler-health',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AdminXpAuditRoute = AdminXpAuditRouteImport.update({
-  id: '/xp-audit',
-  path: '/xp-audit',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminWishlistAlertsPreviewRoute =
-  AdminWishlistAlertsPreviewRouteImport.update({
-    id: '/wishlist-alerts-preview',
-    path: '/wishlist-alerts-preview',
-    getParentRoute: () => AdminRoute,
-  } as any)
-const AdminWebhookLogsRoute = AdminWebhookLogsRouteImport.update({
-  id: '/webhook-logs',
-  path: '/webhook-logs',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminVenuesRoute = AdminVenuesRouteImport.update({
-  id: '/venues',
-  path: '/venues',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminVenueSignalsRoute = AdminVenueSignalsRouteImport.update({
-  id: '/venue-signals',
-  path: '/venue-signals',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminVenueCoverageReportsRoute =
-  AdminVenueCoverageReportsRouteImport.update({
-    id: '/venue-coverage-reports',
-    path: '/venue-coverage-reports',
-    getParentRoute: () => AdminRoute,
-  } as any)
-const AdminVenueCoverageRoute = AdminVenueCoverageRouteImport.update({
-  id: '/venue-coverage',
-  path: '/venue-coverage',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminUsersRoute = AdminUsersRouteImport.update({
-  id: '/users',
-  path: '/users',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminSupportRoute = AdminSupportRouteImport.update({
-  id: '/support',
-  path: '/support',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminStoreRoute = AdminStoreRouteImport.update({
-  id: '/store',
-  path: '/store',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminSponsorsRoute = AdminSponsorsRouteImport.update({
-  id: '/sponsors',
-  path: '/sponsors',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminSplashRoute = AdminSplashRouteImport.update({
-  id: '/splash',
-  path: '/splash',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminShippingRoute = AdminShippingRouteImport.update({
-  id: '/shipping',
-  path: '/shipping',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminSessionEditEmailsRoute = AdminSessionEditEmailsRouteImport.update({
-  id: '/session-edit-emails',
-  path: '/session-edit-emails',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminSeoScanRoute = AdminSeoScanRouteImport.update({
-  id: '/seo-scan',
-  path: '/seo-scan',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminSeoInsightsRoute = AdminSeoInsightsRouteImport.update({
-  id: '/seo-insights',
-  path: '/seo-insights',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminSeoHubQaRoute = AdminSeoHubQaRouteImport.update({
-  id: '/seo-hub-qa',
-  path: '/seo-hub-qa',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminSeoFindingsRoute = AdminSeoFindingsRouteImport.update({
-  id: '/seo-findings',
-  path: '/seo-findings',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminSeoDispatchRoute = AdminSeoDispatchRouteImport.update({
-  id: '/seo-dispatch',
-  path: '/seo-dispatch',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminSeoAuditRoute = AdminSeoAuditRouteImport.update({
-  id: '/seo-audit',
-  path: '/seo-audit',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminSecurityFindingsRoute = AdminSecurityFindingsRouteImport.update({
-  id: '/security-findings',
-  path: '/security-findings',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminSandboxChecklistRoute = AdminSandboxChecklistRouteImport.update({
-  id: '/sandbox-checklist',
-  path: '/sandbox-checklist',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminRolesRoute = AdminRolesRouteImport.update({
-  id: '/roles',
-  path: '/roles',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminResetPasswordRoute = AdminResetPasswordRouteImport.update({
-  id: '/reset-password',
-  path: '/reset-password',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminReputationVerifyRoute = AdminReputationVerifyRouteImport.update({
-  id: '/reputation-verify',
-  path: '/reputation-verify',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminReportsRoute = AdminReportsRouteImport.update({
-  id: '/reports',
-  path: '/reports',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminQrRoute = AdminQrRouteImport.update({
-  id: '/qr',
-  path: '/qr',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminPwaRoute = AdminPwaRouteImport.update({
-  id: '/pwa',
-  path: '/pwa',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminPushDiagnosticsRoute = AdminPushDiagnosticsRouteImport.update({
-  id: '/push-diagnostics',
-  path: '/push-diagnostics',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminPrayerTzDebugRoute = AdminPrayerTzDebugRouteImport.update({
-  id: '/prayer-tz-debug',
-  path: '/prayer-tz-debug',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminPlayPageAuditRoute = AdminPlayPageAuditRouteImport.update({
-  id: '/play-page-audit',
-  path: '/play-page-audit',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminPersonalMotivationErrorsRoute =
-  AdminPersonalMotivationErrorsRouteImport.update({
-    id: '/personal-motivation-errors',
-    path: '/personal-motivation-errors',
-    getParentRoute: () => AdminRoute,
-  } as any)
-const AdminPermissionsTestRoute = AdminPermissionsTestRouteImport.update({
-  id: '/permissions-test',
-  path: '/permissions-test',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminPermissionDeniedAnalyticsRoute =
-  AdminPermissionDeniedAnalyticsRouteImport.update({
-    id: '/permission-denied-analytics',
-    path: '/permission-denied-analytics',
-    getParentRoute: () => AdminRoute,
-  } as any)
-const AdminPerfRoute = AdminPerfRouteImport.update({
-  id: '/perf',
-  path: '/perf',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminPayoutsRoute = AdminPayoutsRouteImport.update({
-  id: '/payouts',
-  path: '/payouts',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminPaymentsHealthRoute = AdminPaymentsHealthRouteImport.update({
-  id: '/payments-health',
-  path: '/payments-health',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminPaymentsRoute = AdminPaymentsRouteImport.update({
-  id: '/payments',
-  path: '/payments',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminOrganizersRoute = AdminOrganizersRouteImport.update({
-  id: '/organizers',
-  path: '/organizers',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminOrdersRoute = AdminOrdersRouteImport.update({
-  id: '/orders',
-  path: '/orders',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminOperationsCoverageRoute = AdminOperationsCoverageRouteImport.update({
-  id: '/operations-coverage',
-  path: '/operations-coverage',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminOnboardingDiagnosticsRoute =
-  AdminOnboardingDiagnosticsRouteImport.update({
-    id: '/onboarding-diagnostics',
-    path: '/onboarding-diagnostics',
-    getParentRoute: () => AdminRoute,
-  } as any)
-const AdminNotificationsRoute = AdminNotificationsRouteImport.update({
-  id: '/notifications',
-  path: '/notifications',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminMvpRoute = AdminMvpRouteImport.update({
-  id: '/mvp',
-  path: '/mvp',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminMosqueMetricsRoute = AdminMosqueMetricsRouteImport.update({
-  id: '/mosque-metrics',
-  path: '/mosque-metrics',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminMembershipsRoute = AdminMembershipsRouteImport.update({
-  id: '/memberships',
-  path: '/memberships',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminLoginRoute = AdminLoginRouteImport.update({
-  id: '/login',
-  path: '/login',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminLeaguesRoute = AdminLeaguesRouteImport.update({
-  id: '/leagues',
-  path: '/leagues',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminInviteTokensRoute = AdminInviteTokensRouteImport.update({
-  id: '/invite-tokens',
-  path: '/invite-tokens',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminInviteAnalyticsRoute = AdminInviteAnalyticsRouteImport.update({
-  id: '/invite-analytics',
-  path: '/invite-analytics',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminInstallsRoute = AdminInstallsRouteImport.update({
-  id: '/installs',
-  path: '/installs',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminImportVerifyRoute = AdminImportVerifyRouteImport.update({
-  id: '/import-verify',
-  path: '/import-verify',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminImportAuditRoute = AdminImportAuditRouteImport.update({
-  id: '/import-audit',
-  path: '/import-audit',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminFunnelRoute = AdminFunnelRouteImport.update({
-  id: '/funnel',
-  path: '/funnel',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminForgotPasswordRoute = AdminForgotPasswordRouteImport.update({
-  id: '/forgot-password',
-  path: '/forgot-password',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminFeaturesRoute = AdminFeaturesRouteImport.update({
-  id: '/features',
-  path: '/features',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminErrorsRoute = AdminErrorsRouteImport.update({
-  id: '/errors',
-  path: '/errors',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminEntityBackfillRoute = AdminEntityBackfillRouteImport.update({
-  id: '/entity-backfill',
-  path: '/entity-backfill',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminEmailHealthRoute = AdminEmailHealthRouteImport.update({
-  id: '/email-health',
-  path: '/email-health',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminEmailDomainsRoute = AdminEmailDomainsRouteImport.update({
-  id: '/email-domains',
-  path: '/email-domains',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminDmSecurityRoute = AdminDmSecurityRouteImport.update({
-  id: '/dm-security',
-  path: '/dm-security',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminDiagnosticsRoute = AdminDiagnosticsRouteImport.update({
-  id: '/diagnostics',
-  path: '/diagnostics',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminDebugRoute = AdminDebugRouteImport.update({
-  id: '/debug',
-  path: '/debug',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminCompetitionsQueueRoute = AdminCompetitionsQueueRouteImport.update({
-  id: '/competitions-queue',
-  path: '/competitions-queue',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminCompetitionsRoute = AdminCompetitionsRouteImport.update({
-  id: '/competitions',
-  path: '/competitions',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminClubsRoute = AdminClubsRouteImport.update({
-  id: '/clubs',
-  path: '/clubs',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminBrandingRoute = AdminBrandingRouteImport.update({
-  id: '/branding',
-  path: '/branding',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminAuthorizationOutcomesRoute =
-  AdminAuthorizationOutcomesRouteImport.update({
-    id: '/authorization-outcomes',
-    path: '/authorization-outcomes',
-    getParentRoute: () => AdminRoute,
-  } as any)
-const AdminAuthEmailsRoute = AdminAuthEmailsRouteImport.update({
-  id: '/auth-emails',
-  path: '/auth-emails',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminAuthEmailDiagnosticsRoute =
-  AdminAuthEmailDiagnosticsRouteImport.update({
-    id: '/auth-email-diagnostics',
-    path: '/auth-email-diagnostics',
-    getParentRoute: () => AdminRoute,
-  } as any)
-const AdminAuditLogRoute = AdminAuditLogRouteImport.update({
-  id: '/audit-log',
-  path: '/audit-log',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminAuditRoute = AdminAuditRouteImport.update({
-  id: '/audit',
-  path: '/audit',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminArticlesRoute = AdminArticlesRouteImport.update({
-  id: '/articles',
-  path: '/articles',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminArticleClustersRoute = AdminArticleClustersRouteImport.update({
-  id: '/article-clusters',
-  path: '/article-clusters',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminAnnouncementsRoute = AdminAnnouncementsRouteImport.update({
-  id: '/announcements',
-  path: '/announcements',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminAnalyticsRoute = AdminAnalyticsRouteImport.update({
-  id: '/analytics',
-  path: '/analytics',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminAiCallsRoute = AdminAiCallsRouteImport.update({
-  id: '/ai-calls',
-  path: '/ai-calls',
-  getParentRoute: () => AdminRoute,
-} as any)
-const TabsStoreRoute = TabsStoreRouteImport.update({
-  id: '/store',
-  path: '/store',
-  getParentRoute: () => TabsRoute,
-} as any)
-const TabsSessionsRoute = TabsSessionsRouteImport.update({
-  id: '/sessions',
-  path: '/sessions',
-  getParentRoute: () => TabsRoute,
-} as any)
-const TabsProfileRoute = TabsProfileRouteImport.update({
-  id: '/profile',
-  path: '/profile',
-  getParentRoute: () => TabsRoute,
-} as any)
-const TabsDeenRoute = TabsDeenRouteImport.update({
-  id: '/deen',
-  path: '/deen',
-  getParentRoute: () => TabsRoute,
-} as any)
-const TabsClubsRoute = TabsClubsRouteImport.update({
-  id: '/clubs',
-  path: '/clubs',
-  getParentRoute: () => TabsRoute,
-} as any)
-const TabsChatsRoute = TabsChatsRouteImport.update({
-  id: '/chats',
-  path: '/chats',
-  getParentRoute: () => TabsRoute,
-} as any)
-const AuthenticatedWishlistRoute = AuthenticatedWishlistRouteImport.update({
-  id: '/wishlist',
-  path: '/wishlist',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
-const AuthenticatedBecomeOrganizerRoute =
-  AuthenticatedBecomeOrganizerRouteImport.update({
-    id: '/become-organizer',
-    path: '/become-organizer',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
-const Char91DotwellKnownChar93OauthProtectedResourceRoute =
-  Char91DotwellKnownChar93OauthProtectedResourceRouteImport.update({
-    id: '/.well-known/oauth-protected-resource',
-    path: '/.well-known/oauth-protected-resource',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const DotwellKnownAssetlinksDotjsonRoute =
-  DotwellKnownAssetlinksDotjsonRouteImport.update({
-    id: '/.well-known/assetlinks.json',
-    path: '/.well-known/assetlinks.json',
+const LocaleSportCityRoute = LocaleSportCityRouteImport.update({
+  id: '/$sportCity',
+  path: '/$sportCity',
+  getParentRoute: () => LocaleRoute,
+} as any)
+const Char91DotmcpChar93ListToolsRoute =
+  Char91DotmcpChar93ListToolsRouteImport.update({
+    id: '/.mcp/list-tools',
+    path: '/.mcp/list-tools',
     getParentRoute: () => rootRouteImport,
   } as any)
 const DotwellKnownAppleAppSiteAssociationRoute =
@@ -1608,489 +754,906 @@ const DotwellKnownAppleAppSiteAssociationRoute =
     path: '/.well-known/apple-app-site-association',
     getParentRoute: () => rootRouteImport,
   } as any)
-const Char91DotmcpChar93ListToolsRoute =
-  Char91DotmcpChar93ListToolsRouteImport.update({
-    id: '/.mcp/list-tools',
-    path: '/.mcp/list-tools',
+const DotwellKnownAssetlinksDotjsonRoute =
+  DotwellKnownAssetlinksDotjsonRouteImport.update({
+    id: '/.well-known/assetlinks.json',
+    path: '/.well-known/assetlinks.json',
     getParentRoute: () => rootRouteImport,
   } as any)
-const LocaleSportCityRoute = LocaleSportCityRouteImport.update({
-  id: '/$sportCity',
-  path: '/$sportCity',
-  getParentRoute: () => LocaleRoute,
-} as any)
-const AdminLeaguesIndexRoute = AdminLeaguesIndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => AdminLeaguesRoute,
-} as any)
-const TournamentsTournamentIdRegisterRoute =
-  TournamentsTournamentIdRegisterRouteImport.update({
-    id: '/tournaments/$tournamentId_/register',
-    path: '/tournaments/$tournamentId/register',
+const Char91DotwellKnownChar93OauthProtectedResourceRoute =
+  Char91DotwellKnownChar93OauthProtectedResourceRouteImport.update({
+    id: '/.well-known/oauth-protected-resource',
+    path: '/.well-known/oauth-protected-resource',
     getParentRoute: () => rootRouteImport,
   } as any)
-const TournamentsTournamentIdManageRoute =
-  TournamentsTournamentIdManageRouteImport.update({
-    id: '/tournaments/$tournamentId_/manage',
-    path: '/tournaments/$tournamentId/manage',
-    getParentRoute: () => rootRouteImport,
+const AuthenticatedBecomeOrganizerRoute =
+  AuthenticatedBecomeOrganizerRouteImport.update({
+    id: '/become-organizer',
+    path: '/become-organizer',
+    getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-const SportsSportCityRoute = SportsSportCityRouteImport.update({
-  id: '/$city',
-  path: '/$city',
-  getParentRoute: () => SportsSportRoute,
-} as any)
-const SettingsSupportFaqRoute = SettingsSupportFaqRouteImport.update({
-  id: '/faq',
-  path: '/faq',
-  getParentRoute: () => SettingsSupportRoute,
-} as any)
-const SettingsSupportContactRoute = SettingsSupportContactRouteImport.update({
-  id: '/contact',
-  path: '/contact',
-  getParentRoute: () => SettingsSupportRoute,
-} as any)
-const SettingsPrivacyVisibilityRoute =
-  SettingsPrivacyVisibilityRouteImport.update({
-    id: '/visibility',
-    path: '/visibility',
-    getParentRoute: () => SettingsPrivacyRoute,
-  } as any)
-const SettingsPrivacyReputationRoute =
-  SettingsPrivacyReputationRouteImport.update({
-    id: '/reputation',
-    path: '/reputation',
-    getParentRoute: () => SettingsPrivacyRoute,
-  } as any)
-const SettingsPrivacyOnlineRoute = SettingsPrivacyOnlineRouteImport.update({
-  id: '/online',
-  path: '/online',
-  getParentRoute: () => SettingsPrivacyRoute,
-} as any)
-const SettingsPrivacyInvitesRoute = SettingsPrivacyInvitesRouteImport.update({
-  id: '/invites',
-  path: '/invites',
-  getParentRoute: () => SettingsPrivacyRoute,
-} as any)
-const SettingsPrivacyBlockedRoute = SettingsPrivacyBlockedRouteImport.update({
-  id: '/blocked',
-  path: '/blocked',
-  getParentRoute: () => SettingsPrivacyRoute,
-} as any)
-const SettingsDataExportRoute = SettingsDataExportRouteImport.update({
-  id: '/export',
-  path: '/export',
-  getParentRoute: () => SettingsDataRoute,
-} as any)
-const SettingsDataDeleteRoute = SettingsDataDeleteRouteImport.update({
-  id: '/delete',
-  path: '/delete',
-  getParentRoute: () => SettingsDataRoute,
-} as any)
-const SettingsAccountSessionsRoute = SettingsAccountSessionsRouteImport.update({
-  id: '/sessions',
-  path: '/sessions',
-  getParentRoute: () => SettingsAccountRoute,
-} as any)
-const SettingsAccountEditRoute = SettingsAccountEditRouteImport.update({
-  id: '/edit',
-  path: '/edit',
-  getParentRoute: () => SettingsAccountRoute,
-} as any)
-const SettingsAccountConnectionsRoute =
-  SettingsAccountConnectionsRouteImport.update({
-    id: '/connections',
-    path: '/connections',
-    getParentRoute: () => SettingsAccountRoute,
-  } as any)
-const SettingsAccountChangePasswordRoute =
-  SettingsAccountChangePasswordRouteImport.update({
-    id: '/change-password',
-    path: '/change-password',
-    getParentRoute: () => SettingsAccountRoute,
-  } as any)
-const SessionsSessionIdSettingsRoute =
-  SessionsSessionIdSettingsRouteImport.update({
-    id: '/sessions_/$sessionId/settings',
-    path: '/sessions/$sessionId/settings',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const SessionsSessionIdScanRoute = SessionsSessionIdScanRouteImport.update({
-  id: '/sessions_/$sessionId/scan',
-  path: '/sessions/$sessionId/scan',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const SessionsSessionIdRequestsRoute =
-  SessionsSessionIdRequestsRouteImport.update({
-    id: '/sessions_/$sessionId/requests',
-    path: '/sessions/$sessionId/requests',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const SessionsSessionIdRecapRoute = SessionsSessionIdRecapRouteImport.update({
-  id: '/sessions_/$sessionId/recap',
-  path: '/sessions/$sessionId/recap',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const SessionsSessionIdPaymentsRoute =
-  SessionsSessionIdPaymentsRouteImport.update({
-    id: '/sessions_/$sessionId/payments',
-    path: '/sessions/$sessionId/payments',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const SessionsSessionIdInfoRoute = SessionsSessionIdInfoRouteImport.update({
-  id: '/sessions_/$sessionId/info',
-  path: '/sessions/$sessionId/info',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const SessionsSessionIdHostRoute = SessionsSessionIdHostRouteImport.update({
-  id: '/sessions_/$sessionId/host',
-  path: '/sessions/$sessionId/host',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const SessionsSessionIdChatRoute = SessionsSessionIdChatRouteImport.update({
-  id: '/sessions_/$sessionId/chat',
-  path: '/sessions/$sessionId/chat',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const SessionsSessionIdArenaRoute = SessionsSessionIdArenaRouteImport.update({
-  id: '/sessions_/$sessionId/arena',
-  path: '/sessions/$sessionId/arena',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const SessionsNewPinRoute = SessionsNewPinRouteImport.update({
-  id: '/pin',
-  path: '/pin',
-  getParentRoute: () => SessionsNewRoute,
-} as any)
-const SessionsSessionIdQrRoute = SessionsSessionIdQrRouteImport.update({
-  id: '/qr',
-  path: '/qr',
-  getParentRoute: () => SessionsSessionIdRoute,
-} as any)
-const SessionsSessionIdCheckinRoute =
-  SessionsSessionIdCheckinRouteImport.update({
-    id: '/checkin',
-    path: '/checkin',
-    getParentRoute: () => SessionsSessionIdRoute,
-  } as any)
-const MatchMatchIdVerifyRoute = MatchMatchIdVerifyRouteImport.update({
-  id: '/match/$matchId/verify',
-  path: '/match/$matchId/verify',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const MatchMatchIdScanAuditRoute = MatchMatchIdScanAuditRouteImport.update({
-  id: '/match/$matchId/scan-audit',
-  path: '/match/$matchId/scan-audit',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const LovableEmailEventsRoute = LovableEmailEventsRouteImport.update({
-  id: '/lovable/email/events',
-  path: '/lovable/email/events',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const LeaguesLeagueIdConsoleRoute = LeaguesLeagueIdConsoleRouteImport.update({
-  id: '/console',
-  path: '/console',
-  getParentRoute: () => LeaguesLeagueIdRoute,
-} as any)
-const FlexmatchLeagueIdMatchIdRoute =
-  FlexmatchLeagueIdMatchIdRouteImport.update({
-    id: '/flexmatch/$leagueId/$matchId',
-    path: '/flexmatch/$leagueId/$matchId',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const DeepWalkthroughIdRoute = DeepWalkthroughIdRouteImport.update({
-  id: '/deep/walkthrough/$id',
-  path: '/deep/walkthrough/$id',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ClubsClubIdRoomRoute = ClubsClubIdRoomRouteImport.update({
-  id: '/clubs_/$clubId/room',
-  path: '/clubs/$clubId/room',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ClubsClubIdManageRoute = ClubsClubIdManageRouteImport.update({
-  id: '/clubs_/$clubId/manage',
-  path: '/clubs/$clubId/manage',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ClubsClubIdChatRoute = ClubsClubIdChatRouteImport.update({
-  id: '/clubs_/$clubId/chat',
-  path: '/clubs/$clubId/chat',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiPublicSwErrorRoute = ApiPublicSwErrorRouteImport.update({
-  id: '/api/public/sw-error',
-  path: '/api/public/sw-error',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiPublicSignedActionRoute = ApiPublicSignedActionRouteImport.update({
-  id: '/api/public/signed-action',
-  path: '/api/public/signed-action',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiPublicSeoJsonldCheckRoute = ApiPublicSeoJsonldCheckRouteImport.update({
-  id: '/api/public/seo-jsonld-check',
-  path: '/api/public/seo-jsonld-check',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiPublicSeoDispatchRoute = ApiPublicSeoDispatchRouteImport.update({
-  id: '/api/public/seo-dispatch',
-  path: '/api/public/seo-dispatch',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiPublicSeoCoverageRoute = ApiPublicSeoCoverageRouteImport.update({
-  id: '/api/public/seo-coverage',
-  path: '/api/public/seo-coverage',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiPublicSeedSmokeRoute = ApiPublicSeedSmokeRouteImport.update({
-  id: '/api/public/seed-smoke',
-  path: '/api/public/seed-smoke',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiPublicSchemaSmokeRoute = ApiPublicSchemaSmokeRouteImport.update({
-  id: '/api/public/schema-smoke',
-  path: '/api/public/schema-smoke',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiPublicPushTrackRoute = ApiPublicPushTrackRouteImport.update({
-  id: '/api/public/push-track',
-  path: '/api/public/push-track',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiPublicPushDispatchRoute = ApiPublicPushDispatchRouteImport.update({
-  id: '/api/public/push-dispatch',
-  path: '/api/public/push-dispatch',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiPublicLogErrorRoute = ApiPublicLogErrorRouteImport.update({
-  id: '/api/public/log-error',
-  path: '/api/public/log-error',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiPublicFirebaseConfigRoute = ApiPublicFirebaseConfigRouteImport.update({
-  id: '/api/public/firebase-config',
-  path: '/api/public/firebase-config',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiPublicDebugRuntimeRoute = ApiPublicDebugRuntimeRouteImport.update({
-  id: '/api/public/debug-runtime',
-  path: '/api/public/debug-runtime',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiAdminGenerateHeroRoute = ApiAdminGenerateHeroRouteImport.update({
-  id: '/api/admin/generate-hero',
-  path: '/api/admin/generate-hero',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AdminSupportThreadIdRoute = AdminSupportThreadIdRouteImport.update({
-  id: '/support_/$threadId',
-  path: '/support/$threadId',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminStoreWishlistRoute = AdminStoreWishlistRouteImport.update({
+const AuthenticatedWishlistRoute = AuthenticatedWishlistRouteImport.update({
   id: '/wishlist',
   path: '/wishlist',
-  getParentRoute: () => AdminStoreRoute,
-} as any)
-const AdminStoreVersionsRoute = AdminStoreVersionsRouteImport.update({
-  id: '/versions',
-  path: '/versions',
-  getParentRoute: () => AdminStoreRoute,
-} as any)
-const AdminStoreSettingsRoute = AdminStoreSettingsRouteImport.update({
-  id: '/settings',
-  path: '/settings',
-  getParentRoute: () => AdminStoreRoute,
-} as any)
-const AdminStoreProductsRoute = AdminStoreProductsRouteImport.update({
-  id: '/products',
-  path: '/products',
-  getParentRoute: () => AdminStoreRoute,
-} as any)
-const AdminStorePreviewRoute = AdminStorePreviewRouteImport.update({
-  id: '/preview',
-  path: '/preview',
-  getParentRoute: () => AdminStoreRoute,
-} as any)
-const AdminStorePdpCheckRoute = AdminStorePdpCheckRouteImport.update({
-  id: '/pdp-check',
-  path: '/pdp-check',
-  getParentRoute: () => AdminStoreRoute,
-} as any)
-const AdminStoreOffersRoute = AdminStoreOffersRouteImport.update({
-  id: '/offers',
-  path: '/offers',
-  getParentRoute: () => AdminStoreRoute,
-} as any)
-const AdminStoreMcpControlRoute = AdminStoreMcpControlRouteImport.update({
-  id: '/mcp-control',
-  path: '/mcp-control',
-  getParentRoute: () => AdminStoreRoute,
-} as any)
-const AdminStoreMcpAuditRoute = AdminStoreMcpAuditRouteImport.update({
-  id: '/mcp-audit',
-  path: '/mcp-audit',
-  getParentRoute: () => AdminStoreRoute,
-} as any)
-const AdminStoreJsonldCheckRoute = AdminStoreJsonldCheckRouteImport.update({
-  id: '/jsonld-check',
-  path: '/jsonld-check',
-  getParentRoute: () => AdminStoreRoute,
-} as any)
-const AdminStoreImportRoute = AdminStoreImportRouteImport.update({
-  id: '/import',
-  path: '/import',
-  getParentRoute: () => AdminStoreRoute,
-} as any)
-const AdminStoreHomepageRoute = AdminStoreHomepageRouteImport.update({
-  id: '/homepage',
-  path: '/homepage',
-  getParentRoute: () => AdminStoreRoute,
-} as any)
-const AdminStoreHealthRoute = AdminStoreHealthRouteImport.update({
-  id: '/health',
-  path: '/health',
-  getParentRoute: () => AdminStoreRoute,
-} as any)
-const AdminStoreFeedDiffRoute = AdminStoreFeedDiffRouteImport.update({
-  id: '/feed-diff',
-  path: '/feed-diff',
-  getParentRoute: () => AdminStoreRoute,
-} as any)
-const AdminStoreCollectionsRoute = AdminStoreCollectionsRouteImport.update({
-  id: '/collections',
-  path: '/collections',
-  getParentRoute: () => AdminStoreRoute,
-} as any)
-const AdminStoreBundlesRoute = AdminStoreBundlesRouteImport.update({
-  id: '/bundles',
-  path: '/bundles',
-  getParentRoute: () => AdminStoreRoute,
-} as any)
-const AdminStoreBrainRoute = AdminStoreBrainRouteImport.update({
-  id: '/brain',
-  path: '/brain',
-  getParentRoute: () => AdminStoreRoute,
-} as any)
-const AdminStoreBoostsRoute = AdminStoreBoostsRouteImport.update({
-  id: '/boosts',
-  path: '/boosts',
-  getParentRoute: () => AdminStoreRoute,
-} as any)
-const AdminStoreAutomationRoute = AdminStoreAutomationRouteImport.update({
-  id: '/automation',
-  path: '/automation',
-  getParentRoute: () => AdminStoreRoute,
-} as any)
-const AdminStoreAuditTrailRoute = AdminStoreAuditTrailRouteImport.update({
-  id: '/audit-trail',
-  path: '/audit-trail',
-  getParentRoute: () => AdminStoreRoute,
-} as any)
-const AdminStoreAuditRoute = AdminStoreAuditRouteImport.update({
-  id: '/audit',
-  path: '/audit',
-  getParentRoute: () => AdminStoreRoute,
-} as any)
-const AdminStoreAnalyticsRoute = AdminStoreAnalyticsRouteImport.update({
-  id: '/analytics',
-  path: '/analytics',
-  getParentRoute: () => AdminStoreRoute,
-} as any)
-const AdminOrdersIdRoute = AdminOrdersIdRouteImport.update({
-  id: '/$id',
-  path: '/$id',
-  getParentRoute: () => AdminOrdersRoute,
-} as any)
-const AdminNotificationsSwFailuresRoute =
-  AdminNotificationsSwFailuresRouteImport.update({
-    id: '/sw-failures',
-    path: '/sw-failures',
-    getParentRoute: () => AdminNotificationsRoute,
-  } as any)
-const AdminNotificationsMonitoringRoute =
-  AdminNotificationsMonitoringRouteImport.update({
-    id: '/monitoring',
-    path: '/monitoring',
-    getParentRoute: () => AdminNotificationsRoute,
-  } as any)
-const AdminNotificationsDeepLinkTesterRoute =
-  AdminNotificationsDeepLinkTesterRouteImport.update({
-    id: '/deep-link-tester',
-    path: '/deep-link-tester',
-    getParentRoute: () => AdminNotificationsRoute,
-  } as any)
-const AdminNotificationsCampaignsRoute =
-  AdminNotificationsCampaignsRouteImport.update({
-    id: '/campaigns',
-    path: '/campaigns',
-    getParentRoute: () => AdminNotificationsRoute,
-  } as any)
-const AdminNotificationsAuditRoute = AdminNotificationsAuditRouteImport.update({
-  id: '/audit',
-  path: '/audit',
-  getParentRoute: () => AdminNotificationsRoute,
-} as any)
-const AdminLeaguesLeagueIdRoute = AdminLeaguesLeagueIdRouteImport.update({
-  id: '/$leagueId',
-  path: '/$leagueId',
-  getParentRoute: () => AdminLeaguesRoute,
-} as any)
-const AdminInviteTokenRoute = AdminInviteTokenRouteImport.update({
-  id: '/invite/$token',
-  path: '/invite/$token',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminFlexDisputesMatchIdRoute =
-  AdminFlexDisputesMatchIdRouteImport.update({
-    id: '/flex-disputes/$matchId',
-    path: '/flex-disputes/$matchId',
-    getParentRoute: () => AdminRoute,
-  } as any)
-const AdminCompetitionsNewRoute = AdminCompetitionsNewRouteImport.update({
-  id: '/new',
-  path: '/new',
-  getParentRoute: () => AdminCompetitionsRoute,
-} as any)
-const AdminArticlesIdRoute = AdminArticlesIdRouteImport.update({
-  id: '/$id',
-  path: '/$id',
-  getParentRoute: () => AdminArticlesRoute,
-} as any)
-const TabsProductSlugRoute = TabsProductSlugRouteImport.update({
-  id: '/product/$slug',
-  path: '/product/$slug',
-  getParentRoute: () => TabsRoute,
-} as any)
-const TabsChatsAdminSupportRoute = TabsChatsAdminSupportRouteImport.update({
-  id: '/chats_/admin-support',
-  path: '/chats/admin-support',
-  getParentRoute: () => TabsRoute,
-} as any)
-const AuthenticatedMeOrganizingRoute =
-  AuthenticatedMeOrganizingRouteImport.update({
-    id: '/me/organizing',
-    path: '/me/organizing',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
-const AuthenticatedAdminUkSeoRoute = AuthenticatedAdminUkSeoRouteImport.update({
-  id: '/admin/uk-seo',
-  path: '/admin/uk-seo',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const AuthenticatedAdminSwErrorsRoute =
-  AuthenticatedAdminSwErrorsRouteImport.update({
-    id: '/admin/sw-errors',
-    path: '/admin/sw-errors',
-    getParentRoute: () => AuthenticatedRouteRoute,
+const TabsIndexRoute = TabsIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => TabsRoute,
+} as any)
+const TabsChatsRoute = TabsChatsRouteImport.update({
+  id: '/chats',
+  path: '/chats',
+  getParentRoute: () => TabsRoute,
+} as any)
+const TabsClubsRoute = TabsClubsRouteImport.update({
+  id: '/clubs',
+  path: '/clubs',
+  getParentRoute: () => TabsRoute,
+} as any)
+const TabsDeenRoute = TabsDeenRouteImport.update({
+  id: '/deen',
+  path: '/deen',
+  getParentRoute: () => TabsRoute,
+} as any)
+const TabsProfileRoute = TabsProfileRouteImport.update({
+  id: '/profile',
+  path: '/profile',
+  getParentRoute: () => TabsRoute,
+} as any)
+const TabsSessionsRoute = TabsSessionsRouteImport.update({
+  id: '/sessions',
+  path: '/sessions',
+  getParentRoute: () => TabsRoute,
+} as any)
+const TabsStoreRoute = TabsStoreRouteImport.update({
+  id: '/store',
+  path: '/store',
+  getParentRoute: () => TabsRoute,
+} as any)
+const AdminIndexRoute = AdminIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminAiCallsRoute = AdminAiCallsRouteImport.update({
+  id: '/ai-calls',
+  path: '/ai-calls',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminAnalyticsRoute = AdminAnalyticsRouteImport.update({
+  id: '/analytics',
+  path: '/analytics',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminAnnouncementsRoute = AdminAnnouncementsRouteImport.update({
+  id: '/announcements',
+  path: '/announcements',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminArticleClustersRoute = AdminArticleClustersRouteImport.update({
+  id: '/article-clusters',
+  path: '/article-clusters',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminArticlesRoute = AdminArticlesRouteImport.update({
+  id: '/articles',
+  path: '/articles',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminAuditRoute = AdminAuditRouteImport.update({
+  id: '/audit',
+  path: '/audit',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminAuditLogRoute = AdminAuditLogRouteImport.update({
+  id: '/audit-log',
+  path: '/audit-log',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminAuthEmailDiagnosticsRoute =
+  AdminAuthEmailDiagnosticsRouteImport.update({
+    id: '/auth-email-diagnostics',
+    path: '/auth-email-diagnostics',
+    getParentRoute: () => AdminRoute,
   } as any)
-const AuthenticatedAdminRpcErrorsRoute =
-  AuthenticatedAdminRpcErrorsRouteImport.update({
-    id: '/admin/rpc-errors',
-    path: '/admin/rpc-errors',
+const AdminAuthEmailsRoute = AdminAuthEmailsRouteImport.update({
+  id: '/auth-emails',
+  path: '/auth-emails',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminAuthorizationOutcomesRoute =
+  AdminAuthorizationOutcomesRouteImport.update({
+    id: '/authorization-outcomes',
+    path: '/authorization-outcomes',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminBrandingRoute = AdminBrandingRouteImport.update({
+  id: '/branding',
+  path: '/branding',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminClubsRoute = AdminClubsRouteImport.update({
+  id: '/clubs',
+  path: '/clubs',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminCompetitionsRoute = AdminCompetitionsRouteImport.update({
+  id: '/competitions',
+  path: '/competitions',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminCompetitionsQueueRoute = AdminCompetitionsQueueRouteImport.update({
+  id: '/competitions-queue',
+  path: '/competitions-queue',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminDebugRoute = AdminDebugRouteImport.update({
+  id: '/debug',
+  path: '/debug',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminDiagnosticsRoute = AdminDiagnosticsRouteImport.update({
+  id: '/diagnostics',
+  path: '/diagnostics',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminDmSecurityRoute = AdminDmSecurityRouteImport.update({
+  id: '/dm-security',
+  path: '/dm-security',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminEmailDomainsRoute = AdminEmailDomainsRouteImport.update({
+  id: '/email-domains',
+  path: '/email-domains',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminEmailHealthRoute = AdminEmailHealthRouteImport.update({
+  id: '/email-health',
+  path: '/email-health',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminEntityBackfillRoute = AdminEntityBackfillRouteImport.update({
+  id: '/entity-backfill',
+  path: '/entity-backfill',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminErrorsRoute = AdminErrorsRouteImport.update({
+  id: '/errors',
+  path: '/errors',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminFeaturesRoute = AdminFeaturesRouteImport.update({
+  id: '/features',
+  path: '/features',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminForgotPasswordRoute = AdminForgotPasswordRouteImport.update({
+  id: '/forgot-password',
+  path: '/forgot-password',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminFunnelRoute = AdminFunnelRouteImport.update({
+  id: '/funnel',
+  path: '/funnel',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminImportAuditRoute = AdminImportAuditRouteImport.update({
+  id: '/import-audit',
+  path: '/import-audit',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminImportVerifyRoute = AdminImportVerifyRouteImport.update({
+  id: '/import-verify',
+  path: '/import-verify',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminInstallsRoute = AdminInstallsRouteImport.update({
+  id: '/installs',
+  path: '/installs',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminInviteAnalyticsRoute = AdminInviteAnalyticsRouteImport.update({
+  id: '/invite-analytics',
+  path: '/invite-analytics',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminInviteTokensRoute = AdminInviteTokensRouteImport.update({
+  id: '/invite-tokens',
+  path: '/invite-tokens',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminLeaguesRoute = AdminLeaguesRouteImport.update({
+  id: '/leagues',
+  path: '/leagues',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminLoginRoute = AdminLoginRouteImport.update({
+  id: '/login',
+  path: '/login',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminMembershipsRoute = AdminMembershipsRouteImport.update({
+  id: '/memberships',
+  path: '/memberships',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminMosqueMetricsRoute = AdminMosqueMetricsRouteImport.update({
+  id: '/mosque-metrics',
+  path: '/mosque-metrics',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminMvpRoute = AdminMvpRouteImport.update({
+  id: '/mvp',
+  path: '/mvp',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminNotificationsRoute = AdminNotificationsRouteImport.update({
+  id: '/notifications',
+  path: '/notifications',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminOnboardingDiagnosticsRoute =
+  AdminOnboardingDiagnosticsRouteImport.update({
+    id: '/onboarding-diagnostics',
+    path: '/onboarding-diagnostics',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminOperationsCoverageRoute = AdminOperationsCoverageRouteImport.update({
+  id: '/operations-coverage',
+  path: '/operations-coverage',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminOrdersRoute = AdminOrdersRouteImport.update({
+  id: '/orders',
+  path: '/orders',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminOrganizersRoute = AdminOrganizersRouteImport.update({
+  id: '/organizers',
+  path: '/organizers',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminPaymentsRoute = AdminPaymentsRouteImport.update({
+  id: '/payments',
+  path: '/payments',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminPaymentsHealthRoute = AdminPaymentsHealthRouteImport.update({
+  id: '/payments-health',
+  path: '/payments-health',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminPayoutsRoute = AdminPayoutsRouteImport.update({
+  id: '/payouts',
+  path: '/payouts',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminPerfRoute = AdminPerfRouteImport.update({
+  id: '/perf',
+  path: '/perf',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminPermissionDeniedAnalyticsRoute =
+  AdminPermissionDeniedAnalyticsRouteImport.update({
+    id: '/permission-denied-analytics',
+    path: '/permission-denied-analytics',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminPermissionsTestRoute = AdminPermissionsTestRouteImport.update({
+  id: '/permissions-test',
+  path: '/permissions-test',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminPersonalMotivationErrorsRoute =
+  AdminPersonalMotivationErrorsRouteImport.update({
+    id: '/personal-motivation-errors',
+    path: '/personal-motivation-errors',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminPlayPageAuditRoute = AdminPlayPageAuditRouteImport.update({
+  id: '/play-page-audit',
+  path: '/play-page-audit',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminPrayerTzDebugRoute = AdminPrayerTzDebugRouteImport.update({
+  id: '/prayer-tz-debug',
+  path: '/prayer-tz-debug',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminPushDiagnosticsRoute = AdminPushDiagnosticsRouteImport.update({
+  id: '/push-diagnostics',
+  path: '/push-diagnostics',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminPwaRoute = AdminPwaRouteImport.update({
+  id: '/pwa',
+  path: '/pwa',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminQrRoute = AdminQrRouteImport.update({
+  id: '/qr',
+  path: '/qr',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminReportsRoute = AdminReportsRouteImport.update({
+  id: '/reports',
+  path: '/reports',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminReputationVerifyRoute = AdminReputationVerifyRouteImport.update({
+  id: '/reputation-verify',
+  path: '/reputation-verify',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminResetPasswordRoute = AdminResetPasswordRouteImport.update({
+  id: '/reset-password',
+  path: '/reset-password',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminRolesRoute = AdminRolesRouteImport.update({
+  id: '/roles',
+  path: '/roles',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminSandboxChecklistRoute = AdminSandboxChecklistRouteImport.update({
+  id: '/sandbox-checklist',
+  path: '/sandbox-checklist',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminSecurityFindingsRoute = AdminSecurityFindingsRouteImport.update({
+  id: '/security-findings',
+  path: '/security-findings',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminSeoAuditRoute = AdminSeoAuditRouteImport.update({
+  id: '/seo-audit',
+  path: '/seo-audit',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminSeoDispatchRoute = AdminSeoDispatchRouteImport.update({
+  id: '/seo-dispatch',
+  path: '/seo-dispatch',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminSeoFindingsRoute = AdminSeoFindingsRouteImport.update({
+  id: '/seo-findings',
+  path: '/seo-findings',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminSeoHubQaRoute = AdminSeoHubQaRouteImport.update({
+  id: '/seo-hub-qa',
+  path: '/seo-hub-qa',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminSeoInsightsRoute = AdminSeoInsightsRouteImport.update({
+  id: '/seo-insights',
+  path: '/seo-insights',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminSeoScanRoute = AdminSeoScanRouteImport.update({
+  id: '/seo-scan',
+  path: '/seo-scan',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminSessionEditEmailsRoute = AdminSessionEditEmailsRouteImport.update({
+  id: '/session-edit-emails',
+  path: '/session-edit-emails',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminShippingRoute = AdminShippingRouteImport.update({
+  id: '/shipping',
+  path: '/shipping',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminSplashRoute = AdminSplashRouteImport.update({
+  id: '/splash',
+  path: '/splash',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminSponsorsRoute = AdminSponsorsRouteImport.update({
+  id: '/sponsors',
+  path: '/sponsors',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminStoreRoute = AdminStoreRouteImport.update({
+  id: '/store',
+  path: '/store',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminSupportRoute = AdminSupportRouteImport.update({
+  id: '/support',
+  path: '/support',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminUsersRoute = AdminUsersRouteImport.update({
+  id: '/users',
+  path: '/users',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminVenueCoverageRoute = AdminVenueCoverageRouteImport.update({
+  id: '/venue-coverage',
+  path: '/venue-coverage',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminVenueCoverageReportsRoute =
+  AdminVenueCoverageReportsRouteImport.update({
+    id: '/venue-coverage-reports',
+    path: '/venue-coverage-reports',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminVenueSignalsRoute = AdminVenueSignalsRouteImport.update({
+  id: '/venue-signals',
+  path: '/venue-signals',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminVenuesRoute = AdminVenuesRouteImport.update({
+  id: '/venues',
+  path: '/venues',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminWebhookLogsRoute = AdminWebhookLogsRouteImport.update({
+  id: '/webhook-logs',
+  path: '/webhook-logs',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminWishlistAlertsPreviewRoute =
+  AdminWishlistAlertsPreviewRouteImport.update({
+    id: '/wishlist-alerts-preview',
+    path: '/wishlist-alerts-preview',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminXpAuditRoute = AdminXpAuditRouteImport.update({
+  id: '/xp-audit',
+  path: '/xp-audit',
+  getParentRoute: () => AdminRoute,
+} as any)
+const ApiCrawlerHealthRoute = ApiCrawlerHealthRouteImport.update({
+  id: '/api/crawler-health',
+  path: '/api/crawler-health',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AskIlwirConnectRoute = AskIlwirConnectRouteImport.update({
+  id: '/connect',
+  path: '/connect',
+  getParentRoute: () => AskIlwirRoute,
+} as any)
+const AuthCallbackRoute = AuthCallbackRouteImport.update({
+  id: '/auth/callback',
+  path: '/auth/callback',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthorsSlugRoute = AuthorsSlugRouteImport.update({
+  id: '/authors/$slug',
+  path: '/authors/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BlogIndexRoute = BlogIndexRouteImport.update({
+  id: '/blog/',
+  path: '/blog/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BlogSlugRoute = BlogSlugRouteImport.update({
+  id: '/blog/$slug',
+  path: '/blog/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BlogBadmintonPetalingJayaCourtsRoute =
+  BlogBadmintonPetalingJayaCourtsRouteImport.update({
+    id: '/blog/badminton-petaling-jaya-courts',
+    path: '/blog/badminton-petaling-jaya-courts',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const BlogBangsarRunningRoutesRoute =
+  BlogBangsarRunningRoutesRouteImport.update({
+    id: '/blog/bangsar-running-routes',
+    path: '/blog/bangsar-running-routes',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const BlogBestFutsalCourtsKualaLumpurRoute =
+  BlogBestFutsalCourtsKualaLumpurRouteImport.update({
+    id: '/blog/best-futsal-courts-kuala-lumpur',
+    path: '/blog/best-futsal-courts-kuala-lumpur',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const BlogFutsalTactics5ASideGuideRoute =
+  BlogFutsalTactics5ASideGuideRouteImport.update({
+    id: '/blog/futsal-tactics-5-a-side-guide',
+    path: '/blog/futsal-tactics-5-a-side-guide',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const BlogHalalSportsNutritionMalaysiaRoute =
+  BlogHalalSportsNutritionMalaysiaRouteImport.update({
+    id: '/blog/halal-sports-nutrition-malaysia',
+    path: '/blog/halal-sports-nutrition-malaysia',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const BlogHowToHostYourFirstSportsSessionRoute =
+  BlogHowToHostYourFirstSportsSessionRouteImport.update({
+    id: '/blog/how-to-host-your-first-sports-session',
+    path: '/blog/how-to-host-your-first-sports-session',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const BlogKlPadelCourtGuideRoute = BlogKlPadelCourtGuideRouteImport.update({
+  id: '/blog/kl-padel-court-guide',
+  path: '/blog/kl-padel-court-guide',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BlogMatchDayPrayerSchedulingRoute =
+  BlogMatchDayPrayerSchedulingRouteImport.update({
+    id: '/blog/match-day-prayer-scheduling',
+    path: '/blog/match-day-prayer-scheduling',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const BlogPadelMalaysia2026GuideRoute =
+  BlogPadelMalaysia2026GuideRouteImport.update({
+    id: '/blog/padel-malaysia-2026-guide',
+    path: '/blog/padel-malaysia-2026-guide',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const BlogPadelSubangWhereToPlayRoute =
+  BlogPadelSubangWhereToPlayRouteImport.update({
+    id: '/blog/padel-subang-where-to-play',
+    path: '/blog/padel-subang-where-to-play',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const BlogPjBadmintonHallReviewsRoute =
+  BlogPjBadmintonHallReviewsRouteImport.update({
+    id: '/blog/pj-badminton-hall-reviews',
+    path: '/blog/pj-badminton-hall-reviews',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const BlogSportsCommunityMalaysiaRoute =
+  BlogSportsCommunityMalaysiaRouteImport.update({
+    id: '/blog/sports-community-malaysia',
+    path: '/blog/sports-community-malaysia',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const BlogSportsNearMeMalaysiaRoute =
+  BlogSportsNearMeMalaysiaRouteImport.update({
+    id: '/blog/sports-near-me-malaysia',
+    path: '/blog/sports-near-me-malaysia',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const BlogSubangFutsalPlaybookRoute =
+  BlogSubangFutsalPlaybookRouteImport.update({
+    id: '/blog/subang-futsal-playbook',
+    path: '/blog/subang-futsal-playbook',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const BlogSunwayPickleballSceneRoute =
+  BlogSunwayPickleballSceneRouteImport.update({
+    id: '/blog/sunway-pickleball-scene',
+    path: '/blog/sunway-pickleball-scene',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const BlogWomenSportsMalaysiaRoute = BlogWomenSportsMalaysiaRouteImport.update({
+  id: '/blog/women-sports-malaysia',
+  path: '/blog/women-sports-malaysia',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CheckoutGuestRoute = CheckoutGuestRouteImport.update({
+  id: '/guest',
+  path: '/guest',
+  getParentRoute: () => CheckoutRoute,
+} as any)
+const CheckoutSuccessRoute = CheckoutSuccessRouteImport.update({
+  id: '/success',
+  path: '/success',
+  getParentRoute: () => CheckoutRoute,
+} as any)
+const ClubClubIdRoute = ClubClubIdRouteImport.update({
+  id: '/club/$clubId',
+  path: '/club/$clubId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ClubsClubIdRoute = ClubsClubIdRouteImport.update({
+  id: '/clubs/$clubId',
+  path: '/clubs/$clubId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ClubsNewRoute = ClubsNewRouteImport.update({
+  id: '/clubs/new',
+  path: '/clubs/new',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CountryCodeRoute = CountryCodeRouteImport.update({
+  id: '/country/$code',
+  path: '/country/$code',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DebugDropoutsRoute = DebugDropoutsRouteImport.update({
+  id: '/debug/dropouts',
+  path: '/debug/dropouts',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DebugTimeFormatAuditRoute = DebugTimeFormatAuditRouteImport.update({
+  id: '/debug/time-format-audit',
+  path: '/debug/time-format-audit',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DevArenaTargetSetRoute = DevArenaTargetSetRouteImport.update({
+  id: '/dev/arena-target-set',
+  path: '/dev/arena-target-set',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DevPermissionDeniedRoute = DevPermissionDeniedRouteImport.update({
+  id: '/dev/permission-denied',
+  path: '/dev/permission-denied',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DevProofTilesRoute = DevProofTilesRouteImport.update({
+  id: '/dev/proof-tiles',
+  path: '/dev/proof-tiles',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DevZoneVerifierRoute = DevZoneVerifierRouteImport.update({
+  id: '/dev/zone-verifier',
+  path: '/dev/zone-verifier',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DmUserIdRoute = DmUserIdRouteImport.update({
+  id: '/dm/$userId',
+  path: '/dm/$userId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GalleryAlbumIdRoute = GalleryAlbumIdRouteImport.update({
+  id: '/gallery_/$albumId',
+  path: '/gallery/$albumId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const InviteCodeRoute = InviteCodeRouteImport.update({
+  id: '/invite/$code',
+  path: '/invite/$code',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const JoinSlugRoute = JoinSlugRouteImport.update({
+  id: '/join/$slug',
+  path: '/join/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LeaguesIndexRoute = LeaguesIndexRouteImport.update({
+  id: '/leagues/',
+  path: '/leagues/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LeaguesLeagueIdRoute = LeaguesLeagueIdRouteImport.update({
+  id: '/leagues/$leagueId',
+  path: '/leagues/$leagueId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LeaguesNewRoute = LeaguesNewRouteImport.update({
+  id: '/leagues/new',
+  path: '/leagues/new',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MembershipBillingRoute = MembershipBillingRouteImport.update({
+  id: '/billing',
+  path: '/billing',
+  getParentRoute: () => MembershipRoute,
+} as any)
+const MembershipOverviewRoute = MembershipOverviewRouteImport.update({
+  id: '/overview',
+  path: '/overview',
+  getParentRoute: () => MembershipRoute,
+} as any)
+const MembershipPlaybookRoute = MembershipPlaybookRouteImport.update({
+  id: '/playbook',
+  path: '/playbook',
+  getParentRoute: () => MembershipRoute,
+} as any)
+const MembershipSuccessRoute = MembershipSuccessRouteImport.update({
+  id: '/success',
+  path: '/success',
+  getParentRoute: () => MembershipRoute,
+} as any)
+const OgSportCityRoute = OgSportCityRouteImport.update({
+  id: '/og/$sportCity',
+  path: '/og/$sportCity',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OnboardingGenderRoute = OnboardingGenderRouteImport.update({
+  id: '/gender',
+  path: '/gender',
+  getParentRoute: () => OnboardingRoute,
+} as any)
+const OnboardingPhoneRoute = OnboardingPhoneRouteImport.update({
+  id: '/phone',
+  path: '/phone',
+  getParentRoute: () => OnboardingRoute,
+} as any)
+const QaAiPlanRoute = QaAiPlanRouteImport.update({
+  id: '/qa/ai-plan',
+  path: '/qa/ai-plan',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const QaFixPassRoute = QaFixPassRouteImport.update({
+  id: '/qa/fix-pass',
+  path: '/qa/fix-pass',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RefHandleRoute = RefHandleRouteImport.update({
+  id: '/ref/$handle',
+  path: '/ref/$handle',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RewardsAchievementsRoute = RewardsAchievementsRouteImport.update({
+  id: '/achievements',
+  path: '/achievements',
+  getParentRoute: () => RewardsRoute,
+} as any)
+const SessionSlugRoute = SessionSlugRouteImport.update({
+  id: '/session/$slug',
+  path: '/session/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SessionsSessionIdRoute = SessionsSessionIdRouteImport.update({
+  id: '/sessions/$sessionId',
+  path: '/sessions/$sessionId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SessionsMapRoute = SessionsMapRouteImport.update({
+  id: '/sessions/map',
+  path: '/sessions/map',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SessionsMineRoute = SessionsMineRouteImport.update({
+  id: '/sessions/mine',
+  path: '/sessions/mine',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SessionsNewRoute = SessionsNewRouteImport.update({
+  id: '/sessions/new',
+  path: '/sessions/new',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SettingsAccountRoute = SettingsAccountRouteImport.update({
+  id: '/account',
+  path: '/account',
+  getParentRoute: () => SettingsRoute,
+} as any)
+const SettingsAdsDebugRoute = SettingsAdsDebugRouteImport.update({
+  id: '/ads-debug',
+  path: '/ads-debug',
+  getParentRoute: () => SettingsRoute,
+} as any)
+const SettingsAdsenseReviewRoute = SettingsAdsenseReviewRouteImport.update({
+  id: '/adsense-review',
+  path: '/adsense-review',
+  getParentRoute: () => SettingsRoute,
+} as any)
+const SettingsBarakahRoute = SettingsBarakahRouteImport.update({
+  id: '/barakah',
+  path: '/barakah',
+  getParentRoute: () => SettingsRoute,
+} as any)
+const SettingsDataRoute = SettingsDataRouteImport.update({
+  id: '/data',
+  path: '/data',
+  getParentRoute: () => SettingsRoute,
+} as any)
+const SettingsNotificationPreferencesRoute =
+  SettingsNotificationPreferencesRouteImport.update({
+    id: '/notification-preferences',
+    path: '/notification-preferences',
+    getParentRoute: () => SettingsRoute,
+  } as any)
+const SettingsNotificationsRoute = SettingsNotificationsRouteImport.update({
+  id: '/notifications',
+  path: '/notifications',
+  getParentRoute: () => SettingsRoute,
+} as any)
+const SettingsPayoutsRoute = SettingsPayoutsRouteImport.update({
+  id: '/payouts',
+  path: '/payouts',
+  getParentRoute: () => SettingsRoute,
+} as any)
+const SettingsPhoneRoute = SettingsPhoneRouteImport.update({
+  id: '/phone',
+  path: '/phone',
+  getParentRoute: () => SettingsRoute,
+} as any)
+const SettingsPrivacyRoute = SettingsPrivacyRouteImport.update({
+  id: '/privacy',
+  path: '/privacy',
+  getParentRoute: () => SettingsRoute,
+} as any)
+const SettingsSportsRoute = SettingsSportsRouteImport.update({
+  id: '/sports',
+  path: '/sports',
+  getParentRoute: () => SettingsRoute,
+} as any)
+const SettingsSupportRoute = SettingsSupportRouteImport.update({
+  id: '/support',
+  path: '/support',
+  getParentRoute: () => SettingsRoute,
+} as any)
+const SportsSportRoute = SportsSportRouteImport.update({
+  id: '/sports/$sport',
+  path: '/sports/$sport',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const StaffArenaRoute = StaffArenaRouteImport.update({
+  id: '/staff/arena',
+  path: '/staff/arena',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TournamentIdRoute = TournamentIdRouteImport.update({
+  id: '/tournament/$id',
+  path: '/tournament/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TournamentsIndexRoute = TournamentsIndexRouteImport.update({
+  id: '/tournaments/',
+  path: '/tournaments/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TournamentsTournamentIdRoute = TournamentsTournamentIdRouteImport.update({
+  id: '/tournaments/$tournamentId',
+  path: '/tournaments/$tournamentId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TournamentsNewRoute = TournamentsNewRouteImport.update({
+  id: '/tournaments/new',
+  path: '/tournaments/new',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const UHandleRoute = UHandleRouteImport.update({
+  id: '/u/$handle',
+  path: '/u/$handle',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const VenuesSlugRoute = VenuesSlugRouteImport.update({
+  id: '/venues/$slug',
+  path: '/venues/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const VerifyTierRoute = VerifyTierRouteImport.update({
+  id: '/verify/$tier',
+  path: '/verify/$tier',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const WishlistManageRoute = WishlistManageRouteImport.update({
+  id: '/wishlist/manage',
+  path: '/wishlist/manage',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LocaleClubSlugRoute = LocaleClubSlugRouteImport.update({
+  id: '/club/$slug',
+  path: '/club/$slug',
+  getParentRoute: () => LocaleRoute,
+} as any)
+const LocaleSessionSlugRoute = LocaleSessionSlugRouteImport.update({
+  id: '/session/$slug',
+  path: '/session/$slug',
+  getParentRoute: () => LocaleRoute,
+} as any)
+const LocaleTournamentIdRoute = LocaleTournamentIdRouteImport.update({
+  id: '/tournament/$id',
+  path: '/tournament/$id',
+  getParentRoute: () => LocaleRoute,
+} as any)
+const LocaleUHandleRoute = LocaleUHandleRouteImport.update({
+  id: '/u/$handle',
+  path: '/u/$handle',
+  getParentRoute: () => LocaleRoute,
+} as any)
+const DotlovableOauthConsentRoute = DotlovableOauthConsentRouteImport.update({
+  id: '/.lovable/oauth/consent',
+  path: '/.lovable/oauth/consent',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const Char91DotmcpChar93InvokeToolToolRoute =
+  Char91DotmcpChar93InvokeToolToolRouteImport.update({
+    id: '/.mcp/invoke-tool/$tool',
+    path: '/.mcp/invoke-tool/$tool',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const AuthenticatedAdminDebugClubsRoute =
+  AuthenticatedAdminDebugClubsRouteImport.update({
+    id: '/admin/debug-clubs',
+    path: '/admin/debug-clubs',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedAdminDebugServerfnRoute =
@@ -2099,246 +1662,545 @@ const AuthenticatedAdminDebugServerfnRoute =
     path: '/admin/debug-serverfn',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-const AuthenticatedAdminDebugClubsRoute =
-  AuthenticatedAdminDebugClubsRouteImport.update({
-    id: '/admin/debug-clubs',
-    path: '/admin/debug-clubs',
+const AuthenticatedAdminRpcErrorsRoute =
+  AuthenticatedAdminRpcErrorsRouteImport.update({
+    id: '/admin/rpc-errors',
+    path: '/admin/rpc-errors',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-const Char91DotmcpChar93InvokeToolToolRoute =
-  Char91DotmcpChar93InvokeToolToolRouteImport.update({
-    id: '/.mcp/invoke-tool/$tool',
-    path: '/.mcp/invoke-tool/$tool',
-    getParentRoute: () => rootRouteImport,
+const AuthenticatedAdminSwErrorsRoute =
+  AuthenticatedAdminSwErrorsRouteImport.update({
+    id: '/admin/sw-errors',
+    path: '/admin/sw-errors',
+    getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-const DotlovableOauthConsentRoute = DotlovableOauthConsentRouteImport.update({
-  id: '/.lovable/oauth/consent',
-  path: '/.lovable/oauth/consent',
+const AuthenticatedAdminUkSeoRoute = AuthenticatedAdminUkSeoRouteImport.update({
+  id: '/admin/uk-seo',
+  path: '/admin/uk-seo',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedMeOrganizingRoute =
+  AuthenticatedMeOrganizingRouteImport.update({
+    id: '/me/organizing',
+    path: '/me/organizing',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const TabsChatsAdminSupportRoute = TabsChatsAdminSupportRouteImport.update({
+  id: '/chats_/admin-support',
+  path: '/chats/admin-support',
+  getParentRoute: () => TabsRoute,
+} as any)
+const TabsProductSlugRoute = TabsProductSlugRouteImport.update({
+  id: '/product/$slug',
+  path: '/product/$slug',
+  getParentRoute: () => TabsRoute,
+} as any)
+const AdminArticlesIdRoute = AdminArticlesIdRouteImport.update({
+  id: '/$id',
+  path: '/$id',
+  getParentRoute: () => AdminArticlesRoute,
+} as any)
+const AdminCompetitionsNewRoute = AdminCompetitionsNewRouteImport.update({
+  id: '/new',
+  path: '/new',
+  getParentRoute: () => AdminCompetitionsRoute,
+} as any)
+const AdminFlexDisputesMatchIdRoute =
+  AdminFlexDisputesMatchIdRouteImport.update({
+    id: '/flex-disputes/$matchId',
+    path: '/flex-disputes/$matchId',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminInviteTokenRoute = AdminInviteTokenRouteImport.update({
+  id: '/invite/$token',
+  path: '/invite/$token',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminLeaguesIndexRoute = AdminLeaguesIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AdminLeaguesRoute,
+} as any)
+const AdminLeaguesLeagueIdRoute = AdminLeaguesLeagueIdRouteImport.update({
+  id: '/$leagueId',
+  path: '/$leagueId',
+  getParentRoute: () => AdminLeaguesRoute,
+} as any)
+const AdminNotificationsAuditRoute = AdminNotificationsAuditRouteImport.update({
+  id: '/audit',
+  path: '/audit',
+  getParentRoute: () => AdminNotificationsRoute,
+} as any)
+const AdminNotificationsCampaignsRoute =
+  AdminNotificationsCampaignsRouteImport.update({
+    id: '/campaigns',
+    path: '/campaigns',
+    getParentRoute: () => AdminNotificationsRoute,
+  } as any)
+const AdminNotificationsDeepLinkTesterRoute =
+  AdminNotificationsDeepLinkTesterRouteImport.update({
+    id: '/deep-link-tester',
+    path: '/deep-link-tester',
+    getParentRoute: () => AdminNotificationsRoute,
+  } as any)
+const AdminNotificationsMonitoringRoute =
+  AdminNotificationsMonitoringRouteImport.update({
+    id: '/monitoring',
+    path: '/monitoring',
+    getParentRoute: () => AdminNotificationsRoute,
+  } as any)
+const AdminNotificationsSwFailuresRoute =
+  AdminNotificationsSwFailuresRouteImport.update({
+    id: '/sw-failures',
+    path: '/sw-failures',
+    getParentRoute: () => AdminNotificationsRoute,
+  } as any)
+const AdminOrdersIdRoute = AdminOrdersIdRouteImport.update({
+  id: '/$id',
+  path: '/$id',
+  getParentRoute: () => AdminOrdersRoute,
+} as any)
+const AdminStoreAnalyticsRoute = AdminStoreAnalyticsRouteImport.update({
+  id: '/analytics',
+  path: '/analytics',
+  getParentRoute: () => AdminStoreRoute,
+} as any)
+const AdminStoreAuditRoute = AdminStoreAuditRouteImport.update({
+  id: '/audit',
+  path: '/audit',
+  getParentRoute: () => AdminStoreRoute,
+} as any)
+const AdminStoreAuditTrailRoute = AdminStoreAuditTrailRouteImport.update({
+  id: '/audit-trail',
+  path: '/audit-trail',
+  getParentRoute: () => AdminStoreRoute,
+} as any)
+const AdminStoreAutomationRoute = AdminStoreAutomationRouteImport.update({
+  id: '/automation',
+  path: '/automation',
+  getParentRoute: () => AdminStoreRoute,
+} as any)
+const AdminStoreBoostsRoute = AdminStoreBoostsRouteImport.update({
+  id: '/boosts',
+  path: '/boosts',
+  getParentRoute: () => AdminStoreRoute,
+} as any)
+const AdminStoreBrainRoute = AdminStoreBrainRouteImport.update({
+  id: '/brain',
+  path: '/brain',
+  getParentRoute: () => AdminStoreRoute,
+} as any)
+const AdminStoreBundlesRoute = AdminStoreBundlesRouteImport.update({
+  id: '/bundles',
+  path: '/bundles',
+  getParentRoute: () => AdminStoreRoute,
+} as any)
+const AdminStoreCollectionsRoute = AdminStoreCollectionsRouteImport.update({
+  id: '/collections',
+  path: '/collections',
+  getParentRoute: () => AdminStoreRoute,
+} as any)
+const AdminStoreFeedDiffRoute = AdminStoreFeedDiffRouteImport.update({
+  id: '/feed-diff',
+  path: '/feed-diff',
+  getParentRoute: () => AdminStoreRoute,
+} as any)
+const AdminStoreHealthRoute = AdminStoreHealthRouteImport.update({
+  id: '/health',
+  path: '/health',
+  getParentRoute: () => AdminStoreRoute,
+} as any)
+const AdminStoreHomepageRoute = AdminStoreHomepageRouteImport.update({
+  id: '/homepage',
+  path: '/homepage',
+  getParentRoute: () => AdminStoreRoute,
+} as any)
+const AdminStoreImportRoute = AdminStoreImportRouteImport.update({
+  id: '/import',
+  path: '/import',
+  getParentRoute: () => AdminStoreRoute,
+} as any)
+const AdminStoreJsonldCheckRoute = AdminStoreJsonldCheckRouteImport.update({
+  id: '/jsonld-check',
+  path: '/jsonld-check',
+  getParentRoute: () => AdminStoreRoute,
+} as any)
+const AdminStoreMcpAuditRoute = AdminStoreMcpAuditRouteImport.update({
+  id: '/mcp-audit',
+  path: '/mcp-audit',
+  getParentRoute: () => AdminStoreRoute,
+} as any)
+const AdminStoreMcpControlRoute = AdminStoreMcpControlRouteImport.update({
+  id: '/mcp-control',
+  path: '/mcp-control',
+  getParentRoute: () => AdminStoreRoute,
+} as any)
+const AdminStoreOffersRoute = AdminStoreOffersRouteImport.update({
+  id: '/offers',
+  path: '/offers',
+  getParentRoute: () => AdminStoreRoute,
+} as any)
+const AdminStorePdpCheckRoute = AdminStorePdpCheckRouteImport.update({
+  id: '/pdp-check',
+  path: '/pdp-check',
+  getParentRoute: () => AdminStoreRoute,
+} as any)
+const AdminStorePreviewRoute = AdminStorePreviewRouteImport.update({
+  id: '/preview',
+  path: '/preview',
+  getParentRoute: () => AdminStoreRoute,
+} as any)
+const AdminStoreProductsRoute = AdminStoreProductsRouteImport.update({
+  id: '/products',
+  path: '/products',
+  getParentRoute: () => AdminStoreRoute,
+} as any)
+const AdminStoreSettingsRoute = AdminStoreSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => AdminStoreRoute,
+} as any)
+const AdminStoreVersionsRoute = AdminStoreVersionsRouteImport.update({
+  id: '/versions',
+  path: '/versions',
+  getParentRoute: () => AdminStoreRoute,
+} as any)
+const AdminStoreWishlistRoute = AdminStoreWishlistRouteImport.update({
+  id: '/wishlist',
+  path: '/wishlist',
+  getParentRoute: () => AdminStoreRoute,
+} as any)
+const AdminSupportThreadIdRoute = AdminSupportThreadIdRouteImport.update({
+  id: '/support_/$threadId',
+  path: '/support/$threadId',
+  getParentRoute: () => AdminRoute,
+} as any)
+const ApiAdminGenerateHeroRoute = ApiAdminGenerateHeroRouteImport.update({
+  id: '/api/admin/generate-hero',
+  path: '/api/admin/generate-hero',
   getParentRoute: () => rootRouteImport,
 } as any)
-const LocaleUHandleRoute = LocaleUHandleRouteImport.update({
-  id: '/u/$handle',
-  path: '/u/$handle',
-  getParentRoute: () => LocaleRoute,
+const ApiPublicDebugRuntimeRoute = ApiPublicDebugRuntimeRouteImport.update({
+  id: '/api/public/debug-runtime',
+  path: '/api/public/debug-runtime',
+  getParentRoute: () => rootRouteImport,
 } as any)
-const LocaleTournamentIdRoute = LocaleTournamentIdRouteImport.update({
-  id: '/tournament/$id',
-  path: '/tournament/$id',
-  getParentRoute: () => LocaleRoute,
+const ApiPublicFirebaseConfigRoute = ApiPublicFirebaseConfigRouteImport.update({
+  id: '/api/public/firebase-config',
+  path: '/api/public/firebase-config',
+  getParentRoute: () => rootRouteImport,
 } as any)
-const LocaleSessionSlugRoute = LocaleSessionSlugRouteImport.update({
-  id: '/session/$slug',
-  path: '/session/$slug',
-  getParentRoute: () => LocaleRoute,
+const ApiPublicLogErrorRoute = ApiPublicLogErrorRouteImport.update({
+  id: '/api/public/log-error',
+  path: '/api/public/log-error',
+  getParentRoute: () => rootRouteImport,
 } as any)
-const LocaleClubSlugRoute = LocaleClubSlugRouteImport.update({
-  id: '/club/$slug',
-  path: '/club/$slug',
-  getParentRoute: () => LocaleRoute,
+const ApiPublicPushDispatchRoute = ApiPublicPushDispatchRouteImport.update({
+  id: '/api/public/push-dispatch',
+  path: '/api/public/push-dispatch',
+  getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicPushTrackRoute = ApiPublicPushTrackRouteImport.update({
+  id: '/api/public/push-track',
+  path: '/api/public/push-track',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicSchemaSmokeRoute = ApiPublicSchemaSmokeRouteImport.update({
+  id: '/api/public/schema-smoke',
+  path: '/api/public/schema-smoke',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicSeedSmokeRoute = ApiPublicSeedSmokeRouteImport.update({
+  id: '/api/public/seed-smoke',
+  path: '/api/public/seed-smoke',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicSeoCoverageRoute = ApiPublicSeoCoverageRouteImport.update({
+  id: '/api/public/seo-coverage',
+  path: '/api/public/seo-coverage',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicSeoDispatchRoute = ApiPublicSeoDispatchRouteImport.update({
+  id: '/api/public/seo-dispatch',
+  path: '/api/public/seo-dispatch',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicSeoJsonldCheckRoute = ApiPublicSeoJsonldCheckRouteImport.update({
+  id: '/api/public/seo-jsonld-check',
+  path: '/api/public/seo-jsonld-check',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicSignedActionRoute = ApiPublicSignedActionRouteImport.update({
+  id: '/api/public/signed-action',
+  path: '/api/public/signed-action',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicSwErrorRoute = ApiPublicSwErrorRouteImport.update({
+  id: '/api/public/sw-error',
+  path: '/api/public/sw-error',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ClubsClubIdChatRoute = ClubsClubIdChatRouteImport.update({
+  id: '/clubs_/$clubId/chat',
+  path: '/clubs/$clubId/chat',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ClubsClubIdManageRoute = ClubsClubIdManageRouteImport.update({
+  id: '/clubs_/$clubId/manage',
+  path: '/clubs/$clubId/manage',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ClubsClubIdRoomRoute = ClubsClubIdRoomRouteImport.update({
+  id: '/clubs_/$clubId/room',
+  path: '/clubs/$clubId/room',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DeepWalkthroughIdRoute = DeepWalkthroughIdRouteImport.update({
+  id: '/deep/walkthrough/$id',
+  path: '/deep/walkthrough/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FlexmatchLeagueIdMatchIdRoute =
+  FlexmatchLeagueIdMatchIdRouteImport.update({
+    id: '/flexmatch/$leagueId/$matchId',
+    path: '/flexmatch/$leagueId/$matchId',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const LeaguesLeagueIdConsoleRoute = LeaguesLeagueIdConsoleRouteImport.update({
+  id: '/console',
+  path: '/console',
+  getParentRoute: () => LeaguesLeagueIdRoute,
+} as any)
+const LovableEmailEventsRoute = LovableEmailEventsRouteImport.update({
+  id: '/lovable/email/events',
+  path: '/lovable/email/events',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MatchMatchIdScanAuditRoute = MatchMatchIdScanAuditRouteImport.update({
+  id: '/match/$matchId/scan-audit',
+  path: '/match/$matchId/scan-audit',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MatchMatchIdVerifyRoute = MatchMatchIdVerifyRouteImport.update({
+  id: '/match/$matchId/verify',
+  path: '/match/$matchId/verify',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SessionsSessionIdCheckinRoute =
+  SessionsSessionIdCheckinRouteImport.update({
+    id: '/checkin',
+    path: '/checkin',
+    getParentRoute: () => SessionsSessionIdRoute,
+  } as any)
+const SessionsSessionIdQrRoute = SessionsSessionIdQrRouteImport.update({
+  id: '/qr',
+  path: '/qr',
+  getParentRoute: () => SessionsSessionIdRoute,
+} as any)
+const SessionsNewPinRoute = SessionsNewPinRouteImport.update({
+  id: '/pin',
+  path: '/pin',
+  getParentRoute: () => SessionsNewRoute,
+} as any)
+const SessionsSessionIdArenaRoute = SessionsSessionIdArenaRouteImport.update({
+  id: '/sessions_/$sessionId/arena',
+  path: '/sessions/$sessionId/arena',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SessionsSessionIdChatRoute = SessionsSessionIdChatRouteImport.update({
+  id: '/sessions_/$sessionId/chat',
+  path: '/sessions/$sessionId/chat',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SessionsSessionIdHostRoute = SessionsSessionIdHostRouteImport.update({
+  id: '/sessions_/$sessionId/host',
+  path: '/sessions/$sessionId/host',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SessionsSessionIdInfoRoute = SessionsSessionIdInfoRouteImport.update({
+  id: '/sessions_/$sessionId/info',
+  path: '/sessions/$sessionId/info',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SessionsSessionIdPaymentsRoute =
+  SessionsSessionIdPaymentsRouteImport.update({
+    id: '/sessions_/$sessionId/payments',
+    path: '/sessions/$sessionId/payments',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const SessionsSessionIdRecapRoute = SessionsSessionIdRecapRouteImport.update({
+  id: '/sessions_/$sessionId/recap',
+  path: '/sessions/$sessionId/recap',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SessionsSessionIdRequestsRoute =
+  SessionsSessionIdRequestsRouteImport.update({
+    id: '/sessions_/$sessionId/requests',
+    path: '/sessions/$sessionId/requests',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const SessionsSessionIdScanRoute = SessionsSessionIdScanRouteImport.update({
+  id: '/sessions_/$sessionId/scan',
+  path: '/sessions/$sessionId/scan',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SessionsSessionIdSettingsRoute =
+  SessionsSessionIdSettingsRouteImport.update({
+    id: '/sessions_/$sessionId/settings',
+    path: '/sessions/$sessionId/settings',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const SettingsAccountChangePasswordRoute =
+  SettingsAccountChangePasswordRouteImport.update({
+    id: '/change-password',
+    path: '/change-password',
+    getParentRoute: () => SettingsAccountRoute,
+  } as any)
+const SettingsAccountConnectionsRoute =
+  SettingsAccountConnectionsRouteImport.update({
+    id: '/connections',
+    path: '/connections',
+    getParentRoute: () => SettingsAccountRoute,
+  } as any)
+const SettingsAccountEditRoute = SettingsAccountEditRouteImport.update({
+  id: '/edit',
+  path: '/edit',
+  getParentRoute: () => SettingsAccountRoute,
+} as any)
+const SettingsAccountSessionsRoute = SettingsAccountSessionsRouteImport.update({
+  id: '/sessions',
+  path: '/sessions',
+  getParentRoute: () => SettingsAccountRoute,
+} as any)
+const SettingsDataDeleteRoute = SettingsDataDeleteRouteImport.update({
+  id: '/delete',
+  path: '/delete',
+  getParentRoute: () => SettingsDataRoute,
+} as any)
+const SettingsDataExportRoute = SettingsDataExportRouteImport.update({
+  id: '/export',
+  path: '/export',
+  getParentRoute: () => SettingsDataRoute,
+} as any)
+const SettingsPrivacyBlockedRoute = SettingsPrivacyBlockedRouteImport.update({
+  id: '/blocked',
+  path: '/blocked',
+  getParentRoute: () => SettingsPrivacyRoute,
+} as any)
+const SettingsPrivacyInvitesRoute = SettingsPrivacyInvitesRouteImport.update({
+  id: '/invites',
+  path: '/invites',
+  getParentRoute: () => SettingsPrivacyRoute,
+} as any)
+const SettingsPrivacyOnlineRoute = SettingsPrivacyOnlineRouteImport.update({
+  id: '/online',
+  path: '/online',
+  getParentRoute: () => SettingsPrivacyRoute,
+} as any)
+const SettingsPrivacyReputationRoute =
+  SettingsPrivacyReputationRouteImport.update({
+    id: '/reputation',
+    path: '/reputation',
+    getParentRoute: () => SettingsPrivacyRoute,
+  } as any)
+const SettingsPrivacyVisibilityRoute =
+  SettingsPrivacyVisibilityRouteImport.update({
+    id: '/visibility',
+    path: '/visibility',
+    getParentRoute: () => SettingsPrivacyRoute,
+  } as any)
+const SettingsSupportContactRoute = SettingsSupportContactRouteImport.update({
+  id: '/contact',
+  path: '/contact',
+  getParentRoute: () => SettingsSupportRoute,
+} as any)
+const SettingsSupportFaqRoute = SettingsSupportFaqRouteImport.update({
+  id: '/faq',
+  path: '/faq',
+  getParentRoute: () => SettingsSupportRoute,
+} as any)
+const SportsSportCityRoute = SportsSportCityRouteImport.update({
+  id: '/$city',
+  path: '/$city',
+  getParentRoute: () => SportsSportRoute,
+} as any)
+const TournamentsTournamentIdManageRoute =
+  TournamentsTournamentIdManageRouteImport.update({
+    id: '/tournaments/$tournamentId_/manage',
+    path: '/tournaments/$tournamentId/manage',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const TournamentsTournamentIdRegisterRoute =
+  TournamentsTournamentIdRegisterRouteImport.update({
+    id: '/tournaments/$tournamentId_/register',
+    path: '/tournaments/$tournamentId/register',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const AuthenticatedAdminNotificationsHitpaySimulatorRoute =
+  AuthenticatedAdminNotificationsHitpaySimulatorRouteImport.update({
+    id: '/admin/notifications/hitpay-simulator',
+    path: '/admin/notifications/hitpay-simulator',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedMeOrganizingPayoutsRoute =
+  AuthenticatedMeOrganizingPayoutsRouteImport.update({
+    id: '/payouts',
+    path: '/payouts',
+    getParentRoute: () => AuthenticatedMeOrganizingRoute,
+  } as any)
+const TabsProductSlugReviewsRoute = TabsProductSlugReviewsRouteImport.update({
+  id: '/reviews',
+  path: '/reviews',
+  getParentRoute: () => TabsProductSlugRoute,
+} as any)
+const AdminNotificationsCampaignsCampaignIdRoute =
+  AdminNotificationsCampaignsCampaignIdRouteImport.update({
+    id: '/$campaignId',
+    path: '/$campaignId',
+    getParentRoute: () => AdminNotificationsCampaignsRoute,
+  } as any)
+const AdminNotificationsCampaignsStatusRoute =
+  AdminNotificationsCampaignsStatusRouteImport.update({
+    id: '/status',
+    path: '/status',
+    getParentRoute: () => AdminNotificationsCampaignsRoute,
+  } as any)
+const AdminOrdersIdSlipRoute = AdminOrdersIdSlipRouteImport.update({
+  id: '/orders_/$id/slip',
+  path: '/orders/$id/slip',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminStoreAuditEventsProductIdRoute =
+  AdminStoreAuditEventsProductIdRouteImport.update({
+    id: '/audit-events/$productId',
+    path: '/audit-events/$productId',
+    getParentRoute: () => AdminStoreRoute,
+  } as any)
 const AdminStorePreviewIndexRoute = AdminStorePreviewIndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => AdminStorePreviewRoute,
 } as any)
-const TournamentsTournamentIdMatchesMatchIdRoute =
-  TournamentsTournamentIdMatchesMatchIdRouteImport.update({
-    id: '/matches/$matchId',
-    path: '/matches/$matchId',
-    getParentRoute: () => TournamentsTournamentIdRoute,
+const AdminStorePreviewCartRoute = AdminStorePreviewCartRouteImport.update({
+  id: '/cart',
+  path: '/cart',
+  getParentRoute: () => AdminStorePreviewRoute,
+} as any)
+const AdminStorePreviewCheckoutRoute =
+  AdminStorePreviewCheckoutRouteImport.update({
+    id: '/checkout',
+    path: '/checkout',
+    getParentRoute: () => AdminStorePreviewRoute,
   } as any)
-const SessionsSessionIdDmParticipantUserIdRoute =
-  SessionsSessionIdDmParticipantUserIdRouteImport.update({
-    id: '/sessions_/$sessionId/dm/$participantUserId',
-    path: '/sessions/$sessionId/dm/$participantUserId',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const LovableEmailTransactionalPreviewRoute =
-  LovableEmailTransactionalPreviewRouteImport.update({
-    id: '/lovable/email/transactional/preview',
-    path: '/lovable/email/transactional/preview',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const LovableEmailAuthWebhookRoute = LovableEmailAuthWebhookRouteImport.update({
-  id: '/lovable/email/auth/webhook',
-  path: '/lovable/email/auth/webhook',
+const ApiPublicHooksBlandCallRoute = ApiPublicHooksBlandCallRouteImport.update({
+  id: '/api/public/hooks/bland-call',
+  path: '/api/public/hooks/bland-call',
   getParentRoute: () => rootRouteImport,
 } as any)
-const LovableEmailAuthPreviewRoute = LovableEmailAuthPreviewRouteImport.update({
-  id: '/lovable/email/auth/preview',
-  path: '/lovable/email/auth/preview',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const LeaguesLeagueIdTeamTeamIdRoute =
-  LeaguesLeagueIdTeamTeamIdRouteImport.update({
-    id: '/leagues_/$leagueId/team/$teamId',
-    path: '/leagues/$leagueId/team/$teamId',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const LeaguesLeagueIdRegisterSeasonIdRoute =
-  LeaguesLeagueIdRegisterSeasonIdRouteImport.update({
-    id: '/register/$seasonId',
-    path: '/register/$seasonId',
-    getParentRoute: () => LeaguesLeagueIdRoute,
-  } as any)
-const ClubsClubIdTeamsNewRoute = ClubsClubIdTeamsNewRouteImport.update({
-  id: '/clubs_/$clubId/teams/new',
-  path: '/clubs/$clubId/teams/new',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ClubsClubIdAnnouncementsNewRoute =
-  ClubsClubIdAnnouncementsNewRouteImport.update({
-    id: '/clubs_/$clubId/announcements/new',
-    path: '/clubs/$clubId/announcements/new',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const ApiPublicWebhooksHitpayRoute = ApiPublicWebhooksHitpayRouteImport.update({
-  id: '/api/public/webhooks/hitpay',
-  path: '/api/public/webhooks/hitpay',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiPublicStoreFeedTiktokDotcsvRoute =
-  ApiPublicStoreFeedTiktokDotcsvRouteImport.update({
-    id: '/api/public/store-feed/tiktok.csv',
-    path: '/api/public/store-feed/tiktok.csv',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const ApiPublicStoreFeedMetaDotcsvRoute =
-  ApiPublicStoreFeedMetaDotcsvRouteImport.update({
-    id: '/api/public/store-feed/meta.csv',
-    path: '/api/public/store-feed/meta.csv',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const ApiPublicStoreFeedGoogleDotxmlRoute =
-  ApiPublicStoreFeedGoogleDotxmlRouteImport.update({
-    id: '/api/public/store-feed/google.xml',
-    path: '/api/public/store-feed/google.xml',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const ApiPublicHooksWishlistAlertsRoute =
-  ApiPublicHooksWishlistAlertsRouteImport.update({
-    id: '/api/public/hooks/wishlist-alerts',
-    path: '/api/public/hooks/wishlist-alerts',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const ApiPublicHooksWeeklyRecapRoute =
-  ApiPublicHooksWeeklyRecapRouteImport.update({
-    id: '/api/public/hooks/weekly-recap',
-    path: '/api/public/hooks/weekly-recap',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const ApiPublicHooksWeatherCheckRoute =
-  ApiPublicHooksWeatherCheckRouteImport.update({
-    id: '/api/public/hooks/weather-check',
-    path: '/api/public/hooks/weather-check',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const ApiPublicHooksVenueCoverageSnapshotRoute =
-  ApiPublicHooksVenueCoverageSnapshotRouteImport.update({
-    id: '/api/public/hooks/venue-coverage-snapshot',
-    path: '/api/public/hooks/venue-coverage-snapshot',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const ApiPublicHooksSweepPendingOrdersRoute =
-  ApiPublicHooksSweepPendingOrdersRouteImport.update({
-    id: '/api/public/hooks/sweep-pending-orders',
-    path: '/api/public/hooks/sweep-pending-orders',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const ApiPublicHooksStreakMaintenanceRoute =
-  ApiPublicHooksStreakMaintenanceRouteImport.update({
-    id: '/api/public/hooks/streak-maintenance',
-    path: '/api/public/hooks/streak-maintenance',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const ApiPublicHooksStorageCleanupRoute =
-  ApiPublicHooksStorageCleanupRouteImport.update({
-    id: '/api/public/hooks/storage-cleanup',
-    path: '/api/public/hooks/storage-cleanup',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const ApiPublicHooksSitemapHealthRoute =
-  ApiPublicHooksSitemapHealthRouteImport.update({
-    id: '/api/public/hooks/sitemap-health',
-    path: '/api/public/hooks/sitemap-health',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const ApiPublicHooksSessionRemindersTestRoute =
-  ApiPublicHooksSessionRemindersTestRouteImport.update({
-    id: '/api/public/hooks/session-reminders-test',
-    path: '/api/public/hooks/session-reminders-test',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const ApiPublicHooksSessionRemindersRoute =
-  ApiPublicHooksSessionRemindersRouteImport.update({
-    id: '/api/public/hooks/session-reminders',
-    path: '/api/public/hooks/session-reminders',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const ApiPublicHooksSessionMvpAutocloseRoute =
-  ApiPublicHooksSessionMvpAutocloseRouteImport.update({
-    id: '/api/public/hooks/session-mvp-autoclose',
-    path: '/api/public/hooks/session-mvp-autoclose',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const ApiPublicHooksSeasonCloseSchedulerRoute =
-  ApiPublicHooksSeasonCloseSchedulerRouteImport.update({
-    id: '/api/public/hooks/season-close-scheduler',
-    path: '/api/public/hooks/season-close-scheduler',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const ApiPublicHooksPublishScheduledRoute =
-  ApiPublicHooksPublishScheduledRouteImport.update({
-    id: '/api/public/hooks/publish-scheduled',
-    path: '/api/public/hooks/publish-scheduled',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const ApiPublicHooksPayoutCronRoute =
-  ApiPublicHooksPayoutCronRouteImport.update({
-    id: '/api/public/hooks/payout-cron',
-    path: '/api/public/hooks/payout-cron',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const ApiPublicHooksMembershipRemindersRoute =
-  ApiPublicHooksMembershipRemindersRouteImport.update({
-    id: '/api/public/hooks/membership-reminders',
-    path: '/api/public/hooks/membership-reminders',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const ApiPublicHooksLockStaleChatsRoute =
-  ApiPublicHooksLockStaleChatsRouteImport.update({
-    id: '/api/public/hooks/lock-stale-chats',
-    path: '/api/public/hooks/lock-stale-chats',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const ApiPublicHooksGscSnapshotRoute =
-  ApiPublicHooksGscSnapshotRouteImport.update({
-    id: '/api/public/hooks/gsc-snapshot',
-    path: '/api/public/hooks/gsc-snapshot',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const ApiPublicHooksGoldenSessionPickRoute =
-  ApiPublicHooksGoldenSessionPickRouteImport.update({
-    id: '/api/public/hooks/golden-session-pick',
-    path: '/api/public/hooks/golden-session-pick',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const ApiPublicHooksGoldenSessionAwardRoute =
-  ApiPublicHooksGoldenSessionAwardRouteImport.update({
-    id: '/api/public/hooks/golden-session-award',
-    path: '/api/public/hooks/golden-session-award',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const ApiPublicHooksFlexAutoConfirmRoute =
-  ApiPublicHooksFlexAutoConfirmRouteImport.update({
-    id: '/api/public/hooks/flex-auto-confirm',
-    path: '/api/public/hooks/flex-auto-confirm',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const ApiPublicHooksDispatchScheduledCampaignsRoute =
-  ApiPublicHooksDispatchScheduledCampaignsRouteImport.update({
-    id: '/api/public/hooks/dispatch-scheduled-campaigns',
-    path: '/api/public/hooks/dispatch-scheduled-campaigns',
+const ApiPublicHooksBroadcastDispatchRoute =
+  ApiPublicHooksBroadcastDispatchRouteImport.update({
+    id: '/api/public/hooks/broadcast-dispatch',
+    path: '/api/public/hooks/broadcast-dispatch',
     getParentRoute: () => rootRouteImport,
   } as any)
 const ApiPublicHooksCartAbandonmentRoute =
@@ -2347,110 +2209,205 @@ const ApiPublicHooksCartAbandonmentRoute =
     path: '/api/public/hooks/cart-abandonment',
     getParentRoute: () => rootRouteImport,
   } as any)
-const ApiPublicHooksBroadcastDispatchRoute =
-  ApiPublicHooksBroadcastDispatchRouteImport.update({
-    id: '/api/public/hooks/broadcast-dispatch',
-    path: '/api/public/hooks/broadcast-dispatch',
+const ApiPublicHooksDispatchScheduledCampaignsRoute =
+  ApiPublicHooksDispatchScheduledCampaignsRouteImport.update({
+    id: '/api/public/hooks/dispatch-scheduled-campaigns',
+    path: '/api/public/hooks/dispatch-scheduled-campaigns',
     getParentRoute: () => rootRouteImport,
   } as any)
-const ApiPublicHooksBlandCallRoute = ApiPublicHooksBlandCallRouteImport.update({
-  id: '/api/public/hooks/bland-call',
-  path: '/api/public/hooks/bland-call',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AdminStorePreviewCheckoutRoute =
-  AdminStorePreviewCheckoutRouteImport.update({
-    id: '/checkout',
-    path: '/checkout',
-    getParentRoute: () => AdminStorePreviewRoute,
-  } as any)
-const AdminStorePreviewCartRoute = AdminStorePreviewCartRouteImport.update({
-  id: '/cart',
-  path: '/cart',
-  getParentRoute: () => AdminStorePreviewRoute,
-} as any)
-const AdminStoreAuditEventsProductIdRoute =
-  AdminStoreAuditEventsProductIdRouteImport.update({
-    id: '/audit-events/$productId',
-    path: '/audit-events/$productId',
-    getParentRoute: () => AdminStoreRoute,
-  } as any)
-const AdminOrdersIdSlipRoute = AdminOrdersIdSlipRouteImport.update({
-  id: '/orders_/$id/slip',
-  path: '/orders/$id/slip',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminNotificationsCampaignsStatusRoute =
-  AdminNotificationsCampaignsStatusRouteImport.update({
-    id: '/status',
-    path: '/status',
-    getParentRoute: () => AdminNotificationsCampaignsRoute,
-  } as any)
-const AdminNotificationsCampaignsCampaignIdRoute =
-  AdminNotificationsCampaignsCampaignIdRouteImport.update({
-    id: '/$campaignId',
-    path: '/$campaignId',
-    getParentRoute: () => AdminNotificationsCampaignsRoute,
-  } as any)
-const TabsProductSlugReviewsRoute = TabsProductSlugReviewsRouteImport.update({
-  id: '/reviews',
-  path: '/reviews',
-  getParentRoute: () => TabsProductSlugRoute,
-} as any)
-const AuthenticatedMeOrganizingPayoutsRoute =
-  AuthenticatedMeOrganizingPayoutsRouteImport.update({
-    id: '/payouts',
-    path: '/payouts',
-    getParentRoute: () => AuthenticatedMeOrganizingRoute,
-  } as any)
-const AuthenticatedAdminNotificationsHitpaySimulatorRoute =
-  AuthenticatedAdminNotificationsHitpaySimulatorRouteImport.update({
-    id: '/admin/notifications/hitpay-simulator',
-    path: '/admin/notifications/hitpay-simulator',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
-const ApiPublicOgUserHandleRoute = ApiPublicOgUserHandleRouteImport.update({
-  id: '/api/public/og/user/$handle',
-  path: '/api/public/og/user/$handle',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiPublicOgSessionSessionIdRoute =
-  ApiPublicOgSessionSessionIdRouteImport.update({
-    id: '/api/public/og/session/$sessionId',
-    path: '/api/public/og/session/$sessionId',
+const ApiPublicHooksFlexAutoConfirmRoute =
+  ApiPublicHooksFlexAutoConfirmRouteImport.update({
+    id: '/api/public/hooks/flex-auto-confirm',
+    path: '/api/public/hooks/flex-auto-confirm',
     getParentRoute: () => rootRouteImport,
   } as any)
-const ApiPublicOgSessionSlugSlugRoute =
-  ApiPublicOgSessionSlugSlugRouteImport.update({
-    id: '/api/public/og/session-slug/$slug',
-    path: '/api/public/og/session-slug/$slug',
+const ApiPublicHooksGoldenSessionAwardRoute =
+  ApiPublicHooksGoldenSessionAwardRouteImport.update({
+    id: '/api/public/hooks/golden-session-award',
+    path: '/api/public/hooks/golden-session-award',
     getParentRoute: () => rootRouteImport,
   } as any)
-const ApiPublicOgRankUserIdRoute = ApiPublicOgRankUserIdRouteImport.update({
-  id: '/api/public/og/rank/$userId',
-  path: '/api/public/og/rank/$userId',
+const ApiPublicHooksGoldenSessionPickRoute =
+  ApiPublicHooksGoldenSessionPickRouteImport.update({
+    id: '/api/public/hooks/golden-session-pick',
+    path: '/api/public/hooks/golden-session-pick',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicHooksGscSnapshotRoute =
+  ApiPublicHooksGscSnapshotRouteImport.update({
+    id: '/api/public/hooks/gsc-snapshot',
+    path: '/api/public/hooks/gsc-snapshot',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicHooksLockStaleChatsRoute =
+  ApiPublicHooksLockStaleChatsRouteImport.update({
+    id: '/api/public/hooks/lock-stale-chats',
+    path: '/api/public/hooks/lock-stale-chats',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicHooksMembershipRemindersRoute =
+  ApiPublicHooksMembershipRemindersRouteImport.update({
+    id: '/api/public/hooks/membership-reminders',
+    path: '/api/public/hooks/membership-reminders',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicHooksPayoutCronRoute =
+  ApiPublicHooksPayoutCronRouteImport.update({
+    id: '/api/public/hooks/payout-cron',
+    path: '/api/public/hooks/payout-cron',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicHooksPublishScheduledRoute =
+  ApiPublicHooksPublishScheduledRouteImport.update({
+    id: '/api/public/hooks/publish-scheduled',
+    path: '/api/public/hooks/publish-scheduled',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicHooksSeasonCloseSchedulerRoute =
+  ApiPublicHooksSeasonCloseSchedulerRouteImport.update({
+    id: '/api/public/hooks/season-close-scheduler',
+    path: '/api/public/hooks/season-close-scheduler',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicHooksSessionMvpAutocloseRoute =
+  ApiPublicHooksSessionMvpAutocloseRouteImport.update({
+    id: '/api/public/hooks/session-mvp-autoclose',
+    path: '/api/public/hooks/session-mvp-autoclose',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicHooksSessionRemindersRoute =
+  ApiPublicHooksSessionRemindersRouteImport.update({
+    id: '/api/public/hooks/session-reminders',
+    path: '/api/public/hooks/session-reminders',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicHooksSessionRemindersTestRoute =
+  ApiPublicHooksSessionRemindersTestRouteImport.update({
+    id: '/api/public/hooks/session-reminders-test',
+    path: '/api/public/hooks/session-reminders-test',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicHooksSitemapHealthRoute =
+  ApiPublicHooksSitemapHealthRouteImport.update({
+    id: '/api/public/hooks/sitemap-health',
+    path: '/api/public/hooks/sitemap-health',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicHooksStorageCleanupRoute =
+  ApiPublicHooksStorageCleanupRouteImport.update({
+    id: '/api/public/hooks/storage-cleanup',
+    path: '/api/public/hooks/storage-cleanup',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicHooksStreakMaintenanceRoute =
+  ApiPublicHooksStreakMaintenanceRouteImport.update({
+    id: '/api/public/hooks/streak-maintenance',
+    path: '/api/public/hooks/streak-maintenance',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicHooksSweepPendingOrdersRoute =
+  ApiPublicHooksSweepPendingOrdersRouteImport.update({
+    id: '/api/public/hooks/sweep-pending-orders',
+    path: '/api/public/hooks/sweep-pending-orders',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicHooksVenueCoverageSnapshotRoute =
+  ApiPublicHooksVenueCoverageSnapshotRouteImport.update({
+    id: '/api/public/hooks/venue-coverage-snapshot',
+    path: '/api/public/hooks/venue-coverage-snapshot',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicHooksWeatherCheckRoute =
+  ApiPublicHooksWeatherCheckRouteImport.update({
+    id: '/api/public/hooks/weather-check',
+    path: '/api/public/hooks/weather-check',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicHooksWeeklyRecapRoute =
+  ApiPublicHooksWeeklyRecapRouteImport.update({
+    id: '/api/public/hooks/weekly-recap',
+    path: '/api/public/hooks/weekly-recap',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicHooksWishlistAlertsRoute =
+  ApiPublicHooksWishlistAlertsRouteImport.update({
+    id: '/api/public/hooks/wishlist-alerts',
+    path: '/api/public/hooks/wishlist-alerts',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicStoreFeedGoogleDotxmlRoute =
+  ApiPublicStoreFeedGoogleDotxmlRouteImport.update({
+    id: '/api/public/store-feed/google.xml',
+    path: '/api/public/store-feed/google.xml',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicStoreFeedMetaDotcsvRoute =
+  ApiPublicStoreFeedMetaDotcsvRouteImport.update({
+    id: '/api/public/store-feed/meta.csv',
+    path: '/api/public/store-feed/meta.csv',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicStoreFeedTiktokDotcsvRoute =
+  ApiPublicStoreFeedTiktokDotcsvRouteImport.update({
+    id: '/api/public/store-feed/tiktok.csv',
+    path: '/api/public/store-feed/tiktok.csv',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicWebhooksHitpayRoute = ApiPublicWebhooksHitpayRouteImport.update({
+  id: '/api/public/webhooks/hitpay',
+  path: '/api/public/webhooks/hitpay',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiPublicOgJoinSlugRoute = ApiPublicOgJoinSlugRouteImport.update({
-  id: '/api/public/og/join/$slug',
-  path: '/api/public/og/join/$slug',
+const ClubsClubIdAnnouncementsNewRoute =
+  ClubsClubIdAnnouncementsNewRouteImport.update({
+    id: '/clubs_/$clubId/announcements/new',
+    path: '/clubs/$clubId/announcements/new',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ClubsClubIdTeamsNewRoute = ClubsClubIdTeamsNewRouteImport.update({
+  id: '/clubs_/$clubId/teams/new',
+  path: '/clubs/$clubId/teams/new',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiPublicOgInviteCodeRoute = ApiPublicOgInviteCodeRouteImport.update({
-  id: '/api/public/og/invite/$code',
-  path: '/api/public/og/invite/$code',
+const LeaguesLeagueIdRegisterSeasonIdRoute =
+  LeaguesLeagueIdRegisterSeasonIdRouteImport.update({
+    id: '/register/$seasonId',
+    path: '/register/$seasonId',
+    getParentRoute: () => LeaguesLeagueIdRoute,
+  } as any)
+const LeaguesLeagueIdTeamTeamIdRoute =
+  LeaguesLeagueIdTeamTeamIdRouteImport.update({
+    id: '/leagues_/$leagueId/team/$teamId',
+    path: '/leagues/$leagueId/team/$teamId',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const LovableEmailAuthPreviewRoute = LovableEmailAuthPreviewRouteImport.update({
+  id: '/lovable/email/auth/preview',
+  path: '/lovable/email/auth/preview',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiPublicOgBadgeCodeRoute = ApiPublicOgBadgeCodeRouteImport.update({
-  id: '/api/public/og/badge/$code',
-  path: '/api/public/og/badge/$code',
+const LovableEmailAuthWebhookRoute = LovableEmailAuthWebhookRouteImport.update({
+  id: '/lovable/email/auth/webhook',
+  path: '/lovable/email/auth/webhook',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AdminStorePreviewProductSlugRoute =
-  AdminStorePreviewProductSlugRouteImport.update({
-    id: '/product/$slug',
-    path: '/product/$slug',
-    getParentRoute: () => AdminStorePreviewRoute,
+const LovableEmailTransactionalPreviewRoute =
+  LovableEmailTransactionalPreviewRouteImport.update({
+    id: '/lovable/email/transactional/preview',
+    path: '/lovable/email/transactional/preview',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const SessionsSessionIdDmParticipantUserIdRoute =
+  SessionsSessionIdDmParticipantUserIdRouteImport.update({
+    id: '/sessions_/$sessionId/dm/$participantUserId',
+    path: '/sessions/$sessionId/dm/$participantUserId',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const TournamentsTournamentIdMatchesMatchIdRoute =
+  TournamentsTournamentIdMatchesMatchIdRouteImport.update({
+    id: '/matches/$matchId',
+    path: '/matches/$matchId',
+    getParentRoute: () => TournamentsTournamentIdRoute,
   } as any)
 const AdminStorePreviewOrderIdRoute =
   AdminStorePreviewOrderIdRouteImport.update({
@@ -2458,6 +2415,49 @@ const AdminStorePreviewOrderIdRoute =
     path: '/order/$id',
     getParentRoute: () => AdminStorePreviewRoute,
   } as any)
+const AdminStorePreviewProductSlugRoute =
+  AdminStorePreviewProductSlugRouteImport.update({
+    id: '/product/$slug',
+    path: '/product/$slug',
+    getParentRoute: () => AdminStorePreviewRoute,
+  } as any)
+const ApiPublicOgBadgeCodeRoute = ApiPublicOgBadgeCodeRouteImport.update({
+  id: '/api/public/og/badge/$code',
+  path: '/api/public/og/badge/$code',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicOgInviteCodeRoute = ApiPublicOgInviteCodeRouteImport.update({
+  id: '/api/public/og/invite/$code',
+  path: '/api/public/og/invite/$code',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicOgJoinSlugRoute = ApiPublicOgJoinSlugRouteImport.update({
+  id: '/api/public/og/join/$slug',
+  path: '/api/public/og/join/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicOgRankUserIdRoute = ApiPublicOgRankUserIdRouteImport.update({
+  id: '/api/public/og/rank/$userId',
+  path: '/api/public/og/rank/$userId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicOgSessionSlugSlugRoute =
+  ApiPublicOgSessionSlugSlugRouteImport.update({
+    id: '/api/public/og/session-slug/$slug',
+    path: '/api/public/og/session-slug/$slug',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicOgSessionSessionIdRoute =
+  ApiPublicOgSessionSessionIdRouteImport.update({
+    id: '/api/public/og/session/$sessionId',
+    path: '/api/public/og/session/$sessionId',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicOgUserHandleRoute = ApiPublicOgUserHandleRouteImport.update({
+  id: '/api/public/og/user/$handle',
+  path: '/api/public/og/user/$handle',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof TabsIndexRoute
@@ -5025,445 +5025,11 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/terms': {
-      id: '/terms'
-      path: '/terms'
-      fullPath: '/terms'
-      preLoaderRoute: typeof TermsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/support': {
-      id: '/support'
-      path: '/support'
-      fullPath: '/support'
-      preLoaderRoute: typeof SupportRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/sports-malaysia': {
-      id: '/sports-malaysia'
-      path: '/sports-malaysia'
-      fullPath: '/sports-malaysia'
-      preLoaderRoute: typeof SportsMalaysiaRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/sports-app-malaysia': {
-      id: '/sports-app-malaysia'
-      path: '/sports-app-malaysia'
-      fullPath: '/sports-app-malaysia'
-      preLoaderRoute: typeof SportsAppMalaysiaRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/sitemap.xml': {
-      id: '/sitemap.xml'
-      path: '/sitemap.xml'
-      fullPath: '/sitemap.xml'
-      preLoaderRoute: typeof SitemapDotxmlRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/sitemap-venues.xml': {
-      id: '/sitemap-venues.xml'
-      path: '/sitemap-venues.xml'
-      fullPath: '/sitemap-venues.xml'
-      preLoaderRoute: typeof SitemapVenuesDotxmlRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/sitemap-uk.xml': {
-      id: '/sitemap-uk.xml'
-      path: '/sitemap-uk.xml'
-      fullPath: '/sitemap-uk.xml'
-      preLoaderRoute: typeof SitemapUkDotxmlRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/sitemap-sports.xml': {
-      id: '/sitemap-sports.xml'
-      path: '/sitemap-sports.xml'
-      fullPath: '/sitemap-sports.xml'
-      preLoaderRoute: typeof SitemapSportsDotxmlRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/sitemap-sessions.xml': {
-      id: '/sitemap-sessions.xml'
-      path: '/sitemap-sessions.xml'
-      fullPath: '/sitemap-sessions.xml'
-      preLoaderRoute: typeof SitemapSessionsDotxmlRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/sitemap-products.xml': {
-      id: '/sitemap-products.xml'
-      path: '/sitemap-products.xml'
-      fullPath: '/sitemap-products.xml'
-      preLoaderRoute: typeof SitemapProductsDotxmlRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/sitemap-pages.xml': {
-      id: '/sitemap-pages.xml'
-      path: '/sitemap-pages.xml'
-      fullPath: '/sitemap-pages.xml'
-      preLoaderRoute: typeof SitemapPagesDotxmlRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/sitemap-clubs.xml': {
-      id: '/sitemap-clubs.xml'
-      path: '/sitemap-clubs.xml'
-      fullPath: '/sitemap-clubs.xml'
-      preLoaderRoute: typeof SitemapClubsDotxmlRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/sitemap-blog.xml': {
-      id: '/sitemap-blog.xml'
-      path: '/sitemap-blog.xml'
-      fullPath: '/sitemap-blog.xml'
-      preLoaderRoute: typeof SitemapBlogDotxmlRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/sitemap-articles.xml': {
-      id: '/sitemap-articles.xml'
-      path: '/sitemap-articles.xml'
-      fullPath: '/sitemap-articles.xml'
-      preLoaderRoute: typeof SitemapArticlesDotxmlRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/signup': {
-      id: '/signup'
-      path: '/signup'
-      fullPath: '/signup'
-      preLoaderRoute: typeof SignupRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/settings': {
-      id: '/settings'
-      path: '/settings'
-      fullPath: '/settings'
-      preLoaderRoute: typeof SettingsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/rewards': {
-      id: '/rewards'
-      path: '/rewards'
-      fullPath: '/rewards'
-      preLoaderRoute: typeof RewardsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/reset-password': {
-      id: '/reset-password'
-      path: '/reset-password'
-      fullPath: '/reset-password'
-      preLoaderRoute: typeof ResetPasswordRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/pro-insights': {
-      id: '/pro-insights'
-      path: '/pro-insights'
-      fullPath: '/pro-insights'
-      preLoaderRoute: typeof ProInsightsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/privacy': {
-      id: '/privacy'
-      path: '/privacy'
-      fullPath: '/privacy'
-      preLoaderRoute: typeof PrivacyRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/poster-qa': {
-      id: '/poster-qa'
-      path: '/poster-qa'
-      fullPath: '/poster-qa'
-      preLoaderRoute: typeof PosterQaRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/poster-diff': {
-      id: '/poster-diff'
-      path: '/poster-diff'
-      fullPath: '/poster-diff'
-      preLoaderRoute: typeof PosterDiffRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/play': {
-      id: '/play'
-      path: '/play'
-      fullPath: '/play'
-      preLoaderRoute: typeof PlayRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/pickleball-malaysia': {
-      id: '/pickleball-malaysia'
-      path: '/pickleball-malaysia'
-      fullPath: '/pickleball-malaysia'
-      preLoaderRoute: typeof PickleballMalaysiaRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/padel-subang': {
-      id: '/padel-subang'
-      path: '/padel-subang'
-      fullPath: '/padel-subang'
-      preLoaderRoute: typeof PadelSubangRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/padel-malaysia': {
-      id: '/padel-malaysia'
-      path: '/padel-malaysia'
-      fullPath: '/padel-malaysia'
-      preLoaderRoute: typeof PadelMalaysiaRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/orders': {
-      id: '/orders'
-      path: '/orders'
-      fullPath: '/orders'
-      preLoaderRoute: typeof OrdersRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/onboarding': {
-      id: '/onboarding'
-      path: '/onboarding'
-      fullPath: '/onboarding'
-      preLoaderRoute: typeof OnboardingRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/notifications': {
-      id: '/notifications'
-      path: '/notifications'
-      fullPath: '/notifications'
-      preLoaderRoute: typeof NotificationsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/my-reports': {
-      id: '/my-reports'
-      path: '/my-reports'
-      fullPath: '/my-reports'
-      preLoaderRoute: typeof MyReportsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/muslim-sports-app': {
-      id: '/muslim-sports-app'
-      path: '/muslim-sports-app'
-      fullPath: '/muslim-sports-app'
-      preLoaderRoute: typeof MuslimSportsAppRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/memberships': {
-      id: '/memberships'
-      path: '/memberships'
-      fullPath: '/memberships'
-      preLoaderRoute: typeof MembershipsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/membership': {
-      id: '/membership'
-      path: '/membership'
-      fullPath: '/membership'
-      preLoaderRoute: typeof MembershipRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/mcp': {
-      id: '/mcp'
-      path: '/mcp'
-      fullPath: '/mcp'
-      preLoaderRoute: typeof McpRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/markets': {
-      id: '/markets'
-      path: '/markets'
-      fullPath: '/markets'
-      preLoaderRoute: typeof MarketsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/login': {
-      id: '/login'
-      path: '/login'
-      fullPath: '/login'
-      preLoaderRoute: typeof LoginRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/leaderboards': {
-      id: '/leaderboards'
-      path: '/leaderboards'
-      fullPath: '/leaderboards'
-      preLoaderRoute: typeof LeaderboardsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/host': {
-      id: '/host'
-      path: '/host'
-      fullPath: '/host'
-      preLoaderRoute: typeof HostRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/guidelines': {
-      id: '/guidelines'
-      path: '/guidelines'
-      fullPath: '/guidelines'
-      preLoaderRoute: typeof GuidelinesRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/gallery': {
-      id: '/gallery'
-      path: '/gallery'
-      fullPath: '/gallery'
-      preLoaderRoute: typeof GalleryRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/futsal-malaysia': {
-      id: '/futsal-malaysia'
-      path: '/futsal-malaysia'
-      fullPath: '/futsal-malaysia'
-      preLoaderRoute: typeof FutsalMalaysiaRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/futsal-kuala-lumpur': {
-      id: '/futsal-kuala-lumpur'
-      path: '/futsal-kuala-lumpur'
-      fullPath: '/futsal-kuala-lumpur'
-      preLoaderRoute: typeof FutsalKualaLumpurRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/forgot-password': {
-      id: '/forgot-password'
-      path: '/forgot-password'
-      fullPath: '/forgot-password'
-      preLoaderRoute: typeof ForgotPasswordRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/football-selangor': {
-      id: '/football-selangor'
-      path: '/football-selangor'
-      fullPath: '/football-selangor'
-      preLoaderRoute: typeof FootballSelangorRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/football-malaysia': {
-      id: '/football-malaysia'
-      path: '/football-malaysia'
-      fullPath: '/football-malaysia'
-      preLoaderRoute: typeof FootballMalaysiaRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/football-kuala-lumpur': {
-      id: '/football-kuala-lumpur'
-      path: '/football-kuala-lumpur'
-      fullPath: '/football-kuala-lumpur'
-      preLoaderRoute: typeof FootballKualaLumpurRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/football-johor': {
-      id: '/football-johor'
-      path: '/football-johor'
-      fullPath: '/football-johor'
-      preLoaderRoute: typeof FootballJohorRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/find-sports-partner-malaysia': {
-      id: '/find-sports-partner-malaysia'
-      path: '/find-sports-partner-malaysia'
-      fullPath: '/find-sports-partner-malaysia'
-      preLoaderRoute: typeof FindSportsPartnerMalaysiaRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/faq': {
-      id: '/faq'
-      path: '/faq'
-      fullPath: '/faq'
-      preLoaderRoute: typeof FaqRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/elite': {
-      id: '/elite'
-      path: '/elite'
-      fullPath: '/elite'
-      preLoaderRoute: typeof EliteRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/discover': {
-      id: '/discover'
-      path: '/discover'
-      fullPath: '/discover'
-      preLoaderRoute: typeof DiscoverRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/contact': {
-      id: '/contact'
-      path: '/contact'
-      fullPath: '/contact'
-      preLoaderRoute: typeof ContactRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/connect': {
-      id: '/connect'
-      path: '/connect'
-      fullPath: '/connect'
-      preLoaderRoute: typeof ConnectRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/compete': {
-      id: '/compete'
-      path: '/compete'
-      fullPath: '/compete'
-      preLoaderRoute: typeof CompeteRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/checkout': {
-      id: '/checkout'
-      path: '/checkout'
-      fullPath: '/checkout'
-      preLoaderRoute: typeof CheckoutRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/cart': {
-      id: '/cart'
-      path: '/cart'
-      fullPath: '/cart'
-      preLoaderRoute: typeof CartRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/badminton-petaling-jaya': {
-      id: '/badminton-petaling-jaya'
-      path: '/badminton-petaling-jaya'
-      fullPath: '/badminton-petaling-jaya'
-      preLoaderRoute: typeof BadmintonPetalingJayaRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/badminton-malaysia': {
-      id: '/badminton-malaysia'
-      path: '/badminton-malaysia'
-      fullPath: '/badminton-malaysia'
-      preLoaderRoute: typeof BadmintonMalaysiaRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/badminton-kuala-lumpur': {
-      id: '/badminton-kuala-lumpur'
-      path: '/badminton-kuala-lumpur'
-      fullPath: '/badminton-kuala-lumpur'
-      preLoaderRoute: typeof BadmintonKualaLumpurRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/ask-ilwir': {
-      id: '/ask-ilwir'
-      path: '/ask-ilwir'
-      fullPath: '/ask-ilwir'
-      preLoaderRoute: typeof AskIlwirRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/admin': {
-      id: '/admin'
-      path: '/admin'
-      fullPath: '/admin'
-      preLoaderRoute: typeof AdminRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/about': {
-      id: '/about'
-      path: '/about'
-      fullPath: '/about'
-      preLoaderRoute: typeof AboutRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/_tabs': {
-      id: '/_tabs'
-      path: ''
-      fullPath: '/'
-      preLoaderRoute: typeof TabsRouteImport
+    '/$locale': {
+      id: '/$locale'
+      path: '/$locale'
+      fullPath: '/$locale'
+      preLoaderRoute: typeof LocaleRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/$sportCity': {
@@ -5473,13 +5039,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SportCityRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/$locale': {
-      id: '/$locale'
-      path: '/$locale'
-      fullPath: '/$locale'
-      preLoaderRoute: typeof LocaleRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/_authenticated': {
       id: '/_authenticated'
       path: ''
@@ -5487,40 +5046,446 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedRouteRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/tournaments/': {
-      id: '/tournaments/'
-      path: '/tournaments'
-      fullPath: '/tournaments/'
-      preLoaderRoute: typeof TournamentsIndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/leagues/': {
-      id: '/leagues/'
-      path: '/leagues'
-      fullPath: '/leagues/'
-      preLoaderRoute: typeof LeaguesIndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/blog/': {
-      id: '/blog/'
-      path: '/blog'
-      fullPath: '/blog/'
-      preLoaderRoute: typeof BlogIndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/admin/': {
-      id: '/admin/'
-      path: '/'
-      fullPath: '/admin/'
-      preLoaderRoute: typeof AdminIndexRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/_tabs/': {
-      id: '/_tabs/'
-      path: '/'
+    '/_tabs': {
+      id: '/_tabs'
+      path: ''
       fullPath: '/'
-      preLoaderRoute: typeof TabsIndexRouteImport
-      parentRoute: typeof TabsRoute
+      preLoaderRoute: typeof TabsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/about': {
+      id: '/about'
+      path: '/about'
+      fullPath: '/about'
+      preLoaderRoute: typeof AboutRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin': {
+      id: '/admin'
+      path: '/admin'
+      fullPath: '/admin'
+      preLoaderRoute: typeof AdminRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/ask-ilwir': {
+      id: '/ask-ilwir'
+      path: '/ask-ilwir'
+      fullPath: '/ask-ilwir'
+      preLoaderRoute: typeof AskIlwirRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/badminton-kuala-lumpur': {
+      id: '/badminton-kuala-lumpur'
+      path: '/badminton-kuala-lumpur'
+      fullPath: '/badminton-kuala-lumpur'
+      preLoaderRoute: typeof BadmintonKualaLumpurRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/badminton-malaysia': {
+      id: '/badminton-malaysia'
+      path: '/badminton-malaysia'
+      fullPath: '/badminton-malaysia'
+      preLoaderRoute: typeof BadmintonMalaysiaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/badminton-petaling-jaya': {
+      id: '/badminton-petaling-jaya'
+      path: '/badminton-petaling-jaya'
+      fullPath: '/badminton-petaling-jaya'
+      preLoaderRoute: typeof BadmintonPetalingJayaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/cart': {
+      id: '/cart'
+      path: '/cart'
+      fullPath: '/cart'
+      preLoaderRoute: typeof CartRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/checkout': {
+      id: '/checkout'
+      path: '/checkout'
+      fullPath: '/checkout'
+      preLoaderRoute: typeof CheckoutRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/compete': {
+      id: '/compete'
+      path: '/compete'
+      fullPath: '/compete'
+      preLoaderRoute: typeof CompeteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/connect': {
+      id: '/connect'
+      path: '/connect'
+      fullPath: '/connect'
+      preLoaderRoute: typeof ConnectRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/contact': {
+      id: '/contact'
+      path: '/contact'
+      fullPath: '/contact'
+      preLoaderRoute: typeof ContactRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/discover': {
+      id: '/discover'
+      path: '/discover'
+      fullPath: '/discover'
+      preLoaderRoute: typeof DiscoverRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/elite': {
+      id: '/elite'
+      path: '/elite'
+      fullPath: '/elite'
+      preLoaderRoute: typeof EliteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/faq': {
+      id: '/faq'
+      path: '/faq'
+      fullPath: '/faq'
+      preLoaderRoute: typeof FaqRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/find-sports-partner-malaysia': {
+      id: '/find-sports-partner-malaysia'
+      path: '/find-sports-partner-malaysia'
+      fullPath: '/find-sports-partner-malaysia'
+      preLoaderRoute: typeof FindSportsPartnerMalaysiaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/football-johor': {
+      id: '/football-johor'
+      path: '/football-johor'
+      fullPath: '/football-johor'
+      preLoaderRoute: typeof FootballJohorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/football-kuala-lumpur': {
+      id: '/football-kuala-lumpur'
+      path: '/football-kuala-lumpur'
+      fullPath: '/football-kuala-lumpur'
+      preLoaderRoute: typeof FootballKualaLumpurRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/football-malaysia': {
+      id: '/football-malaysia'
+      path: '/football-malaysia'
+      fullPath: '/football-malaysia'
+      preLoaderRoute: typeof FootballMalaysiaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/football-selangor': {
+      id: '/football-selangor'
+      path: '/football-selangor'
+      fullPath: '/football-selangor'
+      preLoaderRoute: typeof FootballSelangorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/forgot-password': {
+      id: '/forgot-password'
+      path: '/forgot-password'
+      fullPath: '/forgot-password'
+      preLoaderRoute: typeof ForgotPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/futsal-kuala-lumpur': {
+      id: '/futsal-kuala-lumpur'
+      path: '/futsal-kuala-lumpur'
+      fullPath: '/futsal-kuala-lumpur'
+      preLoaderRoute: typeof FutsalKualaLumpurRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/futsal-malaysia': {
+      id: '/futsal-malaysia'
+      path: '/futsal-malaysia'
+      fullPath: '/futsal-malaysia'
+      preLoaderRoute: typeof FutsalMalaysiaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/gallery': {
+      id: '/gallery'
+      path: '/gallery'
+      fullPath: '/gallery'
+      preLoaderRoute: typeof GalleryRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/guidelines': {
+      id: '/guidelines'
+      path: '/guidelines'
+      fullPath: '/guidelines'
+      preLoaderRoute: typeof GuidelinesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/host': {
+      id: '/host'
+      path: '/host'
+      fullPath: '/host'
+      preLoaderRoute: typeof HostRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/leaderboards': {
+      id: '/leaderboards'
+      path: '/leaderboards'
+      fullPath: '/leaderboards'
+      preLoaderRoute: typeof LeaderboardsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/login': {
+      id: '/login'
+      path: '/login'
+      fullPath: '/login'
+      preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/markets': {
+      id: '/markets'
+      path: '/markets'
+      fullPath: '/markets'
+      preLoaderRoute: typeof MarketsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/mcp': {
+      id: '/mcp'
+      path: '/mcp'
+      fullPath: '/mcp'
+      preLoaderRoute: typeof McpRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/membership': {
+      id: '/membership'
+      path: '/membership'
+      fullPath: '/membership'
+      preLoaderRoute: typeof MembershipRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/memberships': {
+      id: '/memberships'
+      path: '/memberships'
+      fullPath: '/memberships'
+      preLoaderRoute: typeof MembershipsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/muslim-sports-app': {
+      id: '/muslim-sports-app'
+      path: '/muslim-sports-app'
+      fullPath: '/muslim-sports-app'
+      preLoaderRoute: typeof MuslimSportsAppRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/my-reports': {
+      id: '/my-reports'
+      path: '/my-reports'
+      fullPath: '/my-reports'
+      preLoaderRoute: typeof MyReportsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/notifications': {
+      id: '/notifications'
+      path: '/notifications'
+      fullPath: '/notifications'
+      preLoaderRoute: typeof NotificationsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/onboarding': {
+      id: '/onboarding'
+      path: '/onboarding'
+      fullPath: '/onboarding'
+      preLoaderRoute: typeof OnboardingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/orders': {
+      id: '/orders'
+      path: '/orders'
+      fullPath: '/orders'
+      preLoaderRoute: typeof OrdersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/padel-malaysia': {
+      id: '/padel-malaysia'
+      path: '/padel-malaysia'
+      fullPath: '/padel-malaysia'
+      preLoaderRoute: typeof PadelMalaysiaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/padel-subang': {
+      id: '/padel-subang'
+      path: '/padel-subang'
+      fullPath: '/padel-subang'
+      preLoaderRoute: typeof PadelSubangRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/pickleball-malaysia': {
+      id: '/pickleball-malaysia'
+      path: '/pickleball-malaysia'
+      fullPath: '/pickleball-malaysia'
+      preLoaderRoute: typeof PickleballMalaysiaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/play': {
+      id: '/play'
+      path: '/play'
+      fullPath: '/play'
+      preLoaderRoute: typeof PlayRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/poster-diff': {
+      id: '/poster-diff'
+      path: '/poster-diff'
+      fullPath: '/poster-diff'
+      preLoaderRoute: typeof PosterDiffRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/poster-qa': {
+      id: '/poster-qa'
+      path: '/poster-qa'
+      fullPath: '/poster-qa'
+      preLoaderRoute: typeof PosterQaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/privacy': {
+      id: '/privacy'
+      path: '/privacy'
+      fullPath: '/privacy'
+      preLoaderRoute: typeof PrivacyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/pro-insights': {
+      id: '/pro-insights'
+      path: '/pro-insights'
+      fullPath: '/pro-insights'
+      preLoaderRoute: typeof ProInsightsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/reset-password': {
+      id: '/reset-password'
+      path: '/reset-password'
+      fullPath: '/reset-password'
+      preLoaderRoute: typeof ResetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/rewards': {
+      id: '/rewards'
+      path: '/rewards'
+      fullPath: '/rewards'
+      preLoaderRoute: typeof RewardsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/settings': {
+      id: '/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof SettingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/signup': {
+      id: '/signup'
+      path: '/signup'
+      fullPath: '/signup'
+      preLoaderRoute: typeof SignupRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sitemap-articles.xml': {
+      id: '/sitemap-articles.xml'
+      path: '/sitemap-articles.xml'
+      fullPath: '/sitemap-articles.xml'
+      preLoaderRoute: typeof SitemapArticlesDotxmlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sitemap-blog.xml': {
+      id: '/sitemap-blog.xml'
+      path: '/sitemap-blog.xml'
+      fullPath: '/sitemap-blog.xml'
+      preLoaderRoute: typeof SitemapBlogDotxmlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sitemap-clubs.xml': {
+      id: '/sitemap-clubs.xml'
+      path: '/sitemap-clubs.xml'
+      fullPath: '/sitemap-clubs.xml'
+      preLoaderRoute: typeof SitemapClubsDotxmlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sitemap-pages.xml': {
+      id: '/sitemap-pages.xml'
+      path: '/sitemap-pages.xml'
+      fullPath: '/sitemap-pages.xml'
+      preLoaderRoute: typeof SitemapPagesDotxmlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sitemap-products.xml': {
+      id: '/sitemap-products.xml'
+      path: '/sitemap-products.xml'
+      fullPath: '/sitemap-products.xml'
+      preLoaderRoute: typeof SitemapProductsDotxmlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sitemap-sessions.xml': {
+      id: '/sitemap-sessions.xml'
+      path: '/sitemap-sessions.xml'
+      fullPath: '/sitemap-sessions.xml'
+      preLoaderRoute: typeof SitemapSessionsDotxmlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sitemap-sports.xml': {
+      id: '/sitemap-sports.xml'
+      path: '/sitemap-sports.xml'
+      fullPath: '/sitemap-sports.xml'
+      preLoaderRoute: typeof SitemapSportsDotxmlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sitemap-uk.xml': {
+      id: '/sitemap-uk.xml'
+      path: '/sitemap-uk.xml'
+      fullPath: '/sitemap-uk.xml'
+      preLoaderRoute: typeof SitemapUkDotxmlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sitemap-venues.xml': {
+      id: '/sitemap-venues.xml'
+      path: '/sitemap-venues.xml'
+      fullPath: '/sitemap-venues.xml'
+      preLoaderRoute: typeof SitemapVenuesDotxmlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sitemap.xml': {
+      id: '/sitemap.xml'
+      path: '/sitemap.xml'
+      fullPath: '/sitemap.xml'
+      preLoaderRoute: typeof SitemapDotxmlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sports-app-malaysia': {
+      id: '/sports-app-malaysia'
+      path: '/sports-app-malaysia'
+      fullPath: '/sports-app-malaysia'
+      preLoaderRoute: typeof SportsAppMalaysiaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sports-malaysia': {
+      id: '/sports-malaysia'
+      path: '/sports-malaysia'
+      fullPath: '/sports-malaysia'
+      preLoaderRoute: typeof SportsMalaysiaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/support': {
+      id: '/support'
+      path: '/support'
+      fullPath: '/support'
+      preLoaderRoute: typeof SupportRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/terms': {
+      id: '/terms'
+      path: '/terms'
+      fullPath: '/terms'
+      preLoaderRoute: typeof TermsRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/$locale/': {
       id: '/$locale/'
@@ -5529,1145 +5494,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LocaleIndexRouteImport
       parentRoute: typeof LocaleRoute
     }
-    '/wishlist/manage': {
-      id: '/wishlist/manage'
-      path: '/wishlist/manage'
-      fullPath: '/wishlist/manage'
-      preLoaderRoute: typeof WishlistManageRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/verify/$tier': {
-      id: '/verify/$tier'
-      path: '/verify/$tier'
-      fullPath: '/verify/$tier'
-      preLoaderRoute: typeof VerifyTierRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/venues/$slug': {
-      id: '/venues/$slug'
-      path: '/venues/$slug'
-      fullPath: '/venues/$slug'
-      preLoaderRoute: typeof VenuesSlugRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/u/$handle': {
-      id: '/u/$handle'
-      path: '/u/$handle'
-      fullPath: '/u/$handle'
-      preLoaderRoute: typeof UHandleRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/tournaments/new': {
-      id: '/tournaments/new'
-      path: '/tournaments/new'
-      fullPath: '/tournaments/new'
-      preLoaderRoute: typeof TournamentsNewRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/tournaments/$tournamentId': {
-      id: '/tournaments/$tournamentId'
-      path: '/tournaments/$tournamentId'
-      fullPath: '/tournaments/$tournamentId'
-      preLoaderRoute: typeof TournamentsTournamentIdRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/tournament/$id': {
-      id: '/tournament/$id'
-      path: '/tournament/$id'
-      fullPath: '/tournament/$id'
-      preLoaderRoute: typeof TournamentIdRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/staff/arena': {
-      id: '/staff/arena'
-      path: '/staff/arena'
-      fullPath: '/staff/arena'
-      preLoaderRoute: typeof StaffArenaRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/sports/$sport': {
-      id: '/sports/$sport'
-      path: '/sports/$sport'
-      fullPath: '/sports/$sport'
-      preLoaderRoute: typeof SportsSportRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/settings/support': {
-      id: '/settings/support'
-      path: '/support'
-      fullPath: '/settings/support'
-      preLoaderRoute: typeof SettingsSupportRouteImport
-      parentRoute: typeof SettingsRoute
-    }
-    '/settings/sports': {
-      id: '/settings/sports'
-      path: '/sports'
-      fullPath: '/settings/sports'
-      preLoaderRoute: typeof SettingsSportsRouteImport
-      parentRoute: typeof SettingsRoute
-    }
-    '/settings/privacy': {
-      id: '/settings/privacy'
-      path: '/privacy'
-      fullPath: '/settings/privacy'
-      preLoaderRoute: typeof SettingsPrivacyRouteImport
-      parentRoute: typeof SettingsRoute
-    }
-    '/settings/phone': {
-      id: '/settings/phone'
-      path: '/phone'
-      fullPath: '/settings/phone'
-      preLoaderRoute: typeof SettingsPhoneRouteImport
-      parentRoute: typeof SettingsRoute
-    }
-    '/settings/payouts': {
-      id: '/settings/payouts'
-      path: '/payouts'
-      fullPath: '/settings/payouts'
-      preLoaderRoute: typeof SettingsPayoutsRouteImport
-      parentRoute: typeof SettingsRoute
-    }
-    '/settings/notifications': {
-      id: '/settings/notifications'
-      path: '/notifications'
-      fullPath: '/settings/notifications'
-      preLoaderRoute: typeof SettingsNotificationsRouteImport
-      parentRoute: typeof SettingsRoute
-    }
-    '/settings/notification-preferences': {
-      id: '/settings/notification-preferences'
-      path: '/notification-preferences'
-      fullPath: '/settings/notification-preferences'
-      preLoaderRoute: typeof SettingsNotificationPreferencesRouteImport
-      parentRoute: typeof SettingsRoute
-    }
-    '/settings/data': {
-      id: '/settings/data'
-      path: '/data'
-      fullPath: '/settings/data'
-      preLoaderRoute: typeof SettingsDataRouteImport
-      parentRoute: typeof SettingsRoute
-    }
-    '/settings/barakah': {
-      id: '/settings/barakah'
-      path: '/barakah'
-      fullPath: '/settings/barakah'
-      preLoaderRoute: typeof SettingsBarakahRouteImport
-      parentRoute: typeof SettingsRoute
-    }
-    '/settings/adsense-review': {
-      id: '/settings/adsense-review'
-      path: '/adsense-review'
-      fullPath: '/settings/adsense-review'
-      preLoaderRoute: typeof SettingsAdsenseReviewRouteImport
-      parentRoute: typeof SettingsRoute
-    }
-    '/settings/ads-debug': {
-      id: '/settings/ads-debug'
-      path: '/ads-debug'
-      fullPath: '/settings/ads-debug'
-      preLoaderRoute: typeof SettingsAdsDebugRouteImport
-      parentRoute: typeof SettingsRoute
-    }
-    '/settings/account': {
-      id: '/settings/account'
-      path: '/account'
-      fullPath: '/settings/account'
-      preLoaderRoute: typeof SettingsAccountRouteImport
-      parentRoute: typeof SettingsRoute
-    }
-    '/sessions/new': {
-      id: '/sessions/new'
-      path: '/sessions/new'
-      fullPath: '/sessions/new'
-      preLoaderRoute: typeof SessionsNewRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/sessions/mine': {
-      id: '/sessions/mine'
-      path: '/sessions/mine'
-      fullPath: '/sessions/mine'
-      preLoaderRoute: typeof SessionsMineRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/sessions/map': {
-      id: '/sessions/map'
-      path: '/sessions/map'
-      fullPath: '/sessions/map'
-      preLoaderRoute: typeof SessionsMapRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/sessions/$sessionId': {
-      id: '/sessions/$sessionId'
-      path: '/sessions/$sessionId'
-      fullPath: '/sessions/$sessionId'
-      preLoaderRoute: typeof SessionsSessionIdRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/session/$slug': {
-      id: '/session/$slug'
-      path: '/session/$slug'
-      fullPath: '/session/$slug'
-      preLoaderRoute: typeof SessionSlugRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/rewards/achievements': {
-      id: '/rewards/achievements'
-      path: '/achievements'
-      fullPath: '/rewards/achievements'
-      preLoaderRoute: typeof RewardsAchievementsRouteImport
-      parentRoute: typeof RewardsRoute
-    }
-    '/ref/$handle': {
-      id: '/ref/$handle'
-      path: '/ref/$handle'
-      fullPath: '/ref/$handle'
-      preLoaderRoute: typeof RefHandleRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/qa/fix-pass': {
-      id: '/qa/fix-pass'
-      path: '/qa/fix-pass'
-      fullPath: '/qa/fix-pass'
-      preLoaderRoute: typeof QaFixPassRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/qa/ai-plan': {
-      id: '/qa/ai-plan'
-      path: '/qa/ai-plan'
-      fullPath: '/qa/ai-plan'
-      preLoaderRoute: typeof QaAiPlanRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/onboarding/phone': {
-      id: '/onboarding/phone'
-      path: '/phone'
-      fullPath: '/onboarding/phone'
-      preLoaderRoute: typeof OnboardingPhoneRouteImport
-      parentRoute: typeof OnboardingRoute
-    }
-    '/onboarding/gender': {
-      id: '/onboarding/gender'
-      path: '/gender'
-      fullPath: '/onboarding/gender'
-      preLoaderRoute: typeof OnboardingGenderRouteImport
-      parentRoute: typeof OnboardingRoute
-    }
-    '/og/$sportCity': {
-      id: '/og/$sportCity'
-      path: '/og/$sportCity'
-      fullPath: '/og/$sportCity'
-      preLoaderRoute: typeof OgSportCityRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/membership/success': {
-      id: '/membership/success'
-      path: '/success'
-      fullPath: '/membership/success'
-      preLoaderRoute: typeof MembershipSuccessRouteImport
-      parentRoute: typeof MembershipRoute
-    }
-    '/membership/playbook': {
-      id: '/membership/playbook'
-      path: '/playbook'
-      fullPath: '/membership/playbook'
-      preLoaderRoute: typeof MembershipPlaybookRouteImport
-      parentRoute: typeof MembershipRoute
-    }
-    '/membership/overview': {
-      id: '/membership/overview'
-      path: '/overview'
-      fullPath: '/membership/overview'
-      preLoaderRoute: typeof MembershipOverviewRouteImport
-      parentRoute: typeof MembershipRoute
-    }
-    '/membership/billing': {
-      id: '/membership/billing'
-      path: '/billing'
-      fullPath: '/membership/billing'
-      preLoaderRoute: typeof MembershipBillingRouteImport
-      parentRoute: typeof MembershipRoute
-    }
-    '/leagues/new': {
-      id: '/leagues/new'
-      path: '/leagues/new'
-      fullPath: '/leagues/new'
-      preLoaderRoute: typeof LeaguesNewRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/leagues/$leagueId': {
-      id: '/leagues/$leagueId'
-      path: '/leagues/$leagueId'
-      fullPath: '/leagues/$leagueId'
-      preLoaderRoute: typeof LeaguesLeagueIdRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/join/$slug': {
-      id: '/join/$slug'
-      path: '/join/$slug'
-      fullPath: '/join/$slug'
-      preLoaderRoute: typeof JoinSlugRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/invite/$code': {
-      id: '/invite/$code'
-      path: '/invite/$code'
-      fullPath: '/invite/$code'
-      preLoaderRoute: typeof InviteCodeRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/gallery_/$albumId': {
-      id: '/gallery_/$albumId'
-      path: '/gallery/$albumId'
-      fullPath: '/gallery/$albumId'
-      preLoaderRoute: typeof GalleryAlbumIdRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/dm/$userId': {
-      id: '/dm/$userId'
-      path: '/dm/$userId'
-      fullPath: '/dm/$userId'
-      preLoaderRoute: typeof DmUserIdRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/dev/zone-verifier': {
-      id: '/dev/zone-verifier'
-      path: '/dev/zone-verifier'
-      fullPath: '/dev/zone-verifier'
-      preLoaderRoute: typeof DevZoneVerifierRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/dev/proof-tiles': {
-      id: '/dev/proof-tiles'
-      path: '/dev/proof-tiles'
-      fullPath: '/dev/proof-tiles'
-      preLoaderRoute: typeof DevProofTilesRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/dev/permission-denied': {
-      id: '/dev/permission-denied'
-      path: '/dev/permission-denied'
-      fullPath: '/dev/permission-denied'
-      preLoaderRoute: typeof DevPermissionDeniedRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/dev/arena-target-set': {
-      id: '/dev/arena-target-set'
-      path: '/dev/arena-target-set'
-      fullPath: '/dev/arena-target-set'
-      preLoaderRoute: typeof DevArenaTargetSetRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/debug/time-format-audit': {
-      id: '/debug/time-format-audit'
-      path: '/debug/time-format-audit'
-      fullPath: '/debug/time-format-audit'
-      preLoaderRoute: typeof DebugTimeFormatAuditRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/debug/dropouts': {
-      id: '/debug/dropouts'
-      path: '/debug/dropouts'
-      fullPath: '/debug/dropouts'
-      preLoaderRoute: typeof DebugDropoutsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/country/$code': {
-      id: '/country/$code'
-      path: '/country/$code'
-      fullPath: '/country/$code'
-      preLoaderRoute: typeof CountryCodeRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/clubs/new': {
-      id: '/clubs/new'
-      path: '/clubs/new'
-      fullPath: '/clubs/new'
-      preLoaderRoute: typeof ClubsNewRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/clubs/$clubId': {
-      id: '/clubs/$clubId'
-      path: '/clubs/$clubId'
-      fullPath: '/clubs/$clubId'
-      preLoaderRoute: typeof ClubsClubIdRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/club/$clubId': {
-      id: '/club/$clubId'
-      path: '/club/$clubId'
-      fullPath: '/club/$clubId'
-      preLoaderRoute: typeof ClubClubIdRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/checkout/success': {
-      id: '/checkout/success'
-      path: '/success'
-      fullPath: '/checkout/success'
-      preLoaderRoute: typeof CheckoutSuccessRouteImport
-      parentRoute: typeof CheckoutRoute
-    }
-    '/checkout/guest': {
-      id: '/checkout/guest'
-      path: '/guest'
-      fullPath: '/checkout/guest'
-      preLoaderRoute: typeof CheckoutGuestRouteImport
-      parentRoute: typeof CheckoutRoute
-    }
-    '/blog/women-sports-malaysia': {
-      id: '/blog/women-sports-malaysia'
-      path: '/blog/women-sports-malaysia'
-      fullPath: '/blog/women-sports-malaysia'
-      preLoaderRoute: typeof BlogWomenSportsMalaysiaRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/blog/sunway-pickleball-scene': {
-      id: '/blog/sunway-pickleball-scene'
-      path: '/blog/sunway-pickleball-scene'
-      fullPath: '/blog/sunway-pickleball-scene'
-      preLoaderRoute: typeof BlogSunwayPickleballSceneRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/blog/subang-futsal-playbook': {
-      id: '/blog/subang-futsal-playbook'
-      path: '/blog/subang-futsal-playbook'
-      fullPath: '/blog/subang-futsal-playbook'
-      preLoaderRoute: typeof BlogSubangFutsalPlaybookRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/blog/sports-near-me-malaysia': {
-      id: '/blog/sports-near-me-malaysia'
-      path: '/blog/sports-near-me-malaysia'
-      fullPath: '/blog/sports-near-me-malaysia'
-      preLoaderRoute: typeof BlogSportsNearMeMalaysiaRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/blog/sports-community-malaysia': {
-      id: '/blog/sports-community-malaysia'
-      path: '/blog/sports-community-malaysia'
-      fullPath: '/blog/sports-community-malaysia'
-      preLoaderRoute: typeof BlogSportsCommunityMalaysiaRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/blog/pj-badminton-hall-reviews': {
-      id: '/blog/pj-badminton-hall-reviews'
-      path: '/blog/pj-badminton-hall-reviews'
-      fullPath: '/blog/pj-badminton-hall-reviews'
-      preLoaderRoute: typeof BlogPjBadmintonHallReviewsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/blog/padel-subang-where-to-play': {
-      id: '/blog/padel-subang-where-to-play'
-      path: '/blog/padel-subang-where-to-play'
-      fullPath: '/blog/padel-subang-where-to-play'
-      preLoaderRoute: typeof BlogPadelSubangWhereToPlayRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/blog/padel-malaysia-2026-guide': {
-      id: '/blog/padel-malaysia-2026-guide'
-      path: '/blog/padel-malaysia-2026-guide'
-      fullPath: '/blog/padel-malaysia-2026-guide'
-      preLoaderRoute: typeof BlogPadelMalaysia2026GuideRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/blog/match-day-prayer-scheduling': {
-      id: '/blog/match-day-prayer-scheduling'
-      path: '/blog/match-day-prayer-scheduling'
-      fullPath: '/blog/match-day-prayer-scheduling'
-      preLoaderRoute: typeof BlogMatchDayPrayerSchedulingRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/blog/kl-padel-court-guide': {
-      id: '/blog/kl-padel-court-guide'
-      path: '/blog/kl-padel-court-guide'
-      fullPath: '/blog/kl-padel-court-guide'
-      preLoaderRoute: typeof BlogKlPadelCourtGuideRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/blog/how-to-host-your-first-sports-session': {
-      id: '/blog/how-to-host-your-first-sports-session'
-      path: '/blog/how-to-host-your-first-sports-session'
-      fullPath: '/blog/how-to-host-your-first-sports-session'
-      preLoaderRoute: typeof BlogHowToHostYourFirstSportsSessionRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/blog/halal-sports-nutrition-malaysia': {
-      id: '/blog/halal-sports-nutrition-malaysia'
-      path: '/blog/halal-sports-nutrition-malaysia'
-      fullPath: '/blog/halal-sports-nutrition-malaysia'
-      preLoaderRoute: typeof BlogHalalSportsNutritionMalaysiaRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/blog/futsal-tactics-5-a-side-guide': {
-      id: '/blog/futsal-tactics-5-a-side-guide'
-      path: '/blog/futsal-tactics-5-a-side-guide'
-      fullPath: '/blog/futsal-tactics-5-a-side-guide'
-      preLoaderRoute: typeof BlogFutsalTactics5ASideGuideRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/blog/best-futsal-courts-kuala-lumpur': {
-      id: '/blog/best-futsal-courts-kuala-lumpur'
-      path: '/blog/best-futsal-courts-kuala-lumpur'
-      fullPath: '/blog/best-futsal-courts-kuala-lumpur'
-      preLoaderRoute: typeof BlogBestFutsalCourtsKualaLumpurRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/blog/bangsar-running-routes': {
-      id: '/blog/bangsar-running-routes'
-      path: '/blog/bangsar-running-routes'
-      fullPath: '/blog/bangsar-running-routes'
-      preLoaderRoute: typeof BlogBangsarRunningRoutesRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/blog/badminton-petaling-jaya-courts': {
-      id: '/blog/badminton-petaling-jaya-courts'
-      path: '/blog/badminton-petaling-jaya-courts'
-      fullPath: '/blog/badminton-petaling-jaya-courts'
-      preLoaderRoute: typeof BlogBadmintonPetalingJayaCourtsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/blog/$slug': {
-      id: '/blog/$slug'
-      path: '/blog/$slug'
-      fullPath: '/blog/$slug'
-      preLoaderRoute: typeof BlogSlugRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/authors/$slug': {
-      id: '/authors/$slug'
-      path: '/authors/$slug'
-      fullPath: '/authors/$slug'
-      preLoaderRoute: typeof AuthorsSlugRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/auth/callback': {
-      id: '/auth/callback'
-      path: '/auth/callback'
-      fullPath: '/auth/callback'
-      preLoaderRoute: typeof AuthCallbackRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/ask-ilwir/connect': {
-      id: '/ask-ilwir/connect'
-      path: '/connect'
-      fullPath: '/ask-ilwir/connect'
-      preLoaderRoute: typeof AskIlwirConnectRouteImport
-      parentRoute: typeof AskIlwirRoute
-    }
-    '/api/crawler-health': {
-      id: '/api/crawler-health'
-      path: '/api/crawler-health'
-      fullPath: '/api/crawler-health'
-      preLoaderRoute: typeof ApiCrawlerHealthRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/admin/xp-audit': {
-      id: '/admin/xp-audit'
-      path: '/xp-audit'
-      fullPath: '/admin/xp-audit'
-      preLoaderRoute: typeof AdminXpAuditRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/wishlist-alerts-preview': {
-      id: '/admin/wishlist-alerts-preview'
-      path: '/wishlist-alerts-preview'
-      fullPath: '/admin/wishlist-alerts-preview'
-      preLoaderRoute: typeof AdminWishlistAlertsPreviewRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/webhook-logs': {
-      id: '/admin/webhook-logs'
-      path: '/webhook-logs'
-      fullPath: '/admin/webhook-logs'
-      preLoaderRoute: typeof AdminWebhookLogsRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/venues': {
-      id: '/admin/venues'
-      path: '/venues'
-      fullPath: '/admin/venues'
-      preLoaderRoute: typeof AdminVenuesRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/venue-signals': {
-      id: '/admin/venue-signals'
-      path: '/venue-signals'
-      fullPath: '/admin/venue-signals'
-      preLoaderRoute: typeof AdminVenueSignalsRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/venue-coverage-reports': {
-      id: '/admin/venue-coverage-reports'
-      path: '/venue-coverage-reports'
-      fullPath: '/admin/venue-coverage-reports'
-      preLoaderRoute: typeof AdminVenueCoverageReportsRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/venue-coverage': {
-      id: '/admin/venue-coverage'
-      path: '/venue-coverage'
-      fullPath: '/admin/venue-coverage'
-      preLoaderRoute: typeof AdminVenueCoverageRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/users': {
-      id: '/admin/users'
-      path: '/users'
-      fullPath: '/admin/users'
-      preLoaderRoute: typeof AdminUsersRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/support': {
-      id: '/admin/support'
-      path: '/support'
-      fullPath: '/admin/support'
-      preLoaderRoute: typeof AdminSupportRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/store': {
-      id: '/admin/store'
-      path: '/store'
-      fullPath: '/admin/store'
-      preLoaderRoute: typeof AdminStoreRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/sponsors': {
-      id: '/admin/sponsors'
-      path: '/sponsors'
-      fullPath: '/admin/sponsors'
-      preLoaderRoute: typeof AdminSponsorsRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/splash': {
-      id: '/admin/splash'
-      path: '/splash'
-      fullPath: '/admin/splash'
-      preLoaderRoute: typeof AdminSplashRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/shipping': {
-      id: '/admin/shipping'
-      path: '/shipping'
-      fullPath: '/admin/shipping'
-      preLoaderRoute: typeof AdminShippingRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/session-edit-emails': {
-      id: '/admin/session-edit-emails'
-      path: '/session-edit-emails'
-      fullPath: '/admin/session-edit-emails'
-      preLoaderRoute: typeof AdminSessionEditEmailsRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/seo-scan': {
-      id: '/admin/seo-scan'
-      path: '/seo-scan'
-      fullPath: '/admin/seo-scan'
-      preLoaderRoute: typeof AdminSeoScanRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/seo-insights': {
-      id: '/admin/seo-insights'
-      path: '/seo-insights'
-      fullPath: '/admin/seo-insights'
-      preLoaderRoute: typeof AdminSeoInsightsRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/seo-hub-qa': {
-      id: '/admin/seo-hub-qa'
-      path: '/seo-hub-qa'
-      fullPath: '/admin/seo-hub-qa'
-      preLoaderRoute: typeof AdminSeoHubQaRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/seo-findings': {
-      id: '/admin/seo-findings'
-      path: '/seo-findings'
-      fullPath: '/admin/seo-findings'
-      preLoaderRoute: typeof AdminSeoFindingsRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/seo-dispatch': {
-      id: '/admin/seo-dispatch'
-      path: '/seo-dispatch'
-      fullPath: '/admin/seo-dispatch'
-      preLoaderRoute: typeof AdminSeoDispatchRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/seo-audit': {
-      id: '/admin/seo-audit'
-      path: '/seo-audit'
-      fullPath: '/admin/seo-audit'
-      preLoaderRoute: typeof AdminSeoAuditRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/security-findings': {
-      id: '/admin/security-findings'
-      path: '/security-findings'
-      fullPath: '/admin/security-findings'
-      preLoaderRoute: typeof AdminSecurityFindingsRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/sandbox-checklist': {
-      id: '/admin/sandbox-checklist'
-      path: '/sandbox-checklist'
-      fullPath: '/admin/sandbox-checklist'
-      preLoaderRoute: typeof AdminSandboxChecklistRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/roles': {
-      id: '/admin/roles'
-      path: '/roles'
-      fullPath: '/admin/roles'
-      preLoaderRoute: typeof AdminRolesRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/reset-password': {
-      id: '/admin/reset-password'
-      path: '/reset-password'
-      fullPath: '/admin/reset-password'
-      preLoaderRoute: typeof AdminResetPasswordRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/reputation-verify': {
-      id: '/admin/reputation-verify'
-      path: '/reputation-verify'
-      fullPath: '/admin/reputation-verify'
-      preLoaderRoute: typeof AdminReputationVerifyRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/reports': {
-      id: '/admin/reports'
-      path: '/reports'
-      fullPath: '/admin/reports'
-      preLoaderRoute: typeof AdminReportsRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/qr': {
-      id: '/admin/qr'
-      path: '/qr'
-      fullPath: '/admin/qr'
-      preLoaderRoute: typeof AdminQrRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/pwa': {
-      id: '/admin/pwa'
-      path: '/pwa'
-      fullPath: '/admin/pwa'
-      preLoaderRoute: typeof AdminPwaRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/push-diagnostics': {
-      id: '/admin/push-diagnostics'
-      path: '/push-diagnostics'
-      fullPath: '/admin/push-diagnostics'
-      preLoaderRoute: typeof AdminPushDiagnosticsRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/prayer-tz-debug': {
-      id: '/admin/prayer-tz-debug'
-      path: '/prayer-tz-debug'
-      fullPath: '/admin/prayer-tz-debug'
-      preLoaderRoute: typeof AdminPrayerTzDebugRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/play-page-audit': {
-      id: '/admin/play-page-audit'
-      path: '/play-page-audit'
-      fullPath: '/admin/play-page-audit'
-      preLoaderRoute: typeof AdminPlayPageAuditRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/personal-motivation-errors': {
-      id: '/admin/personal-motivation-errors'
-      path: '/personal-motivation-errors'
-      fullPath: '/admin/personal-motivation-errors'
-      preLoaderRoute: typeof AdminPersonalMotivationErrorsRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/permissions-test': {
-      id: '/admin/permissions-test'
-      path: '/permissions-test'
-      fullPath: '/admin/permissions-test'
-      preLoaderRoute: typeof AdminPermissionsTestRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/permission-denied-analytics': {
-      id: '/admin/permission-denied-analytics'
-      path: '/permission-denied-analytics'
-      fullPath: '/admin/permission-denied-analytics'
-      preLoaderRoute: typeof AdminPermissionDeniedAnalyticsRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/perf': {
-      id: '/admin/perf'
-      path: '/perf'
-      fullPath: '/admin/perf'
-      preLoaderRoute: typeof AdminPerfRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/payouts': {
-      id: '/admin/payouts'
-      path: '/payouts'
-      fullPath: '/admin/payouts'
-      preLoaderRoute: typeof AdminPayoutsRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/payments-health': {
-      id: '/admin/payments-health'
-      path: '/payments-health'
-      fullPath: '/admin/payments-health'
-      preLoaderRoute: typeof AdminPaymentsHealthRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/payments': {
-      id: '/admin/payments'
-      path: '/payments'
-      fullPath: '/admin/payments'
-      preLoaderRoute: typeof AdminPaymentsRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/organizers': {
-      id: '/admin/organizers'
-      path: '/organizers'
-      fullPath: '/admin/organizers'
-      preLoaderRoute: typeof AdminOrganizersRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/orders': {
-      id: '/admin/orders'
-      path: '/orders'
-      fullPath: '/admin/orders'
-      preLoaderRoute: typeof AdminOrdersRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/operations-coverage': {
-      id: '/admin/operations-coverage'
-      path: '/operations-coverage'
-      fullPath: '/admin/operations-coverage'
-      preLoaderRoute: typeof AdminOperationsCoverageRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/onboarding-diagnostics': {
-      id: '/admin/onboarding-diagnostics'
-      path: '/onboarding-diagnostics'
-      fullPath: '/admin/onboarding-diagnostics'
-      preLoaderRoute: typeof AdminOnboardingDiagnosticsRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/notifications': {
-      id: '/admin/notifications'
-      path: '/notifications'
-      fullPath: '/admin/notifications'
-      preLoaderRoute: typeof AdminNotificationsRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/mvp': {
-      id: '/admin/mvp'
-      path: '/mvp'
-      fullPath: '/admin/mvp'
-      preLoaderRoute: typeof AdminMvpRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/mosque-metrics': {
-      id: '/admin/mosque-metrics'
-      path: '/mosque-metrics'
-      fullPath: '/admin/mosque-metrics'
-      preLoaderRoute: typeof AdminMosqueMetricsRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/memberships': {
-      id: '/admin/memberships'
-      path: '/memberships'
-      fullPath: '/admin/memberships'
-      preLoaderRoute: typeof AdminMembershipsRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/login': {
-      id: '/admin/login'
-      path: '/login'
-      fullPath: '/admin/login'
-      preLoaderRoute: typeof AdminLoginRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/leagues': {
-      id: '/admin/leagues'
-      path: '/leagues'
-      fullPath: '/admin/leagues'
-      preLoaderRoute: typeof AdminLeaguesRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/invite-tokens': {
-      id: '/admin/invite-tokens'
-      path: '/invite-tokens'
-      fullPath: '/admin/invite-tokens'
-      preLoaderRoute: typeof AdminInviteTokensRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/invite-analytics': {
-      id: '/admin/invite-analytics'
-      path: '/invite-analytics'
-      fullPath: '/admin/invite-analytics'
-      preLoaderRoute: typeof AdminInviteAnalyticsRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/installs': {
-      id: '/admin/installs'
-      path: '/installs'
-      fullPath: '/admin/installs'
-      preLoaderRoute: typeof AdminInstallsRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/import-verify': {
-      id: '/admin/import-verify'
-      path: '/import-verify'
-      fullPath: '/admin/import-verify'
-      preLoaderRoute: typeof AdminImportVerifyRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/import-audit': {
-      id: '/admin/import-audit'
-      path: '/import-audit'
-      fullPath: '/admin/import-audit'
-      preLoaderRoute: typeof AdminImportAuditRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/funnel': {
-      id: '/admin/funnel'
-      path: '/funnel'
-      fullPath: '/admin/funnel'
-      preLoaderRoute: typeof AdminFunnelRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/forgot-password': {
-      id: '/admin/forgot-password'
-      path: '/forgot-password'
-      fullPath: '/admin/forgot-password'
-      preLoaderRoute: typeof AdminForgotPasswordRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/features': {
-      id: '/admin/features'
-      path: '/features'
-      fullPath: '/admin/features'
-      preLoaderRoute: typeof AdminFeaturesRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/errors': {
-      id: '/admin/errors'
-      path: '/errors'
-      fullPath: '/admin/errors'
-      preLoaderRoute: typeof AdminErrorsRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/entity-backfill': {
-      id: '/admin/entity-backfill'
-      path: '/entity-backfill'
-      fullPath: '/admin/entity-backfill'
-      preLoaderRoute: typeof AdminEntityBackfillRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/email-health': {
-      id: '/admin/email-health'
-      path: '/email-health'
-      fullPath: '/admin/email-health'
-      preLoaderRoute: typeof AdminEmailHealthRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/email-domains': {
-      id: '/admin/email-domains'
-      path: '/email-domains'
-      fullPath: '/admin/email-domains'
-      preLoaderRoute: typeof AdminEmailDomainsRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/dm-security': {
-      id: '/admin/dm-security'
-      path: '/dm-security'
-      fullPath: '/admin/dm-security'
-      preLoaderRoute: typeof AdminDmSecurityRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/diagnostics': {
-      id: '/admin/diagnostics'
-      path: '/diagnostics'
-      fullPath: '/admin/diagnostics'
-      preLoaderRoute: typeof AdminDiagnosticsRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/debug': {
-      id: '/admin/debug'
-      path: '/debug'
-      fullPath: '/admin/debug'
-      preLoaderRoute: typeof AdminDebugRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/competitions-queue': {
-      id: '/admin/competitions-queue'
-      path: '/competitions-queue'
-      fullPath: '/admin/competitions-queue'
-      preLoaderRoute: typeof AdminCompetitionsQueueRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/competitions': {
-      id: '/admin/competitions'
-      path: '/competitions'
-      fullPath: '/admin/competitions'
-      preLoaderRoute: typeof AdminCompetitionsRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/clubs': {
-      id: '/admin/clubs'
-      path: '/clubs'
-      fullPath: '/admin/clubs'
-      preLoaderRoute: typeof AdminClubsRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/branding': {
-      id: '/admin/branding'
-      path: '/branding'
-      fullPath: '/admin/branding'
-      preLoaderRoute: typeof AdminBrandingRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/authorization-outcomes': {
-      id: '/admin/authorization-outcomes'
-      path: '/authorization-outcomes'
-      fullPath: '/admin/authorization-outcomes'
-      preLoaderRoute: typeof AdminAuthorizationOutcomesRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/auth-emails': {
-      id: '/admin/auth-emails'
-      path: '/auth-emails'
-      fullPath: '/admin/auth-emails'
-      preLoaderRoute: typeof AdminAuthEmailsRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/auth-email-diagnostics': {
-      id: '/admin/auth-email-diagnostics'
-      path: '/auth-email-diagnostics'
-      fullPath: '/admin/auth-email-diagnostics'
-      preLoaderRoute: typeof AdminAuthEmailDiagnosticsRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/audit-log': {
-      id: '/admin/audit-log'
-      path: '/audit-log'
-      fullPath: '/admin/audit-log'
-      preLoaderRoute: typeof AdminAuditLogRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/audit': {
-      id: '/admin/audit'
-      path: '/audit'
-      fullPath: '/admin/audit'
-      preLoaderRoute: typeof AdminAuditRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/articles': {
-      id: '/admin/articles'
-      path: '/articles'
-      fullPath: '/admin/articles'
-      preLoaderRoute: typeof AdminArticlesRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/article-clusters': {
-      id: '/admin/article-clusters'
-      path: '/article-clusters'
-      fullPath: '/admin/article-clusters'
-      preLoaderRoute: typeof AdminArticleClustersRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/announcements': {
-      id: '/admin/announcements'
-      path: '/announcements'
-      fullPath: '/admin/announcements'
-      preLoaderRoute: typeof AdminAnnouncementsRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/analytics': {
-      id: '/admin/analytics'
-      path: '/analytics'
-      fullPath: '/admin/analytics'
-      preLoaderRoute: typeof AdminAnalyticsRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/ai-calls': {
-      id: '/admin/ai-calls'
-      path: '/ai-calls'
-      fullPath: '/admin/ai-calls'
-      preLoaderRoute: typeof AdminAiCallsRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/_tabs/store': {
-      id: '/_tabs/store'
-      path: '/store'
-      fullPath: '/store'
-      preLoaderRoute: typeof TabsStoreRouteImport
-      parentRoute: typeof TabsRoute
-    }
-    '/_tabs/sessions': {
-      id: '/_tabs/sessions'
-      path: '/sessions'
-      fullPath: '/sessions'
-      preLoaderRoute: typeof TabsSessionsRouteImport
-      parentRoute: typeof TabsRoute
-    }
-    '/_tabs/profile': {
-      id: '/_tabs/profile'
-      path: '/profile'
-      fullPath: '/profile'
-      preLoaderRoute: typeof TabsProfileRouteImport
-      parentRoute: typeof TabsRoute
-    }
-    '/_tabs/deen': {
-      id: '/_tabs/deen'
-      path: '/deen'
-      fullPath: '/deen'
-      preLoaderRoute: typeof TabsDeenRouteImport
-      parentRoute: typeof TabsRoute
-    }
-    '/_tabs/clubs': {
-      id: '/_tabs/clubs'
-      path: '/clubs'
-      fullPath: '/clubs'
-      preLoaderRoute: typeof TabsClubsRouteImport
-      parentRoute: typeof TabsRoute
-    }
-    '/_tabs/chats': {
-      id: '/_tabs/chats'
-      path: '/chats'
-      fullPath: '/chats'
-      preLoaderRoute: typeof TabsChatsRouteImport
-      parentRoute: typeof TabsRoute
-    }
-    '/_authenticated/wishlist': {
-      id: '/_authenticated/wishlist'
-      path: '/wishlist'
-      fullPath: '/wishlist'
-      preLoaderRoute: typeof AuthenticatedWishlistRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/become-organizer': {
-      id: '/_authenticated/become-organizer'
-      path: '/become-organizer'
-      fullPath: '/become-organizer'
-      preLoaderRoute: typeof AuthenticatedBecomeOrganizerRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/.well-known/oauth-protected-resource': {
-      id: '/.well-known/oauth-protected-resource'
-      path: '/.well-known/oauth-protected-resource'
-      fullPath: '/.well-known/oauth-protected-resource'
-      preLoaderRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/.well-known/assetlinks.json': {
-      id: '/.well-known/assetlinks.json'
-      path: '/.well-known/assetlinks.json'
-      fullPath: '/.well-known/assetlinks.json'
-      preLoaderRoute: typeof DotwellKnownAssetlinksDotjsonRouteImport
+    '/$locale/$sportCity': {
+      id: '/$locale/$sportCity'
+      path: '/$sportCity'
+      fullPath: '/$locale/$sportCity'
+      preLoaderRoute: typeof LocaleSportCityRouteImport
+      parentRoute: typeof LocaleRoute
+    }
+    '/.mcp/list-tools': {
+      id: '/.mcp/list-tools'
+      path: '/.mcp/list-tools'
+      fullPath: '/.mcp/list-tools'
+      preLoaderRoute: typeof Char91DotmcpChar93ListToolsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/.well-known/apple-app-site-association': {
@@ -6677,697 +5515,1187 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DotwellKnownAppleAppSiteAssociationRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/.mcp/list-tools': {
-      id: '/.mcp/list-tools'
-      path: '/.mcp/list-tools'
-      fullPath: '/.mcp/list-tools'
-      preLoaderRoute: typeof Char91DotmcpChar93ListToolsRouteImport
+    '/.well-known/assetlinks.json': {
+      id: '/.well-known/assetlinks.json'
+      path: '/.well-known/assetlinks.json'
+      fullPath: '/.well-known/assetlinks.json'
+      preLoaderRoute: typeof DotwellKnownAssetlinksDotjsonRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/$locale/$sportCity': {
-      id: '/$locale/$sportCity'
-      path: '/$sportCity'
-      fullPath: '/$locale/$sportCity'
-      preLoaderRoute: typeof LocaleSportCityRouteImport
-      parentRoute: typeof LocaleRoute
-    }
-    '/admin/leagues/': {
-      id: '/admin/leagues/'
-      path: '/'
-      fullPath: '/admin/leagues/'
-      preLoaderRoute: typeof AdminLeaguesIndexRouteImport
-      parentRoute: typeof AdminLeaguesRoute
-    }
-    '/tournaments/$tournamentId_/register': {
-      id: '/tournaments/$tournamentId_/register'
-      path: '/tournaments/$tournamentId/register'
-      fullPath: '/tournaments/$tournamentId/register'
-      preLoaderRoute: typeof TournamentsTournamentIdRegisterRouteImport
+    '/.well-known/oauth-protected-resource': {
+      id: '/.well-known/oauth-protected-resource'
+      path: '/.well-known/oauth-protected-resource'
+      fullPath: '/.well-known/oauth-protected-resource'
+      preLoaderRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/tournaments/$tournamentId_/manage': {
-      id: '/tournaments/$tournamentId_/manage'
-      path: '/tournaments/$tournamentId/manage'
-      fullPath: '/tournaments/$tournamentId/manage'
-      preLoaderRoute: typeof TournamentsTournamentIdManageRouteImport
-      parentRoute: typeof rootRouteImport
+    '/_authenticated/become-organizer': {
+      id: '/_authenticated/become-organizer'
+      path: '/become-organizer'
+      fullPath: '/become-organizer'
+      preLoaderRoute: typeof AuthenticatedBecomeOrganizerRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/sports/$sport/$city': {
-      id: '/sports/$sport/$city'
-      path: '/$city'
-      fullPath: '/sports/$sport/$city'
-      preLoaderRoute: typeof SportsSportCityRouteImport
-      parentRoute: typeof SportsSportRoute
-    }
-    '/settings/support/faq': {
-      id: '/settings/support/faq'
-      path: '/faq'
-      fullPath: '/settings/support/faq'
-      preLoaderRoute: typeof SettingsSupportFaqRouteImport
-      parentRoute: typeof SettingsSupportRoute
-    }
-    '/settings/support/contact': {
-      id: '/settings/support/contact'
-      path: '/contact'
-      fullPath: '/settings/support/contact'
-      preLoaderRoute: typeof SettingsSupportContactRouteImport
-      parentRoute: typeof SettingsSupportRoute
-    }
-    '/settings/privacy/visibility': {
-      id: '/settings/privacy/visibility'
-      path: '/visibility'
-      fullPath: '/settings/privacy/visibility'
-      preLoaderRoute: typeof SettingsPrivacyVisibilityRouteImport
-      parentRoute: typeof SettingsPrivacyRoute
-    }
-    '/settings/privacy/reputation': {
-      id: '/settings/privacy/reputation'
-      path: '/reputation'
-      fullPath: '/settings/privacy/reputation'
-      preLoaderRoute: typeof SettingsPrivacyReputationRouteImport
-      parentRoute: typeof SettingsPrivacyRoute
-    }
-    '/settings/privacy/online': {
-      id: '/settings/privacy/online'
-      path: '/online'
-      fullPath: '/settings/privacy/online'
-      preLoaderRoute: typeof SettingsPrivacyOnlineRouteImport
-      parentRoute: typeof SettingsPrivacyRoute
-    }
-    '/settings/privacy/invites': {
-      id: '/settings/privacy/invites'
-      path: '/invites'
-      fullPath: '/settings/privacy/invites'
-      preLoaderRoute: typeof SettingsPrivacyInvitesRouteImport
-      parentRoute: typeof SettingsPrivacyRoute
-    }
-    '/settings/privacy/blocked': {
-      id: '/settings/privacy/blocked'
-      path: '/blocked'
-      fullPath: '/settings/privacy/blocked'
-      preLoaderRoute: typeof SettingsPrivacyBlockedRouteImport
-      parentRoute: typeof SettingsPrivacyRoute
-    }
-    '/settings/data/export': {
-      id: '/settings/data/export'
-      path: '/export'
-      fullPath: '/settings/data/export'
-      preLoaderRoute: typeof SettingsDataExportRouteImport
-      parentRoute: typeof SettingsDataRoute
-    }
-    '/settings/data/delete': {
-      id: '/settings/data/delete'
-      path: '/delete'
-      fullPath: '/settings/data/delete'
-      preLoaderRoute: typeof SettingsDataDeleteRouteImport
-      parentRoute: typeof SettingsDataRoute
-    }
-    '/settings/account/sessions': {
-      id: '/settings/account/sessions'
-      path: '/sessions'
-      fullPath: '/settings/account/sessions'
-      preLoaderRoute: typeof SettingsAccountSessionsRouteImport
-      parentRoute: typeof SettingsAccountRoute
-    }
-    '/settings/account/edit': {
-      id: '/settings/account/edit'
-      path: '/edit'
-      fullPath: '/settings/account/edit'
-      preLoaderRoute: typeof SettingsAccountEditRouteImport
-      parentRoute: typeof SettingsAccountRoute
-    }
-    '/settings/account/connections': {
-      id: '/settings/account/connections'
-      path: '/connections'
-      fullPath: '/settings/account/connections'
-      preLoaderRoute: typeof SettingsAccountConnectionsRouteImport
-      parentRoute: typeof SettingsAccountRoute
-    }
-    '/settings/account/change-password': {
-      id: '/settings/account/change-password'
-      path: '/change-password'
-      fullPath: '/settings/account/change-password'
-      preLoaderRoute: typeof SettingsAccountChangePasswordRouteImport
-      parentRoute: typeof SettingsAccountRoute
-    }
-    '/sessions_/$sessionId/settings': {
-      id: '/sessions_/$sessionId/settings'
-      path: '/sessions/$sessionId/settings'
-      fullPath: '/sessions/$sessionId/settings'
-      preLoaderRoute: typeof SessionsSessionIdSettingsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/sessions_/$sessionId/scan': {
-      id: '/sessions_/$sessionId/scan'
-      path: '/sessions/$sessionId/scan'
-      fullPath: '/sessions/$sessionId/scan'
-      preLoaderRoute: typeof SessionsSessionIdScanRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/sessions_/$sessionId/requests': {
-      id: '/sessions_/$sessionId/requests'
-      path: '/sessions/$sessionId/requests'
-      fullPath: '/sessions/$sessionId/requests'
-      preLoaderRoute: typeof SessionsSessionIdRequestsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/sessions_/$sessionId/recap': {
-      id: '/sessions_/$sessionId/recap'
-      path: '/sessions/$sessionId/recap'
-      fullPath: '/sessions/$sessionId/recap'
-      preLoaderRoute: typeof SessionsSessionIdRecapRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/sessions_/$sessionId/payments': {
-      id: '/sessions_/$sessionId/payments'
-      path: '/sessions/$sessionId/payments'
-      fullPath: '/sessions/$sessionId/payments'
-      preLoaderRoute: typeof SessionsSessionIdPaymentsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/sessions_/$sessionId/info': {
-      id: '/sessions_/$sessionId/info'
-      path: '/sessions/$sessionId/info'
-      fullPath: '/sessions/$sessionId/info'
-      preLoaderRoute: typeof SessionsSessionIdInfoRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/sessions_/$sessionId/host': {
-      id: '/sessions_/$sessionId/host'
-      path: '/sessions/$sessionId/host'
-      fullPath: '/sessions/$sessionId/host'
-      preLoaderRoute: typeof SessionsSessionIdHostRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/sessions_/$sessionId/chat': {
-      id: '/sessions_/$sessionId/chat'
-      path: '/sessions/$sessionId/chat'
-      fullPath: '/sessions/$sessionId/chat'
-      preLoaderRoute: typeof SessionsSessionIdChatRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/sessions_/$sessionId/arena': {
-      id: '/sessions_/$sessionId/arena'
-      path: '/sessions/$sessionId/arena'
-      fullPath: '/sessions/$sessionId/arena'
-      preLoaderRoute: typeof SessionsSessionIdArenaRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/sessions/new/pin': {
-      id: '/sessions/new/pin'
-      path: '/pin'
-      fullPath: '/sessions/new/pin'
-      preLoaderRoute: typeof SessionsNewPinRouteImport
-      parentRoute: typeof SessionsNewRoute
-    }
-    '/sessions/$sessionId/qr': {
-      id: '/sessions/$sessionId/qr'
-      path: '/qr'
-      fullPath: '/sessions/$sessionId/qr'
-      preLoaderRoute: typeof SessionsSessionIdQrRouteImport
-      parentRoute: typeof SessionsSessionIdRoute
-    }
-    '/sessions/$sessionId/checkin': {
-      id: '/sessions/$sessionId/checkin'
-      path: '/checkin'
-      fullPath: '/sessions/$sessionId/checkin'
-      preLoaderRoute: typeof SessionsSessionIdCheckinRouteImport
-      parentRoute: typeof SessionsSessionIdRoute
-    }
-    '/match/$matchId/verify': {
-      id: '/match/$matchId/verify'
-      path: '/match/$matchId/verify'
-      fullPath: '/match/$matchId/verify'
-      preLoaderRoute: typeof MatchMatchIdVerifyRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/match/$matchId/scan-audit': {
-      id: '/match/$matchId/scan-audit'
-      path: '/match/$matchId/scan-audit'
-      fullPath: '/match/$matchId/scan-audit'
-      preLoaderRoute: typeof MatchMatchIdScanAuditRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/lovable/email/events': {
-      id: '/lovable/email/events'
-      path: '/lovable/email/events'
-      fullPath: '/lovable/email/events'
-      preLoaderRoute: typeof LovableEmailEventsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/leagues/$leagueId/console': {
-      id: '/leagues/$leagueId/console'
-      path: '/console'
-      fullPath: '/leagues/$leagueId/console'
-      preLoaderRoute: typeof LeaguesLeagueIdConsoleRouteImport
-      parentRoute: typeof LeaguesLeagueIdRoute
-    }
-    '/flexmatch/$leagueId/$matchId': {
-      id: '/flexmatch/$leagueId/$matchId'
-      path: '/flexmatch/$leagueId/$matchId'
-      fullPath: '/flexmatch/$leagueId/$matchId'
-      preLoaderRoute: typeof FlexmatchLeagueIdMatchIdRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/deep/walkthrough/$id': {
-      id: '/deep/walkthrough/$id'
-      path: '/deep/walkthrough/$id'
-      fullPath: '/deep/walkthrough/$id'
-      preLoaderRoute: typeof DeepWalkthroughIdRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/clubs_/$clubId/room': {
-      id: '/clubs_/$clubId/room'
-      path: '/clubs/$clubId/room'
-      fullPath: '/clubs/$clubId/room'
-      preLoaderRoute: typeof ClubsClubIdRoomRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/clubs_/$clubId/manage': {
-      id: '/clubs_/$clubId/manage'
-      path: '/clubs/$clubId/manage'
-      fullPath: '/clubs/$clubId/manage'
-      preLoaderRoute: typeof ClubsClubIdManageRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/clubs_/$clubId/chat': {
-      id: '/clubs_/$clubId/chat'
-      path: '/clubs/$clubId/chat'
-      fullPath: '/clubs/$clubId/chat'
-      preLoaderRoute: typeof ClubsClubIdChatRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/sw-error': {
-      id: '/api/public/sw-error'
-      path: '/api/public/sw-error'
-      fullPath: '/api/public/sw-error'
-      preLoaderRoute: typeof ApiPublicSwErrorRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/signed-action': {
-      id: '/api/public/signed-action'
-      path: '/api/public/signed-action'
-      fullPath: '/api/public/signed-action'
-      preLoaderRoute: typeof ApiPublicSignedActionRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/seo-jsonld-check': {
-      id: '/api/public/seo-jsonld-check'
-      path: '/api/public/seo-jsonld-check'
-      fullPath: '/api/public/seo-jsonld-check'
-      preLoaderRoute: typeof ApiPublicSeoJsonldCheckRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/seo-dispatch': {
-      id: '/api/public/seo-dispatch'
-      path: '/api/public/seo-dispatch'
-      fullPath: '/api/public/seo-dispatch'
-      preLoaderRoute: typeof ApiPublicSeoDispatchRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/seo-coverage': {
-      id: '/api/public/seo-coverage'
-      path: '/api/public/seo-coverage'
-      fullPath: '/api/public/seo-coverage'
-      preLoaderRoute: typeof ApiPublicSeoCoverageRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/seed-smoke': {
-      id: '/api/public/seed-smoke'
-      path: '/api/public/seed-smoke'
-      fullPath: '/api/public/seed-smoke'
-      preLoaderRoute: typeof ApiPublicSeedSmokeRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/schema-smoke': {
-      id: '/api/public/schema-smoke'
-      path: '/api/public/schema-smoke'
-      fullPath: '/api/public/schema-smoke'
-      preLoaderRoute: typeof ApiPublicSchemaSmokeRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/push-track': {
-      id: '/api/public/push-track'
-      path: '/api/public/push-track'
-      fullPath: '/api/public/push-track'
-      preLoaderRoute: typeof ApiPublicPushTrackRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/push-dispatch': {
-      id: '/api/public/push-dispatch'
-      path: '/api/public/push-dispatch'
-      fullPath: '/api/public/push-dispatch'
-      preLoaderRoute: typeof ApiPublicPushDispatchRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/log-error': {
-      id: '/api/public/log-error'
-      path: '/api/public/log-error'
-      fullPath: '/api/public/log-error'
-      preLoaderRoute: typeof ApiPublicLogErrorRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/firebase-config': {
-      id: '/api/public/firebase-config'
-      path: '/api/public/firebase-config'
-      fullPath: '/api/public/firebase-config'
-      preLoaderRoute: typeof ApiPublicFirebaseConfigRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/debug-runtime': {
-      id: '/api/public/debug-runtime'
-      path: '/api/public/debug-runtime'
-      fullPath: '/api/public/debug-runtime'
-      preLoaderRoute: typeof ApiPublicDebugRuntimeRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/admin/generate-hero': {
-      id: '/api/admin/generate-hero'
-      path: '/api/admin/generate-hero'
-      fullPath: '/api/admin/generate-hero'
-      preLoaderRoute: typeof ApiAdminGenerateHeroRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/admin/support_/$threadId': {
-      id: '/admin/support_/$threadId'
-      path: '/support/$threadId'
-      fullPath: '/admin/support/$threadId'
-      preLoaderRoute: typeof AdminSupportThreadIdRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/store/wishlist': {
-      id: '/admin/store/wishlist'
+    '/_authenticated/wishlist': {
+      id: '/_authenticated/wishlist'
       path: '/wishlist'
-      fullPath: '/admin/store/wishlist'
-      preLoaderRoute: typeof AdminStoreWishlistRouteImport
-      parentRoute: typeof AdminStoreRoute
+      fullPath: '/wishlist'
+      preLoaderRoute: typeof AuthenticatedWishlistRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/admin/store/versions': {
-      id: '/admin/store/versions'
-      path: '/versions'
-      fullPath: '/admin/store/versions'
-      preLoaderRoute: typeof AdminStoreVersionsRouteImport
-      parentRoute: typeof AdminStoreRoute
+    '/_tabs/': {
+      id: '/_tabs/'
+      path: '/'
+      fullPath: '/'
+      preLoaderRoute: typeof TabsIndexRouteImport
+      parentRoute: typeof TabsRoute
     }
-    '/admin/store/settings': {
-      id: '/admin/store/settings'
-      path: '/settings'
-      fullPath: '/admin/store/settings'
-      preLoaderRoute: typeof AdminStoreSettingsRouteImport
-      parentRoute: typeof AdminStoreRoute
+    '/_tabs/chats': {
+      id: '/_tabs/chats'
+      path: '/chats'
+      fullPath: '/chats'
+      preLoaderRoute: typeof TabsChatsRouteImport
+      parentRoute: typeof TabsRoute
     }
-    '/admin/store/products': {
-      id: '/admin/store/products'
-      path: '/products'
-      fullPath: '/admin/store/products'
-      preLoaderRoute: typeof AdminStoreProductsRouteImport
-      parentRoute: typeof AdminStoreRoute
+    '/_tabs/clubs': {
+      id: '/_tabs/clubs'
+      path: '/clubs'
+      fullPath: '/clubs'
+      preLoaderRoute: typeof TabsClubsRouteImport
+      parentRoute: typeof TabsRoute
     }
-    '/admin/store/preview': {
-      id: '/admin/store/preview'
-      path: '/preview'
-      fullPath: '/admin/store/preview'
-      preLoaderRoute: typeof AdminStorePreviewRouteImport
-      parentRoute: typeof AdminStoreRoute
+    '/_tabs/deen': {
+      id: '/_tabs/deen'
+      path: '/deen'
+      fullPath: '/deen'
+      preLoaderRoute: typeof TabsDeenRouteImport
+      parentRoute: typeof TabsRoute
     }
-    '/admin/store/pdp-check': {
-      id: '/admin/store/pdp-check'
-      path: '/pdp-check'
-      fullPath: '/admin/store/pdp-check'
-      preLoaderRoute: typeof AdminStorePdpCheckRouteImport
-      parentRoute: typeof AdminStoreRoute
+    '/_tabs/profile': {
+      id: '/_tabs/profile'
+      path: '/profile'
+      fullPath: '/profile'
+      preLoaderRoute: typeof TabsProfileRouteImport
+      parentRoute: typeof TabsRoute
     }
-    '/admin/store/offers': {
-      id: '/admin/store/offers'
-      path: '/offers'
-      fullPath: '/admin/store/offers'
-      preLoaderRoute: typeof AdminStoreOffersRouteImport
-      parentRoute: typeof AdminStoreRoute
+    '/_tabs/sessions': {
+      id: '/_tabs/sessions'
+      path: '/sessions'
+      fullPath: '/sessions'
+      preLoaderRoute: typeof TabsSessionsRouteImport
+      parentRoute: typeof TabsRoute
     }
-    '/admin/store/mcp-control': {
-      id: '/admin/store/mcp-control'
-      path: '/mcp-control'
-      fullPath: '/admin/store/mcp-control'
-      preLoaderRoute: typeof AdminStoreMcpControlRouteImport
-      parentRoute: typeof AdminStoreRoute
+    '/_tabs/store': {
+      id: '/_tabs/store'
+      path: '/store'
+      fullPath: '/store'
+      preLoaderRoute: typeof TabsStoreRouteImport
+      parentRoute: typeof TabsRoute
     }
-    '/admin/store/mcp-audit': {
-      id: '/admin/store/mcp-audit'
-      path: '/mcp-audit'
-      fullPath: '/admin/store/mcp-audit'
-      preLoaderRoute: typeof AdminStoreMcpAuditRouteImport
-      parentRoute: typeof AdminStoreRoute
+    '/admin/': {
+      id: '/admin/'
+      path: '/'
+      fullPath: '/admin/'
+      preLoaderRoute: typeof AdminIndexRouteImport
+      parentRoute: typeof AdminRoute
     }
-    '/admin/store/jsonld-check': {
-      id: '/admin/store/jsonld-check'
-      path: '/jsonld-check'
-      fullPath: '/admin/store/jsonld-check'
-      preLoaderRoute: typeof AdminStoreJsonldCheckRouteImport
-      parentRoute: typeof AdminStoreRoute
+    '/admin/ai-calls': {
+      id: '/admin/ai-calls'
+      path: '/ai-calls'
+      fullPath: '/admin/ai-calls'
+      preLoaderRoute: typeof AdminAiCallsRouteImport
+      parentRoute: typeof AdminRoute
     }
-    '/admin/store/import': {
-      id: '/admin/store/import'
-      path: '/import'
-      fullPath: '/admin/store/import'
-      preLoaderRoute: typeof AdminStoreImportRouteImport
-      parentRoute: typeof AdminStoreRoute
-    }
-    '/admin/store/homepage': {
-      id: '/admin/store/homepage'
-      path: '/homepage'
-      fullPath: '/admin/store/homepage'
-      preLoaderRoute: typeof AdminStoreHomepageRouteImport
-      parentRoute: typeof AdminStoreRoute
-    }
-    '/admin/store/health': {
-      id: '/admin/store/health'
-      path: '/health'
-      fullPath: '/admin/store/health'
-      preLoaderRoute: typeof AdminStoreHealthRouteImport
-      parentRoute: typeof AdminStoreRoute
-    }
-    '/admin/store/feed-diff': {
-      id: '/admin/store/feed-diff'
-      path: '/feed-diff'
-      fullPath: '/admin/store/feed-diff'
-      preLoaderRoute: typeof AdminStoreFeedDiffRouteImport
-      parentRoute: typeof AdminStoreRoute
-    }
-    '/admin/store/collections': {
-      id: '/admin/store/collections'
-      path: '/collections'
-      fullPath: '/admin/store/collections'
-      preLoaderRoute: typeof AdminStoreCollectionsRouteImport
-      parentRoute: typeof AdminStoreRoute
-    }
-    '/admin/store/bundles': {
-      id: '/admin/store/bundles'
-      path: '/bundles'
-      fullPath: '/admin/store/bundles'
-      preLoaderRoute: typeof AdminStoreBundlesRouteImport
-      parentRoute: typeof AdminStoreRoute
-    }
-    '/admin/store/brain': {
-      id: '/admin/store/brain'
-      path: '/brain'
-      fullPath: '/admin/store/brain'
-      preLoaderRoute: typeof AdminStoreBrainRouteImport
-      parentRoute: typeof AdminStoreRoute
-    }
-    '/admin/store/boosts': {
-      id: '/admin/store/boosts'
-      path: '/boosts'
-      fullPath: '/admin/store/boosts'
-      preLoaderRoute: typeof AdminStoreBoostsRouteImport
-      parentRoute: typeof AdminStoreRoute
-    }
-    '/admin/store/automation': {
-      id: '/admin/store/automation'
-      path: '/automation'
-      fullPath: '/admin/store/automation'
-      preLoaderRoute: typeof AdminStoreAutomationRouteImport
-      parentRoute: typeof AdminStoreRoute
-    }
-    '/admin/store/audit-trail': {
-      id: '/admin/store/audit-trail'
-      path: '/audit-trail'
-      fullPath: '/admin/store/audit-trail'
-      preLoaderRoute: typeof AdminStoreAuditTrailRouteImport
-      parentRoute: typeof AdminStoreRoute
-    }
-    '/admin/store/audit': {
-      id: '/admin/store/audit'
-      path: '/audit'
-      fullPath: '/admin/store/audit'
-      preLoaderRoute: typeof AdminStoreAuditRouteImport
-      parentRoute: typeof AdminStoreRoute
-    }
-    '/admin/store/analytics': {
-      id: '/admin/store/analytics'
+    '/admin/analytics': {
+      id: '/admin/analytics'
       path: '/analytics'
-      fullPath: '/admin/store/analytics'
-      preLoaderRoute: typeof AdminStoreAnalyticsRouteImport
-      parentRoute: typeof AdminStoreRoute
+      fullPath: '/admin/analytics'
+      preLoaderRoute: typeof AdminAnalyticsRouteImport
+      parentRoute: typeof AdminRoute
     }
-    '/admin/orders/$id': {
-      id: '/admin/orders/$id'
-      path: '/$id'
-      fullPath: '/admin/orders/$id'
-      preLoaderRoute: typeof AdminOrdersIdRouteImport
-      parentRoute: typeof AdminOrdersRoute
+    '/admin/announcements': {
+      id: '/admin/announcements'
+      path: '/announcements'
+      fullPath: '/admin/announcements'
+      preLoaderRoute: typeof AdminAnnouncementsRouteImport
+      parentRoute: typeof AdminRoute
     }
-    '/admin/notifications/sw-failures': {
-      id: '/admin/notifications/sw-failures'
-      path: '/sw-failures'
-      fullPath: '/admin/notifications/sw-failures'
-      preLoaderRoute: typeof AdminNotificationsSwFailuresRouteImport
-      parentRoute: typeof AdminNotificationsRoute
+    '/admin/article-clusters': {
+      id: '/admin/article-clusters'
+      path: '/article-clusters'
+      fullPath: '/admin/article-clusters'
+      preLoaderRoute: typeof AdminArticleClustersRouteImport
+      parentRoute: typeof AdminRoute
     }
-    '/admin/notifications/monitoring': {
-      id: '/admin/notifications/monitoring'
-      path: '/monitoring'
-      fullPath: '/admin/notifications/monitoring'
-      preLoaderRoute: typeof AdminNotificationsMonitoringRouteImport
-      parentRoute: typeof AdminNotificationsRoute
+    '/admin/articles': {
+      id: '/admin/articles'
+      path: '/articles'
+      fullPath: '/admin/articles'
+      preLoaderRoute: typeof AdminArticlesRouteImport
+      parentRoute: typeof AdminRoute
     }
-    '/admin/notifications/deep-link-tester': {
-      id: '/admin/notifications/deep-link-tester'
-      path: '/deep-link-tester'
-      fullPath: '/admin/notifications/deep-link-tester'
-      preLoaderRoute: typeof AdminNotificationsDeepLinkTesterRouteImport
-      parentRoute: typeof AdminNotificationsRoute
-    }
-    '/admin/notifications/campaigns': {
-      id: '/admin/notifications/campaigns'
-      path: '/campaigns'
-      fullPath: '/admin/notifications/campaigns'
-      preLoaderRoute: typeof AdminNotificationsCampaignsRouteImport
-      parentRoute: typeof AdminNotificationsRoute
-    }
-    '/admin/notifications/audit': {
-      id: '/admin/notifications/audit'
+    '/admin/audit': {
+      id: '/admin/audit'
       path: '/audit'
-      fullPath: '/admin/notifications/audit'
-      preLoaderRoute: typeof AdminNotificationsAuditRouteImport
-      parentRoute: typeof AdminNotificationsRoute
-    }
-    '/admin/leagues/$leagueId': {
-      id: '/admin/leagues/$leagueId'
-      path: '/$leagueId'
-      fullPath: '/admin/leagues/$leagueId'
-      preLoaderRoute: typeof AdminLeaguesLeagueIdRouteImport
-      parentRoute: typeof AdminLeaguesRoute
-    }
-    '/admin/invite/$token': {
-      id: '/admin/invite/$token'
-      path: '/invite/$token'
-      fullPath: '/admin/invite/$token'
-      preLoaderRoute: typeof AdminInviteTokenRouteImport
+      fullPath: '/admin/audit'
+      preLoaderRoute: typeof AdminAuditRouteImport
       parentRoute: typeof AdminRoute
     }
-    '/admin/flex-disputes/$matchId': {
-      id: '/admin/flex-disputes/$matchId'
-      path: '/flex-disputes/$matchId'
-      fullPath: '/admin/flex-disputes/$matchId'
-      preLoaderRoute: typeof AdminFlexDisputesMatchIdRouteImport
+    '/admin/audit-log': {
+      id: '/admin/audit-log'
+      path: '/audit-log'
+      fullPath: '/admin/audit-log'
+      preLoaderRoute: typeof AdminAuditLogRouteImport
       parentRoute: typeof AdminRoute
     }
-    '/admin/competitions/new': {
-      id: '/admin/competitions/new'
-      path: '/new'
-      fullPath: '/admin/competitions/new'
-      preLoaderRoute: typeof AdminCompetitionsNewRouteImport
-      parentRoute: typeof AdminCompetitionsRoute
+    '/admin/auth-email-diagnostics': {
+      id: '/admin/auth-email-diagnostics'
+      path: '/auth-email-diagnostics'
+      fullPath: '/admin/auth-email-diagnostics'
+      preLoaderRoute: typeof AdminAuthEmailDiagnosticsRouteImport
+      parentRoute: typeof AdminRoute
     }
-    '/admin/articles/$id': {
-      id: '/admin/articles/$id'
-      path: '/$id'
-      fullPath: '/admin/articles/$id'
-      preLoaderRoute: typeof AdminArticlesIdRouteImport
-      parentRoute: typeof AdminArticlesRoute
+    '/admin/auth-emails': {
+      id: '/admin/auth-emails'
+      path: '/auth-emails'
+      fullPath: '/admin/auth-emails'
+      preLoaderRoute: typeof AdminAuthEmailsRouteImport
+      parentRoute: typeof AdminRoute
     }
-    '/_tabs/product/$slug': {
-      id: '/_tabs/product/$slug'
-      path: '/product/$slug'
-      fullPath: '/product/$slug'
-      preLoaderRoute: typeof TabsProductSlugRouteImport
-      parentRoute: typeof TabsRoute
+    '/admin/authorization-outcomes': {
+      id: '/admin/authorization-outcomes'
+      path: '/authorization-outcomes'
+      fullPath: '/admin/authorization-outcomes'
+      preLoaderRoute: typeof AdminAuthorizationOutcomesRouteImport
+      parentRoute: typeof AdminRoute
     }
-    '/_tabs/chats_/admin-support': {
-      id: '/_tabs/chats_/admin-support'
-      path: '/chats/admin-support'
-      fullPath: '/chats/admin-support'
-      preLoaderRoute: typeof TabsChatsAdminSupportRouteImport
-      parentRoute: typeof TabsRoute
+    '/admin/branding': {
+      id: '/admin/branding'
+      path: '/branding'
+      fullPath: '/admin/branding'
+      preLoaderRoute: typeof AdminBrandingRouteImport
+      parentRoute: typeof AdminRoute
     }
-    '/_authenticated/me/organizing': {
-      id: '/_authenticated/me/organizing'
-      path: '/me/organizing'
-      fullPath: '/me/organizing'
-      preLoaderRoute: typeof AuthenticatedMeOrganizingRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
+    '/admin/clubs': {
+      id: '/admin/clubs'
+      path: '/clubs'
+      fullPath: '/admin/clubs'
+      preLoaderRoute: typeof AdminClubsRouteImport
+      parentRoute: typeof AdminRoute
     }
-    '/_authenticated/admin/uk-seo': {
-      id: '/_authenticated/admin/uk-seo'
-      path: '/admin/uk-seo'
-      fullPath: '/admin/uk-seo'
-      preLoaderRoute: typeof AuthenticatedAdminUkSeoRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
+    '/admin/competitions': {
+      id: '/admin/competitions'
+      path: '/competitions'
+      fullPath: '/admin/competitions'
+      preLoaderRoute: typeof AdminCompetitionsRouteImport
+      parentRoute: typeof AdminRoute
     }
-    '/_authenticated/admin/sw-errors': {
-      id: '/_authenticated/admin/sw-errors'
-      path: '/admin/sw-errors'
-      fullPath: '/admin/sw-errors'
-      preLoaderRoute: typeof AuthenticatedAdminSwErrorsRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
+    '/admin/competitions-queue': {
+      id: '/admin/competitions-queue'
+      path: '/competitions-queue'
+      fullPath: '/admin/competitions-queue'
+      preLoaderRoute: typeof AdminCompetitionsQueueRouteImport
+      parentRoute: typeof AdminRoute
     }
-    '/_authenticated/admin/rpc-errors': {
-      id: '/_authenticated/admin/rpc-errors'
-      path: '/admin/rpc-errors'
-      fullPath: '/admin/rpc-errors'
-      preLoaderRoute: typeof AuthenticatedAdminRpcErrorsRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
+    '/admin/debug': {
+      id: '/admin/debug'
+      path: '/debug'
+      fullPath: '/admin/debug'
+      preLoaderRoute: typeof AdminDebugRouteImport
+      parentRoute: typeof AdminRoute
     }
-    '/_authenticated/admin/debug-serverfn': {
-      id: '/_authenticated/admin/debug-serverfn'
-      path: '/admin/debug-serverfn'
-      fullPath: '/admin/debug-serverfn'
-      preLoaderRoute: typeof AuthenticatedAdminDebugServerfnRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
+    '/admin/diagnostics': {
+      id: '/admin/diagnostics'
+      path: '/diagnostics'
+      fullPath: '/admin/diagnostics'
+      preLoaderRoute: typeof AdminDiagnosticsRouteImport
+      parentRoute: typeof AdminRoute
     }
-    '/_authenticated/admin/debug-clubs': {
-      id: '/_authenticated/admin/debug-clubs'
-      path: '/admin/debug-clubs'
-      fullPath: '/admin/debug-clubs'
-      preLoaderRoute: typeof AuthenticatedAdminDebugClubsRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
+    '/admin/dm-security': {
+      id: '/admin/dm-security'
+      path: '/dm-security'
+      fullPath: '/admin/dm-security'
+      preLoaderRoute: typeof AdminDmSecurityRouteImport
+      parentRoute: typeof AdminRoute
     }
-    '/.mcp/invoke-tool/$tool': {
-      id: '/.mcp/invoke-tool/$tool'
-      path: '/.mcp/invoke-tool/$tool'
-      fullPath: '/.mcp/invoke-tool/$tool'
-      preLoaderRoute: typeof Char91DotmcpChar93InvokeToolToolRouteImport
+    '/admin/email-domains': {
+      id: '/admin/email-domains'
+      path: '/email-domains'
+      fullPath: '/admin/email-domains'
+      preLoaderRoute: typeof AdminEmailDomainsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/email-health': {
+      id: '/admin/email-health'
+      path: '/email-health'
+      fullPath: '/admin/email-health'
+      preLoaderRoute: typeof AdminEmailHealthRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/entity-backfill': {
+      id: '/admin/entity-backfill'
+      path: '/entity-backfill'
+      fullPath: '/admin/entity-backfill'
+      preLoaderRoute: typeof AdminEntityBackfillRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/errors': {
+      id: '/admin/errors'
+      path: '/errors'
+      fullPath: '/admin/errors'
+      preLoaderRoute: typeof AdminErrorsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/features': {
+      id: '/admin/features'
+      path: '/features'
+      fullPath: '/admin/features'
+      preLoaderRoute: typeof AdminFeaturesRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/forgot-password': {
+      id: '/admin/forgot-password'
+      path: '/forgot-password'
+      fullPath: '/admin/forgot-password'
+      preLoaderRoute: typeof AdminForgotPasswordRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/funnel': {
+      id: '/admin/funnel'
+      path: '/funnel'
+      fullPath: '/admin/funnel'
+      preLoaderRoute: typeof AdminFunnelRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/import-audit': {
+      id: '/admin/import-audit'
+      path: '/import-audit'
+      fullPath: '/admin/import-audit'
+      preLoaderRoute: typeof AdminImportAuditRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/import-verify': {
+      id: '/admin/import-verify'
+      path: '/import-verify'
+      fullPath: '/admin/import-verify'
+      preLoaderRoute: typeof AdminImportVerifyRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/installs': {
+      id: '/admin/installs'
+      path: '/installs'
+      fullPath: '/admin/installs'
+      preLoaderRoute: typeof AdminInstallsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/invite-analytics': {
+      id: '/admin/invite-analytics'
+      path: '/invite-analytics'
+      fullPath: '/admin/invite-analytics'
+      preLoaderRoute: typeof AdminInviteAnalyticsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/invite-tokens': {
+      id: '/admin/invite-tokens'
+      path: '/invite-tokens'
+      fullPath: '/admin/invite-tokens'
+      preLoaderRoute: typeof AdminInviteTokensRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/leagues': {
+      id: '/admin/leagues'
+      path: '/leagues'
+      fullPath: '/admin/leagues'
+      preLoaderRoute: typeof AdminLeaguesRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/login': {
+      id: '/admin/login'
+      path: '/login'
+      fullPath: '/admin/login'
+      preLoaderRoute: typeof AdminLoginRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/memberships': {
+      id: '/admin/memberships'
+      path: '/memberships'
+      fullPath: '/admin/memberships'
+      preLoaderRoute: typeof AdminMembershipsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/mosque-metrics': {
+      id: '/admin/mosque-metrics'
+      path: '/mosque-metrics'
+      fullPath: '/admin/mosque-metrics'
+      preLoaderRoute: typeof AdminMosqueMetricsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/mvp': {
+      id: '/admin/mvp'
+      path: '/mvp'
+      fullPath: '/admin/mvp'
+      preLoaderRoute: typeof AdminMvpRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/notifications': {
+      id: '/admin/notifications'
+      path: '/notifications'
+      fullPath: '/admin/notifications'
+      preLoaderRoute: typeof AdminNotificationsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/onboarding-diagnostics': {
+      id: '/admin/onboarding-diagnostics'
+      path: '/onboarding-diagnostics'
+      fullPath: '/admin/onboarding-diagnostics'
+      preLoaderRoute: typeof AdminOnboardingDiagnosticsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/operations-coverage': {
+      id: '/admin/operations-coverage'
+      path: '/operations-coverage'
+      fullPath: '/admin/operations-coverage'
+      preLoaderRoute: typeof AdminOperationsCoverageRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/orders': {
+      id: '/admin/orders'
+      path: '/orders'
+      fullPath: '/admin/orders'
+      preLoaderRoute: typeof AdminOrdersRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/organizers': {
+      id: '/admin/organizers'
+      path: '/organizers'
+      fullPath: '/admin/organizers'
+      preLoaderRoute: typeof AdminOrganizersRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/payments': {
+      id: '/admin/payments'
+      path: '/payments'
+      fullPath: '/admin/payments'
+      preLoaderRoute: typeof AdminPaymentsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/payments-health': {
+      id: '/admin/payments-health'
+      path: '/payments-health'
+      fullPath: '/admin/payments-health'
+      preLoaderRoute: typeof AdminPaymentsHealthRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/payouts': {
+      id: '/admin/payouts'
+      path: '/payouts'
+      fullPath: '/admin/payouts'
+      preLoaderRoute: typeof AdminPayoutsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/perf': {
+      id: '/admin/perf'
+      path: '/perf'
+      fullPath: '/admin/perf'
+      preLoaderRoute: typeof AdminPerfRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/permission-denied-analytics': {
+      id: '/admin/permission-denied-analytics'
+      path: '/permission-denied-analytics'
+      fullPath: '/admin/permission-denied-analytics'
+      preLoaderRoute: typeof AdminPermissionDeniedAnalyticsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/permissions-test': {
+      id: '/admin/permissions-test'
+      path: '/permissions-test'
+      fullPath: '/admin/permissions-test'
+      preLoaderRoute: typeof AdminPermissionsTestRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/personal-motivation-errors': {
+      id: '/admin/personal-motivation-errors'
+      path: '/personal-motivation-errors'
+      fullPath: '/admin/personal-motivation-errors'
+      preLoaderRoute: typeof AdminPersonalMotivationErrorsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/play-page-audit': {
+      id: '/admin/play-page-audit'
+      path: '/play-page-audit'
+      fullPath: '/admin/play-page-audit'
+      preLoaderRoute: typeof AdminPlayPageAuditRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/prayer-tz-debug': {
+      id: '/admin/prayer-tz-debug'
+      path: '/prayer-tz-debug'
+      fullPath: '/admin/prayer-tz-debug'
+      preLoaderRoute: typeof AdminPrayerTzDebugRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/push-diagnostics': {
+      id: '/admin/push-diagnostics'
+      path: '/push-diagnostics'
+      fullPath: '/admin/push-diagnostics'
+      preLoaderRoute: typeof AdminPushDiagnosticsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/pwa': {
+      id: '/admin/pwa'
+      path: '/pwa'
+      fullPath: '/admin/pwa'
+      preLoaderRoute: typeof AdminPwaRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/qr': {
+      id: '/admin/qr'
+      path: '/qr'
+      fullPath: '/admin/qr'
+      preLoaderRoute: typeof AdminQrRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/reports': {
+      id: '/admin/reports'
+      path: '/reports'
+      fullPath: '/admin/reports'
+      preLoaderRoute: typeof AdminReportsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/reputation-verify': {
+      id: '/admin/reputation-verify'
+      path: '/reputation-verify'
+      fullPath: '/admin/reputation-verify'
+      preLoaderRoute: typeof AdminReputationVerifyRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/reset-password': {
+      id: '/admin/reset-password'
+      path: '/reset-password'
+      fullPath: '/admin/reset-password'
+      preLoaderRoute: typeof AdminResetPasswordRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/roles': {
+      id: '/admin/roles'
+      path: '/roles'
+      fullPath: '/admin/roles'
+      preLoaderRoute: typeof AdminRolesRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/sandbox-checklist': {
+      id: '/admin/sandbox-checklist'
+      path: '/sandbox-checklist'
+      fullPath: '/admin/sandbox-checklist'
+      preLoaderRoute: typeof AdminSandboxChecklistRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/security-findings': {
+      id: '/admin/security-findings'
+      path: '/security-findings'
+      fullPath: '/admin/security-findings'
+      preLoaderRoute: typeof AdminSecurityFindingsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/seo-audit': {
+      id: '/admin/seo-audit'
+      path: '/seo-audit'
+      fullPath: '/admin/seo-audit'
+      preLoaderRoute: typeof AdminSeoAuditRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/seo-dispatch': {
+      id: '/admin/seo-dispatch'
+      path: '/seo-dispatch'
+      fullPath: '/admin/seo-dispatch'
+      preLoaderRoute: typeof AdminSeoDispatchRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/seo-findings': {
+      id: '/admin/seo-findings'
+      path: '/seo-findings'
+      fullPath: '/admin/seo-findings'
+      preLoaderRoute: typeof AdminSeoFindingsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/seo-hub-qa': {
+      id: '/admin/seo-hub-qa'
+      path: '/seo-hub-qa'
+      fullPath: '/admin/seo-hub-qa'
+      preLoaderRoute: typeof AdminSeoHubQaRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/seo-insights': {
+      id: '/admin/seo-insights'
+      path: '/seo-insights'
+      fullPath: '/admin/seo-insights'
+      preLoaderRoute: typeof AdminSeoInsightsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/seo-scan': {
+      id: '/admin/seo-scan'
+      path: '/seo-scan'
+      fullPath: '/admin/seo-scan'
+      preLoaderRoute: typeof AdminSeoScanRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/session-edit-emails': {
+      id: '/admin/session-edit-emails'
+      path: '/session-edit-emails'
+      fullPath: '/admin/session-edit-emails'
+      preLoaderRoute: typeof AdminSessionEditEmailsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/shipping': {
+      id: '/admin/shipping'
+      path: '/shipping'
+      fullPath: '/admin/shipping'
+      preLoaderRoute: typeof AdminShippingRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/splash': {
+      id: '/admin/splash'
+      path: '/splash'
+      fullPath: '/admin/splash'
+      preLoaderRoute: typeof AdminSplashRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/sponsors': {
+      id: '/admin/sponsors'
+      path: '/sponsors'
+      fullPath: '/admin/sponsors'
+      preLoaderRoute: typeof AdminSponsorsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/store': {
+      id: '/admin/store'
+      path: '/store'
+      fullPath: '/admin/store'
+      preLoaderRoute: typeof AdminStoreRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/support': {
+      id: '/admin/support'
+      path: '/support'
+      fullPath: '/admin/support'
+      preLoaderRoute: typeof AdminSupportRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/users': {
+      id: '/admin/users'
+      path: '/users'
+      fullPath: '/admin/users'
+      preLoaderRoute: typeof AdminUsersRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/venue-coverage': {
+      id: '/admin/venue-coverage'
+      path: '/venue-coverage'
+      fullPath: '/admin/venue-coverage'
+      preLoaderRoute: typeof AdminVenueCoverageRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/venue-coverage-reports': {
+      id: '/admin/venue-coverage-reports'
+      path: '/venue-coverage-reports'
+      fullPath: '/admin/venue-coverage-reports'
+      preLoaderRoute: typeof AdminVenueCoverageReportsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/venue-signals': {
+      id: '/admin/venue-signals'
+      path: '/venue-signals'
+      fullPath: '/admin/venue-signals'
+      preLoaderRoute: typeof AdminVenueSignalsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/venues': {
+      id: '/admin/venues'
+      path: '/venues'
+      fullPath: '/admin/venues'
+      preLoaderRoute: typeof AdminVenuesRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/webhook-logs': {
+      id: '/admin/webhook-logs'
+      path: '/webhook-logs'
+      fullPath: '/admin/webhook-logs'
+      preLoaderRoute: typeof AdminWebhookLogsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/wishlist-alerts-preview': {
+      id: '/admin/wishlist-alerts-preview'
+      path: '/wishlist-alerts-preview'
+      fullPath: '/admin/wishlist-alerts-preview'
+      preLoaderRoute: typeof AdminWishlistAlertsPreviewRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/xp-audit': {
+      id: '/admin/xp-audit'
+      path: '/xp-audit'
+      fullPath: '/admin/xp-audit'
+      preLoaderRoute: typeof AdminXpAuditRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/api/crawler-health': {
+      id: '/api/crawler-health'
+      path: '/api/crawler-health'
+      fullPath: '/api/crawler-health'
+      preLoaderRoute: typeof ApiCrawlerHealthRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/.lovable/oauth/consent': {
-      id: '/.lovable/oauth/consent'
-      path: '/.lovable/oauth/consent'
-      fullPath: '/.lovable/oauth/consent'
-      preLoaderRoute: typeof DotlovableOauthConsentRouteImport
+    '/ask-ilwir/connect': {
+      id: '/ask-ilwir/connect'
+      path: '/connect'
+      fullPath: '/ask-ilwir/connect'
+      preLoaderRoute: typeof AskIlwirConnectRouteImport
+      parentRoute: typeof AskIlwirRoute
+    }
+    '/auth/callback': {
+      id: '/auth/callback'
+      path: '/auth/callback'
+      fullPath: '/auth/callback'
+      preLoaderRoute: typeof AuthCallbackRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/$locale/u/$handle': {
-      id: '/$locale/u/$handle'
-      path: '/u/$handle'
-      fullPath: '/$locale/u/$handle'
-      preLoaderRoute: typeof LocaleUHandleRouteImport
-      parentRoute: typeof LocaleRoute
+    '/authors/$slug': {
+      id: '/authors/$slug'
+      path: '/authors/$slug'
+      fullPath: '/authors/$slug'
+      preLoaderRoute: typeof AuthorsSlugRouteImport
+      parentRoute: typeof rootRouteImport
     }
-    '/$locale/tournament/$id': {
-      id: '/$locale/tournament/$id'
+    '/blog/': {
+      id: '/blog/'
+      path: '/blog'
+      fullPath: '/blog/'
+      preLoaderRoute: typeof BlogIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/blog/$slug': {
+      id: '/blog/$slug'
+      path: '/blog/$slug'
+      fullPath: '/blog/$slug'
+      preLoaderRoute: typeof BlogSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/blog/badminton-petaling-jaya-courts': {
+      id: '/blog/badminton-petaling-jaya-courts'
+      path: '/blog/badminton-petaling-jaya-courts'
+      fullPath: '/blog/badminton-petaling-jaya-courts'
+      preLoaderRoute: typeof BlogBadmintonPetalingJayaCourtsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/blog/bangsar-running-routes': {
+      id: '/blog/bangsar-running-routes'
+      path: '/blog/bangsar-running-routes'
+      fullPath: '/blog/bangsar-running-routes'
+      preLoaderRoute: typeof BlogBangsarRunningRoutesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/blog/best-futsal-courts-kuala-lumpur': {
+      id: '/blog/best-futsal-courts-kuala-lumpur'
+      path: '/blog/best-futsal-courts-kuala-lumpur'
+      fullPath: '/blog/best-futsal-courts-kuala-lumpur'
+      preLoaderRoute: typeof BlogBestFutsalCourtsKualaLumpurRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/blog/futsal-tactics-5-a-side-guide': {
+      id: '/blog/futsal-tactics-5-a-side-guide'
+      path: '/blog/futsal-tactics-5-a-side-guide'
+      fullPath: '/blog/futsal-tactics-5-a-side-guide'
+      preLoaderRoute: typeof BlogFutsalTactics5ASideGuideRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/blog/halal-sports-nutrition-malaysia': {
+      id: '/blog/halal-sports-nutrition-malaysia'
+      path: '/blog/halal-sports-nutrition-malaysia'
+      fullPath: '/blog/halal-sports-nutrition-malaysia'
+      preLoaderRoute: typeof BlogHalalSportsNutritionMalaysiaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/blog/how-to-host-your-first-sports-session': {
+      id: '/blog/how-to-host-your-first-sports-session'
+      path: '/blog/how-to-host-your-first-sports-session'
+      fullPath: '/blog/how-to-host-your-first-sports-session'
+      preLoaderRoute: typeof BlogHowToHostYourFirstSportsSessionRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/blog/kl-padel-court-guide': {
+      id: '/blog/kl-padel-court-guide'
+      path: '/blog/kl-padel-court-guide'
+      fullPath: '/blog/kl-padel-court-guide'
+      preLoaderRoute: typeof BlogKlPadelCourtGuideRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/blog/match-day-prayer-scheduling': {
+      id: '/blog/match-day-prayer-scheduling'
+      path: '/blog/match-day-prayer-scheduling'
+      fullPath: '/blog/match-day-prayer-scheduling'
+      preLoaderRoute: typeof BlogMatchDayPrayerSchedulingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/blog/padel-malaysia-2026-guide': {
+      id: '/blog/padel-malaysia-2026-guide'
+      path: '/blog/padel-malaysia-2026-guide'
+      fullPath: '/blog/padel-malaysia-2026-guide'
+      preLoaderRoute: typeof BlogPadelMalaysia2026GuideRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/blog/padel-subang-where-to-play': {
+      id: '/blog/padel-subang-where-to-play'
+      path: '/blog/padel-subang-where-to-play'
+      fullPath: '/blog/padel-subang-where-to-play'
+      preLoaderRoute: typeof BlogPadelSubangWhereToPlayRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/blog/pj-badminton-hall-reviews': {
+      id: '/blog/pj-badminton-hall-reviews'
+      path: '/blog/pj-badminton-hall-reviews'
+      fullPath: '/blog/pj-badminton-hall-reviews'
+      preLoaderRoute: typeof BlogPjBadmintonHallReviewsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/blog/sports-community-malaysia': {
+      id: '/blog/sports-community-malaysia'
+      path: '/blog/sports-community-malaysia'
+      fullPath: '/blog/sports-community-malaysia'
+      preLoaderRoute: typeof BlogSportsCommunityMalaysiaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/blog/sports-near-me-malaysia': {
+      id: '/blog/sports-near-me-malaysia'
+      path: '/blog/sports-near-me-malaysia'
+      fullPath: '/blog/sports-near-me-malaysia'
+      preLoaderRoute: typeof BlogSportsNearMeMalaysiaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/blog/subang-futsal-playbook': {
+      id: '/blog/subang-futsal-playbook'
+      path: '/blog/subang-futsal-playbook'
+      fullPath: '/blog/subang-futsal-playbook'
+      preLoaderRoute: typeof BlogSubangFutsalPlaybookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/blog/sunway-pickleball-scene': {
+      id: '/blog/sunway-pickleball-scene'
+      path: '/blog/sunway-pickleball-scene'
+      fullPath: '/blog/sunway-pickleball-scene'
+      preLoaderRoute: typeof BlogSunwayPickleballSceneRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/blog/women-sports-malaysia': {
+      id: '/blog/women-sports-malaysia'
+      path: '/blog/women-sports-malaysia'
+      fullPath: '/blog/women-sports-malaysia'
+      preLoaderRoute: typeof BlogWomenSportsMalaysiaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/checkout/guest': {
+      id: '/checkout/guest'
+      path: '/guest'
+      fullPath: '/checkout/guest'
+      preLoaderRoute: typeof CheckoutGuestRouteImport
+      parentRoute: typeof CheckoutRoute
+    }
+    '/checkout/success': {
+      id: '/checkout/success'
+      path: '/success'
+      fullPath: '/checkout/success'
+      preLoaderRoute: typeof CheckoutSuccessRouteImport
+      parentRoute: typeof CheckoutRoute
+    }
+    '/club/$clubId': {
+      id: '/club/$clubId'
+      path: '/club/$clubId'
+      fullPath: '/club/$clubId'
+      preLoaderRoute: typeof ClubClubIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/clubs/$clubId': {
+      id: '/clubs/$clubId'
+      path: '/clubs/$clubId'
+      fullPath: '/clubs/$clubId'
+      preLoaderRoute: typeof ClubsClubIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/clubs/new': {
+      id: '/clubs/new'
+      path: '/clubs/new'
+      fullPath: '/clubs/new'
+      preLoaderRoute: typeof ClubsNewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/country/$code': {
+      id: '/country/$code'
+      path: '/country/$code'
+      fullPath: '/country/$code'
+      preLoaderRoute: typeof CountryCodeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/debug/dropouts': {
+      id: '/debug/dropouts'
+      path: '/debug/dropouts'
+      fullPath: '/debug/dropouts'
+      preLoaderRoute: typeof DebugDropoutsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/debug/time-format-audit': {
+      id: '/debug/time-format-audit'
+      path: '/debug/time-format-audit'
+      fullPath: '/debug/time-format-audit'
+      preLoaderRoute: typeof DebugTimeFormatAuditRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/dev/arena-target-set': {
+      id: '/dev/arena-target-set'
+      path: '/dev/arena-target-set'
+      fullPath: '/dev/arena-target-set'
+      preLoaderRoute: typeof DevArenaTargetSetRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/dev/permission-denied': {
+      id: '/dev/permission-denied'
+      path: '/dev/permission-denied'
+      fullPath: '/dev/permission-denied'
+      preLoaderRoute: typeof DevPermissionDeniedRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/dev/proof-tiles': {
+      id: '/dev/proof-tiles'
+      path: '/dev/proof-tiles'
+      fullPath: '/dev/proof-tiles'
+      preLoaderRoute: typeof DevProofTilesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/dev/zone-verifier': {
+      id: '/dev/zone-verifier'
+      path: '/dev/zone-verifier'
+      fullPath: '/dev/zone-verifier'
+      preLoaderRoute: typeof DevZoneVerifierRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/dm/$userId': {
+      id: '/dm/$userId'
+      path: '/dm/$userId'
+      fullPath: '/dm/$userId'
+      preLoaderRoute: typeof DmUserIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/gallery_/$albumId': {
+      id: '/gallery_/$albumId'
+      path: '/gallery/$albumId'
+      fullPath: '/gallery/$albumId'
+      preLoaderRoute: typeof GalleryAlbumIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/invite/$code': {
+      id: '/invite/$code'
+      path: '/invite/$code'
+      fullPath: '/invite/$code'
+      preLoaderRoute: typeof InviteCodeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/join/$slug': {
+      id: '/join/$slug'
+      path: '/join/$slug'
+      fullPath: '/join/$slug'
+      preLoaderRoute: typeof JoinSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/leagues/': {
+      id: '/leagues/'
+      path: '/leagues'
+      fullPath: '/leagues/'
+      preLoaderRoute: typeof LeaguesIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/leagues/$leagueId': {
+      id: '/leagues/$leagueId'
+      path: '/leagues/$leagueId'
+      fullPath: '/leagues/$leagueId'
+      preLoaderRoute: typeof LeaguesLeagueIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/leagues/new': {
+      id: '/leagues/new'
+      path: '/leagues/new'
+      fullPath: '/leagues/new'
+      preLoaderRoute: typeof LeaguesNewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/membership/billing': {
+      id: '/membership/billing'
+      path: '/billing'
+      fullPath: '/membership/billing'
+      preLoaderRoute: typeof MembershipBillingRouteImport
+      parentRoute: typeof MembershipRoute
+    }
+    '/membership/overview': {
+      id: '/membership/overview'
+      path: '/overview'
+      fullPath: '/membership/overview'
+      preLoaderRoute: typeof MembershipOverviewRouteImport
+      parentRoute: typeof MembershipRoute
+    }
+    '/membership/playbook': {
+      id: '/membership/playbook'
+      path: '/playbook'
+      fullPath: '/membership/playbook'
+      preLoaderRoute: typeof MembershipPlaybookRouteImport
+      parentRoute: typeof MembershipRoute
+    }
+    '/membership/success': {
+      id: '/membership/success'
+      path: '/success'
+      fullPath: '/membership/success'
+      preLoaderRoute: typeof MembershipSuccessRouteImport
+      parentRoute: typeof MembershipRoute
+    }
+    '/og/$sportCity': {
+      id: '/og/$sportCity'
+      path: '/og/$sportCity'
+      fullPath: '/og/$sportCity'
+      preLoaderRoute: typeof OgSportCityRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/onboarding/gender': {
+      id: '/onboarding/gender'
+      path: '/gender'
+      fullPath: '/onboarding/gender'
+      preLoaderRoute: typeof OnboardingGenderRouteImport
+      parentRoute: typeof OnboardingRoute
+    }
+    '/onboarding/phone': {
+      id: '/onboarding/phone'
+      path: '/phone'
+      fullPath: '/onboarding/phone'
+      preLoaderRoute: typeof OnboardingPhoneRouteImport
+      parentRoute: typeof OnboardingRoute
+    }
+    '/qa/ai-plan': {
+      id: '/qa/ai-plan'
+      path: '/qa/ai-plan'
+      fullPath: '/qa/ai-plan'
+      preLoaderRoute: typeof QaAiPlanRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/qa/fix-pass': {
+      id: '/qa/fix-pass'
+      path: '/qa/fix-pass'
+      fullPath: '/qa/fix-pass'
+      preLoaderRoute: typeof QaFixPassRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/ref/$handle': {
+      id: '/ref/$handle'
+      path: '/ref/$handle'
+      fullPath: '/ref/$handle'
+      preLoaderRoute: typeof RefHandleRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/rewards/achievements': {
+      id: '/rewards/achievements'
+      path: '/achievements'
+      fullPath: '/rewards/achievements'
+      preLoaderRoute: typeof RewardsAchievementsRouteImport
+      parentRoute: typeof RewardsRoute
+    }
+    '/session/$slug': {
+      id: '/session/$slug'
+      path: '/session/$slug'
+      fullPath: '/session/$slug'
+      preLoaderRoute: typeof SessionSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sessions/$sessionId': {
+      id: '/sessions/$sessionId'
+      path: '/sessions/$sessionId'
+      fullPath: '/sessions/$sessionId'
+      preLoaderRoute: typeof SessionsSessionIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sessions/map': {
+      id: '/sessions/map'
+      path: '/sessions/map'
+      fullPath: '/sessions/map'
+      preLoaderRoute: typeof SessionsMapRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sessions/mine': {
+      id: '/sessions/mine'
+      path: '/sessions/mine'
+      fullPath: '/sessions/mine'
+      preLoaderRoute: typeof SessionsMineRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sessions/new': {
+      id: '/sessions/new'
+      path: '/sessions/new'
+      fullPath: '/sessions/new'
+      preLoaderRoute: typeof SessionsNewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/settings/account': {
+      id: '/settings/account'
+      path: '/account'
+      fullPath: '/settings/account'
+      preLoaderRoute: typeof SettingsAccountRouteImport
+      parentRoute: typeof SettingsRoute
+    }
+    '/settings/ads-debug': {
+      id: '/settings/ads-debug'
+      path: '/ads-debug'
+      fullPath: '/settings/ads-debug'
+      preLoaderRoute: typeof SettingsAdsDebugRouteImport
+      parentRoute: typeof SettingsRoute
+    }
+    '/settings/adsense-review': {
+      id: '/settings/adsense-review'
+      path: '/adsense-review'
+      fullPath: '/settings/adsense-review'
+      preLoaderRoute: typeof SettingsAdsenseReviewRouteImport
+      parentRoute: typeof SettingsRoute
+    }
+    '/settings/barakah': {
+      id: '/settings/barakah'
+      path: '/barakah'
+      fullPath: '/settings/barakah'
+      preLoaderRoute: typeof SettingsBarakahRouteImport
+      parentRoute: typeof SettingsRoute
+    }
+    '/settings/data': {
+      id: '/settings/data'
+      path: '/data'
+      fullPath: '/settings/data'
+      preLoaderRoute: typeof SettingsDataRouteImport
+      parentRoute: typeof SettingsRoute
+    }
+    '/settings/notification-preferences': {
+      id: '/settings/notification-preferences'
+      path: '/notification-preferences'
+      fullPath: '/settings/notification-preferences'
+      preLoaderRoute: typeof SettingsNotificationPreferencesRouteImport
+      parentRoute: typeof SettingsRoute
+    }
+    '/settings/notifications': {
+      id: '/settings/notifications'
+      path: '/notifications'
+      fullPath: '/settings/notifications'
+      preLoaderRoute: typeof SettingsNotificationsRouteImport
+      parentRoute: typeof SettingsRoute
+    }
+    '/settings/payouts': {
+      id: '/settings/payouts'
+      path: '/payouts'
+      fullPath: '/settings/payouts'
+      preLoaderRoute: typeof SettingsPayoutsRouteImport
+      parentRoute: typeof SettingsRoute
+    }
+    '/settings/phone': {
+      id: '/settings/phone'
+      path: '/phone'
+      fullPath: '/settings/phone'
+      preLoaderRoute: typeof SettingsPhoneRouteImport
+      parentRoute: typeof SettingsRoute
+    }
+    '/settings/privacy': {
+      id: '/settings/privacy'
+      path: '/privacy'
+      fullPath: '/settings/privacy'
+      preLoaderRoute: typeof SettingsPrivacyRouteImport
+      parentRoute: typeof SettingsRoute
+    }
+    '/settings/sports': {
+      id: '/settings/sports'
+      path: '/sports'
+      fullPath: '/settings/sports'
+      preLoaderRoute: typeof SettingsSportsRouteImport
+      parentRoute: typeof SettingsRoute
+    }
+    '/settings/support': {
+      id: '/settings/support'
+      path: '/support'
+      fullPath: '/settings/support'
+      preLoaderRoute: typeof SettingsSupportRouteImport
+      parentRoute: typeof SettingsRoute
+    }
+    '/sports/$sport': {
+      id: '/sports/$sport'
+      path: '/sports/$sport'
+      fullPath: '/sports/$sport'
+      preLoaderRoute: typeof SportsSportRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/staff/arena': {
+      id: '/staff/arena'
+      path: '/staff/arena'
+      fullPath: '/staff/arena'
+      preLoaderRoute: typeof StaffArenaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tournament/$id': {
+      id: '/tournament/$id'
       path: '/tournament/$id'
-      fullPath: '/$locale/tournament/$id'
-      preLoaderRoute: typeof LocaleTournamentIdRouteImport
+      fullPath: '/tournament/$id'
+      preLoaderRoute: typeof TournamentIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tournaments/': {
+      id: '/tournaments/'
+      path: '/tournaments'
+      fullPath: '/tournaments/'
+      preLoaderRoute: typeof TournamentsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tournaments/$tournamentId': {
+      id: '/tournaments/$tournamentId'
+      path: '/tournaments/$tournamentId'
+      fullPath: '/tournaments/$tournamentId'
+      preLoaderRoute: typeof TournamentsTournamentIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tournaments/new': {
+      id: '/tournaments/new'
+      path: '/tournaments/new'
+      fullPath: '/tournaments/new'
+      preLoaderRoute: typeof TournamentsNewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/u/$handle': {
+      id: '/u/$handle'
+      path: '/u/$handle'
+      fullPath: '/u/$handle'
+      preLoaderRoute: typeof UHandleRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/venues/$slug': {
+      id: '/venues/$slug'
+      path: '/venues/$slug'
+      fullPath: '/venues/$slug'
+      preLoaderRoute: typeof VenuesSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/verify/$tier': {
+      id: '/verify/$tier'
+      path: '/verify/$tier'
+      fullPath: '/verify/$tier'
+      preLoaderRoute: typeof VerifyTierRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/wishlist/manage': {
+      id: '/wishlist/manage'
+      path: '/wishlist/manage'
+      fullPath: '/wishlist/manage'
+      preLoaderRoute: typeof WishlistManageRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/$locale/club/$slug': {
+      id: '/$locale/club/$slug'
+      path: '/club/$slug'
+      fullPath: '/$locale/club/$slug'
+      preLoaderRoute: typeof LocaleClubSlugRouteImport
       parentRoute: typeof LocaleRoute
     }
     '/$locale/session/$slug': {
@@ -7377,284 +6705,739 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LocaleSessionSlugRouteImport
       parentRoute: typeof LocaleRoute
     }
-    '/$locale/club/$slug': {
-      id: '/$locale/club/$slug'
-      path: '/club/$slug'
-      fullPath: '/$locale/club/$slug'
-      preLoaderRoute: typeof LocaleClubSlugRouteImport
+    '/$locale/tournament/$id': {
+      id: '/$locale/tournament/$id'
+      path: '/tournament/$id'
+      fullPath: '/$locale/tournament/$id'
+      preLoaderRoute: typeof LocaleTournamentIdRouteImport
       parentRoute: typeof LocaleRoute
+    }
+    '/$locale/u/$handle': {
+      id: '/$locale/u/$handle'
+      path: '/u/$handle'
+      fullPath: '/$locale/u/$handle'
+      preLoaderRoute: typeof LocaleUHandleRouteImport
+      parentRoute: typeof LocaleRoute
+    }
+    '/.lovable/oauth/consent': {
+      id: '/.lovable/oauth/consent'
+      path: '/.lovable/oauth/consent'
+      fullPath: '/.lovable/oauth/consent'
+      preLoaderRoute: typeof DotlovableOauthConsentRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/.mcp/invoke-tool/$tool': {
+      id: '/.mcp/invoke-tool/$tool'
+      path: '/.mcp/invoke-tool/$tool'
+      fullPath: '/.mcp/invoke-tool/$tool'
+      preLoaderRoute: typeof Char91DotmcpChar93InvokeToolToolRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated/admin/debug-clubs': {
+      id: '/_authenticated/admin/debug-clubs'
+      path: '/admin/debug-clubs'
+      fullPath: '/admin/debug-clubs'
+      preLoaderRoute: typeof AuthenticatedAdminDebugClubsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/admin/debug-serverfn': {
+      id: '/_authenticated/admin/debug-serverfn'
+      path: '/admin/debug-serverfn'
+      fullPath: '/admin/debug-serverfn'
+      preLoaderRoute: typeof AuthenticatedAdminDebugServerfnRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/admin/rpc-errors': {
+      id: '/_authenticated/admin/rpc-errors'
+      path: '/admin/rpc-errors'
+      fullPath: '/admin/rpc-errors'
+      preLoaderRoute: typeof AuthenticatedAdminRpcErrorsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/admin/sw-errors': {
+      id: '/_authenticated/admin/sw-errors'
+      path: '/admin/sw-errors'
+      fullPath: '/admin/sw-errors'
+      preLoaderRoute: typeof AuthenticatedAdminSwErrorsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/admin/uk-seo': {
+      id: '/_authenticated/admin/uk-seo'
+      path: '/admin/uk-seo'
+      fullPath: '/admin/uk-seo'
+      preLoaderRoute: typeof AuthenticatedAdminUkSeoRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/me/organizing': {
+      id: '/_authenticated/me/organizing'
+      path: '/me/organizing'
+      fullPath: '/me/organizing'
+      preLoaderRoute: typeof AuthenticatedMeOrganizingRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_tabs/chats_/admin-support': {
+      id: '/_tabs/chats_/admin-support'
+      path: '/chats/admin-support'
+      fullPath: '/chats/admin-support'
+      preLoaderRoute: typeof TabsChatsAdminSupportRouteImport
+      parentRoute: typeof TabsRoute
+    }
+    '/_tabs/product/$slug': {
+      id: '/_tabs/product/$slug'
+      path: '/product/$slug'
+      fullPath: '/product/$slug'
+      preLoaderRoute: typeof TabsProductSlugRouteImport
+      parentRoute: typeof TabsRoute
+    }
+    '/admin/articles/$id': {
+      id: '/admin/articles/$id'
+      path: '/$id'
+      fullPath: '/admin/articles/$id'
+      preLoaderRoute: typeof AdminArticlesIdRouteImport
+      parentRoute: typeof AdminArticlesRoute
+    }
+    '/admin/competitions/new': {
+      id: '/admin/competitions/new'
+      path: '/new'
+      fullPath: '/admin/competitions/new'
+      preLoaderRoute: typeof AdminCompetitionsNewRouteImport
+      parentRoute: typeof AdminCompetitionsRoute
+    }
+    '/admin/flex-disputes/$matchId': {
+      id: '/admin/flex-disputes/$matchId'
+      path: '/flex-disputes/$matchId'
+      fullPath: '/admin/flex-disputes/$matchId'
+      preLoaderRoute: typeof AdminFlexDisputesMatchIdRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/invite/$token': {
+      id: '/admin/invite/$token'
+      path: '/invite/$token'
+      fullPath: '/admin/invite/$token'
+      preLoaderRoute: typeof AdminInviteTokenRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/leagues/': {
+      id: '/admin/leagues/'
+      path: '/'
+      fullPath: '/admin/leagues/'
+      preLoaderRoute: typeof AdminLeaguesIndexRouteImport
+      parentRoute: typeof AdminLeaguesRoute
+    }
+    '/admin/leagues/$leagueId': {
+      id: '/admin/leagues/$leagueId'
+      path: '/$leagueId'
+      fullPath: '/admin/leagues/$leagueId'
+      preLoaderRoute: typeof AdminLeaguesLeagueIdRouteImport
+      parentRoute: typeof AdminLeaguesRoute
+    }
+    '/admin/notifications/audit': {
+      id: '/admin/notifications/audit'
+      path: '/audit'
+      fullPath: '/admin/notifications/audit'
+      preLoaderRoute: typeof AdminNotificationsAuditRouteImport
+      parentRoute: typeof AdminNotificationsRoute
+    }
+    '/admin/notifications/campaigns': {
+      id: '/admin/notifications/campaigns'
+      path: '/campaigns'
+      fullPath: '/admin/notifications/campaigns'
+      preLoaderRoute: typeof AdminNotificationsCampaignsRouteImport
+      parentRoute: typeof AdminNotificationsRoute
+    }
+    '/admin/notifications/deep-link-tester': {
+      id: '/admin/notifications/deep-link-tester'
+      path: '/deep-link-tester'
+      fullPath: '/admin/notifications/deep-link-tester'
+      preLoaderRoute: typeof AdminNotificationsDeepLinkTesterRouteImport
+      parentRoute: typeof AdminNotificationsRoute
+    }
+    '/admin/notifications/monitoring': {
+      id: '/admin/notifications/monitoring'
+      path: '/monitoring'
+      fullPath: '/admin/notifications/monitoring'
+      preLoaderRoute: typeof AdminNotificationsMonitoringRouteImport
+      parentRoute: typeof AdminNotificationsRoute
+    }
+    '/admin/notifications/sw-failures': {
+      id: '/admin/notifications/sw-failures'
+      path: '/sw-failures'
+      fullPath: '/admin/notifications/sw-failures'
+      preLoaderRoute: typeof AdminNotificationsSwFailuresRouteImport
+      parentRoute: typeof AdminNotificationsRoute
+    }
+    '/admin/orders/$id': {
+      id: '/admin/orders/$id'
+      path: '/$id'
+      fullPath: '/admin/orders/$id'
+      preLoaderRoute: typeof AdminOrdersIdRouteImport
+      parentRoute: typeof AdminOrdersRoute
+    }
+    '/admin/store/analytics': {
+      id: '/admin/store/analytics'
+      path: '/analytics'
+      fullPath: '/admin/store/analytics'
+      preLoaderRoute: typeof AdminStoreAnalyticsRouteImport
+      parentRoute: typeof AdminStoreRoute
+    }
+    '/admin/store/audit': {
+      id: '/admin/store/audit'
+      path: '/audit'
+      fullPath: '/admin/store/audit'
+      preLoaderRoute: typeof AdminStoreAuditRouteImport
+      parentRoute: typeof AdminStoreRoute
+    }
+    '/admin/store/audit-trail': {
+      id: '/admin/store/audit-trail'
+      path: '/audit-trail'
+      fullPath: '/admin/store/audit-trail'
+      preLoaderRoute: typeof AdminStoreAuditTrailRouteImport
+      parentRoute: typeof AdminStoreRoute
+    }
+    '/admin/store/automation': {
+      id: '/admin/store/automation'
+      path: '/automation'
+      fullPath: '/admin/store/automation'
+      preLoaderRoute: typeof AdminStoreAutomationRouteImport
+      parentRoute: typeof AdminStoreRoute
+    }
+    '/admin/store/boosts': {
+      id: '/admin/store/boosts'
+      path: '/boosts'
+      fullPath: '/admin/store/boosts'
+      preLoaderRoute: typeof AdminStoreBoostsRouteImport
+      parentRoute: typeof AdminStoreRoute
+    }
+    '/admin/store/brain': {
+      id: '/admin/store/brain'
+      path: '/brain'
+      fullPath: '/admin/store/brain'
+      preLoaderRoute: typeof AdminStoreBrainRouteImport
+      parentRoute: typeof AdminStoreRoute
+    }
+    '/admin/store/bundles': {
+      id: '/admin/store/bundles'
+      path: '/bundles'
+      fullPath: '/admin/store/bundles'
+      preLoaderRoute: typeof AdminStoreBundlesRouteImport
+      parentRoute: typeof AdminStoreRoute
+    }
+    '/admin/store/collections': {
+      id: '/admin/store/collections'
+      path: '/collections'
+      fullPath: '/admin/store/collections'
+      preLoaderRoute: typeof AdminStoreCollectionsRouteImport
+      parentRoute: typeof AdminStoreRoute
+    }
+    '/admin/store/feed-diff': {
+      id: '/admin/store/feed-diff'
+      path: '/feed-diff'
+      fullPath: '/admin/store/feed-diff'
+      preLoaderRoute: typeof AdminStoreFeedDiffRouteImport
+      parentRoute: typeof AdminStoreRoute
+    }
+    '/admin/store/health': {
+      id: '/admin/store/health'
+      path: '/health'
+      fullPath: '/admin/store/health'
+      preLoaderRoute: typeof AdminStoreHealthRouteImport
+      parentRoute: typeof AdminStoreRoute
+    }
+    '/admin/store/homepage': {
+      id: '/admin/store/homepage'
+      path: '/homepage'
+      fullPath: '/admin/store/homepage'
+      preLoaderRoute: typeof AdminStoreHomepageRouteImport
+      parentRoute: typeof AdminStoreRoute
+    }
+    '/admin/store/import': {
+      id: '/admin/store/import'
+      path: '/import'
+      fullPath: '/admin/store/import'
+      preLoaderRoute: typeof AdminStoreImportRouteImport
+      parentRoute: typeof AdminStoreRoute
+    }
+    '/admin/store/jsonld-check': {
+      id: '/admin/store/jsonld-check'
+      path: '/jsonld-check'
+      fullPath: '/admin/store/jsonld-check'
+      preLoaderRoute: typeof AdminStoreJsonldCheckRouteImport
+      parentRoute: typeof AdminStoreRoute
+    }
+    '/admin/store/mcp-audit': {
+      id: '/admin/store/mcp-audit'
+      path: '/mcp-audit'
+      fullPath: '/admin/store/mcp-audit'
+      preLoaderRoute: typeof AdminStoreMcpAuditRouteImport
+      parentRoute: typeof AdminStoreRoute
+    }
+    '/admin/store/mcp-control': {
+      id: '/admin/store/mcp-control'
+      path: '/mcp-control'
+      fullPath: '/admin/store/mcp-control'
+      preLoaderRoute: typeof AdminStoreMcpControlRouteImport
+      parentRoute: typeof AdminStoreRoute
+    }
+    '/admin/store/offers': {
+      id: '/admin/store/offers'
+      path: '/offers'
+      fullPath: '/admin/store/offers'
+      preLoaderRoute: typeof AdminStoreOffersRouteImport
+      parentRoute: typeof AdminStoreRoute
+    }
+    '/admin/store/pdp-check': {
+      id: '/admin/store/pdp-check'
+      path: '/pdp-check'
+      fullPath: '/admin/store/pdp-check'
+      preLoaderRoute: typeof AdminStorePdpCheckRouteImport
+      parentRoute: typeof AdminStoreRoute
+    }
+    '/admin/store/preview': {
+      id: '/admin/store/preview'
+      path: '/preview'
+      fullPath: '/admin/store/preview'
+      preLoaderRoute: typeof AdminStorePreviewRouteImport
+      parentRoute: typeof AdminStoreRoute
+    }
+    '/admin/store/products': {
+      id: '/admin/store/products'
+      path: '/products'
+      fullPath: '/admin/store/products'
+      preLoaderRoute: typeof AdminStoreProductsRouteImport
+      parentRoute: typeof AdminStoreRoute
+    }
+    '/admin/store/settings': {
+      id: '/admin/store/settings'
+      path: '/settings'
+      fullPath: '/admin/store/settings'
+      preLoaderRoute: typeof AdminStoreSettingsRouteImport
+      parentRoute: typeof AdminStoreRoute
+    }
+    '/admin/store/versions': {
+      id: '/admin/store/versions'
+      path: '/versions'
+      fullPath: '/admin/store/versions'
+      preLoaderRoute: typeof AdminStoreVersionsRouteImport
+      parentRoute: typeof AdminStoreRoute
+    }
+    '/admin/store/wishlist': {
+      id: '/admin/store/wishlist'
+      path: '/wishlist'
+      fullPath: '/admin/store/wishlist'
+      preLoaderRoute: typeof AdminStoreWishlistRouteImport
+      parentRoute: typeof AdminStoreRoute
+    }
+    '/admin/support_/$threadId': {
+      id: '/admin/support_/$threadId'
+      path: '/support/$threadId'
+      fullPath: '/admin/support/$threadId'
+      preLoaderRoute: typeof AdminSupportThreadIdRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/api/admin/generate-hero': {
+      id: '/api/admin/generate-hero'
+      path: '/api/admin/generate-hero'
+      fullPath: '/api/admin/generate-hero'
+      preLoaderRoute: typeof ApiAdminGenerateHeroRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/debug-runtime': {
+      id: '/api/public/debug-runtime'
+      path: '/api/public/debug-runtime'
+      fullPath: '/api/public/debug-runtime'
+      preLoaderRoute: typeof ApiPublicDebugRuntimeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/firebase-config': {
+      id: '/api/public/firebase-config'
+      path: '/api/public/firebase-config'
+      fullPath: '/api/public/firebase-config'
+      preLoaderRoute: typeof ApiPublicFirebaseConfigRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/log-error': {
+      id: '/api/public/log-error'
+      path: '/api/public/log-error'
+      fullPath: '/api/public/log-error'
+      preLoaderRoute: typeof ApiPublicLogErrorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/push-dispatch': {
+      id: '/api/public/push-dispatch'
+      path: '/api/public/push-dispatch'
+      fullPath: '/api/public/push-dispatch'
+      preLoaderRoute: typeof ApiPublicPushDispatchRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/push-track': {
+      id: '/api/public/push-track'
+      path: '/api/public/push-track'
+      fullPath: '/api/public/push-track'
+      preLoaderRoute: typeof ApiPublicPushTrackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/schema-smoke': {
+      id: '/api/public/schema-smoke'
+      path: '/api/public/schema-smoke'
+      fullPath: '/api/public/schema-smoke'
+      preLoaderRoute: typeof ApiPublicSchemaSmokeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/seed-smoke': {
+      id: '/api/public/seed-smoke'
+      path: '/api/public/seed-smoke'
+      fullPath: '/api/public/seed-smoke'
+      preLoaderRoute: typeof ApiPublicSeedSmokeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/seo-coverage': {
+      id: '/api/public/seo-coverage'
+      path: '/api/public/seo-coverage'
+      fullPath: '/api/public/seo-coverage'
+      preLoaderRoute: typeof ApiPublicSeoCoverageRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/seo-dispatch': {
+      id: '/api/public/seo-dispatch'
+      path: '/api/public/seo-dispatch'
+      fullPath: '/api/public/seo-dispatch'
+      preLoaderRoute: typeof ApiPublicSeoDispatchRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/seo-jsonld-check': {
+      id: '/api/public/seo-jsonld-check'
+      path: '/api/public/seo-jsonld-check'
+      fullPath: '/api/public/seo-jsonld-check'
+      preLoaderRoute: typeof ApiPublicSeoJsonldCheckRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/signed-action': {
+      id: '/api/public/signed-action'
+      path: '/api/public/signed-action'
+      fullPath: '/api/public/signed-action'
+      preLoaderRoute: typeof ApiPublicSignedActionRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/sw-error': {
+      id: '/api/public/sw-error'
+      path: '/api/public/sw-error'
+      fullPath: '/api/public/sw-error'
+      preLoaderRoute: typeof ApiPublicSwErrorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/clubs_/$clubId/chat': {
+      id: '/clubs_/$clubId/chat'
+      path: '/clubs/$clubId/chat'
+      fullPath: '/clubs/$clubId/chat'
+      preLoaderRoute: typeof ClubsClubIdChatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/clubs_/$clubId/manage': {
+      id: '/clubs_/$clubId/manage'
+      path: '/clubs/$clubId/manage'
+      fullPath: '/clubs/$clubId/manage'
+      preLoaderRoute: typeof ClubsClubIdManageRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/clubs_/$clubId/room': {
+      id: '/clubs_/$clubId/room'
+      path: '/clubs/$clubId/room'
+      fullPath: '/clubs/$clubId/room'
+      preLoaderRoute: typeof ClubsClubIdRoomRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/deep/walkthrough/$id': {
+      id: '/deep/walkthrough/$id'
+      path: '/deep/walkthrough/$id'
+      fullPath: '/deep/walkthrough/$id'
+      preLoaderRoute: typeof DeepWalkthroughIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/flexmatch/$leagueId/$matchId': {
+      id: '/flexmatch/$leagueId/$matchId'
+      path: '/flexmatch/$leagueId/$matchId'
+      fullPath: '/flexmatch/$leagueId/$matchId'
+      preLoaderRoute: typeof FlexmatchLeagueIdMatchIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/leagues/$leagueId/console': {
+      id: '/leagues/$leagueId/console'
+      path: '/console'
+      fullPath: '/leagues/$leagueId/console'
+      preLoaderRoute: typeof LeaguesLeagueIdConsoleRouteImport
+      parentRoute: typeof LeaguesLeagueIdRoute
+    }
+    '/lovable/email/events': {
+      id: '/lovable/email/events'
+      path: '/lovable/email/events'
+      fullPath: '/lovable/email/events'
+      preLoaderRoute: typeof LovableEmailEventsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/match/$matchId/scan-audit': {
+      id: '/match/$matchId/scan-audit'
+      path: '/match/$matchId/scan-audit'
+      fullPath: '/match/$matchId/scan-audit'
+      preLoaderRoute: typeof MatchMatchIdScanAuditRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/match/$matchId/verify': {
+      id: '/match/$matchId/verify'
+      path: '/match/$matchId/verify'
+      fullPath: '/match/$matchId/verify'
+      preLoaderRoute: typeof MatchMatchIdVerifyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sessions/$sessionId/checkin': {
+      id: '/sessions/$sessionId/checkin'
+      path: '/checkin'
+      fullPath: '/sessions/$sessionId/checkin'
+      preLoaderRoute: typeof SessionsSessionIdCheckinRouteImport
+      parentRoute: typeof SessionsSessionIdRoute
+    }
+    '/sessions/$sessionId/qr': {
+      id: '/sessions/$sessionId/qr'
+      path: '/qr'
+      fullPath: '/sessions/$sessionId/qr'
+      preLoaderRoute: typeof SessionsSessionIdQrRouteImport
+      parentRoute: typeof SessionsSessionIdRoute
+    }
+    '/sessions/new/pin': {
+      id: '/sessions/new/pin'
+      path: '/pin'
+      fullPath: '/sessions/new/pin'
+      preLoaderRoute: typeof SessionsNewPinRouteImport
+      parentRoute: typeof SessionsNewRoute
+    }
+    '/sessions_/$sessionId/arena': {
+      id: '/sessions_/$sessionId/arena'
+      path: '/sessions/$sessionId/arena'
+      fullPath: '/sessions/$sessionId/arena'
+      preLoaderRoute: typeof SessionsSessionIdArenaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sessions_/$sessionId/chat': {
+      id: '/sessions_/$sessionId/chat'
+      path: '/sessions/$sessionId/chat'
+      fullPath: '/sessions/$sessionId/chat'
+      preLoaderRoute: typeof SessionsSessionIdChatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sessions_/$sessionId/host': {
+      id: '/sessions_/$sessionId/host'
+      path: '/sessions/$sessionId/host'
+      fullPath: '/sessions/$sessionId/host'
+      preLoaderRoute: typeof SessionsSessionIdHostRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sessions_/$sessionId/info': {
+      id: '/sessions_/$sessionId/info'
+      path: '/sessions/$sessionId/info'
+      fullPath: '/sessions/$sessionId/info'
+      preLoaderRoute: typeof SessionsSessionIdInfoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sessions_/$sessionId/payments': {
+      id: '/sessions_/$sessionId/payments'
+      path: '/sessions/$sessionId/payments'
+      fullPath: '/sessions/$sessionId/payments'
+      preLoaderRoute: typeof SessionsSessionIdPaymentsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sessions_/$sessionId/recap': {
+      id: '/sessions_/$sessionId/recap'
+      path: '/sessions/$sessionId/recap'
+      fullPath: '/sessions/$sessionId/recap'
+      preLoaderRoute: typeof SessionsSessionIdRecapRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sessions_/$sessionId/requests': {
+      id: '/sessions_/$sessionId/requests'
+      path: '/sessions/$sessionId/requests'
+      fullPath: '/sessions/$sessionId/requests'
+      preLoaderRoute: typeof SessionsSessionIdRequestsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sessions_/$sessionId/scan': {
+      id: '/sessions_/$sessionId/scan'
+      path: '/sessions/$sessionId/scan'
+      fullPath: '/sessions/$sessionId/scan'
+      preLoaderRoute: typeof SessionsSessionIdScanRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sessions_/$sessionId/settings': {
+      id: '/sessions_/$sessionId/settings'
+      path: '/sessions/$sessionId/settings'
+      fullPath: '/sessions/$sessionId/settings'
+      preLoaderRoute: typeof SessionsSessionIdSettingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/settings/account/change-password': {
+      id: '/settings/account/change-password'
+      path: '/change-password'
+      fullPath: '/settings/account/change-password'
+      preLoaderRoute: typeof SettingsAccountChangePasswordRouteImport
+      parentRoute: typeof SettingsAccountRoute
+    }
+    '/settings/account/connections': {
+      id: '/settings/account/connections'
+      path: '/connections'
+      fullPath: '/settings/account/connections'
+      preLoaderRoute: typeof SettingsAccountConnectionsRouteImport
+      parentRoute: typeof SettingsAccountRoute
+    }
+    '/settings/account/edit': {
+      id: '/settings/account/edit'
+      path: '/edit'
+      fullPath: '/settings/account/edit'
+      preLoaderRoute: typeof SettingsAccountEditRouteImport
+      parentRoute: typeof SettingsAccountRoute
+    }
+    '/settings/account/sessions': {
+      id: '/settings/account/sessions'
+      path: '/sessions'
+      fullPath: '/settings/account/sessions'
+      preLoaderRoute: typeof SettingsAccountSessionsRouteImport
+      parentRoute: typeof SettingsAccountRoute
+    }
+    '/settings/data/delete': {
+      id: '/settings/data/delete'
+      path: '/delete'
+      fullPath: '/settings/data/delete'
+      preLoaderRoute: typeof SettingsDataDeleteRouteImport
+      parentRoute: typeof SettingsDataRoute
+    }
+    '/settings/data/export': {
+      id: '/settings/data/export'
+      path: '/export'
+      fullPath: '/settings/data/export'
+      preLoaderRoute: typeof SettingsDataExportRouteImport
+      parentRoute: typeof SettingsDataRoute
+    }
+    '/settings/privacy/blocked': {
+      id: '/settings/privacy/blocked'
+      path: '/blocked'
+      fullPath: '/settings/privacy/blocked'
+      preLoaderRoute: typeof SettingsPrivacyBlockedRouteImport
+      parentRoute: typeof SettingsPrivacyRoute
+    }
+    '/settings/privacy/invites': {
+      id: '/settings/privacy/invites'
+      path: '/invites'
+      fullPath: '/settings/privacy/invites'
+      preLoaderRoute: typeof SettingsPrivacyInvitesRouteImport
+      parentRoute: typeof SettingsPrivacyRoute
+    }
+    '/settings/privacy/online': {
+      id: '/settings/privacy/online'
+      path: '/online'
+      fullPath: '/settings/privacy/online'
+      preLoaderRoute: typeof SettingsPrivacyOnlineRouteImport
+      parentRoute: typeof SettingsPrivacyRoute
+    }
+    '/settings/privacy/reputation': {
+      id: '/settings/privacy/reputation'
+      path: '/reputation'
+      fullPath: '/settings/privacy/reputation'
+      preLoaderRoute: typeof SettingsPrivacyReputationRouteImport
+      parentRoute: typeof SettingsPrivacyRoute
+    }
+    '/settings/privacy/visibility': {
+      id: '/settings/privacy/visibility'
+      path: '/visibility'
+      fullPath: '/settings/privacy/visibility'
+      preLoaderRoute: typeof SettingsPrivacyVisibilityRouteImport
+      parentRoute: typeof SettingsPrivacyRoute
+    }
+    '/settings/support/contact': {
+      id: '/settings/support/contact'
+      path: '/contact'
+      fullPath: '/settings/support/contact'
+      preLoaderRoute: typeof SettingsSupportContactRouteImport
+      parentRoute: typeof SettingsSupportRoute
+    }
+    '/settings/support/faq': {
+      id: '/settings/support/faq'
+      path: '/faq'
+      fullPath: '/settings/support/faq'
+      preLoaderRoute: typeof SettingsSupportFaqRouteImport
+      parentRoute: typeof SettingsSupportRoute
+    }
+    '/sports/$sport/$city': {
+      id: '/sports/$sport/$city'
+      path: '/$city'
+      fullPath: '/sports/$sport/$city'
+      preLoaderRoute: typeof SportsSportCityRouteImport
+      parentRoute: typeof SportsSportRoute
+    }
+    '/tournaments/$tournamentId_/manage': {
+      id: '/tournaments/$tournamentId_/manage'
+      path: '/tournaments/$tournamentId/manage'
+      fullPath: '/tournaments/$tournamentId/manage'
+      preLoaderRoute: typeof TournamentsTournamentIdManageRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tournaments/$tournamentId_/register': {
+      id: '/tournaments/$tournamentId_/register'
+      path: '/tournaments/$tournamentId/register'
+      fullPath: '/tournaments/$tournamentId/register'
+      preLoaderRoute: typeof TournamentsTournamentIdRegisterRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated/admin/notifications/hitpay-simulator': {
+      id: '/_authenticated/admin/notifications/hitpay-simulator'
+      path: '/admin/notifications/hitpay-simulator'
+      fullPath: '/admin/notifications/hitpay-simulator'
+      preLoaderRoute: typeof AuthenticatedAdminNotificationsHitpaySimulatorRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/me/organizing/payouts': {
+      id: '/_authenticated/me/organizing/payouts'
+      path: '/payouts'
+      fullPath: '/me/organizing/payouts'
+      preLoaderRoute: typeof AuthenticatedMeOrganizingPayoutsRouteImport
+      parentRoute: typeof AuthenticatedMeOrganizingRoute
+    }
+    '/_tabs/product/$slug/reviews': {
+      id: '/_tabs/product/$slug/reviews'
+      path: '/reviews'
+      fullPath: '/product/$slug/reviews'
+      preLoaderRoute: typeof TabsProductSlugReviewsRouteImport
+      parentRoute: typeof TabsProductSlugRoute
+    }
+    '/admin/notifications/campaigns/$campaignId': {
+      id: '/admin/notifications/campaigns/$campaignId'
+      path: '/$campaignId'
+      fullPath: '/admin/notifications/campaigns/$campaignId'
+      preLoaderRoute: typeof AdminNotificationsCampaignsCampaignIdRouteImport
+      parentRoute: typeof AdminNotificationsCampaignsRoute
+    }
+    '/admin/notifications/campaigns/status': {
+      id: '/admin/notifications/campaigns/status'
+      path: '/status'
+      fullPath: '/admin/notifications/campaigns/status'
+      preLoaderRoute: typeof AdminNotificationsCampaignsStatusRouteImport
+      parentRoute: typeof AdminNotificationsCampaignsRoute
+    }
+    '/admin/orders_/$id/slip': {
+      id: '/admin/orders_/$id/slip'
+      path: '/orders/$id/slip'
+      fullPath: '/admin/orders/$id/slip'
+      preLoaderRoute: typeof AdminOrdersIdSlipRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/store/audit-events/$productId': {
+      id: '/admin/store/audit-events/$productId'
+      path: '/audit-events/$productId'
+      fullPath: '/admin/store/audit-events/$productId'
+      preLoaderRoute: typeof AdminStoreAuditEventsProductIdRouteImport
+      parentRoute: typeof AdminStoreRoute
     }
     '/admin/store/preview/': {
       id: '/admin/store/preview/'
       path: '/'
       fullPath: '/admin/store/preview/'
       preLoaderRoute: typeof AdminStorePreviewIndexRouteImport
-      parentRoute: typeof AdminStorePreviewRoute
-    }
-    '/tournaments/$tournamentId/matches/$matchId': {
-      id: '/tournaments/$tournamentId/matches/$matchId'
-      path: '/matches/$matchId'
-      fullPath: '/tournaments/$tournamentId/matches/$matchId'
-      preLoaderRoute: typeof TournamentsTournamentIdMatchesMatchIdRouteImport
-      parentRoute: typeof TournamentsTournamentIdRoute
-    }
-    '/sessions_/$sessionId/dm/$participantUserId': {
-      id: '/sessions_/$sessionId/dm/$participantUserId'
-      path: '/sessions/$sessionId/dm/$participantUserId'
-      fullPath: '/sessions/$sessionId/dm/$participantUserId'
-      preLoaderRoute: typeof SessionsSessionIdDmParticipantUserIdRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/lovable/email/transactional/preview': {
-      id: '/lovable/email/transactional/preview'
-      path: '/lovable/email/transactional/preview'
-      fullPath: '/lovable/email/transactional/preview'
-      preLoaderRoute: typeof LovableEmailTransactionalPreviewRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/lovable/email/auth/webhook': {
-      id: '/lovable/email/auth/webhook'
-      path: '/lovable/email/auth/webhook'
-      fullPath: '/lovable/email/auth/webhook'
-      preLoaderRoute: typeof LovableEmailAuthWebhookRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/lovable/email/auth/preview': {
-      id: '/lovable/email/auth/preview'
-      path: '/lovable/email/auth/preview'
-      fullPath: '/lovable/email/auth/preview'
-      preLoaderRoute: typeof LovableEmailAuthPreviewRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/leagues_/$leagueId/team/$teamId': {
-      id: '/leagues_/$leagueId/team/$teamId'
-      path: '/leagues/$leagueId/team/$teamId'
-      fullPath: '/leagues/$leagueId/team/$teamId'
-      preLoaderRoute: typeof LeaguesLeagueIdTeamTeamIdRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/leagues/$leagueId/register/$seasonId': {
-      id: '/leagues/$leagueId/register/$seasonId'
-      path: '/register/$seasonId'
-      fullPath: '/leagues/$leagueId/register/$seasonId'
-      preLoaderRoute: typeof LeaguesLeagueIdRegisterSeasonIdRouteImport
-      parentRoute: typeof LeaguesLeagueIdRoute
-    }
-    '/clubs_/$clubId/teams/new': {
-      id: '/clubs_/$clubId/teams/new'
-      path: '/clubs/$clubId/teams/new'
-      fullPath: '/clubs/$clubId/teams/new'
-      preLoaderRoute: typeof ClubsClubIdTeamsNewRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/clubs_/$clubId/announcements/new': {
-      id: '/clubs_/$clubId/announcements/new'
-      path: '/clubs/$clubId/announcements/new'
-      fullPath: '/clubs/$clubId/announcements/new'
-      preLoaderRoute: typeof ClubsClubIdAnnouncementsNewRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/webhooks/hitpay': {
-      id: '/api/public/webhooks/hitpay'
-      path: '/api/public/webhooks/hitpay'
-      fullPath: '/api/public/webhooks/hitpay'
-      preLoaderRoute: typeof ApiPublicWebhooksHitpayRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/store-feed/tiktok.csv': {
-      id: '/api/public/store-feed/tiktok.csv'
-      path: '/api/public/store-feed/tiktok.csv'
-      fullPath: '/api/public/store-feed/tiktok.csv'
-      preLoaderRoute: typeof ApiPublicStoreFeedTiktokDotcsvRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/store-feed/meta.csv': {
-      id: '/api/public/store-feed/meta.csv'
-      path: '/api/public/store-feed/meta.csv'
-      fullPath: '/api/public/store-feed/meta.csv'
-      preLoaderRoute: typeof ApiPublicStoreFeedMetaDotcsvRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/store-feed/google.xml': {
-      id: '/api/public/store-feed/google.xml'
-      path: '/api/public/store-feed/google.xml'
-      fullPath: '/api/public/store-feed/google.xml'
-      preLoaderRoute: typeof ApiPublicStoreFeedGoogleDotxmlRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/hooks/wishlist-alerts': {
-      id: '/api/public/hooks/wishlist-alerts'
-      path: '/api/public/hooks/wishlist-alerts'
-      fullPath: '/api/public/hooks/wishlist-alerts'
-      preLoaderRoute: typeof ApiPublicHooksWishlistAlertsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/hooks/weekly-recap': {
-      id: '/api/public/hooks/weekly-recap'
-      path: '/api/public/hooks/weekly-recap'
-      fullPath: '/api/public/hooks/weekly-recap'
-      preLoaderRoute: typeof ApiPublicHooksWeeklyRecapRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/hooks/weather-check': {
-      id: '/api/public/hooks/weather-check'
-      path: '/api/public/hooks/weather-check'
-      fullPath: '/api/public/hooks/weather-check'
-      preLoaderRoute: typeof ApiPublicHooksWeatherCheckRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/hooks/venue-coverage-snapshot': {
-      id: '/api/public/hooks/venue-coverage-snapshot'
-      path: '/api/public/hooks/venue-coverage-snapshot'
-      fullPath: '/api/public/hooks/venue-coverage-snapshot'
-      preLoaderRoute: typeof ApiPublicHooksVenueCoverageSnapshotRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/hooks/sweep-pending-orders': {
-      id: '/api/public/hooks/sweep-pending-orders'
-      path: '/api/public/hooks/sweep-pending-orders'
-      fullPath: '/api/public/hooks/sweep-pending-orders'
-      preLoaderRoute: typeof ApiPublicHooksSweepPendingOrdersRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/hooks/streak-maintenance': {
-      id: '/api/public/hooks/streak-maintenance'
-      path: '/api/public/hooks/streak-maintenance'
-      fullPath: '/api/public/hooks/streak-maintenance'
-      preLoaderRoute: typeof ApiPublicHooksStreakMaintenanceRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/hooks/storage-cleanup': {
-      id: '/api/public/hooks/storage-cleanup'
-      path: '/api/public/hooks/storage-cleanup'
-      fullPath: '/api/public/hooks/storage-cleanup'
-      preLoaderRoute: typeof ApiPublicHooksStorageCleanupRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/hooks/sitemap-health': {
-      id: '/api/public/hooks/sitemap-health'
-      path: '/api/public/hooks/sitemap-health'
-      fullPath: '/api/public/hooks/sitemap-health'
-      preLoaderRoute: typeof ApiPublicHooksSitemapHealthRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/hooks/session-reminders-test': {
-      id: '/api/public/hooks/session-reminders-test'
-      path: '/api/public/hooks/session-reminders-test'
-      fullPath: '/api/public/hooks/session-reminders-test'
-      preLoaderRoute: typeof ApiPublicHooksSessionRemindersTestRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/hooks/session-reminders': {
-      id: '/api/public/hooks/session-reminders'
-      path: '/api/public/hooks/session-reminders'
-      fullPath: '/api/public/hooks/session-reminders'
-      preLoaderRoute: typeof ApiPublicHooksSessionRemindersRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/hooks/session-mvp-autoclose': {
-      id: '/api/public/hooks/session-mvp-autoclose'
-      path: '/api/public/hooks/session-mvp-autoclose'
-      fullPath: '/api/public/hooks/session-mvp-autoclose'
-      preLoaderRoute: typeof ApiPublicHooksSessionMvpAutocloseRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/hooks/season-close-scheduler': {
-      id: '/api/public/hooks/season-close-scheduler'
-      path: '/api/public/hooks/season-close-scheduler'
-      fullPath: '/api/public/hooks/season-close-scheduler'
-      preLoaderRoute: typeof ApiPublicHooksSeasonCloseSchedulerRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/hooks/publish-scheduled': {
-      id: '/api/public/hooks/publish-scheduled'
-      path: '/api/public/hooks/publish-scheduled'
-      fullPath: '/api/public/hooks/publish-scheduled'
-      preLoaderRoute: typeof ApiPublicHooksPublishScheduledRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/hooks/payout-cron': {
-      id: '/api/public/hooks/payout-cron'
-      path: '/api/public/hooks/payout-cron'
-      fullPath: '/api/public/hooks/payout-cron'
-      preLoaderRoute: typeof ApiPublicHooksPayoutCronRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/hooks/membership-reminders': {
-      id: '/api/public/hooks/membership-reminders'
-      path: '/api/public/hooks/membership-reminders'
-      fullPath: '/api/public/hooks/membership-reminders'
-      preLoaderRoute: typeof ApiPublicHooksMembershipRemindersRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/hooks/lock-stale-chats': {
-      id: '/api/public/hooks/lock-stale-chats'
-      path: '/api/public/hooks/lock-stale-chats'
-      fullPath: '/api/public/hooks/lock-stale-chats'
-      preLoaderRoute: typeof ApiPublicHooksLockStaleChatsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/hooks/gsc-snapshot': {
-      id: '/api/public/hooks/gsc-snapshot'
-      path: '/api/public/hooks/gsc-snapshot'
-      fullPath: '/api/public/hooks/gsc-snapshot'
-      preLoaderRoute: typeof ApiPublicHooksGscSnapshotRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/hooks/golden-session-pick': {
-      id: '/api/public/hooks/golden-session-pick'
-      path: '/api/public/hooks/golden-session-pick'
-      fullPath: '/api/public/hooks/golden-session-pick'
-      preLoaderRoute: typeof ApiPublicHooksGoldenSessionPickRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/hooks/golden-session-award': {
-      id: '/api/public/hooks/golden-session-award'
-      path: '/api/public/hooks/golden-session-award'
-      fullPath: '/api/public/hooks/golden-session-award'
-      preLoaderRoute: typeof ApiPublicHooksGoldenSessionAwardRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/hooks/flex-auto-confirm': {
-      id: '/api/public/hooks/flex-auto-confirm'
-      path: '/api/public/hooks/flex-auto-confirm'
-      fullPath: '/api/public/hooks/flex-auto-confirm'
-      preLoaderRoute: typeof ApiPublicHooksFlexAutoConfirmRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/hooks/dispatch-scheduled-campaigns': {
-      id: '/api/public/hooks/dispatch-scheduled-campaigns'
-      path: '/api/public/hooks/dispatch-scheduled-campaigns'
-      fullPath: '/api/public/hooks/dispatch-scheduled-campaigns'
-      preLoaderRoute: typeof ApiPublicHooksDispatchScheduledCampaignsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/hooks/cart-abandonment': {
-      id: '/api/public/hooks/cart-abandonment'
-      path: '/api/public/hooks/cart-abandonment'
-      fullPath: '/api/public/hooks/cart-abandonment'
-      preLoaderRoute: typeof ApiPublicHooksCartAbandonmentRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/hooks/broadcast-dispatch': {
-      id: '/api/public/hooks/broadcast-dispatch'
-      path: '/api/public/hooks/broadcast-dispatch'
-      fullPath: '/api/public/hooks/broadcast-dispatch'
-      preLoaderRoute: typeof ApiPublicHooksBroadcastDispatchRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/hooks/bland-call': {
-      id: '/api/public/hooks/bland-call'
-      path: '/api/public/hooks/bland-call'
-      fullPath: '/api/public/hooks/bland-call'
-      preLoaderRoute: typeof ApiPublicHooksBlandCallRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/admin/store/preview/checkout': {
-      id: '/admin/store/preview/checkout'
-      path: '/checkout'
-      fullPath: '/admin/store/preview/checkout'
-      preLoaderRoute: typeof AdminStorePreviewCheckoutRouteImport
       parentRoute: typeof AdminStorePreviewRoute
     }
     '/admin/store/preview/cart': {
@@ -7664,88 +7447,291 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminStorePreviewCartRouteImport
       parentRoute: typeof AdminStorePreviewRoute
     }
-    '/admin/store/audit-events/$productId': {
-      id: '/admin/store/audit-events/$productId'
-      path: '/audit-events/$productId'
-      fullPath: '/admin/store/audit-events/$productId'
-      preLoaderRoute: typeof AdminStoreAuditEventsProductIdRouteImport
-      parentRoute: typeof AdminStoreRoute
+    '/admin/store/preview/checkout': {
+      id: '/admin/store/preview/checkout'
+      path: '/checkout'
+      fullPath: '/admin/store/preview/checkout'
+      preLoaderRoute: typeof AdminStorePreviewCheckoutRouteImport
+      parentRoute: typeof AdminStorePreviewRoute
     }
-    '/admin/orders_/$id/slip': {
-      id: '/admin/orders_/$id/slip'
-      path: '/orders/$id/slip'
-      fullPath: '/admin/orders/$id/slip'
-      preLoaderRoute: typeof AdminOrdersIdSlipRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/notifications/campaigns/status': {
-      id: '/admin/notifications/campaigns/status'
-      path: '/status'
-      fullPath: '/admin/notifications/campaigns/status'
-      preLoaderRoute: typeof AdminNotificationsCampaignsStatusRouteImport
-      parentRoute: typeof AdminNotificationsCampaignsRoute
-    }
-    '/admin/notifications/campaigns/$campaignId': {
-      id: '/admin/notifications/campaigns/$campaignId'
-      path: '/$campaignId'
-      fullPath: '/admin/notifications/campaigns/$campaignId'
-      preLoaderRoute: typeof AdminNotificationsCampaignsCampaignIdRouteImport
-      parentRoute: typeof AdminNotificationsCampaignsRoute
-    }
-    '/_tabs/product/$slug/reviews': {
-      id: '/_tabs/product/$slug/reviews'
-      path: '/reviews'
-      fullPath: '/product/$slug/reviews'
-      preLoaderRoute: typeof TabsProductSlugReviewsRouteImport
-      parentRoute: typeof TabsProductSlugRoute
-    }
-    '/_authenticated/me/organizing/payouts': {
-      id: '/_authenticated/me/organizing/payouts'
-      path: '/payouts'
-      fullPath: '/me/organizing/payouts'
-      preLoaderRoute: typeof AuthenticatedMeOrganizingPayoutsRouteImport
-      parentRoute: typeof AuthenticatedMeOrganizingRoute
-    }
-    '/_authenticated/admin/notifications/hitpay-simulator': {
-      id: '/_authenticated/admin/notifications/hitpay-simulator'
-      path: '/admin/notifications/hitpay-simulator'
-      fullPath: '/admin/notifications/hitpay-simulator'
-      preLoaderRoute: typeof AuthenticatedAdminNotificationsHitpaySimulatorRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/api/public/og/user/$handle': {
-      id: '/api/public/og/user/$handle'
-      path: '/api/public/og/user/$handle'
-      fullPath: '/api/public/og/user/$handle'
-      preLoaderRoute: typeof ApiPublicOgUserHandleRouteImport
+    '/api/public/hooks/bland-call': {
+      id: '/api/public/hooks/bland-call'
+      path: '/api/public/hooks/bland-call'
+      fullPath: '/api/public/hooks/bland-call'
+      preLoaderRoute: typeof ApiPublicHooksBlandCallRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/public/og/session/$sessionId': {
-      id: '/api/public/og/session/$sessionId'
-      path: '/api/public/og/session/$sessionId'
-      fullPath: '/api/public/og/session/$sessionId'
-      preLoaderRoute: typeof ApiPublicOgSessionSessionIdRouteImport
+    '/api/public/hooks/broadcast-dispatch': {
+      id: '/api/public/hooks/broadcast-dispatch'
+      path: '/api/public/hooks/broadcast-dispatch'
+      fullPath: '/api/public/hooks/broadcast-dispatch'
+      preLoaderRoute: typeof ApiPublicHooksBroadcastDispatchRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/public/og/session-slug/$slug': {
-      id: '/api/public/og/session-slug/$slug'
-      path: '/api/public/og/session-slug/$slug'
-      fullPath: '/api/public/og/session-slug/$slug'
-      preLoaderRoute: typeof ApiPublicOgSessionSlugSlugRouteImport
+    '/api/public/hooks/cart-abandonment': {
+      id: '/api/public/hooks/cart-abandonment'
+      path: '/api/public/hooks/cart-abandonment'
+      fullPath: '/api/public/hooks/cart-abandonment'
+      preLoaderRoute: typeof ApiPublicHooksCartAbandonmentRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/public/og/rank/$userId': {
-      id: '/api/public/og/rank/$userId'
-      path: '/api/public/og/rank/$userId'
-      fullPath: '/api/public/og/rank/$userId'
-      preLoaderRoute: typeof ApiPublicOgRankUserIdRouteImport
+    '/api/public/hooks/dispatch-scheduled-campaigns': {
+      id: '/api/public/hooks/dispatch-scheduled-campaigns'
+      path: '/api/public/hooks/dispatch-scheduled-campaigns'
+      fullPath: '/api/public/hooks/dispatch-scheduled-campaigns'
+      preLoaderRoute: typeof ApiPublicHooksDispatchScheduledCampaignsRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/public/og/join/$slug': {
-      id: '/api/public/og/join/$slug'
-      path: '/api/public/og/join/$slug'
-      fullPath: '/api/public/og/join/$slug'
-      preLoaderRoute: typeof ApiPublicOgJoinSlugRouteImport
+    '/api/public/hooks/flex-auto-confirm': {
+      id: '/api/public/hooks/flex-auto-confirm'
+      path: '/api/public/hooks/flex-auto-confirm'
+      fullPath: '/api/public/hooks/flex-auto-confirm'
+      preLoaderRoute: typeof ApiPublicHooksFlexAutoConfirmRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/hooks/golden-session-award': {
+      id: '/api/public/hooks/golden-session-award'
+      path: '/api/public/hooks/golden-session-award'
+      fullPath: '/api/public/hooks/golden-session-award'
+      preLoaderRoute: typeof ApiPublicHooksGoldenSessionAwardRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/hooks/golden-session-pick': {
+      id: '/api/public/hooks/golden-session-pick'
+      path: '/api/public/hooks/golden-session-pick'
+      fullPath: '/api/public/hooks/golden-session-pick'
+      preLoaderRoute: typeof ApiPublicHooksGoldenSessionPickRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/hooks/gsc-snapshot': {
+      id: '/api/public/hooks/gsc-snapshot'
+      path: '/api/public/hooks/gsc-snapshot'
+      fullPath: '/api/public/hooks/gsc-snapshot'
+      preLoaderRoute: typeof ApiPublicHooksGscSnapshotRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/hooks/lock-stale-chats': {
+      id: '/api/public/hooks/lock-stale-chats'
+      path: '/api/public/hooks/lock-stale-chats'
+      fullPath: '/api/public/hooks/lock-stale-chats'
+      preLoaderRoute: typeof ApiPublicHooksLockStaleChatsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/hooks/membership-reminders': {
+      id: '/api/public/hooks/membership-reminders'
+      path: '/api/public/hooks/membership-reminders'
+      fullPath: '/api/public/hooks/membership-reminders'
+      preLoaderRoute: typeof ApiPublicHooksMembershipRemindersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/hooks/payout-cron': {
+      id: '/api/public/hooks/payout-cron'
+      path: '/api/public/hooks/payout-cron'
+      fullPath: '/api/public/hooks/payout-cron'
+      preLoaderRoute: typeof ApiPublicHooksPayoutCronRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/hooks/publish-scheduled': {
+      id: '/api/public/hooks/publish-scheduled'
+      path: '/api/public/hooks/publish-scheduled'
+      fullPath: '/api/public/hooks/publish-scheduled'
+      preLoaderRoute: typeof ApiPublicHooksPublishScheduledRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/hooks/season-close-scheduler': {
+      id: '/api/public/hooks/season-close-scheduler'
+      path: '/api/public/hooks/season-close-scheduler'
+      fullPath: '/api/public/hooks/season-close-scheduler'
+      preLoaderRoute: typeof ApiPublicHooksSeasonCloseSchedulerRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/hooks/session-mvp-autoclose': {
+      id: '/api/public/hooks/session-mvp-autoclose'
+      path: '/api/public/hooks/session-mvp-autoclose'
+      fullPath: '/api/public/hooks/session-mvp-autoclose'
+      preLoaderRoute: typeof ApiPublicHooksSessionMvpAutocloseRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/hooks/session-reminders': {
+      id: '/api/public/hooks/session-reminders'
+      path: '/api/public/hooks/session-reminders'
+      fullPath: '/api/public/hooks/session-reminders'
+      preLoaderRoute: typeof ApiPublicHooksSessionRemindersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/hooks/session-reminders-test': {
+      id: '/api/public/hooks/session-reminders-test'
+      path: '/api/public/hooks/session-reminders-test'
+      fullPath: '/api/public/hooks/session-reminders-test'
+      preLoaderRoute: typeof ApiPublicHooksSessionRemindersTestRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/hooks/sitemap-health': {
+      id: '/api/public/hooks/sitemap-health'
+      path: '/api/public/hooks/sitemap-health'
+      fullPath: '/api/public/hooks/sitemap-health'
+      preLoaderRoute: typeof ApiPublicHooksSitemapHealthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/hooks/storage-cleanup': {
+      id: '/api/public/hooks/storage-cleanup'
+      path: '/api/public/hooks/storage-cleanup'
+      fullPath: '/api/public/hooks/storage-cleanup'
+      preLoaderRoute: typeof ApiPublicHooksStorageCleanupRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/hooks/streak-maintenance': {
+      id: '/api/public/hooks/streak-maintenance'
+      path: '/api/public/hooks/streak-maintenance'
+      fullPath: '/api/public/hooks/streak-maintenance'
+      preLoaderRoute: typeof ApiPublicHooksStreakMaintenanceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/hooks/sweep-pending-orders': {
+      id: '/api/public/hooks/sweep-pending-orders'
+      path: '/api/public/hooks/sweep-pending-orders'
+      fullPath: '/api/public/hooks/sweep-pending-orders'
+      preLoaderRoute: typeof ApiPublicHooksSweepPendingOrdersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/hooks/venue-coverage-snapshot': {
+      id: '/api/public/hooks/venue-coverage-snapshot'
+      path: '/api/public/hooks/venue-coverage-snapshot'
+      fullPath: '/api/public/hooks/venue-coverage-snapshot'
+      preLoaderRoute: typeof ApiPublicHooksVenueCoverageSnapshotRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/hooks/weather-check': {
+      id: '/api/public/hooks/weather-check'
+      path: '/api/public/hooks/weather-check'
+      fullPath: '/api/public/hooks/weather-check'
+      preLoaderRoute: typeof ApiPublicHooksWeatherCheckRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/hooks/weekly-recap': {
+      id: '/api/public/hooks/weekly-recap'
+      path: '/api/public/hooks/weekly-recap'
+      fullPath: '/api/public/hooks/weekly-recap'
+      preLoaderRoute: typeof ApiPublicHooksWeeklyRecapRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/hooks/wishlist-alerts': {
+      id: '/api/public/hooks/wishlist-alerts'
+      path: '/api/public/hooks/wishlist-alerts'
+      fullPath: '/api/public/hooks/wishlist-alerts'
+      preLoaderRoute: typeof ApiPublicHooksWishlistAlertsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/store-feed/google.xml': {
+      id: '/api/public/store-feed/google.xml'
+      path: '/api/public/store-feed/google.xml'
+      fullPath: '/api/public/store-feed/google.xml'
+      preLoaderRoute: typeof ApiPublicStoreFeedGoogleDotxmlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/store-feed/meta.csv': {
+      id: '/api/public/store-feed/meta.csv'
+      path: '/api/public/store-feed/meta.csv'
+      fullPath: '/api/public/store-feed/meta.csv'
+      preLoaderRoute: typeof ApiPublicStoreFeedMetaDotcsvRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/store-feed/tiktok.csv': {
+      id: '/api/public/store-feed/tiktok.csv'
+      path: '/api/public/store-feed/tiktok.csv'
+      fullPath: '/api/public/store-feed/tiktok.csv'
+      preLoaderRoute: typeof ApiPublicStoreFeedTiktokDotcsvRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/webhooks/hitpay': {
+      id: '/api/public/webhooks/hitpay'
+      path: '/api/public/webhooks/hitpay'
+      fullPath: '/api/public/webhooks/hitpay'
+      preLoaderRoute: typeof ApiPublicWebhooksHitpayRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/clubs_/$clubId/announcements/new': {
+      id: '/clubs_/$clubId/announcements/new'
+      path: '/clubs/$clubId/announcements/new'
+      fullPath: '/clubs/$clubId/announcements/new'
+      preLoaderRoute: typeof ClubsClubIdAnnouncementsNewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/clubs_/$clubId/teams/new': {
+      id: '/clubs_/$clubId/teams/new'
+      path: '/clubs/$clubId/teams/new'
+      fullPath: '/clubs/$clubId/teams/new'
+      preLoaderRoute: typeof ClubsClubIdTeamsNewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/leagues/$leagueId/register/$seasonId': {
+      id: '/leagues/$leagueId/register/$seasonId'
+      path: '/register/$seasonId'
+      fullPath: '/leagues/$leagueId/register/$seasonId'
+      preLoaderRoute: typeof LeaguesLeagueIdRegisterSeasonIdRouteImport
+      parentRoute: typeof LeaguesLeagueIdRoute
+    }
+    '/leagues_/$leagueId/team/$teamId': {
+      id: '/leagues_/$leagueId/team/$teamId'
+      path: '/leagues/$leagueId/team/$teamId'
+      fullPath: '/leagues/$leagueId/team/$teamId'
+      preLoaderRoute: typeof LeaguesLeagueIdTeamTeamIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/lovable/email/auth/preview': {
+      id: '/lovable/email/auth/preview'
+      path: '/lovable/email/auth/preview'
+      fullPath: '/lovable/email/auth/preview'
+      preLoaderRoute: typeof LovableEmailAuthPreviewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/lovable/email/auth/webhook': {
+      id: '/lovable/email/auth/webhook'
+      path: '/lovable/email/auth/webhook'
+      fullPath: '/lovable/email/auth/webhook'
+      preLoaderRoute: typeof LovableEmailAuthWebhookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/lovable/email/transactional/preview': {
+      id: '/lovable/email/transactional/preview'
+      path: '/lovable/email/transactional/preview'
+      fullPath: '/lovable/email/transactional/preview'
+      preLoaderRoute: typeof LovableEmailTransactionalPreviewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sessions_/$sessionId/dm/$participantUserId': {
+      id: '/sessions_/$sessionId/dm/$participantUserId'
+      path: '/sessions/$sessionId/dm/$participantUserId'
+      fullPath: '/sessions/$sessionId/dm/$participantUserId'
+      preLoaderRoute: typeof SessionsSessionIdDmParticipantUserIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tournaments/$tournamentId/matches/$matchId': {
+      id: '/tournaments/$tournamentId/matches/$matchId'
+      path: '/matches/$matchId'
+      fullPath: '/tournaments/$tournamentId/matches/$matchId'
+      preLoaderRoute: typeof TournamentsTournamentIdMatchesMatchIdRouteImport
+      parentRoute: typeof TournamentsTournamentIdRoute
+    }
+    '/admin/store/preview/order/$id': {
+      id: '/admin/store/preview/order/$id'
+      path: '/order/$id'
+      fullPath: '/admin/store/preview/order/$id'
+      preLoaderRoute: typeof AdminStorePreviewOrderIdRouteImport
+      parentRoute: typeof AdminStorePreviewRoute
+    }
+    '/admin/store/preview/product/$slug': {
+      id: '/admin/store/preview/product/$slug'
+      path: '/product/$slug'
+      fullPath: '/admin/store/preview/product/$slug'
+      preLoaderRoute: typeof AdminStorePreviewProductSlugRouteImport
+      parentRoute: typeof AdminStorePreviewRoute
+    }
+    '/api/public/og/badge/$code': {
+      id: '/api/public/og/badge/$code'
+      path: '/api/public/og/badge/$code'
+      fullPath: '/api/public/og/badge/$code'
+      preLoaderRoute: typeof ApiPublicOgBadgeCodeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/og/invite/$code': {
@@ -7755,26 +7741,40 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicOgInviteCodeRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/public/og/badge/$code': {
-      id: '/api/public/og/badge/$code'
-      path: '/api/public/og/badge/$code'
-      fullPath: '/api/public/og/badge/$code'
-      preLoaderRoute: typeof ApiPublicOgBadgeCodeRouteImport
+    '/api/public/og/join/$slug': {
+      id: '/api/public/og/join/$slug'
+      path: '/api/public/og/join/$slug'
+      fullPath: '/api/public/og/join/$slug'
+      preLoaderRoute: typeof ApiPublicOgJoinSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/admin/store/preview/product/$slug': {
-      id: '/admin/store/preview/product/$slug'
-      path: '/product/$slug'
-      fullPath: '/admin/store/preview/product/$slug'
-      preLoaderRoute: typeof AdminStorePreviewProductSlugRouteImport
-      parentRoute: typeof AdminStorePreviewRoute
+    '/api/public/og/rank/$userId': {
+      id: '/api/public/og/rank/$userId'
+      path: '/api/public/og/rank/$userId'
+      fullPath: '/api/public/og/rank/$userId'
+      preLoaderRoute: typeof ApiPublicOgRankUserIdRouteImport
+      parentRoute: typeof rootRouteImport
     }
-    '/admin/store/preview/order/$id': {
-      id: '/admin/store/preview/order/$id'
-      path: '/order/$id'
-      fullPath: '/admin/store/preview/order/$id'
-      preLoaderRoute: typeof AdminStorePreviewOrderIdRouteImport
-      parentRoute: typeof AdminStorePreviewRoute
+    '/api/public/og/session-slug/$slug': {
+      id: '/api/public/og/session-slug/$slug'
+      path: '/api/public/og/session-slug/$slug'
+      fullPath: '/api/public/og/session-slug/$slug'
+      preLoaderRoute: typeof ApiPublicOgSessionSlugSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/og/session/$sessionId': {
+      id: '/api/public/og/session/$sessionId'
+      path: '/api/public/og/session/$sessionId'
+      fullPath: '/api/public/og/session/$sessionId'
+      preLoaderRoute: typeof ApiPublicOgSessionSessionIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/og/user/$handle': {
+      id: '/api/public/og/user/$handle'
+      path: '/api/public/og/user/$handle'
+      fullPath: '/api/public/og/user/$handle'
+      preLoaderRoute: typeof ApiPublicOgUserHandleRouteImport
+      parentRoute: typeof rootRouteImport
     }
   }
 }

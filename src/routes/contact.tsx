@@ -4,7 +4,7 @@ import { Mail, ShieldCheck } from "lucide-react";
 const SUPPORT_EMAIL = "support@ilwirsports.app";
 
 // See the route-tree note in about.tsx.
-export const Route = createFileRoute("/contact" as never)({
+export const Route = createFileRoute("/contact")({
   head: () => ({
     meta: [
       { title: "Contact ILWIR SPORTS — Support and Safety" },

@@ -1,6 +1,7 @@
 // P0 (audit 9.1): arm globalThis error/unhandledrejection listeners BEFORE any
 // other import so pre-React module-init throws are captured. error-capture
 // installs idempotently and is safe on server + client.
+import type { ErrorComponentProps } from "@tanstack/react-router";
 import "./lib/error-capture";
 import { QueryClient } from "@tanstack/react-query";
 import { createRouter, useRouter } from "@tanstack/react-router";
@@ -9,7 +10,8 @@ import { createAppQueryClient } from "./lib/query-client";
 import { reportClientError } from "./lib/error-reporter";
 import { plantBackReferrer } from "./components/navigation/BackButton";
 
-function DefaultErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
+function DefaultErrorComponent({ error: rawError, reset }: ErrorComponentProps) {
+  const error = rawError instanceof Error ? rawError : new Error(String(rawError));
   // Belt-and-braces: this only renders if the root errorComponent itself fails.
   // Always reports — never relies on a higher boundary catching it.
   if (typeof window !== "undefined") {

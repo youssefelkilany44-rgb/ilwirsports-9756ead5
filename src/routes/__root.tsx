@@ -1,3 +1,4 @@
+import type { ErrorComponentProps } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { MotionConfig } from "framer-motion";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -225,7 +226,8 @@ function extractErrorDetails(error: unknown): { headline: string; detail: string
   return { headline: "This page didn't load", detail: raw ? raw.slice(0, 240) : null };
 }
 
-function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
+function ErrorComponent({ error: rawError, reset }: ErrorComponentProps) {
+  const error = rawError instanceof Error ? rawError : new Error(String(rawError));
   console.error(error);
   if (typeof window !== "undefined") {
     void reportClientError({

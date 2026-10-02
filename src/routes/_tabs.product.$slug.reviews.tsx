@@ -113,11 +113,11 @@ export const Route = createFileRoute("/_tabs/product/$slug/reviews")({
     };
   },
   component: ReviewsPage,
-  errorComponent: ({ error }) => (
+  errorComponent: ({ error: rawError }) => { const error = rawError instanceof Error ? rawError : new Error(String(rawError)); return (
     <div className="mx-auto max-w-2xl p-8 text-pearl">
       <p className="text-mist">Couldn't load reviews: {error.message}</p>
     </div>
-  ),
+  ); },
   notFoundComponent: () => (
     <div className="mx-auto max-w-2xl p-8 text-pearl">Product not found.</div>
   ),

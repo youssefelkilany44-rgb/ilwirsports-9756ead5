@@ -89,7 +89,7 @@ export const Route = createFileRoute("/admin")({
     }
   },
   component: AdminShellGated,
-  errorComponent: ({ error }) => {
+  errorComponent: ({ error: rawError }) => { const error = rawError instanceof Error ? rawError : new Error(String(rawError));
     const isLoop = /redirect loop/i.test(error.message);
     return (
       <div className="min-h-dvh flex items-center justify-center bg-background text-foreground p-6">
