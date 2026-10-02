@@ -219,8 +219,8 @@ function NotificationsPage() {
         if (u.origin === window.location.origin) {
           navigate({
             to: u.pathname + u.search + u.hash,
-            search: (current: never) => current,
-            params: (current: never) => current,
+            search: true,
+            params: true,
           });
           return;
         }
@@ -228,8 +228,8 @@ function NotificationsPage() {
       } catch {
         navigate({
           to: row.url,
-          search: (current: never) => current,
-          params: (current: never) => current,
+          search: true,
+          params: true,
         });
       }
     }
