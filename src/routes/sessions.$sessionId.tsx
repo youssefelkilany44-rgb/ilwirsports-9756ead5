@@ -64,6 +64,8 @@ import {
   SESSION_DETAIL_SETTLE_DEADLINE_MS,
 } from "@/lib/session-detail-state";
 import { sessionSignInRedirect } from "@/lib/session-access-gate";
+import { isJoinRefusalCode, JOIN_REFUSAL_I18N_KEY } from "@/lib/sessions/join-refusal";
+import { useI18n } from "@/lib/i18n";
 import {
   SessionDetailRecovery,
   Row,
@@ -198,6 +200,8 @@ function SessionDetailPageInner() {
   // never includes UNAUTHORIZED (T080), so "you need to sign in" can only
   // be told truthfully by the auth layer itself.
   const { user: authUser, authConfirmed } = useAuth();
+  // Spec 015 T062 — localised copy for the join_session refusal codes.
+  const { t } = useI18n();
   const signInRedirect = sessionSignInRedirect({ sessionId, invite: invite ?? null });
   const [showDua, setShowDua] = useState(false);
   const [acting, setActing] = useState(false);
@@ -689,6 +693,16 @@ function SessionDetailPageInner() {
           navigate({
             to: "/login",
             search: { redirect: signInRedirect } as never,
+          });
+          return;
+        }
+        // Spec 015 T062 / FR-F04 — the RPC's stable refusal codes carry their
+        // own localised copy. Show it and stop; never fall through to the
+        // generic friendlyError path with a raw server string.
+        const refusalCode: unknown = r.error;
+        if (isJoinRefusalCode(refusalCode)) {
+          toast.error(t(JOIN_REFUSAL_I18N_KEY[refusalCode]), {
+            description: r.message ?? undefined,
           });
           return;
         }

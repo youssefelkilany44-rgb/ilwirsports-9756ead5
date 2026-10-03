@@ -1,0 +1,66 @@
+/**
+ * Spec 015 T062 / FR-F04 — join_session stable refusal codes.
+ *
+ * The RPC raises machine-readable codes instead of English sentences
+ * (SESSION_CLOSED, SESSION_LOCKED, PHONE_REQUIRED, CATEGORY_RESTRICTED). The
+ * server function must translate a code to our own copy — it must NEVER forward
+ * the raw `error.message` for these refusals. Any other error keeps the caller's
+ * existing handling.
+ *
+ * This module is intentionally dependency-free so it can be imported by the
+ * server function (no client-only i18n import) and asserted directly in tests.
+ */
+
+export const JOIN_REFUSAL_CODES = [
+  "SESSION_CLOSED",
+  "SESSION_LOCKED",
+  "PHONE_REQUIRED",
+  "CATEGORY_RESTRICTED",
+] as const;
+
+export type JoinRefusalCode = (typeof JOIN_REFUSAL_CODES)[number];
+
+/** i18n key per code — the client renders this; the server sends the English fallback. */
+export const JOIN_REFUSAL_I18N_KEY: Record<JoinRefusalCode, string> = {
+  SESSION_CLOSED: "sessions.join.closed",
+  SESSION_LOCKED: "sessions.join.locked",
+  PHONE_REQUIRED: "sessions.join.phoneRequired",
+  CATEGORY_RESTRICTED: "sessions.join.categoryRestricted",
+};
+
+/** Server-safe English fallback, used only if the client has no translation. */
+const JOIN_REFUSAL_MESSAGE: Record<JoinRefusalCode, string> = {
+  SESSION_CLOSED: "This session is closed or has already ended.",
+  SESSION_LOCKED: "The host has locked new joins for this session.",
+  PHONE_REQUIRED: "Add your number before joining your first session.",
+  CATEGORY_RESTRICTED:
+    "This session is for a specific player category. Update your player category to join.",
+};
+
+export function isJoinRefusalCode(value: unknown): value is JoinRefusalCode {
+  return typeof value === "string" && (JOIN_REFUSAL_CODES as readonly string[]).includes(value);
+}
+
+function rawText(raw: unknown): string {
+  if (typeof raw === "string") return raw;
+  if (raw instanceof Error) return raw.message ?? "";
+  if (typeof raw === "object" && raw !== null) {
+    return String((raw as { message?: unknown }).message ?? "");
+  }
+  return "";
+}
+
+/**
+ * Detect a join refusal inside a raw RPC error message and return our own
+ * `{ error, message }`. Returns `null` for anything else so the caller keeps its
+ * existing behaviour — only the four refusals are ever re-copied.
+ */
+export function mapJoinRefusal(
+  raw: unknown,
+): { error: JoinRefusalCode; message: string } | null {
+  const text = rawText(raw);
+  for (const code of JOIN_REFUSAL_CODES) {
+    if (text.includes(code)) return { error: code, message: JOIN_REFUSAL_MESSAGE[code] };
+  }
+  return null;
+}

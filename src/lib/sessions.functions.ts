@@ -11,6 +11,7 @@ import {
 import { FREE_LIMITS, hasPerk } from "@/lib/membership-perks";
 import { assertSessionPayment } from "@/lib/session-payment-rules";
 import { coHostCan } from "@/lib/sessions/co-host-authority";
+import { mapJoinRefusal } from "@/lib/sessions/join-refusal";
 import { resolveActiveMembershipTier } from "@/lib/membership.functions";
 import { notifyCustomerBestEffort } from "@/lib/notify-best-effort";
 import { readSessionOccupancy } from "@/lib/session-occupancy";
@@ -734,6 +735,13 @@ export const joinSession = createServerFn({ method: "POST" })
           message: error.message,
         }),
       );
+      // Spec 015 T062 / FR-F04 — the RPC raises stable refusal codes
+      // (SESSION_CLOSED / SESSION_LOCKED / PHONE_REQUIRED /
+      // CATEGORY_RESTRICTED). Map a code to our own copy; never forward the raw
+      // `error.message` for a known refusal. Anything else keeps its existing
+      // handling (private/approval refusals still reach the client verbatim).
+      const refusal = mapJoinRefusal(error.message);
+      if (refusal) return { status: null, ...refusal };
       return {
         status: null,
         error: "JOIN_FAILED",

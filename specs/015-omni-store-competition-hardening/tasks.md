@@ -217,7 +217,7 @@ Installed skills used below (all verified on disk): `postgres-patterns`, `databa
   - **Depends:** T060
   - **Untouchable:** `join_session` RPC semantics; 39/39 PGlite contract must stay green.
 
-- [ ] T062 [FR-F04] [US6] `join_session` lifecycle guard + mapped errors (FR-F04): migration `20261003106000_competition_ops.sql` part 1 adds cancelled/ended check inside RPC under existing lock with stable codes (`SESSION_CLOSED`, `SESSION_FULL_WAITLISTED`, `SESSION_LOCKED`, `PHONE_REQUIRED`, `CATEGORY_RESTRICTED`); `src/lib/sessions.functions.ts:671` maps codes → i18n, never `error.message`; harness + tests `src/test/015-join-errors.test.ts`
+- [x] T062 [FR-F04] [US6] `join_session` lifecycle guard + mapped errors (FR-F04): migration `20261003106000_competition_ops.sql` part 1 adds cancelled/ended check inside RPC under existing lock with stable codes (`SESSION_CLOSED`, `SESSION_FULL_WAITLISTED`, `SESSION_LOCKED`, `PHONE_REQUIRED`, `CATEGORY_RESTRICTED`); `src/lib/sessions.functions.ts:671` maps codes → i18n, never `error.message`; harness + tests `src/test/015-join-errors.test.ts`
   - **Expert:** DB Architect · **Skills:** `postgres-patterns`, `database-migrations`, `better-writing` · **Plugin:** —
   - **Depends:** T002
   - **Note:** 20260926100000 already added a lifecycle guard; read the live definition (`pg_get_functiondef` documented in `evidence/015/T062.md` from the repo's latest migration) and only add codes if missing — no duplicate guard.
