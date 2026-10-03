@@ -1,0 +1,348 @@
+/**
+ * Spec 015 AD-2 / T012 — ONE product authority (server-only).
+ *
+ * Admin UI, MCP tools and Ask ILWIR all funnel product writes through these
+ * six functions. The module is the single place that:
+ *   - runs the staff check BEFORE any write (admin / store_manager, with the
+ *     same admin -> super_admin expansion the existing `assertStaff` uses);
+ *   - uses the service client only after that check;
+ *   - writes one `store_audit_log` row per mutation (via the existing
+ *     `logAdminMutation` writer — no second audit path is invented);
+ *   - owns the three visibility flags (`is_active`, `status`,
+ *     `catalog_visible`) so a draft can never become visible through an edit
+ *     and a publish/unpublish can never leave them half-set.
+ *
+ * T013 replaces `publishProduct`'s single UPDATE with the atomic
+ * `publish_product_atomic` RPC; until then the single statement IS the contract.
+ */
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import {
+  evaluatePublishReadiness,
+  type ProductCatalogTruth,
+} from "@/lib/store-product-truth";
+import { refuseKindChangeIfOrdered } from "@/lib/product-lifecycle";
+import { logAdminMutation } from "@/lib/mcp/tools/_admin-audit";
+import * as staffGuard from "@/lib/staff-guard.server";
+
+/** The caller's authenticated context. `supabase` is the user-scoped client. */
+export type ProductAuthorityContext = {
+  supabase: SupabaseClient;
+  userId: string;
+};
+
+/** The effective staff set for store writes: allowed roles + super_admin. */
+const STORE_WRITE_ROLES = staffGuard.STORE_WRITE_ROLES;
+
+/** Columns the authority always owns — a caller may never set them directly. */
+const VISIBILITY_KEYS = ["is_active", "status", "catalog_visible"] as const;
+const PROTECTED_KEYS = [
+  "id",
+  "created_at",
+  "updated_at",
+  "version_id",
+  "draft_of",
+  "archived_at",
+] as const;
+
+export class StaffAccessError extends Error {
+  status = 403;
+  code = "STAFF_REQUIRED";
+  constructor() {
+    super("Staff access required");
+    this.name = "StaffAccessError";
+  }
+}
+
+export class PublishNotReadyError extends Error {
+  status = 422;
+  code = "PUBLISH_NOT_READY";
+  reasons: string[];
+  constructor(reasons: string[]) {
+    super(`Can't publish product: ${reasons.join(", ")}`);
+    this.name = "PublishNotReadyError";
+    this.reasons = reasons;
+  }
+}
+
+/**
+ * One staff authority, not two: this delegates to `src/lib/staff-guard.server.ts`
+ * (which `admin.functions.ts` also uses), so the role set and the
+ * admin→super_admin expansion can never drift between the admin UI path and
+ * the MCP/chat path. The guard's own 403 error is normalised to this module's
+ * `StaffAccessError` so callers keep one error shape.
+ */
+async function assertStaff(ctx: ProductAuthorityContext): Promise<string[]> {
+  try {
+    return await staffGuard.assertStaff(ctx.userId, STORE_WRITE_ROLES);
+  } catch (error) {
+    if (error instanceof staffGuard.StaffAccessError) throw new StaffAccessError();
+    throw error;
+  }
+}
+
+/** One `store_audit_log` row per mutation, reusing the existing writer. */
+async function auditProductMutation(
+  ctx: ProductAuthorityContext,
+  action: string,
+  targetId: string | null,
+  before: unknown,
+  after: unknown,
+): Promise<void> {
+  try {
+    await logAdminMutation(supabaseAdmin, ctx.userId, action, {
+      tool: "product_authority",
+      table: "products",
+      rowCount: targetId ? 1 : 0,
+      extra: { entity_id: targetId, before: before ?? null, after: after ?? null },
+    });
+  } catch (e) {
+    // Audit must never block the mutation it records (codebase policy).
+    console.warn("[product-authority] audit failed", e);
+  }
+}
+
+function stripKeys(input: Record<string, unknown>, keys: readonly string[]) {
+  const out: Record<string, unknown> = { ...input };
+  for (const key of keys) delete out[key];
+  return out;
+}
+
+async function countOrderLinesForProduct(productId: string): Promise<number> {
+  const { data: variants, error: variantError } = await supabaseAdmin
+    .from("product_variants")
+    .select("id")
+    .eq("product_id", productId);
+  if (variantError) throw new Error(variantError.message);
+  const ids = (variants ?? []).map((variant: { id: string }) => variant.id);
+  if (ids.length === 0) return 0;
+  const { count, error } = await supabaseAdmin
+    .from("order_items")
+    .select("id", { count: "exact", head: true })
+    .in("variant_id", ids);
+  if (error) throw new Error(error.message);
+  return count ?? 0;
+}
+
+/**
+ * Create a product as a DRAFT. Visibility is forced off in the same payload —
+ * there is no code path here that can insert a visible draft.
+ */
+export async function createProductDraft(
+  input: Record<string, unknown>,
+  ctx: ProductAuthorityContext,
+) {
+  await assertStaff(ctx);
+  const payload = stripKeys(input, PROTECTED_KEYS);
+  payload.is_active = false;
+  payload.status = "draft";
+  payload.catalog_visible = false;
+  const { data: row, error } = await supabaseAdmin
+    .from("products")
+    .insert(payload as any)
+    .select()
+    .single();
+  if (error) throw new Error(error.message);
+  await auditProductMutation(ctx, "store.product_draft_create", row?.id ?? null, null, row);
+  return row;
+}
+
+/**
+ * Update a product's content without ever touching its visibility. A row that
+ * is currently a draft therefore stays a draft; a published row keeps its
+ * published flags. Kind changes on an ordered product are refused.
+ */
+export async function updateProductDraft(
+  input: Record<string, unknown> & { id: string },
+  ctx: ProductAuthorityContext,
+) {
+  await assertStaff(ctx);
+  const { id, ...rest } = input;
+  const payload = stripKeys(rest, [...PROTECTED_KEYS, ...VISIBILITY_KEYS]);
+
+  const { data: before, error: readError } = await supabaseAdmin
+    .from("products")
+    .select("*")
+    .eq("id", id)
+    .maybeSingle();
+  if (readError) throw new Error(readError.message);
+  if (!before) throw new Error("Product not found");
+
+  const orderLineCount = await countOrderLinesForProduct(id);
+  const kindGate = refuseKindChangeIfOrdered({
+    beforeKind: (before as { product_kind?: string | null }).product_kind,
+    nextKind: (payload as { product_kind?: string | null }).product_kind,
+    orderLineCount,
+  });
+  if (!kindGate.ok) throw new Error(kindGate.message);
+
+  const { data: row, error } = await supabaseAdmin
+    .from("products")
+    .update(payload as any)
+    .eq("id", id)
+    .select()
+    .single();
+  if (error) throw new Error(error.message);
+  await auditProductMutation(ctx, "store.product_draft_update", id, before, row);
+  return row;
+}
+
+/** Replace a product's variant set (upsert by id, remove the ones dropped). */
+export async function setVariants(
+  input: { productId: string; variants: Array<Record<string, unknown>> },
+  ctx: ProductAuthorityContext,
+) {
+  await assertStaff(ctx);
+  const { productId, variants } = input;
+
+  const { data: before, error: readError } = await supabaseAdmin
+    .from("product_variants")
+    .select("*")
+    .eq("product_id", productId);
+  if (readError) throw new Error(readError.message);
+
+  const keepIds = new Set<string>();
+  const toUpsert = variants.map((variant) => {
+    const { id, ...rest } = variant as { id?: unknown };
+    if (typeof id === "string") keepIds.add(id);
+    return { ...(typeof id === "string" ? { id } : {}), ...rest, product_id: productId };
+  });
+
+  let rows: unknown[] = [];
+  if (toUpsert.length > 0) {
+    const { data, error } = await supabaseAdmin
+      .from("product_variants")
+      .upsert(toUpsert)
+      .select();
+    if (error) throw new Error(error.message);
+    rows = data ?? [];
+  }
+
+  const dropped = (before ?? [])
+    .map((variant: { id: string }) => variant.id)
+    .filter((id) => !keepIds.has(id));
+  if (dropped.length > 0) {
+    const { error } = await supabaseAdmin.from("product_variants").delete().in("id", dropped);
+    if (error) throw new Error(error.message);
+  }
+
+  await auditProductMutation(ctx, "store.product_variants_set", productId, before, rows);
+  return rows;
+}
+
+/**
+ * Attach a digital asset to a product. Supersedes the current asset (version
+ * bump, old row kept for audit) — the private object itself is never deleted.
+ * `product_digital_assets` arrives in T020; callers depend on that migration.
+ */
+export async function attachDigitalAsset(
+  input: {
+    productId: string;
+    storage_path: string;
+    filename?: string | null;
+    mime?: string | null;
+    bytes?: number | null;
+  },
+  ctx: ProductAuthorityContext,
+) {
+  await assertStaff(ctx);
+  const { productId, ...asset } = input;
+
+  const { error: clearError } = await (supabaseAdmin as any)
+    .from("product_digital_assets")
+    .update({ is_current: false })
+    .eq("product_id", productId)
+    .eq("is_current", true);
+  if (clearError) throw new Error(clearError.message);
+
+  const { data: current } = await (supabaseAdmin as any)
+    .from("product_digital_assets")
+    .select("version")
+    .eq("product_id", productId)
+    .order("version", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  const version = Number((current as { version?: number } | null)?.version ?? 0) + 1;
+
+  const { data: row, error } = await (supabaseAdmin as any)
+    .from("product_digital_assets")
+    .insert({ ...asset, product_id: productId, version, is_current: true, created_by: ctx.userId })
+    .select()
+    .single();
+  if (error) throw new Error(error.message);
+  await auditProductMutation(ctx, "store.product_asset_attach", productId, null, row);
+  return row;
+}
+
+async function readProductForReadiness(productId: string): Promise<ProductCatalogTruth> {
+  const { data, error } = await supabaseAdmin
+    .from("products")
+    .select("*, product_images(url, alt), product_variants(size, color, stock, price_cents)")
+    .eq("id", productId)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!data) throw new Error("Product not found");
+  const product = data as ProductCatalogTruth;
+
+  if ((product.product_kind ?? "") === "digital_download") {
+    // The table lands in T020; tolerate a not-yet-applied schema by treating
+    // it as "no asset" (which correctly refuses publish).
+    try {
+      const { data: assets, error: assetError } = await (supabaseAdmin as any)
+        .from("product_digital_assets")
+        .select("storage_path, is_current")
+        .eq("product_id", productId);
+      product.product_digital_assets = assetError ? [] : ((assets ?? []) as ProductCatalogTruth["product_digital_assets"]);
+    } catch {
+      product.product_digital_assets = [];
+    }
+  }
+  return product;
+}
+
+/**
+ * Publish: run readiness, then set the three visibility flags in ONE update.
+ * Refuses (422 `PUBLISH_NOT_READY`) with every failing reason code.
+ */
+export async function publishProduct(
+  input: { productId: string },
+  ctx: ProductAuthorityContext,
+) {
+  await assertStaff(ctx);
+  const product = await readProductForReadiness(input.productId);
+  const readiness = evaluatePublishReadiness(product);
+  if (!readiness.ok) throw new PublishNotReadyError(readiness.reasons);
+
+  const { data: row, error } = await supabaseAdmin
+    .from("products")
+    .update({ is_active: true, status: "published", catalog_visible: true })
+    .eq("id", input.productId)
+    .select()
+    .single();
+  if (error) throw new Error(error.message);
+  await auditProductMutation(ctx, "store.product_publish", input.productId, null, row);
+  return row;
+}
+
+/** Unpublish: clear all three visibility flags in ONE update. */
+export async function unpublishProduct(
+  input: { productId: string },
+  ctx: ProductAuthorityContext,
+) {
+  await assertStaff(ctx);
+  const { data: before } = await supabaseAdmin
+    .from("products")
+    .select("id, is_active, status, catalog_visible")
+    .eq("id", input.productId)
+    .maybeSingle();
+
+  const { data: row, error } = await supabaseAdmin
+    .from("products")
+    .update({ is_active: false, status: "draft", catalog_visible: false })
+    .eq("id", input.productId)
+    .select()
+    .single();
+  if (error) throw new Error(error.message);
+  await auditProductMutation(ctx, "store.product_unpublish", input.productId, before, row);
+  return row;
+}

@@ -1,0 +1,314 @@
+/**
+ * Spec 015 T012 — product authority + capability-aware publish readiness.
+ *
+ * Two layers:
+ *  1. `evaluatePublishReadiness` — a pure function; every kind ready → ok,
+ *     every named negative control returns its stable reason code.
+ *  2. `src/lib/store/product-authority.server.ts` — the single write path.
+ *     The service client is mocked (no network); we assert the staff gate runs
+ *     BEFORE any write, publish/unpublish move the three visibility flags in
+ *     exactly one UPDATE, and a not-ready product is refused.
+ */
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import {
+  evaluatePublishReadiness,
+  type ProductCatalogTruth,
+} from "@/lib/store-product-truth";
+
+/* ── Mocked service client ─────────────────────────────────────────────── */
+
+const state = vi.hoisted(() => ({
+  writes: [] as Array<{ table: string; op: string; arg: unknown }>,
+  results: {} as Record<string, { data?: unknown; error?: unknown; count?: number | null }>,
+}));
+
+vi.mock("@/integrations/supabase/client.server", () => {
+  const chain = (result: unknown): any => {
+    const p: any = Promise.resolve(result);
+    for (const method of ["select", "eq", "in", "order", "limit"]) {
+      p[method] = () => chain(result);
+    }
+    p.maybeSingle = () => Promise.resolve(result);
+    p.single = () => Promise.resolve(result);
+    return p;
+  };
+  const from = (table: string) => ({
+    select: () => chain(state.results[`${table}:select`] ?? { data: [], error: null }),
+    insert: (arg: unknown) => {
+      state.writes.push({ table, op: "insert", arg });
+      return chain(state.results[`${table}:insert`] ?? { data: null, error: null });
+    },
+    update: (arg: unknown) => {
+      state.writes.push({ table, op: "update", arg });
+      return chain(state.results[`${table}:update`] ?? { data: null, error: null });
+    },
+    upsert: (arg: unknown) => {
+      state.writes.push({ table, op: "upsert", arg });
+      return chain(state.results[`${table}:upsert`] ?? { data: null, error: null });
+    },
+    delete: (arg: unknown) => {
+      state.writes.push({ table, op: "delete", arg });
+      return chain({ data: null, error: null });
+    },
+  });
+  return { supabaseAdmin: { from } };
+});
+
+function productWrites() {
+  return state.writes.filter((w) => w.table === "products" && w.op === "update");
+}
+
+const ctx = { supabase: {} as never, userId: "staff-uid" };
+
+beforeEach(() => {
+  state.writes.length = 0;
+  for (const key of Object.keys(state.results)) delete state.results[key];
+  state.results["user_roles:select"] = { data: [{ role: "admin" }], error: null };
+  state.results["store_audit_log:insert"] = { data: null, error: null };
+});
+
+/* ── Readiness ─────────────────────────────────────────────────────────── */
+
+const image = { url: "https://cdn.example.com/a.jpg", alt: "Product front" };
+
+describe("evaluatePublishReadiness — each kind ready", () => {
+  it("physical: priced + stocked variant, image with alt", () => {
+    const r = evaluatePublishReadiness({
+      title: "Obsidian Jersey",
+      slug: "obsidian-jersey",
+      description: "A heavyweight training layer for disciplined warm-ups.",
+      price_cents: 25980,
+      product_kind: "physical",
+      product_images: [image],
+      product_variants: [{ size: "M", color: "Black", stock: 5, price_cents: 25980 }],
+    });
+    expect(r).toEqual({ ok: true, reasons: [] });
+  });
+
+  it("digital_download: current asset attached", () => {
+    const r = evaluatePublishReadiness({
+      title: "Training Guide",
+      slug: "training-guide",
+      description: "A 40-page guide to disciplined conditioning.",
+      price_cents: 1500,
+      product_kind: "digital_download",
+      product_images: [image],
+      product_digital_assets: [{ storage_path: "guide.pdf", is_current: true }],
+    });
+    expect(r.ok).toBe(true);
+  });
+
+  it("external_link: valid https URL", () => {
+    const r = evaluatePublishReadiness({
+      title: "Partner Gear",
+      slug: "partner-gear",
+      description: "Shop the official partner collection today.",
+      product_kind: "external_link",
+      external_url: "https://partner.example.com/shop",
+      product_images: [image],
+    });
+    expect(r.ok).toBe(true);
+  });
+
+  it("power_up: paid entitlement with a price", () => {
+    const r = evaluatePublishReadiness({
+      title: "XP Booster",
+      slug: "xp-booster",
+      description: "Double XP for your next seven sessions.",
+      price_cents: 900,
+      product_kind: "power_up",
+      product_images: [image],
+    });
+    expect(r.ok).toBe(true);
+  });
+
+  it("free physical: price 0 + billing free composes with physical", () => {
+    const r = evaluatePublishReadiness({
+      title: "Free Keychain",
+      slug: "free-keychain",
+      description: "A free club keychain, yours with any order.",
+      price_cents: 0,
+      billing_model: "free",
+      product_kind: "physical",
+      product_images: [image],
+      product_variants: [{ size: "OS", stock: 20, price_cents: 0 }],
+    });
+    expect(r).toEqual({ ok: true, reasons: [] });
+  });
+});
+
+describe("evaluatePublishReadiness — negative controls", () => {
+  const physical = (over: Partial<ProductCatalogTruth>): ProductCatalogTruth => ({
+    title: "Obsidian Jersey",
+    slug: "obsidian-jersey",
+    description: "A heavyweight training layer for disciplined warm-ups.",
+    price_cents: 25980,
+    product_kind: "physical",
+    product_images: [image],
+    product_variants: [{ size: "M", stock: 5, price_cents: 25980 }],
+    ...over,
+  });
+
+  it("physical with zero variants → no_variants", () => {
+    const r = evaluatePublishReadiness(physical({ product_variants: [] }));
+    expect(r.ok).toBe(false);
+    expect(r.reasons).toContain("no_variants");
+  });
+
+  it("an image without alt text → missing_alt", () => {
+    const r = evaluatePublishReadiness(
+      physical({ product_images: [{ url: "https://cdn.example.com/a.jpg", alt: "" }] }),
+    );
+    expect(r.reasons).toContain("missing_alt");
+  });
+
+  it("paid digital with no asset → missing_asset", () => {
+    const r = evaluatePublishReadiness({
+      title: "Training Guide",
+      slug: "training-guide",
+      description: "A 40-page guide to disciplined conditioning.",
+      price_cents: 1500,
+      product_kind: "digital_download",
+      product_images: [image],
+      product_digital_assets: [],
+    });
+    expect(r.ok).toBe(false);
+    expect(r.reasons).toContain("missing_asset");
+  });
+
+  it("free line with price > 0 → free_price_not_zero", () => {
+    const r = evaluatePublishReadiness(
+      physical({ billing_model: "free", price_cents: 1000 }),
+    );
+    expect(r.reasons).toContain("free_price_not_zero");
+  });
+
+  it("external link without https → not_https / bad_external_url", () => {
+    const notHttps = evaluatePublishReadiness({
+      title: "Partner Gear",
+      slug: "partner-gear",
+      description: "Shop the official partner collection today.",
+      product_kind: "external_link",
+      external_url: "http://partner.example.com/shop",
+      product_images: [image],
+    });
+    expect(notHttps.reasons).toContain("not_https");
+
+    const missing = evaluatePublishReadiness({
+      title: "Partner Gear",
+      slug: "partner-gear",
+      description: "Shop the official partner collection today.",
+      product_kind: "external_link",
+      product_images: [image],
+    });
+    expect(missing.reasons).toContain("bad_external_url");
+  });
+});
+
+/* ── Authority module ──────────────────────────────────────────────────── */
+
+describe("product authority — staff gate and visibility flags", () => {
+  it("non-staff is refused with 403 before any write", async () => {
+    state.results["user_roles:select"] = { data: [{ role: "user" }], error: null };
+    const { publishProduct } = await import("@/lib/store/product-authority.server");
+
+    await expect(publishProduct({ productId: "p1" }, ctx)).rejects.toMatchObject({
+      status: 403,
+    });
+    expect(state.writes).toHaveLength(0);
+  });
+
+  it("publishProduct sets is_active/status/catalog_visible in ONE update", async () => {
+    state.results["products:select"] = {
+      data: {
+        id: "p1",
+        title: "Obsidian Jersey",
+        slug: "obsidian-jersey",
+        description: "A heavyweight training layer for disciplined warm-ups.",
+        price_cents: 25980,
+        product_kind: "physical",
+        product_images: [{ url: image.url, alt: image.alt }],
+        product_variants: [{ size: "M", stock: 5, price_cents: 25980 }],
+      },
+      error: null,
+    };
+    state.results["products:update"] = { data: { id: "p1", is_active: true }, error: null };
+    const { publishProduct } = await import("@/lib/store/product-authority.server");
+
+    await publishProduct({ productId: "p1" }, ctx);
+
+    const updates = productWrites();
+    expect(updates).toHaveLength(1);
+    expect(updates[0].arg).toEqual({
+      is_active: true,
+      status: "published",
+      catalog_visible: true,
+    });
+  });
+
+  it("publishProduct refuses a not-ready product without writing", async () => {
+    state.results["products:select"] = {
+      data: {
+        id: "p1",
+        title: "Obsidian Jersey",
+        slug: "obsidian-jersey",
+        description: "A heavyweight training layer for disciplined warm-ups.",
+        price_cents: 25980,
+        product_kind: "physical",
+        product_images: [{ url: image.url, alt: image.alt }],
+        product_variants: [],
+      },
+      error: null,
+    };
+    const { publishProduct } = await import("@/lib/store/product-authority.server");
+
+    await expect(publishProduct({ productId: "p1" }, ctx)).rejects.toMatchObject({
+      code: "PUBLISH_NOT_READY",
+      reasons: expect.arrayContaining(["no_variants"]),
+    });
+    expect(productWrites()).toHaveLength(0);
+  });
+
+  it("unpublishProduct clears all three flags in ONE update", async () => {
+    state.results["products:select"] = {
+      data: { id: "p1", is_active: true, status: "published", catalog_visible: true },
+      error: null,
+    };
+    state.results["products:update"] = { data: { id: "p1", is_active: false }, error: null };
+    const { unpublishProduct } = await import("@/lib/store/product-authority.server");
+
+    await unpublishProduct({ productId: "p1" }, ctx);
+
+    const updates = productWrites();
+    expect(updates).toHaveLength(1);
+    expect(updates[0].arg).toEqual({
+      is_active: false,
+      status: "draft",
+      catalog_visible: false,
+    });
+  });
+
+  it("every mutation writes a store_audit_log row", async () => {
+    state.results["products:select"] = {
+      data: {
+        id: "p1",
+        title: "Obsidian Jersey",
+        slug: "obsidian-jersey",
+        description: "A heavyweight training layer for disciplined warm-ups.",
+        price_cents: 25980,
+        product_kind: "physical",
+        product_images: [{ url: image.url, alt: image.alt }],
+        product_variants: [{ size: "M", stock: 5, price_cents: 25980 }],
+      },
+      error: null,
+    };
+    state.results["products:update"] = { data: { id: "p1" }, error: null };
+    const { publishProduct } = await import("@/lib/store/product-authority.server");
+
+    await publishProduct({ productId: "p1" }, ctx);
+
+    expect(
+      state.writes.some((w) => w.table === "store_audit_log" && w.op === "insert"),
+    ).toBe(true);
+  });
+});

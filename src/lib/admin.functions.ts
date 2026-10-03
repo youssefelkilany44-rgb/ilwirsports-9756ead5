@@ -8,6 +8,7 @@ import { businessDayStartIso } from "@/lib/business-day";
 import { stampOrderShipment } from "@/lib/shipping-carriers";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import * as staffGuard from "@/lib/staff-guard.server";
 import { sanitizeLikeValue } from "@/lib/postgrest-like";
 import { classifyGrantOutcome } from "@/lib/role-grant";
 import {
@@ -64,16 +65,14 @@ const STAFF_ROLES = [
 ] as const;
 type StaffRole = (typeof STAFF_ROLES)[number];
 
+/**
+ * Spec 015: the role read and the staff assertion now live in ONE place,
+ * `src/lib/staff-guard.server.ts`, because `store/product-authority.server.ts`
+ * needs the same rule. These thin wrappers keep every existing call site
+ * (`assertStaff(supabase, userId, roles)`) working unchanged.
+ */
 async function getRoles(_supabase: any, userId: string): Promise<string[]> {
-  // Read via admin client: userId is already validated by requireSupabaseAuth
-  // middleware (verified bearer token), and user_roles is locked down by
-  // RLS so the user-scoped client can't read it directly.
-  const { data, error } = await supabaseAdmin
-    .from("user_roles")
-    .select("role")
-    .eq("user_id", userId);
-  if (error) throw new Error(error.message);
-  return (data ?? []).map((r: any) => r.role);
+  return staffGuard.getRoles(userId);
 }
 
 async function countOrderLinesForProduct(productId: string): Promise<number> {
@@ -93,19 +92,11 @@ async function countOrderLinesForProduct(productId: string): Promise<number> {
 }
 
 async function assertStaff(
-  supabase: any,
+  _supabase: any,
   userId: string,
   allowed: readonly StaffRole[] = STAFF_ROLES,
 ) {
-  const roles = await getRoles(supabase, userId);
-  const effectiveAllowed = new Set<string>(allowed);
-  if (effectiveAllowed.has("admin")) {
-    effectiveAllowed.add("super_admin");
-  }
-  if (!roles.some((r) => effectiveAllowed.has(r))) {
-    throw new Error("Staff access required");
-  }
-  return roles;
+  return staffGuard.assertStaff(userId, allowed);
 }
 
 async function assertAdmin(supabase: any, userId: string) {
@@ -1162,12 +1153,32 @@ export const upsertProduct = createServerFn({ method: "POST" })
       }
     }
 
-    const { data: row, error } = await supabaseAdmin
+    // AD-2/T012: the three visibility flags are owned by the product authority.
+    // When this save is a publish, write the row as a consistent non-visible
+    // draft first and let `publishProduct` set is_active/status/catalog_visible
+    // together, so a refused publish can never leave a half-set visibility row.
+    if (isPublishing) {
+      payload.is_active = false;
+      payload.status = "draft";
+      payload.catalog_visible = false;
+    }
+    const { data: inserted, error } = await supabaseAdmin
       .from("products")
       .upsert(payload)
       .select()
       .single();
     if (error) throw new Error(error.message);
+    let row: any = inserted;
+    if (row?.id) {
+      const { publishProduct, unpublishProduct } = await import(
+        "@/lib/store/product-authority.server"
+      );
+      if (isPublishing) {
+        row = await publishProduct({ productId: row.id }, { supabase, userId });
+      } else if (payload.is_active === false && before?.is_active === true) {
+        row = await unpublishProduct({ productId: row.id }, { supabase, userId });
+      }
+    }
     const priceChanged = beforeId && before && before.price_cents !== row.price_cents;
     await auditSafe({
       actorUserId: userId,
@@ -1839,14 +1850,13 @@ export const duplicateProduct = createServerFn({ method: "POST" })
       ...rest,
       slug,
       title: `${source.title} (copy)`,
-      is_active: false,
-      status: "draft",
-      archived_at: null,
-      catalog_visible: false,
       publish_at: null,
     };
-    const { data: row, error } = await supabaseAdmin.from("products").insert(insert).select().single();
-    if (error) throw new Error(error.message);
+    // AD-2/T012: duplication goes through the product authority so the copy is
+    // always a draft (is_active=false / status='draft' / catalog_visible=false)
+    // and the write is audited in `store_audit_log`.
+    const { createProductDraft } = await import("@/lib/store/product-authority.server");
+    const row: any = await createProductDraft(insert, { supabase, userId });
     await auditSafe({
       actorUserId: userId,
       action: "store.product_duplicate",

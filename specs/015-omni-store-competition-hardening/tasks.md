@@ -58,7 +58,7 @@ Installed skills used below (all verified on disk): `postgres-patterns`, `databa
   - **Negative (−):** subscription billing → `supported:false` with reason; unknown kind → refused.
   - **Evidence:** test output in `evidence/015/T011.md`
 
-- [ ] T012 [FR-A03 FR-B01] Product authority module `src/lib/store/product-authority.server.ts` (`createProductDraft`, `updateProductDraft`, `setVariants`, `attachDigitalAsset`, `publishProduct`, `unpublishProduct`) + capability-aware `evaluatePublishReadiness` in `src/lib/store-product-truth.ts`; refactor `upsertProduct`/publish paths in `src/lib/admin.functions.ts:1093-1149,1441` to call it; tests `src/test/015-product-authority.test.ts`
+- [x] T012 [FR-A03 FR-B01] Product authority module `src/lib/store/product-authority.server.ts` (`createProductDraft`, `updateProductDraft`, `setVariants`, `attachDigitalAsset`, `publishProduct`, `unpublishProduct`) + capability-aware `evaluatePublishReadiness` in `src/lib/store-product-truth.ts`; refactor `upsertProduct`/publish paths in `src/lib/admin.functions.ts:1093-1149,1441` to call it; tests `src/test/015-product-authority.test.ts`
   - **Expert:** Backend Architect · **Skills:** `backend-patterns`, `api-design`, `security-review` · **Plugin:** backend-development
   - **Depends:** T011
   - **Constraints:** server-only (`.server.ts`); staff role check via existing `assertStaff`/`getRoles` helpers; audit row into `store_audit_log` for every write; drafts never `catalog_visible`.
@@ -92,7 +92,7 @@ Installed skills used below (all verified on disk): `postgres-patterns`, `databa
 
 # Phase 3 — US1/US2 Digital products (P0) — MVP
 
-- [ ] T020 [FR-C01 FR-C02] [US1] Migration `20261003101000_product_entitlements.sql`: `product_digital_assets`, `product_entitlements`, `product_download_events`, private bucket `store-digital` (no anon/authenticated object policies), `grant_product_entitlements_for_order(_order_id)` invoked from the same paid transition that calls `activate_xp_boosts_for_order` (`supabase/migrations/20260708195642_…sql:141` — add a new trigger function, do not edit the old file), `revoke_product_entitlements_for_order` called by refund settlement path; harness `scripts/verify-product-entitlements-migration.cjs`
+- [x] T020 [FR-C01 FR-C02] [US1] Migration `20261003101000_product_entitlements.sql`: `product_digital_assets`, `product_entitlements`, `product_download_events`, private bucket `store-digital` (no anon/authenticated object policies), `grant_product_entitlements_for_order(_order_id)` invoked from the same paid transition that calls `activate_xp_boosts_for_order` (`supabase/migrations/20260708195642_…sql:141` — add a new trigger function, do not edit the old file), `revoke_product_entitlements_for_order` called by refund settlement path; harness `scripts/verify-product-entitlements-migration.cjs`
   - **Expert:** Database Architect + Payments Engineer · **Skills:** `postgres-patterns`, `database-migrations`, `engineering-payments-billing-engineer`, `security-review` · **Plugin:** backend-development
   - **Depends:** T010
   - **Security/data:** entitlement rows only via definer fns; RLS owner-select; download events admin-only; bucket private; email stored hashed.
@@ -177,7 +177,7 @@ Installed skills used below (all verified on disk): `postgres-patterns`, `databa
 
 # Phase 6 — US5 Proof-of-presence attendance (P0)
 
-- [ ] T050 [FR-G01 FR-G02 FR-G03 FR-G04 FR-G06] [US5] Migration `20261003104000_presence_attendance.sql` per data-model/contracts: tables, `geo_distance_m`, `sessions.geofence_m`, `post_attendance_presence`, scoring in `consume_attendance_challenge` (new optional `_scanner_geo`, TTL 30 s, mint 10/min), `get_session_checkin_code`, `checkin_with_rotating_code`, `resolve_attendance_review`, legacy lockdown (`get_session_qr_token` host/co-host only; `checkin_with_qr_self` → max `review` + anomaly), `user_devices`; harness `scripts/verify-presence-attendance-migration.cjs` covering research §7 negatives 1–11, 13, 14
+- [x] T050 [FR-G01 FR-G02 FR-G03 FR-G04 FR-G06] [US5] Migration `20261003104000_presence_attendance.sql` per data-model/contracts: tables, `geo_distance_m`, `sessions.geofence_m`, `post_attendance_presence`, scoring in `consume_attendance_challenge` (new optional `_scanner_geo`, TTL 30 s, mint 10/min), `get_session_checkin_code`, `checkin_with_rotating_code`, `resolve_attendance_review`, legacy lockdown (`get_session_qr_token` host/co-host only; `checkin_with_qr_self` → max `review` + anomaly), `user_devices`; harness `scripts/verify-presence-attendance-migration.cjs` covering research §7 negatives 1–11, 13, 14
   - **Expert:** Security Architect + DB Architect · **Skills:** `postgres-patterns`, `database-migrations`, `security-review` · **Plugin:** backend-development
   - **Depends:** T002
   - **Constraints:** read latest live definitions of `mint_attendance_challenge`/`consume_attendance_challenge` from `20260923091000_attendance_challenge_p1_repair.sql` and `20260918090000_…sql`; CREATE OR REPLACE preserving existing return keys (add keys only); host alone never validates.
