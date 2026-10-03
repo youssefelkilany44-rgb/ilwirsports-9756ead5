@@ -49,6 +49,7 @@ import {
   RotateCcw,
 } from "lucide-react";
 import { SeoPreviewPanel } from "./-seo-preview-panel";
+import { DigitalAssetPanel } from "./-digital-asset-panel";
 import type { SingleImportPreview } from "./-import-sources-panel";
 import { inputCls } from "./-constants";
 import { saveProductWithContent } from "@/lib/store-product-save";
@@ -1068,6 +1069,11 @@ export function ProductDialog({
           v={v}
           hasImage={(editing.product_images?.length ?? 0) > 0 || importedImages.length > 0}
         />
+        {/* T021 — digital_download products attach their downloadable file here;
+            other kinds never see this panel. */}
+        {v.product_kind === "digital_download" && (
+          <DigitalAssetPanel productId={v.id ?? null} />
+        )}
         {/* Save validation: block Save until Draft â†’ Polish â†’ FAQ + required
              fields are ready, and run a client-side JSON-LD validator so
              admins see honesty warnings before shipping to the storefront. */}

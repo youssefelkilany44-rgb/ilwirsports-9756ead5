@@ -99,7 +99,7 @@ Installed skills used below (all verified on disk): `postgres-patterns`, `databa
   - **Acceptance:** paid order with a digital line → exactly one active entitlement per line; replaying the paid transition → still one; refund → revoked.
   - **Negative (−):** pending order → 0 entitlements; authenticated INSERT into `product_entitlements` → denied; anon reading bucket object → denied; physical-only order → 0 entitlements.
 
-- [ ] T021 [FR-C01] [US1] Admin digital asset upload + versioning in product dialog: `src/routes/admin.store.products/-product-dialog.tsx`, new `src/routes/admin.store.products/-digital-asset-panel.tsx`, server fn `attachDigitalAsset` (T012) uploading to `store-digital` with service client; max 200 MB, mime allow-list (pdf, zip, epub, mp4, mp3, png, jpg); tests `src/test/015-digital-asset-admin.test.tsx`
+- [x] T021 [FR-C01] [US1] Admin digital asset upload + versioning in product dialog: `src/routes/admin.store.products/-product-dialog.tsx`, new `src/routes/admin.store.products/-digital-asset-panel.tsx`, server fn `attachDigitalAsset` (T012) uploading to `store-digital` with service client; max 200 MB, mime allow-list (pdf, zip, epub, mp4, mp3, png, jpg); tests `src/test/015-digital-asset-admin.test.tsx`
   - **Expert:** Frontend Developer · **Skills:** `react-patterns`, `react-testing`, `better-ui`, `accessibility` · **Plugin:** frontend-mobile-development
   - **Depends:** T020, T012
   - **Negative (−):** `.exe` rejected; non-staff call → 403; replacing asset bumps version and keeps old object for audit.

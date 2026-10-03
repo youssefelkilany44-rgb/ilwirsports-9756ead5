@@ -1066,6 +1066,104 @@ export const getSponsorAssetUploadUrl = createServerFn({ method: "POST" })
     return { signedUrl: signed.signedUrl, token: signed.token, path, publicUrl: pub.publicUrl };
   });
 
+/**
+ * Spec 015 T021 / FR-C01 — digital asset upload for digital_download products.
+ *
+ * Browser → `getDigitalAssetUploadUrl` (staff-guarded signed URL in the
+ * PRIVATE `store-digital` bucket) → browser PUTs the bytes → `attachProductDigitalAsset`
+ * (staff-guarded, re-validates, calls T012 `attachDigitalAsset` which bumps the
+ * version and keeps the old row for audit — the old object is never deleted).
+ * The service key never leaves the server.
+ */
+export const getDigitalAssetUploadUrl = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { productId: string; ext: string; bytes?: number | null }) =>
+    z
+      .object({
+        productId: z.string().uuid(),
+        ext: z.string().min(2).max(5),
+        bytes: z.number().int().min(0).nullable().optional(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    await assertStaff(supabase, userId, ["admin", "store_manager"]);
+    const { validateDigitalAssetFile, buildDigitalAssetPath, DIGITAL_BUCKET } = await import(
+      "@/lib/store/digital-asset-upload"
+    );
+    const filename = `upload.${data.ext.toLowerCase()}`;
+    const check = validateDigitalAssetFile({ filename, bytes: data.bytes ?? null });
+    if (!check.ok) throw new Error(check.code);
+    const path = buildDigitalAssetPath(data.productId, data.ext);
+    const { data: signed, error } = await supabaseAdmin.storage
+      .from(DIGITAL_BUCKET)
+      .createSignedUploadUrl(path);
+    if (error) throw new Error(error.message);
+    return { signedUrl: signed.signedUrl, token: signed.token, path };
+  });
+
+export const attachProductDigitalAsset = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(
+    (d: { productId: string; storage_path: string; filename: string; mime?: string | null; bytes?: number | null }) =>
+      z
+        .object({
+          productId: z.string().uuid(),
+          storage_path: z.string().min(1).max(512),
+          filename: z.string().min(1).max(255),
+          mime: z.string().max(127).nullable().optional(),
+          bytes: z.number().int().min(0).nullable().optional(),
+        })
+        .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    await assertStaff(supabase, userId, ["admin", "store_manager"]);
+    const { validateDigitalAssetFile, isDigitalAssetPathFor } = await import(
+      "@/lib/store/digital-asset-upload"
+    );
+    if (!isDigitalAssetPathFor(data.storage_path, data.productId)) {
+      throw new Error("DIGITAL_ASSET_TYPE_REJECTED");
+    }
+    const check = validateDigitalAssetFile({ filename: data.filename, bytes: data.bytes ?? null });
+    if (!check.ok) throw new Error(check.code);
+    const { attachDigitalAsset } = await import("@/lib/store/product-authority.server");
+    return attachDigitalAsset(
+      {
+        productId: data.productId,
+        storage_path: data.storage_path,
+        filename: data.filename,
+        mime: data.mime ?? null,
+        bytes: data.bytes ?? null,
+      },
+      { supabase, userId },
+    );
+  });
+
+export const listProductDigitalAssets = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { productId: string }) => z.object({ productId: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    await assertStaff(supabase, userId, ["admin", "store_manager"]);
+    const { data: rows, error } = await (supabaseAdmin as any)
+      .from("product_digital_assets")
+      .select("id, filename, mime, bytes, version, is_current, created_at")
+      .eq("product_id", data.productId)
+      .order("version", { ascending: false });
+    if (error) throw new Error(error.message);
+    return (rows ?? []) as Array<{
+      id: string;
+      filename: string;
+      mime: string | null;
+      bytes: number | null;
+      version: number;
+      is_current: boolean;
+      created_at: string;
+    }>;
+  });
+
 // ============ STORE / PRODUCTS ============
 
 export const listProducts = createServerFn({ method: "GET" })
