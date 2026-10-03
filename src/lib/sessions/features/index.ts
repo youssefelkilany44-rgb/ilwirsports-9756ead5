@@ -7,18 +7,23 @@
  */
 import type { SessionFeature } from "../feature-registry";
 import { getFeatures, registerFeature } from "../feature-registry";
+import { kitColourFeature } from "./kit-colour";
 import { paymentsFeature } from "./payments";
 import { sportSettingsFeature } from "./sport-settings";
 
 /**
  * Explicit, ordered feature list. T061 registers the real features here: the
  * existing sport settings and payments, in that order. Both are
- * behaviour-identical (settings schema + defaults only, no hooks). The `unknown`
- * element type is required because `SessionFeature<S>` is invariant in `S`.
+ * behaviour-identical (settings schema + defaults only, no hooks). T063 appends
+ * the sample flagged `kit_colour` feature (settings + slots only, no hooks, off
+ * by default) as the SC-5 proof — the manifest is not a core lifecycle file.
+ * The `unknown` element type is required because `SessionFeature<S>` is
+ * invariant in `S`.
  */
 export const sessionFeatures: SessionFeature<unknown>[] = [
   sportSettingsFeature as unknown as SessionFeature<unknown>,
   paymentsFeature as unknown as SessionFeature<unknown>,
+  kitColourFeature as unknown as SessionFeature<unknown>,
 ];
 
 /**

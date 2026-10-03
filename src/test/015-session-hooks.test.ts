@@ -71,7 +71,7 @@ afterEach(() => {
 
 describe("015 T061 — existing features register through the explicit manifest", () => {
   it("lists sport_settings then payments and registers them idempotently", () => {
-    expect(sessionFeatures.map((f) => f.id)).toEqual(["sport_settings", "payments"]);
+    expect(sessionFeatures.map((f) => f.id)).toEqual(["sport_settings", "payments", "kit_colour"]);
     registerSessionFeatures();
     registerSessionFeatures();
     const ids = getFeatures().map((f) => f.id);

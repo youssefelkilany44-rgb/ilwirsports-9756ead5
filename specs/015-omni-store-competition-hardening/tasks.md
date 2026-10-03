@@ -222,7 +222,7 @@ Installed skills used below (all verified on disk): `postgres-patterns`, `databa
   - **Depends:** T002
   - **Note:** 20260926100000 already added a lifecycle guard; read the live definition (`pg_get_functiondef` documented in `evidence/015/T062.md` from the repo's latest migration) and only add codes if missing — no duplicate guard.
 
-- [ ] T063 [FR-F01] [US6] Sample flagged feature `kit_colour` (off by default) in `src/lib/sessions/features/kit-colour.ts` with create-step slot + detail slot; prove SC-5: `git diff --stat` for this task touches no file listed in T061; tests `src/test/015-kit-colour-feature.test.tsx`
+- [x] T063 [FR-F01] [US6] Sample flagged feature `kit_colour` (off by default) in `src/lib/sessions/features/kit-colour.ts` with create-step slot + detail slot; prove SC-5: `git diff --stat` for this task touches no file listed in T061; tests `src/test/015-kit-colour-feature.test.tsx`
   - **Expert:** Senior Developer · **Skills:** `react-patterns`, `tdd` · **Plugin:** —
   - **Depends:** T061
 
