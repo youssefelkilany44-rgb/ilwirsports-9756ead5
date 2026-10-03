@@ -1164,6 +1164,126 @@ export const listProductDigitalAssets = createServerFn({ method: "GET" })
     }>;
   });
 
+/**
+ * Spec 015 T023 / FR-C04 — admin resend/revoke for digital entitlements.
+ *
+ * `listOrderEntitlementsAdmin` shows an order's download rights on the order
+ * detail page; `revokeOrderEntitlementAdmin` revokes one grant (audited, never
+ * deletes — the download route already answers 410 for revoked rows);
+ * `resendOrderReceiptAdmin` re-sends the receipt email with the library
+ * section to the order's own email under a fresh idempotency key, audited.
+ */
+export const listOrderEntitlementsAdmin = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { orderId: string }) => z.object({ orderId: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    await assertStaff(supabase, userId, ["admin", "store_manager"]);
+    const { data: rows, error } = await (supabaseAdmin as any)
+      .from("product_entitlements")
+      .select("id, product_id, status, downloads_used, revoked_reason, created_at, products:product_id(title)")
+      .eq("order_id", data.orderId)
+      .order("created_at", { ascending: false });
+    if (error) throw new Error(error.message);
+    return (rows ?? []) as Array<{
+      id: string;
+      product_id: string;
+      status: string;
+      downloads_used: number | null;
+      revoked_reason: string | null;
+      created_at: string | null;
+      products: { title: string | null } | null;
+    }>;
+  });
+
+export const revokeOrderEntitlementAdmin = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { entitlementId: string; reason?: string }) =>
+    z
+      .object({ entitlementId: z.string().uuid(), reason: z.string().max(280).optional() })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    await assertStaff(supabase, userId, ["admin", "store_manager"]);
+    const reason = data.reason?.trim() || "revoked by staff";
+    const { data: row, error } = await (supabaseAdmin as any)
+      .from("product_entitlements")
+      .update({ status: "revoked", revoked_reason: reason })
+      .eq("id", data.entitlementId)
+      .eq("status", "active")
+      .select("id, order_id")
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!row) throw new Error("Entitlement not found or already revoked.");
+    await auditSafe({
+      actorUserId: userId,
+      action: "store.entitlement_revoke",
+      targetTable: "product_entitlements",
+      targetId: data.entitlementId,
+      after: { order_id: (row as any).order_id, reason },
+    });
+    return { ok: true as const };
+  });
+
+export const resendOrderReceiptAdmin = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { orderId: string }) => z.object({ orderId: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    await assertStaff(supabase, userId, ["admin", "store_manager"]);
+    const { data: order, error } = await supabaseAdmin
+      .from("orders")
+      .select("id, user_id, guest_email, shipping_name, total_cents, currency")
+      .eq("id", data.orderId)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!order) throw new Error("Order not found.");
+    const o = order as {
+      user_id: string | null;
+      guest_email: string | null;
+      shipping_name: string | null;
+      total_cents: number;
+      currency: string;
+    };
+    let email: string | null = o.guest_email?.trim()?.toLowerCase() || null;
+    if (o.user_id && !email) {
+      const { data: user } = await supabaseAdmin.auth.admin.getUserById(o.user_id);
+      email = user.user?.email?.trim()?.toLowerCase() || null;
+    }
+    if (!email) throw new Error("No email address on this order.");
+    const { data: lines } = await (supabaseAdmin as any)
+      .from("order_items")
+      .select("product_id, products:product_id(product_kind)")
+      .eq("order_id", data.orderId);
+    const hasDigitalItems = ((lines ?? []) as any[]).some(
+      (line) => line?.products?.product_kind === "digital_download",
+    );
+    const { sendTransactionalEmailServer } = await import("@/lib/email/send.server");
+    const { formatPriceCents } = await import("@/lib/store-pricing");
+    const result = await sendTransactionalEmailServer({
+      templateName: "order-receipt",
+      recipientEmail: email,
+      idempotencyKey: `order-receipt:admin-resend:${data.orderId}:${Date.now()}`,
+      templateData: {
+        orderId: data.orderId,
+        totalFormatted: formatPriceCents(o.total_cents, o.currency),
+        currency: o.currency,
+        shippingName: o.shipping_name ?? "there",
+        isGuest: !o.user_id,
+        hasDigitalItems,
+      },
+    });
+    await auditSafe({
+      actorUserId: userId,
+      action: "store.receipt_resend",
+      targetTable: "orders",
+      targetId: data.orderId,
+      after: { sent: (result as any)?.sent ?? null },
+    });
+    return result;
+  });
+
 // ============ STORE / PRODUCTS ============
 
 export const listProducts = createServerFn({ method: "GET" })

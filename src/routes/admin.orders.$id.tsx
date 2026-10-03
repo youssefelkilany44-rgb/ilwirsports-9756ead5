@@ -14,6 +14,9 @@ import {
   listShippingRates,
   assignOrderShipping,
   updatePaymentStatus,
+  listOrderEntitlementsAdmin,
+  revokeOrderEntitlementAdmin,
+  resendOrderReceiptAdmin,
 } from "@/lib/admin.functions";
 import { refundOrder } from "@/lib/refund/refund-order";
 import { trackRefund } from "@/lib/commerce-events";
@@ -37,6 +40,7 @@ import {
   MessageSquare,
   BadgeCheck,
   Loader2,
+  Download,
 } from "lucide-react";
 import { AdminAccessDeniedNotice, isAdminDenied } from "@/components/admin/AdminAccessDeniedNotice";
 import { OrderActions } from "@/components/admin/OrderDetailActions";
@@ -722,6 +726,8 @@ function OrderDetailPage() {
           )}
         </Section>
 
+        <DigitalDownloadsSection orderId={id} />
+
         {/* Notes */}
         <Section icon={<StickyNote className="h-4 w-4" />} title="Notes">
           <OrderNotes
@@ -734,6 +740,108 @@ function OrderDetailPage() {
         </Section>
       </div>
     </div>
+  );
+}
+
+/**
+ * Spec 015 T023 / FR-C04 — digital download rights for this order.
+ * Hidden when the order has no entitlements (physical-only orders stay clean).
+ * Revoke is per-grant, staff-confirmed and audited; the download route already
+ * answers 410 for revoked rows. Resend re-sends the receipt (with the library
+ * section) to the order's own email under a fresh idempotency key, audited.
+ */
+function DigitalDownloadsSection({ orderId }: { orderId: string }) {
+  const queryClient = useQueryClient();
+  const listFn = useServerFn(listOrderEntitlementsAdmin);
+  const revokeFn = useServerFn(revokeOrderEntitlementAdmin);
+  const resendFn = useServerFn(resendOrderReceiptAdmin);
+  const { data, isLoading, isError } = useQuery({
+    queryKey: ["order-entitlements", orderId],
+    queryFn: () => listFn({ data: { orderId } }),
+  });
+  const revokeMut = useMutation({
+    mutationFn: (vars: { entitlementId: string }) => revokeFn({ data: vars }),
+    onSuccess: () => {
+      toast.success("Download access revoked");
+      queryClient.invalidateQueries({ queryKey: ["order-entitlements", orderId] });
+    },
+    onError: (e: any) => toast.error(e?.message ?? "Revoke failed"),
+  });
+  const resendMut = useMutation({
+    mutationFn: () => resendFn({ data: { orderId } }),
+    onSuccess: () => toast.success("Receipt re-sent"),
+    onError: (e: any) => toast.error(e?.message ?? "Resend failed"),
+  });
+  const rows = (data ?? []) as any[];
+  if (!isLoading && !isError && rows.length === 0) return null;
+  return (
+    <Section icon={<Download className="h-4 w-4" />} title="Digital downloads">
+      <div className="mb-3">
+        <button
+          type="button"
+          onClick={() => {
+            if (
+              !window.confirm(
+                "Re-send the order receipt (with the library link) to the customer? This sends a real email.",
+              )
+            ) {
+              return;
+            }
+            resendMut.mutate();
+          }}
+          disabled={resendMut.isPending}
+          className="inline-flex items-center gap-1.5 rounded-lg bg-sky-500/20 px-3 py-1.5 text-[10px] uppercase tracking-widest text-sky-200 ring-1 ring-sky-400/30 hover:bg-sky-500/30 disabled:opacity-40"
+        >
+          <Send className="h-3.5 w-3.5" />
+          Resend receipt
+        </button>
+      </div>
+      {isLoading ? (
+        <p className="text-xs text-muted-foreground">Loading download rights…</p>
+      ) : isError ? (
+        <p className="text-xs text-rose-300">Could not load download rights.</p>
+      ) : (
+        <ul className="space-y-2">
+          {rows.map((r: any) => (
+            <li
+              key={r.id}
+              className="flex items-center gap-3 rounded-xl border border-border px-3 py-2"
+            >
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-xs font-medium text-foreground">
+                  {r.products?.title ?? "Digital product"}
+                </p>
+                <p className="text-[11px] text-muted-foreground">
+                  {r.status}
+                  {r.status === "revoked" && r.revoked_reason ? ` — ${r.revoked_reason}` : ""} ·{" "}
+                  {r.downloads_used ?? 0} downloads
+                </p>
+              </div>
+              {r.status === "active" && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (
+                      !window.confirm(
+                        "Revoke this download grant? The buyer immediately loses access.",
+                      )
+                    ) {
+                      return;
+                    }
+                    revokeMut.mutate({ entitlementId: r.id });
+                  }}
+                  disabled={revokeMut.isPending}
+                  className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-rose-500/20 px-3 py-1.5 text-[10px] uppercase tracking-widest text-rose-200 ring-1 ring-rose-400/30 hover:bg-rose-500/30 disabled:opacity-40"
+                >
+                  <XCircle className="h-3.5 w-3.5" />
+                  Revoke
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </Section>
   );
 }
 

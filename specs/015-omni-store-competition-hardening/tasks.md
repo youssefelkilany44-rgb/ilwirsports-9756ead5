@@ -109,7 +109,7 @@ Installed skills used below (all verified on disk): `postgres-patterns`, `databa
   - **Depends:** T020
   - **Negative (−):** other user → 403 (audited `allowed=false`); revoked → 410; limit → 429; missing object → 404 + one admin alert (deduped).
 
-- [ ] T023 [FR-C04] [US1] "My library" page `src/routes/library.tsx` (+ bottom of `src/routes/orders.tsx` link) using `listMyLibrary`; receipt email adds library link (`src/lib/email-templates/order-receipt.tsx`); admin resend/revoke in `src/routes/admin.orders.$id.tsx`; i18n keys; tests `src/test/015-library.test.tsx`
+- [x] T023 [FR-C04] [US1] "My library" page `src/routes/library.tsx` (+ bottom of `src/routes/orders.tsx` link) using `listMyLibrary`; receipt email adds library link (`src/lib/email-templates/order-receipt.tsx`); admin resend/revoke in `src/routes/admin.orders.$id.tsx`; i18n keys; tests `src/test/015-library.test.tsx`
   - **Expert:** Frontend Developer · **Skills:** `react-patterns`, `better-ui`, `better-writing`, `email-ops` · **Plugin:** ui-ux-pro-max
   - **Depends:** T022
   - **Acceptance:** loading/empty/failed/success states; 375 px no overflow; download button 44 px.

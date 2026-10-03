@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { LifeBuoy, Truck, ExternalLink, Crown } from "lucide-react";
+import { LifeBuoy, Truck, ExternalLink, Crown, Download } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
 import { useRef } from "react";
@@ -128,6 +128,14 @@ function OrdersPage() {
               </div>
             )}
             <OrdersVirtualList orders={orders} />
+            {/* T023 — digital purchases live in the library, not in an order row. */}
+            <Link
+              to="/library"
+              className="mt-4 flex min-h-[44px] items-center justify-center gap-2 rounded-2xl border border-border bg-card text-sm font-medium text-pearl"
+            >
+              <Download className="h-4 w-4" aria-hidden="true" />
+              My downloads
+            </Link>
           </>
         )}
       </div>

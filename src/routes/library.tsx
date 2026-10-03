@@ -1,0 +1,115 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
+import { useQuery } from "@tanstack/react-query";
+import { Download } from "lucide-react";
+import { listMyLibrary } from "@/lib/store/library.functions";
+import { withAuthFallbackArray } from "@/lib/query-client";
+import { useIsAuthLapsed } from "@/lib/auth-lapse";
+import { AuthLapseEmpty } from "@/components/AuthLapseEmpty";
+import { BackButton } from "@/components/navigation/BackButton";
+import { useI18n } from "@/lib/i18n";
+
+export const Route = createFileRoute("/library")({
+  head: () => ({ meta: [{ title: "My library — ILWIR" }] }),
+  component: LibraryPage,
+});
+
+export function LibraryPage() {
+  const { t } = useI18n();
+  const fn = useServerFn(listMyLibrary);
+  const lapsed = useIsAuthLapsed();
+  const { data, isLoading, isError, refetch } = useQuery({
+    queryKey: ["my-library"],
+    queryFn: withAuthFallbackArray<any>(() => fn() as any),
+    enabled: !lapsed,
+  });
+  const items = (data as { items?: any[] } | undefined)?.items ?? [];
+
+  if (lapsed) {
+    return (
+      <div className="mx-auto max-w-2xl pb-[calc(var(--bottom-nav-h)+3rem)]">
+        <div className="sticky top-0 z-20 flex items-center gap-2 border-b border-border/40 bg-background/85 px-4 py-3 backdrop-blur-md">
+          <BackButton fallbackTo="/profile" />
+          <h1 className="font-display text-sm font-bold text-pearl">{t("library.title")}</h1>
+        </div>
+        <div className="p-5" data-testid="library-restricted">
+          <AuthLapseEmpty />
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="mx-auto max-w-2xl pb-[calc(var(--bottom-nav-h)+3rem)]">
+      <div className="sticky top-0 z-20 flex items-center gap-2 border-b border-border/40 bg-background/85 px-4 py-3 backdrop-blur-md">
+        <BackButton fallbackTo="/orders" />
+        <h1 className="font-display text-sm font-bold text-pearl">{t("library.title")}</h1>
+      </div>
+      <div className="space-y-3 p-4">
+        {isLoading ? (
+          <div className="space-y-3" data-testid="library-loading" aria-label="Loading">
+            {[0, 1].map((i) => (
+              <div key={i} className="h-20 animate-pulse rounded-2xl bg-card" />
+            ))}
+          </div>
+        ) : isError ? (
+          <div className="rounded-2xl border border-border bg-card p-5 text-center" data-testid="library-failed">
+            <p className="text-sm text-pearl">{t("library.failed")}</p>
+            <button
+              type="button"
+              onClick={() => void refetch()}
+              className="mt-3 inline-flex min-h-[44px] items-center rounded-xl border border-border px-4 text-sm font-medium text-pearl"
+            >
+              {t("library.retry")}
+            </button>
+          </div>
+        ) : items.length === 0 ? (
+          <div className="rounded-2xl border border-border bg-card p-5 text-center" data-testid="library-empty">
+            <p className="text-sm font-medium text-pearl">{t("library.empty")}</p>
+            <Link
+              to="/store"
+              className="mt-3 inline-flex min-h-[44px] items-center rounded-xl bg-emerald-500/90 px-4 text-sm font-medium text-black"
+            >
+              {t("library.browseStore")}
+            </Link>
+          </div>
+        ) : (
+          <ul className="space-y-3" data-testid="library-list">
+            {items.map((it: any) => {
+              const exhausted = Number(it.downloadsLeft ?? 0) <= 0;
+              return (
+                <li
+                  key={it.entitlementId}
+                  className="flex items-center gap-3 rounded-2xl border border-border bg-card p-4"
+                >
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-medium text-pearl">
+                      {it.product?.title ?? "Digital product"}
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-mist">
+                      {it.version != null ? `v${it.version} · ` : ""}
+                      {it.downloadsLeft} left
+                    </p>
+                  </div>
+                  {exhausted ? (
+                    <span className="shrink-0 text-[11px] font-semibold uppercase tracking-widest text-mist">
+                      {t("library.limitReached")}
+                    </span>
+                  ) : (
+                    <a
+                      href={`/api/store/download/${it.entitlementId}`}
+                      className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl bg-emerald-500/90 px-4 text-sm font-medium text-black"
+                    >
+                      <Download className="h-4 w-4" aria-hidden="true" />
+                      {t("library.download")}
+                    </a>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
+    </div>
+  );
+}

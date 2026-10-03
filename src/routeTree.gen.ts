@@ -39,6 +39,7 @@ import { Route as GalleryRouteImport } from './routes/gallery'
 import { Route as GuidelinesRouteImport } from './routes/guidelines'
 import { Route as HostRouteImport } from './routes/host'
 import { Route as LeaderboardsRouteImport } from './routes/leaderboards'
+import { Route as LibraryRouteImport } from './routes/library'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as MarketsRouteImport } from './routes/markets'
 import { Route as McpRouteImport } from './routes/mcp'
@@ -552,6 +553,11 @@ const HostRoute = HostRouteImport.update({
 const LeaderboardsRoute = LeaderboardsRouteImport.update({
   id: '/leaderboards',
   path: '/leaderboards',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LibraryRoute = LibraryRouteImport.update({
+  id: '/library',
+  path: '/library',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LoginRoute = LoginRouteImport.update({
@@ -2503,6 +2509,7 @@ export interface FileRoutesByFullPath {
   '/guidelines': typeof GuidelinesRoute
   '/host': typeof HostRoute
   '/leaderboards': typeof LeaderboardsRoute
+  '/library': typeof LibraryRoute
   '/login': typeof LoginRoute
   '/markets': typeof MarketsRoute
   '/mcp': typeof McpRoute
@@ -2896,6 +2903,7 @@ export interface FileRoutesByTo {
   '/guidelines': typeof GuidelinesRoute
   '/host': typeof HostRoute
   '/leaderboards': typeof LeaderboardsRoute
+  '/library': typeof LibraryRoute
   '/login': typeof LoginRoute
   '/markets': typeof MarketsRoute
   '/mcp': typeof McpRoute
@@ -3291,6 +3299,7 @@ export interface FileRoutesById {
   '/guidelines': typeof GuidelinesRoute
   '/host': typeof HostRoute
   '/leaderboards': typeof LeaderboardsRoute
+  '/library': typeof LibraryRoute
   '/login': typeof LoginRoute
   '/markets': typeof MarketsRoute
   '/mcp': typeof McpRoute
@@ -3689,6 +3698,7 @@ export interface FileRouteTypes {
     | '/guidelines'
     | '/host'
     | '/leaderboards'
+    | '/library'
     | '/login'
     | '/markets'
     | '/mcp'
@@ -4082,6 +4092,7 @@ export interface FileRouteTypes {
     | '/guidelines'
     | '/host'
     | '/leaderboards'
+    | '/library'
     | '/login'
     | '/markets'
     | '/mcp'
@@ -4476,6 +4487,7 @@ export interface FileRouteTypes {
     | '/guidelines'
     | '/host'
     | '/leaderboards'
+    | '/library'
     | '/login'
     | '/markets'
     | '/mcp'
@@ -4874,6 +4886,7 @@ export interface RootRouteChildren {
   GuidelinesRoute: typeof GuidelinesRoute
   HostRoute: typeof HostRoute
   LeaderboardsRoute: typeof LeaderboardsRoute
+  LibraryRoute: typeof LibraryRoute
   LoginRoute: typeof LoginRoute
   MarketsRoute: typeof MarketsRoute
   McpRoute: typeof McpRoute
@@ -5260,6 +5273,13 @@ declare module '@tanstack/react-router' {
       path: '/leaderboards'
       fullPath: '/leaderboards'
       preLoaderRoute: typeof LeaderboardsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/library': {
+      id: '/library'
+      path: '/library'
+      fullPath: '/library'
+      preLoaderRoute: typeof LibraryRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/login': {
@@ -8524,6 +8544,7 @@ const rootRouteChildren: RootRouteChildren = {
   GuidelinesRoute: GuidelinesRoute,
   HostRoute: HostRoute,
   LeaderboardsRoute: LeaderboardsRoute,
+  LibraryRoute: LibraryRoute,
   LoginRoute: LoginRoute,
   MarketsRoute: MarketsRoute,
   McpRoute: McpRoute,

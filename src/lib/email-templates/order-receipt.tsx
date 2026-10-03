@@ -29,6 +29,8 @@ export interface OrderReceiptProps {
   discountFormatted?: string;
   shippingFormatted?: string;
   taxFormatted?: string;
+  /** True when the order contains a digital_download line (T023). */
+  hasDigitalItems?: boolean;
 }
 
 const OrderReceipt: React.FC<OrderReceiptProps> = ({
@@ -43,6 +45,7 @@ const OrderReceipt: React.FC<OrderReceiptProps> = ({
   discountFormatted,
   shippingFormatted,
   taxFormatted,
+  hasDigitalItems = false,
 }) => {
   const shortRef = orderId.slice(0, 8).toUpperCase();
   const curUpper = (currency || "MYR").toUpperCase();
@@ -89,6 +92,18 @@ const OrderReceipt: React.FC<OrderReceiptProps> = ({
               Total · {displayTotal}
             </Text>
           </Section>
+
+          {hasDigitalItems ? (
+            <Section style={{ marginTop: 24 }}>
+              <Text style={s.text}>
+                Your order includes a digital download — it is waiting in your library, no
+                shipping needed.
+              </Text>
+              <Link href={deepLink("/library")} style={s.buttonPrimary}>
+                Open my library
+              </Link>
+            </Section>
+          ) : null}
 
           {isGuest && magicLink ? (
             <Section style={{ marginTop: 24 }}>

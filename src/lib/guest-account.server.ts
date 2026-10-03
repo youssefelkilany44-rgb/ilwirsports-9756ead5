@@ -54,6 +54,25 @@ async function fetchOrderItemsSummary(orderId: string): Promise<string> {
 }
 
 /**
+ * T023 — does the order contain a digital_download line? Fail-closed false on
+ * any read error (the receipt simply omits the library section).
+ */
+async function orderHasDigitalItems(orderId: string): Promise<boolean> {
+  try {
+    const { data, error } = await supabaseAdmin
+      .from("order_items")
+      .select("product_id, products:product_id(product_kind)")
+      .eq("order_id", orderId);
+    if (error) return false;
+    return ((data ?? []) as any[]).some(
+      (line) => (line as any)?.products?.product_kind === "digital_download",
+    );
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Itemised money breakdown for the receipt email. Reads the persisted order
  * columns (never recomputed) so the receipt can never disagree with the row
  * the customer is charged for. Absent columns stay undefined and the template
@@ -259,6 +278,7 @@ export async function handleGuestOrderPaid(args: GuestPaidArgs): Promise<{
         shippingName: args.shippingName ?? "there",
         magicLink: guestReceiptLink ?? undefined,
         isGuest: true,
+        hasDigitalItems: await orderHasDigitalItems(args.orderId),
         ...breakdown,
       },
     });
@@ -337,6 +357,7 @@ export async function sendMemberOrderReceipt(args: MemberReceiptArgs): Promise<S
       itemsSummary,
       shippingName: args.shippingName ?? "there",
       isGuest: false,
+      hasDigitalItems: await orderHasDigitalItems(args.orderId),
       ...(await fetchOrderBreakdown(args.orderId, args.currency)),
     },
   });
