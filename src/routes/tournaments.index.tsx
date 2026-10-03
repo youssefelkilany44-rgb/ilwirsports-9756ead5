@@ -41,10 +41,13 @@ function TournamentsIndex() {
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["tournaments-list"],
     queryFn: async () => {
+      // T074 — open/upcoming only (drafts are organizer previews, completed
+      // are history), soonest kick-off first.
       const { data, error } = await supabase
         .from("tournaments")
         .select("id, name, status, format, starts_at, banner_url, max_teams, club:clubs(id, name, logo_url, listing_kind)")
-        .order("created_at", { ascending: false })
+        .in("status", ["open", "live"])
+        .order("starts_at", { ascending: true, nullsFirst: false })
         .limit(50);
       if (error) throw error;
       return data ?? [];

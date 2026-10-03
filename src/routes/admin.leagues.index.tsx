@@ -8,7 +8,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
-import { adminListLeagues, seedSeasonOneLeagues } from "@/lib/admin-leagues.functions";
+import { adminListLeagues, seedSeasonOneLeagues, archiveCompetitionTestData } from "@/lib/admin-leagues.functions";
 import { createFlexLeague } from "@/lib/flex-leagues.functions";
 import { AdminSurfaceGuide } from "@/components/admin/AdminSurfaceGuide";
 import { leagueFormatShort } from "@/lib/competition-format";
@@ -169,7 +169,103 @@ function AdminLeaguesList() {
           }}
         />
       )}
+
+      <ArchiveTestDataSection />
     </div>
+  );
+}
+
+/**
+ * Spec 015 T074 — audited archive for known test artifacts (klklkk/klllll).
+ * Preview first (lists every matching row and its fate), confirm to withdraw
+ * entries. No deletes anywhere; rows tied to played fixtures are skipped.
+ * The owner runs this in Phase D.
+ */
+function ArchiveTestDataSection() {
+  const fn = useServerFn(archiveCompetitionTestData);
+  const [preview, setPreview] = useState<any | null>(null);
+  const [busy, setBusy] = useState(false);
+  return (
+    <details className="rounded-2xl border border-border/60 bg-card/40 p-4">
+      <summary className="cursor-pointer text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+        Test data archive (klklkk / klllll)
+      </summary>
+      <p className="mt-2 text-[11px] text-muted-foreground">
+        Withdraws test entries without deleting anything. Rows tied to played fixtures are
+        skipped. Every run is audited.
+      </p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <button
+          type="button"
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true);
+            try {
+              const res = await fn({ data: { confirm: false } });
+              setPreview((res as any).preview ?? null);
+            } catch (e: any) {
+              toast.error(e?.message ?? "Preview failed");
+            } finally {
+              setBusy(false);
+            }
+          }}
+          className="inline-flex min-h-[44px] items-center rounded-md border border-border px-3 text-xs disabled:opacity-50"
+        >
+          Preview matches
+        </button>
+        <button
+          type="button"
+          disabled={busy || !preview}
+          onClick={() => {
+            if (!window.confirm("Withdraw all listed test entries? Played history is never touched.")) return;
+            setBusy(true);
+            fn({ data: { confirm: true } })
+              .then((res: any) => {
+                toast.success(
+                  `Archived ${(res.archived?.withdrawn_league_teams?.length ?? 0) + (res.archived?.withdrawn_registrations?.length ?? 0)} test entries`,
+                );
+                setPreview((res as any).preview ?? null);
+              })
+              .catch((e: any) => toast.error(e?.message ?? "Archive failed"))
+              .finally(() => setBusy(false));
+          }}
+          className="inline-flex min-h-[44px] items-center rounded-md border border-amber-400/40 px-3 text-xs text-amber-100 hover:bg-amber-500/10 disabled:opacity-50"
+        >
+          Archive test entries
+        </button>
+      </div>
+      {preview && (
+        <div className="mt-3 grid gap-2 text-[11px] sm:grid-cols-3">
+          <div className="rounded-md border border-border/60 p-2">
+            <p className="font-semibold">League teams</p>
+            {(preview.league_teams ?? []).length === 0 && <p className="text-muted-foreground">none</p>}
+            {(preview.league_teams ?? []).map((t: any) => (
+              <p key={t.id} className="font-mono">
+                {t.name} · {t.status} → {t.action}
+              </p>
+            ))}
+          </div>
+          <div className="rounded-md border border-border/60 p-2">
+            <p className="font-semibold">Tournament teams</p>
+            {(preview.tournament_teams ?? []).length === 0 && <p className="text-muted-foreground">none</p>}
+            {(preview.tournament_teams ?? []).map((t: any) => (
+              <p key={t.id} className="font-mono">
+                {t.name} <span className="text-muted-foreground">(team rows stay; entries below go)</span>
+              </p>
+            ))}
+          </div>
+          <div className="rounded-md border border-border/60 p-2">
+            <p className="font-semibold">Tournament entries</p>
+            {(preview.tournament_registrations ?? []).length === 0 && <p className="text-muted-foreground">none</p>}
+            {(preview.tournament_registrations ?? []).map((r: any) => (
+              <p key={r.id} className="font-mono">
+                {r.team_id.slice(0, 8)} · {r.status} → {r.action}
+              </p>
+            ))}
+          </div>
+        </div>
+      )}
+    </details>
   );
 }
 

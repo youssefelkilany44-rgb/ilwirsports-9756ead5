@@ -20,7 +20,9 @@ import { supabase } from "@/integrations/supabase/client";
 import {
   registerForTournament,
   startTournamentEntryCheckout,
+  getMyTournamentRegistration,
 } from "@/lib/tournament-registrations.functions";
+import { PendingEntryResume } from "@/components/competition/PendingEntryResume";
 import { useUserId } from "@/hooks/use-user-id";
 import { MemberFeeDiscount } from "@/components/membership/MemberFeeDiscount";
 import { BackButton } from "@/components/navigation/BackButton";
@@ -41,9 +43,37 @@ function RegisterPage() {
   const uid = useUserId();
   const register = useServerFn(registerForTournament);
   const startCheckout = useServerFn(startTournamentEntryCheckout);
+  const pendingFn = useServerFn(getMyTournamentRegistration);
 
   const [teamName, setTeamName] = useState("");
   const [busy, setBusy] = useState(false);
+  const [resumeBusy, setResumeBusy] = useState(false);
+
+  // T074 — an unpaid entry from an earlier visit gets a resume link instead
+  // of a duplicate registration (UNIQUE blocks re-entry while it stands).
+  const { data: pendingEntry } = useQuery({
+    queryKey: ["my-tournament-registration", tournamentId],
+    queryFn: () => pendingFn({ data: { tournament_id: tournamentId } }),
+    enabled: !!uid && !!tournamentId,
+  });
+  const pending = (pendingEntry as { registration?: { registration_id: string; status: string; created_at: string; amount_cents: number } | null } | undefined)?.registration ?? null;
+
+  async function handleResume() {
+    if (!pending || pending.status !== "pending_payment") return;
+    setResumeBusy(true);
+    try {
+      const checkout = await startCheckout({ data: { registration_id: pending.registration_id } });
+      if (checkout?.url) {
+        window.location.href = checkout.url;
+        return;
+      }
+      throw new Error("Could not start the payment. Try again.");
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setResumeBusy(false);
+    }
+  }
 
   const { data: t } = useQuery({
     queryKey: ["t-reg", tournamentId],
@@ -131,6 +161,16 @@ function RegisterPage() {
       </div>
 
       <div className="px-4 mt-6 space-y-5">
+        {pending && (
+          <PendingEntryResume
+            registration={{ status: pending.status, created_at: pending.created_at }}
+            amountLabel={`RM ${(pending.amount_cents / 100).toFixed(2)}`}
+            onResume={() => void handleResume()}
+            busy={resumeBusy}
+            dashboardHref={`/tournaments/${tournamentId}`}
+            dashboardLabel="Back to tournament"
+          />
+        )}
         <div className="rounded-2xl border border-border bg-card/60 p-4">
           <div className="text-xs uppercase tracking-wider text-muted-foreground inline-flex items-center gap-1.5">
             <Trophy className="size-4" /> Entry

@@ -20,7 +20,9 @@ import {
   registerForLeagueSeason,
   searchTeamRegistrationCandidates,
   startLeagueTeamCheckout,
+  getMyLeagueRegistration,
 } from "@/lib/leagues.functions";
+import { PendingEntryResume } from "@/components/competition/PendingEntryResume";
 import { useUserId } from "@/hooks/use-user-id";
 import { useMembership } from "@/hooks/use-membership";
 import { useI18n } from "@/lib/i18n";
@@ -50,6 +52,34 @@ function RegisterSeason() {
   const register = useServerFn(registerForLeagueSeason);
   const searchPlayers = useServerFn(searchTeamRegistrationCandidates);
   const startCheckout = useServerFn(startLeagueTeamCheckout);
+  const pendingFn = useServerFn(getMyLeagueRegistration);
+  const [resumeBusy, setResumeBusy] = useState(false);
+
+  // T074 — an unpaid entry from an earlier visit gets a resume link instead
+  // of a second registration (UNIQUE blocks re-entry while it stands).
+  const { data: pendingEntry } = useQuery({
+    queryKey: ["my-league-registration", seasonId],
+    queryFn: () => pendingFn({ data: { season_id: seasonId } }),
+    enabled: !!uid && !!seasonId,
+  });
+  const pending = (pendingEntry as { registration?: { team_id: string; status: string; created_at: string; amount_cents: number } | null } | undefined)?.registration ?? null;
+
+  async function handleResume() {
+    if (!pending || pending.status !== "pending_payment") return;
+    setResumeBusy(true);
+    try {
+      const checkout = await startCheckout({ data: { team_id: pending.team_id } });
+      if (checkout?.url) {
+        window.location.href = checkout.url;
+        return;
+      }
+      throw new Error("Could not start the payment. Try again.");
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setResumeBusy(false);
+    }
+  }
 
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [teamName, setTeamName] = useState("");
@@ -198,6 +228,19 @@ function RegisterSeason() {
       {isElite && (
         <div className="mx-4 mt-4 rounded-2xl border border-amber-400/40 bg-amber-500/10 p-3 text-amber-100 text-xs inline-flex items-center gap-2">
           <Crown className="size-4" /> Elite priority slot — payment is still required for paid seasons.
+        </div>
+      )}
+
+      {pending && (
+        <div className="px-4 mt-4">
+          <PendingEntryResume
+            registration={{ status: pending.status, created_at: pending.created_at }}
+            amountLabel={`RM ${(pending.amount_cents / 100).toFixed(2)}`}
+            onResume={() => void handleResume()}
+            busy={resumeBusy}
+            dashboardHref={`/leagues/${leagueId}`}
+            dashboardLabel="Back to league"
+          />
         </div>
       )}
 

@@ -433,3 +433,33 @@ export const startTournamentEntryCheckout = createServerFn({ method: "POST" })
       auditAction: "tournament_entry_checkout_started",
     });
   });
+
+/* --- getMyTournamentRegistration -------------------------------------- */
+/**
+ * Spec 015 T074 — the caller'"'"'s own entry for a tournament (any status).
+ * Powers the resume-payment card: a pending_payment entry younger than the
+ * 60-minute sweep window can still pay; anything else explains itself.
+ * Own-rows-only via the caller'"'"'s client (treg_select_own); nothing leaks.
+ */
+export const getMyTournamentRegistration = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ tournament_id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const { data: reg, error } = await (supabase.from("tournament_registrations") as any)
+      .select("id, team_id, status, created_at, amount_cents")
+      .eq("tournament_id", data.tournament_id)
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!reg) return { registration: null };
+    return {
+      registration: {
+        registration_id: reg.id as string,
+        team_id: reg.team_id as string,
+        status: reg.status as string,
+        created_at: reg.created_at as string,
+        amount_cents: Number(reg.amount_cents ?? 0),
+      },
+    };
+  });

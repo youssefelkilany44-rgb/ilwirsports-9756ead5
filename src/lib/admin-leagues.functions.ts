@@ -449,3 +449,121 @@ export const adminArchiveLeague = createServerFn({ method: "POST" })
     });
     return { ok: true };
   });
+
+/* --- archiveCompetitionTestData --------------------------------------- */
+/**
+ * Spec 015 T074 — audited archive for known test artifacts ("klklkk",
+ * "klllll"). Preview lists every matching row; confirm withdraws entries
+ * WITHOUT deletes (code never issues SQL deletes):
+ *   - league_teams with a test name and zero played fixtures ? withdrawn;
+ *   - tournament_registrations on test-named teams ? withdrawn.
+ * Rows tied to played fixtures are SKIPPED with a reason — a name collision
+ * with a real team must never rewrite history. tournament_teams rows have no
+ * status column; leftovers are reported for the owner to clear in Phase D.
+ * Admin only. Owner runs this in Phase D.
+ */
+const TEST_TEAM_NAMES = ["klklkk", "klllll"];
+
+export const archiveCompetitionTestData = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z
+      .object({ confirm: z.boolean().default(false) })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as { supabase: any; userId: string };
+    await assertAdmin(supabase, userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    const lowered = TEST_TEAM_NAMES.map((n) => n.toLowerCase());
+    const { data: leagueTeams, error: ltErr } = await supabaseAdmin
+      .from("league_teams")
+      .select("id, name, season_id, status")
+      .in("status", ["pending_payment", "confirmed"]);
+    if (ltErr) throw new Error(ltErr.message);
+    const leagueHits = ((leagueTeams ?? []) as any[]).filter((t) =>
+      lowered.includes(String(t.name ?? "").toLowerCase()),
+    );
+
+    const { data: tourTeams, error: ttErr } = await supabaseAdmin
+      .from("tournament_teams")
+      .select("id, name, tournament_id");
+    if (ttErr) throw new Error(ttErr.message);
+    const tourHits = ((tourTeams ?? []) as any[]).filter((t) =>
+      lowered.includes(String(t.name ?? "").toLowerCase()),
+    );
+    const { data: tourRegs, error: trErr } = await supabaseAdmin
+      .from("tournament_registrations")
+      .select("id, team_id, status")
+      .in("team_id", tourHits.map((t) => t.id))
+      .in("status", ["pending_payment", "confirmed"]);
+    if (trErr) throw new Error(trErr.message);
+
+    // Protect history: teams with played fixtures are never touched.
+    const { data: played } = await supabaseAdmin
+      .from("league_fixtures")
+      .select("home_team_id, away_team_id")
+      .in("home_team_id", leagueHits.map((t) => t.id))
+      .eq("status", "played");
+    const playedIds = new Set<string>();
+    for (const f of (played ?? []) as any[]) {
+      if (f.home_team_id) playedIds.add(f.home_team_id);
+      if (f.away_team_id) playedIds.add(f.away_team_id);
+    }
+    const awayPlayed = await supabaseAdmin
+      .from("league_fixtures")
+      .select("home_team_id, away_team_id")
+      .in("away_team_id", leagueHits.map((t) => t.id))
+      .eq("status", "played");
+    for (const f of ((awayPlayed as any)?.data ?? []) as any[]) {
+      if (f.home_team_id) playedIds.add(f.home_team_id);
+      if (f.away_team_id) playedIds.add(f.away_team_id);
+    }
+
+    const preview = {
+      league_teams: leagueHits.map((t) => ({
+        id: t.id, name: t.name, status: t.status,
+        action: playedIds.has(t.id) ? ("skip: played fixtures" as const) : ("withdraw" as const),
+      })),
+      tournament_teams: tourHits.map((t) => ({ id: t.id, name: t.name, note: "team rows have no status; registrations withdrawn below" })),
+      tournament_registrations: ((tourRegs ?? []) as any[]).map((r) => ({ id: r.id, team_id: r.team_id, status: r.status, action: "withdraw" as const })),
+    };
+    if (!data.confirm) return { preview, archived: null };
+
+    const withdrawnLeague: string[] = [];
+    for (const t of leagueHits) {
+      if (playedIds.has(t.id)) continue;
+      const { error } = await supabaseAdmin
+        .from("league_teams")
+        .update({ status: "withdrawn" })
+        .eq("id", t.id)
+        .neq("status", "withdrawn");
+      if (!error) withdrawnLeague.push(t.id);
+    }
+    const withdrawnRegs: string[] = [];
+    for (const r of (tourRegs ?? []) as any[]) {
+      const { error } = await supabaseAdmin
+        .from("tournament_registrations")
+        .update({ status: "withdrawn" })
+        .eq("id", r.id)
+        .neq("status", "withdrawn");
+      if (!error) withdrawnRegs.push(r.id);
+    }
+    await audit({
+      actorUserId: userId,
+      action: "competition.test_data_archived",
+      targetTable: "league_teams",
+      targetId: "klklkk/klllll",
+      before: preview,
+      after: { withdrawnLeague, withdrawnRegs },
+    });
+    return {
+      preview,
+      archived: {
+        withdrawn_league_teams: withdrawnLeague,
+        withdrawn_registrations: withdrawnRegs,
+        skipped_with_history: [...playedIds],
+      },
+    };
+  });

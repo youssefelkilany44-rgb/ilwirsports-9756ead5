@@ -1185,3 +1185,33 @@ export const closeLeagueSeason = createServerFn({ method: "POST" })
       alreadyClosed: false,
     };
   });
+
+/* --- getMyLeagueRegistration ------------------------------------------ */
+/**
+ * Spec 015 T074 — the captain's own team row for a season (any status).
+ * Powers the resume-payment card: a pending_payment row younger than the
+ * 60-minute sweep window can still pay; anything else explains itself.
+ * Captain-reads-own via the caller's client; nothing leaks across captains.
+ */
+export const getMyLeagueRegistration = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ season_id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const { data: team, error } = await (supabase.from("league_teams") as any)
+      .select("id, name, status, created_at, amount_cents")
+      .eq("season_id", data.season_id)
+      .eq("captain_user_id", userId)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!team) return { registration: null };
+    return {
+      registration: {
+        team_id: team.id as string,
+        team_name: (team.name ?? "") as string,
+        status: team.status as string,
+        created_at: team.created_at as string,
+        amount_cents: Number(team.amount_cents ?? 0),
+      },
+    };
+  });

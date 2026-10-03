@@ -253,7 +253,7 @@ Installed skills used below (all verified on disk): `postgres-patterns`, `databa
   - **Depends:** T042
   - **Negative (−):** non-staff → denied; organizer-only result without sign-off → `pending_confirmation`, not in standings.
 
-- [ ] T074 [FR-H04 FR-H05] [US8] Pending-payment hygiene + list hygiene: cron (migration 106 part 3) expires `pending_payment` registrations > 60 min with resume link before expiry (`src/routes/leagues.$leagueId.register.$seasonId.tsx:122`, `src/routes/tournaments.$tournamentId_.register.tsx:96`); `src/routes/tournaments.index.tsx:46-47` filter open/upcoming ordered by `starts_at`; admin audited "Archive test data" action for `klklkk`/`klllll` (no SQL deletes from code; owner runs action in Phase D); tests `src/test/015-competition-hygiene.test.ts`
+- [x] T074 [FR-H04 FR-H05] [US8] Pending-payment hygiene + list hygiene: cron (migration 106 part 3) expires `pending_payment` registrations > 60 min with resume link before expiry (`src/routes/leagues.$leagueId.register.$seasonId.tsx:122`, `src/routes/tournaments.$tournamentId_.register.tsx:96`); `src/routes/tournaments.index.tsx:46-47` filter open/upcoming ordered by `starts_at`; admin audited "Archive test data" action for `klklkk`/`klllll` (no SQL deletes from code; owner runs action in Phase D); tests `src/test/015-competition-hygiene.test.ts`
   - **Expert:** Senior Developer · **Skills:** `backend-patterns`, `tdd` · **Plugin:** —
   - **Depends:** T002
   - **CHECKPOINT G** — gates + all harnesses + commit + push.
