@@ -82,7 +82,7 @@ Installed skills used below (all verified on disk): `postgres-patterns`, `databa
   - **Untouchable:** jersey behaviour byte-identical (run `src/test/product-personalization*.test.*`, `store-pdp-buy-now.test.tsx`, `pdp-guest-add-to-cart-contract.test.tsx`).
   - **Negative (−):** a cloned product with `requires_package=false` buys without a package; jersey without package still `QUOTE_PACKAGE_UNAVAILABLE`.
 
-- [ ] T015 [FR-E05] Quote robustness (FR-E05): a misconfigured offer/tier/gift is skipped with an admin alert instead of failing every quote (`src/lib/commerce-quote.server.ts:129-166`); mixed currency, zero total and missing shipping return mapped codes `QUOTE_MIXED_CURRENCY`, `QUOTE_ZERO_TOTAL_USE_FREE_CLAIM`, `QUOTE_SHIPPING_UNAVAILABLE` rendered by `src/components/store/Cart.tsx` and `Checkout.tsx` with i18n; tests `src/test/015-quote-robustness.test.ts`
+- [x] T015 [FR-E05] Quote robustness (FR-E05): a misconfigured offer/tier/gift is skipped with an admin alert instead of failing every quote (`src/lib/commerce-quote.server.ts:129-166`); mixed currency, zero total and missing shipping return mapped codes `QUOTE_MIXED_CURRENCY`, `QUOTE_ZERO_TOTAL_USE_FREE_CLAIM`, `QUOTE_SHIPPING_UNAVAILABLE` rendered by `src/components/store/Cart.tsx` and `Checkout.tsx` with i18n; tests `src/test/015-quote-robustness.test.ts`
   - **Expert:** Payments & Billing Engineer · **Skills:** `engineering-payments-billing-engineer`, `tdd` · **Plugin:** —
   - **Depends:** T014
   - **Constraints:** Principle II: one formula; skipping an offer must never lower price below the correct total (skip = offer not applied).
@@ -114,7 +114,7 @@ Installed skills used below (all verified on disk): `postgres-patterns`, `databa
   - **Depends:** T022
   - **Acceptance:** loading/empty/failed/success states; 375 px no overflow; download button 44 px.
 
-- [ ] T024 [FR-C05] [US2] Digital-only carts skip shipping (FR-C05) in `src/lib/commerce-quote.ts` (shipping only when any line's delivery is `shipping`) and checkout forms hide address (`src/components/store/Checkout.tsx`, `src/routes/checkout.guest.tsx`); tests `src/test/015-digital-no-shipping.test.ts`
+- [x] T024 [FR-C05] [US2] Digital-only carts skip shipping (FR-C05) in `src/lib/commerce-quote.ts` (shipping only when any line's delivery is `shipping`) and checkout forms hide address (`src/components/store/Checkout.tsx`, `src/routes/checkout.guest.tsx`); tests `src/test/015-digital-no-shipping.test.ts`
   - **Expert:** Payments Engineer · **Skills:** `engineering-payments-billing-engineer`, `tdd` · **Plugin:** —
   - **Depends:** T011
   - **Negative (−):** mixed physical+digital still charges shipping once; jersey unchanged.
@@ -133,12 +133,12 @@ Installed skills used below (all verified on disk): `postgres-patterns`, `databa
   - **Depends:** T020
   - **Negative (−):** paid product → `FREE_CLAIM_NOT_FREE`; 2nd claim same email → returns first result (idempotent), 3rd distinct beyond limit → `FREE_CLAIM_LIMIT`; concurrent last-unit claims → exactly one succeeds (two-connection PGlite test); anon direct execute without service path → denied.
 
-- [ ] T031 [FR-D03 FR-D04] [US3] Server fn `claimFreeProduct` in `src/lib/store/free-claim.functions.ts` (auth or guest email + passwordless link via `src/lib/guest-account.server.ts`), UI "Get it free" flow in `src/components/store/ProductDetail.tsx` + `src/components/store/useAddToCartFlow.ts` (free items bypass cart/HitPay), success screen reuses `src/routes/checkout.success.tsx`; tests `src/test/015-free-claim.test.tsx`
+- [x] T031 [FR-D03 FR-D04] [US3] Server fn `claimFreeProduct` in `src/lib/store/free-claim.functions.ts` (auth or guest email + passwordless link via `src/lib/guest-account.server.ts`), UI "Get it free" flow in `src/components/store/ProductDetail.tsx` + `src/components/store/useAddToCartFlow.ts` (free items bypass cart/HitPay), success screen reuses `src/routes/checkout.success.tsx`; tests `src/test/015-free-claim.test.tsx`
   - **Expert:** Full-stack Developer · **Skills:** `react-patterns`, `react-testing`, `security-review` · **Plugin:** full-stack-orchestration
   - **Depends:** T030
   - **Negative (−):** `startQuotedStorePayment` spy never called for free; email validation; free physical requires address.
 
-- [ ] T032 [FR-D02] [US1] Admin free-claim visibility: claims listed in `src/routes/admin.orders.tsx` with "Free" chip; exports include them; analytics exclude free from revenue (`src/lib/store-admin.functions.ts`, `store-today.ts`, `store-brain.functions.ts`); tests `src/test/015-free-claim-admin.test.ts`
+- [x] T032 [FR-D02] [US1] Admin free-claim visibility: claims listed in `src/routes/admin.orders.tsx` with "Free" chip; exports include them; analytics exclude free from revenue (`src/lib/store-admin.functions.ts`, `store-today.ts`, `store-brain.functions.ts`); tests `src/test/015-free-claim-admin.test.ts`
   - **Expert:** Senior Developer · **Skills:** `ilwir-admin-orders`, `react-patterns` · **Plugin:** —
   - **Depends:** T030
   - **CHECKPOINT C** — same gates. Commit + push.
@@ -194,12 +194,12 @@ Installed skills used below (all verified on disk): `postgres-patterns`, `databa
   - **Depends:** T050
   - **Negative (−):** anomaly-flagged proof → host confirm disabled ("Admin review"); co-host allowed; non-host 403.
 
-- [ ] T053 [FR-G05] [US5] Attendance anomaly agent: migration `20261003107000_attendance_anomaly_cron.sql` (`attendance_anomaly_sweep()` + pg_cron every 5 min + presence purge daily), staff notification via existing `enqueue_notification`, admin list `src/routes/admin.attendance-anomalies.tsx`; harness + tests `src/test/015-anomaly-admin.test.tsx`
+- [x] T053 [FR-G05] [US5] Attendance anomaly agent: migration `20261003107000_attendance_anomaly_cron.sql` (`attendance_anomaly_sweep()` + pg_cron every 5 min + presence purge daily), staff notification via existing `enqueue_notification`, admin list `src/routes/admin.attendance-anomalies.tsx`; harness + tests `src/test/015-anomaly-admin.test.tsx`
   - **Expert:** Trust & Safety Engineer · **Skills:** `postgres-patterns`, `unified-notifications-ops`, `security-review` · **Plugin:** —
   - **Depends:** T050
   - **Negative (−):** sweep idempotent (no duplicate anomalies); non-admin cannot read list.
 
-- [ ] T054 [FR-G03] [US5] XP/attendance consumers read only accepted proofs: audit `src/lib/session-wrapup.functions.ts`, `src/lib/sessions/attendance-verification.ts`; review/reject never award XP; tests `src/test/015-xp-accepted-only.test.ts`
+- [x] T054 [FR-G03] [US5] XP/attendance consumers read only accepted proofs: audit `src/lib/session-wrapup.functions.ts`, `src/lib/sessions/attendance-verification.ts`; review/reject never award XP; tests `src/test/015-xp-accepted-only.test.ts`
   - **Expert:** Senior Developer · **Skills:** `tdd`, `security-review` · **Plugin:** —
   - **Depends:** T050
   - **CHECKPOINT E** — gates + all harnesses + session-core contract (`scripts/verify-session-core-contract.cjs`, `src/test/session-core-contract.test.ts`) + commit + push.

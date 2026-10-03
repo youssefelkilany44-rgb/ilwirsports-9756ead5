@@ -106,3 +106,66 @@ translate to all seven locales (en, ms, ar, id, tr, ur, fr) before release.
 Reason copy (server `reasons[]` → plain language) lives in
 `src/lib/attendance/presence.ts` (`REASON_COPY`) and is intentionally English
 literals until the keys above ship.
+
+## T015/T024
+
+T015 (FR-E05) adds three cart-level refusal messages; T024 (FR-C05) adds no copy
+(the address block is simply hidden, reusing the existing digital note). Add each
+key to the English dictionary and translate to all seven locales (en, ms, ar, id,
+tr, ur, fr) before release. Until they ship, `Cart.tsx` / `Checkout.tsx` render the
+key via `t()`.
+
+```json
+{
+  "commerce.quote.mixedCurrency": "Your bag has items in different currencies. Remove one currency to continue.",
+  "commerce.quote.zeroTotal": "Your total is RM 0 — use “Get it free” to claim this item instead of paying.",
+  "commerce.quote.shippingUnavailable": "We can't calculate delivery for this address right now. Please try again or contact us."
+}
+```
+
+## T031/T032
+
+The free-claim panel (T031) and the admin "Free" chip (T032) add the keys below.
+Until they ship, `ProductDetail` renders the key via `t()` (the panel is the only
+new surface) and `admin.orders.tsx` renders the literal chip label "Free". Add
+each key to the English dictionary and translate to all seven locales
+(en, ms, ar, id, tr, ur, fr) before release.
+
+```json
+{
+  "store.pdp.freeClaimTitle": "Claim your free item",
+  "store.pdp.freeClaimIntro": "Free items are fulfilled without payment. We'll confirm your claim by email.",
+  "store.pdp.freeClaimCancel": "Cancel",
+  "store.pdp.freeClaimEmailLabel": "Email",
+  "store.pdp.freeClaimEmailInvalid": "Enter a valid email address.",
+  "store.pdp.freeClaimNameLabel": "Full name",
+  "store.pdp.freeClaimPhoneLabel": "Phone",
+  "store.pdp.freeClaimAddressLabel": "Address",
+  "store.pdp.freeClaimCityLabel": "City",
+  "store.pdp.freeClaimPostcodeLabel": "Postcode",
+  "store.pdp.freeClaimAddressRequired": "Enter your shipping address to claim this free item.",
+  "store.pdp.freeClaimConfirm": "Confirm free claim",
+  "store.pdp.freeClaimSubmitting": "Claiming…",
+  "admin.orders.freeChip": "Free"
+}
+```
+
+The free-claim rail's SERVER copy (safe error mapping in
+`src/lib/store/free-claim.functions.ts`, `FREE_CLAIM_COPY`) is intentionally
+English literals for now, like the attendance reason copy above.
+
+## T053/T054
+
+No new i18n keys are required.
+
+- **T053** adds the admin-only `/admin/attendance-anomalies` surface. Like every
+  sibling `admin.*` route (e.g. `admin.audit-log.tsx`) it is English-hardcoded and
+  `noindex` — admin tooling is not part of the translated player experience, so no
+  dictionary keys are introduced.
+- **T054** changes only which proofs award XP/attendance credit; it adds no
+  user-facing copy.
+
+```json
+{}
+```
+

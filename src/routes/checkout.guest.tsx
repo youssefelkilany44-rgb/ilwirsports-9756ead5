@@ -340,14 +340,20 @@ function GuestCheckoutPage() {
       if (!quoteForSubmit || (!savedAttempt && (quoteQuery.isFetching || quoteQuery.isError))) {
         throw new Error(t("commerce.quote.wait"));
       }
+      // FR-C05: when nothing ships the address block is hidden, so never post an
+      // empty postal address. The server stores NULL for a non-physical order
+      // anyway; the sentinel only satisfies the order schema. Physical orders
+      // send the real address.
+      const addressInput = digitalOnly
+        ? { shipping_address: "Digital — no shipping", shipping_city: "—",
+            shipping_postcode: "00000", shipping_country: country || "MY" }
+        : { shipping_address: address, shipping_city: city,
+            shipping_postcode: postcode, shipping_country: country };
       const input = savedAttempt?.input ?? {
         email,
         shipping_name: shippingName,
         shipping_phone: phone,
-        shipping_address: address,
-        shipping_city: city,
-        shipping_postcode: postcode,
-        shipping_country: country,
+        ...addressInput,
         notes: null,
         reward_code: appliedReward?.code ?? null,
         expected_quote_hash: quoteForSubmit.quote_hash,

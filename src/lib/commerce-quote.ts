@@ -1,6 +1,7 @@
 import type { MembershipTier } from "@/lib/membership-perks";
 import { ALLOWED_STORE_CURRENCIES } from "@/lib/store-product-schema";
 import type { ProductCustomizationSnapshot } from "@/lib/product-personalization";
+import { resolveCapabilities } from "@/lib/product-capabilities";
 
 export const COMMERCE_QUOTE_VERSION = "2026-09-06.1";
 export const PERSONALIZED_COMMERCE_QUOTE_VERSION = "2026-09-27.2";
@@ -8,15 +9,45 @@ export const PERSONALIZED_COMMERCE_QUOTE_VERSION = "2026-09-27.2";
 export type CommerceLineInput = {
   variant_id: string;
   product_id: string;
+  /**
+   * The line's INVENTORY kind. This stays `physical | power_up` because the
+   * database snapshot validator derives `inventory_policy` from it; catalogue
+   * kinds added in spec 015 (`digital_download`, `external_link`) are projected
+   * onto this pair by the server and carry their real fulfilment in
+   * `delivery_method`.
+   */
   product_kind: "physical" | "power_up";
   quantity: number;
   unit_price_cents: number;
   currency: string;
   preorder: boolean;
+  /**
+   * Spec 015 T024 — the resolved delivery capability atom for this line
+   * (`shipping | download | account_unlock | event_access | none`), attached by
+   * the server from `resolveCapabilities`. Shipping is charged only for a line
+   * whose delivery is `shipping`. Absent on legacy quotes, where the kind's
+   * default delivery is used instead.
+   */
+  delivery_method?: string | null;
   gift_offer_id?: string;
   line_key?: string;
   customization?: ProductCustomizationSnapshot;
 };
+
+/**
+ * Spec 015 T024 (FR-C05) — a line needs shipping only when its resolved
+ * delivery method is `shipping`. A download, account unlock or event access
+ * never ships. Legacy lines without a delivery method fall back to the kind's
+ * default so a physical row still ships; the resolver is the single source of
+ * truth, never a raw `product_kind === "physical"` test.
+ */
+export function commerceLineRequiresShipping(
+  line: Pick<CommerceLineInput, "product_kind" | "delivery_method">,
+): boolean {
+  const overrides =
+    line.delivery_method != null ? { delivery_method: line.delivery_method } : undefined;
+  return resolveCapabilities(line.product_kind, overrides).needsShipping;
+}
 
 export type ProductDiscountRule = {
   id: string;
@@ -204,11 +235,12 @@ export function calculateCommerceQuote(input: CommerceQuoteInput): CommerceQuote
   }
   const winner = benefits.reduce((best, current) => current.amount_cents > best.amount_cents ? current : best);
   const orderDiscounts = winner.amount_cents ? [winner] : [];
-  const physicalLines = lines.filter((line) => line.product_kind === "physical");
-  const shippingSubtotal = physicalLines.reduce((sum, line) => sum + line.base_line_cents, 0);
+  // Spec 015 T024 — capability-driven, not `product_kind === "physical"`.
+  const shippingLines = lines.filter((line) => commerceLineRequiresShipping(line));
+  const shippingSubtotal = shippingLines.reduce((sum, line) => sum + line.base_line_cents, 0);
   let shipping = 0;
   let shippingDiscount: QuoteDiscount | null = null;
-  if (physicalLines.length) {
+  if (shippingLines.length) {
     if (!input.shipping || input.shipping.currency !== currency || !input.shipping.region) throw new Error("QUOTE_SHIPPING_UNAVAILABLE");
     shipping = cents(input.shipping.rate_cents, "shipping");
     const threshold = input.shipping.free_above_cents;
@@ -229,7 +261,7 @@ export function calculateCommerceQuote(input: CommerceQuoteInput): CommerceQuote
     eligible_order_subtotal_cents: eligibleSubtotal, order_discounts: orderDiscounts,
     shipping_qualifying_subtotal_cents: shippingSubtotal, shipping_cents: shipping,
     shipping_discount_cents: shippingDiscountCents, shipping_discounts: shippingDiscounts,
-    shipping_region: physicalLines.length ? input.shipping!.region : null,
+    shipping_region: shippingLines.length ? input.shipping!.region : null,
     tax_cents: tax,
     merchandise_total_cents: eligibleSubtotal - winner.amount_cents,
     payable_shipping_cents: shipping - shippingDiscountCents,
@@ -256,4 +288,25 @@ function canonicalQuoteJson(value: unknown): string {
       .map(([key, item]) => `${JSON.stringify(key)}:${canonicalQuoteJson(item)}`).join(",")}}`;
   }
   return JSON.stringify(value);
+}
+
+/**
+ * Spec 015 FR-E05 — the mapped quote refusals that must reach the shopper as
+ * specific, actionable copy instead of the generic "We couldn't confirm this
+ * price". Only the server-fn `message` survives the boundary, so the codes are
+ * carried as the error message. `parseQuoteLineIssues` handles the per-line
+ * codes; this handles the cart-level ones.
+ */
+export const QUOTE_REFUSAL_CODES = [
+  "QUOTE_MIXED_CURRENCY",
+  "QUOTE_ZERO_TOTAL_USE_FREE_CLAIM",
+  "QUOTE_SHIPPING_UNAVAILABLE",
+] as const;
+export type QuoteRefusalCode = (typeof QUOTE_REFUSAL_CODES)[number];
+
+export function parseQuoteRefusal(error: unknown): QuoteRefusalCode | null {
+  const message = error instanceof Error ? error.message : typeof error === "string" ? error : "";
+  return (QUOTE_REFUSAL_CODES as readonly string[]).find((code) => message.includes(code)) as
+    | QuoteRefusalCode
+    | undefined ?? null;
 }

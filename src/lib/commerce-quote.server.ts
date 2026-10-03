@@ -1,9 +1,61 @@
-import { calculateCommerceQuote, hashCommerceQuote, PERSONALIZED_COMMERCE_QUOTE_VERSION, type CommerceLineInput, type CommerceQuoteInput, type HashedCommerceQuote } from "@/lib/commerce-quote";
+import { calculateCommerceQuote, commerceLineRequiresShipping, hashCommerceQuote, PERSONALIZED_COMMERCE_QUOTE_VERSION, type CommerceLineInput, type CommerceQuoteInput, type HashedCommerceQuote } from "@/lib/commerce-quote";
 import { resolveActiveMembershipTier } from "@/lib/membership.functions";
 import { resolveShippingRegion } from "@/lib/store-shipping";
-import { resolveProductCapabilities } from "@/lib/product-capabilities";
+import { resolveProductCapabilities, type ProductCapabilities } from "@/lib/product-capabilities";
 import { buildProductCustomization, parsePublishedProductInput } from "@/lib/product-personalization";
 import type { CommerceLineRequest } from "@/lib/commerce-line-request";
+
+/**
+ * Spec 015 T024 — project the catalogue kind onto the two inventory kinds the
+ * commerce snapshot understands. `digital_download` / `external_link` (and any
+ * future non-physical kind) are stored as `power_up`, i.e. inventory
+ * `digital` (no stock gate). The real fulfilment travels on the line as
+ * `delivery_method`, which is what decides shipping. Entitlements are granted
+ * from the product row, never from this projection, so nothing downstream
+ * mistakes a download for an account unlock.
+ */
+function quoteLineKind(
+  rawKind: string | null | undefined,
+  caps: ProductCapabilities,
+): "physical" | "power_up" {
+  if (rawKind === "physical") return "physical";
+  if (caps.fulfillmentType === "physical" || caps.fulfillmentType === "bundle") return "physical";
+  return "power_up";
+}
+
+function lineDeliveryMethod(caps: ProductCapabilities): string | null {
+  return typeof caps.deliveryMethod === "string" ? caps.deliveryMethod : null;
+}
+
+/** Mirrors the pure module's `percentOf` guard so a bad rule is skipped, not thrown. */
+function isValidPercent(percent: unknown): percent is number {
+  if (typeof percent !== "number" || !Number.isFinite(percent) || percent < 0 || percent > 100) return false;
+  return Math.abs(percent * 100 - Math.round(percent * 100)) <= 0.000001;
+}
+
+type SkippedOffer = { scope: string; id: string; reason: string };
+
+/**
+ * FR-E05 — a single misconfigured offer must never block every checkout. The
+ * offer is skipped for this quote (the customer is still priced correctly) and
+ * the owner is alerted once, best-effort, so it gets fixed. Alerting can never
+ * throw and never changes the quote.
+ */
+async function alertSkippedOffers(skipped: SkippedOffer[]): Promise<void> {
+  try {
+    const { notifyAdmins } = await import("@/lib/notify-admins.server");
+    await Promise.all(skipped.map((offer) => notifyAdmins({
+      title: "A store offer was skipped",
+      body: `The ${offer.scope} ${offer.id} could not be applied and was skipped (${offer.reason}). Customers were still quoted the correct price. Fix it in Admin → Store → Offers.`,
+      url: "/admin/store",
+      dedupeKey: `store_offer_skipped:${offer.scope}:${offer.id}`,
+      event: "store_offer_skipped",
+      source: "commerce-quote",
+    })));
+  } catch (error) {
+    console.warn("[commerce-quote] skipped-offer alert failed", (error as Error)?.message ?? String(error));
+  }
+}
 
 type QueryError = { message: string } | null;
 type QuoteClient = {
@@ -131,7 +183,9 @@ export async function resolveCommerceQuote(
       continue;
     }
     linesByIdentity.set(identity, {
-      variant_id: variant.id, product_id: product.id, product_kind: product.product_kind,
+      variant_id: variant.id, product_id: product.id,
+      product_kind: quoteLineKind(product.product_kind, caps),
+      delivery_method: lineDeliveryMethod(caps),
       preorder: product.preorder === true, quantity: item.quantity, currency: product.currency,
       unit_price_cents: variant.price_cents ?? product.price_cents,
       ...(configured ?? {}),
@@ -143,37 +197,74 @@ export async function resolveCommerceQuote(
     .select("id, product_id, min_qty, discount_pct, active").eq("active", true);
   requireRead(tierError, "product_rules");
   if (!tiers) throw new Error("QUOTE_RULES_UNAVAILABLE");
-  // An unscoped legacy campaign must be corrected before this release can take money.
-  if (tiers.some((rule: any) => !rule.product_id)) throw new Error("QUOTE_UNSCOPED_PRODUCT_RULE");
+  // FR-E05 — a misconfigured or unscoped offer is skipped for THIS quote (the
+  // customer is still priced correctly) instead of failing every checkout. The
+  // owner is alerted once so the row gets fixed.
+  const skippedOffers: SkippedOffer[] = [];
+  const usableTiers = (tiers as any[]).filter((rule: any) => {
+    const valid = !!rule.id && !!rule.product_id && Number.isSafeInteger(rule.min_qty) &&
+      rule.min_qty >= 1 && isValidPercent(rule.discount_pct);
+    if (!valid) skippedOffers.push({
+      scope: "volume tier",
+      id: String(rule?.id ?? "unknown"),
+      reason: !rule?.product_id ? "unscoped product" : "invalid threshold or percent",
+    });
+    return valid;
+  });
   const { data: bundles, error: bundleError } = await client.from("product_bundles")
     .select("id, product_ids, discount_pct").eq("active", true);
   requireRead(bundleError, "bundles");
   if (!bundles) throw new Error("QUOTE_RULES_UNAVAILABLE");
+  const usableBundles = (bundles as any[]).filter((bundle: any) => {
+    const ids: string[] = Array.isArray(bundle.product_ids) ? bundle.product_ids : [];
+    // A bundle whose products are simply absent from this cart is not
+    // misconfigured — it just does not apply. Only a malformed row is skipped.
+    const valid = !!bundle.id && ids.length >= 2 && new Set(ids).size === ids.length &&
+      ids.every((id) => typeof id === "string" && id.length > 0) && isValidPercent(bundle.discount_pct);
+    if (!valid) skippedOffers.push({
+      scope: "bundle",
+      id: String(bundle?.id ?? "unknown"),
+      reason: "malformed product set or percent",
+    });
+    return valid;
+  });
   const { data: giftOffer, error: giftError } = await client.from("store_gwp_offers")
     .select("id, reward_type, threshold_cents, currency, gift_product_id, gift_variant_id, gift_variant_rotation")
     .eq("active", true).order("updated_at", { ascending: false }).limit(1).maybeSingle();
   requireRead(giftError, "gift_offer");
   const subtotal = lines.reduce((sum, line) => sum + line.quantity * line.unit_price_cents, 0);
   if (giftOffer?.reward_type === "product" && giftOffer.currency === lines[0].currency && subtotal >= giftOffer.threshold_cents) {
-    if (!giftOffer.gift_product_id) throw new Error("QUOTE_GIFT_UNAVAILABLE");
-    const { data: gifts, error } = await client.from("product_variants")
-      .select("id, stock, reserved, products:product_id(id, currency, product_kind, preorder, is_active, status, customer_input_schema)")
-      .eq("product_id", giftOffer.gift_product_id).order("id");
-    requireRead(error, "gift_variants");
-    const rotation: string[] = Array.isArray(giftOffer.gift_variant_rotation) ? giftOffer.gift_variant_rotation : [];
-    const permitted = rotation.length ? rotation : giftOffer.gift_variant_id ? [giftOffer.gift_variant_id] : null;
-    const gift = gifts?.find((v: any) => (!permitted || permitted.includes(v.id)) && !quantityByVariant.has(v.id) &&
-      v.products?.is_active && v.products.status === "published" && v.products.currency === lines[0].currency &&
-      v.products.customer_input_schema == null &&
-      (resolveProductCapabilities(v.products).catalogBypass || v.products.preorder === true || v.stock - v.reserved >= 1));
-    if (!gift) throw new Error("QUOTE_GIFT_UNAVAILABLE");
-    lines.push({ variant_id: gift.id, product_id: gift.products.id, product_kind: gift.products.product_kind,
-      currency: gift.products.currency, preorder: gift.products.preorder === true, quantity: 1, unit_price_cents: 0,
-      gift_offer_id: giftOffer.id });
+    if (!giftOffer.gift_product_id) {
+      skippedOffers.push({ scope: "gift offer", id: String(giftOffer.id), reason: "missing gift product" });
+    } else {
+      const { data: gifts, error } = await client.from("product_variants")
+        .select("id, stock, reserved, products:product_id(id, currency, product_kind, preorder, is_active, status, customer_input_schema)")
+        .eq("product_id", giftOffer.gift_product_id).order("id");
+      requireRead(error, "gift_variants");
+      const rotation: string[] = Array.isArray(giftOffer.gift_variant_rotation) ? giftOffer.gift_variant_rotation : [];
+      const permitted = rotation.length ? rotation : giftOffer.gift_variant_id ? [giftOffer.gift_variant_id] : null;
+      const gift = gifts?.find((v: any) => (!permitted || permitted.includes(v.id)) && !quantityByVariant.has(v.id) &&
+        v.products?.is_active && v.products.status === "published" && v.products.currency === lines[0].currency &&
+        v.products.customer_input_schema == null &&
+        (resolveProductCapabilities(v.products).catalogBypass || v.products.preorder === true || v.stock - v.reserved >= 1));
+      if (!gift) {
+        // No usable gift variant: skip the gift entirely. The discount is not
+        // applied, so the total is never lower than the correct price.
+        skippedOffers.push({ scope: "gift offer", id: String(giftOffer.id), reason: "no usable gift variant" });
+      } else {
+        const giftCaps = resolveProductCapabilities(gift.products);
+        lines.push({ variant_id: gift.id, product_id: gift.products.id,
+          product_kind: quoteLineKind(gift.products.product_kind, giftCaps),
+          delivery_method: lineDeliveryMethod(giftCaps),
+          currency: gift.products.currency, preorder: gift.products.preorder === true, quantity: 1, unit_price_cents: 0,
+          gift_offer_id: giftOffer.id });
+      }
+    }
   }
+  if (skippedOffers.length) await alertSkippedOffers(skippedOffers);
   const region = resolveShippingRegion(request.shipping_country ?? "MY");
   let shipping: CommerceQuoteInput["shipping"] = null;
-  if (lines.some((line) => resolveProductCapabilities({ product_kind: line.product_kind }).needsShipping)) {
+  if (lines.some((line) => commerceLineRequiresShipping(line))) {
     const { data: rate, error } = await client.from("shipping_rates")
       .select("region, rate_cents, free_above_cents, currency").eq("region", region).maybeSingle();
     requireRead(error, "shipping");
@@ -192,15 +283,27 @@ export async function resolveCommerceQuote(
       : result.reward.amountCents ? { id: result.reward.code, kind: "amount", value: result.reward.amountCents }
       : { id: result.reward.code, kind: "percent", value: result.reward.percent ?? 0 };
   }
-  const calculated = calculateCommerceQuote({
-    lines, membership: { tier, welcome_eligible: welcomeEligible }, shipping,
-    product_rules: tiers.map((rule: any) => ({ id: rule.id, product_ids: [rule.product_id], min_quantity: rule.min_qty, percent: rule.discount_pct })),
-    bundle_rules: bundles.map((bundle: any) => ({ id: bundle.id, product_ids: bundle.product_ids, percent: bundle.discount_pct })),
-    // The current Store does not collect a separate tax line; never infer a tax
-    // rate from the viewer's locale. A tax-policy change requires a quote version.
-    promo, tax_cents: 0,
-  });
+  let calculated: ReturnType<typeof calculateCommerceQuote>;
+  try {
+    calculated = calculateCommerceQuote({
+      lines, membership: { tier, welcome_eligible: welcomeEligible }, shipping,
+      product_rules: usableTiers.map((rule: any) => ({ id: rule.id, product_ids: [rule.product_id], min_quantity: rule.min_qty, percent: rule.discount_pct })),
+      bundle_rules: usableBundles.map((bundle: any) => ({ id: bundle.id, product_ids: bundle.product_ids, percent: bundle.discount_pct })),
+      // The current Store does not collect a separate tax line; never infer a tax
+      // rate from the viewer's locale. A tax-policy change requires a quote version.
+      promo, tax_cents: 0,
+    });
+  } catch (error) {
+    // FR-E05 — the cart-level refusals the shopper must see as specific copy,
+    // never the generic "We couldn't confirm this price".
+    const message = error instanceof Error ? error.message : "";
+    if (message.includes("QUOTE_MIXED_CURRENCIES")) throw new Error("QUOTE_MIXED_CURRENCY");
+    throw error;
+  }
   if (promotion && calculated.applied_rule_ids.includes(promotion.code)) calculated.promotion = promotion;
+  // A MYR 0 cart completes through the free-claim rail, never the payment rail
+  // (FR-D01). Surface the mapped code so the UI sends the shopper there.
+  if (calculated.grand_total_cents === 0) throw new Error("QUOTE_ZERO_TOTAL_USE_FREE_CLAIM");
   return hashCommerceQuote(calculated);
 }
 

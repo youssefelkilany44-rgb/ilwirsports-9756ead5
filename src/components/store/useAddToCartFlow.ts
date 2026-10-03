@@ -44,6 +44,21 @@ type AddVariantResult =
   | { status: "guest"; variantId: string }
   | { status: "failed"; variantId: string };
 
+export type ClaimFreeInput = {
+  productId: string;
+  variantId: string;
+  slug: string;
+  itemName?: string;
+  /** Guest email; ignored for a signed-in caller (the server resolves the user). */
+  email?: string | null;
+  /** Required for a free physical line; omitted for a free digital line. */
+  shipping?: Record<string, string> | null;
+};
+
+export type ClaimFreeResult =
+  | { status: "claimed"; orderId: string }
+  | { status: "failed"; message: string };
+
 function animateFlyToCart(from: DOMRect, imageUrl: string) {
   if (typeof window === "undefined" || typeof document === "undefined") return;
   if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
@@ -233,5 +248,58 @@ export function useAddToCartFlow({ source, mode, user, navigate, qc }: AddToCart
     }
   };
 
-  return { addVariant, isPending: mutation.isPending, error: mutation.error };
+  // FR-D01/D02 — a free line bypasses the cart and the payment start entirely.
+  // It calls the free-claim rail (which never reaches HitPay) and lands the
+  // shopper on the SAME success screen a paid order uses. No `addToCart`, no
+  // `startQuotedStorePayment`: those are the T031 negative controls.
+  //
+  // The rail is imported lazily so this hook stays free of a module-load
+  // dependency on a server-fn module (the hook is unit-tested with a partial
+  // `@tanstack/react-start` mock); the claim path is the only caller.
+  const claimFree = async (input: ClaimFreeInput): Promise<ClaimFreeResult | null> => {
+    if (pendingRef.current) return null;
+    pendingRef.current = true;
+    try {
+      const { claimFreeProduct, freeClaimErrorMessage, FREE_CLAIM_GENERIC_ERROR } =
+        await import("@/lib/store/free-claim.functions");
+      const idempotencyKey =
+        typeof crypto !== "undefined" && "randomUUID" in crypto
+          ? crypto.randomUUID()
+          : `fc_${Date.now()}_${Math.random().toString(36).slice(2)}`;
+      try {
+        const res = await claimFreeProduct({
+          data: {
+            product_id: input.productId,
+            variant_id: input.variantId,
+            email: input.email ?? null,
+            shipping: input.shipping ?? null,
+            idempotency_key: idempotencyKey,
+          },
+        });
+        const orderId = (res as { order_id?: string } | null)?.order_id;
+        if (!orderId) {
+          toast.error(FREE_CLAIM_GENERIC_ERROR);
+          return { status: "failed", message: FREE_CLAIM_GENERIC_ERROR };
+        }
+        navigate({
+          to: "/checkout/success" as never,
+          search: { order_id: orderId } as never,
+        } as never);
+        return { status: "claimed", orderId };
+      } catch (error) {
+        const message = freeClaimErrorMessage(error);
+        toast.error(message);
+        return { status: "failed", message };
+      }
+    } catch {
+      // The rail module itself failed to load — still never touch the cart.
+      const message = "We couldn't complete your free claim. Please try again.";
+      toast.error(message);
+      return { status: "failed", message };
+    } finally {
+      pendingRef.current = false;
+    }
+  };
+
+  return { addVariant, claimFree, isPending: mutation.isPending, error: mutation.error };
 }

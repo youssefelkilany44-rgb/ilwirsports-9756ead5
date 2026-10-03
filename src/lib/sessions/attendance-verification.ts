@@ -51,3 +51,84 @@ export function attendanceProvenance(
   if (row?.status !== "attended") return "not_attended";
   return row.attended_at ? "verified" : "host_attested";
 }
+
+/* -------------------------------------------------------------------------- *
+ * Proof-of-presence provenance (spec 015 FR-G03, T054).
+ *
+ * The P0 attendance model makes `attendance_proofs.decision` the single
+ * reward-bearing truth: ONLY `decision = 'accept'` earns XP / counts as
+ * attended. `review` and `reject` never do — and neither does a proof the
+ * anomaly sweep (T053) downgraded from `accept` to `review`. Consumers must
+ * derive attendance credit from these helpers, never from the legacy
+ * `session_participants.status` flag (a host override or an unreviewed proof
+ * can leave that flag set).
+ * -------------------------------------------------------------------------- */
+
+export type ProofDecision = "accept" | "review" | "reject";
+
+export interface AttendanceProofRow {
+  user_id?: string | null;
+  decision?: string | null;
+  created_at?: string | null;
+}
+
+/** True only for an ACCEPT proof. `review`/`reject` are never reward-bearing. */
+export function isAcceptedProof(row: AttendanceProofRow | null | undefined): boolean {
+  return row?.decision === "accept";
+}
+
+/**
+ * The latest proof per user (by created_at; ties keep the later input row).
+ * A proof downgraded in place carries its new `review` decision, so the latest
+ * decision is always the effective one.
+ */
+export function latestProofByUser(
+  proofs: readonly AttendanceProofRow[] | null | undefined,
+): Map<string, AttendanceProofRow> {
+  const latest = new Map<string, AttendanceProofRow>();
+  for (const p of proofs ?? []) {
+    if (!p?.user_id) continue;
+    const prev = latest.get(p.user_id);
+    if (!prev) {
+      latest.set(p.user_id, p);
+      continue;
+    }
+    const prevT = prev.created_at ? Date.parse(prev.created_at) : NaN;
+    const nextT = p.created_at ? Date.parse(p.created_at) : NaN;
+    if (Number.isNaN(prevT) || (!Number.isNaN(nextT) && nextT >= prevT)) {
+      latest.set(p.user_id, p);
+    }
+  }
+  return latest;
+}
+
+/** The effective decision for a user, or null when they have no proof. */
+export function effectiveAttendanceDecision(
+  proofs: readonly AttendanceProofRow[] | null | undefined,
+  userId: string | null | undefined,
+): ProofDecision | null {
+  if (!userId) return null;
+  const decision = latestProofByUser(proofs).get(userId)?.decision;
+  return decision === "accept" || decision === "review" || decision === "reject"
+    ? decision
+    : null;
+}
+
+/** Attendance credit: true only when the user's effective decision is accept. */
+export function earnsAttendanceCredit(
+  proofs: readonly AttendanceProofRow[] | null | undefined,
+  userId: string | null | undefined,
+): boolean {
+  return effectiveAttendanceDecision(proofs, userId) === "accept";
+}
+
+/** User ids whose effective proof decision is accept (the attendance roll). */
+export function acceptedAttendanceUserIds(
+  proofs: readonly AttendanceProofRow[] | null | undefined,
+): Set<string> {
+  const out = new Set<string>();
+  for (const [userId, proof] of latestProofByUser(proofs)) {
+    if (proof.decision === "accept") out.add(userId);
+  }
+  return out;
+}

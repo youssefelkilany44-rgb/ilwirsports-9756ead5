@@ -910,10 +910,33 @@ BEGIN
     v_eval ->> 'geo_result', v_device_hash, v_reasons,
     COALESCE(v_eval -> 'signals', '{}'::jsonb));
 
+  -- An ACCEPT is attendance. Stamp the participant through the same authorised
+  -- boundary the host-scan path uses, so the existing XP trigger
+  -- (xp_on_participant_change) keeps awarding session_attended off the ONE
+  -- canonical attended_at stamp, and every roster/recap that reads
+  -- session_participants agrees with the proof. review/reject never stamp.
+  IF v_decision = 'accept' THEN
+    PERFORM set_config('ilwir.attendance_stamp_authorized', 'on', true);
+    UPDATE public.session_participants
+       SET status = 'attended'::public.participant_status, attended_at = now()
+     WHERE id = v_part.id;
+    PERFORM set_config('ilwir.attendance_stamp_authorized', 'off', true);
+
+    INSERT INTO public.attendance_audit_log(
+      session_id, participant_id, actor_id,
+      action, previous_status, new_status, note, source
+    ) VALUES (
+      _session_id, v_part.id, v_actor,
+      'qr_verified', v_part.status::text, 'attended',
+      'rotating_code', 'self_qr'
+    );
+  END IF;
+
   RETURN jsonb_build_object(
     'decision', v_decision,
     'confidence', v_confidence,
-    'reasons', to_jsonb(v_reasons));
+    'reasons', to_jsonb(v_reasons),
+    'changed', (v_decision = 'accept'));
 END;
 $$;
 
@@ -942,6 +965,7 @@ DECLARE
   v_anomaly  boolean := false;
   v_decision text;
   v_confidence integer;
+  v_part     public.session_participants%ROWTYPE;
 BEGIN
   IF v_actor IS NULL THEN
     RAISE EXCEPTION 'not_authenticated' USING ERRCODE = '42501';
@@ -992,6 +1016,34 @@ BEGIN
          reviewed_at = now(),
          review_note = _note
    WHERE id = _proof_id;
+
+  -- Confirming a review IS attendance (host-confirmed, so it earns the same
+  -- QR-backed credit as an auto-accept). Stamp through the authorised boundary
+  -- exactly as consume_attendance_challenge does. A deny never stamps. Only a
+  -- participant who is still `joined` is flipped; an already-attended row is
+  -- left alone (idempotent), and a session-less (Flex) proof has no row here.
+  IF v_decision = 'accept' AND v_proof.session_id IS NOT NULL THEN
+    SELECT * INTO v_part
+      FROM public.session_participants
+     WHERE session_id = v_proof.session_id AND user_id = v_proof.user_id
+      FOR UPDATE;
+    IF FOUND AND v_part.status = 'joined' THEN
+      PERFORM set_config('ilwir.attendance_stamp_authorized', 'on', true);
+      UPDATE public.session_participants
+         SET status = 'attended'::public.participant_status, attended_at = now()
+       WHERE id = v_part.id;
+      PERFORM set_config('ilwir.attendance_stamp_authorized', 'off', true);
+
+      INSERT INTO public.attendance_audit_log(
+        session_id, participant_id, actor_id,
+        action, previous_status, new_status, note, source
+      ) VALUES (
+        v_proof.session_id, v_part.id, v_actor,
+        'qr_verified', 'joined', 'attended',
+        COALESCE(NULLIF(_note, ''), 'review_confirmed'), 'host_reconcile'
+      );
+    END IF;
+  END IF;
 
   RETURN jsonb_build_object(
     'ok', true,

@@ -61,6 +61,41 @@ export interface ProductDetailProps {
   mode: StorefrontMode;
 }
 
+/** T031 — one labelled input in the free-claim panel (module scope: stable identity). */
+function FreeClaimField({
+  id,
+  label,
+  value,
+  onChange,
+  type = "text",
+  autoComplete,
+}: {
+  id: string;
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  type?: string;
+  autoComplete?: string;
+}) {
+  return (
+    <label
+      htmlFor={id}
+      className="block text-[11px] font-semibold uppercase tracking-[0.16em] text-mist"
+    >
+      {label}
+      <input
+        id={id}
+        data-testid={id}
+        type={type}
+        autoComplete={autoComplete}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        className="mt-1 w-full rounded-lg bg-card px-3 py-2 text-sm normal-case tracking-normal text-pearl ring-1 ring-border focus:outline-none focus:ring-amber-400/40"
+      />
+    </label>
+  );
+}
+
 const DEFAULT_BENEFITS = [
   { icon: Feather, labelKey: "store.pdp.benefit.lightweight" },
   { icon: Wind, labelKey: "store.pdp.benefit.breathable" },
@@ -274,6 +309,11 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
     (product as { external_url?: string | null } | undefined)?.external_url ?? null;
   const isFreeLine =
     (product as { billing_model?: string | null } | undefined)?.billing_model === "free";
+  // FR-D03 — a free PHYSICAL line requires a shipping address; a free digital
+  // (or external) line does not. "Physical" is the default when the kind is
+  // absent (legacy rows), matching the catalogue's default capability set.
+  const freeNeedsShipping =
+    isFreeLine && kind !== "digital_download" && kind !== "external_link" && kind !== "power_up";
   // The jersey preset is identified by its published input config (its mode
   // field), not by slug — so a future product with generic inputs never picks
   // up jersey styling or the jersey-only founding-campaign surface.
@@ -395,6 +435,20 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
   }, []);
   const [openFaq, setOpenFaq] = useState<number | null>(null);
   const [autoApplied, setAutoApplied] = useState(false);
+  // T031 — the free-claim rail's own surface. A signed-out visitor (and any
+  // free PHYSICAL line, which still needs an address) collects its details
+  // here; the claim itself never touches the cart or HitPay.
+  const [freeClaimOpen, setFreeClaimOpen] = useState(false);
+  const [freeClaimEmail, setFreeClaimEmail] = useState("");
+  const [freeClaimError, setFreeClaimError] = useState<string | null>(null);
+  const [freeClaimShipping, setFreeClaimShipping] = useState({
+    name: "",
+    phone: "",
+    address: "",
+    city: "",
+    postcode: "",
+    country: "MY",
+  });
 
   // T-014-040/041/042 — support chat-first entry.
   // `supportOpen` mounts the inline chat; `supportContext` is what we hand it.
@@ -953,6 +1007,51 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
       /* silent */
     }
   };
+  // T031 — submit the free claim. A guest must give a valid email; a free
+  // physical line must give an address. Failure renders the rail's SAFE copy
+  // (never raw DB text) and re-opens the panel so the shopper can retry.
+  const submitFreeClaim = async () => {
+    if (!selected) return;
+    const email = freeClaimEmail.trim();
+    if (!user && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+      setFreeClaimOpen(true);
+      setFreeClaimError(t("store.pdp.freeClaimEmailInvalid"));
+      return;
+    }
+    if (freeNeedsShipping) {
+      const s = freeClaimShipping;
+      if (!s.name.trim() || !s.address.trim() || !s.city.trim() || !s.postcode.trim()) {
+        setFreeClaimOpen(true);
+        setFreeClaimError(t("store.pdp.freeClaimAddressRequired"));
+        return;
+      }
+    }
+    setFreeClaimError(null);
+    const result = await addFlow.claimFree({
+      productId: product.id,
+      variantId: selected.id,
+      slug,
+      itemName: product.title,
+      email: user ? null : email,
+      shipping: freeNeedsShipping
+        ? {
+            name: freeClaimShipping.name.trim(),
+            phone: freeClaimShipping.phone.trim(),
+            address: freeClaimShipping.address.trim(),
+            city: freeClaimShipping.city.trim(),
+            postcode: freeClaimShipping.postcode.trim(),
+            country: freeClaimShipping.country.trim() || "MY",
+          }
+        : null,
+    });
+    if (result?.status === "claimed") {
+      setFreeClaimOpen(false);
+    } else if (result?.status === "failed") {
+      setFreeClaimOpen(true);
+      setFreeClaimError(result.message);
+    }
+  };
+
   // `express` = "Buy it now": add the chosen quantity, then go to the BAG (cart)
   // — not straight to checkout. The buyer reviews there, can edit/remove or add a
   // promo, then taps checkout. (Shopify/Shopee both land Buy-Now in the bag for
@@ -960,6 +1059,18 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
   // animation + upsell. Preorder also routes to the bag for the same review step.
   const addSelected = (button: HTMLElement, opts?: { express?: boolean }) => {
     if (!selected || !ensureSizeChosen()) return;
+    // T031 — a free line bypasses the cart and the payment rail entirely. A
+    // signed-out visitor (or any free PHYSICAL line) confirms in the panel;
+    // a signed-in digital claim is a single confirm.
+    if (isFreeLine) {
+      if (!user || freeNeedsShipping) {
+        setFreeClaimError(null);
+        setFreeClaimOpen(true);
+        return;
+      }
+      void submitFreeClaim();
+      return;
+    }
     if (inputConfig?.enabled && (!validInputs || !quoted)) {
       const kit = document.getElementById("kit-personalization");
       kit?.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "center" });
@@ -1733,6 +1844,118 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
           <TopPhotoReview reviews={reviews} />
         </div>
       </section>
+
+      {/* T031 — free-claim panel. A signed-out visitor gives an email; a free
+          PHYSICAL line also collects a shipping address. The claim never enters
+          the cart and never starts a HitPay payment. */}
+      {freeClaimOpen && isFreeLine && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-4 sm:items-center"
+          role="dialog"
+          aria-modal="true"
+          aria-label={t("store.pdp.getItFree")}
+          data-testid="free-claim-panel"
+        >
+          <div className="w-full max-w-md rounded-2xl border border-border bg-onyx p-5 shadow-[0_24px_60px_-30px_rgba(0,0,0,0.8)]">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 className="font-display text-lg font-bold text-pearl">
+                  {t("store.pdp.freeClaimTitle")}
+                </h2>
+                <p className="mt-1 text-xs leading-snug text-mist">
+                  {t("store.pdp.freeClaimIntro")}
+                </p>
+              </div>
+              <button
+                type="button"
+                aria-label={t("store.pdp.freeClaimCancel")}
+                onClick={() => setFreeClaimOpen(false)}
+                className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-mist transition hover:text-pearl"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {!user && (
+              <div className="mt-4">
+                <FreeClaimField
+                  id="free-claim-email"
+                  label={t("store.pdp.freeClaimEmailLabel")}
+                  value={freeClaimEmail}
+                  onChange={setFreeClaimEmail}
+                  type="email"
+                  autoComplete="email"
+                />
+              </div>
+            )}
+
+            {freeNeedsShipping && (
+              <div className="mt-4 space-y-3">
+                <FreeClaimField
+                  id="free-claim-name"
+                  label={t("store.pdp.freeClaimNameLabel")}
+                  value={freeClaimShipping.name}
+                  onChange={(value) => setFreeClaimShipping((s) => ({ ...s, name: value }))}
+                  autoComplete="name"
+                />
+                <FreeClaimField
+                  id="free-claim-phone"
+                  label={t("store.pdp.freeClaimPhoneLabel")}
+                  value={freeClaimShipping.phone}
+                  onChange={(value) => setFreeClaimShipping((s) => ({ ...s, phone: value }))}
+                  type="tel"
+                  autoComplete="tel"
+                />
+                <FreeClaimField
+                  id="free-claim-address"
+                  label={t("store.pdp.freeClaimAddressLabel")}
+                  value={freeClaimShipping.address}
+                  onChange={(value) => setFreeClaimShipping((s) => ({ ...s, address: value }))}
+                  autoComplete="street-address"
+                />
+                <div className="grid grid-cols-2 gap-3">
+                  <FreeClaimField
+                    id="free-claim-city"
+                    label={t("store.pdp.freeClaimCityLabel")}
+                    value={freeClaimShipping.city}
+                    onChange={(value) => setFreeClaimShipping((s) => ({ ...s, city: value }))}
+                    autoComplete="address-level2"
+                  />
+                  <FreeClaimField
+                    id="free-claim-postcode"
+                    label={t("store.pdp.freeClaimPostcodeLabel")}
+                    value={freeClaimShipping.postcode}
+                    onChange={(value) => setFreeClaimShipping((s) => ({ ...s, postcode: value }))}
+                    autoComplete="postal-code"
+                  />
+                </div>
+              </div>
+            )}
+
+            {freeClaimError && (
+              <p
+                role="alert"
+                data-testid="free-claim-error"
+                className="mt-3 text-xs text-rose-400"
+              >
+                {freeClaimError}
+              </p>
+            )}
+
+            <button
+              type="button"
+              data-testid="free-claim-submit"
+              onClick={() => void submitFreeClaim()}
+              disabled={addFlow.isPending}
+              className="mt-4 inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full bg-amber-400 px-6 py-3 text-sm font-semibold text-onyx transition hover:bg-amber-300 disabled:opacity-50"
+            >
+              {addFlow.isPending
+                ? t("store.pdp.freeClaimSubmitting")
+                : t("store.pdp.freeClaimConfirm")}
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* === Benefits strip === */}
       {effectiveBenefits.length > 0 && (

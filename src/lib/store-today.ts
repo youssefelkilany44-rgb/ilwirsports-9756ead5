@@ -55,6 +55,14 @@ export type StoreToday = {
 
 const PAID_STATES = new Set(["paid", "packed", "shipped", "delivered"]);
 
+/**
+ * A free claim (T031) is a real completed order but moved no money. It is
+ * counted as an order and excluded from every cash figure (FR-D02/T032).
+ */
+function isFreeOrder(order: StoreOrderRow): boolean {
+  return String(order.payment_mode ?? "").trim().toLowerCase() === "free";
+}
+
 /** When the money landed, falling back to the row's own timestamps. */
 function settledAt(order: StoreOrderRow): string {
   return order.paid_at || order.updated_at || order.created_at;
@@ -93,16 +101,19 @@ export function summariseStoreToday(
 
     // SF09: a sandbox order moved no money. It still shows in the operational
     // counts below (so it can be cleaned up), never in the cash figures.
+    // T032: a free claim is a real paid order but NOT revenue — it is counted
+    // in `ordersPaidToday` and never in `paidTodayCents`/`paidWeekCents`.
     if (PAID_STATES.has(status) && !isTestOrder(order)) {
       const settledDate = localDateInTz(new Date(settledAt(order)), STORE_TZ);
       const age = daysBetweenLocalDates(settledDate, today);
+      const free = isFreeOrder(order);
       // Only backwards. A row timestamped in the future is a data problem, not
       // revenue, and must not inflate a figure the owner reads as cash.
       if (age === 0) {
-        summary.paidTodayCents += cents;
+        if (!free) summary.paidTodayCents += cents;
         summary.ordersPaidToday += 1;
       }
-      if (age >= 0 && age < 7) summary.paidWeekCents += cents;
+      if (age >= 0 && age < 7 && !free) summary.paidWeekCents += cents;
     }
 
     if (AWAITING_DISPATCH.has(status)) {

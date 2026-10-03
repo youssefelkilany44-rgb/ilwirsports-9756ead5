@@ -12,6 +12,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { acceptedAttendanceUserIds } from "@/lib/sessions/attendance-verification";
 
 const VOTE_WINDOW_HOURS = 48;
 const MVP_VOTE_XP = 5;
@@ -30,6 +31,21 @@ async function loadSession(supabase: any, sessionId: string) {
   if (error) throw new Error(error.message);
   if (!data) throw new Error("session_not_found");
   return data as any;
+}
+
+/**
+ * Attendance credit source of truth (T054): the set of users with an ACCEPTED
+ * proof. A `review`/`reject` proof — or one the anomaly sweep downgraded from
+ * accept to review — is never in this set, so it can never earn XP or count as
+ * attended. Do NOT derive attendance from `session_participants.status`.
+ */
+async function loadAcceptedAttendance(supabase: any, sessionId: string): Promise<Set<string>> {
+  const { data, error } = await supabase
+    .from("attendance_proofs")
+    .select("user_id,decision,created_at")
+    .eq("session_id", sessionId);
+  if (error) throw new Error(error.message);
+  return acceptedAttendanceUserIds((data ?? []) as any[]);
 }
 
 /**
@@ -61,16 +77,18 @@ export const openSessionWrapup = createServerFn({ method: "POST" })
       .update({ mvp_voting_closes_at: closesAt })
       .eq("id", data.session_id);
 
-    // Notify attended players + host (best-effort).
+    // Notify attended players + host (best-effort). "Attended" = an ACCEPTED
+    // proof (T054); review/reject/downgraded proofs are never notified as such.
     try {
       const { notifyUsers } = await import("@/lib/notify.server");
+      const accepted = await loadAcceptedAttendance(supabase, data.session_id);
       const { data: parts } = await supabase
         .from("session_participants")
-        .select("user_id,status")
+        .select("user_id")
         .eq("session_id", data.session_id);
       const attended = (parts ?? [])
-        .filter((p: any) => p.status === "attended" && p.user_id && p.user_id !== s.host_id)
-        .map((p: any) => p.user_id);
+        .map((p: any) => p.user_id)
+        .filter((id: string) => id && accepted.has(id) && id !== s.host_id);
       if (attended.length) {
         await notifyUsers({
           userIds: attended,
@@ -215,14 +233,10 @@ export const getMvpVoteState = createServerFn({ method: "GET" })
       if (v.voter_user_id === userId) myVote = v.nominee_user_id;
     }
 
-    // Attended participants (eligible nominees + voters)
-    const { data: parts } = await supabase
-      .from("session_participants")
-      .select("user_id,status")
-      .eq("session_id", data.session_id);
-    const attended = ((parts ?? []) as any[])
-      .filter((p) => p.status === "attended" && p.user_id)
-      .map((p) => p.user_id as string);
+    // Eligible nominees + voters = users with an ACCEPTED proof (T054).
+    // review/reject and anomaly-downgraded proofs are never eligible.
+    const accepted = await loadAcceptedAttendance(supabase, data.session_id);
+    const attended = Array.from(accepted);
 
     const profileIds = Array.from(
       new Set<string>([...attended, ...tally.keys(), ...(s.mvp_user_id ? [s.mvp_user_id] : [])]),
@@ -376,6 +390,9 @@ export async function _resolveSessionMvpInternal(
 
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
+  // Attendance credit for the winner must come from an ACCEPTED proof (T054).
+  const accepted = await loadAcceptedAttendance(supabaseAdmin, args.session_id);
+
   await supabaseAdmin
     .from("sessions")
     .update({
@@ -398,29 +415,34 @@ export async function _resolveSessionMvpInternal(
       /* unique conflict ok */
     }
 
-    // MVP win XP via existing award_xp RPC.
-    try {
-      const { logXpAwardFailure } = await import("@/lib/xp-logger.server");
-      const { error: xpErr } = await supabaseAdmin.rpc("award_xp", {
-        _user_id: winner,
-        _amount: MVP_WIN_XP,
-        _reason: "mvp_award",
-        _ref_type: "session",
-        _ref_id: args.session_id,
-        _meta: { session_id: args.session_id },
-      });
-      if (xpErr) {
-        await logXpAwardFailure(xpErr, {
-          userId: winner,
-          amount: MVP_WIN_XP,
-          reason: "session_mvp_resolved",
-          refType: "session",
-          metadata: { session_id: args.session_id },
-          source: "resolveSessionMvp",
+    // MVP win XP via existing award_xp RPC — ONLY when the winner holds an
+    // ACCEPTED proof (T054). A review/reject or anomaly-downgraded proof never
+    // settles XP. award_xp is idempotent (xp_events ON CONFLICT DO NOTHING),
+    // so a repeated resolve cannot double-award.
+    if (accepted.has(winner)) {
+      try {
+        const { logXpAwardFailure } = await import("@/lib/xp-logger.server");
+        const { error: xpErr } = await supabaseAdmin.rpc("award_xp", {
+          _user_id: winner,
+          _amount: MVP_WIN_XP,
+          _reason: "mvp_award",
+          _ref_type: "session",
+          _ref_id: args.session_id,
+          _meta: { session_id: args.session_id },
         });
+        if (xpErr) {
+          await logXpAwardFailure(xpErr, {
+            userId: winner,
+            amount: MVP_WIN_XP,
+            reason: "session_mvp_resolved",
+            refType: "session",
+            metadata: { session_id: args.session_id },
+            source: "resolveSessionMvp",
+          });
+        }
+      } catch (e) {
+        console.warn("[wrapup] mvp xp failed", (e as Error).message);
       }
-    } catch (e) {
-      console.warn("[wrapup] mvp xp failed", (e as Error).message);
     }
 
     // Refresh MVP leaderboard (same path arena finalize uses).

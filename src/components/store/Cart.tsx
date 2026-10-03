@@ -36,6 +36,7 @@ import { formatPriceCents } from "@/lib/store-pricing";
 import { getStoreOffersPublic } from "@/lib/store-offers.functions";
 import { computeGwpState, formatMoney } from "@/lib/store-offers";
 import { parseQuoteLineIssues, useCommerceQuote, type QuoteLineIssue } from "@/hooks/useCommerceQuote";
+import { parseQuoteRefusal } from "@/lib/commerce-quote";
 import { CommerceQuoteSummary } from "./CommerceQuoteSummary";
 import { cartRowsToQuoteItems } from "@/lib/commerce-line-request";
 import type { ProductCustomizationSnapshot } from "@/lib/product-personalization";
@@ -249,6 +250,15 @@ export function Cart({ source, mode }: CartProps) {
   // options changed) makes the server refuse the whole quote. Map that refusal
   // back onto the exact bag line so the shopper can fix or remove it.
   const lineIssues: QuoteLineIssue[] = quoteQuery.isError ? parseQuoteLineIssues(quoteQuery.error) : [];
+  // FR-E05 — cart-level refusals (mixed currency, zero total, no shipping rate)
+  // get specific, actionable copy instead of the generic price error. A
+  // zero-total bag must never lead to the payment rail, so checkout stays
+  // disabled exactly as it already is for any quote error.
+  const refusal = quoteQuery.isError ? parseQuoteRefusal(quoteQuery.error) : null;
+  const quoteErrorKey = refusal === "QUOTE_MIXED_CURRENCY" ? "commerce.quote.mixedCurrency"
+    : refusal === "QUOTE_ZERO_TOTAL_USE_FREE_CLAIM" ? "commerce.quote.zeroTotal"
+    : refusal === "QUOTE_SHIPPING_UNAVAILABLE" ? "commerce.quote.shippingUnavailable"
+    : "commerce.quote.error";
   const issueFor = (it: NormalizedCartItem): QuoteLineIssue | null =>
     lineIssues.find((issue) => issue.variantId === it.variant_id &&
       (issue.code === "QUOTE_LINE_NEEDS_CONFIGURATION" ? !it.customization : !!it.customization)) ?? null;
@@ -575,8 +585,8 @@ export function Cart({ source, mode }: CartProps) {
                   currency={quoteQuery.data.currency}
                 />}
                 <CommerceQuoteSummary quote={quoteQuery.data} />
-              </> : <div role={quoteQuery.isError ? "alert" : "status"}>
-                <p>{t(quoteQuery.isError ? "commerce.quote.error" : "commerce.quote.loading")}</p>
+              </> : <div role={quoteQuery.isError ? "alert" : "status"} data-testid={refusal ? `cart-quote-refusal-${refusal}` : undefined}>
+                <p>{t(quoteQuery.isError ? quoteErrorKey : "commerce.quote.loading")}</p>
                 {quoteQuery.isError && <Button variant="ghost" onClick={() => quoteQuery.refetch()}><RefreshCw className="me-2 h-4 w-4" />{t("common.retry")}</Button>}
               </div>
             )}

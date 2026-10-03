@@ -813,8 +813,10 @@ export const getStoreAnalytics = createServerFn({ method: "POST" })
     const live = {
       orders: liveOrders.data?.length ?? 0,
       paid: (liveOrders.data ?? []).filter((o: any) => o.status === "paid").length,
+      // T032: a free claim (`payment_mode='free'`) is a real order but not
+      // revenue — it stays in `orders`/`paid`, never in `revenue_cents`.
       revenue_cents: (liveOrders.data ?? [])
-        .filter((o: any) => o.status === "paid")
+        .filter((o: any) => o.status === "paid" && o.payment_mode !== "free")
         .reduce((s: number, o: any) => s + (o.total_cents ?? 0), 0),
     };
     const preview = {

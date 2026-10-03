@@ -3,8 +3,13 @@ import { resolveCommerceQuote, persistCommerceQuote } from "@/lib/commerce-quote
 import { OBSIDIAN_INPUT_PRESET } from "@/lib/product-personalization";
 
 const membership = vi.hoisted(() => vi.fn());
+const notifyAdmins = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/membership.functions", () => ({ resolveActiveMembershipTier: membership }));
-beforeEach(() => membership.mockResolvedValue({ ok: true, tier: "pro" }));
+vi.mock("@/lib/notify-admins.server", () => ({ notifyAdmins }));
+beforeEach(() => {
+  membership.mockResolvedValue({ ok: true, tier: "pro" });
+  notifyAdmins.mockClear();
+});
 
 function client(overrides: Record<string, any> = {}) {
   const results: Record<string, any> = {
@@ -48,8 +53,18 @@ it("does not treat failed membership lookup as free membership", async () => {
     });
   }
 });
-it("refuses the unscoped legacy volume campaign", async () => {
-  await expect(resolveCommerceQuote(client({ store_volume_tiers: { data: [{ product_id: null }], error: null } }), request, null)).rejects.toThrow("QUOTE_UNSCOPED");
+it("skips an unscoped legacy volume campaign instead of failing every quote (T015)", async () => {
+  // The old behaviour threw QUOTE_UNSCOPED_PRODUCT_RULE store-wide. Now the bad
+  // rule is skipped (no discount), the customer is still priced, and the owner
+  // is alerted once.
+  const quote = await resolveCommerceQuote(
+    client({ store_volume_tiers: { data: [{ id: "bad", product_id: null }], error: null } }),
+    request,
+    null,
+  );
+  expect(quote.lines).toHaveLength(1);
+  expect(quote.product_discounts).toHaveLength(0);
+  expect(notifyAdmins).toHaveBeenCalledTimes(1);
 });
 it("does not grant welcome again while another order holds its claim", async () => {
   const quote = await resolveCommerceQuote(client({ orders: { count: 0, error: null }, commerce_welcome_claims: { data: { order_id: "other" }, error: null } }), request, "user-1");
@@ -128,7 +143,7 @@ it("names every legacy unprinted line with a structured code and never prices th
   expect(db.from).not.toHaveBeenCalledWith("store_volume_tiers");
 });
 
-it("does not silently add a configured product as an unprinted gift", async () => {
+it("skips an unusable gift offer instead of failing the quote (T015)", async () => {
   const db = client({ store_gwp_offers: { data: {
     id: "offer-1", reward_type: "product", threshold_cents: 1,
     currency: "MYR", gift_product_id: "gift-product", gift_variant_id: "gift-variant",
@@ -149,5 +164,10 @@ it("does not silently add a configured product as an unprinted gift", async () =
     }
     return originalFrom(table);
   });
-  await expect(resolveCommerceQuote(db, request, "user-1")).rejects.toThrow("QUOTE_GIFT_UNAVAILABLE");
+  // The gift variant is configured (never auto-added), so the gift is skipped:
+  // the customer is still quoted the correct paid total, and admins are alerted.
+  const quote = await resolveCommerceQuote(db, request, "user-1");
+  expect(quote.lines).toHaveLength(1);
+  expect(quote.lines.some((line) => line.gift_offer_id)).toBe(false);
+  expect(notifyAdmins).toHaveBeenCalledTimes(1);
 });

@@ -397,6 +397,27 @@ async function main() {
     const codeT1 = await codeFor(-1);
     const rc1 = (await asUser(P7, `SELECT public.checkin_with_rotating_code($1, $2, $3::jsonb) AS r`, [SES1, codeT1, JSON.stringify(VENUE_GEO)])).rows[0].r;
     assert.equal(rc1.decision, "accept", JSON.stringify(rc1));
+    // An ACCEPTED rotating-code check-in IS attendance: the participant is
+    // stamped through the authorised boundary so the existing XP trigger and
+    // every roster read agree with the proof (T054 reads proofs; the legacy
+    // surfaces read session_participants - they must not disagree).
+    assert.equal(rc1.changed, true);
+    assert.equal(
+      await one(`SELECT status FROM public.session_participants WHERE session_id=$1 AND user_id=$2`, [SES1, P7]),
+      "attended",
+      "accepted rotating code stamps attended",
+    );
+    assert.notEqual(
+      await one(`SELECT attended_at FROM public.session_participants WHERE session_id=$1 AND user_id=$2`, [SES1, P7]),
+      null,
+      "accepted rotating code sets the canonical attended_at",
+    );
+    // NEGATIVE CONTROL: a rejected/review rotating-code attempt never stamps.
+    assert.equal(
+      await one(`SELECT status FROM public.session_participants WHERE session_id=$1 AND user_id=$2`, [SES1, P3]),
+      "joined",
+      "a rejected rotating code leaves the participant joined",
+    );
 
     // =====================================================================
     // resolve_attendance_review — host approves a plain review; anomaly-flagged
@@ -404,14 +425,61 @@ async function main() {
     // =====================================================================
     const p2proof = await one(`SELECT id FROM public.attendance_proofs WHERE session_id=$1 AND user_id=$2 AND decision='review' AND kind='host_scan_pass'`, [SES1, P2]);
     await asUserReject(OUT, `SELECT public.resolve_attendance_review($1, true, NULL)`, /not_authorized/i, [p2proof]);
+    // Before confirmation P2 is a review proof and is NOT attended.
+    assert.equal(
+      await one(`SELECT status FROM public.session_participants WHERE session_id=$1 AND user_id=$2`, [SES1, P2]),
+      "joined",
+      "a review proof does not stamp attended",
+    );
     const resolved = (await asUser(HOST, `SELECT public.resolve_attendance_review($1, true, 'at venue') AS r`, [p2proof])).rows[0].r;
     assert.equal(resolved.decision, "accept");
     assert.ok(resolved.confidence > 60, "host confirm raises confidence");
+    // Confirming a review IS attendance: P2 is now stamped through the boundary.
+    assert.equal(
+      await one(`SELECT status FROM public.session_participants WHERE session_id=$1 AND user_id=$2`, [SES1, P2]),
+      "attended",
+      "host-confirmed review stamps attended",
+    );
+    assert.notEqual(
+      await one(`SELECT attended_at FROM public.session_participants WHERE session_id=$1 AND user_id=$2`, [SES1, P2]),
+      null,
+      "host-confirmed review sets the canonical attended_at",
+    );
     await asUserReject(HOST, `SELECT public.resolve_attendance_review($1, false, NULL)`, /not_reviewable/i, [p2proof]);
     // Anomaly-flagged proof (P5) -> host denied, admin allowed.
     await asUserReject(HOST, `SELECT public.resolve_attendance_review($1, true, NULL)`, /admin_review_required/i, [p5proof]);
     const adminResolved = (await asUser(ADMIN, `SELECT public.resolve_attendance_review($1, true, 'admin ok') AS r`, [p5proof])).rows[0].r;
     assert.equal(adminResolved.decision, "accept");
+    // NEGATIVE CONTROL: DENYING a review never stamps attendance. Built
+    // deterministically (no `if`, so it can never be silently skipped): CO is a
+    // rostered participant who has posted no presence, so a host scan of CO's
+    // pass takes the location-denied path and yields a `review` proof; deny it.
+    const cD = await mint(CO);
+    const dD = (await consume(HOST, cD.cid, cD.nonce, "host_scan", VENUE_GEO)).rows[0].r;
+    assert.equal(dD.decision, "review", `deny-case setup must produce a review: ${JSON.stringify(dD)}`);
+    const denyProof = await one(
+      `SELECT id FROM public.attendance_proofs WHERE session_id=$1 AND user_id=$2 AND decision='review' ORDER BY created_at DESC LIMIT 1`,
+      [SES1, CO],
+    );
+    assert.ok(denyProof, "review proof exists for the deny case");
+    assert.equal(
+      await one(`SELECT status FROM public.session_participants WHERE session_id=$1 AND user_id=$2`, [SES1, CO]),
+      "joined",
+    );
+    const denied = (await asUser(HOST, `SELECT public.resolve_attendance_review($1, false, 'not there') AS r`, [denyProof])).rows[0].r;
+    assert.equal(denied.decision, "reject");
+    assert.equal(
+      await one(`SELECT status FROM public.session_participants WHERE session_id=$1 AND user_id=$2`, [SES1, CO]),
+      "joined",
+      "denying a review never stamps attendance",
+    );
+    assert.equal(
+      await one(`SELECT attended_at FROM public.session_participants WHERE session_id=$1 AND user_id=$2`, [SES1, CO]),
+      null,
+      "denying a review leaves attended_at null",
+    );
+    // Idempotent: re-confirming is refused (accept is terminal) and writes nothing.
+    await asUserReject(HOST, `SELECT public.resolve_attendance_review($1, true, NULL)`, /not_reviewable/i, [p2proof]);
 
     // =====================================================================
     // get_session_qr_token is host/co-host/admin ONLY (participants denied).

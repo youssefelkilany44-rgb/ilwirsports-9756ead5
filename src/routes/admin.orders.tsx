@@ -74,6 +74,33 @@ function money(c: number, cur = "MYR") {
   );
 }
 
+/** T032 — a free claim is a real order with `payment_mode='free'`. */
+export function orderIsFree(order: { payment_mode?: string | null } | null | undefined): boolean {
+  return String(order?.payment_mode ?? "").trim().toLowerCase() === "free";
+}
+
+/**
+ * T032 — the "Free" chip. A free claim is a real, fulfilled order (it must not
+ * read as a test/unverified order), but it moved no money, so it is labelled
+ * distinctly from a live paid order.
+ */
+export function OrderFreeChip({
+  order,
+}: {
+  order: { payment_mode?: string | null } | null | undefined;
+}) {
+  if (!orderIsFree(order)) return null;
+  return (
+    <span
+      data-testid="order-free-chip"
+      title="Free claim — no payment was taken."
+      className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-emerald-100 ring-1 ring-emerald-400/40"
+    >
+      Free
+    </span>
+  );
+}
+
 function OrdersPage() {
   const [status, setStatus] = useState<string>("all");
   const [query, setQuery] = useState("");
@@ -139,7 +166,11 @@ function OrdersPage() {
     },
     {} as Record<string, number>,
   );
-  const shownRevenue = shown.reduce((s: number, o: any) => s + (o.total_cents ?? 0), 0);
+  // T032: free claims are real orders but not revenue — count them in the list
+  // and the status counts, exclude their (zero) cents from the money figure.
+  const shownRevenue = shown
+    .filter((o: any) => !orderIsFree(o))
+    .reduce((s: number, o: any) => s + (o.total_cents ?? 0), 0);
   const needsAction = shown.filter((o: any) => NEEDS_ACTION.has(o.status)).length;
   const late = lateCount(shown);
   const driftCount = shown.filter((o: any) => Boolean(o.has_refund_drift)).length;
@@ -255,6 +286,7 @@ function OrdersPage() {
                           {o.status}
                         </span>
                         <PaymentModeBadge order={o} />
+                        <OrderFreeChip order={o} />
                         {o.has_refund_drift && (
                           <span
                             title={

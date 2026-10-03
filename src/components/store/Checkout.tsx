@@ -55,6 +55,7 @@ import { useAuth } from "@/lib/auth";
 import { usePaymentSettings } from "@/lib/store-payment-settings";
 import { trackBeginCheckout, trackAddShippingInfo, trackAddPaymentInfo } from "@/lib/commerce-events";
 import { parseQuoteLineIssues, useCommerceQuote } from "@/hooks/useCommerceQuote";
+import { parseQuoteRefusal } from "@/lib/commerce-quote";
 import { CommerceQuoteSummary } from "./CommerceQuoteSummary";
 import { cartRowsToQuoteItems } from "@/lib/commerce-line-request";
 
@@ -314,7 +315,18 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
     onError: (e: any) => toast.error(e.message ?? t("checkout.error.createOrder")),
   });
 
-  const digital = cart?.digital ?? false;
+  // FR-C05 / T024 — the quote is the source of truth for whether anything
+  // ships: a null shipping_region means every line delivers without shipping
+  // (digital download, power-up), so the address block is hidden. Fall back to
+  // the cart's own hint until the quote resolves.
+  const digital = quoteQuery.data ? quoteQuery.data.shipping_region === null : (cart?.digital ?? false);
+  // FR-E05 — cart-level refusals get specific copy and, for a zero-total bag,
+  // keep the shopper off the payment rail entirely.
+  const refusal = quoteQuery.isError ? parseQuoteRefusal(quoteQuery.error) : null;
+  const quoteErrorKey = refusal === "QUOTE_MIXED_CURRENCY" ? "commerce.quote.mixedCurrency"
+    : refusal === "QUOTE_ZERO_TOTAL_USE_FREE_CLAIM" ? "commerce.quote.zeroTotal"
+    : refusal === "QUOTE_SHIPPING_UNAVAILABLE" ? "commerce.quote.shippingUnavailable"
+    : "commerce.quote.error";
 
   const clearFieldErr = (key: string) =>
     setFieldErrors((prev) => {
@@ -690,7 +702,7 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
               </div>
             ) : quoteQuery.data && quoteQuery.isError && (
               <div role="alert" data-testid="commerce-quote-stale-error" className="space-y-1 text-sm">
-                <p className="text-rose-300">{t("commerce.quote.error")}</p>
+                <p className="text-rose-300">{t(quoteErrorKey)}</p>
                 <Button type="button" variant="ghost" onClick={() => quoteQuery.refetch()}><RefreshCw className="me-2 h-4 w-4" />{t("common.retry")}</Button>
               </div>
             )}
@@ -702,8 +714,8 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
               quoteQuery.isError && parseQuoteLineIssues(quoteQuery.error).length > 0 ? null :
               quoteQuery.data ? <CommerceQuoteSummary quote={quoteQuery.data} /> :
               quoteQuery.isError ? (
-              <div role="alert" data-testid="commerce-quote-error" className="min-h-[160px] space-y-2 text-sm">
-                <p className="text-mist">{t("commerce.quote.error")}</p>
+              <div role="alert" data-testid={refusal ? `checkout-quote-refusal-${refusal}` : "commerce-quote-error"} className="min-h-[160px] space-y-2 text-sm">
+                <p className="text-mist">{t(quoteErrorKey)}</p>
                 <Button type="button" variant="ghost" onClick={() => quoteQuery.refetch()}><RefreshCw className="me-2 h-4 w-4" />{t("common.retry")}</Button>
               </div>
               ) : (
