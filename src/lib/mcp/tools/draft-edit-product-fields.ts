@@ -9,7 +9,7 @@ import { requireAdmin, guardError, errorResult, jsonResult, supabaseServiceRole 
 import { requireStaff, guardStaffError, STORE_ROLES } from "./_staff";
 import { logAdminMutation } from "./_admin-audit";
 
-const ALLOWED_FIELDS = [
+export const ALLOWED_PATCH_FIELDS = [
   "title",
   "subtitle",
   "description",
@@ -21,6 +21,8 @@ const ALLOWED_FIELDS = [
   "metadata",
   "faq",
 ] as const;
+
+const ALLOWED_FIELDS = ALLOWED_PATCH_FIELDS;
 
 export default defineTool({
   name: "draft_edit_product_fields",

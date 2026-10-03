@@ -7,10 +7,10 @@ export default defineTool({
   name: "publish_product_page",
   title: "Publish product page content (FAQ + pillars)",
   description:
-    "Copy an admin-only FAQ/pillar draft into the product content fields. This does not activate the product or publish it to shoppers; use publish_product_with_confirmation for that. Admin only.",
-  inputSchema: { product_id: z.string().uuid() },
+    "Copy an admin-only FAQ/pillar draft into the product content fields. First call returns a preview of exactly what would be copied; the copy happens only after a second call with confirm=true. This does not activate the product or publish it to shoppers; use publish_product_with_confirmation for that. Admin only.",
+  inputSchema: { product_id: z.string().uuid(), confirm: z.boolean().default(false) },
   annotations: { readOnlyHint: false, idempotentHint: false, openWorldHint: false },
-  handler: async ({ product_id }, ctx) => {
+  handler: async ({ product_id, confirm }, ctx) => {
     const guard = await requireAdmin(ctx);
     if (!guard.ok) return guardError(guard);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -38,6 +38,18 @@ export default defineTool({
         pillars[k] = typeof v === "string" && v.trim() ? v.trim() : null;
       }
       if (!Object.values(pillars).some(Boolean)) pillars = null;
+    }
+    if (!confirm) {
+      return jsonResult(
+        {
+          product_id,
+          would_copy: { faq, pillars },
+          confirmation_required: true,
+          next_action:
+            "Show this preview to the admin. Copy only after they explicitly approve confirm=true.",
+        },
+        "result",
+      );
     }
     const { data: updated, error } = await supabaseAdmin
       .from("products")

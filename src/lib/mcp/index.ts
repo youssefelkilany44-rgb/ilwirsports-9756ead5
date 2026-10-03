@@ -24,6 +24,11 @@ import storeRetryImportTool from "./tools/store-retry-import";
 
 import attachProductMediaWithConfirmationTool from "./tools/attach-product-media-with-confirmation";
 import publishProductWithConfirmationTool from "./tools/publish-product-with-confirmation";
+import storeCreateProductDraftTool from "./tools/store-create-product-draft";
+import storeUpdateProductDraftTool from "./tools/store-update-product-draft";
+import storeSetVariantsTool from "./tools/store-set-variants";
+import storeAttachDigitalAssetTool from "./tools/store-attach-digital-asset";
+import storePublishProductWithConfirmationTool from "./tools/store-publish-product-with-confirmation";
 import listProductDraftsTool from "./tools/list-product-drafts";
 import getProductDraftTool from "./tools/get-product-draft";
 import saveProductDraftTool from "./tools/save-product-draft";
@@ -109,6 +114,11 @@ export default defineMcp({
 
     attachProductMediaWithConfirmationTool,
     publishProductWithConfirmationTool,
+    storeCreateProductDraftTool,
+    storeUpdateProductDraftTool,
+    storeSetVariantsTool,
+    storeAttachDigitalAssetTool,
+    storePublishProductWithConfirmationTool,
     listProductDraftsTool,
     getProductDraftTool,
     saveProductDraftTool,

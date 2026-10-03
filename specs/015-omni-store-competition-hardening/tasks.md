@@ -157,7 +157,7 @@ Installed skills used below (all verified on disk): `postgres-patterns`, `databa
   - **Depends:** T040
   - **Untouchable:** `OBSIDIAN_INPUT_PRESET` and jersey published rev.
 
-- [ ] T042 [FR-B02 FR-B04] [US4] MCP tools via product authority: new `src/lib/mcp/tools/store-create-product-draft.ts`, `store-update-product-draft.ts`, `store-set-variants.ts`, `store-attach-digital-asset.ts` (URL fetch → private bucket, size/mime checks), `store-publish-product-with-confirmation.ts` (two-step token, re-runs readiness); make `publish-product-page.ts` two-step; apply `draft-edit-product-fields` patch at publish; register in MCP index; tests `src/test/015-mcp-store-tools.test.ts`
+- [x] T042 [FR-B02 FR-B04] [US4] MCP tools via product authority: new `src/lib/mcp/tools/store-create-product-draft.ts`, `store-update-product-draft.ts`, `store-set-variants.ts`, `store-attach-digital-asset.ts` (URL fetch → private bucket, size/mime checks), `store-publish-product-with-confirmation.ts` (two-step token, re-runs readiness); make `publish-product-page.ts` two-step; apply `draft-edit-product-fields` patch at publish; register in MCP index; tests `src/test/015-mcp-store-tools.test.ts`
   - **Expert:** MCP Builder · **Skills:** `agent-mcp-builder`, `security-review`, `ilwir-product-importer`, `ilwir-product-media-standard` · **Plugin:** backend-development
   - **Depends:** T012, T021
   - **Security/data:** staff guard `_staff.ts`; publish requires admin or store_manager; every call audited; tool descriptions never instruct inventing price/stock (FR-B04).
