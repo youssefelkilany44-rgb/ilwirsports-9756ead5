@@ -6,7 +6,7 @@ export default defineTool({
   name: "attach_product_media_with_confirmation",
   title: "Attach approved media to a product draft",
   description:
-    "Admin-only. Preview, then confirm attachment of an owned/licensed public image to an inactive product draft. Rehosts the asset in ILWIR storage, optionally applies the catalog frame, and never publishes the product.",
+    "Admin-only. Preview, then confirm attachment of an owned/licensed public image to an inactive product draft. Rehosts the asset in ILWIR storage, optionally applies the catalog frame, and never publishes the product. Media must meet docs/store/product-media-standard.md (1600x2000 4:5 main, 1200px min edge, alt required, <=1.5MB webp/avif); publish readiness refuses missing_alt and bad_image_format.",
   inputSchema: {
     product_id: z.string().uuid(),
     image_url: z.string().url(),

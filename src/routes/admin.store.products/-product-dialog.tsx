@@ -520,6 +520,11 @@ export function ProductDialog({
               Use this when a marketplace blocks automated image access. The source link stays in
               the audit trail; only photos you upload or verify are used.
             </p>
+            <p className="mt-1 text-[10px] leading-relaxed text-foreground/55">
+              Media standard: 1600×2000 4:5 main, 1200px min edge, alt text on every
+              photo, ≤1.5MB WebP/AVIF (see docs/store/product-media-standard.md).
+              Publish is refused for missing alt or non-photo formats.
+            </p>
           </div>
         </div>
 

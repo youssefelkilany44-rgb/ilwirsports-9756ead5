@@ -10,6 +10,8 @@
  *     exactly one UPDATE, and a not-ready product is refused.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import {
   evaluatePublishReadiness,
   type ProductCatalogTruth,
@@ -311,5 +313,75 @@ describe("product authority — staff gate and visibility flags", () => {
     expect(
       state.writes.some((w) => w.table === "store_audit_log" && w.op === "insert"),
     ).toBe(true);
+  });
+});
+
+/* -- Spec 015 T044 / FR-B05 � media standard in the readiness gate --------- */
+
+function readyBase(): ProductCatalogTruth {
+  return {
+    title: "Obsidian Energy Bar",
+    slug: "obsidian-energy",
+    description: "A slow-release training fuel made for disciplined sessions.",
+    price_cents: 1290,
+    product_kind: "physical",
+    product_images: [{ url: "https://cdn.example.com/hero.webp", alt: "Obsidian bar front" }],
+    product_variants: [{ size: "60g", stock: 10, price_cents: 1290 }],
+  };
+}
+
+describe("T044 media standard � bad_image_format", () => {
+  it("accepts deliverable formats (webp/avif/jpg/png)", () => {
+    for (const url of [
+      "https://cdn.example.com/hero.webp",
+      "https://cdn.example.com/hero.avif",
+      "https://cdn.example.com/hero.JPG?x=1",
+      "https://cdn.example.com/a/b.png#frag",
+    ]) {
+      const r = evaluatePublishReadiness({ ...readyBase(), product_images: [{ url, alt: "Hero" }] });
+      expect(r.reasons, url).not.toContain("bad_image_format");
+    }
+    expect(evaluatePublishReadiness(readyBase()).ok).toBe(true);
+  });
+
+  it("refuses non-photo formats with bad_image_format", () => {
+    for (const url of [
+      "https://cdn.example.com/logo.svg",
+      "https://cdn.example.com/scan.bmp",
+      "https://cdn.example.com/photo.tiff",
+    ]) {
+      const r = evaluatePublishReadiness({ ...readyBase(), product_images: [{ url, alt: "Hero" }] });
+      expect(r.reasons, url).toContain("bad_image_format");
+      expect(r.ok).toBe(false);
+    }
+  });
+
+  it("does not judge extensionless CDN/transform URLs", () => {
+    const r = evaluatePublishReadiness({
+      ...readyBase(),
+      product_images: [{ url: "https://cdn.example.com/render/image/authenticated/x", alt: "Hero" }],
+    });
+    expect(r.reasons).not.toContain("bad_image_format");
+  });
+
+  it("keeps missing_alt alongside the new code (both reported, not masked)", () => {
+    const r = evaluatePublishReadiness({
+      ...readyBase(),
+      product_images: [{ url: "https://cdn.example.com/logo.svg", alt: "" }],
+    });
+    expect(r.reasons).toContain("missing_alt");
+    expect(r.reasons).toContain("bad_image_format");
+  });
+
+  it("pins the standard surfacing in MCP + admin panel + doc", () => {
+    const mcp = readFileSync(resolve(process.cwd(), "src/lib/mcp/tools/attach-product-media-with-confirmation.ts"), "utf8");
+    expect(mcp).toContain("docs/store/product-media-standard.md");
+    const dialog = readFileSync(resolve(process.cwd(), "src/routes/admin.store.products/-product-dialog.tsx"), "utf8");
+    expect(dialog).toContain("docs/store/product-media-standard.md");
+    const doc = readFileSync(resolve(process.cwd(), "docs/store/product-media-standard.md"), "utf8");
+    expect(doc).toContain("1600");
+    expect(doc).toContain("1200");
+    expect(doc).toContain("1.5");
+    expect(doc).toContain("bad_image_format");
   });
 });

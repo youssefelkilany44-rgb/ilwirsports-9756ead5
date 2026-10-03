@@ -161,6 +161,7 @@ export type PublishReadinessReason =
   | "missing_description"
   | "missing_image"
   | "missing_alt"
+  | "bad_image_format"
   | "no_variants"
   | "missing_price"
   | "missing_stock_policy"
@@ -173,6 +174,21 @@ export type PublishReadiness = {
   ok: boolean;
   reasons: PublishReadinessReason[];
 };
+
+/**
+ * Spec 015 T044 / FR-B05 — catalog-deliverable image formats. Judged from the
+ * URL extension only: extensionless CDN/transform URLs are not judged (a row
+ * that cannot prove the rule is not failed for it).
+ */
+const CATALOG_IMAGE_EXTS = new Set(["webp", "avif", "jpg", "jpeg", "png", "gif"]);
+
+export function catalogImageExt(url: string): string | null {
+  const path = url.split(/[?#]/)[0] ?? "";
+  const base = path.split("/").pop() ?? "";
+  const dot = base.lastIndexOf(".");
+  if (dot <= 0) return null;
+  return base.slice(dot + 1).toLowerCase();
+}
 
 function isHttpsUrl(value: string): boolean {
   if (!/^https:\/\//i.test(value)) return false;
@@ -213,6 +229,16 @@ export function evaluatePublishReadiness(product: ProductCatalogTruth): PublishR
   if (!images.some((image) => cleanText(image.url))) reasons.push("missing_image");
   if (images.some((image) => cleanText(image.url) && !cleanText(image.alt))) {
     reasons.push("missing_alt");
+  }
+  if (
+    images.some((image) => {
+      const url = cleanText(image.url);
+      if (!url) return false;
+      const ext = catalogImageExt(url);
+      return ext !== null && !CATALOG_IMAGE_EXTS.has(ext);
+    })
+  ) {
+    reasons.push("bad_image_format");
   }
 
   // Free is a price policy, not a kind: it composes with any kind.

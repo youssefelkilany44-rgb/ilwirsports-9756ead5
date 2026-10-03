@@ -168,7 +168,7 @@ Installed skills used below (all verified on disk): `postgres-patterns`, `databa
   - **Depends:** T042
   - **Negative (−):** non-staff sees no store actions; missing price → asks, never guesses.
 
-- [ ] T044 [FR-B05] [US4] Product media standard doc + enforcement (FR-B05): `docs/store/product-media-standard.md` (sizes 1600×2000 4:5 main, ≥1200 px min edge, alt text required, ≤ 1.5 MB webp/avif), surfaced in MCP tool descriptions and admin media panel; readiness check uses it; tests in `015-product-authority.test.ts`
+- [x] T044 [FR-B05] [US4] Product media standard doc + enforcement (FR-B05): `docs/store/product-media-standard.md` (sizes 1600×2000 4:5 main, ≥1200 px min edge, alt text required, ≤ 1.5 MB webp/avif), surfaced in MCP tool descriptions and admin media panel; readiness check uses it; tests in `015-product-authority.test.ts`
   - **Expert:** Brand/Media Lead · **Skills:** `ilwir-product-media-standard`, `better-writing` · **Plugin:** —
   - **Depends:** T012
   - **CHECKPOINT D** — gates + commit + push.
