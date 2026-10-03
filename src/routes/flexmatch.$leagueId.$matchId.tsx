@@ -4,7 +4,7 @@
  * result, and attendance live.
  */
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
@@ -20,7 +20,6 @@ import {
   Minus,
   ShieldCheck,
 } from "lucide-react";
-import QRCode from "qrcode";
 import { supabase } from "@/integrations/supabase/client";
 import { AvatarTier, asDisplayTier, type DisplayTier } from "@/components/identity/AvatarTier";
 import { useUserId } from "@/hooks/use-user-id";
@@ -28,7 +27,8 @@ import {
   recordMatchAttendance,
   acceptFlexMatch,
   declineFlexMatch,
-  rotateFlexMatchQR,
+  getFlexScanCode,
+  reportFlexScanGeo,
   reportFlexResult,
   confirmFlexResult,
   disputeFlexResult,
@@ -36,7 +36,6 @@ import {
 import { toast } from "sonner";
 import { StaffFlexMatchChip } from "@/components/staff/StaffFlexMatchChip";
 import { BackButton } from "@/components/navigation/BackButton";
-import { brandedUrl } from "@/lib/routes";
 import { PremiumCard } from "@/components/competitive/PremiumSurfaceKit";
 import { HonoursCodeOfConductModal } from "@/components/leagues/HonoursCodeOfConductModal";
 import { hasAcceptedHonoursCode } from "@/lib/honours-code";
@@ -77,12 +76,12 @@ function FlexMatchDetail() {
   const { data, isLoading, refetch } = useQuery({
     queryKey: ["flex-match-detail", matchId],
     queryFn: async () => {
-      const [{ data: matchRow }, { data: result }, { data: attendance }, { data: qrToken }] =
+      const [{ data: matchRow }, { data: result }, { data: attendance }] =
         await Promise.all([
         supabase
           .from("flex_matches")
           .select(
-            "id, status, scheduled_at, deuce_format, session_id, season_id, division_id, qr_token_expires_at, side_a_scanned_at, side_b_scanned_at, " +
+            "id, status, scheduled_at, deuce_format, session_id, season_id, division_id, side_a_scanned_at, side_b_scanned_at, " +
               "side_a:flex_players!flex_matches_side_a_player_id_fkey(user_id, rating, clubs:clubs(id, name)), " +
               "side_b:flex_players!flex_matches_side_b_player_id_fkey(user_id, rating, clubs:clubs(id, name)), " +
               "partner_a:flex_players!flex_matches_partner_a_id_fkey(user_id, rating, clubs:clubs(id, name)), " +
@@ -101,10 +100,12 @@ function FlexMatchDetail() {
           .from("flex_match_attendance")
           .select("user_id, attended_at")
           .eq("match_id", matchId),
-        supabase.rpc("get_flex_match_qr_token" as never, { _match_id: matchId } as never),
       ]);
       if (!matchRow) return null;
-      const match: any = { ...(matchRow as any), qr_token: (qrToken as unknown as string) ?? null };
+      // T070: the static QR token is retired. The issuer reads a rotating
+      // 6-char code through getFlexScanCode (RotatingCodeGate below); the
+      // secret never reaches the client.
+      const match: any = { ...(matchRow as any) };
       const m: any = match;
 
       const sides: Array<{ rec: any; side: Side; isPartner: boolean }> = [
@@ -190,10 +191,6 @@ function FlexMatchDetail() {
     match.status === "reported" ||
     match.status === "confirmed" ||
     match.status === "auto_confirmed";
-  const qrExpiresMs = match.qr_token_expires_at
-    ? new Date(match.qr_token_expires_at as string).getTime()
-    : null;
-  const qrExpired = !!(qrExpiresMs && qrExpiresMs < Date.now());
   const opponentMain = opponents.find((p) => !p.isPartner) ?? opponents[0];
 
   const refresh = () => {
@@ -343,11 +340,9 @@ function FlexMatchDetail() {
         )}
       </SectionCard>
 
-      {match.status === "accepted" && mySide === "b" && match.qr_token && (
-        <QrTrustGate
+      {match.status === "accepted" && mySide === "b" && (
+        <RotatingCodeGate
           matchId={match.id}
-          qrToken={match.qr_token}
-          expiresAt={match.qr_token_expires_at ?? null}
           aScannedAt={match.side_a_scanned_at}
           bScannedAt={match.side_b_scanned_at}
           aName={
@@ -359,12 +354,6 @@ function FlexMatchDetail() {
             "Side B"
           }
         />
-      )}
-
-      {match.status === "accepted" && mySide === "b" && (!match.qr_token || qrExpired) && (
-        <div className="px-4 mt-3">
-          <ReissueQrButton matchId={match.id} onDone={refresh} />
-        </div>
       )}
 
       {isParticipant && (
@@ -523,32 +512,6 @@ function MarkAttendedButton({
     >
       {busy ? <Loader2 className="size-3 animate-spin" /> : <CheckCircle2 className="size-3" />} I'm
       here
-    </button>
-  );
-}
-
-function ReissueQrButton({ matchId, onDone }: { matchId: string; onDone: () => void }) {
-  const fn = useServerFn(rotateFlexMatchQR);
-  const [busy, setBusy] = useState(false);
-  return (
-    <button
-      onClick={async () => {
-        setBusy(true);
-        try {
-          await fn({ data: { match_id: matchId } });
-          toast.success("Fresh QR issued");
-          onDone();
-        } catch (e: any) {
-          toast.error("Couldn't re-issue the QR", { description: e?.message });
-        } finally {
-          setBusy(false);
-        }
-      }}
-      disabled={busy}
-      className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-emerald-core/50 bg-emerald-core/15 px-4 py-2 text-[11px] font-bold uppercase tracking-wider text-emerald-glow disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow"
-    >
-      {busy ? <Loader2 className="size-3 animate-spin" /> : <ShieldCheck className="size-3" />}
-      Re-issue QR
     </button>
   );
 }
@@ -880,38 +843,69 @@ function RowSet({ label, score }: { label: string; score: string }) {
   );
 }
 
-function QrTrustGate({
+/**
+ * Spec 015 T070 / FR-G07 — rotating-code trust gate (v2 ceremony).
+ *
+ * The issuer (side B) reads a 6-char code that rotates every 15 s; the code
+ * is display-only — the HMAC secret never reaches the client. Position is
+ * reported once, best effort: absent/stale issuer geo degrades the
+ * opponent's scan to review, never to accept.
+ */
+function RotatingCodeGate({
   matchId,
-  qrToken,
-  expiresAt,
   aScannedAt,
   bScannedAt,
   aName,
   bName,
 }: {
   matchId: string;
-  qrToken: string;
-  expiresAt: string | null;
   aScannedAt: string | null;
   bScannedAt: string | null;
   aName: string;
   bName: string;
 }) {
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const url = brandedUrl(`/match/${matchId}/verify?token=${qrToken}`);
+  const codeFn = useServerFn(getFlexScanCode);
+  const geoFn = useServerFn(reportFlexScanGeo);
+  const [code, setCode] = useState<string | null>(null);
+  const [endsAt, setEndsAt] = useState<number | null>(null);
+  const [now, setNow] = useState(() => Date.now());
   const bothScanned = !!(aScannedAt && bScannedAt);
-  const expMs = expiresAt ? new Date(expiresAt).getTime() : null;
-  const expired = !!(expMs && expMs < Date.now());
-  const hoursLeft = expMs ? Math.max(0, Math.round((expMs - Date.now()) / 3_600_000)) : null;
   useEffect(() => {
-    if (canvasRef.current && !expired) {
-      QRCode.toCanvas(canvasRef.current, url, {
-        width: 176,
-        margin: 1,
-        color: { dark: "#0a0a0a", light: "#ffffff" },
-      }).catch(() => {});
-    }
-  }, [url, expired]);
+    let live = true;
+    const load = async () => {
+      try {
+        const r = (await codeFn({ data: { match_id: matchId } })) as any;
+        if (!live) return;
+        setCode(r.code);
+        setEndsAt(new Date(r.step_ends_at).getTime());
+      } catch {
+        if (live) setCode(null);
+      }
+    };
+    void load();
+    const id = setInterval(load, 15_000);
+    return () => {
+      live = false;
+      clearInterval(id);
+    };
+  }, [matchId, codeFn]);
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, []);
+  useEffect(() => {
+    if (!("geolocation" in navigator)) return;
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        void geoFn({
+          data: { match_id: matchId, lat: pos.coords.latitude, lng: pos.coords.longitude },
+        }).catch(() => {});
+      },
+      () => {},
+      { timeout: 8000 },
+    );
+  }, [matchId, geoFn]);
+  const secsLeft = endsAt != null ? Math.max(0, Math.round((endsAt - now) / 1000)) : null;
   return (
     <section
       aria-labelledby="qr-trust-gate-title"
@@ -926,11 +920,8 @@ function QrTrustGate({
             QR Trust Gate
           </p>
           <p className="text-[11px] text-mist">
-            {expired
-              ? "QR expired — the opponent side can re-issue a fresh one below"
-              : hoursLeft !== null
-                ? `Both players must scan to unlock score reporting · expires in ~${hoursLeft}h`
-                : "Both players must scan to unlock score reporting"}
+            Both players must verify to unlock score reporting
+            {secsLeft != null && !bothScanned ? ` · new code in ~${secsLeft}s` : ""}
           </p>
         </div>
         {bothScanned && (
@@ -962,8 +953,16 @@ function QrTrustGate({
         </div>
       </div>
       <div className="flex flex-col items-center gap-3">
-        <div className="relative rounded-2xl bg-white p-3 shadow-depth-2">
-          <canvas ref={canvasRef} />
+        <div
+          className="relative rounded-2xl bg-white px-6 py-4 shadow-depth-2"
+          aria-live="polite"
+        >
+          <p
+            className="font-mono text-4xl font-black tracking-[0.3em] text-onyx"
+            data-testid="flex-scan-code"
+          >
+            {bothScanned ? "✓✓" : (code ?? "······")}
+          </p>
           {bothScanned && (
             <div className="absolute inset-0 grid place-items-center rounded-2xl bg-emerald-core/85 text-onyx">
               <div className="text-center">
@@ -975,15 +974,15 @@ function QrTrustGate({
             </div>
           )}
         </div>
-        {/* STD-02: no self-verify link. The issuer cannot scan its own QR
+        {/* STD-02: no self-verify path. The issuer cannot verify its own code
             (record_flex_scan rejects issuer_cannot_self_scan); only the
-            opposing side's in-person scan verifies the match. */}
+            opposing side's in-person code entry verifies the match. */}
         <p className="text-center text-[11px] text-mist leading-relaxed">
-          Show this QR to your opponent in person. Their scan verifies both sides and unlocks the
-          score.
+          Show this code to your opponent in person. They enter it on the verify screen —
+          closeness confirms both sides and unlocks the score.
         </p>
         <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-emerald-glow/70">
-          No scan · No score · No exceptions
+          No code · No score · No exceptions
         </p>
       </div>
     </section>

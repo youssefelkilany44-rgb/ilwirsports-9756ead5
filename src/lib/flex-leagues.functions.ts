@@ -1821,13 +1821,30 @@ export const getMyCompeteSnapshot = createServerFn({ method: "GET" })
     };
   });
 
+/**
+ * Spec 015 T070 / FR-G07 — rotating-code scan (v2 ceremony).
+ *
+ * Input is the 6-char code from the issuer's screen plus the scanner's geo
+ * (absent/denied geo is allowed through: SQL decides accept vs review, never
+ * accept without proximity). Rate limiting lives in SQL now
+ * (flex_scan_attempts, 10/min) — the app-level audit-threshold check is
+ * retired; the audit rows themselves are still written for the scan history.
+ */
 export const scanFlexMatchQR = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) =>
     z
       .object({
         match_id: z.string().uuid(),
-        qr_token: z.string().uuid(),
+        code: z
+          .string()
+          .trim()
+          .toUpperCase()
+          .regex(/^[A-Z0-9]{6}$/),
+        lat: z.number().min(-90).max(90).nullable().optional(),
+        lng: z.number().min(-180).max(180).nullable().optional(),
+        accuracy: z.number().min(0).nullable().optional(),
+        geo_denied: z.boolean().optional(),
       })
       .parse(d),
   )
@@ -1863,50 +1880,58 @@ export const scanFlexMatchQR = createServerFn({ method: "POST" })
       }
     };
 
-    // ── Rate limit: ≥5 invalid_qr_token attempts by this user in last 10 min ──
-    const RL_WINDOW_MS = 10 * 60 * 1000;
-    const RL_THRESHOLD = 5;
-    const windowStart = new Date(Date.now() - RL_WINDOW_MS).toISOString();
-    const { data: recentInvalids } = await supabase
-      .from("flex_match_scan_audit")
-      .select("created_at")
-      .eq("user_id", userId)
-      .eq("outcome", "invalid_qr_token")
-      .gte("created_at", windowStart)
-      .order("created_at", { ascending: true });
-    if ((recentInvalids?.length ?? 0) >= RL_THRESHOLD) {
-      const oldest = new Date(recentInvalids![0].created_at).getTime();
-      const retryAfter = Math.max(1, Math.ceil((oldest + RL_WINDOW_MS - Date.now()) / 1000));
-      await writeAudit("unknown", "rate_limited");
-      throw new Error(JSON.stringify({ code: "rate_limited", retry_after_seconds: retryAfter }));
-    }
-
-    // Token verification AND the timestamp write both happen inside the
-    // record_flex_scan RPC (SECURITY DEFINER, migration 20260925120000).
-    // Direct client UPDATE of the scan columns is revoked at the database, so
-    // presenting the token through the RPC is the only ceremony path — the
-    // scan columns can no longer be written without token knowledge. This also
-    // collapses the old read-then-write race: the RPC decides from the row it
-    // just wrote, and concurrent scans serialise on the row lock.
+    // Code verification, single-consume, rate limit AND the timestamp write
+    // all happen inside the record_flex_scan RPC (SECURITY DEFINER, migration
+    // 20261003105000). Direct client UPDATE of the scan columns is revoked at
+    // the database, so presenting the live code through the RPC is the only
+    // ceremony path. Concurrent scans serialise on the row lock; a screenshot
+    // replayed inside its 15 s window loses the consume race.
     const { data: scan, error: scanErr } = await supabase.rpc("record_flex_scan" as never, {
       _match_id: data.match_id,
-      _token: data.qr_token,
+      _code: data.code,
+      _geo: {
+        lat: data.lat ?? null,
+        lng: data.lng ?? null,
+        accuracy: data.accuracy ?? null,
+        denied: data.geo_denied ?? false,
+      },
     } as never);
-    if (scanErr || !scan) {
+    if (scanErr) {
       const code =
-        /match_not_found|match_not_ready|invalid_qr_token|qr_token_expired|not_participant|issuer_cannot_self_scan/.exec(
+        /match_not_found|match_not_ready|not_participant|issuer_cannot_self_scan|flex_scan_rate_limited/.exec(
           (scanErr as any)?.message ?? "",
         )?.[0] ?? "scan_failed";
       await writeAudit("unknown", code);
       throw new Error(code);
     }
-    const s = scan as any;
+    const s = (scan ?? {}) as any;
+    // Returned (not thrown) refusals: the code was wrong or already consumed.
+    if (s.decision === "reject") {
+      const reason =
+        Array.isArray(s.reasons) && typeof s.reasons[0] === "string"
+          ? s.reasons[0]
+          : "invalid_code";
+      const code =
+        /invalid_code|flex_scan_already_consumed/.exec(reason)?.[0] ?? "invalid_code";
+      await writeAudit("unknown", code);
+      throw new Error(code);
+    }
     const mySide = (s.side === "b" ? "b" : "a") as "a" | "b";
     const bothScanned = !!s.both_scanned;
 
     if (s.already_scanned) {
       await writeAudit(mySide, "already_scanned");
       return { ok: true, alreadyScanned: true, attended: bothScanned };
+    }
+    if (s.decision === "review") {
+      await writeAudit(mySide, "needs_review");
+      return {
+        ok: true,
+        alreadyScanned: false,
+        attended: false,
+        needsReview: true as const,
+        reasons: (Array.isArray(s.reasons) ? s.reasons : []) as string[],
+      };
     }
     await writeAudit(mySide, "scan_recorded");
 
@@ -1978,6 +2003,57 @@ export const scanFlexMatchQR = createServerFn({ method: "POST" })
     }
 
     return { ok: true, alreadyScanned: false, attended: bothScanned };
+  });
+
+// ═══════════════════════════════════════════════════════════════════════════
+// getFlexScanCode — issuer (side B) reads the current 6-char rotating code.
+// The RPC refuses side A and outsiders (not_authorized); the secret never
+// leaves the database.
+// ═══════════════════════════════════════════════════════════════════════════
+export const getFlexScanCode = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ match_id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as { supabase: any; userId: string };
+    const { data: code, error } = await supabase.rpc("get_flex_scan_code" as never, {
+      _match_id: data.match_id,
+    } as never);
+    if (error || !code) {
+      const mapped = /not_authorized|not_authenticated/.exec((error as any)?.message ?? "")?.[0];
+      throw new Error(mapped ?? "scan_code_unavailable");
+    }
+    return code as { code: string; step_ends_at: string };
+  });
+
+// ═══════════════════════════════════════════════════════════════════════════
+// reportFlexScanGeo — issuer (side B) reports its position for pair-distance
+// scoring. Best effort: absent/stale issuer geo degrades scans to review.
+// ═══════════════════════════════════════════════════════════════════════════
+export const reportFlexScanGeo = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        match_id: z.string().uuid(),
+        lat: z.number().min(-90).max(90),
+        lng: z.number().min(-180).max(180),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as { supabase: any; userId: string };
+    const { error } = await supabase.rpc("report_flex_scan_geo" as never, {
+      _match_id: data.match_id,
+      _lat: data.lat,
+      _lng: data.lng,
+    } as never);
+    if (error) {
+      const mapped = /not_authorized|not_authenticated|invalid_geo/.exec(
+        (error as any)?.message ?? "",
+      )?.[0];
+      throw new Error(mapped ?? "scan_geo_unavailable");
+    }
+    return { ok: true as const };
   });
 
 // ═══════════════════════════════════════════════════════════════════════════

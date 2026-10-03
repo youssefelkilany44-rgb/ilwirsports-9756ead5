@@ -235,7 +235,7 @@ Installed skills used below (all verified on disk): `postgres-patterns`, `databa
 
 # Phase 8 — US7/US8 Competition journeys (P1)
 
-- [ ] T070 [FR-G07] [US7] Flex rotating scan: migration `20261003105000_flex_rotating_scan.sql` (`flex_match_secrets`, `record_flex_scan(_match_id,_code,_geo)` v2: HMAC 15 s steps t/t−1, one consume per side, issuer self-scan still 42501, proof row kind `flex_scan`, pair distance → accept else review); keep old signature as wrapper returning `FLEX_CODE_UPGRADE_REQUIRED` for old clients; client `src/routes/flexmatch.$leagueId.$matchId.tsx` displays rotating code + scanner sends geo; rate-limit moved into SQL; harness + tests `src/test/015-flex-scan.test.ts`
+- [x] T070 [FR-G07] [US7] Flex rotating scan: migration `20261003105000_flex_rotating_scan.sql` (`flex_match_secrets`, `record_flex_scan(_match_id,_code,_geo)` v2: HMAC 15 s steps t/t−1, one consume per side, issuer self-scan still 42501, proof row kind `flex_scan`, pair distance → accept else review); keep old signature as wrapper returning `FLEX_CODE_UPGRADE_REQUIRED` for old clients; client `src/routes/flexmatch.$leagueId.$matchId.tsx` displays rotating code + scanner sends geo; rate-limit moved into SQL; harness + tests `src/test/015-flex-scan.test.ts`
   - **Expert:** Security Architect · **Skills:** `postgres-patterns`, `security-review`, `react-patterns` · **Plugin:** backend-development
   - **Depends:** T050
   - **Negative (−):** same code twice → rejected; static UUID → `invalid_qr_token`; both sides denied location → review.

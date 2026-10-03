@@ -74,14 +74,17 @@ describe("flex attendance integrity (release 20260925)", () => {
   });
 
   it("only side B shows the credential, and there is no self-verify path (STD-02)", () => {
-    expect(route).toContain('match.status === "accepted" && mySide === "b" && match.qr_token');
+    // T070 v2: the credential is a rotating code, not a token QR — but the
+    // side-B-only display rule is unchanged.
+    expect(route).toContain('match.status === "accepted" && mySide === "b"');
+    expect(route).toContain("RotatingCodeGate");
     expect(route).not.toContain("Verify my side on this device");
     expect(route).not.toMatch(/<a href=\{url\}/);
   });
 
-  it("expired-token copy no longer tells users to re-accept", () => {
-    expect(route).not.toMatch(/re-accept the match to issue a new one/);
-    expect(route).toMatch(/Re-issue QR/);
+  it("rotation copy never tells users to re-accept (codes rotate automatically)", () => {
+    expect(route).not.toMatch(/re-accept/);
+    expect(route).toContain("new code in");
   });
 
   it("admin dispute queue reads the note from flex_match_results, not flex_matches", () => {

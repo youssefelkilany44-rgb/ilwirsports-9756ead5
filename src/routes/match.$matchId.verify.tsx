@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useSignInSearch } from "@/components/auth/SignInToContinue";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useAuthReady } from "@/hooks/use-user-id";
 import { scanFlexMatchQR } from "@/lib/flex-leagues.functions";
 import { supabase } from "@/integrations/supabase/client";
@@ -54,7 +54,7 @@ function MatchVerifyPage() {
       const { data: raw } = await supabase
         .from("flex_matches")
         .select(
-          "id, status, side_a_scanned_at, side_b_scanned_at, qr_token_expires_at, season_id, " +
+          "id, status, side_a_scanned_at, side_b_scanned_at, season_id, " +
             "side_a:flex_players!flex_matches_side_a_player_id_fkey(user_id), " +
             "side_b:flex_players!flex_matches_side_b_player_id_fkey(user_id)",
         )
@@ -103,72 +103,87 @@ function MatchVerifyPage() {
     };
   }, [matchId, refetchMatch]);
 
-  const [cooldownUntil, setCooldownUntil] = useState<number | null>(null);
+  // T070 v2 ceremony: the issuer shows a 6-char rotating code; the scanner
+  // types it here. A uuid-shaped ?token= is an OLD QR link — it now shows an
+  // upgrade notice (the old RPC signature raises FLEX_CODE_UPGRADE_REQUIRED).
+  const legacyToken =
+    !!token &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(token);
+  const [code, setCode] = useState(() =>
+    token && /^[A-Za-z0-9]{6}$/.test(token) ? token.toUpperCase() : "",
+  );
   const [helpOpen, setHelpOpen] = useState(false);
-  const [, forceTick] = useState(0);
-  useEffect(() => {
-    if (!cooldownUntil) return;
-    const id = setInterval(() => {
-      forceTick((x) => x + 1);
-      if (Date.now() >= cooldownUntil) setCooldownUntil(null);
-    }, 1000);
-    return () => clearInterval(id);
-  }, [cooldownUntil]);
+  const [limitedUntil, setLimitedUntil] = useState<number | null>(null);
+
+  const readGeo = (): Promise<{
+    lat: number | null;
+    lng: number | null;
+    accuracy: number | null;
+    denied: boolean;
+  }> =>
+    new Promise((resolve) => {
+      if (!("geolocation" in navigator))
+        return resolve({ lat: null, lng: null, accuracy: null, denied: true });
+      navigator.geolocation.getCurrentPosition(
+        (pos) =>
+          resolve({
+            lat: pos.coords.latitude,
+            lng: pos.coords.longitude,
+            accuracy: pos.coords.accuracy ?? null,
+            denied: false,
+          }),
+        () => resolve({ lat: null, lng: null, accuracy: null, denied: true }),
+        { timeout: 8000 },
+      );
+    });
 
   const scan = useMutation({
-    mutationFn: () => {
-      if (!token) throw new Error("Missing QR token");
-      return scanFn({ data: { match_id: matchId, qr_token: token } });
+    mutationFn: async () => {
+      const clean = code.trim().toUpperCase();
+      if (!/^[A-Z0-9]{6}$/.test(clean)) throw new Error("invalid_code_entry");
+      const geo = await readGeo();
+      return scanFn({
+        data: {
+          match_id: matchId,
+          code: clean,
+          lat: geo.lat,
+          lng: geo.lng,
+          accuracy: geo.accuracy,
+          geo_denied: geo.denied,
+        },
+      });
     },
     onSuccess: (res: any) => {
       if (res.attended) toast.success("Both players verified! Score reporting is now unlocked.");
       else if (res.alreadyScanned) toast.info("Already verified. Waiting for your opponent.");
-      else toast.success("You're verified! Waiting for opponent to scan.");
+      else if (res.needsReview)
+        toast.info("Under review — closeness couldn't be confirmed. An organizer will confirm.");
+      else toast.success("You're verified! Waiting for opponent to verify.");
       refetchMatch();
     },
     onError: (e: any) => {
-      const parsed = parseScanError(e);
-      if (parsed.code === "rate_limited") {
-        const secs = parsed.retry_after_seconds ?? 60;
-        setCooldownUntil(Date.now() + secs * 1000);
-        toast.error(`Too many invalid attempts. Try again in ${secs}s.`);
+      const msg = e?.message ?? "unknown_error";
+      if (msg === "flex_scan_rate_limited") {
+        setLimitedUntil(Date.now() + 60_000);
+        toast.error("Too many attempts. Wait a minute, then try with a fresh code.");
         return;
       }
-      const msg = parsed.code;
-      if (msg === "invalid_qr_token")
-        toast.error("Invalid QR code. Ask your opponent to open the match page.");
-      else if (msg === "qr_token_expired")
-        toast.error(
-          "This QR code has expired. Ask your opponent to re-accept the match to issue a new one.",
-        );
+      if (msg === "invalid_code")
+        toast.error("Wrong code. Ask your opponent to show the current code.");
+      else if (msg === "flex_scan_already_consumed")
+        toast.error("That code was already used. Ask for the fresh one.");
+      else if (msg === "invalid_code_entry")
+        toast.error("Enter the 6-character code from your opponent's screen.");
+      else if (msg === "issuer_cannot_self_scan")
+        toast.error("The code issuer can't verify their own side.");
       else if (msg === "not_participant") toast.error("You are not a participant in this match.");
       else if (msg === "match_not_ready")
-        toast.error("This match is not ready for attendance scanning.");
+        toast.error("This match is not ready for attendance verification.");
       else if (msg === "match_not_found")
         toast.error("Match not found — it may have been cancelled.");
       else toast.error(msg);
     },
   });
-
-  // Auto-trigger scan on mount once auth + token are ready (deep-link flow)
-  const autoScanned = useRef(false);
-  useEffect(() => {
-    if (autoScanned.current) return;
-    if (cooldownUntil) return;
-    if (!isReady || !user || !token || !matchInfo) return;
-    if (matchInfo.status !== "accepted") return;
-    if (
-      matchInfo.qr_token_expires_at &&
-      new Date(matchInfo.qr_token_expires_at).getTime() < Date.now()
-    )
-      return;
-    const mineA = matchInfo.side_a?.user_id === user.id;
-    const mineB = matchInfo.side_b?.user_id === user.id;
-    if (!mineA && !mineB) return;
-    if ((mineA && matchInfo.side_a_scanned_at) || (mineB && matchInfo.side_b_scanned_at)) return;
-    autoScanned.current = true;
-    scan.mutate();
-  }, [isReady, user, token, matchInfo, scan]);
 
   if (!isReady)
     return (
@@ -204,12 +219,7 @@ function MatchVerifyPage() {
   const aScanned = !!matchInfo?.side_a_scanned_at;
   const bScanned = !!matchInfo?.side_b_scanned_at;
   const bothVerified = aScanned && bScanned;
-  const tokenExpiresAt = matchInfo?.qr_token_expires_at
-    ? new Date(matchInfo.qr_token_expires_at).getTime()
-    : null;
-  const tokenExpired =
-    !!(tokenExpiresAt && tokenExpiresAt < Date.now()) ||
-    (scan.error as any)?.message === "qr_token_expired";
+  const limited = !!(limitedUntil && limitedUntil > Date.now());
 
   return (
     <main className="mx-auto max-w-md px-5 py-10 text-center" aria-labelledby="trust-gate-title">
@@ -228,7 +238,7 @@ function MatchVerifyPage() {
         QR Trust Verification
       </h1>
       <p className="mt-2 text-sm text-mist/80 leading-relaxed">
-        Both players must scan this QR at the venue. No scan — no score. No exceptions.
+        Both players must verify in person at the venue. No code — no score. No exceptions.
       </p>
 
       <div
@@ -306,105 +316,90 @@ function MatchVerifyPage() {
             <p className="font-display text-base font-bold text-pearl">Both players verified</p>
             <p className="mt-1 text-sm text-mist">Score reporting is now unlocked.</p>
           </div>
-        ) : tokenExpired ? (
+        ) : legacyToken ? (
           <div
             className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-5 text-left"
             role="alert"
           >
             <AlertTriangle className="mb-2 h-6 w-6 text-amber-300" aria-hidden="true" />
-            <p className="font-display text-base font-bold text-pearl">QR code expired</p>
+            <p className="font-display text-base font-bold text-pearl">This QR is from an older version</p>
             <p className="mt-1 text-sm text-mist">
-              For your safety, QR tokens expire after 24 hours. Ask your opponent to re-accept the
-              match — a fresh QR will be issued automatically.
+              Verification now uses a rotating 6-character code. Ask your opponent to open the
+              match page and read you the current code.
             </p>
-            <Link
-              to="/compete"
-              className="mt-3 inline-block rounded-full bg-gradient-to-r from-emerald-core to-emerald-glow px-4 py-1.5 text-[11px] font-bold text-onyx focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-            >
-              Open match to refresh
-            </Link>
           </div>
-        ) : cooldownUntil && cooldownUntil > Date.now() ? (
+        ) : limited ? (
           <div
             className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-5 text-left"
             role="alert"
             aria-live="polite"
           >
             <Clock className="mb-2 h-6 w-6 text-amber-300" aria-hidden="true" />
-            <p className="font-display text-base font-bold text-pearl">Too many invalid attempts</p>
+            <p className="font-display text-base font-bold text-pearl">Too many attempts</p>
             <p className="mt-1 text-sm text-mist">
-              For your security, scanning is paused. Try again in{" "}
-              <span className="font-mono font-bold text-pearl">
-                {Math.max(1, Math.ceil((cooldownUntil - Date.now()) / 1000))}s
-              </span>
-              .
-            </p>
-            <p className="mt-2 text-[11px] text-mist">
-              If this keeps happening, ask your opponent to re-accept the match to issue a fresh QR
-              code.
+              For your security, verification is paused. Wait a minute, then try with a fresh
+              code from your opponent's screen.
             </p>
           </div>
-        ) : !token ? (
-          <div
-            className="rounded-2xl border border-rose-500/40 bg-rose-500/10 p-5 text-left"
-            role="alert"
-          >
-            <AlertTriangle className="mb-2 h-6 w-6 text-rose-400" aria-hidden="true" />
-            <p className="font-display text-base font-bold text-pearl">Invalid QR link</p>
-            <p className="mt-1 text-sm text-mist">
-              Ask your opponent to open the match page and show you the QR code again.
+        ) : (
+          <div className="rounded-2xl border border-border bg-card/60 p-5 text-left">
+            <label
+              htmlFor="flex-scan-code"
+              className="mb-1 block text-[11px] uppercase tracking-widest text-muted-foreground"
+            >
+              6-character code from your opponent's screen
+            </label>
+            <input
+              id="flex-scan-code"
+              value={code}
+              onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6))}
+              placeholder="ABC123"
+              autoComplete="off"
+              autoCapitalize="characters"
+              inputMode="text"
+              maxLength={6}
+              disabled={scan.isPending}
+              className="w-full rounded-xl border border-border bg-background px-4 py-3 text-center font-mono text-2xl font-black tracking-[0.3em] text-pearl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow"
+            />
+            <p className="mt-2 text-[11px] text-mist leading-relaxed">
+              Stand next to your opponent when you verify — your position confirms you are
+              together. If location is off, verification goes to manual review instead.
             </p>
-          </div>
-        ) : scan.isError ? (
-          <div
-            className="rounded-2xl border border-rose-500/40 bg-rose-500/10 p-5 text-left"
-            role="alert"
-          >
-            <AlertTriangle className="mb-2 h-6 w-6 text-rose-400" aria-hidden="true" />
-            <p className="font-display text-base font-bold text-pearl">Verification failed</p>
-            <p className="mt-1 text-sm text-mist">
-              {(scan.error as any)?.message === "invalid_qr_token"
-                ? "This QR code doesn't match the active match. Ask your opponent to refresh."
-                : (scan.error as any)?.message === "not_participant"
-                  ? "You are not a participant in this match."
-                  : (scan.error as any)?.message === "match_not_found"
-                    ? "Match not found — it may have been cancelled."
-                    : (scan.error as any)?.message === "match_not_ready"
-                      ? "Match isn't accepted yet — try again once both players have accepted."
-                      : "Something went wrong. Please try again."}
-            </p>
+            {scan.isError && (
+              <p className="mt-2 text-sm text-rose-300" role="alert">
+                {(scan.error as any)?.message === "invalid_code"
+                  ? "Wrong code. Ask your opponent to show the current one."
+                  : (scan.error as any)?.message === "flex_scan_already_consumed"
+                    ? "That code was already used. Ask for the fresh one."
+                    : (scan.error as any)?.message === "not_participant"
+                      ? "You are not a participant in this match."
+                      : (scan.error as any)?.message === "match_not_found"
+                        ? "Match not found — it may have been cancelled."
+                        : (scan.error as any)?.message === "match_not_ready"
+                          ? "Match isn't accepted yet — try again once both players have accepted."
+                          : (scan.error as any)?.message === "issuer_cannot_self_scan"
+                            ? "The code issuer can't verify their own side."
+                            : "Something went wrong. Please try again."}
+              </p>
+            )}
             <button
               type="button"
               onClick={() => scan.mutate()}
-              aria-label="Retry attendance verification"
-              className="mt-3 inline-block rounded-full bg-gradient-to-r from-emerald-core to-emerald-glow px-4 py-1.5 text-[11px] font-bold text-onyx focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+              disabled={scan.isPending || code.trim().length !== 6}
+              aria-label="Confirm I am at the venue and verify attendance"
+              aria-busy={scan.isPending}
+              className="mt-3 w-full rounded-2xl bg-gradient-to-r from-emerald-core to-emerald-glow py-4 font-display text-base font-bold uppercase tracking-[0.18em] text-onyx shadow-[0_8px_24px_-8px_oklch(0.45_0.16_160_/_0.6)] transition-all hover:scale-[1.02] active:scale-[0.97] disabled:opacity-60 motion-reduce:hover:scale-100 motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-background"
             >
-              Try again
+              {scan.isPending ? (
+                <span className="flex items-center justify-center gap-2">
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                  Verifying…
+                </span>
+              ) : (
+                "I'm at the venue — confirm attendance"
+              )}
             </button>
           </div>
-        ) : (
-          <button
-            type="button"
-            onClick={() => scan.mutate()}
-            disabled={scan.isPending}
-            aria-label="Confirm I am at the venue and verify attendance"
-            aria-busy={scan.isPending}
-            className="w-full rounded-2xl bg-gradient-to-r from-emerald-core to-emerald-glow py-4 font-display text-base font-bold uppercase tracking-[0.18em] text-onyx shadow-[0_8px_24px_-8px_oklch(0.45_0.16_160_/_0.6)] transition-all hover:scale-[1.02] active:scale-[0.97] disabled:opacity-60 motion-reduce:hover:scale-100 motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-          >
-            {scan.isPending ? (
-              <span className="flex items-center justify-center gap-2">
-                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                Verifying…
-              </span>
-            ) : scan.isSuccess ? (
-              <span className="flex items-center justify-center gap-2">
-                <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                Verified ✓
-              </span>
-            ) : (
-              "I'm at the venue — confirm attendance"
-            )}
-          </button>
         )}
       </div>
 
@@ -426,13 +421,8 @@ function MatchVerifyPage() {
         <ScanHelpModal
           onClose={() => setHelpOpen(false)}
           lastError={scan.error ? parseScanError(scan.error) : null}
-          cooldownSecondsLeft={
-            cooldownUntil && cooldownUntil > Date.now()
-              ? Math.max(1, Math.ceil((cooldownUntil - Date.now()) / 1000))
-              : null
-          }
-          tokenExpired={tokenExpired}
-          hasToken={!!token}
+          limited={limited}
+          legacyToken={legacyToken}
         />
       )}
     </main>
@@ -442,39 +432,37 @@ function MatchVerifyPage() {
 function ScanHelpModal({
   onClose,
   lastError,
-  cooldownSecondsLeft,
-  tokenExpired,
-  hasToken,
+  limited,
+  legacyToken,
 }: {
   onClose: () => void;
   lastError: { code: string; retry_after_seconds?: number } | null;
-  cooldownSecondsLeft: number | null;
-  tokenExpired: boolean;
-  hasToken: boolean;
+  limited: boolean;
+  legacyToken: boolean;
 }) {
-  const reason = !hasToken
+  const reason = legacyToken
     ? {
-        title: "No QR token in the link",
-        body: "The link you opened is missing the QR token. Ask your opponent to open the match page and let you scan their fresh QR.",
-        next: "Scan again from your opponent's screen.",
+        title: "Old QR link",
+        body: "This link carries a retired QR token. Verification now uses the rotating 6-character code on the issuer's match screen.",
+        next: "Ask your opponent to open the match and read you the current code.",
       }
-    : tokenExpired
+    : limited
       ? {
-          title: "QR code expired",
-          body: "For your security, QR tokens expire 24 hours after the match is accepted.",
-          next: "Ask your opponent to re-open the match — accepting it again issues a brand-new QR.",
+          title: "Too many attempts",
+          body: "Verification is paused for a minute to prevent abuse.",
+          next: "Wait a minute, then ask your opponent to show a fresh code.",
         }
-      : cooldownSecondsLeft
+      : lastError?.code === "invalid_code"
         ? {
-            title: "Too many invalid attempts",
-            body: `Scanning is paused to prevent abuse. You can try again in ${cooldownSecondsLeft}s${lastError?.retry_after_seconds ? ` (server reported retry_after_seconds=${lastError.retry_after_seconds})` : ""}.`,
-            next: "Wait for the countdown, then ask your opponent to show a fresh QR.",
+            title: "Wrong code",
+            body: "The code doesn't match the active match. Codes rotate every 15 seconds.",
+            next: "Ask your opponent to read the current code — then enter it quickly.",
           }
-        : lastError?.code === "invalid_qr_token"
+        : lastError?.code === "flex_scan_already_consumed"
           ? {
-              title: "Invalid QR code",
-              body: "The QR you scanned doesn't match the active match. The token may have been refreshed.",
-              next: "Ask your opponent to reopen the match — then scan the new QR.",
+              title: "Code already used",
+              body: "Each code works once. A screenshot of an older code won't verify.",
+              next: "Ask your opponent to show the fresh code.",
             }
           : lastError?.code === "not_participant"
             ? {
@@ -485,7 +473,7 @@ function ScanHelpModal({
             : lastError?.code === "match_not_ready"
               ? {
                   title: "Match not accepted yet",
-                  body: "Both players must accept before QR verification opens.",
+                  body: "Both players must accept before verification opens.",
                   next: "Confirm both sides have tapped Accept, then try again.",
                 }
               : lastError?.code === "match_not_found"
@@ -495,9 +483,9 @@ function ScanHelpModal({
                     next: "Go back to Compete and reopen the match.",
                   }
                 : {
-                    title: "How QR Trust verification works",
-                    body: "Both players must scan the match QR at the venue. No scan, no score reporting.",
-                    next: "Tap the verify button when you're at the venue with your opponent.",
+                    title: "How code verification works",
+                    body: "Stand next to your opponent, enter their 6-character code, and closeness confirms both sides. No code, no score reporting.",
+                    next: "Verify when you're at the venue with your opponent.",
                   };
 
   return (

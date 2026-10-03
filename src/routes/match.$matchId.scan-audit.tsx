@@ -25,6 +25,10 @@ const OUTCOMES = [
   "all",
   "scan_recorded",
   "already_scanned",
+  "needs_review",
+  "invalid_code",
+  "flex_scan_already_consumed",
+  "flex_scan_rate_limited",
   "invalid_qr_token",
   "qr_token_expired",
   "rate_limited",
@@ -44,7 +48,7 @@ function outcomeBadge(o: string) {
       c: "text-mist border-border bg-card/60",
       icon: <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />,
     };
-  if (o === "rate_limited" || o === "qr_token_expired")
+  if (o === "rate_limited" || o === "qr_token_expired" || o === "needs_review" || o === "flex_scan_rate_limited")
     return {
       c: "text-amber-300 border-amber-500/40 bg-amber-500/10",
       icon: <Clock className="h-3.5 w-3.5" aria-hidden="true" />,

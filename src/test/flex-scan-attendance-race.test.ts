@@ -18,6 +18,11 @@
  * row lock. Direct client UPDATE of the scan columns is revoked. These tests
  * pin the property at the source; the concurrency proof lives in
  * flex-write-authority-postgres.test.ts on a real engine.
+ *
+ * Spec 015 T070 retires the static token for a 6-char rotating code
+ * (migration 20261003105000): code-checked (HMAC, 15 s steps, t/t-1),
+ * single-consume per (match, step, side), SQL-owned rate limit. The pins
+ * below track the v2 ceremony; the race-freedom properties are unchanged.
  */
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
@@ -38,17 +43,19 @@ const scanFn = (() => {
 })();
 
 describe("scanFlexMatchQR verifies and writes through the record_flex_scan RPC", () => {
-  it("calls the RPC with match id and presented token, never a direct UPDATE", () => {
+  it("calls the RPC with match id and presented code, never a direct UPDATE", () => {
     expect(scanFn).toMatch(/\.rpc\("record_flex_scan"/);
     expect(scanFn).toMatch(/_match_id: data\.match_id/);
-    expect(scanFn).toMatch(/_token: data\.qr_token/);
+    expect(scanFn).toMatch(/_code: data\.code/);
+    expect(scanFn).toMatch(/_geo:/);
     expect(scanFn).not.toMatch(/\.update\(patch\)/);
   });
 
   it("maps RPC rejections to the documented ceremony error codes", () => {
     expect(scanFn).toMatch(
-      /match_not_found\|match_not_ready\|invalid_qr_token\|qr_token_expired\|not_participant/,
+      /match_not_found\|match_not_ready\|not_participant\|issuer_cannot_self_scan\|flex_scan_rate_limited/,
     );
+    expect(scanFn).toMatch(/invalid_code\|flex_scan_already_consumed/);
   });
 
   it("derives attendance from the RPC-decided outcome", () => {
@@ -68,15 +75,19 @@ describe("the guards that made the race unrecoverable stay in place", () => {
     expect(scanFn).toMatch(/already_scanned/);
   });
 
-  it("still refuses a non-participant, a bad token and an expired token", () => {
+  it("still refuses a non-participant, a bad code and a consumed code", () => {
     expect(scanFn).toMatch(/not_participant/);
-    expect(scanFn).toMatch(/invalid_qr_token/);
-    expect(scanFn).toMatch(/qr_token_expired/);
+    expect(scanFn).toMatch(/invalid_code/);
+    expect(scanFn).toMatch(/flex_scan_already_consumed/);
   });
 
-  it("still rate-limits repeated invalid tokens", () => {
-    expect(scanFn).toMatch(/rate_limited/);
-    expect(scanFn).toMatch(/retry_after_seconds/);
+  it("still rate-limits repeated invalid codes — in SQL, not in the app", () => {
+    expect(scanFn).toMatch(/flex_scan_rate_limited/);
+    // The v1 app-level window (audit-threshold + retry_after_seconds) is
+    // retired: flex_scan_attempts is written and enforced inside the RPC, and
+    // a RAISE there would roll the attempt row back (see migration header).
+    expect(scanFn).not.toMatch(/RL_THRESHOLD/);
+    expect(scanFn).not.toMatch(/retry_after_seconds/);
   });
 
   it("still audits every outcome, and never lets an audit failure break the scan", () => {
