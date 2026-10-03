@@ -240,7 +240,7 @@ Installed skills used below (all verified on disk): `postgres-patterns`, `databa
   - **Depends:** T050
   - **Negative (−):** same code twice → rejected; static UUID → `invalid_qr_token`; both sides denied location → review.
 
-- [ ] T071 [FR-H01] [US7] Flex withdraw + dispute list + auto-confirm visibility: UI for `withdrawFlexEntry` (`src/lib/flex-leagues.functions.ts:431`) on season page before first match; new `src/routes/admin.flex-disputes.index.tsx`; verify cron `flex-auto-confirm-results` exists (it does live) and show last-run in admin; tests `src/test/015-flex-ops.test.tsx`
+- [x] T071 [FR-H01] [US7] Flex withdraw + dispute list + auto-confirm visibility: UI for `withdrawFlexEntry` (`src/lib/flex-leagues.functions.ts:431`) on season page before first match; new `src/routes/admin.flex-disputes.index.tsx`; verify cron `flex-auto-confirm-results` exists (it does live) and show last-run in admin; tests `src/test/015-flex-ops.test.tsx`
   - **Expert:** Product Engineer · **Skills:** `react-patterns`, `better-ui` · **Plugin:** —
   - **Depends:** T002
 

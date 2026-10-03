@@ -1453,6 +1453,78 @@ export async function runAutoConfirmStaleFlexResults(): Promise<{ flipped: numbe
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
+// 12b) listFlexDisputesAdmin + getFlexAutoConfirmStatus (T071, admin index).
+// Platform-admin only. Disputes read through the service client (cross-user
+// rows); the auto-confirm status reports the last observed auto-settle plus
+// the current 48 h backlog — honest run evidence, not a cron heartbeat the
+// app cannot observe.
+// ═══════════════════════════════════════════════════════════════════════════
+export const listFlexDisputesAdmin = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabase, userId } = context as { supabase: any; userId: string };
+    if (!(await isPlatformAdmin(supabase, userId))) throw new Error("not_admin");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: matches, error } = await supabaseAdmin
+      .from("flex_matches")
+      .select(
+        "id, status, season_id, scheduled_at, side_a_player_id, side_b_player_id, " +
+          "season:league_seasons!inner(name, league:leagues!inner(name))",
+      )
+      .eq("status", "disputed")
+      .order("scheduled_at", { ascending: false, nullsFirst: false })
+      .limit(100);
+    if (error) throw new Error(error.message);
+    const ids = ((matches ?? []) as any[]).map((m) => m.id);
+    const { data: results } = ids.length
+      ? await supabaseAdmin
+          .from("flex_match_results")
+          .select("match_id, status, reported_at, dispute_note")
+          .in("match_id", ids)
+      : { data: [] as any[] };
+    const byMatch = new Map(((results ?? []) as any[]).map((r) => [r.match_id, r]));
+    return {
+      disputes: ((matches ?? []) as any[]).map((m) => ({
+        match_id: m.id,
+        season_name: m.season?.name ?? null,
+        league_name: m.season?.league?.name ?? null,
+        scheduled_at: m.scheduled_at ?? null,
+        result_status: (byMatch.get(m.id) as any)?.status ?? null,
+        reported_at: (byMatch.get(m.id) as any)?.reported_at ?? null,
+        has_note: !!((byMatch.get(m.id) as any)?.dispute_note ?? "").trim(),
+      })),
+    };
+  });
+
+export const getFlexAutoConfirmStatus = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabase, userId } = context as { supabase: any; userId: string };
+    if (!(await isPlatformAdmin(supabase, userId))) throw new Error("not_admin");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const cutoff = new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString();
+    const [{ data: last }, { count: pending }] = await Promise.all([
+      supabaseAdmin
+        .from("flex_match_results")
+        .select("confirmed_at")
+        .eq("status", "auto_confirmed")
+        .order("confirmed_at", { ascending: false })
+        .limit(1)
+        .maybeSingle(),
+      supabaseAdmin
+        .from("flex_match_results")
+        .select("id", { count: "exact", head: true })
+        .eq("status", "pending_confirm")
+        .lt("reported_at", cutoff),
+    ]);
+    return {
+      threshold_hours: 48,
+      last_auto_confirmed_at: (last as any)?.confirmed_at ?? null,
+      pending_overdue_count: pending ?? 0,
+    };
+  });
+
+// ═══════════════════════════════════════════════════════════════════════════
 // 13) closeFlexSeason
 // ═══════════════════════════════════════════════════════════════════════════
 export const closeFlexSeason = createServerFn({ method: "POST" })
@@ -1803,6 +1875,28 @@ export const getMyCompeteSnapshot = createServerFn({ method: "GET" })
       }
     }
 
+    // T071: withdraw is only offered before the first played match. A match
+    // counts as played once it leaves proposed/void — accepted and beyond
+    // means the season has started for this player.
+    let hasPlayedMatch = false;
+    let seasonId: string | null = null;
+    if (best) {
+      seasonId = (best as any).season?.id ?? null;
+      const pid = (best as any).id as string | undefined;
+      if (seasonId && pid) {
+        const { data: played } = await supabase
+          .from("flex_matches")
+          .select("id")
+          .eq("season_id", seasonId)
+          .or(
+            `side_a_player_id.eq.${pid},side_b_player_id.eq.${pid},partner_a_id.eq.${pid},partner_b_id.eq.${pid}`,
+          )
+          .not("status", "in", "(proposed,void)")
+          .limit(1);
+        hasPlayedMatch = ((played ?? []) as any[]).length > 0;
+      }
+    }
+
     return {
       myPlayer: best
         ? {
@@ -1813,6 +1907,8 @@ export const getMyCompeteSnapshot = createServerFn({ method: "GET" })
             seasonName: (best as any).season?.name ?? "",
             leagueName: (best as any).season?.league?.name ?? "",
             sport: (best as any).season?.league?.sport ?? "",
+            seasonId,
+            hasPlayedMatch,
           }
         : null,
       nextMatch,

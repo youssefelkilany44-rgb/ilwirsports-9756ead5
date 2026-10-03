@@ -266,6 +266,7 @@ import { Route as TabsProductSlugRouteImport } from './routes/_tabs.product.$slu
 import { Route as AdminArticlesIdRouteImport } from './routes/admin.articles.$id'
 import { Route as AdminCompetitionsNewRouteImport } from './routes/admin.competitions.new'
 import { Route as AdminFlexDisputesMatchIdRouteImport } from './routes/admin.flex-disputes.$matchId'
+import { Route as AdminFlexDisputesIndexRouteImport } from './routes/admin.flex-disputes.index'
 import { Route as AdminInviteTokenRouteImport } from './routes/admin.invite.$token'
 import { Route as AdminLeaguesIndexRouteImport } from './routes/admin.leagues.index'
 import { Route as AdminLeaguesLeagueIdRouteImport } from './routes/admin.leagues.$leagueId'
@@ -1725,6 +1726,11 @@ const AdminFlexDisputesMatchIdRoute =
     path: '/flex-disputes/$matchId',
     getParentRoute: () => AdminRoute,
   } as any)
+const AdminFlexDisputesIndexRoute = AdminFlexDisputesIndexRouteImport.update({
+  id: '/flex-disputes/',
+  path: '/flex-disputes/',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminInviteTokenRoute = AdminInviteTokenRouteImport.update({
   id: '/invite/$token',
   path: '/invite/$token',
@@ -2734,6 +2740,7 @@ export interface FileRoutesByFullPath {
   '/product/$slug': typeof TabsProductSlugRouteWithChildren
   '/admin/articles/$id': typeof AdminArticlesIdRoute
   '/admin/competitions/new': typeof AdminCompetitionsNewRoute
+  '/admin/flex-disputes/': typeof AdminFlexDisputesIndexRoute
   '/admin/flex-disputes/$matchId': typeof AdminFlexDisputesMatchIdRoute
   '/admin/invite/$token': typeof AdminInviteTokenRoute
   '/admin/leagues/$leagueId': typeof AdminLeaguesLeagueIdRoute
@@ -3127,6 +3134,7 @@ export interface FileRoutesByTo {
   '/product/$slug': typeof TabsProductSlugRouteWithChildren
   '/admin/articles/$id': typeof AdminArticlesIdRoute
   '/admin/competitions/new': typeof AdminCompetitionsNewRoute
+  '/admin/flex-disputes/': typeof AdminFlexDisputesIndexRoute
   '/admin/flex-disputes/$matchId': typeof AdminFlexDisputesMatchIdRoute
   '/admin/invite/$token': typeof AdminInviteTokenRoute
   '/admin/leagues/$leagueId': typeof AdminLeaguesLeagueIdRoute
@@ -3208,6 +3216,7 @@ export interface FileRoutesByTo {
   '/sports/$sport/$city': typeof SportsSportCityRoute
   '/tournaments/$tournamentId/manage': typeof TournamentsTournamentIdManageRoute
   '/tournaments/$tournamentId/register': typeof TournamentsTournamentIdRegisterRoute
+  '/admin/flex-disputes': typeof AdminFlexDisputesIndexRoute
   '/admin/leagues': typeof AdminLeaguesIndexRoute
   '/admin/notifications/hitpay-simulator': typeof AuthenticatedAdminNotificationsHitpaySimulatorRoute
   '/me/organizing/payouts': typeof AuthenticatedMeOrganizingPayoutsRoute
@@ -3525,6 +3534,7 @@ export interface FileRoutesById {
   '/_tabs/product/$slug': typeof TabsProductSlugRouteWithChildren
   '/admin/articles/$id': typeof AdminArticlesIdRoute
   '/admin/competitions/new': typeof AdminCompetitionsNewRoute
+  '/admin/flex-disputes/': typeof AdminFlexDisputesIndexRoute
   '/admin/flex-disputes/$matchId': typeof AdminFlexDisputesMatchIdRoute
   '/admin/invite/$token': typeof AdminInviteTokenRoute
   '/admin/leagues/$leagueId': typeof AdminLeaguesLeagueIdRoute
@@ -3923,6 +3933,7 @@ export interface FileRouteTypes {
     | '/product/$slug'
     | '/admin/articles/$id'
     | '/admin/competitions/new'
+    | '/admin/flex-disputes/'
     | '/admin/flex-disputes/$matchId'
     | '/admin/invite/$token'
     | '/admin/leagues/$leagueId'
@@ -4316,6 +4327,7 @@ export interface FileRouteTypes {
     | '/product/$slug'
     | '/admin/articles/$id'
     | '/admin/competitions/new'
+    | '/admin/flex-disputes/'
     | '/admin/flex-disputes/$matchId'
     | '/admin/invite/$token'
     | '/admin/leagues/$leagueId'
@@ -4713,6 +4725,7 @@ export interface FileRouteTypes {
     | '/_tabs/product/$slug'
     | '/admin/articles/$id'
     | '/admin/competitions/new'
+    | '/admin/flex-disputes/'
     | '/admin/flex-disputes/$matchId'
     | '/admin/invite/$token'
     | '/admin/leagues/$leagueId'
@@ -6857,6 +6870,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminCompetitionsNewRouteImport
       parentRoute: typeof AdminCompetitionsRoute
     }
+    '/admin/flex-disputes/': {
+      id: '/admin/flex-disputes/'
+      path: '/flex-disputes'
+      fullPath: '/admin/flex-disputes/'
+      preLoaderRoute: typeof AdminFlexDisputesIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/flex-disputes/$matchId': {
       id: '/admin/flex-disputes/$matchId'
       path: '/flex-disputes/$matchId'
@@ -8187,6 +8207,7 @@ interface AdminRouteChildren {
   AdminFlexDisputesMatchIdRoute: typeof AdminFlexDisputesMatchIdRoute
   AdminInviteTokenRoute: typeof AdminInviteTokenRoute
   AdminSupportThreadIdRoute: typeof AdminSupportThreadIdRoute
+  AdminFlexDisputesIndexRoute: typeof AdminFlexDisputesIndexRoute
   AdminOrdersIdSlipRoute: typeof AdminOrdersIdSlipRoute
 }
 
@@ -8273,6 +8294,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminFlexDisputesMatchIdRoute: AdminFlexDisputesMatchIdRoute,
   AdminInviteTokenRoute: AdminInviteTokenRoute,
   AdminSupportThreadIdRoute: AdminSupportThreadIdRoute,
+  AdminFlexDisputesIndexRoute: AdminFlexDisputesIndexRoute,
   AdminOrdersIdSlipRoute: AdminOrdersIdSlipRoute,
 }
 

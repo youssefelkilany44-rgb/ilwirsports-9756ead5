@@ -15,7 +15,7 @@ import { Trophy, Users, ArrowRight, Plus, RefreshCw, Shield, Swords } from "luci
 import { supabase } from "@/integrations/supabase/client";
 import { getMyOrganizerCapability } from "@/lib/organizer.functions";
 import { getPublicFlexPlayers } from "@/lib/public-flex-players";
-import { getMyCompeteSnapshot } from "@/lib/flex-leagues.functions";
+import { getMyCompeteSnapshot, withdrawFlexEntry } from "@/lib/flex-leagues.functions";
 import { CreateCompetitionDialog } from "@/components/organizer/CreateCompetitionDialog";
 import { CompeteGuide } from "@/components/compete/CompeteGuide";
 import { CommunityComingSoonCard } from "@/components/organizer/CommunityComingSoonCard";
@@ -534,6 +534,14 @@ function CompetePage() {
               <p className="mt-0.5 text-[10px] text-mist truncate">
                 {snapshot.myPlayer.leagueName}
               </p>
+              {/* T071: withdraw before the first played match. Played matches
+                  are history — the button vanishes once one exists. */}
+              {snapshot.myPlayer.seasonId && !snapshot.myPlayer.hasPlayedMatch && (
+                <WithdrawFlexButton
+                  seasonId={snapshot.myPlayer.seasonId}
+                  onDone={() => void refetchSnapshot()}
+                />
+              )}
             </div>
           </div>
         )}
@@ -767,6 +775,44 @@ function Section({
         <div className="grid min-w-0 gap-2.5">{arr}</div>
       )}
     </section>
+  );
+}
+
+/**
+ * Spec 015 T071 / FR-H01 — self withdraw before the first played match.
+ * Confirm-gated with the honest forfeit warning (paid entry fees are not
+ * refunded — withdrawFlexEntry voids open matches and flips the row).
+ */
+function WithdrawFlexButton({ seasonId, onDone }: { seasonId: string; onDone: () => void }) {
+  const fn = useServerFn(withdrawFlexEntry);
+  const [busy, setBusy] = useState(false);
+  return (
+    <button
+      type="button"
+      disabled={busy}
+      onClick={async () => {
+        if (
+          !window.confirm(
+            "Withdraw from this season? Your open matches will be voided and any paid entry fee is forfeited. This cannot be undone.",
+          )
+        ) {
+          return;
+        }
+        setBusy(true);
+        try {
+          await fn({ data: { season_id: seasonId } });
+          toast.success("Withdrawn from the season");
+          onDone();
+        } catch (e) {
+          toast.error("Couldn't withdraw", { description: (e as Error)?.message });
+        } finally {
+          setBusy(false);
+        }
+      }}
+      className="mt-2 inline-flex min-h-[44px] items-center rounded-xl border border-border px-3 text-[11px] font-semibold text-mist hover:text-rose-200 disabled:opacity-50"
+    >
+      {busy ? "Withdrawing…" : "Withdraw from season"}
+    </button>
   );
 }
 
