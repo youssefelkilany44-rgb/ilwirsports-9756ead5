@@ -27,6 +27,22 @@
 export const PUBLIC_PRODUCT_COLUMNS =
   "id, slug, title, description, price_cents, compare_at_price_cents, currency, status, product_kind, preorder, metadata, spin_frames, video_url, video_poster_url, video_aspect, video_width, video_height, primary_media, thumb_url, club_id, collection_id, sort, faq, pillars, unlock_level, upsell_product_id, drop_at, publish_at, is_active, catalog_visible, created_at, updated_at, early_access_until, customer_input_schema";
 
+/**
+ * Spec 015 FR-A01/FR-A02 — the capability columns, requested separately.
+ *
+ * Same reasoning as `PUBLIC_VARIANT_COLUMNS_WITH_AVAILABILITY` below: these
+ * columns arrive with migration `20261003108000_public_view_capabilities.sql`,
+ * and PostgREST answers 400 for a column the view does not have. Keeping them
+ * out of the base projection means a deploy that lands before the SQL degrades
+ * to kind defaults (the resolver handles a null override) instead of taking the
+ * whole storefront down.
+ */
+export const PUBLIC_PRODUCT_CAPABILITY_COLUMNS =
+  "fulfillment_type, billing_model, inventory_policy, delivery_method, payment_policy, external_url, requires_package, free_claim_limit, download_limit";
+
+/** Base projection + the 015 capability columns. */
+export const PUBLIC_PRODUCT_COLUMNS_WITH_CAPABILITIES = `${PUBLIC_PRODUCT_COLUMNS}, ${PUBLIC_PRODUCT_CAPABILITY_COLUMNS}`;
+
 export const PUBLIC_IMAGE_COLUMNS = "id, product_id, url, alt, position";
 export const PUBLIC_VARIANT_COLUMNS =
   // GTIN/MPN are manufacturer-facing commerce identifiers used by public
@@ -72,6 +88,35 @@ export class PublicCatalogueError extends Error {
     super(`Public catalogue unavailable: ${what} (${cause})`);
     this.name = "PublicCatalogueError";
   }
+}
+
+type ProductReadResult<T> = { data: T[] | null; error: { code?: string; message?: string } | null };
+
+/**
+ * Read public product rows with the 015 capability columns, degrading to the
+ * base projection when the SQL that adds them has not been applied yet.
+ *
+ * `build` receives the column list and returns the query promise, so each call
+ * site keeps its own filters and ordering. A missing-column error is the ONLY
+ * thing that falls back — any other error is a real failure and is surfaced
+ * (the storefront must never paint an empty shop over a permission error).
+ */
+export async function readPublicProductRows<T extends AnyRow>(
+  build: (columns: string) => PromiseLike<ProductReadResult<T>>,
+): Promise<T[]> {
+  const first = await build(PUBLIC_PRODUCT_COLUMNS_WITH_CAPABILITIES);
+  if (!first.error) return first.data ?? [];
+  if (!isMissingColumnError(first.error)) {
+    throw new PublicCatalogueError("products", first.error.message ?? "unknown error");
+  }
+  console.warn(
+    "[store] capability columns unavailable on store_public_products — falling back to the base projection. Apply 20261003108000_public_view_capabilities.sql.",
+  );
+  const retry = await build(PUBLIC_PRODUCT_COLUMNS);
+  if (retry.error) {
+    throw new PublicCatalogueError("products", retry.error.message ?? "unknown error");
+  }
+  return retry.data ?? [];
 }
 
 /**

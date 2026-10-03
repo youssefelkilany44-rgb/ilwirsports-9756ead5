@@ -18,7 +18,14 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { requireAuthClient, getClientUserId } from "@/lib/require-auth-client";
 import { coHostCan } from "@/lib/sessions/co-host-authority";
-import { scanAttendance, lookupParticipantForScan } from "@/lib/attendance.functions";
+import {
+  scanAttendance,
+  lookupParticipantForScan,
+  checkinWithRotatingCode,
+  getSessionCheckinCode,
+} from "@/lib/attendance.functions";
+import { AttendanceDecisionChip } from "@/components/sessions/QrAttendancePass";
+import { requestBestLocation, type GeoCoords } from "@/lib/attendance/presence";
 import { XpCelebration } from "@/components/sessions/XpCelebration";
 import { BackButton } from "@/components/navigation/BackButton";
 import { HostSurfaceGuideSlot } from "@/components/host/HostSurfaceGuideSlot";
@@ -286,9 +293,59 @@ function ScannerPage() {
   const lookupReq = useRef(0);
   const lastPayload = useRef<{ payload: string; at: number } | null>(null);
   const idCounter = useRef(0);
+  // T052 — the scanner's own coordinates at scan time. Requested once and
+  // reused; sent ONLY with the scan RPC, never persisted.
+  const scannerGeoRef = useRef<GeoCoords | null>(null);
+  const [lastDecision, setLastDecision] = useState<{
+    decision: string;
+    confidence: number;
+    reasons: string[];
+    name: string;
+  } | null>(null);
+  const [backupCode, setBackupCode] = useState("");
+  const [backupBusy, setBackupBusy] = useState(false);
+  const [backupResult, setBackupResult] = useState<{
+    decision: string;
+    confidence: number;
+    reasons: string[];
+  } | null>(null);
+  const [hostCode, setHostCode] = useState<string | null>(null);
 
   const scan = useServerFn(scanAttendance);
   const lookup = useServerFn(lookupParticipantForScan);
+  const submitBackup = useServerFn(checkinWithRotatingCode);
+  const fetchHostCode = useServerFn(getSessionCheckinCode);
+
+  // Prime the scanner's location once (best-of-3 ≤ 8 s). Denied/unavailable
+  // simply means the pair-distance signal is omitted — scanning still works.
+  useEffect(() => {
+    let cancelled = false;
+    void requestBestLocation().then((r) => {
+      if (!cancelled && r.status === "granted") scannerGeoRef.current = r.coords;
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // The host's rotating 6-char code, read out for the accessible fallback.
+  useEffect(() => {
+    let cancelled = false;
+    const load = async () => {
+      try {
+        const r: any = await fetchHostCode({ data: { session_id: sessionId } });
+        if (!cancelled && r?.code) setHostCode(r.code);
+      } catch {
+        /* host/co-host only; ignore */
+      }
+    };
+    load();
+    const t = setInterval(load, 15_000);
+    return () => {
+      cancelled = true;
+      clearInterval(t);
+    };
+  }, [sessionId]);
 
   // Load session lifecycle so we can block scanning on cancelled/ended sessions.
   useEffect(() => {
@@ -348,17 +405,34 @@ function ScannerPage() {
       return;
     }
     try {
-      const r: any = await scan({ data: { session_id: sessionId, payload } });
+      const geo = scannerGeoRef.current;
+      const r: any = await scan({
+        data: {
+          session_id: sessionId,
+          payload,
+          scanner_geo: geo ? { lat: geo.lat, lng: geo.lng } : null,
+        },
+      });
       const name = r.participant?.profiles?.display_name ?? "Player";
-      pushEntry({ reason: r.already ? "already" : "ok", name });
-      if (!r.already) {
+      const decision: string = r.decision ?? "accept";
+      setLastDecision({
+        decision,
+        confidence: Number(r.confidence ?? 100),
+        reasons: Array.isArray(r.reasons) ? r.reasons : [],
+        name,
+      });
+      const accepted = decision === "accept";
+      pushEntry({ reason: accepted ? (r.already ? "already" : "ok") : "unknown", name });
+      if (accepted && !r.already) {
         setCelebrate({ name });
         toast.success(`${name} checked in`);
-      } else {
+      } else if (accepted) {
         toast(`${name} already checked in`);
+      } else {
+        toast(decision === "review" ? `${name} needs review` : `${name} was rejected`);
       }
       if (typeof navigator !== "undefined" && "vibrate" in navigator) {
-        navigator.vibrate?.(r.already ? 30 : 60);
+        navigator.vibrate?.(accepted ? (r.already ? 30 : 60) : 90);
       }
     } catch (e: any) {
       const { reason, copy } = classifyError(e?.message ?? "");
@@ -408,6 +482,32 @@ function ScannerPage() {
       scannerRef.current?.clear();
     } catch {}
     setScanning(false);
+  }
+
+  async function submitBackupCode(e: React.FormEvent) {
+    e.preventDefault();
+    const code = backupCode.trim().toUpperCase();
+    if (code.length !== 6 || backupBusy) return;
+    setBackupBusy(true);
+    try {
+      const geo = scannerGeoRef.current;
+      const r: any = await submitBackup({
+        data: {
+          session_id: sessionId,
+          code,
+          geo: geo ? { lat: geo.lat, lng: geo.lng } : null,
+        },
+      });
+      setBackupResult({
+        decision: r?.decision ?? "reject",
+        confidence: Number(r?.confidence ?? 0),
+        reasons: Array.isArray(r?.reasons) ? r.reasons : [],
+      });
+    } catch (err: any) {
+      toast.error(err?.message ?? "Could not check that code.");
+    } finally {
+      setBackupBusy(false);
+    }
   }
 
   async function submitManual(e: React.FormEvent) {
@@ -618,6 +718,80 @@ function ScannerPage() {
               </div>
             </div>
           )}
+
+          {/* T052 — decision chip with the server's plain-language reasons. */}
+          {lastDecision && (
+            <div className="mt-4">
+              <p className="px-1 pb-2 text-[10px] font-bold uppercase tracking-[0.28em] text-mist">
+                Last scan · {lastDecision.name}
+              </p>
+              <AttendanceDecisionChip
+                decision={lastDecision.decision}
+                reasons={lastDecision.reasons}
+                confidence={lastDecision.confidence}
+              />
+            </div>
+          )}
+
+          {/* FR-G08 accessible fallback. The host reads out their rotating
+            6-character code; the player can type it into their pass. The
+            scanner mirrors the entry so a code can be checked from either
+            surface — the same server checks apply. */}
+          <div className="mt-4 rounded-2xl border border-border bg-card p-3">
+            <div className="flex items-center justify-between gap-2">
+              <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.22em] text-mist">
+                <Keyboard className="h-3.5 w-3.5" /> Backup code
+              </p>
+              {hostCode && (
+                <p
+                  className="font-mono text-sm font-bold tracking-[0.3em] text-gold"
+                  data-testid="host-code"
+                  aria-label={`Host check-in code ${hostCode}`}
+                >
+                  {hostCode}
+                </p>
+              )}
+            </div>
+            <p className="mt-1 text-[11px] text-mist">
+              If the camera isn't working, read out the code above. A player can also type their
+              6-character backup code here.
+            </p>
+            <form onSubmit={submitBackupCode} className="mt-2 flex gap-2">
+              <input
+                value={backupCode}
+                onChange={(e) =>
+                  setBackupCode(
+                    e.target.value
+                      .replace(/[^a-z0-9]/gi, "")
+                      .toUpperCase()
+                      .slice(0, 6),
+                  )
+                }
+                inputMode="text"
+                autoComplete="one-time-code"
+                maxLength={6}
+                aria-label="6-character backup code"
+                placeholder="ABC123"
+                className="flex-1 rounded-xl border border-border bg-black/40 px-3 py-2 font-mono text-sm uppercase tracking-[0.3em] text-pearl placeholder:text-mist focus:border-emerald-glow focus:outline-none"
+              />
+              <button
+                type="submit"
+                disabled={backupBusy || backupCode.length !== 6}
+                className="rounded-xl bg-gradient-emerald px-4 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-onyx disabled:opacity-40"
+              >
+                {backupBusy ? "Checking…" : "Check"}
+              </button>
+            </form>
+            {backupResult && (
+              <div className="mt-3">
+                <AttendanceDecisionChip
+                  decision={backupResult.decision}
+                  reasons={backupResult.reasons}
+                  confidence={backupResult.confidence}
+                />
+              </div>
+            )}
+          </div>
 
           <AnimatePresence initial={false}>
             {manualOpen && (

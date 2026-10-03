@@ -945,6 +945,16 @@ export function StorefrontProductCard({
   const img = firstImg;
   const secondImg = sortedImages[1]?.url ?? null;
   const meta = p.metadata ?? {};
+  // FR-A01 — a small, honest kind label. `StorefrontProduct` narrows
+  // `product_kind` to the two legacy kinds, so the widened catalogue value is
+  // read off the row directly. Never a badge and never a price.
+  const cardKind = (p as { product_kind?: string | null }).product_kind ?? null;
+  const kindLabelKey =
+    cardKind === "digital_download"
+      ? "store.kind.digitalDownload"
+      : cardKind === "external_link"
+        ? "store.kind.externalLink"
+        : null;
   const isLimited = Boolean(meta?.limited) || (p.status ?? "").toLowerCase() === "limited";
   const enabledBadges = useBadgeSettings();
   const debug = useBadgeDebug();
@@ -1058,6 +1068,15 @@ export function StorefrontProductCard({
         <div className="flex items-end justify-between gap-2 p-3 pe-14">
         <div className="min-w-0">
           <p className="truncate font-display text-[13px] font-semibold text-pearl">{p.title}</p>
+          {kindLabelKey && (
+            <p
+              data-testid="store-card-kind"
+              data-kind={cardKind}
+              className="mt-0.5 text-[9px] font-bold uppercase tracking-[0.18em] text-gold/80"
+            >
+              {t(kindLabelKey)}
+            </p>
+          )}
           <MemberPrice priceCents={p.price_cents} currency={p.currency} compact />
           {hasSale && (
             <p className="mt-0.5 text-[10px] text-mist line-through">

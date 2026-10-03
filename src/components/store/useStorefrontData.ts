@@ -34,8 +34,23 @@ export function normalizeProduct(p: any): StorefrontProduct {
     price_cents: p.price_cents,
     currency: p.currency ?? "MYR",
     status: p.status ?? null,
-    product_kind: p.product_kind === "power_up" ? "power_up" : "physical",
+    // Spec 015: carry the kind through instead of coercing everything that is
+    // not a power_up to "physical" — that coercion is what made a
+    // digital_download render as a shipped jersey. Unknown values stay visible
+    // (the resolver refuses them rather than guessing).
+    product_kind: (p.product_kind ?? null) as StorefrontProduct["product_kind"],
     preorder: p.preorder === true,
+    // Spec 015 capability columns. Named field by field, because this mapper
+    // drops anything it does not name (see the note above).
+    fulfillment_type: p.fulfillment_type ?? null,
+    billing_model: p.billing_model ?? null,
+    inventory_policy: p.inventory_policy ?? null,
+    delivery_method: p.delivery_method ?? null,
+    payment_policy: p.payment_policy ?? null,
+    external_url: typeof p.external_url === "string" && p.external_url.length > 0 ? p.external_url : null,
+    requires_package: p.requires_package === true,
+    free_claim_limit: typeof p.free_claim_limit === "number" ? p.free_claim_limit : null,
+    download_limit: typeof p.download_limit === "number" ? p.download_limit : null,
     product_images: (p.product_images ?? []).map((i: any) => ({
       url: i.url,
       position: i.position ?? 0,

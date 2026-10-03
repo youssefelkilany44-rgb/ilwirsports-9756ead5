@@ -60,7 +60,7 @@ describe("ILWIR catalog visibility lock", () => {
     const writer = read("src/lib/commerce-order.server.ts");
     expect(guest).toContain("createQuotedOrder");
     expect(signedIn).toContain("createQuotedOrder");
-    expect(quote).toContain('product.slug === "ilwir-obsidian-energy" && !variant.package_id');
+    expect(quote).toContain("product.requires_package === true && !variant.package_id");
     // §6 seam: the physical-non-preorder stock gate now reads as
     // caps.needsStockGate (same predicate, single source of truth).
     expect(quote).toContain("if (caps.needsStockGate) {");

@@ -45,15 +45,15 @@ export const getProductSeo = createServerFn({ method: "GET" })
   .inputValidator((d: { slug: string }) => z.object({ slug: z.string().min(1).max(120) }).parse(d))
   .handler(async ({ data }): Promise<ProductSeo> => {
     const { getPublicStoreClient } = await import("@/lib/store-public-client.server");
-    const { PUBLIC_PRODUCTS_VIEW, PUBLIC_PRODUCT_COLUMNS, hydratePublicProductChildren } =
+    const { PUBLIC_PRODUCTS_VIEW, hydratePublicProductChildren, readPublicProductRows } =
       await import("@/lib/store-public-catalogue.server");
     const publicClient = getPublicStoreClient();
-    const { data: row, error } = await publicClient
-      .from(PUBLIC_PRODUCTS_VIEW)
-      .select(PUBLIC_PRODUCT_COLUMNS)
-      .eq("slug", data.slug)
-      .maybeSingle();
-    if (error) throw new Error(error.message);
+    // Spec 015: the capability columns ride along so the PDP can render the
+    // right surface for each kind (download / external link / free).
+    const rows = await readPublicProductRows<any>((columns) =>
+      publicClient.from(PUBLIC_PRODUCTS_VIEW).select(columns).eq("slug", data.slug),
+    );
+    const row = rows[0] ?? null;
     if (!row) return null;
 
     const [product] = await hydratePublicProductChildren(publicClient, [row as any]);

@@ -76,7 +76,7 @@ Installed skills used below (all verified on disk): `postgres-patterns`, `databa
   - **Evidence:** `evidence/015/T013.md`
   - **CHECKPOINT A** — gates: tsc, `src/test/015-*`, existing store tests (`ls src/test | grep -E "store|product|commerce|cart|checkout"`), all harnesses. Commit + push.
 
-- [ ] T014 [FR-A06] Replace slug-coupled rules with `requires_package`: `src/lib/commerce-quote.server.ts:98,109`, `src/lib/cart.functions.ts:190`, `src/components/store/ProductDetail.tsx` (grep `ilwir-obsidian-energy`); keep jersey preset gating by config, not slug; tests `src/test/015-requires-package.test.ts`
+- [x] T014 [FR-A06] Replace slug-coupled rules with `requires_package`: `src/lib/commerce-quote.server.ts:98,109`, `src/lib/cart.functions.ts:190`, `src/components/store/ProductDetail.tsx` (grep `ilwir-obsidian-energy`); keep jersey preset gating by config, not slug; tests `src/test/015-requires-package.test.ts`
   - **Expert:** Senior Developer · **Skills:** `backend-patterns`, `tdd` · **Plugin:** —
   - **Depends:** T010
   - **Untouchable:** jersey behaviour byte-identical (run `src/test/product-personalization*.test.*`, `store-pdp-buy-now.test.tsx`, `pdp-guest-add-to-cart-contract.test.tsx`).
@@ -104,7 +104,7 @@ Installed skills used below (all verified on disk): `postgres-patterns`, `databa
   - **Depends:** T020, T012
   - **Negative (−):** `.exe` rejected; non-staff call → 403; replacing asset bumps version and keeps old object for audit.
 
-- [ ] T022 [FR-C03] [US1] Download route `src/routes/api.store.download.$entitlementId.ts (mirror convention of src/routes/api.public.og.join.$slug.ts; authenticated server route)` + `src/lib/store/digital-delivery.server.ts` (owner check incl. guest token, status, limit, 600 s signed URL, audit row, admin alert on missing object via existing `notify-admins.server.ts`); tests `src/test/015-download-route.test.ts`
+- [x] T022 [FR-C03] [US1] Download route `src/routes/api.store.download.$entitlementId.ts (mirror convention of src/routes/api.public.og.join.$slug.ts; authenticated server route)` + `src/lib/store/digital-delivery.server.ts` (owner check incl. guest token, status, limit, 600 s signed URL, audit row, admin alert on missing object via existing `notify-admins.server.ts`); tests `src/test/015-download-route.test.ts`
   - **Expert:** Security Engineer · **Skills:** `security-review`, `api-design`, `tdd` · **Plugin:** —
   - **Depends:** T020
   - **Negative (−):** other user → 403 (audited `allowed=false`); revoked → 410; limit → 429; missing object → 404 + one admin alert (deduped).
@@ -119,7 +119,7 @@ Installed skills used below (all verified on disk): `postgres-patterns`, `databa
   - **Depends:** T011
   - **Negative (−):** mixed physical+digital still charges shipping once; jersey unchanged.
 
-- [ ] T025 [FR-A01] [US2] PDP for digital/external kinds: `src/components/store/ProductDetail.tsx` shows format/size/"Instant download after payment" (no size picker, no delivery row), external-link CTA with `rel="noopener noreferrer"` and target rules; `src/components/store/Storefront.tsx` card label; tests `src/test/015-pdp-kinds.test.tsx`
+- [x] T025 [FR-A01] [US2] PDP for digital/external kinds: `src/components/store/ProductDetail.tsx` shows format/size/"Instant download after payment" (no size picker, no delivery row), external-link CTA with `rel="noopener noreferrer"` and target rules; `src/components/store/Storefront.tsx` card label; tests `src/test/015-pdp-kinds.test.tsx`
   - **Expert:** UI/UX Designer · **Skills:** `better-ui`, `better-layout`, `apple-design`, `accessibility` · **Plugin:** ui-ux-pro-max, frontend-design-pro
   - **Depends:** T011
   - **CHECKPOINT B (MVP)** — gates: tsc, `src/test/015-*`, store suites, all harnesses, `git diff --check`. Commit + push.
@@ -184,12 +184,12 @@ Installed skills used below (all verified on disk): `postgres-patterns`, `databa
   - **Security/data:** NO lat/lng columns anywhere (harness asserts via `pg_attribute`); presence purge function; secrets tables no grants.
   - **Negative (−):** screenshot replay, expired, relay 25 km, t−2 code, denied location ≠ accept, mock far, same device multi-account → review + anomaly, outside window, non-host scanner, self-scan → 42501, legacy self path ≤ review, RLS cross-user read denied.
 
-- [ ] T051 [FR-G01 FR-G02 FR-G08] [US5] Client presence + rotating pass: `src/components/sessions/QrAttendancePass.tsx` (permission priming copy, getCurrentPosition best-of-3 ≤ 8 s, presence ping every 10 s while visible, re-mint 12 s, countdown ring, `aria-live`, 6-char backup code, reduced motion) + `src/lib/attendance/presence.ts`; i18n; tests `src/test/015-attendance-pass.test.tsx`
+- [x] T051 [FR-G01 FR-G02 FR-G08] [US5] Client presence + rotating pass: `src/components/sessions/QrAttendancePass.tsx` (permission priming copy, getCurrentPosition best-of-3 ≤ 8 s, presence ping every 10 s while visible, re-mint 12 s, countdown ring, `aria-live`, 6-char backup code, reduced motion) + `src/lib/attendance/presence.ts`; i18n; tests `src/test/015-attendance-pass.test.tsx`
   - **Expert:** Mobile Web Engineer · **Skills:** `react-patterns`, `accessibility`, `better-accessibility`, `react-performance` · **Plugin:** frontend-mobile-development
   - **Depends:** T050
   - **Negative (−):** permission denied → pass still shows with "Host will confirm"; tab hidden pauses pings; no coordinates sent anywhere except the presence RPC.
 
-- [ ] T052 [FR-G03 FR-G04 FR-G08] [US5] Host scanner decisions + review queue: `src/routes/sessions_.$sessionId.scan.tsx` (send scanner geo, show Accepted/Needs review/Rejected chips with plain reasons, typed backup code input), review list + confirm/deny in host console (`src/routes/sessions_.$sessionId.host.tsx` slot), `src/lib/attendance.functions.ts` wrappers mapping codes; tests `src/test/015-host-scan-decisions.test.tsx`
+- [x] T052 [FR-G03 FR-G04 FR-G08] [US5] Host scanner decisions + review queue: `src/routes/sessions_.$sessionId.scan.tsx` (send scanner geo, show Accepted/Needs review/Rejected chips with plain reasons, typed backup code input), review list + confirm/deny in host console (`src/routes/sessions_.$sessionId.host.tsx` slot), `src/lib/attendance.functions.ts` wrappers mapping codes; tests `src/test/015-host-scan-decisions.test.tsx`
   - **Expert:** UX Engineer · **Skills:** `react-patterns`, `better-writing`, `accessibility` · **Plugin:** ui-ux-pro-max
   - **Depends:** T050
   - **Negative (−):** anomaly-flagged proof → host confirm disabled ("Admin review"); co-host allowed; non-host 403.

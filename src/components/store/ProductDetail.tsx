@@ -5,7 +5,7 @@ import { motion } from "framer-motion";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { ShoppingBag, Check, Shield, Truck, Undo2, Wind, Feather, Droplets, Trophy, Snowflake, ChevronDown, Ruler, X, Sparkle, BadgeCheck, Star, CreditCard, Lock, HeartHandshake, Clock, Flame, ListChecks, PackageCheck, Share2, Minus, Plus, ArrowLeft, ArrowRight } from "lucide-react";
+import { ShoppingBag, Check, Shield, Truck, Undo2, Wind, Feather, Droplets, Trophy, Snowflake, ChevronDown, Ruler, X, Sparkle, BadgeCheck, Star, CreditCard, Lock, HeartHandshake, Clock, Flame, ListChecks, PackageCheck, Share2, Minus, Plus, ArrowLeft, ArrowRight, ExternalLink } from "lucide-react";
 import { goBackOr } from "@/lib/safe-back";
 import { useAuth } from "@/lib/auth";
 import { getProductExtras } from "@/lib/store-extras.functions";
@@ -264,6 +264,22 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
   const navigate = useNavigate();
   const { user, authConfirmed } = useAuth();
   const inputConfig = product?.customer_input_schema ?? null;
+  // FR-A01/FR-A06 — kind and price policy are product configuration, never slug
+  // checks. `StorefrontProduct` narrows `product_kind` to the two legacy kinds,
+  // so the widened catalogue value is read off the row directly.
+  const kind = (product as { product_kind?: string | null } | undefined)?.product_kind ?? null;
+  const isDigitalDownload = kind === "digital_download";
+  const isExternalLink = kind === "external_link";
+  const externalUrl =
+    (product as { external_url?: string | null } | undefined)?.external_url ?? null;
+  const isFreeLine =
+    (product as { billing_model?: string | null } | undefined)?.billing_model === "free";
+  // The jersey preset is identified by its published input config (its mode
+  // field), not by slug — so a future product with generic inputs never picks
+  // up jersey styling or the jersey-only founding-campaign surface.
+  const isObsidianPreset = !!inputConfig?.fields?.some(
+    (field) => field.id === "personalization_mode",
+  );
   const draftKey = authConfirmed && inputConfig?.enabled && product?.id
     ? personalizationDraftKey(user?.id ?? null, product.id, inputConfig.revision) : null;
   const [variantId, setVariantId] = useState<string | null>(null);
@@ -454,7 +470,7 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
 
   const foundingCampaign = useQuery({
     queryKey: ["founding-player-campaign", product?.slug],
-    enabled: source === "live" && product?.slug === "ilwir-obsidian-energy",
+    enabled: source === "live" && isObsidianPreset,
     staleTime: 60_000,
     queryFn: () => campaignStatusFn(),
   });
@@ -500,7 +516,7 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
     }] } : { items: [] },
     user?.id ?? null,
     !!quoteVariantId && (!inputConfig?.enabled || (authConfirmed && !!settledInputs)) &&
-      !(product?.slug === "ilwir-obsidian-energy" && inputConfig && !inputConfig.enabled),
+      !(inputConfig && !inputConfig.enabled),
     source,
   );
 
@@ -735,7 +751,9 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
   const isPurchasable = isVariantPurchasable(selected, { preorder: isPreorder });
   const isFullyOutOfStock = isProductSoldOut(variants, { preorder: isPreorder });
   const price = selected?.price_cents ?? product.price_cents;
-  const priceReady = Number.isFinite(price) && price > 0;
+  // A free line has price 0 by definition; its CTA is "Get it free", so the
+  // price>0 gate must not disable it. Everything else keeps the exact gate.
+  const priceReady = isFreeLine || (Number.isFinite(price) && price > 0);
   // Server-resolved effective money for the selected variant × quantity.
   // `merchandise_total_cents` excludes shipping, so it is exactly what the goods
   // cost after every entitlement the server decided to apply.
@@ -753,7 +771,7 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
       ? effectiveQuote.data
       : null;
   const configuredPurchaseReady =
-    !(product.slug === "ilwir-obsidian-energy" && inputConfig && !inputConfig.enabled) &&
+    !(inputConfig && !inputConfig.enabled) &&
     (!inputConfig?.enabled || !!(authConfirmed && draftKey && inputDraft.key === draftKey && validInputs && quoted));
   // Incomplete kit keeps the CTA tappable so it can guide the shopper to the
   // missing field instead of sitting disabled with no reason.
@@ -1004,6 +1022,23 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
 
   // === Admin-authored metadata (benefits / limited / seo) — fail silently ===
   const meta: any = product.metadata ?? {};
+  // Digital download details. The asset itself is private (FR-C01); only the
+  // human-facing format/size are ever shown, and only when the row carries them
+  // (metadata today, the asset embed once the catalogue surfaces it).
+  const digitalAsset =
+    (product as { digital_asset?: { mime?: string | null; bytes?: number | null } | null })
+      .digital_asset ?? null;
+  const digitalFormat: string | null =
+    (typeof meta.format === "string" && meta.format.trim()) ||
+    (typeof meta.file_format === "string" && meta.file_format.trim()) ||
+    (typeof digitalAsset?.mime === "string" && digitalAsset.mime) ||
+    null;
+  const digitalSize: string | null =
+    (typeof meta.file_size === "string" && meta.file_size.trim()) ||
+    (typeof meta.size === "string" && meta.size.trim()) ||
+    (typeof digitalAsset?.bytes === "number" && digitalAsset.bytes > 0
+      ? `${Math.max(1, Math.round(digitalAsset.bytes / 1024))} KB`
+      : null);
   const authoredBenefits: string[] = Array.isArray(meta.benefits)
     ? meta.benefits.filter((b: any) => typeof b === "string" && b.trim().length > 0)
     : [];
@@ -1225,7 +1260,7 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
           {/* === CH2: real early-access countdown === */}
           <EarlyAccessCountdown untilIso={(product as any).early_access_until ?? null} />
 
-          {product.slug === "ilwir-obsidian-energy" && (
+          {isObsidianPreset && (
             <div className="mt-5 rounded-lg border border-amber-400/30 bg-amber-400/5 p-4">
               <div className="flex items-start gap-3">
                 <Trophy className="mt-0.5 h-5 w-5 shrink-0 text-amber-300" aria-hidden="true" />
@@ -1265,7 +1300,7 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
           {/* CH2: volume tier ladder — server-computed at checkout */}
           <VolumeTierLadder productId={product.id} currency={product.currency ?? "MYR"} />
 
-          {variants.length > 0 && (
+          {!isDigitalDownload && !isExternalLink && variants.length > 0 && (
             <div className="mt-7">
               {packages.length > 1 && (
                 <div className="mb-5">
@@ -1508,15 +1543,52 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
               complete={!!validInputs}
               quoteError={kitQuoteError}
               onRetryQuote={() => void effectiveQuote.refetch()}
-              obsidian={product.slug === "ilwir-obsidian-energy"}
+              obsidian={isObsidianPreset}
               onEditingChange={setKitEditing}
             />
             </fieldset>
           )}
-          {product.slug === "ilwir-obsidian-energy" && inputConfig && !inputConfig.enabled && (
+          {inputConfig && !inputConfig.enabled && (
             <p className="mt-5 text-sm text-amber-200" role="status">
               Kit printing is temporarily unavailable.
             </p>
+          )}
+
+          {/* FR-A01 — digital download: format/size + instant delivery, with no
+              size picker (hidden above) and no shipping row (hidden below). */}
+          {isDigitalDownload && (
+            <div
+              data-testid="pdp-digital-info"
+              className="mt-5 rounded-2xl border border-emerald-400/25 bg-emerald-400/5 p-4"
+            >
+              <p className="flex items-center gap-2 text-sm font-semibold text-pearl">
+                <PackageCheck className="h-4 w-4 shrink-0 text-emerald-300" />
+                {t("store.pdp.instantDownload")}
+              </p>
+              {(digitalFormat || digitalSize) && (
+                <dl className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-[11px] text-mist">
+                  {digitalFormat && (
+                    <div className="flex items-center gap-1.5">
+                      <dt className="uppercase tracking-[0.14em]">{t("store.pdp.digitalFormat")}</dt>
+                      <dd className="font-medium text-pearl/85">{digitalFormat}</dd>
+                    </div>
+                  )}
+                  {digitalSize && (
+                    <div className="flex items-center gap-1.5">
+                      <dt className="uppercase tracking-[0.14em]">{t("store.pdp.digitalSize")}</dt>
+                      <dd className="font-medium text-pearl/85">{digitalSize}</dd>
+                    </div>
+                  )}
+                </dl>
+              )}
+            </div>
+          )}
+
+          {/* FR-A01 — external link: link out; never added to the bag. */}
+          {isExternalLink && externalUrl && (
+            <div data-testid="pdp-external-block" className="mt-7">
+              <ExternalLinkCta url={externalUrl} label={t("store.pdp.externalLink")} />
+            </div>
           )}
 
           {/* XP + reward strip — read-only */}
@@ -1543,7 +1615,9 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
               </div>
             )}
 
-          {/* CTA — desktop inline (only once the PDP goes 2-col at lg) */}
+          {/* CTA — desktop inline (only once the PDP goes 2-col at lg). An
+              external_link has its own link-out CTA above and no bag controls. */}
+          {!isExternalLink && (
           <div ref={inlineCtaRef} className="mt-8 hidden lg:block">
             <EarlyAccessGate earlyAccessUntil={(product as any).early_access_until ?? null}>
               {!added && (
@@ -1581,6 +1655,7 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
                 <button
                   data-testid="pdp-primary-cta"
                   data-psych={psych.effect}
+                  data-free-claim={isFreeLine ? "true" : undefined}
                   onClick={(e) => addSelected(e.currentTarget)}
                   disabled={!priceReady || !isPurchasable || (!configuredPurchaseReady && !kitIncomplete) || addFlow.isPending}
                   aria-disabled={kitIncomplete || undefined}
@@ -1597,6 +1672,8 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
                         ? t("store.pdp.setPriceBeforeCheckout")
                         : kitIncomplete
                           ? kitCtaLabel
+                        : isFreeLine
+                          ? t("store.pdp.getItFree")
                         : mode === "sandbox"
                           ? t("store.pdp.addSandboxCart")
                           : isPreorder
@@ -1642,9 +1719,13 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
             {/* === CH1: trust cluster near the buy CTA (desktop) === */}
             <TrustCluster />
 
-            {/* Shipping estimate line (display only, i18n) */}
-            <ShippingEstimate metadata={(product as any)?.metadata} />
+            {/* Shipping estimate line (display only, i18n). Digital lines are
+                delivered by download, so they never show a shipping row. */}
+            {!isDigitalDownload && (
+              <ShippingEstimate metadata={(product as any)?.metadata} />
+            )}
           </div>
+          )}
 
           {addFlow.error && <p className="mt-2 text-xs text-rose-400">{(addFlow.error as Error).message}</p>}
 
@@ -2043,7 +2124,9 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
           beneath it). Its own bottom padding, --action-bar-pad-bottom =
           max(env(safe-area-inset-bottom), 12px), covers the home indicator;
           --kb-inset lifts it over the keyboard. Its measured height reserves
-          the matching scroll-end space. */}
+          the matching scroll-end space. An external_link has no bag controls,
+          so the whole bar is omitted for it. */}
+      {!isExternalLink && (
       <div
         ref={setStickyBarNode}
         data-testid="pdp-sticky-bar"
@@ -2111,6 +2194,7 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
           <button
             data-testid="pdp-primary-cta"
             data-psych={psych.effect}
+            data-free-claim={isFreeLine ? "true" : undefined}
             onClick={(e) => addSelected(e.currentTarget)}
             disabled={!priceReady || !isPurchasable || (!configuredPurchaseReady && !kitIncomplete) || addFlow.isPending}
             aria-disabled={kitIncomplete || undefined}
@@ -2121,6 +2205,8 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
                   ? t("store.pdp.added")
                   : kitIncomplete
                     ? kitCtaLabel
+                  : isFreeLine
+                    ? t("store.pdp.getItFree")
                   : mode === "sandbox"
                     ? t("store.pdp.addSandbox")
                     : isPreorder
@@ -2139,6 +2225,8 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
                   ? t("store.pdp.added")
                   : kitIncomplete
                     ? kitCtaLabel
+                  : isFreeLine
+                    ? t("store.pdp.getItFree")
                   : mode === "sandbox"
                     ? t("store.pdp.addSandbox")
                     : isPreorder
@@ -2190,6 +2278,7 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
           </button>
         )}
       </div>
+      )}
 
       {/* === Post-add upsell (one per browsing session) === */}
       {upsell && (
@@ -2473,6 +2562,37 @@ function TopPhotoReview({ reviews }: { reviews: StorefrontReview[] }) {
         {r.body && <p className="mt-1 line-clamp-2 text-xs text-pearl/75">{r.body}</p>}
       </div>
     </div>
+  );
+}
+
+/**
+ * ExternalLinkCta — FR-A01: an `external_link` product is not bought in the bag,
+ * it links out. `target="_blank"` + `rel="noopener noreferrer"` so the opened
+ * page can never reach back through `window.opener`.
+ */
+function ExternalLinkCta({
+  url,
+  label,
+  className,
+}: {
+  url: string;
+  label: string;
+  className?: string;
+}) {
+  return (
+    <a
+      href={url}
+      target="_blank"
+      rel="noopener noreferrer"
+      data-testid="pdp-external-cta"
+      className={
+        className ??
+        "shimmer-bar inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full bg-amber-400 px-6 py-3 text-sm font-semibold text-onyx shadow-[0_0_32px_rgba(212,175,55,0.35)] transition hover:bg-amber-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-200 focus-visible:ring-offset-2 focus-visible:ring-offset-onyx"
+      }
+    >
+      <ExternalLink className="h-4 w-4 shrink-0" />
+      <span className="min-w-0 truncate">{label}</span>
+    </a>
   );
 }
 

@@ -36,7 +36,24 @@ export type StorefrontProduct = {
   compare_at_price_cents?: number | null;
   currency: string;
   status?: string | null;
-  product_kind?: "physical" | "power_up" | null;
+  // Spec 015 FR-A01: the four catalogue kinds. Kept as a string union of the
+  // known values plus null so an unknown value from the database is visible
+  // rather than silently coerced to "physical".
+  product_kind?: "physical" | "power_up" | "digital_download" | "external_link" | null;
+  /**
+   * Spec 015 capability columns. Null/undefined means "use the kind default"
+   * (the resolver owns the defaults); these are carried through so the PDP can
+   * render the right surface without asking the server again.
+   */
+  fulfillment_type?: string | null;
+  billing_model?: string | null;
+  inventory_policy?: string | null;
+  delivery_method?: string | null;
+  payment_policy?: string | null;
+  external_url?: string | null;
+  requires_package?: boolean | null;
+  free_claim_limit?: number | null;
+  download_limit?: number | null;
   preorder?: boolean;
   created_at?: string | null;
   product_images: StorefrontImage[];

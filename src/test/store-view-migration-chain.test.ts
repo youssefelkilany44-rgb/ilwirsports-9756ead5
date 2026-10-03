@@ -55,8 +55,37 @@ describe("store view migration chain ends with an honest available", () => {
 
   it("no committed products definition selects the view from itself", () => {
     for (const { file, body } of definitions("store_public_products")) {
+      // Spec 015 added 20261003108000_public_view_capabilities.sql, which
+      // re-states the same projection with the capability columns. It must
+      // still read the base table (and never its own view).
       expect(body, file).toMatch(/from\s+public\.products/i);
       expect(body, file).not.toMatch(/from\s+public\.store_public_products/i);
+    }
+  });
+
+  it("the 015 capability view keeps the published + visible filter", () => {
+    const file = "20261003108000_public_view_capabilities.sql";
+    const body = read(file);
+    // The WHERE clause is the anti-leak boundary: a draft, archived or
+    // invisible row must not become readable just because columns were added.
+    expect(body).toMatch(/is_active = true/i);
+    expect(body).toMatch(/status = 'published'/i);
+    expect(body).toMatch(/archived_at IS NULL/i);
+    expect(body).toMatch(/draft_of IS NULL/i);
+    expect(body).toMatch(/catalog_visible = true OR product_kind = 'power_up'/i);
+    // …and the new columns are on the projection.
+    for (const column of [
+      "fulfillment_type",
+      "billing_model",
+      "inventory_policy",
+      "delivery_method",
+      "payment_policy",
+      "external_url",
+      "requires_package",
+      "free_claim_limit",
+      "download_limit",
+    ]) {
+      expect(body, column).toContain(column);
     }
   });
 

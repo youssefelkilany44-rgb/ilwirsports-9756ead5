@@ -22,24 +22,25 @@ export const listProducts = createServerFn({ method: "GET" })
     const publicClient = getPublicStoreClient();
     const { computeBestSellerIds, sumStock } = await import("@/lib/store-badges.server");
     const { deriveBadges } = await import("@/lib/store-badges");
-    const { PUBLIC_PRODUCTS_VIEW, PUBLIC_PRODUCT_COLUMNS, hydratePublicProductChildren } =
+    const { PUBLIC_PRODUCTS_VIEW, hydratePublicProductChildren, readPublicProductRows } =
       await import("@/lib/store-public-catalogue.server");
     // The view IS the released catalogue: is_active / status / archived_at /
     // draft_of / publish_at / catalog_visible are enforced in the database, so
     // this query can no longer drift from the boundary the security review
     // signed off. See migration 20260907040000.
-    let q = publicClient
-      .from(PUBLIC_PRODUCTS_VIEW)
-      .select(PUBLIC_PRODUCT_COLUMNS)
-      .limit(data.limit);
-    if (data.q) q = q.ilike("title", `%${data.q}%`);
-    if (data.club_id) q = q.eq("club_id", data.club_id);
-    if (data.sort === "price_asc") q = q.order("price_cents", { ascending: true });
-    else if (data.sort === "price_desc") q = q.order("price_cents", { ascending: false });
-    else q = q.order("created_at", { ascending: false });
-    const { data: rows, error } = await q;
-    if (error) throw new Error(error.message);
-    const products = await hydratePublicProductChildren(publicClient, rows ?? []);
+    //
+    // Spec 015: ask for the capability columns, degrading to the base
+    // projection when that migration has not been applied yet.
+    const rows = await readPublicProductRows<any>((columns) => {
+      let q = publicClient.from(PUBLIC_PRODUCTS_VIEW).select(columns).limit(data.limit);
+      if (data.q) q = q.ilike("title", `%${data.q}%`);
+      if (data.club_id) q = q.eq("club_id", data.club_id);
+      if (data.sort === "price_asc") q = q.order("price_cents", { ascending: true });
+      else if (data.sort === "price_desc") q = q.order("price_cents", { ascending: false });
+      else q = q.order("created_at", { ascending: false });
+      return q;
+    });
+    const products = await hydratePublicProductChildren(publicClient, rows);
     const bestSellers = await computeBestSellerIds(publicClient);
     return products.map((r: any) => {
       const total_stock = sumStock(r.product_variants);
@@ -60,7 +61,7 @@ export const getProduct = createServerFn({ method: "GET" })
     // Dynamic PDP: any catalog-visible, published, non-archived product loads by
     // slug. catalog_visible is the anti-leak gate (replaces the old hardcoded
     // slug check) — a hidden product's PDP 404s exactly as before.
-    const { PUBLIC_PRODUCTS_VIEW, PUBLIC_PRODUCT_COLUMNS, hydratePublicProductChildren } =
+    const { PUBLIC_PRODUCTS_VIEW, hydratePublicProductChildren, readPublicProductRows } =
       await import("@/lib/store-public-catalogue.server");
     // `select *` used to be the PDP read. On the raw table that meant every
     // future column — importer provenance included — was one deploy away from
@@ -73,12 +74,10 @@ export const getProduct = createServerFn({ method: "GET" })
     // (/product/ascend-2x-xp-7-days and friends), so Google was being sent to
     // pages this function refused to serve. A hidden physical product still
     // 404s, because the view does not return it at all.
-    const { data: row, error } = await publicClient
-      .from(PUBLIC_PRODUCTS_VIEW)
-      .select(PUBLIC_PRODUCT_COLUMNS)
-      .eq("slug", data.slug)
-      .maybeSingle();
-    if (error) throw new Error(error.message);
+    const rows = await readPublicProductRows<any>((columns) =>
+      publicClient.from(PUBLIC_PRODUCTS_VIEW).select(columns).eq("slug", data.slug),
+    );
+    const row = rows[0] ?? null;
     if (!row) throw new Error("Product not found");
     const [hydrated] = await hydratePublicProductChildren(publicClient, [row as any]);
     const product: any = hydrated;
@@ -252,15 +251,13 @@ export const getFoundingPlayerCampaignStatus = createServerFn({ method: "GET" })
 async function loadPublicWishlistProducts(productIds: string[]) {
   if (productIds.length === 0) return new Map<string, any>();
   const { getPublicStoreClient } = await import("@/lib/store-public-client.server");
-  const { PUBLIC_PRODUCTS_VIEW, PUBLIC_PRODUCT_COLUMNS, hydratePublicProductChildren } =
+  const { PUBLIC_PRODUCTS_VIEW, hydratePublicProductChildren, readPublicProductRows } =
     await import("@/lib/store-public-catalogue.server");
   const publicClient = getPublicStoreClient();
-  const { data, error } = await publicClient
-    .from(PUBLIC_PRODUCTS_VIEW)
-    .select(PUBLIC_PRODUCT_COLUMNS)
-    .in("id", productIds);
-  if (error) throw new Error(`Public catalogue unavailable: ${error.message}`);
-  const products = await hydratePublicProductChildren(publicClient, (data ?? []) as any[]);
+  const rows = await readPublicProductRows<any>((columns) =>
+    publicClient.from(PUBLIC_PRODUCTS_VIEW).select(columns).in("id", productIds),
+  );
+  const products = await hydratePublicProductChildren(publicClient, rows);
   return new Map(products.map((product: any) => [String(product.id), product]));
 }
 

@@ -44,6 +44,7 @@ import {
   getAttendanceAuditLog,
 } from "@/lib/host-ops.functions";
 import { HostMvpPicker } from "@/components/sessions/HostMvpPicker";
+import { AttendanceReviewQueue } from "@/components/sessions/QrAttendancePass";
 import { attendanceProvenance } from "@/lib/sessions/attendance-verification";
 import { AutoBalanceCard } from "@/components/sessions/host/AutoBalanceCard";
 import { CitySignalCard } from "@/components/sessions/host/CitySignalCard";
@@ -509,6 +510,10 @@ function Overview({ data, sessionId }: { data: any; sessionId: string }) {
           </button>
         </div>
       </div>
+
+      {/* T052 — proofs the server sent to `review`. Confirm/deny calls
+        resolve_attendance_review; anomaly-flagged proofs are admin-only. */}
+      <AttendanceReviewQueue sessionId={sessionId} />
 
       <AuditLogDrawer sessionId={sessionId} open={auditOpen} onClose={() => setAuditOpen(false)} />
 

@@ -140,10 +140,20 @@ describe("Store query-projection audit", () => {
   });
 
   it("getProductSeo projects all fields required for Product/Offer schema and social cards", () => {
-    const match = storePublicFunctionsSrc.match(
-      /export const getProductSeo[\s\S]*?\.from\(PUBLIC_PRODUCTS_VIEW\)[\s\S]*?\.select\(PUBLIC_PRODUCT_COLUMNS\)/,
+    // Spec 015: the PDP read goes through `readPublicProductRows`, which owns
+    // the explicit projection (base columns + the 015 capability columns) and
+    // the degrade-to-base fallback. The intent of this audit is unchanged —
+    // an explicit projection through the public view, never `select *` and
+    // never the raw table.
+    expect(storePublicFunctionsSrc).toMatch(
+      /export const getProductSeo[\s\S]*?readPublicProductRows[\s\S]*?\.from\(PUBLIC_PRODUCTS_VIEW\)/,
     );
-    expect(match).toBeTruthy();
+    const catalogueSrc = readFileSync(
+      resolve(process.cwd(), "src/lib/store-public-catalogue.server.ts"),
+      "utf8",
+    );
+    expect(catalogueSrc).toContain("PUBLIC_PRODUCT_COLUMNS_WITH_CAPABILITIES");
+    expect(catalogueSrc).not.toMatch(/\.select\("\*"\)/);
     expect(storePublicFunctionsSrc).toContain("hydratePublicProductChildren");
     expect(storePublicFunctionsSrc).not.toContain('.from("products")');
 

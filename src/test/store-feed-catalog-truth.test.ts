@@ -7,7 +7,11 @@ import {
   toMetaCsv,
   toTikTokCsv,
 } from "@/lib/store-feed.server";
-import { PUBLIC_PRODUCT_COLUMNS, PUBLIC_PRODUCTS_VIEW } from "@/lib/store-public-catalogue.server";
+import {
+  PUBLIC_PRODUCT_COLUMNS,
+  PUBLIC_PRODUCT_COLUMNS_WITH_CAPABILITIES,
+  PUBLIC_PRODUCTS_VIEW,
+} from "@/lib/store-public-catalogue.server";
 
 const mocks = vi.hoisted(() => ({
   from: vi.fn(),
@@ -98,7 +102,14 @@ describe("Store feed catalog truth", () => {
     await loadFeedItems();
 
     expect(mocks.from).toHaveBeenCalledWith(PUBLIC_PRODUCTS_VIEW);
-    expect(query.select).toHaveBeenCalledWith(PUBLIC_PRODUCT_COLUMNS);
+    // Spec 015: the feed asks for the capability columns through the shared
+    // helper (which falls back to the base projection if the migration that
+    // adds them has not been applied). Either way it is an explicit column
+    // list — never `select *`.
+    const selectArg = (query.select as unknown as { mock: { calls: string[][] } }).mock.calls[0][0];
+    expect(selectArg).toBe(PUBLIC_PRODUCT_COLUMNS_WITH_CAPABILITIES);
+    expect(selectArg).toContain(PUBLIC_PRODUCT_COLUMNS);
+    expect(selectArg).not.toBe("*");
   });
 
   it("skips products missing slug, title, primary image, or verified variants", async () => {

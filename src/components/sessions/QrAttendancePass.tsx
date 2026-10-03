@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import QRCode from "qrcode";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -10,16 +10,37 @@ import {
   RefreshCw,
   Wifi,
   WifiOff,
+  MapPin,
+  MapPinOff,
+  ShieldAlert,
+  KeyRound,
 } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { getMyAttendancePass } from "@/lib/attendance.functions";
+import {
+  getMyAttendancePass,
+  listAttendanceReviews,
+  resolveAttendanceReview,
+} from "@/lib/attendance.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { safeSubscribe, safeRemoveChannel } from "@/integrations/supabase/safe-channel";
 import { useUserId } from "@/hooks/use-user-id";
 import { XpCelebration } from "./XpCelebration";
 import { track, trackOnce } from "@/lib/analytics";
 import { toast } from "sonner";
+import {
+  attendanceReasonCopy,
+  canHostResolveReview,
+  decisionChip,
+  deriveBackupCode,
+  parseChallengePayload,
+  PASS_REMINT_MS,
+  prefersReducedMotion,
+  requestBestLocation,
+  usePresencePingCallback,
+  usePresencePings,
+  type GeoCoords,
+} from "@/lib/attendance/presence";
 
 /**
  * Cinematic QR Attendance Pass with live security indicators:
@@ -46,7 +67,8 @@ export function QrAttendancePass({ sessionId }: { sessionId: string }) {
       if (!d) return 5_000;
       if (d.unlocked || d.attended) {
         attemptRef.current = 0;
-        return 15_000;
+        // Re-mint the rotating credential well inside the server's 30 s TTL.
+        return PASS_REMINT_MS;
       }
       // Locked → exponential backoff. Reset on reason change.
       const reason = d.reason ?? null;
@@ -217,25 +239,37 @@ export function QrAttendancePass({ sessionId }: { sessionId: string }) {
 
   return (
     <UnlockedPass
+      sessionId={sessionId}
       payload={data.payload!}
+      challengeId={(data as any).challenge_id ?? null}
       issuedAt={(data as any).issued_at}
       expiresAt={(data as any).expires_at}
-      ttlSec={(data as any).ttl_sec ?? 60}
+      ttlSec={(data as any).ttl_sec ?? 30}
       isFetching={isFetching}
       onRefresh={() => refetch()}
     />
   );
 }
 
+type LocationState =
+  | { status: "requesting" }
+  | { status: "granted"; coords: GeoCoords }
+  | { status: "denied" }
+  | { status: "unavailable" };
+
 function UnlockedPass({
+  sessionId,
   payload,
+  challengeId,
   issuedAt,
   expiresAt,
   ttlSec,
   isFetching,
   onRefresh,
 }: {
+  sessionId: string;
   payload: string;
+  challengeId: string | null;
   issuedAt: number;
   expiresAt: number;
   ttlSec: number;
@@ -246,6 +280,28 @@ function UnlockedPass({
   const [ready, setReady] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const [online, setOnline] = useState(typeof navigator !== "undefined" ? navigator.onLine : true);
+  const reduced = prefersReducedMotion();
+
+  // ── T051 location: one-line reason, then best-of-3 ≤ 8 s. Coordinates are
+  // sent ONLY through the presence RPC and are never held beyond the request.
+  const [loc, setLoc] = useState<LocationState>({ status: "requesting" });
+  useEffect(() => {
+    let cancelled = false;
+    void requestBestLocation().then((r) => {
+      if (cancelled) return;
+      if (r.status === "granted") setLoc({ status: "granted", coords: r.coords });
+      else if (r.status === "denied") setLoc({ status: "denied" });
+      else setLoc({ status: "unavailable" });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const coords = loc.status === "granted" ? loc.coords : null;
+  const ping = usePresencePingCallback(supabase, { sessionId, coords });
+  // Presence ping every 10 s while visible; paused entirely when hidden.
+  usePresencePings({ enabled: !!coords, ping });
 
   useEffect(() => {
     if (!canvasRef.current) return;
@@ -271,14 +327,29 @@ function UnlockedPass({
     };
   }, []);
 
+  // 6-character backup code the host can read out and type in (FR-G08).
+  const backupCode = useMemo(
+    () => deriveBackupCode(challengeId ?? parseChallengePayload(payload).challengeId ?? payload),
+    [challengeId, payload],
+  );
+
+  // aria-live: announce each code refresh (T051).
+  const [announcement, setAnnouncement] = useState("Preparing your attendance code…");
+  useEffect(() => {
+    if (!backupCode) return;
+    setAnnouncement(`New code ready. Backup code ${backupCode}.`);
+  }, [backupCode]);
+
   const remainMs = Math.max(0, expiresAt - now);
   const remainSec = Math.ceil(remainMs / 1000);
   const pct = Math.max(0, Math.min(1, remainMs / (ttlSec * 1000)));
   const expired = remainMs <= 0;
   const scanReady = ready && online && !expired && !isFetching;
+  const locKnown = loc.status === "granted";
+  const RING = 2 * Math.PI * 52;
 
   return (
-    <PassFrame tone="emerald">
+    <PassFrame tone="emerald" reduced={reduced}>
       <p className="text-[10px] font-bold uppercase tracking-[0.32em] text-emerald-glow">
         QR Attendance Pass
       </p>
@@ -287,31 +358,62 @@ function UnlockedPass({
         streak.
       </p>
 
+      {/* Location priming reason + result (T051 / FR-G02). */}
+      <div
+        className="mt-4 w-full max-w-[300px] rounded-2xl border border-border bg-black/30 p-3 text-left"
+        data-testid="location-status"
+      >
+        {locKnown ? (
+          <p className="flex items-center gap-2 text-[11px] text-emerald-glow">
+            <MapPin className="h-3.5 w-3.5 shrink-0" /> Location shared — distance only, never
+            coordinates.
+          </p>
+        ) : loc.status === "requesting" ? (
+          <p className="flex items-start gap-2 text-[11px] text-mist">
+            <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-glow" />
+            <span>Confirm you're at the court — we keep only distance, not your location.</span>
+          </p>
+        ) : (
+          <p
+            className="flex items-start gap-2 text-[11px] text-gold"
+            data-testid="host-will-confirm"
+          >
+            <MapPinOff className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+            <span>Location is off. Your host will confirm you when you arrive.</span>
+          </p>
+        )}
+      </div>
+
       <div className="relative mt-5">
-        <motion.div
-          aria-hidden
-          className="absolute -inset-3 rounded-[2rem]"
-          animate={{ opacity: expired ? 0.15 : [0.4, 0.8, 0.4] }}
-          transition={{ duration: 3, repeat: Infinity, ease: "easeInOut" }}
-          style={{
-            background:
-              "conic-gradient(from 0deg, oklch(0.78 0.16 160) 0%, transparent 25%, oklch(0.85 0.14 80) 50%, transparent 75%, oklch(0.78 0.16 160) 100%)",
-            filter: "blur(14px)",
-          }}
-        />
-        <motion.div
-          aria-hidden
-          className="absolute -inset-3 rounded-[2rem] border border-emerald-glow/40"
-          animate={{ rotate: 360 }}
-          transition={{ duration: 24, repeat: Infinity, ease: "linear" }}
-        />
+        {!reduced && (
+          <motion.div
+            aria-hidden
+            data-testid="pass-motion"
+            className="absolute -inset-3 rounded-[2rem]"
+            animate={{ opacity: expired ? 0.15 : [0.4, 0.8, 0.4] }}
+            transition={{ duration: 3, repeat: Infinity, ease: "easeInOut" }}
+            style={{
+              background:
+                "conic-gradient(from 0deg, oklch(0.78 0.16 160) 0%, transparent 25%, oklch(0.85 0.14 80) 50%, transparent 75%, oklch(0.78 0.16 160) 100%)",
+              filter: "blur(14px)",
+            }}
+          />
+        )}
+        {!reduced && (
+          <motion.div
+            aria-hidden
+            className="absolute -inset-3 rounded-[2rem] border border-emerald-glow/40"
+            animate={{ rotate: 360 }}
+            transition={{ duration: 24, repeat: Infinity, ease: "linear" }}
+          />
+        )}
         <div className="relative rounded-3xl bg-pearl p-5 shadow-elegant">
           <canvas
             ref={canvasRef}
             className={`${ready ? "" : "opacity-0"} transition-opacity ${expired ? "opacity-30 blur-[2px]" : ""}`}
           />
           {/* Scan line overlay */}
-          {!expired && (
+          {!expired && !reduced && (
             <motion.div
               aria-hidden
               className="pointer-events-none absolute inset-x-5 top-5 h-[240px] overflow-hidden rounded-xl"
@@ -342,47 +444,88 @@ function UnlockedPass({
         </div>
       </div>
 
-      {/* ───── Live security indicators */}
-      <div className="mt-5 w-full max-w-[280px] space-y-3">
-        {/* Countdown bar */}
-        <div>
-          <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-[0.24em]">
-            <span className="text-mist">Credential</span>
-            <span className={expired ? "text-destructive" : "text-emerald-glow"}>
-              {expired ? "Expired" : `Rotates in ${remainSec}s`}
-            </span>
-          </div>
-          <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-onyx">
-            <motion.div
-              className="h-full rounded-full"
-              style={{
-                background: expired
-                  ? "oklch(0.6 0.2 25)"
-                  : "linear-gradient(90deg, oklch(0.78 0.16 160), oklch(0.85 0.14 80))",
-              }}
-              animate={{ width: `${pct * 100}%` }}
-              transition={{ duration: 0.4, ease: "linear" }}
+      {/* ───── Countdown ring + live status */}
+      <div className="mt-5 flex w-full max-w-[280px] items-center gap-4">
+        <div className="relative shrink-0" data-testid="countdown-ring">
+          <svg viewBox="0 0 120 120" className="h-20 w-20 -rotate-90" aria-hidden>
+            <circle
+              cx="60"
+              cy="60"
+              r="52"
+              fill="none"
+              stroke="oklch(0.3 0 0)"
+              strokeWidth="8"
             />
-          </div>
+            <circle
+              cx="60"
+              cy="60"
+              r="52"
+              fill="none"
+              stroke={expired ? "oklch(0.6 0.2 25)" : "oklch(0.78 0.16 160)"}
+              strokeWidth="8"
+              strokeLinecap="round"
+              strokeDasharray={RING}
+              strokeDashoffset={RING * (1 - pct)}
+            />
+          </svg>
+          <span
+            className={`absolute inset-0 grid place-items-center font-display text-sm font-bold ${
+              expired ? "text-destructive" : "text-emerald-glow"
+            }`}
+          >
+            {expired ? "0s" : `${remainSec}s`}
+          </span>
         </div>
-
-        {/* Status pills */}
-        <div className="flex flex-wrap items-center justify-center gap-1.5">
-          <StatusPill
-            ok={scanReady}
-            okLabel="Live · ready to scan"
-            badLabel={expired ? "Refreshing…" : "Preparing…"}
-          />
-          <StatusPill
-            ok={online}
-            okIcon={<Wifi className="h-3 w-3" />}
-            badIcon={<WifiOff className="h-3 w-3" />}
-            okLabel="Online"
-            badLabel="Offline"
-          />
-          <StatusPill ok={!expired && ready} okLabel="Validated" badLabel="Re-issuing" />
+        <div className="min-w-0 flex-1 space-y-1.5">
+          <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-mist">
+            {expired ? "Refreshing credential…" : `Rotates in ${remainSec}s`}
+          </p>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <StatusPill
+              ok={scanReady}
+              okLabel="Live · ready to scan"
+              badLabel={expired ? "Refreshing…" : "Preparing…"}
+            />
+            <StatusPill
+              ok={online}
+              okIcon={<Wifi className="h-3 w-3" />}
+              badIcon={<WifiOff className="h-3 w-3" />}
+              okLabel="Online"
+              badLabel="Offline"
+            />
+            <StatusPill ok={locKnown} okLabel="Location shared" badLabel="Location off" />
+          </div>
         </div>
       </div>
+
+      {/* 6-character backup code — the host can read this out and type it. */}
+      <div
+        className="mt-4 w-full max-w-[280px] rounded-2xl border border-border bg-black/30 p-3"
+        data-testid="backup-code"
+      >
+        <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.22em] text-mist">
+          <KeyRound className="h-3 w-3" /> Backup code
+        </p>
+        <p
+          className="mt-1 font-mono text-2xl font-bold tracking-[0.4em] text-pearl"
+          aria-label={backupCode ? `Backup code ${backupCode}` : "Backup code not ready"}
+        >
+          {backupCode ?? "······"}
+        </p>
+        <p className="mt-1 text-[10px] text-mist">
+          Read this out — your host can type it in if the camera isn't working.
+        </p>
+      </div>
+
+      {/* aria-live announcement for each code refresh (FR-G08 / T051). */}
+      <p
+        role="status"
+        aria-live="polite"
+        data-testid="pass-live"
+        className="mt-3 text-[10px] uppercase tracking-[0.22em] text-mist"
+      >
+        {announcement}
+      </p>
 
       <p className="mt-3 flex items-center gap-1.5 text-[10px] uppercase tracking-[0.22em] text-mist">
         <ShieldCheck className="h-3 w-3" /> Secure rotating credential — do not screenshot
@@ -490,10 +633,21 @@ function LockedPass({
   );
 }
 
-function PassFrame({ tone, children }: { tone: "emerald" | "gold"; children: React.ReactNode }) {
+function PassFrame({
+  tone,
+  children,
+  reduced,
+}: {
+  tone: "emerald" | "gold";
+  children: React.ReactNode;
+  reduced?: boolean;
+}) {
   const accent = tone === "emerald" ? "oklch(0.62 0.16 160)" : "oklch(0.78 0.13 80)";
   return (
-    <div className="relative overflow-hidden rounded-3xl border border-border bg-gradient-onyx p-6 shadow-elegant">
+    <div
+      data-reduced-motion={reduced ? "true" : "false"}
+      className="relative overflow-hidden rounded-3xl border border-border bg-gradient-onyx p-6 shadow-elegant"
+    >
       <div
         aria-hidden
         className="absolute inset-0 opacity-60"
@@ -502,6 +656,226 @@ function PassFrame({ tone, children }: { tone: "emerald" | "gold"; children: Rea
         }}
       />
       <div className="relative flex flex-col items-center text-center">{children}</div>
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// 015 T052 — shared attendance decision surfaces.
+//
+// These live here (rather than a new file) because T051/T052 are scoped to
+// this component + presence.ts; the scanner route and host console import
+// them so a scan's decision renders identically everywhere.
+// ═══════════════════════════════════════════════════════════════════════════
+
+const DECISION_TONE: Record<
+  "accept" | "review" | "reject",
+  { ring: string; chip: string; icon: typeof CheckCircle2 }
+> = {
+  accept: {
+    ring: "border-emerald-core/40",
+    chip: "bg-emerald-core/20 text-emerald-glow",
+    icon: CheckCircle2,
+  },
+  review: {
+    ring: "border-[var(--border-active-gold)]",
+    chip: "bg-gold/15 text-gold",
+    icon: ShieldAlert,
+  },
+  reject: {
+    ring: "border-destructive/40",
+    chip: "bg-destructive/15 text-destructive",
+    icon: MapPinOff,
+  },
+};
+
+/** Accepted / Needs review / Rejected chip with the server's plain reasons. */
+export function AttendanceDecisionChip({
+  decision,
+  reasons,
+  confidence,
+}: {
+  decision: string | null | undefined;
+  reasons?: unknown;
+  confidence?: number | null;
+}) {
+  const chip = decisionChip(decision);
+  const tone = DECISION_TONE[chip.tone];
+  const Icon = tone.icon;
+  const lines = attendanceReasonCopy(reasons);
+  return (
+    <div
+      className={`rounded-2xl border bg-gradient-onyx p-3 ${tone.ring}`}
+      data-testid="attendance-decision"
+      data-decision={chip.tone}
+    >
+      <div className="flex items-center gap-3">
+        <div className={`grid h-10 w-10 place-items-center rounded-full ${tone.chip}`}>
+          <Icon className="h-5 w-5" />
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className={`text-[11px] font-bold uppercase tracking-[0.22em] ${tone.chip.split(" ")[1]}`}>
+            {chip.label}
+          </p>
+          {typeof confidence === "number" && (
+            <p className="text-[10px] uppercase tracking-[0.18em] text-mist">
+              Confidence {confidence}%
+            </p>
+          )}
+        </div>
+      </div>
+      {lines.length > 0 && (
+        <ul className="mt-2 space-y-0.5 pl-1">
+          {lines.map((l) => (
+            <li key={l} className="text-[11px] text-mist">
+              · {l}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+type ReviewProof = {
+  id: string;
+  user_id?: string;
+  kind?: string;
+  confidence?: number;
+  reasons?: string[];
+  signals?: unknown;
+  anomaly?: boolean;
+  created_at?: string;
+  player?: { display_name?: string | null; username?: string | null } | null;
+};
+
+/**
+ * Host review queue: confirm/deny `review` proofs via resolve_attendance_review.
+ * A confirm is DISABLED (and replaced with "Admin review") when the proof is
+ * anomaly-flagged — only an admin can decide those (FR-G04).
+ */
+export function AttendanceReviewQueue({ sessionId }: { sessionId: string }) {
+  const listFn = useServerFn(listAttendanceReviews);
+  const resolveFn = useServerFn(resolveAttendanceReview);
+  const qc = useQueryClient();
+  const { data, isLoading, error } = useQuery({
+    queryKey: ["attendance-reviews", sessionId],
+    queryFn: () => listFn({ data: { session_id: sessionId } }),
+    refetchInterval: 30_000,
+    retry: false,
+  });
+  const [busyId, setBusyId] = useState<string | null>(null);
+
+  const items: ReviewProof[] = (data as any)?.items ?? [];
+
+  async function decide(proof: ReviewProof, approve: boolean) {
+    setBusyId(proof.id);
+    try {
+      await resolveFn({ data: { proof_id: proof.id, approve, note: null } });
+      toast.success(approve ? "Attendance confirmed" : "Attendance denied");
+      qc.invalidateQueries({ queryKey: ["attendance-reviews", sessionId] });
+      qc.invalidateQueries({ queryKey: ["host-dashboard", sessionId] });
+    } catch (e: any) {
+      toast.error(e?.message ?? "Could not update the review.");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  return (
+    <div
+      className="rounded-2xl border border-[var(--border-active-gold)] bg-card p-4"
+      data-testid="attendance-review-queue"
+    >
+      <div className="flex items-center justify-between">
+        <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-gold">
+          Attendance review
+        </p>
+        <span className="text-[10px] uppercase tracking-[0.22em] text-mist">
+          {items.length} waiting
+        </span>
+      </div>
+
+      {isLoading ? (
+        <p className="mt-3 text-[12px] text-mist">Loading…</p>
+      ) : error ? (
+        <p className="mt-3 text-[12px] text-destructive" role="alert">
+          {(error as any)?.message ?? "Could not load the review queue."}
+        </p>
+      ) : items.length === 0 ? (
+        <p className="mt-3 text-[12px] text-mist">
+          Nothing to review. Scans that need a host decision show up here.
+        </p>
+      ) : (
+        <ul className="mt-3 space-y-2">
+          {items.map((p) => {
+            const chip = decisionChip("review");
+            const canConfirm = canHostResolveReview(p);
+            const lines = attendanceReasonCopy(p.reasons);
+            return (
+              <li
+                key={p.id}
+                className={`rounded-xl border p-3 ${
+                  p.anomaly ? "border-destructive/40 bg-destructive/5" : "border-border bg-black/30"
+                }`}
+                data-testid="review-item"
+                data-anomaly={p.anomaly ? "true" : "false"}
+              >
+                <div className="flex items-center gap-2">
+                  <p className="min-w-0 flex-1 truncate font-display text-sm font-bold text-pearl">
+                    {p.player?.display_name ?? p.player?.username ?? "Player"}
+                  </p>
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.22em] ${chip.tone === "review" ? "bg-gold/15 text-gold" : ""}`}
+                  >
+                    {chip.label}
+                  </span>
+                </div>
+                {lines.length > 0 && (
+                  <p className="mt-1 text-[11px] text-mist">{lines.join(" · ")}</p>
+                )}
+                {p.anomaly ? (
+                  <div className="mt-2 flex items-center gap-2">
+                    <span className="inline-flex items-center gap-1 rounded-full border border-destructive/40 bg-destructive/10 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.22em] text-destructive">
+                      <ShieldAlert className="h-3 w-3" /> Admin review
+                    </span>
+                    <button
+                      type="button"
+                      disabled
+                      aria-disabled="true"
+                      data-testid="confirm-disabled"
+                      className="rounded-full border border-border bg-black/30 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.22em] text-mist opacity-50"
+                    >
+                      Confirm
+                    </button>
+                  </div>
+                ) : (
+                  <div className="mt-2 flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => decide(p, true)}
+                      disabled={busyId === p.id}
+                      data-testid="confirm-review"
+                      className="rounded-full bg-gradient-emerald px-3 py-1 text-[10px] font-bold uppercase tracking-[0.22em] text-onyx disabled:opacity-50"
+                    >
+                      {busyId === p.id ? "Saving…" : "Confirm"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => decide(p, false)}
+                      disabled={busyId === p.id}
+                      data-testid="deny-review"
+                      className="rounded-full border border-border bg-black/30 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.22em] text-mist disabled:opacity-50"
+                    >
+                      Deny
+                    </button>
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
     </div>
   );
 }

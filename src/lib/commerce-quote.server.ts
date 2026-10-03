@@ -60,7 +60,7 @@ export async function resolveCommerceQuote(
   const { data: variants, error: variantError } = previewCatalogue
     ? { data: previewCatalogue.variants, error: null }
     : await client.from("product_variants")
-    .select("id, price_cents, stock, reserved, package_id, products:product_id(id, slug, price_cents, currency, product_kind, preorder, is_active, status, catalog_visible, archived_at, draft_of, early_access_until, customer_input_schema)")
+    .select("id, price_cents, stock, reserved, package_id, products:product_id(id, slug, price_cents, currency, product_kind, preorder, is_active, status, catalog_visible, archived_at, draft_of, early_access_until, customer_input_schema, requires_package)")
     .in("id", [...quantityByVariant.keys()]);
   requireRead(variantError, "variants");
   if (!variants || variants.length !== quantityByVariant.size) throw new Error("QUOTE_ITEMS_UNAVAILABLE");
@@ -95,7 +95,9 @@ export async function resolveCommerceQuote(
     if (!product || product.archived_at || product.status === "archived" ||
         (!previewCatalogue && (!product.is_active || product.status !== "published" || product.draft_of ||
         (!product.catalog_visible && !caps.catalogBypass)))) throw new Error("QUOTE_ITEMS_UNAVAILABLE");
-    if (product.slug === "ilwir-obsidian-energy" && !variant.package_id) throw new Error("QUOTE_PACKAGE_UNAVAILABLE");
+    // FR-A06: the package requirement is product configuration, not a slug check.
+    // A row whose product config requires a package must be quoted with one.
+    if (product.requires_package === true && !variant.package_id) throw new Error("QUOTE_PACKAGE_UNAVAILABLE");
     if (!previewCatalogue && tier === "free" && product.early_access_until && Date.parse(product.early_access_until) > Date.now()) throw new Error("QUOTE_MEMBERSHIP_REQUIRED");
     if (caps.needsStockGate) {
       if (!Number.isSafeInteger(variant.stock) || !Number.isSafeInteger(variant.reserved) ||
@@ -106,7 +108,8 @@ export async function resolveCommerceQuote(
       try { publishedConfig = parsePublishedProductInput(product.customer_input_schema); }
       catch { throw new Error("QUOTE_INPUT_CONFIGURATION_INVALID"); }
     }
-    if (product.slug === "ilwir-obsidian-energy" && publishedConfig && !publishedConfig.enabled) {
+    // FR-A06: gate on the published input config being disabled, not on the slug.
+    if (publishedConfig && !publishedConfig.enabled) {
       throw new Error("Kit printing is temporarily unavailable. Please check back later.");
     }
     if (publishedConfig?.enabled && !item.customization) {

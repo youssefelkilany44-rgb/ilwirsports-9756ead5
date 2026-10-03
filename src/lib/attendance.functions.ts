@@ -3,6 +3,14 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { coHostCan } from "@/lib/sessions/co-host-authority";
 import { fetchProfilesByIds } from "@/lib/profile-cache.server";
+import {
+  checkinWithRotatingCodeCore,
+  consumeAttendanceChallengeCore,
+  getSessionCheckinCodeCore,
+  isAnomalyFlagged,
+  postAttendancePresenceCore,
+  resolveAttendanceReviewCore,
+} from "@/lib/attendance/presence";
 
 /**
  * CANONICAL participant-membership predicates (conv-B).
@@ -200,17 +208,26 @@ type ScanRunResult = {
   message?: string;
   participant?: any;
   participant_id?: string | null;
+  /** T052 — decision/confidence/reasons added by the presence migration. */
+  decision?: "accept" | "review" | "reject";
+  confidence?: number;
+  reasons?: string[];
 };
 
 /**
  * Pure scan engine — returns a typed result instead of throwing. Used by both
  * the single-scan and bulk endpoints so behaviour stays in lock-step.
+ *
+ * `scannerGeo` (T052) is the scanner's own coordinates at scan time; it is
+ * forwarded as the RPC's optional `_scanner_geo` so the server can compute the
+ * player↔scanner pair distance. It is never persisted here.
  */
 async function runScan(
   supabase: any,
   userId: string,
   sessionId: string,
   payload: string,
+  scannerGeo?: { lat: number; lng: number } | null,
 ): Promise<ScanRunResult> {
   // TRUST MODEL (migration 20260918): a mutating verified scan REQUIRES a
   // live one-time challenge credential (c=challenge id, n=nonce) minted for
@@ -355,6 +372,7 @@ async function runScan(
     _challenge_id: challengeId,
     _nonce: nonce,
     _mode: "host_scan",
+    _scanner_geo: scannerGeo ?? null,
   });
   if (error) {
     // Map the consume RPC's distinct failure codes to scanner reasons.
@@ -385,35 +403,62 @@ async function runScan(
       participant_id: participantId,
     };
   }
+  const decision = ((consumed as any)?.decision ?? "accept") as ScanRunResult["decision"];
+  const confidence = Number((consumed as any)?.confidence ?? 100);
+  const reasons = Array.isArray((consumed as any)?.reasons)
+    ? ((consumed as any).reasons as string[])
+    : [];
+
   if ((consumed as any)?.changed === false) {
-    // Concurrent double scan converged: already verified, no extra write.
+    if (decision === "accept") {
+      // Concurrent double scan converged (or already attended): no extra write.
+      return {
+        ok: true,
+        already: true,
+        reason: "already",
+        participant: part,
+        participant_id: participantId,
+        decision,
+        confidence,
+        reasons,
+      };
+    }
+    // review / reject: the credential was consumed and evaluated, but the
+    // scan did not accept. Surface the decision + reasons, never a bare "ok".
     return {
       ok: true,
-      already: true,
-      reason: "already",
+      already: false,
+      reason: "ok",
       participant: part,
       participant_id: participantId,
+      decision,
+      confidence,
+      reasons,
     };
   }
 
-  // Best-effort host auto-verify after a successful attendance flip.
-  await tryHostAutoVerify(supabase, sessionId, sess.host_id);
+  // Only an ACCEPT flips attendance; review/reject must never earn XP, fire
+  // auto-verify, or run afterCheckIn hooks (FR-G03 / T054 boundary).
+  if (decision === "accept") {
+    // Best-effort host auto-verify after a successful attendance flip.
+    await tryHostAutoVerify(supabase, sessionId, sess.host_id);
 
-  // Spec 015 T061 / FR-F02 — afterCheckIn hooks, once the attendance flip has
-  // committed. Best-effort: the runner never throws and the result is ignored,
-  // so no hook can fail the scan or change the returned result. Fires for both
-  // the single-scan and bulk endpoints (this is the shared engine).
-  {
-    const { registerSessionFeatures } = await import("@/lib/sessions/features");
-    const { runSessionHooks } = await import("@/lib/sessions/hook-runner.server");
-    registerSessionFeatures();
-    await runSessionHooks("afterCheckIn", {
-      sessionId,
-      settings: {},
-      actor: { userId, role: "player" },
-      payload: { participant_id: participantId, participant_user_id: part.user_id },
-      phase: "afterCheckIn",
-    });
+    // Spec 015 T061 / FR-F02 — afterCheckIn hooks, once the attendance flip has
+    // committed. Best-effort: the runner never throws and the result is ignored,
+    // so no hook can fail the scan or change the returned result. Fires for both
+    // the single-scan and bulk endpoints (this is the shared engine).
+    {
+      const { registerSessionFeatures } = await import("@/lib/sessions/features");
+      const { runSessionHooks } = await import("@/lib/sessions/hook-runner.server");
+      registerSessionFeatures();
+      await runSessionHooks("afterCheckIn", {
+        sessionId,
+        settings: {},
+        actor: { userId, role: "player" },
+        payload: { participant_id: participantId, participant_user_id: part.user_id },
+        phase: "afterCheckIn",
+      });
+    }
   }
 
   return {
@@ -422,6 +467,9 @@ async function runScan(
     reason: "ok",
     participant: part,
     participant_id: participantId,
+    decision,
+    confidence,
+    reasons,
   };
 }
 
@@ -558,18 +606,34 @@ export const getMyAttendancePass = createServerFn({ method: "POST" })
  */
 export const scanAttendance = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { session_id: string; payload: string; source?: string }) =>
-    z
-      .object({
-        session_id: z.string().uuid(),
-        payload: z.string().min(8).max(500),
-        source: z.enum(["camera", "manual", "bulk"]).optional(),
-      })
-      .parse(d),
+  .inputValidator(
+    (d: {
+      session_id: string;
+      payload: string;
+      source?: string;
+      scanner_geo?: { lat: number; lng: number } | null;
+    }) =>
+      z
+        .object({
+          session_id: z.string().uuid(),
+          payload: z.string().min(8).max(500),
+          source: z.enum(["camera", "manual", "bulk"]).optional(),
+          scanner_geo: z
+            .object({ lat: z.number(), lng: z.number() })
+            .nullable()
+            .optional(),
+        })
+        .parse(d),
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
-    const result = await runScan(supabase, userId, data.session_id, data.payload);
+    const result = await runScan(
+      supabase,
+      userId,
+      data.session_id,
+      data.payload,
+      data.scanner_geo ?? null,
+    );
     await writeAudit(supabase, {
       session_id: data.session_id,
       scanner_id: userId,
@@ -588,6 +652,9 @@ export const scanAttendance = createServerFn({ method: "POST" })
       ok: true,
       already: !!result.already,
       participant: result.participant,
+      decision: result.decision ?? "accept",
+      confidence: result.confidence ?? 100,
+      reasons: result.reasons ?? [],
     };
   });
 
@@ -969,4 +1036,148 @@ export const listScanAudit = createServerFn({ method: "POST" })
       scanner: profileMap.get(r.scanner_id) ?? null,
     }));
     return { items, total: items.length, hydrated_ids: ids.length };
+  });
+
+// ═══════════════════════════════════════════════════════════════════════════
+// 015 T051/T052 — proof-of-presence RPC wrappers.
+//
+// Every wrapper is a thin pass-through to the migration's RPC and maps error
+// codes to safe copy (never raw DB text). The heavy lifting stays in SQL.
+// ═══════════════════════════════════════════════════════════════════════════
+
+/** Player pass → record one presence ping (distance/accuracy only). */
+export const postAttendancePresence = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(
+    (d: {
+      session_id: string;
+      flex_match_id?: string | null;
+      lat: number;
+      lng: number;
+      accuracy_m?: number | null;
+      platform?: string;
+      device_id?: string | null;
+    }) =>
+      z
+        .object({
+          session_id: z.string().uuid(),
+          flex_match_id: z.string().uuid().nullable().optional(),
+          lat: z.number(),
+          lng: z.number(),
+          accuracy_m: z.number().nullable().optional(),
+          platform: z.string().max(32).optional(),
+          device_id: z.string().max(128).nullable().optional(),
+        })
+        .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase } = context as any;
+    return postAttendancePresenceCore(supabase, data);
+  });
+
+/** Scanner → consume a rotating challenge, optionally with scanner geo. */
+export const consumeAttendanceChallenge = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(
+    (d: {
+      challenge_id: string;
+      nonce: string;
+      mode: "host_scan" | "self";
+      scanner_geo?: { lat: number; lng: number } | null;
+    }) =>
+      z
+        .object({
+          challenge_id: z.string().uuid(),
+          nonce: z.string().min(32),
+          mode: z.enum(["host_scan", "self"]),
+          scanner_geo: z.object({ lat: z.number(), lng: z.number() }).nullable().optional(),
+        })
+        .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase } = context as any;
+    return consumeAttendanceChallengeCore(supabase, data);
+  });
+
+/** Host/co-host → the 6-character rotating backup code. */
+export const getSessionCheckinCode = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { session_id: string }) =>
+    z.object({ session_id: z.string().uuid() }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase } = context as any;
+    return getSessionCheckinCodeCore(supabase, data);
+  });
+
+/** Player → submit the host's 6-character code (accessible fallback). */
+export const checkinWithRotatingCode = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(
+    (d: { session_id: string; code: string; geo?: { lat: number; lng: number } | null }) =>
+      z
+        .object({
+          session_id: z.string().uuid(),
+          code: z.string().trim().min(4).max(12),
+          geo: z.object({ lat: z.number(), lng: z.number() }).nullable().optional(),
+        })
+        .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase } = context as any;
+    return checkinWithRotatingCodeCore(supabase, data);
+  });
+
+/** Host/co-host (admin when anomaly-flagged) → confirm or deny a review. */
+export const resolveAttendanceReview = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(
+    (d: { proof_id: string; approve: boolean; note?: string | null }) =>
+      z
+        .object({
+          proof_id: z.string().uuid(),
+          approve: z.boolean(),
+          note: z.string().max(280).nullable().optional(),
+        })
+        .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase } = context as any;
+    return resolveAttendanceReviewCore(supabase, data);
+  });
+
+/** Host console → the session's `review` proofs awaiting a decision. */
+export const listAttendanceReviews = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { session_id: string }) =>
+    z.object({ session_id: z.string().uuid() }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    const sess = await readSessionForAuthz(data.session_id, "id, host_id");
+    if (!sess || !(await isAuthorizedScanner(sess, userId, supabase))) {
+      throw new Error("Only the host can review attendance.");
+    }
+    const { data: rows, error } = await supabase
+      .from("attendance_proofs")
+      .select(
+        "id, user_id, kind, decision, confidence, reasons, signals, geo_result, distance_m, pair_distance_m, created_at",
+      )
+      .eq("session_id", data.session_id)
+      .eq("decision", "review")
+      .order("created_at", { ascending: false })
+      .limit(50);
+    if (error) throw new Error("Unable to load the review queue.");
+    const list = rows ?? [];
+    const ids = Array.from(new Set(list.map((r: any) => r.user_id).filter(Boolean)));
+    const profileMap = ids.length
+      ? await fetchProfilesByIds(supabase, ids as string[])
+      : new Map<string, any>();
+    return {
+      items: list.map((r: any) => ({
+        ...r,
+        anomaly: isAnomalyFlagged(r),
+        player: profileMap.get(r.user_id) ?? null,
+      })),
+    };
   });

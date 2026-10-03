@@ -10,7 +10,7 @@ import { productUrl } from "@/lib/product-urls";
 import { getPublicStoreClient } from "@/lib/store-public-client.server";
 import {
   hydratePublicProductChildren,
-  PUBLIC_PRODUCT_COLUMNS,
+  readPublicProductRows,
   PUBLIC_PRODUCTS_VIEW,
 } from "@/lib/store-public-catalogue.server";
 import { isMerchantFeedEligibleKind } from "@/lib/store-feed-kind";
@@ -78,15 +78,25 @@ export type LoadFeedResult = {
 
 export async function loadFeedItems(): Promise<LoadFeedResult> {
   const publicClient = getPublicStoreClient();
-  const { data, error } = await publicClient
-    .from(PUBLIC_PRODUCTS_VIEW)
-    .select(PUBLIC_PRODUCT_COLUMNS)
-    .order("updated_at", { ascending: false })
-    .limit(5000);
-
+  // Spec 015: the feed classifies by kind/availability, so it reads the
+  // capability columns when they exist and falls back to the base projection
+  // when the migration has not been applied yet (a feed must degrade, not 500).
   const items: FeedItem[] = [];
   const skipped: Array<{ id: string; slug: string | null; title: string | null; reason: string }> =
     [];
+  let data: any[] | null = null;
+  let error: { message?: string } | null = null;
+  try {
+    data = await readPublicProductRows<any>((columns) =>
+      publicClient
+        .from(PUBLIC_PRODUCTS_VIEW)
+        .select(columns)
+        .order("updated_at", { ascending: false })
+        .limit(5000),
+    );
+  } catch (e) {
+    error = { message: (e as Error).message };
+  }
   if (error || !data) {
     return {
       items,

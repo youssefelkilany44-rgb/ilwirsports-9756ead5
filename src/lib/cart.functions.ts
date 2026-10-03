@@ -187,7 +187,8 @@ export const addToCart = createServerFn({ method: "POST" })
       try { config = parsePublishedProductInput(product.customer_input_schema); }
       catch { throw new Error("Product configuration is unavailable. Please try again later."); }
     }
-    if (product?.slug === "ilwir-obsidian-energy" && config && !config.enabled) {
+    // FR-A06: gate on the published input config being disabled, not on the slug.
+    if (config && !config.enabled) {
       throw new Error("Kit printing is temporarily unavailable. Please check back later.");
     }
     if (data.customization && data.customization.config_revision !== config?.revision) {
