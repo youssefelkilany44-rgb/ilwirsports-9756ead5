@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -12,6 +12,7 @@ import {
   validateProductImage,
   ensureProductPoster,
   addProductImage,
+  listProductDigitalAssets,
 } from "@/lib/admin.functions";
 import {
   importProductFromUrl,
@@ -50,6 +51,8 @@ import {
 } from "lucide-react";
 import { SeoPreviewPanel } from "./-seo-preview-panel";
 import { DigitalAssetPanel } from "./-digital-asset-panel";
+import { PublishReadinessPanel } from "./-publish-readiness-panel";
+import { evaluatePublishReadiness } from "@/lib/store-product-truth";
 import type { SingleImportPreview } from "./-import-sources-panel";
 import { inputCls } from "./-constants";
 import { saveProductWithContent } from "@/lib/store-product-save";
@@ -159,6 +162,10 @@ export function ProductDialog({
     currency: editing.currency || "MYR",
     is_active: editing.is_active ?? true,
     product_kind: (editing.product_kind as string) || "physical",
+    // T040 — free is a price policy (billing_model), not a kind. Off by
+    // default; the server still enforces free_price_not_zero.
+    billing_free: (editing.billing_model as string) === "free",
+    external_url: editing.external_url || "",
     pu_multiplier: meta.power_up?.multiplier != null ? String(meta.power_up.multiplier) : "2",
     pu_duration_hours:
       meta.power_up?.duration_hours != null ? String(meta.power_up.duration_hours) : "24",
@@ -240,6 +247,64 @@ export function ProductDialog({
   const [importMsg, setImportMsg] = useState<string | null>(null);
   const [importAttempts, setImportAttempts] = useState<SingleImportPreview["attempts"]>([]);
   const [importRecovery, setImportRecovery] = useState<string[]>([]);
+
+  // T040 — digital-asset presence for the readiness checklist. The checklist
+  // judges "a current file exists" (opaque marker, not the private path).
+  const listAssets = useServerFn(listProductDigitalAssets);
+  const { data: digitalAssets, isLoading: assetsLoading } = useQuery({
+    queryKey: ["product-digital-assets", editing.id ?? "new", v.product_kind],
+    queryFn: () =>
+      editing.id
+        ? listAssets({ data: { productId: editing.id } })
+        : Promise.resolve([]),
+    enabled: !!editing.id && v.product_kind === "digital_download",
+  });
+
+  // T040 — capabilities-driven publish readiness: the same
+  // evaluatePublishReadiness the server enforces, computed live from the
+  // form. The publish button stays disabled until this is clean.
+  const readinessTruth = useMemo(
+    () => ({
+      title: v.title,
+      slug: v.slug,
+      description: v.description,
+      price_cents: v.price_cents,
+      product_kind: v.product_kind,
+      billing_model: v.billing_free ? "free" : "paid",
+      external_url: v.external_url?.trim() ? v.external_url.trim() : null,
+      product_images: [
+        ...((editing.product_images ?? []) as any[]).map((img: any) => ({
+          url: img.url,
+          alt: img.alt ?? "",
+        })),
+        ...importedImages.map((url: string) => ({ url, alt: "" })),
+      ],
+      product_variants: ((editing.product_variants ?? []) as any[]).map((x: any) => ({
+        size: x.size ?? null,
+        color: x.color ?? null,
+        stock: typeof x.stock === "number" ? x.stock : null,
+        price_cents: typeof x.price_cents === "number" ? x.price_cents : null,
+      })),
+      product_digital_assets: (digitalAssets ?? []).some((a: any) => a.is_current)
+        ? [{ storage_path: "current", is_current: true }]
+        : [],
+    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [
+      v.title,
+      v.slug,
+      v.description,
+      v.price_cents,
+      v.product_kind,
+      v.billing_free,
+      v.external_url,
+      editing.product_images,
+      editing.product_variants,
+      importedImages,
+      digitalAssets,
+    ],
+  );
+  const readiness = useMemo(() => evaluatePublishReadiness(readinessTruth), [readinessTruth]);
 
   async function getPendingImageSignedUrl(
     ext: string,
@@ -821,21 +886,55 @@ export function ProductDialog({
               </span>
             </div>
             <div className="grid grid-cols-2 gap-2">
-              {(["physical", "power_up"] as const).map((k) => (
+              {(
+                [
+                  ["physical", "Physical — ships"],
+                  ["digital_download", "Digital download — file after payment"],
+                  ["external_link", "External link — buy elsewhere"],
+                  ["power_up", "⚡ XP Power-Up — digital"],
+                ] as const
+              ).map(([k, label]) => (
                 <button
                   key={k}
                   type="button"
                   onClick={() => setV({ ...v, product_kind: k })}
+                  aria-pressed={v.product_kind === k}
                   className={`rounded-lg border px-3 py-2 text-sm transition ${
                     v.product_kind === k
                       ? "border-amber-400/70 bg-amber-500/15 text-amber-100"
                       : "border-border bg-card text-foreground/60 hover:text-foreground"
                   }`}
                 >
-                  {k === "physical" ? "Physical â€” ships" : "âš¡ XP Power-Up â€” digital"}
+                  {label}
                 </button>
               ))}
             </div>
+            <label className="mt-3 flex min-h-[44px] cursor-pointer items-center gap-2 text-sm text-foreground/80">
+              <input
+                type="checkbox"
+                checked={v.billing_free}
+                onChange={(e) => setV({ ...v, billing_free: e.target.checked })}
+                className="h-4 w-4 accent-emerald-500"
+              />
+              Free — no charge
+              <span className="text-[11px] text-muted-foreground">
+                (billing_model='free'; price must be 0)
+              </span>
+            </label>
+            {v.product_kind === "external_link" && (
+              <label className="mt-2 block">
+                <span className="mb-1 block text-[11px] uppercase tracking-widest text-amber-300/70">
+                  External URL (https)
+                </span>
+                <input
+                  value={v.external_url}
+                  onChange={(e) => setV({ ...v, external_url: e.target.value })}
+                  placeholder="https://…"
+                  inputMode="url"
+                  className={inputCls}
+                />
+              </label>
+            )}
             {v.product_kind === "power_up" && (
               <div className="mt-3 space-y-3">
                 <div className="grid grid-cols-2 gap-3">
@@ -1074,6 +1173,9 @@ export function ProductDialog({
           v={v}
           hasImage={(editing.product_images?.length ?? 0) > 0 || importedImages.length > 0}
         />
+        {/* T040 — capabilities-driven checklist: the same reasons the server
+            publish path enforces. Draft saves stay untouched. */}
+        <PublishReadinessPanel truth={readinessTruth} assetsLoading={assetsLoading} />
         {/* T021 — digital_download products attach their downloadable file here;
             other kinds never see this panel. */}
         {v.product_kind === "digital_download" && (
@@ -1334,8 +1436,12 @@ export function ProductDialog({
                   // strings. `compare_at_price_text`/`unlock_level_text` must
                   // never reach the server; the schema would reject them and the
                   // DB would get a string where it wants an integer.
+                  // T040 — same for the form-only `billing_free` toggle: the
+                  // server takes `billing_model`, never the boolean.
                   compare_at_price_text,
                   unlock_level_text,
+                  billing_free,
+                  external_url,
                   ...rest
                 } = v;
                 const compareAtPriceCents = compare_at_price_text.trim()
@@ -1391,6 +1497,8 @@ export function ProductDialog({
                 // (admin-only via RLS) so the public storefront never sees them.
                 const payload: any = {
                   ...rest,
+                  billing_model: billing_free ? "free" : "paid",
+                  external_url: external_url?.trim() ? external_url.trim() : null,
                   collection_id: collection_id || null,
                   spin_frames: frames.length > 0 ? frames : null,
                   metadata,
@@ -1623,10 +1731,7 @@ export function ProductDialog({
                 !v.title?.trim() ||
                 !v.slug?.trim() ||
                 (mode === "publish" &&
-                  (!(v.price_cents > 0) ||
-                    !v.description ||
-                    v.description.trim().length < 40 ||
-                    (editing.product_images?.length ?? 0) + importedImages.length === 0 ||
+                  (!readiness.ok ||
                     (v.faq ?? []).some(
                       (r: any) => (r.q?.trim() || r.a?.trim()) && !(r.q?.trim() && r.a?.trim()),
                     )))
@@ -1638,7 +1743,9 @@ export function ProductDialog({
               }
               title={
                 mode === "publish"
-                  ? "Write FAQ + pillars into live columns"
+                  ? readiness.ok
+                    ? "Write FAQ + pillars into live columns"
+                    : `Publish blocked: ${readiness.reasons.join(", ")}`
                   : "Save FAQ + pillars as draft in metadata (invisible to shoppers)"
               }
             >

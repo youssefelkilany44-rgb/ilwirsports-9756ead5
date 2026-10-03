@@ -147,7 +147,7 @@ Installed skills used below (all verified on disk): `postgres-patterns`, `databa
 
 # Phase 5 — US4 Creation channels: admin, MCP, chat (P0)
 
-- [ ] T040 [FR-A03] [US4] Admin product dialog becomes capability-aware: kind picker (Physical, Digital download, External link, Power-up), "Free" toggle (billing_model), field visibility from `src/lib/product-field-visibility.ts`, readiness checklist panel listing `evaluatePublishReadiness` reasons; files `src/routes/admin.store.products/-product-dialog.tsx`, `-product-details.tsx`; tests `src/test/015-admin-product-form.test.tsx`
+- [x] T040 [FR-A03] [US4] Admin product dialog becomes capability-aware: kind picker (Physical, Digital download, External link, Power-up), "Free" toggle (billing_model), field visibility from `src/lib/product-field-visibility.ts`, readiness checklist panel listing `evaluatePublishReadiness` reasons; files `src/routes/admin.store.products/-product-dialog.tsx`, `-product-details.tsx`; tests `src/test/015-admin-product-form.test.tsx`
   - **Expert:** UI/UX Designer + Frontend · **Skills:** `better-ui`, `better-writing`, `react-testing`, `accessibility` · **Plugin:** ui-ux-pro-max
   - **Depends:** T012
   - **Negative (−):** publish button disabled with reasons; changing kind of an ordered product refused (existing rule kept).
