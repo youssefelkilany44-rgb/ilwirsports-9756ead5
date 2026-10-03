@@ -97,6 +97,21 @@ export const openSessionWrapup = createServerFn({ method: "POST" })
       console.warn("[wrapup] notify failed", (e as Error).message);
     }
 
+    // Spec 015 T061 / FR-F02 — afterEnd hooks, once the post-session wrap-up is
+    // open (i.e. the session has ended). Best-effort: the runner never throws
+    // and the result is ignored, so no hook can fail the wrap-up.
+    {
+      const { registerSessionFeatures } = await import("@/lib/sessions/features");
+      const { runSessionHooks } = await import("@/lib/sessions/hook-runner.server");
+      registerSessionFeatures();
+      await runSessionHooks("afterEnd", {
+        sessionId: data.session_id,
+        settings: {},
+        actor: { userId, role: "player" },
+        phase: "afterEnd",
+      });
+    }
+
     // Ignore caller — opening is open-to-host/participants; userId is just logged.
     void userId;
     return { ok: true, opened: true as const, closes_at: closesAt };

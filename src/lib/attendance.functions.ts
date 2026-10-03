@@ -399,6 +399,23 @@ async function runScan(
   // Best-effort host auto-verify after a successful attendance flip.
   await tryHostAutoVerify(supabase, sessionId, sess.host_id);
 
+  // Spec 015 T061 / FR-F02 — afterCheckIn hooks, once the attendance flip has
+  // committed. Best-effort: the runner never throws and the result is ignored,
+  // so no hook can fail the scan or change the returned result. Fires for both
+  // the single-scan and bulk endpoints (this is the shared engine).
+  {
+    const { registerSessionFeatures } = await import("@/lib/sessions/features");
+    const { runSessionHooks } = await import("@/lib/sessions/hook-runner.server");
+    registerSessionFeatures();
+    await runSessionHooks("afterCheckIn", {
+      sessionId,
+      settings: {},
+      actor: { userId, role: "player" },
+      payload: { participant_id: participantId, participant_user_id: part.user_id },
+      phase: "afterCheckIn",
+    });
+  }
+
   return {
     ok: true,
     already: false,

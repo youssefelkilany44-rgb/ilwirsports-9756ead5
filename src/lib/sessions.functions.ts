@@ -234,6 +234,25 @@ export const createSession = createServerFn({ method: "POST" })
       const { assertHostCanPostToClub } = await import("@/lib/session-manage.functions");
       await assertHostCanPostToClub(supabase, userId, cleaned.club_id);
     }
+
+    // Spec 015 T061 / FR-F02 — session feature hooks, before the row is written.
+    // A registered feature may veto the create; the veto is surfaced through the
+    // SAME thrown-Error path this handler already uses for every refusal (the
+    // feature's own code + message, never a raw error). With no hooked feature
+    // registered this is a no-op, so behaviour is unchanged.
+    {
+      const { registerSessionFeatures } = await import("@/lib/sessions/features");
+      const { runSessionHooks } = await import("@/lib/sessions/hook-runner.server");
+      registerSessionFeatures();
+      const hook = await runSessionHooks("beforeCreate", {
+        sessionId: "",
+        settings: mergedSettings,
+        actor: { userId, role: "player" },
+        phase: "beforeCreate",
+      });
+      if (!hook.ok) throw new Error(`${hook.code}: ${hook.message}`);
+    }
+
     const { data: row, error } = (await supabase.rpc(
       "create_session_with_host_participant" as never,
       {
@@ -268,6 +287,21 @@ export const createSession = createServerFn({ method: "POST" })
     )) as { data: any; error: any };
     if (error) throw new Error(error.message);
     if (!row?.id) throw new Error("Session creation failed before host seating completed");
+
+    // Spec 015 T061 / FR-F02 — afterCreate hooks, now that the row exists.
+    // Best-effort: the runner never throws and its result is discarded, so a
+    // failing or hanging hook can never fail a session that already committed.
+    {
+      const { registerSessionFeatures } = await import("@/lib/sessions/features");
+      const { runSessionHooks } = await import("@/lib/sessions/hook-runner.server");
+      registerSessionFeatures();
+      await runSessionHooks("afterCreate", {
+        sessionId: row.id,
+        settings: mergedSettings,
+        actor: { userId, role: "player" },
+        phase: "afterCreate",
+      });
+    }
 
     // Stamp the fixture columns after the RPC (the RPC's fixed signature
     // doesn't carry club sides). The DB CHECK enforces both-or-neither, so a
@@ -557,6 +591,21 @@ export const cancelParticipation = createServerFn({ method: "POST" })
         }
       }
     }
+
+    // Spec 015 T061 / FR-F02 — afterLeave hooks, once the seat is actually
+    // vacated. Best-effort: the runner never throws and the result is ignored,
+    // so no hook can turn a successful leave into an error.
+    {
+      const { registerSessionFeatures } = await import("@/lib/sessions/features");
+      const { runSessionHooks } = await import("@/lib/sessions/hook-runner.server");
+      registerSessionFeatures();
+      await runSessionHooks("afterLeave", {
+        sessionId: data.sessionId,
+        settings: {},
+        actor: { userId, role: "player" },
+        phase: "afterLeave",
+      });
+    }
     return { ok: true, promotedUserId };
   });
 
@@ -624,6 +673,26 @@ export const joinSession = createServerFn({ method: "POST" })
       }
     }
 
+    // Spec 015 T061 / FR-F02 — beforeJoin hooks, before the canonical join RPC.
+    // A feature veto is surfaced through the SAME `{ status, error, message }`
+    // result shape this handler already returns for KICKED / SESSION_CLOSED /
+    // JOIN_FAILED — the feature's own code becomes `error`, its own text
+    // becomes `message`. No new error shape, and the join_session RPC contract
+    // is untouched (this only runs before it). With no hooked feature
+    // registered this is a no-op.
+    {
+      const { registerSessionFeatures } = await import("@/lib/sessions/features");
+      const { runSessionHooks } = await import("@/lib/sessions/hook-runner.server");
+      registerSessionFeatures();
+      const hook = await runSessionHooks("beforeJoin", {
+        sessionId: data.id,
+        settings: {},
+        actor: { userId, role: "player" },
+        phase: "beforeJoin",
+      });
+      if (!hook.ok) return { status: null, error: hook.code, message: hook.message };
+    }
+
     let { data: status, error } = await supabase.rpc("join_session", {
       _session_id: data.id,
     });
@@ -670,6 +739,21 @@ export const joinSession = createServerFn({ method: "POST" })
         error: "JOIN_FAILED",
         message: error.message,
       };
+    }
+
+    // Spec 015 T061 / FR-F02 — afterJoin hooks, once the join has committed.
+    // Best-effort: the runner never throws and the result is ignored, so no hook
+    // can turn a successful join into an error or alter the returned status.
+    {
+      const { registerSessionFeatures } = await import("@/lib/sessions/features");
+      const { runSessionHooks } = await import("@/lib/sessions/hook-runner.server");
+      registerSessionFeatures();
+      await runSessionHooks("afterJoin", {
+        sessionId: data.id,
+        settings: {},
+        actor: { userId, role: "player" },
+        phase: "afterJoin",
+      });
     }
     // Notify host only after the join RPC has committed. The enqueue ladder
     // owns preference, quiet-hours, dedupe, in-app persistence, and FCM fanout;

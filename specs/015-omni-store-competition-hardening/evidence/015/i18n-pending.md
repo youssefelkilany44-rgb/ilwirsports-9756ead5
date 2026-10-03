@@ -24,3 +24,14 @@ Follow-up (outside T064 file ownership): the session detail header
 `src/routes/sessions.$sessionId.tsx:1225` renders `{joinedCount ?? "—"} / {s.capacity} joined`
 and still shows `0 / 0 joined` when both are zero. It needs the same guard
 (guest / zero capacity → `t("sessions.card.spotsOpen")`).
+
+## T061
+
+No new i18n keys are required. The `before*` veto surfaces the feature's own
+`message` (and `code` as the `error` field on join) — the lifecycle wiring adds no
+user-facing literal of its own. The two registered features (`sport_settings`,
+`payments`) are settings-only and declare no copy.
+
+```json
+{}
+```

@@ -51,11 +51,19 @@ vi.mock("@/integrations/supabase/client.server", () => {
       return chain({ data: null, error: null });
     },
   });
-  return { supabaseAdmin: { from } };
+  const rpc = (fn: string, args: unknown) => {
+    state.writes.push({ table: `rpc:${fn}`, op: "rpc", arg: args });
+    return Promise.resolve(state.results[`rpc:${fn}`] ?? { data: { ok: true }, error: null });
+  };
+  return { supabaseAdmin: { from, rpc } };
 });
 
 function productWrites() {
   return state.writes.filter((w) => w.table === "products" && w.op === "update");
+}
+
+function rpcWrites(fn: string) {
+  return state.writes.filter((w) => w.table === `rpc:${fn}` && w.op === "rpc");
 }
 
 const ctx = { supabase: {} as never, userId: "staff-uid" };
@@ -218,7 +226,7 @@ describe("product authority — staff gate and visibility flags", () => {
     expect(state.writes).toHaveLength(0);
   });
 
-  it("publishProduct sets is_active/status/catalog_visible in ONE update", async () => {
+  it("publishProduct sets is_active/status/catalog_visible via the atomic RPC", async () => {
     state.results["products:select"] = {
       data: {
         id: "p1",
@@ -232,18 +240,15 @@ describe("product authority — staff gate and visibility flags", () => {
       },
       error: null,
     };
-    state.results["products:update"] = { data: { id: "p1", is_active: true }, error: null };
     const { publishProduct } = await import("@/lib/store/product-authority.server");
 
     await publishProduct({ productId: "p1" }, ctx);
 
-    const updates = productWrites();
-    expect(updates).toHaveLength(1);
-    expect(updates[0].arg).toEqual({
-      is_active: true,
-      status: "published",
-      catalog_visible: true,
-    });
+    const calls = rpcWrites("publish_product_atomic");
+    expect(calls).toHaveLength(1);
+    expect(calls[0].arg).toEqual({ _product_id: "p1", _actor: "staff-uid" });
+    // The visibility flags are no longer written by a direct products update.
+    expect(productWrites()).toHaveLength(0);
   });
 
   it("publishProduct refuses a not-ready product without writing", async () => {
@@ -269,23 +274,19 @@ describe("product authority — staff gate and visibility flags", () => {
     expect(productWrites()).toHaveLength(0);
   });
 
-  it("unpublishProduct clears all three flags in ONE update", async () => {
+  it("unpublishProduct clears all three flags via the atomic RPC", async () => {
     state.results["products:select"] = {
       data: { id: "p1", is_active: true, status: "published", catalog_visible: true },
       error: null,
     };
-    state.results["products:update"] = { data: { id: "p1", is_active: false }, error: null };
     const { unpublishProduct } = await import("@/lib/store/product-authority.server");
 
     await unpublishProduct({ productId: "p1" }, ctx);
 
-    const updates = productWrites();
-    expect(updates).toHaveLength(1);
-    expect(updates[0].arg).toEqual({
-      is_active: false,
-      status: "draft",
-      catalog_visible: false,
-    });
+    const calls = rpcWrites("unpublish_product_atomic");
+    expect(calls).toHaveLength(1);
+    expect(calls[0].arg).toEqual({ _product_id: "p1", _actor: "staff-uid" });
+    expect(productWrites()).toHaveLength(0);
   });
 
   it("every mutation writes a store_audit_log row", async () => {

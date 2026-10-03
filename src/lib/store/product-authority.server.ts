@@ -301,8 +301,13 @@ async function readProductForReadiness(productId: string): Promise<ProductCatalo
 }
 
 /**
- * Publish: run readiness, then set the three visibility flags in ONE update.
+ * Publish: run readiness, then set the three visibility flags atomically.
  * Refuses (422 `PUBLISH_NOT_READY`) with every failing reason code.
+ *
+ * T013/FR-A04: the flags are moved by the `publish_product_atomic` RPC so a
+ * published row can never be left catalog-invisible. The TS readiness gate still
+ * runs FIRST, so the caller gets reasons without a database round trip; the RPC
+ * is the single statement that owns `is_active`/`status`/`catalog_visible`.
  */
 export async function publishProduct(
   input: { productId: string },
@@ -313,18 +318,27 @@ export async function publishProduct(
   const readiness = evaluatePublishReadiness(product);
   if (!readiness.ok) throw new PublishNotReadyError(readiness.reasons);
 
+  const { data: rpcResult, error: rpcError } = await supabaseAdmin.rpc(
+    "publish_product_atomic" as any,
+    { _product_id: input.productId, _actor: ctx.userId },
+  );
+  if (rpcError) throw new Error(rpcError.message);
+  if (!rpcResult?.ok) {
+    const reasons = Array.isArray(rpcResult?.reasons) ? rpcResult.reasons : ["product_not_found"];
+    throw new PublishNotReadyError(reasons);
+  }
+
   const { data: row, error } = await supabaseAdmin
     .from("products")
-    .update({ is_active: true, status: "published", catalog_visible: true })
+    .select("*")
     .eq("id", input.productId)
-    .select()
     .single();
   if (error) throw new Error(error.message);
   await auditProductMutation(ctx, "store.product_publish", input.productId, null, row);
   return row;
 }
 
-/** Unpublish: clear all three visibility flags in ONE update. */
+/** Unpublish: clear all three visibility flags atomically via the RPC. */
 export async function unpublishProduct(
   input: { productId: string },
   ctx: ProductAuthorityContext,
@@ -336,11 +350,17 @@ export async function unpublishProduct(
     .eq("id", input.productId)
     .maybeSingle();
 
+  const { data: rpcResult, error: rpcError } = await supabaseAdmin.rpc(
+    "unpublish_product_atomic" as any,
+    { _product_id: input.productId, _actor: ctx.userId },
+  );
+  if (rpcError) throw new Error(rpcError.message);
+  if (!rpcResult?.ok) throw new Error("Product not found");
+
   const { data: row, error } = await supabaseAdmin
     .from("products")
-    .update({ is_active: false, status: "draft", catalog_visible: false })
+    .select("*")
     .eq("id", input.productId)
-    .select()
     .single();
   if (error) throw new Error(error.message);
   await auditProductMutation(ctx, "store.product_unpublish", input.productId, before, row);

@@ -7,9 +7,19 @@
  */
 import type { SessionFeature } from "../feature-registry";
 import { getFeatures, registerFeature } from "../feature-registry";
+import { paymentsFeature } from "./payments";
+import { sportSettingsFeature } from "./sport-settings";
 
-/** Explicit, ordered feature list. T061 appends the real features here. */
-export const sessionFeatures: SessionFeature<unknown>[] = [];
+/**
+ * Explicit, ordered feature list. T061 registers the real features here: the
+ * existing sport settings and payments, in that order. Both are
+ * behaviour-identical (settings schema + defaults only, no hooks). The `unknown`
+ * element type is required because `SessionFeature<S>` is invariant in `S`.
+ */
+export const sessionFeatures: SessionFeature<unknown>[] = [
+  sportSettingsFeature as unknown as SessionFeature<unknown>,
+  paymentsFeature as unknown as SessionFeature<unknown>,
+];
 
 /**
  * Register every feature in `sessionFeatures`, exactly once. Safe to call more

@@ -68,7 +68,7 @@ Installed skills used below (all verified on disk): `postgres-patterns`, `databa
   - **Negative (−):** physical with 0 variants → `PUBLISH_NOT_READY` reasons include `no_variants`; image without alt → `missing_alt`; non-staff → 403; paid digital without asset → refused.
   - **Evidence:** `evidence/015/T012.md`
 
-- [ ] T013 [FR-A04] Migration `20261003103000_publish_visibility.sql` (`publish_product_atomic`, repair invisible-published rows with a reported count) + harness; wire `publishProduct` to RPC; fix `src/lib/product-lifecycle.ts:60,70`, `src/lib/import-draft.server.ts:55`, duplicate at `src/lib/admin.functions.ts:1845` to stay drafts (not published) so visibility is consistent
+- [x] T013 [FR-A04] Migration `20261003103000_publish_visibility.sql` (`publish_product_atomic`, repair invisible-published rows with a reported count) + harness; wire `publishProduct` to RPC; fix `src/lib/product-lifecycle.ts:60,70`, `src/lib/import-draft.server.ts:55`, duplicate at `src/lib/admin.functions.ts:1845` to stay drafts (not published) so visibility is consistent
   - **Expert:** Database Architect · **Skills:** `postgres-patterns`, `database-migrations` · **Plugin:** backend-development
   - **Depends:** T012
   - **Acceptance:** after migration no row has `is_active ∧ status='published' ∧ ¬catalog_visible`; repair logs count via RAISE NOTICE.
@@ -128,7 +128,7 @@ Installed skills used below (all verified on disk): `postgres-patterns`, `databa
 
 # Phase 4 — US1/US3 Free claim (P0)
 
-- [ ] T030 [FR-D01 FR-D02] [US3] Migration `20261003102000_free_claim_rail.sql`: `free_claims`, `claim_free_product(...)` per contract (server recompute via stored prices, `payment_mode='free'`, atomic stock decrement with existing reservation semantics, per-user/email limit, entitlement for digital lines) + harness
+- [x] T030 [FR-D01 FR-D02] [US3] Migration `20261003102000_free_claim_rail.sql`: `free_claims`, `claim_free_product(...)` per contract (server recompute via stored prices, `payment_mode='free'`, atomic stock decrement with existing reservation semantics, per-user/email limit, entitlement for digital lines) + harness
   - **Expert:** Payments Engineer + DB Architect · **Skills:** `engineering-payments-billing-engineer`, `postgres-patterns`, `database-migrations` · **Plugin:** backend-development
   - **Depends:** T020
   - **Negative (−):** paid product → `FREE_CLAIM_NOT_FREE`; 2nd claim same email → returns first result (idempotent), 3rd distinct beyond limit → `FREE_CLAIM_LIMIT`; concurrent last-unit claims → exactly one succeeds (two-connection PGlite test); anon direct execute without service path → denied.
@@ -212,7 +212,7 @@ Installed skills used below (all verified on disk): `postgres-patterns`, `databa
   - **Expert:** Software Architect · **Skills:** `backend-patterns`, `api-design`, `tdd` · **Plugin:** backend-development
   - **Depends:** T002
 
-- [ ] T061 [FR-F02 FR-F03] [US6] Wire hooks into lifecycle without behaviour change: `src/lib/sessions.functions.ts` (create :116, join :563, leave :481), `src/lib/attendance.functions.ts` (after check-in), `src/lib/session-wrapup.functions.ts` (after end); register `sport_settings` and `payments` as features (settings stored under existing `sport_settings`, migration-free); tests: full session-core suite + `015-session-hooks.test.ts`
+- [x] T061 [FR-F02 FR-F03] [US6] Wire hooks into lifecycle without behaviour change: `src/lib/sessions.functions.ts` (create :116, join :563, leave :481), `src/lib/attendance.functions.ts` (after check-in), `src/lib/session-wrapup.functions.ts` (after end); register `sport_settings` and `payments` as features (settings stored under existing `sport_settings`, migration-free); tests: full session-core suite + `015-session-hooks.test.ts`
   - **Expert:** Senior Developer · **Skills:** `backend-patterns`, `tdd` · **Plugin:** superpowers (test-driven-development)
   - **Depends:** T060
   - **Untouchable:** `join_session` RPC semantics; 39/39 PGlite contract must stay green.
