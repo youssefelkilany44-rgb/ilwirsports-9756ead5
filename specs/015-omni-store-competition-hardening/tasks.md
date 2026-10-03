@@ -23,12 +23,12 @@ Installed skills used below (all verified on disk): `postgres-patterns`, `databa
 
 # Phase 1 — Setup
 
-- [ ] T001 Create evidence scaffold `specs/015-omni-store-competition-hardening/evidence/015/` with `skills-table.md`, `blockers.md`, `gates.md` (headers only)
+- [x] T001 Create evidence scaffold `specs/015-omni-store-competition-hardening/evidence/015/` with `skills-table.md`, `blockers.md`, `gates.md` (headers only)
   - **Expert:** Senior Developer · **Skills:** none (mechanical) · **Plugin:** —
   - **Acceptance:** three files exist with table headers; committed.
   - **Evidence path:** `evidence/015/`
 
-- [ ] T002 Record baseline gates at base SHA in `evidence/015/gates.md`: `tsc`, full vitest summary (list failing test names), all `scripts/verify-*.cjs` exit codes, `git diff --check`
+- [x] T002 Record baseline gates at base SHA in `evidence/015/gates.md`: `tsc`, full vitest summary (list failing test names), all `scripts/verify-*.cjs` exit codes, `git diff --check`
   - **Expert:** QA Lead (engineering-assurance-team/testing-expert) · **Skills:** `tdd` · **Plugin:** superpowers (verification-before-completion)
   - **Acceptance:** baseline failing set recorded; must match plan §1 known list (any other failure → `[!]` and report).
   - **Negative control:** introduce a deliberate type error in a scratch file, confirm `tsc` exits non-zero, revert.
@@ -38,7 +38,7 @@ Installed skills used below (all verified on disk): `postgres-patterns`, `databa
 
 # Phase 2 — Foundational (blocks all stories)
 
-- [ ] T010 Migration `supabase/migrations/20261003100000_omni_store_capabilities.sql` + harness `scripts/verify-omni-store-capabilities-migration.cjs`
+- [x] T010 Migration `supabase/migrations/20261003100000_omni_store_capabilities.sql` + harness `scripts/verify-omni-store-capabilities-migration.cjs`
   - **Expert:** Database Architect · **Skills:** `postgres-patterns`, `database-migrations` · **Plugin:** backend-development
   - **Objective:** add capability override columns, `external_url`, `requires_package`, `free_claim_limit`, `download_limit` to `products`; widen `product_kind` CHECK with `digital_download`, `external_link`; add `store_settings.min_badge_paid_units` (default 10), `delivery_window_text`, `returns_policy_text` (jsonb). Backfill `requires_package=true` only where `slug='ilwir-obsidian-energy'`.
   - **Files:** new migration + harness only.
@@ -50,7 +50,7 @@ Installed skills used below (all verified on disk): `postgres-patterns`, `databa
   - **Negative (−):** invalid atom `fulfillment_type='teleport'` rejected; `external_url='http://…'` rejected (https only); `auth.sessions` decoy present.
   - **Proof:** harness PASS line. · **Evidence:** `evidence/015/T010.md`
 
-- [ ] T011 [FR-A01 FR-A02] Extend capability resolver for overrides: `src/lib/product-capabilities.ts` (`resolveCapabilities(kind, overrides)`), types in `src/lib/store-product-schema.ts` (add new kinds + fields), tests `src/test/015-capabilities.test.ts`
+- [x] T011 [FR-A01 FR-A02] Extend capability resolver for overrides: `src/lib/product-capabilities.ts` (`resolveCapabilities(kind, overrides)`), types in `src/lib/store-product-schema.ts` (add new kinds + fields), tests `src/test/015-capabilities.test.ts`
   - **Expert:** Backend Architect · **Skills:** `backend-patterns`, `tdd` · **Plugin:** backend-development
   - **Depends:** T010
   - **Constraints:** resolver is the only reader of overrides; unknown atom → refusal object, never default.
@@ -208,7 +208,7 @@ Installed skills used below (all verified on disk): `postgres-patterns`, `databa
 
 # Phase 7 — US6 Session extensibility (P0)
 
-- [ ] T060 [FR-F01 FR-F02] [US6] Registry + hook runner: `src/lib/sessions/feature-registry.ts`, `src/lib/sessions/features/index.ts`, `src/lib/sessions/hook-runner.server.ts` (2 s timeout per hook, user-safe veto codes, telemetry warn on timeout); tests `src/test/015-session-registry.test.ts`
+- [x] T060 [FR-F01 FR-F02] [US6] Registry + hook runner: `src/lib/sessions/feature-registry.ts`, `src/lib/sessions/features/index.ts`, `src/lib/sessions/hook-runner.server.ts` (2 s timeout per hook, user-safe veto codes, telemetry warn on timeout); tests `src/test/015-session-registry.test.ts`
   - **Expert:** Software Architect · **Skills:** `backend-patterns`, `api-design`, `tdd` · **Plugin:** backend-development
   - **Depends:** T002
 
@@ -226,7 +226,7 @@ Installed skills used below (all verified on disk): `postgres-patterns`, `databa
   - **Expert:** Senior Developer · **Skills:** `react-patterns`, `tdd` · **Plugin:** —
   - **Depends:** T061
 
-- [ ] T064 [FR-F05 FR-I02] [US6] Session UX defects: guests never see "0/0" (`src/components/cards/PremiumSessionCard.tsx`, detail header) → show "Spots open" when count unknown; share link stable across edits (`src/lib/share-poster.ts`, `src/routes/session.$slug.tsx` — slug immutable after first publish, title change keeps slug); `/sessions` hydration #418 fix (`src/routes/_tabs.sessions.tsx:544`, `src/components/sessions/GoldenWeekTeaser.tsx` — move time-dependent render to client effect); single empty state; tests `src/test/015-session-ux.test.tsx`
+- [x] T064 [FR-F05 FR-I02] [US6] Session UX defects: guests never see "0/0" (`src/components/cards/PremiumSessionCard.tsx`, detail header) → show "Spots open" when count unknown; share link stable across edits (`src/lib/share-poster.ts`, `src/routes/session.$slug.tsx` — slug immutable after first publish, title change keeps slug); `/sessions` hydration #418 fix (`src/routes/_tabs.sessions.tsx:544`, `src/components/sessions/GoldenWeekTeaser.tsx` — move time-dependent render to client effect); single empty state; tests `src/test/015-session-ux.test.tsx`
   - **Expert:** Frontend Developer · **Skills:** `react-patterns`, `react-testing`, `better-ui` · **Plugin:** error-diagnostics
   - **Depends:** T002
   - **CHECKPOINT F** — gates + session-core + commit + push.
@@ -262,7 +262,7 @@ Installed skills used below (all verified on disk): `postgres-patterns`, `databa
 
 # Phase 9 — US9 Premium, honest UX (P0)
 
-- [ ] T080 [FR-I01] [US9] Splash scope (FR-I01): `src/lib/intro-splash-scope.ts` → play only on `/` and `display-mode: standalone` first launch, ≤ 1200 ms; remove splash `motion.h1` duplicate H1 (`src/components/intro/IntroSplash.tsx:289` → `p`/`div` with `aria-hidden`); tests `src/test/015-splash-scope.test.ts`
+- [x] T080 [FR-I01] [US9] Splash scope (FR-I01): `src/lib/intro-splash-scope.ts` → play only on `/` and `display-mode: standalone` first launch, ≤ 1200 ms; remove splash `motion.h1` duplicate H1 (`src/components/intro/IntroSplash.tsx:289` → `p`/`div` with `aria-hidden`); tests `src/test/015-splash-scope.test.ts`
   - **Expert:** UX Engineer · **Skills:** `react-performance`, `accessibility` · **Plugin:** ui-ux-pro-max
 
 - [ ] T081 [FR-E02 FR-E04] [US9] Honest signals (FR-E02): `src/routes/membership.tsx:174,521` "MOST POPULAR" → "Recommended" unless real data; `src/lib/store-badges.server.ts:192` + `store-badges.ts:111` require `min_badge_paid_units`; remove unbacked copy in `src/lib/i18n.tsx` (grep "most players", "Limited · Numbered") unless metadata; hide 0 reviews and 0/N progress (`ProductDetail.tsx:731,1233-1245`); membership "Included today" vs "On the roadmap" split; tests `src/test/015-honest-signals.test.tsx` (grep-style assertions + render)

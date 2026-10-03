@@ -25,6 +25,14 @@ export function GoldenWeekTeaser({
 }) {
   const { reduced } = useMotionPreference();
   const { t } = useI18n();
+  // Hydration guard (#418): `useMotionPreference` reads the OS reduced-motion
+  // media query (and the persisted motion mode), which is unknown during SSR
+  // and only resolves on the client. Rendering the shimmer span conditionally
+  // on `reduced` therefore produced different server/client markup. Render the
+  // SSR-stable placeholder (no shimmer) first, then reveal it after mount —
+  // the hydrated visual result is unchanged.
+  const [mounted, setMounted] = React.useState(false);
+  React.useEffect(() => setMounted(true), []);
   const golden = React.useMemo(
     () => (sessions ?? []).filter((s) => s && s.is_golden === true).slice(0, 6),
     [sessions],
@@ -39,7 +47,7 @@ export function GoldenWeekTeaser({
             "linear-gradient(135deg, oklch(0.16 0.02 260) 0%, oklch(0.20 0.04 250) 55%, oklch(0.22 0.06 90 / 0.45) 100%)",
         }}
       >
-        {!reduced && (
+        {mounted && !reduced && (
           <span
             aria-hidden
             className="pointer-events-none absolute inset-y-0 -left-1/3 w-1/2"

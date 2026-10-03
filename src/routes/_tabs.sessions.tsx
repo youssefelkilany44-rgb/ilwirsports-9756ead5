@@ -265,6 +265,14 @@ function SessionsPage() {
   const [query, setQuery] = useState(initial.query);
   const debouncedQuery = useDebounce(query, 300);
   const [showMap, setShowMap] = useState(false);
+  // Hydration guard: the "hosting" sort below reads `Date.now()` to float
+  // live sessions to the top. That value differs between SSR and the first
+  // client render, which flips the sort order and produces React error #418
+  // (hydration mismatch). Render the SSR-stable order first (start_at only)
+  // and re-sort once mounted. The hydrated visual result is identical to the
+  // previous client behaviour.
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
   const distancePrefs = useDistanceStore();
   const highlightRef = useRef<HTMLDivElement | null>(null);
   const didMountFilterSyncRef = useRef(false);
@@ -541,9 +549,12 @@ function SessionsPage() {
     if (subTab === "hosting") {
       // Hosting only shows live + upcoming (past hosted moved to History
       // by the server fn). Live first, then soonest upcoming.
-      const now = Date.now();
+      // SSR-stable first pass: `mounted === false` skips the live-first
+      // partition (no Date.now()), so server and first client render agree.
+      const now = mounted ? Date.now() : null;
       const rows = ((grouped.hosting ?? []) as any[]).map((s) => ({ ...s, is_host: true }));
       const isLive = (s: any) => {
+        if (now === null) return false;
         const start = new Date(s.start_at).getTime();
         const end = s.end_at ? new Date(s.end_at).getTime() : start + 3 * 60 * 60 * 1000;
         return now >= start && now <= end;
@@ -570,7 +581,7 @@ function SessionsPage() {
     }
     // active: joined active + upcoming + invited
     return dedupe("active", "upcoming", "invited");
-  }, [isMineTab, grouped, subTab]);
+  }, [isMineTab, grouped, subTab, mounted]);
 
   const displayList = isMineTab ? mineList : list;
 
@@ -943,7 +954,13 @@ function SessionsPage() {
                 })}
       </p>
 
-      {!isMineTab && !isLoading && <GoldenWeekTeaser sessions={displayList} />}
+      {/* FR-I02: only surface the Golden Week teaser when there ARE sessions.
+          When the list is empty, the SessionsList below renders the single
+          empty-state block — rendering the teaser's own "none live" copy
+          alongside it produced two empty states. */}
+      {!isMineTab && !isLoading && displayList.length > 0 && (
+        <GoldenWeekTeaser sessions={displayList} />
+      )}
 
       <AnimatePresence mode="wait" initial={false}>
         <motion.div

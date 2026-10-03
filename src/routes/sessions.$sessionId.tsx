@@ -1222,7 +1222,13 @@ function SessionDetailPageInner() {
               </div>
 
               <Row icon={<Users className="h-4 w-4 text-emerald-core" />}>
-                {joinedCount ?? "—"} / {s.capacity} joined
+                {/* FR-F05: never render a meaningless "0 / 0 joined". When the
+                    count is unknown or the session has no capacity set, say so
+                    in words. (This route is still English-hardcoded; the shared
+                    key is t("sessions.card.spotsOpen") once it is localised.) */}
+                {joinedCount === null || !s.capacity
+                  ? "Spots open"
+                  : `${joinedCount} / ${s.capacity} joined`}
               </Row>
             </div>
 

@@ -32,7 +32,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { authBoot } from "@/lib/auth-boot";
-import { isContentLandingPath } from "@/lib/intro-splash-scope";
+import {
+  isStandaloneDisplayMode,
+  markIntroSplashPlayed,
+  readIntroSplashPlayed,
+  shouldPlayIntroSplash,
+} from "@/lib/intro-splash-scope";
 // The splash renders from the root layout on EVERY route, so its asset ships on
 // first paint app-wide. RT-06: the 512px PWA icon (429KB) was the LCP element
 // on home + store. The cinematic renders at most 176 CSS px (352 @2x), so the
@@ -44,9 +49,10 @@ const appIconFallback = "/icon-192.display.png";
 
 const SESSION_KEY = "ilwir:intro-shown";
 // Total scripted duration — never exit before the cinematic completes.
-const MIN_MS = 4000;
+// FR-I01: the whole visible sequence is capped at ~1.2s.
+const MIN_MS = 1100;
 // Hard ceiling — never block forever even if auth boot stalls.
-const MAX_MS = 5200;
+const MAX_MS = 1200;
 
 const EASE_OUT = [0.22, 1, 0.36, 1] as const;
 /** Any of these means the visitor is already trying to use the app. */
@@ -66,14 +72,23 @@ export function IntroSplash() {
       sessionStorage.setItem(SESSION_KEY, "1");
       return;
     }
-    // Someone who clicked an article in search results came for the article,
-    // not for the brand film. Don't put four seconds in front of it.
-    if (isContentLandingPath(window.location.pathname)) {
+    // FR-I01: the cinematic is a PWA install moment — app root, standalone
+    // display mode, first launch of this install only. Every other surface
+    // (/store, /sessions, search destinations, browser tabs) goes straight
+    // to the app.
+    const alreadyPlayed = readIntroSplashPlayed();
+    if (
+      !shouldPlayIntroSplash(window.location.pathname, {
+        standalone: isStandaloneDisplayMode(),
+        alreadyPlayed,
+      })
+    ) {
       sessionStorage.setItem(SESSION_KEY, "1");
       return;
     }
     setShow(true);
     sessionStorage.setItem(SESSION_KEY, "1");
+    if (!alreadyPlayed) markIntroSplashPlayed();
 
     const start = Date.now();
     let cancelled = false;
@@ -285,8 +300,9 @@ export function IntroSplash() {
               </motion.div>
             </motion.div>
 
-            {/* 2.3s wordmark */}
-            <motion.h1
+            {/* 2.3s wordmark — decorative; the page owns the only H1. */}
+            <motion.p
+              aria-hidden="true"
               initial={{ opacity: 0, y: 14, letterSpacing: "0.5em" }}
               animate={{ opacity: 1, y: 0, letterSpacing: "0.32em" }}
               transition={{ delay: 2.3, duration: 0.7, ease: EASE_OUT }}
@@ -297,7 +313,7 @@ export function IntroSplash() {
               }}
             >
               ILWIR SPORTS
-            </motion.h1>
+            </motion.p>
 
             {/* 2.8s tagline */}
             <motion.p

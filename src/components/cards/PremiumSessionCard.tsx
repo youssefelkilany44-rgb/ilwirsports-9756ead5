@@ -225,6 +225,13 @@ import {
   formatRelativeStart as relativeStart,
 } from "@/lib/format-datetime";
 
+/**
+ * FR-F05 — signed-out viewers and unknown counts must never see a meaningless
+ * "0/0". Copy comes from `t("sessions.card.spotsOpen")` (shipped in all seven
+ * locales with T064); signed-in viewers with a known count still see the real
+ * taken/total occupancy.
+ */
+
 // `${session}:${viewer}:${count}` keys whose list-provided count has already
 // been shown once; see the capacity effect. Bounded so long sessions of
 // scrolling cannot grow it without limit.
@@ -453,6 +460,13 @@ function PremiumSessionCardImpl({
   const capacityState = computeCapacity({ capacity: s.capacity, joinedCount: liveCount });
   const { hasCapacity, total, rawTaken, taken, remaining, pct, full, almostFull, oversold } =
     capacityState;
+
+  // FR-F05: whenever we cannot show a real, meaningful taken/total — the
+  // count is still unknown, or the session has no capacity set — show the
+  // honest "Spots open" label instead of a "0/0" / "0/—" style readout.
+  // A known capacity + known count is untouched (guests included), so the
+  // realtime capacity contract keeps working.
+  const showSpotsOpen = liveCount === null || !hasCapacity;
 
   const retrySecondsLeft =
     subStatus === "error" && nextRetryAt !== null
@@ -706,9 +720,9 @@ function PremiumSessionCardImpl({
           <div className="flex shrink-0 flex-col items-end gap-1">
             <span
               className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-bold tabular-nums text-mist"
-              aria-label={liveCount === null ? t("sessions.card.capacityLoadFailed") : t("sessions.card.joinedAria", { count: taken, total })}
+              aria-label={showSpotsOpen ? t("sessions.card.spotsOpen") : t("sessions.card.joinedAria", { count: taken, total })}
             >
-              {liveCount === null ? "—" : taken}/{hasCapacity ? total : "—"}
+              {showSpotsOpen ? t("sessions.card.spotsOpen") : `${taken}/${hasCapacity ? total : "—"}`}
             </span>
             <motion.span
               key={`left-${remaining}-${full ? "f" : "o"}`}
@@ -720,10 +734,10 @@ function PremiumSessionCardImpl({
               aria-live="polite"
               aria-atomic="true"
               aria-label={
-                liveCount === null ? t("sessions.card.capacityLoadFailed") : full ? t("sessions.card.fullAria") : t("sessions.card.slotsLeftAria", { count: remaining })
+                showSpotsOpen ? t("sessions.card.spotsOpen") : full ? t("sessions.card.fullAria") : t("sessions.card.slotsLeftAria", { count: remaining })
               }
             >
-              {liveCount === null ? "—" : !hasCapacity ? t("sessions.card.open") : full ? t("sessions.card.full") : t("sessions.card.left", { count: remaining })}
+              {showSpotsOpen ? t("sessions.card.spotsOpen") : full ? t("sessions.card.full") : t("sessions.card.left", { count: remaining })}
             </motion.span>
           </div>
         </div>
@@ -890,11 +904,17 @@ function PremiumSessionCardImpl({
                 className="inline-flex items-center gap-1.5 text-mist"
               >
                 <Users className="h-3 w-3" style={{ color: "var(--card-glow)" }} />
-                <span className="font-semibold text-pearl">{taken}</span>
-                <span className="text-mist">
-                  {t("sessions.card.joinedCount", { total: hasCapacity ? total : "∞" })}
-                  {oversold && <span className="ml-1 text-gold">(+{rawTaken - total})</span>}
-                </span>
+                {showSpotsOpen ? (
+                  <span className="font-semibold text-pearl">{t("sessions.card.spotsOpen")}</span>
+                ) : (
+                  <>
+                    <span className="font-semibold text-pearl">{taken}</span>
+                    <span className="text-mist">
+                      {t("sessions.card.joinedCount", { total: hasCapacity ? total : "∞" })}
+                      {oversold && <span className="ml-1 text-gold">(+{rawTaken - total})</span>}
+                    </span>
+                  </>
+                )}
                 <button
                   type="button"
                   onClick={handleRefreshCapacity}
@@ -954,13 +974,11 @@ function PremiumSessionCardImpl({
                     : "var(--card-glow)",
               }}
             >
-              {liveCount === null
-                ? "—"
-                : !hasCapacity
-                  ? t("sessions.card.open")
-                  : full
-                    ? t("sessions.card.waitlistOpen")
-                    : t("sessions.card.left", { count: remaining })}
+              {showSpotsOpen
+                ? t("sessions.card.spotsOpen")
+                : full
+                  ? t("sessions.card.waitlistOpen")
+                  : t("sessions.card.left", { count: remaining })}
             </span>
           </div>
           {liveCount !== null && <div className="h-1.5 overflow-hidden rounded-full bg-muted" data-testid="capacity-progress">
