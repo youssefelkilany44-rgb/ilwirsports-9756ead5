@@ -28,6 +28,23 @@ export const runAskActionFn = createServerFn({ method: "POST" })
     return JSON.parse(JSON.stringify(result)) as Record<string, {}>;
   });
 
-export const listAskActionsFn = createServerFn({ method: "GET" }).handler(async () => {
-  return { actions: listActions(), ids: Object.keys(ASK_ACTIONS) };
-});
+export const listAskActionsFn = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabase, userId } = context as { supabase: any; userId: string };
+    // Staff-only actions stay hidden from non-staff listings. Execute
+    // re-checks independently, so this filter is UX, not the boundary.
+    let staff = false;
+    for (const role of ["admin", "super_admin", "store_manager"] as const) {
+      const { data } = await supabase.rpc("has_role", { _user_id: userId, _role: role });
+      if (data === true) {
+        staff = true;
+        break;
+      }
+    }
+    const actions = listActions(staff);
+    return {
+      actions,
+      ids: actions.map((a) => a.id),
+    };
+  });

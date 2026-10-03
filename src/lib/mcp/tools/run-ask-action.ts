@@ -17,7 +17,7 @@ export default defineTool({
   name: "run_ask_action",
   title: "Ask ILWIR: run action",
   description:
-    "Run a shared Ask ILWIR action (join_session, leave_session, update_profile_contact, start_walkthrough). Mutating actions require confirm=true; unconfirmed calls return a structured preview. Every result includes a deep_link when the app can resume the flow.",
+    "Run a shared Ask ILWIR action (join_session, leave_session, update_profile_contact, start_walkthrough, find_sessions, my_profile_summary, plus staff-only store_draft_product, store_update_price_stock, store_publish_product). Mutating actions require confirm=true; unconfirmed calls return a structured preview. Staff store actions refuse non-staff callers. Every result includes a deep_link when the app can resume the flow.",
   inputSchema: {
     action: z.enum(actionIds).describe(`One of: ${actionIds.join(", ")}`),
     input: z

@@ -163,7 +163,7 @@ Installed skills used below (all verified on disk): `postgres-patterns`, `databa
   - **Security/data:** staff guard `_staff.ts`; publish requires admin or store_manager; every call audited; tool descriptions never instruct inventing price/stock (FR-B04).
   - **Negative (−):** non-staff token → denied; publish without confirm token → preview only; expired confirm token → refused; draft never in `/store`.
 
-- [ ] T043 [FR-B03 FR-B04] [US4] Ask ILWIR staff store actions in `src/lib/ask-ilwir/registry.ts`: `store_draft_product`, `store_update_price_stock`, `store_publish_product` (confirm=true) calling the same authority; hidden for non-staff; ambiguity → one clarifying question; tests `src/test/015-ask-store-actions.test.ts`
+- [x] T043 [FR-B03 FR-B04] [US4] Ask ILWIR staff store actions in `src/lib/ask-ilwir/registry.ts`: `store_draft_product`, `store_update_price_stock`, `store_publish_product` (confirm=true) calling the same authority; hidden for non-staff; ambiguity → one clarifying question; tests `src/test/015-ask-store-actions.test.ts`
   - **Expert:** AI Product Engineer · **Skills:** `api-design`, `security-review`, `better-writing` · **Plugin:** —
   - **Depends:** T042
   - **Negative (−):** non-staff sees no store actions; missing price → asks, never guesses.

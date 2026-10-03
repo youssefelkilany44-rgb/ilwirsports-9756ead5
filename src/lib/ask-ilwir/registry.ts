@@ -50,6 +50,8 @@ export type ActionDef<TInput = any, TData = unknown> = {
   description: string;
   schema: z.ZodTypeAny;
   requiresConfirmation: boolean;
+  /** Staff-only actions are hidden from non-staff listings AND refused at execute. */
+  staffOnly?: boolean;
   /** Optional readable list of consequences (rendered in preview). */
   previewFor?: (input: TInput) => string[];
   execute: (args: { ctx: ActionContext; input: TInput }) => Promise<ActionResult<TData>>;
@@ -99,6 +101,33 @@ const findSessionsSchema = z.object({
 });
 
 const profileSummarySchema = z.object({});
+
+/* Spec 015 T043 — staff store-action schemas. Every mutating store action
+   requires confirm=true (central gating) AND a staff role (checked in
+   execute, so listing filters can never widen access). */
+
+const storeDraftSchema = z.object({
+  title: z.string().trim().min(1).max(150).optional(),
+  slug: z.string().trim().min(1).max(120).optional(),
+  description: z.string().trim().max(8000).optional(),
+  price_cents: z.number().int().min(0).optional(),
+  confirm: z.boolean().default(false),
+});
+
+const storePriceStockSchema = z.object({
+  product_id: z.string().uuid().optional(),
+  slug: z.string().trim().min(1).max(120).optional(),
+  price_cents: z.number().int().min(0).optional(),
+  stock: z.number().int().min(0).optional(),
+  variant_id: z.string().uuid().optional(),
+  confirm: z.boolean().default(false),
+});
+
+const storePublishSchema = z.object({
+  product_id: z.string().uuid().optional(),
+  slug: z.string().trim().min(1).max(120).optional(),
+  confirm: z.boolean().default(false),
+});
 
 /* ---------------------------------------------------------------------- */
 /*  Actions                                                                */
@@ -281,6 +310,214 @@ export const startWalkthroughAction: ActionDef<z.infer<typeof walkthroughSchema>
 };
 
 /* ---------------------------------------------------------------------- */
+/*  Staff store actions (Spec 015 T043)                                     */
+/* ---------------------------------------------------------------------- */
+
+const STORE_ACTION_ROLES = ["admin", "super_admin", "store_manager"] as const;
+
+type StoreGuard =
+  | { ok: true; userId: string }
+  | { ok: false; code: "unauthenticated" | "role_check_failed" | "forbidden"; message: string };
+
+async function requireStoreStaff(ctx: ActionContext): Promise<StoreGuard> {
+  if (!ctx.userId)
+    return { ok: false, code: "unauthenticated", message: "Please sign in first." };
+  for (const role of STORE_ACTION_ROLES) {
+    const { data, error } = await ctx.supabase.rpc("has_role", {
+      _user_id: ctx.userId,
+      _role: role,
+    });
+    if (error)
+      return { ok: false, code: "role_check_failed", message: "Couldn't verify staff access." };
+    if (data === true) return { ok: true, userId: ctx.userId };
+  }
+  return { ok: false, code: "forbidden", message: "Store actions are restricted to store staff." };
+}
+
+/** One clarifying question per call — never a multi-question interrogation. */
+function askClarification(question: string): ActionResult {
+  return { ok: false, code: "needs_clarification", message: question };
+}
+
+async function resolveStoreProduct(
+  ctx: ActionContext,
+  input: { product_id?: string; slug?: string },
+): Promise<
+  | { ok: true; product: { id: string; title: string | null } }
+  | { ok: false; result: ActionResult }
+> {
+  if (!input.product_id && !input.slug) {
+    return {
+      ok: false,
+      result: askClarification("Which product? Give me its name or product ID."),
+    };
+  }
+  const q = ctx.supabase.from("products").select("id, title");
+  const { data, error } = input.product_id
+    ? await q.eq("id", input.product_id).maybeSingle()
+    : await q.eq("slug", input.slug!).maybeSingle();
+  if (error || !data)
+    return {
+      ok: false,
+      result: { ok: false, code: "not_found", message: "Product not found." },
+    };
+  return { ok: true, product: data as { id: string; title: string | null } };
+}
+
+export const storeDraftProductAction: ActionDef<z.infer<typeof storeDraftSchema>> = {
+  id: "store_draft_product",
+  title: "Draft a product",
+  description:
+    "Staff only. Create an inactive product draft (never published, never visible). Requires confirm=true. Missing title/slug returns one clarifying question — never guesses.",
+  schema: storeDraftSchema,
+  requiresConfirmation: true,
+  staffOnly: true,
+  previewFor: (input) => [
+    `Create an INACTIVE draft${input.title ? ` titled "${input.title}"` : ""}. It stays invisible until published through the normal flow.`,
+  ],
+  execute: async ({ ctx, input }) => {
+    const guard = await requireStoreStaff(ctx);
+    if (!guard.ok) return guard;
+    const missing: string[] = [];
+    if (!input.title) missing.push("a title");
+    if (!input.slug) missing.push("a URL slug");
+    if (missing.length)
+      return askClarification(`To draft this product I need ${missing.join(" and ")}. What are they?`);
+    const { createProductDraft } = await import("@/lib/store/product-authority.server");
+    try {
+      const row = (await createProductDraft(
+        {
+          title: input.title!,
+          slug: input.slug!,
+          ...(input.description ? { description: input.description } : {}),
+          ...(input.price_cents !== undefined ? { price_cents: input.price_cents } : {}),
+        },
+        { supabase: ctx.supabase as never, userId: guard.userId },
+      )) as { id?: string };
+      return { ok: true, code: "drafted", data: { product_id: row?.id ?? null } };
+    } catch (e) {
+      return { ok: false, code: "draft_failed", message: e instanceof Error ? e.message : "Draft failed." };
+    }
+  },
+  deepLinkPath: () => `/admin/store/products`,
+};
+
+export const storeUpdatePriceStockAction: ActionDef<z.infer<typeof storePriceStockSchema>> = {
+  id: "store_update_price_stock",
+  title: "Update price / stock",
+  description:
+    "Staff only. Update a product's price and/or variant stock via the product authority (audited). Requires confirm=true. Missing values return one clarifying question — never guesses a price.",
+  schema: storePriceStockSchema,
+  requiresConfirmation: true,
+  staffOnly: true,
+  previewFor: (input) => [
+    input.price_cents !== undefined
+      ? `Set the price to ${(input.price_cents / 100).toFixed(2)}.`
+      : "Leave the price untouched.",
+    input.stock !== undefined
+      ? `Set stock to ${input.stock}${input.variant_id ? "" : " (single-variant products only; otherwise I will ask which variant)."}.`
+      : "Leave stock untouched.",
+  ],
+  execute: async ({ ctx, input }) => {
+    const guard = await requireStoreStaff(ctx);
+    if (!guard.ok) return guard;
+    if (input.price_cents === undefined && input.stock === undefined) {
+      return askClarification("What should I set — a price, stock, or both? Give me the numbers.");
+    }
+    const resolved = await resolveStoreProduct(ctx, input);
+    if (!resolved.ok) return resolved.result;
+    const { updateProductDraft, setVariants } = await import(
+      "@/lib/store/product-authority.server"
+    );
+    const actor = { supabase: ctx.supabase as never, userId: guard.userId };
+    try {
+      if (input.price_cents !== undefined) {
+        await updateProductDraft({ id: resolved.product.id, price_cents: input.price_cents }, actor);
+      }
+      if (input.stock !== undefined) {
+        const { data: variants, error } = await ctx.supabase
+          .from("product_variants")
+          .select("id, size, color, stock, price_cents")
+          .eq("product_id", resolved.product.id);
+        if (error) return { ok: false, code: "variants_read_failed", message: "Couldn't read variants." };
+        const rows = (variants ?? []) as Array<Record<string, unknown>>;
+        if (rows.length === 0)
+          return {
+            ok: false,
+            code: "no_variants",
+            message: "This product has no variants yet — add one in the admin dialog first.",
+          };
+        const target = input.variant_id
+          ? rows.find((r) => r.id === input.variant_id)
+          : rows.length === 1
+            ? rows[0]
+            : undefined;
+        if (!target) {
+          const labels = rows
+            .map((r) => `${String(r.size ?? "?")}/${String(r.color ?? "?")}`)
+            .join(", ");
+          return askClarification(
+            `This product has ${rows.length} variants (${labels}). Which one should carry stock ${input.stock}?`,
+          );
+        }
+        await setVariants(
+          {
+            productId: resolved.product.id,
+            variants: rows.map((r) =>
+              r.id === (target as Record<string, unknown>).id ? { ...r, stock: input.stock } : r,
+            ),
+          },
+          actor,
+        );
+      }
+      return { ok: true, code: "updated", data: { product_id: resolved.product.id } };
+    } catch (e) {
+      return { ok: false, code: "update_failed", message: e instanceof Error ? e.message : "Update failed." };
+    }
+  },
+  deepLinkPath: () => `/admin/store/products`,
+};
+
+export const storePublishProductAction: ActionDef<z.infer<typeof storePublishSchema>> = {
+  id: "store_publish_product",
+  title: "Publish a product",
+  description:
+    "Staff only. Publish a product via the product authority (readiness re-checked, atomic flags). Requires confirm=true. Refusals carry every failing reason — fix them, don't guess.",
+  schema: storePublishSchema,
+  requiresConfirmation: true,
+  staffOnly: true,
+  previewFor: (input) => [
+    "Re-check publish readiness on live state, then activate the product (visible to shoppers).",
+    input.product_id ? `Product: ${input.product_id}.` : `Product: ${input.slug ?? "unresolved"}.`,
+  ],
+  execute: async ({ ctx, input }) => {
+    const guard = await requireStoreStaff(ctx);
+    if (!guard.ok) return guard;
+    const resolved = await resolveStoreProduct(ctx, input);
+    if (!resolved.ok) return resolved.result;
+    const { publishProduct } = await import("@/lib/store/product-authority.server");
+    try {
+      await publishProduct(
+        { productId: resolved.product.id },
+        { supabase: ctx.supabase as never, userId: guard.userId },
+      );
+      return { ok: true, code: "published", data: { product_id: resolved.product.id } };
+    } catch (e) {
+      const reasons = (e as { reasons?: string[] })?.reasons;
+      return {
+        ok: false,
+        code: "PUBLISH_NOT_READY",
+        message:
+          reasons?.length
+            ? `Not ready to publish: ${reasons.join(", ")}.`
+            : (e instanceof Error ? e.message : "Publish failed."),
+      };
+    }
+  },
+  deepLinkPath: () => `/admin/store/products`,
+};
+
+/* ---------------------------------------------------------------------- */
 /*  Registry + dispatcher                                                  */
 /* ---------------------------------------------------------------------- */
 
@@ -370,17 +607,27 @@ export const ASK_ACTIONS = {
   start_walkthrough: startWalkthroughAction,
   find_sessions: findSessionsAction,
   my_profile_summary: myProfileSummaryAction,
+  store_draft_product: storeDraftProductAction,
+  store_update_price_stock: storeUpdatePriceStockAction,
+  store_publish_product: storePublishProductAction,
 } as const satisfies Record<string, ActionDef<any, any>>;
 
 export type AskActionId = keyof typeof ASK_ACTIONS;
 
-export function listActions() {
-  return Object.values(ASK_ACTIONS).map((a) => ({
-    id: a.id,
-    title: a.title,
-    description: a.description,
-    requiresConfirmation: a.requiresConfirmation,
-  }));
+/**
+ * Staff actions are hidden unless the caller is staff. The execute path
+ * re-checks the role independently, so a stale or forged list can never
+ * widen access — hiding is UX, the guard is the boundary.
+ */
+export function listActions(includeStaffActions = false) {
+  return Object.values(ASK_ACTIONS)
+    .filter((a) => includeStaffActions || !a.staffOnly)
+    .map((a) => ({
+      id: a.id,
+      title: a.title,
+      description: a.description,
+      requiresConfirmation: a.requiresConfirmation,
+    }));
 }
 
 /**
