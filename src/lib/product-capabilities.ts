@@ -32,6 +32,16 @@
  *   ILWIR membership → entitlement + subscription (membership rail, not cart)
  *   session/event fee → entitlement + event_access (session rail, not cart)
  *   free product → zero-price line, capability-driven fulfillment
+ *
+ * SPEC 015 (FR-A01/FR-A02) — the four catalogue kinds are KNOWN kinds with
+ * default atom sets (`KIND_DEFAULTS`). A row whose `product_kind` is one of
+ * them resolves as "kind defaults, with any declared override atom laid over
+ * the top", so a physical jersey with only `billing_model='free'` still ships
+ * and still stock-gates, and a `digital_download` with no overrides needs no
+ * shipping and no stock. A row with an unknown/null kind keeps the original
+ * behaviour exactly (declared atoms must state a fulfillment_type, otherwise
+ * it is refused / unsupported). This resolver is the ONLY reader of the atom
+ * columns; every other module asks it a question.
  */
 export type ProductCapabilityInput = {
   product_kind?: string | null;
@@ -99,6 +109,170 @@ function member<T extends readonly string[]>(set: T, v: string | null | undefine
   return v != null && (set as readonly string[]).includes(v) ? (v as T[number]) : null;
 }
 
+/** Spec 015 FR-A01 — the closed set of catalogue kinds (DB CHECK mirrors this). */
+export const CATALOGUE_KINDS = [
+  "physical",
+  "power_up",
+  "digital_download",
+  "external_link",
+] as const;
+export type CatalogueKind = (typeof CATALOGUE_KINDS)[number];
+
+export function isCatalogueKind(kind: string | null | undefined): kind is CatalogueKind {
+  return kind != null && (CATALOGUE_KINDS as readonly string[]).includes(kind);
+}
+
+type AtomSet = {
+  fulfillment: (typeof FULFILLMENT_TYPES)[number];
+  inventory: (typeof INVENTORY_POLICIES)[number];
+  delivery: (typeof DELIVERY_METHODS)[number];
+  billing: (typeof BILLING_MODELS)[number];
+  payment: (typeof PAYMENT_POLICIES)[number];
+};
+
+/** Default atoms per catalogue kind. An override is stored only when it differs. */
+const KIND_DEFAULTS: Record<CatalogueKind, AtomSet> = {
+  physical: {
+    fulfillment: "physical", inventory: "finite", delivery: "shipping",
+    billing: "one_time", payment: "external_provider",
+  },
+  power_up: {
+    fulfillment: "entitlement", inventory: "none", delivery: "account_unlock",
+    billing: "one_time", payment: "external_provider",
+  },
+  digital_download: {
+    fulfillment: "digital", inventory: "none", delivery: "download",
+    billing: "one_time", payment: "external_provider",
+  },
+  external_link: {
+    fulfillment: "none", inventory: "none", delivery: "none",
+    billing: "one_time", payment: "none",
+  },
+};
+
+/** Which fulfillment atoms a catalogue kind may legitimately resolve to. */
+const KIND_ALLOWED_FULFILLMENT: Record<CatalogueKind, readonly string[]> = {
+  physical: ["physical", "bundle"],
+  power_up: ["entitlement"],
+  digital_download: ["digital"],
+  external_link: ["none"],
+};
+
+function refusal(
+  reason: string,
+  atoms: Partial<Record<"fulfillmentType" | "billingModel" | "deliveryMethod" | "inventoryPolicy" | "paymentPolicy", string>>,
+): ProductCapabilities {
+  return {
+    supported: false,
+    needsStockGate: false,
+    needsShipping: false,
+    catalogBypass: false,
+    billingModel: (atoms.billingModel as ProductCapabilities["billingModel"]) ?? "indeterminate",
+    paymentPolicy: (atoms.paymentPolicy as ProductCapabilities["paymentPolicy"]) ?? "indeterminate",
+    deliveryMethod: (atoms.deliveryMethod as ProductCapabilities["deliveryMethod"]) ?? "indeterminate",
+    inventoryPolicy: (atoms.inventoryPolicy as ProductCapabilities["inventoryPolicy"]) ?? "indeterminate",
+    fulfillmentType: (atoms.fulfillmentType as ProductCapabilities["fulfillmentType"]) ?? "indeterminate",
+    refused: true,
+    refusalReason: reason,
+  };
+}
+
+/**
+ * Spec 015 — resolve a KNOWN catalogue kind: kind defaults, with any declared
+ * override atom laid over the top. A declared atom outside its closed set is a
+ * refusal (never a silent default); an override that contradicts the kind is a
+ * refusal; `subscription` billing is not a catalogue concept and is refused.
+ */
+function resolveKnownKind(kind: CatalogueKind, p: ProductCapabilityInput): ProductCapabilities {
+  const d = KIND_DEFAULTS[kind];
+  const unknown: string[] = [];
+  /**
+   * Not declared → the kind default. Declared but outside its closed set →
+   * `indeterminate` and the atom is named in the refusal. The 014 contract
+   * already reports a declared-but-unrecognised atom as `indeterminate`
+   * (`product-capabilities-atoms.test.ts`), so this keeps one convention.
+   */
+  const pick = <T extends readonly string[]>(
+    set: T, declared: string | null | undefined, fallback: T[number], name: string,
+  ): T[number] | "indeterminate" => {
+    if (declared == null) return fallback;
+    const m = member(set, declared);
+    if (m === null) { unknown.push(name); return "indeterminate"; }
+    return m;
+  };
+  const inventoryDefault =
+    kind === "physical" && p.preorder === true ? ("preorder" as const) : d.inventory;
+  const fType = pick(FULFILLMENT_TYPES, p.fulfillment_type, d.fulfillment, "fulfillment_type");
+  const bModel = pick(BILLING_MODELS, p.billing_model, d.billing, "billing_model");
+  const iPolicy = pick(INVENTORY_POLICIES, p.inventory_policy, inventoryDefault, "inventory_policy");
+  const dMethod = pick(DELIVERY_METHODS, p.delivery_method, d.delivery, "delivery_method");
+  // A free line never touches a payment provider unless the row says otherwise.
+  const paymentDefault = bModel === "free" && p.payment_policy == null ? ("none" as const) : d.payment;
+  const pPolicy = pick(PAYMENT_POLICIES, p.payment_policy, paymentDefault, "payment_policy");
+  const atoms = {
+    fulfillmentType: fType, billingModel: bModel, deliveryMethod: dMethod,
+    inventoryPolicy: iPolicy, paymentPolicy: pPolicy,
+  };
+
+  if (unknown.length > 0) return refusal(`unknown_capability_atom:${unknown.join(",")}`, atoms);
+  if (bModel === "subscription") return refusal("billing_model_subscription_not_supported", atoms);
+
+  const contradictory =
+    !KIND_ALLOWED_FULFILLMENT[kind].includes(fType) ||
+    ((fType === "digital" || fType === "entitlement") && dMethod === "shipping") ||
+    ((fType === "physical" || fType === "bundle") && dMethod === "download") ||
+    (kind === "digital_download" && dMethod !== "download") ||
+    (kind === "external_link" && dMethod !== "none");
+  if (contradictory) return refusal("contradictory_capability_combination", atoms);
+
+  return {
+    supported: true,
+    needsStockGate: iPolicy === "finite",
+    needsShipping: dMethod === "shipping",
+    catalogBypass: fType === "entitlement",
+    billingModel: bModel,
+    paymentPolicy: pPolicy,
+    deliveryMethod: dMethod,
+    inventoryPolicy: iPolicy,
+    fulfillmentType: fType,
+    refused: false,
+  };
+}
+
+/**
+ * Task contract form: `resolveCapabilities(kind, overrides)`.
+ *
+ * This is the NEW API and it is explicit about intent: a known catalogue kind
+ * always resolves to its full atom set (defaults + overrides), even with no
+ * overrides declared. `resolveProductCapabilities` keeps the legacy
+ * four-key output for a row that declares nothing, because existing callers
+ * depend on that snapshot; this entry point is for callers that want the
+ * complete capability shape.
+ */
+export function resolveCapabilities(
+  kind: string | null | undefined,
+  overrides?: Omit<ProductCapabilityInput, "product_kind">,
+): ProductCapabilities {
+  const input: ProductCapabilityInput = { ...(overrides ?? {}), product_kind: kind ?? null };
+  if (isCatalogueKind(kind)) return resolveKnownKind(kind, input);
+  return resolveProductCapabilities(input);
+}
+
+/** The line resolves to "no fulfilment here" (external link): it is never bought in the bag. */
+export function isLinkOutOnly(caps: ProductCapabilities): boolean {
+  return caps.supported && caps.fulfillmentType === "none";
+}
+
+/** The line is delivered as a private download (drives entitlement + no-shipping). */
+export function deliversDownload(caps: ProductCapabilities): boolean {
+  return caps.supported && caps.deliveryMethod === "download";
+}
+
+/** The line is free (`billing_model = free`): it completes through the free-claim rail, never HitPay. */
+export function isFreeLine(caps: ProductCapabilities): boolean {
+  return caps.supported && caps.billingModel === "free";
+}
+
 export function resolveProductCapabilities(
   product: ProductCapabilityInput | null | undefined,
 ): ProductCapabilities {
@@ -112,6 +286,16 @@ export function resolveProductCapabilities(
   const declaresCapabilities =
     fulfillment !== null || inventory !== null || delivery !== null ||
     billing !== null || payment !== null;
+
+  // Spec 015: a KNOWN catalogue kind resolves as kind defaults + declared
+  // overrides. The two new kinds always take this path; the two legacy kinds
+  // take it only when a row actually declares an override (otherwise they keep
+  // their byte-identical four-key legacy output below).
+  const kindValue = product?.product_kind ?? null;
+  if (isCatalogueKind(kindValue)) {
+    const newKind = kindValue === "digital_download" || kindValue === "external_link";
+    if (newKind || declaresCapabilities) return resolveKnownKind(kindValue, product ?? {});
+  }
 
   if (declaresCapabilities) {
     const fType = member(FULFILLMENT_TYPES, fulfillment);

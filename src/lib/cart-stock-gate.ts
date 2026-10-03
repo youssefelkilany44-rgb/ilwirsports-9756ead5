@@ -31,6 +31,12 @@ export type CartProductGate = {
   archived_at?: string | null;
   draft_of?: string | null;
   catalog_visible?: boolean | null;
+  // Spec 015 capability overrides (null = kind default). Read ONLY by the resolver.
+  fulfillment_type?: string | null;
+  billing_model?: string | null;
+  inventory_policy?: string | null;
+  delivery_method?: string | null;
+  payment_policy?: string | null;
 };
 
 export type CartStockGateInput = {
@@ -89,6 +95,10 @@ export function evaluateCartStockGate(input: CartStockGateInput): CartStockGateR
   if (!caps.supported && product.product_kind != null) {
     return { ok: false, code: "UNAVAILABLE", message: "This item is no longer available." };
   }
+  // Spec 015: a resolved row that is not stock-gated (digital download, or an
+  // explicit `unlimited` inventory policy) has no finite units to check. Legacy
+  // rows (no `refused` key) and null-kind rows still fall through to the check.
+  if (caps.supported && caps.refused === false && !caps.needsStockGate) return { ok: true };
 
   const available = availableUnits(input.variant);
   if (available < quantity) {

@@ -86,13 +86,45 @@ describe("evaluateCartStockGate", () => {
   });
 
   it("refuses unknown product kinds rather than guessing inventory policy", () => {
+    // Spec 015 made `digital_download` a KNOWN kind, so the unknown-kind control
+    // now uses a kind no resolver recognises.
     expect(
       evaluateCartStockGate({
         quantity: 1,
         variant: { stock: 10, reserved: 0 },
-        product: { ...publishedPhysical, product_kind: "digital_download" },
+        product: { ...publishedPhysical, product_kind: "teleport_pass" },
       }),
     ).toMatchObject({ ok: false, code: "UNAVAILABLE" });
+  });
+
+  it("015: a digital_download has no finite stock, so zero stock does not block the bag", () => {
+    expect(
+      evaluateCartStockGate({
+        quantity: 1,
+        variant: { stock: 0, reserved: 0 },
+        product: { ...publishedPhysical, product_kind: "digital_download" },
+      }),
+    ).toEqual({ ok: true });
+  });
+
+  it("015: a physical product overridden to unlimited inventory skips the stock check", () => {
+    expect(
+      evaluateCartStockGate({
+        quantity: 3,
+        variant: { stock: 0, reserved: 0 },
+        product: { ...publishedPhysical, inventory_policy: "unlimited" },
+      }),
+    ).toEqual({ ok: true });
+  });
+
+  it("015: a plain physical product with zero stock is still refused (legacy unchanged)", () => {
+    expect(
+      evaluateCartStockGate({
+        quantity: 1,
+        variant: { stock: 0, reserved: 0 },
+        product: { ...publishedPhysical },
+      }),
+    ).toMatchObject({ ok: false, code: "INSUFFICIENT_STOCK" });
   });
 
   it("aligns welcome paid-history with the quote engine", () => {

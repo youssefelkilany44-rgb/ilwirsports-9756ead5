@@ -10,9 +10,29 @@
  *  - faq <= 12 entries, spin_frames <= 72 URLs.
  */
 import { z } from "zod";
+import {
+  BILLING_MODELS,
+  CATALOGUE_KINDS,
+  DELIVERY_METHODS,
+  FULFILLMENT_TYPES,
+  INVENTORY_POLICIES,
+  PAYMENT_POLICIES,
+} from "@/lib/product-capabilities";
 
 export const ALLOWED_STORE_CURRENCIES = ["MYR", "SGD", "USD"] as const;
 export type AllowedStoreCurrency = (typeof ALLOWED_STORE_CURRENCIES)[number];
+
+/**
+ * Spec 015 FR-A01/FR-A02 — the closed atom sets are declared once in
+ * `product-capabilities.ts` and re-used here, so the write boundary and the
+ * resolver can never disagree about what a valid atom is.
+ */
+export const productKindSchema = z.enum(CATALOGUE_KINDS);
+export const fulfillmentTypeSchema = z.enum(FULFILLMENT_TYPES);
+export const billingModelSchema = z.enum(BILLING_MODELS);
+export const inventoryPolicySchema = z.enum(INVENTORY_POLICIES);
+export const deliveryMethodSchema = z.enum(DELIVERY_METHODS);
+export const paymentPolicySchema = z.enum(PAYMENT_POLICIES);
 
 export const productSchema = z.object({
   id: z.string().uuid().optional(),
@@ -29,7 +49,31 @@ export const productSchema = z.object({
     )
     .default("MYR"),
   is_active: z.boolean().optional(),
-  product_kind: z.enum(["physical", "power_up"]).optional(),
+  product_kind: productKindSchema.optional(),
+  // ── Spec 015 capability overrides (FR-A02) ────────────────────────────────
+  // Nullable and optional: an omitted/`null` atom means "use the kind default",
+  // which is what keeps all pre-015 rows correct with no backfill. They are
+  // validated against the same closed sets the resolver reads, so a bad atom is
+  // refused at the write boundary instead of being stored and refused later.
+  fulfillment_type: fulfillmentTypeSchema.nullable().optional(),
+  billing_model: billingModelSchema.nullable().optional(),
+  inventory_policy: inventoryPolicySchema.nullable().optional(),
+  delivery_method: deliveryMethodSchema.nullable().optional(),
+  payment_policy: paymentPolicySchema.nullable().optional(),
+  // FR-A06: the package requirement is product configuration, not a slug check.
+  requires_package: z.boolean().optional(),
+  // FR-C03 / FR-D02 limits.
+  free_claim_limit: z.number().int().min(1).max(100).optional(),
+  download_limit: z.number().int().min(1).max(100).optional(),
+  // FR-A01: required iff product_kind = external_link; https only.
+  external_url: z
+    .string()
+    .trim()
+    .refine((u) => u === "" || /^https:\/\//.test(u), {
+      message: "External links must be https://",
+    })
+    .nullable()
+    .optional(),
   // Spec 014 T-014-052 — the three columns the storefront already reads but no
   // admin control could set. They MUST be declared here: upsertProduct validates
   // with `productSchema.parse(d)`, and zod strips keys it does not know, so a
