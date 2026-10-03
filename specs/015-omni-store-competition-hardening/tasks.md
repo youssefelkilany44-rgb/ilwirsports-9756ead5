@@ -248,7 +248,7 @@ Installed skills used below (all verified on disk): `postgres-patterns`, `databa
   - **Expert:** Competition Systems Engineer · **Skills:** `backend-patterns`, `tdd`, `unified-notifications-ops` · **Plugin:** —
   - **Depends:** T071
 
-- [ ] T073 [FR-H02 FR-H03] [US8] Staff controls in admin + MCP: expose `voidFixture`, `autoConfirmStaleMatchSheets`, postpone, cancel, close season, notify in `src/routes/admin.leagues.$leagueId.tsx`; MCP `src/lib/mcp/tools/competition-staff-action.ts` two-step + audited; Team League results require both-captain sheet sign-off or attendance proof before standings (`src/lib/leagues.functions.ts:728-760`); tests `src/test/015-competition-staff.test.ts`
+- [x] T073 [FR-H02 FR-H03] [US8] Staff controls in admin + MCP: expose `voidFixture`, `autoConfirmStaleMatchSheets`, postpone, cancel, close season, notify in `src/routes/admin.leagues.$leagueId.tsx`; MCP `src/lib/mcp/tools/competition-staff-action.ts` two-step + audited; Team League results require both-captain sheet sign-off or attendance proof before standings (`src/lib/leagues.functions.ts:728-760`); tests `src/test/015-competition-staff.test.ts`
   - **Expert:** Backend Architect · **Skills:** `agent-mcp-builder`, `security-review`, `backend-patterns` · **Plugin:** backend-development
   - **Depends:** T042
   - **Negative (−):** non-staff → denied; organizer-only result without sign-off → `pending_confirmation`, not in standings.

@@ -248,6 +248,64 @@ export const voidFixture = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+/**
+ * Spec 015 T073 — staff note to every confirmed squad in a season.
+ * Organizer or platform admin only. One message, captains only, confirm-gated
+ * in the UI; returns the recipient count so the operator sees what happened.
+ */
+export const notifySeasonCaptains = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) =>
+    z
+      .object({ season_id: z.string().uuid(), message: z.string().trim().min(2).max(500) })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const { data: season } = await supabase
+      .from("league_seasons")
+      .select("id, league_id, leagues(organizer_id)")
+      .eq("id", data.season_id)
+      .maybeSingle();
+    if (!season) throw new Error("Season not found");
+    const organizerId = (season as any)?.leagues?.organizer_id as string | undefined;
+    if (organizerId !== userId) {
+      const { data: isAdmin } = await supabase.rpc("has_role", { _user_id: userId, _role: "admin" });
+      if (!isAdmin) throw new Error(POSTPONE_ORGANIZER_ONLY_MESSAGE);
+    }
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: teams, error } = await supabaseAdmin
+      .from("league_teams")
+      .select("captain_user_id")
+      .eq("season_id", data.season_id)
+      .eq("status", "confirmed");
+    if (error) throw new Error(error.message);
+    const captains = Array.from(
+      new Set(((teams ?? []) as any[]).map((t) => t.captain_user_id).filter(Boolean)),
+    ) as string[];
+    await notifySafe({
+      userIds: captains,
+      title: "League notice",
+      body: data.message,
+      url: `/leagues/${(season as any).league_id}`,
+      event: "league_staff_notice",
+      dedupeKey: `league_staff_notice:${data.season_id}:${Date.now()}`,
+    });
+    try {
+      const { writeAdminAudit } = await import("@/lib/admin-audit.server");
+      await writeAdminAudit({
+        actorUserId: userId,
+        action: "league.season_notified",
+        targetTable: "league_seasons",
+        targetId: data.season_id,
+        after: { recipients: captains.length },
+      });
+    } catch {
+      /* audit is best-effort */
+    }
+    return { ok: true, recipients: captains.length };
+  });
+
 /** Open postponement requests across a season — the organizer's queue. */
 export const listPostponementRequests = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

@@ -72,6 +72,7 @@ import adminSeasonCloseReadinessTool from "./tools/admin-season-close-readiness"
 import adminStandingsReviewTool from "./tools/admin-standings-review";
 import adminCloseSeasonTool from "./tools/admin-close-season";
 import adminStaffRecoveryTool from "./tools/admin-staff-recovery";
+import competitionStaffActionTool from "./tools/competition-staff-action";
 
 // Use the direct Supabase issuer, not the .lovable.cloud proxy — mcp-js rejects
 // a proxy issuer under RFC 8414. VITE_SUPABASE_PROJECT_ID is inlined by Vite at
@@ -161,6 +162,7 @@ export default defineMcp({
     adminStandingsReviewTool,
     adminCloseSeasonTool,
     adminStaffRecoveryTool,
+    competitionStaffActionTool,
   ]),
 });
 

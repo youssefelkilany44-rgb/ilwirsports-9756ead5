@@ -14,7 +14,13 @@ import {
   adminArchiveLeague,
 } from "@/lib/admin-leagues.functions";
 import { createFlexSeason, closeFlexSeason } from "@/lib/flex-leagues.functions";
-import { closeLeagueSeason, createSeason } from "@/lib/leagues.functions";
+import { closeLeagueSeason, createSeason, autoConfirmStaleMatchSheets } from "@/lib/leagues.functions";
+import {
+  voidFixture,
+  listPostponementRequests,
+  decidePostponement,
+  notifySeasonCaptains,
+} from "@/lib/league-postponement.functions";
 import {
   getSeasonCloseReadiness,
   recordSeasonCloseOverride,
@@ -305,6 +311,7 @@ function SeasonRow({
           leagueId={leagueId}
         />
       )}
+      <SeasonStaffControls seasonId={season.id} onChanged={onChanged} />
       <div className="mt-3 flex items-center justify-between">
         <div className="text-[11px] text-muted-foreground">
           {season.playerCount} players · {season.starts_at?.slice(0, 10) ?? "—"} →{" "}
@@ -328,6 +335,172 @@ function SeasonRow({
         </div>
       </div>
     </div>
+  );
+}
+
+/**
+ * Spec 015 T073 — per-season staff controls: void (cancel) a fixture,
+ * auto-confirm stale sheets, decide postponements, and notify captains.
+ * Season close lives in SeasonRow above. Every destructive control is
+ * confirm-gated; every server fn re-checks organizer-or-admin.
+ */
+function SeasonStaffControls({ seasonId, onChanged }: { seasonId: string; onChanged: () => void }) {
+  const voidFn = useServerFn(voidFixture);
+  const autoConfirmFn = useServerFn(autoConfirmStaleMatchSheets);
+  const listPostponeFn = useServerFn(listPostponementRequests);
+  const decideFn = useServerFn(decidePostponement);
+  const notifyFn = useServerFn(notifySeasonCaptains);
+  const [fixtureId, setFixtureId] = useState("");
+  const [voidReason, setVoidReason] = useState("");
+  const [notice, setNotice] = useState("");
+  const [busy, setBusy] = useState<string | null>(null);
+
+  const { data: postponeQueue, refetch: refetchQueue } = useQuery({
+    queryKey: ["postpone-queue", seasonId],
+    queryFn: () => listPostponeFn({ data: { season_id: seasonId } }),
+  });
+  const requests = (postponeQueue as { requests?: any[] } | undefined)?.requests ?? [];
+
+  const run = async (key: string, fn: () => Promise<unknown>, done: string) => {
+    setBusy(key);
+    try {
+      const res = await fn();
+      toast.success(done, {
+        description:
+          typeof res === "object" && res !== null
+            ? JSON.stringify(res).slice(0, 160)
+            : undefined,
+      });
+      onChanged();
+      refetchQueue();
+    } catch (e: any) {
+      toast.error(e?.message ?? "Staff action failed");
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  return (
+    <details className="mt-3 rounded-lg border border-border/60 bg-background/40 p-3">
+      <summary className="cursor-pointer text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+        Staff controls
+      </summary>
+      <div className="mt-3 space-y-3">
+        <div className="flex flex-wrap items-end gap-2">
+          <label className="block min-w-0 flex-1">
+            <span className="mb-1 block text-[10px] uppercase tracking-wider text-muted-foreground">
+              Fixture ID to void (cancel)
+            </span>
+            <input
+              value={fixtureId}
+              onChange={(e) => setFixtureId(e.target.value.trim())}
+              placeholder="uuid"
+              className="w-full rounded-md border border-border bg-card px-2 py-1.5 font-mono text-xs"
+            />
+          </label>
+          <label className="block min-w-0 flex-1">
+            <span className="mb-1 block text-[10px] uppercase tracking-wider text-muted-foreground">
+              Reason (shown to both captains)
+            </span>
+            <input
+              value={voidReason}
+              onChange={(e) => setVoidReason(e.target.value)}
+              placeholder="Washed-out pitch"
+              className="w-full rounded-md border border-border bg-card px-2 py-1.5 text-xs"
+            />
+          </label>
+          <button
+            type="button"
+            disabled={busy !== null || !fixtureId || voidReason.trim().length < 2}
+            onClick={() => {
+              if (!window.confirm(`Void fixture ${fixtureId}? Scores are cleared and both captains are told.`))
+                return;
+              void run(`void`, () => voidFn({ data: { fixture_id: fixtureId, reason: voidReason.trim() } }), "Fixture voided");
+            }}
+            className="inline-flex min-h-[44px] items-center rounded-md border border-rose-400/40 px-3 text-xs text-rose-100 hover:bg-rose-500/10 disabled:opacity-50"
+          >
+            {busy === "void" ? "Voiding…" : "Void fixture"}
+          </button>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            disabled={busy !== null}
+            onClick={() => {
+              if (!window.confirm("Confirm sheets stuck over 48h? This signs them as-is."))
+                return;
+              void run("sheets", () => autoConfirmFn({ data: { season_id: seasonId } }), "Stale sheets confirmed");
+            }}
+            className="inline-flex min-h-[44px] items-center rounded-md border border-amber-400/40 px-3 text-xs text-amber-100 hover:bg-amber-500/10 disabled:opacity-50"
+          >
+            {busy === "sheets" ? "Confirming…" : "Auto-confirm stale sheets (48h+)"}
+          </button>
+          <span className="text-[11px] text-muted-foreground">
+            Disputed sheets are never touched — disputes need a ruling.
+          </span>
+        </div>
+        <div>
+          <p className="mb-1 text-[10px] uppercase tracking-wider text-muted-foreground">
+            Postponement requests ({requests.length} open)
+          </p>
+          {requests.length === 0 ? (
+            <p className="text-[11px] text-muted-foreground">Queue empty.</p>
+          ) : (
+            <ul className="space-y-2">
+              {requests.map((r: any) => (
+                <li
+                  key={r.id}
+                  className="flex flex-wrap items-center gap-2 rounded-md border border-border/60 px-2 py-1.5 text-xs"
+                >
+                  <span className="min-w-0 flex-1">
+                    {(r.home?.name ?? "?") + " vs " + (r.away?.name ?? "?")} · {r.postpone_reason}
+                  </span>
+                  {(["approve", "decline"] as const).map((d) => (
+                    <button
+                      key={d}
+                      type="button"
+                      disabled={busy !== null}
+                      onClick={() =>
+                        run(`pp-${r.id}-${d}`, () => decideFn({ data: { fixture_id: r.id, approve: d === "approve" } }), `Postponement ${d}d`)
+                      }
+                      className="rounded-md border border-border px-2 py-1 text-[11px] hover:bg-card disabled:opacity-50"
+                    >
+                      {d === "approve" ? "Approve" : "Decline"}
+                    </button>
+                  ))}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+        <div className="flex flex-wrap items-end gap-2">
+          <label className="block min-w-0 flex-1">
+            <span className="mb-1 block text-[10px] uppercase tracking-wider text-muted-foreground">
+              Notice to all confirmed squads' captains
+            </span>
+            <input
+              value={notice}
+              onChange={(e) => setNotice(e.target.value)}
+              placeholder="Finals move to Sunday 9am…"
+              maxLength={500}
+              className="w-full rounded-md border border-border bg-card px-2 py-1.5 text-xs"
+            />
+          </label>
+          <button
+            type="button"
+            disabled={busy !== null || notice.trim().length < 2}
+            onClick={() => {
+              if (!window.confirm("Send this notice to every confirmed squad captain?")) return;
+              void run("notify", () => notifyFn({ data: { season_id: seasonId, message: notice.trim() } }), "Notice sent");
+              setNotice("");
+            }}
+            className="inline-flex min-h-[44px] items-center rounded-md border border-sky-400/40 px-3 text-xs text-sky-100 hover:bg-sky-500/10 disabled:opacity-50"
+          >
+            {busy === "notify" ? "Sending…" : "Notify captains"}
+          </button>
+        </div>
+      </div>
+    </details>
   );
 }
 
