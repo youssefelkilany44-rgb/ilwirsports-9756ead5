@@ -244,7 +244,7 @@ Installed skills used below (all verified on disk): `postgres-patterns`, `databa
   - **Expert:** Product Engineer · **Skills:** `react-patterns`, `better-ui` · **Plugin:** —
   - **Depends:** T002
 
-- [ ] T072 [FR-H01] [US7] Season-end qualifier: `qualifier_rules` (migration 106 part 2) + `closeFlexSeason` (`src/lib/flex-leagues.functions.ts:1458`) creates a single-elimination tournament for top N per division (reuse `closeLeagueSeason` playoff creation at `src/lib/leagues.functions.ts:964-1000`, idempotent), notifies qualifiers via `enqueue_notification`; ties broken by rating then wins then earliest join; 0 qualifiers → no tournament + staff note; tests `src/test/015-flex-qualifier.test.ts`
+- [x] T072 [FR-H01] [US7] Season-end qualifier: `qualifier_rules` (migration 106 part 2) + `closeFlexSeason` (`src/lib/flex-leagues.functions.ts:1458`) creates a single-elimination tournament for top N per division (reuse `closeLeagueSeason` playoff creation at `src/lib/leagues.functions.ts:964-1000`, idempotent), notifies qualifiers via `enqueue_notification`; ties broken by rating then wins then earliest join; 0 qualifiers → no tournament + staff note; tests `src/test/015-flex-qualifier.test.ts`
   - **Expert:** Competition Systems Engineer · **Skills:** `backend-patterns`, `tdd`, `unified-notifications-ops` · **Plugin:** —
   - **Depends:** T071
 

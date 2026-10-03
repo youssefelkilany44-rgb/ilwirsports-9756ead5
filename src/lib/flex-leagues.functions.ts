@@ -1524,6 +1524,33 @@ export const getFlexAutoConfirmStatus = createServerFn({ method: "POST" })
     };
   });
 
+/**
+ * Spec 015 T072 — qualifier rank value + deterministic tie-break comparator.
+ * Order: league_points, then rating, then wins, then earliest join. Pure so
+ * the seeding order is unit-testable without a database.
+ */
+export function flexQualifierRank(
+  row: { league_points?: unknown; won?: unknown },
+  player?: { rating?: unknown; joined_at?: unknown } | null,
+) {
+  return {
+    points: Number((row as any)?.league_points ?? 0),
+    rating: Number((player as any)?.rating ?? 1500),
+    won: Number((row as any)?.won ?? 0),
+    joinedAt:
+      (player as any)?.joined_at != null
+        ? new Date((player as any).joined_at as string).getTime()
+        : Number.MAX_SAFE_INTEGER,
+  };
+}
+
+export function compareFlexQualifier(
+  a: ReturnType<typeof flexQualifierRank>,
+  b: ReturnType<typeof flexQualifierRank>,
+): number {
+  return b.points - a.points || b.rating - a.rating || b.won - a.won || a.joinedAt - b.joinedAt;
+}
+
 // ═══════════════════════════════════════════════════════════════════════════
 // 13) closeFlexSeason
 // ═══════════════════════════════════════════════════════════════════════════
@@ -1533,7 +1560,7 @@ export const closeFlexSeason = createServerFn({ method: "POST" })
     z
       .object({
         season_id: z.string().uuid(),
-        top_n_per_division: z.number().int().min(2).max(64).default(8),
+        top_n_per_division: z.number().int().min(2).max(64).optional(),
       })
       .parse(d),
   )
@@ -1566,12 +1593,34 @@ export const closeFlexSeason = createServerFn({ method: "POST" })
       return { tournamentId: existingFinal.id as string, seeded: 0, alreadyClosed: true };
     }
 
-    // Select top players per division
+    // Spec 015 T072 — qualifier rules (qualifier_rules row, default top 8)
+    // decide the cut; an explicit caller value still wins for one-off closes.
+    const { data: rule } = await supabase
+      .from("qualifier_rules")
+      .select("top_n, format")
+      .eq("season_id", data.season_id)
+      .maybeSingle();
+    const topN = Math.min(
+      64,
+      Math.max(2, data.top_n_per_division ?? (rule as any)?.top_n ?? 8),
+    );
+
+    // Select top players per division. Tie-break is deterministic and
+    // documented: league_points, then rating, then wins, then earliest join.
     const { data: standings } = await supabase
       .from("flex_standings")
       .select("user_id, division_id, league_points, played, won")
       .eq("season_id", data.season_id)
       .order("league_points", { ascending: false });
+    const { data: playerRows } = await supabase
+      .from("flex_players")
+      .select("user_id, rating, joined_at")
+      .eq("season_id", data.season_id);
+    const playerByUser = new Map(
+      ((playerRows ?? []) as any[]).map((p) => [p.user_id, p]),
+    );
+    const rankValue = (row: any) =>
+      flexQualifierRank(row, playerByUser.get(row.user_id) as any);
 
     // Champion celebration — idempotent via unique (season_id, user_id, kind='champion')
     const championRow = (standings ?? [])[0] as any;
@@ -1597,7 +1646,28 @@ export const closeFlexSeason = createServerFn({ method: "POST" })
     }
     const seeded: any[] = [];
     for (const [, list] of byDiv) {
-      for (const r of list.slice(0, data.top_n_per_division)) seeded.push(r);
+      const ordered = [...list].sort((a, b) =>
+        compareFlexQualifier(rankValue(a), rankValue(b)),
+      );
+      for (const r of ordered.slice(0, topN)) seeded.push(r);
+    }
+
+    // Zero qualifiers: no tournament, season stays open, organizer is told.
+    // Creating an empty Finals (or closing the season over nothing) would
+    // strand the division with no path forward.
+    if (seeded.length === 0) {
+      if (leagueRow.organizer_id) {
+        await notifySafe({
+          userIds: [leagueRow.organizer_id as string],
+          category: "sessions",
+          title: "Season closed with no qualifiers",
+          body: `${leagueRow.name} · ${(season as any).name} has no ranked players, so no Finals was created. The season stays open.`,
+          url: `/leagues/${(season as any).league_id}`,
+          event: "flex_season_no_qualifiers",
+          dedupeKey: `flex_season_no_qualifiers:${data.season_id}`,
+        });
+      }
+      return { tournamentId: null, seeded: 0, noQualifiers: true as const };
     }
 
     // Create tournament shell linked to season
