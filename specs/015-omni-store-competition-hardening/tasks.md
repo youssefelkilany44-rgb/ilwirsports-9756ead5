@@ -152,7 +152,7 @@ Installed skills used below (all verified on disk): `postgres-patterns`, `databa
   - **Depends:** T012
   - **Negative (−):** publish button disabled with reasons; changing kind of an ordered product refused (existing rule kept).
 
-- [ ] T041 [FR-A05] [US4] Generic custom input blocks for any product (FR-A05): expose `-product-input-editor.tsx` for non-jersey products (text/digit/choice/conditional), jersey preset stays locked; tests `src/test/015-input-blocks.test.tsx`
+- [x] T041 [FR-A05] [US4] Generic custom input blocks for any product (FR-A05): expose `-product-input-editor.tsx` for non-jersey products (text/digit/choice/conditional), jersey preset stays locked; tests `src/test/015-input-blocks.test.tsx`
   - **Expert:** Frontend Developer · **Skills:** `react-patterns`, `tdd` · **Plugin:** —
   - **Depends:** T040
   - **Untouchable:** `OBSIDIAN_INPUT_PRESET` and jersey published rev.
