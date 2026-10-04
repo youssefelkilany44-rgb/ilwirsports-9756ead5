@@ -1,5 +1,10 @@
 ﻿# FINAL MAIN CONVERGENCE POINTER - 2026-09-12
 
+> **READ FIRST (2026-10-05):** `AGENTS.md` → "MERGE / PUSH / PUBLISH LAW". Before pushing `main`
+> run `node scripts/pre-push-main-guard.cjs` (must print OK). Lovable's bot commits to `main`
+> on every Publish / "Fix error" / "Try to fix" and has stripped the previewAuthStorage guard
+> three times. Never force-push main. No TRUNCATE in refresh/cron functions.
+
 ## CURRENT RELEASE CONTRACT - 2026-09-28
 
 The owner continuation is `evidence/store-first/RELEASE_CONTRACT.md`.

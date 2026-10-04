@@ -1,3 +1,18 @@
+## 2026-10-05 +08 CURRENT — PHASE C LIVE + HOTFIX; READ "MERGE / PUSH / PUBLISH LAW" IN AGENTS.md FIRST
+
+- **Live DB**: all 11 Spec-015 migrations applied 2026-10-04 (`evidence/store-first/SQL_APPLY_2026-10-04.md`)
+  + hotfix `20261005090000` (leaderboard refresh non-blocking) + `20261005091000` (best-seller
+  refresh non-blocking) + Lovable bot `20261004162335` (RLS: qualifier_rules organizer-only,
+  store_settings admin-only).
+- **Hotfix commit `26886e65d`** fixed the 5 Lovable-scanner issues: Flex side A could not reach
+  the code-entry screen; MVP vote roll empty (RLS-scoped read); paid boost 5-min delay; legacy
+  kit bag line showed the generic price error; and the post-publish **page hang** (TRUNCATE lock
+  pile-up in `refresh_leaderboards`, 83–120 s stalls, ~100 cancelled SSR requests).
+- **The Lovable bot stripped the previewAuthStorage A-B-A guard a THIRD time** (`1d3b1b238`).
+  Restored; now pinned by `src/test/phase-c-hotfix-1004.test.tsx`.
+- **Before pushing main: `node scripts/pre-push-main-guard.cjs` must print OK.** Never force-push.
+- Next: owner Publish → Phase D (`evidence/store-first/PHASE_D_PROMPT_2026-10-04.md`). HitPay stays sandbox.
+
 ## 2026-10-04 +08 CURRENT — SPEC 015 PHASE B COMPLETE (source); PHASE C NOT APPLIED
 
 Spec 015 (Omni-Store, Proof-of-Presence & Competition Hardening) Phase B is complete on

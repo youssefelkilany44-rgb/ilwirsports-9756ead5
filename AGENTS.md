@@ -13,6 +13,35 @@
 - Any change touching sessions, session_participants, join_session, check-in or QR must keep session-core-contract green. Run `node scripts/verify-session-core-contract.cjs` and the focused `src/test/session-core-contract.test.ts` suite; local PGlite evidence never substitutes for target database or deployed-browser proof.
 - Never message, prompt, or invoke the Lovable agent unless Yusuf explicitly authorizes that exact action in the current request. General instructions such as "tell all agents", "continue", or "fix and push" are not authorization; use the file-based agent bus instead, and ask before any ambiguous Lovable-agent action that could spend credits.
 
+## MERGE / PUSH / PUBLISH LAW (incidents 2026-09-30, 10-02, 10-04 — do not remove)
+
+Every time `main` was pushed or published without these steps, the live app broke.
+These rules bind every agent (Codex, Claude, Gemini, WorkBuddy, Antigravity, Lovable handoffs):
+
+1. **Before any push to `main`, run `node scripts/pre-push-main-guard.cjs`.** It must print
+   `PRE-PUSH GUARD: OK`. If it fails, do not push. Never `--force` / `--force-with-lease` main.
+2. **Lovable's bot commits straight to `main`** (`gpt-engineer-app[bot]`: "Changes", "Work in
+   progress", "Fixed RLS…", "Refreshed Supabase keys") whenever the owner clicks *Publish*,
+   *Fix error*, *Try to fix* or the security scanner. Always `git fetch origin main` and
+   `git log HEAD..origin/main` first; merge with `--ff-only` (or rebase your work on top). Keep the
+   bot's migration files — they are already applied to the live DB.
+3. **The bot strips guarded code.** Three times it removed the A-B-A guard in
+   `src/integrations/supabase/previewAuthStorage.ts`. After every merge of bot commits, diff that
+   file against the last good commit and restore the guard; the guard test in
+   `src/test/phase-c-hotfix-1004.test.tsx` fails if it is gone.
+4. **Never apply migrations during traffic without a lock plan.** Platform schema-dump sessions
+   (`Supavisor`, `dumpFunc`, idle in transaction) run for ~3–4 min after every DDL and hold share
+   locks. Apply with `SET lock_timeout` (≤8 s), dry-run first in a rolled-back block, batch the
+   remaining files in one call once `pg_stat_activity` shows no idle-in-transaction sessions.
+5. **No `TRUNCATE` inside cron/refresh functions on tables the app reads.** TRUNCATE takes ACCESS
+   EXCLUSIVE; behind a long reader it queues and every page read queues behind it. On 2026-10-04
+   `refresh_leaderboards()` did exactly this → 83–120 s stalls → ~100 cancelled SSR page requests
+   after publish. Use `DELETE` + `pg_try_advisory_xact_lock` skip + `SET lock_timeout`. The guard
+   script enforces this.
+6. **After publish, verify the live domain**, not only Lovable: `curl https://ilwirsports.app/version.json`
+   must show the pushed SHA, and probe `/`, `/store`, `/sessions`, `/about` — 10 tries each, all
+   200 under 5 s. Check `cron.job_run_details` for slow/failed jobs in the last hour.
+
 ## Portable boot order
 
 For a new agent or Lovable handoff, read these in order: `AGENT_RESUME_GUIDE.md`, `HANDOFF.md`,
