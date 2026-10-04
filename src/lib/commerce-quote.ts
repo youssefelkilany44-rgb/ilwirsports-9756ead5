@@ -301,6 +301,7 @@ export const QUOTE_REFUSAL_CODES = [
   "QUOTE_MIXED_CURRENCY",
   "QUOTE_ZERO_TOTAL_USE_FREE_CLAIM",
   "QUOTE_SHIPPING_UNAVAILABLE",
+  "QUOTE_SIGN_IN_REQUIRED",
 ] as const;
 export type QuoteRefusalCode = (typeof QUOTE_REFUSAL_CODES)[number];
 

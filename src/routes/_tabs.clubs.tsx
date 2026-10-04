@@ -6,6 +6,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { Plus, Search, Crown, KeyRound, Compass, Globe } from "lucide-react";
 import { FloatingActionButton } from "@/components/layout/FloatingActionButton";
 import { listClubs, listMyClubs } from "@/lib/clubs.functions";
+import { useAuth } from "@/lib/auth";
 import { withAuthFallbackArray } from "@/lib/query-client";
 import { useIsAuthLapsed } from "@/lib/auth-lapse";
 import { AuthLapseEmpty } from "@/components/AuthLapseEmpty";
@@ -93,8 +94,12 @@ function ClubsPage() {
   // pill above it while this route is mounted — same as sessions.
   useAskPillAboveFab();
 
+  // T084 — "my clubs" is an authed read: guests see the explore empty
+  // state for that tab without firing a call that can only 401.
+  const { user } = useAuth();
   const { data: myClubs, isLoading: loadingMine } = useQuery({
     queryKey: ["my-clubs"],
+    enabled: !!user,
     queryFn: withAuthFallbackArray<ClubCardData>(() => fetchMy() as Promise<ClubCardData[]>),
   });
 

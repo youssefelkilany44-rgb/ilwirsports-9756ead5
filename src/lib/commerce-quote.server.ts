@@ -150,6 +150,11 @@ export async function resolveCommerceQuote(
     // FR-A06: the package requirement is product configuration, not a slug check.
     // A row whose product config requires a package must be quoted with one.
     if (product.requires_package === true && !variant.package_id) throw new Error("QUOTE_PACKAGE_UNAVAILABLE");
+    // T084 — XP boosts are account-bound (XP grants to a user_id) and guest
+    // checkout cannot resolve them, so a signed-out quote or order containing
+    // a power_up line refuses instead of pricing it. Staff preview passes an
+    // explicit catalogue and never reaches the live finalizer, so it is exempt.
+    if (!previewCatalogue && !userId && product.product_kind === "power_up") throw new Error("QUOTE_SIGN_IN_REQUIRED");
     if (!previewCatalogue && tier === "free" && product.early_access_until && Date.parse(product.early_access_until) > Date.now()) throw new Error("QUOTE_MEMBERSHIP_REQUIRED");
     if (caps.needsStockGate) {
       if (!Number.isSafeInteger(variant.stock) || !Number.isSafeInteger(variant.reserved) ||

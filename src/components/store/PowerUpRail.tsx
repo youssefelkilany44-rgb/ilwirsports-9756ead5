@@ -216,7 +216,7 @@ function PowerUpCard({
             ) : (
               <Plus className="h-3.5 w-3.5 stroke-[2.5]" />
             )}
-            {added ? "Added" : isGuest ? "Sign in" : "Boost"}
+            {added ? "Added" : isGuest ? "Sign in to activate" : "Boost"}
           </button>
         )}
       </div>

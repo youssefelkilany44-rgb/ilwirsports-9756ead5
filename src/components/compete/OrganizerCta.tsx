@@ -16,12 +16,18 @@
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { getMyOrganizerCapability } from "@/lib/organizer.functions";
+import { useAuth } from "@/lib/auth";
 import { CompeteGuide } from "@/components/compete/CompeteGuide";
 
 export function useOrganizerCapability() {
   const fetchCapability = useServerFn(getMyOrganizerCapability);
+  // T084 — signed-out pages make no authed calls: guests cannot organize,
+  // so the capability query never fires for them (same visible outcome,
+  // zero 401s).
+  const { user } = useAuth();
   const { data } = useQuery({
     queryKey: ["organizer-capability"],
+    enabled: !!user,
     queryFn: async () => {
       try {
         return (await fetchCapability()) as unknown;

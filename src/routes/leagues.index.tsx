@@ -163,7 +163,7 @@ function LeaguesIndex() {
             >
               <div className="flex items-center justify-between gap-3">
                 <div className="min-w-0">
-                  <div className="truncate font-display text-base font-bold text-pearl">
+                  <div className="line-clamp-2 font-display text-base font-bold text-pearl">
                     {l.name}
                   </div>
                   <div className="mt-0.5 truncate text-[11px] text-mist">

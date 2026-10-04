@@ -115,11 +115,15 @@ it("maps a mixed-currency cart to QUOTE_MIXED_CURRENCY", async () => {
 });
 
 it("maps a zero-total cart to QUOTE_ZERO_TOTAL_USE_FREE_CLAIM", async () => {
+  // T084: a SIGNED-OUT zero-total power_up line refuses earlier with
+  // QUOTE_SIGN_IN_REQUIRED (boosts are account-bound; free-claim also
+  // excludes power_up — see 015-ux-defects). The zero-total mapping itself
+  // is pinned here on a signed-in shopper, past the sign-in gate.
   const data = [{ id: "v1", price_cents: 0, stock: 10, reserved: 0,
     products: product({ product_kind: "power_up", price_cents: 0 }) }];
   const error = await resolveCommerceQuote(
     client({ product_variants: { data, error: null } }),
-    { items: [{ variant_id: "v1", quantity: 1 }] }, null,
+    { items: [{ variant_id: "v1", quantity: 1 }] }, "user-1",
   ).then(() => null, (e: Error) => e);
   expect(error?.message).toBe("QUOTE_ZERO_TOTAL_USE_FREE_CLAIM");
 });

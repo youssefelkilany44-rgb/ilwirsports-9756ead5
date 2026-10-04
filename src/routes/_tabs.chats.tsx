@@ -11,7 +11,6 @@ import {
   Lock,
   Ban,
   CalendarClock,
-  Radio,
   Users,
   MapPin,
 } from "lucide-react";
@@ -516,19 +515,28 @@ const ChatRowBody = memo(function ChatRowBody({ row }: { row: ChatRow }) {
 
 function LifecycleChip({ lifecycle }: { lifecycle: NonNullable<ChatRow["lifecycle"]> }) {
   const { t } = useI18n();
-  if (lifecycle === "active" || lifecycle === "upcoming") {
-    const isLive = lifecycle === "active";
+  // T084 — an active conversation reads as a presence dot, not a "LIVE"
+  // shout: liveness belongs to a fixture, and a chat row is not one.
+  if (lifecycle === "active") {
+    return (
+      <span
+        role="img"
+        aria-label={t("chats.lifecycle.live")}
+        data-testid="chat-active-dot"
+        className="shrink-0 inline-block h-2 w-2 rounded-full bg-[var(--emerald-glow)]"
+      />
+    );
+  }
+  if (lifecycle === "upcoming") {
     return (
       <span
         className={cn(
           "shrink-0 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold",
-          isLive
-            ? "bg-[var(--emerald-core)]/15 text-[var(--emerald-glow)]"
-            : "bg-white/[0.06] text-mist",
+          "bg-white/[0.06] text-mist",
         )}
       >
-        {isLive ? <Radio className="h-2.5 w-2.5" /> : <CalendarClock className="h-2.5 w-2.5" />}
-        {isLive ? t("chats.lifecycle.live") : t("chats.lifecycle.upcoming")}
+        <CalendarClock className="h-3 w-3" />
+        {t("chats.lifecycle.upcoming")}
       </span>
     );
   }

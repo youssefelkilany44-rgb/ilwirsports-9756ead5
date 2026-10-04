@@ -326,6 +326,7 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
   const quoteErrorKey = refusal === "QUOTE_MIXED_CURRENCY" ? "commerce.quote.mixedCurrency"
     : refusal === "QUOTE_ZERO_TOTAL_USE_FREE_CLAIM" ? "commerce.quote.zeroTotal"
     : refusal === "QUOTE_SHIPPING_UNAVAILABLE" ? "commerce.quote.shippingUnavailable"
+    : refusal === "QUOTE_SIGN_IN_REQUIRED" ? "commerce.quote.signInRequired"
     : "commerce.quote.error";
 
   const clearFieldErr = (key: string) =>
