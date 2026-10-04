@@ -290,7 +290,7 @@ Installed skills used below (all verified on disk): `postgres-patterns`, `databa
 
 # Phase 10 — Polish, security, convergence inputs
 
-- [ ] T090 [FR-C03 FR-G02] Security & data negative suite consolidation: `src/test/015-security-negatives.test.ts` (entitlements, downloads, free claim, MCP auth, presence privacy, anomaly RLS, staff controls) + run `security-sweep` over the 015 diff; record findings in `evidence/015/security.md`
+- [x] T090 [FR-C03 FR-G02] Security & data negative suite consolidation: `src/test/015-security-negatives.test.ts` (entitlements, downloads, free claim, MCP auth, presence privacy, anomaly RLS, staff controls) + run `security-sweep` over the 015 diff; record findings in `evidence/015/security.md`
   - **Expert:** Security Auditor · **Skills:** `security-review`, `security-sweep` · **Plugin:** code-review-ai
 
 - [ ] T091 Independent code review of the full 015 diff (`git diff c3fad8c6c...HEAD`) by a reviewer agent; findings P0/P1 fixed before converge; record in `evidence/015/review.md`
