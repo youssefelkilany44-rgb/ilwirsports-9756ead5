@@ -95,7 +95,7 @@ async function main() {
 
   // NEGATIVE CONTROL: organizer-only draft-sheet result counts pre-migration.
   await seed("20000000-0000-4000-8000-000000000001", "played", 3, 0, "draft");
-  await asRole("authenticated", `SELECT public.recompute_league_standings('${SEASON}')`);
+  await asRole("service_role", `SELECT public.recompute_league_standings('${SEASON}')`);
   assert.equal(await pointsOf(HOME), 3, "pre-migration: unsigned draft counts (the gap)");
   await q(`DELETE FROM public.league_fixtures`);
 
@@ -104,32 +104,47 @@ async function main() {
   await db.exec(sql);
   await db.exec(sql);
 
+  // T094: after the migration the season-wide recompute is service_role only
+  // (it is fired by the SECURITY DEFINER trigger; the app never calls it from
+  // the client). `authenticated` must be denied, or any signed-in user could
+  // trigger a season-wide recompute in a loop.
+  await assert.rejects(
+    asRole("authenticated", `SELECT public.recompute_league_standings('${SEASON}')`),
+    /permission denied/i,
+    "authenticated must not be able to run the season-wide recompute",
+  );
+  await assert.rejects(
+    asRole("anon", `SELECT public.recompute_league_standings('${SEASON}')`),
+    /permission denied/i,
+    "anon must not be able to run the season-wide recompute",
+  );
+
   // Post-migration matrix (fresh rows per case).
   await seed("20000000-0000-4000-8000-000000000011", "played", 2, 1, "confirmed");
-  await asRole("authenticated", `SELECT public.recompute_league_standings('${SEASON}')`);
+  await asRole("service_role", `SELECT public.recompute_league_standings('${SEASON}')`);
   assert.equal(await pointsOf(HOME), 3, "confirmed counts");
   assert.equal(await playedOf(HOME), 1);
 
   await seed("20000000-0000-4000-8000-000000000012", "played", 3, 0, "draft");
   await seed("20000000-0000-4000-8000-000000000013", "played", 3, 0, "pending_confirm");
   await seed("20000000-0000-4000-8000-000000000014", "played", 3, 0, "disputed");
-  await asRole("authenticated", `SELECT public.recompute_league_standings('${SEASON}')`);
+  await asRole("service_role", `SELECT public.recompute_league_standings('${SEASON}')`);
   assert.equal(await pointsOf(HOME), 3, "draft/pending/disputed add nothing");
   assert.equal(await playedOf(HOME), 1);
 
   // Legacy NULL sheet keeps counting — history is not rewritten.
   await seed("20000000-0000-4000-8000-000000000015", "played", 1, 0, null);
-  await asRole("authenticated", `SELECT public.recompute_league_standings('${SEASON}')`);
+  await asRole("service_role", `SELECT public.recompute_league_standings('${SEASON}')`);
   assert.equal(await pointsOf(HOME), 6, "legacy NULL sheet counts");
 
   // Signing the draft sheet flips the gate (proves the gate, not the data).
   await q(`UPDATE public.league_fixtures SET sheet_status='confirmed' WHERE id='20000000-0000-4000-8000-000000000012'`);
-  await asRole("authenticated", `SELECT public.recompute_league_standings('${SEASON}')`);
+  await asRole("service_role", `SELECT public.recompute_league_standings('${SEASON}')`);
   assert.equal(await pointsOf(HOME), 9, "newly confirmed counts");
 
   // Void never counts (unchanged behavior).
   await seed("20000000-0000-4000-8000-000000000016", "void", 9, 0, "confirmed");
-  await asRole("authenticated", `SELECT public.recompute_league_standings('${SEASON}')`);
+  await asRole("service_role", `SELECT public.recompute_league_standings('${SEASON}')`);
   assert.equal(await pointsOf(HOME), 9, "void still excluded");
 
   console.log("PASS team sheet standings gate: unsigned sheets excluded, legacy preserved, signing flips the gate");

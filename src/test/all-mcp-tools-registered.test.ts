@@ -36,17 +36,17 @@ describe("MCP tool registration guard (Spec 005 Reconciliation)", () => {
   });
 
   it("control: helper modules exist and are explicitly isolated", () => {
-    // 7 internal helpers with _ prefix must exist
-    expect(helperFiles.length).toBe(7);
+    // 8 internal helpers with _ prefix must exist (015 T042 added _store-publish-confirm)
+    expect(helperFiles.length).toBe(8);
     expect(helperFiles).toContain("_admin.ts");
     expect(helperFiles).toContain("_staff.ts");
   });
 
-  it("file count minus _-prefixed helpers strictly equals the registered tools count (65)", () => {
+  it("file count minus _-prefixed helpers strictly equals the registered tools count (71)", () => {
     const netToolCount = allEntries.length - helperFiles.length;
-    expect(toolFiles.length).toBe(65);
-    expect(netToolCount).toBe(65);
-    expect(registeredIdentifiers.length).toBe(65);
+    expect(toolFiles.length).toBe(71);
+    expect(netToolCount).toBe(71);
+    expect(registeredIdentifiers.length).toBe(71);
   });
 
   it("every non-helper tool file is imported and registered in src/lib/mcp/index.ts", () => {

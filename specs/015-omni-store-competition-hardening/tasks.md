@@ -302,7 +302,7 @@ Installed skills used below (all verified on disk): `postgres-patterns`, `databa
 - [x] T093 Update `HANDOFF.md` top block and `docs/ai/RELEASE_STATE.md` with 015 state (in main vs live), and `evidence/015/skills-table.md` complete
   - **Expert:** Senior Developer · **Skills:** none · **Plugin:** —
 
-- [ ] T094 [FR-J01] Final local gates (FR-J01 local half): `git diff --check`, tsc, full vitest (only plan §1 known failures allowed), all harnesses, production build (background), record in `evidence/015/gates.md`; push; verify `git ls-remote origin refs/heads/main` == local HEAD
+- [x] T094 [FR-J01] Final local gates (FR-J01 local half): `git diff --check`, tsc, full vitest (only plan §1 known failures allowed), all harnesses, production build (background), record in `evidence/015/gates.md`; push; verify `git ls-remote origin refs/heads/main` == local HEAD
   - **Expert:** Release Engineer · **Skills:** `canary-watch` · **Plugin:** superpowers (verification-before-completion, finishing-a-development-branch)
   - **FINAL CHECKPOINT** → run `/spec-converge`.
 

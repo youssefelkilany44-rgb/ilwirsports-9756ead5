@@ -41,7 +41,7 @@ Apply **in this order**. Hashes are of the reviewed files at T091.
 | # | File | sha256 |
 |---|---|---|
 | 1 | `20261003100000_omni_store_capabilities.sql` | `fa82dc93f8dd17219bbf6fef7824402171a4c7030b9734a78d7775f9d3d53932` |
-| 2 | `20261003101000_product_entitlements.sql` | `036028948ec70a845b8816c7c858675dc57c00774763d3c620b7150797e53d74` |
+| 2 | `20261003101000_product_entitlements.sql` | `4630a94f9fbd8544974ac8a0873e303ba5e2ec30c550703de0b3510cad889040` |
 | 3 | `20261003102000_free_claim_rail.sql` | `1833ea98b4c672bb06c8b2311283194c13748c3a72e9464c8214cf1b7ab7d691` |
 | 4 | `20261003103000_publish_visibility.sql` | `8f63d030455c85aa10afb8045ba238e0f6b746381afc99a7a6c61952fc125d9c` |
 | 5 | `20261003104000_presence_attendance.sql` | `a28113d75b97030cfcd23acb80c249aa94a075489d3ca1cd98ab84de3a90bb48` |
@@ -49,7 +49,7 @@ Apply **in this order**. Hashes are of the reviewed files at T091.
 | 7 | `20261003106000_competition_ops.sql` | `f95a30fc7916ec7f5c04d254a7b9a2a881b341e5fc9c9b7357876e2d5da4416a` |
 | 8 | `20261003107000_attendance_anomaly_cron.sql` | `002dae8555864b26562d36c51e7774d50b08f138387ab97adedfdb98aa7c7a2b` |
 | 9 | `20261003108000_public_view_capabilities.sql` | `d334a7718d189daa905a4a86deaa49a3232754f97596558585e99adb2ffe0eea` |
-| 10 | `20261003108500_team_sheet_standings_gate.sql` | `cec89502a449cedc4a442f0b6ef9e2539ae37a3d8de242f9a10edc955f6024d3` |
+| 10 | `20261003108500_team_sheet_standings_gate.sql` | `7799ad907e1d6dab06a695fb5a3342862741c27860f5cb631a6815ef0204cbb8` |
 | 11 | `20261003109000_badge_min_units.sql` | `f01c5cbee2054c28cda97af52314fd932d2f3687134e3816009528caa4798e29` |
 
 Verify before applying: `sha256sum supabase/migrations/20261003*.sql` must match the table.
@@ -286,9 +286,13 @@ legacy behaviour preserved for already-confirmed rows.
 SELECT proname FROM pg_proc WHERE proname='recompute_league_standings';
 -- pinned search_path is the contract form
 SELECT pg_get_functiondef('public.recompute_league_standings(uuid)'::regprocedure) LIKE '%search_path=%';
+-- T094: staff/system only (fired by the SECURITY DEFINER trigger; the app never calls it)
+SELECT has_function_privilege('authenticated','public.recompute_league_standings(uuid)','EXECUTE');  -- false
+SELECT has_function_privilege('service_role','public.recompute_league_standings(uuid)','EXECUTE');   -- true
 ```
 
-**Rollback:** restore the previous `recompute_league_standings` body.
+**Rollback:** restore the previous `recompute_league_standings` body and re-grant `authenticated` if a
+client call site is ever introduced (there is none today).
 
 > **Note:** this file was `20261003108000_team_sheet_standings_gate.sql` before T091. It was
 > renamed to `…108500` because it shared the `20261003108000` version with file 9, and Supabase

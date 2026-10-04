@@ -4,10 +4,11 @@ import { readFileSync, readdirSync } from "node:fs";
 /**
  * 005 capability matrix — registration + super_admin answers (code side).
  *
- *  - Registration is 65 tools; the seven underscore-prefixed helper modules
- *    (`_admin`, `_admin-audit`, `_mask`, `_prayer-context`, `_staff`,
- *    `_store-catalog-guard`) must NEVER be registered as tools. Pinned here
- *    so adding/removing a tool is a conscious, reviewed act.
+ *  - Registration is 71 tools (65 at 005; 015 T042 added five `store-*` tools and
+ *    T073 added `competition-staff-action`); the eight underscore-prefixed helper
+ *    modules (`_admin`, `_admin-audit`, `_mask`, `_prayer-context`, `_staff`,
+ *    `_store-catalog-guard`, `_store-publish-confirm`) must NEVER be registered as
+ *    tools. Pinned here so adding/removing a tool is a conscious, reviewed act.
  *  - T032 (code half): `has_role` is EXACT match
  *    (`role = _role`, migration 20260510163628 lines 44-51), so
  *    `requireAdmin` (checks 'admin' only, `_admin.ts:44`) refuses a pure
@@ -15,16 +16,16 @@ import { readFileSync, readdirSync } from "node:fs";
  *    super_admin) and are unaffected. The live `SELECT prosrc` + role census
  *    stay owner-gated; this file pins the code-side consequences.
  */
-describe("005: MCP registry is 65 tools, helpers unregistered", () => {
-  it("exactly 65 tool modules imported, none underscore-prefixed", () => {
+describe("005/015: MCP registry is 71 tools, helpers unregistered", () => {
+  it("exactly 71 tool modules imported, none underscore-prefixed", () => {
     const src = readFileSync("src/lib/mcp/index.ts", "utf8");
     const imports = [...src.matchAll(/from "\.\/tools\/([^"]+)"/g)].map((m) => m[1]);
-    expect(imports).toHaveLength(65);
+    expect(imports).toHaveLength(71);
     expect(imports.filter((n) => n.startsWith("_"))).toEqual([]);
   });
 
-  it("the seven helper modules exist and stay out of the registry", () => {
-    const helpers = ["_admin", "_admin-audit", "_mask", "_prayer-context", "_import-status", "_staff", "_store-catalog-guard"];
+  it("the eight helper modules exist and stay out of the registry", () => {
+    const helpers = ["_admin", "_admin-audit", "_mask", "_prayer-context", "_import-status", "_staff", "_store-catalog-guard", "_store-publish-confirm"];
     const onDisk = readdirSync("src/lib/mcp/tools");
     for (const h of helpers) {
       expect(onDisk).toContain(`${h}.ts`);

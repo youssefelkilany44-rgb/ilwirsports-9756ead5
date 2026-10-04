@@ -85,6 +85,13 @@ BEGIN
 END;
 $$;
 
-GRANT EXECUTE ON FUNCTION public.recompute_league_standings(uuid) TO authenticated, service_role;
+-- T094 (privilege invariant + security.md P2): the season-wide recompute is a
+-- staff/system action. It is fired by the SECURITY DEFINER trigger
+-- `trg_league_fixture_recompute`, and the app never calls it from the client
+-- (`league-fixture-regeneration.test.ts` asserts no `rpc("recompute_league_standings"`).
+-- Leaving EXECUTE on `authenticated` let any signed-in user trigger a
+-- season-wide recompute in a loop. service_role only.
+REVOKE ALL ON FUNCTION public.recompute_league_standings(uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.recompute_league_standings(uuid) TO service_role;
 
 COMMIT;

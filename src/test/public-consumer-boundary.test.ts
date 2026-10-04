@@ -115,11 +115,15 @@ describe("public consumer catalogue boundary", () => {
     ]) {
       expect(projection).not.toContain("*");
     }
+    // 015 T015 moved the explicit projection behind `readPublicProductRows`
+    // (which applies PUBLIC_PRODUCT_COLUMNS and falls back on a missing-column
+    // error). The intent — a named view plus an explicit, wildcard-free
+    // projection — is unchanged, so assert the seam rather than the literal.
     expect(seoSource).toContain("PUBLIC_PRODUCTS_VIEW");
-    expect(seoSource).toContain("PUBLIC_PRODUCT_COLUMNS");
+    expect(seoSource).toContain("readPublicProductRows");
     expect(seoSource).toContain("hydratePublicProductChildren");
     expect(feedSource).toContain("PUBLIC_PRODUCTS_VIEW");
-    expect(feedSource).toContain("PUBLIC_PRODUCT_COLUMNS");
+    expect(feedSource).toContain("readPublicProductRows");
     expect(feedSource).toContain("hydratePublicProductChildren");
     expect(bundleSource).toContain("PUBLIC_PRODUCTS_VIEW");
     expect(bundleSource).toContain("PUBLIC_PRODUCT_COLUMNS");

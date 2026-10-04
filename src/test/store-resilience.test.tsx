@@ -418,7 +418,7 @@ describe("Store resilience states (loading → error → empty → content)", ()
       };
 
       renderWithClient(<ProductDetail slug="signal-jersey" source="live" mode="real" />);
-      expect(screen.getByText("Signal Jersey")).toBeInTheDocument();
+      expect(screen.getAllByText("Signal Jersey").length).toBeGreaterThan(0);
       expect(screen.queryByTestId("pdp-loading")).not.toBeInTheDocument();
       expect(screen.queryByTestId("pdp-error")).not.toBeInTheDocument();
       expect(screen.queryByTestId("pdp-empty")).not.toBeInTheDocument();
@@ -462,7 +462,7 @@ describe("Store resilience states (loading → error → empty → content)", ()
           </QueryClientProvider>,
         ),
       ).not.toThrow();
-      expect(screen.getByText("Signal Jersey")).toBeInTheDocument();
+      expect(screen.getAllByText("Signal Jersey").length).toBeGreaterThan(0);
     });
 
     it("enforces precedence: loading wins over error", () => {

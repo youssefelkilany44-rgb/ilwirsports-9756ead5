@@ -638,6 +638,69 @@
         "authenticated"
       ],
       "reviewed": false
+    },
+    "checkin_with_rotating_code": {
+      "roles": [
+        "authenticated"
+      ],
+      "reviewed": true,
+      "reason": "T050 presence (20261003104000): a participant submits the rotating code shown by the host, from their own browser session. SECURITY DEFINER with auth.uid() actor + challenge/geofence/replay guards inside; direct authenticated EXECUTE is required."
+    },
+    "claim_free_product": {
+      "roles": [
+        "authenticated"
+      ],
+      "reviewed": true,
+      "reason": "T030 free-claim rail (20261003102000): signed-in and guest claims are made from the browser. The RPC recomputes the price server-side, enforces the per-holder limit and is idempotent. Guest calls use service_role; signed-in claims need authenticated EXECUTE."
+    },
+    "geo_distance_m": {
+      "roles": [
+        "authenticated"
+      ],
+      "reviewed": true,
+      "reason": "T050 presence (20261003104000): pure haversine helper — no table access, no PII, no side effects. Granted to authenticated for the client-side proximity preview in the rotating-pass gate."
+    },
+    "get_flex_scan_code": {
+      "roles": [
+        "authenticated"
+      ],
+      "reviewed": true,
+      "reason": "T070 flex rotating scan (20261003105000): the ISSUER (side B) reads their own 6-char rotating code on their device. SECURITY DEFINER refuses side A and outsiders with 42501."
+    },
+    "get_session_checkin_code": {
+      "roles": [
+        "authenticated"
+      ],
+      "reviewed": true,
+      "reason": "T050 presence (20261003104000): the host/co-host reads the session's rotating check-in code. SECURITY DEFINER with the host/co-host guard inside."
+    },
+    "is_session_co_host": {
+      "roles": [
+        "authenticated"
+      ],
+      "reviewed": true,
+      "reason": "T050 presence (20261003104000): used by the attendance guard/RLS paths that evaluate as the calling role. Exposes only a boolean co-host check for a (session, user) pair."
+    },
+    "post_attendance_presence": {
+      "roles": [
+        "authenticated"
+      ],
+      "reviewed": true,
+      "reason": "T050 presence (20261003104000): a participant posts their own presence ping (device hash, accuracy, distance — raw coordinates are never retained). SECURITY DEFINER with auth.uid() actor and a 24 h TTL."
+    },
+    "report_flex_scan_geo": {
+      "roles": [
+        "authenticated"
+      ],
+      "reviewed": true,
+      "reason": "T070 flex rotating scan (20261003105000): the ISSUER (side B) reports their one-shot coordinates so the scanner's pair distance can be computed. SECURITY DEFINER refuses non-side-B with 42501; the coordinates are purged after 24 h by purge_flex_issuer_geo."
+    },
+    "resolve_attendance_review": {
+      "roles": [
+        "authenticated"
+      ],
+      "reviewed": true,
+      "reason": "T052 host review queue (20261003104000): a host/co-host accepts or rejects a proof sent to review. SECURITY DEFINER with the host/admin guard inside; admin-only when an anomaly is flagged."
     }
   }
 }

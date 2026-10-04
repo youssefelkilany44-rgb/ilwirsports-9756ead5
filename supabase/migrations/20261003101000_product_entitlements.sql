@@ -53,7 +53,7 @@ CREATE TABLE IF NOT EXISTS public.product_entitlements (
   order_id uuid REFERENCES public.orders(id) ON DELETE SET NULL,
   -- Exactly one source column is set. order_item_id / free_claim_id are plain uuid
   -- (no FK): order_items may be pruned and free_claims does not exist until
-  -- 20261003102000. The UNIQUE constraints below ARE the idempotency keys, so a
+  -- migration 20261003102000. The UNIQUE constraints below ARE the idempotency keys, so a
   -- replayed paid transition / replayed claim can never double-grant.
   order_item_id uuid,
   free_claim_id uuid,

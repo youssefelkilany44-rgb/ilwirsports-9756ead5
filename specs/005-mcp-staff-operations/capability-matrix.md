@@ -107,6 +107,19 @@ makes it a test rather than a review habit.
 | `save_product_draft` | `save-product-draft.ts` | staff (store_roles) | service (RLS bypassed) | write |
 | `update_my_profile_contact` | `update-my-profile-contact.ts` | signed-in | user (RLS applies) | write |
 | `validate_product_jsonld` | `validate-product-jsonld.ts` | admin | none | read |
+| `store_create_product_draft` | `store-create-product-draft.ts` | staff (store_roles) | service (RLS bypassed) | write |
+| `store_update_product_draft` | `store-update-product-draft.ts` | staff (store_roles) | service (RLS bypassed) | write |
+| `store_set_variants` | `store-set-variants.ts` | staff (store_roles) | service (RLS bypassed) | write |
+| `store_attach_digital_asset` | `store-attach-digital-asset.ts` | staff (store_roles) | service (RLS bypassed) | write |
+| `store_publish_product_with_confirmation` | `store-publish-product-with-confirmation.ts` | staff (store_roles) | service (RLS bypassed) | write |
+| `competition_staff_action` | `competition-staff-action.ts` | staff (competition_roles) | service (RLS bypassed) | write |
+
+> **015 additions (T042/T073).** These six tools were added by Spec 015 and all
+> delegate to the single product authority / competition staff paths, enforce
+> `requireStaff` with an early return before constructing the service client, and
+> are audited. The counts in the header and Totals table above describe the
+> 2026-09-01 snapshot (62 tools) and are **stale by design** — the matrix row set
+> is the contract this file is tested on.
 
 ## Staff roles breakdown
 

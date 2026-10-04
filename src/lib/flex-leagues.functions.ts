@@ -1662,7 +1662,7 @@ export const closeFlexSeason = createServerFn({ method: "POST" })
           category: "sessions",
           title: "Season closed with no qualifiers",
           body: `${leagueRow.name} · ${(season as any).name} has no ranked players, so no Finals was created. The season stays open.`,
-          url: `/leagues/${(season as any).league_id}`,
+          url: flexLeaguePath((season as any)?.league_id ?? null),
           event: "flex_season_no_qualifiers",
           dedupeKey: `flex_season_no_qualifiers:${data.season_id}`,
         });

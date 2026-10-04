@@ -43,8 +43,14 @@ describe("T073 sign-off gate — unsigned sheets never reach the table", () => {
     // inherited verbatim from the original function.
     expect(MIGRATION).not.toMatch(/DROP TABLE|DROP COLUMN|ALTER TABLE[^;]*DROP/);
     expect(MIGRATION).toContain("DELETE FROM public.league_standings WHERE season_id = _season_id");
+    // T094: the season-wide recompute is service_role only. It is fired by the
+    // SECURITY DEFINER trigger and never called from the client, so
+    // `authenticated` EXECUTE was an unnecessary season-wide-recompute surface.
     expect(MIGRATION).toContain(
-      "GRANT EXECUTE ON FUNCTION public.recompute_league_standings(uuid) TO authenticated, service_role",
+      "REVOKE ALL ON FUNCTION public.recompute_league_standings(uuid) FROM PUBLIC, anon, authenticated",
+    );
+    expect(MIGRATION).toContain(
+      "GRANT EXECUTE ON FUNCTION public.recompute_league_standings(uuid) TO service_role",
     );
   });
 
