@@ -4116,6 +4116,7 @@ export const listAdminUsers = createServerFn({ method: "POST" })
       suspended?: boolean;
       city?: string;
       signupSince?: string; // ISO date
+      membership?: "free" | "paid"; // Phase C: free = no ACTIVE membership row
       limit?: number;
       offset?: number;
     }) =>
@@ -4126,6 +4127,7 @@ export const listAdminUsers = createServerFn({ method: "POST" })
           suspended: z.boolean().optional(),
           city: z.string().optional(),
           signupSince: z.string().optional(),
+          membership: z.enum(["free", "paid"]).optional(),
           limit: z.number().int().min(1).max(100).optional(),
           offset: z.number().int().min(0).optional(),
         })
@@ -4173,6 +4175,22 @@ export const listAdminUsers = createServerFn({ method: "POST" })
       .range(offset, offset + limit - 1);
 
     if (restrictIds) q = q.in("id", restrictIds);
+    // Phase C — "free user list": free = no ACTIVE membership; paid = active
+    // Plus/Pro/Elite. Same rule as resolveMembershipTiers (status = active).
+    if (data.membership) {
+      const { data: paidRows, error: paidErr } = await supabaseAdmin
+        .from("memberships")
+        .select("user_id")
+        .eq("status", "active");
+      if (paidErr) throw new Error(paidErr.message);
+      const paidIds = Array.from(new Set((paidRows ?? []).map((r: any) => r.user_id as string)));
+      if (data.membership === "paid") {
+        if (paidIds.length === 0) return { rows: [], total: 0, limit, offset };
+        q = q.in("id", paidIds);
+      } else if (paidIds.length > 0) {
+        q = q.not("id", "in", `(${paidIds.join(",")})`);
+      }
+    }
     if (data.city) q = q.ilike("city", `%${data.city}%`);
     if (data.signupSince) q = q.gte("created_at", data.signupSince);
     if (data.search) {

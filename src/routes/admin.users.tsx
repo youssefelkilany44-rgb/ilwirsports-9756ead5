@@ -254,7 +254,8 @@ function PlayerCommandCenterPage() {
   });
   const [integrityOpen, setIntegrityOpen] = React.useState(false);
 
-  const queryKey = ["admin-users", searchApplied, city, signupSince, suspendedOnly, page];
+  const [membershipFilter, setMembershipFilter] = React.useState<"" | "free" | "paid">("");
+  const queryKey = ["admin-users", searchApplied, city, signupSince, suspendedOnly, membershipFilter, page];
   const listQ = useQuery({
     queryKey,
     queryFn: () =>
@@ -264,6 +265,7 @@ function PlayerCommandCenterPage() {
           city: city || undefined,
           signupSince: signupSince ? new Date(signupSince).toISOString() : undefined,
           suspended: suspendedOnly || undefined,
+          membership: membershipFilter || undefined,
           limit: PAGE_SIZE,
           offset: page * PAGE_SIZE,
         },
@@ -491,6 +493,22 @@ function PlayerCommandCenterPage() {
                 }}
               />
               Suspended only
+            </label>
+            <label className="flex flex-col text-xs text-muted-foreground">
+              Membership
+              <select
+                data-testid="admin-users-membership-filter"
+                value={membershipFilter}
+                onChange={(e) => {
+                  setMembershipFilter(e.target.value as "" | "free" | "paid");
+                  setPage(0);
+                }}
+                className="h-9 rounded-md border border-border bg-card px-2 text-sm text-foreground"
+              >
+                <option value="">Any</option>
+                <option value="free">Free users</option>
+                <option value="paid">Paid members</option>
+              </select>
             </label>
             <label className="flex flex-col text-xs text-muted-foreground">
               Account kind
