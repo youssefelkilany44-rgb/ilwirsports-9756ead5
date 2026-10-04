@@ -282,7 +282,57 @@ async function main() {
     /FLEX_CODE_UPGRADE_REQUIRED/i,
   );
 
-  console.log("PASS flex rotating scan: code HMAC (t/t-1), accept/review, consume-once, rate-limit, upgrade wrapper");
+  // ── T091: issuer geo retention (FR-G02) ─────────────────────────
+  // The issuer's coordinates are a transient input, never a lasting record.
+  assert.equal(
+    Object.values(
+      (await db.query(`SELECT issuer_lat FROM public.flex_match_secrets WHERE match_id = $1`, [M1]))
+        .rows[0],
+    )[0],
+    VENUE_LAT,
+  );
+  // Age M1's geo past the 24 h retention window (M2 stays fresh).
+  await db.query(
+    `UPDATE public.flex_match_secrets SET issuer_geo_at = now() - interval '25 hours' WHERE match_id = $1`,
+    [M1],
+  );
+  assert.ok(
+    Number(
+      Object.values((await db.query(`SELECT public.purge_flex_issuer_geo() AS n`)).rows[0])[0],
+    ) >= 1,
+    "purge nulls the aged issuer geo",
+  );
+  const purgedRow = (
+    await db.query(
+      `SELECT issuer_lat, issuer_lng, issuer_geo_at FROM public.flex_match_secrets WHERE match_id = $1`,
+      [M1],
+    )
+  ).rows[0];
+  assert.equal(purgedRow.issuer_lat, null);
+  assert.equal(purgedRow.issuer_lng, null);
+  assert.equal(purgedRow.issuer_geo_at, null);
+  // Idempotent: a second sweep finds nothing left to null.
+  assert.equal(
+    Number(Object.values((await db.query(`SELECT public.purge_flex_issuer_geo() AS n`)).rows[0])[0]),
+    0,
+  );
+  // A fresh (M2) geo is NOT purged.
+  assert.equal(
+    Object.values(
+      (await db.query(`SELECT issuer_lat FROM public.flex_match_secrets WHERE match_id = $1`, [M2]))
+        .rows[0],
+    )[0],
+    VENUE_LAT,
+  );
+  // Only service_role may run the sweep.
+  await assert.rejects(
+    asRole("authenticated", A, `SELECT public.purge_flex_issuer_geo()`),
+    /permission denied/i,
+  );
+
+  console.log(
+    "PASS flex rotating scan: code HMAC (t/t-1), accept/review, consume-once, rate-limit, upgrade wrapper, issuer-geo retention",
+  );
   await db.close();
 }
 

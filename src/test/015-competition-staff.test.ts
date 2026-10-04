@@ -14,7 +14,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 const read = (p: string) => readFileSync(resolve(process.cwd(), p), "utf8");
-const MIGRATION = read("supabase/migrations/20261003108000_team_sheet_standings_gate.sql");
+const MIGRATION = read("supabase/migrations/20261003108500_team_sheet_standings_gate.sql");
 const LEAGUES = read("src/lib/leagues.functions.ts");
 const POSTPONE = read("src/lib/league-postponement.functions.ts");
 const ADMIN_PAGE = read("src/routes/admin.leagues.$leagueId.tsx");

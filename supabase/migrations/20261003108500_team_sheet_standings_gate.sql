@@ -32,7 +32,7 @@ CREATE OR REPLACE FUNCTION public.recompute_league_standings(_season_id uuid)
 RETURNS void
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public
+SET search_path = public, pg_temp
 AS $$
 DECLARE
   cfg jsonb;

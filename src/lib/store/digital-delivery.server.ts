@@ -214,13 +214,21 @@ export async function authorizeDownload(
     return { allowed: false, status: 404, reason: "asset_missing" };
   }
 
-  // 6. Consume exactly one download (optimistic guard against a concurrent pair)
-  //    and audit the allowed attempt.
-  await db
+  // 6. Consume exactly one download. The guarded update is the arbiter of a
+  //    concurrent pair: both readers may see the same `used` count, but only
+  //    the winner matches a row — the loser gets 429 instead of a second
+  //    signed URL (T090 review: the old code ignored the update result, so
+  //    every loser still walked away with a valid URL, +1 over the limit).
+  const { data: consumed, error: consumeError } = await db
     .from("product_entitlements")
     .update({ downloads_used: used + 1 })
     .eq("id", entitlementId)
-    .eq("downloads_used", used);
+    .eq("downloads_used", used)
+    .select("id");
+  if (consumeError || !Array.isArray(consumed) || consumed.length === 0) {
+    await recordEvent({ entitlementId, userId, allowed: false, reason: "limit_reached" });
+    return { allowed: false, status: 429, reason: "limit_reached" };
+  }
   await recordEvent({ entitlementId, userId, allowed: true, reason: "ok" });
 
   return { allowed: true, status: 200, url, expiresIn: DOWNLOAD_URL_TTL_SECONDS };

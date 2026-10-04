@@ -69,7 +69,12 @@ vi.mock("@/integrations/supabase/client.server", () => {
     }
     if (b._op === "update") {
       state.entitlementUpdates.push({ table: b._table, patch: b._patch, filters: b._filters });
-      return { data: null, error: null };
+      // Mirror the guarded consume: only rows still matching every filter
+      // (id + downloads_used) are patched and returned, so a lost race
+      // yields zero rows exactly like PostgREST.
+      const rows = tableRows(b._table).filter((r) => matches(r, b._filters));
+      for (const r of rows) Object.assign(r, b._patch);
+      return { data: rows.map((r) => ({ id: r.id })), error: null };
     }
     let rows = tableRows(b._table).filter((r) => matches(r, b._filters));
     if (b._order) {
@@ -314,6 +319,32 @@ describe("GET /api/store/download/$entitlementId", () => {
     expect(res.status).toBe(429);
     expect(state.events[0]).toMatchObject({ allowed: false, reason: "limit_reached" });
     expect(state.signedPath).toBeNull();
+  });
+
+  it("a concurrent pair mints exactly one URL — the loser gets 429, not a URL", async () => {
+    // T090 review: the guarded consume is the arbiter. Both readers see
+    // used=0 under a limit of 1; the winner's update matches, the loser's
+    // matches zero rows and must refuse (the old code ignored the update
+    // result and handed both callers a valid signed URL).
+    seedProduct({ download_limit: 1 });
+    seedAsset();
+    seedEntitlement({ downloads_used: 0 });
+    const { authorizeDownload } = await import("@/lib/store/digital-delivery.server");
+
+    const [a, b] = await Promise.all([
+      authorizeDownload({ entitlementId: ENT, userId: "user-a" }),
+      authorizeDownload({ entitlementId: ENT, userId: "user-a" }),
+    ]);
+
+    const allowed = [a, b].filter((d) => d.allowed);
+    const refused = [a, b].filter((d) => !d.allowed);
+    expect(allowed).toHaveLength(1);
+    expect(refused).toHaveLength(1);
+    expect(refused[0]).toMatchObject({ status: 429, reason: "limit_reached" });
+    expect(state.entitlements.get(ENT)?.downloads_used).toBe(1);
+    expect(state.entitlementUpdates).toHaveLength(2);
+    expect(state.events.filter((e) => e.allowed && e.reason === "ok")).toHaveLength(1);
+    expect(state.events.filter((e) => !e.allowed && e.reason === "limit_reached")).toHaveLength(1);
   });
 
   it("a missing object → 404 and exactly ONE admin alert across two attempts", async () => {

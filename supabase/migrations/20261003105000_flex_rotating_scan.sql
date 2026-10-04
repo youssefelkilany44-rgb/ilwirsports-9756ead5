@@ -418,4 +418,57 @@ $$;
 REVOKE ALL ON FUNCTION public.record_flex_scan(uuid, uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.record_flex_scan(uuid, uuid) TO authenticated;
 
+-- --------------------------------------------------------------------------
+-- 8) FR-G02 retention (T091 review fix). The issuer's coordinates are a
+--    TRANSIENT input to the pair-distance check: `record_flex_scan` only
+--    honours them for 10 minutes (`issuer_geo_at < now() - interval '10
+--    minutes'` → review). They must not become a lasting record, so this sweep
+--    nulls lat/lng/at once the row is older than the 24 h presence TTL. The
+--    secret row itself is kept — the HMAC code still needs it.
+--
+--    Scanner coordinates are never stored (only `pair_distance_m`), so this is
+--    the only raw coordinate the Flex ceremony persists. Nulling all three
+--    columns also makes the sweep idempotent (a purged row stops matching).
+-- --------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.purge_flex_issuer_geo()
+RETURNS integer
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE v_n integer;
+BEGIN
+  UPDATE public.flex_match_secrets
+     SET issuer_lat = NULL, issuer_lng = NULL, issuer_geo_at = NULL
+   WHERE issuer_geo_at IS NOT NULL
+     AND issuer_geo_at < now() - interval '24 hours';
+  GET DIAGNOSTICS v_n = ROW_COUNT;
+  RETURN v_n;
+END;
+$$;
+
+COMMENT ON FUNCTION public.purge_flex_issuer_geo() IS
+  'Spec 015 T070/T091 — nulls Flex issuer coordinates older than the 24 h '
+  'retention window (FR-G02: raw coordinates are never a lasting record). '
+  'service_role only.';
+
+REVOKE ALL ON FUNCTION public.purge_flex_issuer_geo() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.purge_flex_issuer_geo() TO service_role;
+
+DO $$
+DECLARE _jobid bigint;
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pg_cron') THEN
+    SELECT jobid INTO _jobid FROM cron.job WHERE jobname = 'purge-flex-issuer-geo';
+    IF _jobid IS NOT NULL THEN
+      PERFORM cron.unschedule(_jobid);
+    END IF;
+    PERFORM cron.schedule(
+      'purge-flex-issuer-geo',
+      '20 18 * * *',
+      $c$SELECT public.purge_flex_issuer_geo();$c$
+    );
+  END IF;
+END $$;
+
 COMMIT;

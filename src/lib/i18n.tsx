@@ -6474,6 +6474,7 @@ const STORE_ROWS: Record<string, readonly [string, string, string, string, strin
   "store.pdp.addSandbox": ["Add to sandbox", "Tambah ke kotak pasir", "أضف إلى بيئة الاختبار", "Tambahkan ke sandbox", "Kum havuzuna ekle", "سینڈ باکس میں شامل کریں", "Ajouter au test"],
   "store.pdp.buyNow": ["Buy now", "Beli sekarang", "اشترِ الآن", "Beli sekarang", "Şimdi al", "ابھی خریدیں", "Acheter maintenant"],
   "store.pdp.addToCart": ["Add to cart", "Tambah ke troli", "أضف إلى السلة", "Tambahkan ke keranjang", "Sepete ekle", "کارٹ میں شامل کریں", "Ajouter au panier"],
+  "store.pdp.getItFree": ["Get it free", "Dapatkannya percuma", "احصل عليه مجانًا", "Dapatkan gratis", "Ücretsiz al", "مفت حاصل کریں", "L’obtenir gratuitement"],
   "store.pdp.youSave": ["Save {amount}", "Jimat {amount}", "وفّر {amount}", "Hemat {amount}", "{amount} tasarruf", "{amount} بچائیں", "Économisez {amount}"],
   "store.pdp.memberPriceApplied": ["Member price applied", "Harga ahli digunakan", "تم تطبيق سعر العضوية", "Harga anggota diterapkan", "Üye fiyatı uygulandı", "ممبر قیمت لاگو", "Prix membre appliqué"],
   "store.pdp.viewCart": ["View cart", "Lihat troli", "عرض السلة", "Lihat keranjang", "Sepeti görüntüle", "کارٹ دیکھیں", "Voir le panier"],

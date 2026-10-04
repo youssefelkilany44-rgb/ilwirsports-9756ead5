@@ -46,7 +46,7 @@ plus a secret-pattern scan of the changed sources.
   revokes from PUBLIC/anon (asserted per file).
 
 ## P2 note (not blocking, verify in Phase D)
-- `recompute_league_standings(uuid)` (20261003108000) is GRANTed to
+- `recompute_league_standings(uuid)` (20261003108500) is GRANTed to
   `authenticated` with no in-function role check. It only recomputes the
   standings read-model from sheet-gated inputs (T073), but confirm the
   intended caller set during the Phase D live pass.

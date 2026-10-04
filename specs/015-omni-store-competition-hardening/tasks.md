@@ -293,7 +293,7 @@ Installed skills used below (all verified on disk): `postgres-patterns`, `databa
 - [x] T090 [FR-C03 FR-G02] Security & data negative suite consolidation: `src/test/015-security-negatives.test.ts` (entitlements, downloads, free claim, MCP auth, presence privacy, anomaly RLS, staff controls) + run `security-sweep` over the 015 diff; record findings in `evidence/015/security.md`
   - **Expert:** Security Auditor · **Skills:** `security-review`, `security-sweep` · **Plugin:** code-review-ai
 
-- [ ] T091 Independent code review of the full 015 diff (`git diff c3fad8c6c...HEAD`) by a reviewer agent; findings P0/P1 fixed before converge; record in `evidence/015/review.md`
+- [x] T091 Independent code review of the full 015 diff (`git diff c3fad8c6c...HEAD`) by a reviewer agent; findings P0/P1 fixed before converge; record in `evidence/015/review.md`
   - **Expert:** Code Reviewer · **Skills:** `code-review`, `engineering-code-reviewer` · **Plugin:** code-review-ai, superpowers (requesting-code-review)
 
 - [ ] T092 Owner apply runbook for Phase C: `supabase/migrations/OWNER-APPLY-RUNBOOK-015.md` listing the 8 files in order with sha256, preconditions, verification SELECTs, rollback notes

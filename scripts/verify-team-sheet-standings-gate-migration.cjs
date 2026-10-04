@@ -20,7 +20,7 @@ const { readFileSync } = require("node:fs");
 const path = require("node:path");
 const { PGlite } = require(process.env.ILWIR_PGLITE_MODULE || "@electric-sql/pglite");
 
-const NEW_MIGRATION = "20261003108000_team_sheet_standings_gate.sql";
+const NEW_MIGRATION = "20261003108500_team_sheet_standings_gate.sql";
 const OLD_MIGRATION = "20260618005400_e6ddaa28-8ef6-4bbd-95d6-b9220581006e.sql";
 const read = (n) => readFileSync(path.join(__dirname, "..", "supabase", "migrations", n), "utf8");
 
