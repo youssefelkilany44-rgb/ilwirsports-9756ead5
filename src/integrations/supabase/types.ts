@@ -541,6 +541,48 @@ export type Database = {
         }
         Relationships: []
       }
+      attendance_anomalies: {
+        Row: {
+          created_at: string
+          details: Json
+          device_hash: string | null
+          flex_match_id: string | null
+          id: string
+          kind: string
+          resolved_at: string | null
+          resolved_by: string | null
+          session_id: string | null
+          severity: number
+          user_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          details?: Json
+          device_hash?: string | null
+          flex_match_id?: string | null
+          id?: string
+          kind: string
+          resolved_at?: string | null
+          resolved_by?: string | null
+          session_id?: string | null
+          severity?: number
+          user_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          details?: Json
+          device_hash?: string | null
+          flex_match_id?: string | null
+          id?: string
+          kind?: string
+          resolved_at?: string | null
+          resolved_by?: string | null
+          session_id?: string | null
+          severity?: number
+          user_id?: string | null
+        }
+        Relationships: []
+      }
       attendance_audit_log: {
         Row: {
           action: string
@@ -588,6 +630,127 @@ export type Database = {
           },
           {
             foreignKeyName: "attendance_audit_log_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "sessions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      attendance_presence: {
+        Row: {
+          accuracy_m: number | null
+          created_at: string
+          device_hash: string | null
+          distance_m: number | null
+          flex_match_id: string | null
+          id: string
+          pair_ref: string | null
+          platform: string | null
+          session_id: string | null
+          user_id: string
+        }
+        Insert: {
+          accuracy_m?: number | null
+          created_at?: string
+          device_hash?: string | null
+          distance_m?: number | null
+          flex_match_id?: string | null
+          id?: string
+          pair_ref?: string | null
+          platform?: string | null
+          session_id?: string | null
+          user_id: string
+        }
+        Update: {
+          accuracy_m?: number | null
+          created_at?: string
+          device_hash?: string | null
+          distance_m?: number | null
+          flex_match_id?: string | null
+          id?: string
+          pair_ref?: string | null
+          platform?: string | null
+          session_id?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "attendance_presence_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "sessions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      attendance_proofs: {
+        Row: {
+          accuracy_m: number | null
+          confidence: number
+          created_at: string
+          decision: string
+          device_hash: string | null
+          distance_m: number | null
+          flex_match_id: string | null
+          geo_result: string | null
+          id: string
+          kind: string
+          pair_distance_m: number | null
+          reasons: string[]
+          review_note: string | null
+          reviewed_at: string | null
+          reviewed_by: string | null
+          scanner_id: string | null
+          session_id: string | null
+          signals: Json
+          user_id: string
+        }
+        Insert: {
+          accuracy_m?: number | null
+          confidence: number
+          created_at?: string
+          decision: string
+          device_hash?: string | null
+          distance_m?: number | null
+          flex_match_id?: string | null
+          geo_result?: string | null
+          id?: string
+          kind: string
+          pair_distance_m?: number | null
+          reasons?: string[]
+          review_note?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          scanner_id?: string | null
+          session_id?: string | null
+          signals?: Json
+          user_id: string
+        }
+        Update: {
+          accuracy_m?: number | null
+          confidence?: number
+          created_at?: string
+          decision?: string
+          device_hash?: string | null
+          distance_m?: number | null
+          flex_match_id?: string | null
+          geo_result?: string | null
+          id?: string
+          kind?: string
+          pair_distance_m?: number | null
+          reasons?: string[]
+          review_note?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          scanner_id?: string | null
+          session_id?: string | null
+          signals?: Json
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "attendance_proofs_session_id_fkey"
             columns: ["session_id"]
             isOneToOne: false
             referencedRelation: "sessions"
@@ -2796,6 +2959,33 @@ export type Database = {
           },
         ]
       }
+      flex_match_secrets: {
+        Row: {
+          created_at: string
+          issuer_geo_at: string | null
+          issuer_lat: number | null
+          issuer_lng: number | null
+          match_id: string
+          secret: string
+        }
+        Insert: {
+          created_at?: string
+          issuer_geo_at?: string | null
+          issuer_lat?: number | null
+          issuer_lng?: number | null
+          match_id: string
+          secret: string
+        }
+        Update: {
+          created_at?: string
+          issuer_geo_at?: string | null
+          issuer_lat?: number | null
+          issuer_lng?: number | null
+          match_id?: string
+          secret?: string
+        }
+        Relationships: []
+      }
       flex_matches: {
         Row: {
           created_at: string
@@ -3052,6 +3242,48 @@ export type Database = {
           },
         ]
       }
+      flex_scan_attempts: {
+        Row: {
+          actor: string
+          attempted_at: string
+          id: string
+          match_id: string
+        }
+        Insert: {
+          actor: string
+          attempted_at?: string
+          id?: string
+          match_id: string
+        }
+        Update: {
+          actor?: string
+          attempted_at?: string
+          id?: string
+          match_id?: string
+        }
+        Relationships: []
+      }
+      flex_scan_consumptions: {
+        Row: {
+          consumed_at: string
+          match_id: string
+          side: string
+          step: number
+        }
+        Insert: {
+          consumed_at?: string
+          match_id: string
+          side: string
+          step: number
+        }
+        Update: {
+          consumed_at?: string
+          match_id?: string
+          side?: string
+          step?: number
+        }
+        Relationships: []
+      }
       flex_sport_config: {
         Row: {
           created_at: string
@@ -3170,6 +3402,75 @@ export type Database = {
           follower_id?: string
         }
         Relationships: []
+      }
+      free_claims: {
+        Row: {
+          created_at: string
+          email_hash: string | null
+          id: string
+          idempotency_key: string
+          order_id: string
+          product_id: string
+          user_id: string | null
+          variant_id: string
+        }
+        Insert: {
+          created_at?: string
+          email_hash?: string | null
+          id?: string
+          idempotency_key: string
+          order_id: string
+          product_id: string
+          user_id?: string | null
+          variant_id: string
+        }
+        Update: {
+          created_at?: string
+          email_hash?: string | null
+          id?: string
+          idempotency_key?: string
+          order_id?: string
+          product_id?: string
+          user_id?: string | null
+          variant_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "free_claims_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "free_claims_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "free_claims_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "store_public_products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "free_claims_variant_id_fkey"
+            columns: ["variant_id"]
+            isOneToOne: false
+            referencedRelation: "product_variants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "free_claims_variant_id_fkey"
+            columns: ["variant_id"]
+            isOneToOne: false
+            referencedRelation: "store_public_product_variants"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       friendships: {
         Row: {
@@ -6237,6 +6538,159 @@ export type Database = {
         }
         Relationships: []
       }
+      product_digital_assets: {
+        Row: {
+          bytes: number | null
+          created_at: string
+          created_by: string | null
+          filename: string
+          id: string
+          is_current: boolean
+          mime: string | null
+          product_id: string
+          storage_path: string
+          version: number
+        }
+        Insert: {
+          bytes?: number | null
+          created_at?: string
+          created_by?: string | null
+          filename: string
+          id?: string
+          is_current?: boolean
+          mime?: string | null
+          product_id: string
+          storage_path: string
+          version?: number
+        }
+        Update: {
+          bytes?: number | null
+          created_at?: string
+          created_by?: string | null
+          filename?: string
+          id?: string
+          is_current?: boolean
+          mime?: string | null
+          product_id?: string
+          storage_path?: string
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "product_digital_assets_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "product_digital_assets_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "store_public_products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      product_download_events: {
+        Row: {
+          allowed: boolean
+          created_at: string
+          entitlement_id: string
+          id: string
+          reason: string | null
+          user_id: string | null
+        }
+        Insert: {
+          allowed: boolean
+          created_at?: string
+          entitlement_id: string
+          id?: string
+          reason?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          allowed?: boolean
+          created_at?: string
+          entitlement_id?: string
+          id?: string
+          reason?: string | null
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "product_download_events_entitlement_id_fkey"
+            columns: ["entitlement_id"]
+            isOneToOne: false
+            referencedRelation: "product_entitlements"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      product_entitlements: {
+        Row: {
+          created_at: string
+          downloads_used: number
+          email_hash: string | null
+          free_claim_id: string | null
+          id: string
+          order_id: string | null
+          order_item_id: string | null
+          product_id: string
+          revoked_reason: string | null
+          status: string
+          user_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          downloads_used?: number
+          email_hash?: string | null
+          free_claim_id?: string | null
+          id?: string
+          order_id?: string | null
+          order_item_id?: string | null
+          product_id: string
+          revoked_reason?: string | null
+          status?: string
+          user_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          downloads_used?: number
+          email_hash?: string | null
+          free_claim_id?: string | null
+          id?: string
+          order_id?: string | null
+          order_item_id?: string | null
+          product_id?: string
+          revoked_reason?: string | null
+          status?: string
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "product_entitlements_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "product_entitlements_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "product_entitlements_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "store_public_products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       product_images: {
         Row: {
           alt: string | null
@@ -6485,6 +6939,7 @@ export type Database = {
       products: {
         Row: {
           archived_at: string | null
+          billing_model: string | null
           catalog_visible: boolean
           club_id: string | null
           collection_id: string | null
@@ -6492,20 +6947,28 @@ export type Database = {
           created_at: string
           currency: string
           customer_input_schema: Json | null
+          delivery_method: string | null
           description: string | null
+          download_limit: number
           draft_of: string | null
           drop_at: string | null
           early_access_until: string | null
+          external_url: string | null
           faq: Json | null
+          free_claim_limit: number
+          fulfillment_type: string | null
           id: string
+          inventory_policy: string | null
           is_active: boolean
           metadata: Json
+          payment_policy: string | null
           pillars: Json | null
           preorder: boolean
           price_cents: number
           primary_media: string
           product_kind: string
           publish_at: string | null
+          requires_package: boolean
           slug: string
           sort: number
           spin_frames: Json | null
@@ -6524,6 +6987,7 @@ export type Database = {
         }
         Insert: {
           archived_at?: string | null
+          billing_model?: string | null
           catalog_visible?: boolean
           club_id?: string | null
           collection_id?: string | null
@@ -6531,20 +6995,28 @@ export type Database = {
           created_at?: string
           currency?: string
           customer_input_schema?: Json | null
+          delivery_method?: string | null
           description?: string | null
+          download_limit?: number
           draft_of?: string | null
           drop_at?: string | null
           early_access_until?: string | null
+          external_url?: string | null
           faq?: Json | null
+          free_claim_limit?: number
+          fulfillment_type?: string | null
           id?: string
+          inventory_policy?: string | null
           is_active?: boolean
           metadata?: Json
+          payment_policy?: string | null
           pillars?: Json | null
           preorder?: boolean
           price_cents: number
           primary_media?: string
           product_kind?: string
           publish_at?: string | null
+          requires_package?: boolean
           slug: string
           sort?: number
           spin_frames?: Json | null
@@ -6563,6 +7035,7 @@ export type Database = {
         }
         Update: {
           archived_at?: string | null
+          billing_model?: string | null
           catalog_visible?: boolean
           club_id?: string | null
           collection_id?: string | null
@@ -6570,20 +7043,28 @@ export type Database = {
           created_at?: string
           currency?: string
           customer_input_schema?: Json | null
+          delivery_method?: string | null
           description?: string | null
+          download_limit?: number
           draft_of?: string | null
           drop_at?: string | null
           early_access_until?: string | null
+          external_url?: string | null
           faq?: Json | null
+          free_claim_limit?: number
+          fulfillment_type?: string | null
           id?: string
+          inventory_policy?: string | null
           is_active?: boolean
           metadata?: Json
+          payment_policy?: string | null
           pillars?: Json | null
           preorder?: boolean
           price_cents?: number
           primary_media?: string
           product_kind?: string
           publish_at?: string | null
+          requires_package?: boolean
           slug?: string
           sort?: number
           spin_frames?: Json | null
@@ -7244,6 +7725,41 @@ export type Database = {
           user_id?: string
         }
         Relationships: []
+      }
+      qualifier_rules: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          format: string
+          season_id: string
+          top_n: number
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          format?: string
+          season_id: string
+          top_n?: number
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          format?: string
+          season_id?: string
+          top_n?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "qualifier_rules_season_id_fkey"
+            columns: ["season_id"]
+            isOneToOne: true
+            referencedRelation: "league_seasons"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       quran_cards: {
         Row: {
@@ -8149,6 +8665,32 @@ export type Database = {
           user_id?: string
         }
         Relationships: []
+      }
+      session_checkin_secrets: {
+        Row: {
+          created_at: string
+          secret: string
+          session_id: string
+        }
+        Insert: {
+          created_at?: string
+          secret: string
+          session_id: string
+        }
+        Update: {
+          created_at?: string
+          secret?: string
+          session_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "session_checkin_secrets_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: true
+            referencedRelation: "sessions"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       session_co_hosts: {
         Row: {
@@ -9410,6 +9952,7 @@ export type Database = {
           flex_match_id: string | null
           game_template: string | null
           gender: string | null
+          geofence_m: number
           golden_source: string | null
           home_club_id: string | null
           host_id: string
@@ -9472,6 +10015,7 @@ export type Database = {
           flex_match_id?: string | null
           game_template?: string | null
           gender?: string | null
+          geofence_m?: number
           golden_source?: string | null
           home_club_id?: string | null
           host_id: string
@@ -9534,6 +10078,7 @@ export type Database = {
           flex_match_id?: string | null
           game_template?: string | null
           gender?: string | null
+          geofence_m?: number
           golden_source?: string | null
           home_club_id?: string | null
           host_id?: string
@@ -10564,6 +11109,33 @@ export type Database = {
         }
         Relationships: []
       }
+      store_settings: {
+        Row: {
+          delivery_window_text: Json | null
+          id: boolean
+          min_badge_paid_units: number
+          returns_policy_text: Json | null
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          delivery_window_text?: Json | null
+          id?: boolean
+          min_badge_paid_units?: number
+          returns_policy_text?: Json | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          delivery_window_text?: Json | null
+          id?: boolean
+          min_badge_paid_units?: number
+          returns_policy_text?: Json | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
       store_versions: {
         Row: {
           created_at: string
@@ -11428,6 +12000,30 @@ export type Database = {
           prayer_reminder_time?: string
           reminders_enabled?: boolean
           updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      user_devices: {
+        Row: {
+          device_hash: string
+          first_seen: string
+          last_seen: string
+          platform: string | null
+          user_id: string
+        }
+        Insert: {
+          device_hash: string
+          first_seen?: string
+          last_seen?: string
+          platform?: string | null
+          user_id: string
+        }
+        Update: {
+          device_hash?: string
+          first_seen?: string
+          last_seen?: string
+          platform?: string | null
           user_id?: string
         }
         Relationships: []
@@ -12655,6 +13251,7 @@ export type Database = {
       }
       store_public_products: {
         Row: {
+          billing_model: string | null
           catalog_visible: boolean | null
           club_id: string | null
           collection_id: string | null
@@ -12662,19 +13259,27 @@ export type Database = {
           created_at: string | null
           currency: string | null
           customer_input_schema: Json | null
+          delivery_method: string | null
           description: string | null
+          download_limit: number | null
           drop_at: string | null
           early_access_until: string | null
+          external_url: string | null
           faq: Json | null
+          free_claim_limit: number | null
+          fulfillment_type: string | null
           id: string | null
+          inventory_policy: string | null
           is_active: boolean | null
           metadata: Json | null
+          payment_policy: string | null
           pillars: Json | null
           preorder: boolean | null
           price_cents: number | null
           primary_media: string | null
           product_kind: string | null
           publish_at: string | null
+          requires_package: boolean | null
           slug: string | null
           sort: number | null
           spin_frames: Json | null
@@ -12691,6 +13296,7 @@ export type Database = {
           video_width: number | null
         }
         Insert: {
+          billing_model?: string | null
           catalog_visible?: boolean | null
           club_id?: string | null
           collection_id?: string | null
@@ -12698,19 +13304,27 @@ export type Database = {
           created_at?: string | null
           currency?: string | null
           customer_input_schema?: Json | null
+          delivery_method?: string | null
           description?: string | null
+          download_limit?: number | null
           drop_at?: string | null
           early_access_until?: string | null
+          external_url?: string | null
           faq?: Json | null
+          free_claim_limit?: number | null
+          fulfillment_type?: string | null
           id?: string | null
+          inventory_policy?: string | null
           is_active?: boolean | null
           metadata?: never
+          payment_policy?: string | null
           pillars?: Json | null
           preorder?: boolean | null
           price_cents?: number | null
           primary_media?: string | null
           product_kind?: string | null
           publish_at?: string | null
+          requires_package?: boolean | null
           slug?: string | null
           sort?: number | null
           spin_frames?: Json | null
@@ -12727,6 +13341,7 @@ export type Database = {
           video_width?: number | null
         }
         Update: {
+          billing_model?: string | null
           catalog_visible?: boolean | null
           club_id?: string | null
           collection_id?: string | null
@@ -12734,19 +13349,27 @@ export type Database = {
           created_at?: string | null
           currency?: string | null
           customer_input_schema?: Json | null
+          delivery_method?: string | null
           description?: string | null
+          download_limit?: number | null
           drop_at?: string | null
           early_access_until?: string | null
+          external_url?: string | null
           faq?: Json | null
+          free_claim_limit?: number | null
+          fulfillment_type?: string | null
           id?: string | null
+          inventory_policy?: string | null
           is_active?: boolean | null
           metadata?: never
+          payment_policy?: string | null
           pillars?: Json | null
           preorder?: boolean | null
           price_cents?: number | null
           primary_media?: string | null
           product_kind?: string | null
           publish_at?: string | null
+          requires_package?: boolean | null
           slug?: string | null
           sort?: number | null
           spin_frames?: Json | null
@@ -12909,6 +13532,17 @@ export type Database = {
         Args: { _session_id: string; _user_id: string }
         Returns: string
       }
+      attendance_anomaly_sweep: { Args: never; Returns: number }
+      attendance_device_hash: { Args: { _device_id: string }; Returns: string }
+      attendance_evaluate: {
+        Args: {
+          _device_hash?: string
+          _scanner_geo?: Json
+          _session_id: string
+          _user_id: string
+        }
+        Returns: Json
+      }
       audit_zero_policy_tables: {
         Args: never
         Returns: {
@@ -12997,6 +13631,10 @@ export type Database = {
         Args: { _session_id: string; _token: string }
         Returns: Json
       }
+      checkin_with_rotating_code: {
+        Args: { _code: string; _geo: Json; _session_id: string }
+        Returns: Json
+      }
       checkout_store_preview_cart: {
         Args: {
           _actor: string
@@ -13015,6 +13653,16 @@ export type Database = {
           _session_id: string
           _try_number: number
           _user_id: string
+        }
+        Returns: Json
+      }
+      claim_free_product: {
+        Args: {
+          _email: string
+          _idempotency_key: string
+          _product_id: string
+          _shipping: Json
+          _variant_id: string
         }
         Returns: Json
       }
@@ -13133,7 +13781,12 @@ export type Database = {
         Returns: Database["public"]["Enums"]["league_sheet_status"]
       }
       consume_attendance_challenge: {
-        Args: { _challenge_id: string; _mode: string; _nonce: string }
+        Args: {
+          _challenge_id: string
+          _mode: string
+          _nonce: string
+          _scanner_geo?: Json
+        }
         Returns: Json
       }
       create_notification: {
@@ -13214,6 +13867,7 @@ export type Database = {
           flex_match_id: string | null
           game_template: string | null
           gender: string | null
+          geofence_m: number
           golden_source: string | null
           home_club_id: string | null
           host_id: string
@@ -13309,6 +13963,7 @@ export type Database = {
       ensure_store_preview_cart: { Args: { _actor: string }; Returns: string }
       expire_club_memberships: { Args: never; Returns: number }
       expire_stale_billing_intents: { Args: never; Returns: number }
+      expire_stale_pending_registrations: { Args: never; Returns: number }
       fanout_club_competition_published: {
         Args: {
           _actor_id: string
@@ -13355,6 +14010,10 @@ export type Database = {
         Args: { _session_id: string }
         Returns: string
       }
+      geo_distance_m: {
+        Args: { lat1: number; lat2: number; lng1: number; lng2: number }
+        Returns: number
+      }
       get_active_membership_tier: {
         Args: { _user_id: string }
         Returns: Database["public"]["Enums"]["membership_tier"]
@@ -13362,6 +14021,7 @@ export type Database = {
       get_card_referral_count: { Args: { _user_id: string }; Returns: number }
       get_cron_secret: { Args: never; Returns: string }
       get_flex_match_qr_token: { Args: { _match_id: string }; Returns: string }
+      get_flex_scan_code: { Args: { _match_id: string }; Returns: Json }
       get_my_chat_inbox_page: {
         Args: { p_after?: string; p_limit?: number }
         Returns: Json
@@ -13438,6 +14098,7 @@ export type Database = {
           visibility: Database["public"]["Enums"]["session_visibility"]
         }[]
       }
+      get_session_checkin_code: { Args: { _session_id: string }; Returns: Json }
       get_session_occupancy: {
         Args: { _session_ids: string[] }
         Returns: {
@@ -13485,6 +14146,10 @@ export type Database = {
         Returns: undefined
       }
       grant_monthly_membership_boosts: { Args: never; Returns: number }
+      grant_product_entitlements_for_order: {
+        Args: { _order_id: string }
+        Returns: number
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
@@ -13553,6 +14218,10 @@ export type Database = {
         Returns: boolean
       }
       is_session_chat_open: {
+        Args: { _session_id: string; _user_id: string }
+        Returns: boolean
+      }
+      is_session_co_host: {
         Args: { _session_id: string; _user_id: string }
         Returns: boolean
       }
@@ -13702,6 +14371,18 @@ export type Database = {
           unique_users: number
         }[]
       }
+      post_attendance_presence: {
+        Args: {
+          _accuracy_m: number
+          _device_id: string
+          _flex_match_id: string
+          _lat: number
+          _lng: number
+          _platform: string
+          _session_id: string
+        }
+        Returns: Json
+      }
       post_order_support_message: {
         Args: { _body: string; _order_id: string; _user_id: string }
         Returns: undefined
@@ -13713,9 +14394,17 @@ export type Database = {
         Args: { p_session_id: string }
         Returns: string
       }
+      prune_analytics_events: {
+        Args: { _batch?: number; _keep_days?: number }
+        Returns: number
+      }
       prune_client_error_occurrences: { Args: never; Returns: number }
       prune_personal_motivation_errors: { Args: never; Returns: undefined }
       prune_stale_session_views: { Args: never; Returns: number }
+      publish_product_atomic: {
+        Args: { _actor: string; _product_id: string }
+        Returns: Json
+      }
       publish_store_product_input_draft: {
         Args: {
           _actor_user_id: string
@@ -13725,7 +14414,9 @@ export type Database = {
         }
         Returns: Json
       }
+      purge_attendance_presence: { Args: never; Returns: number }
       purge_expired_albums: { Args: never; Returns: number }
+      purge_flex_issuer_geo: { Args: never; Returns: number }
       realtime_topic_authorized: { Args: { p_topic: string }; Returns: boolean }
       recompute_league_standings: {
         Args: { _season_id: string }
@@ -13736,10 +14427,12 @@ export type Database = {
         Args: { _dedupe_key: string; _reason: string }
         Returns: undefined
       }
-      record_flex_scan: {
-        Args: { _match_id: string; _token: string }
-        Returns: Json
-      }
+      record_flex_scan:
+        | {
+            Args: { _code: string; _geo?: Json; _match_id: string }
+            Returns: Json
+          }
+        | { Args: { _match_id: string; _token: string }; Returns: Json }
       record_hitpay_refund_snapshot: {
         Args: { _cumulative: number; _payment_id: string }
         Returns: Json
@@ -13828,6 +14521,10 @@ export type Database = {
         }
         Returns: string
       }
+      report_flex_scan_geo: {
+        Args: { _lat: number; _lng: number; _match_id: string }
+        Returns: Json
+      }
       request_league_fixture_postponement: {
         Args: { _fixture_id: string; _reason: string }
         Returns: undefined
@@ -13837,6 +14534,10 @@ export type Database = {
         Returns: undefined
       }
       reserve_order_stock: { Args: { _order_id: string }; Returns: undefined }
+      resolve_attendance_review: {
+        Args: { _approve: boolean; _note: string; _proof_id: string }
+        Returns: Json
+      }
       resolve_provider_creation: {
         Args: {
           _checkout_url?: string
@@ -13852,6 +14553,10 @@ export type Database = {
       retire_membership_provider_subscription: {
         Args: { _note?: string; _recurring_id: string; _user_id: string }
         Returns: Json
+      }
+      revoke_product_entitlements_for_order: {
+        Args: { _order_id: string; _reason: string }
+        Returns: number
       }
       revoke_session_mvp: { Args: { _award_id: string }; Returns: boolean }
       rollback_store_version: { Args: { _version_id: string }; Returns: Json }
@@ -13960,6 +14665,10 @@ export type Database = {
       transfer_club_ownership: {
         Args: { _club_id: string; _new_owner: string }
         Returns: undefined
+      }
+      unpublish_product_atomic: {
+        Args: { _actor: string; _product_id: string }
+        Returns: Json
       }
       update_session_privacy_with_audit: {
         Args: {

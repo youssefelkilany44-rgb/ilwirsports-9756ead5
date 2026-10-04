@@ -266,8 +266,8 @@ import { Route as TabsChatsAdminSupportRouteImport } from './routes/_tabs.chats_
 import { Route as TabsProductSlugRouteImport } from './routes/_tabs.product.$slug'
 import { Route as AdminArticlesIdRouteImport } from './routes/admin.articles.$id'
 import { Route as AdminCompetitionsNewRouteImport } from './routes/admin.competitions.new'
-import { Route as AdminFlexDisputesMatchIdRouteImport } from './routes/admin.flex-disputes.$matchId'
 import { Route as AdminFlexDisputesIndexRouteImport } from './routes/admin.flex-disputes.index'
+import { Route as AdminFlexDisputesMatchIdRouteImport } from './routes/admin.flex-disputes.$matchId'
 import { Route as AdminInviteTokenRouteImport } from './routes/admin.invite.$token'
 import { Route as AdminLeaguesIndexRouteImport } from './routes/admin.leagues.index'
 import { Route as AdminLeaguesLeagueIdRouteImport } from './routes/admin.leagues.$leagueId'
@@ -1726,17 +1726,17 @@ const AdminCompetitionsNewRoute = AdminCompetitionsNewRouteImport.update({
   path: '/new',
   getParentRoute: () => AdminCompetitionsRoute,
 } as any)
+const AdminFlexDisputesIndexRoute = AdminFlexDisputesIndexRouteImport.update({
+  id: '/flex-disputes/',
+  path: '/flex-disputes/',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminFlexDisputesMatchIdRoute =
   AdminFlexDisputesMatchIdRouteImport.update({
     id: '/flex-disputes/$matchId',
     path: '/flex-disputes/$matchId',
     getParentRoute: () => AdminRoute,
   } as any)
-const AdminFlexDisputesIndexRoute = AdminFlexDisputesIndexRouteImport.update({
-  id: '/flex-disputes/',
-  path: '/flex-disputes/',
-  getParentRoute: () => AdminRoute,
-} as any)
 const AdminInviteTokenRoute = AdminInviteTokenRouteImport.update({
   id: '/invite/$token',
   path: '/invite/$token',
@@ -2747,7 +2747,6 @@ export interface FileRoutesByFullPath {
   '/product/$slug': typeof TabsProductSlugRouteWithChildren
   '/admin/articles/$id': typeof AdminArticlesIdRoute
   '/admin/competitions/new': typeof AdminCompetitionsNewRoute
-  '/admin/flex-disputes/': typeof AdminFlexDisputesIndexRoute
   '/admin/flex-disputes/$matchId': typeof AdminFlexDisputesMatchIdRoute
   '/admin/invite/$token': typeof AdminInviteTokenRoute
   '/admin/leagues/$leagueId': typeof AdminLeaguesLeagueIdRoute
@@ -2830,6 +2829,7 @@ export interface FileRoutesByFullPath {
   '/sports/$sport/$city': typeof SportsSportCityRoute
   '/tournaments/$tournamentId/manage': typeof TournamentsTournamentIdManageRoute
   '/tournaments/$tournamentId/register': typeof TournamentsTournamentIdRegisterRoute
+  '/admin/flex-disputes/': typeof AdminFlexDisputesIndexRoute
   '/admin/leagues/': typeof AdminLeaguesIndexRoute
   '/admin/notifications/hitpay-simulator': typeof AuthenticatedAdminNotificationsHitpaySimulatorRoute
   '/me/organizing/payouts': typeof AuthenticatedMeOrganizingPayoutsRoute
@@ -3142,7 +3142,6 @@ export interface FileRoutesByTo {
   '/product/$slug': typeof TabsProductSlugRouteWithChildren
   '/admin/articles/$id': typeof AdminArticlesIdRoute
   '/admin/competitions/new': typeof AdminCompetitionsNewRoute
-  '/admin/flex-disputes/': typeof AdminFlexDisputesIndexRoute
   '/admin/flex-disputes/$matchId': typeof AdminFlexDisputesMatchIdRoute
   '/admin/invite/$token': typeof AdminInviteTokenRoute
   '/admin/leagues/$leagueId': typeof AdminLeaguesLeagueIdRoute
@@ -3543,7 +3542,6 @@ export interface FileRoutesById {
   '/_tabs/product/$slug': typeof TabsProductSlugRouteWithChildren
   '/admin/articles/$id': typeof AdminArticlesIdRoute
   '/admin/competitions/new': typeof AdminCompetitionsNewRoute
-  '/admin/flex-disputes/': typeof AdminFlexDisputesIndexRoute
   '/admin/flex-disputes/$matchId': typeof AdminFlexDisputesMatchIdRoute
   '/admin/invite/$token': typeof AdminInviteTokenRoute
   '/admin/leagues/$leagueId': typeof AdminLeaguesLeagueIdRoute
@@ -3626,6 +3624,7 @@ export interface FileRoutesById {
   '/sports/$sport/$city': typeof SportsSportCityRoute
   '/tournaments/$tournamentId_/manage': typeof TournamentsTournamentIdManageRoute
   '/tournaments/$tournamentId_/register': typeof TournamentsTournamentIdRegisterRoute
+  '/admin/flex-disputes/': typeof AdminFlexDisputesIndexRoute
   '/admin/leagues/': typeof AdminLeaguesIndexRoute
   '/_authenticated/admin/notifications/hitpay-simulator': typeof AuthenticatedAdminNotificationsHitpaySimulatorRoute
   '/_authenticated/me/organizing/payouts': typeof AuthenticatedMeOrganizingPayoutsRoute
@@ -3943,7 +3942,6 @@ export interface FileRouteTypes {
     | '/product/$slug'
     | '/admin/articles/$id'
     | '/admin/competitions/new'
-    | '/admin/flex-disputes/'
     | '/admin/flex-disputes/$matchId'
     | '/admin/invite/$token'
     | '/admin/leagues/$leagueId'
@@ -4026,6 +4024,7 @@ export interface FileRouteTypes {
     | '/sports/$sport/$city'
     | '/tournaments/$tournamentId/manage'
     | '/tournaments/$tournamentId/register'
+    | '/admin/flex-disputes/'
     | '/admin/leagues/'
     | '/admin/notifications/hitpay-simulator'
     | '/me/organizing/payouts'
@@ -4338,7 +4337,6 @@ export interface FileRouteTypes {
     | '/product/$slug'
     | '/admin/articles/$id'
     | '/admin/competitions/new'
-    | '/admin/flex-disputes/'
     | '/admin/flex-disputes/$matchId'
     | '/admin/invite/$token'
     | '/admin/leagues/$leagueId'
@@ -4420,6 +4418,7 @@ export interface FileRouteTypes {
     | '/sports/$sport/$city'
     | '/tournaments/$tournamentId/manage'
     | '/tournaments/$tournamentId/register'
+    | '/admin/flex-disputes'
     | '/admin/leagues'
     | '/admin/notifications/hitpay-simulator'
     | '/me/organizing/payouts'
@@ -4737,7 +4736,6 @@ export interface FileRouteTypes {
     | '/_tabs/product/$slug'
     | '/admin/articles/$id'
     | '/admin/competitions/new'
-    | '/admin/flex-disputes/'
     | '/admin/flex-disputes/$matchId'
     | '/admin/invite/$token'
     | '/admin/leagues/$leagueId'
@@ -4820,6 +4818,7 @@ export interface FileRouteTypes {
     | '/sports/$sport/$city'
     | '/tournaments/$tournamentId_/manage'
     | '/tournaments/$tournamentId_/register'
+    | '/admin/flex-disputes/'
     | '/admin/leagues/'
     | '/_authenticated/admin/notifications/hitpay-simulator'
     | '/_authenticated/me/organizing/payouts'
