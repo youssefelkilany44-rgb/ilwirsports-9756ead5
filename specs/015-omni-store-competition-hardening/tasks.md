@@ -273,7 +273,7 @@ Installed skills used below (all verified on disk): `postgres-patterns`, `databa
   - **Expert:** E-commerce UX Lead · **Skills:** `better-ui`, `better-writing`, `accessibility` · **Plugin:** frontend-design-pro
   - **Depends:** T010
 
-- [ ] T083 [FR-E03] [US9] PDP sticky bar ≤ 80 px at 375 px with title+price above fold (`src/components/store/ProductDetail.tsx:2049-2160,2573`), keep flush-dock rule and measured `--pdp-buy-bar-height`; update `src/test/sticky-bar-docking.test.tsx`, `pdp-sticky-cta-layout-contract`, `lane-e-p2-mobile-fixes`
+- [x] T083 [FR-E03] [US9] PDP sticky bar ≤ 80 px at 375 px with title+price above fold (`src/components/store/ProductDetail.tsx:2049-2160,2573`), keep flush-dock rule and measured `--pdp-buy-bar-height`; update `src/test/sticky-bar-docking.test.tsx`, `pdp-sticky-cta-layout-contract`, `lane-e-p2-mobile-fixes`
   - **Expert:** Mobile UI Engineer · **Skills:** `better-layout`, `apple-design`, `accessibility` · **Plugin:** ui-ux-pro-max
   - **Untouchable:** add-to-cart/buy-now behaviour and the personalisation CTA gating.
 

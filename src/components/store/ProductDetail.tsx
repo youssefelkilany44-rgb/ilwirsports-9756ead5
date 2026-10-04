@@ -2360,7 +2360,7 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
         ref={setStickyBarNode}
         data-testid="pdp-sticky-bar"
         data-docked="bottom"
-        className={`fixed inset-x-0 z-30 mx-auto max-w-screen-sm md:max-w-2xl lg:max-w-4xl xl:max-w-5xl rounded-t-2xl border-x border-t border-border bg-onyx/95 px-3 min-[360px]:px-4 pt-2 shadow-[0_-10px_30px_-12px_rgba(0,0,0,0.6)] backdrop-blur-md ${
+        className={`fixed inset-x-0 z-30 mx-auto max-w-screen-sm md:max-w-2xl lg:max-w-4xl xl:max-w-5xl rounded-t-2xl border-x border-t border-border bg-onyx/95 px-3 min-[360px]:px-4 pt-1 min-[420px]:pt-2 shadow-[0_-10px_30px_-12px_rgba(0,0,0,0.6)] backdrop-blur-md ${
           kitEditing ? "hidden" : inlineCtaOut ? "" : "lg:hidden"
         }`}
         style={{
@@ -2368,10 +2368,37 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
           paddingBottom: "var(--action-bar-pad-bottom)",
         }}
       >
-        {priceReady && <MobileTrustRail />}
+        {/* T083 — compact title+price: the title and the price stay above the
+            fold inside the ≤80px sticky budget on narrow phones
+            (4 pt + 16 meta + 4 gap + 44 action + 12 safe-area floor = 80).
+            The duplicate price is aria-hidden so screen readers hear it once. */}
+        <div
+          data-testid="pdp-sticky-meta"
+          className="flex min-w-0 items-baseline gap-1.5 text-[11px] leading-[16px]"
+        >
+          <span
+            data-testid="pdp-sticky-title"
+            className="min-w-0 flex-1 truncate font-semibold text-pearl"
+          >
+            {displayTitle ?? product.title}
+          </span>
+          {priceReady && (
+            <span
+              aria-hidden="true"
+              className="shrink-0 font-mono font-bold tabular-nums text-gold"
+            >
+              {formatPriceCents(payableGoodsCents, product.currency)}
+            </span>
+          )}
+        </div>
+        {priceReady && (
+          <div className="hidden min-[420px]:block">
+            <MobileTrustRail />
+          </div>
+        )}
         {priceReady && !added && goodsSavedCents > 0 && (
           <p
-            className="mt-1 px-1 text-center text-[11px] font-semibold text-amber-300"
+            className="mt-1 hidden px-1 text-center text-[11px] font-semibold text-amber-300 min-[420px]:block"
             data-testid="pdp-applied-benefit"
             data-benefit={appliedBenefit?.source ?? "none"}
           >
@@ -2388,17 +2415,20 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
           </p>
         )}
         {!added && (
-          <p className="mt-1 px-1 text-center text-[11px] leading-snug text-amber-200/80">
+          <p className="mt-1 hidden px-1 text-center text-[11px] leading-snug text-amber-200/80 min-[420px]:block">
             {t(psych.lineKey)}
           </p>
         )}
         {/* P2-320: wrap so the primary action always gets a full-width line
             on narrow phones (stepper + cart share line 1, CTA takes line 2).
             sm+ keeps the original single-row layout; desktop uses the
-            separate inline CTA above and is untouched. */}
-        <div className="mt-1.5 flex flex-wrap items-center gap-2">
+            separate inline CTA above and is untouched.
+            T083: below 420px the bar compacts to meta + CTA only (the
+            stepper, cart shortcut, trust rail and benefit/psych lines live
+            on in the buy box) so the base bar fits the ≤80px budget. */}
+        <div className="mt-1 min-[420px]:mt-1.5 flex flex-wrap items-center gap-2">
           {isPurchasable && (
-            <div className="inline-flex order-1 shrink-0 items-center gap-0.5 rounded-full border border-border px-0.5">
+            <div className="hidden min-[420px]:inline-flex order-1 shrink-0 items-center gap-0.5 rounded-full border border-border px-0.5">
               <button
                 type="button"
                 aria-label={t("store.cart.decreaseQuantity", { item: product.title })}
@@ -2477,7 +2507,7 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
           {added && (
             <button
               onClick={() => navigate({ to: cartHref as any })}
-              className="order-2 ms-auto inline-flex min-h-[44px] shrink-0 items-center rounded-full border border-amber-400/40 bg-amber-400/10 px-4 py-3 text-xs font-semibold text-amber-200 sm:order-3 sm:ms-0"
+              className="order-2 ms-auto hidden min-h-[44px] shrink-0 items-center rounded-full border border-amber-400/40 bg-amber-400/10 px-4 py-3 text-xs font-semibold text-amber-200 min-[420px]:inline-flex sm:order-3 sm:ms-0"
             >
               {t("store.pdp.viewCart")}
             </button>
@@ -2486,14 +2516,14 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
             <button
               onClick={() => navigate({ to: cartHref as any })}
               aria-label={t("store.pdp.viewCart")}
-              className="order-2 ms-auto grid h-11 w-11 shrink-0 place-items-center rounded-full border border-border text-mist transition hover:text-pearl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 sm:order-3 sm:ms-0"
+              className="order-2 ms-auto grid h-11 w-11 shrink-0 place-items-center rounded-full border border-border text-mist transition hover:text-pearl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 max-[419px]:hidden sm:order-3 sm:ms-0"
             >
               <ArrowRight className="h-4 w-4" />
             </button>
           )}
         </div>
         {qty > 1 && kitPersonalized && (
-          <p role="note" className="mt-1.5 px-1 text-center text-[11px] leading-snug text-amber-200">
+          <p role="note" className="mt-1.5 hidden px-1 text-center text-[11px] leading-snug text-amber-200 min-[420px]:block">
             {SAME_PRINT_NOTICE}
           </p>
         )}
@@ -2501,7 +2531,7 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
           <button
             onClick={(e) => addSelected(e.currentTarget, { express: true })}
             disabled={!configuredPurchaseReady || addFlow.isPending}
-            className="mt-2 inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full border border-amber-400/30 bg-amber-400/5 px-6 py-2 text-xs font-medium text-amber-200 hover:bg-amber-400/10"
+            className="mt-2 inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full border border-amber-400/30 bg-amber-400/5 px-6 py-2 text-xs font-medium text-amber-200 hover:bg-amber-400/10 max-[419px]:hidden"
           >
             <Lock className="h-3.5 w-3.5" /> {t("store.pdp.buyNowExpress")}
           </button>

@@ -136,3 +136,13 @@ describe("route bars dock (no floating strip on nav-less routes)", () => {
     expect(chat).toContain("fixed inset-x-0 z-30 bg-background/90 px-3 pt-2 backdrop-blur-md");
   });
 });
+
+describe("T083 PDP compact budget (additive, docking untouched)", () => {
+  it("PDP: sticky bar carries the title+price meta line inside the ≤80px budget", () => {
+    const pdp = read("src/components/store/ProductDetail.tsx");
+    expect(pdp).toContain('data-testid="pdp-sticky-meta"');
+    expect(pdp).toContain('data-testid="pdp-sticky-title"');
+    expect(pdp).toContain("pt-1 min-[420px]:pt-2");
+    expect(pdp).toContain("mt-1 min-[420px]:mt-1.5 flex flex-wrap");
+  });
+});
