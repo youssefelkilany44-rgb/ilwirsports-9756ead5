@@ -12,7 +12,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { acceptedAttendanceUserIds } from "@/lib/sessions/attendance-verification";
+import { acceptedAttendanceUserIds, mvpVoteRoll } from "@/lib/sessions/attendance-verification";
 
 const VOTE_WINDOW_HOURS = 48;
 const MVP_VOTE_XP = 5;
@@ -39,13 +39,40 @@ async function loadSession(supabase: any, sessionId: string) {
  * accept to review — is never in this set, so it can never earn XP or count as
  * attended. Do NOT derive attendance from `session_participants.status`.
  */
-async function loadAcceptedAttendance(supabase: any, sessionId: string): Promise<Set<string>> {
-  const { data, error } = await supabase
+async function loadAcceptedAttendance(_supabase: any, sessionId: string): Promise<Set<string>> {
+  // RLS on attendance_proofs lets a regular player read ONLY their own rows,
+  // so this roster must be read with the service client (server-only; the
+  // caller is already authenticated and the session id is validated). Using
+  // the caller's client made every other player vanish from the vote list.
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data, error } = await supabaseAdmin
     .from("attendance_proofs")
     .select("user_id,decision,created_at")
     .eq("session_id", sessionId);
   if (error) throw new Error(error.message);
   return acceptedAttendanceUserIds((data ?? []) as any[]);
+}
+
+/**
+ * The MVP vote roll: accepted proof, OR marked attended (host / pre-proof
+ * check-in) with no contradicting review/reject proof. See mvpVoteRoll.
+ * Service client for the same RLS reason as loadAcceptedAttendance.
+ */
+async function loadVoteRoll(sessionId: string): Promise<Set<string>> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const [{ data: proofs, error: pErr }, { data: parts, error: sErr }] = await Promise.all([
+    supabaseAdmin
+      .from("attendance_proofs")
+      .select("user_id,decision,created_at")
+      .eq("session_id", sessionId),
+    supabaseAdmin
+      .from("session_participants")
+      .select("user_id,status")
+      .eq("session_id", sessionId),
+  ]);
+  if (pErr) throw new Error(pErr.message);
+  if (sErr) throw new Error(sErr.message);
+  return mvpVoteRoll((proofs ?? []) as any[], (parts ?? []) as any[]);
 }
 
 /**
@@ -81,14 +108,8 @@ export const openSessionWrapup = createServerFn({ method: "POST" })
     // proof (T054); review/reject/downgraded proofs are never notified as such.
     try {
       const { notifyUsers } = await import("@/lib/notify.server");
-      const accepted = await loadAcceptedAttendance(supabase, data.session_id);
-      const { data: parts } = await supabase
-        .from("session_participants")
-        .select("user_id")
-        .eq("session_id", data.session_id);
-      const attended = (parts ?? [])
-        .map((p: any) => p.user_id)
-        .filter((id: string) => id && accepted.has(id) && id !== s.host_id);
+      const roll = await loadVoteRoll(data.session_id);
+      const attended = Array.from(roll).filter((id) => id && id !== s.host_id);
       if (attended.length) {
         await notifyUsers({
           userIds: attended,
@@ -235,8 +256,9 @@ export const getMvpVoteState = createServerFn({ method: "GET" })
 
     // Eligible nominees + voters = users with an ACCEPTED proof (T054).
     // review/reject and anomaly-downgraded proofs are never eligible.
-    const accepted = await loadAcceptedAttendance(supabase, data.session_id);
-    const attended = Array.from(accepted);
+    // Phase C fix: the roll is read with the service client (RLS hid other
+    // players) and includes host-marked / pre-proof attendees.
+    const attended = Array.from(await loadVoteRoll(data.session_id));
 
     const profileIds = Array.from(
       new Set<string>([...attended, ...tally.keys(), ...(s.mvp_user_id ? [s.mvp_user_id] : [])]),

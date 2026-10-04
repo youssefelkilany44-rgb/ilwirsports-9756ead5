@@ -29,6 +29,47 @@ export const MY_ACTIVE_BOOST_POLL_MS = 5 * 60_000;
 export const BOOST_ACTIVATION_POLL_MS = 5_000;
 export const BOOST_ACTIVATION_WINDOW_MS = 2 * 60_000;
 
+/**
+ * Phase C — a paid boost is "pending" from the moment its order is confirmed
+ * paid until the grant shows up (bounded). While pending, EVERY surface that
+ * reads the shared boost query (profile banner, details card) fast-polls, so a
+ * shopper who leaves the success page before the webhook grant lands does not
+ * stare at a cached "no boost" for the 5-minute background window.
+ * sessionStorage so it survives client navigation; no server load when idle.
+ */
+const BOOST_PENDING_STORAGE_KEY = "ilwir:boost-pending-until";
+export const BOOST_PENDING_WINDOW_MS = 3 * 60_000;
+
+export function markBoostPending(now: number = Date.now()) {
+  try {
+    sessionStorage.setItem(BOOST_PENDING_STORAGE_KEY, String(now + BOOST_PENDING_WINDOW_MS));
+  } catch {
+    /* private mode — the success-page poll still covers the common case */
+  }
+}
+
+export function clearBoostPending() {
+  try {
+    sessionStorage.removeItem(BOOST_PENDING_STORAGE_KEY);
+  } catch {
+    /* ignore */
+  }
+}
+
+export function isBoostPending(now: number = Date.now()): boolean {
+  try {
+    const until = Number(sessionStorage.getItem(BOOST_PENDING_STORAGE_KEY) ?? 0);
+    if (!until) return false;
+    if (until <= now) {
+      sessionStorage.removeItem(BOOST_PENDING_STORAGE_KEY);
+      return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** Refresh every surface that shows the shopper's active boost. */
 export function invalidateActiveBoostQueries(qc: ReturnType<typeof useQueryClient>) {
   void qc.invalidateQueries({ queryKey: MY_ACTIVE_BOOST_KEY });
@@ -89,8 +130,16 @@ export function usePaidOrderBoostSync({ orderId, paid, hasBoost, signedIn }: {
   }, [paid, orderId, qc]);
   const activation = useBoostActivationPoll(signedIn && paid && hasBoost && !!orderId);
   const live = !!activation.boost;
+  // Mark pending so other pages fast-poll too if the shopper navigates away
+  // before the grant lands; cleared the moment it is live.
   useEffect(() => {
-    if (live) invalidateActiveBoostQueries(qc);
+    if (signedIn && paid && hasBoost && orderId && !live) markBoostPending();
+  }, [signedIn, paid, hasBoost, orderId, live]);
+  useEffect(() => {
+    if (live) {
+      clearBoostPending();
+      invalidateActiveBoostQueries(qc);
+    }
   }, [live, qc]);
   if (!paid || !hasBoost) return { state: "idle", multiplier: null };
   return {
@@ -106,14 +155,23 @@ export function usePaidOrderBoostSync({ orderId, paid, hasBoost, signedIn }: {
 export function useMyActiveBoost() {
   const fn = useServerFn(getMyActiveBoost);
   const { user } = useAuth();
+  const pendingOnMount = isBoostPending();
   return useQuery({
     queryKey: MY_ACTIVE_BOOST_KEY,
-    queryFn: () => fn().catch(() => null),
+    queryFn: async () => {
+      const boost = await fn().catch(() => null);
+      if (boost) clearBoostPending();
+      return boost;
+    },
     enabled: !!user,
     retry: false,
-    refetchInterval: MY_ACTIVE_BOOST_POLL_MS,
+    // Normal: one request per 5 min (the countdown runs locally). While a paid
+    // boost is pending and not yet visible: poll every 5 s, bounded by the
+    // 3-minute pending window.
+    refetchInterval: (q) =>
+      !q.state.data && isBoostPending() ? BOOST_ACTIVATION_POLL_MS : MY_ACTIVE_BOOST_POLL_MS,
     refetchIntervalInBackground: false,
-    staleTime: MY_ACTIVE_BOOST_POLL_MS,
+    staleTime: pendingOnMount ? 0 : MY_ACTIVE_BOOST_POLL_MS,
     refetchOnWindowFocus: true,
     refetchOnReconnect: true,
   });

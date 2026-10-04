@@ -24,14 +24,42 @@ export function parseQuoteLineIssues(error: unknown): QuoteLineIssue[] {
   }));
 }
 
+/**
+ * In production src/server.ts converts a THROWN server-fn error into an HTTP
+ * 200 envelope `{ fallback: true, error: "SERVER_FN_TRANSIENT_FAILURE",
+ * debugMessage }`. Without this unwrap the quote query "succeeded" with that
+ * envelope (or lost the message), so line codes like
+ * QUOTE_LINE_NEEDS_CONFIGURATION never reached the cart: the shopper saw the
+ * generic "couldn't get a price" with no fix/remove action. Re-throw the
+ * envelope's message so parseQuoteLineIssues / parseQuoteRefusal can act on it.
+ */
+export function unwrapQuoteResult<T>(result: T): T {
+  const r = result as unknown as {
+    fallback?: unknown;
+    error?: unknown;
+    debugMessage?: unknown;
+    message?: unknown;
+  } | null;
+  if (r && typeof r === "object" && r.fallback === true) {
+    const msg =
+      typeof r.debugMessage === "string" && r.debugMessage
+        ? r.debugMessage
+        : typeof r.message === "string"
+          ? r.message
+          : String(r.error ?? "QUOTE_UNAVAILABLE");
+    throw new Error(msg);
+  }
+  return result;
+}
+
 export function useCommerceQuote(request: QuoteRequest, userId: string | null, enabled = true, source: "live" | "preview" = "live") {
   const memberQuote = useServerFn(getCommerceQuote);
   const guestQuote = useServerFn(getGuestCommerceQuote);
   const previewQuote = useServerFn(getPreviewCommerceQuote);
   return useQuery({
     queryKey: ["commerce-quote", source, userId, request],
-    queryFn: () => source === "preview" ? previewQuote({ data: request })
-      : userId ? memberQuote({ data: request }) : guestQuote({ data: request }),
+    queryFn: async () => unwrapQuoteResult(await (source === "preview" ? previewQuote({ data: request })
+      : userId ? memberQuote({ data: request }) : guestQuote({ data: request }))),
     enabled: enabled && request.items.length > 0,
     staleTime: 0,
     retry: false,

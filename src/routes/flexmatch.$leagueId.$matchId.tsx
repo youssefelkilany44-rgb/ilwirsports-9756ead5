@@ -356,6 +356,31 @@ function FlexMatchDetail() {
         />
       )}
 
+      {/* Side A (the scanner, incl. their doubles partner) enters side B's
+          rotating 6-char code. Without this entry point the verify screen was
+          unreachable and score reporting stayed locked on every match. */}
+      {match.status === "accepted" && mySide === "a" && !match.side_a_scanned_at && (
+        <SectionCard
+          title="Verify you played"
+          subtitle="Ask your opponent to open this match — their screen shows a 6-character code."
+        >
+          <Link
+            to="/match/$matchId/verify"
+            params={{ matchId: match.id }}
+            search={{}}
+            data-testid="flex-enter-code"
+            className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow"
+          >
+            <ShieldCheck className="size-4" aria-hidden="true" />
+            Enter opponent's code
+          </Link>
+          <p className="mt-2 text-[11px] text-muted-foreground leading-relaxed">
+            Turn on location on both phones. The code changes every 15 seconds — type the one on
+            screen now.
+          </p>
+        </SectionCard>
+      )}
+
       {isParticipant && (
         <div className="px-1 -mt-2 text-right">
           <Link

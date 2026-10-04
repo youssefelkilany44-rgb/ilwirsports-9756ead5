@@ -122,6 +122,36 @@ export function earnsAttendanceCredit(
   return effectiveAttendanceDecision(proofs, userId) === "accept";
 }
 
+/**
+ * The MVP vote roll (who may vote / be voted for after a session).
+ *
+ * A player is on the roll when EITHER
+ *  - their effective proof decision is `accept`, OR
+ *  - their participant row is `attended` AND they have NO proof that says
+ *    otherwise: this covers players the host marked present by hand and
+ *    everyone who checked in before proof-of-presence existed (no proof row).
+ * A player whose latest proof is `review` / `reject` is never on the roll.
+ *
+ * Voting is a social surface, not a reward: XP stays on
+ * `acceptedAttendanceUserIds` / `earnsAttendanceCredit`.
+ */
+export function mvpVoteRoll(
+  proofs: readonly AttendanceProofRow[] | null | undefined,
+  participants: readonly { user_id?: string | null; status?: string | null }[] | null | undefined,
+): Set<string> {
+  const latest = latestProofByUser(proofs);
+  const out = new Set<string>();
+  for (const [userId, proof] of latest) {
+    if (proof.decision === "accept") out.add(userId);
+  }
+  for (const p of participants ?? []) {
+    if (!p?.user_id || p.status !== "attended") continue;
+    const proof = latest.get(p.user_id);
+    if (!proof || proof.decision === "accept") out.add(p.user_id);
+  }
+  return out;
+}
+
 /** User ids whose effective proof decision is accept (the attendance roll). */
 export function acceptedAttendanceUserIds(
   proofs: readonly AttendanceProofRow[] | null | undefined,
