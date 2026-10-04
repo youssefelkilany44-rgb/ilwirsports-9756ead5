@@ -76,17 +76,22 @@ GRANT EXECUTE ON FUNCTION public.refresh_store_best_sellers(integer, numeric, in
 -- Same hourly schedule, re-asserted. Guarded on pg_cron like the other
 -- scheduled jobs: environments without the extension keep the function and
 -- the immediate refresh below, not a failed migration.
+-- Phase C (C10): look the job up first. An unschedule of a missing job
+-- raised, and the blanket handler swallowed it, silently skipping the schedule.
 DO $guard$
+DECLARE _jobid bigint;
 BEGIN
   IF EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pg_cron') THEN
-    PERFORM cron.unschedule('refresh-store-best-sellers');
+    SELECT jobid INTO _jobid FROM cron.job WHERE jobname = 'refresh-store-best-sellers';
+    IF _jobid IS NOT NULL THEN
+      PERFORM cron.unschedule(_jobid);
+    END IF;
     PERFORM cron.schedule(
       'refresh-store-best-sellers',
       '7 * * * *',
       $$ SELECT public.refresh_store_best_sellers(30, 10, 3); $$
     );
   END IF;
-EXCEPTION WHEN OTHERS THEN NULL;
 END $guard$;
 
 SELECT public.refresh_store_best_sellers(30, 10, 3);

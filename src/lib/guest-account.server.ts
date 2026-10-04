@@ -61,11 +61,14 @@ async function orderHasDigitalItems(orderId: string): Promise<boolean> {
   try {
     const { data, error } = await supabaseAdmin
       .from("order_items")
-      .select("product_id, products:product_id(product_kind)")
+      // Phase C (C6): order_items has no product_id column — the product is
+      // reached through the variant. The old select errored and the receipt
+      // never showed "Open my library".
+      .select("variant_id, variant:variant_id(products(product_kind))")
       .eq("order_id", orderId);
     if (error) return false;
     return ((data ?? []) as any[]).some(
-      (line) => (line as any)?.products?.product_kind === "digital_download",
+      (line) => (line as any)?.variant?.products?.product_kind === "digital_download",
     );
   } catch {
     return false;
@@ -246,6 +249,23 @@ export async function handleGuestOrderPaid(args: GuestPaidArgs): Promise<{
       }
     } catch (e) {
       console.warn("[guest-account] order link failed", (e as Error).message);
+    }
+    // Phase C (C4): the digital entitlement was granted (user_id NULL) when the
+    // guest order turned paid. Linking only the order left it invisible in
+    // "My library", which filters product_entitlements.user_id. Link the
+    // still-unowned entitlements of THIS order to the same user — never
+    // overwrites an owned row. Best-effort: the guest-token link still works.
+    if (orderLinked) {
+      try {
+        const { error: entErr } = await (supabaseAdmin as any)
+          .from("product_entitlements")
+          .update({ user_id: userId })
+          .eq("order_id", args.orderId)
+          .is("user_id", null);
+        if (entErr) console.warn("[guest-account] entitlement link failed", entErr.message);
+      } catch (e) {
+        console.warn("[guest-account] entitlement link failed", (e as Error).message);
+      }
     }
   }
 

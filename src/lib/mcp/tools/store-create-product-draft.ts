@@ -16,7 +16,7 @@ export default defineTool({
     price_cents: z.number().int().min(0).optional(),
     currency: z.string().length(3).optional(),
     product_kind: z.enum(["physical", "digital_download", "external_link", "power_up"]).optional(),
-    billing_model: z.enum(["paid", "free"]).optional(),
+    billing_model: z.enum(["one_time", "free"]).optional(),
     trace_id: z.string().max(128).optional().nullable(),
   },
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },

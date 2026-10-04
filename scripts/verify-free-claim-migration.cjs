@@ -113,6 +113,7 @@ async function main() {
         user_id uuid,
         guest_email text,
         guest_token uuid,
+        guest_expires_at timestamptz,
         subtotal_cents integer NOT NULL DEFAULT 0,
         shipping_cents integer NOT NULL DEFAULT 0,
         total_cents integer NOT NULL DEFAULT 0,
@@ -252,6 +253,16 @@ async function main() {
     const gOrder = (await q(`SELECT guest_email, user_id FROM public.orders WHERE id=$1`, [rGuest.order_id])).rows[0];
     assert.equal(gOrder.user_id, null);
     assert.equal(gOrder.guest_email, "guest@example.test");
+    // Phase C (C5): a guest claim carries a receipt token (so the guest download
+    // route can serve a free PDF), returned by the RPC; a signed-in claim never does.
+    const gTok = (await q(`SELECT guest_token, guest_expires_at > now() + interval '29 days' AS fresh FROM public.orders WHERE id=$1`, [rGuest.order_id])).rows[0];
+    assert.ok(gTok.guest_token, "guest claim must carry a guest_token");
+    assert.equal(gTok.fresh, true, "guest token expires ~30 days out");
+    assert.equal(rGuest.guest_token, gTok.guest_token, "RPC returns the guest token");
+    const rGuestReplay = asObj(await claim("service_role", "", id(10), id(20), "Guest@Example.test ", "key-guest"));
+    assert.equal(rGuestReplay.guest_token, gTok.guest_token, "replay returns the same token");
+    assert.equal(await one(`SELECT guest_token FROM public.orders WHERE id=$1`, [r1.order_id]), null,
+      "signed-in claim has no guest token");
     const expectedHash = (await q(`SELECT encode(sha256(convert_to('guest@example.test','UTF8')),'hex') AS h`)).rows[0].h;
     assert.equal(await one(`SELECT email_hash FROM public.free_claims WHERE order_id=$1`, [rGuest.order_id]), expectedHash);
 

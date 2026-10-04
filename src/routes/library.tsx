@@ -1,8 +1,10 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import { Download } from "lucide-react";
-import { listMyLibrary } from "@/lib/store/library.functions";
+import { toast } from "sonner";
+import { listMyLibrary, getLibraryDownloadUrl } from "@/lib/store/library.functions";
 import { withAuthFallback } from "@/lib/query-client";
 import { useIsAuthLapsed } from "@/lib/auth-lapse";
 import { AuthLapseEmpty } from "@/components/AuthLapseEmpty";
@@ -27,6 +29,32 @@ export function LibraryPage() {
     enabled: !lapsed,
   });
   const items = (data as { items?: any[] } | undefined)?.items ?? [];
+
+  // Phase C (C3): a plain <a href> to the API route carries no bearer token
+  // (the session lives in localStorage), so signed-in downloads were 401. The
+  // server fn runs behind the auth middleware and returns the signed URL.
+  const downloadFn = useServerFn(getLibraryDownloadUrl);
+  const [downloadingId, setDownloadingId] = useState<string | null>(null);
+  const startDownload = async (entitlementId: string) => {
+    if (downloadingId) return;
+    setDownloadingId(entitlementId);
+    try {
+      const res = await downloadFn({ data: { entitlementId } });
+      if (res.ok) {
+        window.location.assign(res.url);
+        void refetch();
+        return;
+      }
+      toast.error(
+        res.reason === "limit_reached" ? t("library.limitReached") : t("library.failed"),
+      );
+      void refetch();
+    } catch {
+      toast.error(t("library.failed"));
+    } finally {
+      setDownloadingId(null);
+    }
+  };
 
   if (lapsed) {
     return (
@@ -99,13 +127,17 @@ export function LibraryPage() {
                       {t("library.limitReached")}
                     </span>
                   ) : (
-                    <a
-                      href={`/api/store/download/${it.entitlementId}`}
-                      className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl bg-emerald-500/90 px-4 text-sm font-medium text-black"
+                    <button
+                      type="button"
+                      data-testid="library-download"
+                      disabled={downloadingId === it.entitlementId}
+                      aria-busy={downloadingId === it.entitlementId}
+                      onClick={() => void startDownload(it.entitlementId)}
+                      className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl bg-emerald-500/90 px-4 text-sm font-medium text-black disabled:opacity-60"
                     >
                       <Download className="h-4 w-4" aria-hidden="true" />
                       {t("library.download")}
-                    </a>
+                    </button>
                   )}
                 </li>
               );

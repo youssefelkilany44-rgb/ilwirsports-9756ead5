@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { CompletionScene, PremiumButton } from "@/components/ui/ilwir";
 import { ReceiptStatusIndicator } from "@/components/ReceiptStatusIndicator";
 import { getOrderByToken, resendGuestSignInLink } from "@/lib/guest-checkout.functions";
+import { listGuestOrderDownloads } from "@/lib/store/library.functions";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 import { getOrderReceiptStatus } from "@/lib/payment-debug.functions";
 import { trackPurchase, type PurchaseClaimer } from "@/lib/commerce-events";
@@ -299,6 +300,52 @@ function SuccessPage() {
   );
 }
 
+/**
+ * Phase C (C4/C5) — a guest's digital files on the signed receipt. Each link
+ * goes to the download API route with the guest token (the route's guest
+ * branch); no account needed. Renders nothing for physical-only orders.
+ */
+function GuestDownloads({ orderId, token }: { orderId: string; token: string }) {
+  const listFn = useServerFn(listGuestOrderDownloads);
+  const { data } = useQuery({
+    queryKey: ["guest-downloads", orderId, token],
+    queryFn: () => listFn({ data: { order_id: orderId, token } }),
+    staleTime: 30_000,
+  });
+  const items = data?.items ?? [];
+  if (items.length === 0) return null;
+  return (
+    <div
+      data-testid="guest-downloads"
+      className="rounded-2xl border border-emerald-500/30 bg-emerald-500/[0.06] p-4"
+    >
+      <p className="mb-2 text-xs font-semibold uppercase tracking-widest text-emerald-300">
+        Your downloads
+      </p>
+      <ul className="space-y-2">
+        {items.map((it) => (
+          <li key={it.entitlementId} className="flex items-center gap-3">
+            <span className="min-w-0 flex-1 truncate text-sm text-pearl">
+              {it.title ?? "Digital product"}
+              <span className="ml-1 text-[11px] text-mist">· {it.downloadsLeft} left</span>
+            </span>
+            {it.downloadsLeft > 0 ? (
+              <a
+                href={`/api/store/download/${it.entitlementId}?token=${encodeURIComponent(token)}`}
+                className="inline-flex min-h-[44px] shrink-0 items-center rounded-xl bg-emerald-500/90 px-4 text-sm font-medium text-black"
+              >
+                Download
+              </a>
+            ) : (
+              <span className="text-[11px] uppercase tracking-widest text-mist">Limit reached</span>
+            )}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 function GuestReceiptView({
   orderId,
   token,
@@ -364,6 +411,7 @@ function GuestReceiptView({
       <div className="flex flex-col gap-3">
         <OrderItemsSummary items={o?.order_items} currency={o?.currency ?? "MYR"} />
         {o?.commerce_quote && <CommerceQuoteSummary quote={o.commerce_quote} />}
+        {isGuestPaid && <GuestDownloads orderId={orderId} token={token} />}
         {(() => {
           const guestUpsell =
             o?.total_cents && o.total_cents > 0

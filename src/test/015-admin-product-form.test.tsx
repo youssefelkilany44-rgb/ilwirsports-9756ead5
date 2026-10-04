@@ -15,6 +15,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { PublishReadinessPanel } from "@/routes/admin.store.products/-publish-readiness-panel";
 import type { ProductCatalogTruth } from "@/lib/store-product-truth";
+import { billingModelSchema } from "@/lib/store-product-schema";
 
 const read = (p: string) => readFileSync(resolve(process.cwd(), p), "utf8");
 const DIALOG = read("src/routes/admin.store.products/-product-dialog.tsx");
@@ -27,7 +28,7 @@ const READY: ProductCatalogTruth = {
   description: "A slow-release training fuel made for disciplined sessions.",
   price_cents: 1290,
   product_kind: "physical",
-  billing_model: "paid",
+  billing_model: "one_time",
   product_images: [{ url: "https://cdn.example.com/hero.webp", alt: "Bar front" }],
   product_variants: [{ size: "60g", stock: 10, price_cents: 1290 }],
 };
@@ -81,7 +82,14 @@ describe("T040 dialog — 4-kind picker, Free toggle, readiness-driven publish",
 
   it("maps the Free toggle to billing_model (never sends the boolean)", () => {
     expect(DIALOG).toContain("billing_free");
-    expect(DIALOG).toContain('billing_model: billing_free ? "free" : "paid"');
+    expect(DIALOG).toContain('billing_model: billing_free ? "free" : "one_time"');
+    // Phase C C1: "paid" is NOT a billing model. The schema (and the DB CHECK
+    // products_billing_model_check) only accept free | one_time | subscription,
+    // so sending "paid" made every non-free product unsavable from the editor.
+    expect(DIALOG).not.toMatch(/billing_model:[^\n]*"paid"/);
+    expect(billingModelSchema.safeParse("one_time").success).toBe(true);
+    expect(billingModelSchema.safeParse("free").success).toBe(true);
+    expect(billingModelSchema.safeParse("paid").success).toBe(false);
     // The form-only boolean is stripped before the payload is built.
     expect(DIALOG).toMatch(/billing_free,\s*\n?\s*external_url,/);
   });

@@ -195,8 +195,18 @@ async function main() {
       /permission denied|cannot update view/,
     );
 
+    // Phase C (C9): CREATE OR REPLACE VIEW resets reloptions — the migration
+    // must re-state security_barrier or the live hardening is silently dropped.
+    const opts = (await q(
+      `SELECT reloptions FROM pg_class WHERE oid = 'public.store_public_products'::regclass`,
+    )).rows[0].reloptions;
+    assert.ok(
+      Array.isArray(opts) && opts.includes("security_barrier=true"),
+      `store_public_products must keep security_barrier=true, got ${JSON.stringify(opts)}`,
+    );
+
     process.stdout.write(
-      "PASS public view capabilities: 9 columns exposed, draft/archived/hidden filtered, power_up bypass kept, anon read-only, idempotent (x2)\n",
+      "PASS public view capabilities: 9 columns exposed, draft/archived/hidden filtered, power_up bypass kept, anon read-only, security_barrier kept, idempotent (x2)\n",
     );
   } finally {
     await db.close();

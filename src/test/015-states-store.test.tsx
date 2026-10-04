@@ -48,6 +48,8 @@ vi.mock("@/lib/store/library.functions", () => ({
     if (mocks.libraryError) return Promise.reject(mocks.libraryError);
     return Promise.resolve(mocks.libraryResult);
   },
+  // Phase C (C3): the download button calls this auth-middleware server fn.
+  getLibraryDownloadUrl: () => Promise.resolve({ ok: true, url: "https://signed.example/f", expiresIn: 600 }),
 }));
 
 vi.mock("@/lib/store-trust.functions", () => ({
@@ -112,9 +114,11 @@ describe("T085 library — all five states", () => {
     };
     const { container } = renderWithClient(<LibraryPage />);
     expect(await screen.findByTestId("library-list")).toBeDefined();
-    const link = container.querySelector('a[href="/api/store/download/e1"]');
-    expect(link).toBeTruthy();
-    expect(link?.className).toContain("min-h-[44px]");
+    // Phase C (C3): a button (bearer-authenticated server fn), not a bare link.
+    expect(container.querySelector('a[href="/api/store/download/e1"]')).toBeNull();
+    const btn = container.querySelector('[data-testid="library-download"]');
+    expect(btn?.tagName).toBe("BUTTON");
+    expect(btn?.className).toContain("min-h-[44px]");
   });
 
   it("restricted (auth lapsed) explains instead of failing", () => {

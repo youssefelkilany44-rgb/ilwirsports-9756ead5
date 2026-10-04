@@ -281,9 +281,14 @@ export function useAddToCartFlow({ source, mode, user, navigate, qc }: AddToCart
           toast.error(FREE_CLAIM_GENERIC_ERROR);
           return { status: "failed", message: FREE_CLAIM_GENERIC_ERROR };
         }
+        // Phase C (C5): a guest claim opens the signed guest receipt, which is
+        // where a signed-out shopper finds the download for a free PDF.
+        const guestToken = (res as { guest_token?: string | null } | null)?.guest_token ?? null;
         navigate({
           to: "/checkout/success" as never,
-          search: { order_id: orderId } as never,
+          search: (guestToken
+            ? { order_id: orderId, token: guestToken }
+            : { order_id: orderId }) as never,
         } as never);
         return { status: "claimed", orderId };
       } catch (error) {

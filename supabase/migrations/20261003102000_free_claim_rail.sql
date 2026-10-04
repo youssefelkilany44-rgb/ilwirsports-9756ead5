@@ -100,6 +100,7 @@ DECLARE
   _claim_id uuid;
   _order_id uuid;
   _entitlement_ids jsonb;
+  _guest_token uuid;
 BEGIN
   IF _idempotency_key IS NULL OR btrim(_idempotency_key) = '' THEN
     RAISE EXCEPTION 'FREE_CLAIM_IDEMPOTENCY_REQUIRED';
@@ -114,8 +115,12 @@ BEGIN
     FROM public.free_claims fc
    WHERE fc.idempotency_key = _idempotency_key;
   IF FOUND THEN
+    -- Phase C (C5): a guest replay gets its receipt token back too.
+    SELECT o.guest_token INTO _guest_token FROM public.orders o
+     WHERE o.id = _existing_order AND o.user_id IS NULL;
     RETURN jsonb_build_object(
       'order_id', _existing_order,
+      'guest_token', _guest_token,
       'entitlement_ids', COALESCE(
         (SELECT jsonb_agg(pe.id) FROM public.product_entitlements pe
           WHERE pe.order_id = _existing_order), '[]'::jsonb));
@@ -179,7 +184,7 @@ BEGIN
   INSERT INTO public.orders
     (user_id, status, currency, payment_mode, subtotal_cents, shipping_cents, total_cents,
      shipping_name, shipping_phone, shipping_address, shipping_city, shipping_postcode,
-     shipping_country, guest_email)
+     shipping_country, guest_email, guest_token, guest_expires_at)
   VALUES
     (_uid, 'paid', COALESCE(_product.currency, 'MYR'), 'free', 0, 0, 0,
      NULLIF(btrim(COALESCE(_shipping->>'name', '')), ''),
@@ -188,8 +193,13 @@ BEGIN
      NULLIF(btrim(COALESCE(_shipping->>'city', '')), ''),
      NULLIF(btrim(COALESCE(_shipping->>'postcode', '')), ''),
      COALESCE(NULLIF(btrim(COALESCE(_shipping->>'country', '')), ''), 'MY'),
-     CASE WHEN _uid IS NULL THEN _email_norm ELSE NULL END)
-  RETURNING id INTO _order_id;
+     CASE WHEN _uid IS NULL THEN _email_norm ELSE NULL END,
+     -- Phase C (C5): a guest claim carries the same unguessable receipt token a
+     -- guest paid order does (30 days, commerce-order.server.ts convention), so
+     -- the guest download route (orders.guest_token) can serve a free PDF.
+     CASE WHEN _uid IS NULL THEN gen_random_uuid() ELSE NULL END,
+     CASE WHEN _uid IS NULL THEN now() + interval '30 days' ELSE NULL END)
+  RETURNING id, guest_token INTO _order_id, _guest_token;
 
   INSERT INTO public.order_items
     (order_id, variant_id, product_title, variant_label, unit_price_cents, quantity,
@@ -212,7 +222,8 @@ BEGIN
     FROM public.product_entitlements pe
    WHERE pe.order_id = _order_id;
 
-  RETURN jsonb_build_object('order_id', _order_id, 'entitlement_ids', _entitlement_ids);
+  RETURN jsonb_build_object('order_id', _order_id, 'entitlement_ids', _entitlement_ids,
+                            'guest_token', _guest_token);
 END;
 $$;
 

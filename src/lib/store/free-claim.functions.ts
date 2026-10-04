@@ -181,5 +181,10 @@ export const claimFreeProduct = createServerFn({ method: "POST" })
 
     const orderId = (result as { order_id?: string } | null)?.order_id;
     if (!orderId) throw new Error(FREE_CLAIM_GENERIC_ERROR);
-    return { order_id: orderId };
+    // Phase C (C5): a guest claim returns its receipt token so the success page
+    // can open the guest receipt (and its download links). Signed-in: null.
+    const guestToken = userId
+      ? null
+      : ((result as { guest_token?: string | null } | null)?.guest_token ?? null);
+    return { order_id: orderId, guest_token: guestToken };
   });

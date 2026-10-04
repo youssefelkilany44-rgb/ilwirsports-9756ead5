@@ -92,3 +92,110 @@ export const listMyLibrary = createServerFn({ method: "GET" })
 
     return { items };
   });
+
+/**
+ * Phase C (C3) — signed-in download from "My library".
+ *
+ * The library button used to be a plain `<a href="/api/store/download/…">`.
+ * A browser navigation carries no `Authorization` header and this app keeps the
+ * Supabase session in localStorage (not cookies), so every signed-in download
+ * was refused 401 by the API route. This server fn runs behind the auth
+ * middleware (the client attaches the bearer token to server-fn calls), applies
+ * the SAME `authorizeDownload` decision (ownership, revocation, guarded consume,
+ * audit), and returns the short-lived signed URL for the client to open.
+ *
+ * Identity comes only from the middleware context — never from input.
+ */
+export type LibraryDownloadResult =
+  | { ok: true; url: string; expiresIn: number }
+  | { ok: false; reason: "not_found" | "revoked" | "limit_reached" | "asset_missing" | "unauthenticated" | "not_owner" };
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export const getLibraryDownloadUrl = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => {
+    const id = String((d as { entitlementId?: unknown } | null)?.entitlementId ?? "");
+    if (!UUID_RE.test(id)) throw new Error("not_found");
+    return { entitlementId: id };
+  })
+  .handler(async ({ data, context }): Promise<LibraryDownloadResult> => {
+    const userId = (context as { userId?: string }).userId ?? null;
+    const { authorizeDownload } = await import("@/lib/store/digital-delivery.server");
+    const decision = await authorizeDownload({
+      entitlementId: data.entitlementId,
+      userId,
+      guestToken: null,
+    });
+    if (decision.allowed) return { ok: true, url: decision.url, expiresIn: decision.expiresIn };
+    // not_owner is reported as not_found to the client (anti-enumeration, T022).
+    const reason = decision.reason === "not_owner" ? "not_found" : decision.reason;
+    return { ok: false, reason };
+  });
+
+/**
+ * Phase C (C4/C5) — guest receipt downloads.
+ *
+ * A guest (paid PDF or free claim) has no account, so "My library" cannot list
+ * their file. The signed guest receipt (`/checkout/success?order_id&token`)
+ * lists the order's ACTIVE entitlements here, proven by the SAME
+ * `orders.guest_token` the receipt read uses. Returns only ids + titles +
+ * remaining count — never another order's data. The actual download still goes
+ * through `authorizeDownload` with the guest token (via the API route link).
+ */
+export type GuestDownloadItem = {
+  entitlementId: string;
+  title: string | null;
+  downloadsLeft: number;
+};
+
+export const listGuestOrderDownloads = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => {
+    const o = (d ?? {}) as { order_id?: unknown; token?: unknown };
+    const orderId = String(o.order_id ?? "");
+    const token = String(o.token ?? "");
+    if (!UUID_RE.test(orderId) || !UUID_RE.test(token)) throw new Error("not_found");
+    return { orderId, token };
+  })
+  .handler(async ({ data }): Promise<{ items: GuestDownloadItem[] }> => {
+    const { checkRateLimit } = await import("@/lib/rate-limit.server");
+    const rl = checkRateLimit(`guest-downloads:${data.orderId}`, { limit: 20, windowMs: 60_000 });
+    if (!rl.ok) return { items: [] };
+    const db = supabaseAdmin as any;
+    const { data: order } = await db
+      .from("orders")
+      .select("id, user_id, guest_token, guest_expires_at")
+      .eq("id", data.orderId)
+      .eq("guest_token", data.token)
+      .maybeSingle();
+    if (!order) return { items: [] };
+    const exp = order.guest_expires_at ? Date.parse(order.guest_expires_at) : null;
+    if (exp !== null && Number.isFinite(exp) && exp < Date.now()) return { items: [] };
+
+    const { data: ents } = await db
+      .from("product_entitlements")
+      .select("id, product_id, downloads_used, status, user_id")
+      .eq("order_id", data.orderId)
+      .eq("status", "active");
+    // A row already linked to an account downloads from "My library" instead
+    // (the API route only honours the guest token for unowned rows).
+    const rows = ((ents ?? []) as any[]).filter((r) => !r.user_id);
+    if (rows.length === 0) return { items: [] };
+    const ids = Array.from(new Set(rows.map((r) => r.product_id)));
+    const { data: products } = await db
+      .from("products")
+      .select("id, title, download_limit")
+      .in("id", ids);
+    const byId = new Map<string, any>(((products ?? []) as any[]).map((p) => [p.id, p]));
+    return {
+      items: rows.map((r) => {
+        const p = byId.get(r.product_id);
+        const limit = Number(p?.download_limit ?? 0);
+        return {
+          entitlementId: r.id,
+          title: p?.title ?? null,
+          downloadsLeft: Math.max(0, limit - Number(r.downloads_used ?? 0)),
+        };
+      }),
+    };
+  });

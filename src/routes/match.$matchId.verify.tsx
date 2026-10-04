@@ -157,7 +157,9 @@ function MatchVerifyPage() {
       if (res.attended) toast.success("Both players verified! Score reporting is now unlocked.");
       else if (res.alreadyScanned) toast.info("Already verified. Waiting for your opponent.");
       else if (res.needsReview)
-        toast.info("Under review — closeness couldn't be confirmed. An organizer will confirm.");
+        // Phase C (C8): no organizer queue exists for Flex reviews — the
+        // honest next step is a fresh scan with location on for both phones.
+        toast.info("Closeness couldn't be confirmed. Turn on location on both phones, then scan the next fresh code.");
       else toast.success("You're verified! Waiting for opponent to verify.");
       refetchMatch();
     },

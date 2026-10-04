@@ -19,7 +19,12 @@ import React from "react";
 import { LOCALES, translate } from "@/lib/i18n";
 import OrderReceipt from "@/lib/email-templates/order-receipt";
 
-vi.mock("@/lib/store/library.functions", () => ({ listMyLibrary: vi.fn() }));
+vi.mock("@/lib/store/library.functions", () => ({
+  listMyLibrary: vi.fn(),
+  // Phase C (C3): the button calls an auth-middleware server fn, not a bare link.
+  getLibraryDownloadUrl: vi.fn(async () => ({ ok: true, url: "https://signed.example/f", expiresIn: 600 })),
+}));
+vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock("@tanstack/react-query", async (importOriginal) => {
   const actual = (await importOriginal()) as Record<string, unknown>;
@@ -45,7 +50,7 @@ vi.mock("@/components/navigation/BackButton", () => ({
 }));
 
 import { useQuery } from "@tanstack/react-query";
-import { listMyLibrary } from "@/lib/store/library.functions";
+import { listMyLibrary, getLibraryDownloadUrl } from "@/lib/store/library.functions";
 import { LibraryPage } from "@/routes/library";
 
 const read = (p: string) => readFileSync(resolve(process.cwd(), p), "utf8");
@@ -135,9 +140,14 @@ describe("T023 library page states", () => {
     });
     render(<LibraryPage />);
     expect(screen.getByTestId("library-list")).toBeDefined();
-    const dl = screen.getByRole("link", { name: /download/i });
-    expect(dl.getAttribute("href")).toBe("/api/store/download/e-1");
+    // Phase C (C3): a bare <a href> sent no bearer token (session is in
+    // localStorage) so signed-in downloads were 401. It is now a button that
+    // calls the auth-middleware server fn and opens the returned signed URL.
+    expect(screen.queryByRole("link", { name: /^download$/i })).toBeNull();
+    const dl = screen.getByTestId("library-download");
+    expect(dl.tagName).toBe("BUTTON");
     expect(dl.className).toContain("min-h-[44px]");
+    expect(getLibraryDownloadUrl).toBeDefined();
     expect(screen.getByText(/download limit reached/i)).toBeDefined();
     expect(listMyLibrary).toBeDefined();
   });
@@ -158,7 +168,14 @@ describe("T023 receipt library section", () => {
   it("passes the flag from both guest and member receipt sends", () => {
     const senders = read("src/lib/guest-account.server.ts");
     expect(senders.match(/hasDigitalItems: await orderHasDigitalItems\(args\.orderId\)/g)).toHaveLength(2);
-    expect(senders).toContain("products:product_id(product_kind)");
+    // Phase C (C6): order_items has no product_id — reach the product via the variant.
+    expect(senders).not.toContain("products:product_id(product_kind)");
+    expect(senders).toContain("variant:variant_id(products(product_kind))");
+    // Phase C (C4): linking a guest order also links its unowned entitlements.
+    const linkBlock = senders.slice(senders.indexOf('.from("product_entitlements")'));
+    expect(linkBlock.length).toBeGreaterThan(0);
+    expect(linkBlock).toContain(".update({ user_id: userId })");
+    expect(linkBlock).toContain('.is("user_id", null)');
   });
 });
 

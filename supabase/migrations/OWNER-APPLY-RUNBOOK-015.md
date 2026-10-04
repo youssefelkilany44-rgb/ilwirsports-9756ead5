@@ -42,15 +42,15 @@ Apply **in this order**. Hashes are of the reviewed files at T091.
 |---|---|---|
 | 1 | `20261003100000_omni_store_capabilities.sql` | `fa82dc93f8dd17219bbf6fef7824402171a4c7030b9734a78d7775f9d3d53932` |
 | 2 | `20261003101000_product_entitlements.sql` | `4630a94f9fbd8544974ac8a0873e303ba5e2ec30c550703de0b3510cad889040` |
-| 3 | `20261003102000_free_claim_rail.sql` | `1833ea98b4c672bb06c8b2311283194c13748c3a72e9464c8214cf1b7ab7d691` |
+| 3 | `20261003102000_free_claim_rail.sql` | `291b5cede11ab0bc817086a53507fe4c0a295c108e59779d0234333cb3354f3b` |
 | 4 | `20261003103000_publish_visibility.sql` | `8f63d030455c85aa10afb8045ba238e0f6b746381afc99a7a6c61952fc125d9c` |
 | 5 | `20261003104000_presence_attendance.sql` | `a28113d75b97030cfcd23acb80c249aa94a075489d3ca1cd98ab84de3a90bb48` |
 | 6 | `20261003105000_flex_rotating_scan.sql` | `ef50fe87f3b1ab0df6e77e8c2cbc8faeccd1d7dc303a56599d0a390aab550a3f` |
 | 7 | `20261003106000_competition_ops.sql` | `f95a30fc7916ec7f5c04d254a7b9a2a881b341e5fc9c9b7357876e2d5da4416a` |
 | 8 | `20261003107000_attendance_anomaly_cron.sql` | `002dae8555864b26562d36c51e7774d50b08f138387ab97adedfdb98aa7c7a2b` |
-| 9 | `20261003108000_public_view_capabilities.sql` | `d334a7718d189daa905a4a86deaa49a3232754f97596558585e99adb2ffe0eea` |
+| 9 | `20261003108000_public_view_capabilities.sql` | `5588bcf11ce9195bb68eef36083fc9fcd016b44271e9259613950510e6124b24` |
 | 10 | `20261003108500_team_sheet_standings_gate.sql` | `7799ad907e1d6dab06a695fb5a3342862741c27860f5cb631a6815ef0204cbb8` |
-| 11 | `20261003109000_badge_min_units.sql` | `f01c5cbee2054c28cda97af52314fd932d2f3687134e3816009528caa4798e29` |
+| 11 | `20261003109000_badge_min_units.sql` | `1ea3a42cf999388b948d50a97731536d9123aa76c8d6a6cb8f456ace0166a338` |
 
 Verify before applying: `sha256sum supabase/migrations/20261003*.sql` must match the table.
 

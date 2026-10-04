@@ -895,15 +895,29 @@ function RotatingCodeGate({
   }, []);
   useEffect(() => {
     if (!("geolocation" in navigator)) return;
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        void geoFn({
-          data: { match_id: matchId, lat: pos.coords.latitude, lng: pos.coords.longitude },
-        }).catch(() => {});
-      },
-      () => {},
-      { timeout: 8000 },
-    );
+    // Phase C (C7): record_flex_scan only trusts the issuer's point for 10
+    // minutes. Reporting it once on mount sent every scan to "review" when the
+    // code had been on screen longer than that. Re-report every 2 minutes while
+    // the code is visible (cheap: one small RPC, no map, no tracking history —
+    // the server keeps only the latest point and purges it after 24 h).
+    let live = true;
+    const report = () =>
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          if (!live) return;
+          void geoFn({
+            data: { match_id: matchId, lat: pos.coords.latitude, lng: pos.coords.longitude },
+          }).catch(() => {});
+        },
+        () => {},
+        { timeout: 8000, maximumAge: 60_000 },
+      );
+    report();
+    const id = setInterval(report, 120_000);
+    return () => {
+      live = false;
+      clearInterval(id);
+    };
   }, [matchId, geoFn]);
   const secsLeft = endsAt != null ? Math.max(0, Math.round((endsAt - now) / 1000)) : null;
   return (

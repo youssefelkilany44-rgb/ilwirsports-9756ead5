@@ -19,7 +19,9 @@
 BEGIN;
 SET LOCAL lock_timeout = '5s';
 
-CREATE OR REPLACE VIEW public.store_public_products AS
+-- Phase C (C9): CREATE OR REPLACE VIEW resets reloptions, so the
+-- security_barrier set by 20260926160000 must be re-stated or it is dropped.
+CREATE OR REPLACE VIEW public.store_public_products WITH (security_barrier = true) AS
  SELECT id,
     slug,
     title,

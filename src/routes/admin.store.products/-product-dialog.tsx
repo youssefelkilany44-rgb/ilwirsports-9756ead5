@@ -270,7 +270,7 @@ export function ProductDialog({
       description: v.description,
       price_cents: v.price_cents,
       product_kind: v.product_kind,
-      billing_model: v.billing_free ? "free" : "paid",
+      billing_model: v.billing_free ? "free" : "one_time",
       external_url: v.external_url?.trim() ? v.external_url.trim() : null,
       product_images: [
         ...((editing.product_images ?? []) as any[]).map((img: any) => ({
@@ -1497,7 +1497,7 @@ export function ProductDialog({
                 // (admin-only via RLS) so the public storefront never sees them.
                 const payload: any = {
                   ...rest,
-                  billing_model: billing_free ? "free" : "paid",
+                  billing_model: billing_free ? "free" : "one_time",
                   external_url: external_url?.trim() ? external_url.trim() : null,
                   collection_id: collection_id || null,
                   spin_frames: frames.length > 0 ? frames : null,

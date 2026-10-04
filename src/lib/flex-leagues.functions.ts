@@ -769,8 +769,21 @@ export const proposeFlexMatch = createServerFn({ method: "POST" })
     const a = byUser.get(userId);
     const b = byUser.get(data.opponent_user_id);
     if (!a || !b) throw new Error("players_not_in_season");
+    // Phase C (doubles): a named partner must be a real, distinct season player.
+    // Before, an unknown partner id was silently dropped and the match was
+    // created as singles. Doubles needs BOTH partners or neither.
+    if (!!data.partner_user_id !== !!data.partner_opponent_user_id) {
+      throw new Error("doubles_needs_both_partners");
+    }
+    if (data.partner_user_id) {
+      const four = [userId, data.opponent_user_id, data.partner_user_id, data.partner_opponent_user_id];
+      if (new Set(four).size !== 4) throw new Error("doubles_players_must_differ");
+    }
     const pa = data.partner_user_id ? byUser.get(data.partner_user_id) : null;
     const pb = data.partner_opponent_user_id ? byUser.get(data.partner_opponent_user_id) : null;
+    if ((data.partner_user_id && !pa) || (data.partner_opponent_user_id && !pb)) {
+      throw new Error("players_not_in_season");
+    }
     const crossDivision = a.division_id !== b.division_id;
 
     const { data: match, error: mErr } = await supabase
@@ -801,6 +814,19 @@ export const proposeFlexMatch = createServerFn({ method: "POST" })
     const threadId = await ensureDmThread(supabaseAdmin, userId, data.opponent_user_id);
 
     const leagueId = await leagueIdForSeason(supabase, data.season_id);
+    // Doubles: both partners hear about the match too (the opponent still
+    // accepts or declines for their side).
+    if (data.partner_user_id && data.partner_opponent_user_id) {
+      await notifySafe({
+        userIds: [data.partner_user_id, data.partner_opponent_user_id],
+        category: "sessions",
+        title: "You're in a doubles match",
+        body: "You've been named as a partner in a flex doubles match. Open the match card for details.",
+        url: flexMatchPath(leagueId, match.id as string),
+        event: "flex_match_proposed",
+        dedupeKey: `flex_match_proposed_partner:${match.id}`,
+      });
+    }
     await notifySafe({
       userIds: [data.opponent_user_id],
       category: "sessions",
