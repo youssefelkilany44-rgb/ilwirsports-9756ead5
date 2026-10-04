@@ -299,7 +299,7 @@ Installed skills used below (all verified on disk): `postgres-patterns`, `databa
 - [x] T092 Owner apply runbook for Phase C: `supabase/migrations/OWNER-APPLY-RUNBOOK-015.md` listing the 8 files in order with sha256, preconditions, verification SELECTs, rollback notes
   - **Expert:** Release Engineer · **Skills:** `database-migrations` · **Plugin:** —
 
-- [ ] T093 Update `HANDOFF.md` top block and `docs/ai/RELEASE_STATE.md` with 015 state (in main vs live), and `evidence/015/skills-table.md` complete
+- [x] T093 Update `HANDOFF.md` top block and `docs/ai/RELEASE_STATE.md` with 015 state (in main vs live), and `evidence/015/skills-table.md` complete
   - **Expert:** Senior Developer · **Skills:** none · **Plugin:** —
 
 - [ ] T094 [FR-J01] Final local gates (FR-J01 local half): `git diff --check`, tsc, full vitest (only plan §1 known failures allowed), all harnesses, production build (background), record in `evidence/015/gates.md`; push; verify `git ls-remote origin refs/heads/main` == local HEAD

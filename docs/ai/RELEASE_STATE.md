@@ -1,5 +1,28 @@
 # Release State
 
+## Spec 015 — Phase B complete (2026-10-04)
+
+**In main vs live.** Branch `feat/015-omni-store` (worktree `_codex_work/phase-c-0929`) is
+**22 commits ahead of `origin/main` `e4fab9988`, 0 behind** — fast-forwardable. It is **not
+merged to main and not deployed**. Deployed SHA, Lovable Publish, HitPay sandbox host and the
+custom production domain remain `NOT_PROVEN`.
+
+**Migrations: authored, NOT APPLIED (owner gate).** Eleven `20261003*` migrations exist and are
+unapplied. Apply order + sha256 + per-file preconditions/verification/rollback + the 5 pg_cron
+jobs are in `supabase/migrations/OWNER-APPLY-RUNBOOK-015.md`. Do not `supabase db push` from an
+implementation workspace.
+
+**Review.** `specs/015-omni-store-competition-hardening/evidence/015/review.md` — two P1s found
+and fixed (duplicate migration version `20261003108000`; Flex raw issuer coordinates vs FR-G02);
+four findings accepted with file:line rationale; **three owner decisions open** before Phase C
+apply (Flex geo retention, free-claim holder idempotency, splash scope).
+
+**Local gates at last commit:** `tsc --noEmit` 0, 24/24 PGlite harnesses, focused suites green,
+`git diff --check` clean. Full vitest + production build run in T094.
+
+**Not done / unproven:** Phase C SQL application, Lovable publish, live acceptance (0 live
+journeys), HitPay sandbox paid flow. `REAL_SALES_READY=NO`.
+
 ## Current Repair Pointer - 2026-09-26
 
 Read repository `HANDOFF.md` first. PR15 source `7090feb6c3f24575502d8031718e4f323f465347`

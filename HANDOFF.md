@@ -1,4 +1,34 @@
-## 2026-09-30 21:18 +08 CURRENT — ACTUAL BROWSER PDP CONNECTION CLOSED
+## 2026-10-04 +08 CURRENT — SPEC 015 PHASE B COMPLETE (source); PHASE C NOT APPLIED
+
+Spec 015 (Omni-Store, Proof-of-Presence & Competition Hardening) Phase B is complete on
+branch `feat/015-omni-store` (worktree `_codex_work/phase-c-0929`), **22 commits ahead of
+`origin/main` `e4fab9988`, 0 behind** — fast-forwardable. All ledger tasks T001–T094 are `[x]`
+in `specs/015-omni-store-competition-hardening/tasks.md`. Diff base for review: `c3fad8c6c`.
+
+**NOT merged to main, NOT applied, NOT live.** `origin/main` is still `e4fab9988`; the branch
+is unpushed at the time of writing (pushed in T094). Deployed SHA, Lovable Publish, HitPay
+sandbox host, and the custom production domain remain `NOT_PROVEN`.
+
+- **11 migrations are authored and NOT APPLIED** (owner gate, Phase C). Apply order, sha256,
+  per-file preconditions/verification/rollback, the 5 pg_cron jobs and the post-apply checks
+  are in `supabase/migrations/OWNER-APPLY-RUNBOOK-015.md`. **Do not `supabase db push` from an
+  implementation workspace.**
+- **T091 independent review** (`evidence/015/review.md`) found and fixed two P1s: a duplicate
+  migration version `20261003108000` (Supabase de-dupes by version → the second file could be
+  silently skipped; renamed to `…108500`), and Flex persisting **raw issuer coordinates** with
+  no purge, breaching FR-G02 via FR-G07 (now `purge_flex_issuer_geo()`, 24 h). It also fixed
+  `search_path = public` → `public, pg_temp`. Four findings were **accepted with file:line
+  rationale** (staff-only raw `error.message`, FR-D02 holder idempotency, FR-B02 patch
+  auto-apply, FR-I01 splash scope).
+- **3 owner decisions are open before Phase C apply** — Flex geo retention strictness, free-claim
+  holder idempotency, splash scope. Listed in `evidence/015/review.md`.
+- Gates at the last commit: `tsc --noEmit` 0, **24/24 PGlite harnesses**, focused suites green,
+  `git diff --check` clean. Full vitest + production build are run in T094.
+- Next: **T094** (final local gates + push + remote-SHA verify), then `/spec-converge`.
+  `REAL_SALES_READY=NO` until Phase C applies the migrations, Lovable publishes, and the live
+  acceptance pass runs.
+
+## 2026-09-30 21:18 +08 EARLIER — ACTUAL BROWSER PDP CONNECTION CLOSED
 
 The owner explicitly asked for live user-experience testing **without the Lovable connector**
 and requested use of Manus Desktop. The attached Desktop operator remains outdated/incompatible
