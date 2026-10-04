@@ -296,7 +296,7 @@ Installed skills used below (all verified on disk): `postgres-patterns`, `databa
 - [x] T091 Independent code review of the full 015 diff (`git diff c3fad8c6c...HEAD`) by a reviewer agent; findings P0/P1 fixed before converge; record in `evidence/015/review.md`
   - **Expert:** Code Reviewer · **Skills:** `code-review`, `engineering-code-reviewer` · **Plugin:** code-review-ai, superpowers (requesting-code-review)
 
-- [ ] T092 Owner apply runbook for Phase C: `supabase/migrations/OWNER-APPLY-RUNBOOK-015.md` listing the 8 files in order with sha256, preconditions, verification SELECTs, rollback notes
+- [x] T092 Owner apply runbook for Phase C: `supabase/migrations/OWNER-APPLY-RUNBOOK-015.md` listing the 8 files in order with sha256, preconditions, verification SELECTs, rollback notes
   - **Expert:** Release Engineer · **Skills:** `database-migrations` · **Plugin:** —
 
 - [ ] T093 Update `HANDOFF.md` top block and `docs/ai/RELEASE_STATE.md` with 015 state (in main vs live), and `evidence/015/skills-table.md` complete
