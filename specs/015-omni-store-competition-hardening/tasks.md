@@ -281,7 +281,7 @@ Installed skills used below (all verified on disk): `postgres-patterns`, `databa
   - **Expert:** Frontend Developer · **Skills:** `better-layout`, `react-patterns`, `accessibility` · **Plugin:** ui-ux-pro-max
   - **Negative (−):** guest cannot purchase power-up (server also refuses: `commerce-quote.server.ts` → `QUOTE_SIGN_IN_REQUIRED` for power_up without user).
 
-- [ ] T085 [FR-I06] [US9] State completeness audit (FR-I06): for every route touched in 015, assert loading/empty/restricted/failed/success render (one test file per area under `src/test/015-states-*.test.tsx`), and a 320/375/430/768/1440 Playwright spec `e2e/015-matrix.spec.ts` (overflow, overlap via `elementFromPoint`, CTA visibility) — listing only locally, run live in Phase D
+- [x] T085 [FR-I06] [US9] State completeness audit (FR-I06): for every route touched in 015, assert loading/empty/restricted/failed/success render (one test file per area under `src/test/015-states-*.test.tsx`), and a 320/375/430/768/1440 Playwright spec `e2e/015-matrix.spec.ts` (overflow, overlap via `elementFromPoint`, CTA visibility) — listing only locally, run live in Phase D
   - **Expert:** QA Lead · **Skills:** `e2e-testing`, `webapp-testing`, `browser-qa`, `testing-accessibility-auditor` · **Plugin:** playwright-cli, engineering-assurance-team
   - **Depends:** T080–T084
   - **CHECKPOINT H** — gates + commit + push.

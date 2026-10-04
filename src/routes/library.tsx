@@ -3,7 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
 import { Download } from "lucide-react";
 import { listMyLibrary } from "@/lib/store/library.functions";
-import { withAuthFallbackArray } from "@/lib/query-client";
+import { withAuthFallback } from "@/lib/query-client";
 import { useIsAuthLapsed } from "@/lib/auth-lapse";
 import { AuthLapseEmpty } from "@/components/AuthLapseEmpty";
 import { BackButton } from "@/components/navigation/BackButton";
@@ -20,7 +20,10 @@ export function LibraryPage() {
   const lapsed = useIsAuthLapsed();
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["my-library"],
-    queryFn: withAuthFallbackArray<any>(() => fn() as any),
+    // T085: listMyLibrary resolves { items }, not an array — the array
+    // helper coerced that to [] and the page could never list anything.
+    // The nullable form preserves the object (null on lapse/auth-error).
+    queryFn: withAuthFallback(() => fn() as any),
     enabled: !lapsed,
   });
   const items = (data as { items?: any[] } | undefined)?.items ?? [];

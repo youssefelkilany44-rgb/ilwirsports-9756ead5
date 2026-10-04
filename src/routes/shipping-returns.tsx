@@ -23,7 +23,7 @@ export const Route = createFileRoute("/shipping-returns")({
   component: ShippingReturnsPage,
 });
 
-function ShippingReturnsPage() {
+export function ShippingReturnsPage() {
   const { locale, t } = useI18n();
   const getFn = useServerFn(getStoreTrustSettings);
   const { data, isLoading } = useQuery({

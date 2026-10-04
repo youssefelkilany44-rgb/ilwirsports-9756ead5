@@ -34,7 +34,12 @@ vi.mock("@tanstack/react-router", () => ({
   ),
 }));
 vi.mock("@/lib/auth-lapse", () => ({ useIsAuthLapsed: () => false }));
-vi.mock("@/lib/query-client", () => ({ withAuthFallbackArray: (fn: any) => fn }));
+vi.mock("@/lib/query-client", () => ({
+  // T085: the page uses the nullable object form (listMyLibrary resolves
+  // { items }, which the array helper would coerce to []).
+  withAuthFallback: (fn: any) => fn,
+  withAuthFallbackArray: (fn: any) => fn,
+}));
 vi.mock("@/components/navigation/BackButton", () => ({
   BackButton: () => <button type="button">Back</button>,
 }));
