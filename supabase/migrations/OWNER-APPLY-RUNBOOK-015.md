@@ -1,6 +1,6 @@
 # OWNER APPLY RUNBOOK — Spec 015 (Omni-Store, Proof-of-Presence & Competition Hardening)
 
-**Status:** Phase B complete. These migrations are **authored, not applied**.
+**Status:** APPLIED LIVE 2026-10-04 12:49–12:58 UTC (see `evidence/store-first/SQL_APPLY_2026-10-04.md`). Kept as the reference for verification and rollback.
 **Owner gate:** the owner applies and verifies them in the approved Supabase environment (Phase C).
 
 ## Scope
