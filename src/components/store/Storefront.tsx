@@ -752,7 +752,8 @@ function CountdownSection({ s }: { s: StorefrontSection }) {
   const { days, hours, mins, secs } = parts;
   const ariaLabel = t("store.hero.countdownAria", { days, hours, minutes: mins });
   const headline = s.headline || t("store.hero.limitedDropClosesSoon");
-  const sub = s.sub || t("store.hero.numberedPieces");
+  // T081: no numbered-pieces fallback — that claim needs per-drop metadata.
+  const sub = s.sub ?? null;
   return (
     <section className="mx-5 mt-6 overflow-hidden rounded-2xl border border-amber-400/30 bg-gradient-to-r from-onyx via-card to-onyx p-5">
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -761,7 +762,7 @@ function CountdownSection({ s }: { s: StorefrontSection }) {
             <Clock className="h-3 w-3" /> {t("store.hero.closesIn")}
           </p>
           <p className="mt-1 font-display text-base font-bold text-pearl">{headline}</p>
-          <p className="mt-0.5 text-xs text-mist">{sub}</p>
+          {sub && <p className="mt-0.5 text-xs text-mist">{sub}</p>}
         </div>
         <div
           className="flex items-center gap-2 font-mono"

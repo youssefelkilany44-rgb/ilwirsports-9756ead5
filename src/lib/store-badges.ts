@@ -14,6 +14,21 @@
 export const NEW_WINDOW_DAYS = 21;
 export const LOW_STOCK_THRESHOLD = 10;
 
+/**
+ * Spec 015 T081 / FR-E02 — a product earns "best seller" only with at least
+ * this many paid units in the window (store_settings.min_badge_paid_units).
+ * Popularity without a sales floor is decoration.
+ */
+export const DEFAULT_MIN_BADGE_PAID_UNITS = 10;
+
+export function meetsBestSellerThreshold(
+  paidUnits: number | null | undefined,
+  minUnits: number = DEFAULT_MIN_BADGE_PAID_UNITS,
+): boolean {
+  if (typeof paidUnits !== "number" || !Number.isFinite(paidUnits)) return false;
+  return paidUnits >= minUnits;
+}
+
 export type ProductBadge = "best_seller" | "sale" | "new" | "low_stock" | "limited";
 
 export type BadgeInput = {

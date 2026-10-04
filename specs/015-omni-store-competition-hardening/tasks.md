@@ -265,7 +265,7 @@ Installed skills used below (all verified on disk): `postgres-patterns`, `databa
 - [x] T080 [FR-I01] [US9] Splash scope (FR-I01): `src/lib/intro-splash-scope.ts` → play only on `/` and `display-mode: standalone` first launch, ≤ 1200 ms; remove splash `motion.h1` duplicate H1 (`src/components/intro/IntroSplash.tsx:289` → `p`/`div` with `aria-hidden`); tests `src/test/015-splash-scope.test.ts`
   - **Expert:** UX Engineer · **Skills:** `react-performance`, `accessibility` · **Plugin:** ui-ux-pro-max
 
-- [ ] T081 [FR-E02 FR-E04] [US9] Honest signals (FR-E02): `src/routes/membership.tsx:174,521` "MOST POPULAR" → "Recommended" unless real data; `src/lib/store-badges.server.ts:192` + `store-badges.ts:111` require `min_badge_paid_units`; remove unbacked copy in `src/lib/i18n.tsx` (grep "most players", "Limited · Numbered") unless metadata; hide 0 reviews and 0/N progress (`ProductDetail.tsx:731,1233-1245`); membership "Included today" vs "On the roadmap" split; tests `src/test/015-honest-signals.test.tsx` (grep-style assertions + render)
+- [x] T081 [FR-E02 FR-E04] [US9] Honest signals (FR-E02): `src/routes/membership.tsx:174,521` "MOST POPULAR" → "Recommended" unless real data; `src/lib/store-badges.server.ts:192` + `store-badges.ts:111` require `min_badge_paid_units`; remove unbacked copy in `src/lib/i18n.tsx` (grep "most players", "Limited · Numbered") unless metadata; hide 0 reviews and 0/N progress (`ProductDetail.tsx:731,1233-1245`); membership "Included today" vs "On the roadmap" split; tests `src/test/015-honest-signals.test.tsx` (grep-style assertions + render)
   - **Expert:** Conversion Copywriter + UX · **Skills:** `better-writing`, `better-ui` · **Plugin:** ui-ux-pro-max
   - **Depends:** T010
 

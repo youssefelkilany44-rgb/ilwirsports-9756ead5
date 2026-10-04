@@ -518,7 +518,8 @@ function MembershipLanding() {
                   >
                     {d.popular && (
                       <div className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full bg-gradient-to-r from-amber-300 to-amber-500 px-3 py-1 text-[10px] font-bold tracking-widest text-black shadow-lg">
-                        MOST POPULAR
+                        {/* T081: editorial recommendation, not a popularity claim. */}
+                        Recommended
                       </div>
                     )}
 
@@ -637,7 +638,8 @@ function MembershipLanding() {
                               {p.label}
                               {isPerkUnbuilt(p.key) && (
                                 <span className="ml-2 rounded-full border border-amber-300/40 bg-amber-300/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-200 align-middle">
-                                  Coming soon
+                                  {/* T081: roadmap status, not an imminence claim. */}
+                                  On the roadmap
                                 </span>
                               )}
                             </span>
@@ -722,7 +724,8 @@ function MembershipLanding() {
                           {row.label}
                           {isPerkUnbuilt(row.key) && (
                             <span className="ml-2 rounded-full border border-amber-300/40 bg-amber-300/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-200 align-middle">
-                              Coming soon
+                              {/* T081: roadmap status, not an imminence claim. */}
+                              On the roadmap
                             </span>
                           )}
                         </td>

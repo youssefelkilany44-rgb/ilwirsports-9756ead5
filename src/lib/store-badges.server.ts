@@ -5,6 +5,7 @@
  * instance and self-heals on cold start.
  */
 import { sumAvailable } from "@/lib/store-availability";
+import { DEFAULT_MIN_BADGE_PAID_UNITS, meetsBestSellerThreshold } from "@/lib/store-badges";
 
 type BestSellerCache = { key: string; expiresAt: number; ids: Set<string> };
 type BestSellerCacheRow = {
@@ -188,7 +189,25 @@ export async function computeBestSellerIds(
       ]),
     );
 
-    const ranked = [...totals.entries()].sort((a, b) => b[1] - a[1]);
+    // Spec 015 T081 — popularity needs a sales floor. Products below
+    // store_settings.min_badge_paid_units never earn the badge, however
+    // they rank. Default 10; a read failure keeps the default (fail-open
+    // to the documented floor, never to zero).
+    let minUnits = DEFAULT_MIN_BADGE_PAID_UNITS;
+    try {
+      const { data: settings } = await supabaseAdmin
+        .from("store_settings")
+        .select("min_badge_paid_units")
+        .limit(1)
+        .maybeSingle();
+      const configured = Number((settings as any)?.min_badge_paid_units);
+      if (Number.isFinite(configured) && configured > 0) minUnits = Math.floor(configured);
+    } catch {
+      /* default stands */
+    }
+    const ranked = [...totals.entries()]
+      .filter(([, units]) => meetsBestSellerThreshold(units, minUnits))
+      .sort((a, b) => b[1] - a[1]);
     const cutoff = Math.max(minProducts, Math.ceil(ranked.length * (topPercent / 100)));
     const ids = new Set(ranked.slice(0, cutoff).map(([id]) => id));
 

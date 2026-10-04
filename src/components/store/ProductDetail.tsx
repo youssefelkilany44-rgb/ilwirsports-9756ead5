@@ -194,8 +194,10 @@ const DEFAULT_PILLARS: ReadonlyArray<{
 const PACKAGE_PSYCH: Record<string, { effect: string; lineKey: string }> = {
   "signal-jersey": {
     // Foot-in-the-door — the low-commitment first "yes" that starts belonging.
+    // T081: the old signalJersey line claimed "most players" without data, so
+    // the package falls back to the brand line (no popularity claim).
     effect: "foot-in-the-door",
-    lineKey: "store.pdp.psych.signalJersey",
+    lineKey: "store.pdp.psych.default",
   },
   "match-kit": {
     // Compromise (centre-stage) effect — the balanced middle most people choose.
@@ -2596,7 +2598,7 @@ function fmtMYR(cents: number, currency: string) {
  * RatingSummary — CH3: prominent rating chip near the title.
  * Uses REAL review data only. If none exist, renders an honest "be the first" prompt.
  */
-function RatingSummary({
+export function RatingSummary({
   reviews,
   productSlug,
   source,
