@@ -677,7 +677,7 @@
       {
         "name": "attach_product_media_with_confirmation",
         "title": "Attach approved media to a product draft",
-        "description": "Admin-only. Preview, then confirm attachment of an owned/licensed public image to an inactive product draft. Rehosts the asset in ILWIR storage, optionally applies the catalog frame, and never publishes the product.",
+        "description": "Admin-only. Preview, then confirm attachment of an owned/licensed public image to an inactive product draft. Rehosts the asset in ILWIR storage, optionally applies the catalog frame, and never publishes the product. Media must meet docs/store/product-media-standard.md (1600x2000 4:5 main, 1200px min edge, alt required, <=1.5MB webp/avif); publish readiness refuses missing_alt and bad_image_format.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": false,
@@ -764,6 +764,297 @@
             "confirm": {
               "type": "boolean",
               "default": false
+            },
+            "trace_id": {
+              "anyOf": [
+                {
+                  "anyOf": [
+                    {
+                      "not": {}
+                    },
+                    {
+                      "type": "string",
+                      "maxLength": 128
+                    }
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "product_id"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "store_create_product_draft",
+        "title": "Create a product draft (inactive)",
+        "description": "Staff only (admin/super_admin/store_manager). Creates an INACTIVE product draft via the product authority — visibility is forced off, never inferred. Every call is audited. Never invent price, stock, images, or identifiers: omit what the admin did not provide.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 150
+            },
+            "slug": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            "description": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 8000
+            },
+            "price_cents": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "currency": {
+              "type": "string",
+              "minLength": 3,
+              "maxLength": 3
+            },
+            "product_kind": {
+              "type": "string",
+              "enum": [
+                "physical",
+                "digital_download",
+                "external_link",
+                "power_up"
+              ]
+            },
+            "billing_model": {
+              "type": "string",
+              "enum": [
+                "one_time",
+                "free"
+              ]
+            },
+            "trace_id": {
+              "anyOf": [
+                {
+                  "anyOf": [
+                    {
+                      "not": {}
+                    },
+                    {
+                      "type": "string",
+                      "maxLength": 128
+                    }
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "title",
+            "slug"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "store_update_product_draft",
+        "title": "Update a product draft (visibility untouched)",
+        "description": "Staff only (admin/super_admin/store_manager). Updates product content via the product authority — visibility flags are stripped, so a draft stays a draft. Kind changes on ordered products are refused. Every call is audited. Never invent values the admin did not provide.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "product_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "patch": {
+              "type": "object",
+              "additionalProperties": {}
+            },
+            "trace_id": {
+              "anyOf": [
+                {
+                  "anyOf": [
+                    {
+                      "not": {}
+                    },
+                    {
+                      "type": "string",
+                      "maxLength": 128
+                    }
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "product_id",
+            "patch"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "store_set_variants",
+        "title": "Replace a product's variant set",
+        "description": "Staff only (admin/super_admin/store_manager). Replaces the variant set via the product authority (upsert by id, drop the rest). Every call is audited. Never invent variant prices or stock: they come from the admin.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "product_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "variants": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": {}
+              },
+              "minItems": 1,
+              "maxItems": 100
+            },
+            "trace_id": {
+              "anyOf": [
+                {
+                  "anyOf": [
+                    {
+                      "not": {}
+                    },
+                    {
+                      "type": "string",
+                      "maxLength": 128
+                    }
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "product_id",
+            "variants"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "store_attach_digital_asset",
+        "title": "Attach a digital file to a product (URL fetch)",
+        "description": "Staff only (admin/super_admin/store_manager). Fetches a file URL (SSRF-guarded) into the private store-digital bucket with allow-list + 200 MB checks, then attaches it via the product authority (version bump, old file kept). Every call is audited. Never invent file content: only attach files the merchant owns or licenses.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": true
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "product_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "file_url": {
+              "type": "string",
+              "format": "uri",
+              "maxLength": 2048
+            },
+            "filename": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255
+            },
+            "trace_id": {
+              "anyOf": [
+                {
+                  "anyOf": [
+                    {
+                      "not": {}
+                    },
+                    {
+                      "type": "string",
+                      "maxLength": 128
+                    }
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "product_id",
+            "file_url"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "store_publish_product_with_confirmation",
+        "title": "Publish a product via the product authority (two-step)",
+        "description": "Staff only (admin/store_manager). First call returns a readiness preview plus a 15-minute confirm token — publish happens ONLY on a second call echoing that token, and only if readiness still passes on fresh state. Optionally applies one explicit field_patch draft at confirm time. Every call is audited. Never invents price, stock, images, or identifiers.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "product_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "confirm_token": {
+              "type": "string",
+              "maxLength": 512
+            },
+            "apply_draft_id": {
+              "type": "string",
+              "format": "uuid"
             },
             "trace_id": {
               "anyOf": [
@@ -905,7 +1196,7 @@
       {
         "name": "publish_product_page",
         "title": "Publish product page content (FAQ + pillars)",
-        "description": "Copy an admin-only FAQ/pillar draft into the product content fields. This does not activate the product or publish it to shoppers; use publish_product_with_confirmation for that. Admin only.",
+        "description": "Copy an admin-only FAQ/pillar draft into the product content fields. First call returns a preview of exactly what would be copied; the copy happens only after a second call with confirm=true. This does not activate the product or publish it to shoppers; use publish_product_with_confirmation for that. Admin only.",
         "annotations": {
           "readOnlyHint": false,
           "idempotentHint": false,
@@ -917,6 +1208,10 @@
             "product_id": {
               "type": "string",
               "format": "uuid"
+            },
+            "confirm": {
+              "type": "boolean",
+              "default": false
             }
           },
           "required": [
@@ -2263,7 +2558,7 @@
       {
         "name": "run_ask_action",
         "title": "Ask ILWIR: run action",
-        "description": "Run a shared Ask ILWIR action (join_session, leave_session, update_profile_contact, start_walkthrough). Mutating actions require confirm=true; unconfirmed calls return a structured preview. Every result includes a deep_link when the app can resume the flow.",
+        "description": "Run a shared Ask ILWIR action (join_session, leave_session, update_profile_contact, start_walkthrough, find_sessions, my_profile_summary, plus staff-only store_draft_product, store_update_price_stock, store_publish_product). Mutating actions require confirm=true; unconfirmed calls return a structured preview. Staff store actions refuse non-staff callers. Every result includes a deep_link when the app can resume the flow.",
         "annotations": {
           "readOnlyHint": false,
           "openWorldHint": false
@@ -2279,9 +2574,12 @@
                 "update_profile_contact",
                 "start_walkthrough",
                 "find_sessions",
-                "my_profile_summary"
+                "my_profile_summary",
+                "store_draft_product",
+                "store_update_price_stock",
+                "store_publish_product"
               ],
-              "description": "One of: join_session, leave_session, update_profile_contact, start_walkthrough, find_sessions, my_profile_summary"
+              "description": "One of: join_session, leave_session, update_profile_contact, start_walkthrough, find_sessions, my_profile_summary, store_draft_product, store_update_price_stock, store_publish_product"
             },
             "input": {
               "type": "object",
@@ -2571,6 +2869,82 @@
             "action",
             "target_id",
             "reason"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "competition_staff_action",
+        "title": "Competition staff action (two-step)",
+        "description": "Staff only (admin/super_admin/tournament_manager). Void a fixture, auto-confirm stale score sheets, or notify season captains. First call returns a preview plus a 15-minute confirm token; the action runs ONLY on a second call echoing that token against unchanged state. Every execution is audited. Never invent scores, teams, or recipients.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "idempotentHint": false,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "enum": [
+                "void_fixture",
+                "auto_confirm_stale_sheets",
+                "notify_captains"
+              ]
+            },
+            "season_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "fixture_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 500
+            },
+            "message": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 500
+            },
+            "older_than_hours": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 720,
+              "default": 48
+            },
+            "confirm_token": {
+              "type": "string",
+              "maxLength": 512
+            },
+            "trace_id": {
+              "anyOf": [
+                {
+                  "anyOf": [
+                    {
+                      "not": {}
+                    },
+                    {
+                      "type": "string",
+                      "maxLength": 128
+                    }
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "action"
           ],
           "additionalProperties": false,
           "$schema": "http://json-schema.org/draft-07/schema#"
