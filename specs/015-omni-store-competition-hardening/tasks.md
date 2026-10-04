@@ -269,7 +269,7 @@ Installed skills used below (all verified on disk): `postgres-patterns`, `databa
   - **Expert:** Conversion Copywriter + UX · **Skills:** `better-writing`, `better-ui` · **Plugin:** ui-ux-pro-max
   - **Depends:** T010
 
-- [ ] T082 [FR-E01 FR-E04] [US9] Delivery & returns truth (FR-E01): store settings editor fields (admin `src/routes/admin.store.settings.tsx`), PDP row + cart trust row component `src/components/store/TrustRow.tsx`, page `src/routes/shipping-returns.tsx` (SEO meta, sitemap entry in `src/routes/sitemap-pages[.]xml.ts`); fallback copy when unset; tests `src/test/015-trust-row.test.tsx`
+- [x] T082 [FR-E01 FR-E04] [US9] Delivery & returns truth (FR-E01): store settings editor fields (admin `src/routes/admin.store.settings.tsx`), PDP row + cart trust row component `src/components/store/TrustRow.tsx`, page `src/routes/shipping-returns.tsx` (SEO meta, sitemap entry in `src/routes/sitemap-pages[.]xml.ts`); fallback copy when unset; tests `src/test/015-trust-row.test.tsx`
   - **Expert:** E-commerce UX Lead · **Skills:** `better-ui`, `better-writing`, `accessibility` · **Plugin:** frontend-design-pro
   - **Depends:** T010
 

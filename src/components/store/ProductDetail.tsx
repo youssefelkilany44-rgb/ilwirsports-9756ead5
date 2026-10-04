@@ -45,6 +45,7 @@ import { SAME_PRINT_NOTICE } from "./kit-summary";
 import { publishPdpBuyBarHeight, releasePdpBuyBarHeight } from "./pdp-buy-bar-height";
 import { canonicalizeProductInputs, quoteCustomizationMatches } from "@/lib/product-personalization";
 import { markPersonalizationLoginReturn, personalizationDraftKey } from "@/lib/personalization-draft-session";
+import { TrustRow } from "./TrustRow";
 
 const EMPTY_INPUT_VALUES: Record<string, string> = {};
 
@@ -1837,6 +1838,9 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
             {!isDigitalDownload && (
               <ShippingEstimate metadata={(product as any)?.metadata} />
             )}
+
+            {/* T082 — delivery & returns truth (settings-driven, honest fallback). */}
+            <TrustRow variant="pdp" />
           </div>
           )}
 

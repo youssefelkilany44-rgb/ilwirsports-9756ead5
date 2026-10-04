@@ -38,6 +38,7 @@ export const PREMIUM_PATHS = {
   privacy: "/privacy",
   terms: "/terms",
   guidelines: "/guidelines",
+  shippingReturns: "/shipping-returns",
 } as const;
 
 /**
@@ -196,6 +197,7 @@ export const shareUrl = {
   privacy: () => abs(PREMIUM_PATHS.privacy),
   terms: () => abs(PREMIUM_PATHS.terms),
   guidelines: () => abs(PREMIUM_PATHS.guidelines),
+  shippingReturns: () => abs(PREMIUM_PATHS.shippingReturns),
   root: () => APP_ORIGIN,
   /**
    * Canonical session URL by raw id. Used ONLY as a fallback when no

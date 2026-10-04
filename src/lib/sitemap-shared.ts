@@ -89,6 +89,7 @@ export const STATIC_PAGE_ENTRIES: SitemapEntry[] = [
   // this list. The route still works for people who follow the link.
   { path: "/play", changefreq: "weekly", priority: "0.9" },
   { path: "/store", changefreq: "daily", priority: "0.9" },
+  { path: "/shipping-returns", changefreq: "monthly", priority: "0.5" },
   { path: "/guidelines", changefreq: "monthly", priority: "0.4" },
   { path: "/privacy", changefreq: "yearly", priority: "0.3" },
   { path: "/terms", changefreq: "yearly", priority: "0.3" },

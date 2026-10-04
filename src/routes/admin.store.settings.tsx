@@ -9,6 +9,10 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { supabase } from "@/integrations/supabase/client";
 import { getStoreWhatsappNumber, setStoreWhatsappNumber } from "@/lib/store-settings.functions";
+import {
+  getStoreTrustSettings,
+  setStoreTrustSettings,
+} from "@/lib/store-trust.functions";
 import { DUITNOW_FLAG_KEY, usePaymentSettings } from "@/lib/store-payment-settings";
 import { BADGE_TYPES, BADGE_FLAG_KEY, useBadgeSettings } from "@/lib/store-badge-settings";
 import { BADGE_LABEL } from "@/lib/store-badges";
@@ -94,6 +98,7 @@ function StoreSettingsPage() {
       )}
 
       <PaymentMethodsPanel />
+      <TrustSettingsPanel />
       <BadgeSettingsPanel />
       <ChannelFeedsPanel />
     </div>
@@ -747,6 +752,125 @@ function BadgeSettingsPanel() {
           </div>
         ))}
       </div>
+    </div>
+  );
+}
+
+/**
+ * Spec 015 T082 / FR-E01 — delivery & returns truth editor. Writes the
+ * `store_settings.delivery_window_text` / `returns_policy_text` locale maps
+ * the PDP, cart and /shipping-returns read. Blank = unset = honest
+ * fallback copy on the storefront.
+ */
+function TrustSettingsPanel() {
+  const getFn = useServerFn(getStoreTrustSettings);
+  const setFn = useServerFn(setStoreTrustSettings);
+  const qc = useQueryClient();
+  const { data, isLoading, error, refetch } = useQuery({
+    queryKey: ["store-trust-settings"],
+    queryFn: () => getFn(),
+  });
+
+  const [deliveryEn, setDeliveryEn] = useState("");
+  const [deliveryMs, setDeliveryMs] = useState("");
+  const [returnsEn, setReturnsEn] = useState("");
+  const [returnsMs, setReturnsMs] = useState("");
+  const [seeded, setSeeded] = useState(false);
+  useEffect(() => {
+    if (seeded || !data) return;
+    const d = (data.delivery_window_text ?? {}) as Record<string, string>;
+    const r = (data.returns_policy_text ?? {}) as Record<string, string>;
+    setDeliveryEn(d.en ?? "");
+    setDeliveryMs(d.ms ?? "");
+    setReturnsEn(r.en ?? "");
+    setReturnsMs(r.ms ?? "");
+    setSeeded(true);
+  }, [data, seeded]);
+
+  const save = useMutation({
+    mutationFn: () =>
+      setFn({
+        data: {
+          delivery_window_text: {
+            ...(deliveryEn.trim() ? { en: deliveryEn.trim() } : {}),
+            ...(deliveryMs.trim() ? { ms: deliveryMs.trim() } : {}),
+          },
+          returns_policy_text: {
+            ...(returnsEn.trim() ? { en: returnsEn.trim() } : {}),
+            ...(returnsMs.trim() ? { ms: returnsMs.trim() } : {}),
+          },
+        },
+      }),
+    onSuccess: () => {
+      toast.success("Saved");
+      qc.invalidateQueries({ queryKey: ["store-trust-settings"] });
+    },
+    onError: (e: any) => toast.error(e?.message ?? "Could not save"),
+  });
+
+  return (
+    <div className="mt-6 rounded-2xl border border-border bg-card p-5">
+      <h2 className="font-display text-lg font-bold text-foreground">Delivery & returns truth</h2>
+      <p className="mt-1 text-xs text-foreground/60">
+        Shown on product pages, the cart and /shipping-returns. Leave a field blank and the
+        storefront renders the honest fallback instead of guessing.
+      </p>
+      {isLoading ? (
+        <p className="mt-4 text-sm text-muted-foreground">Loading delivery & returns…</p>
+      ) : error ? (
+        <div role="alert" className="mt-4">
+          <p className="text-sm text-rose-200">Couldn&apos;t load delivery & returns settings</p>
+          <Button className="mt-2" variant="outline" onClick={() => refetch()}>
+            Retry
+          </Button>
+        </div>
+      ) : (
+        <div className="mt-4 space-y-4">
+          <div>
+            <Label htmlFor="trust-delivery-en">Delivery window (English)</Label>
+            <Input
+              id="trust-delivery-en"
+              value={deliveryEn}
+              onChange={(e) => setDeliveryEn(e.target.value)}
+              placeholder="Ships from Kuala Lumpur in 2–5 working days"
+              className="mt-2"
+            />
+          </div>
+          <div>
+            <Label htmlFor="trust-delivery-ms">Delivery window (Malay, optional)</Label>
+            <Input
+              id="trust-delivery-ms"
+              value={deliveryMs}
+              onChange={(e) => setDeliveryMs(e.target.value)}
+              placeholder="Dihantar dari Kuala Lumpur dalam 2–5 hari bekerja"
+              className="mt-2"
+            />
+          </div>
+          <div>
+            <Label htmlFor="trust-returns-en">Returns policy (English)</Label>
+            <Input
+              id="trust-returns-en"
+              value={returnsEn}
+              onChange={(e) => setReturnsEn(e.target.value)}
+              placeholder="Wrong or damaged item? Contact us within 14 days"
+              className="mt-2"
+            />
+          </div>
+          <div>
+            <Label htmlFor="trust-returns-ms">Returns policy (Malay, optional)</Label>
+            <Input
+              id="trust-returns-ms"
+              value={returnsMs}
+              onChange={(e) => setReturnsMs(e.target.value)}
+              placeholder="Item salah atau rosak? Hubungi kami dalam 14 hari"
+              className="mt-2"
+            />
+          </div>
+          <Button onClick={() => save.mutate()} disabled={save.isPending}>
+            {save.isPending ? "Saving…" : "Save"}
+          </Button>
+        </div>
+      )}
     </div>
   );
 }

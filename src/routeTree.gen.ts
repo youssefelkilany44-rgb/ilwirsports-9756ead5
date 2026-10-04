@@ -61,6 +61,7 @@ import { Route as ProInsightsRouteImport } from './routes/pro-insights'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as RewardsRouteImport } from './routes/rewards'
 import { Route as SettingsRouteImport } from './routes/settings'
+import { Route as ShippingReturnsRouteImport } from './routes/shipping-returns'
 import { Route as SignupRouteImport } from './routes/signup'
 import { Route as SitemapArticlesDotxmlRouteImport } from './routes/sitemap-articles[.]xml'
 import { Route as SitemapBlogDotxmlRouteImport } from './routes/sitemap-blog[.]xml'
@@ -664,6 +665,11 @@ const RewardsRoute = RewardsRouteImport.update({
 const SettingsRoute = SettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ShippingReturnsRoute = ShippingReturnsRouteImport.update({
+  id: '/shipping-returns',
+  path: '/shipping-returns',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SignupRoute = SignupRouteImport.update({
@@ -2537,6 +2543,7 @@ export interface FileRoutesByFullPath {
   '/reset-password': typeof ResetPasswordRoute
   '/rewards': typeof RewardsRouteWithChildren
   '/settings': typeof SettingsRouteWithChildren
+  '/shipping-returns': typeof ShippingReturnsRoute
   '/signup': typeof SignupRoute
   '/sitemap-articles.xml': typeof SitemapArticlesDotxmlRoute
   '/sitemap-blog.xml': typeof SitemapBlogDotxmlRoute
@@ -2932,6 +2939,7 @@ export interface FileRoutesByTo {
   '/reset-password': typeof ResetPasswordRoute
   '/rewards': typeof RewardsRouteWithChildren
   '/settings': typeof SettingsRouteWithChildren
+  '/shipping-returns': typeof ShippingReturnsRoute
   '/signup': typeof SignupRoute
   '/sitemap-articles.xml': typeof SitemapArticlesDotxmlRoute
   '/sitemap-blog.xml': typeof SitemapBlogDotxmlRoute
@@ -3330,6 +3338,7 @@ export interface FileRoutesById {
   '/reset-password': typeof ResetPasswordRoute
   '/rewards': typeof RewardsRouteWithChildren
   '/settings': typeof SettingsRouteWithChildren
+  '/shipping-returns': typeof ShippingReturnsRoute
   '/signup': typeof SignupRoute
   '/sitemap-articles.xml': typeof SitemapArticlesDotxmlRoute
   '/sitemap-blog.xml': typeof SitemapBlogDotxmlRoute
@@ -3730,6 +3739,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/rewards'
     | '/settings'
+    | '/shipping-returns'
     | '/signup'
     | '/sitemap-articles.xml'
     | '/sitemap-blog.xml'
@@ -4125,6 +4135,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/rewards'
     | '/settings'
+    | '/shipping-returns'
     | '/signup'
     | '/sitemap-articles.xml'
     | '/sitemap-blog.xml'
@@ -4521,6 +4532,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/rewards'
     | '/settings'
+    | '/shipping-returns'
     | '/signup'
     | '/sitemap-articles.xml'
     | '/sitemap-blog.xml'
@@ -4921,6 +4933,7 @@ export interface RootRouteChildren {
   ResetPasswordRoute: typeof ResetPasswordRoute
   RewardsRoute: typeof RewardsRouteWithChildren
   SettingsRoute: typeof SettingsRouteWithChildren
+  ShippingReturnsRoute: typeof ShippingReturnsRoute
   SignupRoute: typeof SignupRoute
   SitemapArticlesDotxmlRoute: typeof SitemapArticlesDotxmlRoute
   SitemapBlogDotxmlRoute: typeof SitemapBlogDotxmlRoute
@@ -5440,6 +5453,13 @@ declare module '@tanstack/react-router' {
       path: '/settings'
       fullPath: '/settings'
       preLoaderRoute: typeof SettingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/shipping-returns': {
+      id: '/shipping-returns'
+      path: '/shipping-returns'
+      fullPath: '/shipping-returns'
+      preLoaderRoute: typeof ShippingReturnsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/signup': {
@@ -8588,6 +8608,7 @@ const rootRouteChildren: RootRouteChildren = {
   ResetPasswordRoute: ResetPasswordRoute,
   RewardsRoute: RewardsRouteWithChildren,
   SettingsRoute: SettingsRouteWithChildren,
+  ShippingReturnsRoute: ShippingReturnsRoute,
   SignupRoute: SignupRoute,
   SitemapArticlesDotxmlRoute: SitemapArticlesDotxmlRoute,
   SitemapBlogDotxmlRoute: SitemapBlogDotxmlRoute,

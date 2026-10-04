@@ -45,6 +45,7 @@ import { STORE_OFFERS_KEY } from "@/lib/store-offers-key";
 
 import { useI18n } from "@/lib/i18n";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
+import { TrustRow } from "./TrustRow";
 
 export interface CartProps {
   source: StorefrontSource;
@@ -604,6 +605,9 @@ export function Cart({ source, mode }: CartProps) {
               <TrustChip icon={Truck} label={t("store.cart.trackedShip")} />
               <TrustChip icon={MessageCircle} label={t("store.cart.whatsappCare")} />
             </div>
+
+            {/* T082 — delivery & returns truth (settings-driven, honest fallback). */}
+            <TrustRow variant="cart" />
           </div>
 
           {mode === "sandbox" && (
