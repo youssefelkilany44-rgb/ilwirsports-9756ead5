@@ -174,3 +174,32 @@ describe("FR-016-07 dashboard event webhooks verify with the endpoint salt", () 
     expect(src).toContain("valid = bodyOk && isApiKeySalt;");
   });
 });
+
+// ── FR-016-10/11 store edit-to-live ─────────────────────────────────────────
+describe("FR-016-10 a product save reaches the storefront fast", () => {
+  it("admin product mutations invalidate the storefront cache", () => {
+    const src = read("src/routes/admin.store.products.tsx");
+    expect((src.match(/queryKey: \["storefront"\]/g) ?? []).length).toBeGreaterThanOrEqual(6);
+  });
+  it("storefront queries refetch on mount and focus", () => {
+    const src = stripComments(read("src/components/store/useStorefrontData.ts"));
+    expect((src.match(/refetchOnMount: true/g) ?? []).length).toBe(3);
+    expect(src).not.toContain("refetchOnWindowFocus: false");
+  });
+  it("the save toast never claims a live product's edit is invisible", () => {
+    const src = read("src/routes/admin.store.products/-product-dialog.tsx");
+    expect(src).not.toContain('"Draft saved (invisible to shoppers)"');
+    expect(src).toContain("changes are live on the store");
+  });
+});
+
+describe("FR-016-11 Preview no longer confuses the owner", () => {
+  it("is gone from both admin navs and the toolbar points at the real store", () => {
+    const store = read("src/routes/admin.store.tsx");
+    const admin = read("src/routes/admin.tsx");
+    expect(store).not.toContain('{ to: "/admin/store/preview", label: "Preview"');
+    expect(admin).not.toContain('label: "Store Preview"');
+    expect(store).toContain('href="/store"');
+    expect(store).not.toContain("Edits stay in DRAFT until you Deploy live");
+  });
+});

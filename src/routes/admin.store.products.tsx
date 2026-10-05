@@ -132,6 +132,8 @@ function ProductsPage() {
     throwOnError: false,
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["admin-products"] });
+      // Spec 016 FR-016-10: a save is visible on this device's storefront at once.
+      qc.invalidateQueries({ queryKey: ["storefront"] });
       qc.invalidateQueries({ queryKey: ["admin-product-draft-ids"] });
       qc.invalidateQueries({ queryKey: ["staging-state"] });
     },
@@ -156,6 +158,8 @@ function ProductsPage() {
     throwOnError: false,
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["admin-products"] });
+      // Spec 016 FR-016-10: a save is visible on this device's storefront at once.
+      qc.invalidateQueries({ queryKey: ["storefront"] });
       qc.invalidateQueries({ queryKey: ["staging-state"] });
       toast.success("Product removed");
     },
@@ -168,6 +172,8 @@ function ProductsPage() {
     throwOnError: false,
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["admin-products"] });
+      // Spec 016 FR-016-10: a save is visible on this device's storefront at once.
+      qc.invalidateQueries({ queryKey: ["storefront"] });
       toast.success("Product archived — hidden from the storefront, not deleted.");
     },
     onError: (e: any) => toast.error(e?.message ?? "Archive failed"),
@@ -177,6 +183,8 @@ function ProductsPage() {
     throwOnError: false,
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["admin-products"] });
+      // Spec 016 FR-016-10: a save is visible on this device's storefront at once.
+      qc.invalidateQueries({ queryKey: ["storefront"] });
       toast.success("Restored as a draft. Publish separately to go live.");
     },
     onError: (e: any) => toast.error(e?.message ?? "Restore failed"),
@@ -186,6 +194,8 @@ function ProductsPage() {
     throwOnError: false,
     onSuccess: (row: any) => {
       qc.invalidateQueries({ queryKey: ["admin-products"] });
+      // Spec 016 FR-016-10: a save is visible on this device's storefront at once.
+      qc.invalidateQueries({ queryKey: ["storefront"] });
       toast.success(`Duplicated as ${row?.slug ?? "draft"} — unpublished.`);
     },
     onError: (e: any) => toast.error(e?.message ?? "Duplicate failed"),
@@ -330,7 +340,10 @@ function ProductsPage() {
 
       {canEdit && (
         <ImportSourcesPanel
-          onCreated={() => qc.invalidateQueries({ queryKey: ["admin-products"] })}
+          onCreated={() => {
+            qc.invalidateQueries({ queryKey: ["admin-products"] });
+            qc.invalidateQueries({ queryKey: ["storefront"] });
+          }}
         />
       )}
 
@@ -571,6 +584,8 @@ function ProductsPage() {
               await publishContent({ data: { id: diffFor.id } });
               toast.success("Draft content published — live on storefront.");
               qc.invalidateQueries({ queryKey: ["admin-products"] });
+      // Spec 016 FR-016-10: a save is visible on this device's storefront at once.
+      qc.invalidateQueries({ queryKey: ["storefront"] });
               qc.invalidateQueries({ queryKey: ["admin-product-draft-ids"] });
               setDiffFor(null);
             } catch (err: any) {

@@ -94,7 +94,7 @@ const TAB_GROUPS: {
     group: "Automate",
     items: [
       { to: "/admin/store/automation", label: "Automation", icon: Bot },
-      { to: "/admin/store/preview", label: "Preview", icon: Eye },
+      // Spec 016 FR-016-11: Preview hidden from nav (route kept; Storefront links to it).
       { to: "/admin/store/versions", label: "Versions", icon: History },
       { to: "/admin/store/mcp-control", label: "MCP control", icon: ClipboardList },
       { to: "/admin/store/mcp-audit", label: "MCP audit", icon: ClipboardList },
@@ -180,7 +180,7 @@ function StoreShell() {
 
 const SUB_TAB_NOTE: Record<string, string> = {
   "/admin/store/products":
-    "Before publishing, check each product has a public title, image, price, and is marked active. Edits stay in DRAFT until you Deploy live — customers keep seeing the current version meanwhile.",
+    "Saving an ACTIVE product updates the live store straight away (shoppers see it within a minute). New or inactive products stay hidden until you tick Active and publish — they need a public title, image and price. Only the FAQ/pillars wait for \"Save & publish content\".",
   "/admin/store/collections":
     "Collection changes are DRAFT-only until Deploy live. Customers keep seeing the current live version meanwhile.",
   "/admin/store/homepage":
@@ -389,12 +389,16 @@ function StagingBar() {
         )}
 
         <div className="ml-auto flex items-center gap-2">
-          <Link
-            to={"/admin/store/preview" as any}
+          {/* Spec 016 FR-016-11: "View store" opens the REAL storefront in a new
+              tab — what shoppers see now — instead of the staging preview. */}
+          <a
+            href="/store"
+            target="_blank"
+            rel="noopener"
             className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1.5 text-xs text-foreground hover:bg-emerald-500/10"
           >
-            <Eye className="h-3.5 w-3.5" /> Preview
-          </Link>
+            <Eye className="h-3.5 w-3.5" /> View store
+          </a>
           {perms.deploy && (schedule?.total ?? 0) > 0 && (
             <button
               onClick={() => {

@@ -1730,10 +1730,16 @@ export function ProductDialog({
                   toast.error("Product saved, but one or more images were not persisted. Review and retry.");
                   return;
                 }
+                // Spec 016 FR-016-10: say what really happened. Core fields
+                // (title, price, description, photos, variants) of an ACTIVE
+                // product are written to the live row by either button; only
+                // the FAQ/pillars stay in draft until "Save & publish content".
                 toast.success(
                   mode === "publish"
                     ? "Published — live on storefront"
-                    : "Draft saved (invisible to shoppers)",
+                    : editing?.is_active
+                      ? "Saved — changes are live on the store (FAQ/pillars kept as draft)"
+                      : "Draft saved (not visible to shoppers yet)",
                 );
                 if (mode === "publish" && productId) {
                   logDraftEvent({

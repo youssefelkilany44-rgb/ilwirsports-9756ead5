@@ -174,7 +174,6 @@ const NAV_SECTIONS: {
       { to: "/admin/store/analytics", label: "Store Analytics", icon: BarChart3 },
       { to: "/admin/store/audit", label: "Store Audit", icon: Receipt },
       { to: "/admin/store/versions", label: "Store Versions", icon: Receipt },
-      { to: "/admin/store/preview", label: "Store Preview", icon: ShoppingBag },
       { to: "/admin/orders", label: "Orders", icon: Receipt },
       { to: "/admin/payments", label: "Payments", icon: CreditCard },
       { to: "/admin/payments-health", label: "Payments Health", icon: Activity },

@@ -108,7 +108,11 @@ export function useStorefrontProducts(source: StorefrontSource) {
     },
     staleTime: 60_000,
     gcTime: 5 * 60_000,
-    refetchOnWindowFocus: false,
+    // Spec 016 FR-016-10: owner edits must reach shoppers fast (Shopify-like).
+    // The app default is refetchOnMount:false; the storefront opts back in so a
+    // revisit or tab focus after staleTime picks up a saved change.
+    refetchOnWindowFocus: true,
+    refetchOnMount: true,
   });
 }
 
@@ -192,7 +196,11 @@ export function useStorefrontHome(source: StorefrontSource) {
     },
     staleTime: 60_000,
     gcTime: 5 * 60_000,
-    refetchOnWindowFocus: false,
+    // Spec 016 FR-016-10: owner edits must reach shoppers fast (Shopify-like).
+    // The app default is refetchOnMount:false; the storefront opts back in so a
+    // revisit or tab focus after staleTime picks up a saved change.
+    refetchOnWindowFocus: true,
+    refetchOnMount: true,
   });
 }
 
@@ -228,6 +236,10 @@ export function useStorefrontProduct(source: StorefrontSource, slug: string) {
       };
     },
     staleTime: 30_000,
-    refetchOnWindowFocus: false,
+    // Spec 016 FR-016-10: owner edits must reach shoppers fast (Shopify-like).
+    // The app default is refetchOnMount:false; the storefront opts back in so a
+    // revisit or tab focus after staleTime picks up a saved change.
+    refetchOnWindowFocus: true,
+    refetchOnMount: true,
   });
 }
