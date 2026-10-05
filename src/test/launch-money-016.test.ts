@@ -203,3 +203,29 @@ describe("FR-016-11 Preview no longer confuses the owner", () => {
     expect(store).not.toContain("Edits stay in DRAFT until you Deploy live");
   });
 });
+
+// ── FR-016-21 invite link preview follows host edits ────────────────────────
+describe("FR-016-21 /join/<slug> preview reflects the session as it is now", () => {
+  it("builds title + Malaysia-time + venue from the fresh preview", async () => {
+    const { buildJoinShareText } = await import("@/routes/join.$slug");
+    const out = buildJoinShareText({
+      title: "Friday Futsal",
+      startAt: "2026-10-09T12:30:00Z", // 20:30 in Kuala Lumpur
+      venueName: "Arena KL",
+      sportName: "Futsal",
+    });
+    expect(out.title).toContain("Friday Futsal");
+    expect(out.description).toMatch(/8:30\s?pm/i);
+    expect(out.description).toContain("Arena KL");
+  });
+  it("falls back to the generic invite copy when the session is gone", async () => {
+    const { buildJoinShareText } = await import("@/routes/join.$slug");
+    expect(buildJoinShareText(null).title).toContain("invited");
+  });
+  it("is loader-driven, not static", () => {
+    const src = read("src/routes/join.$slug.tsx");
+    expect(src).toContain("loader: async ({ params })");
+    expect(src).toContain("previewSessionBySlug({ data: { slug: params.slug } })");
+    expect(src).toContain('content: share.title');
+  });
+});
