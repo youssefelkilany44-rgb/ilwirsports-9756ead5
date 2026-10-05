@@ -65,6 +65,12 @@ vi.mock("@/lib/auth-lapse", async (importOriginal) => {
   return { ...actual, useIsAuthLapsed: () => mocks.lapsed };
 });
 
+// F-004 (2026-10-05): the library only reads for a confirmed signed-in user.
+vi.mock("@/lib/auth", async (importOriginal) => {
+  const actual = (await importOriginal()) as Record<string, unknown>;
+  return { ...actual, useAuth: () => ({ user: { id: "u-1" }, authConfirmed: true }) };
+});
+
 import { LibraryPage } from "@/routes/library";
 import { ShippingReturnsPage } from "@/routes/shipping-returns";
 

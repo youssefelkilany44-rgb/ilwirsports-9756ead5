@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 import { inputCls } from "./-constants";
+import { defaultImageAlt } from "@/lib/store-product-editor";
 
 export type SingleImportPreview = {
   source_url: string;
@@ -209,12 +210,24 @@ export function ImportSourcesPanel({ onCreated }: { onCreated: () => void }) {
           for (const url of it.images.slice(0, 6)) {
             try {
               const b: any = await brandFn({ data: { url } });
+              const plainPos = pos++;
               await addImg({
-                data: { product_id: pid, url: b.plainUrl, position: pos++, alt: "original" },
+                data: {
+                  product_id: pid,
+                  url: b.plainUrl,
+                  position: plainPos,
+                  alt: defaultImageAlt(saved?.title ?? copy.title, plainPos),
+                },
               });
               if (b.brandedUrl) {
+                const brandedPos = pos++;
                 await addImg({
-                  data: { product_id: pid, url: b.brandedUrl, position: pos++, alt: "branded" },
+                  data: {
+                    product_id: pid,
+                    url: b.brandedUrl,
+                    position: brandedPos,
+                    alt: `${defaultImageAlt(saved?.title ?? copy.title, brandedPos)} (ILWIR branded)`.slice(0, 200),
+                  },
                 });
               }
             } catch {
@@ -353,17 +366,24 @@ export function ImportSourcesPanel({ onCreated }: { onCreated: () => void }) {
         for (const url of singlePreview.images) {
           try {
             const branded: any = await brandFn({ data: { url } });
+            const plainPos = pos++;
             await addImg({
-              data: { product_id: pid, url: branded.plainUrl, position: pos++, alt: "original" },
+              data: {
+                product_id: pid,
+                url: branded.plainUrl,
+                position: plainPos,
+                alt: defaultImageAlt(singlePreview.title, plainPos),
+              },
             });
             copiedImages++;
             if (branded.brandedUrl) {
+              const brandedPos = pos++;
               await addImg({
                 data: {
                   product_id: pid,
                   url: branded.brandedUrl,
-                  position: pos++,
-                  alt: "ILWIR branded variation",
+                  position: brandedPos,
+                  alt: `${defaultImageAlt(singlePreview.title, brandedPos)} (ILWIR branded)`.slice(0, 200),
                 },
               });
               copiedImages++;

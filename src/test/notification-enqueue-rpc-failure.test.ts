@@ -62,7 +62,9 @@ describe("enqueueNotification RPC failure boundary", () => {
       payload: {
         source: "notify",
         message: "[enqueue_rpc] permission denied",
-        metadata: {
+        // client_errors has `context` (jsonb). The old `metadata` key named a
+        // column that does not exist, so every failure row was rejected (F-011).
+        context: {
           userId: "host-1",
           category: "host_op",
           type: "session_joined",

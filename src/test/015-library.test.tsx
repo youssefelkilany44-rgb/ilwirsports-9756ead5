@@ -39,6 +39,10 @@ vi.mock("@tanstack/react-router", () => ({
   ),
 }));
 vi.mock("@/lib/auth-lapse", () => ({ useIsAuthLapsed: () => false }));
+// F-004 (2026-10-05): the library only reads for a confirmed signed-in user.
+vi.mock("@/lib/auth", () => ({
+  useAuth: () => ({ user: { id: "u-1" }, authConfirmed: true }),
+}));
 vi.mock("@/lib/query-client", () => ({
   // T085: the page uses the nullable object form (listMyLibrary resolves
   // { items }, which the array helper would coerce to []).

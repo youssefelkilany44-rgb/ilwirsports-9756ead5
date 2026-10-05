@@ -168,10 +168,24 @@ export async function sendTransactionalEmailServer(args: SendServerEmailArgs): P
   const idempotencyKey = args.idempotencyKey ?? messageId;
 
   try {
-    const result = await sendTemplateEmail(args.templateName, recipient, {
-      templateData: args.templateData ?? {},
-      idempotencyKey,
-    });
+    let result: Awaited<ReturnType<typeof sendTemplateEmail>>;
+    try {
+      result = await sendTemplateEmail(args.templateName, recipient, {
+        templateData: args.templateData ?? {},
+        idempotencyKey,
+      });
+    } catch (first) {
+      // The provider answers 409 `run_failed` ("This email send already
+      // failed. Send again with a new id") when a stable idempotency key is
+      // reused after an earlier FAILED run. A failed run delivered nothing,
+      // so one retry under a derived key cannot double-send. Any other
+      // error is re-thrown unchanged.
+      if (!isRunFailedConflict(first)) throw first;
+      result = await sendTemplateEmail(args.templateName, recipient, {
+        templateData: args.templateData ?? {},
+        idempotencyKey: `${idempotencyKey}:r${Date.now().toString(36)}`,
+      });
+    }
 
     if (!result.sent) {
       await logSend({
@@ -206,4 +220,10 @@ export async function sendTransactionalEmailServer(args: SendServerEmailArgs): P
     });
     return { sent: false, reason: `send_failed:${message}` };
   }
+}
+
+/** Provider 409 "run_failed": the idempotency key belongs to a failed run. */
+export function isRunFailedConflict(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err ?? "");
+  return /\b409\b/.test(msg) && /run_failed|already failed/i.test(msg);
 }

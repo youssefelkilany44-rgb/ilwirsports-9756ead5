@@ -321,7 +321,9 @@ async function logNotifyFailure(source: string, message: string, ctx?: unknown) 
     await supabaseAdmin.from("client_errors").insert({
       source: "notify",
       message: `[${source}] ${message}`,
-      metadata: (ctx ?? {}) as never,
+      // F-011: the column is `context` (jsonb). `metadata` does not exist, so
+      // every notify failure was silently rejected and never surfaced.
+      context: (ctx ?? {}) as never,
     } as never);
   } catch {
     // last-resort: don't escalate
@@ -427,9 +429,12 @@ export async function notifyUsers(args: NotifyArgs): Promise<NotifyResult> {
       status: "delivered",
       dedupe_key: args.dedupeKey ?? null,
     }));
-    // With a dedupeKey we upsert+ignoreDuplicates so the unique partial
-    // index `(user_id, dedupe_key) WHERE dedupe_key IS NOT NULL` silently
-    // drops repeats. .select() returns ONLY the rows actually inserted —
+    // With a dedupeKey we upsert+ignoreDuplicates so the unique index
+    // `notification_history_user_dedupe_full_uidx (user_id, dedupe_key)`
+    // silently drops repeats. It MUST stay non-partial: PostgREST cannot
+    // target a partial index from onConflict (F-011, 2026-10-05 — every
+    // dedupe-keyed notification was being rejected). NULL keys never
+    // conflict. .select() returns ONLY the rows actually inserted —
     // i.e. recipients that should receive an FCM push this time.
     const q = args.dedupeKey
       ? supabaseAdmin

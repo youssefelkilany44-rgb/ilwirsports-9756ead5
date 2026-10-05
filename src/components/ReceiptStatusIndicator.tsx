@@ -85,7 +85,9 @@ export function ReceiptStatusIndicator({ orderId }: { orderId: string }) {
     label: String(key),
   };
   const { Icon } = tone;
-  const shortRef = data.receipt_reference.slice(0, 8);
+  // D-04: an auth-lapsed read resolves to a fallback without receipt_reference;
+  // never let a missing field crash the receipt into the error boundary.
+  const shortRef = String(data.receipt_reference ?? orderId ?? "").slice(0, 8);
   // Honest first-sale copy: pending never claims "Paid"; failed always offers
   // a direct retry action plus a support reference. Webhook owns the paid flip.
   const isPending = key === "pending" || key === "pending_review";

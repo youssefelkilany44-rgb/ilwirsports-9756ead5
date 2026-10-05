@@ -22,6 +22,11 @@ import {
   type ProductCatalogTruth,
 } from "@/lib/store-product-truth";
 import { refuseKindChangeIfOrdered } from "@/lib/product-lifecycle";
+import {
+  SKU_CONFLICT_MESSAGE,
+  isSkuConflictError,
+  normalizeSku,
+} from "@/lib/store-product-editor";
 import { logAdminMutation } from "@/lib/mcp/tools/_admin-audit";
 import * as staffGuard from "@/lib/staff-guard.server";
 
@@ -205,16 +210,27 @@ export async function setVariants(
   const toUpsert = variants.map((variant) => {
     const { id, ...rest } = variant as { id?: unknown };
     if (typeof id === "string") keepIds.add(id);
-    return { ...(typeof id === "string" ? { id } : {}), ...rest, product_id: productId };
+    const row: Record<string, unknown> = {
+      ...(typeof id === "string" ? { id } : {}),
+      ...rest,
+      product_id: productId,
+    };
+    // D-01: blank SKU -> NULL so blank-SKU variants never collide on the
+    // product_variants_sku_key unique constraint.
+    if ("sku" in row) row.sku = normalizeSku(row.sku);
+    return row;
   });
 
   let rows: unknown[] = [];
   if (toUpsert.length > 0) {
     const { data, error } = await supabaseAdmin
       .from("product_variants")
-      .upsert(toUpsert)
+      .upsert(toUpsert as any)
       .select();
-    if (error) throw new Error(error.message);
+    if (error) {
+      if (isSkuConflictError(error)) throw new Error(SKU_CONFLICT_MESSAGE);
+      throw new Error(error.message);
+    }
     rows = data ?? [];
   }
 

@@ -43,9 +43,23 @@ vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => vi.fn(),
 }));
 
-vi.mock("@tanstack/react-start", () => ({
-  useServerFn: () => (() => Promise.resolve({ claimed: true })) as any,
-}));
+vi.mock("@tanstack/react-start", () => {
+  // Server modules pulled in transitively (auth middleware, server fns) only
+  // need their builders to exist at import time; this suite never calls them.
+  const chain: any = {
+    middleware: () => chain,
+    inputValidator: () => chain,
+    validator: () => chain,
+    server: () => chain,
+    client: () => chain,
+    handler: () => () => Promise.resolve({}),
+  };
+  return {
+    useServerFn: () => (() => Promise.resolve({ claimed: true })) as any,
+    createServerFn: () => chain,
+    createMiddleware: () => chain,
+  };
+});
 
 // --- The SERVER's receipt. This is the authority under test. ---------------
 const SERVER_ORDER = {
@@ -67,6 +81,11 @@ const SERVER_ORDER = {
 let serverOrder: any = SERVER_ORDER;
 vi.mock("@/lib/payment-debug.functions", () => ({
   getOrderReceiptStatus: () => Promise.resolve({}),
+}));
+// Phase C added the guest-download list (library.functions → auth middleware);
+// this suite only exercises the GA4 money path, so stub that module.
+vi.mock("@/lib/store/library.functions", () => ({
+  listGuestOrderDownloads: () => Promise.resolve({ items: [] }),
 }));
 vi.mock("@/lib/guest-checkout.functions", () => ({
   getOrderByToken: () => Promise.resolve({}),
@@ -106,6 +125,8 @@ vi.mock("@/lib/store-pricing", () => ({
   formatPriceCents: (c: number) => `MYR ${(c / 100).toFixed(2)}`,
 }));
 vi.mock("@/lib/payment-mode", () => ({ orderPaymentMode: () => "live" }));
+// D-04 (2026-10-05): the receipt reads the session to avoid a doomed 401.
+vi.mock("@/lib/auth", () => ({ useAuth: () => ({ user: { id: "u-1" }, authConfirmed: true }) }));
 
 import { Route as SuccessRoute } from "@/routes/checkout.success";
 

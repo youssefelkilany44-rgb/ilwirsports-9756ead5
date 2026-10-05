@@ -45,6 +45,8 @@ import { SAME_PRINT_NOTICE } from "./kit-summary";
 import { publishPdpBuyBarHeight, releasePdpBuyBarHeight } from "./pdp-buy-bar-height";
 import { canonicalizeProductInputs, quoteCustomizationMatches } from "@/lib/product-personalization";
 import { markPersonalizationLoginReturn, personalizationDraftKey } from "@/lib/personalization-draft-session";
+import { parseQuoteRefusal } from "@/lib/commerce-quote";
+import { BuyTrustStrip } from "./BuyTrustStrip";
 import { TrustRow } from "./TrustRow";
 
 const EMPTY_INPUT_VALUES: Record<string, string> = {};
@@ -841,6 +843,18 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
     ? addToCartErrorMessage(effectiveQuote.error)
       .replace("Could not add this item to your bag. Please try again.", "We couldn't confirm the kit price.")
     : null;
+  // F-012 — account-bound lines (power-ups) refuse a guest quote. That is an
+  // expected state: keep the list price on screen and turn the CTA into
+  // "Sign in to buy" that returns to this PDP after login.
+  const signInToBuy =
+    source === "live" && authConfirmed && !user &&
+    (kind === "power_up" ||
+      (effectiveQuote.isError && parseQuoteRefusal(effectiveQuote.error) === "QUOTE_SIGN_IN_REQUIRED"));
+  const goSignInToBuy = () => {
+    try { markPersonalizationLoginReturn(draftKey, window.sessionStorage); }
+    catch { /* storage denied — the redirect still returns here */ }
+    navigate({ to: "/login", search: { redirect: `/product/${slug}` } as never });
+  };
   const payableGoodsCents = quoted ? quoted.merchandise_total_cents : price * quoteQty;
   const publicGoodsCents = quoted ? quoted.base_subtotal_cents : price * quoteQty;
   const goodsSavedCents = Math.max(0, publicGoodsCents - payableGoodsCents);
@@ -1729,6 +1743,14 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
               </div>
             )}
 
+          {/* Mobile/tablet: the trust strip in the page flow, right above where
+              the docked Buy bar sits (desktop renders it inside the inline CTA). */}
+          {!isExternalLink && priceReady && (
+            <div className="mt-6 lg:hidden" data-testid="pdp-buy-trust-strip-mobile">
+              <BuyTrustStrip kind={kind} />
+            </div>
+          )}
+
           {/* CTA — desktop inline (only once the PDP goes 2-col at lg). An
               external_link has its own link-out CTA above and no bag controls. */}
           {!isExternalLink && (
@@ -1765,23 +1787,27 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
                   </div>
                 </div>
               )}
+              <BuyTrustStrip kind={kind} />
               <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                 <button
                   data-testid="pdp-primary-cta"
                   data-psych={psych.effect}
                   data-free-claim={isFreeLine ? "true" : undefined}
-                  onClick={(e) => addSelected(e.currentTarget)}
-                  disabled={!priceReady || !isPurchasable || (!configuredPurchaseReady && !kitIncomplete) || addFlow.isPending}
+                  data-sign-in-to-buy={signInToBuy ? "true" : undefined}
+                  onClick={(e) => (signInToBuy ? goSignInToBuy() : addSelected(e.currentTarget))}
+                  disabled={!signInToBuy && (!priceReady || !isPurchasable || (!configuredPurchaseReady && !kitIncomplete) || addFlow.isPending)}
                   aria-disabled={kitIncomplete || undefined}
                   aria-describedby={kitIncomplete ? "pdp-kit-reason-inline" : undefined}
                   className={`shimmer-bar inline-flex min-w-0 flex-1 basis-full items-center justify-center gap-2 rounded-full bg-amber-400 px-6 py-3 text-sm font-semibold text-onyx shadow-[0_0_32px_rgba(212,175,55,0.35)] transition hover:bg-amber-300 disabled:opacity-50 disabled:shimmer-bar-off sm:basis-auto ${
                     added ? "ilwir-buy-pop" : ""
                   }`}
                 >
-                  {added ? <Check className="h-4 w-4" /> : <ShoppingBag className="h-4 w-4" />}
+                  {added ? <Check className="h-4 w-4" /> : signInToBuy ? <Lock className="h-4 w-4" /> : <ShoppingBag className="h-4 w-4" />}
                   <span className="truncate">
                     {added
                       ? t("store.pdp.added")
+                      : signInToBuy
+                        ? t("store.pdp.signInToBuy")
                       : !priceReady
                         ? t("store.pdp.setPriceBeforeCheckout")
                         : kitIncomplete
@@ -1795,6 +1821,11 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
                             : t("store.pdp.addToCart")}
                   </span>
                 </button>
+                {signInToBuy && (
+                  <p data-testid="pdp-sign-in-note" className="basis-full text-[11px] text-mist">
+                    {t("commerce.quote.signInRequired")}
+                  </p>
+                )}
                 <button
                   onClick={() => navigate({ to: cartHref as any })}
                   className="shrink-0 rounded-full border border-border px-5 py-3 text-sm text-pearl hover:bg-amber-400/10"
@@ -1819,7 +1850,7 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
                 <p role="note" className="mt-2 text-xs leading-snug text-amber-200">{SAME_PRINT_NOTICE}</p>
               )}
 
-              {mode !== "sandbox" && isPurchasable && !isPreorder && !kitIncomplete && (
+              {mode !== "sandbox" && isPurchasable && !isPreorder && !kitIncomplete && !signInToBuy && (
                 <button
                   onClick={(e) => addSelected(e.currentTarget, { express: true })}
                   disabled={!configuredPurchaseReady || addFlow.isPending}
@@ -2392,8 +2423,11 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
           )}
         </div>
         {priceReady && (
+          // Owner request 2026-10-05: kind-aware trust icons directly above
+          // Buy. Below 420px the ≤80px bar budget (T083) wins; the same strip
+          // renders in the page flow above the buy area instead.
           <div className="hidden min-[420px]:block">
-            <MobileTrustRail />
+            <BuyTrustStrip kind={kind} compact />
           </div>
         )}
         {priceReady && !added && goodsSavedCents > 0 && (
@@ -2454,11 +2488,14 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
             data-testid="pdp-primary-cta"
             data-psych={psych.effect}
             data-free-claim={isFreeLine ? "true" : undefined}
-            onClick={(e) => addSelected(e.currentTarget)}
-            disabled={!priceReady || !isPurchasable || (!configuredPurchaseReady && !kitIncomplete) || addFlow.isPending}
+            data-sign-in-to-buy={signInToBuy ? "true" : undefined}
+            onClick={(e) => (signInToBuy ? goSignInToBuy() : addSelected(e.currentTarget))}
+            disabled={!signInToBuy && (!priceReady || !isPurchasable || (!configuredPurchaseReady && !kitIncomplete) || addFlow.isPending)}
             aria-disabled={kitIncomplete || undefined}
             aria-label={
-              !priceReady
+              signInToBuy
+                ? t("store.pdp.signInToBuy")
+                : !priceReady
                 ? t("store.pdp.setPriceBeforeCheckout")
                 : added
                   ? t("store.pdp.added")
@@ -2476,9 +2513,11 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
               added ? "ilwir-buy-pop" : ""
             }`}
           >
-            {added ? <Check className="h-4 w-4 shrink-0" /> : <ShoppingBag className="h-4 w-4 shrink-0" />}
+            {added ? <Check className="h-4 w-4 shrink-0" /> : signInToBuy ? <Lock className="h-4 w-4 shrink-0" /> : <ShoppingBag className="h-4 w-4 shrink-0" />}
             <span className="min-w-0 truncate">
-              {!priceReady
+              {signInToBuy
+                ? t("store.pdp.signInToBuy")
+                : !priceReady
                 ? t("store.pdp.setPriceBeforeCheckout")
                 : added
                   ? t("store.pdp.added")
@@ -2527,7 +2566,7 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
             {SAME_PRINT_NOTICE}
           </p>
         )}
-        {mode !== "sandbox" && isPurchasable && !isPreorder && !kitIncomplete && (
+        {mode !== "sandbox" && isPurchasable && !isPreorder && !kitIncomplete && !signInToBuy && (
           <button
             onClick={(e) => addSelected(e.currentTarget, { express: true })}
             disabled={!configuredPurchaseReady || addFlow.isPending}

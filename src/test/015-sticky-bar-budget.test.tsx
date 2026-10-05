@@ -92,7 +92,9 @@ describe("T083 no behaviour or docking regression", () => {
 
   it("add-to-cart / buy-now gating is untouched", () => {
     const bar = stickyBar();
-    expect(bar).toContain("disabled={!priceReady || !isPurchasable");
+    // 2026-10-05 F-012: a signed-out account-bound line swaps the action for
+    // "Sign in to buy"; every other line keeps the exact original gate.
+    expect(bar).toContain("disabled={!signInToBuy && (!priceReady || !isPurchasable");
     expect(bar).toContain("addSelected(e.currentTarget)");
     expect(bar).toContain("data-free-claim={isFreeLine");
   });

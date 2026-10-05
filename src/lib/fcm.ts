@@ -601,7 +601,9 @@ async function persistToken(token: string): Promise<void> {
       await supabase.from("client_errors").insert({
         source: "fcm.persistToken",
         message: message.slice(0, 500),
-        url: typeof window !== "undefined" ? window.location.href : null,
+        // client_errors has `route`, not `url` — the old key made every
+        // push-registration failure insert fail silently.
+        route: typeof window !== "undefined" ? window.location.pathname : null,
         user_agent: typeof navigator !== "undefined" ? navigator.userAgent.slice(0, 500) : null,
         user_id: uid ?? null,
       } as never);

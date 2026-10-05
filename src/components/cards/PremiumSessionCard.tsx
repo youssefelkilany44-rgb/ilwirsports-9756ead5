@@ -473,9 +473,14 @@ function PremiumSessionCardImpl({
       ? Math.max(0, Math.ceil((nextRetryAt - Date.now()) / 1000))
       : 0;
 
+  // F-003 (React #418 on /sessions): "now" differs between the SSR pass and
+  // hydration, so live/energy/countdown text mismatched. Render the clock-
+  // dependent bits only after mount; server + first client paint agree.
   const startMs = new Date(s.start_at).getTime();
-  const minsToStart = Math.round((startMs - Date.now()) / 60000);
-  const isLive = startMs - Date.now() <= 90 * 60 * 1000 && startMs - Date.now() > -3600 * 1000;
+  const clockNow = useHydratedNow();
+  const minsToStart = clockNow === null ? Number.POSITIVE_INFINITY : Math.round((startMs - clockNow) / 60000);
+  const isLive =
+    clockNow !== null && startMs - clockNow <= 90 * 60 * 1000 && startMs - clockNow > -3600 * 1000;
 
   // Energy: hot (live or fast-filling soon), buzzing (>=60% full), warm (>=30%), quiet
   const energy: "hot" | "buzzing" | "warm" | "quiet" =
@@ -1159,6 +1164,17 @@ function PremiumSessionCardImpl({
  * state changes. Session objects are treated as immutable upstream.
  */
 export const PremiumSessionCard = React.memo(PremiumSessionCardImpl);
+
+/** `null` during SSR + the hydration render, then a minute-resolution clock. */
+function useHydratedNow(): number | null {
+  const [now, setNow] = React.useState<number | null>(null);
+  React.useEffect(() => {
+    setNow(Date.now());
+    const id = window.setInterval(() => setNow(Date.now()), 60_000);
+    return () => window.clearInterval(id);
+  }, []);
+  return now;
+}
 
 function cap(s: string) {
   return s.charAt(0).toUpperCase() + s.slice(1);

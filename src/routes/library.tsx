@@ -10,6 +10,7 @@ import { useIsAuthLapsed } from "@/lib/auth-lapse";
 import { AuthLapseEmpty } from "@/components/AuthLapseEmpty";
 import { BackButton } from "@/components/navigation/BackButton";
 import { useI18n } from "@/lib/i18n";
+import { useAuth } from "@/lib/auth";
 
 export const Route = createFileRoute("/library")({
   head: () => ({ meta: [{ title: "My library — ILWIR" }] }),
@@ -19,14 +20,18 @@ export const Route = createFileRoute("/library")({
 export function LibraryPage() {
   const { t } = useI18n();
   const fn = useServerFn(listMyLibrary);
-  const lapsed = useIsAuthLapsed();
+  const authLapsed = useIsAuthLapsed();
+  // F-004: a signed-out visitor has no library — never fire the read (it can
+  // only 401); render the same sign-in empty state as an auth lapse.
+  const { user, authConfirmed } = useAuth();
+  const lapsed = authLapsed || (authConfirmed && !user);
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["my-library"],
     // T085: listMyLibrary resolves { items }, not an array — the array
     // helper coerced that to [] and the page could never list anything.
     // The nullable form preserves the object (null on lapse/auth-error).
     queryFn: withAuthFallback(() => fn() as any),
-    enabled: !lapsed,
+    enabled: !lapsed && authConfirmed && !!user,
   });
   const items = (data as { items?: any[] } | undefined)?.items ?? [];
 

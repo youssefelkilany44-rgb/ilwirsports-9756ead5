@@ -329,7 +329,13 @@ export function createAppQueryClient(opts?: { onToast?: (msg: string) => void })
         },
         retryDelay: (attemptIndex) => Math.min(1000 * 2 ** attemptIndex, 30_000),
         networkMode: "always",
-        throwOnError: (error) => !isAuthError(error),
+        // A failed mutation (save, publish, join …) is an ACTION error, not a
+        // render error: the MutationCache above always toasts + reports it,
+        // and callers get the rejection from mutateAsync. Escalating it to
+        // the route error boundary replaced whole admin/store pages with
+        // "Something went wrong" on an ordinary validation refusal (Phase D
+        // D-03). Never throw mutation errors into render.
+        throwOnError: false,
       },
     },
   });

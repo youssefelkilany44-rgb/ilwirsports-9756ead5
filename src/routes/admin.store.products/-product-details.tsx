@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -32,6 +32,58 @@ import {
 } from "lucide-react";
 import { AutoplayDiagnostics } from "./-autoplay-diagnostics";
 import { inputCls } from "./-constants";
+import {
+  defaultImageAlt,
+  normalizeSku,
+  variantErrorMessage,
+} from "@/lib/store-product-editor";
+
+/**
+ * D-02 — editable alt text per gallery image. Saves on blur / Enter only when
+ * the value changed; empty alt is allowed to be saved (readiness will flag it).
+ */
+export function ImageAltInput({
+  imageId,
+  index,
+  savedAlt,
+  pending,
+  onSave,
+}: {
+  imageId: string;
+  index: number;
+  savedAlt: string;
+  pending: boolean;
+  onSave: (alt: string) => void;
+}) {
+  const [draft, setDraft] = useState(savedAlt);
+  const missing = !draft.trim();
+  const commit = () => {
+    if (draft.trim() !== savedAlt.trim()) onSave(draft);
+  };
+  return (
+    <label className="mt-1 block">
+      <span className="sr-only">Alt text for image {index}</span>
+      <input
+        data-testid={`image-alt-${imageId}`}
+        value={draft}
+        maxLength={200}
+        disabled={pending}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            (e.target as HTMLInputElement).blur();
+          }
+        }}
+        placeholder="Alt text"
+        title="Describe what this photo shows (used by screen readers, SEO and publish readiness)"
+        aria-invalid={missing}
+        className={`w-full rounded-lg border bg-card px-2 py-1 text-[10px] text-foreground outline-none focus:border-emerald-500/50 disabled:opacity-60 ${missing ? "border-amber-400/60" : "border-border"}`}
+      />
+    </label>
+  );
+}
 
 export function ProductDetails({ product }: { product: any }) {
   const upsertV = useServerFn(upsertVariant);
@@ -60,68 +112,117 @@ export function ProductDetails({ product }: { product: any }) {
     price_cents: "",
   });
 
+  // The app QueryClient defaults mutations to `throwOnError` (non-auth), which
+  // re-throws a failed mutation during render into the route ErrorBoundary.
+  // Every editor mutation handles its own error with a toast instead, so the
+  // page (and any typed form state) survives a refused write.
   const saveVariant = useMutation({
     mutationFn: (v: any) =>
       upsertV({
         data: {
           ...v,
           product_id: product.id,
+          // D-01: blank SKU -> null (server normalises too).
+          sku: normalizeSku(v.sku),
           stock: Number(v.stock) || 0,
-          price_cents: v.price_cents ? Number(v.price_cents) : null,
+          price_cents:
+            v.price_cents === "" || v.price_cents == null ? null : Number(v.price_cents),
           gtin: v.gtin || null,
           mpn: v.mpn || null,
         },
       }),
-    onSuccess: () => {
+    throwOnError: false,
+    onSuccess: (_row, vars: any) => {
       refresh();
-      setNv({
-        size: "",
-        color: "",
-        sku: "",
-        gtin: "",
-        mpn: "",
-        stock: 0,
-        price_cents: "",
-      });
+      // Only reset the "add" row after creating a variant — an inline edit of
+      // an existing row must not wipe what the admin is typing in the add row.
+      if (!vars?.id) {
+        setNv({
+          size: "",
+          color: "",
+          sku: "",
+          gtin: "",
+          mpn: "",
+          stock: 0,
+          price_cents: "",
+        });
+      }
+    },
+    onError: (e) => {
+      toast.error(variantErrorMessage(e));
+      // Inline edits are uncontrolled inputs; refetch so they show the saved value.
+      refresh();
     },
   });
   const removeVariant = useMutation({
     mutationFn: (id: string) => delV({ data: { id } }),
+    throwOnError: false,
     onSuccess: refresh,
+    onError: (e) => toast.error(e instanceof Error ? e.message : "Couldn't remove the variant"),
   });
   const removeImage = useMutation({
     mutationFn: (id: string) => rmImg({ data: { id } }),
+    throwOnError: false,
     onSuccess: refresh,
+    onError: (e) => toast.error(e instanceof Error ? e.message : "Couldn't remove the image"),
   });
-  const repositionImage = useMutation({
-    mutationFn: ({ id, position }: { id: string; position: number }) =>
-      updImg({ data: { id, position } }),
-    onSuccess: refresh,
+  const saveAlt = useMutation({
+    mutationFn: ({ id, alt }: { id: string; alt: string }) =>
+      updImg({ data: { id, alt: alt.trim() ? alt.trim().slice(0, 200) : null } }),
+    throwOnError: false,
+    onSuccess: () => {
+      toast.success("Alt text saved");
+      refresh();
+    },
+    onError: (e) => toast.error(e instanceof Error ? e.message : "Couldn't save alt text"),
   });
 
   const sortedImages = [...(product.product_images ?? [])].sort(
     (a: any, b: any) => (a.position ?? 0) - (b.position ?? 0),
   );
+  const [reordering, setReordering] = useState(false);
+  const nextImageIndexRef = useRef(sortedImages.length);
+  useEffect(() => {
+    nextImageIndexRef.current = sortedImages.length;
+  }, [sortedImages.length]);
 
   async function setPrimary(imgId: string) {
-    // Renumber so chosen image gets position 0, others increment.
-    const others = sortedImages.filter((i: any) => i.id !== imgId);
-    await Promise.all([
-      updImg({ data: { id: imgId, position: 0 } }),
-      ...others.map((img: any, idx: number) => updImg({ data: { id: img.id, position: idx + 1 } })),
-    ]);
-    refresh();
+    if (reordering) return;
+    setReordering(true);
+    try {
+      // Renumber so chosen image gets position 0, others increment.
+      const others = sortedImages.filter((i: any) => i.id !== imgId);
+      await Promise.all([
+        updImg({ data: { id: imgId, position: 0 } }),
+        ...others.map((img: any, idx: number) =>
+          updImg({ data: { id: img.id, position: idx + 1 } }),
+        ),
+      ]);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Couldn't set the primary image");
+    } finally {
+      setReordering(false);
+      refresh();
+    }
   }
 
   async function moveImage(imgId: string, dir: -1 | 1) {
+    if (reordering) return;
     const idx = sortedImages.findIndex((i: any) => i.id === imgId);
     const swap = sortedImages[idx + dir];
     if (!swap) return;
-    await Promise.all([
-      updImg({ data: { id: imgId, position: swap.position ?? idx + dir } }),
-      updImg({ data: { id: swap.id, position: sortedImages[idx].position ?? idx } }),
-    ]);
-    refresh();
+    setReordering(true);
+    try {
+      await Promise.all([
+        updImg({ data: { id: imgId, position: swap.position ?? idx + dir } }),
+        updImg({ data: { id: swap.id, position: sortedImages[idx].position ?? idx } }),
+      ]);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Couldn't reorder images");
+    } finally {
+      setReordering(false);
+      refresh();
+    }
   }
 
   // Spin frames
@@ -139,7 +240,9 @@ export function ProductDetails({ product }: { product: any }) {
           spin_frames: frames.length > 0 ? frames : null,
         },
       }),
+    throwOnError: false,
     onSuccess: refresh,
+    onError: (e) => toast.error(e instanceof Error ? e.message : "Couldn't update spin frames"),
   });
 
   // Video (mp4/webm) + optional poster frame. Reuses store-assets bucket.
@@ -178,6 +281,9 @@ export function ProductDetails({ product }: { product: any }) {
               : ((product.primary_media as "image" | "video") ?? "image"),
         },
       }),
+    // Without this the app default re-throws into the ErrorBoundary and the
+    // inline error banner below could never render.
+    throwOnError: false,
     onSuccess: () => {
       saveMedia.reset(); // clear any previous error state on success
       refresh();
@@ -392,8 +498,12 @@ export function ProductDetails({ product }: { product: any }) {
                 className={`${inputCls} max-w-[100px]`}
               />
               <button
+                type="button"
                 onClick={() => removeVariant.mutate(v.id)}
-                className="ml-auto rounded-full bg-rose-500/15 p-1.5 text-rose-200 ring-1 ring-rose-400/30"
+                disabled={removeVariant.isPending}
+                title="Remove variant"
+                aria-label="Remove variant"
+                className="ml-auto rounded-full bg-rose-500/15 p-1.5 text-rose-200 ring-1 ring-rose-400/30 disabled:opacity-50"
               >
                 <Trash2 className="h-3.5 w-3.5" />
               </button>
@@ -448,11 +558,14 @@ export function ProductDetails({ product }: { product: any }) {
               className={`${inputCls} max-w-[100px]`}
             />
             <button
-              onClick={() => saveVariant.mutate(nv)}
+              type="button"
+              onClick={() => {
+                if (!saveVariant.isPending) saveVariant.mutate(nv);
+              }}
               disabled={saveVariant.isPending}
-              className="rounded-full bg-emerald-500/20 px-3 py-1.5 text-xs text-foreground ring-1 ring-emerald-400/30"
+              className="rounded-full bg-emerald-500/20 px-3 py-1.5 text-xs text-foreground ring-1 ring-emerald-400/30 disabled:opacity-50"
             >
-              Add
+              {saveVariant.isPending && !(saveVariant.variables as any)?.id ? "Adding…" : "Add"}
             </button>
           </div>
         </div>
@@ -463,53 +576,72 @@ export function ProductDetails({ product }: { product: any }) {
           Gallery images
         </h3>
         <p className="mt-1 text-[10px] text-muted-foreground">
-          First image is the primary — used as cover.
+          First image is the primary — used as cover. Every image needs alt text describing
+          that frame (required to publish).
         </p>
-        <div className="mt-3 flex flex-wrap gap-2">
+        <div className="mt-3 flex flex-wrap items-start gap-2">
           {sortedImages.map((img: any, idx: number) => (
-            <div
-              key={img.id}
-              className="relative h-24 w-24 overflow-hidden rounded-lg ring-1 ring-emerald-900/40"
-            >
-              <img src={img.url} alt={img.alt ?? ""} className="h-full w-full object-cover" />
-              {idx === 0 && (
-                <span className="absolute left-1 top-1 rounded-full bg-amber-400/90 px-1.5 py-0.5 text-[9px] font-semibold text-amber-950">
-                  Primary
-                </span>
-              )}
-              <div className="absolute inset-x-0 bottom-0 flex justify-between bg-card px-1 py-0.5">
-                <button
-                  onClick={() => moveImage(img.id, -1)}
-                  disabled={idx === 0}
-                  className="text-foreground disabled:opacity-30"
-                  title="Move earlier"
-                >
-                  <ArrowLeft className="h-3 w-3" />
-                </button>
-                {idx !== 0 && (
-                  <button
-                    onClick={() => setPrimary(img.id)}
-                    className="text-amber-300"
-                    title="Set primary"
-                  >
-                    <Star className="h-3 w-3" />
-                  </button>
+            <div key={img.id} className="w-28 shrink-0">
+              <div className="relative h-24 w-28 overflow-hidden rounded-lg ring-1 ring-emerald-900/40">
+                <img src={img.url} alt={img.alt ?? ""} className="h-full w-full object-cover" />
+                {idx === 0 && (
+                  <span className="absolute left-1 top-1 rounded-full bg-amber-400/90 px-1.5 py-0.5 text-[9px] font-semibold text-amber-950">
+                    Primary
+                  </span>
                 )}
+                <div className="absolute inset-x-0 bottom-0 flex justify-between bg-card px-1 py-0.5">
+                  <button
+                    type="button"
+                    onClick={() => moveImage(img.id, -1)}
+                    disabled={idx === 0 || reordering}
+                    className="text-foreground disabled:opacity-30"
+                    title="Move earlier"
+                    aria-label="Move image earlier"
+                  >
+                    <ArrowLeft className="h-3 w-3" />
+                  </button>
+                  {idx !== 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setPrimary(img.id)}
+                      disabled={reordering}
+                      className="text-amber-300 disabled:opacity-30"
+                      title="Set primary"
+                      aria-label="Set as primary image"
+                    >
+                      <Star className="h-3 w-3" />
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => moveImage(img.id, 1)}
+                    disabled={idx === sortedImages.length - 1 || reordering}
+                    className="text-foreground disabled:opacity-30"
+                    title="Move later"
+                    aria-label="Move image later"
+                  >
+                    <ArrowRight className="h-3 w-3" />
+                  </button>
+                </div>
                 <button
-                  onClick={() => moveImage(img.id, 1)}
-                  disabled={idx === sortedImages.length - 1}
-                  className="text-foreground disabled:opacity-30"
-                  title="Move later"
+                  type="button"
+                  onClick={() => removeImage.mutate(img.id)}
+                  disabled={removeImage.isPending}
+                  className="absolute right-1 top-1 rounded-full bg-rose-500/80 p-1 text-white disabled:opacity-50"
+                  title="Remove image"
+                  aria-label="Remove image"
                 >
-                  <ArrowRight className="h-3 w-3" />
+                  <Trash2 className="h-3 w-3" />
                 </button>
               </div>
-              <button
-                onClick={() => removeImage.mutate(img.id)}
-                className="absolute right-1 top-1 rounded-full bg-rose-500/80 p-1 text-white"
-              >
-                <Trash2 className="h-3 w-3" />
-              </button>
+              <ImageAltInput
+                key={`${img.id}:${img.alt ?? ""}`}
+                imageId={img.id}
+                index={idx + 1}
+                savedAlt={img.alt ?? ""}
+                pending={saveAlt.isPending && saveAlt.variables?.id === img.id}
+                onSave={(alt) => saveAlt.mutate({ id: img.id, alt })}
+              />
             </div>
           ))}
           <div className="h-24 w-24">
@@ -518,11 +650,17 @@ export function ProductDetails({ product }: { product: any }) {
               multiple
               getSignedUrl={getProductSignedUrl}
               onUploaded={async ({ publicUrl }) => {
+                // A multi-file drop reuses this closure, so number images from
+                // a ref rather than the (stale) sortedImages length.
+                const n = Math.max(nextImageIndexRef.current, sortedImages.length) + 1;
+                nextImageIndexRef.current = n;
                 await addImg({
                   data: {
                     product_id: product.id,
                     url: publicUrl,
-                    position: sortedImages.length + 1,
+                    position: n,
+                    // D-02: default alt so publish readiness can clear; editable below.
+                    alt: defaultImageAlt(product.title, n),
                   },
                 });
                 refresh();

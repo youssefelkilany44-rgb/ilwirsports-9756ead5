@@ -20,6 +20,7 @@ import { CommerceQuoteSummary } from "@/components/store/CommerceQuoteSummary";
 import type { HashedCommerceQuote } from "@/lib/commerce-quote";
 import type { ProductCustomizationSnapshot } from "@/lib/product-personalization";
 import { usePaidOrderBoostSync } from "@/components/store/BoostBanner";
+import { useAuth } from "@/lib/auth";
 
 export const Route = createFileRoute("/checkout/success")({
   validateSearch: (s) =>
@@ -112,9 +113,13 @@ function SuccessPage() {
     refetchInterval: isGuestView ? 6_000 : false,
     retry: 1,
   });
+  // D-04: no token AND no session → the receipt read can only 401. Don't fire
+  // it; show the "open your receipt link or sign in" state instead.
+  const { user, authConfirmed } = useAuth();
+  const needsSignIn = !isGuestView && !!order_id && authConfirmed && !user;
   const signedInReceipt = useQuery({
     queryKey: ["purchase-receipt", order_id],
-    enabled: !isGuestView && !!order_id,
+    enabled: !isGuestView && !!order_id && authConfirmed && !!user,
     queryFn: () => getReceiptStatus({ data: { order_id: order_id! } }),
     refetchInterval: 6_000,
     retry: 1,
@@ -216,6 +221,37 @@ function SuccessPage() {
           onStore={() => nav({ to: "/store" })}
         />
       </>
+    );
+  }
+
+  if (needsSignIn) {
+    return (
+      <CompletionScene
+        open
+        tone="emerald"
+        eyebrow="Your order"
+        title="Sign in to view this order"
+        subtitle={`Reference ${ref}. Open the link in your receipt email, or sign in with the email you used at checkout.`}
+        icon={DiamondIcon}
+      >
+        <div className="flex flex-col gap-3" data-testid="receipt-needs-sign-in">
+          <PremiumButton
+            variant="gold"
+            onClick={() =>
+              nav({
+                to: "/login",
+                search: { redirect: `/checkout/success?order_id=${order_id}` } as never,
+              })
+            }
+            className="w-full"
+          >
+            Sign in
+          </PremiumButton>
+          <PremiumButton variant="ghost" onClick={() => nav({ to: "/store" })} className="w-full">
+            Continue shopping
+          </PremiumButton>
+        </div>
+      </CompletionScene>
     );
   }
 

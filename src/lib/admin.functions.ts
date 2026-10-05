@@ -19,6 +19,13 @@ import {
 } from "@/lib/store-product-truth";
 import { productSchema } from "@/lib/store-product-schema";
 import {
+  SKU_CONFLICT_MESSAGE,
+  isSkuConflictError,
+  newProductDraftVisibility,
+  normalizeVariantSku,
+  resolveImageAlt,
+} from "@/lib/store-product-editor";
+import {
   assertObsidianProductInput,
   parseProductInputDraft,
   productInputDraftSchema,
@@ -1353,7 +1360,12 @@ export const upsertProduct = createServerFn({ method: "POST" })
         product_variants: before?.product_variants ?? [],
       });
       if (!truth.ok) {
-        throw new Error(`Can't publish product: ${truth.errors.join(" ")}`);
+        // A brand-new product has no images/variants yet, so "Active" on first
+        // save can never pass. Tell the admin how to get there.
+        const hint = beforeId
+          ? ""
+          : " Save it as a draft first (untick Active), add images and variants, then publish.";
+        throw new Error(`Can't publish product: ${truth.errors.join(" ")}${hint}`);
       }
     }
     if (willHaveVideo && isPublishing && !posterAfter) {
@@ -1380,6 +1392,13 @@ export const upsertProduct = createServerFn({ method: "POST" })
       payload.status = "draft";
       payload.catalog_visible = false;
     }
+    // F-007: the column defaults are status='published' / catalog_visible=true,
+    // so a new unpublished product must say 'draft' explicitly.
+    const draftPatch = newProductDraftVisibility({
+      existed: Boolean(beforeId),
+      isPublishing,
+    });
+    if (draftPatch) Object.assign(payload, draftPatch);
     const { data: inserted, error } = await supabaseAdmin
       .from("products")
       .upsert(payload)
@@ -2108,14 +2127,18 @@ export const upsertVariant = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     await assertStaff(supabase, userId, ["admin", "store_manager"]);
-    const payload: any = { ...data };
+    // D-01: blank SKU -> NULL (UNIQUE allows many NULLs; "" collides).
+    const payload: any = normalizeVariantSku({ ...data });
     if (!payload.id) delete payload.id;
     const { data: row, error } = await supabaseAdmin
       .from("product_variants")
       .upsert(payload)
       .select()
       .single();
-    if (error) throw new Error(error.message);
+    if (error) {
+      if (isSkuConflictError(error)) throw new Error(SKU_CONFLICT_MESSAGE);
+      throw new Error(error.message);
+    }
     return row;
   });
 
@@ -2145,7 +2168,21 @@ export const addProductImage = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     await assertStaff(supabase, userId, ["admin", "store_manager"]);
-    const { error } = await supabaseAdmin.from("product_images").insert(data);
+    // D-02: never store an image without alt text — default to the product
+    // title so publish readiness (`missing_alt`) can clear. Admins edit it in
+    // the gallery editor.
+    const row: any = { ...data };
+    if (!row.alt?.trim()) {
+      const { data: product } = await supabaseAdmin
+        .from("products")
+        .select("title")
+        .eq("id", data.product_id)
+        .maybeSingle();
+      row.alt = resolveImageAlt(null, (product as any)?.title, data.position ?? 1);
+    } else {
+      row.alt = row.alt.trim();
+    }
+    const { error } = await supabaseAdmin.from("product_images").insert(row);
     if (error) throw new Error(error.message);
     return { ok: true };
   });
@@ -2193,6 +2230,7 @@ export const updateProductImage = createServerFn({ method: "POST" })
     const { supabase, userId } = context;
     await assertStaff(supabase, userId, ["admin", "store_manager"]);
     const { id, ...patch } = data;
+    if (typeof patch.alt === "string") patch.alt = patch.alt.trim() || null;
     const { error } = await supabaseAdmin.from("product_images").update(patch).eq("id", id);
     if (error) throw new Error(error.message);
     return { ok: true };

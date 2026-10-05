@@ -63,5 +63,12 @@ export function useCommerceQuote(request: QuoteRequest, userId: string | null, e
     enabled: enabled && request.items.length > 0,
     staleTime: 0,
     retry: false,
+    // Quote refusals are expected business states (sign-in required, mixed
+    // currency, shipping unavailable …). Every consumer renders its own
+    // friendly copy from `isError` + parseQuoteRefusal, so a refusal must
+    // never escalate to the route error boundary or a raw-code toast
+    // (F-012: anon power-up PDP showed "QUOTE_SIGN_IN_REQUIRED").
+    throwOnError: false,
+    meta: { errorHandledLocally: true },
   });
 }

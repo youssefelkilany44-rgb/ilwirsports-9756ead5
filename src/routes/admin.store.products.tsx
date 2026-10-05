@@ -40,6 +40,7 @@ import { PublishDiffModal } from "./admin.store.products/-publish-diff-modal";
 import { ReadyChecklist } from "./admin.store.products/-ready-checklist";
 import { StoreAdminSurfaceState } from "@/components/admin/StoreAdminSurfaceState";
 import { getMyStorePerms } from "@/lib/store-admin.functions";
+import { markErrorToasted, productSaveErrorMessage } from "@/lib/store-product-editor";
 
 export const Route = createFileRoute("/admin/store/products")({ component: ProductsPage });
 /**
@@ -61,6 +62,7 @@ function GenerateArticleButton({ productId }: { productId: string }) {
       toast.success("SEO article drafted", {
         description: `Saved as draft “${slug}”. Review it in Store → Articles before publishing.`,
       }),
+    throwOnError: false,
     onError: (err: any) => toast.error(err?.message ?? "Article generation failed"),
   });
   return (
@@ -121,19 +123,37 @@ function ProductsPage() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [exporting, setExporting] = useState(false);
 
+  // Every mutation on this page handles its own error with a toast. The app
+  // QueryClient defaults mutations to `throwOnError` (non-auth), which would
+  // re-throw the failure during render into the route ErrorBoundary ("Something
+  // went wrong") and discard the open editor — so opt out explicitly.
   const save = useMutation({
     mutationFn: (v: any) => upsert({ data: v }),
+    throwOnError: false,
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["admin-products"] });
       qc.invalidateQueries({ queryKey: ["admin-product-draft-ids"] });
       qc.invalidateQueries({ queryKey: ["staging-state"] });
     },
-    onError: (e: any) => {
-      toast.error(e?.message ?? "Failed to save product");
-    },
+    // Toast is raised in `handleSave` (single place, keeps the dialog open).
   });
+  /**
+   * D-03: the dialog awaits this. A refused save (e.g. "Can't publish
+   * product: …" when Active is ticked on a brand-new product) is toasted with
+   * the server's reason and re-thrown, marked as handled, so the dialog stops
+   * its success path but keeps the form state and does not toast twice.
+   */
+  async function handleSave(v: any) {
+    try {
+      return await save.mutateAsync(v);
+    } catch (e) {
+      toast.error(productSaveErrorMessage(e));
+      throw markErrorToasted(e instanceof Error ? e : new Error(productSaveErrorMessage(e)));
+    }
+  }
   const remove = useMutation({
     mutationFn: (id: string) => del({ data: { id } }),
+    throwOnError: false,
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["admin-products"] });
       qc.invalidateQueries({ queryKey: ["staging-state"] });
@@ -145,6 +165,7 @@ function ProductsPage() {
   });
   const archiveMut = useMutation({
     mutationFn: (id: string) => archiveFn({ data: { id } }),
+    throwOnError: false,
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["admin-products"] });
       toast.success("Product archived — hidden from the storefront, not deleted.");
@@ -153,6 +174,7 @@ function ProductsPage() {
   });
   const restoreMut = useMutation({
     mutationFn: (id: string) => restoreFn({ data: { id } }),
+    throwOnError: false,
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["admin-products"] });
       toast.success("Restored as a draft. Publish separately to go live.");
@@ -161,6 +183,7 @@ function ProductsPage() {
   });
   const duplicateMut = useMutation({
     mutationFn: (id: string) => duplicateFn({ data: { id } }),
+    throwOnError: false,
     onSuccess: (row: any) => {
       qc.invalidateQueries({ queryKey: ["admin-products"] });
       toast.success(`Duplicated as ${row?.slug ?? "draft"} — unpublished.`);
@@ -561,7 +584,7 @@ function ProductsPage() {
         <ProductDialog
           editing={editing}
           onCancel={() => setEditing(null)}
-          onSave={(v) => save.mutateAsync(v)}
+          onSave={handleSave}
           onSaveComplete={() => setEditing(null)}
           saving={save.isPending}
           error={(save.error as any)?.message}
