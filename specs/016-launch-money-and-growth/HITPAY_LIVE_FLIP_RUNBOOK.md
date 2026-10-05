@@ -30,11 +30,15 @@ Sources:
 3. **Recurring Billing ON.** Memberships call `/v1/recurring-billing`. If it's off, Plus/Pro/Elite checkout fails in live.
    - You do NOT need to create HitPay "plans". All tiers use amount+cycle; every `hitpay_plan_*_id` is NULL.
 4. **API key.** Settings → **API Keys** → copy the **API Key** and the **Salt**. Keep them in a password manager for the next step.
-5. **Webhook endpoints: do NOT add one yet.**
+5. **Webhook endpoint (Developers → Webhooks).**
    - The app already sends its webhook URL with every payment (per-request form webhook). That path is **33/33 verified**.
-   - The dashboard "Developers → Webhook Endpoints" JSON events failed **340/340** in sandbox (401 "tried 1 salt").
-   - Register a dashboard endpoint only after we fix and prove that path in sandbox (Spec 016 T016).
-   - HitPay docs call the per-request `webhook` parameter "deprecated". It still works today, and this is tracked as risk R-1 below.
+   - The dashboard event webhooks failed **340/340** in sandbox. **Root cause (fixed in commit `a10d44717`):** HitPay signs dashboard events with a **salt that belongs to that webhook endpoint**, not the API-key salt (docs.hitpayapp.com/apis/guide/events, "Per-webhook salt"). We were only trying the API-key salt.
+   - To set it up:
+     1. In the LIVE dashboard, open Developers → Webhooks.
+     2. Click **New webhook**. URL: `https://ilwirsports.app/api/public/webhooks/hitpay`.
+     3. Events: `payment_request.completed`, `payment_request.failed`, `charge.updated` (refunds), `recurring_billing.subscription_updated`, `recurring_billing.method_attached`.
+     4. Save, then **open the endpoint and copy ITS salt**. Store it as `HITPAY_LIVE_WEBHOOK_SALT` (step 2).
+   - **Sandbox first:** do the same in the sandbox dashboard. Put that endpoint's salt in `HITPAY_SANDBOX_WEBHOOK_SALT`, publish, and check that new `webhook_events` rows show `http_status=200` with no "Invalid signature".
 
 ## 2. Put the keys into the app: you do this yourself in Lovable, not by chatting
 
@@ -44,6 +48,8 @@ Lovable project → **Cloud → Secrets** (or Settings → Secrets). Add or upda
 |---|---|---|
 | `HITPAY_LIVE_API_KEY` | live API key | new |
 | `HITPAY_LIVE_SALT` | live salt | new; keep it forever, even after a rollback |
+| `HITPAY_LIVE_WEBHOOK_SALT` | the salt shown on the live **webhook endpoint** detail page | new (Spec 016); dashboard event webhooks |
+| `HITPAY_SANDBOX_WEBHOOK_SALT` | the same, from the **sandbox** endpoint | add first, to prove the fix in sandbox |
 | `HITPAY_DEBUG` | delete it, or set to `false` | `true` logs payloads |
 | `HITPAY_MODE` | **leave as `sandbox` for now** | flipped in step 4 |
 
@@ -95,7 +101,9 @@ Only after step 5 passes: invite people, push the Flex League link, turn on prom
 
 ## Risks
 
-- **R-1:** HitPay marks the per-request `webhook` param deprecated. If they remove it, payments still succeed but orders stay pending. Mitigation: Spec 016 T016 makes dashboard JSON webhooks verify, then register them. Until then, check Admin → Orders daily for "pending > 30 min".
+- **R-1:** HitPay marks the per-request `webhook` param deprecated. If they remove it, payments still succeed but orders stay pending.
+  - Mitigation: register the dashboard endpoint and set its salt (step 1.5), so both paths deliver.
+  - Also check Admin → Orders daily for "pending > 30 min".
 - **R-2:** Recurring billing off in live → membership checkout errors. Check step 1.3.
 - **R-3:** Refund has never run in either environment → G5 is mandatory.
 - **R-4:** Native Android app has no push. Receipts are email-only on APK users.
