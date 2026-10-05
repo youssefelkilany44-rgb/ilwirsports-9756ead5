@@ -37,8 +37,16 @@ async function handler({ request }: { request: Request }) {
 
   // Ping the dispatcher on this same origin so we don't have to know the
   // public hostname ahead of time.
+  //
+  // Spec 016 FR-016-01: ping on EVERY run. The dispatcher also drains the
+  // transactional outboxes (support push + store-paid buyer receipt and
+  // merchant email), which are independent of push campaigns and of FCM.
+  // The old `promoted > 0 && serviceAccount` guard meant those outboxes
+  // were never drained (24 jobs stuck since 2026-10-02, attempts=0), so
+  // paid store orders never sent a receipt. The dispatcher itself returns
+  // early for the FCM-campaign lane when FCM is not configured.
   let dispatchPing: number | null = null;
-  if ((promoted?.length ?? 0) > 0 && status.serviceAccount) {
+  {
     try {
       const origin = new URL(request.url).origin;
       const cronSecret = await getCronSecret();

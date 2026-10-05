@@ -1,0 +1,140 @@
+/**
+ * Spec 016 — launch-money hardening pins.
+ *
+ * FR-016-01 outbox drain is pinged on every scheduled-campaign cron run.
+ * FR-016-02 TrustRow settings failure never reaches the error boundary.
+ * FR-016-03 signed-out /checkout offers a guest path, not a dead end.
+ * FR-016-04 in-app Flex confirm goes through confirm_flex_match_result (Honours XP).
+ * FR-016-05 email 409 run_failed retry flow (behavioural, not just the classifier).
+ */
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+
+const read = (p: string) => readFileSync(resolve(process.cwd(), p), "utf8");
+const stripComments = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+
+describe("FR-016-01 transactional outbox drain is always scheduled", () => {
+  const src = stripComments(read("src/routes/api.public.hooks.dispatch-scheduled-campaigns.ts"));
+  it("does not gate the dispatcher ping on promoted campaigns or FCM", () => {
+    expect(src).not.toMatch(/promoted\?\.length \?\? 0\) > 0 &&/);
+    expect(src).not.toMatch(/if \(\(promoted[^)]*\)[^{]*serviceAccount\)/);
+  });
+  it("still pings /api/public/push-dispatch with the cron secret", () => {
+    expect(src).toContain("/api/public/push-dispatch");
+    expect(src).toContain("authorization: `Bearer ${cronSecret}`");
+  });
+});
+
+describe("FR-016-02 TrustRow is non-fatal", () => {
+  it("opts its query out of the global throwOnError", () => {
+    const src = stripComments(read("src/components/store/TrustRow.tsx"));
+    expect(src).toMatch(/throwOnError:\s*false/);
+  });
+});
+
+describe("FR-016-03 signed-out checkout is not a dead end", () => {
+  const src = read("src/components/store/Checkout.tsx");
+  it("offers a guest route back to the store next to Sign in", () => {
+    expect(src).toContain('data-testid="checkout-restricted-guest"');
+    expect(src).toContain('t("checkout.restricted.guest")');
+  });
+  it("has no hard-coded English body copy", () => {
+    expect(src).not.toContain("Sign in to complete checkout with your account.");
+  });
+  it("ships the copy in all 7 locales", () => {
+    const i18n = read("src/lib/i18n.tsx");
+    for (const key of ["checkout.restricted.body", "checkout.restricted.guest"]) {
+      const line = i18n.split("\n").find((l) => l.includes(`"${key}":`));
+      expect(line, key).toBeTruthy();
+      const arr = JSON.parse(line!.slice(line!.indexOf("[")).replace(/,\s*$/, ""));
+      expect(arr).toHaveLength(7);
+      for (const s of arr) expect(String(s).trim().length).toBeGreaterThan(0);
+    }
+  });
+});
+
+describe("FR-016-04 Flex confirm awards Honours via the DB authority", () => {
+  const fns = read("src/lib/flex-leagues.functions.ts");
+  const start = fns.indexOf("export const confirmFlexResult");
+  const end = fns.indexOf("export const disputeFlexResult");
+  const body = stripComments(fns.slice(start, end));
+  it("calls confirm_flex_match_result instead of updating the result row", () => {
+    expect(body).toContain('rpc("confirm_flex_match_result"');
+    expect(body).toContain("p_confirm: true");
+    expect(body).not.toMatch(/from\("flex_match_results"\)\s*\.update/);
+  });
+  it("keeps the self-confirm guard and the match settle", () => {
+    expect(body).toContain('throw new Error("self_confirm_forbidden")');
+    expect(body).toContain('from("flex_matches").update({ status: "confirmed" })');
+  });
+});
+
+// ── FR-016-05 behavioural retry test ────────────────────────────────────────
+const sendTemplateEmail = vi.fn();
+const inserts: Array<Record<string, unknown>> = [];
+vi.mock("@/lib/email-templates/send-email", () => ({
+  sendTemplateEmail: (...a: unknown[]) => sendTemplateEmail(...a),
+}));
+vi.mock("@/lib/email-templates/registry", () => ({
+  TEMPLATES: { "order-receipt": { subject: "x" } },
+}));
+vi.mock("@/lib/email/router", () => ({
+  assertRouting: () => undefined,
+  fromAddressFor: () => "orders@ilwirsports.app",
+  categoryFor: () => "transactional",
+}));
+vi.mock("@/lib/product-urls", () => ({ isValidProductUrl: () => true }));
+vi.mock("@/integrations/supabase/client.server", () => {
+  const chain: any = {
+    insert: (row: Record<string, unknown>) => {
+      inserts.push(row);
+      return Promise.resolve({ error: null });
+    },
+    upsert: (row: Record<string, unknown>) => {
+      inserts.push(row);
+      return Promise.resolve({ error: null });
+    },
+  };
+  return { supabaseAdmin: { from: () => chain } };
+});
+
+describe("FR-016-05 email 409 run_failed retry flow", () => {
+  beforeEach(() => {
+    sendTemplateEmail.mockReset();
+    inserts.length = 0;
+  });
+
+  it("retries once with a derived key after 409 run_failed and logs sent", async () => {
+    const { sendTransactionalEmailServer } = await import("@/lib/email/send.server");
+    sendTemplateEmail
+      .mockRejectedValueOnce(new Error("409 run_failed: This email send already failed"))
+      .mockResolvedValueOnce({ sent: true });
+    const r = await sendTransactionalEmailServer({
+      templateName: "order-receipt",
+      recipientEmail: "buyer@example.com",
+      idempotencyKey: "order:abc",
+    } as never);
+    expect(r).toMatchObject({ sent: true });
+    expect(sendTemplateEmail).toHaveBeenCalledTimes(2);
+    const firstKey = (sendTemplateEmail.mock.calls[0][2] as { idempotencyKey: string }).idempotencyKey;
+    const secondKey = (sendTemplateEmail.mock.calls[1][2] as { idempotencyKey: string }).idempotencyKey;
+    expect(firstKey).toBe("order:abc");
+    expect(secondKey).toMatch(/^order:abc:r[0-9a-z]+$/);
+    expect(inserts.some((row) => row.status === "sent")).toBe(true);
+    expect(inserts.some((row) => row.status === "failed")).toBe(false);
+  });
+
+  it("does not retry other provider errors", async () => {
+    const { sendTransactionalEmailServer } = await import("@/lib/email/send.server");
+    sendTemplateEmail.mockRejectedValueOnce(new Error("500 internal error"));
+    const r = await sendTransactionalEmailServer({
+      templateName: "order-receipt",
+      recipientEmail: "buyer@example.com",
+      idempotencyKey: "order:def",
+    } as never);
+    expect(r).toMatchObject({ sent: false });
+    expect(sendTemplateEmail).toHaveBeenCalledTimes(1);
+    expect(inserts.some((row) => row.status === "failed")).toBe(true);
+  });
+});

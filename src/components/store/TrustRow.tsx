@@ -28,6 +28,10 @@ export function TrustRow({
     queryFn: () => getFn(),
     staleTime: 60_000,
     retry: false,
+    // Spec 016 FR-016-02: trust copy is decorative. A failed settings read
+    // must fall back to the i18n copy, never take the whole PDP/cart down
+    // through the global throwOnError error boundary.
+    throwOnError: false,
   });
 
   const delivery =

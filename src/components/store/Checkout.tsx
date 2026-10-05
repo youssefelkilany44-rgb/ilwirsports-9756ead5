@@ -417,14 +417,26 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
     return (
       <div data-testid="checkout-restricted" className="mx-auto max-w-md p-8 text-center">
         <p className="font-display text-base font-bold text-pearl">{t("cart.signIn")}</p>
-        <p className="mt-2 text-xs text-mist">Sign in to complete checkout with your account.</p>
-        <Link
-          to="/login"
-          search={{ redirect: "/checkout" }}
-          className="tap-44 mt-4 inline-block rounded-full border border-gold/40 bg-gold/10 px-5 py-2 text-xs font-bold uppercase tracking-[0.18em] text-gold hover:bg-gold/20"
-        >
-          {t("common.signIn")}
-        </Link>
+        <p className="mt-2 text-xs text-mist">{t("checkout.restricted.body")}</p>
+        <div className="mt-4 flex flex-col items-center gap-3">
+          <Link
+            to="/login"
+            search={{ redirect: "/checkout" }}
+            className="tap-44 inline-block rounded-full border border-gold/40 bg-gold/10 px-5 py-2 text-xs font-bold uppercase tracking-[0.18em] text-gold hover:bg-gold/20"
+          >
+            {t("common.signIn")}
+          </Link>
+          {/* Spec 016 FR-016-03: never a dead end for a signed-out shopper.
+              Guest checkout starts from a product page (single item, no
+              account cart), so send them back to pick it there. */}
+          <Link
+            to="/store"
+            data-testid="checkout-restricted-guest"
+            className="tap-44 inline-flex items-center text-xs font-semibold text-pearl underline underline-offset-4 hover:text-gold"
+          >
+            {t("checkout.restricted.guest")}
+          </Link>
+        </div>
       </div>
     );
   }

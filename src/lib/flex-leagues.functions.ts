@@ -1244,11 +1244,17 @@ export const confirmFlexResult = createServerFn({ method: "POST" })
     if (result.reported_by === userId) throw new Error("self_confirm_forbidden");
     if (result.status !== "pending_confirm") throw new Error("not_confirmable");
 
-    const { error } = await supabase
-      .from("flex_match_results")
-      .update({ status: "confirmed", confirmed_by: userId, confirmed_at: new Date().toISOString() })
-      .eq("id", result.id);
+    // Spec 016 FR-016-04: confirm through the database authority, not a raw
+    // row update. `confirm_flex_match_result` flips the result (which fires
+    // the standings + Glicko-2 trigger), awards Honours XP to both sides and
+    // writes the reporter's inbox row — all in one transaction. The old direct
+    // UPDATE moved ratings but skipped Honours for every in-app confirm.
+    const { data: rpcResult, error } = await supabase.rpc("confirm_flex_match_result", {
+      p_result_id: result.id,
+      p_confirm: true,
+    });
     if (error) throw new Error(error.message);
+    if (rpcResult && (rpcResult as { ok?: boolean }).ok === false) throw new Error("not_confirmable");
     // The same gap the auto-confirm runner had: resolveFlexDispute moved the
     // match to 'confirmed' and the ordinary confirm path never did, so a match
     // both players had agreed on stayed labelled 'reported'.
