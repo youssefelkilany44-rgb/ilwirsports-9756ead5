@@ -163,6 +163,40 @@ export function resolveWebhookSalts(
     mode === "live"
       ? ["HITPAY_LIVE_SALT", "HITPAY_SALT", "HITPAY_SANDBOX_SALT"]
       : ["HITPAY_SANDBOX_SALT", "HITPAY_SALT", "HITPAY_LIVE_SALT"];
+  return collectSalts(order, env);
+}
+
+/**
+ * Spec 016 FR-016-07 — salts for DASHBOARD EVENT webhooks.
+ *
+ * HitPay signs event webhooks registered under Developers → Webhooks with a
+ * salt that belongs to THAT ENDPOINT (shown on the endpoint's detail view),
+ * not the API-key salt. Source: docs.hitpayapp.com/apis/guide/events
+ * "Per-webhook salt". Verifying header-signed JSON deliveries only against
+ * the API-key salt is why 340/340 event deliveries answered 401 in sandbox.
+ *
+ * Header (raw-body) deliveries try the per-endpoint salts first, then fall
+ * back to the API-key salts (older integrations sign some header deliveries
+ * with the API-key salt). Form `hmac` deliveries keep using
+ * resolveWebhookSalts only — the per-endpoint salt never signs those.
+ */
+export function resolveEventWebhookSalts(
+  mode: HitpayMode = resolveHitpayMode(),
+  env: HitpayEnv = process.env as HitpayEnv,
+): HitpaySaltCandidate[] {
+  const order =
+    mode === "live"
+      ? ["HITPAY_LIVE_WEBHOOK_SALT", "HITPAY_WEBHOOK_SALT", "HITPAY_SANDBOX_WEBHOOK_SALT"]
+      : ["HITPAY_SANDBOX_WEBHOOK_SALT", "HITPAY_WEBHOOK_SALT", "HITPAY_LIVE_WEBHOOK_SALT"];
+  const perEndpoint = collectSalts(order, env);
+  const seen = new Set(perEndpoint.map((c) => c.value));
+  return [
+    ...perEndpoint,
+    ...resolveWebhookSalts(mode, env).filter((c) => !seen.has(c.value)),
+  ];
+}
+
+function collectSalts(order: string[], env: HitpayEnv): HitpaySaltCandidate[] {
   const seen = new Set<string>();
   const candidates: HitpaySaltCandidate[] = [];
   for (const name of order) {
@@ -299,8 +333,8 @@ export function webhookDeliveryMode(
   saltName: string | null,
   mode: HitpayMode = resolveHitpayMode(),
 ): HitpayMode | "unknown" {
-  if (saltName === "HITPAY_LIVE_SALT") return "live";
-  if (saltName === "HITPAY_SANDBOX_SALT") return "sandbox";
-  if (saltName === "HITPAY_SALT") return mode;
+  if (saltName === "HITPAY_LIVE_SALT" || saltName === "HITPAY_LIVE_WEBHOOK_SALT") return "live";
+  if (saltName === "HITPAY_SANDBOX_SALT" || saltName === "HITPAY_SANDBOX_WEBHOOK_SALT") return "sandbox";
+  if (saltName === "HITPAY_SALT" || saltName === "HITPAY_WEBHOOK_SALT") return mode;
   return "unknown";
 }

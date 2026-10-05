@@ -9,7 +9,12 @@ import {
   releaseHitpayWebhookEvent,
   hitpayDedupeEventType,
 } from "@/lib/hitpay-idempotency.server";
-import { resolveHitpayMode, resolveWebhookSalts, webhookDeliveryMode } from "@/lib/hitpay-mode";
+import {
+  resolveEventWebhookSalts,
+  resolveHitpayMode,
+  resolveWebhookSalts,
+  webhookDeliveryMode,
+} from "@/lib/hitpay-mode";
 import { orderPaymentMode } from "@/lib/payment-mode";
 import { advanceHitpayRefundSnapshot } from "@/lib/refund/hitpay-snapshot.server";
 import { resolveStorePaidDeliveryOutboxOwnership } from "@/lib/store-paid-delivery-contract";
@@ -577,14 +582,23 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
         let validHeader = false;
         let valid = false;
         let verifiedWith: string | null = null;
-        for (const candidate of salts) {
+        // Spec 016 FR-016-07: dashboard event webhooks are signed with the
+        // ENDPOINT's own salt (HITPAY_*_WEBHOOK_SALT), not the API-key salt.
+        // Header deliveries try those first; `hmac`-field deliveries are only
+        // ever checked against the API-key salts.
+        const apiKeySaltValues = new Set(salts.map((s) => s.value));
+        const candidatesToTry = isHeaderDelivery ? resolveEventWebhookSalts() : salts;
+        for (const candidate of candidatesToTry) {
           const headerOk = isHeaderDelivery
             ? verifyHeaderHmac(rawBody, headerSig, candidate.value)
             : false;
+          // A per-endpoint salt never signs an `hmac`-field delivery, so the
+          // body check only accepts API-key salts (bodyOk is masked below).
+          const isApiKeySalt = apiKeySaltValues.has(candidate.value);
           const bodyOk = verifyHmac(payload, candidate.value);
-          if (headerOk || bodyOk) {
+          if (headerOk || (bodyOk && isApiKeySalt)) {
             validHeader = headerOk;
-            valid = bodyOk;
+            valid = bodyOk && isApiKeySalt;
             // The NAME of the variable, never the value.
             verifiedWith = candidate.name;
             break;
@@ -641,7 +655,7 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
               unverified_body_length: rawBody.length,
               unverified_body_sha256: createHash("sha256").update(rawBody).digest("hex"),
             },
-            error: `Invalid signature (tried ${salts.length} salt${salts.length === 1 ? "" : "s"})`,
+            error: `Invalid signature (tried ${candidatesToTry.length} salt${candidatesToTry.length === 1 ? "" : "s"}${isHeaderDelivery ? ", header delivery — set HITPAY_<MODE>_WEBHOOK_SALT from Developers → Webhooks" : ""})`,
           });
           await logAudit({
             payment_id: providerRef,

@@ -138,3 +138,39 @@ describe("FR-016-05 email 409 run_failed retry flow", () => {
     expect(inserts.some((row) => row.status === "failed")).toBe(true);
   });
 });
+
+// ── FR-016-07 per-endpoint event-webhook salt ───────────────────────────────
+describe("FR-016-07 dashboard event webhooks verify with the endpoint salt", () => {
+  it("tries the per-endpoint salt first, then API-key salts, for the current mode", async () => {
+    const { resolveEventWebhookSalts } = await import("@/lib/hitpay-mode");
+    const env = {
+      HITPAY_SANDBOX_WEBHOOK_SALT: "ep-sbx",
+      HITPAY_SANDBOX_SALT: "api-sbx",
+      HITPAY_LIVE_SALT: "api-live",
+    };
+    expect(resolveEventWebhookSalts("sandbox", env).map((c) => c.name)).toEqual([
+      "HITPAY_SANDBOX_WEBHOOK_SALT",
+      "HITPAY_SANDBOX_SALT",
+      "HITPAY_LIVE_SALT",
+    ]);
+    expect(resolveEventWebhookSalts("live", { HITPAY_LIVE_WEBHOOK_SALT: "ep-live", HITPAY_LIVE_SALT: "api-live" })
+      .map((c) => c.name)).toEqual(["HITPAY_LIVE_WEBHOOK_SALT", "HITPAY_LIVE_SALT"]);
+  });
+  it("de-duplicates an endpoint salt equal to the API salt", async () => {
+    const { resolveEventWebhookSalts } = await import("@/lib/hitpay-mode");
+    expect(resolveEventWebhookSalts("live", { HITPAY_LIVE_WEBHOOK_SALT: "same", HITPAY_LIVE_SALT: "same" })).toHaveLength(1);
+  });
+  it("binds endpoint salts to their environment", async () => {
+    const { webhookDeliveryMode } = await import("@/lib/hitpay-mode");
+    expect(webhookDeliveryMode("HITPAY_LIVE_WEBHOOK_SALT", "sandbox")).toBe("live");
+    expect(webhookDeliveryMode("HITPAY_SANDBOX_WEBHOOK_SALT", "live")).toBe("sandbox");
+    expect(webhookDeliveryMode("HITPAY_WEBHOOK_SALT", "live")).toBe("live");
+  });
+  it("never accepts an hmac-field delivery signed by an endpoint-only salt", () => {
+    const src = stripComments(read("src/routes/api.public.webhooks.hitpay.ts"));
+    expect(src).toContain("resolveEventWebhookSalts()");
+    expect(src).toContain("const isApiKeySalt = apiKeySaltValues.has(candidate.value);");
+    expect(src).toContain("if (headerOk || (bodyOk && isApiKeySalt))");
+    expect(src).toContain("valid = bodyOk && isApiKeySalt;");
+  });
+});
