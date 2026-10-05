@@ -81,5 +81,14 @@ Branch: `fix/prelaunch-hardening-1005` (worktree `_codex_work/phase-c-0929`, bas
 6. Membership: click Plus twice → the same payable HitPay page both times.
 7. Flip HitPay to live → RM 1 real order → webhook paid → refund.
 
-## 6. Full-suite result
-(see below — appended after the run)
+## 6. Full-suite result (vitest, Windows, managed node 22)
+- Full run on the fix branch: **8,747 passed / 47 failed / 258 skipped** (1,033 files; 24 failing files).
+- Of the 24 failing files, **20 are the documented T094 baseline** in `specs/015-…/evidence/015/gates.md`: 14 known, 5 environment
+  (`spawnSync EBUSY` under load), and `pr15-closure-postgres` (Docker `EBUSY`, all 22 tests skipped).
+- **4 were caused by or exposed by this pass and are now fixed:**
+  - `015-library` and `015-states-store`: their mocks lacked a signed-in user after F-004.
+  - `notification-enqueue-rpc-failure`: it asserted the non-existent `metadata` column, i.e. it pinned the F-011 bug.
+  - `t072-ga4-money-authority`: this one also failed on main because of Phase C's guest-download import; its mock is now complete.
+
+  Re-run: 8 files / 84 tests pass.
+- `tsc --noEmit` exit 0. Pre-push guard OK. Pushed `main` = **399e08f97** (fast-forward from 7fb4ebb2a).
