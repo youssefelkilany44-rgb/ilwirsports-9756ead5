@@ -1,3 +1,11 @@
+## 2026-10-06 +08 CURRENT — SPEC 016 PUSHED (main e5771bab8), NOT YET PUBLISHED
+
+- Spec 016 (`specs/016-launch-money-and-growth/`): outbox drain, TrustRow, guest checkout link, Flex confirm RPC,
+  HitPay per-endpoint webhook salt (`HITPAY_*_WEBHOOK_SALT`), store edit→live + Preview hidden, /join preview,
+  11 MCP host/store tools, public Deen, hub SEO/AEO, Profile Settings. tsc 0; guard OK; 4 pre-existing test fails.
+- Prod `/version.json` = a4888e3c2 → **owner must Publish**. Then: rotate cron secret, drop QA admins, sandbox refund,
+  run `evidence/store-first/PHASE_D_PROMPT_2026-10-06_V2_TEAM.md`, then `HITPAY_LIVE_FLIP_RUNBOOK.md`. HitPay stays sandbox.
+
 ## 2026-10-05 +08 CURRENT — PHASE C LIVE + HOTFIX; READ "MERGE / PUSH / PUBLISH LAW" IN AGENTS.md FIRST
 
 - **Live DB**: all 11 Spec-015 migrations applied 2026-10-04 (`evidence/store-first/SQL_APPLY_2026-10-04.md`)
