@@ -128,16 +128,13 @@ export async function assertSafeUrl(urlStr: string): Promise<void> {
   }
 
   // Resolve via DNS — block if ANY resolved address is private/loopback/etc.
+  // Spec 017 FR-017-10 (D-016): production runs on Cloudflare Workers, where
+  // `node:dns` does not exist and `new Function(...)` (eval) is forbidden, so
+  // the old lookup ALWAYS threw → every public URL was refused ("resolved to a
+  // private address"). Resolve with DNS-over-HTTPS instead; still fail closed.
   let addrs: { address: string; family: number }[];
   try {
-    // Opaque dynamic import: keeps the bundler from statically resolving
-    // `node:dns` (which becomes __vite-browser-external in the client build).
-    const dynamicImport = new Function("m", "return import(m)") as (m: string) => Promise<any>;
-    const dnsMod = await dynamicImport("node:dns");
-    const dns = dnsMod.promises ?? dnsMod.default?.promises;
-    addrs = await dns.lookup(host, { all: true, verbatim: true });
-
-
+    addrs = await resolveHostViaDoh(host);
   } catch {
     throw new SsrfBlockedError(`DNS resolution failed for ${host}`);
   }
@@ -147,4 +144,48 @@ export async function assertSafeUrl(urlStr: string): Promise<void> {
       throw new SsrfBlockedError(`Host ${host} resolves to blocked address ${a.address}`);
     }
   }
+}
+
+
+const DOH_ENDPOINTS = ["https://cloudflare-dns.com/dns-query", "https://dns.google/resolve"];
+
+/**
+ * A + AAAA lookup over DNS-over-HTTPS (JSON API). Returns every address so
+ * the caller can refuse if ANY is private. Tries a second resolver if the
+ * first fails; throws if neither answers.
+ */
+export async function resolveHostViaDoh(
+  host: string,
+  fetchFn: typeof fetch = globalThis.fetch,
+): Promise<{ address: string; family: number }[]> {
+  let lastErr: unknown = null;
+  for (const endpoint of DOH_ENDPOINTS) {
+    try {
+      const out: { address: string; family: number }[] = [];
+      for (const [type, family] of [["A", 4], ["AAAA", 6]] as const) {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 3000);
+        try {
+          const res = await fetchFn(`${endpoint}?name=${encodeURIComponent(host)}&type=${type}`, {
+            headers: { accept: "application/dns-json" },
+            signal: ctrl.signal,
+          });
+          if (!res.ok) throw new Error(`doh_http_${res.status}`);
+          const body = (await res.json()) as { Status?: number; Answer?: Array<{ type: number; data: string }> };
+          // Status 0 = NOERROR, 3 = NXDOMAIN (no records — not an error for one family).
+          if (body.Status !== 0 && body.Status !== 3) throw new Error(`doh_status_${body.Status}`);
+          const want = type === "A" ? 1 : 28;
+          for (const a of body.Answer ?? []) {
+            if (a.type === want && isIP(a.data) === family) out.push({ address: a.data, family });
+          }
+        } finally {
+          clearTimeout(timer);
+        }
+      }
+      return out;
+    } catch (e) {
+      lastErr = e;
+    }
+  }
+  throw lastErr instanceof Error ? lastErr : new Error("doh_failed");
 }

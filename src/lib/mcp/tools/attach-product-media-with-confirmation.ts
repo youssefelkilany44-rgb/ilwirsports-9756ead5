@@ -72,7 +72,7 @@ export default defineTool({
     }
 
     try {
-      const { brandImageAssetForStore } = await import("@/lib/brand-image.functions");
+      const { brandImageAssetForStore } = await import("@/lib/brand-image-asset.server");
       const stored = await brandImageAssetForStore(image_url);
       const selectedUrl =
         use_ilwir_frame && stored.brandedUrl ? stored.brandedUrl : stored.plainUrl;

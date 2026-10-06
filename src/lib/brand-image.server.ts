@@ -20,19 +20,31 @@ import {
   initPhoton,
 } from "@cf-wasm/photon/others";
 import { squareCropBox, thumbSide } from "@/lib/image-crop";
-// Load the photon wasm as a URL asset (works with the Vite Cloudflare
-// build); fetch + init once at module scope.
+// Spec 017 FR-017-11 (D-017). On Cloudflare Workers the old loader failed
+// twice over: the `?url` import is a RELATIVE path ("/assets/…wasm" → fetch
+// throws "Invalid URL"), and workerd forbids compiling wasm from bytes at
+// runtime even with an absolute URL — only build-time imported modules run.
+// Branding/thumbnails are therefore an ENHANCEMENT: every caller below keeps
+// the plain upload when photon cannot start, so publishing never depends on
+// it. (Restoring branding on Workers needs a build-time CompiledWasm import —
+// tracked in Spec 017 OI-4.)
 // @ts-ignore - vite ?url query
 import photonWasmUrl from "@cf-wasm/photon/photon.wasm?url";
 
 let photonReady: Promise<void> | null = null;
-async function ensurePhoton() {
+async function ensurePhoton(): Promise<void> {
   if (!photonReady) {
     photonReady = (async () => {
-      const res = await fetch(photonWasmUrl);
+      const base =
+        (globalThis as any).location?.origin ?? process.env.PUBLIC_SITE_URL ?? "https://ilwirsports.app";
+      const res = await fetch(new URL(String(photonWasmUrl), base));
+      if (!res.ok) throw new Error(`photon wasm fetch ${res.status}`);
       const bytes = new Uint8Array(await res.arrayBuffer());
-      await initPhoton({ module: bytes });
-    })();
+      await initPhoton({ module: bytes } as never);
+    })().catch((e) => {
+      photonReady = null; // allow a later retry
+      throw e;
+    });
   }
   return photonReady;
 }
@@ -97,14 +109,25 @@ function safeFree(image: PhotonImage | null) {
   }
 }
 
+export function sniffImageType(b: Uint8Array): { mime: string; ext: string } {
+  if (b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return { mime: "image/png", ext: "png" };
+  if (b[0] === 0x52 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x46 && b[8] === 0x57 && b[9] === 0x45)
+    return { mime: "image/webp", ext: "webp" };
+  if (b[0] === 0x47 && b[1] === 0x49 && b[2] === 0x46) return { mime: "image/gif", ext: "gif" };
+  return { mime: "image/jpeg", ext: "jpg" };
+}
+
 async function uploadJpeg(
   bytes: Uint8Array,
   suffix: string,
 ): Promise<{ publicUrl: string; path: string }> {
-  const path = `products/${suffix}-${crypto.randomUUID()}.jpg`;
+  // Spec 017: the plain copy is uploaded as-is, so label it with its REAL type
+  // (sniffed from the magic bytes) instead of always calling it a JPEG.
+  const kind = sniffImageType(bytes);
+  const path = `products/${suffix}-${crypto.randomUUID()}.${kind.ext}`;
   const { error } = await supabaseAdmin.storage
     .from("store-assets")
-    .upload(path, bytes, { contentType: "image/jpeg", upsert: false });
+    .upload(path, bytes, { contentType: kind.mime, upsert: false });
   if (error) throw new Error(error.message);
   const { data: pub } = supabaseAdmin.storage.from("store-assets").getPublicUrl(path);
   return { publicUrl: pub.publicUrl, path };
@@ -158,7 +181,6 @@ async function buildSquareThumb(srcBytes: Uint8Array): Promise<{ publicUrl: stri
 }
 
 export async function brandImageAssetForStore(url: string) {
-  await ensurePhoton();
   let srcBytes: Uint8Array;
   try {
     srcBytes = await fetchImageBytes(url);
@@ -170,7 +192,20 @@ export async function brandImageAssetForStore(url: string) {
   }
 
   const plain = await uploadJpeg(srcBytes, "imported");
-  const thumb = await buildSquareThumb(srcBytes);
+  // Spec 017 FR-017-11: branding/thumbnail are enhancements. If photon is
+  // unavailable, keep the plain upload instead of failing the whole persist.
+  try {
+    await ensurePhoton();
+  } catch (e) {
+    await reportServerError({
+      source: "brand-image",
+      message: `photon_unavailable: ${e instanceof Error ? e.message : String(e)}`,
+      route: "brandImageAssetForStore",
+      context: {},
+    }).catch(() => {});
+    return { plainUrl: plain.publicUrl, plainPath: plain.path, brandedUrl: null, brandedPath: null, thumbUrl: null, thumbPath: null };
+  }
+  const thumb = await buildSquareThumb(srcBytes).catch(() => null);
 
   let branded: { publicUrl: string; path: string } | null = null;
   let img: PhotonImage | null = null;

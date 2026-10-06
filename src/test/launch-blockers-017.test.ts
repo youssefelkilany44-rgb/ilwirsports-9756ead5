@@ -130,3 +130,77 @@ describe("D-006 league console and registration are reachable", () => {
     expect(src).toContain("if (childMatches.length > 0) return <Outlet />;");
   });
 });
+
+// ── Store pipeline (Phase D v2 D-016/D-017/D-018/D-020/D-05) ─────────────────
+describe("D-016 the SSRF guard resolves DNS on Workers (DoH), still fail-closed", () => {
+  it("no eval / node:dns in the guard", () => {
+    const src = strip(read("src/lib/ssrf-guard.server.ts"));
+    expect(src).not.toContain('new Function("m"');
+    expect(src).not.toMatch(/import\(\s*["']node:dns/);
+    expect(src).toContain("resolveHostViaDoh(host)");
+  });
+  it("collects A+AAAA answers and refuses on resolver failure", async () => {
+    const { resolveHostViaDoh } = await import("@/lib/ssrf-guard.server");
+    const ok = vi.fn(async (u: string) =>
+      new Response(JSON.stringify({ Status: 0, Answer: u.includes("type=A&") || u.endsWith("type=A")
+        ? [{ type: 1, data: "93.184.216.34" }] : [{ type: 28, data: "2606:2800:220:1::1" }] }), { status: 200 }));
+    const addrs = await resolveHostViaDoh("example.com", ok as any);
+    expect(addrs.map((a) => a.family).sort()).toEqual([4, 6]);
+    const bad = vi.fn(async () => new Response("x", { status: 502 }));
+    await expect(resolveHostViaDoh("example.com", bad as any)).rejects.toBeTruthy();
+  });
+  it("a private answer is still blocked by assertSafeUrl", async () => {
+    const mod = await import("@/lib/ssrf-guard.server");
+    const real = globalThis.fetch;
+    globalThis.fetch = (async () =>
+      new Response(JSON.stringify({ Status: 0, Answer: [{ type: 1, data: "10.0.0.5" }] }), { status: 200 })) as any;
+    try {
+      await expect(mod.assertSafeUrl("https://evil.example/")).rejects.toBeInstanceOf(mod.SsrfBlockedError);
+    } finally {
+      globalThis.fetch = real;
+    }
+  });
+  it("Shopee is recognised on every storefront domain", () => {
+    expect(read("src/lib/product-import.functions.ts")).toContain("/(^|\\.)shopee\\.[a-z.]+$/");
+  });
+});
+
+describe("D-017 photon loads as a Worker ES module, branding is fail-open", () => {
+  const src = strip(read("src/lib/brand-image.server.ts"));
+  it("never fetches the wasm by a relative URL", () => {
+    
+    expect(src).toContain("new URL(String(photonWasmUrl), base)");
+    expect(src).not.toContain("fetch(photonWasmUrl)");
+  });
+  it("keeps the plain upload when photon is unavailable", () => {
+    const body = src.slice(src.indexOf("export async function brandImageAssetForStore"));
+    expect(body.indexOf('uploadJpeg(srcBytes, "imported")')).toBeLessThan(body.indexOf("ensurePhoton()"));
+    expect(body).toContain("brandedUrl: null");
+  });
+});
+
+describe("D-018 admin boot can never spin forever", () => {
+  it("staff check and session restore are time-boxed", () => {
+    expect(read("src/routes/admin.tsx")).toContain('withTimeout(getStaffRole(), 8_000, "admin staff check")');
+    expect(read("src/lib/admin-guard.ts")).toContain("withTimeout(supabase.auth.getSession(), 6_000");
+  });
+});
+
+describe("D-020 a duplicate SKU never leaves a half-created product", () => {
+  const src = read("src/lib/mcp/tools/store-create-product-from-json.ts");
+  it("checks SKUs before creating the draft and rolls back on variant failure", () => {
+    expect(src.indexOf('"duplicate_sku"')).toBeLessThan(src.indexOf("createProductDraft(fields"));
+    expect(src).toContain('await sb.from("products").delete().eq("id", productId);');
+  });
+});
+
+describe("D-05 a forged guest receipt link ends in 'not found', not an endless spinner", () => {
+  it("terminal errors stop retries and polling", async () => {
+    const { isTerminalReceiptError } = await import("@/routes/checkout.success");
+    expect(isTerminalReceiptError(new Error("Order not found"))).toBe(true);
+    expect(isTerminalReceiptError(new Error("This receipt link has expired."))).toBe(true);
+    expect(isTerminalReceiptError(new Error("We couldn't load this receipt right now. Please try again."))).toBe(false);
+    const src = read("src/routes/checkout.success.tsx");
+    expect(src).toContain("refetchInterval: (q) => (isGuestView && q.state.data ? 6_000 : false)");
+  });
+});

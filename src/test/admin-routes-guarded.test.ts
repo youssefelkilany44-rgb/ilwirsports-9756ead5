@@ -33,7 +33,8 @@ describe("admin SEO routes are protected by the /admin layout guard", () => {
     const layout = readFileSync(resolve("src/routes/admin.tsx"), "utf8");
     expect(layout).toMatch(/createFileRoute\(["']\/admin["']\)\(\{\s*ssr:\s*false/);
     expect(layout).toMatch(/await requireAdminSession\("admin.beforeLoad", location.pathname\)/);
-    expect(layout).toMatch(/await getStaffRole\(\)/);
+    // Spec 017 D-018: the staff check may be time-boxed, but must still be awaited.
+    expect(layout).toMatch(/await (?:withTimeout\()?getStaffRole\(\)/);
   });
 
   it.each(SEO_AND_CONTENT_ROUTES)("%s is a child of /admin", (file) => {

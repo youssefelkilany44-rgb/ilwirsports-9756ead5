@@ -74,7 +74,11 @@ export const Route = createFileRoute("/admin")({
     await requireAdminSession("admin.beforeLoad", location.pathname);
 
     try {
-      const res = await getStaffRole();
+      // Spec 017 FR-017-12 (D-018): a cold hard-reload could sit on
+      // "Loading admin" forever when this server call never settled. Cap it,
+      // so the errorComponent (with retry) renders instead of an endless spinner.
+      const { withTimeout } = await import("@/lib/timeout");
+      const res = await withTimeout(getStaffRole(), 8_000, "admin staff check");
       if (!res?.isStaff) {
         traceRedirect("admin.beforeLoad", "/", {
           pathname: location.pathname,

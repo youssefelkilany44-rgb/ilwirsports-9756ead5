@@ -110,10 +110,14 @@ function SuccessPage() {
     enabled: isGuestView,
     queryFn: () => fetchByToken({ data: { order_id: order_id!, token: token! } }),
     staleTime: 60_000,
-    // Spec 017 D-05: a forged/expired token resolves to `null` (not an error).
-    // Stop polling once the server has answered "no such receipt".
-    refetchInterval: (q) => (isGuestView && q.state.data !== null ? 6_000 : false),
-    retry: 1,
+    // Spec 017 D-05: getOrderByToken THROWS "Order not found" / "This receipt
+    // link has expired." for a forged or stale token. Don't retry those, and
+    // only keep polling (for payment status) once a receipt actually loaded —
+    // the old unconditional 6 s refetch kept resetting the query to pending,
+    // so the page said "Loading your receipt…" forever.
+    refetchInterval: (q) => (isGuestView && q.state.data ? 6_000 : false),
+    retry: (count, err) => !isTerminalReceiptError(err) && count < 1,
+    throwOnError: false,
   });
   // D-04: no token AND no session → the receipt read can only 401. Don't fire
   // it; show the "open your receipt link or sign in" state instead.
@@ -384,6 +388,12 @@ function GuestDownloads({ orderId, token }: { orderId: string; token: string }) 
   );
 }
 
+/** Spec 017 D-05: receipt-token errors that a retry can never fix. */
+export function isTerminalReceiptError(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err ?? "");
+  return /order not found|has expired|invalid token/i.test(msg);
+}
+
 function GuestReceiptView({
   orderId,
   token,
@@ -400,7 +410,7 @@ function GuestReceiptView({
   const o: any = guestOrder.data;
   // Spec 017 D-05: the token read finished and found nothing → the link is
   // wrong or expired. Say so instead of "Loading your receipt…" forever.
-  const receiptNotFound = guestOrder.isSuccess && !o;
+  const receiptNotFound = guestOrder.isError && isTerminalReceiptError(guestOrder.error);
   // Honest first-sale copy mirrors the signed-in view: only paid/succeeded may
   // claim "Payment confirmed". Pending warns against double payment and
   // confirms the receipt is recorded; failed offers retry + support reference.
@@ -464,7 +474,7 @@ function GuestReceiptView({
             <MembershipUpsellCard upsell={guestUpsell} onExplore={onStore} />
           ) : null;
         })()}
-        {guestOrder.isError && (
+        {guestOrder.isError && !receiptNotFound && (
           <PremiumButton
             variant="ghost"
             onClick={() =>

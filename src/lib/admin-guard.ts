@@ -14,7 +14,9 @@ import { supabase } from "@/integrations/supabase/client";
 import { notifyNavigationSuccess, traceRedirect } from "@/lib/redirect-trace";
 
 export async function requireAdminSession(source: string, pathname?: string) {
-  const { data } = await supabase.auth.getSession();
+  // Spec 017 FR-017-12 (D-018): never wait forever for the session restore.
+  const { withTimeout } = await import("@/lib/timeout");
+  const { data } = await withTimeout(supabase.auth.getSession(), 6_000, "admin session restore");
   if (!data.session) {
     traceRedirect(source, "/admin/login", { pathname, reason: "no-session" });
     // Preserve the original /admin/* path so the login flow can return the

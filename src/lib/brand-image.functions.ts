@@ -27,14 +27,10 @@ async function assertStoreStaff(userId: string) {
 
 const BrandInput = z.object({ url: z.string().url() });
 
-/**
- * Re-export as a thin wrapper so existing callers (MCP tools) keep working
- * without importing photon into their module graphs.
- */
-export async function brandImageAssetForStore(url: string) {
-  const mod = await import("@/lib/brand-image.server");
-  return mod.brandImageAssetForStore(url);
-}
+// Spec 017: the plain `brandImageAssetForStore` wrapper moved to
+// brand-image-asset.server.ts. Exporting a non-server-fn helper here kept a
+// dynamic import of the photon module inside the CLIENT graph (this file is
+// imported by the admin product dialog), which broke the client build.
 
 export const brandImageForStore = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

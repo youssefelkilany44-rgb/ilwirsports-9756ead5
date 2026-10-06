@@ -11,7 +11,7 @@ vi.mock("@supabase/supabase-js", () => ({
   createClient: mocks.createClient,
 }));
 
-vi.mock("@/lib/brand-image.functions", () => ({
+vi.mock("@/lib/brand-image-asset.server", () => ({
   brandImageAssetForStore: mocks.brandImageAssetForStore,
 }));
 

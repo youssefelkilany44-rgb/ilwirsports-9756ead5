@@ -194,7 +194,7 @@ export default defineTool({
     let attachedImages = 0;
     if (canAttachImages) {
       try {
-        const { brandImageAssetForStore } = await import("@/lib/brand-image.functions");
+        const { brandImageAssetForStore } = await import("@/lib/brand-image-asset.server");
         let position = 0;
         let firstThumbUrl: string | null = null;
         for (const imageUrl of extracted.images.slice(0, 6)) {

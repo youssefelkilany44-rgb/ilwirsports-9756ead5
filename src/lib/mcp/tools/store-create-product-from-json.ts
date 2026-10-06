@@ -131,6 +131,26 @@ export default defineTool({
     const images = owned.map((img, i) => ({ url: img.url, alt: img.alt, position: i }));
     const visibility = { is_active: false, status: "draft", catalog_visible: false };
 
+    // Spec 017 FR-017-13 (D-020): check SKUs BEFORE creating anything. A
+    // duplicate used to be refused only after the product row existed, leaving
+    // a variant-less product behind.
+    const skus = variants
+      .map((v: any) => (typeof v?.sku === "string" ? v.sku.trim() : ""))
+      .filter((s: string) => s.length > 0);
+    const dupInBatch = skus.find((s: string, i: number) => skus.indexOf(s) !== i);
+    if (dupInBatch) {
+      return errorResult(`Duplicate SKU in this product: ${dupInBatch}. Each variant needs its own SKU (or leave it blank).`, "duplicate_sku");
+    }
+    if (skus.length) {
+      const { data: taken } = await sb.from("product_variants").select("sku").in("sku", skus).limit(5);
+      if (taken && taken.length) {
+        return errorResult(
+          `SKU already used by another product: ${taken.map((t: any) => t.sku).join(", ")}. Change it or leave it blank.`,
+          "duplicate_sku",
+        );
+      }
+    }
+
     if (dry_run) {
       return jsonResult(
         {
@@ -166,7 +186,14 @@ export default defineTool({
       try {
         await setVariants({ productId, variants }, { supabase: sb as never, userId: guard.userId });
       } catch (e) {
-        warnings.push(`Variants could not be saved: ${e instanceof Error ? e.message : "unknown error"}`);
+        // Spec 017 D-020: never leave a half-created product. Roll the draft
+        // back (it is inactive and has no orders) and report the real error.
+        await sb.from("product_images").delete().eq("product_id", productId);
+        await sb.from("products").delete().eq("id", productId);
+        return errorResult(
+          `Variants could not be saved, so the draft was not created: ${e instanceof Error ? e.message : "unknown error"}`,
+          "variants_failed",
+        );
       }
     }
 

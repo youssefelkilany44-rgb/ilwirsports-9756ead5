@@ -75,7 +75,8 @@ type MarketplaceProvider = "aliexpress" | "shopee" | "amazon" | "tiktok" | "gene
 function marketplaceProvider(urlStr: string): MarketplaceProvider {
   const host = new URL(urlStr).hostname.toLowerCase().replace(/^www\./, "");
   if (host.includes("aliexpress.")) return "aliexpress";
-  if (host === "shopee.com.my" || host.endsWith(".shopee.com.my")) return "shopee";
+  // Spec 017: every Shopee storefront (shopee.com.my, .sg, .co.id, .ph …).
+  if (/(^|\.)shopee\.[a-z.]+$/.test(host)) return "shopee";
   if (host.includes("amazon.")) return "amazon";
   if (host.includes("tiktok.")) return "tiktok";
   return "generic";
@@ -287,8 +288,10 @@ export async function extractProductImportPreview(
               ? "public_reader"
               : "direct",
         status: "failed",
+        // Spec 017 D-016: say what the guard actually refused (DNS failure,
+        // private address, bad scheme) instead of always "private address".
         detail: isPrivate
-          ? "The source resolved to a private address and was blocked."
+          ? `Blocked for safety: ${String(e?.message ?? "unsafe address").slice(0, 200)}`
           : e?.name === "AbortError"
             ? "The source timed out."
             : String(e?.message ?? "Extraction failed.").slice(0, 240),
