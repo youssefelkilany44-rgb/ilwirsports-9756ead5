@@ -180,18 +180,20 @@ export const voidFlexMatch = createServerFn({ method: "POST" })
       .eq("id", data.matchId);
     if (error) throw error;
 
-    // Best-effort: reverse rating history rows + recompute standings via RPC if available.
-    try {
-      await supabaseAdmin.from("flex_rating_history").delete().eq("match_id", data.matchId);
-    } catch (e) {
-      console.warn("[voidFlexMatch] rating reverse failed", e);
-    }
-    try {
-      await (supabaseAdmin.rpc as any)("recompute_flex_standings", {
-        _league_id: (before as any).league_id,
-      });
-    } catch {
-      /* recompute RPC optional */
+    // Spec 017 FR-017-05 (D-050): reverse the match's effect on the table.
+    // The old code deleted rating history and then called a
+    // `recompute_flex_standings` RPC that does not exist, passing a
+    // `league_id` column flex_matches does not have — inside a catch that
+    // swallowed the error. Standings and ratings stayed polluted.
+    // `flex_void_match_effects` (migration 20261006120000) reverses ratings
+    // from flex_rating_history (rating_before / rd_before), rebuilds the
+    // season's flex_standings from the remaining confirmed results, and voids
+    // the match's Honours XP — in one transaction, and it RAISES on failure.
+    const { error: reverseErr } = await (supabaseAdmin.rpc as any)("flex_void_match_effects", {
+      _match_id: data.matchId,
+    });
+    if (reverseErr) {
+      throw new Error(`MATCH_VOID_REVERSE_FAILED: ${reverseErr.message}`);
     }
 
     const { data: after } = await supabaseAdmin

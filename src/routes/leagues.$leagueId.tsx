@@ -7,7 +7,7 @@
  * league_standings via createSafeChannel; captain's own rank-up fires the
  * StandingsRankUp takeover once per move.
  */
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, Outlet, useChildMatches } from "@tanstack/react-router";
 import { StaffLeagueChip } from "@/components/staff/StaffLeagueChip";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -42,7 +42,7 @@ import { ClubAffiliationBadge } from "@/components/clubs/ClubAffiliationBadge";
 
 export const Route = createFileRoute("/leagues/$leagueId")({
   head: () => ({ meta: [{ title: "League — ILWIR" }] }),
-  component: LeagueDetail,
+  component: LeagueDetailRoute,
 });
 
 type Tab = "overview" | "standings" | "fixtures" | "teams" | "scorers" | "mvp";
@@ -68,6 +68,19 @@ type PublicFixture = {
   home: { name: string } | null;
   away: { name: string } | null;
 };
+
+/**
+ * Spec 017 FR-017-07 (D-006): /leagues/$leagueId/console and
+ * /leagues/$leagueId/register/$seasonId are CHILD routes of this file in the
+ * route tree. Without an <Outlet/> they rendered the public league page, so the
+ * organizer console and season registration were unreachable. When a child
+ * matches, render only the child.
+ */
+function LeagueDetailRoute() {
+  const childMatches = useChildMatches();
+  if (childMatches.length > 0) return <Outlet />;
+  return <LeagueDetail />;
+}
 
 function LeagueDetail() {
   const { leagueId } = Route.useParams();

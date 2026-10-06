@@ -39,6 +39,21 @@ const DEFAULT_DIVISIONS: Array<{
 const DIV_CODES = ["E", "A", "B", "C", "V"] as const;
 
 /**
+ * Spec 017 FR-017-03 (D-042): division codes are per league and live in
+ * `league_divisions.code` — tennis uses E/A/B/C/V, padel PREMIER/CHALLENGER,
+ * badminton TIER1–3, pickleball OPEN/NOVICE. The old z.enum(DIV_CODES) refused
+ * every non-tennis code before the DB lookup ran, so padel doubles was
+ * unjoinable. Accept any well-formed code; the `league_divisions` lookup by
+ * (league_id, code) right after is the real authority and fails closed with
+ * division_not_found.
+ */
+const DIVISION_CODE_INPUT = z.union([
+  z.literal("smart_placement"),
+  z.string().trim().regex(/^[A-Za-z0-9_-]{1,24}$/, "invalid division code"),
+]);
+export const KNOWN_TENNIS_DIV_CODES = DIV_CODES;
+
+/**
  * One set as reported by the match HUD. `sets` is a jsonb column, so the
  * tiebreak points (ta/tb) and the deciding super tie-break flag are additive and
  * need no migration — but zod strips undeclared keys, so every path that accepts
@@ -251,7 +266,19 @@ async function pickSmartDivision(
     .eq("league_id", leagueId)
     .eq("code", code)
     .maybeSingle();
-  return (div?.id as string) ?? null;
+  if (div?.id) return div.id as string;
+  // Spec 017 FR-017-03: A/B/C exist only in tennis. Padel (PREMIER/CHALLENGER),
+  // badminton (TIER1–3) and pickleball (OPEN/NOVICE) fell through to null →
+  // division_not_found. Same fallback the paid webhook already uses: the entry
+  // division (highest `sort` = lowest tier).
+  const { data: entryDiv } = await supabase
+    .from("league_divisions")
+    .select("id, sort")
+    .eq("league_id", leagueId)
+    .order("sort", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  return (entryDiv?.id as string) ?? null;
 }
 
 export const FLEX_CLUB_NOT_MEMBER_MESSAGE =
@@ -297,7 +324,7 @@ export const joinFlexDivision = createServerFn({ method: "POST" })
     z
       .object({
         season_id: z.string().uuid(),
-        division_code: z.enum([...DIV_CODES, "smart_placement"] as [string, ...string[]]),
+        division_code: DIVISION_CODE_INPUT,
         payment_method: z.enum(["free", "hitpay", "duitnow_receipt"]).optional(),
         payment_ref: z.string().trim().min(1).max(500).optional(),
         // Who the player represents. Omitted or null = Independent, which is
@@ -536,7 +563,7 @@ export const startFlexEntryCheckout = createServerFn({ method: "POST" })
     z
       .object({
         season_id: z.string().uuid(),
-        division_code: z.enum([...DIV_CODES, "smart_placement"] as [string, ...string[]]),
+        division_code: DIVISION_CODE_INPUT,
       })
       .parse(d),
   )

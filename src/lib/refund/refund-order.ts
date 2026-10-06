@@ -7,6 +7,9 @@ import { getRefundAdapter } from "./adapters";
 import { orderPaymentMode } from "@/lib/payment-mode";
 import type { HitpayMode } from "@/lib/hitpay-mode";
 
+/** Labels of the live `payment_status` enum that mean "money was captured". */
+export const CAPTURED_PAYMENT_STATUSES = ["succeeded", "refunded"] as const;
+
 /**
  * The refund must go back through the environment the money came in on.
  * Resolved from the ORDER row, never from ambient HITPAY_MODE and never from
@@ -130,17 +133,27 @@ export async function executeRefundOrder(
   }
 
   // 4. Resolve a captured payment, not a newer failed/pending attempt.
+  // Spec 017 FR-017-01 (D-030): `payments.status` is the `payment_status` enum
+  // = pending | succeeded | failed | refunded | pending_review. The old filter
+  // also listed "paid" and "partially_refunded", which are NOT labels of that
+  // enum, so PostgREST rejected the whole query and every refund died with
+  // ORDER_PAYMENT_NOT_FOUND. Partial refunds leave the row `succeeded`; the
+  // cumulative cap below comes from refund_requests, not this status.
   const { data: paymentRow, error: pErr } = await (supabaseAdmin.from("payments") as any)
     .select("*")
     .eq("order_id", input.orderId)
-    .in("status", ["paid", "succeeded", "partially_refunded", "refunded"])
+    .in("status", [...CAPTURED_PAYMENT_STATUSES])
     .order("created_at", { ascending: false })
     .order("id", { ascending: false })
     .limit(1)
     .maybeSingle();
 
-  if (pErr || !paymentRow) {
-    throw new Error(`ORDER_PAYMENT_NOT_FOUND: No payment row found for order "${input.orderId}".`);
+  if (pErr) {
+    // A query error is NOT "no payment" — never hide it behind that message.
+    throw new Error(`ORDER_PAYMENT_READ_FAILED: ${pErr.message}`);
+  }
+  if (!paymentRow) {
+    throw new Error(`ORDER_PAYMENT_NOT_FOUND: No captured payment found for order "${input.orderId}".`);
   }
 
   // 5. Validate amount

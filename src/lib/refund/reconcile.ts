@@ -74,6 +74,8 @@ export async function reconcileRefundState(
   }
 
   const paymentsByOrder = new Map<string, any>();
+  // In-memory filter over rows already read (no DB enum cast here), so the
+  // legacy labels stay harmless; the live enum only ever yields succeeded/refunded.
   const settledStatuses = new Set(["paid", "succeeded", "partially_refunded", "refunded"]);
   for (const p of (paymentRows as any[]) || []) {
     // Failed/pending attempts are not captures, regardless of their recency.

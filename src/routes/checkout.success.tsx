@@ -110,7 +110,9 @@ function SuccessPage() {
     enabled: isGuestView,
     queryFn: () => fetchByToken({ data: { order_id: order_id!, token: token! } }),
     staleTime: 60_000,
-    refetchInterval: isGuestView ? 6_000 : false,
+    // Spec 017 D-05: a forged/expired token resolves to `null` (not an error).
+    // Stop polling once the server has answered "no such receipt".
+    refetchInterval: (q) => (isGuestView && q.state.data !== null ? 6_000 : false),
     retry: 1,
   });
   // D-04: no token AND no session → the receipt read can only 401. Don't fire
@@ -396,6 +398,9 @@ function GuestReceiptView({
   onStore: () => void;
 }) {
   const o: any = guestOrder.data;
+  // Spec 017 D-05: the token read finished and found nothing → the link is
+  // wrong or expired. Say so instead of "Loading your receipt…" forever.
+  const receiptNotFound = guestOrder.isSuccess && !o;
   // Honest first-sale copy mirrors the signed-in view: only paid/succeeded may
   // claim "Payment confirmed". Pending warns against double payment and
   // confirms the receipt is recorded; failed offers retry + support reference.
@@ -433,14 +438,16 @@ function GuestReceiptView({
     <CompletionScene
       open
       tone="gold"
-      eyebrow="Order received"
-      title={o ? `Bismillah — order #${ref_} is in.` : "Order received"}
+      eyebrow={receiptNotFound ? "Receipt not found" : "Order received"}
+      title={o ? `Bismillah — order #${ref_} is in.` : receiptNotFound ? "We couldn't find this receipt" : "Order received"}
       subtitle={
         o
           ? `${formatPriceCents(o.total_cents ?? 0, o.currency ?? "MYR")} · shipping to ${o.shipping_city ?? "you"}. ${guestStatusLine} Your secure receipt is below. Use the button below to request a separate sign-in link if you need one.`
-          : guestOrder.isError
-            ? "We couldn't load this receipt. Retry below, or use the link from your email."
-            : "Loading your receipt…"
+          : receiptNotFound
+            ? "This receipt link is invalid or has expired. Open the latest link from your order email, or sign in to see your orders."
+            : guestOrder.isError
+              ? "We couldn't load this receipt. Retry below, or use the link from your email."
+              : "Loading your receipt…"
       }
       icon={DiamondIcon}
     >
