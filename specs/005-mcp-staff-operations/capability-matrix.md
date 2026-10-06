@@ -113,6 +113,17 @@ makes it a test rather than a review habit.
 | `store_attach_digital_asset` | `store-attach-digital-asset.ts` | staff (store_roles) | service (RLS bypassed) | write |
 | `store_publish_product_with_confirmation` | `store-publish-product-with-confirmation.ts` | staff (store_roles) | service (RLS bypassed) | write |
 | `competition_staff_action` | `competition-staff-action.ts` | staff (competition_roles) | service (RLS bypassed) | write |
+| `host_list_my_sessions` | `host-list-my-sessions.ts` | signed-in (own host_id only) | service via `session-host-ops.server.ts` | read |
+| `host_get_roster` | `host-get-roster.ts` | session host or admin | service via `session-host-ops.server.ts` | read |
+| `host_edit_session` | `host-edit-session.ts` | session host or admin | service via `session-host-ops.server.ts` | write |
+| `host_cancel_session` | `host-cancel-session.ts` | session host or admin | service via `session-host-ops.server.ts` | write |
+| `host_set_join_lock` | `host-set-join-lock.ts` | session host or admin | service via `session-host-ops.server.ts` | write |
+| `host_message_players` | `host-message-players.ts` | session host or admin | service via `session-host-ops.server.ts` | write |
+| `host_get_checkin_code` | `host-get-checkin-code.ts` | session host or admin | user (RLS + RPC host check) | read |
+| `host_get_share_links` | `host-get-share-links.ts` | session host or admin | service via `session-host-ops.server.ts` | read |
+| `store_update_live_product` | `store-update-live-product.ts` | staff (store_roles) | service (RLS bypassed) | write |
+| `store_create_product_from_json` | `store-create-product-from-json.ts` | staff (store_roles) | service (RLS bypassed) | write |
+| `store_set_product_active` | `store-set-product-active.ts` | staff (store_roles) | service (RLS bypassed) | write |
 
 > **015 additions (T042/T073).** These six tools were added by Spec 015 and all
 > delegate to the single product authority / competition staff paths, enforce
@@ -120,6 +131,14 @@ makes it a test rather than a review habit.
 > are audited. The counts in the header and Totals table above describe the
 > 2026-09-01 snapshot (62 tools) and are **stale by design** — the matrix row set
 > is the contract this file is tested on.
+>
+> **016 additions (FR-016-12 / FR-016-20).** Eleven tools: eight `host_*` tools
+> guarded in `src/lib/session-host-ops.server.ts` (`requireSessionHost`: caller is
+> `sessions.host_id`, or passes `requireAdmin`) that reuse the session-manage
+> writes (change log, chat card, `enqueueMany`, auto-email); none can mark
+> attendance. Three `store_*` tools on `requireStaff(STORE_ROLES)`; live edits are
+> catalog-truth checked, drafts are created inactive, and publishing stays with
+> `store_publish_product_with_confirmation`.
 
 ## Staff roles breakdown
 

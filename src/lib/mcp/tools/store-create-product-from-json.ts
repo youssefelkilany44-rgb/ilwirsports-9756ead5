@@ -1,0 +1,207 @@
+import { defineTool } from "@lovable.dev/mcp-js";
+import { z } from "zod";
+import { requireStaff, guardStaffError, STORE_ROLES } from "./_staff";
+import { errorResult, jsonResult, supabaseServiceRole } from "./_admin";
+import { ALLOWED_STORE_CURRENCIES, productKindSchema } from "@/lib/store-product-schema";
+import { normalizeSku } from "@/lib/store-product-editor";
+
+/**
+ * Spec 016 FR-016-20 — create a product DRAFT from one JSON object. Never
+ * publishes (AGENTS.md: drafts never auto-publish): visibility is forced off by
+ * the product authority's createProductDraft. Publishing stays with
+ * store_publish_product_with_confirmation.
+ */
+export function slugifyProductTitle(title: string): string {
+  const base = title
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 80)
+    .replace(/-+$/g, "");
+  return base || "product";
+}
+
+/** ILWIR-owned media: the project's Supabase storage or the brand origin. */
+export function isOwnedMediaUrl(url: string): boolean {
+  try {
+    const host = new URL(url).hostname.toLowerCase();
+    if (host === "ilwirsports.app" || host.endsWith(".ilwirsports.app")) return true;
+    const supa = process.env.SUPABASE_URL ? new URL(process.env.SUPABASE_URL).hostname.toLowerCase() : null;
+    return !!supa && host === supa && new URL(url).pathname.startsWith("/storage/v1/object/public/");
+  } catch {
+    return false;
+  }
+}
+
+const httpsUrl = z
+  .string()
+  .url()
+  .max(2048)
+  .refine((u) => /^https:\/\//i.test(u), "Image URLs must be https://");
+
+export default defineTool({
+  name: "store_create_product_from_json",
+  title: "Create a product draft from JSON",
+  description:
+    "Staff only (admin/super_admin/store_manager). Creates an INACTIVE product draft (is_active=false, status=draft, catalog_visible=false) from one JSON product: title, description, price_cents, currency (default MYR), kind, images [{url, alt}], variants [{name or size, color?, sku?, stock?, price_cents?}]. Never publishes. Images already in ILWIR storage are attached; any other image URL is returned as pending_media to attach via attach_product_media_with_confirmation (rights + rehost). Next step: review, then store_publish_product_with_confirmation. Never invent prices, stock, images or identifiers — omit what the owner did not provide. dry_run=true returns the would-be draft without writing.",
+  inputSchema: {
+    product: z
+      .object({
+        title: z.string().trim().min(1).max(150),
+        slug: z
+          .string()
+          .trim()
+          .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "slug must be lowercase-kebab-case")
+          .max(120)
+          .optional(),
+        description: z.string().trim().max(5000).optional(),
+        price_cents: z.number().int().min(0),
+        currency: z
+          .string()
+          .trim()
+          .toUpperCase()
+          .refine((c) => (ALLOWED_STORE_CURRENCIES as readonly string[]).includes(c), {
+            message: `Allowed currencies: ${ALLOWED_STORE_CURRENCIES.join(", ")}`,
+          })
+          .default("MYR"),
+        kind: productKindSchema.default("physical"),
+        images: z
+          .array(z.object({ url: httpsUrl, alt: z.string().trim().min(1).max(180) }))
+          .max(20)
+          .default([]),
+        variants: z
+          .array(
+            z
+              .object({
+                name: z.string().trim().min(1).max(60).optional(),
+                size: z.string().trim().min(1).max(60).optional(),
+                color: z.string().trim().min(1).max(60).optional(),
+                sku: z.string().trim().max(80).optional(),
+                stock: z.number().int().min(0).max(100000).optional(),
+                price_cents: z.number().int().min(0).optional(),
+              })
+              .refine((v) => v.name || v.size, "Each variant needs a name or size"),
+          )
+          .max(100)
+          .default([]),
+      })
+      .strict(),
+    dry_run: z.boolean().default(false),
+    trace_id: z.string().max(128).optional().nullable(),
+  },
+  annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+  handler: async ({ product, dry_run, trace_id }, ctx) => {
+    const guard = await requireStaff(ctx, STORE_ROLES);
+    if (!guard.ok) return guardStaffError(guard);
+    const sb = supabaseServiceRole() as any;
+
+    // Resolve a free slug — never overwrite another product's URL.
+    const wanted = product.slug ?? slugifyProductTitle(product.title);
+    const { data: taken, error: slugErr } = await sb
+      .from("products")
+      .select("slug")
+      .like("slug", `${wanted}%`);
+    if (slugErr) return errorResult("Could not check the product URL slug", "read_failed");
+    const takenSet = new Set(((taken ?? []) as Array<{ slug: string }>).map((r) => r.slug));
+    let slug = wanted;
+    for (let n = 2; takenSet.has(slug); n++) slug = `${wanted}-${n}`;
+
+    const fields = {
+      title: product.title,
+      slug,
+      description: product.description ?? null,
+      price_cents: product.price_cents,
+      currency: product.currency,
+      product_kind: product.kind,
+    };
+    const variants = product.variants.map((v, i) => ({
+      size: v.size ?? v.name ?? null,
+      color: v.color ?? null,
+      sku: normalizeSku(v.sku),
+      stock: v.stock ?? 0,
+      price_cents: v.price_cents ?? null,
+      sort: i,
+    }));
+    // Only ILWIR-owned media is attached directly. Third-party URLs must go
+    // through attach_product_media_with_confirmation (rights check + rehost).
+    const owned = product.images.filter((img) => isOwnedMediaUrl(img.url));
+    const pendingMedia = product.images.filter((img) => !isOwnedMediaUrl(img.url));
+    const images = owned.map((img, i) => ({ url: img.url, alt: img.alt, position: i }));
+    const visibility = { is_active: false, status: "draft", catalog_visible: false };
+
+    if (dry_run) {
+      return jsonResult(
+        {
+          dry_run: true,
+          would_create: { ...fields, ...visibility, images, variants },
+          pending_media: pendingMedia,
+        },
+        "product_draft",
+      );
+    }
+
+    const { createProductDraft } = await import("@/lib/store/product-authority.server");
+    let row: Record<string, any>;
+    try {
+      row = (await createProductDraft(fields, {
+        supabase: sb as never,
+        userId: guard.userId,
+      })) as Record<string, any>;
+    } catch (e) {
+      return errorResult(e instanceof Error ? e.message : "Draft creation failed", "draft_create_failed");
+    }
+    const productId = row?.id as string;
+    const warnings: string[] = [];
+
+    if (images.length) {
+      const { error } = await sb
+        .from("product_images")
+        .insert(images.map((img) => ({ ...img, product_id: productId })));
+      if (error) warnings.push("Images could not be saved; attach them with attach_product_media_with_confirmation.");
+    }
+    if (variants.length) {
+      const { setVariants } = await import("@/lib/store/product-authority.server");
+      try {
+        await setVariants({ productId, variants }, { supabase: sb as never, userId: guard.userId });
+      } catch (e) {
+        warnings.push(`Variants could not be saved: ${e instanceof Error ? e.message : "unknown error"}`);
+      }
+    }
+
+    await sb.from("store_audit_log").insert({
+      actor: guard.userId,
+      action: "mcp.store_create_product_from_json",
+      entity: "products",
+      entity_id: productId,
+      after: {
+        via: "mcp",
+        ...fields,
+        ...visibility,
+        image_count: images.length,
+        pending_media_count: pendingMedia.length,
+        variant_count: variants.length,
+        trace_id: trace_id ?? null,
+      },
+    });
+
+    return jsonResult(
+      {
+        product_id: productId,
+        slug: row?.slug ?? slug,
+        is_active: false,
+        status: "draft",
+        catalog_visible: false,
+        image_count: images.length,
+        variant_count: variants.length,
+        pending_media: pendingMedia,
+        warnings,
+        next_step: pendingMedia.length
+          ? "Attach each pending_media image with attach_product_media_with_confirmation (rights + rehost), review the draft, then publish with store_publish_product_with_confirmation."
+          : "Review the draft, then publish with store_publish_product_with_confirmation.",
+      },
+      "product_draft",
+    );
+  },
+});

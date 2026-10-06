@@ -73,6 +73,18 @@ import adminStandingsReviewTool from "./tools/admin-standings-review";
 import adminCloseSeasonTool from "./tools/admin-close-season";
 import adminStaffRecoveryTool from "./tools/admin-staff-recovery";
 import competitionStaffActionTool from "./tools/competition-staff-action";
+// Spec 016 FR-016-12 / FR-016-20 — host operations + safe live-store edits
+import hostListMySessionsTool from "./tools/host-list-my-sessions";
+import hostGetRosterTool from "./tools/host-get-roster";
+import hostEditSessionTool from "./tools/host-edit-session";
+import hostCancelSessionTool from "./tools/host-cancel-session";
+import hostSetJoinLockTool from "./tools/host-set-join-lock";
+import hostMessagePlayersTool from "./tools/host-message-players";
+import hostGetCheckinCodeTool from "./tools/host-get-checkin-code";
+import hostGetShareLinksTool from "./tools/host-get-share-links";
+import storeUpdateLiveProductTool from "./tools/store-update-live-product";
+import storeCreateProductFromJsonTool from "./tools/store-create-product-from-json";
+import storeSetProductActiveTool from "./tools/store-set-product-active";
 
 // Use the direct Supabase issuer, not the .lovable.cloud proxy — mcp-js rejects
 // a proxy issuer under RFC 8414. VITE_SUPABASE_PROJECT_ID is inlined by Vite at
@@ -163,6 +175,17 @@ export default defineMcp({
     adminCloseSeasonTool,
     adminStaffRecoveryTool,
     competitionStaffActionTool,
+    hostListMySessionsTool,
+    hostGetRosterTool,
+    hostEditSessionTool,
+    hostCancelSessionTool,
+    hostSetJoinLockTool,
+    hostMessagePlayersTool,
+    hostGetCheckinCodeTool,
+    hostGetShareLinksTool,
+    storeUpdateLiveProductTool,
+    storeCreateProductFromJsonTool,
+    storeSetProductActiveTool,
   ]),
 });
 
