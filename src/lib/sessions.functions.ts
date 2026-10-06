@@ -119,6 +119,21 @@ export const createSession = createServerFn({ method: "POST" })
   .inputValidator((d: z.infer<typeof SessionInput>) => SessionInput.parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
+    return createSessionCore(supabase, userId, data);
+  });
+
+/** The validated input the app wizard and the MCP connector both submit. */
+export const SessionCreateInput = SessionInput;
+export type SessionCreateData = z.infer<typeof SessionInput>;
+
+/**
+ * Spec 017 FR-017-20: ONE create path for the app wizard and the MCP
+ * connector. `supabase` is the caller's user-scoped client (RLS + auth.uid()
+ * apply), so every rule — payment QR required for a fee, host cap, club
+ * posting rights, sport settings, hooks — runs identically for both.
+ */
+export async function createSessionCore(supabase: any, userId: string, data: SessionCreateData) {
+  {
     // Sanitize play_format against the sport so callers can't sneak in
     // a "11v11" futsal or arbitrary string. Invalid values fall back to null.
     let sportName: string | null = null;
@@ -413,7 +428,8 @@ export const createSession = createServerFn({ method: "POST" })
     }
 
     return row;
-  });
+  }
+}
 
 /**
  * Auth-only joined-count fetch for a session. Replaces the raw client HEAD

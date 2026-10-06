@@ -85,6 +85,15 @@ import hostGetShareLinksTool from "./tools/host-get-share-links";
 import storeUpdateLiveProductTool from "./tools/store-update-live-product";
 import storeCreateProductFromJsonTool from "./tools/store-create-product-from-json";
 import storeSetProductActiveTool from "./tools/store-set-product-active";
+// Spec 017 FR-017-20..31 — guided session creation, payment console, marketing, media
+import hostSearchVenueTool from "./tools/host-search-venue";
+import hostUploadPaymentQrTool from "./tools/host-upload-payment-qr";
+import hostCreateSessionTool from "./tools/host-create-session";
+import hostSetPaymentQrTool from "./tools/host-set-payment-qr";
+import hostListPaymentsTool from "./tools/host-list-payments";
+import hostDecidePaymentTool from "./tools/host-decide-payment";
+import storeManagePromoCodeTool from "./tools/store-manage-promo-code";
+import storeManageProductMediaTool from "./tools/store-manage-product-media";
 
 // Use the direct Supabase issuer, not the .lovable.cloud proxy — mcp-js rejects
 // a proxy issuer under RFC 8414. VITE_SUPABASE_PROJECT_ID is inlined by Vite at
@@ -186,6 +195,14 @@ export default defineMcp({
     storeUpdateLiveProductTool,
     storeCreateProductFromJsonTool,
     storeSetProductActiveTool,
+    hostSearchVenueTool,
+    hostUploadPaymentQrTool,
+    hostCreateSessionTool,
+    hostSetPaymentQrTool,
+    hostListPaymentsTool,
+    hostDecidePaymentTool,
+    storeManagePromoCodeTool,
+    storeManageProductMediaTool,
   ]),
 });
 

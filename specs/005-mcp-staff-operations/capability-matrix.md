@@ -124,6 +124,14 @@ makes it a test rather than a review habit.
 | `store_update_live_product` | `store-update-live-product.ts` | staff (store_roles) | service (RLS bypassed) | write |
 | `store_create_product_from_json` | `store-create-product-from-json.ts` | staff (store_roles) | service (RLS bypassed) | write |
 | `store_set_product_active` | `store-set-product-active.ts` | staff (store_roles) | service (RLS bypassed) | write |
+| `host_search_venue` | `host-search-venue.ts` | signed-in | none (Mapbox gateway / OSM) | read |
+| `host_upload_payment_qr` | `host-upload-payment-qr.ts` | signed-in (stores under caller's own folder) | service (storage manual-payments) | write |
+| `host_create_session` | `host-create-session.ts` | signed-in (two-step HMAC confirm token bound to caller + fields) | user (RLS applies) via createSessionCore | write |
+| `host_set_payment_qr` | `host-set-payment-qr.ts` | session host or admin | service via `session-payment-ops.server.ts` | write |
+| `host_list_payments` | `host-list-payments.ts` | session host or admin | service via `session-payment-ops.server.ts` | read |
+| `host_decide_payment` | `host-decide-payment.ts` | session host or admin | service via `session-payment-ops.server.ts` | write |
+| `store_manage_promo_code` | `store-manage-promo-code.ts` | staff (store_roles) | service (RLS bypassed) | write |
+| `store_manage_product_media` | `store-manage-product-media.ts` | staff (store_roles) | service (RLS bypassed) | write |
 
 > **015 additions (T042/T073).** These six tools were added by Spec 015 and all
 > delegate to the single product authority / competition staff paths, enforce
