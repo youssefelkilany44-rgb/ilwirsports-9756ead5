@@ -126,6 +126,43 @@ export const getDeenFeed = createServerFn({ method: "POST" })
     };
   });
 
+/**
+ * Public Deen library for signed-out visitors and crawlers (FR-016-33).
+ *
+ * Reads ONLY the two shared content tables (duas, quran_cards) with the same
+ * public columns getDeenFeed selects. No user id, no prayer logs, bookmarks,
+ * settings, streaks or dhikr counts — worship data stays private.
+ *
+ * RLS on duas / quran_cards grants SELECT to `authenticated` only
+ * (migration 20260510100008 "duas read" / "quran read"), so anon cannot read
+ * them. The service-role client is used for these two library tables only,
+ * with an explicit column list; it is imported lazily so it never enters the
+ * client bundle.
+ */
+export const getPublicDeenContent = createServerFn({ method: "GET" }).handler(async () => {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  try {
+    const [duasRes, cardsRes] = await Promise.all([
+      supabaseAdmin
+        .from("duas")
+        .select("id,slug,title,arabic,transliteration,meaning,category,audio_url,created_at")
+        .order("created_at", { ascending: false })
+        .limit(60),
+      supabaseAdmin
+        .from("quran_cards")
+        .select("id,ayah_ref,arabic,translation,reflection,theme")
+        .order("created_at", { ascending: false })
+        .limit(20),
+    ]);
+    if (duasRes.error) console.error("[deen.getPublicDeenContent] duas", duasRes.error.message);
+    if (cardsRes.error) console.error("[deen.getPublicDeenContent] cards", cardsRes.error.message);
+    return { duas: duasRes.data ?? [], cards: cardsRes.data ?? [] };
+  } catch (e) {
+    console.error("[deen.getPublicDeenContent] failed", (e as Error)?.message);
+    return { duas: [], cards: [] };
+  }
+});
+
 export const togglePrayer = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data) =>

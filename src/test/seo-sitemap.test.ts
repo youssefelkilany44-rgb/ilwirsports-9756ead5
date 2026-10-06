@@ -18,10 +18,11 @@ describe("Sitemap registration", () => {
     expect(venueMap).toContain('.eq("is_private", false)');
   });
 
-  it("includes Store but excludes private profile and Deen surfaces", () => {
+  it("includes Store and the public Deen hub but excludes the private profile", () => {
     const shared = readFileSync("src/lib/sitemap-shared.ts", "utf-8");
     expect(shared).toContain('{ path: "/store"');
     expect(shared).not.toContain('{ path: "/profile"');
-    expect(shared).not.toContain('{ path: "/deen"');
+    // FR-016-33: /deen is public (library + FAQ only); worship data stays private.
+    expect(shared).toContain('{ path: "/deen"');
   });
 });

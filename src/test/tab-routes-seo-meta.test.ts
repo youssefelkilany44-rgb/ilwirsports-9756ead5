@@ -28,6 +28,20 @@ function canonical(src: string): string | null {
   return src.match(/rel:\s*["']canonical["']\s*,\s*href:\s*["']([^"']+)["']/)?.[1] ?? null;
 }
 
+function hubArgs(src: string) {
+  const block = src.slice(src.indexOf("buildHubHead({"));
+  const str = (key: string) => {
+    const m = block.match(new RegExp(`\\b${key}:\\s*\\n?\\s*"([^"]+)"`));
+    return m?.[1] ?? null;
+  };
+  return {
+    path: str("path"),
+    title: str("title"),
+    description: str("description"),
+    ogDescription: str("ogDescription"),
+  };
+}
+
 describe("tab routes SEO metadata", () => {
   const seen = {
     description: new Set<string>(),
@@ -38,12 +52,17 @@ describe("tab routes SEO metadata", () => {
   for (const { file, url } of ROUTES) {
     it(`${file} has unique description + og tags + self-referencing canonical/og:url`, () => {
       const src = read(file);
+      // Spec 016: hubs may build their head with buildHubHead(); read the
+      // literal arguments in that case and derive the emitted tags exactly as
+      // the helper does (og:description falls back to description, og:url and
+      // canonical are ORIGIN + path). Every assertion below is unchanged.
+      const hub = src.includes("buildHubHead({") ? hubArgs(src) : null;
 
-      const description = extract(src, "description", "name");
-      const ogTitle = extract(src, "og:title", "property");
-      const ogDescription = extract(src, "og:description", "property");
-      const ogUrl = extract(src, "og:url", "property");
-      const canon = canonical(src);
+      const description = hub ? hub.description : extract(src, "description", "name");
+      const ogTitle = hub ? hub.title : extract(src, "og:title", "property");
+      const ogDescription = hub ? (hub.ogDescription ?? hub.description) : extract(src, "og:description", "property");
+      const ogUrl = hub ? `https://ilwirsports.app${hub.path}` : extract(src, "og:url", "property");
+      const canon = hub ? `https://ilwirsports.app${hub.path}` : canonical(src);
 
       expect(description, `${file} missing meta description`).toBeTruthy();
       expect(ogTitle, `${file} missing og:title`).toBeTruthy();

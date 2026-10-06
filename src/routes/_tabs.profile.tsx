@@ -93,7 +93,8 @@ import {
   getShareActivityTimeline,
   getLatestReferralLink,
 } from "@/lib/player-share.functions";
-import { Copy, Check as CheckIcon, AlertTriangle, Share2 } from "lucide-react";
+import { Copy, Check as CheckIcon, AlertTriangle, Share2, LifeBuoy } from "lucide-react";
+import { SettingsHint } from "@/components/profile/SettingsHint";
 import { PersonalMotivation } from "@/components/PersonalMotivation";
 import { cn } from "@/lib/utils";
 import { PlayerCard } from "@/components/profile/PlayerCard";
@@ -507,13 +508,16 @@ function ProfilePage() {
           <Moon className="h-4 w-4" />
         </Link>
         <ThemeQuickToggle />
-        <Link
-          to="/settings"
-          aria-label={t("profile.accessibility.openSettings")}
-          className="grid h-10 w-10 place-items-center rounded-full border border-border bg-card/60 text-mist transition hover:border-gold/50 hover:text-gold"
-        >
-          <Settings className="h-4 w-4" />
-        </Link>
+        <div className="relative">
+          <Link
+            to="/settings"
+            aria-label={t("profile.accessibility.openSettings")}
+            className="grid h-10 w-10 place-items-center rounded-full border border-border bg-card/60 text-mist transition hover:border-gold/50 hover:text-gold"
+          >
+            <Settings className="h-4 w-4" />
+          </Link>
+          <SettingsHint />
+        </div>
       </header>
 
       <div className="mt-3 flex justify-center px-5">
@@ -939,6 +943,13 @@ function ProfilePage() {
         className="mx-5 mt-6 divide-y divide-border overflow-hidden rounded-3xl border border-border bg-card shadow-elegant scroll-mt-24"
       >
         {[
+          // Spec 016 FR-016-40: Settings is the first thing people look for.
+          {
+            icon: Settings,
+            label: t("profile.links.settings"),
+            value: t("profile.links.settingsValue"),
+            to: "/settings" as const,
+          },
           {
             icon: Package,
             label: "My orders",
@@ -973,7 +984,14 @@ function ProfilePage() {
                 : membershipTier === "free"
                   ? t("profile.links.membershipLocked")
                   : `${TIER_LABEL[membershipTier]} · ${t("profile.links.membershipActive")}`,
-            to: null,
+            // Was `to: null` — a chevron row that did nothing when tapped.
+            to: "/membership" as const,
+          },
+          {
+            icon: LifeBuoy,
+            label: t("profile.links.help"),
+            value: t("profile.links.helpValue"),
+            to: "/settings/support" as const,
           },
         ].map((row) => {
           const inner = (
@@ -988,7 +1006,8 @@ function ProfilePage() {
               <ChevronRight className="h-4 w-4 text-mist" />
             </>
           );
-          return row.to ? (
+          // Every row links somewhere (Spec 016 removed the inert button).
+          return (
             <Link
               key={row.label}
               to={row.to}
@@ -996,10 +1015,6 @@ function ProfilePage() {
             >
               {inner}
             </Link>
-          ) : (
-            <button key={row.label} className="flex w-full items-center gap-3 px-4 py-4 text-left">
-              {inner}
-            </button>
           );
         })}
       </section>

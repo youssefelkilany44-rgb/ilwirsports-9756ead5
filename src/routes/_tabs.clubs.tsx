@@ -1,4 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { buildHubHead, CLUBS_FAQ } from "@/lib/seo-hub-head";
+import { HubFaq } from "@/components/seo/HubFaq";
 import { FeatureGate } from "@/components/feature/FeatureGate";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -30,24 +32,18 @@ import {
 } from "@/lib/club-directory";
 
 export const Route = createFileRoute("/_tabs/clubs")({
-  head: () => ({
-    meta: [
-      { title: "Clubs — ILWIR" },
-      {
-        name: "description",
-        content:
-          "Join private ILWIR club chapters — brotherhood-driven sports communities with shared sessions, rankings, and members-only events.",
-      },
-      { property: "og:title", content: "Clubs — ILWIR" },
-      {
-        property: "og:description",
-        content:
-          "Private sports club chapters on ILWIR — brotherhood, members-only sessions, club rankings and events.",
-      },
-      { property: "og:url", content: "https://ilwirsports.app/clubs" },
-    ],
-    links: [{ rel: "canonical", href: "https://ilwirsports.app/clubs" }],
-  }),
+  // Spec 016 FR-016-30/31: full hub head + Breadcrumb + FAQPage (AEO).
+  head: () =>
+    buildHubHead({
+      path: "/clubs",
+      name: "Clubs",
+      title: "Sports clubs & communities — ILWIR",
+      description:
+        "Find ILWIR sports clubs — brotherhood-driven communities with shared sessions, rankings, chat and events, built on Iman, Leadership, Workrate, Ikhlas and Respect.",
+      ogDescription:
+        "Sports club communities on ILWIR — shared sessions, club rankings, chat and events.",
+      faq: CLUBS_FAQ,
+    }),
   component: () => (
     <FeatureGate feature="clubs">
       <ReportingErrorBoundary
@@ -57,6 +53,7 @@ export const Route = createFileRoute("/_tabs/clubs")({
         )}
       >
         <ClubsPage />
+        <HubFaq items={CLUBS_FAQ} />
       </ReportingErrorBoundary>
     </FeatureGate>
   ),

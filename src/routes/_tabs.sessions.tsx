@@ -1,4 +1,6 @@
 import { createFileRoute, Link, useNavigate, redirect } from "@tanstack/react-router";
+import { buildHubHead, SESSIONS_FAQ } from "@/lib/seo-hub-head";
+import { HubFaq } from "@/components/seo/HubFaq";
 import { authBoot } from "@/lib/auth-boot";
 import { FeatureGate } from "@/components/feature/FeatureGate";
 import { useSportsCatalog } from "@/hooks/use-sports-catalog";
@@ -112,24 +114,18 @@ export const Route = createFileRoute("/_tabs/sessions")({
       }
     }
   },
-  head: () => ({
-    meta: [
-      { title: "Sessions — ILWIR" },
-      {
-        name: "description",
-        content:
-          "Discover nearby sports sessions, join open matches, and host your own games with verified players across football, futsal, padel and more.",
-      },
-      { property: "og:title", content: "Sessions — ILWIR" },
-      {
-        property: "og:description",
-        content:
-          "Find and join nearby sports sessions or host your own — football, futsal, padel and more, with verified players.",
-      },
-      { property: "og:url", content: "https://ilwirsports.app/sessions" },
-    ],
-    links: [{ rel: "canonical", href: "https://ilwirsports.app/sessions" }],
-  }),
+  // Spec 016 FR-016-30/31: full hub head + Breadcrumb + FAQPage (AEO).
+  head: () =>
+    buildHubHead({
+      path: "/sessions",
+      name: "Sessions",
+      title: "Sports sessions near you — ILWIR",
+      description:
+        "Discover nearby sports sessions, join open matches, and host your own games with verified players across football, futsal, padel and more.",
+      ogDescription:
+        "Find and join nearby sports sessions or host your own — football, futsal, padel and more, with verified players.",
+      faq: SESSIONS_FAQ,
+    }),
   component: () => (
     <FeatureGate feature="sessions">
       <ReportingErrorBoundary
@@ -137,6 +133,7 @@ export const Route = createFileRoute("/_tabs/sessions")({
         fallback={({ error, reset }) => <SessionsErrorFallback error={error} reset={reset} />}
       >
         <SessionsPage />
+        <HubFaq items={SESSIONS_FAQ} />
       </ReportingErrorBoundary>
     </FeatureGate>
   ),

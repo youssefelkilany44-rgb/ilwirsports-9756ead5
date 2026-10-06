@@ -88,6 +88,18 @@ export const Route = createFileRoute("/_tabs/")({
       },
       { property: "og:image", content: "https://ilwirsports.app/og-default.jpg?v=3" },
       { property: "og:url", content: "https://ilwirsports.app/" },
+      // Spec 016 FR-016-30: own twitter card + locale (the root's generic copy
+      // otherwise wins, because meta dedupes by name child-first).
+      { property: "og:type", content: "website" },
+      { property: "og:locale", content: "en_MY" },
+      { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:title", content: "ILWIR Sports — Play with the Ummah" },
+      {
+        name: "twitter:description",
+        content:
+          "Malaysia's premium Muslim sports community. Find sessions, join clubs, compete in leagues. Prayer-first. Respect always.",
+      },
+      { name: "twitter:image", content: "https://ilwirsports.app/og-default.jpg?v=3" },
       {
         name: "keywords",
         content:

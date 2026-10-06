@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 
 describe("private app route indexing", () => {
-  it.each(["src/routes/_tabs.profile.tsx", "src/routes/_tabs.deen.tsx"])(
+  // /deen became a public hub in FR-016-33 (library + FAQ for guests only);
+  // its private worship data is pinned in growth-016.test.ts instead.
+  it.each(["src/routes/_tabs.profile.tsx"])(
     "%s remains out of public search indexes",
     (file) => {
       expect(readFileSync(file, "utf8")).toContain(

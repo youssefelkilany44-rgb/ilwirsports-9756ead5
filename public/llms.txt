@@ -1,6 +1,6 @@
 # ILWIR Sports
 
-> Premium global sports super-app: sessions, clubs, tournaments, deen, brotherhood, and commerce — operating across 16+ countries from Kuala Lumpur to London, Dubai, Istanbul, Jakarta, Cairo, New York and Tokyo. No Ego. Just ILWIR.
+> Premium global sports super-app: sessions, clubs, tournaments, deen, brotherhood, and commerce — built in Kuala Lumpur and serving Malaysia, Indonesia, the United Kingdom and the UAE. No Ego. Just ILWIR.
 
 ILWIR Sports is a worldwide platform connecting athletes and sports communities through live sessions, clubs, tournaments, and a values-aligned store. The platform blends sport with identity, spirituality, competition, social connection and lifestyle — a true international sports ecosystem with localized experiences per market (multilingual SEO, hreflang, locale-aware metadata, RTL support for Arabic).
 
@@ -18,7 +18,7 @@ ILWIR Sports is a worldwide platform connecting athletes and sports communities 
 - [Markets](/markets): Discover sports, clubs and cities by country and language.
 - [Sessions](/sessions): Browse and join nearby sports sessions globally.
 - [Clubs](/clubs): Discover and follow clubs across every market.
-- [Deen](/deen): Prayer times, qibla, and faith-aligned content.
+- [Deen](/deen): Public sports duas, Quran reflections and prayer-aware play guidance. Personal prayer tracking is private and never public.
 - [Store](/store): Modesty-first performance sportswear and gear, built on the 5 ILWIR pillars.
 - [Host](/host): Information for session and club hosts.
 

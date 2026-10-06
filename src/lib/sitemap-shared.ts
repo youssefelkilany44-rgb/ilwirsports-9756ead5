@@ -88,6 +88,11 @@ export const STATIC_PAGE_ENTRIES: SitemapEntry[] = [
   // into a sign-in wall is a soft-404 and it was the second thinnest URL in
   // this list. The route still works for people who follow the link.
   { path: "/play", changefreq: "weekly", priority: "0.9" },
+  // Public tab hubs (FR-016-32). /deen ships only the public library and
+  // FAQ to guests; personal worship data never renders without sign-in.
+  { path: "/sessions", changefreq: "daily", priority: "0.9" },
+  { path: "/clubs", changefreq: "weekly", priority: "0.8" },
+  { path: "/deen", changefreq: "weekly", priority: "0.7" },
   { path: "/store", changefreq: "daily", priority: "0.9" },
   { path: "/shipping-returns", changefreq: "monthly", priority: "0.5" },
   { path: "/guidelines", changefreq: "monthly", priority: "0.4" },

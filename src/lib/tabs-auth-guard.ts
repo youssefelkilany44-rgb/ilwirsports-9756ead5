@@ -17,7 +17,10 @@ export function isPublicTabPath(pathname: string): boolean {
     pathname.startsWith("/product/") ||
     pathname === "/sessions" ||
     pathname.startsWith("/sessions/") ||
-    pathname === "/clubs"
+    pathname === "/clubs" ||
+    // FR-016-33: guests see the public library + FAQ; worship data stays
+    // behind getDeenFeed (auth) and never renders for them.
+    pathname === "/deen"
   );
 }
 

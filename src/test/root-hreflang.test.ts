@@ -4,8 +4,8 @@ import { Route } from "@/routes/__root";
 type AnyHead = (ctx: { matches: any[] }) => { links: { rel: string; hrefLang?: string; href: string }[] };
 
 const head = Route.options.head as unknown as AnyHead;
-const alternates = (pathname: string) => {
-  const out = head({ matches: [{ pathname }] as any });
+const alternates = (pathname: string, routeId?: string) => {
+  const out = head({ matches: [{ pathname, routeId }] as any });
   return (out.links ?? []).filter((l) => l.rel === "alternate");
 };
 
@@ -25,13 +25,13 @@ describe("root head hreflang pairing", () => {
     );
   });
 
-  it("pairs a deep non-locale path without stacking prefixes", () => {
-    const alts = alternates("/store");
+  it("pairs a deep path that has a locale twin without stacking prefixes", () => {
+    const alts = alternates("/club/kl-fc");
     expect(alts.find((a) => a.hrefLang === "ms-MY")?.href).toBe(
-      "https://ilwirsports.app/ms-my/store",
+      "https://ilwirsports.app/ms-my/club/kl-fc",
     );
     expect(alts.find((a) => a.hrefLang === "x-default")?.href).toBe(
-      "https://ilwirsports.app/store",
+      "https://ilwirsports.app/club/kl-fc",
     );
   });
 
@@ -47,9 +47,20 @@ describe("root head hreflang pairing", () => {
   });
 
   it("normalizes a trailing slash", () => {
-    const alts = alternates("/sessions/");
+    const alts = alternates("/club/kl-fc/");
     expect(alts.find((a) => a.hrefLang === "x-default")?.href).toBe(
-      "https://ilwirsports.app/sessions",
+      "https://ilwirsports.app/club/kl-fc",
     );
+  });
+
+  it("never advertises locale alternates that would 404 (tab hubs have no twin)", () => {
+    for (const p of ["/store", "/sessions", "/clubs", "/deen", "/sessions/", "/futsal-malaysia"]) {
+      expect(alternates(p), p).toEqual([]);
+    }
+  });
+
+  it("stays quiet on leaves that emit their own hreflang set (no duplicates)", () => {
+    expect(alternates("/en-my/session/abc", "/$locale/session/$slug")).toEqual([]);
+    expect(alternates("/ms-my/club/kl-fc", "/$locale/club/$slug")).toEqual([]);
   });
 });

@@ -321,3 +321,24 @@ export const localizedPath = {
   user: (locale: Locale, handle: string) => `${localePathPrefix(locale)}/u/${handle}`,
   nearMe: (locale: Locale) => `${localePathPrefix(locale)}/discover/near-me`,
 };
+
+// ---------- hreflang twin detection ----------
+
+import { parseSportCitySlug } from "./seo-public.functions";
+
+/**
+ * True when `/en-my{path}` and `/ms-my{path}` resolve to a real 200 page.
+ * Only the market home, public session / club / tournament pages and valid
+ * sport-city landings have locale twins; every other `/{locale}/x` falls
+ * into `$locale.$sportCity` and 404s, so it must never be advertised as an
+ * hreflang alternate. `/u/*` is excluded on purpose: the locale twin is a
+ * redirect to `/u/{handle}`, and hreflang targets must be 200 pages.
+ */
+export function hasLocaleTwin(path: string): boolean {
+  const trimmed = path.replace(/\/+$/, "") || "/";
+  const p = trimmed.replace(/^\/(en|ms)-my(?=\/|$)/, "") || "/";
+  if (p === "/") return true;
+  if (/^\/(session|club|tournament)\/[^/]+$/.test(p)) return true;
+  const single = p.match(/^\/([^/]+)$/);
+  return !!single && parseSportCitySlug(single[1]) !== null;
+}

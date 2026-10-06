@@ -136,6 +136,16 @@ function RealtimeNotifications() {
 }
 
 import appCss from "../styles.css?url";
+import { hasLocaleTwin } from "@/lib/seo-i18n";
+
+/** Leaf routes whose own head() already emits a full hreflang set. */
+const LEAF_HREFLANG_ROUTE_IDS = new Set<string>([
+  "/$sportCity",
+  "/$locale/$sportCity",
+  "/$locale/club/$slug",
+  "/$locale/session/$slug",
+  "/$locale/tournament/$id",
+]);
 
 function NotFoundComponent() {
   // The route head belongs to whatever route was being attempted, so a 404
@@ -289,11 +299,19 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     const raw = (last?.pathname ?? "/").replace(/\/+$/, "") || "/";
     const stripped = raw.replace(/^\/(en|ms)-my(?=\/|$)/, "");
     const canonPath = stripped === "" ? "/" : stripped;
-    const alternateLinks = [
-      { rel: "alternate" as const, hrefLang: "en-MY", href: `${APP_ORIGIN}/en-my${canonPath === "/" ? "" : canonPath}` },
-      { rel: "alternate" as const, hrefLang: "ms-MY", href: `${APP_ORIGIN}/ms-my${canonPath === "/" ? "" : canonPath}` },
-      { rel: "alternate" as const, hrefLang: "x-default", href: `${APP_ORIGIN}${canonPath}` },
-    ];
+    // Only advertise alternates that resolve (hasLocaleTwin), and stay quiet
+    // on leaves that already emit their own hreflang set — TanStack
+    // concatenates `links`, so emitting here too produced duplicate,
+    // conflicting en-MY / ms-MY / x-default entries.
+    const leafOwnsHreflang = LEAF_HREFLANG_ROUTE_IDS.has(String(last?.routeId ?? ""));
+    const alternateLinks =
+      !leafOwnsHreflang && hasLocaleTwin(canonPath)
+        ? [
+            { rel: "alternate" as const, hrefLang: "en-MY", href: `${APP_ORIGIN}/en-my${canonPath === "/" ? "" : canonPath}` },
+            { rel: "alternate" as const, hrefLang: "ms-MY", href: `${APP_ORIGIN}/ms-my${canonPath === "/" ? "" : canonPath}` },
+            { rel: "alternate" as const, hrefLang: "x-default", href: `${APP_ORIGIN}${canonPath}` },
+          ]
+        : [];
     return {
     meta: [
       { charSet: "utf-8" },

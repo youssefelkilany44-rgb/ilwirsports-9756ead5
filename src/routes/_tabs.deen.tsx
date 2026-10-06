@@ -41,30 +41,86 @@ import { CommunityPrayerCounter } from "@/components/deen/CommunityPrayerCounter
 import { PrayerSyncHealthPanel } from "@/components/deen/PrayerSyncHealthPanel";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 import { useI18n } from "@/lib/i18n";
+import { useAuth } from "@/lib/auth";
+import { PublicDeenView } from "@/components/deen/PublicDeenView";
+import { buildBreadcrumbJsonLd, buildFaqJsonLd, jsonLdScript } from "@/lib/seo-jsonld";
+
+// Spec 016 FR-016-33: English FAQ source for JSON-LD (crawlers read the
+// default locale). The visible FAQ is rendered from the same i18n keys.
+const DEEN_URL = "https://ilwirsports.app/deen";
+const DEEN_FAQ_EN = [
+  {
+    question: "Is my prayer tracking on ILWIR private?",
+    answer:
+      "Yes. Your prayer log, streak, bookmarks, dhikr count and Deen settings are visible only to you. They are never shown on public pages or to other members.",
+  },
+  {
+    question: "Where do ILWIR prayer times come from?",
+    answer:
+      "In Malaysia, ILWIR uses the official JAKIM zone times for your location. You set a city or allow location so the times match where you are.",
+  },
+  {
+    question: "How does ILWIR help me pray when I play sport?",
+    answer:
+      "Session pages show the prayer times that fall around kick-off so hosts and players can plan a proper prayer break. The guide to match-day prayer scheduling explains how to plan evening games around Maghrib and Isha.",
+  },
+  {
+    question: "Does the Deen tab cost anything?",
+    answer: "No. Worship features on ILWIR are free for every member.",
+  },
+];
 
 export const Route = createFileRoute("/_tabs/deen")({
   head: () => ({
     meta: [
-      { title: "Deen — ILWIR" },
+      { title: "Deen — prayer times, sports duas & Quran reflections | ILWIR" },
       {
         name: "description",
         content:
-          "Prayer tracker, Quran reflections, dhikr counter, and sports duas — discipline of the soul before discipline of the body.",
+          "Prayer-aware sport for Muslim athletes in Malaysia: JAKIM prayer times, sports duas and Quran reflections. Your prayer tracking stays private.",
       },
-      { name: "robots", content: "noindex,nofollow,noarchive" },
       { property: "og:title", content: "Deen — ILWIR" },
       {
         property: "og:description",
         content:
-          "Prayer tracker, Quran reflections, dhikr counter and sports duas for the ILWIR brotherhood.",
+          "Sports duas, Quran reflections and prayer-aware play. Discipline of the soul before discipline of the body.",
       },
-      { property: "og:url", content: "https://ilwirsports.app/deen" },
+      { property: "og:url", content: DEEN_URL },
       { property: "og:type", content: "website" },
+      { property: "og:image", content: "https://ilwirsports.app/og-default.jpg?v=3" },
+      { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:title", content: "Deen — ILWIR" },
+      {
+        name: "twitter:description",
+        content: "Sports duas, Quran reflections and prayer-aware play for Muslim athletes.",
+      },
+      { name: "twitter:image", content: "https://ilwirsports.app/og-default.jpg?v=3" },
     ],
-    links: [{ rel: "canonical", href: "https://ilwirsports.app/deen" }],
+    links: [{ rel: "canonical", href: DEEN_URL }],
+    scripts: [
+      jsonLdScript({ "@context": "https://schema.org", ...buildFaqJsonLd(DEEN_FAQ_EN, DEEN_URL) }),
+      jsonLdScript(
+        buildBreadcrumbJsonLd([
+          { name: "ILWIR SPORTS", url: "https://ilwirsports.app/" },
+          { name: "Deen", url: DEEN_URL },
+        ]),
+      ),
+    ],
   }),
-  component: DeenPage,
+  component: DeenRoute,
 });
+
+/**
+ * Guests (and crawlers) get the public library + FAQ; members get the full
+ * private Deen experience. The private feed is never requested for guests.
+ */
+function DeenRoute() {
+  const { user, loading } = useAuth();
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  if (!mounted || loading || !user) return <PublicDeenView />;
+  return <DeenPage />;
+}
 
 type Card = {
   id: string;
