@@ -1492,7 +1492,7 @@
       {
         "name": "admin_insert",
         "title": "Admin: insert rows",
-        "description": "Admin-only. Insert up to 500 rows into non-catalog public tables (RLS bypassed). Store catalog and publication tables require dedicated guarded tools. Pass `dry_run: true` to validate without writing. Every call is audited.",
+        "description": "Admin-only. Insert up to 500 rows into non-catalog public tables (RLS bypassed). Store catalog/publication tables and session/roster/attendance/payment tables require their dedicated guarded tools (host_create_session etc.). Pass `dry_run: true` to validate without writing. Every call is audited.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": false,
@@ -1555,7 +1555,7 @@
       {
         "name": "admin_update",
         "title": "Admin: update rows",
-        "description": "Admin-only. Update rows in non-catalog public tables (RLS bypassed). Store catalog and publication tables require dedicated guarded tools. At least one filter REQUIRED. Pass `dry_run: true` to preview affected row count without writing. Every call is audited.",
+        "description": "Admin-only. Update rows in non-catalog public tables (RLS bypassed). Store catalog/publication tables and session/roster/attendance/payment tables require their dedicated guarded tools (host_create_session etc.). At least one filter REQUIRED. Pass `dry_run: true` to preview affected row count without writing. Every call is audited.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": true,
@@ -1654,7 +1654,7 @@
       {
         "name": "admin_delete",
         "title": "Admin: delete rows",
-        "description": "Admin-only. Delete rows in non-catalog public tables (RLS bypassed). Store catalog and publication tables require dedicated guarded tools. Requires at least one filter. `dry_run: true` previews without deleting; a real delete requires `confirm: true`. Every call is audited.",
+        "description": "Admin-only. Delete rows in non-catalog public tables (RLS bypassed). Store catalog/publication tables and session/roster/attendance/payment tables require their dedicated guarded tools (host_create_session etc.). Requires at least one filter. `dry_run: true` previews without deleting; a real delete requires `confirm: true`. Every call is audited.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": true,
@@ -2050,7 +2050,7 @@
       {
         "name": "join_session_with_confirmation",
         "title": "Ask ILWIR: join session (with confirmation)",
-        "description": "Two-step join. Call with confirm=false first to preview what will happen. Call with confirm=true to join or be waitlisted. Never joins silently.",
+        "description": "PLAYER joins a session (two-step). Use ONLY when the signed-in user asks to join / book a spot — never to look up a roster or host details (hosts: use host_get_roster / host_get_checkin_code). Call with confirm=false to preview (time, venue, price, spots left), then confirm=true to join or be waitlisted. For paid sessions it returns the payment step. Always returns the session link where the player's own rotating check-in QR + backup code appear 30 min before kickoff.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": false,
@@ -2941,6 +2941,1410 @@
                   "type": "null"
                 }
               ]
+            }
+          },
+          "required": [
+            "action"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "host_list_my_sessions",
+        "title": "Host: list the sessions I host",
+        "description": "Signed-in hosts only. Lists sessions where YOU are the host: upcoming plus recent (default last 14 days), with id, title, start_at, status, joins_locked, capacity and joined count. Use this first to find the session_id for the other host_* tools. Returns real rows only.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "recent_days": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 90,
+              "default": 14,
+              "description": "How many past days of sessions to include."
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 30
+            }
+          },
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "host_get_roster",
+        "title": "Host: see who joined my session",
+        "description": "Host (or admin) only. Returns the roster of one session you host: each player's display name, handle and status (joined / attended / waitlist) plus counts. Never returns phone numbers or emails.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "session_id": {
+              "type": "string",
+              "format": "uuid",
+              "description": "From host_list_my_sessions."
+            }
+          },
+          "required": [
+            "session_id"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "host_edit_session",
+        "title": "Host: edit my session",
+        "description": "Host (or admin) only. Edit title, description, start/end time, venue name/address, capacity or fee of a session you host. Same rules as the app: cancelled sessions can't be edited; once a session has started its time, capacity and fee are locked; capacity can't drop below players already joined; a paid fee needs a payment QR set in the app. Every change is logged to the session history and joined players are notified for time/capacity/fee changes. Use dry_run=true to preview first. Only send fields the owner asked to change.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "session_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "patch": {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string",
+                  "minLength": 3,
+                  "maxLength": 120
+                },
+                "description": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 2000
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "start_at": {
+                  "type": "string",
+                  "maxLength": 40
+                },
+                "end_at": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/properties/patch/properties/start_at"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "venue_name": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 200
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "venue_address": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 500
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "capacity": {
+                  "type": "integer",
+                  "minimum": 2,
+                  "maximum": 200
+                },
+                "fee_cents": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 100000
+                }
+              },
+              "additionalProperties": false
+            },
+            "dry_run": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          "required": [
+            "session_id",
+            "patch"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "host_cancel_session",
+        "title": "Host: cancel my session",
+        "description": "Host (or admin) only. Cancels a session you host exactly like the app's cancel button: status becomes cancelled, chat is frozen, players are notified (in-app, push, email) and, for paid sessions, approved payments are recorded as refunds owed. A reason is required. Call first without confirm to see the preview; only call with confirm=true after the owner explicitly agrees. dry_run=true never writes.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "idempotentHint": false,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "session_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "reason": {
+              "type": "string",
+              "enum": [
+                "host",
+                "weather",
+                "venue",
+                "other"
+              ],
+              "description": "Why the session is cancelled."
+            },
+            "note": {
+              "type": "string",
+              "maxLength": 280,
+              "description": "Shown to players when reason is host/other."
+            },
+            "confirm": {
+              "type": "boolean",
+              "default": false
+            },
+            "dry_run": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          "required": [
+            "session_id",
+            "reason"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "host_set_join_lock",
+        "title": "Host: lock or reopen joins",
+        "description": "Host (or admin) only. locked=true closes joins (squad finalized); locked=false reopens spots. Logged to session history and players are notified. Idempotent: setting the current value changes nothing. dry_run=true previews.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "session_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "locked": {
+              "type": "boolean"
+            },
+            "dry_run": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          "required": [
+            "session_id",
+            "locked"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "host_message_players",
+        "title": "Host: send a note to my players",
+        "description": "Host (or admin) only. Sends a short note (max 500 characters) to everyone joined or waitlisted on a session you host — posted in the session chat, saved in session history and pushed as a notification. Refused while the session is locked or cancelled. Pass a client_request_id (UUID) to make retries safe. dry_run=true previews the recipient count without sending. Write only what the owner asked to say.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": true
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "session_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "message": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500
+            },
+            "client_request_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "dry_run": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          "required": [
+            "session_id",
+            "message"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "host_get_checkin_code",
+        "title": "Host: current check-in code",
+        "description": "Host (or admin) only. Returns the current 6-character rotating check-in code for a session you host (rotates every 15 seconds) and the link to the host scan page. Players type the code on their check-in screen. This tool never marks anyone as attended.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": false,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "session_id": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "required": [
+            "session_id"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "host_get_share_links",
+        "title": "Host: share links for my session",
+        "description": "Host (or admin) only. Returns the canonical https://ilwirsports.app links for a session you host: /session/<slug> and, for public sessions, /join/<slug>. If the session has no slug yet, returns the id-based link and says so.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "session_id": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "required": [
+            "session_id"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "store_update_live_product",
+        "title": "Edit a live (published) product safely",
+        "description": "Staff only (admin/super_admin/store_manager). Edits a product's title, description, price, compare-at price, kind or SEO fields (seo_title, seo_description, seo_keywords). If the product is live, the merged result must still pass catalog truth (title, slug, 40+ char description, price > 0, image) or the edit is refused with the reasons. Kind can't change once the product has orders. Never changes visibility. Use dry_run=true to preview. Never invent prices or claims — only send values the owner gave.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "product_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "patch": {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 150
+                },
+                "description": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 5000
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "price_cents": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "compare_at_price_cents": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "product_kind": {
+                  "type": "string",
+                  "enum": [
+                    "physical",
+                    "power_up",
+                    "digital_download",
+                    "external_link"
+                  ]
+                },
+                "seo_title": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 70
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "seo_description": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 170
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "seo_keywords": {
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 60
+                      },
+                      "maxItems": 20
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "additionalProperties": false
+            },
+            "dry_run": {
+              "type": "boolean",
+              "default": false
+            },
+            "trace_id": {
+              "anyOf": [
+                {
+                  "anyOf": [
+                    {
+                      "not": {}
+                    },
+                    {
+                      "type": "string",
+                      "maxLength": 128
+                    }
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "product_id",
+            "patch"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "store_create_product_from_json",
+        "title": "Create a product draft from JSON",
+        "description": "Staff only (admin/super_admin/store_manager). Creates an INACTIVE product draft (is_active=false, status=draft, catalog_visible=false) from one JSON product: title, description, price_cents, currency (default MYR), kind, images [{url, alt}], variants [{name or size, color?, sku?, stock?, price_cents?}]. Never publishes. Images already in ILWIR storage are attached; any other image URL is returned as pending_media to attach via attach_product_media_with_confirmation (rights + rehost). Next step: review, then store_publish_product_with_confirmation. Never invent prices, stock, images or identifiers — omit what the owner did not provide. dry_run=true returns the would-be draft without writing.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "product": {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 150
+                },
+                "slug": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+                  "maxLength": 120
+                },
+                "description": {
+                  "type": "string",
+                  "maxLength": 5000
+                },
+                "price_cents": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "currency": {
+                  "type": "string",
+                  "default": "MYR"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "physical",
+                    "power_up",
+                    "digital_download",
+                    "external_link"
+                  ],
+                  "default": "physical"
+                },
+                "images": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "url": {
+                        "type": "string",
+                        "format": "uri",
+                        "maxLength": 2048
+                      },
+                      "alt": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 180
+                      }
+                    },
+                    "required": [
+                      "url",
+                      "alt"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "maxItems": 20,
+                  "default": []
+                },
+                "variants": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 60
+                      },
+                      "size": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 60
+                      },
+                      "color": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 60
+                      },
+                      "sku": {
+                        "type": "string",
+                        "maxLength": 80
+                      },
+                      "stock": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 100000
+                      },
+                      "price_cents": {
+                        "type": "integer",
+                        "minimum": 0
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "maxItems": 100,
+                  "default": []
+                }
+              },
+              "required": [
+                "title",
+                "price_cents"
+              ],
+              "additionalProperties": false
+            },
+            "dry_run": {
+              "type": "boolean",
+              "default": false
+            },
+            "trace_id": {
+              "anyOf": [
+                {
+                  "anyOf": [
+                    {
+                      "not": {}
+                    },
+                    {
+                      "type": "string",
+                      "maxLength": 128
+                    }
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "product"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "store_set_product_active",
+        "title": "Unpublish or archive a product",
+        "description": "Staff only (admin/super_admin/store_manager). Takes a product off the storefront: mode='unpublish' returns it to an inactive draft; mode='archive' archives it (hidden, kept for order history). Requires confirm=true — call without it first to see the preview. To PUBLISH use store_publish_product_with_confirmation instead; this tool never publishes.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "product_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "mode": {
+              "type": "string",
+              "enum": [
+                "unpublish",
+                "archive"
+              ],
+              "default": "unpublish"
+            },
+            "confirm": {
+              "type": "boolean",
+              "default": false
+            },
+            "trace_id": {
+              "anyOf": [
+                {
+                  "anyOf": [
+                    {
+                      "not": {}
+                    },
+                    {
+                      "type": "string",
+                      "maxLength": 128
+                    }
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "product_id"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "host_search_venue",
+        "title": "Host: find the venue on the map",
+        "description": "Step 1 of creating a session. Search a venue or address (e.g. 'Arena Futsal Bukit Jalil'). Returns up to 5 real map results with name, address, coordinates and a maps link. ALWAYS show the top results to the user and ask 'Is this the location?' before using a result's lat/lng in host_create_session. Never guess coordinates and never pick a result the user did not confirm.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": true
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "query": {
+              "type": "string",
+              "minLength": 3,
+              "maxLength": 200
+            },
+            "country": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 2,
+              "description": "ISO country code, default MY."
+            },
+            "near_lat": {
+              "type": "number",
+              "minimum": -90,
+              "maximum": 90
+            },
+            "near_lng": {
+              "type": "number",
+              "minimum": -180,
+              "maximum": 180
+            }
+          },
+          "required": [
+            "query"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "host_upload_payment_qr",
+        "title": "Host: add my DuitNow payment QR",
+        "description": "Required for PAID sessions (fee > 0). Give the URL of the host's DuitNow / bank QR image (a screenshot the user uploaded or shared). The QR is read and verified (checksum, Malaysia, real payment provider), stored privately, and a payment_qr_url is returned to pass to host_create_session or host_set_payment_qr. If verification fails, tell the user the exact reason and ask for a clear, uncropped screenshot of their DuitNow QR — never skip this step for a paid session.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "openWorldHint": true
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "image_url": {
+              "type": "string",
+              "format": "uri",
+              "maxLength": 2048,
+              "description": "https URL of the QR image."
+            }
+          },
+          "required": [
+            "image_url"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "host_create_session",
+        "title": "Host: create a session (guided, step by step)",
+        "description": "Create an ILWIR session the same way the app's 5-step wizard does. ALWAYS use this (never admin_insert) to create sessions. Call it with whatever the host has ALREADY said — never guess or default anything. While answers are missing it returns status 'needs_input' with the next questions and their allowed choices: ask the host those questions (offer the choices), then call again with ALL answers so far. Location: use host_search_venue (plus your own web search if helpful), show the options with map links and ask 'Is this the location?' — set venue_confirmed=true only after a yes. Paid sessions: get the host's DuitNow QR via host_upload_payment_qr first. When everything is answered it returns a summary + confirm_token: show the summary, and only if the host confirms call again with the SAME answers + confirm_token. Returns the share link and host check-in link.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "title": {
+              "type": "string",
+              "minLength": 3,
+              "maxLength": 120
+            },
+            "sport": {
+              "type": "string",
+              "maxLength": 60,
+              "description": "Sport name, e.g. 'Futsal'."
+            },
+            "start_at": {
+              "type": "string",
+              "maxLength": 40,
+              "description": "Malaysia time unless an offset is given."
+            },
+            "end_at": {
+              "$ref": "#/properties/start_at"
+            },
+            "venue_name": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "venue_address": {
+              "type": "string",
+              "maxLength": 500
+            },
+            "lat": {
+              "type": "number",
+              "minimum": -90,
+              "maximum": 90
+            },
+            "lng": {
+              "type": "number",
+              "minimum": -180,
+              "maximum": 180
+            },
+            "venue_confirmed": {
+              "type": "boolean",
+              "description": "true ONLY after the host said 'yes, that's the location'."
+            },
+            "venue_type": {
+              "type": "string",
+              "enum": [
+                "indoor",
+                "outdoor"
+              ]
+            },
+            "capacity": {
+              "type": "integer",
+              "minimum": 2,
+              "maximum": 200,
+              "description": "Total players including the host if the host plays."
+            },
+            "host_plays": {
+              "type": "boolean",
+              "description": "Is the host playing (takes a roster spot)?"
+            },
+            "fee_mode": {
+              "type": "string",
+              "enum": [
+                "free",
+                "fixed",
+                "split"
+              ]
+            },
+            "fee_myr": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 10000,
+              "description": "fixed: per player. split: TOTAL court cost."
+            },
+            "payment_qr_url": {
+              "type": "string",
+              "format": "uri",
+              "maxLength": 2048,
+              "description": "From host_upload_payment_qr."
+            },
+            "play_format": {
+              "type": "string",
+              "maxLength": 20
+            },
+            "game_template": {
+              "type": "string",
+              "enum": [
+                "casual",
+                "king_stay",
+                "league",
+                "mini_playoff"
+              ]
+            },
+            "gender": {
+              "type": "string",
+              "enum": [
+                "mixed",
+                "men",
+                "women"
+              ]
+            },
+            "min_skill": {
+              "type": "string",
+              "enum": [
+                "any",
+                "beginner",
+                "intermediate",
+                "advanced",
+                "pro"
+              ]
+            },
+            "visibility": {
+              "type": "string",
+              "enum": [
+                "public",
+                "unlisted",
+                "club",
+                "private"
+              ]
+            },
+            "description": {
+              "type": "string",
+              "maxLength": 2000
+            },
+            "club_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "confirm_token": {
+              "type": "string",
+              "maxLength": 400
+            }
+          },
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "host_set_payment_qr",
+        "title": "Host: set the fee / DuitNow QR on my session",
+        "description": "Host (or admin) only. Set or change a session's per-player fee (fee_myr) and/or its DuitNow payment QR (payment_qr_url from host_upload_payment_qr). A paid session must always keep a verified QR — removing the QR while a fee is set, or setting a fee with no QR, is refused. The fee is locked once the session has started. Use dry_run=true to preview.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "session_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "fee_myr": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1000
+            },
+            "payment_qr_url": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uri",
+                  "maxLength": 2048
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "dry_run": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          "required": [
+            "session_id"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "host_list_payments",
+        "title": "Host: payment console for my session",
+        "description": "Host (or admin) only. Lists player payments for a session: player name, method (receipt upload or pay-at-venue), status (pending / approved / rejected / reupload_requested), the AI receipt check result and any flags, with totals per status. Never returns phone numbers, emails or receipt images. Use host_decide_payment to approve or reject.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "session_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "pending",
+                "approved",
+                "rejected",
+                "reupload_requested"
+              ]
+            }
+          },
+          "required": [
+            "session_id"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "host_decide_payment",
+        "title": "Host: approve or reject a player's payment",
+        "description": "Host (or admin) only. Approve a player's payment (confirms their spot), reject it, or ask for a clearer re-upload. A reason is required to reject or request a re-upload. The player is notified and the decision is audited. Idempotent: repeating the same decision changes nothing. Confirm with the host before rejecting. dry_run=true previews.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "payment_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "decision": {
+              "type": "string",
+              "enum": [
+                "approved",
+                "rejected",
+                "reupload_requested"
+              ]
+            },
+            "reason": {
+              "type": "string",
+              "maxLength": 500
+            },
+            "dry_run": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          "required": [
+            "payment_id",
+            "decision"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "store_manage_promo_code",
+        "title": "Store: create, edit, publish or pause a promo code",
+        "description": "Staff only. action=list shows existing codes with usage. action=upsert creates or edits a code: kind percent (value 1–100), amount (value in MYR, e.g. 10 = RM10 off) or free_shipping; optional min_spend_myr, max_uses, starts_at/ends_at. New codes are saved as draft unless status='published' AND confirm=true. action=pause sets a code back to draft. Never invent a code the owner didn't ask for.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "enum": [
+                "list",
+                "upsert",
+                "pause"
+              ]
+            },
+            "id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "code": {
+              "type": "string",
+              "minLength": 3,
+              "maxLength": 40,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "percent",
+                "amount",
+                "free_shipping"
+              ]
+            },
+            "value": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 100000
+            },
+            "min_spend_myr": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 100000
+            },
+            "max_uses": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 1000000
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "starts_at": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 40
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "ends_at": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 40
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "draft",
+                "published"
+              ]
+            },
+            "notes": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "confirm": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          "required": [
+            "action"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "store_manage_product_media",
+        "title": "Store: add, remove, reorder or label product photos",
+        "description": "Staff only. Works on live and draft products. action=list shows the photos (id, url, alt, position). action=add takes image_url (it is fetched safely and re-hosted to ILWIR storage) and optional alt. action=remove deletes a photo by image_id (refused if it is the last photo of a live product). action=set_alt sets alt text. action=reorder takes image_ids in the new order. action=make_primary moves one photo to the front (the storefront hero). Only use images the owner has the rights to.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "openWorldHint": true
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "product_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "action": {
+              "type": "string",
+              "enum": [
+                "list",
+                "add",
+                "remove",
+                "set_alt",
+                "reorder",
+                "make_primary"
+              ]
+            },
+            "image_url": {
+              "type": "string",
+              "format": "uri",
+              "maxLength": 2048
+            },
+            "image_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "image_ids": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "maxItems": 30
+            },
+            "alt": {
+              "type": "string",
+              "maxLength": 200
+            }
+          },
+          "required": [
+            "product_id",
+            "action"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "host_session_options",
+        "title": "Host: what can I choose when creating a session?",
+        "description": "Returns the choices for every step of creating a session: all ILWIR sports (and the formats for each, e.g. Futsal 4v4/5v5/6v6), free/fixed/split pricing, men/women/mixed, skill levels, indoor/outdoor, match style and visibility. Use it to present options to the host — never choose for them.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "sport": {
+              "type": "string",
+              "maxLength": 60
+            }
+          },
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "host_seat_myself",
+        "title": "Host: put me on the roster (I'm playing)",
+        "description": "For the session's HOST: add yourself to the roster as a player (takes one spot, gives you your own check-in QR). Use when the host says they are playing but host_get_roster shows host_on_roster=false. Not for other players.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "session_id": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "required": [
+            "session_id"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "store_manage_marketing",
+        "title": "Store: banners, bundles, volume discounts & marketing overview",
+        "description": "Staff only. action=overview → live promo codes, banners, bundles, volume tiers, gift-with-purchase offers and REAL performance (orders, revenue). action=upsert_banner (site-wide promo bar: headline, subtext, link, start/end, style obsidian/gold/emerald). action=upsert_bundle ('Complete the kit': 2–10 products + % off). action=upsert_tier (buy N+ save %, per product or store-wide). action=deactivate (kind + id) takes one offline. Items are saved INACTIVE unless active=true AND confirm=true (owner said yes). Ask the owner for every value — never invent discounts, dates or claims.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "enum": [
+                "overview",
+                "upsert_banner",
+                "upsert_bundle",
+                "upsert_tier",
+                "deactivate"
+              ]
+            },
+            "banner": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "headline": {
+                  "type": "string",
+                  "minLength": 3,
+                  "maxLength": 140
+                },
+                "subtext": {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                "link_url": {
+                  "type": "string",
+                  "format": "uri",
+                  "maxLength": 500
+                },
+                "link_label": {
+                  "type": "string",
+                  "maxLength": 40
+                },
+                "starts_at": {
+                  "type": "string",
+                  "maxLength": 40
+                },
+                "ends_at": {
+                  "type": "string",
+                  "maxLength": 40
+                },
+                "variant": {
+                  "type": "string",
+                  "enum": [
+                    "obsidian",
+                    "gold",
+                    "emerald"
+                  ]
+                },
+                "dismissible": {
+                  "type": "boolean"
+                },
+                "active": {
+                  "type": "boolean",
+                  "default": false
+                }
+              },
+              "required": [
+                "headline",
+                "starts_at",
+                "ends_at"
+              ],
+              "additionalProperties": false
+            },
+            "bundle": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 2,
+                  "maxLength": 120
+                },
+                "product_ids": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "minItems": 2,
+                  "maxItems": 10
+                },
+                "discount_pct": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 90
+                },
+                "active": {
+                  "type": "boolean",
+                  "default": false
+                }
+              },
+              "required": [
+                "name",
+                "product_ids",
+                "discount_pct"
+              ],
+              "additionalProperties": false
+            },
+            "tier": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "product_id": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "null = store-wide"
+                },
+                "min_qty": {
+                  "type": "integer",
+                  "minimum": 2,
+                  "maximum": 50
+                },
+                "discount_pct": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 40
+                },
+                "active": {
+                  "type": "boolean",
+                  "default": false
+                }
+              },
+              "required": [
+                "min_qty",
+                "discount_pct"
+              ],
+              "additionalProperties": false
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "banner",
+                "bundle",
+                "tier",
+                "promo_code",
+                "gwp"
+              ]
+            },
+            "id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "confirm": {
+              "type": "boolean",
+              "default": false
             }
           },
           "required": [
