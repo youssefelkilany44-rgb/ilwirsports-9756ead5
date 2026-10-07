@@ -9709,6 +9709,35 @@ export type Database = {
           },
         ]
       }
+      session_slug_aliases: {
+        Row: {
+          retired_at: string
+          retired_by: string | null
+          session_id: string
+          slug: string
+        }
+        Insert: {
+          retired_at?: string
+          retired_by?: string | null
+          session_id: string
+          slug: string
+        }
+        Update: {
+          retired_at?: string
+          retired_by?: string | null
+          session_id?: string
+          slug?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "session_slug_aliases_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "sessions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       session_team_members: {
         Row: {
           fixture_id: string
