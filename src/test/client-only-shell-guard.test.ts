@@ -35,6 +35,36 @@ describe("client-only shell guard", () => {
     expect(body).toContain("location.reload()");
     expect(res.headers.get("cache-control")).toBe("no-store");
   });
+  it("a stream that errors mid-body (read throws) is retried, not a 500", async () => {
+    const broken = new Response(
+      new ReadableStream({
+        start(c) {
+          c.enqueue(new TextEncoder().encode("<!DOCTYPE html><html><head>"));
+          c.error(new Error("#391"));
+        },
+      }),
+      { status: 200, headers: { "content-type": "text/html" } },
+    );
+    const render = vi.fn(async () => html(GOOD));
+    const res = await guardClientOnlyShell("/admin/orders", render, broken);
+    expect(res.status).toBe(200);
+    expect(await res.text()).toBe(GOOD);
+  });
+  it("a 5xx first render and a throwing re-render still end on a usable page", async () => {
+    const err = new Response("{}", { status: 500, headers: { "content-type": "application/json" } });
+    const render = vi.fn(async () => {
+      throw new Error("boom");
+    });
+    const res = await guardClientOnlyShell("/admin", render, err, 3);
+    expect(res.status).toBe(200);
+    expect(await res.text()).toContain("ilwir_shell_reload");
+  });
+  it("redirects and 404s on admin paths pass through", async () => {
+    const redirect = new Response(null, { status: 302, headers: { location: "/login" } });
+    const render = vi.fn();
+    expect(await guardClientOnlyShell("/admin", render as any, redirect)).toBe(redirect);
+    expect(render).not.toHaveBeenCalled();
+  });
   it("leaves public pages streaming untouched", async () => {
     const first = html(CUT);
     const render = vi.fn();
