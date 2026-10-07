@@ -134,6 +134,7 @@ makes it a test rather than a review habit.
 | `store_manage_product_media` | `store-manage-product-media.ts` | staff (store_roles) | service (RLS bypassed) | write |
 | `host_session_options` | `host-session-options.ts` | signed-in | user (RLS applies) | read |
 | `host_seat_myself` | `host-seat-myself.ts` | session host only (own token, join_session RPC) | user (RLS applies) | write |
+| `store_manage_marketing` | `store-manage-marketing.ts` | staff (store_roles) | service (RLS bypassed) | write |
 
 > **015 additions (T042/T073).** These six tools were added by Spec 015 and all
 > delegate to the single product authority / competition staff paths, enforce

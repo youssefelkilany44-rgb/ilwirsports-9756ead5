@@ -4,7 +4,7 @@ import { readFileSync, readdirSync } from "node:fs";
 /**
  * 005 capability matrix — registration + super_admin answers (code side).
  *
- *  - Registration is 92 tools (65 at 005; 015 T042 added five `store-*` tools and
+ *  - Registration is 93 tools (65 at 005; 015 T042 added five `store-*` tools and
  *    T073 added `competition-staff-action`; 016 added 8 `host-*` + 3 `store-*`); the eight underscore-prefixed helper
  *    modules (`_admin`, `_admin-audit`, `_mask`, `_prayer-context`, `_staff`,
  *    `_store-catalog-guard`, `_store-publish-confirm`) must NEVER be registered as
@@ -16,11 +16,11 @@ import { readFileSync, readdirSync } from "node:fs";
  *    super_admin) and are unaffected. The live `SELECT prosrc` + role census
  *    stay owner-gated; this file pins the code-side consequences.
  */
-describe("005/015: MCP registry is 92 tools, helpers unregistered", () => {
-  it("exactly 92 tool modules imported, none underscore-prefixed", () => {
+describe("005/015: MCP registry is 93 tools, helpers unregistered", () => {
+  it("exactly 93 tool modules imported, none underscore-prefixed", () => {
     const src = readFileSync("src/lib/mcp/index.ts", "utf8");
     const imports = [...src.matchAll(/from "\.\/tools\/([^"]+)"/g)].map((m) => m[1]);
-    expect(imports).toHaveLength(92);
+    expect(imports).toHaveLength(93);
     expect(imports.filter((n) => n.startsWith("_"))).toEqual([]);
   });
 

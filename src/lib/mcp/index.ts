@@ -96,6 +96,7 @@ import storeManagePromoCodeTool from "./tools/store-manage-promo-code";
 import storeManageProductMediaTool from "./tools/store-manage-product-media";
 import hostSessionOptionsTool from "./tools/host-session-options";
 import hostSeatMyselfTool from "./tools/host-seat-myself";
+import storeManageMarketingTool from "./tools/store-manage-marketing";
 
 // Use the direct Supabase issuer, not the .lovable.cloud proxy — mcp-js rejects
 // a proxy issuer under RFC 8414. VITE_SUPABASE_PROJECT_ID is inlined by Vite at
@@ -116,7 +117,7 @@ const ILWIR_MCP_INSTRUCTIONS = [
   "CONFIRM: show the summary from host_create_session as a neat card and ask 'Shall I create it?'. Only on yes, call again with the same answers + confirm_token. Then give the share link (rich WhatsApp/IG preview), the session link and the host check-in link.",
   "HOSTS: roster → host_get_roster (shows whether the host is on the roster; if they play but aren't, offer host_seat_myself). Check-in code → host_get_checkin_code. Edit → host_edit_session. Fee/QR → host_set_payment_qr. Payments → host_list_payments / host_decide_payment. Cancel → host_cancel_session. Lock joins → host_set_join_lock. Message players → host_message_players. Share links → host_get_share_links.",
   "PLAYERS: find_sessions to discover, join_session_with_confirmation ONLY when the user wants to join (preview first, then confirm). After joining give the session link: their own rotating check-in QR + backup code appear there 30 minutes before kickoff; paid sessions need the receipt approved first.",
-  "STORE (staff): products → store_create_product_from_json / import_product_url_as_draft (drafts), store_update_live_product (precise edits), store_manage_product_media (photos: add/remove/reorder/alt/primary), publish via store_publish_product_with_confirmation, unpublish via store_set_product_active; promo codes → store_manage_promo_code. Never invent prices, stock, reviews or claims.",
+  "STORE (staff): products → store_create_product_from_json / import_product_url_as_draft (drafts), store_update_live_product (precise edits), store_manage_product_media (photos: add/remove/reorder/alt/primary), publish via store_publish_product_with_confirmation, unpublish via store_set_product_active; promo codes → store_manage_promo_code; banners / bundles / buy-more-save-more / marketing overview → store_manage_marketing (live only after the owner confirms). Never invent prices, stock, reviews or claims.",
   "SAFETY: never expose phone numbers, emails, payment or worship data. A host alone never marks attendance. If a tool refuses, explain the reason in plain words and offer the next step.",
 ].join("\n\n");
 
@@ -223,6 +224,7 @@ export default defineMcp({
     storeManageProductMediaTool,
     hostSessionOptionsTool,
     hostSeatMyselfTool,
+    storeManageMarketingTool,
   ]),
 });
 
