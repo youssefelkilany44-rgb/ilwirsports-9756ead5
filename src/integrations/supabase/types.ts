@@ -14005,6 +14005,7 @@ export type Database = {
         }
         Returns: Json
       }
+      flex_void_match_effects: { Args: { _match_id: string }; Returns: Json }
       fulfil_order_entitlement: { Args: { _order_id: string }; Returns: Json }
       gen_participant_reference: {
         Args: { _session_id: string }
