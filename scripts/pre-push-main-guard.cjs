@@ -186,7 +186,7 @@ if (!quick && !fails.length) {
     newPkgs = [`(diff check failed: ${String(e.message).split("\n")[0]})`];
   }
   const boundary = changed.some((f) =>
-    /^(package\.json|bun\.lockb?|vite\.config\.|tsconfig|wrangler\.|capacitor\.config|src\/routes\/__root\.tsx|src\/router\.tsx|src\/start\.ts)/.test(f) ||
+    /^(package\.json|bun\.lockb?|vite\.config\.|tsconfig|wrangler\.|capacitor\.config|src\/routes\/__root\.tsx|src\/router\.tsx|src\/start\.ts|src\/server\.ts|src\/lib\/client-only-shell-guard\.ts)/.test(f) ||
     /\.server\.(t|j)sx?$/.test(f) || /\.functions\.(t|j)sx?$/.test(f) || /^src\/lib\/mcp\//.test(f) || /\.wasm/.test(f),
   );
   if (forceBuild || boundary || newImport) {
