@@ -263,17 +263,30 @@ export function buildFcmPayload(input: FcmSendInput): { message: Record<string, 
         badge: "/icon-192.png",
       },
     },
+    // Spec 017 FR-017-40: native apps (Capacitor) show these on the LOCK
+    // SCREEN with the app closed. Android: high priority + the app's
+    // high-importance channel "ilwir_default" + public visibility. iOS:
+    // apns-push-type alert, priority 10, sound, and mutable-content so the
+    // notification service extension can attach the image.
     android: {
       priority: "high",
       ttl: `${ttl}s`,
-      notification: { click_action: input.url || undefined },
+      notification: {
+        click_action: input.url || undefined,
+        channel_id: "ilwir_default",
+        visibility: "PUBLIC",
+        default_sound: true,
+        notification_priority: "PRIORITY_HIGH",
+      },
     },
     apns: {
       headers: {
         "apns-priority": "10",
+        "apns-push-type": "alert",
         "apns-expiration": String(Math.floor(Date.now() / 1000) + ttl),
       },
-      payload: { aps: { sound: "default" } },
+      payload: { aps: { sound: "default", "mutable-content": 1 } },
+      ...(input.imageUrl ? { fcm_options: { image: input.imageUrl } } : {}),
     },
   };
 

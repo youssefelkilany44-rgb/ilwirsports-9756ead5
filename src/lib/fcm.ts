@@ -12,7 +12,7 @@ import { isStandalone, isInstalledPWA } from "@/hooks/use-pwa-install";
 
 export { isStandalone, isInstalledPWA };
 
-export type FcmPlatform = "android-apk" | "android-pwa" | "ios-pwa" | "desktop" | "web";
+export type FcmPlatform = "android-apk" | "ios-app" | "android-pwa" | "ios-pwa" | "desktop" | "web";
 
 let cachedConfig: Record<string, string> | null = null;
 let cachedToken: string | null = null;
@@ -88,7 +88,10 @@ function isCapacitor(): boolean {
 export function detectFcmPlatform(): FcmPlatform {
   if (typeof navigator === "undefined") return "web";
   const ua = navigator.userAgent || "";
-  if (isCapacitor()) return "android-apk";
+  if (isCapacitor()) {
+    const p = (window as unknown as { Capacitor?: { getPlatform?: () => string } }).Capacitor?.getPlatform?.();
+    return p === "ios" ? "ios-app" : "android-apk";
+  }
   const isIOS =
     /iPhone|iPad|iPod/i.test(ua) ||
     (navigator.platform === "MacIntel" &&
@@ -619,6 +622,14 @@ async function persistToken(token: string): Promise<void> {
  * Must be called from a user gesture (button click).
  */
 export async function requestPushPermission(): Promise<NotificationPermission> {
+  // Spec 017 FR-017-40: inside the Capacitor app the WebView has no
+  // PushManager — use the native plugin (OS prompt + FCM/APNs token).
+  if (isCapacitor()) {
+    const { enableNativePush } = await import("@/lib/native-push");
+    const r = await enableNativePush();
+    emitPushStateChange();
+    return r === "granted" ? "granted" : "denied";
+  }
   if (!isPushSupported()) return "denied";
   if (Notification.permission === "granted") {
     void getDeviceToken();
@@ -682,6 +693,11 @@ export async function unregisterDevice(): Promise<void> {
  * whichever account is currently signed in).
  */
 export async function bootFcmAfterAuth(): Promise<void> {
+  if (isCapacitor()) {
+    const { bootNativePushAfterAuth } = await import("@/lib/native-push");
+    await bootNativePushAfterAuth().catch(() => {});
+    return;
+  }
   if (!isPushSupported() || isLovablePreview()) return;
   if (Notification.permission !== "granted") return;
   const session = await currentSession();
