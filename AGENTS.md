@@ -41,6 +41,19 @@ These rules bind every agent (Codex, Claude, Gemini, WorkBuddy, Antigravity, Lov
 6. **After publish, verify the live domain**, not only Lovable: `curl https://ilwirsports.app/version.json`
    must show the pushed SHA, and probe `/`, `/store`, `/sessions`, `/about` — 10 tries each, all
    200 under 5 s. Check `cron.job_run_details` for slow/failed jobs in the last hour.
+7. **Lovable must be able to build what you push (incident 2026-10-07).** An import of
+   `@capacitor/push-notifications`, which wasn't in `package.json`, passed tsc but failed
+   Lovable's clean `bun install --frozen-lockfile` + `vite build` → Publish blocked ("Build errors
+   need fixing"). The guard now runs, and you must never bypass:
+   - `scripts/review-diff.cjs` — CodeRabbit-style severity review of the unpushed diff. Its rules
+     cover undeclared deps, server imports in client code, eval/wasm on Workers, secrets, unguarded
+     service role in MCP tools, swallowed errors on money paths, invented enum labels, edited
+     migrations, and a stripped A-B-A guard. Critical/Major blocks the push.
+   - the `bun.lock` frozen-lockfile check — add packages with `bun add`, commit `bun.lock`;
+   - a production `vite build` at 8 GB heap whenever deps, config, `*.server` files or new
+     package imports change (force with `--build`).
+   One-time per clone: `node scripts/install-git-hooks.cjs` (a real `pre-push` hook for every
+   agent). CI twin: `.github/workflows/push-gate.yml`. `--no-verify` on main is forbidden.
 
 ## Portable boot order
 

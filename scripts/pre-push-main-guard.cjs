@@ -3,7 +3,12 @@
  * PRE-PUSH GUARD FOR `main` — every agent runs this before `git push origin HEAD:main`.
  *
  *   node scripts/pre-push-main-guard.cjs            # full gate (fetch, guards, tsc, tests)
- *   node scripts/pre-push-main-guard.cjs --quick    # skip tsc/tests (still checks remote + guards)
+ *   node scripts/pre-push-main-guard.cjs --quick    # skip tsc/tests/build (still checks remote + guards + review)
+ *   node scripts/pre-push-main-guard.cjs --build    # force the production build step
+ *
+ * Installed as a real git `pre-push` hook (scripts/install-git-hooks.cjs) so
+ * EVERY agent on this PC (Claude, Codex, Gemini, WorkBuddy, Cursor…) runs it on
+ * `git push … main` — not only the ones that remember to.
  *
  * WHY (incidents 2026-09-30, 10-02, 10-04): Lovable's bot (`gpt-engineer-app[bot]`)
  * commits straight to `main` whenever the owner clicks "Fix error", "Try to fix",
@@ -21,13 +26,23 @@
  *  - a protected file lost its guard marker (see GUARDS);
  *  - a migration file uses TRUNCATE inside a function body without an
  *    explicit `-- allow-truncate` comment (lock-pileup hazard);
- *  - tsc or the guard tests fail.
+ *  - tsc or the guard tests fail;
+ *  - the CodeRabbit-style diff review (scripts/review-diff.cjs) has a Critical/Major finding;
+ *  - bun.lock is out of sync with package.json (Lovable installs with `bun install --frozen-lockfile`);
+ *  - a production `vite build` fails when the diff touches build boundaries
+ *    (deps, vite/tsconfig, new package imports, *.server modules, wasm).
+ *
+ * Incident 2026-10-07: an undeclared `@capacitor/push-notifications` import
+ * passed tsc and local tests, then failed Lovable's clean build → publishing
+ * blocked ("Build errors need fixing"). The review + lockfile + build steps
+ * exist so that can never reach main again.
  */
 const { execSync } = require("node:child_process");
 const { readFileSync, readdirSync } = require("node:fs");
 const path = require("node:path");
 
 const quick = process.argv.includes("--quick");
+const forceBuild = process.argv.includes("--build");
 const root = path.resolve(__dirname, "..");
 const sh = (cmd, opts = {}) =>
   execSync(cmd, { cwd: root, stdio: ["ignore", "pipe", "pipe"], encoding: "utf8", ...opts }).trim();
@@ -97,6 +112,24 @@ for (const f of recent) {
 }
 ok(`scanned ${recent.length} recent migrations for TRUNCATE-in-function`);
 
+// 3b. CodeRabbit-style diff review (always, even --quick: it is static and fast).
+try {
+  const out = sh(`"${process.execPath}" scripts/review-diff.cjs`, { timeout: 120_000 });
+  ok(`diff review clean${/(\d+) non-blocking/.exec(out)?.[1] > 0 ? " (non-blocking notes: run scripts/review-diff.cjs)" : ""}`);
+} catch (e) {
+  bad(`diff review found blocking issues:\n${String(e.stdout || e.message).slice(-2500)}`);
+}
+
+// 3c. Lockfile must match package.json exactly (what Lovable will install).
+try {
+  sh("bun install --frozen-lockfile --dry-run", { timeout: 300_000 });
+  ok("bun.lock matches package.json (frozen-lockfile)");
+} catch (e) {
+  const msg = String(e.stderr || e.stdout || e.message);
+  if (/not recognized|not found|ENOENT/i.test(msg)) process.stdout.write("  warn bun not on PATH — lockfile check skipped\n");
+  else bad(`bun.lock is out of sync with package.json — run \`bun install\` and commit bun.lock:\n${msg.slice(0, 800)}`);
+}
+
 // 4. Type check + guard tests.
 if (!quick) {
   try {
@@ -114,6 +147,41 @@ if (!quick) {
   } catch (e) {
     bad(`guard tests failed:\n${String(e.stdout || e.message).slice(-1500)}`);
   }
+}
+
+// 5. Production build when the diff can change what Lovable builds.
+if (!quick && !fails.length) {
+  let changed = [];
+  try {
+    changed = sh("git diff --name-only origin/main...HEAD").split("\n").filter(Boolean);
+  } catch {}
+  let newImport = false;
+  try {
+    newImport = /^\+.*(from\s+["'][^.@/~][^"']*["']|from\s+["']@(?!\/)[^"']+["']|import\(\s*(\/\*[^*]*\*\/\s*)?["'][^.@/~])/m.test(
+      sh("git diff -U0 origin/main...HEAD -- src"),
+    );
+  } catch {}
+  const boundary = changed.some((f) =>
+    /^(package\.json|bun\.lockb?|vite\.config\.|tsconfig|wrangler\.|capacitor\.config|src\/routes\/__root\.tsx|src\/router\.tsx|src\/start\.ts)/.test(f) ||
+    /\.server\.(t|j)sx?$/.test(f) || /\.wasm/.test(f),
+  );
+  if (forceBuild || boundary || newImport) {
+    const backup = readFileSync(path.join(root, "public/version.json"), "utf8");
+    try {
+      sh(`"${process.execPath}" node_modules/vite/bin/vite.js build`, {
+        timeout: 1_800_000,
+        env: { ...process.env, NODE_OPTIONS: "--max-old-space-size=8192" },
+        maxBuffer: 256 * 1024 * 1024,
+      });
+      ok(`production build (${forceBuild ? "forced" : boundary ? "build boundary touched" : "new package import"})`);
+    } catch (e) {
+      const log = String(e.stdout || "") + String(e.stderr || "");
+      const i = log.search(/error during build|\[vite\]: Rollup failed|Could not resolve|Build failed/i);
+      bad(`production build FAILED — Lovable would fail too:\n${(i >= 0 ? log.slice(i) : log.slice(-2000)).slice(0, 2000)}`);
+    } finally {
+      require("node:fs").writeFileSync(path.join(root, "public/version.json"), backup);
+    }
+  } else ok("production build skipped (no build-boundary change; use --build to force)");
 }
 
 if (fails.length) {

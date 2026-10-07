@@ -1,0 +1,51 @@
+name: Push gate (review + lockfile + build)
+
+# Server-side twin of scripts/pre-push-main-guard.cjs. Local hooks can be
+# skipped (--no-verify, other machines, Lovable's bot); this cannot.
+# Incident 2026-10-07: an undeclared package import passed tsc but failed
+# Lovable's clean build and blocked Publish.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: push-gate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 50
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Lockfile matches package.json (what Lovable installs)
+        run: bun install --frozen-lockfile
+
+      - name: CodeRabbit-style diff review
+        run: |
+          BASE="${{ github.event.pull_request.base.sha || github.event.before }}"
+          if [ -z "$BASE" ] || ! git cat-file -e "$BASE" 2>/dev/null; then BASE="HEAD~1"; fi
+          node scripts/review-diff.cjs --base "$BASE"
+
+      - name: Type check
+        run: node node_modules/typescript/bin/tsc --noEmit
+
+      - name: Gate pins
+        run: node node_modules/vitest/vitest.mjs run src/test/push-gate-017.test.ts src/test/phase-c-hotfix-1004.test.tsx src/test/preview-auth-storage-race.test.ts
+
+      - name: Production build (Cloudflare Worker output)
+        env:
+          NODE_OPTIONS: --max-old-space-size=8192
+        run: node node_modules/vite/bin/vite.js build
