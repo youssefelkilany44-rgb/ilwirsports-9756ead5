@@ -645,6 +645,11 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
         }
 
         if (!signatureVerified) {
+          // Non-reversible 6-hex fingerprints so the owner can see WHICH salts
+          // were tried (matches scripts/hitpay-salt-fingerprint) — never values.
+          const tried = candidatesToTry
+            .map((c) => `${c.name}:${createHash("sha256").update(c.value).digest("hex").slice(0, 6)}`)
+            .join(" ");
           await logEvent({
             event_type: eventType,
             order_id: orderId,
@@ -655,7 +660,7 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
               unverified_body_length: rawBody.length,
               unverified_body_sha256: createHash("sha256").update(rawBody).digest("hex"),
             },
-            error: `Invalid signature (tried ${candidatesToTry.length} salt${candidatesToTry.length === 1 ? "" : "s"}${isHeaderDelivery ? ", header delivery — set HITPAY_<MODE>_WEBHOOK_SALT from Developers → Webhooks" : ""})`,
+            error: `Invalid signature (tried ${candidatesToTry.length} salt${candidatesToTry.length === 1 ? "" : "s"}${isHeaderDelivery ? ", header delivery — put EVERY endpoint's salt from Developers → Webhooks in HITPAY_<MODE>_WEBHOOK_SALT, comma-separated" : ""}) [${tried}]`,
           });
           await logAudit({
             payment_id: providerRef,

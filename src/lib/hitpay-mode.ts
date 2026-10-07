@@ -200,13 +200,31 @@ function collectSalts(order: string[], env: HitpayEnv): HitpaySaltCandidate[] {
   const seen = new Set<string>();
   const candidates: HitpaySaltCandidate[] = [];
   for (const name of order) {
-    const value = (env[name] ?? "").trim();
-    // Two variables holding the same secret are one candidate, not two.
-    if (!value || seen.has(value)) continue;
-    seen.add(value);
-    candidates.push({ name, value });
+    // Phase D v3 D-054: one HitPay account can have SEVERAL webhook endpoints
+    // pointing at this URL (owner has two in sandbox), and HitPay signs each
+    // delivery with THAT endpoint's own salt. *_WEBHOOK_SALT may therefore
+    // hold several salts separated by commas / whitespace. HitPay salts are
+    // base64-ish and never contain those characters.
+    const raw = env[name] ?? "";
+    const values = /WEBHOOK_SALT$/.test(name) ? raw.split(/[\s,;]+/) : [raw];
+    values.forEach((v, i) => {
+      const value = v.trim();
+      // Two variables holding the same secret are one candidate, not two.
+      if (!value || seen.has(value)) return;
+      seen.add(value);
+      candidates.push({ name: values.length > 1 ? `${name}#${i + 1}` : name, value });
+    });
   }
   return candidates;
+}
+
+/**
+ * Non-reversible 6-hex fingerprint of a salt (sha256 prefix) so the owner can
+ * match "which salt did we try" against the dashboard without logging secrets.
+ */
+export async function saltFingerprint(value: string): Promise<string> {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(buf).slice(0, 3), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
 export interface HitpayCredentialCheck {
@@ -333,6 +351,7 @@ export function webhookDeliveryMode(
   saltName: string | null,
   mode: HitpayMode = resolveHitpayMode(),
 ): HitpayMode | "unknown" {
+  saltName = saltName ? saltName.replace(/#\d+$/, "") : saltName;
   if (saltName === "HITPAY_LIVE_SALT" || saltName === "HITPAY_LIVE_WEBHOOK_SALT") return "live";
   if (saltName === "HITPAY_SANDBOX_SALT" || saltName === "HITPAY_SANDBOX_WEBHOOK_SALT") return "sandbox";
   if (saltName === "HITPAY_SALT" || saltName === "HITPAY_WEBHOOK_SALT") return mode;
