@@ -336,6 +336,8 @@ export type HostEditPatch = {
   venue_address?: string | null;
   capacity?: number;
   fee_cents?: number;
+  /** Spec 017 FR-017-70: rename the share link; old link stays as an alias. */
+  slug?: string;
 };
 
 function buildChanges(current: HostSession, p: HostEditPatch): Change[] {
@@ -471,6 +473,27 @@ export async function hostEditSession(
   if (nextEnd && new Date(nextEnd).getTime() <= new Date(nextStart).getTime()) {
     return fail("invalid_time_range", "The end time must be after the start time.");
   }
+  // Spec 017 FR-017-70 — URL rename. Validate + collision-check up front so a
+  // bad slug never half-applies the other edits.
+  let nextSlug: string | null = null;
+  if (p.slug !== undefined) {
+    const { validateSlugStrict, slugErrorMessage, slugify } = await import("@/lib/slug");
+    const clean = slugify(p.slug);
+    const v = validateSlugStrict(clean);
+    if (!v.ok) return fail("invalid_slug", slugErrorMessage(v.error));
+    if (v.slug !== (current.slug ?? "")) {
+      const { data: hit } = await sb.from("sessions").select("id").ilike("slug", v.slug).neq("id", input.session_id).maybeSingle();
+      const { data: alias } = await sb
+        .from("session_slug_aliases")
+        .select("session_id")
+        .eq("slug", v.slug)
+        .maybeSingle();
+      if (hit || (alias && (alias as any).session_id !== input.session_id)) {
+        return fail("slug_taken", "That link is already used by another session. Try another name.");
+      }
+      nextSlug = v.slug;
+    }
+  }
   if (p.capacity !== undefined) {
     const joined = await rosterCount(sb, input.session_id);
     if (joined == null) return fail("read_failed", "Could not count the current roster.");
@@ -496,6 +519,15 @@ export async function hostEditSession(
   }
 
   const changes = buildChanges(current, p);
+  if (nextSlug) {
+    changes.push({
+      field: "slug",
+      prev: current.slug,
+      next: nextSlug,
+      summary: `Session link is now ilwirsports.app/join/${nextSlug} (the old link still works).`,
+      priority: "low",
+    });
+  }
   const maxPriority: Priority = changes.some((c) => c.priority === "high")
     ? "high"
     : changes.some((c) => c.priority === "medium")
@@ -516,6 +548,11 @@ export async function hostEditSession(
   const dbPatch: Record<string, unknown> = {};
   for (const k of EDIT_DB_FIELDS) {
     if (changes.some((c) => c.field === k)) dbPatch[k] = (p as Record<string, unknown>)[k];
+  }
+  if (nextSlug) {
+    // The DB trigger archives the previous slug into session_slug_aliases.
+    dbPatch.slug = nextSlug;
+    dbPatch.slug_updated_at = new Date().toISOString();
   }
   const { error: upErr } = await sb.from("sessions").update(dbPatch).eq("id", input.session_id);
   if (upErr) return fail("update_failed", "Could not save the session changes.");

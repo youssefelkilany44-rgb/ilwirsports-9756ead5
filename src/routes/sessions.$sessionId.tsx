@@ -1545,6 +1545,7 @@ function SessionDetailPageInner() {
               min_skill: s.min_skill ?? null,
               joins_locked: (s as any).joins_locked ?? false,
               status: s.status ?? "scheduled",
+              slug: (s as any).slug ?? null,
             }}
           />
         </div>

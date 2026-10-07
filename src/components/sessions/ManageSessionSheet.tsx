@@ -55,6 +55,7 @@ import { currentUserId } from "@/lib/current-user";
 import { SportSettingsPanel } from "@/components/sessions/SportSettingsPanel";
 
 import { SessionVenueField, type SessionVenueValue } from "@/components/sessions/SessionVenueField";
+import { SessionLinkEditor } from "@/components/sessions/SessionLinkEditor";
 import {
   applyPersistedVenueResult,
   snapshotVenueDraft,
@@ -992,6 +993,14 @@ function UnifiedEditorView({
               <option value="pro">Pro</option>
             </select>
           </Field>
+          {/* Spec 017 FR-017-70: rename the share link; old links keep working. */}
+          <SessionLinkEditor
+            sessionId={session.id}
+            currentSlug={session.slug ?? null}
+            title={title || session.title}
+            startAt={startIso || session.start_at}
+            endAt={endIso || session.end_at}
+          />
         </section>
 
         {/* SCHEDULE -------------------------------------------------------- */}

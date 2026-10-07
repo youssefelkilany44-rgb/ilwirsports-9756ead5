@@ -3,7 +3,8 @@
  *
  *   resolveSessionSlug — `/session/<slug>` → session id (for redirect)
  *   resolveUserHandle  — `/u/<handle>` → user id
- *   claimSessionSlug   — host-only vanity slug claim (collision + reserved-safe)
+ *   claimSessionSlug   — host/admin URL rename (collision + reserved-safe);
+ *                        the previous URL keeps working as an alias forever
  *
  * These are public-directory lookups. They deliberately resolve only public
  * sessions; private, club, and unlisted sessions are shared through invite
@@ -29,17 +30,41 @@ const HandleInput = z.object({
     .regex(/^[a-z0-9_]+$/, "Letters, numbers, underscores only"),
 });
 
+/**
+ * Spec 017 FR-017-70 — find a public session by its CURRENT slug, or by any
+ * slug it had before (session_slug_aliases). Old shared links never break:
+ * callers get `canonicalSlug` so pages can point canonical/OG at the new URL.
+ */
+async function findPublicSessionBySlug<T extends string>(slug: string, columns: T) {
+  const cols = `${columns}, slug` as const;
+  const { data: direct } = await supabaseAdmin
+    .from("sessions")
+    .select(cols)
+    .ilike("slug", slug)
+    .eq("visibility", "public")
+    .maybeSingle();
+  if (direct) return { row: direct as any, viaAlias: false };
+  const { data: alias } = await (supabaseAdmin as any)
+    .from("session_slug_aliases")
+    .select("session_id")
+    .eq("slug", slug.toLowerCase())
+    .maybeSingle();
+  if (!alias?.session_id) return { row: null, viaAlias: false };
+  const { data: viaAlias } = await supabaseAdmin
+    .from("sessions")
+    .select(cols)
+    .eq("id", alias.session_id)
+    .eq("visibility", "public")
+    .maybeSingle();
+  return { row: (viaAlias as any) ?? null, viaAlias: !!viaAlias };
+}
+
 export const resolveSessionSlug = createServerFn({ method: "GET" })
   .inputValidator((d: unknown) => SlugInput.parse(d))
   .handler(async ({ data }) => {
-    const { data: row } = await supabaseAdmin
-      .from("sessions")
-      .select("id, slug, title")
-      .ilike("slug", data.slug)
-      .eq("visibility", "public")
-      .maybeSingle();
-    if (!row) return { id: null as string | null, slug: data.slug, title: null as string | null };
-    return { id: row.id as string, slug: row.slug as string, title: row.title as string | null };
+    const { row, viaAlias } = await findPublicSessionBySlug(data.slug, "id, title");
+    if (!row) return { id: null as string | null, slug: data.slug, title: null as string | null, viaAlias: false };
+    return { id: row.id as string, slug: row.slug as string, title: row.title as string | null, viaAlias };
   });
 
 /**
@@ -51,14 +76,10 @@ export const resolveSessionSlug = createServerFn({ method: "GET" })
 export const previewSessionBySlug = createServerFn({ method: "GET" })
   .inputValidator((d: unknown) => SlugInput.parse(d))
   .handler(async ({ data }) => {
-    const { data: row } = await supabaseAdmin
-      .from("sessions")
-      .select(
-        "id, slug, title, description, venue_name, start_at, end_at, capacity, fee_cents, currency, visibility, min_skill, sport_id, host_id",
-      )
-      .ilike("slug", data.slug)
-      .eq("visibility", "public")
-      .maybeSingle();
+    const { row, viaAlias } = await findPublicSessionBySlug(
+      data.slug,
+      "id, title, description, venue_name, start_at, end_at, capacity, fee_cents, currency, visibility, min_skill, sport_id, host_id",
+    );
     if (!row) return { found: false as const };
 
     const [hostRes, sportRes] = await Promise.all([
@@ -81,6 +102,8 @@ export const previewSessionBySlug = createServerFn({ method: "GET" })
       isPublic: true as const,
       id: row.id as string,
       slug: row.slug as string,
+      /** The URL the visitor used was an older one; `slug` is the current URL. */
+      viaAlias,
       title: row.title as string,
       description: (row.description as string | null) ?? null,
       venueName: (row.venue_name as string | null) ?? null,
@@ -133,7 +156,10 @@ export const claimSessionSlug = createServerFn({ method: "POST" })
       .eq("id", data.sessionId)
       .maybeSingle();
     if (sErr || !session) return { ok: false as const, error: "not_found" as const };
-    if (session.host_id !== userId) return { ok: false as const, error: "forbidden" as const };
+    if (session.host_id !== userId) {
+      const { data: isAdmin } = await supabase.rpc("has_role", { _user_id: userId, _role: "admin" });
+      if (!isAdmin) return { ok: false as const, error: "forbidden" as const };
+    }
 
     // Either accept the desired slug (after reserved check) or auto-generate.
     const exists = async (candidate: string): Promise<boolean> => {
@@ -144,7 +170,14 @@ export const claimSessionSlug = createServerFn({ method: "POST" })
         .ilike("slug", candidate)
         .neq("id", session.id)
         .maybeSingle();
-      return !!hit;
+      if (hit) return true;
+      // A slug another session used before stays reserved for its old links.
+      const { data: alias } = await (supabaseAdmin as any)
+        .from("session_slug_aliases")
+        .select("session_id")
+        .eq("slug", candidate)
+        .maybeSingle();
+      return !!alias && alias.session_id !== session.id;
     };
 
     let nextSlug: string;
@@ -161,10 +194,19 @@ export const claimSessionSlug = createServerFn({ method: "POST" })
       nextSlug = await uniqueSlugFrom(title, exists);
     }
 
-    const { error: upErr } = await supabase
+    if (nextSlug === session.slug) return { ok: true as const, slug: nextSlug, previousSlug: null };
+    // The DB trigger archives the old slug as an alias in the same statement.
+    // Service client: admins editing someone else's session are not the RLS
+    // owner; authority was checked above (host or admin).
+    const { error: upErr } = await (supabaseAdmin as any)
       .from("sessions")
-      .update({ slug: nextSlug, slug_updated_at: new Date().toISOString() } as never)
+      .update({ slug: nextSlug, slug_updated_at: new Date().toISOString() })
       .eq("id", session.id);
-    if (upErr) return { ok: false as const, error: "write_failed" as const };
-    return { ok: true as const, slug: nextSlug };
+    if (upErr) {
+      if (/SLUG_TAKEN|duplicate key|23505/i.test(`${upErr.message} ${upErr.code}`)) {
+        return { ok: false as const, error: "taken" as const };
+      }
+      return { ok: false as const, error: "write_failed" as const };
+    }
+    return { ok: true as const, slug: nextSlug, previousSlug: (session.slug as string | null) ?? null };
   });

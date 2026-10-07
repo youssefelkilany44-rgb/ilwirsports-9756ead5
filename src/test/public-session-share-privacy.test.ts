@@ -14,8 +14,13 @@ describe("public session share privacy", () => {
       .split("export const previewSessionBySlug")[1]
       .split("export const claimSessionSlug")[0];
 
-    expect(resolver).toContain('.eq("visibility", "public")');
-    expect(preview).toContain('.eq("visibility", "public")');
+    // Spec 017: both resolvers go through findPublicSessionBySlug, which
+    // enforces visibility=public on the direct slug lookup AND on the alias
+    // (old-link) lookup.
+    expect(resolver).toContain("findPublicSessionBySlug(");
+    expect(preview).toContain("findPublicSessionBySlug(");
+    const helper = functions.split("async function findPublicSessionBySlug")[1].split("export const resolveSessionSlug")[0];
+    expect(helper.match(/\.eq\("visibility", "public"\)/g)?.length).toBe(2);
     expect(functions).toContain("private, club, and unlisted sessions are shared through invite");
   });
 

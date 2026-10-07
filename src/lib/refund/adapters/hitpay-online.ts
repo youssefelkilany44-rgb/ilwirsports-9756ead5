@@ -35,7 +35,12 @@ export class HitpayOnlineRefundAdapter implements RefundRailAdapter {
     // Credential and host are chosen together from this adapter's mode.
     this.apiKey = options?.apiKey ?? (resolveHitpayCredentials(this.mode).apiKey || undefined);
     this.baseUrl = options?.baseUrl ?? `${hitpayApiBase(this.mode)}/v1/refund`;
-    this.fetch = options?.fetchFn ?? globalThis.fetch;
+    // Phase D v3 D-053: on Cloudflare Workers, calling a detached
+    // `globalThis.fetch` as `this.fetch(...)` throws "Illegal invocation"
+    // (wrong `this`), so the refund never reached HitPay. Always call fetch
+    // through a wrapper so the receiver is never the adapter instance.
+    const f = options?.fetchFn ?? globalThis.fetch;
+    this.fetch = ((input: RequestInfo | URL, init?: RequestInit) => f.call(globalThis, input, init)) as typeof fetch;
   }
 
   async refund(

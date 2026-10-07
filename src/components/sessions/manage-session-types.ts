@@ -25,4 +25,6 @@ export type SessionLite = {
   min_skill: string | null;
   joins_locked?: boolean | null;
   status: string;
+  /** Current share-link slug (Spec 017 FR-017-70). */
+  slug?: string | null;
 };
