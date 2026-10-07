@@ -1,3 +1,15 @@
+## 2026-10-07 18:xx +08 CURRENT — main 67ac1c055 (+ gate fix), NEEDS PUBLISH
+
+- Lovable build break (undeclared @capacitor/push-notifications) fixed by bot `7c584de90`; our gate now blocks that class:
+  `scripts/review-diff.cjs` (R1–R12, CodeRabbit-style), frozen bun.lock check, prod build on boundary changes
+  (deps/config/*.server/*.functions/src/lib/mcp/new package), real `pre-push` hook (`node scripts/install-git-hooks.cjs`),
+  CI twin `.github/workflows/push-gate.yml`. WorkBuddy expert **ilwir-push-gate (守门兔 Rabbit)** runs the workflow.
+- Preview-auth A-B-A guard restored again (bot stripped it a 5th time in `0a4f81c48`).
+- Join without a phone: PHONE_REQUIRED now opens `AddPhoneToJoinSheet` (tel keypad, validate, save own profile via
+  `saveMyPhone`, Join now in place). Proven live in a rolled-back txn: PHONE_REQUIRED → save → join ok.
+- MCP `admin_user_contact_directory` (94 tools): admin-only full numbers + wa.me links, audited (numbers not logged).
+- Prod build of 67ac1c055 passes locally (8 GB heap). Owner: Publish, then check /version.json.
+
 ## 2026-10-07 +08 CURRENT — SPEC 017 PUSHED (main 4dd131aea), NOT YET PUBLISHED
 
 - Spec 017 (`specs/017-launch-blockers-and-premium-mcp/spec.md`): Phase D v2 P0/P1 fixed (refund enum + HitPay charge id,

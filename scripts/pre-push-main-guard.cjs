@@ -155,15 +155,39 @@ if (!quick && !fails.length) {
   try {
     changed = sh("git diff --name-only origin/main...HEAD").split("\n").filter(Boolean);
   } catch {}
+  // A package imported for the first time in src/ (bare specifier not imported
+  // anywhere at origin/main) changes what Lovable must resolve → build it.
+  // NB: execSync runs cmd.exe on Windows — use double quotes, never single.
   let newImport = false;
+  let newPkgs = [];
   try {
-    newImport = /^\+.*(from\s+["'][^.@/~][^"']*["']|from\s+["']@(?!\/)[^"']+["']|import\(\s*(\/\*[^*]*\*\/\s*)?["'][^.@/~])/m.test(
-      sh("git diff -U0 origin/main...HEAD -- src ':(exclude)src/test' ':(exclude)*.test.*' ':(exclude)*.spec.*'"),
-    );
-  } catch {}
+    const added = sh(`git diff -U0 origin/main...HEAD -- src ":(exclude)src/test"`);
+    const specs = new Set();
+    for (const l of added.split("\n")) {
+      if (!l.startsWith("+") || l.startsWith("+++")) continue;
+      for (const m of l.matchAll(/(?:from\s+|import\s*\(\s*(?:\/\*[^*]*\*\/\s*)?)["']([^"'.\/~][^"']*)["']/g)) {
+        if (m[1].startsWith("@/") || m[1].startsWith("node:") || m[1].startsWith("virtual:")) continue;
+        specs.add(m[1].startsWith("@") ? m[1].split("/").slice(0, 2).join("/") : m[1].split("/")[0]);
+      }
+    }
+    for (const pkg of specs) {
+      let seen = "";
+      try {
+        seen = sh(`git grep -l -F "\\"${pkg}" origin/main -- src`);
+      } catch {
+        seen = "";
+      }
+      if (!seen) newPkgs.push(pkg);
+    }
+    newImport = newPkgs.length > 0;
+  } catch (e) {
+    // Fail safe: if we cannot tell, build.
+    newImport = true;
+    newPkgs = [`(diff check failed: ${String(e.message).split("\n")[0]})`];
+  }
   const boundary = changed.some((f) =>
     /^(package\.json|bun\.lockb?|vite\.config\.|tsconfig|wrangler\.|capacitor\.config|src\/routes\/__root\.tsx|src\/router\.tsx|src\/start\.ts)/.test(f) ||
-    /\.server\.(t|j)sx?$/.test(f) || /\.wasm/.test(f),
+    /\.server\.(t|j)sx?$/.test(f) || /\.functions\.(t|j)sx?$/.test(f) || /^src\/lib\/mcp\//.test(f) || /\.wasm/.test(f),
   );
   if (forceBuild || boundary || newImport) {
     const backup = readFileSync(path.join(root, "public/version.json"), "utf8");
@@ -179,7 +203,7 @@ if (!quick && !fails.length) {
         env: { ...process.env, NODE_OPTIONS: "--max-old-space-size=8192" },
         maxBuffer: 256 * 1024 * 1024,
       });
-    const why = forceBuild ? "forced" : boundary ? "build boundary touched" : "new package import";
+    const why = forceBuild ? "forced" : boundary ? "build boundary touched" : `first import of ${newPkgs.join(", ")}`;
     try {
       for (let attempt = 1; ; attempt++) {
         try {
