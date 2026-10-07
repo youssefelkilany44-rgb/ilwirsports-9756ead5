@@ -1,3 +1,14 @@
+## 2026-10-07 +08 CURRENT — SPEC 017 PUSHED (main 4dd131aea), NOT YET PUBLISHED
+
+- Spec 017 (`specs/017-launch-blockers-and-premium-mcp/spec.md`): Phase D v2 P0/P1 fixed (refund enum + HitPay charge id,
+  Flex divisions, void reversal + results RLS applied LIVE, league Outlet, SSRF DoH, image fail-open, admin boot timeout,
+  SKU rollback, receipt not-found) + premium MCP (guided 5-step session creation, venue search Mapbox/OSM, DuitNow QR verify,
+  payment console, host_seat_myself, generic session writes blocked, joiner QR window countdown, promo/media/marketing tools,
+  connector playbook) + native push module. MCP tools: 93.
+- LIVE DB changes 2026-10-07: e2e-accept admin role removed (qa-admin kept for Phase D per owner); host seated on 2 sessions.
+- Android emulator ready: D://codex-toolchain//android-sdk, AVD ilwir_pixel (see PHASE_D_PROMPT_2026-10-07_V3_TEAM.md).
+- Owner: Publish; add HITPAY_SANDBOX_WEBHOOK_SALT; link Mapbox connection to project; then run Phase D v3.
+
 ## 2026-10-06 +08 CURRENT — SPEC 016 PUSHED (main e5771bab8), NOT YET PUBLISHED
 
 - Spec 016 (`specs/016-launch-money-and-growth/`): outbox drain, TrustRow, guest checkout link, Flex confirm RPC,
