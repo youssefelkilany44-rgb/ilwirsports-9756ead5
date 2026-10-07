@@ -36,8 +36,11 @@ function ConnectionsPage() {
   async function connectGoogle() {
     setBusy("google");
     try {
+      // The broker signs in (it cannot link identities). Supabase auto-links
+      // Google only when its email matches this account. Tokens must land on
+      // /auth/callback, which installs them and returns here.
       const res = await lovable.auth.signInWithOAuth("google", {
-        redirect_uri: window.location.origin + "/settings/account/connections",
+        redirect_uri: `${window.location.origin}/auth/callback?next=${encodeURIComponent("/settings/account/connections")}`,
       });
       if ((res as any).error) toast.error("Couldn't connect Google.");
     } finally {
@@ -94,6 +97,7 @@ function ConnectionsPage() {
             <ProviderRow
               name="Google"
               connected={!!has("google")}
+              helper={has("google") ? undefined : t("settings.connections.googleAutoLink")}
               busy={busy === "google"}
               onConnect={connectGoogle}
               onDisconnect={() => {
@@ -174,12 +178,14 @@ function AssistantSection() {
 function ProviderRow({
   name,
   connected,
+  helper,
   busy,
   onConnect,
   onDisconnect,
 }: {
   name: string;
   connected: boolean;
+  helper?: string;
   busy: boolean;
   onConnect: () => void;
   onDisconnect: () => void;
@@ -198,6 +204,7 @@ function ProviderRow({
             {connected ? <Check className="h-3 w-3" /> : <X className="h-3 w-3" />}
             {connected ? "Connected" : "Not connected"}
           </p>
+          {helper && <p className="mt-1 text-[11px] leading-snug text-mist">{helper}</p>}
         </div>
       </div>
       {connected ? (

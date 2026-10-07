@@ -2,6 +2,8 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { lovable } from "@/integrations/lovable/index";
+import { safeRedirectOr } from "@/lib/redirect-allowlist";
 import { authBoot } from "@/lib/auth-boot";
 import { getStaffRole } from "@/lib/admin.functions";
 import { recordAdminLoginAttempt } from "@/lib/admin/login-audit.functions";
@@ -85,13 +87,16 @@ function AdminLoginPage() {
   }
 
   async function google() {
+    // Supabase-native OAuth is not configured here (400 "missing OAuth
+    // secret"); all Google sign-in goes through the Lovable broker, which
+    // returns tokens to /auth/callback. /admin's own guard does the staff check.
     try {
-      await supabase.auth.signInWithOAuth({
-        provider: "google",
-        options: {
-          redirectTo: `${window.location.origin}/admin/login?return=1${search.redirect ? `&redirect=${encodeURIComponent(search.redirect)}` : ""}`,
-        },
+      const callback = new URL("/auth/callback", window.location.origin);
+      callback.searchParams.set("next", safeRedirectOr(redirectTo, "/admin"));
+      const r = await lovable.auth.signInWithOAuth("google", {
+        redirect_uri: callback.toString(),
       });
+      if (r.error) toast.error(r.error.message || "Google sign-in failed");
     } catch (e: any) {
       toast.error(e.message ?? "Google sign-in failed");
     }

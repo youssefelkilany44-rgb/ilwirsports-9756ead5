@@ -53,7 +53,14 @@ function CallbackPage() {
           } catch {
             /* ignore */
           }
-          const { error } = await supabase.auth.setSession(brokerTokens);
+          // setSession THROWS (not returns) on a malformed JWT ("Invalid UTF-8
+          // sequence" from decodeJWT) — catch it so the page never hangs.
+          let error: { message: string } | null = null;
+          try {
+            ({ error } = await supabase.auth.setSession(brokerTokens));
+          } catch (e) {
+            error = { message: String((e as Error)?.message ?? e).slice(0, 160) };
+          }
           if (error) {
             void reportClientError({
               source: "oauth-callback",
@@ -114,13 +121,20 @@ function CallbackPage() {
         redirect: next,
         onboardingComplete: Boolean(profile?.onboarded),
       });
-      navigate({
-        to: dest,
-        search: true,
-        params: true,
-      });
+      // href (not to+search:true): drops the callback's scrubbed ?next= and
+      // keeps any query inside dest; replace removes /auth/callback from history.
+      navigate({ href: dest, replace: true });
     };
-    go();
+    // Any unexpected throw must end on /login, never an endless spinner.
+    go().catch((e) => {
+      if (cancelled) return;
+      void reportClientError({
+        source: "oauth-callback",
+        message: "callback crashed",
+        context: { err: String((e as Error)?.message ?? e).slice(0, 120) },
+      });
+      navigate({ to: "/login", search: { oauth_error: "callback_crashed" } });
+    });
     return () => {
       cancelled = true;
     };

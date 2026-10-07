@@ -31,6 +31,9 @@ import { TurnstileWidget } from "@/components/auth/turnstile-widget";
 import { verifyTurnstile } from "@/lib/turnstile.functions";
 import { PasswordStrength, scorePassword } from "@/components/auth/PasswordStrength";
 import { isSafeInternalPath } from "@/lib/redirect-allowlist";
+import { detectInAppWebView, openExternal } from "@/lib/external-open";
+import { safeIsCapacitor } from "@/lib/native-bridge";
+import { useI18n } from "@/lib/i18n";
 
 import { resolveNextStep } from "@/lib/next-step";
 import { CompletionScene } from "@/components/ui/ilwir/CompletionScene";
@@ -134,8 +137,13 @@ function LoginPage() {
   }, [search.tab]);
   const [busy, setBusy] = useState(false);
   const [resending, setResending] = useState(false);
-  const [otpCode, setOtpCode] = useState("");
-  const [verifyingOtp, setVerifyingOtp] = useState(false);
+  const { t } = useI18n();
+  // Client-only: the detector reads navigator, so SSR and first paint render
+  // no banner (no hydration mismatch); the effect flips it on after mount.
+  const [inAppWebView, setInAppWebView] = useState(false);
+  useEffect(() => {
+    setInAppWebView(!safeIsCapacitor() && detectInAppWebView() !== null);
+  }, []);
 
   const verifyCaptcha = useServerFn(verifyTurnstile);
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
@@ -546,30 +554,16 @@ function LoginPage() {
       setTab("signin");
       return;
     }
+    // mailer_autoconfirm: signUp already returned a session. The SIGNED_IN
+    // handler above shows the success scene and routes to onboarding; no
+    // email was sent, so never show a "check your email" state here.
+    if (data.session) return;
     if (data.user && !data.user.email_confirmed_at) {
       await supabase.auth.signOut();
     }
+    // The signup email template contains a confirmation LINK only (no code).
     setVerification({ state: "pending", email: parsed.data.email });
-    setOtpCode("");
-    toast.success("We sent a 6-digit code to your email.");
-  };
-
-  const handleVerifyOtp = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const target = verification?.email ?? email;
-    if (!/^\d{6}$/.test(otpCode)) {
-      return toast.error("Enter the 6-digit code from your email.");
-    }
-    setVerifyingOtp(true);
-    const { error } = await supabase.auth.verifyOtp({
-      email: target,
-      token: otpCode,
-      type: "signup",
-    });
-    setVerifyingOtp(false);
-    if (error) return toast.error(error.message);
-    setVerification({ state: "verified", email: target });
-    toast.success("Email verified. Welcome to ILWIR.");
+    toast.success(t("auth.signup.linkSent"));
   };
 
   return (
@@ -757,37 +751,6 @@ function LoginPage() {
                 busy={busy}
                 label={busy ? "Creating account…" : "Create account"}
               />
-
-              {verification?.state === "pending" && (
-                <div className="mt-4 space-y-3 rounded-2xl border border-emerald-500/30 bg-emerald-500/5 p-4">
-                  <div className="text-[10px] font-bold uppercase tracking-[0.25em] text-emerald-glow">
-                    Enter verification code
-                  </div>
-                  <p className="text-[12px] text-mist">
-                    We sent a 6-digit code to{" "}
-                    <span className="font-semibold text-pearl">{verification.email}</span>.
-                  </p>
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    pattern="\d{6}"
-                    maxLength={6}
-                    autoComplete="one-time-code"
-                    value={otpCode}
-                    onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
-                    placeholder="123456"
-                    className="w-full rounded-xl border border-white/15 bg-black/30 px-4 py-3 text-center font-mono text-lg tracking-[0.5em] text-pearl placeholder:text-mist focus:border-emerald-core focus:outline-none"
-                  />
-                  <button
-                    type="button"
-                    onClick={handleVerifyOtp}
-                    disabled={verifyingOtp || otpCode.length !== 6}
-                    className="w-full rounded-full bg-gradient-emerald px-6 py-3 font-display text-sm font-bold uppercase tracking-[0.2em] text-primary-foreground shadow-emerald-soft transition-transform active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
-                  >
-                    {verifyingOtp ? "Verifying…" : "Verify & continue"}
-                  </button>
-                </div>
-              )}
             </form>
           )}
         </motion.div>
@@ -825,6 +788,32 @@ function LoginPage() {
                 Dismiss
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {inAppWebView && (
+        <div
+          role="status"
+          data-testid="inapp-google-banner"
+          className="mb-3 flex items-start gap-3 rounded-xl border border-amber-400/30 bg-amber-500/10 p-3 text-sm text-amber-100"
+        >
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+          <div className="min-w-0 flex-1">
+            <p className="break-words text-xs leading-relaxed">{t("auth.inApp.googleBlocked")}</p>
+            <button
+              type="button"
+              onClick={() =>
+                openExternal(window.location.href, {
+                  context: "login_inapp_google",
+                  methods: ["anchor", "window_open", "window_top"],
+                })
+              }
+              className="mt-2 inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-amber-400/20 px-4 py-2 text-xs font-semibold text-amber-50 hover:bg-amber-400/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
+            >
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden />
+              {t("auth.inApp.openInBrowser")}
+            </button>
           </div>
         </div>
       )}
