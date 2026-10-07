@@ -133,8 +133,9 @@ for (const f of code) {
         "Workers refuse to compile wasm from bytes at runtime.", "Use a build-time module import, and fail open.");
   }
 
-  // R4: secrets & credentials in source.
-  for (const { n, text } of added) {
+  // R4: secrets & credentials in source. (This file holds the detection
+  // regex itself, so it is the one file exempt from its own rule.)
+  for (const { n, text } of f === "scripts/review-diff.cjs" ? [] : added) {
     if (/(sk_live_|sk_test_|AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY-----|eyJhbGciOi[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,})/.test(text))
       add("critical", "Security & Privacy", f, n, "R4-secret-in-source", "looks like a credential/JWT committed to source.", "Move it to Lovable Secrets; rotate it.");
   }
