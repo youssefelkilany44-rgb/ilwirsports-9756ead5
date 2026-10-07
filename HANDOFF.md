@@ -1,4 +1,24 @@
-## 2026-10-07 18:xx +08 CURRENT — main 67ac1c055 (+ gate fix), NEEDS PUBLISH
+## 2026-10-08 01:40 +08 CURRENT — main 959e6a5a0, NEEDS PUBLISH (live = 3a17ffe1c)
+
+- Live 3a17ffe1c already has the OAuth broker-token callback (819bfee15) but **0 real Google/Apple sign-ins since** →
+  unproven. Proof SQL: evidence/store-first/phase-d/auth-matrix-2026-10-08.md §5 (in workspace-move-recovery).
+  Root cause confirmed in DB: 44/44 broker sessions before the fix never refreshed (never adopted by the browser).
+- 3a17ffe1c REGRESSION: /admin* 500 "This page didn't load" ~1/6 cold loads (#391 stream errored → res.text() threw).
+  Fixed in 29fe13aa0 (`client-only-shell-guard.ts`: read/render throw, 5xx, truncation all retry → capped self-reload page).
+- 959e6a5a0 auth: callback never hangs on malformed token; admin Google login + Settings Connect Google now use the
+  Lovable broker (Supabase-native OAuth = 400 missing secret); in-app webview "Open in browser" banner; autoconfirm signup
+  no longer claims a 6-digit code (OTP box removed). Tests: auth-callback-never-hangs-1008 (neg-control fails on old code),
+  auth-entrypoints-1008 (17).
+- cf07346fa MCP 94→103: host_remove_player, host_delete_session (only never-used future sessions; live FK audit in code
+  comment), host_mark_refund, store_list_orders/get_order/update_order_status/refund_order/sales_report/bulk_update_products.
+- Gate: src/server.ts + shell guard = build boundaries; src/lib/mcp/** server-only for R2; R7 only flags status filters/writes.
+- Phase D v4 prompt: evidence/store-first/PHASE_D_PROMPT_2026-10-08_V4_TEAM.md (IDs from D-055).
+- OWNER: Publish; turn ON email confirmation (pre-hijack via Google auto-link while mailer_autoconfirm=true); remove admin
+  from qa-admin@ + e2e-accept-20260923-user2@; rotate cron secret; set HITPAY_SANDBOX_WEBHOOK_SALT (all endpoint salts).
+- OPEN: login CSRF nonce (F7, owner trade-off), Capacitor OAuth (F9: placeholder assetlinks/AASA), queryClient.clear on
+  sign-out, sandbox refund e2e of order 26ba7c6d (still paid, 0 refund rows), FCM delivery unproven, 0 organizers.
+
+## 2026-10-07 18:xx +08 EARLIER — main 67ac1c055 (+ gate fix), NEEDS PUBLISH
 
 - Lovable build break (undeclared @capacitor/push-notifications) fixed by bot `7c584de90`; our gate now blocks that class:
   `scripts/review-diff.cjs` (R1–R12, CodeRabbit-style), frozen bun.lock check, prod build on boundary changes
