@@ -963,3 +963,421 @@ export async function hostGetShareLinks(ctx: ToolContext, input: { session_id: s
       : "Private, club and unlisted sessions are shared with an invite code from the app, not a /join link.",
   });
 }
+
+// ============================================================================
+// 9. Refund-owed ledger — same writes as host-ops issueManualRefund.
+//    NEVER moves money: appends payment_refund_events and routes the payment
+//    into the admin settlement funnel (status 'refund_requested').
+// ============================================================================
+type LedgerOutcome =
+  | { ok: true; already_recorded: boolean; payment_id: string; amount_cents: number | null }
+  | HostOpError;
+
+async function latestPayment(sb: any, sessionId: string, userId: string) {
+  return sb
+    .from("participant_payments")
+    .select("id, status, amount_cents")
+    .eq("session_id", sessionId)
+    .eq("user_id", userId)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+}
+
+async function recordRefundOwed(
+  sb: any,
+  args: { sessionId: string; userId: string; actorId: string; reason: string; participantId?: string | null },
+): Promise<LedgerOutcome> {
+  const { data: pay, error: payErr } = await latestPayment(sb, args.sessionId, args.userId);
+  if (payErr) return fail("read_failed", "Could not read the player's payment.");
+  if (!pay) return fail("no_payment", "This player has no payment record for the session.");
+  if (pay.status !== "approved") {
+    return fail("payment_not_approved", `Only approved payments can be marked as refund owed (current: ${pay.status}).`);
+  }
+  // Idempotency: one manual_host_refund obligation per payment.
+  const { count, error: cErr } = await sb
+    .from("payment_refund_events")
+    .select("id", { count: "exact", head: true })
+    .eq("payment_id", pay.id)
+    .eq("action", "manual_host_refund");
+  if (cErr) return fail("read_failed", "Could not read the refund ledger.");
+  if ((count ?? 0) > 0) {
+    return { ok: true, already_recorded: true, payment_id: pay.id, amount_cents: pay.amount_cents ?? null };
+  }
+  const { error: evErr } = await sb.from("payment_refund_events").insert({
+    payment_id: pay.id,
+    action: "manual_host_refund",
+    actor_id: args.actorId,
+    note: args.reason,
+    amount_cents: pay.amount_cents ?? null,
+  });
+  if (evErr) return fail("write_failed", "Could not record the refund owed.");
+  const { error: upErr } = await sb
+    .from("participant_payments")
+    .update({ status: "refund_requested", refund_reason: args.reason })
+    .eq("id", pay.id);
+  if (upErr) return fail("write_failed", "The refund was recorded but the payment status could not be updated.");
+  if (args.participantId) {
+    await sb.from("attendance_audit_log").insert({
+      session_id: args.sessionId,
+      participant_id: args.participantId,
+      actor_id: args.actorId,
+      action: "manual_refund_issued",
+      previous_status: "approved",
+      new_status: "refund_requested",
+      note: args.reason,
+      source: "host_action",
+    });
+  }
+  return { ok: true, already_recorded: false, payment_id: pay.id, amount_cents: pay.amount_cents ?? null };
+}
+
+async function participantRow(sb: any, sessionId: string, userId: string) {
+  return sb
+    .from("session_participants")
+    .select("id, user_id, status")
+    .eq("session_id", sessionId)
+    .eq("user_id", userId)
+    .maybeSingle();
+}
+
+export async function hostMarkRefund(
+  ctx: ToolContext,
+  input: { session_id: string; user_id: string; reason: string; dry_run?: boolean },
+) {
+  const g = await requireSessionHost(ctx, input.session_id);
+  if (!g.ok) return g;
+  const { sb, userId, asAdmin } = g;
+  const reason = input.reason.trim();
+  if (reason.length < 3) return fail("invalid_reason", "Give a short reason (3+ characters).");
+  if (input.dry_run) {
+    const { data: pay, error } = await latestPayment(sb, input.session_id, input.user_id);
+    if (error) return fail("read_failed", "Could not read the player's payment.");
+    return ok({
+      dry_run: true,
+      session_id: input.session_id,
+      payment: pay ? { status: pay.status, amount_cents: pay.amount_cents ?? null } : null,
+      would_record: pay?.status === "approved",
+      note: "Records a refund OWED for the admin refund funnel. No money moves from this tool.",
+    });
+  }
+  const { data: p } = await participantRow(sb, input.session_id, input.user_id);
+  const r = await recordRefundOwed(sb, {
+    sessionId: input.session_id,
+    userId: input.user_id,
+    actorId: userId,
+    reason,
+    participantId: p?.id ?? null,
+  });
+  if (!r.ok) return r;
+  await auditHostOp(sb, userId, "host_mark_refund", input.session_id, {
+    payment_id: r.payment_id,
+    already_recorded: r.already_recorded,
+    as_admin: asAdmin,
+  });
+  return ok({
+    session_id: input.session_id,
+    refund_owed_recorded: true,
+    already_recorded: r.already_recorded,
+    amount_cents: r.amount_cents,
+    money_moved: false,
+    note: "Settlement happens in the admin refund funnel.",
+  });
+}
+
+// ============================================================================
+// 10. Remove a player — port of host-ops removeParticipant (+ refund choice).
+// ============================================================================
+export async function hostRemovePlayer(
+  ctx: ToolContext,
+  input: {
+    session_id: string;
+    user_id?: string;
+    participant_id?: string;
+    reason: string;
+    refund_owed?: boolean;
+    dry_run?: boolean;
+    confirm?: boolean;
+  },
+) {
+  const g = await requireSessionHost(ctx, input.session_id);
+  if (!g.ok) return g;
+  const { sb, userId, session, asAdmin } = g;
+  if (!input.user_id && !input.participant_id) {
+    return fail("invalid_input", "Pass the player's user_id or participant_id (from host_get_roster).");
+  }
+  const reason = input.reason.trim();
+  if (reason.length < 3) return fail("invalid_reason", "Give a short reason (3+ characters).");
+
+  let q = sb
+    .from("session_participants")
+    .select("id, user_id, status, joined_at")
+    .eq("session_id", input.session_id);
+  q = input.participant_id ? q.eq("id", input.participant_id) : q.eq("user_id", input.user_id);
+  const { data: p, error } = await q.maybeSingle();
+  if (error) return fail("read_failed", "Could not read the roster.");
+  if (!p) return fail("not_found", "That player is not on this session.");
+  if (p.user_id === session.host_id) return fail("cannot_remove_host", "The host can't be removed from their own session.");
+  if (p.status === "attended") {
+    return fail("already_attended", "This player has already checked in (QR-backed attendance) and can't be removed.");
+  }
+  if (p.status === "kicked" || p.status === "left") {
+    return ok({ session_id: input.session_id, unchanged: true, status: p.status });
+  }
+
+  const paid = (session.fee_cents ?? 0) > 0;
+  let payment: { id: string; status: string; amount_cents: number | null } | null = null;
+  if (paid) {
+    const { data: pay, error: payErr } = await latestPayment(sb, input.session_id, p.user_id);
+    if (payErr) return fail("read_failed", "Could not read the player's payment.");
+    payment = pay ?? null;
+  }
+  const hasApprovedPayment = payment?.status === "approved";
+
+  const { data: prof } = await sb.from("profiles").select("display_name, username").eq("id", p.user_id).maybeSingle();
+  let nextWaitlist: { display_name: string | null } | null = null;
+  let waitlistHead: { id: string; user_id: string } | null = null;
+  if (p.status === "joined") {
+    const { data: w } = await sb
+      .from("session_participants")
+      .select("id, user_id")
+      .eq("session_id", input.session_id)
+      .eq("status", "waitlist")
+      .order("joined_at", { ascending: true })
+      .limit(1)
+      .maybeSingle();
+    if (w?.user_id) {
+      waitlistHead = { id: w.id, user_id: w.user_id };
+      const { data: wp } = await sb.from("profiles").select("display_name").eq("id", w.user_id).maybeSingle();
+      nextWaitlist = { display_name: wp?.display_name ?? null };
+    }
+  }
+  const preview = {
+    session_id: input.session_id,
+    player: { display_name: prof?.display_name ?? null, handle: prof?.username ?? null, status: p.status },
+    paid: hasApprovedPayment,
+    payment_status: payment?.status ?? null,
+    amount_cents: payment?.amount_cents ?? null,
+    refund_owed: hasApprovedPayment ? (input.refund_owed ?? null) : null,
+    waitlist_would_be_promoted: nextWaitlist,
+  };
+  if (input.dry_run) return ok({ dry_run: true, would_remove: preview });
+  if (hasApprovedPayment && input.refund_owed === undefined) {
+    return ok({
+      confirmation_required: true,
+      would_remove: preview,
+      question: "This player has paid. Should ILWIR record a refund owed to them? Call again with refund_owed=true or refund_owed=false.",
+    });
+  }
+  if (input.confirm !== true) {
+    return ok({
+      confirmation_required: true,
+      would_remove: preview,
+      next_action: "Removing a player notifies them. Confirm with the host, then call again with confirm=true.",
+    });
+  }
+
+  const prevStatus = p.status as string;
+  const { error: uErr } = await sb.from("session_participants").update({ status: "kicked" }).eq("id", p.id);
+  if (uErr) return fail("update_failed", "Could not remove the player.");
+  await sb.from("attendance_audit_log").insert({
+    session_id: input.session_id,
+    participant_id: p.id,
+    actor_id: userId,
+    action: "remove",
+    previous_status: prevStatus,
+    new_status: "kicked",
+    note: reason,
+    source: "host_action",
+  });
+
+  let refund: LedgerOutcome | null = null;
+  if (hasApprovedPayment && input.refund_owed === true) {
+    refund = await recordRefundOwed(sb, {
+      sessionId: input.session_id,
+      userId: p.user_id,
+      actorId: userId,
+      reason,
+      participantId: p.id,
+    });
+  }
+
+  // Waitlist promotion. Live DB (2026-10-08): the AFTER UPDATE trigger
+  // `promote_waitlist` already promotes when joined→kicked frees a seat; the
+  // atomic RPC is still called (as removeParticipant does) and is a no-op when
+  // the seat is already filled. The promoted player is either the RPC's
+  // return value or the waitlist head captured before the update, re-read now.
+  let promoted: { user_id: string; participant_id: string } | null = null;
+  if (prevStatus === "joined") {
+    const { data: promotedId, error: promoErr } = await sb.rpc("promote_next_waitlist_player", {
+      p_session_id: input.session_id,
+    });
+    if (promoErr) console.warn("[host_remove_player] waitlist promotion failed:", promoErr.message);
+    let w: { id: string; user_id: string } | null = null;
+    const candidateUser = typeof promotedId === "string" ? promotedId : waitlistHead?.user_id;
+    if (candidateUser) {
+      const { data } = await participantRow(sb, input.session_id, candidateUser);
+      if (data && data.status === "joined") w = { id: data.id, user_id: data.user_id };
+    }
+    if (w) {
+      promoted = { user_id: w.user_id, participant_id: w.id };
+      await sb.from("attendance_audit_log").insert({
+        session_id: input.session_id,
+        participant_id: w.id,
+        actor_id: userId,
+        action: "waitlist_promote",
+        previous_status: "waitlist",
+        new_status: "joined",
+        note: "Auto-promoted after removal",
+        source: "host_action",
+      });
+      try {
+        const { enqueueNotification } = await import("@/lib/notify.server");
+        await enqueueNotification({
+          userId: w.user_id,
+          category: "session_reminder",
+          type: "waitlist_promoted",
+          title: "You're in!",
+          body: `A spot opened up for ${session.title} — you've been promoted from the waitlist.`,
+          link: `/sessions/${input.session_id}`,
+          dedupKey: `waitlist-promote:${input.session_id}:${w.user_id}`,
+          priority: 8,
+        });
+      } catch {
+        /* best-effort */
+      }
+    }
+  }
+
+  try {
+    const { enqueueNotification } = await import("@/lib/notify.server");
+    await enqueueNotification({
+      userId: p.user_id,
+      category: "session_reminder",
+      type: "session_removed",
+      title: `Update on ${session.title}`,
+      body:
+        refund && refund.ok
+          ? "The host has made a change to the line-up and your spot was released. A refund has been recorded for you."
+          : "The host has made a change to the line-up and your spot was released. Thank you for understanding.",
+      link: `/sessions/${input.session_id}`,
+      dedupKey: `session-removed:${input.session_id}:${p.user_id}`,
+      priority: 7,
+      metadata: { session_id: input.session_id },
+    });
+  } catch {
+    /* best-effort */
+  }
+
+  await auditHostOp(sb, userId, "host_remove_player", input.session_id, {
+    participant_id: p.id,
+    previous_status: prevStatus,
+    refund_owed: hasApprovedPayment ? input.refund_owed === true : null,
+    refund_recorded: refund?.ok ?? false,
+    promoted_participant_id: promoted?.participant_id ?? null,
+    as_admin: asAdmin,
+  });
+  return ok({
+    session_id: input.session_id,
+    removed: true,
+    previous_status: prevStatus,
+    refund: refund
+      ? refund.ok
+        ? { recorded: true, already_recorded: refund.already_recorded, money_moved: false }
+        : { recorded: false, error: refund.message }
+      : null,
+    promoted_from_waitlist: promoted ? true : false,
+  });
+}
+
+// ============================================================================
+// 11. Delete a session — ONLY a never-used future session.
+//
+// Live FK audit (Lovable query_database, pg_constraint confrelid=sessions,
+// 2026-10-08): every child table is ON DELETE CASCADE (session_participants,
+// participant_payments, attendance_*, session_chat_messages,
+// session_slug_aliases, session_change_log, session_co_hosts, invites, …)
+// EXCEPT payments, flex_matches, league_fixtures, tournament_matches,
+// mvp_audit_log and payment_scan_analytics, which are ON DELETE SET NULL.
+// sessions.parent_session_id is CASCADE, so deleting a recurring parent would
+// silently delete its children — refused below. Because the cascade covers
+// the host's own participant row, slug aliases and chat, a single DELETE on
+// sessions is correct once the history checks pass; nothing is deleted by hand.
+// Co-hosts can never delete (CO_HOST_FORBIDDEN 'delete_session'):
+// requireSessionHost admits only host_id or an admin.
+// ============================================================================
+async function countRows(sb: any, table: string, col: string, value: string, extra?: (q: any) => any) {
+  let q = sb.from(table).select("id", { count: "exact", head: true }).eq(col, value);
+  if (extra) q = extra(q);
+  const { count, error } = await q;
+  if (error) return null;
+  return count ?? 0;
+}
+
+export async function hostDeleteSession(
+  ctx: ToolContext,
+  input: { session_id: string; dry_run?: boolean; confirm?: boolean },
+) {
+  const g = await requireSessionHost(ctx, input.session_id);
+  if (!g.ok) return g;
+  const { sb, userId, session, asAdmin } = g;
+  const { data: extra, error: exErr } = await sb
+    .from("sessions")
+    .select("flex_match_id")
+    .eq("id", input.session_id)
+    .maybeSingle();
+  if (exErr) return fail("read_failed", "Could not read the session.");
+
+  const sid = input.session_id;
+  const checks = {
+    other_participants: await countRows(sb, "session_participants", "session_id", sid, (q) =>
+      q.neq("user_id", session.host_id),
+    ),
+    participant_payments: await countRows(sb, "participant_payments", "session_id", sid),
+    payments: await countRows(sb, "payments", "session_id", sid),
+    attendance_proofs: await countRows(sb, "attendance_proofs", "session_id", sid),
+    attendance_presence: await countRows(sb, "attendance_presence", "session_id", sid),
+    attendance_audit: await countRows(sb, "attendance_audit_log", "session_id", sid),
+    child_sessions: await countRows(sb, "sessions", "parent_session_id", sid),
+    flex_matches: await countRows(sb, "flex_matches", "session_id", sid),
+    league_fixtures: await countRows(sb, "league_fixtures", "session_id", sid),
+    tournament_matches: await countRows(sb, "tournament_matches", "session_id", sid),
+  };
+  if (Object.values(checks).some((v) => v === null)) {
+    return fail("read_failed", "Could not verify the session has no history, so it was not deleted.");
+  }
+  const blockers = Object.entries(checks)
+    .filter(([, v]) => (v as number) > 0)
+    .map(([k]) => k);
+  if (extra?.flex_match_id) blockers.push("flex_match_link");
+  if (new Date(session.start_at).getTime() <= Date.now()) blockers.push("already_started");
+  if (blockers.length) {
+    return {
+      ok: false as const,
+      code: "has_history",
+      message: `This session can't be deleted (${blockers.join(", ")}). Use host_cancel_session — it notifies players and records refunds owed.`,
+    };
+  }
+  const snapshot = {
+    title: session.title,
+    start_at: session.start_at,
+    slug: session.slug,
+    venue_name: session.venue_name,
+    venue_address: session.venue_address,
+    status: session.status,
+    host_id: session.host_id,
+  };
+  if (input.dry_run) return ok({ dry_run: true, would_delete: snapshot, deletable: true });
+  if (input.confirm !== true) {
+    return ok({
+      confirmation_required: true,
+      would_delete: snapshot,
+      next_action: "Deleting is permanent. Confirm with the host, then call again with confirm=true.",
+    });
+  }
+  // Audit FIRST so the snapshot survives the delete.
+  await auditHostOp(sb, userId, "host_delete_session", sid, { snapshot, as_admin: asAdmin });
+  const { error: delErr } = await sb.from("sessions").delete().eq("id", sid).eq("host_id", session.host_id);
+  if (delErr) return fail("delete_failed", "Could not delete the session.");
+  return ok({ session_id: sid, deleted: true, snapshot });
+}

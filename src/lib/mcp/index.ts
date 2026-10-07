@@ -98,6 +98,16 @@ import hostSessionOptionsTool from "./tools/host-session-options";
 import hostSeatMyselfTool from "./tools/host-seat-myself";
 import storeManageMarketingTool from "./tools/store-manage-marketing";
 import adminUserContactDirectoryTool from "./tools/admin-user-contact-directory";
+// 2026-10-08 full control: host roster/session lifecycle + Shopify-style orders
+import hostRemovePlayerTool from "./tools/host-remove-player";
+import hostDeleteSessionTool from "./tools/host-delete-session";
+import hostMarkRefundTool from "./tools/host-mark-refund";
+import storeListOrdersTool from "./tools/store-list-orders";
+import storeGetOrderTool from "./tools/store-get-order";
+import storeUpdateOrderStatusTool from "./tools/store-update-order-status";
+import storeRefundOrderTool from "./tools/store-refund-order";
+import storeSalesReportTool from "./tools/store-sales-report";
+import storeBulkUpdateProductsTool from "./tools/store-bulk-update-products";
 
 // Use the direct Supabase issuer, not the .lovable.cloud proxy — mcp-js rejects
 // a proxy issuer under RFC 8414. VITE_SUPABASE_PROJECT_ID is inlined by Vite at
@@ -116,9 +126,9 @@ const ILWIR_MCP_INSTRUCTIONS = [
   "LOCATION: search the place with host_search_venue (and your own web search if useful), show the top results with their map links and ask 'Is this the location?'. Only after a clear yes pass venue_confirmed=true with that result's name/address/lat/lng.",
   "PAID SESSIONS: a fee requires the host's DuitNow QR. Ask for a screenshot, call host_upload_payment_qr, read back the verified merchant name so the host can confirm it's their account, then pass payment_qr_url.",
   "CONFIRM: show the summary from host_create_session as a neat card and ask 'Shall I create it?'. Only on yes, call again with the same answers + confirm_token. Then give the share link (rich WhatsApp/IG preview), the session link and the host check-in link.",
-  "HOSTS: roster → host_get_roster (shows whether the host is on the roster; if they play but aren't, offer host_seat_myself). Check-in code → host_get_checkin_code. Edit → host_edit_session. Fee/QR → host_set_payment_qr. Payments → host_list_payments / host_decide_payment. Cancel → host_cancel_session. Lock joins → host_set_join_lock. Message players → host_message_players. Share links → host_get_share_links.",
+  "HOSTS: roster → host_get_roster (shows whether the host is on the roster; if they play but aren't, offer host_seat_myself). Check-in code → host_get_checkin_code. Edit → host_edit_session. Fee/QR → host_set_payment_qr. Payments → host_list_payments / host_decide_payment. Cancel → host_cancel_session. Lock joins → host_set_join_lock. Message players → host_message_players. Share links → host_get_share_links. Remove a player → host_remove_player (paid player: ask whether a refund is owed). Refund owed to a player → host_mark_refund (records it; never moves money). Delete → host_delete_session only for a never-used future session; otherwise cancel with host_cancel_session.",
   "PLAYERS: find_sessions to discover, join_session_with_confirmation ONLY when the user wants to join (preview first, then confirm). After joining give the session link: their own rotating check-in QR + backup code appear there 30 minutes before kickoff; paid sessions need the receipt approved first.",
-  "STORE (staff): products → store_create_product_from_json / import_product_url_as_draft (drafts), store_update_live_product (precise edits), store_manage_product_media (photos: add/remove/reorder/alt/primary), publish via store_publish_product_with_confirmation, unpublish via store_set_product_active; promo codes → store_manage_promo_code; banners / bundles / buy-more-save-more / marketing overview → store_manage_marketing (live only after the owner confirms). Never invent prices, stock, reviews or claims.",
+  "STORE (staff): products → store_create_product_from_json / import_product_url_as_draft (drafts), store_update_live_product (precise edits), store_manage_product_media (photos: add/remove/reorder/alt/primary), publish via store_publish_product_with_confirmation, unpublish via store_set_product_active; promo codes → store_manage_promo_code; banners / bundles / buy-more-save-more / marketing overview → store_manage_marketing (live only after the owner confirms); bulk price/tags/publish → store_bulk_update_products. ORDERS: store_list_orders / store_get_order; fulfil (pack, ship + tracking, deliver, cancel) → store_update_order_status; refunds → store_refund_order (read the amount back, confirm first; UNVERIFIED means not confirmed); sales → store_sales_report (paid orders only). Never invent prices, stock, reviews, sales or claims.",
   "ADMINS: to contact members (e.g. WhatsApp) use admin_user_contact_directory — full numbers + wa.me links, admin-only and audited; always state the purpose. Members missing a number: has_phone=false.",
   "SAFETY: never expose phone numbers to non-admins, nor emails, payment or worship data. A host alone never marks attendance. If a tool refuses, explain the reason in plain words and offer the next step.",
 ].join("\n\n");
@@ -228,6 +238,15 @@ export default defineMcp({
     hostSeatMyselfTool,
     storeManageMarketingTool,
     adminUserContactDirectoryTool,
+    hostRemovePlayerTool,
+    hostDeleteSessionTool,
+    hostMarkRefundTool,
+    storeListOrdersTool,
+    storeGetOrderTool,
+    storeUpdateOrderStatusTool,
+    storeRefundOrderTool,
+    storeSalesReportTool,
+    storeBulkUpdateProductsTool,
   ]),
 });
 

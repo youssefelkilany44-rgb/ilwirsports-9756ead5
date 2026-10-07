@@ -136,6 +136,15 @@ makes it a test rather than a review habit.
 | `host_seat_myself` | `host-seat-myself.ts` | session host only (own token, join_session RPC) | user (RLS applies) | write |
 | `store_manage_marketing` | `store-manage-marketing.ts` | staff (store_roles) | service (RLS bypassed) | write |
 | `admin_user_contact_directory` | `admin-user-contact-directory.ts` | admin / super_admin (requireAdmin); every lookup audited | service (RLS bypassed) — profiles.phone | read |
+| `host_remove_player` | `host-remove-player.ts` | session host or admin | service via `session-host-ops.server.ts` | write |
+| `host_delete_session` | `host-delete-session.ts` | session host_id or admin (never co-host) | service via `session-host-ops.server.ts` | write |
+| `host_mark_refund` | `host-mark-refund.ts` | session host or admin | service via `session-host-ops.server.ts` | write (ledger only) |
+| `store_list_orders` | `store-list-orders.ts` | staff (store_roles) | service via `store-order-ops.server.ts` | read |
+| `store_get_order` | `store-get-order.ts` | staff (store_roles) | service via `store-order-ops.server.ts` | read |
+| `store_update_order_status` | `store-update-order-status.ts` | staff (store_roles) + updateOrderStatusCore role check | service via `store-order-ops.server.ts` | write |
+| `store_refund_order` | `store-refund-order.ts` | admin/super_admin/store_manager + assertRefundAdmin | service via `store-order-ops.server.ts` (executeRefundOrder) | write (money) |
+| `store_sales_report` | `store-sales-report.ts` | staff (store_roles) | service via `store-order-ops.server.ts` | read |
+| `store_bulk_update_products` | `store-bulk-update-products.ts` | staff (store_roles) + product authority | service via `store-order-ops.server.ts` | write |
 
 > **015 additions (T042/T073).** These six tools were added by Spec 015 and all
 > delegate to the single product authority / competition staff paths, enforce

@@ -1,0 +1,388 @@
+/**
+ * 2026-10-08 — MCP full control: host remove/delete/refund-owed + store orders,
+ * refunds, sales report, bulk product edits. Exercised through the real tool
+ * handlers against an in-memory Supabase fake (pattern: mcp-host-store-016).
+ */
+import { readFileSync } from "node:fs";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+type Row = Record<string, any>;
+type Write = { table: string; op: string; payload: any };
+
+const db: { tables: Record<string, Row[]>; roles: Record<string, string[]>; writes: Write[]; rpc: Array<{ fn: string; params: any }> } = {
+  tables: {},
+  roles: {},
+  writes: [],
+  rpc: [],
+};
+let seq = 0;
+
+function builder(table: string) {
+  const filters: Array<(r: Row) => boolean> = [];
+  let op = "select";
+  let payload: any = null;
+  let head = false;
+  let limitN: number | null = null;
+  let mode: "many" | "single" | "maybe" = "many";
+  const run = () => {
+    const rows = db.tables[table] ?? (db.tables[table] = []);
+    if (op === "insert" || op === "upsert") {
+      const list = (Array.isArray(payload) ? payload : [payload]).map((p: Row) => ({ id: p.id ?? `gen-${++seq}`, ...p }));
+      db.writes.push({ table, op, payload });
+      rows.push(...list);
+      return { data: list, error: null };
+    }
+    const hit = rows.filter((r) => filters.every((f) => f(r)));
+    if (op === "update") {
+      db.writes.push({ table, op, payload });
+      for (const r of hit) Object.assign(r, payload);
+      return { data: hit, error: null };
+    }
+    if (op === "delete") {
+      db.writes.push({ table, op, payload: null });
+      db.tables[table] = rows.filter((r) => !hit.includes(r));
+      return { data: hit, error: null };
+    }
+    if (head) return { data: null, error: null, count: hit.length };
+    return { data: limitN != null ? hit.slice(0, limitN) : hit, error: null, count: hit.length };
+  };
+  const finish = () => {
+    const res = run();
+    if (mode === "many") return res;
+    const list = (res.data ?? []) as Row[];
+    if (mode === "single" && list.length !== 1) return { data: null, error: { message: "not one row" } };
+    return { data: list[0] ?? null, error: null };
+  };
+  const b: any = {
+    select: (_c?: string, o?: { head?: boolean }) => ((head = !!o?.head), b),
+    insert: (p: any) => ((op = "insert"), (payload = p), b),
+    upsert: (p: any) => ((op = "upsert"), (payload = p), b),
+    update: (p: any) => ((op = "update"), (payload = p), b),
+    delete: () => ((op = "delete"), b),
+    eq: (c: string, v: any) => (filters.push((r) => r[c] === v), b),
+    neq: (c: string, v: any) => (filters.push((r) => r[c] !== v), b),
+    in: (c: string, vs: any[]) => (filters.push((r) => vs.includes(r[c])), b),
+    gte: (c: string, v: any) => (filters.push((r) => String(r[c]) >= String(v)), b),
+    lte: (c: string, v: any) => (filters.push((r) => String(r[c]) <= String(v)), b),
+    like: () => b,
+    ilike: () => b,
+    order: () => b,
+    limit: (n: number) => ((limitN = n), b),
+    single: () => ((mode = "single"), Promise.resolve(finish())),
+    maybeSingle: () => ((mode = "maybe"), Promise.resolve(finish())),
+    then: (res: any, rej: any) => Promise.resolve(finish()).then(res, rej),
+  };
+  return b;
+}
+
+function fakeClient() {
+  return {
+    from: (t: string) => builder(t),
+    rpc: (fn: string, params: any) => {
+      db.rpc.push({ fn, params });
+      if (fn === "has_role") {
+        return Promise.resolve({ data: (db.roles[params._user_id] ?? []).includes(params._role), error: null });
+      }
+      return Promise.resolve({ data: null, error: null });
+    },
+    storage: { from: () => ({ remove: () => Promise.resolve({}) }) },
+  };
+}
+
+vi.mock("@supabase/supabase-js", () => ({ createClient: vi.fn(() => fakeClient()) }));
+const enqueueNotification = vi.fn(async (_args: any) => ({ sent: true, notificationId: "n1" }));
+vi.mock("@/lib/notify.server", () => ({ enqueueNotification, enqueueMany: vi.fn(async () => ({ sent: 0, skipped: 0 })) }));
+
+const executeRefundOrder = vi.fn(async (input: any) => ({
+  status: "UNVERIFIED",
+  providerRef: null,
+  railId: "hitpay-online",
+  amount: input.amount ?? 5000,
+  alreadyApplied: false,
+}));
+const resolveOrderRefundMode = vi.fn(async () => "sandbox");
+vi.mock("@/lib/refund/refund-order", () => ({ executeRefundOrder, resolveOrderRefundMode }));
+const updateOrderStatusCore = vi.fn(async () => ({ ok: true }));
+vi.mock("@/lib/admin.functions", () => ({ updateOrderStatusCore }));
+const authority = {
+  updateProductDraft: vi.fn(async () => ({})),
+  publishProduct: vi.fn(async () => ({})),
+  unpublishProduct: vi.fn(async () => ({})),
+};
+vi.mock("@/lib/store/product-authority.server", () => authority);
+
+const HOST = "11111111-1111-4111-8111-111111111111";
+const STRANGER = "22222222-2222-4222-8222-222222222222";
+const ADMIN = "33333333-3333-4333-8333-333333333333";
+const STAFF = "44444444-4444-4444-8444-444444444444";
+const P1 = "55555555-5555-4555-8555-555555555551";
+const P2 = "55555555-5555-4555-8555-555555555552";
+const P3 = "55555555-5555-4555-8555-555555555553";
+const W1 = "55555555-5555-4555-8555-555555555559";
+const PAID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1";
+const EMPTY = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa2";
+const ORDER = "cccccccc-cccc-4ccc-8ccc-ccccccccccc1";
+const PROD = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1";
+
+const ctxFor = (u: string | null) =>
+  ({ isAuthenticated: () => u !== null, getUserId: () => u, getToken: () => (u ? `t-${u}` : undefined) }) as any;
+const inDays = (d: number) => new Date(Date.now() + d * 86_400_000).toISOString();
+
+beforeEach(() => {
+  seq = 0;
+  vi.clearAllMocks();
+  process.env.SUPABASE_URL = "https://proj.supabase.co";
+  process.env.SUPABASE_SERVICE_ROLE_KEY = "svc";
+  process.env.SUPABASE_PUBLISHABLE_KEY = "pub";
+  delete process.env.HITPAY_MODE;
+  db.writes = [];
+  db.rpc = [];
+  db.roles = { [ADMIN]: ["admin"], [STAFF]: ["store_manager"] };
+  const s = (id: string, over: Row = {}) => ({
+    id, host_id: HOST, title: "Friday Futsal", start_at: inDays(3), end_at: inDays(3.1), capacity: 10,
+    fee_cents: 0, currency: "MYR", venue_name: "Arena", venue_address: "Jalan 1", description: "",
+    joins_locked: false, status: "scheduled", slug: id.slice(-4), visibility: "public", flex_match_id: null, ...over,
+  });
+  db.tables = {
+    sessions: [s(PAID, { fee_cents: 1500 }), s(EMPTY)],
+    session_participants: [
+      { id: "sp-h", session_id: PAID, user_id: HOST, status: "joined", joined_at: "0" },
+      { id: "sp-1", session_id: PAID, user_id: P1, status: "joined", joined_at: "1" },
+      { id: "sp-2", session_id: PAID, user_id: P2, status: "attended", joined_at: "2" },
+      { id: "sp-3", session_id: PAID, user_id: P3, status: "joined", joined_at: "3" },
+      { id: "sp-w", session_id: PAID, user_id: W1, status: "waitlist", joined_at: "4" },
+      { id: "sp-eh", session_id: EMPTY, user_id: HOST, status: "joined", joined_at: "0" },
+    ],
+    participant_payments: [
+      { id: "pp-1", session_id: PAID, user_id: P1, status: "approved", amount_cents: 1500, created_at: "1" },
+    ],
+    profiles: [
+      { id: P1, display_name: "Ali", username: "ali", phone: "+60123456789" },
+      { id: W1, display_name: "Wan", username: "wan" },
+    ],
+    orders: [
+      {
+        id: ORDER, created_at: "2026-10-01T02:00:00Z", status: "paid", total_cents: 5000, subtotal_cents: 4500,
+        shipping_cents: 500, currency: "MYR", guest_email: "buyer@example.com", shipping_phone: "+60198887777",
+        shipping_name: "Buyer", shipping_address: "12 Jalan Rahsia", shipping_city: "Shah Alam",
+        shipping_postcode: "40000", shipping_country: "MY", payment_mode: "sandbox", user_id: null,
+        order_items: [{ id: "oi1", product_title: "Jersey", quantity: 2, unit_price_cents: 2250, variant_id: "v1" }],
+      },
+    ],
+    payments: [{ id: "pay1", order_id: ORDER, provider: "hitpay", provider_ref: "hp_1", status: "succeeded", amount_cents: 5000, created_at: "1" }],
+    products: [
+      {
+        id: PROD, title: "ILWIR Pro Jersey", slug: "pro-jersey", is_active: true, status: "published",
+        description: "A long enough description of the modest full-length pro jersey.", price_cents: 12900,
+        compare_at_price_cents: null, product_kind: "physical", metadata: {},
+        product_images: [{ url: "https://x/j.webp", alt: "J" }], product_variants: [{ size: "M", stock: 1, price_cents: 12900 }],
+      },
+    ],
+  };
+});
+
+const tool = async (f: string) => (await import(`../lib/mcp/tools/${f}.ts`)).default as any;
+const call = async (f: string, input: any, u: string | null) => (await tool(f)).handler(input, ctxFor(u));
+const code = (r: any) => r?.structuredContent?.error?.code ?? null;
+const body = (r: any) => {
+  const sc = r?.structuredContent ?? {};
+  return Object.values(sc)[0] as any;
+};
+
+const NEW_TOOLS: Record<string, string> = {
+  "host-remove-player": "host_remove_player",
+  "host-delete-session": "host_delete_session",
+  "host-mark-refund": "host_mark_refund",
+  "store-list-orders": "store_list_orders",
+  "store-get-order": "store_get_order",
+  "store-update-order-status": "store_update_order_status",
+  "store-refund-order": "store_refund_order",
+  "store-sales-report": "store_sales_report",
+  "store-bulk-update-products": "store_bulk_update_products",
+};
+
+describe("registration", () => {
+  it("all 9 tools are imported + registered with unique names", async () => {
+    const src = readFileSync("src/lib/mcp/index.ts", "utf8");
+    const arr = (src.match(/tools:\s*wrapTools\(\[([\s\S]*?)\]\)/)?.[1] ?? "").split(",").map((s) => s.trim());
+    for (const [file, name] of Object.entries(NEW_TOOLS)) {
+      const imp = src.match(new RegExp(`import\\s+(\\w+)\\s+from\\s+"\\./tools/${file}"`));
+      expect(imp, file).not.toBeNull();
+      expect(arr).toContain(imp![1]);
+      expect((await tool(file)).name).toBe(name);
+      expect(src, `guidance mentions ${name}`).toContain(name);
+    }
+    const names = await Promise.all(
+      [...src.matchAll(/from "\.\/tools\/([^"]+)"/g)].map(async (m) => (await tool(m[1])).name),
+    );
+    expect(new Set(names).size).toBe(names.length);
+  });
+});
+
+describe("host_remove_player", () => {
+  it("guards: unauthenticated, stranger forbidden", async () => {
+    const input = { session_id: PAID, user_id: P3, reason: "No show twice" };
+    expect(code(await call("host-remove-player", input, null))).toBe("unauthenticated");
+    expect(code(await call("host-remove-player", input, STRANGER))).toBe("forbidden");
+  });
+
+  it("refuses removing the host and attended players", async () => {
+    expect(code(await call("host-remove-player", { session_id: PAID, user_id: HOST, reason: "test", confirm: true }, ADMIN))).toBe("cannot_remove_host");
+    expect(code(await call("host-remove-player", { session_id: PAID, user_id: P2, reason: "test", confirm: true }, HOST))).toBe("already_attended");
+    expect(db.writes).toEqual([]);
+  });
+
+  it("paid player without refund_owed → confirmation_required, no write", async () => {
+    const r = await call("host-remove-player", { session_id: PAID, user_id: P1, reason: "Behaviour", confirm: true }, HOST);
+    expect(r.isError).toBeUndefined();
+    expect(body(r).confirmation_required).toBe(true);
+    expect(body(r).question).toMatch(/refund_owed/);
+    expect(body(r).would_remove.player.display_name).toBe("Ali");
+    expect(JSON.stringify(r)).not.toContain("+6012");
+    expect(db.writes).toEqual([]);
+  });
+
+  it("confirmed removal with refund_owed records ledger, never moves money, notifies neutrally", async () => {
+    const r = await call("host-remove-player", { session_id: PAID, user_id: P1, reason: "Behaviour", refund_owed: true, confirm: true }, HOST);
+    expect(r.isError, JSON.stringify(r)).toBeUndefined();
+    expect(db.tables.session_participants.find((p) => p.id === "sp-1")!.status).toBe("kicked");
+    const ev = db.writes.find((w) => w.table === "payment_refund_events");
+    expect(ev!.payload).toMatchObject({ action: "manual_host_refund", payment_id: "pp-1", amount_cents: 1500 });
+    expect(db.tables.participant_payments[0].status).toBe("refund_requested");
+    expect(db.rpc.some((c) => c.fn === "promote_next_waitlist_player")).toBe(true);
+    const removedNote = enqueueNotification.mock.calls.find((c: any[]) => c[0].type === "session_removed")![0] as any;
+    expect(removedNote.userId).toBe(P1);
+    expect(removedNote.body).not.toContain("Behaviour");
+    expect(db.writes.find((w) => w.table === "store_audit_log")!.payload.action).toBe("mcp.host_remove_player");
+  });
+
+  it("dry_run writes nothing", async () => {
+    await call("host-remove-player", { session_id: PAID, user_id: P3, reason: "test", dry_run: true }, HOST);
+    expect(db.writes).toEqual([]);
+  });
+});
+
+describe("host_delete_session", () => {
+  it("refuses when other participants or payments exist", async () => {
+    const r = await call("host-delete-session", { session_id: PAID, confirm: true }, HOST);
+    expect(code(r)).toBe("has_history");
+    expect(r.structuredContent.error.message).toContain("host_cancel_session");
+    db.tables.session_participants = db.tables.session_participants.filter((p) => p.session_id !== PAID || p.user_id === HOST);
+    expect(code(await call("host-delete-session", { session_id: PAID, confirm: true }, HOST))).toBe("has_history");
+    expect(db.tables.sessions.some((s) => s.id === PAID)).toBe(true);
+  });
+
+  it("refuses a started session and strangers", async () => {
+    db.tables.sessions.find((s) => s.id === EMPTY)!.start_at = inDays(-1);
+    expect(code(await call("host-delete-session", { session_id: EMPTY, confirm: true }, HOST))).toBe("has_history");
+    expect(code(await call("host-delete-session", { session_id: EMPTY, confirm: true }, STRANGER))).toBe("forbidden");
+  });
+
+  it("deletes an unused future session only after confirm, audit first", async () => {
+    const preview = await call("host-delete-session", { session_id: EMPTY }, HOST);
+    expect(body(preview).confirmation_required).toBe(true);
+    expect(db.writes).toEqual([]);
+    const r = await call("host-delete-session", { session_id: EMPTY, confirm: true }, HOST);
+    expect(r.isError, JSON.stringify(r)).toBeUndefined();
+    const auditIdx = db.writes.findIndex((w) => w.table === "store_audit_log");
+    const delIdx = db.writes.findIndex((w) => w.table === "sessions" && w.op === "delete");
+    expect(auditIdx).toBeGreaterThanOrEqual(0);
+    expect(auditIdx).toBeLessThan(delIdx);
+    expect(db.writes[auditIdx].payload.after.snapshot.title).toBe("Friday Futsal");
+    expect(db.tables.sessions.some((s) => s.id === EMPTY)).toBe(false);
+  });
+});
+
+describe("host_mark_refund", () => {
+  it("records the obligation once (idempotent) and never moves money", async () => {
+    const a = await call("host-mark-refund", { session_id: PAID, user_id: P1, reason: "Left early, ok" }, HOST);
+    expect(body(a).money_moved).toBe(false);
+    db.tables.participant_payments[0].status = "approved";
+    const b = await call("host-mark-refund", { session_id: PAID, user_id: P1, reason: "Left early, ok" }, HOST);
+    expect(body(b).already_recorded).toBe(true);
+    expect(db.writes.filter((w) => w.table === "payment_refund_events")).toHaveLength(1);
+    expect(code(await call("host-mark-refund", { session_id: PAID, user_id: P1, reason: "x y z" }, STRANGER))).toBe("forbidden");
+  });
+});
+
+describe("store order tools reject non-staff", () => {
+  const CASES: Array<[string, any]> = [
+    ["store-list-orders", { limit: 20 }],
+    ["store-get-order", { order_id: ORDER }],
+    ["store-update-order-status", { order_id: ORDER, status: "packed", confirm: true }],
+    ["store-refund-order", { order_id: ORDER, reason: "damaged", confirm: true }],
+    ["store-sales-report", { group_by: "day" }],
+    ["store-bulk-update-products", { product_ids: [PROD], set: { price_cents: 100 }, confirm: true }],
+  ];
+  for (const [f, input] of CASES) {
+    it(`${f}: unauthenticated + non-staff refused, no writes`, async () => {
+      expect(code(await call(f, input, null))).toBe("unauthenticated");
+      expect(code(await call(f, input, HOST))).toBe("forbidden");
+      expect(db.writes).toEqual([]);
+      expect(updateOrderStatusCore).not.toHaveBeenCalled();
+      expect(executeRefundOrder).not.toHaveBeenCalled();
+    });
+  }
+});
+
+describe("store orders", () => {
+  it("list masks email/phone and never returns the street address", async () => {
+    const r = await call("store-list-orders", { limit: 20 }, STAFF);
+    const o = body(r).orders[0];
+    expect(o.customer.email).not.toBe("buyer@example.com");
+    expect(o.customer.phone).not.toContain("8887");
+    expect(o.ship_to).toEqual({ city: "Shah Alam", postcode: "40000", country: "MY" });
+    expect(JSON.stringify(r)).not.toContain("Jalan Rahsia");
+    expect(o.item_count).toBe(2);
+    expect(o.payment).toEqual({ provider: "hitpay", status: "succeeded" });
+  });
+
+  it("update status: preview shows current→next; confirm calls updateOrderStatusCore", async () => {
+    const p = await call("store-update-order-status", { order_id: ORDER, status: "packed" }, STAFF);
+    expect(body(p).would_update).toMatchObject({ from: "paid", to: "packed" });
+    expect(updateOrderStatusCore).not.toHaveBeenCalled();
+    expect(code(await call("store-update-order-status", { order_id: ORDER, status: "pending", confirm: true }, STAFF))).toBe("invalid_transition");
+    await call("store-update-order-status", { order_id: ORDER, status: "shipped", confirm: true }, STAFF);
+    expect(updateOrderStatusCore).not.toHaveBeenCalled(); // paid→shipped is illegal
+    await call("store-update-order-status", { order_id: ORDER, status: "packed", tracking_number: "T1", confirm: true }, STAFF);
+    expect(updateOrderStatusCore).toHaveBeenCalledTimes(1);
+    expect((updateOrderStatusCore.mock.calls[0] as any[])[1]).toMatchObject({ id: ORDER, status: "packed", tracking_number: "T1" });
+  });
+
+  it("refund passes the mcp idempotency key, reports UNVERIFIED verbatim, never touches HITPAY_MODE", async () => {
+    const preview = await call("store-refund-order", { order_id: ORDER, amount: 2000, reason: "damaged" }, STAFF);
+    expect(body(preview).would_refund.idempotency_key).toBe(`mcp:${ORDER}:2000`);
+    expect(executeRefundOrder).not.toHaveBeenCalled();
+    const r = await call("store-refund-order", { order_id: ORDER, amount: 2000, reason: "damaged", confirm: true }, STAFF);
+    expect(executeRefundOrder).toHaveBeenCalledTimes(1);
+    expect((executeRefundOrder.mock.calls[0] as any[])[0]).toMatchObject({ orderId: ORDER, amount: 2000, idempotencyKey: `mcp:${ORDER}:2000` });
+    expect((executeRefundOrder.mock.calls[0] as any[])[0]).not.toHaveProperty("rail");
+    expect(body(r).status).toBe("UNVERIFIED");
+    expect(process.env.HITPAY_MODE).toBeUndefined();
+    await call("store-refund-order", { order_id: ORDER, reason: "full", confirm: true }, STAFF);
+    expect((executeRefundOrder.mock.calls[1] as any[])[0].idempotencyKey).toBe(`mcp:${ORDER}:full`);
+    const src = readFileSync("src/lib/store-order-ops.server.ts", "utf8");
+    expect(src).not.toMatch(/HITPAY_MODE\s*=/);
+  });
+
+  it("sales report counts paid orders only and is explicit when empty", async () => {
+    const r = await call("store-sales-report", { from: "2026-09-01T00:00:00Z", to: "2026-10-31T00:00:00Z", group_by: "product" }, STAFF);
+    expect(body(r).totals).toEqual([{ currency: "MYR", orders: 1, revenue_cents: 5000 }]);
+    expect(body(r).groups[0]).toMatchObject({ key: "Jersey", units: 2, revenue_cents: 4500 });
+    db.tables.orders[0].status = "pending";
+    const e = await call("store-sales-report", { from: "2026-09-01T00:00:00Z", to: "2026-10-31T00:00:00Z", group_by: "day" }, STAFF);
+    expect(body(e).message).toBe("No paid orders in range.");
+  });
+
+  it("bulk update goes through the product authority and skips catalog-truth failures", async () => {
+    const plan = await call("store-bulk-update-products", { product_ids: [PROD], set: { compare_at_cents: 100 } }, STAFF);
+    expect(body(plan).plan[0].will_apply).toBe(false);
+    const r = await call("store-bulk-update-products", { product_ids: [PROD], set: { price_cents: 9900, tags_add: ["futsal"] }, confirm: true }, STAFF);
+    expect(body(r).applied).toBe(1);
+    expect(authority.updateProductDraft).toHaveBeenCalledWith(
+      expect.objectContaining({ id: PROD, price_cents: 9900, metadata: { seo_keywords: ["futsal"] } }),
+      expect.anything(),
+    );
+    expect(db.writes.filter((w) => w.table === "products")).toEqual([]);
+  });
+});
