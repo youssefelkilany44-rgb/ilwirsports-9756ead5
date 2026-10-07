@@ -3011,7 +3011,7 @@
       {
         "name": "host_edit_session",
         "title": "Host: edit my session",
-        "description": "Host (or admin) only. Edit title, description, start/end time, venue name/address, capacity or fee of a session you host. Same rules as the app: cancelled sessions can't be edited; once a session has started its time, capacity and fee are locked; capacity can't drop below players already joined; a paid fee needs a payment QR set in the app. Every change is logged to the session history and joined players are notified for time/capacity/fee changes. Use dry_run=true to preview first. Only send fields the owner asked to change.",
+        "description": "Host (or admin) only. Edit title, description, start/end time, venue name/address, capacity, fee or the share-link name (slug) of a session you host. Renaming the link never breaks old links — they keep opening this session. When the time changes, offer a matching link like name-9-00pm-to-11-00pm. Same rules as the app: cancelled sessions can't be edited; once a session has started its time, capacity and fee are locked; capacity can't drop below players already joined; a paid fee needs a payment QR set in the app. Every change is logged to the session history and joined players are notified for time/capacity/fee changes. Use dry_run=true to preview first. Only send fields the owner asked to change.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": false,
@@ -3089,6 +3089,12 @@
                   "type": "integer",
                   "minimum": 0,
                   "maximum": 100000
+                },
+                "slug": {
+                  "type": "string",
+                  "minLength": 3,
+                  "maxLength": 60,
+                  "description": "New share-link name, e.g. 'seri-riana-futsal-9-00pm-to-11-00pm'. The old link keeps opening this session forever. Suggest one with the session time."
                 }
               },
               "additionalProperties": false
@@ -4349,6 +4355,63 @@
           },
           "required": [
             "action"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "admin_user_contact_directory",
+        "title": "Admin: member contact directory (phone numbers)",
+        "description": "ADMIN ONLY. Returns members' full mobile numbers (E.164) with a WhatsApp link, for staff follow-up. Search by name / username / phone fragment, filter to members who joined a given session, or list everyone (paged). has_phone=false lists members who still need to add a number. Every lookup is audited. Never share these numbers outside ILWIR staff.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "search": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80,
+              "description": "Name, username or part of a phone number."
+            },
+            "user_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "session_id": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Only members on this session's roster."
+            },
+            "has_phone": {
+              "type": "boolean",
+              "description": "true = only with a number, false = only missing a number."
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50
+            },
+            "offset": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0
+            },
+            "purpose": {
+              "type": "string",
+              "minLength": 3,
+              "maxLength": 160,
+              "description": "Why you need the numbers (recorded in the audit log), e.g. 'remind players of venue change'."
+            }
+          },
+          "required": [
+            "purpose"
           ],
           "additionalProperties": false,
           "$schema": "http://json-schema.org/draft-07/schema#"
