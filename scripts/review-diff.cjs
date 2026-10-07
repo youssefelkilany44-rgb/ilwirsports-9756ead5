@@ -95,6 +95,8 @@ for (const f of code) {
   //     clean install only has what package.json/bun.lock declare.
   const importRe = /(?:from\s+|import\s*\(\s*(?:\/\*[^*]*\*\/\s*)?|require\(\s*)["']([^"']+)["']/g;
   for (const { n, text } of added) {
+    // Regex literals / RegExp strings in tests mention `from "./x"` as data, not imports.
+    if (/\.matchAll\(|new RegExp\(|\.match\(\s*\//.test(text)) continue;
     let m;
     importRe.lastIndex = 0;
     while ((m = importRe.exec(text))) {
@@ -161,7 +163,10 @@ for (const f of code) {
   // R7: invented enum labels (2026-10-06 D-030: payment_status had no 'paid').
   if (/from\(["']payments["']\)/.test(src)) {
     for (const { n, text } of added) {
-      if (/["'](paid|partially_refunded)["']/.test(text) && /status/.test(text))
+      // Only lines that FILTER or WRITE a status column — not comparisons of an
+      // already-read orders.status (`cur.status !== "paid"` is valid: orders has 'paid').
+      const statusOp = /\.(eq|neq|in|update|insert|upsert|filter|match)\(\s*["']status["']|\bstatus\s*:\s*["'](paid|partially_refunded)["']/.test(text);
+      if (/["'](paid|partially_refunded)["']/.test(text) && statusOp)
         add("critical", "Data Integrity & Integration", f, n, "R7-payment-status-enum",
           "payments.status enum = pending|succeeded|failed|refunded|pending_review — 'paid'/'partially_refunded' make PostgREST reject the query.",
           "Use the live enum labels (orders.status is the enum that has 'paid').");
