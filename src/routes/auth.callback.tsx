@@ -6,6 +6,7 @@ import { reportClientError } from "@/lib/error-reporter";
 import { waitForOAuthSession } from "@/lib/oauth-callback-session";
 import { safeRedirectOr } from "@/lib/redirect-allowlist";
 import { resolveNextStep } from "@/lib/next-step";
+import { readCallbackTokens, scrubCallbackUrl } from "@/lib/oauth-callback-tokens";
 
 export const Route = createFileRoute("/auth/callback")({
   head: () => ({
@@ -42,8 +43,31 @@ function CallbackPage() {
         // but invalid — a missing param must not masquerade as an explicit "/".
         const rawNext = params.get("next");
         next = rawNext !== null ? safeRedirectOr(rawNext, "/") : null;
+        // Phase D v4 A-01: the Lovable OAuth broker returns the Supabase
+        // tokens in the URL (fragment or query) without expires_in/token_type,
+        // which supabase-js's auto-detection rejects. Install them ourselves.
+        const brokerTokens = readCallbackTokens(window.location.href);
+        if (brokerTokens) {
+          try {
+            window.history.replaceState(window.history.state, "", scrubCallbackUrl(window.location.href));
+          } catch {
+            /* ignore */
+          }
+          const { error } = await supabase.auth.setSession(brokerTokens);
+          if (error) {
+            void reportClientError({
+              source: "oauth-callback",
+              message: "broker token setSession failed",
+              context: { provider_error: error.message },
+            });
+            return navigate({
+              to: "/login",
+              search: { oauth_error: "session_failed", oauth_error_description: error.message },
+            });
+          }
+        }
         const code = params.get("code");
-        if (code) {
+        if (code && !brokerTokens) {
           const { error } = await supabase.auth.exchangeCodeForSession(code);
           if (error) {
             void reportClientError({
@@ -67,6 +91,14 @@ function CallbackPage() {
       const session = await waitForOAuthSession(supabase.auth);
       if (cancelled) return;
       if (!session) {
+        void reportClientError({
+          source: "oauth-callback",
+          message: "no session after OAuth redirect",
+          context: {
+            had_hash: typeof window !== "undefined" && window.location.hash.length > 1,
+            query_keys: typeof window !== "undefined" ? Array.from(new URLSearchParams(window.location.search).keys()).join(",") : "",
+          },
+        });
         return navigate({
           to: "/login",
           search: { oauth_error: "no_session" },
