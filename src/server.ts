@@ -10,6 +10,7 @@ import {
   getTanstackRuntimePreflight,
 } from "./lib/tanstack-version-check";
 import { sanitizeSsrHtmlResponse } from "./lib/ssr-error-sanitizer";
+import { guardClientOnlyShell } from "./lib/client-only-shell-guard";
 
 function decodeServerFnId(route: string): { file?: string; export?: string } | null {
   const m = route.match(/^\/_serverFn\/([A-Za-z0-9_-]+)/);
@@ -231,7 +232,20 @@ export default {
     }
     try {
       const handler = await getServerEntry();
-      const response = await handler.fetch(request, env, ctx);
+      const firstResponse = await handler.fetch(request.clone(), env, ctx);
+      // Phase D v4 A-02: client-only shells (/admin/*) can be cut off by a
+      // React streaming bug → black page. Verify and re-render if truncated.
+      const pathname = (() => {
+        try {
+          return new URL(request.url).pathname;
+        } catch {
+          return "/";
+        }
+      })();
+      const response =
+        request.method === "GET"
+          ? await guardClientOnlyShell(pathname, async () => handler.fetch(request.clone(), env, ctx), firstResponse)
+          : firstResponse;
       const normalized = await normalizeCatastrophicSsrResponse(response, request);
       return await sanitizeSsrHtmlResponse(normalized);
     } catch (error) {
