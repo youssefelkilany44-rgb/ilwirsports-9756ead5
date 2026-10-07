@@ -81,6 +81,7 @@ import { PositionPicker } from "@/components/sessions/PositionPicker";
 import { sportUsesPositions } from "@/lib/squad-composition";
 import { CapacityBar } from "@/components/sessions/CapacityBar";
 import { DuaBeforeLeavingModal } from "@/components/sessions/DuaBeforeLeavingModal";
+import { AddPhoneToJoinSheet } from "@/components/sessions/AddPhoneToJoinSheet";
 import { ShareSheet } from "@/components/sessions/ShareSheet";
 import { PlayerShareSheet } from "@/components/sessions/PlayerShareSheet";
 import YourTeamCallout from "@/components/sessions/YourTeamCallout";
@@ -204,6 +205,8 @@ function SessionDetailPageInner() {
   const { t } = useI18n();
   const signInRedirect = sessionSignInRedirect({ sessionId, invite: invite ?? null });
   const [showDua, setShowDua] = useState(false);
+  // Spec 017 FR-017-60: PHONE_REQUIRED opens an inline add-number sheet.
+  const [showPhoneSheet, setShowPhoneSheet] = useState(false);
   const [acting, setActing] = useState(false);
   const [hostOpsNavigating, setHostOpsNavigating] = useState(false);
   const [hostOpsError, setHostOpsError] = useState<string | null>(null);
@@ -700,6 +703,12 @@ function SessionDetailPageInner() {
         // own localised copy. Show it and stop; never fall through to the
         // generic friendlyError path with a raw server string.
         const refusalCode: unknown = r.error;
+        // Spec 017 FR-017-60: no error for a missing number — capture it
+        // inline on this page, then let the player join from the same sheet.
+        if (refusalCode === "PHONE_REQUIRED") {
+          setShowPhoneSheet(true);
+          return;
+        }
         if (isJoinRefusalCode(refusalCode)) {
           toast.error(t(JOIN_REFUSAL_I18N_KEY[refusalCode]), {
             description: r.message ?? undefined,
@@ -1650,6 +1659,21 @@ function SessionDetailPageInner() {
         onConfirm={doJoin}
         loading={acting}
         mode="join"
+      />
+
+      <AddPhoneToJoinSheet
+        open={showPhoneSheet}
+        onOpenChange={setShowPhoneSheet}
+        joining={acting}
+        feeLabel={
+          (s.fee_cents ?? 0) > 0
+            ? `${s.currency ?? "MYR"} ${((s.fee_cents ?? 0) / 100).toFixed(2)} per person`
+            : null
+        }
+        onSavedJoin={async () => {
+          await doJoin();
+          setShowPhoneSheet(false);
+        }}
       />
 
       <SessionDetailActionBar

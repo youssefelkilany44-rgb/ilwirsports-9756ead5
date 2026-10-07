@@ -158,7 +158,7 @@ if (!quick && !fails.length) {
   let newImport = false;
   try {
     newImport = /^\+.*(from\s+["'][^.@/~][^"']*["']|from\s+["']@(?!\/)[^"']+["']|import\(\s*(\/\*[^*]*\*\/\s*)?["'][^.@/~])/m.test(
-      sh("git diff -U0 origin/main...HEAD -- src"),
+      sh("git diff -U0 origin/main...HEAD -- src ':(exclude)src/test' ':(exclude)*.test.*' ':(exclude)*.spec.*'"),
     );
   } catch {}
   const boundary = changed.some((f) =>
@@ -167,19 +167,43 @@ if (!quick && !fails.length) {
   );
   if (forceBuild || boundary || newImport) {
     const backup = readFileSync(path.join(root, "public/version.json"), "utf8");
-    try {
+    const fs = require("node:fs");
+    const logFile = path.join(require("node:os").tmpdir(), "ilwir-prepush-build.log");
+    // Local-machine glitches (Windows file locks / AV "UNKNOWN: stat", heap OOM,
+    // killed process) are retried once; a real compile/resolve error is not.
+    const LOCAL_GLITCH = /UNKNOWN: unknown error|EBUSY|EPERM|heap out of memory|Allocation failed/i;
+    const REAL_ERROR = /Could not resolve|is not exported by|Rollup failed to resolve|SyntaxError|Transform failed|\[plugin [^\]]+\] .*Error/i;
+    const runBuild = () =>
       sh(`"${process.execPath}" node_modules/vite/bin/vite.js build`, {
         timeout: 1_800_000,
         env: { ...process.env, NODE_OPTIONS: "--max-old-space-size=8192" },
         maxBuffer: 256 * 1024 * 1024,
       });
-      ok(`production build (${forceBuild ? "forced" : boundary ? "build boundary touched" : "new package import"})`);
-    } catch (e) {
-      const log = String(e.stdout || "") + String(e.stderr || "");
-      const i = log.search(/error during build|\[vite\]: Rollup failed|Could not resolve|Build failed/i);
-      bad(`production build FAILED — Lovable would fail too:\n${(i >= 0 ? log.slice(i) : log.slice(-2000)).slice(0, 2000)}`);
+    const why = forceBuild ? "forced" : boundary ? "build boundary touched" : "new package import";
+    try {
+      for (let attempt = 1; ; attempt++) {
+        try {
+          runBuild();
+          ok(`production build (${why}${attempt > 1 ? `, passed on retry ${attempt}` : ""})`);
+          break;
+        } catch (e) {
+          const log = String(e.stdout || "") + String(e.stderr || "");
+          fs.writeFileSync(logFile, log);
+          const glitch = (LOCAL_GLITCH.test(log) || e.status == null) && !REAL_ERROR.test(log);
+          if (glitch && attempt < 2) {
+            process.stdout.write(`  warn build hit a local-machine glitch (exit=${e.status ?? "killed"}); retrying once…\n`);
+            continue;
+          }
+          const i = log.search(/error during build|Rollup failed|Could not resolve|Build failed|FATAL ERROR/i);
+          bad(
+            `production build FAILED (exit=${e.status ?? "?"}${glitch ? ", local glitch twice — free memory / pause antivirus and retry" : ""}) — full log: ${logFile}\n` +
+              (i >= 0 ? log.slice(i) : log.slice(-1200)).slice(0, 1500),
+          );
+          break;
+        }
+      }
     } finally {
-      require("node:fs").writeFileSync(path.join(root, "public/version.json"), backup);
+      fs.writeFileSync(path.join(root, "public/version.json"), backup);
     }
   } else ok("production build skipped (no build-boundary change; use --build to force)");
 }

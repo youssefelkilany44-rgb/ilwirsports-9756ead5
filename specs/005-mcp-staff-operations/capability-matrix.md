@@ -135,6 +135,7 @@ makes it a test rather than a review habit.
 | `host_session_options` | `host-session-options.ts` | signed-in | user (RLS applies) | read |
 | `host_seat_myself` | `host-seat-myself.ts` | session host only (own token, join_session RPC) | user (RLS applies) | write |
 | `store_manage_marketing` | `store-manage-marketing.ts` | staff (store_roles) | service (RLS bypassed) | write |
+| `admin_user_contact_directory` | `admin-user-contact-directory.ts` | admin / super_admin (requireAdmin); every lookup audited | service (RLS bypassed) — profiles.phone | read |
 
 > **015 additions (T042/T073).** These six tools were added by Spec 015 and all
 > delegate to the single product authority / competition staff paths, enforce

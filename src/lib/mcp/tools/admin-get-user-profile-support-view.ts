@@ -68,7 +68,7 @@ export default defineTool({
         phone: maskPhone((p as any).phone),
         phone_verified: !!(p as any).phone_verified_at,
       },
-      note: "Full email/phone are intentionally hidden. Use a dedicated confirmed-support tool if a case needs the raw value.",
+      note: "Contact values are masked here. For the full mobile number (with a WhatsApp link) use admin_user_contact_directory with a purpose — that lookup is audited.",
     });
   },
 });
