@@ -566,26 +566,46 @@ export const getMyAttendancePass = createServerFn({ method: "POST" })
     let challengeId: string | null = null;
     let nonce: string | null = null;
     let expiresAt: number | null = null;
-    if (unlocked) {
+    // Spec 017 FR-017-26: the rotating QR can only be minted inside the
+    // check-in window (30 min before kickoff → end). Outside it the mint RPC
+    // raises `checkin_window_closed`; previously that was swallowed and the
+    // pass rendered "unlocked" with no QR — an endless "Refreshing
+    // credential…" spinner. Report the window instead so the pass can say
+    // exactly when it opens.
+    const startMs = sess.start_at ? Date.parse(sess.start_at) : NaN;
+    const endMs = sess.end_at ? Date.parse(sess.end_at) : startMs + 6 * 3600_000;
+    const opensAt = Number.isFinite(startMs) ? startMs - 30 * 60_000 : null;
+    const nowMs = Date.now();
+    let window: "open" | "not_yet" | "closed" = "open";
+    if (opensAt !== null && nowMs < opensAt) window = "not_yet";
+    else if (Number.isFinite(endMs) && nowMs > endMs) window = "closed";
+    let mintError: string | null = null;
+    if (unlocked && window === "open") {
       try {
         const { data: ch, error: chErr } = await supabase.rpc(
           "mint_attendance_challenge",
           { _session_id: data.session_id },
         );
+        if (chErr) mintError = String(chErr.message ?? "mint_failed");
         if (!chErr && ch && (ch as any[]).length) {
           const row = (ch as any[])[0];
           challengeId = row.challenge_id;
           nonce = row.nonce;
           expiresAt = new Date(row.expires_at).getTime();
         }
-      } catch {
+      } catch (e) {
         // Mint failure degrades to no QR (never to a weak credential).
+        mintError = e instanceof Error ? e.message : "mint_failed";
       }
+      if (mintError && /checkin_window_closed/.test(mintError)) window = nowMs < (opensAt ?? 0) ? "not_yet" : "closed";
     }
     const issuedAt = Date.now();
     return {
       unlocked,
       reason,
+      checkin_window: window,
+      checkin_opens_at: opensAt,
+      mint_error: mintError && !/checkin_window_closed/.test(mintError) ? "unavailable" : null,
       participant_id: part.id,
       payload:
         unlocked && challengeId && nonce

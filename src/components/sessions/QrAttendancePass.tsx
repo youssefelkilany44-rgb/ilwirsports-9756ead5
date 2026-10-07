@@ -65,6 +65,12 @@ export function QrAttendancePass({ sessionId }: { sessionId: string }) {
     refetchInterval: (query) => {
       const d: any = query.state.data;
       if (!d) return 5_000;
+      // Before the check-in window opens there is nothing to mint: poll once a
+      // minute, or right when it opens if that is sooner.
+      if (d.unlocked && !d.payload && d.checkin_window === "not_yet" && d.checkin_opens_at) {
+        return Math.max(5_000, Math.min(60_000, d.checkin_opens_at - Date.now() + 1_000));
+      }
+      if (d.unlocked && !d.payload && d.checkin_window === "closed") return false;
       if (d.unlocked || d.attended) {
         attemptRef.current = 0;
         // Re-mint the rotating credential well inside the server's 30 s TTL.
@@ -234,6 +240,31 @@ export function QrAttendancePass({ sessionId }: { sessionId: string }) {
         }}
         isFetching={isFetching}
       />
+    );
+  }
+
+  // Spec 017 FR-017-26: joined, but the rotating QR only exists inside the
+  // check-in window (30 min before kickoff → end). Say when it opens instead
+  // of rendering an empty, forever-refreshing credential.
+  const win = (data as any).checkin_window as "open" | "not_yet" | "closed" | undefined;
+  if (!data.payload && win && win !== "open") {
+    return <CheckinWindowPass state={win} opensAt={(data as any).checkin_opens_at ?? null} />;
+  }
+  if (!data.payload) {
+    return (
+      <PassFrame tone="emerald">
+        <Loader2 className="h-6 w-6 animate-spin text-emerald-glow" />
+        <p className="mt-4 text-sm text-mist">
+          {(data as any).mint_error ? "Couldn't issue your code — retrying…" : "Issuing your secure check-in code…"}
+        </p>
+        <button
+          type="button"
+          onClick={() => refetch()}
+          className="tap-44 mt-4 inline-flex items-center gap-2 rounded-full border border-emerald-core/40 px-4 py-2 text-xs font-bold uppercase tracking-[0.18em] text-emerald-glow"
+        >
+          <RefreshCw className="h-3.5 w-3.5" /> Try again
+        </button>
+      </PassFrame>
     );
   }
 
@@ -564,6 +595,49 @@ function StatusPill({
         : (badIcon ?? <span className="h-1.5 w-1.5 rounded-full bg-destructive" />)}
       {ok ? okLabel : badLabel}
     </span>
+  );
+}
+
+function CheckinWindowPass({ state, opensAt }: { state: "not_yet" | "closed"; opensAt: number | null }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+  if (state === "closed") {
+    return (
+      <PassFrame tone="emerald">
+        <Clock className="h-8 w-8 text-mist" />
+        <h3 className="mt-4 font-display text-lg font-bold text-pearl">Check-in has closed</h3>
+        <p className="mt-2 max-w-[30ch] text-center text-sm text-mist">This session has ended.</p>
+      </PassFrame>
+    );
+  }
+  const ms = Math.max(0, (opensAt ?? now) - now);
+  const h = Math.floor(ms / 3600_000);
+  const m = Math.floor((ms % 3600_000) / 60_000);
+  const sec = Math.floor((ms % 60_000) / 1000);
+  const when = opensAt
+    ? new Date(opensAt).toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" })
+    : "";
+  return (
+    <PassFrame tone="emerald">
+      <div className="grid h-16 w-16 place-items-center rounded-full bg-emerald-core/15">
+        <ShieldCheck className="h-8 w-8 text-emerald-glow" />
+      </div>
+      <p className="mt-4 text-[10px] font-bold uppercase tracking-[0.32em] text-emerald-glow">You're in</p>
+      <h3 className="mt-1 font-display text-lg font-bold text-pearl">Your check-in QR unlocks 30 min before kickoff</h3>
+      <p className="mt-2 text-sm text-mist" data-testid="checkin-opens-at">
+        Opens {when}
+      </p>
+      <p className="mt-3 font-mono text-2xl font-bold tabular-nums text-pearl" aria-live="polite">
+        {h > 0 ? `${h}h ` : ""}
+        {String(m).padStart(2, "0")}m {String(sec).padStart(2, "0")}s
+      </p>
+      <p className="mt-3 max-w-[30ch] text-center text-xs text-mist">
+        At the venue, open this page — a secure rotating QR and a 6-character backup code will appear for your host to scan.
+      </p>
+    </PassFrame>
   );
 }
 

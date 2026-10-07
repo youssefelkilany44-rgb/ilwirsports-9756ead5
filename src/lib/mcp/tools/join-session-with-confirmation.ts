@@ -6,7 +6,7 @@ export default defineTool({
   name: "join_session_with_confirmation",
   title: "Ask ILWIR: join session (with confirmation)",
   description:
-    "Two-step join. Call with confirm=false first to preview what will happen. Call with confirm=true to join or be waitlisted. Never joins silently.",
+    "PLAYER joins a session (two-step). Use ONLY when the signed-in user asks to join / book a spot — never to look up a roster or host details (hosts: use host_get_roster / host_get_checkin_code). Call with confirm=false to preview (time, venue, price, spots left), then confirm=true to join or be waitlisted. For paid sessions it returns the payment step. Always returns the session link where the player's own rotating check-in QR + backup code appear 30 min before kickoff.",
   inputSchema: {
     session_id: z.string().uuid(),
     confirm: z.boolean().describe("Must be true to actually join. False returns a preview only."),
@@ -20,11 +20,27 @@ export default defineTool({
     const { data: s, error } = await sb
       .from("sessions")
       .select(
-        "id, title, start_at, end_at, venue_name, fee_cents, currency, capacity, status, host_id, joins_locked",
+        "id, slug, title, start_at, end_at, venue_name, fee_cents, currency, capacity, status, host_id, joins_locked, gender",
       )
       .eq("id", session_id)
       .maybeSingle();
     if (error || !s) return errorResult("Session not available.", "not_found");
+    // Spec 017 FR-017-27: everything a player needs after joining, in one place.
+    const sessionUrl = `https://ilwirsports.app/sessions/${s.id}`;
+    const kl = (iso: string | null) =>
+      iso
+        ? new Date(iso).toLocaleString("en-GB", {
+            timeZone: "Asia/Kuala_Lumpur",
+            weekday: "short",
+            day: "numeric",
+            month: "short",
+            hour: "numeric",
+            minute: "2-digit",
+            hour12: true,
+          })
+        : "TBC";
+    const qrOpens = s.start_at ? kl(new Date(Date.parse(s.start_at) - 30 * 60_000).toISOString()) : null;
+    const paid = (s.fee_cents ?? 0) > 0;
     if (
       !["scheduled", "live"].includes(String(s.status)) ||
       (s.end_at && new Date(s.end_at).getTime() <= Date.now())
@@ -70,9 +86,11 @@ export default defineTool({
         preview: true,
         will_happen: [
           `Request a place in "${s.title}" at ${s.venue_name ?? "the venue"}.`,
-          `Kick-off ${s.start_at}.`,
+          `Kick-off ${kl(s.start_at)} (Malaysia time).`,
           `Fee: ${feeText}.`,
-          "Your QR attendance pass unlocks when you become eligible.",
+          paid
+            ? "After joining, pay the host via their DuitNow QR in the app and upload your receipt — your check-in QR unlocks once the host approves."
+            : `Your personal check-in QR + backup code appear on the session page from ${qrOpens} (30 min before kickoff).`,
         ],
         warnings:
           spotsLeft === 0
@@ -113,7 +131,13 @@ export default defineTool({
         ok: true,
         joined: true,
         status,
-        message: `You're in "${s.title}". Your QR attendance pass unlocks when eligible.`,
+        message: `You're in "${s.title}" — ${kl(s.start_at)} at ${s.venue_name ?? "the venue"}.`,
+        session_link: sessionUrl,
+        share_link: s.slug ? `https://ilwirsports.app/join/${s.slug}` : sessionUrl,
+        payment_step: paid
+          ? `Open ${sessionUrl} → Pay: scan the host's DuitNow QR (RM ${((s.fee_cents ?? 0) / 100).toFixed(2)}), then upload your receipt. Your check-in QR unlocks when the host approves.`
+          : null,
+        check_in: `On match day open ${sessionUrl}: from ${qrOpens} your rotating QR + 6-character backup code appear — show it to the host at the venue.`,
       });
     return errorResult(
       "Could not confirm your place — please try again from the app.",

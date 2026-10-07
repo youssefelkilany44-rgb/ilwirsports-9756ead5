@@ -7,147 +7,185 @@ import {
   verifyPublishConfirmToken,
 } from "./_store-publish-confirm";
 import { mapsUrl } from "@/lib/geocode.server";
+import { genderToDb, missingSteps, perPlayerCents } from "@/lib/session-create-guide";
 
 /**
- * Spec 017 FR-017-20 — create a session from chat, step by step.
+ * Spec 017 FR-017-20/25 — guided session creation from chat.
  *
- *   1. host_search_venue  → user confirms "Is this the location?"
- *   2. host_upload_payment_qr (only if fee > 0)
- *   3. host_create_session WITHOUT confirm_token → a preview card + token
- *   4. user says yes → host_create_session again WITH the same fields + token
- *
- * The write goes through createSessionCore with the USER's own token, so the
- * app's rules apply unchanged (fee needs a QR, host cap, club rights, sport
- * settings, hooks). The token binds the exact fields + the caller, so a
- * changed field or another user cannot reuse a preview.
+ * Mirrors the app's 5-step wizard (Basics → Format → Sport → Community →
+ * Review). The tool NEVER invents an answer: every field the host has not
+ * chosen comes back as a question with the app's own choices
+ * (`status: "needs_input"`). Only when everything is answered does it return
+ * a summary + confirm_token; a second call with the same answers + token
+ * creates the session through the SAME core as the app (createSessionCore →
+ * create_session_with_host_participant), which seats the host on the roster
+ * when they play, enforces the DuitNow QR for paid sessions and returns the
+ * share link.
  */
 const isoDate = z
   .string()
   .max(40)
-  .refine((s) => !Number.isNaN(Date.parse(s)), "Use an ISO 8601 date-time, e.g. 2026-10-09T20:30:00+08:00");
+  .refine((s) => !Number.isNaN(Date.parse(/[zZ]|[+-]\d{2}:?\d{2}$/.test(s) ? s : `${s}+08:00`)), "Use ISO date-time, e.g. 2026-10-09T21:00");
 
-const Fields = {
-  title: z.string().trim().min(3).max(120),
-  sport: z.string().trim().max(60).optional().describe("Sport name or slug, e.g. 'futsal'."),
-  start_at: isoDate,
+const Answers = {
+  title: z.string().trim().min(3).max(120).optional(),
+  sport: z.string().trim().max(60).optional().describe("Sport name, e.g. 'Futsal'."),
+  start_at: isoDate.optional().describe("Malaysia time unless an offset is given."),
   end_at: isoDate.optional(),
-  capacity: z.number().int().min(2).max(200),
-  venue_name: z.string().trim().max(200),
+  venue_name: z.string().trim().max(200).optional(),
   venue_address: z.string().trim().max(500).optional(),
-  lat: z.number().min(-90).max(90),
-  lng: z.number().min(-180).max(180),
+  lat: z.number().min(-90).max(90).optional(),
+  lng: z.number().min(-180).max(180).optional(),
+  venue_confirmed: z.boolean().optional().describe("true ONLY after the host said 'yes, that's the location'."),
   venue_type: z.enum(["indoor", "outdoor"]).optional(),
-  fee_myr: z.number().min(0).max(1000).default(0).describe("Per-player fee in MYR. 0 = free."),
-  payment_qr_url: z.string().url().max(2048).optional().describe("From host_upload_payment_qr. Required when fee_myr > 0."),
+  capacity: z.number().int().min(2).max(200).optional().describe("Total players including the host if the host plays."),
+  host_plays: z.boolean().optional().describe("Is the host playing (takes a roster spot)?"),
+  fee_mode: z.enum(["free", "fixed", "split"]).optional(),
+  fee_myr: z.number().min(0).max(10000).optional().describe("fixed: per player. split: TOTAL court cost."),
+  payment_qr_url: z.string().url().max(2048).optional().describe("From host_upload_payment_qr."),
+  play_format: z.string().max(20).optional(),
+  game_template: z.enum(["casual", "king_stay", "league", "mini_playoff"]).optional(),
+  gender: z.enum(["mixed", "men", "women"]).optional(),
+  min_skill: z.enum(["any", "beginner", "intermediate", "advanced", "pro"]).optional(),
+  visibility: z.enum(["public", "unlisted", "club", "private"]).optional(),
   description: z.string().trim().max(2000).optional(),
-  visibility: z.enum(["public", "private", "club", "unlisted"]).optional(),
-  min_skill: z.enum(["beginner", "intermediate", "advanced", "pro"]).optional(),
-  gender: z.enum(["any", "male", "female"]).optional(),
   club_id: z.string().uuid().optional(),
 };
 
 export default defineTool({
   name: "host_create_session",
-  title: "Host: create a session (guided)",
+  title: "Host: create a session (guided, step by step)",
   description:
-    "Create a new ILWIR session. Follow the steps: (1) host_search_venue and get the user's 'yes, that's the location'; (2) if fee_myr > 0, host_upload_payment_qr first — a paid session without a verified DuitNow QR is refused; (3) call this tool WITHOUT confirm_token to get a preview card and a confirm_token; show the preview and ask the user to confirm; (4) call again with the SAME fields plus confirm_token to create it. Times are Malaysia time unless an offset is given. Returns the share link to send to players.",
-  inputSchema: {
-    ...Fields,
-    confirm_token: z.string().max(400).optional(),
-  },
+    "Create an ILWIR session the same way the app's 5-step wizard does. ALWAYS use this (never admin_insert) to create sessions. Call it with whatever the host has ALREADY said — never guess or default anything. While answers are missing it returns status 'needs_input' with the next questions and their allowed choices: ask the host those questions (offer the choices), then call again with ALL answers so far. Location: use host_search_venue (plus your own web search if helpful), show the options with map links and ask 'Is this the location?' — set venue_confirmed=true only after a yes. Paid sessions: get the host's DuitNow QR via host_upload_payment_qr first. When everything is answered it returns a summary + confirm_token: show the summary, and only if the host confirms call again with the SAME answers + confirm_token. Returns the share link and host check-in link.",
+  inputSchema: { ...Answers, confirm_token: z.string().max(400).optional() },
   annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
   handler: async (input, ctx) => {
     if (!ctx.isAuthenticated()) return errorResult("Sign in to ILWIR first.", "unauthenticated");
     const userId = ctx.getUserId() as string;
     const sb = supabaseForUser(ctx) as any;
 
-    // Malaysia time default: a bare "2026-10-09T20:30:00" means 20:30 in KL.
-    const toIso = (s: string) => (/[zZ]|[+-]\d{2}:?\d{2}$/.test(s) ? new Date(s) : new Date(`${s}+08:00`)).toISOString();
-    const start = toIso(input.start_at);
-    const end = input.end_at ? toIso(input.end_at) : null;
-    if (Date.parse(start) < Date.now() + 10 * 60_000) {
-      return errorResult("The start time must be at least 10 minutes from now.", "start_in_past");
-    }
-    if (end && Date.parse(end) <= Date.parse(start)) {
-      return errorResult("The end time must be after the start time.", "bad_end");
-    }
-    const feeCents = Math.round((input.fee_myr ?? 0) * 100);
-    if (feeCents > 0 && !input.payment_qr_url) {
-      return errorResult(
-        "This is a paid session, so players need your DuitNow QR. Ask the user for a screenshot of their DuitNow / bank QR, call host_upload_payment_qr with it, then retry with payment_qr_url.",
-        "payment_qr_required",
-      );
-    }
-    if (input.payment_qr_url && !/\/storage\/v1\/object\/(sign|public)\/manual-payments\//.test(input.payment_qr_url)) {
-      return errorResult("Use the payment_qr_url returned by host_upload_payment_qr (verified QRs only).", "payment_qr_unverified");
-    }
-
+    // Resolve sport first: the step-3 questions depend on it.
     let sportId: string | null = null;
     let sportName: string | null = null;
     if (input.sport) {
-      const { data: sports } = await sb.from("sports").select("id, slug, name").limit(200);
-      const want = input.sport.toLowerCase();
+      const { data: sports } = await sb.from("sports").select("id, slug, name").order("name");
+      const want = input.sport.toLowerCase().trim();
       const hit = (sports ?? []).find(
         (s: any) => String(s.slug).toLowerCase() === want || String(s.name).toLowerCase() === want,
       );
-      if (!hit) return errorResult(`Unknown sport "${input.sport}". Ask the user to pick one ILWIR supports.`, "unknown_sport");
+      if (!hit) {
+        return jsonResult(
+          {
+            status: "needs_input",
+            questions: [
+              {
+                step: "Basics",
+                field: "sport",
+                ask: `"${input.sport}" isn't an ILWIR sport. Which one?`,
+                choices: (sports ?? []).map((s: any) => ({ value: s.name, label: s.name })),
+              },
+            ],
+          },
+          "session_questions",
+        );
+      }
       sportId = hit.id;
       sportName = hit.name;
     }
 
+    const missing = missingSteps(input, sportName);
+    if (missing.length) {
+      return jsonResult(
+        {
+          status: "needs_input",
+          answered: Object.fromEntries(
+            Object.entries(input).filter(([k, v]) => v !== undefined && k !== "confirm_token"),
+          ),
+          questions: missing,
+          next_step:
+            "Ask the host these questions in a friendly, short way (a few at a time, in wizard order), offering the listed choices. Do NOT pick answers yourself. Then call host_create_session again with ALL answers so far.",
+        },
+        "session_questions",
+      );
+    }
+
+    const toIso = (s: string) =>
+      (/[zZ]|[+-]\d{2}:?\d{2}$/.test(s) ? new Date(s) : new Date(`${s}+08:00`)).toISOString();
+    const start = toIso(input.start_at!);
+    const end = toIso(input.end_at!);
+    if (Date.parse(start) < Date.now() + 10 * 60_000) {
+      return errorResult("The start time must be at least 10 minutes from now. Ask the host for a later time.", "start_in_past");
+    }
+    if (Date.parse(end) <= Date.parse(start)) {
+      return errorResult("The end time must be after the start time.", "bad_end");
+    }
+    const feeCents = perPlayerCents(input.fee_mode, input.fee_myr, input.capacity!);
+    if (feeCents > 0 && !/\/storage\/v1\/object\/(sign|public)\/manual-payments\//.test(input.payment_qr_url ?? "")) {
+      return errorResult("Use the payment_qr_url returned by host_upload_payment_qr (verified DuitNow QR).", "payment_qr_unverified");
+    }
+
     const payload = {
-      title: input.title,
+      title: input.title!,
       description: input.description ?? null,
       sport_id: sportId,
       club_id: input.club_id ?? null,
       start_at: start,
       end_at: end,
-      venue_name: input.venue_name,
+      venue_name: input.venue_name!,
       venue_address: input.venue_address ?? null,
-      venue_type: input.venue_type ?? "outdoor",
-      lat: input.lat,
-      lng: input.lng,
-      capacity: input.capacity,
+      venue_type: input.venue_type!,
+      lat: input.lat!,
+      lng: input.lng!,
+      capacity: input.capacity!,
       fee_cents: feeCents,
       currency: "MYR",
-      visibility: input.visibility ?? "public",
+      visibility: input.visibility!,
       access: "open" as const,
-      min_skill: input.min_skill ?? null,
-      gender: input.gender ?? null,
-      payment_qr_url: input.payment_qr_url ?? null,
-      payment_qr_verified: Boolean(input.payment_qr_url),
-      include_host: true,
+      min_skill: input.min_skill === "any" ? null : (input.min_skill as any),
+      gender: genderToDb(input.gender),
+      play_format: input.play_format ?? null,
+      game_template: input.game_template!,
+      payment_qr_url: feeCents > 0 ? input.payment_qr_url! : null,
+      payment_qr_verified: feeCents > 0,
+      include_host: input.host_plays!,
       photographer: false,
     };
     const fingerprint = fingerprintPublishState({ actor: userId, action: "host_create_session", payload });
     const subject = `create:${userId}`;
 
     if (!input.confirm_token) {
-      const whenKl = new Date(start).toLocaleString("en-GB", {
-        timeZone: "Asia/Kuala_Lumpur",
-        weekday: "short",
-        day: "numeric",
-        month: "short",
-        hour: "numeric",
-        minute: "2-digit",
-        hour12: true,
-      });
+      const fmt = (iso: string, withDay: boolean) =>
+        new Date(iso).toLocaleString("en-GB", {
+          timeZone: "Asia/Kuala_Lumpur",
+          ...(withDay ? { weekday: "short" as const, day: "numeric" as const, month: "short" as const } : {}),
+          hour: "numeric",
+          minute: "2-digit",
+          hour12: true,
+        });
+      const spots = payload.capacity - (payload.include_host ? 1 : 0);
+      const who: Record<string, string> = { male: "Men only", female: "Women only", any: "Mixed" };
       return jsonResult(
         {
-          preview: {
+          status: "ready_to_confirm",
+          summary: {
             title: payload.title,
-            sport: sportName,
-            when: `${whenKl} (Malaysia time)`,
-            venue: payload.venue_name,
-            address: payload.venue_address,
+            sport: [sportName, payload.play_format].filter(Boolean).join(" · "),
+            when: `${fmt(start, true)} – ${fmt(end, false)} (Malaysia time)`,
+            venue: `${payload.venue_name}${payload.venue_address ? ` — ${payload.venue_address}` : ""} (${payload.venue_type})`,
             map: mapsUrl(payload.lat, payload.lng, payload.venue_name),
-            capacity: payload.capacity,
-            fee: feeCents > 0 ? `RM ${(feeCents / 100).toFixed(2)} per player · DuitNow QR verified` : "Free",
+            players: `${payload.capacity} total${payload.include_host ? " including you" : ""} · ${spots} open spots`,
+            price:
+              feeCents > 0
+                ? `RM ${(feeCents / 100).toFixed(2)} per player${input.fee_mode === "split" ? ` (RM ${input.fee_myr} split ${payload.capacity} ways)` : ""} · paid to your verified DuitNow QR`
+                : "Free",
+            who_can_join: who[payload.gender],
+            level: input.min_skill === "any" ? "All levels" : input.min_skill,
+            style: payload.game_template,
             visibility: payload.visibility,
           },
           confirm_token: issuePublishConfirmToken({ productId: subject, fingerprint }),
           next_step:
-            "Show this preview and ask the user to confirm. If they say yes, call host_create_session again with the SAME fields plus this confirm_token (valid 15 minutes). If they change anything, call without a token to get a new preview.",
+            "Show this summary neatly and ask 'Shall I create it?'. If yes, call host_create_session again with the SAME answers plus confirm_token (valid 15 min). If anything changes, call without a token to get a new summary.",
         },
         "session_preview",
       );
@@ -157,31 +195,38 @@ export default defineTool({
     if (!v.ok) {
       const why =
         v.code === "confirm_token_stale"
-          ? "The details changed since the preview. Get a fresh preview (call without confirm_token) and confirm again."
+          ? "Something changed since the summary. Get a fresh summary (call without confirm_token) and confirm again."
           : v.code === "confirm_token_expired"
-            ? "The preview expired. Get a fresh preview and confirm again."
-            : "That confirm_token is not valid for these details.";
+            ? "The summary expired. Get a fresh one and confirm again."
+            : "That confirm_token is not valid for these answers.";
       return errorResult(why, v.code);
     }
 
+    let row: any;
     try {
       const { createSessionCore } = await import("@/lib/sessions.functions");
-      const row: any = await createSessionCore(sb, userId, payload as never);
-      const slug = row?.slug ?? null;
-      return jsonResult(
-        {
-          created: true,
-          session_id: row?.id,
-          share_link: slug ? `https://ilwirsports.app/join/${slug}` : `https://ilwirsports.app/sessions/${row?.id}`,
-          manage_link: `https://ilwirsports.app/sessions/${row?.id}/host`,
-          next_step:
-            "Congratulate the host, give them the share_link to send to players (WhatsApp/IG), and mention they can edit, lock joins or message players from here any time.",
-        },
-        "session_created",
-      );
+      row = await createSessionCore(sb, userId, payload as never);
     } catch (e) {
-      const msg = e instanceof Error ? e.message : String(e);
-      return errorResult(`ILWIR refused this session: ${msg}`, "create_refused");
+      return errorResult(`ILWIR refused this session: ${e instanceof Error ? e.message : String(e)}`, "create_refused");
     }
+
+    // Prove the roster: the host must be seated when they play.
+    const { data: parts } = await sb.from("session_participants").select("user_id, status").eq("session_id", row.id);
+    const hostSeated = (parts ?? []).some((p: any) => p.user_id === userId);
+    const slug = row?.slug ?? null;
+    return jsonResult(
+      {
+        status: "created",
+        session_id: row.id,
+        host_on_roster: hostSeated,
+        roster: `${(parts ?? []).length} / ${payload.capacity}`,
+        share_link: slug ? `https://ilwirsports.app/join/${slug}` : `https://ilwirsports.app/sessions/${row.id}`,
+        session_link: `https://ilwirsports.app/sessions/${row.id}`,
+        host_checkin_link: `https://ilwirsports.app/sessions/${row.id}/scan`,
+        next_step:
+          "Celebrate briefly, give the share_link (rich preview card in WhatsApp/IG) and explain: players join from the link, each gets their own rotating check-in QR + backup code in the app (session page → 'My check-in'), and the host scans them at the venue from host_checkin_link. Offer: lock joins, message players, edit, or add a payment QR any time.",
+      },
+      "session_created",
+    );
   },
 });

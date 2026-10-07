@@ -354,7 +354,8 @@ describe("016 host roster / cancel / message / share", () => {
     const res = await call("host-get-roster", { session_id: FUTURE }, HOST);
     const text = JSON.stringify(res);
     expect(text).not.toMatch(/\+601|@example\.com|phone|email/);
-    expect(res.structuredContent.roster.players[0]).toEqual({ display_name: "Ali", handle: "ali", status: "joined" });
+    // Spec 017 adds is_host; still no phone/email keys.
+    expect(res.structuredContent.roster.players[0]).toEqual({ display_name: "Ali", handle: "ali", status: "joined", is_host: false });
     expect(res.structuredContent.roster.joined_count).toBe(2);
   });
 

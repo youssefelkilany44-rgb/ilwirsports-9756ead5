@@ -128,7 +128,7 @@ describe("FR-017-21 venue search prefers Mapbox (Lovable connector), falls back 
 describe("FR-017-20 guided session creation", () => {
   const src = read("src/lib/mcp/tools/host-create-session.ts");
   it("refuses a paid session without a verified QR and uses a confirm token", () => {
-    expect(src).toContain('"payment_qr_required"');
+    expect(read("src/lib/session-create-guide.ts")).toContain('field: "payment_qr_url"');
     expect(src).toContain('"payment_qr_unverified"');
     expect(src).toContain("issuePublishConfirmToken");
     expect(src).toContain("verifyPublishConfirmToken");

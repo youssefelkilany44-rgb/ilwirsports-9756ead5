@@ -9,7 +9,12 @@ import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import { errorResult, guardError, jsonResult, requireAdmin, supabaseServiceRole } from "./_admin";
 import { logAdminMutation } from "./_admin-audit";
-import { isProtectedStoreTable, STORE_CATALOG_GUARD_MESSAGE } from "./_store-catalog-guard";
+import {
+  isProtectedSessionTable,
+  isProtectedStoreTable,
+  SESSION_GUARD_MESSAGE,
+  STORE_CATALOG_GUARD_MESSAGE,
+} from "./_store-catalog-guard";
 
 const MAX_ROWS = 500;
 
@@ -17,7 +22,7 @@ export default defineTool({
   name: "admin_delete",
   title: "Admin: delete rows",
   description:
-    "Admin-only. Delete rows in non-catalog public tables (RLS bypassed). Store catalog and publication tables require dedicated guarded tools. Requires at least one filter. `dry_run: true` previews without deleting; a real delete requires `confirm: true`. Every call is audited.",
+    "Admin-only. Delete rows in non-catalog public tables (RLS bypassed). Store catalog/publication tables and session/roster/attendance/payment tables require their dedicated guarded tools (host_create_session etc.). Requires at least one filter. `dry_run: true` previews without deleting; a real delete requires `confirm: true`. Every call is audited.",
   inputSchema: {
     table: z
       .string()
@@ -46,6 +51,9 @@ export default defineTool({
     if (!g.ok) return guardError(g);
     if (isProtectedStoreTable(input.table)) {
       return errorResult(STORE_CATALOG_GUARD_MESSAGE, "store_catalog_guard_required");
+    }
+    if (isProtectedSessionTable(input.table)) {
+      return errorResult(SESSION_GUARD_MESSAGE, "session_guard_required");
     }
     try {
       const sb = supabaseServiceRole();

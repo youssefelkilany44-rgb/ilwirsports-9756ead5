@@ -300,10 +300,22 @@ export async function hostGetRoster(ctx: ToolContext, input: { session_id: strin
     display_name: names[r.user_id]?.display_name ?? null,
     handle: names[r.user_id]?.handle ?? null,
     status: r.status,
+    is_host: r.user_id === session.host_id,
   }));
+  // Spec 017 FR-017-24: say plainly when the host plays but is not seated.
+  const { data: inc } = await sb.from("sessions").select("include_host, slug").eq("id", session.id).maybeSingle();
+  const hostPlays = (inc as any)?.include_host !== false;
+  const hostSeated = rows.some((r) => r.user_id === session.host_id);
   return ok({
     session_id: session.id,
     title: session.title,
+    host_plays: hostPlays,
+    host_on_roster: hostSeated,
+    host_note:
+      hostPlays && !hostSeated
+        ? "The host is set to play but is not on the roster. Use host_seat_myself to take your spot."
+        : null,
+    share_link: (inc as any)?.slug ? `https://ilwirsports.app/join/${(inc as any).slug}` : `https://ilwirsports.app/sessions/${session.id}`,
     capacity: session.capacity,
     joined_count: rows.filter((r) => (ROSTER_STATUSES as readonly string[]).includes(r.status))
       .length,
