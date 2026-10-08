@@ -34,6 +34,16 @@ import { TiltCard } from "@/components/membership/TiltCard";
 import { SecureCheckoutHandoff } from "@/components/membership/SecureCheckoutHandoff";
 import { Button } from "@/components/ui/button";
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import {
   Accordion,
   AccordionContent,
   AccordionItem,
@@ -219,6 +229,12 @@ function MembershipLanding() {
   const [cycle, setCycle] = useState<Cycle>("monthly");
   const [busy, setBusy] = useState<string | null>(null);
   const [handoff, setHandoff] = useState<{ tier: PaidTier; cycle: Cycle } | null>(null);
+  // D-157: a failed checkout shows a friendly panel + Retry instead of leaking
+  // the raw provider/config error and leaving the overlay up.
+  const [checkoutError, setCheckoutError] = useState<PaidTier | null>(null);
+  // D-176: the lower-tier "Manage" CTA starts a paid downgrade AND cancels the
+  // live subscription — it must be confirmed first.
+  const [confirmDowngrade, setConfirmDowngrade] = useState<PaidTier | null>(null);
   const checkoutFn = useServerFn(startMembershipCheckout);
   const duitnowFn = useServerFn(submitMembershipDuitnowReceipt);
   const { user } = useAuthReady();
@@ -315,6 +331,7 @@ function MembershipLanding() {
       return;
     }
     setBusy(`${tier}-${cycle}`);
+    setCheckoutError(null);
     setHandoff({ tier, cycle });
     try {
       let r = await checkoutFn({ data: { tier, cycle } });
@@ -325,13 +342,21 @@ function MembershipLanding() {
         await new Promise((resolve) => setTimeout(resolve, 3000));
         r = await checkoutFn({ data: { tier, cycle } });
       }
-      if (!r?.url) throw new Error("Checkout couldn't start — please try again");
+      if (!r?.url) throw new Error("checkout_no_url");
       // Brief intentional pause so the user perceives the secure handoff before redirecting.
       await new Promise((resolve) => setTimeout(resolve, 650));
       window.location.href = r.url;
     } catch (e: any) {
+      // D-157: hide the overlay immediately and show a safe, provider-agnostic
+      // message. The raw error (which may name a HitPay config key) is logged,
+      // never rendered.
       setHandoff(null);
-      toast.error(e?.message ?? "Couldn't start checkout");
+      setCheckoutError(tier);
+      console.error("[membership] checkout failed", {
+        tier,
+        cycle,
+        error: e?.message ?? String(e),
+      });
     } finally {
       setBusy(null);
     }
@@ -388,6 +413,58 @@ function MembershipLanding() {
           cycleLabel={handoff.cycle === "yearly" ? "Yearly" : "Monthly"}
         />
       )}
+      {/* D-157: friendly, provider-agnostic failure copy with an explicit retry. */}
+      {checkoutError && (
+        <section className="mx-auto mt-4 max-w-3xl px-6" data-testid="membership-checkout-error">
+          <div className="flex flex-col gap-3 rounded-2xl border border-rose-400/30 bg-rose-500/10 px-5 py-4 text-sm text-rose-100 sm:flex-row sm:items-center sm:justify-between">
+            <p className="flex-1">{t("membership.checkoutUnavailable")}</p>
+            <button
+              type="button"
+              onClick={() => subscribe(checkoutError)}
+              disabled={!!busy}
+              className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-full bg-rose-400 px-5 py-2 text-xs font-bold uppercase tracking-wider text-black transition hover:bg-rose-300 disabled:opacity-60"
+            >
+              {t("membership.checkoutRetry")}
+            </button>
+          </div>
+        </section>
+      )}
+      {/* D-176: a downgrade cancels the live plan — confirm before charging. */}
+      <AlertDialog
+        open={confirmDowngrade !== null}
+        onOpenChange={(open) => {
+          if (!open) setConfirmDowngrade(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {t("membership.downgradeConfirmTitle", {
+                tier: confirmDowngrade ? TIER_LABEL[confirmDowngrade] : "",
+              })}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {t("membership.downgradeConfirmBody", {
+                from: currentTier ? TIER_LABEL[currentTier] : "",
+                to: confirmDowngrade ? TIER_LABEL[confirmDowngrade] : "",
+              })}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t("membership.downgradeKeep")}</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                const target = confirmDowngrade;
+                setConfirmDowngrade(null);
+                if (target) void subscribe(target);
+              }}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {t("membership.downgradeConfirmCta")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       {isError && (
         <p role="status" className="mx-auto mt-4 max-w-3xl px-6 text-sm text-muted-foreground">
           {t("membership.statusUnavailable")} Current-plan indicators are hidden until it can be
@@ -648,7 +725,7 @@ function MembershipLanding() {
                     </ul>
 
                     <Button
-                      onClick={() => subscribe(tier)}
+                      onClick={() => (isLower ? setConfirmDowngrade(tier) : subscribe(tier))}
                       disabled={isCurrent || !!busy}
                       className={cn(
                         "mt-6 min-h-[44px] w-full font-semibold",

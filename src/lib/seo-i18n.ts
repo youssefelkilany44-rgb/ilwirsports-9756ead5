@@ -309,7 +309,8 @@ export function localeCurrency(locale: Locale): string {
 
 // ---------- Path builders ----------
 
-import { localePathPrefix } from "./locales";
+import { localePathPrefix, isLocaleSegment } from "./locales";
+import { APP_ORIGIN } from "./routes";
 
 export const localizedPath = {
   marketHome: (locale: Locale) => localePathPrefix(locale),
@@ -341,4 +342,68 @@ export function hasLocaleTwin(path: string): boolean {
   if (/^\/(session|club|tournament)\/[^/]+$/.test(p)) return true;
   const single = p.match(/^\/([^/]+)$/);
   return !!single && parseSportCitySlug(single[1]) !== null;
+}
+
+// ---------- hreflang cluster ----------
+
+/**
+ * The seven languages the app serves, each mapped to its primary-market
+ * locale code (BCP-47). This is the canonical hreflang set advertised for
+ * every indexable page. Kept in sync with `LOCALE_TO_BCP47`
+ * (src/lib/ask-ilwir/voice-locale.ts) and the country registry in
+ * src/lib/locales.ts — each code here is a served locale segment.
+ */
+export const HREFLANG_LOCALES: readonly string[] = [
+  "en-MY",
+  "ms-MY",
+  "ar-SA",
+  "id-ID",
+  "tr-TR",
+  "ur-PK",
+  "fr-FR",
+];
+
+/**
+ * Strip a leading `/{lang}-{country}` segment when it is a served locale, so
+ * alternates never stack (`/en-my/en-my/...`). A locale-SHAPED segment we do
+ * not serve (say `/de-de`) is left intact — it is not one of our twins.
+ */
+export function stripLocalePrefix(path: string): string {
+  const trimmed = path.replace(/\/+$/, "") || "/";
+  const m = trimmed.match(/^\/([a-z]{2}-[a-z]{2})(?=\/|$)/i);
+  if (m && isLocaleSegment(m[1])) {
+    const rest = trimmed.slice(m[0].length);
+    return rest === "" ? "/" : rest;
+  }
+  return trimmed;
+}
+
+/**
+ * The reciprocal hreflang cluster for a canonical, un-prefixed path.
+ *
+ * Emits all seven locale alternates plus `x-default` pointing at the
+ * un-prefixed canonical — the SAME set from every page in the cluster, so
+ * crawlers see one reciprocal group with a single x-default (D-335/D-336).
+ *
+ * Returns `[]` when no locale twin resolves for the path: advertising a
+ * locale URL that 404s is worse than silence (D-337 — /store, the PDP and
+ * /login are intentionally single-locale and carry no alternates).
+ */
+export function buildHreflangAlternates(
+  canonicalPath: string,
+): { rel: "alternate"; hrefLang: string; href: string }[] {
+  const path = stripLocalePrefix(canonicalPath);
+  if (!hasLocaleTwin(path)) return [];
+  const suffix = path === "/" ? "" : path;
+  const alternates = HREFLANG_LOCALES.map((code) => ({
+    rel: "alternate" as const,
+    hrefLang: code,
+    href: `${APP_ORIGIN}/${code.toLowerCase()}${suffix}`,
+  }));
+  alternates.push({
+    rel: "alternate" as const,
+    hrefLang: "x-default",
+    href: `${APP_ORIGIN}${suffix || "/"}`,
+  });
+  return alternates;
 }

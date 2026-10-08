@@ -43,6 +43,7 @@ import {
   executeSeasonCloseWithReadiness,
 } from "@/lib/season-close-readiness.functions";
 import { useUserId } from "@/hooks/use-user-id";
+import { useI18n } from "@/lib/i18n";
 import { ReviewStatusBanner } from "@/components/organizer/ReviewStatusBanner";
 import { EarningsTab } from "@/components/organizer/EarningsTab";
 import { ScoreSheet } from "@/components/leagues/ScoreSheet";
@@ -662,6 +663,7 @@ function FixturesTab({ seasonId }: { seasonId: string }) {
 
 function DisputesTab({ seasonId }: { seasonId: string }) {
   const qc = useQueryClient();
+  const { t } = useI18n();
   const resolveFn = useServerFn(organizerResolveDispute);
   const [busyId, setBusyId] = useState<string | null>(null);
 
@@ -684,24 +686,38 @@ function DisputesTab({ seasonId }: { seasonId: string }) {
           "match_id, reported_by, winner_side, sets, counter_winner_side, counter_sets, dispute_note, reported_at",
         )
         .in("match_id", ids);
-      const userIds = Array.from(
+      // side_a_player_id / side_b_player_id are flex_players.id, NOT profiles.id.
+      // The old code fed them straight into a profiles `.in("id", …)`, so every
+      // lookup missed and the console showed "Side A"/"Side B" (D-235). Resolve
+      // flex_players.id → user_id first, then fetch profiles by user_id.
+      const playerIds = Array.from(
         new Set(
           (matches ?? [])
             .flatMap((m: any) => [m.side_a_player_id, m.side_b_player_id])
             .filter(Boolean),
         ),
       );
-      const { data: profiles } = await supabase
-        .from("profiles")
-        .select("id, display_name")
-        .in("id", userIds);
+      const { data: players } = playerIds.length
+        ? await supabase.from("flex_players").select("id, user_id").in("id", playerIds)
+        : { data: [] as any[] };
+      const userIds = Array.from(
+        new Set(((players ?? []) as any[]).map((p) => p.user_id).filter(Boolean)),
+      );
+      const { data: profiles } = userIds.length
+        ? await supabase.from("profiles").select("id, display_name").in("id", userIds)
+        : { data: [] as any[] };
       const byMatch = new Map((results ?? []).map((r: any) => [r.match_id, r]));
-      const byUser = new Map((profiles ?? []).map((p: any) => [p.id, p.display_name as string]));
+      const nameByUser = new Map((profiles ?? []).map((p: any) => [p.id, p.display_name as string]));
+      const userByPlayer = new Map(
+        ((players ?? []) as any[]).map((p) => [p.id, p.user_id as string]),
+      );
+      const nameOf = (playerId: string | null | undefined) =>
+        nameByUser.get(userByPlayer.get(playerId)) as string | undefined;
       return (matches ?? []).map((m: any) => ({
         ...m,
         result: byMatch.get(m.id) ?? null,
-        a_name: byUser.get(m.side_a_player_id) ?? "Side A",
-        b_name: byUser.get(m.side_b_player_id) ?? "Side B",
+        a_name: nameOf(m.side_a_player_id) ?? null,
+        b_name: nameOf(m.side_b_player_id) ?? null,
       }));
     },
   });
@@ -714,7 +730,7 @@ function DisputesTab({ seasonId }: { seasonId: string }) {
     setBusyId(matchId);
     try {
       await resolveFn({ data: { match_id: matchId, winner_side, sets } });
-      toast.success("Dispute resolved");
+      toast.success(t("league.console.disputes.resolved"));
       qc.invalidateQueries({ queryKey: ["flex-disputes", seasonId] });
     } catch (e) {
       toast.error((e as Error).message);
@@ -723,11 +739,11 @@ function DisputesTab({ seasonId }: { seasonId: string }) {
     }
   }
 
-  if (isLoading) return <div className="px-4 mt-4 text-sm text-muted-foreground">Loading…</div>;
+  if (isLoading) return <div className="px-4 mt-4 text-sm text-muted-foreground">{t("league.console.loading")}</div>;
   if (!data?.length) {
     return (
       <div className="px-4 mt-4 rounded-2xl border border-border bg-card/40 p-6 text-center text-sm text-muted-foreground">
-        No open disputes. 🎉
+        {t("league.console.disputes.empty")}
       </div>
     );
   }
@@ -748,7 +764,9 @@ function DisputesTab({ seasonId }: { seasonId: string }) {
           >
             <div className="flex items-center justify-between gap-2">
               <div className="text-sm font-medium truncate">
-                {m.a_name} <span className="text-muted-foreground">vs</span> {m.b_name}
+                {m.a_name ?? t("league.console.disputes.sideA")}{" "}
+                <span className="text-muted-foreground">vs</span>{" "}
+                {m.b_name ?? t("league.console.disputes.sideB")}
               </div>
               <span className="inline-flex items-center gap-1 rounded-full border border-red-400/40 bg-red-500/10 px-2 py-0.5 text-[10px] uppercase tracking-wider text-red-300">
                 <AlertTriangle className="size-3" /> Disputed

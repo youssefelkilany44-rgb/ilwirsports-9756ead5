@@ -3,6 +3,8 @@
  * Each child sitemap returns a urlset of CANONICAL, self-referencing
  * URLs only — no parameterized variants, no locale duplicates.
  */
+import { HREFLANG_LOCALES } from "./seo-i18n";
+
 export const SITEMAP_BASE_URL = "https://ilwirsports.app";
 
 export interface SitemapEntry {
@@ -100,8 +102,7 @@ export const STATIC_PAGE_ENTRIES: SitemapEntry[] = [
   { path: "/terms", changefreq: "yearly", priority: "0.3" },
 ];
 
-export const STATIC_BLOG_ENTRIES: SitemapEntry[] = [
-  { path: "/blog", changefreq: "weekly", priority: "0.8" },
+export const STATIC_BLOG_ENTRIES: SitemapEntry[] = [  { path: "/blog", changefreq: "weekly", priority: "0.8" },
   { path: "/blog/best-futsal-courts-kuala-lumpur", changefreq: "monthly", priority: "0.85" },
   { path: "/blog/padel-malaysia-2026-guide", changefreq: "monthly", priority: "0.85" },
   { path: "/blog/how-to-host-your-first-sports-session", changefreq: "monthly", priority: "0.85" },

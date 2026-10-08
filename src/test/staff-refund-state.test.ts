@@ -93,7 +93,8 @@ describe("T003-023 / FR-003-022: refund provider state machine and worker bounda
 
     expect(lifecycle.isConfirmed).toBe(false);
     expect(lifecycle.state).toBe("failed");
-    expect(lifecycle.canRetry).toBe(false);
+    // Spec 018: a failed row never reached the provider, so retry is safe.
+    expect(lifecycle.canRetry).toBe(true);
   });
 
   it("parks an UNVERIFIED ledger outcome for reconciliation: never confirmed, never blindly retried", () => {

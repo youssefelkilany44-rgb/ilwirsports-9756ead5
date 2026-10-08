@@ -97,7 +97,10 @@ export function parsePaymentQrPayload(raw: string | null | undefined): ParsedPay
     };
   }
 
-  if (!/^000201/.test(payload)) {
+  // Tag 00 (Payload Format Indicator), length 02. EMVCo MPM uses "01";
+  // PayNet's DuitNow QR spec v1.5 issues "02". Both are valid; the CRC and
+  // TLV checks below still apply to either.
+  if (!/^00020[12]/.test(payload)) {
     return { ok: false, code: "not_payment_qr", reason: "This is not a DuitNow / Malaysia National QR." };
   }
   const tlv = parseTlv(payload);

@@ -45,6 +45,7 @@ import { safeSubscribe, safeRemoveChannel } from "@/integrations/supabase/safe-c
 import { requireAuthClient } from "@/lib/require-auth-client";
 import { useAuth } from "@/lib/auth";
 import { readForSessionActor } from "@/lib/session-query-actor";
+import { APP_ORIGIN } from "@/lib/routes";
 import {
   cancelSession,
   cancelSessionAccessRequest,
@@ -146,7 +147,20 @@ export const Route = createFileRoute("/sessions/$sessionId")({
       }),
     });
   },
-  head: () => ({ meta: [{ title: "Session — ILWIR" }] }),
+  head: ({ params }) => {
+    // Self-referencing canonical (D-339): the private session detail had none,
+    // so the URL was ambiguous to crawlers. The public, indexable surface is
+    // /session/<slug>; this authenticated view is a noindex app surface.
+    const canonical = `${APP_ORIGIN}/sessions/${params.sessionId}`;
+    return {
+      meta: [
+        { title: "Session — ILWIR" },
+        { name: "robots", content: "noindex,follow" },
+        { property: "og:url", content: canonical },
+      ],
+      links: [{ rel: "canonical", href: canonical }],
+    };
+  },
   component: SessionDetailPage,
   errorComponent: ({ error, reset }) => (
     <RouteErrorFallback

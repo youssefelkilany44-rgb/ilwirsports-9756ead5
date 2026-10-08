@@ -77,21 +77,31 @@ describe("every path that can finalize a Flex result enforces it server-side", (
     );
   });
 
-  it("organizerResolveDispute validates the final score it writes", () => {
-    const body = bodyOf("export const organizerResolveDispute", "export const autoConfirmStaleFlexResults");
-    expect(body).toContain("validateReportedWinner(data.sets, data.winner_side)");
+  it("organizerResolveDispute validates the final score through the shared authority", () => {
+    const org = bodyOf("export const organizerResolveDispute", "export const autoConfirmStaleFlexResults");
+    // D-236: the organizer delegates to the one shared finaliser.
+    expect(org).toContain("finalizeFlexMatchResult(");
+    const helper = bodyOf(
+      "export async function finalizeFlexMatchResult",
+      "export const acceptFlexMatch",
+    );
+    expect(helper).toContain("validateReportedWinner(sets, winnerSide)");
     // The last flex_match_results touch is the UPDATE that finalizes the score.
-    expect(body.indexOf("validateReportedWinner(data.sets, data.winner_side)")).toBeLessThan(
-      body.lastIndexOf('.from("flex_match_results")'),
+    expect(helper.indexOf("validateReportedWinner(sets, winnerSide)")).toBeLessThan(
+      helper.lastIndexOf('.from("flex_match_results")'),
     );
   });
 
-  it("organizerResolveDispute refuses a result the standings trigger already applied", () => {
-    const body = bodyOf("export const organizerResolveDispute", "export const autoConfirmStaleFlexResults");
+  it("the shared finaliser refuses a result the standings trigger already applied", () => {
+    const helper = bodyOf(
+      "export async function finalizeFlexMatchResult",
+      "export const acceptFlexMatch",
+    );
     // auto_confirmed -> confirmed re-fires the apply trigger (double tally +
-    // double Glicko). Only an undecided result may be resolved.
-    expect(body).toContain("result_not_resolvable");
-    expect(body).toMatch(/result\.status !== "pending_confirm" && result\.status !== "disputed"/);
+    // double Glicko). Only an undecided result may be resolved; an already
+    // final one is a no-op success.
+    expect(helper).toContain("result_not_resolvable");
+    expect(helper).toMatch(/result\.status !== "pending_confirm" && result\.status !== "disputed"/);
   });
 
   it("disputeFlexResult validates a counter-score and rejects a winner without sets", () => {

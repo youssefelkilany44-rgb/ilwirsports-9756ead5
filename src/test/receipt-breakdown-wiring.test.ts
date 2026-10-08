@@ -14,7 +14,7 @@ const ORDER_ID = "11111111-2222-3333-4444-555555555555";
 type OrderRow = {
   subtotal_cents: number | null;
   shipping_cents: number | null;
-  discount_cents: number | null;
+  total_cents: number | null;
 };
 
 function mockSupabase(row: OrderRow | null) {
@@ -27,7 +27,7 @@ function mockSupabase(row: OrderRow | null) {
 describe("011-T012 receipt breakdown wiring", () => {
   it("reads the persisted order columns", async () => {
     const { fetchOrderBreakdownForTest } = await import("@/lib/guest-account.server");
-    const db = mockSupabase({ subtotal_cents: 12900, shipping_cents: 1000, discount_cents: 1000 });
+    const db = mockSupabase({ subtotal_cents: 12900, shipping_cents: 1000, total_cents: 12900 });
     const out = await fetchOrderBreakdownForTest(db as any, ORDER_ID, "MYR");
     expect(out).toEqual({
       subtotalFormatted: "MYR 129.00",
@@ -38,7 +38,7 @@ describe("011-T012 receipt breakdown wiring", () => {
 
   it("omits zero shipping and zero discount instead of rendering MYR 0.00", async () => {
     const { fetchOrderBreakdownForTest } = await import("@/lib/guest-account.server");
-    const db = mockSupabase({ subtotal_cents: 12900, shipping_cents: 0, discount_cents: 0 });
+    const db = mockSupabase({ subtotal_cents: 12900, shipping_cents: 0, total_cents: 12900 });
     const out = await fetchOrderBreakdownForTest(db as any, ORDER_ID, "MYR");
     expect(out).toEqual({ subtotalFormatted: "MYR 129.00" });
     expect(out).not.toHaveProperty("shippingFormatted");

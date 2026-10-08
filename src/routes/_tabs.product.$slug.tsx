@@ -175,6 +175,18 @@ export const Route = createFileRoute("/_tabs/product/$slug")({
     // ILWIR site logo keeps social previews on-brand instead of a blank card.
     const DEFAULT_SHARE_IMAGE = "https://ilwirsports.app/og-default.jpg";
     const shareImage = seo.image_url ?? DEFAULT_SHARE_IMAGE;
+    // D-341: the root layout advertises og:image:type image/jpeg for its own
+    // default card. A PDP whose og:image is a .webp contradicted that. Derive
+    // the type from the real asset extension and let it override the root.
+    const shareImageType = (() => {
+      const lower = shareImage.split("?")[0].toLowerCase();
+      if (lower.endsWith(".webp")) return "image/webp";
+      if (lower.endsWith(".png")) return "image/png";
+      if (lower.endsWith(".avif")) return "image/avif";
+      if (lower.endsWith(".gif")) return "image/gif";
+      if (lower.endsWith(".jpg") || lower.endsWith(".jpeg")) return "image/jpeg";
+      return null;
+    })();
 
     // Honest FAQPage: only emit the JSON-LD node when the admin has
     // authored real product-specific FAQ. Generic fallback copy is fine
@@ -281,6 +293,7 @@ export const Route = createFileRoute("/_tabs/product/$slug")({
       { property: "product:price:amount", content: price },
       { property: "product:price:currency", content: seo.currency },
       { property: "og:image", content: shareImage },
+      ...(shareImageType ? [{ property: "og:image:type", content: shareImageType }] : []),
       { name: "twitter:image", content: shareImage },
       // Video-as-cover: emit og:video + twitter:player so FB/Twitter can
       // play the video inline; WhatsApp/Discord still get the poster card.

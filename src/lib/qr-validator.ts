@@ -11,7 +11,7 @@
 import jsQR from "jsqr";
 
 export type QrKind =
-  | "emvco" // DuitNow / PayNow / other EMVCo QR (starts with 00020101 or 00020102)
+  | "emvco" // DuitNow / PayNow / other EMVCo QR (starts with 000201 or 000202)
   | "duitnow_url" // duitnow.com.my, paynet.my, qr.duitnow.* URLs
   | "bank_url" // maybank / cimb / publicbank / hongleong / rhb URLs
   | "ewallet_url" // tng, boost, grab, shopeepay URLs
@@ -198,8 +198,9 @@ function classifyPayload(raw: string): QrValidationResult {
   }
 
   // EMVCo TLV (most DuitNow / PayNow / Malaysia National QRs): payload starts
-  // with "0002 01 01" (Payload Format Indicator) and ends with a CRC tag.
-  if (/^0002010[12]/.test(payload) && /6304[0-9a-fA-F]{4}$/.test(payload)) {
+  // with tag 00 (Payload Format Indicator) = "01" (EMVCo) or "02" (PayNet
+  // DuitNow QR v1.5) and ends with a CRC tag.
+  if (/^00020[12]/.test(payload) && /6304[0-9a-fA-F]{4}$/.test(payload)) {
     return {
       ok: true,
       payload,

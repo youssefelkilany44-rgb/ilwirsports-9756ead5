@@ -15,7 +15,7 @@ import { Link } from "@tanstack/react-router";
 import { Clock, Crown } from "lucide-react";
 import { useMembership } from "@/hooks/use-membership";
 import { useI18n } from "@/lib/i18n";
-import { hasPerk } from "@/lib/membership-perks";
+import { hasPerk, requiredTierFor, MEMBERSHIP_PRICING } from "@/lib/membership-perks";
 
 interface Props {
   earlyAccessUntil: string | null | undefined;
@@ -80,6 +80,10 @@ export function EarlyAccessGate({ earlyAccessUntil, children }: Props) {
   }
 
   // Non-members → block buy CTA, show upgrade prompt.
+  // D-155/156: real MYR price from the same table /membership reads, and a tier
+  // anchor so the CTA lands on the correct card.
+  const need = requiredTierFor("store.earlyAccess48h");
+  const price = MEMBERSHIP_PRICING[need].monthly;
   return (
     <div className="rounded-2xl border border-amber-400/30 bg-gradient-to-b from-amber-400/10 to-transparent p-4 text-pearl">
       <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-amber-300">
@@ -91,10 +95,14 @@ export function EarlyAccessGate({ earlyAccessUntil, children }: Props) {
       </p>
       <Link
         to="/membership"
+        hash={need}
         className="mt-3 inline-flex items-center gap-2 rounded-full bg-amber-400 px-4 py-2 text-xs font-bold uppercase tracking-[0.2em] text-onyx hover:bg-amber-300"
       >
-        <Crown className="h-3.5 w-3.5" /> Unlock early access
+        <Crown className="h-3.5 w-3.5" /> {t("gate.unlockEarlyAccess")}
       </Link>
+      <p className="mt-1 text-[11px] text-pearl/70">
+        {t("gate.pricePerMonth", { amount: price })}
+      </p>
     </div>
   );
 }

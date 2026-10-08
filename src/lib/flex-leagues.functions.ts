@@ -17,7 +17,7 @@ import {
   flexLeagueConsolePath,
   seasonFinalsPath,
 } from "@/lib/flex-links";
-import { validateReportedWinner } from "@/lib/flex-set-score";
+import { validateReportedWinner, type SetScore } from "@/lib/flex-set-score";
 import { resolveActiveMembershipTier } from "@/lib/membership.functions";
 import { applyLeagueMemberDiscount, leagueMemberDiscount } from "@/lib/competition-pricing";
 
@@ -924,6 +924,102 @@ async function loadMatchAndAssertOpponent(supabase: any, matchId: string, userId
   return { match: m, aUser, bUser, paUser, pbUser, isOpponent };
 }
 
+/**
+ * The ONE authority that finalises a flex match result (D-236).
+ *
+ * Both the organizer's dispute resolution and the staff force-confirm go
+ * through here, so a force-confirm is no longer a half-resolution: it moves
+ * `flex_match_results` into `confirmed` (which fires the standings + Glicko-2
+ * trigger and awards Honours XP), keeps the `flex_matches` lifecycle row in
+ * step, and notifies every participant — exactly what the working path does.
+ *
+ * Idempotent: the standings trigger fires on the transition INTO
+ * confirmed/auto_confirmed, so a result the trigger has already applied is a
+ * no-op success rather than being tallied a second time.
+ *
+ * The caller must have established its own authority (organizer, or staff
+ * permission) before calling — this helper assumes the actor is allowed.
+ */
+export async function finalizeFlexMatchResult(
+  supabase: any,
+  opts: {
+    matchId: string;
+    actorUserId: string;
+    /**
+     * The organizer supplies the final score. A staff force-confirm omits it
+     * and accepts whatever the reporter already submitted.
+     */
+    winnerSide?: "a" | "b" | null;
+    sets?: unknown[] | null;
+    notification: { title: string; body: string; event: string; dedupeKey: string };
+  },
+): Promise<{ ok: true; alreadyConfirmed: boolean }> {
+  const { matchId, actorUserId } = opts;
+  const { match, aUser, bUser, paUser, pbUser } = await loadMatchAndAssertOpponent(
+    supabase,
+    matchId,
+    actorUserId,
+  );
+
+  const { data: result, error: resultErr } = await supabase
+    .from("flex_match_results")
+    .select("id, status, winner_side, sets")
+    .eq("match_id", matchId)
+    .maybeSingle();
+  if (resultErr) throw new Error(resultErr.message);
+  if (!result) throw new Error("result_not_found");
+
+  // Already final: never re-apply. Keep the lifecycle row final and succeed so
+  // confirming an already-confirmed match is a no-op.
+  if (result.status === "confirmed" || result.status === "auto_confirmed") {
+    await supabase.from("flex_matches").update({ status: "confirmed" }).eq("id", matchId);
+    return { ok: true, alreadyConfirmed: true };
+  }
+  // Refuse a status this authority does not own (the app-level half of the
+  // guard the standings trigger cannot provide).
+  if (result.status !== "pending_confirm" && result.status !== "disputed") {
+    throw new Error(`result_not_resolvable: this result is already ${result.status}`);
+  }
+
+  const winnerSide = (opts.winnerSide ?? (result as any).winner_side) as "a" | "b" | null;
+  if (winnerSide !== "a" && winnerSide !== "b") throw new Error("result_winner_missing");
+  const sets = ((opts.sets ?? (result as any).sets ?? []) as SetScore[]) ?? [];
+  // The score drives standings directly, so it must be internally consistent —
+  // the same rule reportFlexResult enforces.
+  const setProblem = validateReportedWinner(sets, winnerSide);
+  if (setProblem) throw new Error(setProblem);
+
+  // The status flip fires trg_flex_on_confirm_update → flex_apply_confirmed_result
+  // (standings + Glicko-2) in the same transaction.
+  const { error } = await supabase
+    .from("flex_match_results")
+    .update({
+      status: "confirmed",
+      winner_side: winnerSide,
+      sets,
+      confirmed_by: actorUserId,
+      confirmed_at: new Date().toISOString(),
+      dispute_note: null,
+    })
+    .eq("id", result.id);
+  if (error) throw new Error(error.message);
+  // The lifecycle row is a separate record; keep it final with the result.
+  await supabase.from("flex_matches").update({ status: "confirmed" }).eq("id", matchId);
+
+  const participants = [aUser, bUser, paUser, pbUser].filter(Boolean) as string[];
+  const leagueId = await leagueIdForSeason(supabase, match.season_id);
+  await notifySafe({
+    userIds: participants,
+    category: "sessions",
+    title: opts.notification.title,
+    body: opts.notification.body,
+    url: flexLeaguePath(leagueId),
+    event: opts.notification.event,
+    dedupeKey: opts.notification.dedupeKey,
+  });
+  return { ok: true, alreadyConfirmed: false };
+}
+
 export const acceptFlexMatch = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ match_id: z.string().uuid() }).parse(d))
@@ -1395,11 +1491,7 @@ export const organizerResolveDispute = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as { supabase: any; userId: string };
-    const { match, aUser, bUser, paUser, pbUser } = await loadMatchAndAssertOpponent(
-      supabase,
-      data.match_id,
-      userId,
-    );
+    const { match } = await loadMatchAndAssertOpponent(supabase, data.match_id, userId);
     const { data: org } = await supabase
       .from("league_seasons")
       .select("leagues!inner(organizer_id)")
@@ -1411,55 +1503,22 @@ export const organizerResolveDispute = createServerFn({ method: "POST" })
       throw new Error("not_organizer");
     }
 
-    const { data: result } = await supabase
-      .from("flex_match_results")
-      .select("id, status")
-      .eq("match_id", data.match_id)
-      .maybeSingle();
-    if (!result) throw new Error("result_not_found");
-
-    // Refuse a row the standings trigger has already applied. The trigger fires
-    // on every transition INTO confirmed/auto_confirmed, so re-confirming an
-    // `auto_confirmed` result (the 48h auto-settle) would tally the match a
-    // second time and apply Glicko twice. Only a result still awaiting a
-    // decision may be resolved. This is the app-level half of the guard;
-    // guard_flex_match_result_update lets an organizer through unconditionally,
-    // so nothing downstream would catch it.
-    if (result.status !== "pending_confirm" && result.status !== "disputed") {
-      throw new Error(`result_not_resolvable: this result is already ${result.status}`);
-    }
-
-    // The organizer's final score drives standings directly, so it must be
-    // internally consistent — the same rule reportFlexResult enforces.
-    const setProblem = validateReportedWinner(data.sets, data.winner_side);
-    if (setProblem) throw new Error(setProblem);
-
-    const { error } = await supabase
-      .from("flex_match_results")
-      .update({
-        status: "confirmed",
-        winner_side: data.winner_side,
-        sets: data.sets,
-        confirmed_by: userId,
-        confirmed_at: new Date().toISOString(),
-        dispute_note: null,
-      })
-      .eq("id", result.id);
-    if (error) throw new Error(error.message);
-    await supabase.from("flex_matches").update({ status: "confirmed" }).eq("id", data.match_id);
-
-    const participants = [aUser, bUser, paUser, pbUser].filter(Boolean) as string[];
-    const leagueId = await leagueIdForSeason(supabase, match.season_id);
-    await notifySafe({
-      userIds: participants,
-      category: "sessions",
-      title: "Dispute resolved by organizer",
-      body: "The organizer has finalized the result.",
-      url: flexLeaguePath(leagueId),
-      event: "flex_match_confirmed",
-      dedupeKey: `flex_dispute_resolved:${data.match_id}`,
+    // One shared authority finalises the result — the same path the staff
+    // force-confirm uses (D-236). It flips flex_match_results (firing the
+    // standings + Glicko-2 trigger and awarding Honours XP), keeps the
+    // flex_matches lifecycle row in step, and notifies the participants.
+    return await finalizeFlexMatchResult(supabase, {
+      matchId: data.match_id,
+      actorUserId: userId,
+      winnerSide: data.winner_side,
+      sets: data.sets,
+      notification: {
+        title: "Dispute resolved by organizer",
+        body: "The organizer has finalized the result.",
+        event: "flex_match_confirmed",
+        dedupeKey: `flex_dispute_resolved:${data.match_id}`,
+      },
     });
-    return { ok: true };
   });
 
 // ═══════════════════════════════════════════════════════════════════════════

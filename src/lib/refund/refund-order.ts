@@ -160,7 +160,23 @@ export async function executeRefundOrder(
   const totalCaptured = paymentRow.amount_cents ?? 0;
   const refundAmount = input.amount !== undefined ? input.amount : totalCaptured;
 
-  if (existing) {
+  // A `failed` ledger row is, by construction, an attempt that NEVER reached
+  // the provider (failOwnedClaim / post-claim re-read failure; a provider
+  // exception is recorded as UNVERIFIED, never failed). Returning it as
+  // "alreadyApplied" made the order permanently unrefundable through the
+  // admin button, whose key is the fixed `refund:<order>:full` (live
+  // 2026-10-08: order 26ba7c6d after a missing-credentials attempt). Such a
+  // key may be re-claimed — atomically, so two retries cannot both proceed.
+  // The actual re-claim happens at the claim point (step 7), after every
+  // pre-provider validation, so a validation error never strands the row.
+  const retryFailedKey = Boolean(existing && existing.status === "failed" && !existing.provider_ref);
+  if (retryFailedKey && (existing.order_id !== input.orderId || existing.amount_cents !== refundAmount)) {
+    throw new Error(
+      "IDEMPOTENCY_KEY_REUSED_WITH_DIFFERENT_PAYLOAD: The idempotency key has already been used with different order or amount parameters.",
+    );
+  }
+
+  if (existing && !retryFailedKey) {
     // Idempotency key parameter binding: a replay must describe the exact
     // same (order, amount) that was previously executed. A key reused with
     // different parameters is rejected, never silently absorbed.
@@ -254,17 +270,39 @@ export async function executeRefundOrder(
   // re-evaluated AFTER the claim (authoritative post-claim re-query below),
   // so two parallel distinct-key requests cannot both observe a stale total
   // and both call the provider.
-  const { error: claimErr } = await (supabaseAdmin as any).from("refund_requests").insert({
-    payment_id: paymentRow.id,
-    restock_requested: input.restock === true,
-    order_id: input.orderId,
-    idempotency_key: input.idempotencyKey,
-    rail_id: railId,
-    amount_cents: refundAmount,
-    reason: input.reason ?? null,
-    status: "processing",
-    created_at: new Date().toISOString(),
-  });
+  // A failed key is re-claimed with a compare-and-set (failed → processing):
+  // exactly one concurrent retry can win; the loser makes no provider call.
+  async function reclaimFailedKey(): Promise<{ error: { message: string } | null }> {
+    const { data, error } = await (supabaseAdmin as any)
+      .from("refund_requests")
+      .update({
+        status: "processing",
+        restock_requested: input.restock === true,
+        reason: input.reason ?? existing?.reason ?? null,
+        response_payload: { retry_of_failed_attempt: existing?.response_payload ?? null },
+        updated_at: new Date().toISOString(),
+      })
+      .eq("idempotency_key", input.idempotencyKey)
+      .eq("status", "failed")
+      .is("provider_ref", null)
+      .select("id");
+    if (error) return { error };
+    if (!data || data.length !== 1) return { error: { message: "failed attempt was already re-claimed" } };
+    return { error: null };
+  }
+  const { error: claimErr } = retryFailedKey
+    ? await reclaimFailedKey()
+    : await (supabaseAdmin as any).from("refund_requests").insert({
+        payment_id: paymentRow.id,
+        restock_requested: input.restock === true,
+        order_id: input.orderId,
+        idempotency_key: input.idempotencyKey,
+        rail_id: railId,
+        amount_cents: refundAmount,
+        reason: input.reason ?? null,
+        status: "processing",
+        created_at: new Date().toISOString(),
+      });
 
   if (claimErr) {
     throw new Error(

@@ -55,6 +55,8 @@ export function PlaybookPill() {
   if (!tier || dismissed || completed) return null;
   if (pathname.startsWith("/membership/playbook")) return null;
   if (pathname.startsWith("/membership/success")) return null;
+  // D-321: the floating pill overlapped the checkout form fields.
+  if (pathname.startsWith("/checkout") || pathname.startsWith("/cart")) return null;
 
   const { done: d, total } = playbookProgress(tier, done);
 

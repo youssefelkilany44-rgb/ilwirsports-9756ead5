@@ -307,6 +307,6 @@ describe("matchday check-in reuses the session QR", () => {
   });
 
   it("says what to do when a fixture has no session yet", () => {
-    expect(hq).toContain("the organizer schedules this fixture as a session");
+    expect(hq).toContain('t("league.hq.matchday.noCheckin")');
   });
 });

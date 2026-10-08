@@ -99,27 +99,44 @@ async function fetchOrderBreakdownWith(
   orderId: string,
   currency: string,
 ) {
-  const { data } = await db
+  // D-275: `orders` has no `discount_cents` column (selecting it made
+  // PostgREST return 42703 and every receipt silently lost its breakdown).
+  // The discount is derived from the persisted money columns so the receipt
+  // always reconciles: subtotal - discount + shipping = total (shipping_cents
+  // is the payable, post-shipping-discount amount; tax is always 0).
+  const { data, error } = await db
     .from("orders")
-    .select("subtotal_cents, shipping_cents, discount_cents")
+    .select("subtotal_cents, shipping_cents, total_cents")
     .eq("id", orderId)
     .maybeSingle();
+  if (error) {
+    console.error("[guest-account] receipt breakdown read failed", {
+      orderId,
+      code: (error as { code?: string }).code ?? null,
+      message: (error as { message?: string }).message ?? String(error),
+    });
+    return {};
+  }
   const row = (data ?? null) as {
     subtotal_cents: number | null;
     shipping_cents: number | null;
-    discount_cents: number | null;
+    total_cents: number | null;
   } | null;
   if (!row) return {};
   const out: Record<string, string> = {};
   if (typeof row.subtotal_cents === "number") {
     out.subtotalFormatted = formatPriceCents(row.subtotal_cents, currency);
   }
-  if (typeof row.shipping_cents === "number" && row.shipping_cents !== 0) {
-    out.shippingFormatted = formatPriceCents(row.shipping_cents, currency);
+  const shipping = typeof row.shipping_cents === "number" ? row.shipping_cents : 0;
+  if (shipping !== 0) {
+    out.shippingFormatted = formatPriceCents(shipping, currency);
   }
-  // Discounts are stored as a positive magnitude; render as a credit.
-  if (typeof row.discount_cents === "number" && row.discount_cents !== 0) {
-    out.discountFormatted = `-${formatPriceCents(row.discount_cents, currency)}`;
+  if (typeof row.subtotal_cents === "number" && typeof row.total_cents === "number") {
+    const discount = row.subtotal_cents + shipping - row.total_cents;
+    // Rendered as a credit; a non-positive gap means no discount was applied.
+    if (discount > 0) {
+      out.discountFormatted = `-${formatPriceCents(discount, currency)}`;
+    }
   }
   return out;
 }

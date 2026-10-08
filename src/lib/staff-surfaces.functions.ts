@@ -238,11 +238,24 @@ export const forceConfirmFlexMatch = createServerFn({ method: "POST" })
       .maybeSingle();
     if (!before) throw new Error("Match not found");
 
-    const { error } = await supabaseAdmin
-      .from("flex_matches")
-      .update({ status: "confirmed" as any })
-      .eq("id", data.matchId);
-    if (error) throw error;
+    // D-236: the old code flipped flex_matches to 'confirmed' and stopped, so
+    // flex_match_results stayed pending_confirm — no standings, no ratings, no
+    // Honours, no notification. Route through the SAME authority the working
+    // dispute-resolution path uses (finalizeFlexMatchResult), so the result
+    // status, the standings/Glicko-2 trigger, Honours XP and the participant
+    // notifications all happen. Idempotent: confirming an already-confirmed
+    // match is a no-op success.
+    const { finalizeFlexMatchResult } = await import("@/lib/flex-leagues.functions");
+    await finalizeFlexMatchResult(supabaseAdmin, {
+      matchId: data.matchId,
+      actorUserId: userId,
+      notification: {
+        title: "Match result confirmed",
+        body: "Staff confirmed the reported score. Standings and ratings are updated.",
+        event: "flex_match_confirmed",
+        dedupeKey: `flex_force_confirm:${data.matchId}`,
+      },
+    });
 
     const { data: after } = await supabaseAdmin
       .from("flex_matches")

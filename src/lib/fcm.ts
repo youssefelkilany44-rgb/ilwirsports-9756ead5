@@ -534,7 +534,11 @@ export async function getDeviceToken(): Promise<string | null> {
       });
 
       await persistToken(token);
-      return token;
+      // persistToken clears `cachedToken` whenever the row was never written
+      // (signed-out session, or an upsert error). Returning `token`
+      // unconditionally told the user "device registered" while zero rows
+      // existed (D-198) — only report success when the persist survived.
+      return cachedToken ?? null;
     } catch (err) {
       // No more silent console.warn — handleFcmRegistrationFailure routes
       // this to reportClientError ({ source: "fcm-registration" }) and the

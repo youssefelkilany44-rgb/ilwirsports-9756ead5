@@ -1383,3 +1383,75 @@ export const updateSessionClub = createServerFn({ method: "POST" })
     if (logErr) throw new Error(logErr.message);
     return { ok: true, changed: true };
   });
+
+/* -------------------------------------------------------------------------- */
+/* Delete a never-used future session (D-075)                                 */
+/*                                                                            */
+/* One rule for MCP and UI: the host or an admin, and only when the session    */
+/* has no history and has not started. The eligibility + delete live in        */
+/* session-host-ops.server.ts (`canDeleteSession`, `checkSessionDeletable`,    */
+/* `deleteSessionRow`) so both surfaces cannot drift.                          */
+/* -------------------------------------------------------------------------- */
+
+const DeleteSessionInput = z.object({ session_id: z.string().uuid() });
+
+export type SessionDeleteEligibility = {
+  deletable: boolean;
+  blockers: string[];
+  reason: string | null;
+};
+
+export const getSessionDeleteEligibility = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: z.infer<typeof DeleteSessionInput>) => DeleteSessionInput.parse(d))
+  .handler(async ({ data, context }): Promise<SessionDeleteEligibility> => {
+    const { supabase, userId } = context as any;
+    const supabaseAdmin = await getSessionAdminClient();
+    const { data: row, error } = await supabaseAdmin
+      .from("sessions")
+      .select("id, host_id, start_at")
+      .eq("id", data.session_id)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!row) throw new Error("This session is no longer available.");
+
+    const { canDeleteSession, checkSessionDeletable } = await import("@/lib/session-host-ops.server");
+    const { data: isAdmin } = await supabase.rpc("has_role", { _user_id: userId, _role: "admin" });
+    if (!canDeleteSession({ callerUserId: userId, hostId: row.host_id, isAdmin: !!isAdmin })) {
+      return { deletable: false, blockers: ["not_host"], reason: "Only the session host can delete it." };
+    }
+    const check = await checkSessionDeletable(supabaseAdmin, row);
+    if (!check.ok) return { deletable: false, blockers: ["read_failed"], reason: check.message };
+    return { deletable: check.deletable, blockers: check.blockers, reason: null };
+  });
+
+export const deleteSessionForever = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: z.infer<typeof DeleteSessionInput>) => DeleteSessionInput.parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    const supabaseAdmin = await getSessionAdminClient();
+    const { data: row, error } = await supabaseAdmin
+      .from("sessions")
+      .select("id, host_id, start_at")
+      .eq("id", data.session_id)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!row) throw new Error("This session is no longer available.");
+
+    const { canDeleteSession, checkSessionDeletable, deleteSessionRow } = await import(
+      "@/lib/session-host-ops.server"
+    );
+    const { data: isAdmin } = await supabase.rpc("has_role", { _user_id: userId, _role: "admin" });
+    if (!canDeleteSession({ callerUserId: userId, hostId: row.host_id, isAdmin: !!isAdmin })) {
+      throw new Error("Only the session host can delete it.");
+    }
+    const check = await checkSessionDeletable(supabaseAdmin, row);
+    if (!check.ok) throw new Error(check.message);
+    if (!check.deletable) {
+      throw new Error(`This session can't be deleted (${check.blockers.join(", ")}). Cancel it instead.`);
+    }
+    const { error: delErr } = await deleteSessionRow(supabaseAdmin, row.id, row.host_id);
+    if (delErr) throw new Error("Could not delete the session.");
+    return { deleted: true, session_id: row.id };
+  });

@@ -21,6 +21,7 @@ import type { HashedCommerceQuote } from "@/lib/commerce-quote";
 import type { ProductCustomizationSnapshot } from "@/lib/product-personalization";
 import { usePaidOrderBoostSync } from "@/components/store/BoostBanner";
 import { useAuth } from "@/lib/auth";
+import { useI18n } from "@/lib/i18n";
 
 export const Route = createFileRoute("/checkout/success")({
   validateSearch: (s) =>
@@ -99,6 +100,7 @@ export function OrderItemsSummary({ items, currency }: { items: PurchaseItem[] |
 function SuccessPage() {
   const { order_id, token } = Route.useSearch();
   const nav = useNavigate();
+  const { t } = useI18n();
   const { tier, isResolved } = useMembership();
   const getReceiptStatus = useServerFn(getOrderReceiptStatus);
 
@@ -280,13 +282,19 @@ function SuccessPage() {
   ).toLowerCase();
   const isPaid = signedInStatus === "paid" || signedInStatus === "succeeded";
   const isFailed = signedInStatus === "failed" || signedInStatus === "cancelled";
+  // D-117: getOrderReceiptStatus returns the latest payment row's status (null
+  // when there is none). "Confirming" is only honest once an attempt exists;
+  // an unpaid pending order with no attempt is "Awaiting payment".
+  const hasPaymentAttempt = purchaseOrder?.payment_status != null;
   const successSubtitle = !order_id
     ? "Order started. If your payment completed, we'll confirm it here shortly."
     : isPaid
       ? `Payment confirmed · Reference ${ref}. Your order is on its way.`
       : isFailed
         ? `Payment could not be completed. You can retry payment or contact support with reference ${ref}.`
-        : "We're confirming your payment with your provider. Please do not submit payment twice. You can monitor progress here or in your order history.";
+        : hasPaymentAttempt
+          ? "We're confirming your payment with your provider. Please do not submit payment twice. You can monitor progress here or in your order history."
+          : t("order.awaitingPayment.body");
   const scene = isPaid
     ? {
         tone: "gold" as const,
@@ -299,11 +307,17 @@ function SuccessPage() {
           eyebrow: "Payment not completed",
           title: "Your payment didn't go through.",
         }
-      : {
-          tone: "emerald" as const,
-          eyebrow: "Confirming payment",
-          title: "We're confirming your payment.",
-        };
+      : hasPaymentAttempt
+        ? {
+            tone: "emerald" as const,
+            eyebrow: "Confirming payment",
+            title: "We're confirming your payment.",
+          }
+        : {
+            tone: "emerald" as const,
+            eyebrow: t("order.awaitingPayment.eyebrow"),
+            title: t("order.awaitingPayment.title"),
+          };
   return (
     <CompletionScene
       open
@@ -408,22 +422,26 @@ function GuestReceiptView({
   onStore: () => void;
 }) {
   const o: any = guestOrder.data;
+  const { t } = useI18n();
   // Spec 017 D-05: the token read finished and found nothing → the link is
   // wrong or expired. Say so instead of "Loading your receipt…" forever.
   const receiptNotFound = guestOrder.isError && isTerminalReceiptError(guestOrder.error);
   // Honest first-sale copy mirrors the signed-in view: only paid/succeeded may
-  // claim "Payment confirmed". Pending warns against double payment and
-  // confirms the receipt is recorded; failed offers retry + support reference.
+  // claim "Payment confirmed". D-117: a pending order with no payment attempt
+  // is "Awaiting payment"; "Confirming" only once a payment row exists.
   const guestStatus = String(o?.status ?? o?.payment_status ?? "").toLowerCase();
   const isGuestPaid = guestStatus === "paid" || guestStatus === "succeeded";
   const isGuestFailed = guestStatus === "failed" || guestStatus === "cancelled";
+  const guestHasAttempt = o?.has_payment_attempt === true;
   const guestStatusLine = !o
     ? null
     : isGuestPaid
       ? `Payment confirmed · Reference ${ref_}. Your order is on its way.`
       : isGuestFailed
         ? `Payment could not be completed. You can retry payment or contact support with reference ${ref_}.`
-        : "We're confirming your payment — please do not pay twice. Your receipt is recorded and you can follow its progress here.";
+        : guestHasAttempt
+          ? "We're confirming your payment — please do not pay twice. Your receipt is recorded and you can follow its progress here."
+          : t("order.awaitingPayment.body");
   const resend = useServerFn(resendGuestSignInLink);
   const [cooldown, setCooldown] = useState(0);
   const qc = useQueryClient();

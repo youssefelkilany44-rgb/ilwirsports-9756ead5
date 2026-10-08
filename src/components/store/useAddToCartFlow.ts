@@ -272,7 +272,8 @@ export function useAddToCartFlow({ source, mode, user, navigate, qc }: AddToCart
             product_id: input.productId,
             variant_id: input.variantId,
             email: input.email ?? null,
-            shipping: input.shipping ?? null,
+            // D-095: omit shipping entirely when there is none (digital lines).
+            shipping: input.shipping ?? undefined,
             idempotency_key: idempotencyKey,
           },
         });

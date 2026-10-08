@@ -40,7 +40,7 @@ const PAID_ORDER_STATUSES = new Set([
 // A refunded payment was captured and provider-verified before its status changed.
 const CAPTURED_PAYMENT_STATUSES = ["succeeded", "refunded"] as const;
 
-async function resolvePaidOrder(db: SupabaseClient, orderId: string): Promise<{
+export async function resolvePaidOrder(db: SupabaseClient, orderId: string): Promise<{
   order: PaidOrder;
   payment: PaidPayment;
 }> {
@@ -53,9 +53,16 @@ async function resolvePaidOrder(db: SupabaseClient, orderId: string): Promise<{
   const { data: payments, error: paymentError } = await db.from("payments")
     .select("id,provider,provider_ref,amount_cents,currency")
     .eq("order_id", orderId).in("status", [...CAPTURED_PAYMENT_STATUSES]).limit(2);
-  if (paymentError || !payments || payments.length !== 1) {
-    throw new Error("store_paid_payment_unavailable");
+  if (paymentError) throw new Error("store_paid_payment_unavailable");
+  if (!payments || payments.length === 0) {
+    // D-276: orders.status alone is NOT proof of payment. Every authoritative
+    // path (HitPay webhook, DuitNow approval) records the captured payment
+    // BEFORE it flips the order, so a paid order whose payment row is still
+    // pending was moved by a non-authoritative path (e.g. the sandbox order
+    // simulator). Name that state explicitly; never send a receipt for it.
+    throw new Error("store_paid_payment_not_captured");
   }
+  if (payments.length !== 1) throw new Error("store_paid_payment_unavailable");
   const payment = payments[0] as PaidPayment;
   if (!["hitpay", "duitnow"].includes(payment.provider) || !payment.provider_ref?.trim() ||
       !Number.isInteger(order.total_cents) || order.total_cents < 0 ||

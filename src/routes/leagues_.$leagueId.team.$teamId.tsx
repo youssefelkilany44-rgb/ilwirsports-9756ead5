@@ -22,6 +22,7 @@ import { MvpVote } from "@/components/leagues/MvpVote";
 import { PostponeRequest } from "@/components/leagues/PostponeRequest";
 import { listPublicLeagueTeams } from "@/lib/public-league-teams";
 import { ClubAffiliationBadge } from "@/components/clubs/ClubAffiliationBadge";
+import { useI18n } from "@/lib/i18n";
 
 export const Route = createFileRoute("/leagues_/$leagueId/team/$teamId")({
   head: () => ({ meta: [{ title: "Team HQ — ILWIR" }] }),
@@ -48,6 +49,7 @@ type Fixture = {
 function TeamHq() {
   const { leagueId, teamId } = Route.useParams();
   const uid = useUserId();
+  const { t } = useI18n();
   const [tab, setTab] = useState<"roster" | "matchday" | "results">("roster");
   const [fixtureId, setFixtureId] = useState<string | null>(null);
   const [resultId, setResultId] = useState<string | null>(null);
@@ -111,7 +113,7 @@ function TeamHq() {
 
   if (!uid) {
     return (
-      <SignInToContinue message="Sign in to see this team." />
+      <SignInToContinue message={t("league.hq.signIn")} />
     );
   }
   if (isLoading) {
@@ -122,7 +124,7 @@ function TeamHq() {
     );
   }
   if (!team) {
-    return <div className="p-8 text-center text-sm text-mist">Team not found.</div>;
+    return <div className="p-8 text-center text-sm text-mist">{t("league.hq.notFound")}</div>;
   }
 
   const all = fixtures ?? [];
@@ -140,7 +142,7 @@ function TeamHq() {
       <div className="flex items-center gap-3 px-4 pt-6">
         <BackButton fallbackTo="/compete" />
         <div className="min-w-0 flex-1">
-          <p className="text-[10px] uppercase tracking-[0.3em] text-emerald-glow">Team HQ</p>
+          <p className="text-[10px] uppercase tracking-[0.3em] text-emerald-glow">{t("league.hq.eyebrow")}</p>
           <h1 className="inline-flex items-center gap-2 truncate text-xl font-semibold">
             <Shield className="size-5 shrink-0 text-primary" /> {team.name}
           </h1>
@@ -163,18 +165,18 @@ function TeamHq() {
           params={{ leagueId }}
           className="shrink-0 text-[10px] font-bold uppercase tracking-[0.2em] text-mist"
         >
-          League
+          {t("league.hq.leagueLink")}
         </Link>
       </div>
 
       <div className="mt-5 flex gap-2 px-4">
         {(
           [
-            ["roster", "Roster"],
-            ["matchday", "Matchday"],
-            ["results", "Results"],
+            ["roster", "league.hq.tab.roster"],
+            ["matchday", "league.hq.tab.matchday"],
+            ["results", "league.hq.tab.results"],
           ] as const
-        ).map(([key, label]) => (
+        ).map(([key, labelKey]) => (
           <button
             key={key}
             type="button"
@@ -185,7 +187,7 @@ function TeamHq() {
                 : "border-border text-mist"
             }`}
           >
-            {label}
+            {t(labelKey)}
           </button>
         ))}
       </div>
@@ -198,8 +200,7 @@ function TeamHq() {
         ) : tab === "results" ? (
           played.length === 0 ? (
             <div className="rounded-2xl border border-border bg-card/40 p-6 text-center text-sm text-mist">
-              No results yet. Once a match is played the organizer sends the score sheet here for
-              you to sign.
+              {t("league.hq.results.empty")}
             </div>
           ) : (
             <div className="space-y-4">
@@ -216,10 +217,10 @@ function TeamHq() {
                     }`}
                   >
                     <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-mist">
-                      Round {f.round}
+                      {t("league.hq.fixture.round", { round: f.round })}
                     </span>
                     <span className="max-w-[10rem] truncate text-sm text-pearl">
-                      vs {opponentOf(f)}
+                      {t("league.hq.fixture.vs", { team: opponentOf(f) })}
                     </span>
                   </button>
                 ))}
@@ -249,7 +250,7 @@ function TeamHq() {
           )
         ) : upcoming.length === 0 ? (
           <div className="rounded-2xl border border-border bg-card/40 p-6 text-center text-sm text-mist">
-            No upcoming fixtures. The organizer generates the schedule from the league console.
+            {t("league.hq.fixtures.empty")}
           </div>
         ) : (
           <div className="space-y-4">
@@ -276,15 +277,14 @@ function TeamHq() {
                   className="flex items-center gap-2.5 rounded-2xl border border-emerald-glow/35 bg-emerald-glow/5 px-4 py-3"
                 >
                   <QrCode className="size-4 shrink-0 text-emerald-glow" />
-                  <span className="min-w-0 flex-1 text-sm text-pearl">Your matchday pass</span>
+                  <span className="min-w-0 flex-1 text-sm text-pearl">{t("league.hq.matchday.pass")}</span>
                   <span className="shrink-0 font-mono text-[10px] uppercase tracking-[0.16em] text-mist">
-                    Scan in
+                    {t("league.hq.matchday.scanIn")}
                   </span>
                 </Link>
               ) : (
                 <p className="rounded-2xl border border-border bg-card/40 px-4 py-3 text-[12px] text-mist">
-                  No check-in yet — the organizer schedules this fixture as a session to open the
-                  matchday QR.
+                  {t("league.hq.matchday.noCheckin")}
                 </p>
               ))}
 
@@ -331,10 +331,12 @@ function FixturePill({
   active: boolean;
   onSelect: () => void;
 }) {
+  const { t } = useI18n();
   const isHome = fixture.home_team_id === teamId;
   const lockedAt = isHome ? fixture.home_squad_locked_at : fixture.away_squad_locked_at;
   const lock = useSquadLock(fixture.scheduled_at, lockedAt);
   const opponent = (isHome ? fixture.away?.name : fixture.home?.name) ?? "TBC";
+  const side = isHome ? t("league.hq.fixture.home") : t("league.hq.fixture.away");
 
   return (
     <button
@@ -345,9 +347,11 @@ function FixturePill({
       }`}
     >
       <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-mist">
-        Round {fixture.round} · {isHome ? "Home" : "Away"}
+        {t("league.hq.fixture.roundSide", { round: fixture.round, side })}
       </span>
-      <span className="max-w-[10rem] truncate text-sm text-pearl">vs {opponent}</span>
+      <span className="max-w-[10rem] truncate text-sm text-pearl">
+        {t("league.hq.fixture.vs", { team: opponent })}
+      </span>
       <span className="inline-flex items-center gap-1.5 font-mono text-[10px] text-mist">
         <CalendarDays className="size-3" />
         {fixture.scheduled_at
@@ -357,7 +361,7 @@ function FixturePill({
               hour: "2-digit",
               minute: "2-digit",
             })
-          : "Not scheduled"}
+          : t("league.hq.fixture.notScheduled")}
       </span>
       <SquadLockChip state={lock} />
     </button>

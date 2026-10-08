@@ -306,7 +306,10 @@ describe("refund ambiguity reserves the capture and never replays the provider",
     expect(st.ledger.find((r) => r.idempotency_key === "other").status).toBe("UNVERIFIED");
   });
 
-  it.each(["refunded", "processing", "UNVERIFIED", "failed"])("never repeats a provider call for an existing %s key", async (status) => {
+  // `failed` is deliberately absent: a failed row is only ever written before
+  // the provider is called, so the same key may retry it (Spec 018 FR-018-01;
+  // covered with CAS + concurrency in refund-failed-key-retry-1008.test.ts).
+  it.each(["refunded", "processing", "UNVERIFIED"])("never repeats a provider call for an existing %s key", async (status) => {
     st.ledger.push({ order_id: ORDER_ID, idempotency_key: "existing", amount_cents: 3000, status, rail_id: "manual-duitnow" });
     await expect(executeRefundOrder({ orderId: ORDER_ID, amount: 3000, idempotencyKey: "existing" }, adminContext()))
       .resolves.toMatchObject({ status, alreadyApplied: true });

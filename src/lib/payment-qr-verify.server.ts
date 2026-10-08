@@ -9,8 +9,9 @@
  *      the vision model already used for receipt OCR (Lovable AI gateway).
  *   3. STRICTLY validate the decoded text with parsePaymentQrPayload — EMVCo
  *      TLV + CRC-16 + country, or a known Malaysian payment link. The vision
- *      model only transcribes; it never decides validity, and a transcription
- *      error fails the CRC instead of passing.
+ *      model only transcribes; it never decides validity. Spec 018
+ *      FR-018-06 (D-216/D-136): a vision-only transcription is a GUESS and is
+ *      never accepted as a decoded QR — it fails with `qr_unreadable`.
  *   4. Store the image in the private `manual-payments` bucket (same bucket
  *      the app wizard and updateSessionPaymentQr require) and return a
  *      long-lived signed URL.
@@ -114,6 +115,35 @@ function labelFor(p: Extract<ParsedPaymentQr, { ok: true }>): string {
   return `${p.isDuitNow ? "DuitNow QR" : "Malaysia National QR"}${who}`;
 }
 
+/**
+ * Spec 018 FR-018-06 (D-216/D-136) — a vision-model transcription is NEVER
+ * proof of a decoded QR. The model has been observed to invent plausible hosts
+ * (maps.google.com, qrs.ly, arweave.net) for images it cannot actually read,
+ * including images on the app's own storage. Only a local jsQR decode counts.
+ * When the only "read" came from the vision fallback, refuse with a clear,
+ * actionable error instead of trusting the guess.
+ */
+export function rejectVisionOnly(
+  decodedBy: "jsqr" | "vision",
+  raw: string | null,
+): { ok: false; code: "qr_not_found" | "qr_unreadable"; reason: string } | null {
+  if (!raw) {
+    return {
+      ok: false,
+      code: "qr_not_found",
+      reason: "No readable QR code was found in that image. Send a clear, uncropped screenshot of your DuitNow QR.",
+    };
+  }
+  if (decodedBy === "vision") {
+    return {
+      ok: false,
+      code: "qr_unreadable",
+      reason: "We couldn't decode the QR in that image. Upload a sharper, cropped photo of just the QR.",
+    };
+  }
+  return null;
+}
+
 export async function verifyAndStorePaymentQr(args: {
   imageUrl: string;
   ownerUserId: string;
@@ -139,13 +169,9 @@ export async function verifyAndStorePaymentQr(args: {
     decodedBy = "vision";
     raw = await visionReadQr(img.bytes, img.type);
   }
-  if (!raw) {
-    return {
-      ok: false,
-      code: "qr_not_found",
-      reason: "No readable QR code was found in that image. Send a clear, uncropped screenshot of your DuitNow QR.",
-    };
-  }
+  // A vision-only "read" is a guess, never a verified decode — refuse it.
+  const rejected = rejectVisionOnly(decodedBy, raw);
+  if (rejected) return rejected;
   const parsed = parsePaymentQrPayload(raw);
   if (!parsed.ok) return { ok: false, code: parsed.code, reason: parsed.reason };
 

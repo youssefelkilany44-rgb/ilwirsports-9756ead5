@@ -12,22 +12,8 @@ import { getPublicClub, isSubstantialClub } from "@/lib/seo-public.functions";
 import { withDeadline, SSR_LOADER_DEADLINE_MS } from "@/lib/ssr-deadline";
 import { clubSummaryParagraph } from "@/lib/club-summary";
 import { APP_ORIGIN, APP_BRAND } from "@/lib/routes";
-import { parseLocale, DEFAULT_LOCALE, ALL_LOCALES, type Locale } from "@/lib/locales";
-import { localizedPath } from "@/lib/seo-i18n";
-
-function hreflangLinks(slug: string) {
-  const links = ALL_LOCALES.map((l) => ({
-    rel: "alternate" as const,
-    hrefLang: l.code,
-    href: `${APP_ORIGIN}${localizedPath.club(l, slug)}`,
-  }));
-  links.push({
-    rel: "alternate",
-    hrefLang: "x-default",
-    href: `${APP_ORIGIN}${localizedPath.club(DEFAULT_LOCALE, slug)}`,
-  });
-  return links;
-}
+import { parseLocale, DEFAULT_LOCALE, type Locale } from "@/lib/locales";
+import { localizedPath, buildHreflangAlternates } from "@/lib/seo-i18n";
 
 export const Route = createFileRoute("/$locale/club/$slug")({
   loader: async ({ params }) => {
@@ -93,7 +79,10 @@ export const Route = createFileRoute("/$locale/club/$slug")({
         { property: "og:type", content: "website" },
         ...(club?.banner_url ? [{ property: "og:image", content: club.banner_url }] : []),
       ],
-      links: [{ rel: "canonical", href: url }, ...hreflangLinks(canonicalSlug)],
+      links: [
+        { rel: "canonical", href: url },
+        ...buildHreflangAlternates(`/club/${canonicalSlug}`),
+      ],
       scripts: club
         ? [
             {

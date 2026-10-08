@@ -7,7 +7,7 @@
  * league_standings via createSafeChannel; captain's own rank-up fires the
  * StandingsRankUp takeover once per move.
  */
-import { createFileRoute, Link, Outlet, useChildMatches } from "@tanstack/react-router";
+import { createFileRoute, Link, Outlet, notFound, useChildMatches } from "@tanstack/react-router";
 import { StaffLeagueChip } from "@/components/staff/StaffLeagueChip";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -39,9 +39,44 @@ import {
   type PublicLeagueTeam,
 } from "@/lib/public-league-teams";
 import { ClubAffiliationBadge } from "@/components/clubs/ClubAffiliationBadge";
+import { APP_ORIGIN } from "@/lib/routes";
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export const Route = createFileRoute("/leagues/$leagueId")({
-  head: () => ({ meta: [{ title: "League — ILWIR" }] }),
+  // A malformed id or a league that does not exist must answer a real 404, not
+  // a 200 shell with a generic title (D-338). The probe is a single indexed PK
+  // read; a transient read error degrades to the page's own error state rather
+  // than 404-ing a live league.
+  beforeLoad: ({ params }) => {
+    if (!UUID_RE.test(params.leagueId)) throw notFound();
+  },
+  loader: async ({ params }) => {
+    const res = await supabase
+      .from("leagues")
+      .select("name")
+      .eq("id", params.leagueId)
+      .maybeSingle()
+      .then(
+        (r) => r,
+        () => ({ data: null, error: { message: "read failed" } as never }),
+      );
+    if (!res.error && !res.data) throw notFound();
+    return { leagueName: (res.data as { name?: string } | null)?.name ?? null };
+  },
+  head: ({ params, loaderData }) => {
+    const canonical = `${APP_ORIGIN}/leagues/${params.leagueId}`;
+    const name = loaderData?.leagueName;
+    return {
+      meta: [
+        { title: name ? `${name} — League | ILWIR` : "League — ILWIR" },
+        { property: "og:url", content: canonical },
+        { property: "og:type", content: "website" },
+        ...(name ? [{ property: "og:title", content: `${name} — League | ILWIR` }] : []),
+      ],
+      links: [{ rel: "canonical", href: canonical }],
+    };
+  },
   component: LeagueDetailRoute,
 });
 

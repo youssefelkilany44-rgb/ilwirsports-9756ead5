@@ -175,3 +175,24 @@ export function formatRelativeStart(iso: string | Date | null | undefined): stri
   if (diffMin < 24 * 60) return `in ${Math.round(diffMin / 60)}h`;
   return `in ${Math.round(diffMin / (24 * 60))}d`;
 }
+
+/** True when the string carries an explicit UTC designator or numeric offset. */
+const HAS_OFFSET_RE = /(?:[zZ]|[+-]\d{2}:?\d{2})$/;
+
+/**
+ * Spec 018 FR-018-07 (D-138) — normalise a host-supplied ISO date-time to a
+ * UTC instant. Sessions are played in Malaysia, so a bare local time with NO
+ * offset (e.g. "2026-10-09T21:30") means 21:30 Asia/Kuala_Lumpur (UTC+8, no
+ * DST), NOT 21:30 UTC. An explicit offset or trailing Z is respected as-is.
+ *
+ * The naive `new Date("2026-10-09T21:30")` reads as the server's local zone
+ * (UTC in production), which silently shifted MCP-created sessions by +8h.
+ */
+export function toMalaysiaIso(input: string): string {
+  const s = String(input ?? "").trim();
+  if (!s) return s;
+  if (HAS_OFFSET_RE.test(s)) return new Date(s).toISOString();
+  const withTime = /^\d{4}-\d{2}-\d{2}$/.test(s) ? `${s}T00:00:00` : s;
+  return new Date(`${withTime}+08:00`).toISOString();
+}
+

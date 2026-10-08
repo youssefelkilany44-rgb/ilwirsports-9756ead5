@@ -60,9 +60,10 @@ const ShippingSchema = z
     postcode: z.string().trim().max(20).optional(),
     country: z.string().trim().max(80).optional(),
   })
-  .optional();
+  // D-095: a digital claim carries no address; clients may send `null`.
+  .nullish();
 
-const ClaimFreeSchema = z.object({
+export const ClaimFreeSchema = z.object({
   product_id: z.string().uuid(),
   variant_id: z.string().uuid(),
   // Validated manually below so an invalid address yields safe copy, not a raw
@@ -83,7 +84,9 @@ export function freeLineNeedsShipping(productKind: string | null | undefined): b
   return kind !== "digital_download" && kind !== "external_link" && kind !== "power_up";
 }
 
-function hasShippingAddress(shipping: Record<string, string | undefined> | null | undefined): boolean {
+export function hasShippingAddress(
+  shipping: Record<string, string | undefined> | null | undefined,
+): boolean {
   if (!shipping) return false;
   return [shipping.name, shipping.address, shipping.city, shipping.postcode].every(
     (value) => typeof value === "string" && value.trim().length > 0,

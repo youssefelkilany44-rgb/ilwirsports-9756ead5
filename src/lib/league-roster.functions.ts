@@ -86,18 +86,53 @@ export const listTeamRoster = createServerFn({ method: "POST" })
     const { supabase, userId } = context;
     const ctx = await loadTeamContext(supabase, data.team_id);
     const { data: rows, error } = await ((supabase as any).from("league_team_players"))
-      .select("id, user_id, shirt_number, position, created_at, profiles:profiles(display_name, avatar_url)")
+      .select("id, user_id, shirt_number, position, created_at")
       .eq("team_id", data.team_id)
       .order("shirt_number", { ascending: true, nullsFirst: false });
     if (error) throw new Error(error.message);
+
+    // Two-step profile fetch. league_team_players.user_id has a foreign key to
+    // auth.users, NOT to profiles, so the old PostgREST embed
+    // `profiles:profiles(...)` failed with PGRST200 ("Could not find a
+    // relationship between 'league_team_players' and 'profiles'") and the whole
+    // Team HQ page collapsed to "Something went wrong". Fetch the roster, then
+    // the profiles for exactly those user ids, and merge in code. Do NOT add an
+    // FK to profiles — auth.users is the real parent.
+    const playerRows = (rows ?? []) as Array<{
+      id: string;
+      user_id: string;
+      shirt_number: number | null;
+      position: string | null;
+      created_at: string | null;
+    }>;
+    const rosterUserIds = Array.from(new Set(playerRows.map((r) => r.user_id)));
+    const { data: profileRows } = rosterUserIds.length
+      ? await supabase
+          .from("profiles")
+          .select("id, display_name, avatar_url")
+          .in("id", rosterUserIds)
+      : { data: [] as any[] };
+    const profileById = new Map(
+      (profileRows ?? []).map((p: any) => [
+        p.id as string,
+        {
+          display_name: (p.display_name ?? null) as string | null,
+          avatar_url: (p.avatar_url ?? null) as string | null,
+        },
+      ]),
+    );
+
     return {
-      players: (rows ?? []) as Array<{
-        id: string;
-        user_id: string;
-        shirt_number: number | null;
-        position: string | null;
-        profiles: { display_name: string | null; avatar_url: string | null } | null;
-      }>,
+      players: playerRows.map((r) => ({
+        id: r.id,
+        user_id: r.user_id,
+        shirt_number: r.shirt_number,
+        position: r.position,
+        profiles:
+          (profileById.get(r.user_id) as
+            | { display_name: string | null; avatar_url: string | null }
+            | undefined) ?? null,
+      })),
       captainUserId: ctx.captainUserId,
       formatSpec: ctx.formatSpec,
       canManage:
@@ -128,14 +163,28 @@ export const addRosterPlayer = createServerFn({ method: "POST" })
     // DIFFERENT team in this season. Roster SELECT is authenticated-wide, so
     // this check sees across teams; the within-team duplicate stays on the
     // UNIQUE(team_id, user_id) index mapped below.
-    const { data: clash } = await ((supabase as any).from("league_team_players"))
-      .select("team_id, league_teams!inner(season_id)")
-      .eq("user_id", data.user_id)
-      .eq("league_teams.season_id", ctx.seasonId)
-      .neq("team_id", data.team_id)
-      .limit(1);
-    if ((clash ?? []).length > 0) {
-      throw new Error("already_on_another_team: one player, one team per season.");
+    //
+    // Resolve the seasons through the SECURITY DEFINER RPC, not an embed:
+    // league_teams' only SELECT policy is "captain reads own", so the old
+    // `league_teams!inner(season_id)` embed was filtered out for a player on
+    // another captain's team and the clash went unseen. The DB trigger
+    // (20261008230000) is the backstop for any path that skips this check.
+    const { data: myTeamRows } = await ((supabase as any).from("league_team_players"))
+      .select("team_id")
+      .eq("user_id", data.user_id);
+    const otherTeamIds = Array.from(
+      new Set(
+        ((myTeamRows ?? []) as Array<{ team_id: string }>)
+          .map((r) => r.team_id)
+          .filter((id) => id && id !== data.team_id),
+      ),
+    );
+    if (otherTeamIds.length > 0) {
+      const { listPublicLeagueTeams } = await import("@/lib/public-league-teams");
+      const otherTeams = await listPublicLeagueTeams(supabase, { _team_ids: otherTeamIds });
+      if (otherTeams.some((t) => t.season_id === ctx.seasonId)) {
+        throw new Error("already_on_another_team: one player, one team per season.");
+      }
     }
 
     // Roster MAX (FR-050) at add time: count + newcomer vs the sport rule.
@@ -163,6 +212,11 @@ export const addRosterPlayer = createServerFn({ method: "POST" })
       // failure, and "duplicate key" tells a captain nothing.
       if (/league_team_players_shirt_uniq/.test(error.message)) {
         throw new Error(`Shirt number ${data.shirt_number} is already taken in this squad.`);
+      }
+      // Backstop trigger (20261008230000) fired for a cross-team duplicate the
+      // app-level check could not see.
+      if (/player_already_on_another_team/.test(error.message)) {
+        throw new Error("already_on_another_team: one player, one team per season.");
       }
       if (/duplicate key/i.test(error.message)) {
         throw new Error("That player is already on this roster.");

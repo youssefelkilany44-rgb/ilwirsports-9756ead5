@@ -5,7 +5,7 @@
  * "Sign in to open" CTA that preserves the deep link via ?redirect=.
  * Authenticated visitors are redirected to the canonical /sessions/<id>.
  */
-import { createFileRoute, Navigate, Link } from "@tanstack/react-router";
+import { createFileRoute, Navigate, Link, notFound } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -20,29 +20,34 @@ import { track } from "@/lib/analytics";
 
 export const Route = createFileRoute("/session/$slug")({
   loader: async ({ params }) => {
+    let res: Awaited<ReturnType<typeof previewSessionBySlug>> | null = null;
     try {
       // Timeout → preview null (generic head); the component's own query refetches.
-      const res = await withDeadline(
+      res = await withDeadline(
         previewSessionBySlug({ data: { slug: params.slug } }),
         SSR_LOADER_DEADLINE_MS,
         null,
         "session.$slug preview",
       );
-      if (!res?.found) return { preview: null };
-      return {
-        preview: {
-          title: res.title,
-          startAt: res.startAt,
-          endAt: res.endAt,
-          venueName: res.venueName,
-          description: res.description,
-          sportName: res.sportName,
-          hostName: res.hostName,
-        },
-      };
     } catch {
+      // A transport/SSR error degrades to the generic shell — never a 404.
       return { preview: null };
     }
+    // A definitive miss is a real 404 (D-340). A degraded (null) read keeps the
+    // shell so a slow database never 404s a live session.
+    if (!res) return { preview: null };
+    if (!res.found) throw notFound();
+    return {
+      preview: {
+        title: res.title,
+        startAt: res.startAt,
+        endAt: res.endAt,
+        venueName: res.venueName,
+        description: res.description,
+        sportName: res.sportName,
+        hostName: res.hostName,
+      },
+    };
   },
   head: ({ params, loaderData }) => {
     // WhatsApp/iMessage/Facebook drop SVG OG images; use the static

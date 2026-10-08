@@ -15,18 +15,21 @@ function clip(s: string, n: number) {
   return s.length > n ? s.slice(0, n - 1) + "…" : s;
 }
 
+/** Sessions are played in Malaysia — kickoff is always shown in MYT. */
 function formatDate(iso: string | null): string {
   if (!iso) return "Date TBC";
   const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "Date TBC";
   return (
-    d.toLocaleString("en-GB", {
+    new Intl.DateTimeFormat("en-GB", {
       weekday: "short",
       day: "numeric",
       month: "short",
-      hour: "2-digit",
+      hour: "numeric",
       minute: "2-digit",
-      timeZone: "UTC",
-    }) + " UTC"
+      hour12: true,
+      timeZone: "Asia/Kuala_Lumpur",
+    }).format(d) + " MYT"
   );
 }
 

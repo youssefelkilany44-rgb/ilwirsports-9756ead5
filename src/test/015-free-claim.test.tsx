@@ -193,7 +193,7 @@ describe("015 T031 free claim — the free path", () => {
     const arg = mocks.claimFreeProduct.mock.calls[0][0];
     expect(arg.data.product_id).toBe("product-1");
     expect(arg.data.variant_id).toBe("var-1");
-    expect(arg.data.shipping).toBeNull();
+    expect(arg.data.shipping).toBeUndefined();
 
     expect(mocks.addToCart).not.toHaveBeenCalled();
     expect(mocks.addPreviewCartItem).not.toHaveBeenCalled();

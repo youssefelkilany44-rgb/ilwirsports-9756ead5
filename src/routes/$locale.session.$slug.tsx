@@ -18,22 +18,8 @@ import { PublicSessionPreview } from "@/components/sessions/PublicSessionPreview
 import { RelatedContent } from "@/components/seo/RelatedContent";
 import { stashDeepLink } from "@/lib/deferred-deeplink";
 import { track } from "@/lib/analytics";
-import { parseLocale, DEFAULT_LOCALE, ALL_LOCALES, type Locale } from "@/lib/locales";
-import { localizedPath } from "@/lib/seo-i18n";
-
-function hreflangLinks(slug: string) {
-  const links = ALL_LOCALES.map((l) => ({
-    rel: "alternate" as const,
-    hrefLang: l.code,
-    href: `${APP_ORIGIN}${localizedPath.session(l, slug)}`,
-  }));
-  links.push({
-    rel: "alternate",
-    hrefLang: "x-default",
-    href: `${APP_ORIGIN}${localizedPath.session(DEFAULT_LOCALE, slug)}`,
-  });
-  return links;
-}
+import { parseLocale, DEFAULT_LOCALE, type Locale } from "@/lib/locales";
+import { localizedPath, buildHreflangAlternates } from "@/lib/seo-i18n";
 
 export const Route = createFileRoute("/$locale/session/$slug")({
   loader: async ({ params }) => {
@@ -119,7 +105,7 @@ export const Route = createFileRoute("/$locale/session/$slug")({
         { name: "twitter:description", content: description },
         { name: "twitter:image", content: ogImage },
       ],
-      links: [{ rel: "canonical", href: canonical }, ...hreflangLinks(params.slug)],
+      links: [{ rel: "canonical", href: canonical }, ...buildHreflangAlternates(`/session/${params.slug}`)],
       ...(scripts ? { scripts } : {}),
     };
   },

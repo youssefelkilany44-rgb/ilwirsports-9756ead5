@@ -48,8 +48,21 @@ import {
   getHostPostableClubs,
   updateSessionPaymentQr,
   updateSessionClub,
+  getSessionDeleteEligibility,
+  deleteSessionForever,
 } from "@/lib/session-manage.functions";
 import { updateSessionPrivacy, updateSessionSportSettings } from "@/lib/sessions.functions";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { useI18n } from "@/lib/i18n";
 import { supabase } from "@/integrations/supabase/client";
 import { currentUserId } from "@/lib/current-user";
 import { SportSettingsPanel } from "@/components/sessions/SportSettingsPanel";
@@ -239,6 +252,35 @@ function MenuView({
   // pending label reflects the intent, not the optimistically-flipped state.
   const pendingActionRef = useRef<"lock" | "unlock" | null>(null);
   const [pendingAction, setPendingAction] = useState<"lock" | "unlock" | null>(null);
+
+  const { t } = useI18n();
+  // Spec 018 FR-018-08 (D-075): "Delete session" is offered ONLY for a
+  // never-used, not-yet-started session. The eligibility comes from the SAME
+  // shared rule the MCP host_delete_session tool uses.
+  const getEligibility = useServerFn(getSessionDeleteEligibility);
+  const deleteSession = useServerFn(deleteSessionForever);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const eligibility = useQuery({
+    queryKey: ["session-delete-eligibility", session.id],
+    queryFn: () => getEligibility({ data: { session_id: session.id } }),
+    enabled: authReady && !!user?.id && !!session?.id,
+    staleTime: 60_000,
+  });
+  const deletable = eligibility.data?.deletable === true;
+  const deleteMut = useMutation({
+    mutationFn: () => deleteSession({ data: { session_id: session.id } }),
+    onSuccess: () => {
+      setDeleteOpen(false);
+      toast.success(t("session.delete.success"));
+      qc.invalidateQueries({ queryKey: ["session", session.id] });
+      qc.invalidateQueries({ queryKey: ["sessions"] });
+      _onClose();
+    },
+    onError: (e: any) => {
+      console.error("[manage-session] delete error", e);
+      toast.error(t("session.delete.failed"));
+    },
+  });
 
   // Lock/unlock must stay inside this sheet. We patch the current session
   // cache from the server-confirmed result and never refetch the detail route,
@@ -479,6 +521,17 @@ function MenuView({
       onClick: () => setView("cancel"),
       tone: "danger",
     },
+    ...(deletable
+      ? [
+          {
+            icon: Trash,
+            label: t("session.delete.action"),
+            hint: t("session.delete.hint"),
+            onClick: () => setDeleteOpen(true),
+            tone: "danger" as const,
+          },
+        ]
+      : []),
   ];
 
   const venueCity = resolveVenueCity(session as any);
@@ -558,6 +611,35 @@ function MenuView({
           );
         })}
       </ul>
+
+      {deletable && (
+        <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>{t("session.delete.confirmTitle")}</AlertDialogTitle>
+              <AlertDialogDescription>
+                {t("session.delete.confirmBody", { title: session.title })}
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel disabled={deleteMut.isPending}>
+                {t("session.delete.keep")}
+              </AlertDialogCancel>
+              <AlertDialogAction
+                disabled={deleteMut.isPending}
+                onClick={(e) => {
+                  e.preventDefault();
+                  deleteMut.mutate();
+                }}
+                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              >
+                {deleteMut.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+                {t("session.delete.confirmCta")}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      )}
     </>
   );
 }

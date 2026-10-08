@@ -29,6 +29,7 @@ import { checkSessionPaymentPatch } from "@/lib/session-payment-rules";
 import { LOCK_REASONS } from "@/lib/session-lock-copy";
 import { getSessionCheckinCodeCore } from "@/lib/attendance/presence";
 import { brandedUrl, shareUrl } from "@/lib/routes";
+import { toMalaysiaIso } from "@/lib/format-datetime";
 
 const HOST_SESSION_SELECT =
   "id, host_id, title, start_at, end_at, capacity, fee_cents, currency, venue_name, venue_address, description, joins_locked, status, slug, visibility";
@@ -106,6 +107,22 @@ function fmtTime(iso: string | null | undefined) {
   } catch {
     return iso;
   }
+}
+
+/** Format an instant in Malaysia time (D-138 echo). */
+function fmtTimeMyt(iso: string | null | undefined) {
+  if (!iso) return null;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return null;
+  return d.toLocaleString("en-GB", {
+    timeZone: "Asia/Kuala_Lumpur",
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  });
 }
 
 function fmtMoney(cents: number, currency: string) {
@@ -448,6 +465,12 @@ export async function hostEditSession(
   const { sb, userId, session: current, asAdmin } = g;
   const p = input.patch ?? {};
 
+  // Spec 018 FR-018-07 (D-138): a bare local ISO time has no offset and would
+  // otherwise be read as the server's zone (UTC) → +8h shift. Normalise once,
+  // up front, so every comparison and the DB write use the Malaysia instant.
+  if (p.start_at !== undefined) p.start_at = toMalaysiaIso(p.start_at);
+  if (p.end_at !== undefined && p.end_at !== null) p.end_at = toMalaysiaIso(p.end_at);
+
   if (current.status === "cancelled") {
     return fail("session_cancelled", "This session has been cancelled and can't be edited.");
   }
@@ -536,12 +559,22 @@ export async function hostEditSession(
   const preview = changes.map((c) => ({ field: c.field, from: c.prev, to: c.next, summary: c.summary }));
 
   if (!changes.length) return ok({ session_id: input.session_id, changed: 0, changes: [] });
+  const storedStart = p.start_at ?? current.start_at;
+  const storedEnd = p.end_at !== undefined ? p.end_at : current.end_at;
+  const storedTimes = {
+    start_at: storedStart,
+    end_at: storedEnd,
+    start_at_myt: fmtTimeMyt(storedStart),
+    end_at_myt: fmtTimeMyt(storedEnd),
+    timezone: "Asia/Kuala_Lumpur",
+  };
   if (input.dry_run) {
     return ok({
       dry_run: true,
       session_id: input.session_id,
       would_change: preview,
       would_notify_players: maxPriority !== "low",
+      ...storedTimes,
     });
   }
 
@@ -632,7 +665,7 @@ export async function hostEditSession(
     changes: preview,
     as_admin: asAdmin,
   });
-  return ok({ session_id: input.session_id, changed: changes.length, priority: maxPriority, changes: preview });
+  return ok({ session_id: input.session_id, changed: changes.length, priority: maxPriority, changes: preview, ...storedTimes });
 }
 
 // ============================================================================
@@ -1314,21 +1347,44 @@ async function countRows(sb: any, table: string, col: string, value: string, ext
   return count ?? 0;
 }
 
-export async function hostDeleteSession(
-  ctx: ToolContext,
-  input: { session_id: string; dry_run?: boolean; confirm?: boolean },
-) {
-  const g = await requireSessionHost(ctx, input.session_id);
-  if (!g.ok) return g;
-  const { sb, userId, session, asAdmin } = g;
+/**
+ * Spec 018 FR-018-08 (D-075) — the ONE authority rule for deleting a session,
+ * shared by the MCP `host_delete_session` tool and the app UI server fn.
+ * `requireSessionHost` already enforces this for MCP; the UI re-checks with the
+ * same predicate so both surfaces agree: the host, or an ILWIR admin.
+ */
+export function canDeleteSession(args: {
+  callerUserId: string;
+  hostId: string;
+  isAdmin: boolean;
+}): boolean {
+  return args.isAdmin || args.callerUserId === args.hostId;
+}
+
+export type SessionDeleteCheck =
+  | { ok: true; deletable: boolean; blockers: string[] }
+  | { ok: false; code: "read_failed"; message: string };
+
+/**
+ * Spec 018 FR-018-08 (D-075) — shared eligibility for deleting a session:
+ * ONLY a never-used, not-yet-started session. Extracted from hostDeleteSession
+ * so the MCP tool and the UI apply ONE rule. Any child history (other
+ * participants, payments, attendance, child sessions, fixture links) or a
+ * start time in the past makes the session non-deletable — cancel it instead.
+ */
+export async function checkSessionDeletable(
+  sb: any,
+  session: { id: string; host_id: string; start_at: string },
+): Promise<SessionDeleteCheck> {
   const { data: extra, error: exErr } = await sb
     .from("sessions")
     .select("flex_match_id")
-    .eq("id", input.session_id)
+    .eq("id", session.id)
     .maybeSingle();
-  if (exErr) return fail("read_failed", "Could not read the session.");
-
-  const sid = input.session_id;
+  if (exErr) {
+    return { ok: false, code: "read_failed", message: "Could not verify the session has no history, so it was not deleted." };
+  }
+  const sid = session.id;
   const checks = {
     other_participants: await countRows(sb, "session_participants", "session_id", sid, (q) =>
       q.neq("user_id", session.host_id),
@@ -1344,18 +1400,36 @@ export async function hostDeleteSession(
     tournament_matches: await countRows(sb, "tournament_matches", "session_id", sid),
   };
   if (Object.values(checks).some((v) => v === null)) {
-    return fail("read_failed", "Could not verify the session has no history, so it was not deleted.");
+    return { ok: false, code: "read_failed", message: "Could not verify the session has no history, so it was not deleted." };
   }
   const blockers = Object.entries(checks)
     .filter(([, v]) => (v as number) > 0)
     .map(([k]) => k);
-  if (extra?.flex_match_id) blockers.push("flex_match_link");
+  if ((extra as any)?.flex_match_id) blockers.push("flex_match_link");
   if (new Date(session.start_at).getTime() <= Date.now()) blockers.push("already_started");
-  if (blockers.length) {
+  return { ok: true, deletable: blockers.length === 0, blockers };
+}
+
+/** The shared delete: one DELETE on sessions; child rows cascade. */
+export async function deleteSessionRow(sb: any, sessionId: string, hostId: string) {
+  return sb.from("sessions").delete().eq("id", sessionId).eq("host_id", hostId);
+}
+
+export async function hostDeleteSession(
+  ctx: ToolContext,
+  input: { session_id: string; dry_run?: boolean; confirm?: boolean },
+) {
+  const g = await requireSessionHost(ctx, input.session_id);
+  if (!g.ok) return g;
+  const { sb, userId, session, asAdmin } = g;
+
+  const check = await checkSessionDeletable(sb, session);
+  if (!check.ok) return fail(check.code, check.message);
+  if (!check.deletable) {
     return {
       ok: false as const,
       code: "has_history",
-      message: `This session can't be deleted (${blockers.join(", ")}). Use host_cancel_session — it notifies players and records refunds owed.`,
+      message: `This session can't be deleted (${check.blockers.join(", ")}). Use host_cancel_session — it notifies players and records refunds owed.`,
     };
   }
   const snapshot = {
@@ -1376,8 +1450,8 @@ export async function hostDeleteSession(
     });
   }
   // Audit FIRST so the snapshot survives the delete.
-  await auditHostOp(sb, userId, "host_delete_session", sid, { snapshot, as_admin: asAdmin });
-  const { error: delErr } = await sb.from("sessions").delete().eq("id", sid).eq("host_id", session.host_id);
+  await auditHostOp(sb, userId, "host_delete_session", input.session_id, { snapshot, as_admin: asAdmin });
+  const { error: delErr } = await deleteSessionRow(sb, input.session_id, session.host_id);
   if (delErr) return fail("delete_failed", "Could not delete the session.");
-  return ok({ session_id: sid, deleted: true, snapshot });
+  return ok({ session_id: input.session_id, deleted: true, snapshot });
 }

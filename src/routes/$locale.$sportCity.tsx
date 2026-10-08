@@ -15,13 +15,14 @@ import {
   slugToSportName,
 } from "@/lib/seo-public.functions";
 import { withDeadline, SSR_LOADER_DEADLINE_MS } from "@/lib/ssr-deadline";
-import { parseLocale, localesForCountry, DEFAULT_LOCALE, type Locale } from "@/lib/locales";
+import { parseLocale, DEFAULT_LOCALE, type Locale } from "@/lib/locales";
 import {
   t,
   localizedSportName,
   localizedCityName,
   countryDisplayName,
   localizedPath,
+  buildHreflangAlternates,
 } from "@/lib/seo-i18n";
 import { APP_ORIGIN, APP_BRAND } from "@/lib/routes";
 
@@ -61,17 +62,9 @@ function buildLocalizedHead(opts: {
     currency: locale.currency,
   });
 
-  // hreflang alternates — every locale supported in this country plus x-default
-  const alternates = localesForCountry(locale.country).map((alt) => ({
-    rel: "alternate" as const,
-    hrefLang: alt.code,
-    href: `${APP_ORIGIN}${localizedPath.sportCity(alt, sportSlug, citySlug)}`,
-  }));
-  alternates.push({
-    rel: "alternate",
-    hrefLang: "x-default",
-    href: `${APP_ORIGIN}${localizedPath.sportCity(DEFAULT_LOCALE, sportSlug, citySlug)}`,
-  });
+  // hreflang alternates — the full reciprocal set (7 locales + one x-default
+  // pointing at the un-prefixed canonical) shared with the root injector.
+  const alternates = buildHreflangAlternates(`/${sportSlug}-${citySlug}`);
 
   const faqs = buildLocalizedFaqs(locale, sport, city, country);
 

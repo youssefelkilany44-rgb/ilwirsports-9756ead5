@@ -5,8 +5,10 @@
  * jsdom does no layout, so the budget is encoded the repo way (cf.
  * bottom-nav-seven-tabs.test.ts): the Tailwind chrome of the COMPACT
  * (<420px) base state is summed and must fit 80px —
- *   4 (pt-1) + 16 (meta line) + 4 (mt-1) + 44 (CTA min-h) + 12 (safe-area
- *   floor, the pinned --action-bar-pad-bottom) = 80.
+ *   2 (pt-0.5) + 16 (meta line) + 4 (mt-1) + 44 (CTA min-h) + 12 (safe-area
+ *   floor, the pinned --action-bar-pad-bottom) + 1 (border-t) = 79.
+ * D-097: the old 4pt (pt-1) plus the 1px top border measured 81px; the padding
+ * is trimmed to 2pt so the real height is 79px, every tap target stays ≥44px.
  *
  * Untouchables pinned here: the CTA keeps its exact label/price structure
  * and full-width xs line, the buy-now/add-to-cart gating is untouched
@@ -46,12 +48,12 @@ describe("T083 compact title+price meta line", () => {
 });
 
 describe("T083 ≤80px compact budget below 420px", () => {
-  it("the bar chrome is 4pt + 16 meta + 4 gap + 44 action (68 structural)", () => {
+  it("the bar chrome is 2pt + 16 meta + 4 gap + 44 action (66 structural)", () => {
     const bar = stickyBar();
-    expect(bar).toContain("pt-1 min-[420px]:pt-2");
+    expect(bar).toContain("pt-0.5 min-[420px]:pt-2");
     expect(bar).toContain("mt-1 min-[420px]:mt-1.5 flex flex-wrap");
     expect(bar).toContain("min-h-[44px]");
-    // 68 structural + the pinned 12px safe-area floor = 80.
+    // 66 structural + the pinned 12px safe-area floor + 1px border = 79.
     expect(PDP).toContain(
       '"--action-bar-pad-bottom": "max(env(safe-area-inset-bottom, 0px), 0.75rem)"',
     );

@@ -319,7 +319,7 @@ describe("the surfaces", () => {
   });
 
   it("Team HQ has a Results tab where captains sign", () => {
-    expect(hq).toContain('["results", "Results"]');
+    expect(hq).toContain('["results", "league.hq.tab.results"]');
     expect(hq).toContain("<ScoreSheet");
     expect(hq).toContain("<MvpVote");
   });
@@ -332,8 +332,9 @@ describe("the surfaces", () => {
   it("Results survives a finished season, which has nothing upcoming", () => {
     // The empty-upcoming guard must not sit in front of the results branch.
     const resultsAt = hq.indexOf('tab === "results" ?');
-    const guardAt = hq.indexOf("No upcoming fixtures.");
+    const guardAt = hq.indexOf("league.hq.fixtures.empty");
     expect(resultsAt).toBeGreaterThan(-1);
+    expect(guardAt).toBeGreaterThan(-1);
     expect(resultsAt).toBeLessThan(guardAt);
   });
 

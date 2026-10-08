@@ -62,10 +62,16 @@ export function LegalConsentGate() {
   // so without this the modal hijacks onboarding/login before they can finish
   // either flow. Consent is collected post-onboarding when they land in-app.
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  // Recovery routes are exempt too (D-055): the modal hijacked
+  // /reset-password mid-flow. Someone arriving from an email link is there to
+  // finish one task; consent is collected once they are back in the app.
   const isAuthFlowPath =
     pathname === "/login" ||
     pathname === "/onboarding" ||
-    pathname.startsWith("/onboarding/");
+    pathname.startsWith("/onboarding/") ||
+    pathname === "/reset-password" ||
+    pathname === "/forgot-password" ||
+    pathname === "/auth/callback";
 
   // Clear pending consent state whenever the user signs out.
   useEffect(() => {

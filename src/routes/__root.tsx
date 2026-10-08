@@ -136,7 +136,7 @@ function RealtimeNotifications() {
 }
 
 import appCss from "../styles.css?url";
-import { hasLocaleTwin } from "@/lib/seo-i18n";
+import { buildHreflangAlternates } from "@/lib/seo-i18n";
 
 /** Leaf routes whose own head() already emits a full hreflang set. */
 const LEAF_HREFLANG_ROUTE_IDS = new Set<string>([
@@ -293,25 +293,17 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     // Google saw the ~27 /en-my and /ms-my variants as duplicate content
     // (~1.5k "Duplicate" Search Console exclusions). Normalize the path by
     // stripping any existing locale prefix so alternates never stack
-    // (/en-my/en-my/...). x-default points at the un-prefixed URL.
-    const APP_ORIGIN = "https://ilwirsports.app";
+    // (/en-my/en-my/...). The shared helper emits the full reciprocal set
+    // (all seven locales + one x-default pointing at the un-prefixed
+    // canonical) and stays silent when no locale twin resolves
+    // (D-335/D-336/D-337).
     const last = matches[matches.length - 1];
     const raw = (last?.pathname ?? "/").replace(/\/+$/, "") || "/";
-    const stripped = raw.replace(/^\/(en|ms)-my(?=\/|$)/, "");
-    const canonPath = stripped === "" ? "/" : stripped;
-    // Only advertise alternates that resolve (hasLocaleTwin), and stay quiet
-    // on leaves that already emit their own hreflang set — TanStack
+    // Stay quiet on leaves that already emit their own hreflang set — TanStack
     // concatenates `links`, so emitting here too produced duplicate,
-    // conflicting en-MY / ms-MY / x-default entries.
+    // conflicting entries.
     const leafOwnsHreflang = LEAF_HREFLANG_ROUTE_IDS.has(String(last?.routeId ?? ""));
-    const alternateLinks =
-      !leafOwnsHreflang && hasLocaleTwin(canonPath)
-        ? [
-            { rel: "alternate" as const, hrefLang: "en-MY", href: `${APP_ORIGIN}/en-my${canonPath === "/" ? "" : canonPath}` },
-            { rel: "alternate" as const, hrefLang: "ms-MY", href: `${APP_ORIGIN}/ms-my${canonPath === "/" ? "" : canonPath}` },
-            { rel: "alternate" as const, hrefLang: "x-default", href: `${APP_ORIGIN}${canonPath}` },
-          ]
-        : [];
+    const alternateLinks = leafOwnsHreflang ? [] : buildHreflangAlternates(raw);
     return {
     meta: [
       { charSet: "utf-8" },

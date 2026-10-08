@@ -304,6 +304,25 @@ export async function createSessionCore(supabase: any, userId: string, data: Ses
     if (error) throw new Error(error.message);
     if (!row?.id) throw new Error("Session creation failed before host seating completed");
 
+    // Spec 018 FR-018-08 (D-139/D-217): guarantee a public slug at creation
+    // time using the same helper as the lazy backfill, so a created session
+    // (and the MCP share link) never falls back to the raw UUID. The insert
+    // trigger normally supplies one; this covers any path that bypasses it.
+    if (!row.slug) {
+      try {
+        const { ensureSessionSlug } = await import("@/lib/slug");
+        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+        const nextSlug = await ensureSessionSlug(supabaseAdmin as any, {
+          id: row.id,
+          title: row.title ?? cleaned.title,
+          slug: row.slug,
+        });
+        if (nextSlug) row.slug = nextSlug;
+      } catch (slugErr) {
+        console.warn("[createSession] slug assignment skipped", (slugErr as Error).message);
+      }
+    }
+
     // Spec 015 T061 / FR-F02 — afterCreate hooks, now that the row exists.
     // Best-effort: the runner never throws and its result is discarded, so a
     // failing or hanging hook can never fail a session that already committed.

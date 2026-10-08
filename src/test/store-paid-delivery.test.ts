@@ -485,7 +485,21 @@ describe("store paid delivery worker", () => {
       label: "failed payment",
       order: order(),
       payment: payment({ status: "failed" }),
-      error: "store_paid_payment_unavailable",
+      error: "store_paid_payment_not_captured",
+    },
+    {
+      // D-276: a paid-status order whose ONLY payment row is still pending was
+      // moved by a non-authoritative path (sandbox simulator) — never deliver.
+      label: "pending payment",
+      order: order(),
+      payment: payment({ status: "pending" }),
+      error: "store_paid_payment_not_captured",
+    },
+    {
+      label: "pending_review payment",
+      order: order(),
+      payment: payment({ status: "pending_review" }),
+      error: "store_paid_payment_not_captured",
     },
     {
       label: "amount mismatch",

@@ -2391,7 +2391,7 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
         ref={setStickyBarNode}
         data-testid="pdp-sticky-bar"
         data-docked="bottom"
-        className={`fixed inset-x-0 z-30 mx-auto max-w-screen-sm md:max-w-2xl lg:max-w-4xl xl:max-w-5xl rounded-t-2xl border-x border-t border-border bg-onyx/95 px-3 min-[360px]:px-4 pt-1 min-[420px]:pt-2 shadow-[0_-10px_30px_-12px_rgba(0,0,0,0.6)] backdrop-blur-md ${
+        className={`fixed inset-x-0 z-30 mx-auto max-w-screen-sm md:max-w-2xl lg:max-w-4xl xl:max-w-5xl rounded-t-2xl border-x border-t border-border bg-onyx/95 px-3 min-[360px]:px-4 pt-0.5 min-[420px]:pt-2 shadow-[0_-10px_30px_-12px_rgba(0,0,0,0.6)] backdrop-blur-md ${
           kitEditing ? "hidden" : inlineCtaOut ? "" : "lg:hidden"
         }`}
         style={{
@@ -2401,7 +2401,9 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
       >
         {/* T083 — compact title+price: the title and the price stay above the
             fold inside the ≤80px sticky budget on narrow phones
-            (4 pt + 16 meta + 4 gap + 44 action + 12 safe-area floor = 80).
+            (2 pt + 16 meta + 4 gap + 44 action + 12 safe-area floor + 1 border
+            = 79). D-097: the old 4 pt top padding plus the 1px top border
+            measured 81px; trimming the padding keeps every tap target ≥44px.
             The duplicate price is aria-hidden so screen readers hear it once. */}
         <div
           data-testid="pdp-sticky-meta"

@@ -130,3 +130,40 @@ export async function uniqueSlugFrom(
   // last-resort timestamp tail
   return `${base.slice(0, SLUG_MAX - 7)}-${Date.now().toString(36).slice(-6)}`;
 }
+
+/**
+ * Spec 018 FR-018-08 (D-139/D-217) — guarantee a session has a public slug,
+ * using the SAME `uniqueSlugFrom` helper the app's lazy backfill uses. The DB
+ * trigger normally assigns one on insert; this is the belt-and-braces path for
+ * create flows that must return the share link immediately (MCP
+ * `createSessionCore`). Returns the slug, or null when it could not be set.
+ *
+ * `client` is any Supabase-like client (the admin client is used by callers so
+ * the uniqueness probe is not limited by the creator's RLS view).
+ */
+export async function ensureSessionSlug(
+  client: { from: (table: string) => any },
+  session: { id: string; title?: string | null; slug?: string | null },
+): Promise<string | null> {
+  if (session.slug && session.slug.trim()) return session.slug;
+  try {
+    const titleSeed = String(session.title ?? "").trim() || "session";
+    const exists = async (candidate: string): Promise<boolean> => {
+      const { data: hit } = await client
+        .from("sessions")
+        .select("id")
+        .ilike("slug", candidate)
+        .neq("id", session.id)
+        .maybeSingle();
+      return !!hit;
+    };
+    const nextSlug = await uniqueSlugFrom(titleSeed, exists);
+    const { error } = await client
+      .from("sessions")
+      .update({ slug: nextSlug, slug_updated_at: new Date().toISOString() })
+      .eq("id", session.id);
+    return error ? null : nextSlug;
+  } catch {
+    return null;
+  }
+}

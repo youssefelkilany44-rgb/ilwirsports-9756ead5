@@ -76,8 +76,10 @@ export function getRefundLifecycleState(order: {
     return {
       state: "failed",
       isConfirmed: false,
-      canRetry: false,
-      message: "Refund failed; review the ledger reason before starting a new refund.",
+      // A failed ledger row never reached the provider (provider exceptions
+      // are recorded as UNVERIFIED), so the same refund may be retried.
+      canRetry: true,
+      message: "Refund was not sent to the payment provider. Fix the reason shown, then retry.",
     };
   }
 

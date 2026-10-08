@@ -13,7 +13,12 @@ import { Lock } from "lucide-react";
 import { useMembership } from "@/hooks/use-membership";
 import { useFeatureFlag } from "@/lib/feature-flags";
 import { useI18n } from "@/lib/i18n";
-import { TIER_LABEL, requiredTierFor, type PerkKey } from "@/lib/membership-perks";
+import {
+  TIER_LABEL,
+  requiredTierFor,
+  MEMBERSHIP_PRICING,
+  type PerkKey,
+} from "@/lib/membership-perks";
 
 export function PerkGate({
   perk,
@@ -43,6 +48,11 @@ export function PerkGate({
 
   const need = requiredTierFor(perk);
   const flagOn = (membershipsFlag as any)?.enabled ?? false;
+  // D-155/156: the real MYR price from the same table /membership reads, and a
+  // tier anchor so the CTA lands on the right card. "ILWIR+" is already the full
+  // brand for the plus tier — never prefix it with another "ILWIR ".
+  const price = MEMBERSHIP_PRICING[need].monthly;
+  const brand = need === "plus" ? TIER_LABEL[need] : `ILWIR ${TIER_LABEL[need]}`;
 
   return (
     <div className="relative overflow-hidden rounded-2xl border border-gold/30 bg-card/30">
@@ -55,14 +65,18 @@ export function PerkGate({
             <Lock className="h-3 w-3" /> {TIER_LABEL[need]} perk
           </div>
           <p className="font-display text-sm font-bold text-pearl">
-            Unlock with ILWIR {TIER_LABEL[need]}
+            {t("gate.unlockWith", { tier: brand })}
+          </p>
+          <p className="text-[11px] font-semibold text-gold/90">
+            {t("gate.pricePerMonth", { amount: price })}
           </p>
           {flagOn ? (
             <Link
               to={"/membership" as never}
+              hash={need}
               className="inline-flex items-center rounded-full bg-gold px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-onyx hover:bg-gold/90"
             >
-              Upgrade
+              {t("gate.upgradeCta")}
             </Link>
           ) : (
             <p className="text-[10px] text-mist">Memberships coming soon</p>

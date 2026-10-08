@@ -1,22 +1,48 @@
 /**
  * Dev-only HitPay webhook simulator.
  *
- * Lets an admin replay an `order_paid` or `order_shipped` payload against
- * any order in the database WITHOUT requiring a real HitPay call (signed
- * payload, public webhook URL, etc.). Useful for verifying:
+ * Lets an admin replay an `order_shipped` event against a sandbox order WITHOUT
+ * requiring a real HitPay call (signed payload, public webhook URL, etc.).
+ * Useful for verifying:
  *  - dedupeKey enforcement on `notification_history`
  *  - push vs email fallback selection per recipient
  *  - per-status notification copy
  *
- * Admin-only. Blocked in production deployments via the
- * `simulator_enabled` feature flag — defaults to OFF in prod, ON in
- * preview/dev.
+ * Admin-only, and only on a dev/preview host: production, HitPay live mode, a
+ * non-dev request host, or a missing admin role all refuse (see
+ * `evaluateSimulatorAccess`). The `paid` transition is refused outright — the
+ * simulator must never move an order to paid without a verified HitPay webhook.
  */
 import { createServerFn } from "@tanstack/react-start";
+import { getRequest } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { assertSimulatorAllowed } from "@/lib/simulator-gate";
+import { checkSimulatorTransition, evaluateSimulatorAccess } from "@/lib/simulator-gate";
 import { orderPaymentMode } from "@/lib/payment-mode";
+
+/**
+ * The Host the request actually arrived on, read server-side.
+ *
+ * `Host` is authoritative on Cloudflare Workers, so it is preferred over
+ * `x-forwarded-host` (which a client can set and thereby spoof a dev host).
+ * The request URL is the fallback. Returns null when neither is available — the
+ * gate treats that as "unknown" and refuses.
+ */
+function readRequestHost(): string | null {
+  try {
+    const request = getRequest();
+    if (!request) return null;
+    const host = request.headers.get("host");
+    if (host && host.trim()) return host;
+    try {
+      return new URL(request.url).host || null;
+    } catch {
+      return null;
+    }
+  } catch {
+    return null;
+  }
+}
 
 export const simulateOrderStatus = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -29,15 +55,28 @@ export const simulateOrderStatus = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
-    // Environment gate FIRST: admin is not a licence to fake a payment. In
-    // production (or any live-mode runtime) the simulator does not exist.
-    assertSimulatorAllowed();
     const { supabase, userId } = context as any;
+
+    // Server-resolved admin role. The simulator is admin-only.
     const { data: isAdmin } = await supabase.rpc("has_role", {
       _user_id: userId,
       _role: "admin",
     });
-    if (!isAdmin) throw new Error("Forbidden");
+
+    // Gate FIRST: production/live mode, a non-dev request host, or a missing
+    // role all refuse. An admin session is not a licence to fake a payment, and
+    // the host check is authoritative even when NODE_ENV / PUBLIC_APP_ORIGIN are
+    // absent (the Lovable-production case).
+    const verdict = evaluateSimulatorAccess({
+      isAdmin: Boolean(isAdmin),
+      requestHost: readRequestHost(),
+    });
+    if (!verdict.allowed) throw new Error(verdict.reason);
+
+    // The simulator must never fabricate a payment: `paid` is refused outright
+    // so no order can be moved to paid without a verified HitPay webhook.
+    const transition = checkSimulatorTransition(data.status);
+    if (!transition.allowed) throw new Error(transition.reason);
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { notifyUsers } = await import("@/lib/notify.server");

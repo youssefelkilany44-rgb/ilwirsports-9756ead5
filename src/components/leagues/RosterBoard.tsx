@@ -19,6 +19,7 @@ import {
 } from "@/lib/league-roster.functions";
 import { SQUAD_POSITIONS, type SquadPosition } from "@/lib/league-roster";
 import { rosterDepthWarning } from "@/lib/play-format";
+import { useI18n } from "@/lib/i18n";
 
 type RosterPlayer = {
   id: string;
@@ -30,6 +31,7 @@ type RosterPlayer = {
 
 export function RosterBoard({ teamId }: { teamId: string }) {
   const qc = useQueryClient();
+  const { t } = useI18n();
   const listFn = useServerFn(listTeamRoster);
   const addFn = useServerFn(addRosterPlayer);
   const updateFn = useServerFn(updateRosterPlayer);
@@ -59,25 +61,25 @@ export function RosterBoard({ teamId }: { teamId: string }) {
       setQuery("");
       setResults([]);
       invalidate();
-      toast.success("Added to the roster");
+      toast.success(t("league.roster.added"));
     },
-    onError: (e: any) => toast.error(e?.message ?? "Could not add that player"),
+    onError: (e: any) => toast.error(e?.message ?? t("league.roster.addFailed")),
   });
 
   const update = useMutation({
     mutationFn: (v: { user_id: string; shirt_number: number | null; position: SquadPosition | null }) =>
       updateFn({ data: { team_id: teamId, ...v } }),
     onSuccess: invalidate,
-    onError: (e: any) => toast.error(e?.message ?? "Could not save that"),
+    onError: (e: any) => toast.error(e?.message ?? t("league.roster.saveFailed")),
   });
 
   const remove = useMutation({
     mutationFn: (userId: string) => removeFn({ data: { team_id: teamId, user_id: userId } }),
     onSuccess: () => {
       invalidate();
-      toast.success("Removed from the roster");
+      toast.success(t("league.roster.removed"));
     },
-    onError: (e: any) => toast.error(e?.message ?? "Could not remove that player"),
+    onError: (e: any) => toast.error(e?.message ?? t("league.roster.removeFailed")),
   });
 
   const transfer = useMutation({
@@ -85,18 +87,18 @@ export function RosterBoard({ teamId }: { teamId: string }) {
       transferFn({ data: { team_id: teamId, new_captain_user_id: userId } }),
     onSuccess: () => {
       invalidate();
-      toast.success("Captaincy transferred");
+      toast.success(t("league.roster.captainTransferred"));
     },
-    onError: (e: any) => toast.error(e?.message ?? "Could not transfer captaincy"),
+    onError: (e: any) => toast.error(e?.message ?? t("league.roster.captainTransferFailed")),
   });
 
   async function runSearch() {
-    if (query.trim().length < 2) return toast.error("Type at least two characters");
+    if (query.trim().length < 2) return toast.error(t("league.roster.search.tooShort"));
     setSearching(true);
     try {
       const r = await searchFn({ data: { team_id: teamId, q: query.trim() } });
       setResults(r.players);
-      if (r.players.length === 0) toast.info("Nobody found by that name");
+      if (r.players.length === 0) toast.info(t("league.roster.search.none"));
     } catch (e) {
       toast.error((e as Error).message);
     } finally {
@@ -124,12 +126,12 @@ export function RosterBoard({ teamId }: { teamId: string }) {
     <div className="space-y-3">
       <div className="flex items-baseline justify-between gap-3">
         <h2 className="text-[11px] font-bold uppercase tracking-[0.22em] text-mist">
-          Season roster
+          {t("league.roster.title")}
         </h2>
         <span className="font-mono text-[11px] text-mist">
           {formatSpec
-            ? `${players.length} registered · ${formatSpec.format}`
-            : `${players.length} registered`}
+            ? t("league.roster.countFormat", { count: players.length, format: formatSpec.format })
+            : t("league.roster.count", { count: players.length })}
         </span>
       </div>
 
@@ -150,7 +152,7 @@ export function RosterBoard({ teamId }: { teamId: string }) {
                 onKeyDown={(e) => {
                   if (e.key === "Enter") runSearch();
                 }}
-                placeholder="Find a player by name or @handle"
+                placeholder={t("league.roster.search.placeholder")}
                 className="w-full rounded-xl border border-border bg-background py-2.5 pl-9 pr-3 text-sm outline-none focus:border-emerald-glow/50"
               />
             </div>
@@ -160,7 +162,7 @@ export function RosterBoard({ teamId }: { teamId: string }) {
               disabled={searching}
               className="shrink-0 rounded-xl border border-emerald-glow/40 bg-emerald-glow/10 px-4 text-[11px] font-bold uppercase tracking-[0.18em] text-emerald-glow disabled:opacity-50"
             >
-              {searching ? <Loader2 className="size-4 animate-spin" /> : "Search"}
+              {searching ? <Loader2 className="size-4 animate-spin" /> : t("league.roster.search.action")}
             </button>
           </div>
 
@@ -169,7 +171,7 @@ export function RosterBoard({ teamId }: { teamId: string }) {
               {results.map((r) => (
                 <li key={r.id} className="flex items-center justify-between gap-3 bg-card/60 px-3 py-2.5">
                   <span className="min-w-0 truncate text-sm">
-                    {r.display_name ?? "Player"}
+                    {r.display_name ?? t("league.roster.player")}
                     {r.username && <span className="ml-1.5 text-xs text-mist">@{r.username}</span>}
                   </span>
                   <button
@@ -178,7 +180,7 @@ export function RosterBoard({ teamId }: { teamId: string }) {
                     disabled={add.isPending}
                     className="inline-flex shrink-0 items-center gap-1 rounded-full bg-gradient-emerald px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-primary-foreground disabled:opacity-50"
                   >
-                    <Plus className="size-3" /> Add
+                    <Plus className="size-3" /> {t("league.roster.add")}
                   </button>
                 </li>
               ))}
@@ -189,7 +191,7 @@ export function RosterBoard({ teamId }: { teamId: string }) {
 
       {players.length === 0 ? (
         <div className="rounded-2xl border border-border bg-card/40 p-6 text-center text-sm text-mist">
-          Nobody on the roster yet. Add players before naming a matchday squad.
+          {t("league.roster.empty")}
         </div>
       ) : (
         <ul className="divide-y divide-border/60 overflow-hidden rounded-2xl border border-border">
@@ -200,13 +202,13 @@ export function RosterBoard({ teamId }: { teamId: string }) {
               </span>
               <div className="min-w-0 flex-1">
                 <p className="flex items-center gap-1.5 truncate text-sm text-pearl">
-                  {p.profiles?.display_name ?? "Player"}
+                  {p.profiles?.display_name ?? t("league.roster.player")}
                   {p.user_id === captainId && (
                     <Crown className="size-3.5 shrink-0 text-gold" aria-label="Captain" />
                   )}
                 </p>
                 <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-mist">
-                  {p.position ?? "No position"}
+                  {p.position ?? t("league.roster.noPosition")}
                 </p>
               </div>
 
@@ -222,7 +224,7 @@ export function RosterBoard({ teamId }: { teamId: string }) {
                       })
                     }
                     className="rounded-lg border border-border bg-background px-2 py-1.5 text-[11px] outline-none"
-                    aria-label="Position"
+                    aria-label={t("league.roster.positionLabel")}
                   >
                     <option value="">—</option>
                     {SQUAD_POSITIONS.map((pos) => (
@@ -233,14 +235,14 @@ export function RosterBoard({ teamId }: { teamId: string }) {
                   </select>
                   <button
                     type="button"
-                    aria-label="Shirt number"
+                    aria-label={t("league.roster.shirtNumberLabel")}
                     onClick={() => {
-                      const raw = window.prompt("Shirt number (0-99, blank to clear)", String(p.shirt_number ?? ""));
+                      const raw = window.prompt(t("league.roster.shirtPrompt"), String(p.shirt_number ?? ""));
                       if (raw === null) return;
                       const trimmed = raw.trim();
                       const n = trimmed === "" ? null : Number(trimmed);
                       if (n !== null && (!Number.isInteger(n) || n < 0 || n > 99)) {
-                        return toast.error("Shirt numbers run 0 to 99");
+                        return toast.error(t("league.roster.shirtRange"));
                       }
                       update.mutate({ user_id: p.user_id, shirt_number: n, position: (p.position ?? null) as SquadPosition | null });
                     }}
@@ -252,10 +254,11 @@ export function RosterBoard({ teamId }: { teamId: string }) {
                     <>
                       <button
                         type="button"
-                        aria-label="Make team captain"
-                        title="Make team captain"
+                        aria-label={t("league.roster.captainAria")}
+                        title={t("league.roster.captainAria")}
                         onClick={() => {
-                          if (window.confirm(`Make ${p.profiles?.display_name ?? "this player"} the team captain?`))
+                          const name = p.profiles?.display_name ?? t("league.roster.player");
+                          if (window.confirm(t("league.roster.makeCaptain", { name })))
                             transfer.mutate(p.user_id);
                         }}
                         className="grid size-11 place-items-center rounded-lg border border-gold/40 text-gold"
@@ -264,9 +267,10 @@ export function RosterBoard({ teamId }: { teamId: string }) {
                       </button>
                       <button
                         type="button"
-                        aria-label="Remove from roster"
+                        aria-label={t("league.roster.removeAria")}
                         onClick={() => {
-                          if (window.confirm(`Remove ${p.profiles?.display_name ?? "this player"} from the roster?`))
+                          const name = p.profiles?.display_name ?? t("league.roster.player");
+                          if (window.confirm(t("league.roster.removeConfirm", { name })))
                             remove.mutate(p.user_id);
                         }}
                         className="grid size-11 place-items-center rounded-lg border border-border text-destructive"

@@ -8,6 +8,7 @@ import {
 } from "./_store-publish-confirm";
 import { mapsUrl } from "@/lib/geocode.server";
 import { genderToDb, missingSteps, perPlayerCents } from "@/lib/session-create-guide";
+import { toMalaysiaIso } from "@/lib/format-datetime";
 
 /**
  * Spec 017 FR-017-20/25 — guided session creation from chat.
@@ -25,7 +26,21 @@ import { genderToDb, missingSteps, perPlayerCents } from "@/lib/session-create-g
 const isoDate = z
   .string()
   .max(40)
-  .refine((s) => !Number.isNaN(Date.parse(/[zZ]|[+-]\d{2}:?\d{2}$/.test(s) ? s : `${s}+08:00`)), "Use ISO date-time, e.g. 2026-10-09T21:00");
+  .refine(
+    (s) => !Number.isNaN(Date.parse(toMalaysiaIso(s))),
+    "Use ISO date-time, e.g. 2026-10-09T21:00",
+  );
+
+/** Format an instant in Malaysia time, e.g. "Fri, 9 Oct, 9:30 pm". */
+function fmtMyt(iso: string, withDay = false): string {
+  return new Date(iso).toLocaleString("en-GB", {
+    timeZone: "Asia/Kuala_Lumpur",
+    ...(withDay ? { weekday: "short" as const, day: "numeric" as const, month: "short" as const } : {}),
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  });
+}
 
 const Answers = {
   title: z.string().trim().min(3).max(120).optional(),
@@ -109,10 +124,9 @@ export default defineTool({
       );
     }
 
-    const toIso = (s: string) =>
-      (/[zZ]|[+-]\d{2}:?\d{2}$/.test(s) ? new Date(s) : new Date(`${s}+08:00`)).toISOString();
-    const start = toIso(input.start_at!);
-    const end = toIso(input.end_at!);
+    // Bare local times are Malaysia time (D-138); explicit offsets are kept.
+    const start = toMalaysiaIso(input.start_at!);
+    const end = toMalaysiaIso(input.end_at!);
     if (Date.parse(start) < Date.now() + 10 * 60_000) {
       return errorResult("The start time must be at least 10 minutes from now. Ask the host for a later time.", "start_in_past");
     }
@@ -154,14 +168,6 @@ export default defineTool({
     const subject = `create:${userId}`;
 
     if (!input.confirm_token) {
-      const fmt = (iso: string, withDay: boolean) =>
-        new Date(iso).toLocaleString("en-GB", {
-          timeZone: "Asia/Kuala_Lumpur",
-          ...(withDay ? { weekday: "short" as const, day: "numeric" as const, month: "short" as const } : {}),
-          hour: "numeric",
-          minute: "2-digit",
-          hour12: true,
-        });
       const spots = payload.capacity - (payload.include_host ? 1 : 0);
       const who: Record<string, string> = { male: "Men only", female: "Women only", any: "Mixed" };
       return jsonResult(
@@ -170,7 +176,7 @@ export default defineTool({
           summary: {
             title: payload.title,
             sport: [sportName, payload.play_format].filter(Boolean).join(" · "),
-            when: `${fmt(start, true)} – ${fmt(end, false)} (Malaysia time)`,
+            when: `${fmtMyt(start, true)} – ${fmtMyt(end, false)} (Malaysia time)`,
             venue: `${payload.venue_name}${payload.venue_address ? ` — ${payload.venue_address}` : ""} (${payload.venue_type})`,
             map: mapsUrl(payload.lat, payload.lng, payload.venue_name),
             players: `${payload.capacity} total${payload.include_host ? " including you" : ""} · ${spots} open spots`,
@@ -218,6 +224,11 @@ export default defineTool({
       {
         status: "created",
         session_id: row.id,
+        start_at: row.start_at ?? start,
+        end_at: row.end_at ?? end,
+        start_at_myt: fmtMyt(row.start_at ?? start, true),
+        end_at_myt: fmtMyt(row.end_at ?? end, false),
+        timezone: "Asia/Kuala_Lumpur",
         host_on_roster: hostSeated,
         roster: `${(parts ?? []).length} / ${payload.capacity}`,
         share_link: slug ? `https://ilwirsports.app/join/${slug}` : `https://ilwirsports.app/sessions/${row.id}`,

@@ -95,7 +95,20 @@ function CallbackPage() {
       // A fresh mobile OAuth redirect can take longer than the app shell's
       // normal auth-boot budget. Wait here for Supabase's initial session or
       // SIGNED_IN event before deciding that Google did not establish one.
-      const session = await waitForOAuthSession(supabase.auth);
+      //
+      // A BARE callback (no broker tokens, no `?code`, and no provider error —
+      // the error case already returned above) has nothing to wait for, so
+      // holding the full budget just made the page look stuck (D-056: was
+      // ~8-12s, target ≤5s). Only a callback that actually carried something
+      // gets the long wait.
+      const hadCallbackPayload =
+        typeof window !== "undefined" &&
+        (Boolean(readCallbackTokens(window.location.href)) ||
+          new URLSearchParams(window.location.search).has("code"));
+      const session = await waitForOAuthSession(
+        supabase.auth,
+        hadCallbackPayload ? 8_000 : 1_500,
+      );
       if (cancelled) return;
       if (!session) {
         void reportClientError({
