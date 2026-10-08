@@ -4417,6 +4417,441 @@
           "$schema": "http://json-schema.org/draft-07/schema#"
         },
         "outputSchema": null
+      },
+      {
+        "name": "host_remove_player",
+        "title": "Host: remove a player from my session",
+        "description": "Host (or admin) only. Removes one player (by user_id or participant_id from host_get_roster) and frees their spot; the next waitlisted player is promoted automatically and notified. Refuses removing the host and players who already checked in (attendance is QR-backed). For a player who PAID, you must say whether a refund is owed (refund_owed=true/false) — this only records the refund owed for the admin funnel, it never moves money. The removed player gets a neutral, respectful notice. Call without confirm to preview, then confirm=true after the host agrees. dry_run=true never writes.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "session_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "user_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "participant_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 3,
+              "maxLength": 280,
+              "description": "Why — kept in the audit trail, not shown to the player."
+            },
+            "refund_owed": {
+              "type": "boolean",
+              "description": "Required for players with an approved payment."
+            },
+            "dry_run": {
+              "type": "boolean",
+              "default": false
+            },
+            "confirm": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          "required": [
+            "session_id",
+            "reason"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "host_delete_session",
+        "title": "Host: permanently delete an unused session",
+        "description": "Session host or admin only (co-hosts can never delete). Permanently deletes a session ONLY if it never got used: start time in the future, no players other than the host, no payments, no attendance/check-ins, no Flex/league/tournament links and no child sessions. Anything else is refused with code has_history — use host_cancel_session instead (it notifies players and records refunds owed). Preview first; delete only with confirm=true after the host agrees.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "session_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "dry_run": {
+              "type": "boolean",
+              "default": false
+            },
+            "confirm": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          "required": [
+            "session_id"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "host_mark_refund",
+        "title": "Host: record a refund owed to a player",
+        "description": "Host (or admin) only. Records that a player's APPROVED session payment must be refunded (e.g. they left, or the host is making it right). It writes the refund-owed ledger and sends the payment to the admin refund funnel — it never moves money itself. Idempotent per payment. dry_run=true shows the payment without writing.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "session_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "user_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 3,
+              "maxLength": 500
+            },
+            "dry_run": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          "required": [
+            "session_id",
+            "user_id",
+            "reason"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "store_list_orders",
+        "title": "Store: list orders",
+        "description": "Staff only (admin/super_admin/store_manager). Lists recent store orders, newest first: id, date, status, total, item count, fulfilment/tracking and payment provider + status. Filter by order status, payment status, a since date, or q (order-id prefix or guest email). Emails/phones are masked and addresses are reduced to city + postcode. Real rows only.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "status": {
+              "type": "string",
+              "enum": [
+                "pending",
+                "pending_review",
+                "paid",
+                "packed",
+                "shipped",
+                "delivered",
+                "cancelled",
+                "refunded",
+                "refund_requested",
+                "failed",
+                "abandoned"
+              ]
+            },
+            "payment_status": {
+              "type": "string",
+              "enum": [
+                "pending",
+                "succeeded",
+                "failed",
+                "refunded",
+                "pending_review"
+              ]
+            },
+            "since": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "q": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 120
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20
+            }
+          },
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "store_get_order",
+        "title": "Store: order detail",
+        "description": "Staff only. Full detail of one order: items with variant/SKU and product kind, payments (provider + reference), digital entitlements, refunds, the status timeline and the statuses it can move to next. Contact data masked; address reduced to city + postcode.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "order_id": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "required": [
+            "order_id"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "store_update_order_status",
+        "title": "Store: move an order along (pack, ship, deliver, cancel)",
+        "description": "Staff only. Moves an order through fulfilment using the store's own state machine (e.g. paid → packed → shipped with tracking → delivered, or cancel before shipping). Illegal moves are refused with the reason; 'paid' can't be set by hand and 'refunded' goes through store_refund_order. The customer is notified like in the admin. Preview shows current → next; apply with confirm=true.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": true
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "order_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "pending",
+                "pending_review",
+                "paid",
+                "packed",
+                "shipped",
+                "delivered",
+                "cancelled",
+                "refunded",
+                "refund_requested",
+                "failed",
+                "abandoned"
+              ]
+            },
+            "tracking_number": {
+              "type": "string",
+              "maxLength": 120
+            },
+            "carrier": {
+              "type": "string",
+              "maxLength": 60
+            },
+            "tracking_url": {
+              "type": "string",
+              "format": "uri",
+              "maxLength": 500
+            },
+            "notes": {
+              "type": "string",
+              "maxLength": 1000
+            },
+            "dry_run": {
+              "type": "boolean",
+              "default": false
+            },
+            "confirm": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          "required": [
+            "order_id",
+            "status"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "store_refund_order",
+        "title": "Store: refund an order",
+        "description": "Admin or store manager only. Refunds an order (full, or a partial amount in cents) through the store's refund engine: idempotent (retrying the same order+amount never refunds twice), capped at the captured amount, and sent to the payment environment the order was paid in. The result status is reported exactly — 'UNVERIFIED' or 'processing' means NOT confirmed. Preview first; refund only with confirm=true after the owner clearly agrees to the amount.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "idempotentHint": true,
+          "openWorldHint": true
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "order_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "amount": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "description": "Cents. Omit for a full refund."
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 3,
+              "maxLength": 300
+            },
+            "restock": {
+              "type": "boolean"
+            },
+            "dry_run": {
+              "type": "boolean",
+              "default": false
+            },
+            "confirm": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          "required": [
+            "order_id",
+            "reason"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "store_sales_report",
+        "title": "Store: sales report",
+        "description": "Staff only. Sales from PAID orders only (paid/packed/shipped/delivered; free claims and refunds excluded) between from and to (default last 30 days), grouped by day (Malaysia time) or by product, per currency. Says 'No paid orders in range.' when there are none — never estimates.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "from": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "to": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "group_by": {
+              "type": "string",
+              "enum": [
+                "day",
+                "product"
+              ],
+              "default": "day"
+            }
+          },
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "store_bulk_update_products",
+        "title": "Store: bulk edit products",
+        "description": "Staff only. Applies one change to up to 50 products through the product authority: publish/unpublish (active), price, compare-at price, or add tags (SEO keywords). Every product is checked first — live products must keep full catalog truth, publishing needs complete readiness, and compare-at must stay above price; failing products are skipped with reasons. Preview the plan, then apply with confirm=true. Never invent prices.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "product_ids": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "minItems": 1,
+              "maxItems": 50
+            },
+            "set": {
+              "type": "object",
+              "properties": {
+                "active": {
+                  "type": "boolean"
+                },
+                "price_cents": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "compare_at_cents": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "tags_add": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 60
+                  },
+                  "maxItems": 20
+                }
+              },
+              "additionalProperties": false
+            },
+            "dry_run": {
+              "type": "boolean",
+              "default": false
+            },
+            "confirm": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          "required": [
+            "product_ids",
+            "set"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
       }
     ]
   }
