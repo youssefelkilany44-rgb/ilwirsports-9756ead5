@@ -145,6 +145,11 @@ makes it a test rather than a review habit.
 | `store_refund_order` | `store-refund-order.ts` | admin/super_admin/store_manager + assertRefundAdmin | service via `store-order-ops.server.ts` (executeRefundOrder) | write (money) |
 | `store_sales_report` | `store-sales-report.ts` | staff (store_roles) | service via `store-order-ops.server.ts` | read |
 | `store_bulk_update_products` | `store-bulk-update-products.ts` | staff (store_roles) + product authority | service via `store-order-ops.server.ts` | write |
+| `store_list_articles` | `store-list-articles.ts` | staff (store_roles) | service (RLS bypassed) — articles | read |
+| `store_get_article` | `store-get-article.ts` | staff (store_roles) | service (RLS bypassed) — articles | read |
+| `store_update_article` | `store-update-article.ts` | staff (store_roles); sets metadata.auto=false | service (RLS bypassed) — articles | write |
+| `store_set_article_status` | `store-set-article-status.ts` | staff (store_roles) | service (RLS bypassed) — articles | write |
+| `store_rerun_publish_effects` | `store-rerun-publish-effects.ts` | staff (store_roles) + publish authority | service (RLS bypassed) via `publish-effects.server.ts` | write |
 
 > **015 additions (T042/T073).** These six tools were added by Spec 015 and all
 > delegate to the single product authority / competition staff paths, enforce
