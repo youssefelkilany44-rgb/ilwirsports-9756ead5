@@ -1616,6 +1616,7 @@ export type Database = {
           expires_at: string | null
           id: string
           payment_method: string | null
+          payment_mode: string | null
           payment_ref: string | null
           payment_url: string | null
           plan_id: string
@@ -1635,6 +1636,7 @@ export type Database = {
           expires_at?: string | null
           id?: string
           payment_method?: string | null
+          payment_mode?: string | null
           payment_ref?: string | null
           payment_url?: string | null
           plan_id: string
@@ -1654,6 +1656,7 @@ export type Database = {
           expires_at?: string | null
           id?: string
           payment_method?: string | null
+          payment_mode?: string | null
           payment_ref?: string | null
           payment_url?: string | null
           plan_id?: string
@@ -4678,6 +4681,7 @@ export type Database = {
           currency: string
           cycle: string
           id: string
+          payment_mode: string | null
           provider: Database["public"]["Enums"]["membership_provider"]
           provider_creation_started_at: string | null
           provider_creation_state: string | null
@@ -4697,6 +4701,7 @@ export type Database = {
           currency?: string
           cycle: string
           id?: string
+          payment_mode?: string | null
           provider?: Database["public"]["Enums"]["membership_provider"]
           provider_creation_started_at?: string | null
           provider_creation_state?: string | null
@@ -4716,6 +4721,7 @@ export type Database = {
           currency?: string
           cycle?: string
           id?: string
+          payment_mode?: string | null
           provider?: Database["public"]["Enums"]["membership_provider"]
           provider_creation_started_at?: string | null
           provider_creation_state?: string | null
@@ -4825,6 +4831,7 @@ export type Database = {
           created_at: string
           ended_notified_period_end: string | null
           id: string
+          payment_mode: string | null
           period_end: string | null
           period_start: string
           provider: Database["public"]["Enums"]["membership_provider"]
@@ -4841,6 +4848,7 @@ export type Database = {
           created_at?: string
           ended_notified_period_end?: string | null
           id?: string
+          payment_mode?: string | null
           period_end?: string | null
           period_start?: string
           provider?: Database["public"]["Enums"]["membership_provider"]
@@ -4857,6 +4865,7 @@ export type Database = {
           created_at?: string
           ended_notified_period_end?: string | null
           id?: string
+          payment_mode?: string | null
           period_end?: string | null
           period_start?: string
           provider?: Database["public"]["Enums"]["membership_provider"]
