@@ -5,28 +5,71 @@ import { ProductDetail } from "@/components/store/ProductDetail";
 import { ProductUnavailable } from "@/components/store/ProductUnavailable";
 import { QueryErrorBoundary } from "@/components/QueryErrorBoundary";
 import { getProductSeo, type ProductSeo } from "@/lib/store-public.functions";
+import { fillProductSeo } from "@/lib/store/product-seo";
+import { buildProductJsonLdGraph } from "@/lib/store/product-jsonld";
 import { withDeadline } from "@/lib/ssr-deadline";
 
-export function buildProductMeta(seo: Pick<NonNullable<ProductSeo>, "title" | "seo_title" | "seo_description">): {
+type ProductMetaInput = Pick<
+  NonNullable<ProductSeo>,
+  "title" | "seo_title" | "seo_description"
+> &
+  Partial<
+    Pick<
+      NonNullable<ProductSeo>,
+      | "slug"
+      | "description"
+      | "price_cents"
+      | "currency"
+      | "product_kind"
+      | "billing_model"
+      | "external_url"
+      | "delivery_method"
+      | "fulfillment_type"
+      | "download_limit"
+    >
+  >;
+
+export function buildProductMeta(seo: ProductMetaInput): {
   title: string;
   description: string;
 } {
   const seoTitleTrimmed = seo.seo_title?.trim();
   const seoDescTrimmed = seo.seo_description?.trim();
 
-  // SEO/CTR: lead with the high-intent keyword shoppers actually search, not
-  // the low-volume brand product name. Product name kept for per-page
-  // uniqueness; brand-in-name products (e.g. "ILWIR Home Kit") carry the brand
-  // themselves. Admin `seo_title` still overrides per product.
+  // Admin `seo_title` / `seo_description` always win. When they are absent, the
+  // deterministic per-kind copy from `fillProductSeo` (T202) is used instead of
+  // the old hard-coded apparel string that was wrong for every other kind.
+  if (seoTitleTrimmed && seoDescTrimmed) {
+    return { title: seoTitleTrimmed, description: seoDescTrimmed };
+  }
+
+  const filled = fillProductSeo({
+    title: seo.title,
+    slug: seo.slug ?? "",
+    product_kind: seo.product_kind ?? null,
+    billing_model: seo.billing_model ?? null,
+    price_cents: seo.price_cents ?? null,
+    currency: seo.currency ?? null,
+    description: seo.description ?? null,
+    external_url: seo.external_url ?? null,
+    delivery_method: seo.delivery_method ?? null,
+    fulfillment_type: seo.fulfillment_type ?? null,
+    download_limit: seo.download_limit ?? null,
+  });
+
   const title =
     seoTitleTrimmed && seoTitleTrimmed.length > 0
       ? seoTitleTrimmed
-      : `Muslim Football & Futsal Kit — ${seo.title} · Sizes XS–6XL`;
+      : typeof filled.metadata.seo_title === "string"
+        ? filled.metadata.seo_title
+        : seo.title;
 
   const description =
     seoDescTrimmed && seoDescTrimmed.length > 0
       ? seoDescTrimmed
-      : `Shop the ${seo.title} — modest, full-length Muslim football & futsal kit for men. Sizes XS–6XL, shipped across Malaysia by ILWIR Sports.`;
+      : typeof filled.metadata.seo_description === "string"
+        ? filled.metadata.seo_description
+        : `Shop the ${seo.title} at ILWIR Sports.`;
 
   return { title, description };
 }
@@ -35,63 +78,6 @@ export function buildProductMeta(seo: Pick<NonNullable<ProductSeo>, "title" | "s
 // product-specific FAQ (Google rich-result guidelines forbid generic
 // fallback copy being advertised as product FAQ).
 
-// Compile-time schema-shape guard for the JSON-LD emitted below.
-// `satisfies` fails the typecheck if any required key is missing or mistyped.
-type LdOffer = {
-  "@type": "Offer";
-  url: string;
-  priceCurrency: string;
-  price: string;
-  availability: `https://schema.org/${"InStock" | "OutOfStock" | "PreOrder"}`;
-};
-type LdAggregateOffer = {
-  "@type": "AggregateOffer";
-  url: string;
-  priceCurrency: string;
-  lowPrice: string;
-  highPrice: string;
-  offerCount: number;
-  availability: `https://schema.org/${"InStock" | "OutOfStock" | "PreOrder"}`;
-};
-type LdAggregateRating = {
-  "@type": "AggregateRating";
-  ratingValue: string;
-  reviewCount: number;
-  bestRating: "5";
-  worstRating: "1";
-};
-type LdReview = {
-  "@type": "Review";
-  reviewRating: { "@type": "Rating"; ratingValue: string; bestRating: "5"; worstRating: "1" };
-  author: { "@type": "Person"; name: string };
-  datePublished: string;
-  reviewBody?: string;
-};
-type LdProduct = {
-  "@type": "Product";
-  "@id": string;
-  name: string;
-  url: string;
-  description?: string;
-  image?: string;
-  sku?: string;
-  brand: { "@type": "Brand"; name: string };
-  offers: LdOffer | LdAggregateOffer;
-  aggregateRating?: LdAggregateRating;
-  review?: LdReview[];
-};
-type LdListItem = { "@type": "ListItem"; position: number; name: string; item: string };
-type LdBreadcrumb = { "@type": "BreadcrumbList"; "@id": string; itemListElement: LdListItem[] };
-type LdQuestion = {
-  "@type": "Question";
-  name: string;
-  acceptedAnswer: { "@type": "Answer"; text: string };
-};
-type LdFaq = { "@type": "FAQPage"; "@id": string; mainEntity: LdQuestion[] };
-type LdGraph = {
-  "@context": "https://schema.org";
-  "@graph": Array<LdProduct | LdBreadcrumb | LdFaq>;
-};
 
 export const Route = createFileRoute("/_tabs/product/$slug")({
   // 301: the flagship jersey's slug was renamed ilwir-home-kit ->
@@ -165,12 +151,6 @@ export const Route = createFileRoute("/_tabs/product/$slug")({
       ...seo.keywords,
     ].filter((keyword, index, all) => all.indexOf(keyword) === index);
     const price = (seo.min_price_cents / 100).toFixed(2);
-    const highPrice = (seo.max_price_cents / 100).toFixed(2);
-    const availability = seo.preorder
-      ? "https://schema.org/PreOrder"
-      : seo.total_stock > 0
-        ? "https://schema.org/InStock"
-        : "https://schema.org/OutOfStock";
     // Fallback share image when a product has no gallery images yet — the
     // ILWIR site logo keeps social previews on-brand instead of a blank card.
     const DEFAULT_SHARE_IMAGE = "https://ilwirsports.app/og-default.jpg";
@@ -188,90 +168,38 @@ export const Route = createFileRoute("/_tabs/product/$slug")({
       return null;
     })();
 
-    // Honest FAQPage: only emit the JSON-LD node when the admin has
-    // authored real product-specific FAQ. Generic fallback copy is fine
-    // for the on-page accordion but must NOT be advertised to Google as
-    // if it were product FAQ (violates rich-result guidelines).
-    const realFaq = seo.faq && seo.faq.length > 0 ? seo.faq : null;
-
-    const productNode: LdProduct = {
-      "@type": "Product",
-      "@id": `${url}#product`,
-      name: seo.title,
-      url,
-      description: seo.description ?? undefined,
-      image: seo.image_url ?? undefined,
-      sku: seo.slug,
-      brand: { "@type": "Brand", name: "ILWIR" },
-      offers: {
-        "@type": "AggregateOffer",
-        url,
-        priceCurrency: seo.currency,
-        lowPrice: price,
-        highPrice,
-        offerCount: seo.offer_count,
-        availability,
-      },
-    };
-
-    // CH2: honest AggregateRating + Review nodes — ONLY when real reviews exist.
-    // Uses the true average (no rounding up), so Google shows what players said.
-    if (seo.rating_count > 0 && seo.rating_average != null) {
-      productNode.aggregateRating = {
-        "@type": "AggregateRating",
-        ratingValue: seo.rating_average.toFixed(1),
-        reviewCount: seo.rating_count,
-        bestRating: "5",
-        worstRating: "1",
-      };
-      if (seo.reviews_sample.length > 0) {
-        productNode.review = seo.reviews_sample.map((r) => ({
-          "@type": "Review",
-          reviewRating: {
-            "@type": "Rating",
-            ratingValue: String(r.rating),
-            bestRating: "5",
-            worstRating: "1",
-          },
-          author: { "@type": "Person", name: r.author },
-          datePublished: r.created_at,
-          ...(r.body ? { reviewBody: r.body } : {}),
-        }));
-      }
-    }
-
-    const graphNodes: Array<LdProduct | LdBreadcrumb | LdFaq> = [
-      productNode,
+    // ONE shared per-kind builder (FR-019-05) — the same source the MCP
+    // `validate_product_jsonld` tool uses, so emitted and validated graphs
+    // cannot drift. Honest nodes only: no rating/review unless real data is
+    // present, no FAQPage without authored FAQ, no shipping on a digital item.
+    const graph = buildProductJsonLdGraph(
       {
-        "@type": "BreadcrumbList",
-        "@id": `${url}#crumbs`,
-        itemListElement: [
-          { "@type": "ListItem", position: 1, name: "Home", item: "https://ilwirsports.app/" },
-          {
-            "@type": "ListItem",
-            position: 2,
-            name: "Store",
-            item: "https://ilwirsports.app/store",
-          },
-          { "@type": "ListItem", position: 3, name: seo.title, item: url },
-        ],
-      },
-    ];
-    if (realFaq) {
-      graphNodes.push({
-        "@type": "FAQPage",
-        "@id": `${url}#faq`,
-        mainEntity: realFaq.map((f: { q: string; a: string }) => ({
-          "@type": "Question",
-          name: f.q,
-          acceptedAnswer: { "@type": "Answer", text: f.a },
+        slug: seo.slug,
+        title: seo.title,
+        description: seo.description,
+        currency: seo.currency,
+        priceCents: seo.price_cents,
+        minPriceCents: seo.min_price_cents,
+        maxPriceCents: seo.max_price_cents,
+        offerCount: seo.offer_count,
+        totalStock: seo.total_stock,
+        preorder: seo.preorder,
+        imageUrl: seo.image_url,
+        productKind: seo.product_kind,
+        billingModel: seo.billing_model,
+        externalUrl: seo.external_url,
+        faq: seo.faq,
+        ratingAverage: seo.rating_average,
+        ratingCount: seo.rating_count,
+        reviews: seo.reviews_sample.map((r) => ({
+          rating: r.rating,
+          author: r.author,
+          createdAt: r.created_at,
+          body: r.body,
         })),
-      });
-    }
-    const graph = {
-      "@context": "https://schema.org",
-      "@graph": graphNodes,
-    } satisfies LdGraph;
+      },
+      { url },
+    );
 
     const videoMime = (() => {
       if (!seo.video_url) return null;

@@ -66,7 +66,7 @@ describe("buildProductMeta helper", () => {
     expect(meta.description).toBe("Custom Trimmed Description");
   });
 
-  it("returns conversion keyword templated title and fallback description when seo_title and seo_description are null", () => {
+  it("returns deterministic per-kind copy when seo_title and seo_description are null", () => {
     const seo = {
       title: "ILWIR Home Kit",
       seo_title: null,
@@ -74,13 +74,13 @@ describe("buildProductMeta helper", () => {
     };
 
     const meta = buildProductMeta(seo);
-    expect(meta.title).toBe("Muslim Football & Futsal Kit — ILWIR Home Kit · Sizes XS–6XL");
+    expect(meta.title).toBe("ILWIR Home Kit");
     expect(meta.description).toBe(
-      "Shop the ILWIR Home Kit — modest, full-length Muslim football & futsal kit for men. Sizes XS–6XL, shipped across Malaysia by ILWIR Sports.",
+      "ILWIR Home Kit from ILWIR Sports. Shipped across Malaysia.",
     );
   });
 
-  it("returns fallback template when seo_title/seo_description are empty or whitespace strings", () => {
+  it("returns per-kind copy when seo_title/seo_description are empty or whitespace strings", () => {
     const seo = {
       title: "Obsidian Match Kit",
       seo_title: "   ",
@@ -88,10 +88,24 @@ describe("buildProductMeta helper", () => {
     };
 
     const meta = buildProductMeta(seo);
-    expect(meta.title).toBe("Muslim Football & Futsal Kit — Obsidian Match Kit · Sizes XS–6XL");
+    expect(meta.title).toBe("Obsidian Match Kit");
     expect(meta.description).toBe(
-      "Shop the Obsidian Match Kit — modest, full-length Muslim football & futsal kit for men. Sizes XS–6XL, shipped across Malaysia by ILWIR Sports.",
+      "Obsidian Match Kit from ILWIR Sports. Shipped across Malaysia.",
     );
+  });
+
+  it("never reuses the retired hard-coded apparel string for a non-apparel kind", () => {
+    const meta = buildProductMeta({
+      title: "ILWIR XP Boost",
+      seo_title: null,
+      seo_description: null,
+      product_kind: "power_up",
+      price_cents: 500,
+      currency: "MYR",
+    });
+    expect(meta.title).not.toContain("Muslim Football & Futsal Kit");
+    expect(meta.description).not.toContain("Muslim Football & Futsal Kit");
+    expect(meta.title).toContain("XP boost");
   });
 });
 

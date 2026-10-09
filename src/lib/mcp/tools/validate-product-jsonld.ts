@@ -2,25 +2,106 @@ import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import { requireAdmin, guardError, errorResult, jsonResult } from "./_admin";
 import { validateJsonLd, validateHtmlJsonLd } from "@/lib/seo-jsonld-validate";
+import {
+  buildProductJsonLdGraph,
+  type ProductJsonLdProduct,
+  type ProductJsonLdReview,
+} from "@/lib/store/product-jsonld";
+
+/**
+ * Normalise a loose product row into the shared builder's input. Only real
+ * fields are read; missing ones fall back to honest defaults (0 stock, no
+ * reviews) rather than invented values.
+ */
+function normaliseProductRow(row: Record<string, unknown>): ProductJsonLdProduct {
+  const pick = (...keys: string[]): unknown => {
+    for (const key of keys) if (row[key] !== undefined && row[key] !== null) return row[key];
+    return undefined;
+  };
+  const priceCents = Number(pick("price_cents", "priceCents") ?? 0) || 0;
+  const variants = Array.isArray(row.product_variants) ? (row.product_variants as any[]) : [];
+  const variantPrices = variants
+    .map((variant) => Number(variant?.price_cents))
+    .filter((price) => Number.isFinite(price) && price >= 0);
+  const faq = Array.isArray(row.faq)
+    ? (row.faq as any[])
+        .filter((f) => f && typeof f.q === "string" && typeof f.a === "string")
+        .map((f) => ({ q: String(f.q), a: String(f.a) }))
+    : null;
+  const reviews = Array.isArray(row.reviews)
+    ? (row.reviews as any[])
+        .filter((r) => r && typeof r.rating === "number")
+        .map(
+          (r): ProductJsonLdReview => ({
+            rating: Number(r.rating),
+            author: String(r.author ?? r.display_name ?? "ILWIR player"),
+            createdAt: String(r.created_at ?? ""),
+            body: r.body ?? null,
+          }),
+        )
+    : null;
+  return {
+    slug: String(pick("slug") ?? ""),
+    title: String(pick("title") ?? ""),
+    description: (pick("description") as string | null) ?? null,
+    currency: String(pick("currency") ?? "MYR").toUpperCase(),
+    priceCents,
+    minPriceCents: variantPrices.length > 0 ? Math.min(...variantPrices) : priceCents,
+    maxPriceCents: variantPrices.length > 0 ? Math.max(...variantPrices) : priceCents,
+    offerCount: Math.max(1, variantPrices.length),
+    totalStock: Number(pick("total_stock", "totalStock") ?? 0) || 0,
+    preorder: Boolean(pick("preorder")),
+    imageUrl: (pick("image_url", "imageUrl") as string | null) ?? null,
+    productKind: (pick("product_kind", "productKind") as string | null) ?? null,
+    billingModel: (pick("billing_model", "billingModel") as string | null) ?? null,
+    externalUrl: (pick("external_url", "externalUrl") as string | null) ?? null,
+    faq,
+    ratingAverage: typeof row.rating_average === "number" ? row.rating_average : null,
+    ratingCount: Number(pick("rating_count", "ratingCount") ?? 0) || 0,
+    reviews,
+  };
+}
 
 export default defineTool({
   name: "validate_product_jsonld",
   title: "Validate JSON-LD (and FAQPage honesty)",
   description:
-    "Validate JSON-LD for schema.org completeness (SportsClub/Event/Person/BreadcrumbList/FAQPage). Also flags honesty warnings when a FAQPage is emitted with no authored questions. Accepts a raw JSON-LD object/string OR full HTML with <script type=application/ld+json> blocks. Admin only.",
+    "Validate JSON-LD for schema.org completeness (Product/Offer, SportsClub/Event/Person/BreadcrumbList/FAQPage). Also flags honesty warnings when a FAQPage is emitted with no authored questions. Accepts a raw JSON-LD object/string OR full HTML with <script type=application/ld+json> blocks, OR a `product` row which is built with the SAME per-kind builder the PDP uses (one source of truth). Admin only.",
   inputSchema: {
     json: z
       .union([z.string(), z.record(z.any()), z.array(z.any())])
       .optional()
       .describe("JSON-LD payload (object, array of objects, or JSON string)."),
     html: z.string().optional().describe("Full HTML containing one or more ld+json script tags."),
+    product: z
+      .record(z.any())
+      .optional()
+      .describe(
+        "A product row. When given, the canonical per-kind JSON-LD is built with the shared builder and validated.",
+      ),
+    url: z
+      .string()
+      .optional()
+      .describe("Canonical product URL used when building from `product`."),
   },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
-  handler: async ({ json, html }, ctx) => {
+  handler: async ({ json, html, product, url }, ctx) => {
     const guard = await requireAdmin(ctx);
     if (!guard.ok) return guardError(guard);
-    if (!json && !html) return errorResult("Provide `json` or `html`.");
-    const result = html ? validateHtmlJsonLd(html) : validateJsonLd(json as any);
+    if (!json && !html && !product) return errorResult("Provide `json`, `html` or `product`.");
+
+    // `product` wins: build the canonical graph with the shared builder, then
+    // validate exactly what the PDP would emit.
+    let payload: unknown = json;
+    let builtFrom: "product" | undefined;
+    if (product) {
+      const normalised = normaliseProductRow(product as Record<string, unknown>);
+      const canonicalUrl = url ?? `https://ilwirsports.app/product/${normalised.slug}`;
+      payload = buildProductJsonLdGraph(normalised, { url: canonicalUrl });
+      builtFrom = "product";
+    }
+
+    const result = html && !builtFrom ? validateHtmlJsonLd(html) : validateJsonLd(payload as any);
 
     const errors = result.errors.map((e) => ({ severity: "error" as const, ...e }));
     const warnings: Array<{
@@ -30,9 +111,17 @@ export default defineTool({
       detail?: string;
     }> = [];
 
+    // Flatten `@graph` documents so honesty checks see every typed node.
+    const flat = Array.isArray(payload) ? payload : payload ? [payload] : [];
+    const nodes = flat.flatMap((node) => {
+      if (node && typeof node === "object" && Array.isArray((node as any)["@graph"])) {
+        return (node as any)["@graph"] as unknown[];
+      }
+      return [node];
+    });
+
     // FAQPage honesty: emitted with no real Q/A pairs.
-    const flat = Array.isArray(json) ? json : json ? [json] : [];
-    for (const node of flat) {
+    for (const node of nodes) {
       if (node && typeof node === "object") {
         const t = (node as any)["@type"];
         const isFaq = t === "FAQPage" || (Array.isArray(t) && t.includes("FAQPage"));
@@ -50,13 +139,11 @@ export default defineTool({
         }
       }
     }
-    if (result.validatedTypes.includes("FAQPage") && !flat.length && html) {
-      // Best-effort: html path already validates presence via mainEntity.
-    }
 
     return jsonResult(
       {
         ok: errors.length === 0,
+        builtFrom: builtFrom ?? "payload",
         validatedTypes: result.validatedTypes,
         errors,
         warnings,

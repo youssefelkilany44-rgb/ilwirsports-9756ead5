@@ -28,6 +28,14 @@ export type ProductSeo = {
   seo_title: string | null;
   seo_description: string | null;
   keywords: string[];
+  // Capability columns (Spec 015) — already projected by the public view; used
+  // by the PDP head to build per-kind JSON-LD and deterministic SEO copy.
+  product_kind?: string | null;
+  billing_model?: string | null;
+  external_url?: string | null;
+  delivery_method?: string | null;
+  fulfillment_type?: string | null;
+  download_limit?: number | null;
   faq: Array<{ q: string; a: string }>;
   video_url: string | null;
   video_poster_url: string | null;
@@ -132,6 +140,12 @@ export const getProductSeo = createServerFn({ method: "GET" })
       seo_title: meta.seo_title ?? null,
       seo_description: meta.seo_description ?? null,
       keywords,
+      product_kind: publicProduct.product_kind ?? null,
+      billing_model: publicProduct.billing_model ?? null,
+      external_url: publicProduct.external_url ?? null,
+      delivery_method: publicProduct.delivery_method ?? null,
+      fulfillment_type: publicProduct.fulfillment_type ?? null,
+      download_limit: publicProduct.download_limit ?? null,
       faq,
       video_url: publicProduct.video_url ?? null,
       video_poster_url: videoPoster,

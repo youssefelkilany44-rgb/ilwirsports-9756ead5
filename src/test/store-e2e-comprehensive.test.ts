@@ -36,9 +36,12 @@ describe("Product browsing & discovery", () => {
   });
 
   it("product page renders Product + BreadcrumbList JSON-LD", () => {
-    has("src/routes/_tabs.product.$slug.tsx", '"@type": "Product"');
-    has("src/routes/_tabs.product.$slug.tsx", '"@type": "BreadcrumbList"');
+    // The node shapes live in the ONE shared builder (FR-019-05); the PDP route
+    // serializes its output into a ld+json script.
+    has("src/lib/store/product-jsonld.ts", '"@type": "Product"');
+    has("src/lib/store/product-jsonld.ts", '"@type": "BreadcrumbList"');
     has("src/routes/_tabs.product.$slug.tsx", "application/ld+json");
+    has("src/routes/_tabs.product.$slug.tsx", "buildProductJsonLdGraph");
   });
 
   it("store page has proper meta tags", () => {
