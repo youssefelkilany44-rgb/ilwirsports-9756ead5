@@ -388,6 +388,15 @@ const en = {
   "league.staff.voidAction": "Void",
   "league.staff.voided": "Match voided",
   "league.staff.failed": "Failed",
+  "payments.health.sharedVarsTitle": "Shared HitPay variables detected",
+  "payments.health.sharedVarsBody": "HITPAY_API_KEY / HITPAY_SALT / HITPAY_WEBHOOK_SALT are set. They are mode-agnostic and can mask a missing live key — a sandbox key in the shared var makes live look provisioned. Set the HITPAY_LIVE_* names before going live.",
+  "payments.health.sandboxEnv": "sandbox credentials",
+  "payments.health.liveEnv": "live credentials",
+  "payments.health.key": "Key",
+  "payments.health.salt": "Salt",
+  "payments.health.webhookSalt": "Webhook salt",
+  "payments.health.present": "present",
+  "payments.health.absent": "absent",
 } as const;
 
 export type DomainTranslationKey = keyof typeof en;
@@ -774,6 +783,15 @@ const ms: DomainDictionary = {
   "league.staff.voidAction": "Batalkan",
   "league.staff.voided": "Perlawanan dibatalkan",
   "league.staff.failed": "Gagal",
+  "payments.health.sharedVarsTitle": "Pemboleh ubah HitPay dikongsi dikesan",
+  "payments.health.sharedVarsBody": "HITPAY_API_KEY / HITPAY_SALT / HITPAY_WEBHOOK_SALT telah ditetapkan. Ia tidak bergantung pada mod dan boleh menyembunyikan kunci live yang hilang — kunci sandbox dalam pemboleh ubah dikongsi membuat live kelihatan sedia. Tetapkan nama HITPAY_LIVE_* sebelum beralih ke live.",
+  "payments.health.sandboxEnv": "kelayakan sandbox",
+  "payments.health.liveEnv": "kelayakan live",
+  "payments.health.key": "Kunci",
+  "payments.health.salt": "Salt",
+  "payments.health.webhookSalt": "Salt webhook",
+  "payments.health.present": "ada",
+  "payments.health.absent": "tiada",
 };
 
 const ar: DomainDictionary = {
@@ -1150,6 +1168,15 @@ const ar: DomainDictionary = {
   "league.staff.voidAction": "إلغاء",
   "league.staff.voided": "تم إلغاء المباراة",
   "league.staff.failed": "فشل",
+  "payments.health.sharedVarsTitle": "تم اكتشاف متغيرات HitPay المشتركة",
+  "payments.health.sharedVarsBody": "تم تعيين HITPAY_API_KEY / HITPAY_SALT / HITPAY_WEBHOOK_SALT. إنها لا تعتمد على الوضع وقد تخفي مفتاح live مفقودًا — مفتاح sandbox في المتغير المشترك يجعل live يبدو مهيأً. عيّن أسماء HITPAY_LIVE_* قبل الانتقال إلى live.",
+  "payments.health.sandboxEnv": "بيانات اعتماد sandbox",
+  "payments.health.liveEnv": "بيانات اعتماد live",
+  "payments.health.key": "المفتاح",
+  "payments.health.salt": "Salt",
+  "payments.health.webhookSalt": "Salt الـ webhook",
+  "payments.health.present": "موجود",
+  "payments.health.absent": "غائب",
 };
 
 const id: DomainDictionary = {
@@ -1533,6 +1560,15 @@ const id: DomainDictionary = {
   "league.staff.voidAction": "Batalkan",
   "league.staff.voided": "Pertandingan dibatalkan",
   "league.staff.failed": "Gagal",
+  "payments.health.sharedVarsTitle": "Variabel HitPay bersama terdeteksi",
+  "payments.health.sharedVarsBody": "HITPAY_API_KEY / HITPAY_SALT / HITPAY_WEBHOOK_SALT telah diatur. Variabel ini tidak bergantung pada mode dan dapat menyembunyikan kunci live yang hilang — kunci sandbox di variabel bersama membuat live tampak siap. Atur nama HITPAY_LIVE_* sebelum beralih ke live.",
+  "payments.health.sandboxEnv": "kredensial sandbox",
+  "payments.health.liveEnv": "kredensial live",
+  "payments.health.key": "Kunci",
+  "payments.health.salt": "Salt",
+  "payments.health.webhookSalt": "Salt webhook",
+  "payments.health.present": "ada",
+  "payments.health.absent": "tidak ada",
 };
 
 const tr: DomainDictionary = {
@@ -1912,6 +1948,15 @@ const tr: DomainDictionary = {
   "league.staff.voidAction": "Geçersiz kıl",
   "league.staff.voided": "Maç geçersiz kılındı",
   "league.staff.failed": "Başarısız",
+  "payments.health.sharedVarsTitle": "Paylaşılan HitPay değişkenleri algılandı",
+  "payments.health.sharedVarsBody": "HITPAY_API_KEY / HITPAY_SALT / HITPAY_WEBHOOK_SALT ayarlı. Bunlar moddan bağımsızdır ve eksik bir live anahtarını gizleyebilir — paylaşılan değişkendeki sandbox anahtarı live'ı hazır gösterir. Live'a geçmeden önce HITPAY_LIVE_* adlarını ayarlayın.",
+  "payments.health.sandboxEnv": "sandbox kimlik bilgileri",
+  "payments.health.liveEnv": "live kimlik bilgileri",
+  "payments.health.key": "Anahtar",
+  "payments.health.salt": "Salt",
+  "payments.health.webhookSalt": "Webhook salt",
+  "payments.health.present": "mevcut",
+  "payments.health.absent": "yok",
 };
 
 const ur: DomainDictionary = {
@@ -2292,6 +2337,15 @@ const ur: DomainDictionary = {
   "league.staff.voidAction": "منسوخ کریں",
   "league.staff.voided": "میچ منسوخ ہو گیا",
   "league.staff.failed": "ناکام",
+  "payments.health.sharedVarsTitle": "مشترکہ HitPay ویری ایبلز کا پتہ چلا",
+  "payments.health.sharedVarsBody": "HITPAY_API_KEY / HITPAY_SALT / HITPAY_WEBHOOK_SALT سیٹ ہیں۔ یہ موڈ سے آزاد ہیں اور غائب live کیز کو چھپا سکتے ہیں — مشترکہ ویری ایبل میں sandbox کی چابی live کو تیار دکھاتی ہے۔ live پر جانے سے پہلے HITPAY_LIVE_* نام سیٹ کریں۔",
+  "payments.health.sandboxEnv": "sandbox اسناد",
+  "payments.health.liveEnv": "live اسناد",
+  "payments.health.key": "کی",
+  "payments.health.salt": "سالٹ",
+  "payments.health.webhookSalt": "ویب ہک سالٹ",
+  "payments.health.present": "موجود",
+  "payments.health.absent": "غائب",
 };
 
 const fr: DomainDictionary = {
@@ -2676,6 +2730,15 @@ const fr: DomainDictionary = {
   "league.staff.voidAction": "Annuler",
   "league.staff.voided": "Match annulé",
   "league.staff.failed": "Échec",
+  "payments.health.sharedVarsTitle": "Variables HitPay partagées détectées",
+  "payments.health.sharedVarsBody": "HITPAY_API_KEY / HITPAY_SALT / HITPAY_WEBHOOK_SALT sont définis. Ils sont indépendants du mode et peuvent masquer une clé live manquante — une clé sandbox dans la variable partagée fait paraître live comme configuré. Définissez les noms HITPAY_LIVE_* avant de passer en live.",
+  "payments.health.sandboxEnv": "identifiants sandbox",
+  "payments.health.liveEnv": "identifiants live",
+  "payments.health.key": "Clé",
+  "payments.health.salt": "Sel",
+  "payments.health.webhookSalt": "Sel de webhook",
+  "payments.health.present": "présent",
+  "payments.health.absent": "absent",
 };
 
 export const DOMAIN_DICTIONARIES: Record<Locale, DomainDictionary> = { en, ms, ar, id, tr, ur, fr };
