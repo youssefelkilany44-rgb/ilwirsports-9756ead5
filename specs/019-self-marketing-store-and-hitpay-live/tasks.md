@@ -32,7 +32,7 @@
 ## Lane P1 — Product contract + single publish authority
 Skills: `engineering-payments-billing-engineer`, `security-review`
 
-- [ ] T101 [US1] Create `src/lib/store/product-contract.ts` with the zod discriminated union on `product_kind` (physical | digital_download | external_link | power_up) × `billing_model` (free | one_time), per data-model.md.
+- [x] T101 [US1] Create `src/lib/store/product-contract.ts` with the zod discriminated union on `product_kind` (physical | digital_download | external_link | power_up) × `billing_model` (free | one_time), per data-model.md.
   - `subscription` → refuse with "Subscriptions are not products — manage memberships in /admin/memberships."
   - free → price 0, no compare-at.
   - external_url must be https.
@@ -42,7 +42,7 @@ Skills: `engineering-payments-billing-engineer`, `security-review`
 - [ ] T102 [US1] Make `src/lib/mcp/tools/store-create-product-draft.ts` (:18-19) and `store-create-product-from-json.ts` (:111-118) parse with T101 and pass `billing_model`, `external_url` and `metadata.power_up` through to `createProductDraft` (`src/lib/store/product-authority.server.ts:136`). Nothing may be dropped.
   - Check `createProductDraft`'s accepted fields first, and extend it if it strips them (same file).
   - Tool descriptions must list per-kind required fields so the assistant asks only for what's missing.
-- [ ] T103 [US2] Unregister the legacy bypass: remove the import and registration of `publishProductWithConfirmationTool` (`src/lib/mcp/index.ts:26,169`) and delete `src/lib/mcp/tools/publish-product-with-confirmation.ts`.
+- [x] T103 [US2] Unregister the legacy bypass: remove the import and registration of `publishProductWithConfirmationTool` (`src/lib/mcp/index.ts:26,169`) and delete `src/lib/mcp/tools/publish-product-with-confirmation.ts`.
   - Update the pinned tool counts in `src/test/all-mcp-tools-registered.test.ts`, `src/test/mcp-registry-count.test.ts` and `src/test/mcp-boundary-audit.test.ts` to the real new number.
   - Remove its mention from the guidance string in index.ts.
 - [ ] T104 [US2] Migration `supabase/migrations/20261009200200_s019_scheduled_publish_atomic.sql`: replace the body of `process_scheduled_store_publishes()` so each due row calls `public.publish_product_atomic(_product_id, _actor)`.
