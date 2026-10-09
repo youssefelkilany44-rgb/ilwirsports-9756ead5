@@ -8,7 +8,7 @@
 | `products.metadata` (jsonb, no DDL) | Keys: `launched_at` (iso), `seo_locked` (string[] of field names), `power_up.{multiplier,duration_hours}` | First-publish launch; owner-locked SEO fields |
 
 ## Trigger / function changes
-- Power-up activation trigger: `AFTER INSERT OR UPDATE OF status`, guarded by the existing per-order-item idempotency.
+- Power-up activation on the free-claim path: an explicit `PERFORM public.activate_xp_boosts_for_order(_order_id)` inside a `CREATE OR REPLACE` of `claim_free_product` (migration `20261009200100`), mirroring the existing `grant_product_entitlements_for_order` call. **Not** a trigger: `claim_free_product` inserts the order already `paid` (line 184) and only inserts its `order_items` at line 204, so an `AFTER INSERT` trigger on `orders` would fire before any item exists. The paid path is unchanged (`orders_activate_xp_boosts` still covers it). A guest (`_uid IS NULL`) power-up claim is refused with `POWER_UP_REQUIRES_ACCOUNT`.
 - `process_scheduled_store_publishes()`: body calls `publish_product_atomic(_product_id, _actor)` per due row. The signature is unchanged.
 
 ## Product contract (code, `src/lib/store/product-contract.ts`)

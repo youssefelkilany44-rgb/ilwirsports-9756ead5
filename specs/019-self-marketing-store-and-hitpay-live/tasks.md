@@ -52,7 +52,7 @@ Skills: `engineering-payments-billing-engineer`, `security-review`
 - [x] T105 [US1] Migration `20261009200100_s019_power_up_free_claim.sql`: the free claim inserts the order already `paid`, but the boost activation trigger fires only `AFTER UPDATE OF status`. Recreate it as `AFTER INSERT OR UPDATE OF status` (find the trigger and function by grepping `activate_xp_boost` / `power_up` in `supabase/migrations`).
   - Keep the existing per-order-item idempotency, so one activation happens even if INSERT and UPDATE both fire.
   - `DROP TRIGGER IF EXISTS` then `CREATE`.
-- [ ] T106 [US2] In `publishProduct` / `unpublishProduct` (`product-authority.server.ts:328,358`), after the RPC succeeds and the audit is written, call `onProductPublished` / `onProductUnpublished` from `@/lib/store/publish-effects.server`.
+- [x] T106 [US2] In `publishProduct` / `unpublishProduct` (`product-authority.server.ts:328,358`), after the RPC succeeds and the audit is written, call `onProductPublished` / `onProductUnpublished` from `@/lib/store/publish-effects.server`.
   - Use a dynamic import inside try/catch. A failure is logged and audited (`store.publish_effects_failed`) and never rethrown.
   - `store_bulk_update_products` (`src/lib/store-order-ops.server.ts:541`) must route through these two functions, not RPCs directly.
   - Remove the `syncProductArticleVisibility` call in `src/lib/mcp/tools/store-set-product-active.ts:97` (now handled by the effects).
@@ -94,7 +94,7 @@ Skills: `marketing-seo-specialist`, `react-patterns`
   - Use it in `src/routes/_tabs.product.$slug.tsx` and in `src/lib/mcp/tools/validate-product-jsonld.ts`.
   - Replace the hard-coded apparel meta fallback (:21-28) with `fillProductSeo` output.
   - `og:image:type` comes from the extension (skip if Spec 018 T062 already did it).
-- [ ] T206 [US3] Launch announcement:
+- [x] T206 [US3] Launch announcement:
   - New email template `src/lib/email-templates/new-arrival.tsx`, registered in `src/lib/email-templates/registry.ts`, following an existing template's structure.
   - `queueLaunchAnnouncement(product)` uses `notifyUsers` (`src/lib/notify.server.ts:366`) with category store/marketing (use the existing category name; grep), `dedupeKey store_launch:<id>`, and email + push.
   - It respects the existing preference and quiet-hours handling inside notifyUsers. Do not reimplement it.
@@ -103,7 +103,7 @@ Skills: `marketing-seo-specialist`, `react-patterns`
   - Replace `public/llms.txt` with a server route (follow the repo's existing text/XML route pattern, e.g. the sitemap routes).
   - It lists the existing static header content, then published products (name, one-line answer, URL) and published articles. Cache-Control 1h.
   - Delete `public/llms.txt`, otherwise the static file shadows the route.
-- [ ] T208 [US2] MCP article tools (staff via `requireStaff` in `src/lib/mcp/tools/_staff.ts`, audited to `store_audit_log`): `store_list_articles`, `store_get_article`, `store_update_article` (any edit sets `metadata.auto=false`), `store_set_article_status`, and `store_rerun_publish_effects {product_id}`. Register them in `src/lib/mcp/index.ts` plus the guidance string, and update the pinned counts (coordinate with T103: the final count = old − 1 + 5).
+- [x] T208 [US2] MCP article tools (staff via `requireStaff` in `src/lib/mcp/tools/_staff.ts`, audited to `store_audit_log`): `store_list_articles`, `store_get_article`, `store_update_article` (any edit sets `metadata.auto=false`), `store_set_article_status`, and `store_rerun_publish_effects {product_id}`. Register them in `src/lib/mcp/index.ts` plus the guidance string, and update the pinned counts (coordinate with T103: the final count = old − 1 + 5).
 - [ ] T209 Test `src/test/s019-publish-effects.test.ts`:
   - SEO fills only empty and unlocked fields and never invents;
   - the article upserts on `product_id` and an auto=false article is untouched;
@@ -155,7 +155,7 @@ Skills: `engineering-payments-billing-engineer`, `security-review`, `database-mi
   - debug output is redacted.
 
 ## Final (non-parallel, lead)
-- [ ] T901 Merge lane i18n JSON files into all 7 blocks (en `} as const;` boundary); verify the per-locale count delta is equal.
+- [x] T901 Merge lane i18n JSON files into all 7 blocks (en `} as const;` boundary); verify the per-locale count delta is equal.
 - [ ] T902 `/speckit-converge` against spec.md; append any gap tasks; run each lane's tests + tsc once.
 - [ ] T903 Audit: no TODOs, no leftover `i18n-keys-*.json`, no dead imports of the removed legacy tool, migrations idempotent (re-read each).
 - [ ] T904 Hand off to **Phase C** (review → push gate `--build` → apply migrations 1–5 live with dry-run + lock_timeout → Publish) and **Phase D v5** (quickstart.md).
@@ -211,3 +211,9 @@ Skills: `engineering-payments-billing-engineer`, `security-review`, `database-mi
 - 2026-10-10 `3b009ac04` — **MCP connect fix (owner screenshot, outside the original task list):** `/.lovable/oauth/consent` threw TanStack `redirect({ href })` to the client callback. router-core only allows http/https/mailto/tel, so WorkBuddy's `workbuddy-ai://…/oauth/callback` produced "Connection request failed — Redirect blocked: unsafe protocol". The callback is now followed by the browser (`src/lib/oauth-consent-redirect.ts`, script schemes refused), and the page shows a "Returning to <app>" state. Test: `mcp-oauth-consent-redirect-1010.test.ts` (4). Live MCP server verified healthy: initialize 200, tools/list 103, find_sessions/find_clubs/host_search_venue 200.
 - 2026-10-10 `31842370a` — Lane P3 done (T301–T303). s019-marketing 12/12, tsc 0. Live job to replace: `cart-abandonment-every-15m` (pg_cron, pg_net and Vault `cron_secret` all present live).
 - Lanes P1, P4 and P2 are not started: their workers died on an upstream "Empty stream" gateway error, and nothing was written.
+
+## Phase B — further progress (2026-10-10)
+- `2930b5e44` T203 article template · `9a8d467cf` T204 effects pipeline · `a02ffd30f` T207 dynamic /llms.txt · `c05b99051` T106 effects wired into the authority · `6e745ab30` T206 launch email · `9a358be47`+`d08e6d338`+`3c3ac2b19`+`2c8a5cb9d` T208 five article MCP tools (count 102→107, capability matrix updated) · `193a95180`+`fa763b996` T901 i18n merge (9 keys × 7 locales).
+- **T902 converge — plan corrections applied:** plan.md §B (scheduled publisher now a cron-gated route, not a SQL flag flip), plan.md §C (SEO fields live in `products.metadata`, not columns), plan.md §A and data-model.md (power-up activation is an explicit call inside `claim_free_product`, not a trigger).
+- **T903 audit — clean:** no leftover `i18n-keys-*.json`; no dead references to the removed legacy tool outside the test that asserts its absence; no TODO/FIXME in the new modules; all five `2026100920*` migrations carry idempotency guards.
+- **Still open: T205 (shared per-kind JSON-LD builder) and the remainder of T209.** The PDP still builds its JSON-LD inline; the shared builder was not extracted, so the validator tool and the PDP do not yet share one source.

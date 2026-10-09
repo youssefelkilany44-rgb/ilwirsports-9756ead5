@@ -41,18 +41,18 @@ The work has five strands:
   - `power_up`: `multiplier` 1.1–5, `duration_hours` 1–720
 - `billing_model` is `free` | `one_time`. `subscription` is rejected with a clear message. Free means price 0 and no compare-at.
 - Both MCP create tools parse with it and pass the full object to `createProductDraft`.
-- Free power_up fix: the `claim_free_product` path must call the same activation the paid trigger uses. This is a DB-side fix via migration, because the claim inserts the order already 'paid' and the trigger only fires `AFTER UPDATE OF status`. The trigger becomes `AFTER INSERT OR UPDATE OF status` with the existing idempotency (one activation per order item).
+- Free power_up fix: the `claim_free_product` path must call the same activation the paid path uses. A trigger cannot work here — the claim inserts the order already `paid` before it inserts any `order_items`, so an `AFTER INSERT` trigger on `orders` would fire with no items to activate. The fix is an explicit `PERFORM public.activate_xp_boosts_for_order(_order_id)` added to a `CREATE OR REPLACE` of `claim_free_product` (migration `20261009200100`), next to the existing `grant_product_entitlements_for_order` call. A guest (`_uid IS NULL`) power-up claim is refused with `POWER_UP_REQUIRES_ACCOUNT`.
 
 ### B. Single publish authority (FR-019-02)
 - Unregister `publishProductWithConfirmationTool` (`src/lib/mcp/index.ts:26,169`) and keep the file deleted. Update the pinned tool-count tests (103→102 plus the new article tools).
-- The scheduled publisher (`process_scheduled_store_publishes`) calls `publish_product_atomic` per row (migration replaces the function body; the signature is unchanged).
+- The scheduled publisher no longer flips products in SQL. `process_scheduled_store_publishes` (migration `20261009200200`) has its `products` branch REMOVED — it only keeps the `store_collections` and `store_homepage_sections` branches — and a pg_cron job `ilwir-publish-due-products` (every 5 min) calls the new cron-gated route `/api/public/hooks/publish-due-products`, which runs `publishScheduledProduct` per due row. That path applies the same readiness gate, the same `publish_product_atomic` RPC, and the same publish effects as a manual publish, so a scheduled product can never bypass them. A not-ready product stays `scheduled` with a `store.scheduled_publish_blocked` audit row throttled to once per product per 24h.
 - `store_bulk_update_products` (`src/lib/store-order-ops.server.ts:541`) calls the side-effects pipeline after each publish/unpublish.
 
 ### C. Publish side-effects pipeline (FR-019-04, 06, 07, 09)
 - A new `src/lib/store/publish-effects.server.ts` exports `onProductPublished(productId, ctx)` and `onProductUnpublished(productId, ctx)`. They are called by `publishProduct` / `unpublishProduct` *after* the RPC succeeds and are best-effort: a failure is logged and audited and never rolls back publish.
 - Each effect is idempotent and independently retryable.
   1. `fillProductSeo(product)` → `src/lib/store/product-seo.ts`. Pure function returning only the fields that are empty and not in `metadata.seo_locked`:
-     - `seo_title` ≤60 chars, `seo_description` ≤155 chars
+     - `seo_title` ≤60 chars, `seo_description` ≤155 chars — these are read by the PDP out of `products.metadata`, NOT out of columns (`products` has no `seo_*` columns; see `getProductSeo` in `store-public.functions.ts`), so `metadata` is the write target
      - `seo_keywords` from sport, kind and city
      - `faq` with 3–5 kind-specific Q&As: delivery, sizing or download access, refunds, what's included
      - `pillars` tags (single pillar list: re-export `PRODUCT_ARTICLE_PILLARS` from `product-article.functions.ts:30`; remove the other 3 copies or point them at it)
