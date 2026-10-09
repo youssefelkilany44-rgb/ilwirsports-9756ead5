@@ -2,6 +2,7 @@ import { createFileRoute, redirect } from "@tanstack/react-router";
 import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { currentSession } from "@/lib/current-user";
+import { followOAuthRedirect } from "@/lib/oauth-consent-redirect";
 
 type AuthOAuthNamespace = {
   getAuthorizationDetails: (id: string) => Promise<{
@@ -45,7 +46,15 @@ export const Route = createFileRoute("/.lovable/oauth/consent")({
     const { data, error } = await oauthNs().getAuthorizationDetails(authorizationId);
     if (error) throw new Error(error.message);
     const immediate = data?.redirect_url ?? data?.redirect_to;
-    if (immediate && !data?.client) throw redirect({ href: immediate });
+    if (immediate && !data?.client) {
+      // Already consented: return to the MCP client. Its callback may use a custom
+      // scheme (workbuddy-ai://…), which TanStack's redirect() blocks, so the browser
+      // follows it directly (see src/lib/oauth-consent-redirect.ts).
+      if (!followOAuthRedirect(immediate)) {
+        throw new Error("This app sent an invalid return address. Please start the connection again.");
+      }
+      return { ...data, redirecting: true as const };
+    }
     return data;
   },
   component: Consent,
@@ -66,6 +75,7 @@ function Consent() {
   const { authorization_id } = Route.useSearch();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [returning, setReturning] = useState(false);
 
   const clientName = details?.client?.name ?? details?.client?.client_name ?? "an app";
 
@@ -87,8 +97,18 @@ function Consent() {
       setError("No redirect returned by the authorization server.");
       return;
     }
-    window.location.href = target;
+    if (!followOAuthRedirect(target)) {
+      setBusy(false);
+      setError("This app sent an invalid return address. Please start the connection again.");
+      return;
+    }
+    setReturning(true);
   }
+
+  if (details && "redirecting" in details && details.redirecting) {
+    return <ReturningToApp clientName={clientName} />;
+  }
+  if (returning) return <ReturningToApp clientName={clientName} />;
 
   return (
     <main className="min-h-screen flex items-center justify-center p-6 bg-background text-foreground">
@@ -123,6 +143,25 @@ function Consent() {
             Cancel connection
           </button>
         </div>
+      </div>
+    </main>
+  );
+}
+
+/** Shown while the browser hands the authorization back to the MCP client. */
+function ReturningToApp({ clientName }: { clientName: string }) {
+  return (
+    <main className="min-h-screen flex items-center justify-center p-6 bg-background text-foreground">
+      <div
+        role="status"
+        aria-live="polite"
+        className="max-w-md w-full rounded-2xl border border-border bg-card p-6 shadow-lg"
+      >
+        <h1 className="text-xl font-semibold mb-1">Returning to {clientName}…</h1>
+        <p className="text-sm text-muted-foreground">
+          ILWIR is connected. If {clientName} does not open, switch back to it — the connection is
+          already approved. You can close this tab.
+        </p>
       </div>
     </main>
   );
