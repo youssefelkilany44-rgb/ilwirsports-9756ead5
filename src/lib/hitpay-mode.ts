@@ -306,16 +306,50 @@ export function hasHitpaySalt(
   return Boolean(env.HITPAY_SALT && env.HITPAY_SALT.trim().length > 0);
 }
 
+export interface HitpayEnvPresence {
+  /** A mode-specific (or shared-fallback) API key name is set. Never the value. */
+  apiKey: boolean;
+  /** The mode's API-key salt name is set. Never the value. */
+  salt: boolean;
+  /** The mode's dashboard event webhook salt name is set. Never the value. */
+  webhookSalt: boolean;
+}
+
 export interface HitpayBootStatus {
   mode: HitpayMode;
   hasApiKey: boolean;
   hasSalt: boolean;
   ready: boolean;
+  /** Per-environment credential presence. Names/booleans only — never values. */
+  environments: { sandbox: HitpayEnvPresence; live: HitpayEnvPresence };
+  /**
+   * True when any of the shared, mode-agnostic vars (HITPAY_API_KEY /
+   * HITPAY_SALT / HITPAY_WEBHOOK_SALT) is set. These are the values that mask
+   * a missing live key: a sandbox key in HITPAY_API_KEY makes the live
+   * environment look provisioned when it is not.
+   */
+  sharedVarsPresent: boolean;
+}
+
+function envPresence(mode: HitpayMode, env: HitpayEnv): HitpayEnvPresence {
+  const { apiKey, salt } = credentialNames(mode);
+  const webhookSaltNames = mode === "live"
+    ? ["HITPAY_LIVE_WEBHOOK_SALT", "HITPAY_WEBHOOK_SALT"]
+    : ["HITPAY_SANDBOX_WEBHOOK_SALT", "HITPAY_WEBHOOK_SALT"];
+  return {
+    apiKey: firstNonEmpty(env, apiKey) !== null,
+    salt: firstNonEmpty(env, salt) !== null,
+    webhookSalt: firstNonEmpty(env, webhookSaltNames) !== null,
+  };
 }
 
 /**
  * Boot check for HitPay credentials.
  * Exposes presence/absence and mode only — NEVER prints secret keys or salts.
+ *
+ * FR-019-15: reports BOTH environments so the health board can tell a real
+ * live cutover from one where the shared HITPAY_API_KEY is standing in for a
+ * missing live key.
  */
 export function checkHitpayBootStatus(
   env: HitpayEnv = process.env as HitpayEnv,
@@ -324,11 +358,20 @@ export function checkHitpayBootStatus(
   const { apiKey: keyNames, salt: saltNames } = credentialNames(mode);
   const hasApiKey = firstNonEmpty(env, keyNames) !== null;
   const hasSalt = firstNonEmpty(env, saltNames) !== null;
+  const sharedVarsPresent =
+    firstNonEmpty(env, ["HITPAY_API_KEY"]) !== null ||
+    firstNonEmpty(env, ["HITPAY_SALT"]) !== null ||
+    firstNonEmpty(env, ["HITPAY_WEBHOOK_SALT"]) !== null;
   return {
     mode,
     hasApiKey,
     hasSalt,
     ready: hasApiKey && hasSalt,
+    environments: {
+      sandbox: envPresence("sandbox", env),
+      live: envPresence("live", env),
+    },
+    sharedVarsPresent,
   };
 }
 

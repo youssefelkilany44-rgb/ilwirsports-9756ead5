@@ -959,13 +959,20 @@ export const getStoreHealth = createServerFn({ method: "GET" })
       const { checkHitpayBootStatus, resolveHitpayMode } = await import("@/lib/hitpay-mode");
       const boot = checkHitpayBootStatus();
       const mode = resolveHitpayMode();
+      // FR-019-15: live is a supported state once its own credentials are
+      // present. What is NOT healthy is live mode with the shared
+      // HITPAY_API_KEY standing in for a missing live key.
+      const liveEnv = boot.environments.live;
+      const liveReady = liveEnv.apiKey && liveEnv.salt;
       if (mode !== "sandbox") {
         push({
           key: "hitpay",
-          name: "Payments are in sandbox",
-          state: "fail",
-          expected: "HITPAY_MODE=sandbox until the owner explicitly authorizes live",
-          actual: `Mode reads "${mode}" — checkout must stay sandbox. Do not take payments until this is resolved.`,
+          name: "Payments are in live mode",
+          state: mode === "live" && liveReady ? "pass" : "fail",
+          expected: "Live mode with the live API key and live salt present",
+          actual: mode === "live" && liveReady
+            ? "Live mode with live credentials present (presence only — values never shown)."
+            : `Mode reads "${mode}" but the live ${[!liveEnv.apiKey && "API key", !liveEnv.salt && "salt"].filter(Boolean).join(" and ") || "credentials"} are incomplete${boot.sharedVarsPresent ? "; the shared HITPAY_API_KEY/HITPAY_SALT may be masking a missing live key" : ""}. Do not take payments until this is resolved.`,
           link: "/admin/payments-health",
         });
       } else {

@@ -150,7 +150,9 @@ describe("LIVE-3 · HITPAY_MODE=live endpoint routing across all checkout surfac
 
   it("membership recurring billing resolves host through the helper", () => {
     const mem = read(MEMBERSHIP);
-    expect(mem).toContain("hitpayApiBase()");
+    // Spec 019 T402: the host is derived from the record's mode, so the call
+    // now passes it explicitly rather than relying on the ambient default.
+    expect(mem).toContain("hitpayApiBase(mode)");
     expect(mem).toContain("resolveHitpayMode()");
   });
 

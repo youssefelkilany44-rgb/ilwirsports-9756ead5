@@ -179,6 +179,52 @@ function PaymentsHealthPage() {
                 </p>
               </div>
             </div>
+            {/* FR-019-15: per-environment credential presence + shared-var warning */}
+            {railHealth?.sharedVarsPresent && (
+              <div
+                className="mt-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2"
+                data-testid="hitpay-shared-vars-warning"
+              >
+                <p className="text-xs font-semibold text-amber-300">Shared HitPay variables detected</p>
+                <p className="mt-0.5 text-xs text-amber-200/80">
+                  HITPAY_API_KEY / HITPAY_SALT / HITPAY_WEBHOOK_SALT are set. They are mode-agnostic and can mask a
+                  missing live key — a sandbox key in the shared var makes live look provisioned. Set the
+                  HITPAY_LIVE_* names before going live.
+                </p>
+              </div>
+            )}
+            <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-2">
+              {(["sandbox", "live"] as const).map((env) => {
+                const p = railHealth?.environments?.[env];
+                return (
+                  <div
+                    key={env}
+                    className="rounded-xl border border-border bg-onyx/40 p-3"
+                    data-testid={`hitpay-env-${env}`}
+                  >
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-mist">{env} credentials</p>
+                    <p className="mt-1 text-xs text-pearl">
+                      Key:{" "}
+                      <span className={p?.apiKey ? "text-emerald-400" : "text-amber-400"}>
+                        {p?.apiKey ? "present" : "absent"}
+                      </span>
+                    </p>
+                    <p className="text-xs text-pearl">
+                      Salt:{" "}
+                      <span className={p?.salt ? "text-emerald-400" : "text-amber-400"}>
+                        {p?.salt ? "present" : "absent"}
+                      </span>
+                    </p>
+                    <p className="text-xs text-pearl">
+                      Webhook salt:{" "}
+                      <span className={p?.webhookSalt ? "text-emerald-400" : "text-amber-400"}>
+                        {p?.webhookSalt ? "present" : "absent"}
+                      </span>
+                    </p>
+                  </div>
+                );
+              })}
+            </div>
           </section>
 
           <section className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4">
