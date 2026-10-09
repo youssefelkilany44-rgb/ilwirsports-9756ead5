@@ -12,6 +12,7 @@ import {
   SEO_TITLE_MAX,
   type ProductSeoProduct,
 } from "@/lib/store/product-seo";
+import { buildProductJsonLd, type ProductJsonLdProduct } from "@/lib/store/product-jsonld";
 import { PRODUCT_ARTICLE_PILLARS } from "@/lib/product-article.functions";
 
 const base: ProductSeoProduct = {
@@ -182,3 +183,116 @@ describe("T106 wiring — publish runs the effects and can never fail on them", 
     expect(result.failed).toContain("read");
   });
 });
+
+describe("buildProductJsonLd — per-kind, honest, single source (T205)", () => {
+  const product: ProductJsonLdProduct = {
+    slug: "ilwir-home-kit",
+    title: "ILWIR Home Kit",
+    description: "A modest full-length kit.",
+    currency: "MYR",
+    priceCents: 12900,
+    minPriceCents: 11900,
+    maxPriceCents: 13900,
+    offerCount: 3,
+    totalStock: 7,
+    productKind: "physical",
+    billingModel: "one_time",
+    faq: [{ q: "Is this suitable for Muslim athletes?", a: "Yes." }],
+  };
+  const opts = { url: "https://ilwirsports.app/product/ilwir-home-kit" };
+  const productNode = (nodes: ReturnType<typeof buildProductJsonLd>) =>
+    nodes.find((n) => (n as any)["@type"] === "Product") as any;
+
+  it("free → the Offer is price 0 and isAccessibleForFree", () => {
+    const node = productNode(
+      buildProductJsonLd({ ...product, billingModel: "free", priceCents: 0 }, opts),
+    );
+    expect(node.offers["@type"]).toBe("Offer");
+    expect(node.offers.price).toBe("0.00");
+    expect(node.offers.isAccessibleForFree).toBe(true);
+  });
+
+  it("external_link → the Offer points at the partner, not an on-site cart", () => {
+    const node = productNode(
+      buildProductJsonLd(
+        {
+          ...product,
+          productKind: "external_link",
+          externalUrl: "https://partner.example/store/kit",
+        },
+        opts,
+      ),
+    );
+    expect(node.offers.url).toBe("https://partner.example/store/kit");
+    expect(node.offers.url).not.toBe(opts.url);
+  });
+
+  it("digital_download → no shipping details anywhere", () => {
+    const nodes = buildProductJsonLd(
+      { ...product, productKind: "digital_download", totalStock: 0 },
+      opts,
+    );
+    const node = productNode(nodes);
+    expect(JSON.stringify(node.offers).toLowerCase()).not.toContain("shipping");
+    expect(JSON.stringify(nodes).toLowerCase()).not.toContain("shippingdetails");
+  });
+
+  it("availability is derived from the real stock passed in", () => {
+    const inStock = productNode(buildProductJsonLd({ ...product, totalStock: 4 }, opts));
+    expect(inStock.offers.availability).toBe("https://schema.org/InStock");
+    const out = productNode(buildProductJsonLd({ ...product, totalStock: 0 }, opts));
+    expect(out.offers.availability).toBe("https://schema.org/OutOfStock");
+    const pre = productNode(buildProductJsonLd({ ...product, preorder: true }, opts));
+    expect(pre.offers.availability).toBe("https://schema.org/PreOrder");
+  });
+
+  it("emits NO AggregateRating/Review without real review input", () => {
+    const nodes = buildProductJsonLd(product, opts);
+    const node = productNode(nodes);
+    expect(node.aggregateRating).toBeUndefined();
+    expect(node.review).toBeUndefined();
+    const blob = JSON.stringify(nodes);
+    expect(blob).not.toContain("AggregateRating");
+    expect(blob).not.toContain('"@type":"Review"');
+  });
+
+  it("emits the rating ONLY when real review data is passed in", () => {
+    const node = productNode(
+      buildProductJsonLd(
+        {
+          ...product,
+          ratingAverage: 4.5,
+          ratingCount: 2,
+          reviews: [
+            { rating: 5, author: "Aisyah", createdAt: "2026-09-01", body: "Great fit." },
+            { rating: 4, author: "Hafiz", createdAt: "2026-09-02" },
+          ],
+        },
+        opts,
+      ),
+    );
+    expect(node.aggregateRating.ratingValue).toBe("4.5");
+    expect(node.aggregateRating.reviewCount).toBe(2);
+    expect(node.review).toHaveLength(2);
+  });
+
+  it("emits FAQPage only when real FAQ rows exist", () => {
+    const withFaq = buildProductJsonLd(product, opts);
+    expect(withFaq.some((n) => (n as any)["@type"] === "FAQPage")).toBe(true);
+    const noFaq = buildProductJsonLd({ ...product, faq: [] }, opts);
+    expect(noFaq.some((n) => (n as any)["@type"] === "FAQPage")).toBe(false);
+  });
+
+  it("the PDP route and the MCP validator share the ONE builder", () => {
+    const pdp = readFileSync("src/routes/_tabs.product.$slug.tsx", "utf8");
+    const tool = readFileSync("src/lib/mcp/tools/validate-product-jsonld.ts", "utf8");
+    expect(pdp).toContain('from "@/lib/store/product-jsonld"');
+    expect(tool).toContain('from "@/lib/store/product-jsonld"');
+    expect(pdp).toContain("buildProductJsonLdGraph");
+    expect(tool).toContain("buildProductJsonLdGraph");
+    // Neither may hand-roll the node types any more.
+    expect(pdp).not.toContain('"@type": "AggregateOffer"');
+    expect(pdp).not.toContain('"@type": "FAQPage"');
+  });
+});
+
