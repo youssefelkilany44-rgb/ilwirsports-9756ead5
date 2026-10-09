@@ -159,15 +159,30 @@ async function queueLaunchAnnouncement(product: Record<string, unknown>): Promis
     return false;
   }
 
+  const productUrl = `/product/${String(product.slug)}`;
+  const summary =
+    typeof product.description === "string" && product.description.trim()
+      ? product.description.trim().replace(/\s+/g, " ").slice(0, 200)
+      : "";
+
   const { notifyUsers } = await import("@/lib/notify.server");
   await notifyUsers({
     userIds,
     category: "promos",
     title: `New in the ILWIR store: ${String(product.title)}`,
     body: "Fresh on ILWIR Sports — take a look.",
-    url: `/product/${String(product.slug)}`,
+    url: productUrl,
     source: "store.launch",
     dedupeKey: `store_launch:${productId}`,
+    // Registry event → the 'new-arrival' email template for members who end up
+    // on the email leg (no push token). notifyUsers still owns prefs and caps.
+    event: "store_launch",
+    emailDataBuilder: () => ({
+      productTitle: String(product.title),
+      productUrl: `https://ilwirsports.app${productUrl}`,
+      productSummary: summary,
+      unsubscribeUrl: "https://ilwirsports.app/settings/notifications",
+    }),
   });
   await audit("store.launch_queued", productId, null, { audience: userIds.length });
   return true;

@@ -688,6 +688,19 @@ export const NOTIFICATION_EVENTS: NotificationEvent[] = [
     urlPattern: "/membership",
     status: "wired",
   },
+  // -------- Store (Spec 019 FR-019-09) --------
+  {
+    event: "store_launch",
+    label: "New store arrival",
+    category: "promos",
+    source: "src/lib/store/publish-effects.server.ts → queueLaunchAnnouncement",
+    recipient: "Opted-in members",
+    push: true,
+    emailTemplate: "new-arrival",
+    dedupePrefix: "store_launch",
+    urlPattern: "/product/:slug",
+    status: "wired",
+  },
 ];
 
 export function getEventByName(name: string): NotificationEvent | undefined {
