@@ -34,8 +34,30 @@ import type { MembershipTier } from "@/lib/membership-perks";
 const CYCLE = z.enum(["monthly", "yearly"]);
 const PAID_TIER = z.enum(["plus", "pro", "elite"]);
 
-function hitpayHost(): string {
-  return hitpayApiBase();
+function hitpayHost(mode: "sandbox" | "live" = resolveHitpayMode()): string {
+  return hitpayApiBase(mode);
+}
+
+/**
+ * Redact a HitPay request/response body before it is logged.
+ *
+ * FR-019-16: HITPAY_DEBUG must never print a full body. Secret-bearing keys
+ * (api keys, salts, tokens, card fields, the customer email) are replaced
+ * with `[redacted]`; every other string is clipped so a stray secret cannot
+ * ride along inside a value the key name did not advertise.
+ */
+const LOG_SENSITIVE_KEY = /(key|salt|token|secret|authorization|card|cvv|pan|otp|signature|email|password)/i;
+function redactHitpayBody(value: unknown, depth = 0): unknown {
+  if (depth > 6) return "[depth]";
+  if (value === null || value === undefined) return value;
+  if (typeof value === "string") return value.length > 64 ? `${value.slice(0, 64)}…[${value.length}]` : value;
+  if (typeof value !== "object") return value;
+  if (Array.isArray(value)) return value.slice(0, 20).map((v) => redactHitpayBody(v, depth + 1));
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+    out[k] = LOG_SENSITIVE_KEY.test(k) ? "[redacted]" : redactHitpayBody(v, depth + 1);
+  }
+  return out;
 }
 
 const CANONICAL_APP_ORIGIN = "https://ilwirsports.app";
@@ -78,12 +100,15 @@ function todayInSingaporeDateString(now = new Date()): string {
   return `${part("year")}-${part("month")}-${part("day")}`;
 }
 
-async function fetchHitPayRecurringBilling(recurringBillingId: string): Promise<any> {
-  // hitpayHost() is derived from the mode, so the key must be too. See the
-  // note on hitpayCancelRecurring below for what reading the shared
-  // HITPAY_API_KEY costs on the sandbox->live flip.
-  const { apiKey } = assertHitpayReady();
-  const res = await fetch(`${hitpayHost()}/v1/recurring-billing/${recurringBillingId}`, {
+async function fetchHitPayRecurringBilling(
+  recurringBillingId: string,
+  mode: "sandbox" | "live" = resolveHitpayMode(),
+): Promise<any> {
+  // FR-019-13: a subscription is verified against the environment it was
+  // created in, never the ambient one. hitpayHost() and the key must agree
+  // with that same mode, or a live key is sent to a sandbox host (or worse).
+  const { apiKey } = assertHitpayReady(mode);
+  const res = await fetch(`${hitpayHost(mode)}/v1/recurring-billing/${recurringBillingId}`, {
     method: "GET",
     headers: {
       Accept: "application/json",
@@ -104,6 +129,54 @@ async function fetchHitPayRecurringBilling(recurringBillingId: string): Promise<
 
 function hitpayMode(): "sandbox" | "live" {
   return resolveHitpayMode();
+}
+
+/**
+ * FR-019-13 / Phase B correction 6: the mode recorded on a row is the ONLY
+ * mode its HitPay calls may use. A NULL (a row written before the column, or a
+ * stamp that failed) is `mode_unknown`, never the ambient HITPAY_MODE — the
+ * ambient value is how a live key ends up cancelling a sandbox subscription.
+ */
+export function storedHitpayMode(raw: string | null | undefined): "sandbox" | "live" {
+  const mode = (raw ?? "").trim().toLowerCase();
+  if (mode === "sandbox" || mode === "live") return mode;
+  throw new Error(
+    "mode_unknown: this membership has no recorded payment environment, so no HitPay call can be made safely. A human must confirm which environment it was created in.",
+  );
+}
+
+/**
+ * Stamp the creating environment on a freshly claimed intent. Idempotent and
+ * non-fatal: the intent already exists and checkout must not fail because a
+ * label could not be written (the row then reads as mode_unknown, which is the
+ * safe direction). Only fills a NULL — a mode already recorded is authoritative.
+ */
+async function stampIntentPaymentMode(supabaseAdmin: any, intentId: string): Promise<void> {
+  const { error } = await supabaseAdmin
+    .from("membership_billing_intents")
+    .update({ payment_mode: resolveHitpayMode() })
+    .eq("id", intentId)
+    .is("payment_mode", null);
+  if (error) console.warn("[membership payment_mode] intent stamp failed", error.code ?? "", error.message ?? error);
+}
+
+/**
+ * Carry the intent's recorded mode onto the membership row it activated. Same
+ * non-fatal, fill-only contract as the intent stamp.
+ */
+async function stampMembershipPaymentMode(
+  supabaseAdmin: any,
+  userId: string,
+  tier: string,
+  mode: "sandbox" | "live",
+): Promise<void> {
+  const { error } = await supabaseAdmin
+    .from("memberships")
+    .update({ payment_mode: mode })
+    .eq("user_id", userId)
+    .eq("tier", tier)
+    .is("payment_mode", null);
+  if (error) console.warn("[membership payment_mode] membership stamp failed", error.code ?? "", error.message ?? error);
 }
 
 function isAllowedHitPayCheckoutHost(host: string): boolean {
@@ -394,7 +467,14 @@ export const startMembershipCheckout = createServerFn({ method: "POST" })
       const sibId = String((claim as any).sibling_recurring_id ?? "");
       const sibTier = String((claim as any).sibling_tier ?? "membership");
       if (!sibId) throw new Error("Could not start membership checkout: switch_required without sibling");
-      const retired = await hitpayCancelRecurring(sibId);
+      // FR-019-13: retire the sibling in the environment it was created in.
+      const { data: sibMem } = await supabaseAdmin
+        .from("memberships")
+        .select("user_id, tier, payment_mode")
+        .eq("user_id", userId)
+        .eq("tier", sibTier as "plus" | "pro" | "elite")
+        .maybeSingle();
+      const retired = await hitpayCancelRecurring(sibId, (sibMem as any)?.payment_mode ?? null);
       if (!retired) {
         throw new Error(
           `Could not retire your existing ${sibTier} subscription at the provider (reconciliation required). No new subscription was created and your ${sibTier} access is unchanged.`,
@@ -402,12 +482,6 @@ export const startMembershipCheckout = createServerFn({ method: "POST" })
       }
       // Provider says gone: flip local state (perks run to period_end) and
       // retire the ledger row, then re-claim with proof of retirement.
-      const { data: sibMem } = await supabaseAdmin
-        .from("memberships")
-        .select("user_id, tier")
-        .eq("user_id", userId)
-        .eq("tier", sibTier as "plus" | "pro" | "elite")
-        .maybeSingle();
       if (sibMem) {
         await supabaseAdmin
           .from("memberships")
@@ -440,10 +514,14 @@ export const startMembershipCheckout = createServerFn({ method: "POST" })
       throw new Error(`Could not start membership checkout: ${reason}`);
     }
 
+    // FR-019-13: bind this intent to the environment it is being created in,
+    // so verify/cancel later never read the ambient HITPAY_MODE.
+    await stampIntentPaymentMode(supabaseAdmin, String(claim.intent_id));
+
     const loadIntent = async (intentId: string) => {
       const { data: row, error } = await supabaseAdmin
         .from("membership_billing_intents")
-        .select("id, user_id, tier, cycle, amount_cents, currency, provider_ref, recurring_billing_id, checkout_url, status")
+        .select("id, user_id, tier, cycle, amount_cents, currency, provider_ref, recurring_billing_id, checkout_url, status, payment_mode")
         .eq("id", intentId)
         .maybeSingle();
       if (error || !row) throw new Error(error?.message ?? "Checkout slot claimed but intent missing");
@@ -514,7 +592,7 @@ export const startMembershipCheckout = createServerFn({ method: "POST" })
       }
       if (process.env.HITPAY_DEBUG === "true") {
         console.info("[hitpay-membership-debug] request",
-          JSON.stringify({ endpoint: `${hitpayHost()}/v1/recurring-billing`, lease: isRetry ? "retry" : "first", body: payload }));
+          JSON.stringify({ endpoint: `${hitpayHost()}/v1/recurring-billing`, lease: isRetry ? "retry" : "first", body: redactHitpayBody(payload) }));
       }
       let json: any = {};
       let postOk = false;
@@ -530,8 +608,10 @@ export const startMembershipCheckout = createServerFn({ method: "POST" })
         });
         const responseText = await res.text();
         if (process.env.HITPAY_DEBUG === "true") {
+          let parsedBody: unknown = responseText;
+          try { parsedBody = responseText ? JSON.parse(responseText) : {}; } catch { /* keep the raw string, clipped below */ }
           console.info("[hitpay-membership-debug] response",
-            JSON.stringify({ status: res.status, ok: res.ok, body: responseText }));
+            JSON.stringify({ status: res.status, ok: res.ok, body: redactHitpayBody(parsedBody) }));
         }
         try {
           json = responseText ? JSON.parse(responseText) : {};
@@ -880,7 +960,9 @@ export const confirmMembershipCheckoutReturn = createServerFn({ method: "POST" }
     // only that server-held identifier for the provider verification request.
     const recurringId = intent.recurring_billing_id ?? intent.provider_ref;
     if (!recurringId) throw new Error("Membership checkout is still syncing");
-    const billing = await fetchHitPayRecurringBilling(recurringId);
+    // FR-019-13: verify against the environment the intent was created in.
+    const recordMode = storedHitpayMode((intent as any).payment_mode);
+    const billing = await fetchHitPayRecurringBilling(recurringId, recordMode);
     const billingStatus = String(billing?.status ?? "").toLowerCase();
     const billingReference = String(billing?.reference ?? "");
     const expectedReference = `mem_${intent.id}`;
@@ -989,6 +1071,10 @@ export const confirmMembershipCheckoutReturn = createServerFn({ method: "POST" }
       }
     }
 
+    // Carry the intent's environment onto the membership so a later
+    // cancel/renewal reads the record's own mode (FR-019-13).
+    await stampMembershipPaymentMode(supabaseAdmin, intent.user_id, intent.tier as string, recordMode);
+
     try {
       const { sendMembershipReceipt } = await import("@/lib/membership-emails.server");
       await sendMembershipReceipt({
@@ -1009,20 +1095,39 @@ export const confirmMembershipCheckoutReturn = createServerFn({ method: "POST" }
  * `cancelMyAutoRenew` after the DB flip so the customer is not charged
  * again. Idempotent — missing/unknown subscription is treated as success.
  */
-export async function hitpayCancelRecurring(recurringBillingId: string): Promise<boolean> {
+export async function hitpayCancelRecurring(
+  recurringBillingId: string,
+  storedMode?: "sandbox" | "live" | null,
+): Promise<boolean> {
   // This used to `return false` when HitPay was not configured, and all three
   // callers discarded the return value and answered {ok:true}. So a customer
   // who cancelled auto-renew was told it was done, the DB flipped, HitPay was
   // never told, and the charges continued. Missing configuration is not a
   // quiet "no" — it is the one case where the caller most needs to hear that
   // nothing was cancelled.
-  const { apiKey } = assertHitpayReady();
-  const res = await fetch(`${hitpayHost()}/v1/recurring-billing/${recurringBillingId}`, {
+  //
+  // FR-019-13: the subscription lives in the environment it was created in.
+  // Callers that hold the record pass its payment_mode; a NULL is
+  // mode_unknown (never the ambient value). Only a caller that genuinely has
+  // no record (legacy) falls back to the ambient mode.
+  const mode = storedMode === undefined ? resolveHitpayMode() : storedHitpayMode(storedMode);
+  const { apiKey } = assertHitpayReady(mode);
+  const res = await fetch(`${hitpayHost(mode)}/v1/recurring-billing/${recurringBillingId}`, {
     method: "DELETE",
     headers: {
       "X-BUSINESS-API-KEY": apiKey,
       "X-Requested-With": "XMLHttpRequest",
     },
   });
-  return res.ok || res.status === 404;
+  if (res.ok) return true;
+  if (res.status === 404) {
+    // "Already gone" is only proof when we asked the environment the
+    // subscription was created in. A 404 from the other environment proves
+    // nothing — the subscription may still be live where it really lives.
+    if (mode === resolveHitpayMode()) return true;
+    throw new Error(
+      `mode_mismatch: cancel returned 404 from ${mode} but the app is configured for ${resolveHitpayMode()}. The subscription may still be active in ${mode}; no cancellation is proven.`,
+    );
+  }
+  return false;
 }
