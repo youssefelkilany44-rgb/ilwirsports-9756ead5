@@ -24,7 +24,13 @@ vi.mock("@/integrations/supabase/client", () => ({
       getUser: async () => ({ data: { user: null }, error: null }),
       onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }),
     },
-    from: () => ({ upsert: vi.fn(), delete: () => ({ eq: vi.fn() }), insert: vi.fn() }),
+    from: () => ({
+      // persistToken reads the token's existing platform first (D-195).
+      select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: null, error: null }) }) }),
+      upsert: vi.fn().mockResolvedValue({ error: null }),
+      delete: () => ({ eq: vi.fn() }),
+      insert: vi.fn(),
+    }),
   },
 }));
 vi.mock("@/lib/current-user", () => ({ currentSession: vi.fn().mockResolvedValue(null) }));
@@ -100,9 +106,24 @@ describe("FCM registration", () => {
     getTokenMock.mockResolvedValue("token-abc");
     const fcm = await freshFcm();
     const t = await fcm.getDeviceToken();
-    expect(t).toBe("token-abc");
+    // This harness is signed out (currentSession → null), so the token cannot
+    // be persisted. Spec 018 D-198: getDeviceToken must NOT report a token that
+    // never reached fcm_tokens — that is what showed a false "device
+    // registered" toast. A successful getToken still raises no error UI.
+    expect(t).toBeNull();
     expect(toastError).not.toHaveBeenCalled();
     expect(reportMock).not.toHaveBeenCalled();
+  });
+
+  it("success path, signed in: the persisted token is returned", async () => {
+    const { currentSession } = await import("@/lib/current-user");
+    (currentSession as any).mockResolvedValue({ user: { id: "u-1" } });
+    getTokenMock.mockResolvedValue("token-abc");
+    const fcm = await freshFcm();
+    const t = await fcm.getDeviceToken();
+    expect(t).toBe("token-abc");
+    expect(toastError).not.toHaveBeenCalled();
+    (currentSession as any).mockResolvedValue(null);
   });
 
   it("failure path: toasts retry, reports sanitized error with attempt + platform", async () => {

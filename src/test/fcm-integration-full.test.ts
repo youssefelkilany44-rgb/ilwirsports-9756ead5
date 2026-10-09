@@ -32,10 +32,22 @@ vi.mock("@/integrations/supabase/client", () => ({
       getUser: async () => ({ data: { user: null }, error: null }),
       onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }),
     },
-    from: () => ({ upsert: vi.fn(), delete: () => ({ eq: vi.fn() }), insert: vi.fn() }),
+    from: () => ({
+      // persistToken reads the token's existing platform first (D-195).
+      select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: null, error: null }) }) }),
+      upsert: vi.fn().mockResolvedValue({ error: null }),
+      delete: () => ({ eq: vi.fn() }),
+      insert: vi.fn(),
+    }),
   },
 }));
-vi.mock("@/lib/current-user", () => ({ currentSession: vi.fn().mockResolvedValue(null) }));
+// Signed in: Spec 018 D-198 makes getDeviceToken return null when the token
+// could not be persisted (no session). These flows assert a usable token, so
+// they model a signed-in user; the signed-out case is pinned in
+// fcm-registration.test.ts.
+vi.mock("@/lib/current-user", () => ({
+  currentSession: vi.fn().mockResolvedValue({ user: { id: "u-1" } }),
+}));
 
 let standaloneFlag = false;
 vi.mock("@/hooks/use-pwa-install", () => ({ isStandalone: () => standaloneFlag }));
