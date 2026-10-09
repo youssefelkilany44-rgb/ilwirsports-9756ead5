@@ -115,3 +115,43 @@ describe("fillProductSeo", () => {
     expect((out.faq ?? []).length).toBeLessThanOrEqual(5);
   });
 });
+
+describe("buildProductArticle", () => {
+  const product = {
+    ...base,
+    product_kind: "physical",
+    delivery_method: "local courier",
+    sport_slug: "futsal",
+  };
+
+  it("is deterministic and answer-first", async () => {
+    const { buildProductArticle } = await import("@/lib/store/product-article-template");
+    const a = buildProductArticle(product);
+    const b = buildProductArticle(product);
+    expect(a.body_md).toBe(b.body_md);
+    expect(a.body_md.startsWith("# ILWIR Home Kit")).toBe(true);
+    expect(a.body_md).toContain("It costs MYR 129.");
+    expect(a.body_md).toContain("local courier");
+    expect(a.slug).toBe("ilwir-home-kit");
+  });
+
+  it("threads the pillars, the FAQ and the PDP CTA, plus a sport link", async () => {
+    const { buildProductArticle } = await import("@/lib/store/product-article-template");
+    const out = buildProductArticle(product);
+    for (const pillar of PRODUCT_ARTICLE_PILLARS) expect(out.body_md).toContain(pillar);
+    expect(out.body_md).toContain("## Frequently asked questions");
+    expect(out.body_md).toContain("(/product/ilwir-home-kit)");
+    expect(out.body_md).toContain("/sessions?sport=futsal");
+    expect(out.faq.length).toBeGreaterThan(0);
+    expect(out.seo_title.length).toBeLessThanOrEqual(SEO_TITLE_MAX);
+    expect(out.meta_description.length).toBeLessThanOrEqual(SEO_DESCRIPTION_MAX);
+  });
+
+  it("invents no social proof in the body", async () => {
+    const { buildProductArticle } = await import("@/lib/store/product-article-template");
+    const blob = buildProductArticle(product).body_md.toLowerCase();
+    for (const banned of ["best-seller", "bestseller", "5-star", "reviews", "rated"]) {
+      expect(blob).not.toContain(banned);
+    }
+  });
+});
