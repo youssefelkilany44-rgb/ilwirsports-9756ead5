@@ -119,9 +119,11 @@ describe("a cancellation that did not cancel", () => {
   it("hitpayCancelRecurring no longer answers a quiet false when unconfigured", () => {
     // It used to `return false`, and all three callers discarded the value.
     // The customer was told auto-renew was off and kept being charged.
+    // Spec 019 T402: the mode now comes from the record, so assertHitpayReady
+    // is called with it (and still fails closed).
     const fn = billing.slice(billing.indexOf("export async function hitpayCancelRecurring"));
-    expect(fn.slice(0, 400)).not.toMatch(/if \(!apiKey\) return false/);
-    expect(fn.slice(0, 400)).toMatch(/assertHitpayReady\(\)/);
+    expect(fn.slice(0, 1600)).not.toMatch(/if \(!apiKey\) return false/);
+    expect(fn.slice(0, 1600)).toMatch(/assertHitpayReady\(mode\)/);
   });
 
   it("every caller now checks the result instead of discarding it", () => {
