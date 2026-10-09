@@ -221,3 +221,52 @@ describe("T102 create tools forward every contract field", () => {
     }
   });
 });
+
+/* ── T105: free-claim power-up activation + guest refusal ────────────────── */
+
+describe("T105 free claim activates boosts and refuses a guest power_up", () => {
+  const oldSrc = readFileSync("supabase/migrations/20261003102000_free_claim_rail.sql", "utf8");
+  const newSrc = readFileSync("supabase/migrations/20261009200100_s019_power_up_free_claim.sql", "utf8");
+
+  const rawBody = (src: string) => {
+    const start = src.indexOf("AS $$");
+    return src.slice(start + 5, src.indexOf("$$;", start));
+  };
+  const bodyLines = (src: string) =>
+    rawBody(src)
+      .split("\n")
+      .map((l) => l.trim())
+      .filter((l) => l.length > 0 && !l.startsWith("--"));
+
+  it("differs from the 20261003102000 body only by the two additions", () => {
+    const before = bodyLines(oldSrc);
+    const after = bodyLines(newSrc);
+    const guard = after.findIndex((l) => l.startsWith("IF _uid IS NULL AND _product.product_kind = 'power_up'"));
+    expect(guard).toBeGreaterThanOrEqual(0);
+    after.splice(guard, 3); // IF … RAISE … END IF;
+    const boost = after.indexOf("PERFORM public.activate_xp_boosts_for_order(_order_id);");
+    expect(boost).toBeGreaterThanOrEqual(0);
+    after.splice(boost, 1);
+    expect(after).toEqual(before);
+  });
+
+  it("activates boosts after the order_items insert, guards before the orders insert", () => {
+    const body = rawBody(newSrc);
+    expect(body.indexOf("INSERT INTO public.order_items")).toBeLessThan(
+      body.indexOf("PERFORM public.activate_xp_boosts_for_order(_order_id);"),
+    );
+    expect(body.indexOf("RAISE EXCEPTION 'POWER_UP_REQUIRES_ACCOUNT'")).toBeLessThan(
+      body.indexOf("INSERT INTO public.orders"),
+    );
+  });
+
+  it("keeps the same signature, security mode, search_path and grants", () => {
+    expect(newSrc).toContain("CREATE OR REPLACE FUNCTION public.claim_free_product(");
+    expect(newSrc).toContain("_idempotency_key text");
+    expect(newSrc).toContain("SECURITY DEFINER");
+    expect(newSrc).toContain("SET search_path = pg_catalog, public");
+    expect(newSrc).toContain("TO authenticated, service_role;");
+    expect(newSrc).toContain("FROM PUBLIC, anon;");
+    expect(newSrc).toContain("SET LOCAL lock_timeout = '8s';");
+  });
+});
