@@ -80,6 +80,10 @@ describe("Spec 019 T208: article MCP tools", () => {
       "store_set_article_status",
       "store_rerun_publish_effects",
     ]);
+    // The guidance string names each tool so assistants can route to them.
+    for (const name of names) {
+      expect(src, `guidance mentions ${name}`).toContain(name);
+    }
   });
 
   it("the registry is pinned at 107 tools", () => {
@@ -136,7 +140,7 @@ describe("Spec 019 T208: article MCP tools", () => {
     };
     vi.spyOn(adminModule, "supabaseServiceRole").mockReturnValue(mockDb as any);
 
-    const res: any = await storeUpdateArticle.handler(
+    const res: any = await (storeUpdateArticle as any).handler(
       { id: ARTICLE_ID, title: "Hand-edited title" },
       staffCtx,
     );
@@ -182,7 +186,7 @@ describe("Spec 019 T208: article MCP tools", () => {
     };
     vi.spyOn(adminModule, "supabaseServiceRole").mockReturnValue(mockDb as any);
 
-    const res: any = await storeSetArticleStatus.handler(
+    const res: any = await (storeSetArticleStatus as any).handler(
       { id: ARTICLE_ID, status: "published" },
       staffCtx,
     );
@@ -225,7 +229,7 @@ describe("Spec 019 T208: article MCP tools", () => {
     };
     vi.spyOn(adminModule, "supabaseServiceRole").mockReturnValue(mockDb as any);
 
-    await storeSetArticleStatus.handler({ id: ARTICLE_ID, status: "published" }, staffCtx);
+    await (storeSetArticleStatus as any).handler({ id: ARTICLE_ID, status: "published" }, staffCtx);
     expect(updatedPatch.published_at).toBeUndefined();
   });
 
@@ -251,7 +255,7 @@ describe("Spec 019 T208: article MCP tools", () => {
     };
     vi.spyOn(adminModule, "supabaseServiceRole").mockReturnValue(mockDb as any);
 
-    const res: any = await storeRerunPublishEffects.handler(
+    const res: any = await (storeRerunPublishEffects as any).handler(
       { product_id: ARTICLE_ID },
       staffCtx,
     );
