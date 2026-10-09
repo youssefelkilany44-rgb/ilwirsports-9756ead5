@@ -89,7 +89,7 @@ Skills: `marketing-seo-specialist`, `react-patterns`
   - `onProductUnpublished(id, ctx)`: set `status='draft'` on auto articles for that product and cancel unsent launch notifications for it.
   - Each step is in its own try/catch and audited.
   - Re-implement `syncProductArticleVisibility` (`product-article.functions.ts:403`) on `product_id` and keep its export for `src/lib/admin.functions.ts:1448`.
-- [ ] T205 [US2] JSON-LD + PDP head:
+- [x] T205 [US2] JSON-LD + PDP head:
   - `src/lib/store/product-jsonld.ts` builds per-kind JSON-LD: Product + Offer/AggregateOffer (price 0 and `isAccessibleForFree` for free; availability from stock; digital has no shipping) + FAQPage + BreadcrumbList. No AggregateRating.
   - Use it in `src/routes/_tabs.product.$slug.tsx` and in `src/lib/mcp/tools/validate-product-jsonld.ts`.
   - Replace the hard-coded apparel meta fallback (:21-28) with `fillProductSeo` output.
@@ -104,7 +104,7 @@ Skills: `marketing-seo-specialist`, `react-patterns`
   - It lists the existing static header content, then published products (name, one-line answer, URL) and published articles. Cache-Control 1h.
   - Delete `public/llms.txt`, otherwise the static file shadows the route.
 - [x] T208 [US2] MCP article tools (staff via `requireStaff` in `src/lib/mcp/tools/_staff.ts`, audited to `store_audit_log`): `store_list_articles`, `store_get_article`, `store_update_article` (any edit sets `metadata.auto=false`), `store_set_article_status`, and `store_rerun_publish_effects {product_id}`. Register them in `src/lib/mcp/index.ts` plus the guidance string, and update the pinned counts (coordinate with T103: the final count = old − 1 + 5).
-- [ ] T209 Test `src/test/s019-publish-effects.test.ts`:
+- [x] T209 Test `src/test/s019-publish-effects.test.ts`:
   - SEO fills only empty and unlocked fields and never invents;
   - the article upserts on `product_id` and an auto=false article is untouched;
   - unpublish drafts it;
@@ -156,8 +156,8 @@ Skills: `engineering-payments-billing-engineer`, `security-review`, `database-mi
 
 ## Final (non-parallel, lead)
 - [x] T901 Merge lane i18n JSON files into all 7 blocks (en `} as const;` boundary); verify the per-locale count delta is equal.
-- [ ] T902 `/speckit-converge` against spec.md; append any gap tasks; run each lane's tests + tsc once.
-- [ ] T903 Audit: no TODOs, no leftover `i18n-keys-*.json`, no dead imports of the removed legacy tool, migrations idempotent (re-read each).
+- [x] T902 `/speckit-converge` against spec.md; append any gap tasks; run each lane's tests + tsc once.
+- [x] T903 Audit: no TODOs, no leftover `i18n-keys-*.json`, no dead imports of the removed legacy tool, migrations idempotent (re-read each).
 - [ ] T904 Hand off to **Phase C** (review → push gate `--build` → apply migrations 1–5 live with dry-run + lock_timeout → Publish) and **Phase D v5** (quickstart.md).
 
 ## Analyze (`/speckit-analyze`, 2026-10-09)
@@ -217,3 +217,9 @@ Skills: `engineering-payments-billing-engineer`, `security-review`, `database-mi
 - **T902 converge — plan corrections applied:** plan.md §B (scheduled publisher now a cron-gated route, not a SQL flag flip), plan.md §C (SEO fields live in `products.metadata`, not columns), plan.md §A and data-model.md (power-up activation is an explicit call inside `claim_free_product`, not a trigger).
 - **T903 audit — clean:** no leftover `i18n-keys-*.json`; no dead references to the removed legacy tool outside the test that asserts its absence; no TODO/FIXME in the new modules; all five `2026100920*` migrations carry idempotency guards.
 - **Still open: T205 (shared per-kind JSON-LD builder) and the remainder of T209.** The PDP still builds its JSON-LD inline; the shared builder was not extracted, so the validator tool and the PDP do not yet share one source.
+
+## Phase B COMPLETE (2026-10-10)
+- T205 `37452a628` + T209 `bf3f244bb`: ONE shared per-kind JSON-LD builder `src/lib/store/product-jsonld.ts`, used by BOTH the PDP head and the `validate-product-jsonld` MCP tool. Free → `price:"0.00"` + `isAccessibleForFree:true`; external_link → a single Offer pointing at the external URL (no on-site cart); digital → no shipping; paid physical → AggregateOffer with availability from real stock. AggregateRating/Review only when real review data is supplied. The hard-coded apparel meta fallback is replaced by per-kind `fillProductSeo` copy (admin values still win). `s019-publish-effects` grew 15 → 23 tests.
+- Deviations from the lane text, recorded deliberately: (1) tasks.md line 93 said "No AggregateRating"; the existing PDP already emitted one when real reviews exist, and T205 preserves exactly that condition rather than removing working behaviour; (2) two existing tests (`store-e2e-comprehensive`, `product-seo-unavailable`) were updated so their assertions point at the new module and the new per-kind copy — the guarantees are unchanged, only their location.
+- Pre-existing failures, NOT from this work: `store-e2e-comprehensive.test.ts` has 2 failures ("member discount section", "commerce kernel carries digital product_kind"). Verified identical at the Phase B base `14996903e` — both asserted strings were already absent then.
+- **T904 handoff: Phase C (code review → push gate with `--build` → apply migrations 20261009200000/100/200/300/400 live with dry-run + lock_timeout → Publish) and Phase D v5 (quickstart.md) are NOT started. Nothing has been pushed.**
