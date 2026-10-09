@@ -1,0 +1,117 @@
+/**
+ * Spec 019 T209 (part 1) — the deterministic SEO fill (FR-019-04).
+ *
+ * These assert the two constitution rules that matter: fill ONLY empty fields,
+ * and never invent a claim. The publish-effects half of this file grows in T204.
+ */
+import { describe, expect, it } from "vitest";
+import {
+  fillProductSeo,
+  SEO_DESCRIPTION_MAX,
+  SEO_TITLE_MAX,
+  type ProductSeoProduct,
+} from "@/lib/store/product-seo";
+import { PRODUCT_ARTICLE_PILLARS } from "@/lib/product-article.functions";
+
+const base: ProductSeoProduct = {
+  title: "ILWIR Home Kit",
+  slug: "ilwir-home-kit",
+  product_kind: "physical",
+  billing_model: "one_time",
+  price_cents: 12900,
+  currency: "MYR",
+  description: null,
+  metadata: {},
+};
+
+describe("fillProductSeo", () => {
+  it("fills empty seo fields into metadata, within the length caps", () => {
+    const out = fillProductSeo(base);
+    expect(out.metadata.seo_title).toBeTruthy();
+    expect(String(out.metadata.seo_title).length).toBeLessThanOrEqual(SEO_TITLE_MAX);
+    expect(String(out.metadata.seo_description).length).toBeLessThanOrEqual(SEO_DESCRIPTION_MAX);
+    expect(Array.isArray(out.metadata.seo_keywords)).toBe(true);
+    expect(out.filled).toEqual(
+      expect.arrayContaining(["seo_title", "seo_description", "seo_keywords", "faq", "pillars"]),
+    );
+  });
+
+  it("never overwrites an owner's value", () => {
+    const out = fillProductSeo({
+      ...base,
+      metadata: { seo_title: "Hand-written title", seo_description: "Hand-written description" },
+      faq: [{ q: "Real question?", a: "Real answer." }],
+      pillars: ["Iman"],
+    });
+    expect(out.metadata.seo_title).toBeUndefined();
+    expect(out.metadata.seo_description).toBeUndefined();
+    expect(out.faq).toBeUndefined();
+    expect(out.pillars).toBeUndefined();
+    expect(out.filled).not.toContain("seo_title");
+  });
+
+  it("respects metadata.seo_locked even when the field is empty", () => {
+    const out = fillProductSeo({ ...base, metadata: { seo_locked: ["seo_title", "faq"] } });
+    expect(out.metadata.seo_title).toBeUndefined();
+    expect(out.faq).toBeUndefined();
+    // Unlocked fields still fill.
+    expect(out.metadata.seo_description).toBeTruthy();
+  });
+
+  it("uses the single pillar source and never invents social proof", () => {
+    const out = fillProductSeo(base);
+    expect(out.pillars).toEqual([...PRODUCT_ARTICLE_PILLARS]);
+    const blob = JSON.stringify(out).toLowerCase();
+    for (const banned of ["best-seller", "bestseller", "5-star", "five star", "review", "rating"]) {
+      expect(blob).not.toContain(banned);
+    }
+  });
+
+  it("gives a free item a price-0 answer and no compare-at claim", () => {
+    const out = fillProductSeo({ ...base, billing_model: "free", price_cents: 0 });
+    const faq = out.faq ?? [];
+    const price = faq.find((f) => f.q === "How much does it cost?");
+    expect(price?.a).toBe("It is free.");
+    expect(JSON.stringify(out)).not.toContain("was ");
+  });
+
+  it("external_link never promises an on-site cart", () => {
+    const out = fillProductSeo({
+      ...base,
+      product_kind: "external_link",
+      external_url: "https://partner.example/store/kit",
+      billing_model: "free",
+    });
+    const faq = out.faq ?? [];
+    expect(faq.some((f) => f.a.includes("partner.example"))).toBe(true);
+    expect(JSON.stringify(faq).toLowerCase()).not.toContain("add to cart");
+  });
+
+  it("digital_download states there is nothing to ship", () => {
+    const out = fillProductSeo({
+      ...base,
+      product_kind: "digital_download",
+      download_limit: 5,
+    });
+    const faq = out.faq ?? [];
+    expect(faq.some((f) => /nothing to ship/i.test(f.a))).toBe(true);
+    expect(faq.some((f) => f.a.includes("5 downloads"))).toBe(true);
+  });
+
+  it("power_up explains the real multiplier and never claims an unpaid boost", () => {
+    const out = fillProductSeo({
+      ...base,
+      product_kind: "power_up",
+      metadata: { power_up: { multiplier: 2, duration_hours: 24 } },
+    });
+    const faq = out.faq ?? [];
+    expect(faq.some((f) => f.a.includes("2x"))).toBe(true);
+    expect(faq.some((f) => /payment is confirmed/i.test(f.a))).toBe(true);
+    expect(faq.some((f) => /never multiplies the multiplier/i.test(f.a))).toBe(true);
+  });
+
+  it("returns at most five FAQ entries", () => {
+    const out = fillProductSeo(base);
+    expect((out.faq ?? []).length).toBeLessThanOrEqual(5);
+  });
+});
