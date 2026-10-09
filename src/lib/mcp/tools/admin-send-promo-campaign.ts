@@ -8,6 +8,7 @@ import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import { requireAdmin, guardError, supabaseServiceRole, jsonResult, errorResult } from "./_admin";
 import { checkNoPii } from "@/lib/notification-matrix";
+import type { Json, TablesInsert } from "@/integrations/supabase/types";
 
 export default defineTool({
   name: "admin_send_promo_campaign",
@@ -44,16 +45,18 @@ export default defineTool({
       );
     }
 
-    const payload = {
+    // Only real push_campaigns columns (FR-019-10), typed against the generated Insert so a
+    // phantom column fails tsc. The category column marks it a promo.
+    const payload: TablesInsert<"push_campaigns"> = {
       title,
       body,
       url: url ?? null,
       category: "promos",
       status: dry_run ? "draft" : "queued",
-      audience: audience ?? { type: "all" },
+      audience: (audience ?? { type: "all" }) as Json,
       scheduled_at: scheduled_at ?? new Date().toISOString(),
-      campaign_type: "promo",
       created_by: g.userId,
+      is_test: false,
     };
 
     if (dry_run) {
@@ -64,7 +67,7 @@ export default defineTool({
       const sb = supabaseServiceRole();
       const { data, error } = await sb
         .from("push_campaigns")
-        .insert(payload as never)
+        .insert(payload)
         .select("id,status,scheduled_at")
         .single();
       if (error) return errorResult(`Insert failed: ${error.message}`, "campaign_insert_failed");
