@@ -7,7 +7,9 @@ import {
 
 describe("MCP Boundary Audit — Spec 006 S-M01…S-M05", () => {
   const indexSrc = readFileSync("src/lib/mcp/index.ts", "utf8");
-  const publishSrc = readFileSync("src/lib/mcp/tools/publish-product-with-confirmation.ts", "utf8");
+  // Spec 019 T103 removed the legacy publish_product_with_confirmation bypass; the single
+  // publish path is store_publish_product_with_confirmation (preview then confirm token).
+  const publishSrc = readFileSync("src/lib/mcp/tools/store-publish-product-with-confirmation.ts", "utf8");
   const attachSrc = readFileSync(
     "src/lib/mcp/tools/attach-product-media-with-confirmation.ts",
     "utf8",
@@ -17,10 +19,10 @@ describe("MCP Boundary Audit — Spec 006 S-M01…S-M05", () => {
   const adminDeleteSrc = readFileSync("src/lib/mcp/tools/admin-delete.ts", "utf8");
 
   // ---------------- S-M01: Inventory & Reachability ----------------
-  it("S-M01: 103 tools are registered in index.ts with strict helper isolation", () => {
+  it("S-M01: 102 tools are registered in index.ts with strict helper isolation", () => {
     const allFiles = readdirSync("src/lib/mcp/tools");
     const nonHelpers = allFiles.filter((f) => !f.startsWith("_") && f.endsWith(".ts"));
-    expect(nonHelpers.length).toBe(103);
+    expect(nonHelpers.length).toBe(102);
 
     for (const file of nonHelpers) {
       const stem = file.replace(/\.ts$/, "");
@@ -122,16 +124,21 @@ describe("MCP Boundary Audit — Spec 006 S-M01…S-M05", () => {
   });
 
   // ---------------- S-M03: Confirmation Gating ----------------
-  it("S-M03: publish-product-with-confirmation requires explicit confirmation", () => {
-    // Defaults confirm to false
-    expect(publishSrc).toContain("confirm: z.boolean().default(false)");
-    // Unconfirmed call returns preview with confirmation_required: true and does not update
-    expect(publishSrc).toContain("confirmation_required: true");
-    expect(publishSrc).toContain("if (!confirm) {");
-    // Mutation occurs only after confirm check
-    const confirmCheckIdx = publishSrc.indexOf("if (!confirm) {");
-    const updateIdx = publishSrc.indexOf('.update({ is_active: true, status: "published" })');
-    expect(updateIdx).toBeGreaterThan(confirmCheckIdx);
+  it("S-M03: store_publish_product_with_confirmation requires explicit confirmation", () => {
+    // Confirmation is a second call carrying the token from the preview.
+    expect(publishSrc).toContain("confirm_token: z.string()");
+    // Unconfirmed call returns a preview and does not publish.
+    expect(publishSrc).toContain("if (!confirm_token) {");
+    expect(publishSrc).toContain("product_publish_preview");
+    // The token is verified against fresh state before anything mutates.
+    expect(publishSrc).toContain("verifyPublishConfirmToken(");
+    expect(publishSrc).toContain("if (!verified.ok) {");
+    // Publish (the only mutation) happens after both gates.
+    const previewIdx = publishSrc.indexOf("if (!confirm_token) {");
+    const verifyIdx = publishSrc.indexOf("if (!verified.ok) {");
+    const publishIdx = publishSrc.indexOf("await publishProduct(");
+    expect(verifyIdx).toBeGreaterThan(previewIdx);
+    expect(publishIdx).toBeGreaterThan(verifyIdx);
   });
 
   it("S-M03: attach-product-media-with-confirmation requires explicit confirmation", () => {
@@ -146,10 +153,10 @@ describe("MCP Boundary Audit — Spec 006 S-M01…S-M05", () => {
   });
 
   // ---------------- S-M04: Idempotency & Audit Trails ----------------
-  it("S-M04: mutating tools write store_audit_log and rollback if audit fails", () => {
-    expect(publishSrc).toContain('action: "store.product_publish"');
-    expect(publishSrc).toContain('from("store_audit_log").insert');
-    expect(publishSrc).toContain("Audit failed, so publication was rolled back");
+  it("S-M04: mutating tools write store_audit_log", () => {
+    // The publish path audits through the shared admin-audit helper (store_audit_log).
+    expect(publishSrc).toContain('"store.product_publish"');
+    expect(publishSrc).toContain("logAdminMutation(");
   });
 
   // ---------------- S-M05: Catalog Guard & Service Role Protection ----------------

@@ -7,7 +7,7 @@ export default defineTool({
   name: "publish_product_page",
   title: "Publish product page content (FAQ + pillars)",
   description:
-    "Copy an admin-only FAQ/pillar draft into the product content fields. First call returns a preview of exactly what would be copied; the copy happens only after a second call with confirm=true. This does not activate the product or publish it to shoppers; use publish_product_with_confirmation for that. Admin only.",
+    "Copy an admin-only FAQ/pillar draft into the product content fields. First call returns a preview of exactly what would be copied; the copy happens only after a second call with confirm=true. This does not activate the product or publish it to shoppers; use store_publish_product_with_confirmation for that. Admin only.",
   inputSchema: { product_id: z.string().uuid(), confirm: z.boolean().default(false) },
   annotations: { readOnlyHint: false, idempotentHint: false, openWorldHint: false },
   handler: async ({ product_id, confirm }, ctx) => {

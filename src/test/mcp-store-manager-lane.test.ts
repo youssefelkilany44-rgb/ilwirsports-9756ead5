@@ -51,7 +51,7 @@ describe("T018 — Store Manager MCP Lane Authorization", () => {
       (await import("@/lib/mcp/tools/draft-edit-product-fields")).default,
       (await import("@/lib/mcp/tools/save-product-draft")).default,
       (await import("@/lib/mcp/tools/restore-product-draft")).default,
-      (await import("@/lib/mcp/tools/publish-product-with-confirmation")).default,
+      (await import("@/lib/mcp/tools/store-publish-product-with-confirmation")).default,
     ];
 
     expect(tools).toHaveLength(9);

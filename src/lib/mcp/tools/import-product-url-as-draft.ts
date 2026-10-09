@@ -268,7 +268,7 @@ export default defineTool({
         published: false,
         missing_truth: preview.missing_truth,
         next_action:
-          "Open the draft, verify price/variants/stock/shipping/returns and media, generate grounded copy, preview on phone, then use publish_product_with_confirmation.",
+          "Open the draft, verify price/variants/stock/shipping/returns and media, generate grounded copy, preview on phone, then use store_publish_product_with_confirmation.",
       },
       "product_import",
     );

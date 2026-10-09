@@ -35,7 +35,6 @@ vi.mock("@/lib/mcp/tools/_admin-audit", () => ({
   logAdminMutation: mocks.logAdminMutation,
 }));
 
-import publishProductTool from "@/lib/mcp/tools/publish-product-with-confirmation";
 import saveProductDraftTool from "@/lib/mcp/tools/save-product-draft";
 
 const productId = "00000000-0000-0000-0000-000000000001";
@@ -87,33 +86,6 @@ function resultCode(result: unknown) {
   return (result as any).structuredContent?.error?.code;
 }
 
-function configurePublishDb(rollback: { data: unknown; error: unknown }) {
-  const productReads = [
-    queryFor({ maybeSingle: { data: product, error: null } }),
-    queryFor({
-      single: {
-        data: {
-          id: productId,
-          title: "Jersey",
-          slug: "jersey",
-          is_active: true,
-          status: "published",
-        },
-        error: null,
-      },
-    }),
-    queryFor({ maybeSingle: rollback }),
-  ];
-  const from = vi.fn((table: string) => {
-    if (table === "products") return productReads.shift();
-    if (table === "store_audit_log") {
-      return queryFor({ await: { error: { message: "audit unavailable" } } });
-    }
-    throw new Error(`Unexpected table ${table}`);
-  });
-  mocks.db = { from };
-}
-
 describe("MCP Store integrity boundaries", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -122,30 +94,10 @@ describe("MCP Store integrity boundaries", () => {
     mocks.logAdminMutation.mockResolvedValue(undefined);
   });
 
-  it("returns audit_failed only after a verified publish rollback", async () => {
-    configurePublishDb({
-      data: { id: productId, is_active: false, status: "draft" },
-      error: null,
-    });
-
-    const result: any = await (publishProductTool as any).handler(
-      { product_id: productId, confirm: true, trace_id: null },
-      context,
-    );
-
-    expect(resultCode(result)).toBe("audit_failed");
-  });
-
-  it("returns rollback_failed when publish rollback cannot be verified", async () => {
-    configurePublishDb({ data: null, error: { message: "rollback unavailable" } });
-
-    const result: any = await (publishProductTool as any).handler(
-      { product_id: productId, confirm: true, trace_id: null },
-      context,
-    );
-
-    expect(resultCode(result)).toBe("rollback_failed");
-  });
+  // Spec 019 T103 removed publish_product_with_confirmation, so its two rollback-code tests
+  // (audit_failed / rollback_failed) are gone with it. Publishing now goes through the single
+  // authority (publishProduct), which audits after the atomic RPC and never rolls a publish
+  // back; that contract is covered by the product-authority and boundary-audit suites.
 
   it("does not report a saved draft when retention cleanup cannot be read", async () => {
     const from = vi.fn((table: string) => {

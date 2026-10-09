@@ -17,10 +17,10 @@ import { readFileSync, readdirSync } from "node:fs";
  *    stay owner-gated; this file pins the code-side consequences.
  */
 describe("005/015: MCP registry is 103 tools, helpers unregistered", () => {
-  it("exactly 94 tool modules imported, none underscore-prefixed", () => {
+  it("exactly 102 tool modules imported, none underscore-prefixed", () => {
     const src = readFileSync("src/lib/mcp/index.ts", "utf8");
     const imports = [...src.matchAll(/from "\.\/tools\/([^"]+)"/g)].map((m) => m[1]);
-    expect(imports).toHaveLength(103);
+    expect(imports).toHaveLength(102);
     expect(imports.filter((n) => n.startsWith("_"))).toEqual([]);
   });
 

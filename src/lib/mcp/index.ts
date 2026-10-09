@@ -23,7 +23,6 @@ import storeGetImportStatusTool from "./tools/store-get-import-status";
 import storeRetryImportTool from "./tools/store-retry-import";
 
 import attachProductMediaWithConfirmationTool from "./tools/attach-product-media-with-confirmation";
-import publishProductWithConfirmationTool from "./tools/publish-product-with-confirmation";
 import storeCreateProductDraftTool from "./tools/store-create-product-draft";
 import storeUpdateProductDraftTool from "./tools/store-update-product-draft";
 import storeSetVariantsTool from "./tools/store-set-variants";
@@ -166,7 +165,6 @@ export default defineMcp({
     storeRetryImportTool,
 
     attachProductMediaWithConfirmationTool,
-    publishProductWithConfirmationTool,
     storeCreateProductDraftTool,
     storeUpdateProductDraftTool,
     storeSetVariantsTool,
