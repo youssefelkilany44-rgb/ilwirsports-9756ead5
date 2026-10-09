@@ -1445,9 +1445,10 @@ export const upsertProduct = createServerFn({ method: "POST" })
     // Reversible (draft <-> published), never a delete, and never blocks the save.
     if (row?.slug) {
       try {
-        const { syncProductArticleVisibility, isProductPurchasable } = await import(
-          "@/lib/product-article.functions"
-        );
+        // Spec 019 T106: the product_id-based implementation lives with the other
+        // publish effects (one owner), not in product-article.functions.
+        const { syncProductArticleVisibility } = await import("@/lib/store/publish-effects.server");
+        const { isProductPurchasable } = await import("@/lib/product-article.functions");
         await syncProductArticleVisibility(row.slug, isProductPurchasable(row as any));
       } catch (e) {
         console.warn("[store.article_lifecycle] failed", e);

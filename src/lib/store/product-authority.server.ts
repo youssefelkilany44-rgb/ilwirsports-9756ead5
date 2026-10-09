@@ -325,6 +325,36 @@ async function readProductForReadiness(productId: string): Promise<ProductCatalo
  * runs FIRST, so the caller gets reasons without a database round trip; the RPC
  * is the single statement that owns `is_active`/`status`/`catalog_visible`.
  */
+/**
+ * Spec 019 T106 — run the publish side effects without ever failing the publish.
+ *
+ * A dynamic import keeps the effects module (SEO, article template, notify) out
+ * of the critical path, and ANY failure is audited and swallowed: a broken
+ * article must never roll back a product that is already live.
+ */
+async function runPublishEffects(
+  fn: "onProductPublished" | "onProductUnpublished",
+  productId: string,
+  actor: string | null,
+): Promise<void> {
+  try {
+    const mod = await import("@/lib/store/publish-effects.server");
+    await mod[fn](productId, { userId: actor });
+  } catch (e) {
+    try {
+      await supabaseAdmin.from("store_audit_log").insert({
+        actor,
+        action: "store.publish_effects_failed",
+        entity: "products",
+        entity_id: productId,
+        after: { step: fn, error: (e as Error)?.message ?? "unknown_error" },
+      });
+    } catch {
+      // Auditing must never throw either.
+    }
+  }
+}
+
 export async function publishProduct(
   input: { productId: string },
   ctx: ProductAuthorityContext,
@@ -351,6 +381,8 @@ export async function publishProduct(
     .single();
   if (error) throw new Error(error.message);
   await auditProductMutation(ctx, "store.product_publish", input.productId, null, row);
+  // Best-effort: SEO, the linked article and the one-time launch announcement.
+  await runPublishEffects("onProductPublished", input.productId, ctx.userId ?? null);
   return row;
 }
 
@@ -380,6 +412,8 @@ export async function unpublishProduct(
     .single();
   if (error) throw new Error(error.message);
   await auditProductMutation(ctx, "store.product_unpublish", input.productId, before, row);
+  // Inverse: draft the auto article and stop promotion.
+  await runPublishEffects("onProductUnpublished", input.productId, ctx.userId ?? null);
   return row;
 }
 
@@ -460,5 +494,7 @@ export async function publishScheduledProduct(productId: string): Promise<Schedu
     after: { via: "cron", scheduled: true, at: new Date().toISOString() },
   });
   if (auditError) throw new Error(auditError.message);
+  // Manual and scheduled publish must produce identical effects (T106).
+  await runPublishEffects("onProductPublished", productId, null);
   return { ok: true, productId };
 }

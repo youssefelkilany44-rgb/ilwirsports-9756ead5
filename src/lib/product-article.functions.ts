@@ -387,53 +387,6 @@ export async function maybeAutoDraftProductArticle(productId: string): Promise<
 }
 
 /**
- * Keep a product's marketing article in step with the product itself.
- *
- * A published article for a product nobody can buy is a dead end: the reader
- * lands on 1,000 words of persuasion, clicks the CTA, and finds an unavailable
- * PDP. When a product stops being purchasable, its article is returned to
- * `draft` so it leaves the public index and the sitemap; when the product comes
- * back, the article is republished.
- *
- * Deliberately reversible — the article is never deleted, because the copy is
- * expensive to regenerate and the product usually comes back (a restock, a
- * seasonal re-list). Best-effort and silent: product lifecycle must never fail
- * on an article write.
- */
-export async function syncProductArticleVisibility(
-  productSlug: string,
-  purchasable: boolean,
-): Promise<{ changed: number; reason?: string }> {
-  try {
-    const pdpPath = `/product/${productSlug}`;
-    const nextStatus = purchasable ? "published" : "draft";
-    const previousStatus = purchasable ? "draft" : "published";
-
-    const { data: rows, error } = await supabaseAdmin
-      .from("articles")
-      .select("id, status")
-      .eq("sport_slug", "store")
-      .eq("status", previousStatus)
-      .ilike("body_md", `%${pdpPath}%`);
-    if (error) return { changed: 0, reason: error.message };
-    const ids = (rows ?? []).map((r: any) => r.id);
-    if (!ids.length) return { changed: 0, reason: "no_matching_articles" };
-
-    // Republishing an article that was never live needs a published_at, or it
-    // sorts to the bottom of every date-ordered index.
-    const patch = purchasable
-      ? { status: nextStatus, published_at: new Date().toISOString() }
-      : { status: nextStatus };
-
-    const { error: upErr } = await supabaseAdmin.from("articles").update(patch).in("id", ids);
-    if (upErr) return { changed: 0, reason: upErr.message };
-    return { changed: ids.length };
-  } catch (e: any) {
-    return { changed: 0, reason: e?.message ?? "unknown_error" };
-  }
-}
-
-/**
  * Whether a product row is purchasable by a customer right now. Mirrors the
  * conditions the storefront uses to decide a product is buyable, so the article
  * lifecycle cannot drift from what the shopper actually sees.

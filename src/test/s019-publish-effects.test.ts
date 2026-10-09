@@ -5,6 +5,7 @@
  * and never invent a claim. The publish-effects half of this file grows in T204.
  */
 import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
 import {
   fillProductSeo,
   SEO_DESCRIPTION_MAX,
@@ -153,5 +154,31 @@ describe("buildProductArticle", () => {
     for (const banned of ["best-seller", "bestseller", "5-star", "reviews", "rated"]) {
       expect(blob).not.toContain(banned);
     }
+  });
+});
+
+describe("T106 wiring — publish runs the effects and can never fail on them", () => {
+  it("publishProduct, unpublishProduct and publishScheduledProduct all call the effects", () => {
+    const src = readFileSync("src/lib/store/product-authority.server.ts", "utf8");
+    expect(src).toContain('await import("@/lib/store/publish-effects.server")');
+    expect(src).toContain("store.publish_effects_failed");
+    // Manual publish + the scheduled cron path both publish.
+    expect(src.match(/runPublishEffects\("onProductPublished"/g)?.length).toBe(2);
+    expect(src.match(/runPublishEffects\("onProductUnpublished"/g)?.length).toBe(1);
+  });
+
+  it("the legacy ILIKE article sync has one owner, on product_id", () => {
+    const legacy = readFileSync("src/lib/product-article.functions.ts", "utf8");
+    expect(legacy).not.toContain("syncProductArticleVisibility");
+    const effects = readFileSync("src/lib/store/publish-effects.server.ts", "utf8");
+    expect(effects).toContain("syncProductArticleVisibility");
+    expect(effects).not.toContain("ilike");
+  });
+
+  it("onProductPublished resolves (never throws) when the product read fails", async () => {
+    const { onProductPublished } = await import("@/lib/store/publish-effects.server");
+    const result = await onProductPublished("00000000-0000-0000-0000-0000000000ff");
+    expect(result.ok).toBe(false);
+    expect(result.failed).toContain("read");
   });
 });

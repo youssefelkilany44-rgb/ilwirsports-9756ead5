@@ -91,15 +91,9 @@ export default defineTool({
       before: preview.current,
       after: { via: "mcp", mode, result: row ? { is_active: row.is_active, status: row.status } : null, trace_id: trace_id ?? null },
     });
-    // Keep the product's marketing article in step (same as admin save). Never blocks.
-    if (before.slug) {
-      try {
-        const { syncProductArticleVisibility } = await import("@/lib/product-article.functions");
-        await syncProductArticleVisibility(before.slug, false);
-      } catch (e) {
-        console.warn("[store_set_product_active] article sync failed", e);
-      }
-    }
+    // Spec 019 T106: the article is kept in step by the publish authority's own
+    // effects (unpublishProduct → onProductUnpublished), so the old ILIKE-based
+    // syncProductArticleVisibility call here is gone — one owner, not two.
     return jsonResult(
       {
         product_id,
