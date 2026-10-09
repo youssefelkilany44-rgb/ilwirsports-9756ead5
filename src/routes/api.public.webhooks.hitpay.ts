@@ -797,6 +797,30 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
             }
 
             if (intent) {
+              // FR-019-13: a delivery signed in one environment must never
+              // settle a membership created in the other. Either side
+              // "unknown" keeps today's behaviour (legacy rows / shared salt).
+              const intentMode = orderPaymentMode(intent as { payment_mode?: string | null });
+              const membershipDeliveryMode = deliveryModeFromSalt(verifiedWith);
+              if (intentMode !== "unknown" && membershipDeliveryMode !== "unknown" && intentMode !== membershipDeliveryMode) {
+                await logAudit({
+                  payment_id: providerRef,
+                  action: "webhook_mode_mismatch",
+                  previous_status: "pending",
+                  new_status: "pending",
+                  reason: `membership intent ${intent.id}: ${membershipDeliveryMode}-signed delivery against a ${intentMode}-stamped intent. Real money may exist against the wrong environment; left untouched for a human.`,
+                });
+                return acknowledgeReconciliation({
+                  event_type: eventType,
+                  order_id: orderId ?? recurringBillingId,
+                  payment_id: providerRef,
+                  signature_valid: true,
+                  http_status: 200,
+                  payload,
+                  error: `mode_mismatch: ${membershipDeliveryMode}-signed delivery for ${intentMode}-stamped membership intent`,
+                }, "Payment environment does not match the membership — held for reconciliation", dedupeKey, eventType);
+              }
+
               const status =
                 eventType === "completed" ||
                 eventType === "succeeded" ||
@@ -854,7 +878,8 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
                 if (subscriptionId) {
                   try {
                     const { hitpayCancelRecurring } = await import("@/lib/membership-billing.functions");
-                    if (!(await hitpayCancelRecurring(subscriptionId))) {
+                    // FR-019-13: cancel in the environment the intent recorded.
+                    if (!(await hitpayCancelRecurring(subscriptionId, (intent as any).payment_mode ?? null))) {
                       throw new Error(`provider cancel refused for ${subscriptionId}`);
                     }
                   } catch (e) {
@@ -1186,7 +1211,7 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
           const { data: clubRow, error: clubLookupError } = await supabaseAdmin
             .from("club_memberships")
             .select(
-              "id, club_id, user_id, plan_id, status, payment_method, payment_ref, amount_cents, currency",
+              "id, club_id, user_id, plan_id, status, payment_method, payment_ref, amount_cents, currency, payment_mode",
             )
             .eq("id", orderId)
             .maybeSingle();
@@ -1221,6 +1246,29 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
                   error: "club_membership_manual_rail: webhook ignored, admin review only",
                 }, true);
                 return new Response("ok");
+              }
+              // FR-019-13: a delivery signed in one environment must never
+              // activate a club fee created in the other. Either side
+              // "unknown" (legacy rows / shared salt) keeps today's behaviour.
+              const clubMode = orderPaymentMode(club as { payment_mode?: string | null });
+              const clubDeliveryMode = deliveryModeFromSalt(verifiedWith);
+              if (clubMode !== "unknown" && clubDeliveryMode !== "unknown" && clubMode !== clubDeliveryMode) {
+                await logAudit({
+                  payment_id: providerRef,
+                  action: "webhook_mode_mismatch",
+                  previous_status: club.status ?? "pending_payment",
+                  new_status: club.status ?? "pending_payment",
+                  reason: `club membership ${club.id}: ${clubDeliveryMode}-signed delivery against a ${clubMode}-stamped row. Left pending_payment for a human.`,
+                });
+                return acknowledgeReconciliation({
+                  event_type: eventType,
+                  order_id: orderId,
+                  payment_id: providerRef,
+                  signature_valid: true,
+                  http_status: 200,
+                  payload,
+                  error: `mode_mismatch: ${clubDeliveryMode}-signed delivery for ${clubMode}-stamped club membership`,
+                }, "Payment environment does not match the club membership — held for reconciliation", dedupeKey, eventType);
               }
               // Already active: the return page won the race. Ack without
               // rerunning activation side effects.
