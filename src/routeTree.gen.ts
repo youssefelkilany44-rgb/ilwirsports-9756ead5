@@ -371,6 +371,7 @@ import { Route as ApiPublicHooksGscSnapshotRouteImport } from './routes/api/publ
 import { Route as ApiPublicHooksLockStaleChatsRouteImport } from './routes/api/public/hooks/lock-stale-chats'
 import { Route as ApiPublicHooksMembershipRemindersRouteImport } from './routes/api.public.hooks.membership-reminders'
 import { Route as ApiPublicHooksPayoutCronRouteImport } from './routes/api/public/hooks/payout-cron'
+import { Route as ApiPublicHooksPublishDueProductsRouteImport } from './routes/api/public/hooks/publish-due-products'
 import { Route as ApiPublicHooksPublishScheduledRouteImport } from './routes/api/public/hooks/publish-scheduled'
 import { Route as ApiPublicHooksSeasonCloseSchedulerRouteImport } from './routes/api/public/hooks/season-close-scheduler'
 import { Route as ApiPublicHooksSessionMvpAutocloseRouteImport } from './routes/api/public/hooks/session-mvp-autoclose'
@@ -2283,6 +2284,12 @@ const ApiPublicHooksPayoutCronRoute =
     path: '/api/public/hooks/payout-cron',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksPublishDueProductsRoute =
+  ApiPublicHooksPublishDueProductsRouteImport.update({
+    id: '/api/public/hooks/publish-due-products',
+    path: '/api/public/hooks/publish-due-products',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksPublishScheduledRoute =
   ApiPublicHooksPublishScheduledRouteImport.update({
     id: '/api/public/hooks/publish-scheduled',
@@ -2851,6 +2858,7 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/lock-stale-chats': typeof ApiPublicHooksLockStaleChatsRoute
   '/api/public/hooks/membership-reminders': typeof ApiPublicHooksMembershipRemindersRoute
   '/api/public/hooks/payout-cron': typeof ApiPublicHooksPayoutCronRoute
+  '/api/public/hooks/publish-due-products': typeof ApiPublicHooksPublishDueProductsRoute
   '/api/public/hooks/publish-scheduled': typeof ApiPublicHooksPublishScheduledRoute
   '/api/public/hooks/season-close-scheduler': typeof ApiPublicHooksSeasonCloseSchedulerRoute
   '/api/public/hooks/session-mvp-autoclose': typeof ApiPublicHooksSessionMvpAutocloseRoute
@@ -3245,6 +3253,7 @@ export interface FileRoutesByTo {
   '/api/public/hooks/lock-stale-chats': typeof ApiPublicHooksLockStaleChatsRoute
   '/api/public/hooks/membership-reminders': typeof ApiPublicHooksMembershipRemindersRoute
   '/api/public/hooks/payout-cron': typeof ApiPublicHooksPayoutCronRoute
+  '/api/public/hooks/publish-due-products': typeof ApiPublicHooksPublishDueProductsRoute
   '/api/public/hooks/publish-scheduled': typeof ApiPublicHooksPublishScheduledRoute
   '/api/public/hooks/season-close-scheduler': typeof ApiPublicHooksSeasonCloseSchedulerRoute
   '/api/public/hooks/session-mvp-autoclose': typeof ApiPublicHooksSessionMvpAutocloseRoute
@@ -3646,6 +3655,7 @@ export interface FileRoutesById {
   '/api/public/hooks/lock-stale-chats': typeof ApiPublicHooksLockStaleChatsRoute
   '/api/public/hooks/membership-reminders': typeof ApiPublicHooksMembershipRemindersRoute
   '/api/public/hooks/payout-cron': typeof ApiPublicHooksPayoutCronRoute
+  '/api/public/hooks/publish-due-products': typeof ApiPublicHooksPublishDueProductsRoute
   '/api/public/hooks/publish-scheduled': typeof ApiPublicHooksPublishScheduledRoute
   '/api/public/hooks/season-close-scheduler': typeof ApiPublicHooksSeasonCloseSchedulerRoute
   '/api/public/hooks/session-mvp-autoclose': typeof ApiPublicHooksSessionMvpAutocloseRoute
@@ -4046,6 +4056,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/lock-stale-chats'
     | '/api/public/hooks/membership-reminders'
     | '/api/public/hooks/payout-cron'
+    | '/api/public/hooks/publish-due-products'
     | '/api/public/hooks/publish-scheduled'
     | '/api/public/hooks/season-close-scheduler'
     | '/api/public/hooks/session-mvp-autoclose'
@@ -4440,6 +4451,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/lock-stale-chats'
     | '/api/public/hooks/membership-reminders'
     | '/api/public/hooks/payout-cron'
+    | '/api/public/hooks/publish-due-products'
     | '/api/public/hooks/publish-scheduled'
     | '/api/public/hooks/season-close-scheduler'
     | '/api/public/hooks/session-mvp-autoclose'
@@ -4840,6 +4852,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/lock-stale-chats'
     | '/api/public/hooks/membership-reminders'
     | '/api/public/hooks/payout-cron'
+    | '/api/public/hooks/publish-due-products'
     | '/api/public/hooks/publish-scheduled'
     | '/api/public/hooks/season-close-scheduler'
     | '/api/public/hooks/session-mvp-autoclose'
@@ -5054,6 +5067,7 @@ export interface RootRouteChildren {
   ApiPublicHooksLockStaleChatsRoute: typeof ApiPublicHooksLockStaleChatsRoute
   ApiPublicHooksMembershipRemindersRoute: typeof ApiPublicHooksMembershipRemindersRoute
   ApiPublicHooksPayoutCronRoute: typeof ApiPublicHooksPayoutCronRoute
+  ApiPublicHooksPublishDueProductsRoute: typeof ApiPublicHooksPublishDueProductsRoute
   ApiPublicHooksPublishScheduledRoute: typeof ApiPublicHooksPublishScheduledRoute
   ApiPublicHooksSeasonCloseSchedulerRoute: typeof ApiPublicHooksSeasonCloseSchedulerRoute
   ApiPublicHooksSessionMvpAutocloseRoute: typeof ApiPublicHooksSessionMvpAutocloseRoute
@@ -7624,6 +7638,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksPayoutCronRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/publish-due-products': {
+      id: '/api/public/hooks/publish-due-products'
+      path: '/api/public/hooks/publish-due-products'
+      fullPath: '/api/public/hooks/publish-due-products'
+      preLoaderRoute: typeof ApiPublicHooksPublishDueProductsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/publish-scheduled': {
       id: '/api/public/hooks/publish-scheduled'
       path: '/api/public/hooks/publish-scheduled'
@@ -8734,6 +8755,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksMembershipRemindersRoute:
     ApiPublicHooksMembershipRemindersRoute,
   ApiPublicHooksPayoutCronRoute: ApiPublicHooksPayoutCronRoute,
+  ApiPublicHooksPublishDueProductsRoute: ApiPublicHooksPublishDueProductsRoute,
   ApiPublicHooksPublishScheduledRoute: ApiPublicHooksPublishScheduledRoute,
   ApiPublicHooksSeasonCloseSchedulerRoute:
     ApiPublicHooksSeasonCloseSchedulerRoute,

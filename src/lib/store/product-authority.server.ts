@@ -382,3 +382,83 @@ export async function unpublishProduct(
   await auditProductMutation(ctx, "store.product_unpublish", input.productId, before, row);
   return row;
 }
+
+/**
+ * Spec 019 T104 — publish a `scheduled` product whose time has come.
+ *
+ * Called by the cron hook `/api/public/hooks/publish-due-products`, which has no
+ * authenticated user, so this deliberately does NOT call `assertStaff`. It runs
+ * the SAME readiness gate as the manual path (`evaluatePublishReadiness`) and the
+ * SAME atomic RPC (`publish_product_atomic`). A product that is not ready stays
+ * `scheduled`; the blocked reason is audited at most once per product per 24h so
+ * a 5-minute cron does not flood the log. Lane P2 adds the publish-effects call
+ * here (T106) so manual and scheduled publish get identical effects.
+ */
+export const SCHEDULED_PUBLISH_BLOCKED_ACTION = "store.scheduled_publish_blocked";
+const SCHEDULED_PUBLISH_BLOCKED_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+/** Pure: is a blocked-publish audit due (none in the last 24h)? */
+export function isScheduledPublishBlockedAuditDue(
+  lastBlockedAt: string | null | undefined,
+  now: Date = new Date(),
+): boolean {
+  if (!lastBlockedAt) return true;
+  const last = Date.parse(lastBlockedAt);
+  if (Number.isNaN(last)) return true;
+  return now.getTime() - last >= SCHEDULED_PUBLISH_BLOCKED_WINDOW_MS;
+}
+
+export type ScheduledPublishResult =
+  | { ok: true; productId: string }
+  | { ok: false; productId: string; reasons: string[]; audited: boolean };
+
+export async function publishScheduledProduct(productId: string): Promise<ScheduledPublishResult> {
+  const product = await readProductForReadiness(productId);
+  const readiness = evaluatePublishReadiness(product);
+
+  if (!readiness.ok) {
+    // Throttle: at most one blocked-audit row per product per 24 hours.
+    const { data: recent, error: readError } = await supabaseAdmin
+      .from("store_audit_log")
+      .select("created_at")
+      .eq("action", SCHEDULED_PUBLISH_BLOCKED_ACTION)
+      .eq("entity_id", productId)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (readError) throw new Error(readError.message);
+    const due = isScheduledPublishBlockedAuditDue((recent as { created_at?: string } | null)?.created_at ?? null);
+    if (due) {
+      const { error: auditError } = await supabaseAdmin.from("store_audit_log").insert({
+        actor: null,
+        action: SCHEDULED_PUBLISH_BLOCKED_ACTION,
+        entity: "products",
+        entity_id: productId,
+        after: { reasons: readiness.reasons, at: new Date().toISOString() },
+      });
+      if (auditError) throw new Error(auditError.message);
+    }
+    return { ok: false, productId, reasons: readiness.reasons, audited: due };
+  }
+
+  const { data: rpcResult, error: rpcError } = await supabaseAdmin.rpc(
+    "publish_product_atomic" as any,
+    { _product_id: productId, _actor: null },
+  );
+  if (rpcError) throw new Error(rpcError.message);
+  if (!rpcResult?.ok) {
+    const reasons = Array.isArray(rpcResult?.reasons) ? rpcResult.reasons : ["product_not_found"];
+    return { ok: false, productId, reasons, audited: false };
+  }
+
+  // Cron has no user: the audit actor is NULL (store_audit_log.actor is nullable).
+  const { error: auditError } = await supabaseAdmin.from("store_audit_log").insert({
+    actor: null,
+    action: "store.product_publish",
+    entity: "products",
+    entity_id: productId,
+    after: { via: "cron", scheduled: true, at: new Date().toISOString() },
+  });
+  if (auditError) throw new Error(auditError.message);
+  return { ok: true, productId };
+}
