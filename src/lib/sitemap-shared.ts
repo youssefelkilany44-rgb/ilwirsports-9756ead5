@@ -3,7 +3,7 @@
  * Each child sitemap returns a urlset of CANONICAL, self-referencing
  * URLs only — no parameterized variants, no locale duplicates.
  */
-import { HREFLANG_LOCALES } from "./seo-i18n";
+import { hasLocaleTwin, stripLocalePrefix } from "./seo-i18n";
 
 export const SITEMAP_BASE_URL = "https://ilwirsports.app";
 
@@ -14,8 +14,18 @@ export interface SitemapEntry {
   priority?: string;
 }
 
+/**
+ * D-343: a locale-prefixed URL (`/en-my/...`) is only a real 200 page when
+ * `hasLocaleTwin` says so; every other one falls into `$locale.$sportCity`
+ * and 404s. Un-prefixed canonical paths always pass.
+ */
+export function isSitemapEligible(path: string): boolean {
+  const bare = stripLocalePrefix(path);
+  return bare === (path.replace(/\/+$/, "") || "/") || hasLocaleTwin(bare);
+}
+
 export function renderUrlset(entries: SitemapEntry[]): Response {
-  const urls = entries.map((e) =>
+  const urls = entries.filter((e) => isSitemapEligible(e.path)).map((e) =>
     [
       `  <url>`,
       `    <loc>${SITEMAP_BASE_URL}${e.path}</loc>`,

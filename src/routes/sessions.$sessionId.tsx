@@ -1,4 +1,5 @@
-import { createFileRoute, redirect, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, notFound, Link, useNavigate } from "@tanstack/react-router";
+import { withDeadline, SSR_LOADER_DEADLINE_MS } from "@/lib/ssr-deadline";
 import { ReportingErrorBoundary } from "@/components/ReportingErrorBoundary";
 import { VenueMeta } from "@/components/sessions/VenueMeta";
 import { StaffSessionChip } from "@/components/staff/StaffSessionChip";
@@ -26,7 +27,7 @@ import { friendlyError } from "@/lib/friendly-error";
 import { formatSessionRangeLong } from "@/lib/format-datetime";
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useServerFn } from "@tanstack/react-start";
+import { createServerFn, useServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import {
   MapPin,
@@ -129,13 +130,30 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 installManageSessionHydrationProbe("route:sessions.$sessionId");
 
+/**
+ * Existence-only probe (D-340). Returns a boolean for a UUID — never any row
+ * data — so it reveals nothing beyond what the 404/200 status already does.
+ * `null` means the read failed and the caller must not 404.
+ */
+const sessionIdExists = createServerFn({ method: "GET" })
+  .inputValidator((d: unknown) => z.object({ id: z.string().regex(UUID_RE) }).parse(d))
+  .handler(async ({ data }): Promise<boolean | null> => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: row, error } = await supabaseAdmin
+      .from("sessions")
+      .select("id")
+      .eq("id", data.id)
+      .maybeSingle();
+    if (error) return null;
+    return row !== null;
+  });
+
 export const Route = createFileRoute("/sessions/$sessionId")({
   validateSearch: (s: Record<string, unknown>) =>
     z.object({ invite: z.string().min(8).max(120).optional() }).parse(s),
   beforeLoad: async ({ params, search }) => {
-    if (!UUID_RE.test(params.sessionId)) {
-      throw redirect({ to: "/sessions" });
-    }
+    // D-340: a malformed id is a real 404, not a 200/redirect soft-404.
+    if (!UUID_RE.test(params.sessionId)) throw notFound();
     if (typeof window === "undefined") return;
     // T084 — the post-sign-in return target must carry the invite token,
     // otherwise an invited player signs in and lands on a session they are
@@ -146,6 +164,19 @@ export const Route = createFileRoute("/sessions/$sessionId")({
         invite: (search as { invite?: string } | undefined)?.invite ?? null,
       }),
     });
+  },
+  loader: async ({ params }) => {
+    // D-340: an id with no session row answers HTTP 404. Only a definitive
+    // miss 404s; a slow or failed probe (null) keeps the shell so a degraded
+    // database never 404s a live session.
+    const exists = await withDeadline(
+      sessionIdExists({ data: { id: params.sessionId } }).catch(() => null),
+      SSR_LOADER_DEADLINE_MS,
+      null,
+      "sessions.$sessionId exists",
+    );
+    if (exists === false) throw notFound();
+    return null;
   },
   head: ({ params }) => {
     // Self-referencing canonical (D-339): the private session detail had none,
@@ -572,13 +603,15 @@ function SessionDetailPageInner() {
   // time-since-mount into an exhaustive state; a skeleton is only ever shown
   // for a genuinely transient LOADING.
   const mountedAtRef = useRef<number>(Date.now());
-  const [online, setOnline] = useState<boolean>(() =>
-    typeof navigator === "undefined" ? true : navigator.onLine,
-  );
+  // Hydration (D-238): SSR has no navigator, so start "online" on both passes
+  // and read the real value after mount — an offline client otherwise
+  // rendered a different first tree than the server (React #418).
+  const [online, setOnline] = useState<boolean>(true);
   const [, setSettleTick] = useState(0);
   const [retrying, setRetrying] = useState(false);
   useEffect(() => {
     if (typeof window === "undefined") return;
+    setOnline(navigator.onLine);
     const goOnline = () => setOnline(true);
     const goOffline = () => setOnline(false);
     window.addEventListener("online", goOnline);

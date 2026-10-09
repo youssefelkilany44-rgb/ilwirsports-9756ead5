@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
+import { isUnackedDelivery } from "@/lib/push-delivery-stamp";
 
 /**
  * Tracking endpoint pinged by the FCM service worker when a notification is
@@ -77,12 +78,37 @@ export const Route = createFileRoute("/api/public/push-track")({
             // by the recipient's device; stamps can't be overwritten or replayed
             // against old rows.
             const since = new Date(Date.now() - 7 * 24 * 3600 * 1000).toISOString();
-            await supabaseAdmin
-              .from("notification_history")
-              .update(patch as never)
-              .eq("id", notificationId)
-              .is(stampCol, null)
-              .gte("created_at", since);
+            if (stampCol === "delivered_at") {
+              // D-196: most rows are inserted without delivered_at, so the
+              // column DEFAULT now() fills it with the insert time and an
+              // `IS NULL` guard could never match. A row is still un-acked
+              // while delivered_at is NULL (outbox rows) or equals created_at
+              // (DEFAULT now() — same transaction timestamp). Compare-and-set
+              // on the value we read keeps the stamp write-once.
+              const { data: cur } = await supabaseAdmin
+                .from("notification_history")
+                .select("delivered_at,created_at")
+                .eq("id", notificationId)
+                .gte("created_at", since)
+                .maybeSingle();
+              const row = cur as { delivered_at: string | null; created_at: string } | null;
+              if (row && isUnackedDelivery(row)) {
+                const q = supabaseAdmin
+                  .from("notification_history")
+                  .update(patch as never)
+                  .eq("id", notificationId);
+                await (row.delivered_at === null
+                  ? q.is("delivered_at", null)
+                  : q.eq("delivered_at", row.delivered_at));
+              }
+            } else {
+              await supabaseAdmin
+                .from("notification_history")
+                .update(patch as never)
+                .eq("id", notificationId)
+                .is(stampCol, null)
+                .gte("created_at", since);
+            }
             if (type === "clicked") {
               await supabaseAdmin
                 .from("notification_history")

@@ -13,6 +13,8 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import { FileText, ShieldCheck, Users } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useUserId } from "@/hooks/use-user-id";
+import { useAuth } from "@/lib/auth";
+import { recordLegalAcceptance, signupAcceptance } from "@/lib/legal-acceptance";
 import {
   CURRENT_GUIDELINES_VERSION,
   CURRENT_PRIVACY_VERSION,
@@ -54,6 +56,8 @@ async function collectAuditContext() {
 export function LegalConsentGate() {
   const uidMaybe = useUserId();
   const userId = uidMaybe ?? null;
+  const { user: authUser } = useAuth();
+  const userMeta = (authUser?.user_metadata ?? null) as Record<string, unknown> | null;
   const [pending, setPending] = useState<Pending | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const { locale } = useI18n();
@@ -102,6 +106,35 @@ export function LegalConsentGate() {
       const needsTerms = row.terms_version_accepted !== CURRENT_TERMS_VERSION;
       const needsPrivacy = row.privacy_version_accepted !== CURRENT_PRIVACY_VERSION;
       const needsGuidelines = row.guidelines_version_accepted !== CURRENT_GUIDELINES_VERSION;
+      // D-057: an email signup accepted all three agreements on the form, but
+      // only auth metadata recorded it. Persist that acceptance (same write
+      // path as the modal) instead of prompting again. Only versions equal to
+      // the current ones count, so a changed policy still re-prompts.
+      const signup = signupAcceptance(userMeta);
+      if (
+        signup &&
+        (!needsTerms || signup.docs.terms) &&
+        (!needsPrivacy || signup.docs.privacy) &&
+        (!needsGuidelines || signup.docs.guidelines) &&
+        (needsTerms || needsPrivacy || needsGuidelines)
+      ) {
+        const { error: writeErr } = await recordLegalAcceptance(
+          userId,
+          { terms: needsTerms, privacy: needsPrivacy, guidelines: needsGuidelines },
+          signup.ctx,
+          signup.acceptedAt,
+        );
+        if (cancelled) return;
+        if (!writeErr) {
+          track("legal.consent_recorded_from_signup", {
+            terms_to: needsTerms ? CURRENT_TERMS_VERSION : null,
+            privacy_to: needsPrivacy ? CURRENT_PRIVACY_VERSION : null,
+            guidelines_to: needsGuidelines ? CURRENT_GUIDELINES_VERSION : null,
+          });
+          setPending(null);
+          return;
+        }
+      }
       if (needsTerms || needsPrivacy || needsGuidelines) {
         setPending({
           terms: needsTerms,
@@ -126,35 +159,19 @@ export function LegalConsentGate() {
      return () => {
        cancelled = true;
      };
+    // userMeta is read at check time; re-running on every metadata identity
+    // change would re-query for nothing.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userId, isAuthFlowPath]);
 
   async function accept() {
     if (!userId || !pending) return;
     setSubmitting(true);
-    const now = new Date().toISOString();
     const ctx = await collectAuditContext();
-    const patch: Record<string, string | null> = {
-      legal_accepted_ip: ctx.ip,
-      legal_accepted_region: ctx.region,
-      legal_accepted_language: ctx.language ?? locale,
-      legal_accepted_device: ctx.device,
-    };
-    if (pending.terms) {
-      patch.terms_version_accepted = CURRENT_TERMS_VERSION;
-      patch.terms_accepted_at = now;
-    }
-    if (pending.privacy) {
-      patch.privacy_version_accepted = CURRENT_PRIVACY_VERSION;
-      patch.privacy_accepted_at = now;
-    }
-    if (pending.guidelines) {
-      patch.guidelines_version_accepted = CURRENT_GUIDELINES_VERSION;
-      patch.guidelines_accepted_at = now;
-    }
-    const { error } = await supabase
-      .from("profiles_private")
-      .update(patch as never)
-      .eq("id", userId);
+    const { error } = await recordLegalAcceptance(userId, pending, {
+      ...ctx,
+      language: ctx.language ?? locale,
+    });
     setSubmitting(false);
     if (error) {
       track("legal.consent_accept_failed", { message: error.message });

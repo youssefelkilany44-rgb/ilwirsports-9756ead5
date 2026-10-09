@@ -18,7 +18,9 @@ export const Route = createFileRoute("/_authenticated/admin/notifications/hitpay
 function HitpaySimulatorPage() {
   const simulate = useServerFn(simulateOrderStatus);
   const [orderId, setOrderId] = useState("");
-  const [status, setStatus] = useState<"paid" | "shipped">("paid");
+  // T068: "paid" was removed — the server refuses it (SIMULATOR_PAID_FORBIDDEN);
+  // a payment is authoritative only from a verified HitPay webhook.
+  const status = "shipped" as const;
   const [busy, setBusy] = useState(false);
   const [results, setResults] = useState<any[]>([]);
 
@@ -56,9 +58,9 @@ function HitpaySimulatorPage() {
             </h1>
           </div>
           <p className="mt-2 text-sm text-foreground/60">
-            Replays an <code className="rounded bg-card px-1">order_paid</code> or
-            <code className="ml-1 rounded bg-card px-1">order_shipped</code> event against any
-            order to verify dedupe and notification fallback. Re-run with the same order &amp;
+            Replays an <code className="rounded bg-card px-1">order_shipped</code> event against
+            any order to verify dedupe and notification fallback. Payments cannot be simulated:
+            an order is marked paid only by a verified HitPay webhook. Re-run with the same order &amp;
             status to confirm dedupe (history rows should NOT grow).
           </p>
         </header>
@@ -71,14 +73,9 @@ function HitpaySimulatorPage() {
               placeholder="Order UUID"
               className="rounded-md border border-emerald-500/20 bg-card px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground"
             />
-            <select
-              value={status}
-              onChange={(e) => setStatus(e.target.value as any)}
-              className="rounded-md border border-emerald-500/20 bg-card px-3 py-2 text-sm text-foreground"
-            >
-              <option value="paid">order_paid</option>
-              <option value="shipped">order_shipped</option>
-            </select>
+            <span className="inline-flex items-center rounded-md border border-emerald-500/20 bg-card px-3 py-2 text-sm text-foreground">
+              order_shipped
+            </span>
             <button
               onClick={run}
               disabled={busy}

@@ -1039,10 +1039,13 @@ function OnboardingPage() {
   const progress =
     step === 1 ? ((step + mergedSubCount / 3) / total) * 100 : ((step + 1) / total) * 100;
   // Reduced-motion preference for skipping auto-scroll + heavy springs on the merged step.
-  const prefersReducedMotion =
-    typeof window !== "undefined" &&
-    typeof window.matchMedia === "function" &&
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  // Read after mount (D-262): a render-time matchMedia read differs between
+  // SSR (always false) and a reduced-motion client.
+  const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
+  useEffect(() => {
+    if (typeof window.matchMedia !== "function") return;
+    setPrefersReducedMotion(window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  }, []);
   const mergedSportsRef = useRef<HTMLDivElement | null>(null);
   const mergedGenderRef = useRef<HTMLDivElement | null>(null);
   const mergedPhoneRef = useRef<HTMLDivElement | null>(null);

@@ -148,7 +148,18 @@ describe("Phase D session core — canonical wire and privilege contract", () =>
       "export const previewSessionBySlug =",
       "export const resolveUserHandle =",
     );
-    expect(preview).toContain('.eq("visibility", "public")');
+    // The public-only filter moved into the shared lookup (direct slug AND
+    // alias redirect). Pin that the preview goes through it and that BOTH
+    // branches of the helper keep `visibility = public`.
+    expect(preview).toContain("await findPublicSessionBySlug(");
+    expect(preview).not.toContain('.from("sessions")');
+    const helper = between(
+      share,
+      "async function findPublicSessionBySlug",
+      "export const resolveSessionSlug =",
+    );
+    expect(helper.match(/\.eq\("visibility", "public"\)/g)?.length).toBe(2);
+    expect(helper.match(/\.from\("sessions"\)/g)?.length).toBe(2);
     expect(preview).not.toContain('select("*")');
     expect(preview).not.toMatch(/payment_qr_url|qr_token|phone|session_participants/);
     const detail = between(sessions, "export const getSessionDetail =", "export const ");

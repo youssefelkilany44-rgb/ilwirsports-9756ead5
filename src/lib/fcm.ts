@@ -103,6 +103,21 @@ export function detectFcmPlatform(): FcmPlatform {
   return "desktop";
 }
 
+/** Platforms more specific than "web"; a "web" detection must not replace them (D-195). */
+const SPECIFIC_PLATFORMS = new Set([
+  "android-pwa",
+  "ios-pwa",
+  "android",
+  "ios",
+  "android-apk",
+  "ios-app",
+]);
+
+export function resolvePersistPlatform(existing: string | null, detected: string): string {
+  if (detected === "web" && existing && SPECIFIC_PLATFORMS.has(existing)) return existing;
+  return detected;
+}
+
 export function getCurrentPermission(): NotificationPermission | "unsupported" {
   if (typeof Notification === "undefined") return "unsupported";
   return Notification.permission;
@@ -573,7 +588,22 @@ async function persistToken(token: string): Promise<void> {
       emitPushStateChange();
       return;
     }
-    const platform = detectFcmPlatform();
+    // D-195: the same token opened in a browser tab (not standalone) detects
+    // as "web"; never let that overwrite a known PWA/native platform. A failed
+    // read just falls back to the detected value.
+    const { data: existing } = await supabase
+      .from("fcm_tokens")
+      .select("platform")
+      .eq("token", token)
+      .maybeSingle()
+      .then(
+        (r) => r,
+        () => ({ data: null }),
+      );
+    const platform = resolvePersistPlatform(
+      (existing as { platform?: string | null } | null)?.platform ?? null,
+      detectFcmPlatform(),
+    );
     const ua = typeof navigator !== "undefined" ? navigator.userAgent.slice(0, 500) : null;
     const { error } = await supabase.from("fcm_tokens").upsert(
       {

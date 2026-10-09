@@ -24,6 +24,7 @@ import {
   CURRENT_PRIVACY_VERSION,
   CURRENT_TERMS_VERSION,
 } from "@/lib/legal-versions";
+import { recordLegalAcceptance } from "@/lib/legal-acceptance";
 import { track } from "@/lib/analytics";
 import { authOrigin } from "@/lib/auth-origin";
 import { AuthShell, AuthField, AuthPrimaryButton, AUTH_TOKENS } from "@/components/auth/auth-shell";
@@ -557,7 +558,19 @@ function LoginPage() {
     // mailer_autoconfirm: signUp already returned a session. The SIGNED_IN
     // handler above shows the success scene and routes to onboarding; no
     // email was sent, so never show a "check your email" state here.
-    if (data.session) return;
+    // D-057: with a session in hand, record the agreements the user just
+    // accepted on profiles_private (same idempotent write as the consent
+    // gate). Without a session (email confirm) the gate backfills from the
+    // signup metadata on the first in-app page.
+    if (data.session) {
+      void recordLegalAcceptance(
+        data.user.id,
+        { terms: true, privacy: true, guidelines: true },
+        { ip: null, region: tz, language, device },
+        acceptedAt,
+      );
+      return;
+    }
     if (data.user && !data.user.email_confirmed_at) {
       await supabase.auth.signOut();
     }

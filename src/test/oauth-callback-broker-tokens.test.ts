@@ -45,7 +45,9 @@ describe("/auth/callback installs broker tokens before waiting for a session", (
   const src = readFileSync(path.join(process.cwd(), "src/routes/auth.callback.tsx"), "utf8");
   it("calls setSession with the URL tokens before waitForOAuthSession", () => {
     const set = src.indexOf("supabase.auth.setSession(brokerTokens)");
-    const wait = src.indexOf("waitForOAuthSession(supabase.auth)");
+    // T032b passes a budget as a 2nd argument, so match the call by regex.
+    const wait = src.search(/waitForOAuthSession\(\s*supabase\.auth\b/);
+    expect(wait).toBeGreaterThan(0);
     expect(set).toBeGreaterThan(0);
     expect(set).toBeLessThan(wait);
   });
