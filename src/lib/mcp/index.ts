@@ -107,6 +107,12 @@ import storeUpdateOrderStatusTool from "./tools/store-update-order-status";
 import storeRefundOrderTool from "./tools/store-refund-order";
 import storeSalesReportTool from "./tools/store-sales-report";
 import storeBulkUpdateProductsTool from "./tools/store-bulk-update-products";
+// Spec 019 T208 — article lifecycle tools (staff only, audited)
+import storeListArticlesTool from "./tools/store-list-articles";
+import storeGetArticleTool from "./tools/store-get-article";
+import storeUpdateArticleTool from "./tools/store-update-article";
+import storeSetArticleStatusTool from "./tools/store-set-article-status";
+import storeRerunPublishEffectsTool from "./tools/store-rerun-publish-effects";
 
 // Use the direct Supabase issuer, not the .lovable.cloud proxy — mcp-js rejects
 // a proxy issuer under RFC 8414. VITE_SUPABASE_PROJECT_ID is inlined by Vite at
@@ -127,7 +133,7 @@ const ILWIR_MCP_INSTRUCTIONS = [
   "CONFIRM: show the summary from host_create_session as a neat card and ask 'Shall I create it?'. Only on yes, call again with the same answers + confirm_token. Then give the share link (rich WhatsApp/IG preview), the session link and the host check-in link.",
   "HOSTS: roster → host_get_roster (shows whether the host is on the roster; if they play but aren't, offer host_seat_myself). Check-in code → host_get_checkin_code. Edit → host_edit_session. Fee/QR → host_set_payment_qr. Payments → host_list_payments / host_decide_payment. Cancel → host_cancel_session. Lock joins → host_set_join_lock. Message players → host_message_players. Share links → host_get_share_links. Remove a player → host_remove_player (paid player: ask whether a refund is owed). Refund owed to a player → host_mark_refund (records it; never moves money). Delete → host_delete_session only for a never-used future session; otherwise cancel with host_cancel_session.",
   "PLAYERS: find_sessions to discover, join_session_with_confirmation ONLY when the user wants to join (preview first, then confirm). After joining give the session link: their own rotating check-in QR + backup code appear there 30 minutes before kickoff; paid sessions need the receipt approved first.",
-  "STORE (staff): products → store_create_product_from_json / import_product_url_as_draft (drafts), store_update_live_product (precise edits), store_manage_product_media (photos: add/remove/reorder/alt/primary), publish via store_publish_product_with_confirmation, unpublish via store_set_product_active; promo codes → store_manage_promo_code; banners / bundles / buy-more-save-more / marketing overview → store_manage_marketing (live only after the owner confirms); bulk price/tags/publish → store_bulk_update_products. ORDERS: store_list_orders / store_get_order; fulfil (pack, ship + tracking, deliver, cancel) → store_update_order_status; refunds → store_refund_order (read the amount back, confirm first; UNVERIFIED means not confirmed); sales → store_sales_report (paid orders only). Never invent prices, stock, reviews, sales or claims.",
+  "STORE (staff): products → store_create_product_from_json / import_product_url_as_draft (drafts), store_update_live_product (precise edits), store_manage_product_media (photos: add/remove/reorder/alt/primary), publish via store_publish_product_with_confirmation, unpublish via store_set_product_active; promo codes → store_manage_promo_code; banners / bundles / buy-more-save-more / marketing overview → store_manage_marketing (live only after the owner confirms); bulk price/tags/publish → store_bulk_update_products. ORDERS: store_list_orders / store_get_order; fulfil (pack, ship + tracking, deliver, cancel) → store_update_order_status; refunds → store_refund_order (read the amount back, confirm first; UNVERIFIED means not confirmed); sales → store_sales_report (paid orders only). ARTICLES (auto-generated from products): store_list_articles / store_get_article to review, store_update_article to edit (any edit locks the copy with metadata.auto=false so the pipeline never overwrites it), store_set_article_status to draft/publish/schedule, store_rerun_publish_effects to retry SEO + article + launch for a published product. Never invent prices, stock, reviews, sales or claims.",
   "ADMINS: to contact members (e.g. WhatsApp) use admin_user_contact_directory — full numbers + wa.me links, admin-only and audited; always state the purpose. Members missing a number: has_phone=false.",
   "SAFETY: never expose phone numbers to non-admins, nor emails, payment or worship data. A host alone never marks attendance. If a tool refuses, explain the reason in plain words and offer the next step.",
 ].join("\n\n");
@@ -245,6 +251,11 @@ export default defineMcp({
     storeRefundOrderTool,
     storeSalesReportTool,
     storeBulkUpdateProductsTool,
+    storeListArticlesTool,
+    storeGetArticleTool,
+    storeUpdateArticleTool,
+    storeSetArticleStatusTool,
+    storeRerunPublishEffectsTool,
   ]),
 });
 
