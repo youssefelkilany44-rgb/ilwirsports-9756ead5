@@ -486,6 +486,8 @@ export type Database = {
           id: string
           meta_description: string | null
           published_at: string | null
+          product_id: string | null
+          metadata: Json
           seo_title: string | null
           slug: string
           sport_slug: string | null
@@ -509,6 +511,8 @@ export type Database = {
           id?: string
           meta_description?: string | null
           published_at?: string | null
+          product_id?: string | null
+          metadata?: Json
           seo_title?: string | null
           slug: string
           sport_slug?: string | null
@@ -532,6 +536,8 @@ export type Database = {
           id?: string
           meta_description?: string | null
           published_at?: string | null
+          product_id?: string | null
+          metadata?: Json
           seo_title?: string | null
           slug?: string
           sport_slug?: string | null
