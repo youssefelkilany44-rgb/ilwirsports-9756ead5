@@ -30,8 +30,7 @@
  * Mode comes from `resolveHitpayMode()`, so this stays in whatever mode the
  * environment is configured for. It does not itself enable live payments.
  */
-import { assertHitpayReady, hitpayPaymentRequestsUrl, resolveHitpayMode, type HitpayMode } from "@/lib/hitpay-mode";
-import { stampOrderPaymentMode } from "@/lib/payment-mode";
+import { assertHitpayReady, hitpayExpiryDateFromNow, hitpayPaymentRequestsUrl, resolveHitpayMode, type HitpayMode } from "@/lib/hitpay-mode";
 
 export type EntryCheckoutInput = {
   userId: string;
@@ -99,6 +98,9 @@ export async function startEntryCheckout(
       currency,
       notes: input.notesTag,
       shipping_name: input.name,
+      // FR-019-14: record the environment in the INSERT itself, not a
+      // follow-up update that a crash or a stale deploy can drop.
+      payment_mode: mode,
     })
     .select("id")
     .single();
@@ -125,12 +127,10 @@ export async function startEntryCheckout(
     });
   if (bindErr) throw new Error(bindErr?.message ?? "entitlement_binding_failed");
 
-  // Record which payment environment this entry was created in. The store
-  // checkouts have done this since 20260828120000; competition entry never
-  // did, so it fell through to the column default of 'sandbox'. Once live keys
-  // are enabled that means a real, paid league entry reads as TEST ORDER in
-  // the admin — the one label an operator acts on by cancelling.
-  await stampOrderPaymentMode(supabaseAdmin, order.id as string, mode);
+  // Record which payment environment this entry was created in — now carried
+  // in the INSERT above (FR-019-14). The store checkouts have done this since
+  // 20260828120000; competition entry never did, so it fell through to the
+  // column default of 'sandbox'.
 
   const origin = appOrigin();
   const body = new URLSearchParams({
@@ -141,6 +141,8 @@ export async function startEntryCheckout(
     webhook: `${origin}/api/public/webhooks/hitpay`,
     name: input.name,
     email,
+    // FR-019-14: the page must not outlive the entry it was opened for.
+    expiry_date: hitpayExpiryDateFromNow(60),
   });
 
   // Deliberately no `payment_methods[]`: forcing it 422s on sandbox accounts

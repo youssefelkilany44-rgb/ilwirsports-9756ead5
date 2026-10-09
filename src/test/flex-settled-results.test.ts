@@ -107,12 +107,16 @@ describe("a doubles partner may record a result", () => {
 describe("a competition entry records which money it was", () => {
   const entry = read("src/lib/entry-checkout.server.ts");
 
-  it("league and tournament entry stamp the resolved mode", () => {
-    expect(entry).toContain("stampOrderPaymentMode(supabaseAdmin, order.id as string, mode)");
+  it("league and tournament entry stamp the resolved mode in the INSERT", () => {
+    // Spec 019 T404: the mode rides in the orders INSERT, not a follow-up
+    // update that a crash or a stale deploy can drop.
+    expect(entry).toContain("payment_mode: mode");
+    expect(entry).not.toContain("stampOrderPaymentMode(supabaseAdmin, order.id as string, mode)");
   });
 
   it("flex entry stamps it too", () => {
-    expect(fns).toContain("stampOrderPaymentMode(supabaseAdmin, order.id as string, mode)");
+    expect(fns).toContain("payment_mode: mode");
+    expect(fns).not.toContain("stampOrderPaymentMode(supabaseAdmin, order.id as string, mode)");
   });
 
   it("uses the resolver, never a raw env comparison", () => {

@@ -192,6 +192,9 @@ export const submitClubMembershipPayment = createServerFn({ method: "POST" })
         throw new Error("This plan has no payable fee for online payment");
       }
       const currency = String((plan as any).currency ?? "MYR").toUpperCase();
+      const { assertHitpayReady, hitpayPaymentRequestsUrl, resolveHitpayMode, hitpayExpiryDateFromNow } =
+        await import("@/lib/hitpay-mode");
+      const mode = resolveHitpayMode();
       const { data: ins, error } = await context.supabase
         .from("club_memberships")
         .insert({
@@ -201,6 +204,9 @@ export const submitClubMembershipPayment = createServerFn({ method: "POST" })
           status: "pending_payment",
           payment_method: "hitpay",
           payment_ref: null,
+          // FR-019-13: bind the row to the environment it is created in, so
+          // verify/cancel/webhook never read the ambient HITPAY_MODE.
+          payment_mode: mode,
           // amount_cents/currency/payment_url land via migration
           // 20260918130000; the generated types lag until regen.
           amount_cents: feeCents,
@@ -210,9 +216,6 @@ export const submitClubMembershipPayment = createServerFn({ method: "POST" })
         .single();
       if (error) throw new Error(error.message);
 
-      const { assertHitpayReady, hitpayPaymentRequestsUrl, resolveHitpayMode } =
-        await import("@/lib/hitpay-mode");
-      const mode = resolveHitpayMode();
       const { apiKey } = assertHitpayReady(mode);
       const origin = "https://ilwirsports.app";
       let provider: any = null;
@@ -233,6 +236,8 @@ export const submitClubMembershipPayment = createServerFn({ method: "POST" })
             webhook: `${origin}/api/public/webhooks/hitpay`,
             name: `Club fee — ${(plan as any).name ?? "membership"}`,
             email: "",
+            // FR-019-14: the page must not outlive the fee it was opened for.
+            expiry_date: hitpayExpiryDateFromNow(60),
           }),
         });
         provider = await res.json().catch(() => null);
@@ -327,7 +332,7 @@ export const verifyClubMembershipPayment = createServerFn({ method: "POST" })
       .select(
         // amount_cents/currency land via migration 20260918130000; the
         // generated types lag until regen, so the row is untyped below.
-        "id, club_id, user_id, plan_id, status, payment_method, payment_ref, amount_cents, currency, club_membership_plans(period)",
+        "id, club_id, user_id, plan_id, status, payment_method, payment_ref, amount_cents, currency, payment_mode, club_membership_plans(period)",
       )
       .eq("id", data.membershipId)
       .eq("user_id", context.userId)
@@ -341,9 +346,11 @@ export const verifyClubMembershipPayment = createServerFn({ method: "POST" })
     }
     if (!m.payment_ref) throw new Error("No provider payment to verify yet");
 
-    const { assertHitpayReady, hitpayPaymentRequestsUrl, resolveHitpayMode } =
+    const { assertHitpayReady, hitpayPaymentRequestsUrl, requireStoredHitpayMode } =
       await import("@/lib/hitpay-mode");
-    const mode = resolveHitpayMode();
+    // FR-019-13: verify against the environment this fee was created in, never
+    // the ambient one. A NULL is mode_unknown (fail closed).
+    const mode = requireStoredHitpayMode(m.payment_mode);
     const { apiKey } = assertHitpayReady(mode);
     const res = await fetch(
       `${hitpayPaymentRequestsUrl(mode)}/${encodeURIComponent(m.payment_ref as string)}`,

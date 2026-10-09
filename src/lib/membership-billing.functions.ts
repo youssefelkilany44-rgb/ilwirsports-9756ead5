@@ -24,7 +24,7 @@
  * `approveMembershipIntent`.
  */
 import { createServerFn } from "@tanstack/react-start";
-import { assertHitpayReady, hitpayApiBase, resolveHitpayMode } from "@/lib/hitpay-mode";
+import { assertHitpayReady, hitpayApiBase, requireStoredHitpayMode, resolveHitpayMode } from "@/lib/hitpay-mode";
 import { parseMajorUnitsToCents } from "@/lib/provider-amount-check";
 import { getRequest } from "@tanstack/react-start/server";
 import { z } from "zod";
@@ -133,17 +133,10 @@ function hitpayMode(): "sandbox" | "live" {
 
 /**
  * FR-019-13 / Phase B correction 6: the mode recorded on a row is the ONLY
- * mode its HitPay calls may use. A NULL (a row written before the column, or a
- * stamp that failed) is `mode_unknown`, never the ambient HITPAY_MODE — the
- * ambient value is how a live key ends up cancelling a sandbox subscription.
+ * mode its HitPay calls may use. A NULL is `mode_unknown`, never the ambient
+ * HITPAY_MODE. Re-exported from hitpay-mode so callers/tests have one source.
  */
-export function storedHitpayMode(raw: string | null | undefined): "sandbox" | "live" {
-  const mode = (raw ?? "").trim().toLowerCase();
-  if (mode === "sandbox" || mode === "live") return mode;
-  throw new Error(
-    "mode_unknown: this membership has no recorded payment environment, so no HitPay call can be made safely. A human must confirm which environment it was created in.",
-  );
-}
+export const storedHitpayMode = requireStoredHitpayMode;
 
 /**
  * Stamp the creating environment on a freshly claimed intent. Idempotent and

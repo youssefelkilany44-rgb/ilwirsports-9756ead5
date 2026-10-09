@@ -33,6 +33,7 @@ vi.mock("@/lib/hitpay-mode", () => ({
   resolveHitpayMode: () => "sandbox",
   assertHitpayReady: () => ({ apiKey: "test-key" }),
   hitpayPaymentRequestsUrl: () => "https://hitpay.test/payment-requests",
+  hitpayExpiryDateFromNow: () => "2026-01-01 00:00:00",
 }));
 vi.mock("@/lib/payment-mode", () => ({ stampOrderPaymentMode: async () => undefined }));
 vi.mock("@/integrations/supabase/client.server", () => ({

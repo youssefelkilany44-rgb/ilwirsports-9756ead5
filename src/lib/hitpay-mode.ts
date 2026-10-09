@@ -357,3 +357,28 @@ export function webhookDeliveryMode(
   if (saltName === "HITPAY_SALT" || saltName === "HITPAY_WEBHOOK_SALT") return mode;
   return "unknown";
 }
+
+/**
+ * FR-019-14: HitPay `expiry_date` is "YYYY-MM-DD HH:mm:ss" in SGT (UTC+8, no
+ * DST). A payment page that never expires keeps a stale price and a stale
+ * stock reservation alive; cap it at 60 minutes from now.
+ */
+export function hitpayExpiryDateFromNow(minutesFromNow = 60, now: Date = new Date()): string {
+  const capped = Math.min(Math.max(Math.floor(minutesFromNow), 1), 60);
+  const sgt = new Date(Math.floor((now.getTime() + capped * 60_000) / 1000) * 1000 + 8 * 3600_000);
+  return sgt.toISOString().slice(0, 19).replace("T", " ");
+}
+
+/**
+ * FR-019-13 / Phase B correction 6: the mode recorded on a row is the ONLY
+ * mode its HitPay calls may use. A NULL (a row written before the column, or a
+ * stamp that failed) is `mode_unknown`, never the ambient HITPAY_MODE — the
+ * ambient value is how a live key ends up cancelling a sandbox subscription.
+ */
+export function requireStoredHitpayMode(raw: string | null | undefined): HitpayMode {
+  const mode = (raw ?? "").trim().toLowerCase();
+  if (mode === "live" || mode === "sandbox") return mode;
+  throw new Error(
+    "mode_unknown: this record has no recorded payment environment, so no HitPay call can be made safely. A human must confirm which environment it was created in.",
+  );
+}

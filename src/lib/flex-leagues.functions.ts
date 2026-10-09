@@ -6,8 +6,7 @@
  * transitions and notifications.
  */
 import { createServerFn } from "@tanstack/react-start";
-import { assertHitpayReady, hitpayPaymentRequestsUrl, resolveHitpayMode } from "@/lib/hitpay-mode";
-import { stampOrderPaymentMode } from "@/lib/payment-mode";
+import { assertHitpayReady, hitpayExpiryDateFromNow, hitpayPaymentRequestsUrl, resolveHitpayMode } from "@/lib/hitpay-mode";
 import { getRequestHeader, getRequestIP } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -637,6 +636,9 @@ export const startFlexEntryCheckout = createServerFn({ method: "POST" })
         currency,
         notes: notesTag,
         shipping_name: (season.leagues as any)?.name ?? "Flex League Entry",
+        // FR-019-14: stamp the environment in the INSERT, not a follow-up
+        // update that can be lost.
+        payment_mode: mode,
       })
       .select("id")
       .single();
@@ -666,11 +668,9 @@ export const startFlexEntryCheckout = createServerFn({ method: "POST" })
       } as any);
     if (flexBindErr) throw new Error(flexBindErr?.message ?? "entitlement_binding_failed");
 
-    // Record the payment environment. Without this the row keeps the column
-    // default of 'sandbox', so under live keys a real flex entry reads as
-    // TEST ORDER in the admin — the one label an operator acts on by
-    // cancelling. The store checkouts have stamped this since 20260828120000.
-    await stampOrderPaymentMode(supabaseAdmin, order.id as string, mode);
+    // Record the payment environment — now carried in the INSERT above
+    // (FR-019-14). Without it the row keeps the column default of 'sandbox',
+    // so under live keys a real flex entry reads as TEST ORDER in the admin.
 
     // App origin (mirror startHitpayCheckout's resolver loosely).
     const origin =
@@ -686,6 +686,8 @@ export const startFlexEntryCheckout = createServerFn({ method: "POST" })
       webhook: `${origin}/api/public/webhooks/hitpay`,
       name: `Flex Entry · ${(season.leagues as any)?.name ?? "League"}`,
       email: customerEmail.trim().toLowerCase(),
+      // FR-019-14: the page must not outlive the entry it was opened for.
+      expiry_date: hitpayExpiryDateFromNow(60),
     });
     // Let HitPay surface whatever methods the merchant account has enabled.
     // Forcing payment_methods[] here previously caused 422 in sandbox accounts
