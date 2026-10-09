@@ -1088,6 +1088,31 @@ export const confirmMembershipCheckoutReturn = createServerFn({ method: "POST" }
  * `cancelMyAutoRenew` after the DB flip so the customer is not charged
  * again. Idempotent — missing/unknown subscription is treated as success.
  */
+/**
+ * Resolve the environment a subscription was created in from the membership
+ * row itself. Used when a caller holds only the recurring id (the admin and
+ * lifecycle cancel paths), so EVERY cancel is bound to the record's mode even
+ * though those call sites are not mode-aware. A missing row or a NULL mode is
+ * mode_unknown — never the ambient HITPAY_MODE.
+ */
+async function lookupMembershipPaymentMode(recurringBillingId: string): Promise<"sandbox" | "live"> {
+  try {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data } = await supabaseAdmin
+      .from("memberships")
+      .select("payment_mode")
+      .eq("recurring_billing_id", recurringBillingId)
+      .limit(1)
+      .maybeSingle();
+    return requireStoredHitpayMode((data as any)?.payment_mode ?? null);
+  } catch (e) {
+    if (e instanceof Error && e.message.startsWith("mode_unknown")) throw e;
+    throw new Error(
+      "mode_unknown: could not read this subscription's payment environment; refusing to cancel against the ambient mode.",
+    );
+  }
+}
+
 export async function hitpayCancelRecurring(
   recurringBillingId: string,
   storedMode?: "sandbox" | "live" | null,
@@ -1101,9 +1126,12 @@ export async function hitpayCancelRecurring(
   //
   // FR-019-13: the subscription lives in the environment it was created in.
   // Callers that hold the record pass its payment_mode; a NULL is
-  // mode_unknown (never the ambient value). Only a caller that genuinely has
-  // no record (legacy) falls back to the ambient mode.
-  const mode = storedMode === undefined ? resolveHitpayMode() : storedHitpayMode(storedMode);
+  // mode_unknown (never the ambient value). A caller that holds only the
+  // recurring id (the admin/lifecycle paths) gets the mode read from the
+  // membership row — still never the ambient one.
+  const mode = storedMode === undefined
+    ? await lookupMembershipPaymentMode(recurringBillingId)
+    : requireStoredHitpayMode(storedMode);
   const { apiKey } = assertHitpayReady(mode);
   const res = await fetch(`${hitpayHost(mode)}/v1/recurring-billing/${recurringBillingId}`, {
     method: "DELETE",

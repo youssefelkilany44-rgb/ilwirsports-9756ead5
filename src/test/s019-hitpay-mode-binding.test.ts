@@ -34,6 +34,7 @@ const state = vi.hoisted(() => ({
   } as Record<string, any>,
   webhookEvents: [] as any[],
   claims: new Set<string>(),
+  membershipMode: "sandbox" as string | null,
 }));
 
 function query(table: string) {
@@ -49,7 +50,10 @@ function query(table: string) {
     is: () => q,
     in: () => q,
     neq: () => q,
-    maybeSingle: async () => ({ data: null, error: null }),
+    maybeSingle: async () =>
+      table === "memberships"
+        ? { data: { payment_mode: state.membershipMode }, error: null }
+        : { data: null, error: null },
     single: async () => ({ data: null, error: null }),
     insert: async (row: any) => {
       if (table === "hitpay_webhook_events") {
@@ -136,6 +140,7 @@ beforeEach(() => {
   process.env.HITPAY_LIVE_API_KEY = "live-key-not-a-secret";
   process.env.HITPAY_LIVE_SALT = "live-salt-not-a-secret";
   state.intent.payment_mode = "sandbox";
+  state.membershipMode = "sandbox";
   state.webhookEvents = [];
   state.claims = new Set();
 });
@@ -150,7 +155,7 @@ afterEach(() => {
 
 describe("T407 · cancel is bound to the record's stored mode", () => {
   it("uses the stored mode's host, not the ambient one", async () => {
-    const fetchMock = vi.fn(async () => new Response("{}", { status: 200 }));
+    const fetchMock = vi.fn(async (_input: any, _init?: any) => new Response("{}", { status: 200 }));
     vi.stubGlobal("fetch", fetchMock);
     const { hitpayCancelRecurring } = await import("@/lib/membership-billing.functions");
     // ambient is sandbox; the record says live.
@@ -176,6 +181,26 @@ describe("T407 · cancel is bound to the record's stored mode", () => {
     vi.stubGlobal("fetch", fetchMock);
     const { hitpayCancelRecurring } = await import("@/lib/membership-billing.functions");
     await expect(hitpayCancelRecurring("sub_1", null)).rejects.toThrow(/mode_unknown/);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("reads the mode from the membership row when the caller passes only an id", async () => {
+    // The admin and lifecycle cancel paths hold only the recurring id; the
+    // function must still bind to the record, never the ambient mode.
+    state.membershipMode = "live";
+    const fetchMock = vi.fn(async (_input: any, _init?: any) => new Response("{}", { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const { hitpayCancelRecurring } = await import("@/lib/membership-billing.functions");
+    await expect(hitpayCancelRecurring("sub_lookup")).resolves.toBe(true);
+    expect(String(fetchMock.mock.calls[0]![0])).toContain("https://api.hit-pay.com");
+  });
+
+  it("refuses when the membership row has no recorded mode", async () => {
+    state.membershipMode = null;
+    const fetchMock = vi.fn(async () => new Response("{}", { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const { hitpayCancelRecurring } = await import("@/lib/membership-billing.functions");
+    await expect(hitpayCancelRecurring("sub_lookup")).rejects.toThrow(/mode_unknown/);
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });
