@@ -47,7 +47,7 @@ function hitpayHost(mode: "sandbox" | "live" = resolveHitpayMode()): string {
  * ride along inside a value the key name did not advertise.
  */
 const LOG_SENSITIVE_KEY = /(key|salt|token|secret|authorization|card|cvv|pan|otp|signature|email|password)/i;
-function redactHitpayBody(value: unknown, depth = 0): unknown {
+export function redactHitpayBody(value: unknown, depth = 0): unknown {
   if (depth > 6) return "[depth]";
   if (value === null || value === undefined) return value;
   if (typeof value === "string") return value.length > 64 ? `${value.slice(0, 64)}…[${value.length}]` : value;
