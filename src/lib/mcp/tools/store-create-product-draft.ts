@@ -3,12 +3,19 @@ import { z } from "zod";
 import { requireStaff, guardStaffError, STORE_ROLES } from "./_staff";
 import { errorResult, jsonResult, supabaseServiceRole } from "./_admin";
 import { logAdminMutation } from "./_admin-audit";
+import {
+  contractToProductFields,
+  describeProductContract,
+  formatProductContractErrors,
+  parseProductCreateInput,
+} from "@/lib/store/product-contract";
 
 export default defineTool({
   name: "store_create_product_draft",
   title: "Create a product draft (inactive)",
   description:
-    "Staff only (admin/super_admin/store_manager). Creates an INACTIVE product draft via the product authority — visibility is forced off, never inferred. Every call is audited. Never invent price, stock, images, or identifiers: omit what the admin did not provide.",
+    "Staff only (admin/super_admin/store_manager). Creates an INACTIVE product draft via the product authority — visibility is forced off, never inferred. Every call is audited. Never invent price, stock, images, or identifiers: omit what the admin did not provide. " +
+    describeProductContract(),
   inputSchema: {
     title: z.string().min(1).max(150),
     slug: z.string().min(1).max(120),
@@ -17,6 +24,10 @@ export default defineTool({
     currency: z.string().length(3).optional(),
     product_kind: z.enum(["physical", "digital_download", "external_link", "power_up"]).optional(),
     billing_model: z.enum(["one_time", "free"]).optional(),
+    external_url: z.string().url().max(2048).optional(),
+    metadata: z
+      .object({ power_up: z.object({ multiplier: z.number(), duration_hours: z.number().int() }) })
+      .optional(),
     trace_id: z.string().max(128).optional().nullable(),
   },
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
@@ -24,7 +35,16 @@ export default defineTool({
     const guard = await requireStaff(ctx, STORE_ROLES);
     if (!guard.ok) return guardStaffError(guard);
     const { createProductDraft } = await import("@/lib/store/product-authority.server");
-    const { trace_id, ...fields } = input as Record<string, unknown>;
+    const { trace_id, metadata, ...rest } = input as Record<string, unknown>;
+    // Parse with the T101 contract so every field is either persisted or
+    // refused by name — nothing is silently dropped. `metadata.power_up` is the
+    // persisted shape; the contract takes it as `power_up`. Undefined keys are
+    // dropped first so an absent optional field is not read as an unknown key.
+    const powerUp = (metadata as { power_up?: unknown } | undefined)?.power_up;
+    const cleaned = Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined));
+    const parsed = parseProductCreateInput(powerUp !== undefined ? { ...cleaned, power_up: powerUp } : cleaned);
+    if (!parsed.ok) return errorResult(formatProductContractErrors(parsed.errors), "invalid_product");
+    const fields = contractToProductFields(parsed.value);
     try {
       const row = (await createProductDraft(fields, {
         supabase: supabaseServiceRole() as never,

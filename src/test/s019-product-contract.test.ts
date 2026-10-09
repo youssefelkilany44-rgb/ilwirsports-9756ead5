@@ -2,13 +2,46 @@
  * Spec 019 T107 — product contract, single publish authority, scheduled
  * publish via the authority, free power-up claim.
  */
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
 import {
   CONTRACT_KINDS,
   SUBSCRIPTION_REFUSAL,
   contractToProductFields,
   parseProductCreateInput,
 } from "@/lib/store/product-contract";
+
+/* ── T102: mock the create-tool collaborators so the handler is exercised ── */
+
+const harness = vi.hoisted(() => ({ draftCalls: [] as Array<Record<string, unknown>> }));
+
+vi.mock("@/lib/mcp/tools/_staff", () => ({
+  requireStaff: async () => ({ ok: true, userId: "staff-1" }),
+  guardStaffError: () => ({ isError: true }),
+  STORE_ROLES: ["admin"],
+}));
+vi.mock("@/lib/mcp/tools/_admin", () => {
+  const chain: any = {};
+  chain.from = () => chain;
+  for (const m of [
+    "select", "insert", "update", "upsert", "delete", "eq", "neq", "in",
+    "like", "ilike", "order", "limit", "gte", "lte", "single", "maybeSingle",
+  ]) chain[m] = () => chain;
+  chain.then = (resolve: (v: unknown) => unknown) => Promise.resolve({ data: [], error: null }).then(resolve);
+  return {
+    errorResult: (message: string, code: string) => ({ isError: true, code, message }),
+    jsonResult: (structuredContent: unknown) => ({ structuredContent }),
+    supabaseServiceRole: () => chain,
+  };
+});
+vi.mock("@/lib/mcp/tools/_admin-audit", () => ({ logAdminMutation: async () => {} }));
+vi.mock("@/lib/store/product-authority.server", () => ({
+  createProductDraft: vi.fn(async (fields: Record<string, unknown>) => {
+    harness.draftCalls.push(fields);
+    return { id: "prod-1", slug: fields.slug ?? "x", ...fields };
+  }),
+  setVariants: vi.fn(async () => ({})),
+}));
 
 const KIND_EXTRAS: Record<(typeof CONTRACT_KINDS)[number], Record<string, unknown>> = {
   physical: {},
@@ -109,5 +142,82 @@ describe("T101 product contract — every kind × billing pair", () => {
       price_cents: 900,
       metadata: { power_up: { multiplier: 2, duration_hours: 48 } },
     });
+  });
+});
+
+/* ── T102: both create tools parse with T101 and drop nothing ────────────── */
+
+const KIND_EXTRAS_JSON: Record<string, Record<string, unknown>> = {
+  physical: {},
+  digital_download: {},
+  external_link: { external_url: "https://partner.example.com/item" },
+  power_up: { metadata: { power_up: { multiplier: 2, duration_hours: 24 } } },
+};
+
+async function draftTool() {
+  return (await import("@/lib/mcp/tools/store-create-product-draft")).default as any;
+}
+async function fromJsonTool() {
+  return (await import("@/lib/mcp/tools/store-create-product-from-json")).default as any;
+}
+
+describe("T102 create tools forward every contract field", () => {
+  beforeEach(() => {
+    harness.draftCalls.length = 0;
+  });
+
+  for (const kind of CONTRACT_KINDS) {
+    for (const billing_model of ["free", "one_time"] as const) {
+      const price_cents = billing_model === "free" ? 0 : 4900;
+      const extras = KIND_EXTRAS_JSON[kind];
+
+      it(`store_create_product_draft forwards ${kind} × ${billing_model}`, async () => {
+        const tool = await draftTool();
+        const res = await tool.handler(
+          { title: "Item", slug: `item-${kind}`, product_kind: kind, billing_model, price_cents, ...extras },
+          {},
+        );
+        expect(res.isError).toBeUndefined();
+        const fields = harness.draftCalls.at(-1)!;
+        expect(fields).toMatchObject({ product_kind: kind, billing_model, price_cents });
+        if (kind === "external_link") expect(fields.external_url).toBe("https://partner.example.com/item");
+        if (kind === "power_up") expect(fields.metadata).toEqual({ power_up: { multiplier: 2, duration_hours: 24 } });
+      });
+
+      it(`store_create_product_from_json forwards ${kind} × ${billing_model}`, async () => {
+        const tool = await fromJsonTool();
+        const res = await tool.handler(
+          {
+            product: { title: "Item", price_cents, currency: "MYR", kind, billing_model, images: [], variants: [], ...extras },
+            dry_run: false,
+          },
+          {},
+        );
+        expect(res.isError).toBeUndefined();
+        const fields = harness.draftCalls.at(-1)!;
+        expect(fields).toMatchObject({ product_kind: kind, billing_model, price_cents, currency: "MYR" });
+        if (kind === "external_link") expect(fields.external_url).toBe("https://partner.example.com/item");
+        if (kind === "power_up") expect(fields.metadata).toEqual({ power_up: { multiplier: 2, duration_hours: 24 } });
+      });
+    }
+  }
+
+  it("from_json refuses an external_link with no external_url and writes nothing", async () => {
+    const tool = await fromJsonTool();
+    const res = await tool.handler(
+      { product: { title: "Link", price_cents: 100, currency: "MYR", kind: "external_link", images: [], variants: [] }, dry_run: false },
+      {},
+    );
+    expect(res.isError).toBe(true);
+    expect(res.code).toBe("invalid_product");
+    expect(harness.draftCalls).toHaveLength(0);
+  });
+
+  it("both tool descriptions list the per-kind required fields", async () => {
+    for (const tool of [await draftTool(), await fromJsonTool()]) {
+      expect(tool.description).toContain("external_link:");
+      expect(tool.description).toContain("power_up.multiplier");
+      expect(tool.description).toContain("Subscriptions are refused");
+    }
   });
 });

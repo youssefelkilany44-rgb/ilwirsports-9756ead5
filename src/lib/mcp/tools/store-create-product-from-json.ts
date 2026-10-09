@@ -4,6 +4,12 @@ import { requireStaff, guardStaffError, STORE_ROLES } from "./_staff";
 import { errorResult, jsonResult, supabaseServiceRole } from "./_admin";
 import { ALLOWED_STORE_CURRENCIES, productKindSchema } from "@/lib/store-product-schema";
 import { normalizeSku } from "@/lib/store-product-editor";
+import {
+  contractToProductFields,
+  describeProductContract,
+  formatProductContractErrors,
+  parseProductCreateInput,
+} from "@/lib/store/product-contract";
 
 /**
  * Spec 016 FR-016-20 — create a product DRAFT from one JSON object. Never
@@ -45,7 +51,8 @@ export default defineTool({
   name: "store_create_product_from_json",
   title: "Create a product draft from JSON",
   description:
-    "Staff only (admin/super_admin/store_manager). Creates an INACTIVE product draft (is_active=false, status=draft, catalog_visible=false) from one JSON product: title, description, price_cents, currency (default MYR), kind, images [{url, alt}], variants [{name or size, color?, sku?, stock?, price_cents?}]. Never publishes. Images already in ILWIR storage are attached; any other image URL is returned as pending_media to attach via attach_product_media_with_confirmation (rights + rehost). Next step: review, then store_publish_product_with_confirmation. Never invent prices, stock, images or identifiers — omit what the owner did not provide. dry_run=true returns the would-be draft without writing.",
+    "Staff only (admin/super_admin/store_manager). Creates an INACTIVE product draft (is_active=false, status=draft, catalog_visible=false) from one JSON product: title, description, price_cents, currency (default MYR), kind, images [{url, alt}], variants [{name or size, color?, sku?, stock?, price_cents?}]. Never publishes. Images already in ILWIR storage are attached; any other image URL is returned as pending_media to attach via attach_product_media_with_confirmation (rights + rehost). Next step: review, then store_publish_product_with_confirmation. Never invent prices, stock, images or identifiers — omit what the owner did not provide. dry_run=true returns the would-be draft without writing. " +
+    describeProductContract(),
   inputSchema: {
     product: z
       .object({
@@ -67,6 +74,11 @@ export default defineTool({
           })
           .default("MYR"),
         kind: productKindSchema.default("physical"),
+        billing_model: z.enum(["one_time", "free"]).optional(),
+        external_url: z.string().url().max(2048).optional(),
+        metadata: z
+          .object({ power_up: z.object({ multiplier: z.number(), duration_hours: z.number().int() }) })
+          .optional(),
         images: z
           .array(z.object({ url: httpsUrl, alt: z.string().trim().min(1).max(180) }))
           .max(20)
@@ -108,14 +120,23 @@ export default defineTool({
     let slug = wanted;
     for (let n = 2; takenSet.has(slug); n++) slug = `${wanted}-${n}`;
 
-    const fields = {
+    // Parse with the T101 contract so every field is either persisted or
+    // refused by name — nothing is silently dropped. `metadata.power_up` is the
+    // persisted shape; the contract takes it as `power_up`.
+    const powerUp = product.metadata?.power_up;
+    const parsed = parseProductCreateInput({
+      product_kind: product.kind,
+      billing_model: product.billing_model,
       title: product.title,
       slug,
-      description: product.description ?? null,
+      description: product.description,
       price_cents: product.price_cents,
       currency: product.currency,
-      product_kind: product.kind,
-    };
+      ...(product.external_url !== undefined ? { external_url: product.external_url } : {}),
+      ...(powerUp !== undefined ? { power_up: powerUp } : {}),
+    });
+    if (!parsed.ok) return errorResult(formatProductContractErrors(parsed.errors), "invalid_product");
+    const fields = contractToProductFields(parsed.value);
     const variants = product.variants.map((v, i) => ({
       size: v.size ?? v.name ?? null,
       color: v.color ?? null,
