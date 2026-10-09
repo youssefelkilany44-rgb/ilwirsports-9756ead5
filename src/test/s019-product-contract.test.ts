@@ -3,7 +3,7 @@
  * publish via the authority, free power-up claim.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import {
   CONTRACT_KINDS,
   SUBSCRIPTION_REFUSAL,
@@ -268,5 +268,23 @@ describe("T105 free claim activates boosts and refuses a guest power_up", () => 
     expect(newSrc).toContain("TO authenticated, service_role;");
     expect(newSrc).toContain("FROM PUBLIC, anon;");
     expect(newSrc).toContain("SET LOCAL lock_timeout = '8s';");
+  });
+});
+
+/* ── T107: the legacy publish bypass is gone ─────────────────────────────── */
+
+describe("T107 the legacy publish-with-confirmation tool is not registered", () => {
+  const index = readFileSync("src/lib/mcp/index.ts", "utf8");
+  const files = readdirSync("src/lib/mcp/tools");
+
+  it("the legacy module is deleted and never imported", () => {
+    expect(files).not.toContain("publish-product-with-confirmation.ts");
+    expect(index).not.toContain("./tools/publish-product-with-confirmation");
+  });
+
+  it("the kept store publish path is still registered", () => {
+    expect(files).toContain("store-publish-product-with-confirmation.ts");
+    expect(index).toContain("./tools/store-publish-product-with-confirmation");
+    expect(index).toContain("storePublishProductWithConfirmationTool");
   });
 });
