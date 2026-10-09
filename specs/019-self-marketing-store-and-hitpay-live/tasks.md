@@ -115,16 +115,16 @@ Skills: `marketing-seo-specialist`, `react-patterns`
 ## Lane P3 — Marketing wiring fixes
 Skills: `email-ops`, `unified-notifications-ops`
 
-- [ ] T301 [US3] `src/lib/mcp/tools/admin-send-promo-campaign.ts:55`:
+- [x] T301 [US3] `src/lib/mcp/tools/admin-send-promo-campaign.ts:55`:
   - Remove `campaign_type` (the column does not exist on `push_campaigns`; verified live).
   - Map to the real columns: `audience, body, category, deep_link_target, image_url, scheduled_at, status, title, url, created_by, is_test`.
   - Return the inserted id.
-- [ ] T302 [US3] Migration `20261009200300_s019_cart_abandon_cron.sql`:
+- [x] T302 [US3] Migration `20261009200300_s019_cart_abandon_cron.sql`:
   - The job exists live but not in the repo.
   - Copy the closest existing cron migration's secret-loading pattern exactly (grep `cron.schedule` in `supabase/migrations`).
   - `DO $$` unschedule-if-exists, then schedule, hitting `/api/public/hooks/cart-abandonment` (`src/routes/api/public/hooks/cart-abandonment.ts`) on the cadence that route documents (default every 15 min).
   - No secrets in the file.
-- [ ] T303 Test `src/test/s019-marketing.test.ts`: the promo insert payload keys ⊆ the push_campaigns Insert type keys (read from types.ts); the migration file contains unschedule-if-exists + schedule and no literal secret.
+- [x] T303 Test `src/test/s019-marketing.test.ts`: the promo insert payload keys ⊆ the push_campaigns Insert type keys (read from types.ts); the migration file contains unschedule-if-exists + schedule and no literal secret.
 
 ## Lane P4 — HitPay mode binding (pre-live)
 Skills: `engineering-payments-billing-engineer`, `security-review`, `database-migrations`
@@ -187,3 +187,27 @@ Skills: `engineering-payments-billing-engineer`, `security-review`, `database-mi
 - **Constitution:** no invented data (deterministic generators, no ratings); forward-only idempotent migrations; no anon grants; HitPay stays sandbox; secrets by name only. PASS.
 - **Ambiguities left:** none blocking. Q2 (subscriptions out) and Q5 (launch audience) can be overridden by the owner later without rework.
 - **CLEAN.**
+
+## Phase B lead corrections (2026-10-09, verified against repo; these override the lane text above)
+1. **T105 changes approach.** `claim_free_product` (20261003102000) inserts `orders` at line 184 with status `paid`, then inserts `order_items` at line 204 in a separate statement. An `AFTER INSERT` trigger on `orders` would fire before the item exists, so it cannot activate anything. **Chosen design (supersedes the trigger idea):** follow the repo's own pattern for digital entitlements, which calls the grant RPC explicitly at line 219. Migration `20261009200100` runs `CREATE OR REPLACE FUNCTION public.claim_free_product(...)` with the same signature, `SECURITY DEFINER`, `SET search_path`, grants and comments. The body is copied from `20261003102000` with two additions: (a) `PERFORM public.activate_xp_boosts_for_order(_order_id);` directly after the `order_items` insert; (b) before the `orders` insert, `IF _uid IS NULL AND _product.product_kind = 'power_up' THEN RAISE EXCEPTION 'POWER_UP_REQUIRES_ACCOUNT'; END IF;`. Rejected: an `AFTER INSERT ON order_items` trigger. It runs on every item insert, and `activate_xp_boosts_for_order` returns early once an `xp_boosts` row exists for the order, so a second power-up item inserted later would be skipped. No current path inserts a multi-item paid order, but the explicit call does not depend on that. The paid checkout path is unchanged; `orders_activate_xp_boosts` still covers it. The worker proves the change is only those lines by diffing the old and new function bodies. Do not edit applied migrations.
+2. **Guest power-up claims are refused.** `activate_xp_boosts_for_order` returns early when `user_id` is NULL. A guest claim of a `power_up` must be refused at claim time with a field-named error (boosts belong to a signed-in user). No silent no-op.
+3. **T104 corrected: scheduled products are never flipped in SQL.** `publish_product_atomic` (20261003103000:48-70) only sets flags and writes audit. It has no readiness check and no side effects, so calling it from pg_cron would bypass FR-019-02 readiness and the article, SEO and launch effects. Design:
+   - Migration `20261009200200`: `CREATE OR REPLACE` `process_scheduled_store_publishes()` with the `products` branch removed. The `store_collections` and `store_homepage_sections` branches stay unchanged. Keep the signature, `SECURITY DEFINER`, `SET search_path TO 'public'`, the audit-on-failure block, and the REVOKE/GRANT.
+   - New route `src/routes/api/public/hooks/publish-due-products.ts` (POST, `requireCronAuth` first, same shape as `publish-scheduled.ts`). It selects `products` where `status = 'scheduled' AND publish_at <= now()` and calls `publishScheduledProduct(id)` for each.
+   - `publishScheduledProduct` lives in `product-authority.server.ts`, is exported for that route only, and does not call `assertStaff` (cron has no user). It runs `evaluatePublishReadiness`. Not ready: leave `status='scheduled'` and write `store.scheduled_publish_blocked` with the reasons. Ready: call `publish_product_atomic(_product_id, NULL)` and audit with actor NULL. Lane P1 delivers readiness, RPC and audit. Lane P2 adds the publish-effects call here (T106), so manual and scheduled publish get identical effects.
+   - The same migration adds pg_cron job `ilwir-publish-due-products`, every 5 minutes, using the `ilwir-publish-scheduled-articles` pattern (`20260614082759`, lines 112-125: `net.http_post` plus the Vault `cron_secret`). Unschedule it first if it exists. No secret literal.
+   - Verified in `types.ts`: `store_audit_log.actor` is `string | null`, so a NULL actor is valid.
+- Blocked products write `store.scheduled_publish_blocked` at most once per product per 24 hours, because the cron runs every 5 minutes.
+- **Phase C order:** deploy the `publish-due-products` route, then apply migration `20261009200200` in the same window. Applying the migration first leaves scheduled products unpublished until the route is live. Deploying the route without the migration leaves the old SQL bypass active.
+4. **Sequencing (corrected).** T106 moves from Lane P1 to Lane P2, because it imports `publish-effects.server.ts` (T204), which does not exist until P2 creates it. A dynamic import of a missing module fails tsc, and stubs are banned. Order: P1 commits first. P2 starts only after that and owns T106, T201–T209 and the article MCP tools. P3 and P4 run in parallel with P1 (disjoint files). Pins: P1 sets the pinned counts to 102; P2 sets them to the final count below. Final pinned tool count: 103 − 1 (legacy removed) + 5 (article tools) = 107.
+5. **Bulk path already routes through the authority.** `store-order-ops.server.ts:541-542` calls `authority.publishProduct` and `unpublishProduct`. T106 verifies this and does not add direct RPC calls.
+6. **Fail closed on null mode (Lane P4).** A null `payment_mode` returns a `mode_unknown` error. Money operations never fall back to the ambient `HITPAY_MODE`. This overrides the `??` fallback written in T402.
+7. **Ownership of shared files.** Only the owning lane edits a file. Workers do not edit `tasks.md`; they list completed task IDs in their report and the lead ticks them. Commits use explicit paths: `git commit -m "<msg>" -- <paths>`.
+
+8. **Latest definitions win (verified 2026-10-09).** `claim_free_product` is defined in `20261003101000_product_entitlements.sql` and redefined in `20261003102000_free_claim_rail.sql`. The T105 replacement must copy the body from `20261003102000` (the later file). `process_scheduled_store_publishes` was hardened in `20260905020000_secdef_search_path_hardening.sql:45-46` to `SET search_path = public, pg_temp`. The T104 replacement must keep that `search_path`, not the `'public'` form in `20260514065921`.
+9. **Superseded lane text.** The T104, T105 and T106 lines in the Lane P1 section are superseded by corrections 3, 1 and 4. The T903 audit must mark them superseded or remove them. Lane workers follow the corrections, not those lines.
+
+## Phase B progress log
+- 2026-10-10 `3b009ac04` — **MCP connect fix (owner screenshot, outside the original task list):** `/.lovable/oauth/consent` threw TanStack `redirect({ href })` to the client callback. router-core only allows http/https/mailto/tel, so WorkBuddy's `workbuddy-ai://…/oauth/callback` produced "Connection request failed — Redirect blocked: unsafe protocol". The callback is now followed by the browser (`src/lib/oauth-consent-redirect.ts`, script schemes refused), and the page shows a "Returning to <app>" state. Test: `mcp-oauth-consent-redirect-1010.test.ts` (4). Live MCP server verified healthy: initialize 200, tools/list 103, find_sessions/find_clubs/host_search_venue 200.
+- 2026-10-10 `31842370a` — Lane P3 done (T301–T303). s019-marketing 12/12, tsc 0. Live job to replace: `cart-abandonment-every-15m` (pg_cron, pg_net and Vault `cron_secret` all present live).
+- Lanes P1, P4 and P2 are not started: their workers died on an upstream "Empty stream" gateway error, and nothing was written.
