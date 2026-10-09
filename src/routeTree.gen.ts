@@ -40,6 +40,7 @@ import { Route as GuidelinesRouteImport } from './routes/guidelines'
 import { Route as HostRouteImport } from './routes/host'
 import { Route as LeaderboardsRouteImport } from './routes/leaderboards'
 import { Route as LibraryRouteImport } from './routes/library'
+import { Route as LlmsDottxtRouteImport } from './routes/llms[.]txt'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as MarketsRouteImport } from './routes/markets'
 import { Route as McpRouteImport } from './routes/mcp'
@@ -561,6 +562,11 @@ const LeaderboardsRoute = LeaderboardsRouteImport.update({
 const LibraryRoute = LibraryRouteImport.update({
   id: '/library',
   path: '/library',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LlmsDottxtRoute = LlmsDottxtRouteImport.update({
+  id: '/llms.txt',
+  path: '/llms.txt',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LoginRoute = LoginRouteImport.update({
@@ -2529,6 +2535,7 @@ export interface FileRoutesByFullPath {
   '/host': typeof HostRoute
   '/leaderboards': typeof LeaderboardsRoute
   '/library': typeof LibraryRoute
+  '/llms.txt': typeof LlmsDottxtRoute
   '/login': typeof LoginRoute
   '/markets': typeof MarketsRoute
   '/mcp': typeof McpRoute
@@ -2926,6 +2933,7 @@ export interface FileRoutesByTo {
   '/host': typeof HostRoute
   '/leaderboards': typeof LeaderboardsRoute
   '/library': typeof LibraryRoute
+  '/llms.txt': typeof LlmsDottxtRoute
   '/login': typeof LoginRoute
   '/markets': typeof MarketsRoute
   '/mcp': typeof McpRoute
@@ -3325,6 +3333,7 @@ export interface FileRoutesById {
   '/host': typeof HostRoute
   '/leaderboards': typeof LeaderboardsRoute
   '/library': typeof LibraryRoute
+  '/llms.txt': typeof LlmsDottxtRoute
   '/login': typeof LoginRoute
   '/markets': typeof MarketsRoute
   '/mcp': typeof McpRoute
@@ -3727,6 +3736,7 @@ export interface FileRouteTypes {
     | '/host'
     | '/leaderboards'
     | '/library'
+    | '/llms.txt'
     | '/login'
     | '/markets'
     | '/mcp'
@@ -4124,6 +4134,7 @@ export interface FileRouteTypes {
     | '/host'
     | '/leaderboards'
     | '/library'
+    | '/llms.txt'
     | '/login'
     | '/markets'
     | '/mcp'
@@ -4522,6 +4533,7 @@ export interface FileRouteTypes {
     | '/host'
     | '/leaderboards'
     | '/library'
+    | '/llms.txt'
     | '/login'
     | '/markets'
     | '/mcp'
@@ -4924,6 +4936,7 @@ export interface RootRouteChildren {
   HostRoute: typeof HostRoute
   LeaderboardsRoute: typeof LeaderboardsRoute
   LibraryRoute: typeof LibraryRoute
+  LlmsDottxtRoute: typeof LlmsDottxtRoute
   LoginRoute: typeof LoginRoute
   MarketsRoute: typeof MarketsRoute
   McpRoute: typeof McpRoute
@@ -5319,6 +5332,13 @@ declare module '@tanstack/react-router' {
       path: '/library'
       fullPath: '/library'
       preLoaderRoute: typeof LibraryRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/llms.txt': {
+      id: '/llms.txt'
+      path: '/llms.txt'
+      fullPath: '/llms.txt'
+      preLoaderRoute: typeof LlmsDottxtRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/login': {
@@ -8607,6 +8627,7 @@ const rootRouteChildren: RootRouteChildren = {
   HostRoute: HostRoute,
   LeaderboardsRoute: LeaderboardsRoute,
   LibraryRoute: LibraryRoute,
+  LlmsDottxtRoute: LlmsDottxtRoute,
   LoginRoute: LoginRoute,
   MarketsRoute: MarketsRoute,
   McpRoute: McpRoute,
@@ -8797,13 +8818,3 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}

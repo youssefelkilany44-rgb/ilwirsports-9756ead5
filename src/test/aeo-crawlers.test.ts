@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 
 const robots = readFileSync("public/robots.txt", "utf8");
-const llms = readFileSync("public/llms.txt", "utf8");
+// Spec 019 T207: public/llms.txt became the dynamic /llms.txt route; the curated
+// copy now lives in src/lib/llms-static.ts (generated verbatim from the old file).
+const llms = readFileSync("src/lib/llms-static.ts", "utf8");
 
 // AI answer-engine / citation crawlers we explicitly welcome to public content.
 const AI_CRAWLERS = [

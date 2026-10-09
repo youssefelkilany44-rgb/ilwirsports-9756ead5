@@ -1,3 +1,10 @@
+/**
+ * Spec 019 T207 — the curated llms.txt copy, lifted verbatim out of the old
+ * static public/llms.txt (deleted in the same change, because a file in public/
+ * shadows the /llms.txt route). This is editorial copy; the live catalogue is
+ * appended at request time by src/routes/llms[.]txt.ts.
+ */
+export const LLMS_CURATED = `
 # ILWIR Sports
 
 > Premium global sports super-app: sessions, clubs, tournaments, deen, brotherhood, and commerce — built in Kuala Lumpur and serving Malaysia, Indonesia, the United Kingdom and the UAE. No Ego. Just ILWIR.
@@ -48,10 +55,11 @@ Every ILWIR product and article upholds five canonical values:
 
 ## Localized landing examples
 
-- `/en-my/futsal-kuala-lumpur`, `/ms-my/futsal-kuala-lumpur`
-- `/en-gb/football-london`, `/ar-ae/padel-dubai`, `/tr-tr/padel-istanbul`
-- `/en-us/pickleball-new-york`, `/ja-jp/tennis-tokyo`, `/ar-eg/squash-cairo`
+- \`/en-my/futsal-kuala-lumpur\`, \`/ms-my/futsal-kuala-lumpur\`
+- \`/en-gb/football-london\`, \`/ar-ae/padel-dubai\`, \`/tr-tr/padel-istanbul\`
+- \`/en-us/pickleball-new-york\`, \`/ja-jp/tennis-tokyo\`, \`/ar-eg/squash-cairo\`
 
 ## Optional
 
 - [Login](/login): Sign in to the app.
+`;

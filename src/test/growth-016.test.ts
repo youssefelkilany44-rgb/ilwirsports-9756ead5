@@ -82,7 +82,7 @@ describe("FR-016-30/31 hub heads", () => {
     expect(read("src/routes/_tabs.index.tsx")).toContain('name: "twitter:title"');
   });
   it("llms.txt matches the Organization areaServed truth", () => {
-    const llms = read("public/llms.txt");
+    const llms = read("src/lib/llms-static.ts");
     expect(llms).not.toContain("16+ countries");
     expect(llms).toContain("Malaysia, Indonesia, the United Kingdom and the UAE");
   });

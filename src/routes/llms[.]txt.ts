@@ -1,0 +1,106 @@
+/**
+ * Spec 019 FR-019-08 / T207 — dynamic /llms.txt.
+ *
+ * Replaces the static public/llms.txt (deleted in this change: a file in public/
+ * shadows this route). The curated editorial copy is served verbatim from
+ * src/lib/llms-static.ts; the catalogue sections below it are generated from the
+ * live published rows, so the file can never advertise a product or article that
+ * is not actually published.
+ *
+ * Follows the repo's text-route convention (see src/routes/sitemap-products[.]xml.ts).
+ */
+import { createFileRoute } from "@tanstack/react-router";
+import type {} from "@tanstack/react-start";
+import { getPublicStoreClient } from "@/lib/store-public-client.server";
+import { reportServerError, toReport } from "@/lib/error-reporter.server";
+import { LLMS_CURATED } from "@/lib/llms-static";
+import { fillProductSeo } from "@/lib/store/product-seo";
+
+const CACHE_CONTROL = "public, max-age=3600, s-maxage=3600";
+
+function oneLine(product: Record<string, unknown>): string {
+  const description =
+    typeof product.description === "string" ? product.description.trim() : "";
+  if (description) return description.replace(/\s+/g, " ");
+  const fill = fillProductSeo(product as never);
+  const generated = fill.metadata.seo_description;
+  return typeof generated === "string" ? generated : "";
+}
+
+function text(body: string, status = 200): Response {
+  return new Response(body, {
+    status,
+    headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": CACHE_CONTROL },
+  });
+}
+
+export const Route = createFileRoute("/llms.txt")({
+  server: {
+    handlers: {
+      GET: async () => {
+        try {
+          const client = getPublicStoreClient();
+
+          const { data: products, error: pErr } = await client
+            .from("store_public_products")
+            .select("slug, title, description, product_kind, billing_model, price_cents, currency, external_url, metadata")
+            .not("slug", "is", null)
+            .order("sort", { ascending: true })
+            .limit(2000);
+          if (pErr) throw pErr;
+
+          const { data: articles, error: aErr } = await client
+            .from("articles")
+            .select("slug, title, excerpt, meta_description")
+            .eq("status", "published")
+            .not("slug", "is", null)
+            .order("published_at", { ascending: false })
+            .limit(2000);
+          if (aErr) throw aErr;
+
+          const productLines = (products ?? []).flatMap((p) => {
+            const row = p as unknown as Record<string, unknown>;
+            if (!row.slug) return [];
+            const answer = oneLine(row);
+            const title = typeof row.title === "string" ? row.title : String(row.slug);
+            return [`- [${title}](/product/${encodeURIComponent(String(row.slug))})${answer ? `: ${answer}` : ""}`];
+          });
+
+          const articleLines = (articles ?? []).flatMap((a) => {
+            const row = a as unknown as Record<string, unknown>;
+            if (!row.slug) return [];
+            const summary =
+              (typeof row.excerpt === "string" && row.excerpt.trim()) ||
+              (typeof row.meta_description === "string" && row.meta_description.trim()) ||
+              "";
+            const title = typeof row.title === "string" ? row.title : String(row.slug);
+            return [`- [${title}](/blog/${encodeURIComponent(String(row.slug))})${summary ? `: ${summary.replace(/\s+/g, " ")}` : ""}`];
+          });
+
+          const sections = [
+            LLMS_CURATED.trimEnd(),
+            "",
+            "## Published products",
+            "",
+            productLines.length ? productLines.join("\n") : "- (none published yet)",
+            "",
+            "## Published articles",
+            "",
+            articleLines.length ? articleLines.join("\n") : "- (none published yet)",
+            "",
+          ];
+
+          return text(sections.join("\n"));
+        } catch (error) {
+          await reportServerError({
+            source: "llms.txt",
+            route: "/llms.txt",
+            ...toReport(error),
+          });
+          // Fail closed: never serve a stale or partial catalogue as if current.
+          return text(`${LLMS_CURATED.trimEnd()}\n`, 200);
+        }
+      },
+    },
+  },
+});
