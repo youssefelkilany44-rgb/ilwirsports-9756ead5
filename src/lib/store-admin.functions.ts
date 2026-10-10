@@ -960,8 +960,8 @@ export const getStoreHealth = createServerFn({ method: "GET" })
       const boot = checkHitpayBootStatus();
       const mode = resolveHitpayMode();
       // FR-019-15: live is a supported state once its own credentials are
-      // present. What is NOT healthy is live mode with the shared
-      // HITPAY_API_KEY standing in for a missing live key.
+      // present. boot.environments.live counts ONLY the HITPAY_LIVE_* names —
+      // the shared HITPAY_API_KEY/HITPAY_SALT never make live look ready.
       const liveEnv = boot.environments.live;
       const liveReady = liveEnv.apiKey && liveEnv.salt;
       if (mode !== "sandbox") {
@@ -969,10 +969,10 @@ export const getStoreHealth = createServerFn({ method: "GET" })
           key: "hitpay",
           name: "Payments are in live mode",
           state: mode === "live" && liveReady ? "pass" : "fail",
-          expected: "Live mode with the live API key and live salt present",
+          expected: "Live mode with HITPAY_LIVE_API_KEY and HITPAY_LIVE_SALT present",
           actual: mode === "live" && liveReady
             ? "Live mode with live credentials present (presence only — values never shown)."
-            : `Mode reads "${mode}" but the live ${[!liveEnv.apiKey && "API key", !liveEnv.salt && "salt"].filter(Boolean).join(" and ") || "credentials"} are incomplete${boot.sharedVarsPresent ? "; the shared HITPAY_API_KEY/HITPAY_SALT may be masking a missing live key" : ""}. Do not take payments until this is resolved.`,
+            : `Mode reads "${mode}" but ${[!liveEnv.apiKey && "HITPAY_LIVE_API_KEY", !liveEnv.salt && "HITPAY_LIVE_SALT"].filter(Boolean).join(" and ") || "the live credentials"} ${!liveEnv.apiKey && !liveEnv.salt ? "are" : "is"} missing${boot.sharedVarsPresent ? "; the shared HITPAY_API_KEY/HITPAY_SALT are never used for live" : ""}. Do not take payments until this is resolved.`,
           link: "/admin/payments-health",
         });
       } else {
