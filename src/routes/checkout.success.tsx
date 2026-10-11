@@ -286,16 +286,30 @@ function SuccessPage() {
   // when there is none). "Confirming" is only honest once an attempt exists;
   // an unpaid pending order with no attempt is "Awaiting payment".
   const hasPaymentAttempt = purchaseOrder?.payment_status != null;
+  // Until the receipt read has actually returned, payment_status is undefined
+  // for every order — including a paid one. Rendering "Awaiting payment …
+  // nothing has been charged" in that window tells a customer who just paid
+  // that they did not, and invites a second payment. Show a neutral
+  // confirming state until data has arrived.
+  const receiptPending = !!order_id && signedInReceipt.data === undefined && !signedInReceipt.isError;
   const successSubtitle = !order_id
     ? "Order started. If your payment completed, we'll confirm it here shortly."
-    : isPaid
+    : receiptPending
+      ? "Confirming your payment… Please do not submit payment twice."
+      : isPaid
       ? `Payment confirmed · Reference ${ref}. Your order is on its way.`
       : isFailed
         ? `Payment could not be completed. You can retry payment or contact support with reference ${ref}.`
         : hasPaymentAttempt
           ? "We're confirming your payment with your provider. Please do not submit payment twice. You can monitor progress here or in your order history."
           : t("order.awaitingPayment.body");
-  const scene = isPaid
+  const scene = receiptPending
+    ? {
+        tone: "emerald" as const,
+        eyebrow: "Confirming payment",
+        title: "Confirming your payment…",
+      }
+    : isPaid
     ? {
         tone: "gold" as const,
         eyebrow: "Order received",

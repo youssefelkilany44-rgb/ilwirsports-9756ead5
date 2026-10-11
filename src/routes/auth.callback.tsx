@@ -21,6 +21,10 @@ function CallbackPage() {
     let cancelled = false;
     const go = async () => {
       let next: string | null = null;
+      // Captured BEFORE replaceState scrubs the tokens out of the URL below.
+      // Re-reading window.location afterwards always saw a clean URL, so a
+      // real broker-token callback got the short 1.5s budget.
+      let hadCallbackPayload = false;
       if (typeof window !== "undefined") {
         const params = new URLSearchParams(window.location.search);
         // Surface OAuth provider errors (e.g. Apple user cancelled, access_denied)
@@ -47,6 +51,7 @@ function CallbackPage() {
         // tokens in the URL (fragment or query) without expires_in/token_type,
         // which supabase-js's auto-detection rejects. Install them ourselves.
         const brokerTokens = readCallbackTokens(window.location.href);
+        hadCallbackPayload = Boolean(brokerTokens) || params.has("code");
         if (brokerTokens) {
           try {
             window.history.replaceState(window.history.state, "", scrubCallbackUrl(window.location.href));
@@ -101,10 +106,6 @@ function CallbackPage() {
       // holding the full budget just made the page look stuck (D-056: was
       // ~8-12s, target ≤5s). Only a callback that actually carried something
       // gets the long wait.
-      const hadCallbackPayload =
-        typeof window !== "undefined" &&
-        (Boolean(readCallbackTokens(window.location.href)) ||
-          new URLSearchParams(window.location.search).has("code"));
       const session = await waitForOAuthSession(
         supabase.auth,
         hadCallbackPayload ? 8_000 : 1_500,

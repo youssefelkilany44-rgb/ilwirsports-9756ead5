@@ -83,10 +83,21 @@ describe("the cutover the owner is about to perform", () => {
     expect(resolved.salt).toBe("live-salt");
   });
 
-  it("NEGATIVE CONTROL: the shared key is still honoured when it is all there is", () => {
-    // Today's production has only HITPAY_API_KEY. Preferring the mode-specific
-    // name must not break the environment that exists right now.
+  it("live REFUSES the shared key when it is all there is (it has only ever held sandbox)", () => {
+    // The shared HITPAY_API_KEY/HITPAY_SALT are a sandbox-only legacy
+    // fallback. Honouring them for live made a missing live key look ready.
     const resolved = resolveHitpayCredentials("live", {
+      HITPAY_API_KEY: "the-only-key",
+      HITPAY_SALT: "the-only-salt",
+    });
+    expect(resolved.ok).toBe(false);
+    expect(resolved.apiKey).toBe("");
+    expect(resolved.missing.join(" ")).toContain("HITPAY_LIVE_API_KEY");
+  });
+
+  it("NEGATIVE CONTROL: sandbox still honours the shared key when it is all there is", () => {
+    // Today's production has only HITPAY_API_KEY in sandbox; that must not break.
+    const resolved = resolveHitpayCredentials("sandbox", {
       HITPAY_API_KEY: "the-only-key",
       HITPAY_SALT: "the-only-salt",
     });

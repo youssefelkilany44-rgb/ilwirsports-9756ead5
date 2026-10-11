@@ -357,6 +357,17 @@ export type HostEditPatch = {
   slug?: string;
 };
 
+/** Same moment in time? Null/empty only equals null/empty; unparseable falls back to string equality. */
+export function sameInstant(a: string | null | undefined, b: string | null | undefined): boolean {
+  const aa = a ?? null;
+  const bb = b ?? null;
+  if (!aa || !bb) return !aa && !bb;
+  const ta = new Date(aa).getTime();
+  const tb = new Date(bb).getTime();
+  if (Number.isNaN(ta) || Number.isNaN(tb)) return aa === bb;
+  return ta === tb;
+}
+
 function buildChanges(current: HostSession, p: HostEditPatch): Change[] {
   const changes: Change[] = [];
   if (p.title !== undefined && p.title !== current.title) {
@@ -377,7 +388,10 @@ function buildChanges(current: HostSession, p: HostEditPatch): Change[] {
       priority: "low",
     });
   }
-  if (p.start_at !== undefined && p.start_at !== current.start_at) {
+  // Compare instants, not strings: the DB returns "2026-10-10T10:00:00+00:00"
+  // while the client sends "2026-10-10T10:00:00.000Z" for the same moment,
+  // and a string compare fired a "time changed" notification on every save.
+  if (p.start_at !== undefined && !sameInstant(p.start_at, current.start_at)) {
     const sameDay = new Date(current.start_at).toDateString() === new Date(p.start_at).toDateString();
     changes.push({
       field: "start_at",
@@ -389,7 +403,7 @@ function buildChanges(current: HostSession, p: HostEditPatch): Change[] {
       priority: "high",
     });
   }
-  if (p.end_at !== undefined && (p.end_at ?? null) !== (current.end_at ?? null)) {
+  if (p.end_at !== undefined && !sameInstant(p.end_at ?? null, current.end_at ?? null)) {
     changes.push({
       field: "end_at",
       prev: current.end_at,

@@ -170,10 +170,16 @@ describe("T407 · cancel is bound to the record's stored mode", () => {
     await expect(hitpayCancelRecurring("sub_1", "sandbox")).resolves.toBe(true);
   });
 
-  it("refuses a 404 that came from the other environment", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => new Response("", { status: 404 })));
+  it("a 404 from the record's own environment is proof even after a mode switch", async () => {
+    // The record says live; the app is sandbox. We asked LIVE (the record's
+    // own environment, host + key both derived from it), so its 404 means the
+    // subscription is gone there — not a mode_mismatch.
+    const fetchMock = vi.fn(async (_input: any, _init?: any) => new Response("", { status: 404 }));
+    vi.stubGlobal("fetch", fetchMock);
     const { hitpayCancelRecurring } = await import("@/lib/membership-billing.functions");
-    await expect(hitpayCancelRecurring("sub_1", "live")).rejects.toThrow(/mode_mismatch/);
+    await expect(hitpayCancelRecurring("sub_1", "live")).resolves.toBe(true);
+    expect(String(fetchMock.mock.calls[0]![0])).toContain("https://api.hit-pay.com");
+    expect((fetchMock.mock.calls[0]![1] as any).headers["X-BUSINESS-API-KEY"]).toBe("live-key-not-a-secret");
   });
 
   it("refuses a NULL mode (mode_unknown), never the ambient one", async () => {
@@ -195,8 +201,22 @@ describe("T407 · cancel is bound to the record's stored mode", () => {
     expect(String(fetchMock.mock.calls[0]![0])).toContain("https://api.hit-pay.com");
   });
 
-  it("refuses when the membership row has no recorded mode", async () => {
+  it("P1-2: falls back to the intent's mode when the membership row is unstamped (webhook-only activation)", async () => {
+    // The customer never reached the return page, so memberships.payment_mode
+    // stayed NULL. The intent that created the subscription knows its mode.
     state.membershipMode = null;
+    state.intent.payment_mode = "live";
+    const fetchMock = vi.fn(async (_input: any, _init?: any) => new Response("{}", { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const { hitpayCancelRecurring, lookupMembershipPaymentMode } = await import("@/lib/membership-billing.functions");
+    await expect(lookupMembershipPaymentMode("sub_lookup")).resolves.toBe("live");
+    await expect(hitpayCancelRecurring("sub_lookup")).resolves.toBe(true);
+    expect(String(fetchMock.mock.calls[0]![0])).toContain("https://api.hit-pay.com");
+  });
+
+  it("refuses when neither the membership nor any intent records a mode", async () => {
+    state.membershipMode = null;
+    state.intent.payment_mode = null;
     const fetchMock = vi.fn(async () => new Response("{}", { status: 200 }));
     vi.stubGlobal("fetch", fetchMock);
     const { hitpayCancelRecurring } = await import("@/lib/membership-billing.functions");
@@ -250,6 +270,28 @@ describe("T407 · a webhook signed in the other environment is held", () => {
     // The intent was never touched: no membership activation happened.
     expect(state.intent.status).toBe("pending");
   });
+
+  it("holds a delivery for an intent with NO recorded mode (never settles blind)", async () => {
+    state.intent.payment_mode = null;
+    const res = await sendWebhook({
+      reference_number: `mem_${INTENT_ID}`,
+      payment_request_id: "pr_mode_null",
+      status: "completed",
+      amount: "50.00",
+      currency: "MYR",
+    });
+    expect(res.status).toBe(200);
+    expect(state.webhookEvents.some((r) => String(r.error ?? "").startsWith("mode_unknown"))).toBe(true);
+    expect(state.intent.status).toBe("pending");
+  });
+
+  it("the webhook stamps memberships.payment_mode from the intent after activation", () => {
+    const src = read("src/routes/api.public.webhooks.hitpay.ts");
+    const rpc = src.indexOf('rpc("apply_membership_event"');
+    const stamp = src.indexOf("stampMembershipPaymentMode(", rpc);
+    expect(rpc).toBeGreaterThan(0);
+    expect(stamp).toBeGreaterThan(rpc);
+  });
 });
 
 describe("T407 · health shows both environments and flags shared vars", () => {
@@ -266,6 +308,41 @@ describe("T407 · health shows both environments and flags shared vars", () => {
     expect(boot.sharedVarsPresent).toBe(true);
     // Booleans only — no value ever appears in the payload.
     expect(JSON.stringify(boot)).not.toContain("not-a-secret");
+  });
+
+  it("P1-3: shared vars alone NEVER make live look ready", async () => {
+    delete process.env.HITPAY_LIVE_API_KEY;
+    delete process.env.HITPAY_LIVE_SALT;
+    process.env.HITPAY_API_KEY = "shared-key-not-a-secret";
+    process.env.HITPAY_SALT = "shared-salt-not-a-secret";
+    const { checkHitpayBootStatus, resolveHitpayCredentials } = await import("@/lib/hitpay-mode");
+    const boot = checkHitpayBootStatus(process.env as any);
+    // The truth: there is no live key. The shared pair must not stand in.
+    expect(boot.environments.live.apiKey).toBe(false);
+    expect(boot.environments.live.salt).toBe(false);
+    expect(boot.environments.sandbox.apiKey).toBe(true);
+    expect(boot.sharedVarsPresent).toBe(true);
+    const live = resolveHitpayCredentials("live", process.env as any);
+    expect(live.ok).toBe(false);
+    expect(live.apiKey).toBe("");
+    expect(live.missing.join(" ")).toContain("HITPAY_LIVE_API_KEY");
+    // Sandbox keeps the legacy shared fallback.
+    delete process.env.HITPAY_SANDBOX_API_KEY;
+    delete process.env.HITPAY_SANDBOX_SALT;
+    expect(resolveHitpayCredentials("sandbox", process.env as any).ok).toBe(true);
+  });
+
+  it("P2: a salt shared by HITPAY_SALT and a mode-specific name is credited to the mode-specific name", async () => {
+    // This file mocks resolveWebhookSalts for the handler; test the real one.
+    const { resolveWebhookSalts, webhookDeliveryMode } =
+      await vi.importActual<typeof import("@/lib/hitpay-mode")>("@/lib/hitpay-mode");
+    // Runtime is live; the sandbox salt was also left in the shared var.
+    const env = { HITPAY_LIVE_SALT: "live-s", HITPAY_SALT: "sbx-s", HITPAY_SANDBOX_SALT: "sbx-s" };
+    const c = resolveWebhookSalts("live", env);
+    expect(c.map((x) => x.name)).toEqual(["HITPAY_LIVE_SALT", "HITPAY_SANDBOX_SALT"]);
+    const sbx = c.find((x) => x.value === "sbx-s")!;
+    // Was recorded as HITPAY_SALT → credited to the CURRENT mode (live).
+    expect(webhookDeliveryMode(sbx.name, "live")).toBe("sandbox");
   });
 
   it("does not flag shared vars when only mode-specific names are set", async () => {

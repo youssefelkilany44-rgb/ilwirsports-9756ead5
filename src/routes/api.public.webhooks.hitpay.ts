@@ -798,17 +798,25 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
 
             if (intent) {
               // FR-019-13: a delivery signed in one environment must never
-              // settle a membership created in the other. Either side
-              // "unknown" keeps today's behaviour (legacy rows / shared salt).
+              // settle a membership created in the other. An intent with NO
+              // recorded mode is held too: every pre-column row was backfilled
+              // 'sandbox', and checkout now refuses (mode_unknown) to create a
+              // subscription for an unstamped intent, so a NULL here is an
+              // anomaly a human must look at — never a silent settle.
               const intentMode = orderPaymentMode(intent as { payment_mode?: string | null });
               const membershipDeliveryMode = deliveryModeFromSalt(verifiedWith);
-              if (intentMode !== "unknown" && membershipDeliveryMode !== "unknown" && intentMode !== membershipDeliveryMode) {
+              if (
+                intentMode === "unknown" ||
+                (membershipDeliveryMode !== "unknown" && intentMode !== membershipDeliveryMode)
+              ) {
                 await logAudit({
                   payment_id: providerRef,
                   action: "webhook_mode_mismatch",
                   previous_status: "pending",
                   new_status: "pending",
-                  reason: `membership intent ${intent.id}: ${membershipDeliveryMode}-signed delivery against a ${intentMode}-stamped intent. Real money may exist against the wrong environment; left untouched for a human.`,
+                  reason: intentMode === "unknown"
+                    ? `membership intent ${intent.id}: ${membershipDeliveryMode}-signed delivery against an intent with no recorded payment environment. Left untouched for a human.`
+                    : `membership intent ${intent.id}: ${membershipDeliveryMode}-signed delivery against a ${intentMode}-stamped intent. Real money may exist against the wrong environment; left untouched for a human.`,
                 });
                 return acknowledgeReconciliation({
                   event_type: eventType,
@@ -817,7 +825,9 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
                   signature_valid: true,
                   http_status: 200,
                   payload,
-                  error: `mode_mismatch: ${membershipDeliveryMode}-signed delivery for ${intentMode}-stamped membership intent`,
+                  error: intentMode === "unknown"
+                    ? `mode_unknown: ${membershipDeliveryMode}-signed delivery for a membership intent with no recorded payment_mode`
+                    : `mode_mismatch: ${membershipDeliveryMode}-signed delivery for ${intentMode}-stamped membership intent`,
                 }, "Payment environment does not match the membership — held for reconciliation", dedupeKey, eventType);
               }
 
@@ -1104,6 +1114,32 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
                   }
                 }
 
+                // FR-019-13: carry the intent's environment onto the membership
+                // here too. It used to be stamped only by the return page, so a
+                // webhook-only activation left memberships.payment_mode NULL and
+                // every later cancel failed mode_unknown. Overwrites when the row
+                // is bound to this subscription (a re-bind follows its mode).
+                // (intentMode is never "unknown" here — that case is held above.)
+                if (status === "active") {
+                  try {
+                    const { stampMembershipPaymentMode } = await import("@/lib/membership-billing.functions");
+                    const stampFailure = await stampMembershipPaymentMode(
+                      supabaseAdmin,
+                      String(intent.user_id),
+                      String(intent.tier),
+                      intentMode,
+                      recurringBillingId ?? intent.recurring_billing_id ?? null,
+                    );
+                    // The stamp never throws, so the catch below cannot see a
+                    // failed UPDATE. Record it explicitly.
+                    if (stampFailure) {
+                      await reportNonFatal("membership payment_mode stamp", intent.id, new Error(stampFailure), eventType);
+                    }
+                  } catch (e) {
+                    await reportNonFatal("membership payment_mode stamp", intent.id, e, eventType);
+                  }
+                }
+
                 if (chargeIsInitial) {
                   const { data: intentUpdate, error: intentUpdateError } = await supabaseAdmin
                     .from("membership_billing_intents")
@@ -1248,17 +1284,24 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
                 return new Response("ok");
               }
               // FR-019-13: a delivery signed in one environment must never
-              // activate a club fee created in the other. Either side
-              // "unknown" (legacy rows / shared salt) keeps today's behaviour.
+              // activate a club fee created in the other. A row with NO
+              // recorded mode is held as well: club fees stamp the mode in
+              // the INSERT and pre-column rows were backfilled 'sandbox', so a
+              // NULL is an anomaly for a human, never a silent activation.
               const clubMode = orderPaymentMode(club as { payment_mode?: string | null });
               const clubDeliveryMode = deliveryModeFromSalt(verifiedWith);
-              if (clubMode !== "unknown" && clubDeliveryMode !== "unknown" && clubMode !== clubDeliveryMode) {
+              if (
+                clubMode === "unknown" ||
+                (clubDeliveryMode !== "unknown" && clubMode !== clubDeliveryMode)
+              ) {
                 await logAudit({
                   payment_id: providerRef,
                   action: "webhook_mode_mismatch",
                   previous_status: club.status ?? "pending_payment",
                   new_status: club.status ?? "pending_payment",
-                  reason: `club membership ${club.id}: ${clubDeliveryMode}-signed delivery against a ${clubMode}-stamped row. Left pending_payment for a human.`,
+                  reason: clubMode === "unknown"
+                    ? `club membership ${club.id}: ${clubDeliveryMode}-signed delivery against a row with no recorded payment environment. Left for a human.`
+                    : `club membership ${club.id}: ${clubDeliveryMode}-signed delivery against a ${clubMode}-stamped row. Left pending_payment for a human.`,
                 });
                 return acknowledgeReconciliation({
                   event_type: eventType,
@@ -1267,7 +1310,9 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
                   signature_valid: true,
                   http_status: 200,
                   payload,
-                  error: `mode_mismatch: ${clubDeliveryMode}-signed delivery for ${clubMode}-stamped club membership`,
+                  error: clubMode === "unknown"
+                    ? `mode_unknown: ${clubDeliveryMode}-signed delivery for a club membership with no recorded payment_mode`
+                    : `mode_mismatch: ${clubDeliveryMode}-signed delivery for ${clubMode}-stamped club membership`,
                 }, "Payment environment does not match the club membership — held for reconciliation", dedupeKey, eventType);
               }
               // Already active: the return page won the race. Ack without

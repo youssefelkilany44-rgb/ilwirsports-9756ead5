@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { AlertTriangle, RefreshCw, Bell } from "lucide-react";
 import { requireAdminSession } from "@/lib/admin-guard";
+import { useI18n } from "@/lib/i18n";
 
 export const Route = createFileRoute("/admin/payments-health")({
   head: () => ({ meta: [{ title: "Admin · Payments Health — ILWIR" }] }),
@@ -32,6 +33,7 @@ const SEVERITY_COLOR: Record<string, string> = {
 };
 
 function PaymentsHealthPage() {
+  const { t } = useI18n();
   const stats = useServerFn(getVerificationStats);
   const evalAlerts = useServerFn(evaluateVerificationAlerts);
   const fetchRailHealth = useServerFn(getHitpayRailHealth);
@@ -185,41 +187,35 @@ function PaymentsHealthPage() {
                 className="mt-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2"
                 data-testid="hitpay-shared-vars-warning"
               >
-                <p className="text-xs font-semibold text-amber-300">Shared HitPay variables detected</p>
-                <p className="mt-0.5 text-xs text-amber-200/80">
-                  HITPAY_API_KEY / HITPAY_SALT / HITPAY_WEBHOOK_SALT are set. They are mode-agnostic and can mask a
-                  missing live key — a sandbox key in the shared var makes live look provisioned. Set the
-                  HITPAY_LIVE_* names before going live.
-                </p>
+                <p className="text-xs font-semibold text-amber-300">{t("payments.health.sharedVarsTitle")}</p>
+                <p className="mt-0.5 text-xs text-amber-200/80">{t("payments.health.sharedVarsBody")}</p>
               </div>
             )}
             <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-2">
               {(["sandbox", "live"] as const).map((env) => {
                 const p = railHealth?.environments?.[env];
+                const presence = (ok: boolean | undefined) => (
+                  <span className={ok ? "text-emerald-400" : "text-amber-400"}>
+                    {ok ? t("payments.health.present") : t("payments.health.absent")}
+                  </span>
+                );
                 return (
                   <div
                     key={env}
                     className="rounded-xl border border-border bg-onyx/40 p-3"
                     data-testid={`hitpay-env-${env}`}
                   >
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-mist">{env} credentials</p>
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-mist">
+                      {env === "live" ? t("payments.health.liveEnv") : t("payments.health.sandboxEnv")}
+                    </p>
                     <p className="mt-1 text-xs text-pearl">
-                      Key:{" "}
-                      <span className={p?.apiKey ? "text-emerald-400" : "text-amber-400"}>
-                        {p?.apiKey ? "present" : "absent"}
-                      </span>
+                      {t("payments.health.key")}: {presence(p?.apiKey)}
                     </p>
                     <p className="text-xs text-pearl">
-                      Salt:{" "}
-                      <span className={p?.salt ? "text-emerald-400" : "text-amber-400"}>
-                        {p?.salt ? "present" : "absent"}
-                      </span>
+                      {t("payments.health.salt")}: {presence(p?.salt)}
                     </p>
                     <p className="text-xs text-pearl">
-                      Webhook salt:{" "}
-                      <span className={p?.webhookSalt ? "text-emerald-400" : "text-amber-400"}>
-                        {p?.webhookSalt ? "present" : "absent"}
-                      </span>
+                      {t("payments.health.webhookSalt")}: {presence(p?.webhookSalt)}
                     </p>
                   </div>
                 );

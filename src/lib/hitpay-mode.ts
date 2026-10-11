@@ -42,9 +42,12 @@ export function hitpayPaymentRequestsUrl(mode: HitpayMode = resolveHitpayMode())
  * So the switch can only ever be safe if both credential pairs are present at
  * once and the mode selects between them. This resolver makes that possible
  * without breaking the current single-pair setup: mode-specific variables win,
- * and the existing HITPAY_API_KEY / HITPAY_SALT remain the fallback for both.
- * Until the owner adds the mode-specific pairs, behaviour is byte-identical to
- * today.
+ * and the existing HITPAY_API_KEY / HITPAY_SALT remain the fallback for
+ * SANDBOX ONLY. Live never falls back to the shared pair: the shared values
+ * have only ever held sandbox credentials, so honouring them for live would
+ * make a missing live key look "ready" and send a sandbox key to the live
+ * host (or, worse, a live key nobody meant to use). Live requires
+ * HITPAY_LIVE_API_KEY + HITPAY_LIVE_SALT, explicitly.
  *
  * The webhook resolves its verification salt through resolveWebhookSalts()
  * below, which follows the same precedence. It used to read
@@ -72,10 +75,11 @@ function firstNonEmpty(env: HitpayEnv, names: string[]): { value: string; name: 
 }
 
 function credentialNames(mode: HitpayMode): { apiKey: string[]; salt: string[] } {
+  // Live: mode-specific names only (no shared fallback — see above).
   return mode === "live"
     ? {
-        apiKey: ["HITPAY_LIVE_API_KEY", "HITPAY_API_KEY"],
-        salt: ["HITPAY_LIVE_SALT", "HITPAY_SALT"],
+        apiKey: ["HITPAY_LIVE_API_KEY"],
+        salt: ["HITPAY_LIVE_SALT"],
       }
     : {
         apiKey: ["HITPAY_SANDBOX_API_KEY", "HITPAY_API_KEY"],
@@ -188,16 +192,34 @@ export function resolveEventWebhookSalts(
     mode === "live"
       ? ["HITPAY_LIVE_WEBHOOK_SALT", "HITPAY_WEBHOOK_SALT", "HITPAY_SANDBOX_WEBHOOK_SALT"]
       : ["HITPAY_SANDBOX_WEBHOOK_SALT", "HITPAY_WEBHOOK_SALT", "HITPAY_LIVE_WEBHOOK_SALT"];
-  const perEndpoint = collectSalts(order, env);
-  const seen = new Set(perEndpoint.map((c) => c.value));
-  return [
-    ...perEndpoint,
-    ...resolveWebhookSalts(mode, env).filter((c) => !seen.has(c.value)),
-  ];
+  const merged = collectSalts(order, env);
+  for (const c of resolveWebhookSalts(mode, env)) addCandidate(merged, c.name, c.value);
+  return merged;
+}
+
+/** Shared (mode-agnostic) salt variable names. */
+const SHARED_SALT_NAME = /^HITPAY_(WEBHOOK_)?SALT(#\d+)?$/;
+
+/**
+ * Two variables holding the same secret are one candidate, not two. But when
+ * one of them is mode-specific (HITPAY_SANDBOX_SALT / HITPAY_LIVE_SALT) and
+ * the other is the shared HITPAY_SALT, the candidate must carry the
+ * mode-specific name: webhookDeliveryMode() credits a shared name to the
+ * CURRENT mode, so keeping "HITPAY_SALT" would record a sandbox delivery as
+ * live (or the reverse) after a cutover.
+ */
+function addCandidate(candidates: HitpaySaltCandidate[], name: string, value: string): void {
+  const existing = candidates.find((c) => c.value === value);
+  if (!existing) {
+    candidates.push({ name, value });
+    return;
+  }
+  if (SHARED_SALT_NAME.test(existing.name) && !SHARED_SALT_NAME.test(name)) {
+    existing.name = name;
+  }
 }
 
 function collectSalts(order: string[], env: HitpayEnv): HitpaySaltCandidate[] {
-  const seen = new Set<string>();
   const candidates: HitpaySaltCandidate[] = [];
   for (const name of order) {
     // Phase D v3 D-054: one HitPay account can have SEVERAL webhook endpoints
@@ -209,10 +231,8 @@ function collectSalts(order: string[], env: HitpayEnv): HitpaySaltCandidate[] {
     const values = /WEBHOOK_SALT$/.test(name) ? raw.split(/[\s,;]+/) : [raw];
     values.forEach((v, i) => {
       const value = v.trim();
-      // Two variables holding the same secret are one candidate, not two.
-      if (!value || seen.has(value)) return;
-      seen.add(value);
-      candidates.push({ name: values.length > 1 ? `${name}#${i + 1}` : name, value });
+      if (!value) return;
+      addCandidate(candidates, values.length > 1 ? `${name}#${i + 1}` : name, value);
     });
   }
   return candidates;
@@ -307,7 +327,10 @@ export function hasHitpaySalt(
 }
 
 export interface HitpayEnvPresence {
-  /** A mode-specific (or shared-fallback) API key name is set. Never the value. */
+  /**
+   * The environment's API key name is set. Never the value. For live this is
+   * HITPAY_LIVE_API_KEY only; sandbox also accepts the legacy shared name.
+   */
   apiKey: boolean;
   /** The mode's API-key salt name is set. Never the value. */
   salt: boolean;
@@ -332,9 +355,12 @@ export interface HitpayBootStatus {
 }
 
 function envPresence(mode: HitpayMode, env: HitpayEnv): HitpayEnvPresence {
+  // Live readiness counts ONLY the HITPAY_LIVE_* names. The shared vars are a
+  // sandbox-only legacy fallback; counting them here is exactly how a missing
+  // live key used to read as "ready".
   const { apiKey, salt } = credentialNames(mode);
   const webhookSaltNames = mode === "live"
-    ? ["HITPAY_LIVE_WEBHOOK_SALT", "HITPAY_WEBHOOK_SALT"]
+    ? ["HITPAY_LIVE_WEBHOOK_SALT"]
     : ["HITPAY_SANDBOX_WEBHOOK_SALT", "HITPAY_WEBHOOK_SALT"];
   return {
     apiKey: firstNonEmpty(env, apiKey) !== null,

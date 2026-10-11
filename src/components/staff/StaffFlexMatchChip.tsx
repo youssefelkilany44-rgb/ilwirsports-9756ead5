@@ -15,6 +15,33 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 
+/**
+ * Server authorities throw machine codes ("result_winner_missing", or
+ * "result_not_resolvable: this result is already void"). Staff saw those raw
+ * in the toast. Map the known codes to plain language; anything unrecognised
+ * falls back to the localised generic failure, never a raw code.
+ */
+const FRIENDLY_ERRORS: Record<string, string> = {
+  result_winner_missing: "No winner was reported for this match yet, so there is nothing to confirm.",
+  result_not_found: "No result has been reported for this match yet.",
+  result_not_resolvable: "This result is already final and can't be changed here.",
+  match_not_found: "This match no longer exists.",
+  not_authorized: "You don't have permission to do that.",
+  MATCH_VOID_REVERSE_FAILED: "The match was voided, but standings could not be recomputed. Try again or contact support.",
+  "Match not found": "This match no longer exists.",
+};
+
+export function friendlyStaffMatchError(message: string | null | undefined, fallback: string): string {
+  const raw = String(message ?? "").trim();
+  if (!raw) return fallback;
+  const code = raw.split(":")[0]!.trim();
+  if (FRIENDLY_ERRORS[code]) return FRIENDLY_ERRORS[code]!;
+  if (FRIENDLY_ERRORS[raw]) return FRIENDLY_ERRORS[raw]!;
+  // A bare snake_case / SCREAMING code we don't know is still not for humans.
+  if (/^[A-Za-z]+(_[A-Za-z0-9]+)+$/.test(code)) return fallback;
+  return raw;
+}
+
 function Inner({ matchId }: { matchId: string }) {
   const { t } = useI18n();
   const callForce = useServerFn(forceConfirmFlexMatch);
@@ -30,7 +57,7 @@ function Inner({ matchId }: { matchId: string }) {
       setOpenForce(false);
       setReason("");
     },
-    onError: (e: any) => toast.error(e?.message ?? t("league.staff.failed")),
+    onError: (e: any) => toast.error(friendlyStaffMatchError(e?.message, t("league.staff.failed"))),
   });
 
   const voidMut = useMutation({
@@ -40,7 +67,7 @@ function Inner({ matchId }: { matchId: string }) {
       setOpenVoid(false);
       setReason("");
     },
-    onError: (e: any) => toast.error(e?.message ?? t("league.staff.failed")),
+    onError: (e: any) => toast.error(friendlyStaffMatchError(e?.message, t("league.staff.failed"))),
   });
 
   return (

@@ -130,6 +130,9 @@ beforeEach(() => {
   state.intent = {
     id: INTENT_ID, user_id: USER_ID, tier: "pro", cycle: "monthly", amount_cents: 2900, currency: "MYR",
     status: "pending", provider_ref: RB, recurring_billing_id: RB, updated_at: new Date().toISOString(),
+    // Every intent carries its environment (backfill + checkout stamp); a NULL
+    // is now held as mode_unknown by the webhook.
+    payment_mode: "sandbox",
   };
   state.membership = { status: "active", period_end: new Date(Date.now() + 86400_000).toISOString(), recurring_billing_id: RB };
   state.rpcResult = { ok: true };

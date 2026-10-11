@@ -79,7 +79,8 @@ describe("P1-4 recurring repair — migration shape", () => {
 describe("P1-4 recurring repair — caller contract", () => {
   it("recoverByReference accepts the lease token and marks proven absence on zero matches", () => {
     const src = sql(BILLING);
-    expect(src).toMatch(/leaseToken\?: string \| null/);
+    // FR-019-13 added a required mode after the token; the token stays nullable.
+    expect(src).toMatch(/leaseToken\??: string \| null/);
     expect(src).toContain("mark_intent_provider_absent");
     expect(src).toContain("_lease_token: leaseToken");
   });
@@ -96,7 +97,8 @@ describe("P1-4 recurring repair — caller contract", () => {
 
   it("the recover path threads the holder token into recovery", () => {
     const src = sql(BILLING);
-    expect(src).toMatch(/\}, email, token\)/);
+    // The intent's own mode follows the token (FR-019-13).
+    expect(src).toMatch(/\}, email, token(, intentModeFor\(intentRow\))?\)/);
   });
 
   it("uncertain POST outcomes still recover by reference first (no blind POST)", () => {

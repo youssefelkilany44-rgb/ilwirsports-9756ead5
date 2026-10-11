@@ -5,8 +5,9 @@
  * Pipeline:
  *   1. Fetch the image through the SSRF guard (8 MB cap).
  *   2. PNG → decode pixels with fast-png and read the QR with jsQR (pure JS,
- *      no wasm). Any other format (JPEG / WebP / HEIC) → read the QR text with
- *      the vision model already used for receipt OCR (Lovable AI gateway).
+ *      no wasm). Any other format (JPEG / WebP / HEIC) is refused with
+ *      `qr_unreadable`: the old vision-model fallback is no longer called,
+ *      because its transcription was always rejected anyway (see below).
  *   3. STRICTLY validate the decoded text with parsePaymentQrPayload — EMVCo
  *      TLV + CRC-16 + country, or a known Malaysian payment link. The vision
  *      model only transcribes; it never decides validity. Spec 018
@@ -80,35 +81,6 @@ async function decodePngQr(bytes: Uint8Array): Promise<string | null> {
   return hit?.data ?? null;
 }
 
-async function visionReadQr(bytes: Uint8Array, type: string): Promise<string | null> {
-  const apiKey = process.env.LOVABLE_API_KEY;
-  if (!apiKey) return null;
-  let bin = "";
-  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  const mime = /png|jpe?g|webp|gif|heic|heif/i.test(type) ? type : "image/jpeg";
-  const dataUrl = `data:${mime};base64,${btoa(bin)}`;
-  const res = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
-    method: "POST",
-    headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      model: "google/gemini-3-flash-preview",
-      max_tokens: 600,
-      messages: [
-        {
-          role: "system",
-          content:
-            "You read QR codes. Return ONLY the exact raw text encoded in the single QR code in the image, character for character, with no explanation. If there is no readable QR code, return NONE.",
-        },
-        { role: "user", content: [{ type: "image_url", image_url: { url: dataUrl } }] },
-      ],
-    }),
-  });
-  if (!res.ok) return null;
-  const body: any = await res.json().catch(() => null);
-  const text = String(body?.choices?.[0]?.message?.content ?? "").trim().replace(/^`+|`+$/g, "").trim();
-  return !text || /^none$/i.test(text) ? null : text;
-}
-
 function labelFor(p: Extract<ParsedPaymentQr, { ok: true }>): string {
   if (p.kind === "payment_url") return `Payment link · ${p.host}`;
   const who = p.merchantName ? ` · ${p.merchantName}` : "";
@@ -157,19 +129,23 @@ export async function verifyAndStorePaymentQr(args: {
   }
 
   let raw: string | null = null;
-  let decodedBy: "jsqr" | "vision" = "jsqr";
+  // Only a local jsQR decode counts (FR-018-06). The vision-model fallback
+  // used to run here, but its answer was ALWAYS rejected by rejectVisionOnly —
+  // a paid, slow model call whose result could never be used. Skip it.
+  const decodedBy: "jsqr" | "vision" = "jsqr";
   if (isPng(img.bytes)) {
     try {
       raw = await decodePngQr(img.bytes);
     } catch {
       raw = null;
     }
+  } else {
+    return {
+      ok: false,
+      code: "qr_unreadable",
+      reason: "We can only verify a QR from a PNG screenshot. Send a PNG screenshot of just your DuitNow QR.",
+    };
   }
-  if (!raw) {
-    decodedBy = "vision";
-    raw = await visionReadQr(img.bytes, img.type);
-  }
-  // A vision-only "read" is a guess, never a verified decode — refuse it.
   const rejected = rejectVisionOnly(decodedBy, raw);
   if (rejected) return rejected;
   const parsed = parsePaymentQrPayload(raw);

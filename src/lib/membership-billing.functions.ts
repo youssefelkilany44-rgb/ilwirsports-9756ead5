@@ -154,22 +154,47 @@ async function stampIntentPaymentMode(supabaseAdmin: any, intentId: string): Pro
 }
 
 /**
- * Carry the intent's recorded mode onto the membership row it activated. Same
- * non-fatal, fill-only contract as the intent stamp.
+ * Carry the intent's recorded mode onto the membership row it activated.
+ * Non-fatal. Fills a NULL, and OVERWRITES when the row is bound to this
+ * intent's subscription: a membership re-bound to a new subscription after a
+ * cutover must follow that subscription's environment, or a later cancel goes
+ * to the wrong host.
  */
-async function stampMembershipPaymentMode(
+export async function stampMembershipPaymentMode(
   supabaseAdmin: any,
   userId: string,
   tier: string,
   mode: "sandbox" | "live",
-): Promise<void> {
+  recurringBillingId?: string | null,
+): Promise<string | null> {
+  // Returns the failure message (or null). Never throws: on the return page the
+  // membership is already active, so a stamp failure must not abort the receipt.
+  // A NULL mode fails closed later (held, never settled in the wrong env), but
+  // the caller must still be able to RECORD the miss, which a bare warn did not.
+  let failure: string | null = null;
   const { error } = await supabaseAdmin
     .from("memberships")
     .update({ payment_mode: mode })
     .eq("user_id", userId)
     .eq("tier", tier)
     .is("payment_mode", null);
-  if (error) console.warn("[membership payment_mode] membership stamp failed", error.code ?? "", error.message ?? error);
+  if (error) {
+    console.warn("[membership payment_mode] membership stamp failed", error.code ?? "", error.message ?? error);
+    failure = `stamp: ${error.code ?? ""} ${error.message ?? String(error)}`.trim();
+  }
+  const boundId = String(recurringBillingId ?? "").trim();
+  if (!boundId) return failure;
+  const { error: bindError } = await supabaseAdmin
+    .from("memberships")
+    .update({ payment_mode: mode })
+    .eq("user_id", userId)
+    .eq("tier", tier)
+    .eq("recurring_billing_id", boundId);
+  if (bindError) {
+    console.warn("[membership payment_mode] membership re-bind stamp failed", bindError.code ?? "", bindError.message ?? bindError);
+    failure = `re-bind: ${bindError.code ?? ""} ${bindError.message ?? String(bindError)}`.trim();
+  }
+  return failure;
 }
 
 function isAllowedHitPayCheckoutHost(host: string): boolean {
@@ -265,10 +290,16 @@ type ProviderSub = {
   checkout_url?: string | null;
 };
 
-/** List provider recurring subscriptions by stable reference (P0-4 recovery). */
-async function listHitPayRecurringByReference(reference: string): Promise<ProviderSub[]> {
-  const { apiKey } = assertHitpayReady();
-  const url = `${hitpayHost()}/v1/recurring-billing?reference=${encodeURIComponent(reference)}`;
+/**
+ * List provider recurring subscriptions by stable reference (P0-4 recovery).
+ * FR-019-13: always in the intent's own environment — never the ambient mode.
+ */
+async function listHitPayRecurringByReference(
+  reference: string,
+  mode: "sandbox" | "live",
+): Promise<ProviderSub[]> {
+  const { apiKey } = assertHitpayReady(mode);
+  const url = `${hitpayHost(mode)}/v1/recurring-billing?reference=${encodeURIComponent(reference)}`;
   const res = await fetch(url, {
     method: "GET",
     headers: {
@@ -322,13 +353,14 @@ async function recoverByReference(
   supabaseAdmin: any,
   intent: { id: string; user_id: string; tier: string; amount_cents: number; currency: string },
   userEmail: string,
-  leaseToken?: string | null,
+  leaseToken: string | null | undefined,
+  mode: "sandbox" | "live",
 ): Promise<
   | { action: "post" }
   | { action: "adopted"; recurring_id: string; checkout_url: string | null }
 > {
   const reference = `mem_${intent.id}`;
-  const subs = await listHitPayRecurringByReference(reference);
+  const subs = await listHitPayRecurringByReference(reference, mode);
   const live = subs.filter((s) => {
     const st = String(s.status ?? "").toLowerCase();
     return st !== "cancelled" && st !== "canceled" && st !== "deleted";
@@ -507,10 +539,6 @@ export const startMembershipCheckout = createServerFn({ method: "POST" })
       throw new Error(`Could not start membership checkout: ${reason}`);
     }
 
-    // FR-019-13: bind this intent to the environment it is being created in,
-    // so verify/cancel later never read the ambient HITPAY_MODE.
-    await stampIntentPaymentMode(supabaseAdmin, String(claim.intent_id));
-
     const loadIntent = async (intentId: string) => {
       const { data: row, error } = await supabaseAdmin
         .from("membership_billing_intents")
@@ -521,10 +549,98 @@ export const startMembershipCheckout = createServerFn({ method: "POST" })
       return row as any;
     };
 
+    // FR-019-13: bind the claimed intent to the environment it was created in,
+    // and never let an intent from the OTHER environment be reused. The stamp
+    // only fills a NULL, so a re-claimed intent created before a cutover (or
+    // backfilled 'sandbox') keeps its old mode — reusing it would return a
+    // sandbox checkout URL in live mode, or POST a live subscription against a
+    // sandbox-stamped intent. Such an intent is retired and a fresh one claimed.
+    const settleClaimMode = async (c: ClaimState): Promise<ClaimState> => {
+      for (let round = 0; ; round++) {
+        if (!c.ok || !c.intent_id) return c;
+        if (c.state !== "ready" && c.state !== "create_provider" && c.state !== "recover") return c;
+        await stampIntentPaymentMode(supabaseAdmin, String(c.intent_id));
+        const row = await loadIntent(String(c.intent_id));
+        const intentMode = storedHitpayMode(row.payment_mode);
+        if (intentMode === resolveHitpayMode()) return c;
+        if (round >= 2) {
+          throw new Error("Could not start membership checkout: payment environment did not converge (reconciliation required)");
+        }
+        await retireOtherModeIntent(row, intentMode, c);
+        c = await claimSlot(supabaseAdmin, claimArgs);
+      }
+    };
+
+    const retireOtherModeIntent = async (row: any, intentMode: "sandbox" | "live", c: ClaimState) => {
+      const reference = `mem_${row.id}`;
+      if (c.state !== "ready") {
+        // A (re-)leased intent's earlier POST outcome may be unknown. Ask its OWN
+        // environment; anything live there needs a human, never a guess.
+        const subs = await listHitPayRecurringByReference(reference, intentMode);
+        const live = subs.filter((s) => !["cancelled", "canceled", "deleted"].includes(String(s.status ?? "").toLowerCase()));
+        if (live.length > 0) {
+          throw new Error(
+            `A ${intentMode} checkout for this plan is still open at the provider (reconciliation required; ids preserved: ${live.map((s) => s.id).join(",")}). No new subscription was created.`,
+          );
+        }
+      }
+      const recurringId = String(row.recurring_billing_id ?? row.provider_ref ?? "").trim();
+      if (c.state === "ready" && recurringId) {
+        // Retire the unpaid other-environment subscription in ITS environment
+        // before abandoning the intent, or its ledger row stays 'active' and
+        // the next claim mistakes it for a sibling to switch away from.
+        const cancelled = await hitpayCancelRecurring(recurringId, intentMode);
+        if (!cancelled) {
+          throw new Error(
+            `Could not retire the earlier ${intentMode} checkout at the provider (reconciliation required). No new subscription was created.`,
+          );
+        }
+        const { error: retireError } = await supabaseAdmin.rpc("retire_membership_provider_subscription", {
+          _user_id: row.user_id,
+          _recurring_id: recurringId,
+          _note: `retired: ${intentMode} checkout abandoned after switch to ${resolveHitpayMode()}`,
+        });
+        if (retireError) {
+          throw new Error(
+            `The earlier ${intentMode} checkout was cancelled, but its ledger row could not be retired (reconciliation required). No new subscription was created.`,
+          );
+        }
+      }
+      const { data: abandoned, error: abandonError } = await supabaseAdmin
+        .from("membership_billing_intents")
+        .update({ status: "abandoned", provider_creation_state: "failed" })
+        .eq("id", row.id)
+        .neq("status", "completed")
+        .select("id")
+        .maybeSingle();
+      if (abandonError || !abandoned) {
+        throw new Error(
+          `Could not retire the earlier ${intentMode} checkout intent (reconciliation required): ${abandonError?.message ?? "intent already completed"}`,
+        );
+      }
+    };
+
+    claim = await settleClaimMode(claim);
+    if (!claim.ok) {
+      throw new Error(`Could not start membership checkout: ${String(claim.reason ?? "unknown")}`);
+    }
+
+    /** The mode a held intent's HitPay calls must use — its own, and only if current. */
+    const intentModeFor = (intentRow: any): "sandbox" | "live" => {
+      const mode = storedHitpayMode(intentRow.payment_mode);
+      if (mode !== resolveHitpayMode()) {
+        throw new Error(
+          `mode_mismatch: this checkout was started in ${mode} but payments are now ${resolveHitpayMode()}. Please start checkout again.`,
+        );
+      }
+      return mode;
+    };
+
     // READY: a provider subscription + checkout URL already exist — followers
     // reuse them (scenario 6). Never POST again.
     if (claim.state === "ready") {
       const row = await loadIntent(claim.intent_id as string);
+      intentModeFor(row);
       if (!row.checkout_url) throw new Error("Checkout is ready but the payment page is missing (reconciliation required)");
       return {
         intent_id: row.id as string,
@@ -542,6 +658,9 @@ export const startMembershipCheckout = createServerFn({ method: "POST" })
         const again = await claimSlot(supabaseAdmin, claimArgs);
         if (again.ok && again.state === "ready") {
           const row = await loadIntent(again.intent_id as string);
+          // An other-environment URL is never handed out; the client's retry
+          // goes through settleClaimMode, which retires it.
+          if ((row.payment_mode ?? null) !== resolveHitpayMode()) break;
           if (row.checkout_url) {
             return {
               intent_id: row.id as string,
@@ -559,7 +678,10 @@ export const startMembershipCheckout = createServerFn({ method: "POST" })
     // Shared POST + persist routine. Called ONLY with a held lease token.
     // Every uncertain outcome goes through reference recovery first.
     const postWithToken = async (intentRow: any, token: string, isRetry: boolean) => {
-      const { apiKey } = assertHitpayReady();
+      // FR-019-13: the subscription is created in the intent's own recorded
+      // environment (verified equal to the current one), never the ambient.
+      const intentMode = intentModeFor(intentRow);
+      const { apiKey } = assertHitpayReady(intentMode);
       const origin = appOrigin();
       const reference = `mem_${intentRow.id}`;
       const startDate = todayInSingaporeDateString();
@@ -585,12 +707,12 @@ export const startMembershipCheckout = createServerFn({ method: "POST" })
       }
       if (process.env.HITPAY_DEBUG === "true") {
         console.info("[hitpay-membership-debug] request",
-          JSON.stringify({ endpoint: `${hitpayHost()}/v1/recurring-billing`, lease: isRetry ? "retry" : "first", body: redactHitpayBody(payload) }));
+          JSON.stringify({ endpoint: `${hitpayHost(intentMode)}/v1/recurring-billing`, lease: isRetry ? "retry" : "first", body: redactHitpayBody(payload) }));
       }
       let json: any = {};
       let postOk = false;
       try {
-        const res = await fetch(`${hitpayHost()}/v1/recurring-billing`, {
+        const res = await fetch(`${hitpayHost(intentMode)}/v1/recurring-billing`, {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
@@ -665,7 +787,7 @@ export const startMembershipCheckout = createServerFn({ method: "POST" })
         tier: intentRow.tier,
         amount_cents: Number(intentRow.amount_cents),
         currency: String(intentRow.currency ?? "MYR"),
-      }, email, token);
+      }, email, token, intentModeFor(intentRow));
       if (rec.action === "post") {
         // Re-lease the stale lease (CAS: only a stale lease re-leases, and
         // only the stale holder's token matches). Fresh token, then POST.
@@ -1066,7 +1188,7 @@ export const confirmMembershipCheckoutReturn = createServerFn({ method: "POST" }
 
     // Carry the intent's environment onto the membership so a later
     // cancel/renewal reads the record's own mode (FR-019-13).
-    await stampMembershipPaymentMode(supabaseAdmin, intent.user_id, intent.tier as string, recordMode);
+    await stampMembershipPaymentMode(supabaseAdmin, intent.user_id, intent.tier as string, recordMode, recurringId);
 
     try {
       const { sendMembershipReceipt } = await import("@/lib/membership-emails.server");
@@ -1095,16 +1217,67 @@ export const confirmMembershipCheckoutReturn = createServerFn({ method: "POST" }
  * though those call sites are not mode-aware. A missing row or a NULL mode is
  * mode_unknown — never the ambient HITPAY_MODE.
  */
-async function lookupMembershipPaymentMode(recurringBillingId: string): Promise<"sandbox" | "live"> {
+export async function lookupMembershipPaymentMode(recurringBillingId: string): Promise<"sandbox" | "live"> {
   try {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data } = await supabaseAdmin
+    const recorded = (raw: unknown): "sandbox" | "live" | null => {
+      const m = String(raw ?? "").trim().toLowerCase();
+      return m === "live" || m === "sandbox" ? m : null;
+    };
+    // 1. The membership row (stamped by the return page and the webhook).
+    const { data: mem } = await supabaseAdmin
       .from("memberships")
-      .select("payment_mode")
+      .select("payment_mode, user_id, tier")
       .eq("recurring_billing_id", recurringBillingId)
       .limit(1)
       .maybeSingle();
-    return requireStoredHitpayMode((data as any)?.payment_mode ?? null);
+    const fromMembership = recorded((mem as any)?.payment_mode);
+    if (fromMembership) return fromMembership;
+    // 2. The intent that created this exact subscription. A webhook-only
+    //    activation (customer never reached the return page) used to leave
+    //    memberships.payment_mode NULL, and cancel then failed mode_unknown.
+    const { data: intentRows } = await supabaseAdmin
+      .from("membership_billing_intents")
+      .select("payment_mode")
+      .eq("recurring_billing_id", recurringBillingId)
+      .order("created_at", { ascending: false })
+      .limit(1);
+    const fromIntent = recorded(((intentRows ?? []) as any[])[0]?.payment_mode);
+    if (fromIntent) return fromIntent;
+    // 3. The provider-subscription ledger names the intent that created it.
+    const { data: ledger } = await supabaseAdmin
+      .from("membership_provider_subscriptions")
+      .select("intent_id, user_id, tier")
+      .eq("recurring_billing_id", recurringBillingId)
+      .limit(1)
+      .maybeSingle();
+    const ledgerIntentId = (ledger as any)?.intent_id;
+    if (ledgerIntentId) {
+      const { data: ledgerIntent } = await supabaseAdmin
+        .from("membership_billing_intents")
+        .select("payment_mode")
+        .eq("id", ledgerIntentId)
+        .maybeSingle();
+      const fromLedger = recorded((ledgerIntent as any)?.payment_mode);
+      if (fromLedger) return fromLedger;
+    }
+    // 4. Newest intent for the same user+tier that is bound to THIS id via
+    //    provider_ref (older rows stored the subscription id there).
+    const userId = (mem as any)?.user_id ?? (ledger as any)?.user_id;
+    const tier = (mem as any)?.tier ?? (ledger as any)?.tier;
+    if (userId && tier) {
+      const { data: byUser } = await supabaseAdmin
+        .from("membership_billing_intents")
+        .select("payment_mode")
+        .eq("user_id", userId)
+        .eq("tier", tier)
+        .eq("provider_ref", recurringBillingId)
+        .order("created_at", { ascending: false })
+        .limit(1);
+      const fromUser = recorded(((byUser ?? []) as any[])[0]?.payment_mode);
+      if (fromUser) return fromUser;
+    }
+    return requireStoredHitpayMode(null);
   } catch (e) {
     if (e instanceof Error && e.message.startsWith("mode_unknown")) throw e;
     throw new Error(
@@ -1142,13 +1315,13 @@ export async function hitpayCancelRecurring(
   });
   if (res.ok) return true;
   if (res.status === 404) {
-    // "Already gone" is only proof when we asked the environment the
-    // subscription was created in. A 404 from the other environment proves
-    // nothing — the subscription may still be live where it really lives.
-    if (mode === resolveHitpayMode()) return true;
-    throw new Error(
-      `mode_mismatch: cancel returned 404 from ${mode} but the app is configured for ${resolveHitpayMode()}. The subscription may still be active in ${mode}; no cancellation is proven.`,
-    );
+    // "Already gone" is proof only when we asked the environment the
+    // subscription was created in — and we always do: `mode` is the record's
+    // own stored mode (never the ambient one), and the host and key above are
+    // both derived from it. So a 404 here comes from the subscription's own
+    // environment and means it no longer exists there, even if the app has
+    // since been switched to the other mode.
+    return true;
   }
   return false;
 }

@@ -226,12 +226,17 @@ describe("T024 D-260/D-237: league surfaces are localised", () => {
     expect(chip).toContain('t("league.staff.forceConfirm")');
   });
 
-  it("every key used has all 7 locales in i18n-keys-l.json", () => {
-    const dict = JSON.parse(read("src/lib/i18n-keys-l.json")) as Record<
-      string,
-      Record<string, string>
-    >;
-    const locales = ["en", "ms", "ar", "id", "tr", "ur", "fr"];
+  it("every key used has all 7 locales in the merged domain dictionaries", async () => {
+    // The keys were generated from i18n-keys-l.json, which was merged into
+    // DOMAIN_DICTIONARIES and deleted. Assert against the shipped dictionary.
+    const { DOMAIN_DICTIONARIES } = await import("@/lib/i18n-domain-resources");
+    const locales = ["en", "ms", "ar", "id", "tr", "ur", "fr"] as const;
+    const dict: Record<string, Record<string, string>> = {};
+    for (const loc of locales) {
+      for (const [k, v] of Object.entries(DOMAIN_DICTIONARIES[loc] as Record<string, string>)) {
+        (dict[k] ??= {})[loc] = v;
+      }
+    }
     const sources = [
       read("src/routes/leagues_.$leagueId.team.$teamId.tsx"),
       read("src/components/leagues/RosterBoard.tsx"),
