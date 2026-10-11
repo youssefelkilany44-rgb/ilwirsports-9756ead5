@@ -199,7 +199,7 @@ export const getOrderByToken = createServerFn({ method: "GET" })
     ) {
       throw new Error("This receipt link has expired.");
     }
-    // D-117: distinguish "no payment attempt yet" from "attempt in flight" so
+    // D-117: distinguish 'no payment attempt yet' versus 'attempt in flight' so
     // the receipt says "Awaiting payment" only when nothing was ever started.
     // Fail-open to the existing "Confirming" copy if this read errors.
     const { data: paymentRows, error: paymentError } = await supabaseAdmin

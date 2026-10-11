@@ -9,14 +9,15 @@
  * minutes. Sport-agnostic: every product, no priority.
  */
 import { createFileRoute } from "@tanstack/react-router";
-import { requireCronAuth } from "@/lib/cron-auth.server";
-import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { publishScheduledProduct } from "@/lib/store/product-authority.server";
 
 export const Route = createFileRoute("/api/public/hooks/publish-due-products")({
   server: {
     handlers: {
       POST: async ({ request }) => {
+        // Server-only modules load inside the handler (push-gate R2).
+        const { requireCronAuth } = await import("@/lib/cron-auth.server");
+        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+        const { publishScheduledProduct } = await import("@/lib/store/product-authority.server");
         const gate = await requireCronAuth(request);
         if (gate) return gate;
         const nowIso = new Date().toISOString();

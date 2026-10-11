@@ -136,12 +136,17 @@ describe("Spec 011 Tasks T001–T006: HitPay Rail Verification & Negative Contro
         HITPAY_SANDBOX_SALT: "sandbox_mode_salt_hidden",
       });
 
-      expect(status).toEqual({
+      expect(status).toMatchObject({
         mode: "sandbox",
         hasApiKey: true,
         hasSalt: true,
         ready: true,
       });
+      // T406 added per-environment presence. With only SANDBOX_* bindings set,
+      // live must read as entirely unprovisioned and no shared var is present.
+      expect(status.environments.sandbox).toMatchObject({ apiKey: true, salt: true });
+      expect(status.environments.live).toEqual({ apiKey: false, salt: false, webhookSalt: false });
+      expect(status.sharedVarsPresent).toBe(false);
       expect(JSON.stringify(status)).not.toContain("sandbox_mode_key_hidden");
       expect(JSON.stringify(status)).not.toContain("sandbox_mode_salt_hidden");
     });

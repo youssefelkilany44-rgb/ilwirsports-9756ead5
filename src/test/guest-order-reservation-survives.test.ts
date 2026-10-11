@@ -11,7 +11,10 @@ describe("T302/T303: Guest order survival on reservation failure", () => {
     expect(writer).toContain("persistCommerceQuote");
     expect(writer).not.toMatch(/\.delete\(\)\.eq\("id", order\.id\)/);
     expect(writer).toMatch(/catch \(error\)[\s\S]*?\.update\(\{ status: "failed" \}/);
-    expect(quote).toContain('client.rpc("finalize_commerce_quote"');
+    // a809e5c74 picks the finalize RPC by quote version; the guarantee is
+    // unchanged: persistence still goes through the finalize RPC, never a raw write.
+    expect(quote).toMatch(/const finalize = [^;]*"finalize_commerce_quote"/);
+    expect(quote).toContain("client.rpc(finalize, { _order_id: orderId, _quote: quote })");
     expect(quoteSql).toContain("reserve_commerce_quote_stock");
   });
 

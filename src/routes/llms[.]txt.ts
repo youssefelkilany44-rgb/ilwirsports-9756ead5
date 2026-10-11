@@ -11,8 +11,6 @@
  */
 import { createFileRoute } from "@tanstack/react-router";
 import type {} from "@tanstack/react-start";
-import { getPublicStoreClient } from "@/lib/store-public-client.server";
-import { reportServerError, toReport } from "@/lib/error-reporter.server";
 import { LLMS_CURATED } from "@/lib/llms-static";
 import { fillProductSeo } from "@/lib/store/product-seo";
 
@@ -38,6 +36,10 @@ export const Route = createFileRoute("/llms.txt")({
   server: {
     handlers: {
       GET: async () => {
+        // Server-only modules load inside the handler so no client chunk can
+        // ever reach them (push-gate R2).
+        const { getPublicStoreClient } = await import("@/lib/store-public-client.server");
+        const { reportServerError, toReport } = await import("@/lib/error-reporter.server");
         try {
           const client = getPublicStoreClient();
 

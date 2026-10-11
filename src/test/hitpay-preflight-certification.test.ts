@@ -131,7 +131,10 @@ describe("CERT-2 · idempotent payment webhooks", () => {
     expect(guest).toContain("createQuotedOrder");
     expect(member).toContain("createQuotedOrder");
     expect(writer).toContain("persistCommerceQuote");
-    expect(quote).toContain('client.rpc("finalize_commerce_quote"');
+    // a809e5c74 picks the finalize RPC by quote version; the guarantee is
+    // unchanged: persistence still goes through the finalize RPC, never a raw write.
+    expect(quote).toMatch(/const finalize = [^;]*"finalize_commerce_quote"/);
+    expect(quote).toContain("client.rpc(finalize, { _order_id: orderId, _quote: quote })");
     expect(quoteSql).toContain("reserve_commerce_quote_stock");
   });
 });

@@ -724,7 +724,7 @@ export const startMembershipCheckout = createServerFn({ method: "POST" })
         const responseText = await res.text();
         if (process.env.HITPAY_DEBUG === "true") {
           let parsedBody: unknown = responseText;
-          try { parsedBody = responseText ? JSON.parse(responseText) : {}; } catch { /* keep the raw string, clipped below */ }
+          try { parsedBody = responseText ? JSON.parse(responseText) : {}; } catch { parsedBody = responseText; /* debug log only: a non-JSON body is logged raw; the real response is validated below */ }
           console.info("[hitpay-membership-debug] response",
             JSON.stringify({ status: res.status, ok: res.ok, body: redactHitpayBody(parsedBody) }));
         }
