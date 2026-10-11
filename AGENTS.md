@@ -41,6 +41,13 @@ These rules bind every agent (Codex, Claude, Gemini, WorkBuddy, Antigravity, Lov
 6. **After publish, verify the live domain**, not only Lovable: `curl https://ilwirsports.app/version.json`
    must show the pushed SHA, and probe `/`, `/store`, `/sessions`, `/about` — 10 tries each, all
    200 under 5 s. Check `cron.job_run_details` for slow/failed jobs in the last hour.
+   **Then run `node scripts/live-smoke.mjs` (owner rule 2026-10-11).** It drives the critical
+   journeys on the LIVE URL with real in-app navigation (store → every product → CTA, guest
+   private pages, page errors, 375px). Add `--signed-in` with an owner-exported storageState
+   (`ILWIR_STORAGE_STATE`, never a password) for the add-to-bag → bag journey. Both 2026-10-11
+   store bugs (stale bag after "added to bag", "Piece unavailable") appeared ONLY on in-app
+   navigation: no unit test and no fresh page load caught them. If `/version.json` says
+   `build: unknown`, the SHA is unverifiable: fingerprint the release by behaviour instead.
 7. **Lovable must be able to build what you push (incident 2026-10-07).** An import of
    `@capacitor/push-notifications`, which wasn't in `package.json`, passed tsc but failed
    Lovable's clean `bun install --frozen-lockfile` + `vite build` → Publish blocked ("Build errors

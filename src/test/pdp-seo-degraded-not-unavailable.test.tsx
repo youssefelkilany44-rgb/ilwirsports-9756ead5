@@ -41,6 +41,17 @@ describe("PDP: a failed SEO read is not 'product unavailable'", () => {
     expect(flat).not.toMatch(/Unavailable/);
   });
 
+  // Live 2026-10-11: tapping a product left the store screen up 3.9-5.6 s
+  // because in-app navigation waited on this SEO-only read (6 s deadline). In
+  // the browser the read is capped short; the PDP loads the product itself.
+  it("in the browser a slow SEO read degrades within ~1 s, not 6 s", async () => {
+    seo.impl = () => new Promise((r) => setTimeout(() => r({ title: "late" }), 3000));
+    const t0 = Date.now();
+    const out = await run();
+    expect(isSeoDegraded(out)).toBe(true);
+    expect(Date.now() - t0).toBeLessThan(1500);
+  });
+
   // NEGATIVE CONTROL: a product that truly does not exist still resolves to
   // null -> "unavailable" + noindex.
   it("a real not-found (no row) still returns null and noindex", async () => {

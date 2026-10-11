@@ -123,10 +123,14 @@ export const Route = createFileRoute("/_tabs/product/$slug")({
     // queries with retry; SEO simply degrades for that one render.
     // Only a resolved `null` means "no such product". A deadline or a throw is
     // SEO_DEGRADED: the PDP still mounts and loads the product itself.
+    // SSR (crawlers, first paint) may wait up to 6 s for SEO. In the browser this
+    // read only feeds <head>; waiting on it froze the previous screen for 4-6 s
+    // on every product tap (measured live 2026-10-11), so cap it at 800 ms.
+    const deadlineMs = typeof window === "undefined" ? 6_000 : 800;
     try {
       return await withDeadline<ProductSeo, SeoDegraded>(
         getProductSeo({ data: { slug: params.slug } }),
-        6_000,
+        deadlineMs,
         SEO_DEGRADED,
         "product.$slug seo",
       );
