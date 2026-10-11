@@ -8,8 +8,8 @@
  * redirect — this only prevents the client UI from flashing protected
  * chrome before the session snapshot is restored.
  */
-import { useEffect, useState, type ReactNode } from "react";
-import { authBoot, type AuthBootState } from "@/lib/auth-boot";
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { authBoot, AUTH_BOOT_SERVER_STATE } from "@/lib/auth-boot";
 import { AUTH_BOOT_RETRY_EVENT, buildRetryDetail } from "@/lib/auth-boot-telemetry";
 import { FullPageLoader } from "@/components/ui/loading";
 
@@ -57,16 +57,15 @@ function clearFailureSeam() {
 }
 
 export function AuthBootGate({ children, label }: Props) {
-  const [state, setState] = useState<AuthBootState>(() => authBoot.getState());
+  // Hydrate with the server snapshot (React #418, 2026-10-12); live state after.
+  const state = useSyncExternalStore(authBoot.subscribe, authBoot.getState, () => AUTH_BOOT_SERVER_STATE);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    const unsub = authBoot.subscribe(setState);
-    setState(authBoot.getState());
     if (readFailureSeam()) {
       setError("Simulated authBoot failure (e2e)");
-      return unsub;
+      return;
     }
     let cancelled = false;
     authBoot.ready().catch((err) => {
@@ -75,7 +74,6 @@ export function AuthBootGate({ children, label }: Props) {
     });
     return () => {
       cancelled = true;
-      unsub();
     };
   }, [attempt]);
 

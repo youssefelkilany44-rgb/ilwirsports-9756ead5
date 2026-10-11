@@ -42,7 +42,8 @@ export default defineTool({
     const startMs = Date.parse((s as any).start_at ?? "");
     const endMs = Date.parse((s as any).end_at ?? "") || (startMs ? startMs + 2 * 3_600_000 : NaN);
     const cancelled = (s as any).status === "cancelled";
-    const ended = !cancelled && Number.isFinite(endMs) && endMs < Date.now();
+    const ended =
+      !cancelled && ((s as any).status === "completed" || (Number.isFinite(endMs) && endMs < Date.now()));
 
     const qrStatus = cancelled || (ended && !checkedIn)
       ? {

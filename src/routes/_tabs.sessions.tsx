@@ -6,6 +6,7 @@ import { FeatureGate } from "@/components/feature/FeatureGate";
 import { useSportsCatalog } from "@/hooks/use-sports-catalog";
 import { formatSessionRange } from "@/lib/format-datetime";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useAuth } from "@/lib/auth";
 import { useQuery, useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import {
   loadPersistedSessionsState,
@@ -102,6 +103,11 @@ export const Route = createFileRoute("/_tabs/sessions")({
     // Public nearby sessions discovery is fully readable anonymously.
     // Direct navigation to "My Sessions" tab requires authentication.
     if (search.tab === "mine") {
+      // The session lives in localStorage: on the server every visitor looks
+      // signed out, so a signed-in player's direct load of ?tab=mine bounced to
+      // /login (live 2026-10-12). Decide in the browser; SessionsPage
+      // re-checks after hydration for the case beforeLoad did not run.
+      if (typeof window === "undefined") return;
       const { user } = authBoot.getState();
       if (!user && !authBoot.hasOptimisticUser()) {
         await authBoot.ready();
@@ -203,6 +209,13 @@ function SessionsPage() {
   // Unified mode model: nearby | trending | mine
   const primaryTab: PrimaryTab = search.tab === "mine" ? "mine" : "nearby";
   const isMineTab = primaryTab === "mine";
+  // Hydration path of the ?tab=mine guard (beforeLoad skips it on the server).
+  const { authConfirmed: mineAuthConfirmed, user: mineAuthUser } = useAuth();
+  useEffect(() => {
+    if (isMineTab && mineAuthConfirmed && !mineAuthUser) {
+      void navigate({ to: "/login", search: { redirect: window.location.pathname + window.location.search } as never });
+    }
+  }, [isMineTab, mineAuthConfirmed, mineAuthUser, navigate]);
   const subTab: MineSub | NearbySub = isMineTab
     ? ((["active", "hosting", "history"] as const).find((v) => v === search.sub) ?? "active")
     : (search.sub === "trending" ? "trending" : "nearby");

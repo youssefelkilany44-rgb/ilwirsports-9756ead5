@@ -15,7 +15,7 @@
  * query must not run.
  */
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, cleanup } from "@testing-library/react";
+import { render, screen, cleanup, act } from "@testing-library/react";
 import React from "react";
 
 const auth = vi.hoisted(() => ({ value: { user: null as null | { id: string }, authConfirmed: true } }));
@@ -70,6 +70,21 @@ describe("/orders never claims 'no orders' without an answer", () => {
     expect(screen.getByText("loading")).toBeTruthy();
   });
 
+  it("auth never confirms (client unreachable): after a grace period, a retry, not an endless skeleton", async () => {
+    vi.useFakeTimers();
+    try {
+      auth.value = { user: null, authConfirmed: false };
+      mockedQuery.mockReturnValue({ data: undefined, isLoading: false, isError: false, refetch: vi.fn() } as never);
+      render(<OrdersPage />);
+      expect(screen.getByText("loading")).toBeTruthy();
+      await act(async () => { vi.advanceTimersByTime(9000); });
+      expect(screen.getByTestId("orders-auth-unconfirmed")).toBeTruthy();
+      expect(screen.queryByText(/don't have any orders yet/i)).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("NEGATIVE CONTROL: a signed-in answer of [] is the real empty state", () => {
     auth.value = { user: { id: "u-1" }, authConfirmed: true };
     mockedQuery.mockReturnValue({ data: [], isLoading: false, isError: false, refetch: vi.fn() } as never);
@@ -86,6 +101,7 @@ describe("membership savings count only paid orders", () => {
         { status: "abandoned", total_cents: 7110, member_discount_cents: 395, currency: "MYR" },
         { status: "cancelled", total_cents: 7110, member_discount_cents: 395, currency: "MYR" },
         { status: "pending", total_cents: 7110, member_discount_cents: 395, currency: "MYR" },
+        { status: "refund_requested", total_cents: 7110, member_discount_cents: 395, currency: "MYR" },
         { status: "shipped", total_cents: 7110, member_discount_cents: 395, currency: "MYR" },
       ] as never,
       "pro",

@@ -17,6 +17,8 @@ const seo = vi.hoisted(() => ({ impl: (async () => null) as () => Promise<unknow
 vi.mock("@/lib/store-public.functions", () => ({
   getProductSeo: vi.fn(() => seo.impl()),
 }));
+const prod = vi.hoisted(() => ({ getProduct: vi.fn(async () => ({ product: { id: "p1", slug: "qa-ramadan-training-plan" }, reviews: [], related: [] })) }));
+vi.mock("@/lib/store.functions", async (orig) => ({ ...(await orig<Record<string, unknown>>()), getProduct: prod.getProduct }));
 
 import { Route, SEO_DEGRADED, isSeoDegraded } from "@/routes/_tabs.product.$slug";
 
@@ -50,6 +52,21 @@ describe("PDP: a failed SEO read is not 'product unavailable'", () => {
     const out = await run();
     expect(isSeoDegraded(out)).toBe(true);
     expect(Date.now() - t0).toBeLessThan(1500);
+  });
+
+  // Live 2026-10-12: after the 800 ms cap the product read only STARTED when
+  // the PDP mounted (+1.9 s server) -> buy button at ~3.1 s. In the browser the
+  // loader starts the product read in parallel with the SEO read.
+  it("in the browser the product read starts immediately, in parallel with SEO", async () => {
+    seo.impl = () => new Promise((r) => setTimeout(() => r({ title: "late" }), 3000));
+    const prefetchQuery = vi.fn(async () => {});
+    const p = loader({ params: { slug: "qa-ramadan-training-plan" }, context: { queryClient: { prefetchQuery } } });
+    expect(prefetchQuery).toHaveBeenCalledTimes(1);
+    const opts = (prefetchQuery.mock.calls[0] as unknown[])[0] as { queryKey: unknown[]; queryFn: () => Promise<unknown> };
+    expect(opts.queryKey).toEqual(["storefront", "live", "product", "qa-ramadan-training-plan"]);
+    await opts.queryFn();
+    expect(prod.getProduct).toHaveBeenCalledWith({ data: { slug: "qa-ramadan-training-plan" } });
+    await p;
   });
 
   // NEGATIVE CONTROL: a product that truly does not exist still resolves to

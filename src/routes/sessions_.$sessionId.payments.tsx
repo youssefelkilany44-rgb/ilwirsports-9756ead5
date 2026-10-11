@@ -28,6 +28,9 @@ import { PrivateReceiptImage } from "@/components/sessions/PrivateReceiptImage";
 import { HostSurfaceGuideSlot } from "@/components/host/HostSurfaceGuideSlot";
 
 export const Route = createFileRoute("/sessions_/$sessionId/payments")({
+  // Gated on the browser session (localStorage): render on the client, or a
+  // direct load / deep link redirects a signed-in host to /login (2026-10-12).
+  ssr: false,
   beforeLoad: async ({ params }) => {
     await requireAuthClient();
     const uid = getClientUserId();

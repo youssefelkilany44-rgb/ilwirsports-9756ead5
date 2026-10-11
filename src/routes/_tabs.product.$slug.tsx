@@ -8,6 +8,7 @@ import { getProductSeo, type ProductSeo } from "@/lib/store-public.functions";
 import { fillProductSeo } from "@/lib/store/product-seo";
 import { buildProductJsonLdGraph } from "@/lib/store/product-jsonld";
 import { withDeadline } from "@/lib/ssr-deadline";
+import { fetchLiveStorefrontProduct, storefrontProductKey } from "@/components/store/useStorefrontData";
 
 /**
  * The SEO read FAILED (deadline or backend error), which is not the same as
@@ -113,7 +114,7 @@ export const Route = createFileRoute("/_tabs/product/$slug")({
       });
     }
   },
-  loader: async ({ params }) => {
+  loader: async ({ params, context }) => {
     // The component renders ProductUnavailable for null, but a throw in the
     // backend (missing env key, DB outage) would bypass it to the root
     // error screen on a revenue surface. Degrade to null instead.
@@ -127,6 +128,16 @@ export const Route = createFileRoute("/_tabs/product/$slug")({
     // read only feeds <head>; waiting on it froze the previous screen for 4-6 s
     // on every product tap (measured live 2026-10-11), so cap it at 800 ms.
     const deadlineMs = typeof window === "undefined" ? 6_000 : 800;
+    // In the browser, start the product read NOW, in parallel with SEO; the
+    // PDP's useQuery (same key) picks up the in-flight request.
+    if (typeof window !== "undefined") {
+      const qc = (context as { queryClient?: { prefetchQuery: (o: unknown) => Promise<void> } } | undefined)?.queryClient;
+      void qc?.prefetchQuery({
+        queryKey: storefrontProductKey("live", params.slug),
+        queryFn: () => fetchLiveStorefrontProduct(params.slug),
+        staleTime: 30_000,
+      });
+    }
     try {
       return await withDeadline<ProductSeo, SeoDegraded>(
         getProductSeo({ data: { slug: params.slug } }),

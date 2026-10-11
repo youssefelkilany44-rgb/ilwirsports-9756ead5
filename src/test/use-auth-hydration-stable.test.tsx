@@ -86,3 +86,26 @@ describe("useAuth is hydration-stable (no React #418)", () => {
     expect(el.textContent).toBe("user:u-2");
   });
 });
+
+describe("AuthBootGate is hydration-stable too (/admin shell)", () => {
+  it("auth resolved before hydration: no mismatch, then shows the children", async () => {
+    const { AuthBootGate } = await import("@/components/auth/AuthBootGate");
+    const Shell = () => (
+      <AuthBootGate label="Admin">
+        <p>admin-child</p>
+      </AuthBootGate>
+    );
+    boot.set(boot.notReady);
+    const html = renderToString(<Shell />);
+    boot.set({ ...boot.notReady, ready: true, authConfirmed: true, user: { id: "a" } });
+    const el = document.createElement("div");
+    el.innerHTML = html;
+    document.body.appendChild(el);
+    const recoverable: unknown[] = [];
+    await act(async () => {
+      hydrateRoot(el, <Shell />, { onRecoverableError: (e) => recoverable.push(e) });
+    });
+    expect(recoverable).toEqual([]);
+    expect(el.textContent).toContain("admin-child");
+  });
+});

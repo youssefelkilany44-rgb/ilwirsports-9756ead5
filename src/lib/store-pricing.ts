@@ -311,10 +311,8 @@ export type CumulativeOrderSavings = {
   formattedAmount: string;
 };
 
-/** Orders where no money was captured: they never count as "saved". */
-const UNPAID_ORDER_STATUSES = new Set([
-  "pending", "pending_review", "abandoned", "cancelled", "canceled", "failed", "expired", "refunded",
-]);
+/** Only orders where money was captured and kept count as "saved" (allow-list, so a new status never inflates it). */
+const SAVED_ORDER_STATUSES = new Set(["paid", "packed", "shipped", "delivered"]);
 
 export function computeCumulativeOrderSavings(
   allOrders: Array<{
@@ -326,7 +324,7 @@ export function computeCumulativeOrderSavings(
   userTier: MembershipTier = "free",
 ): CumulativeOrderSavings | null {
   // "You have saved X" summed abandoned checkouts too (live 2026-10-12).
-  const orders = (allOrders ?? []).filter((o) => !UNPAID_ORDER_STATUSES.has(String(o.status ?? "")));
+  const orders = (allOrders ?? []).filter((o) => SAVED_ORDER_STATUSES.has(String(o.status ?? "")));
   if (orders.length === 0) {
     return null;
   }

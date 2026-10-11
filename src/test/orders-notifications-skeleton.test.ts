@@ -17,7 +17,8 @@ describe("orders + notifications loading skeletons", () => {
     const src = read("src/routes/orders.tsx");
     expect(src).toContain('from "@/components/orders/OrderListSkeleton"');
     expect(src).toContain("OrderListSkeleton");
-    expect(src).toMatch(/if \(isLoading\) return <OrderListSkeleton \/>/);
+    // 2026-10-12: "no answer yet" (data undefined) is loading too, never "no orders".
+    expect(src).toMatch(/if \(isLoading \|\| \(data === undefined && !isError\)\) return <OrderListSkeleton \/>/);
     // The plain-text spinner must be gone.
     expect(src).not.toMatch(/<div className="p-8 text-mist">Loading…<\/div>/);
   });

@@ -30,14 +30,17 @@ function fakeDb() {
   return {
     from(table: string) {
       let cols = "";
+      const filters: Array<[string, string]> = [];
       const q: any = {
         select(c: string) { cols = c; return q; },
         eq: () => q, neq: () => q, in: () => q, order: () => q,
+        ilike(col: string, pat: string) { filters.push([col, pat.replace(/%/g, "").toLowerCase()]); return q; },
         limit: () => q,
         then(res: (v: unknown) => unknown) {
           const asked = cols.split(",").map((s) => s.trim()).filter(Boolean);
-          const bad = asked.find((c) => c.includes("(") || !REAL_COLUMNS[table].includes(c));
-          return Promise.resolve(bad ? { data: null, error: { message: `column ${table}.${bad} does not exist` } } : { data: ROWS[table], error: null }).then(res);
+          const bad = [...asked, ...filters.map(([c]) => c)].find((c) => c.includes("(") || !REAL_COLUMNS[table].includes(c));
+          const rows = ROWS[table].filter((r) => filters.every(([c, v]) => String(r[c] ?? "").toLowerCase().includes(v)));
+          return Promise.resolve(bad ? { data: null, error: { message: `column ${table}.${bad} does not exist` } } : { data: rows, error: null }).then(res);
         },
       };
       return q;
@@ -58,6 +61,27 @@ describe("find_competitions reads real columns and never hides a failed read", (
     mocks.supabaseForUser.mockReturnValue(fakeDb());
     expect((await run({ sport: "tennis", type: "league" })).leagues).toHaveLength(1);
     expect((await run({ sport: "futsal", type: "league" })).leagues).toHaveLength(0);
+  });
+
+  it("a sport filter never silently empties tournaments (they have no sport column): it says so", async () => {
+    mocks.supabaseForUser.mockReturnValue(fakeDb());
+    const out = await run({ sport: "padel", type: "any" });
+    expect(out.tournaments).toHaveLength(1);
+    expect(String(out.notes ?? "")).toMatch(/tournaments are not tagged by sport/i);
+  });
+
+  it("city/sport filters run in the database, before the limit", async () => {
+    const calls: string[] = [];
+    const db = fakeDb();
+    mocks.supabaseForUser.mockReturnValue({
+      from(t: string) {
+        const q = db.from(t);
+        q.ilike = (col: string) => { calls.push(`${t}.${col}`); return q; };
+        return q;
+      },
+    });
+    await run({ sport: "tennis", city: "Kuala", type: "any" });
+    expect(calls).toEqual(expect.arrayContaining(["leagues.sport", "leagues.city", "tournaments.city"]));
   });
 
   it("NEGATIVE CONTROL: a failed read is an error, not an empty list", async () => {

@@ -147,8 +147,8 @@ describe("S-D01..S-D07 Discount Sequencing (Spec 006 §9.2)", () => {
 
     // Member with orders: sum of actual member discounts
     const memberOrders = [
-      { total_cents: 19000, member_discount_cents: 1000, currency: "MYR" },
-      { total_cents: 9500, member_discount_cents: 500, currency: "MYR" },
+      { status: "paid", total_cents: 19000, member_discount_cents: 1000, currency: "MYR" },
+      { status: "delivered", total_cents: 9500, member_discount_cents: 500, currency: "MYR" },
     ];
     const memSavings = computeCumulativeOrderSavings(memberOrders, "pro");
     expect(memSavings).not.toBeNull();
@@ -158,7 +158,7 @@ describe("S-D01..S-D07 Discount Sequencing (Spec 006 §9.2)", () => {
 
     // Non-member with orders: hypothetical savings
     const guestOrders = [
-      { total_cents: 20000, member_discount_cents: 0, currency: "MYR" },
+      { status: "shipped", total_cents: 20000, member_discount_cents: 0, currency: "MYR" },
     ];
     const nonMemSavings = computeCumulativeOrderSavings(guestOrders, "free");
     expect(nonMemSavings).not.toBeNull();

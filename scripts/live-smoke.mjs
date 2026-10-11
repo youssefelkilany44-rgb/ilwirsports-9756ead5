@@ -52,8 +52,9 @@ async function run() {
     const pageErrors = [];
     page.on("pageerror", (e) => pageErrors.push(String(e.message).slice(0, 120)));
 
-    for (const path of ["/", "/store", "/sessions", "/leagues", "/clubs", "/membership", "/about"]) {
+    for (const path of ["/", "/store", "/sessions", "/leagues", "/tournaments", "/compete", "/leaderboards", "/clubs", "/membership", "/blog", "/about"]) {
       const t0 = Date.now();
+      const errsBefore = pageErrors.length;
       const res = await page.goto(BASE + path, { waitUntil: "domcontentloaded", timeout: 30000 }).catch((e) => ({ status: () => `ERR ${e.message}` }));
       await settle(page);
       const text = await mainText(page);
@@ -61,6 +62,9 @@ async function run() {
       const status = typeof res?.status === "function" ? res.status() : "?";
       const bad = BROKEN.exec(text)?.[0];
       record(`guest ${path}`, status === 200 && !bad && !overflow, `${status} ${Date.now() - t0}ms${bad ? ` "${bad}"` : ""}${overflow ? " horizontal overflow" : ""}`);
+      // Per-route hydration check (React #418 = server HTML != first client render).
+      const newErrs = pageErrors.slice(errsBefore);
+      record(`guest ${path} hydrates cleanly`, newErrs.length === 0, newErrs.map((e) => e.match(/#\d+/)?.[0] || e.slice(0, 40)).join(", "));
     }
 
     // Store → every listed product via IN-APP navigation must show a real CTA.

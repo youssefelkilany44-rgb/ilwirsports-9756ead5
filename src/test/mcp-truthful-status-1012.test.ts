@@ -114,6 +114,11 @@ describe("get_session_brief: next action follows the clock", () => {
     expect(out.next_action).toMatch(/cancelled/i);
   });
 
+  it("a session the host closed early (status completed) counts as ended", async () => {
+    const out = await brief(session(DAY, { status: "completed" }), joined);
+    expect(out.next_action).toMatch(/ended/i);
+  });
+
   it("NEGATIVE CONTROL: an upcoming joined session keeps the arrive-early guidance", async () => {
     const out = await brief(session(DAY), joined);
     expect(out.next_action).toMatch(/arrive 15 min early/);

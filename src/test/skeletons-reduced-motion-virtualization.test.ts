@@ -52,7 +52,7 @@ describe("Loading UI doesn't flash before auth-lapse redirect/empty", () => {
     const src = read("src/routes/orders.tsx");
     // The lapsed early-return must appear before the isLoading skeleton.
     const lapsedIdx = src.indexOf("if (lapsed)");
-    const loadingIdx = src.indexOf("if (isLoading) return <OrderListSkeleton");
+    const loadingIdx = src.indexOf("if (isLoading || (data === undefined && !isError)) return <OrderListSkeleton");
     expect(lapsedIdx).toBeGreaterThan(-1);
     expect(loadingIdx).toBeGreaterThan(-1);
     expect(lapsedIdx).toBeLessThan(loadingIdx);

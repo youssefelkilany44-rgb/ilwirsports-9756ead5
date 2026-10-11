@@ -17,6 +17,7 @@ import {
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { getClientUserId } from "@/lib/require-auth-client";
+import type { TablesUpdate } from "@/integrations/supabase/types";
 import { Textarea } from "@/components/ui/textarea";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AvatarCropModal } from "@/components/onboarding/AvatarCropModal";
@@ -47,6 +48,8 @@ interface ProfileRow {
   phone: string | null;
 }
 
+type ProfilePatch = Pick<TablesUpdate<"profiles">, "display_name" | "username" | "bio" | "gender" | "phone">;
+
 /**
  * The profile patch Save sends. Private fields (gender, phone) are included
  * only when the player changed them, so a blank or stale form can never wipe
@@ -55,8 +58,8 @@ interface ProfileRow {
 export function buildProfileUpdate(
   form: { displayName: string; username: string; bio: string; gender: "male" | "female" | ""; phone: string },
   loaded: { gender: "male" | "female" | null; phone: string | null },
-): Record<string, string | null> {
-  const patch: Record<string, string | null> = {
+): ProfilePatch {
+  const patch: ProfilePatch = {
     display_name: form.displayName.trim(),
     username: form.username,
     bio: form.bio.trim() || null,

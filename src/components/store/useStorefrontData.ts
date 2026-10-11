@@ -204,36 +204,53 @@ export function useStorefrontHome(source: StorefrontSource) {
   });
 }
 
+export type StorefrontProductData = {
+  product: StorefrontProduct;
+  reviews: StorefrontReview[];
+  related: StorefrontRelated[];
+};
+
+export const storefrontProductKey = (source: StorefrontSource, slug: string) =>
+  ["storefront", source, "product", slug] as const;
+
+/**
+ * The live PDP read, shared by the hook and the route loader. The loader starts
+ * it in parallel with the SEO read so a product tap does not wait for SEO and
+ * THEN for the product (live 2026-10-12: buy button at ~3.1 s).
+ */
+export async function fetchLiveStorefrontProduct(
+  slug: string,
+  live: (args: { data: { slug: string } }) => Promise<unknown> = getProduct as never,
+): Promise<StorefrontProductData> {
+  const res: any = await live({ data: { slug } });
+  return {
+    product: normalizeProduct(res.product),
+    reviews: (res.reviews ?? []) as StorefrontReview[],
+    related: ((res.related ?? []) as any[]).map((r) => ({
+      id: r.id,
+      slug: r.slug,
+      title: r.title,
+      price_cents: r.price_cents,
+      currency: r.currency ?? "MYR",
+      product_images: (r.product_images ?? []).map((i: any) => ({
+        url: i.url,
+        position: i.position ?? 0,
+      })),
+    })),
+  };
+}
+
 export function useStorefrontProduct(source: StorefrontSource, slug: string) {
   const live = useServerFn(getProduct);
   const preview = useServerFn(getPreviewProduct);
   return useQuery({
-    queryKey: ["storefront", source, "product", slug],
-    queryFn: async (): Promise<{
-      product: StorefrontProduct;
-      reviews: StorefrontReview[];
-      related: StorefrontRelated[];
-    }> => {
+    queryKey: storefrontProductKey(source, slug),
+    queryFn: async (): Promise<StorefrontProductData> => {
       if (source === "preview") {
         const p: any = await preview({ data: { slug } });
         return { product: normalizeProduct(p), reviews: [], related: [] };
       }
-      const res: any = await live({ data: { slug } });
-      return {
-        product: normalizeProduct(res.product),
-        reviews: (res.reviews ?? []) as StorefrontReview[],
-        related: ((res.related ?? []) as any[]).map((r) => ({
-          id: r.id,
-          slug: r.slug,
-          title: r.title,
-          price_cents: r.price_cents,
-          currency: r.currency ?? "MYR",
-          product_images: (r.product_images ?? []).map((i: any) => ({
-            url: i.url,
-            position: i.position ?? 0,
-          })),
-        })),
-      };
+      return fetchLiveStorefrontProduct(slug, live as never);
     },
     staleTime: 30_000,
     // Spec 016 FR-016-10: owner edits must reach shoppers fast (Shopify-like).

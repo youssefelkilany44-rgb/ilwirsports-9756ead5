@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { LifeBuoy, Truck, ExternalLink, Crown, Download } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
-import { useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useWindowVirtualizer } from "@tanstack/react-virtual";
 import { getMyOrders } from "@/lib/orders.functions";
 import { withAuthFallbackArray } from "@/lib/query-client";
@@ -33,6 +33,8 @@ const STATUS_COLOR: Record<string, string> = {
   cancelled: "text-rose-400",
 };
 
+const AUTH_CONFIRM_GRACE_MS = 8_000;
+
 function OrdersPage() {
   const fn = useServerFn(getMyOrders);
   const authLapsed = useIsAuthLapsed();
@@ -51,6 +53,19 @@ function OrdersPage() {
     // skeleton from flashing before that empty/redirect state mounts.
     enabled: !lapsed && authConfirmed && !!user,
   });
+
+  // If the auth client never confirms (unreachable, boot timeout), the query
+  // stays disabled; after a grace period offer a retry instead of an endless
+  // skeleton (review of 9e195b9c4).
+  const [authStuck, setAuthStuck] = useState(false);
+  useEffect(() => {
+    if (authConfirmed) {
+      setAuthStuck(false);
+      return;
+    }
+    const t = setTimeout(() => setAuthStuck(true), AUTH_CONFIRM_GRACE_MS);
+    return () => clearTimeout(t);
+  }, [authConfirmed]);
 
   // Auth-lapsed edge case: render the empty state immediately so the loading
   // skeleton doesn't flash for a frame before the redirect/CTA appears.
@@ -74,6 +89,20 @@ function OrdersPage() {
 
   // No answer yet (auth still confirming → query disabled → data undefined)
   // is loading, never "You don't have any orders yet" (live 2026-10-12).
+  if (authStuck && data === undefined && !isError) {
+    return (
+      <div role="alert" data-testid="orders-auth-unconfirmed" className="mx-auto max-w-md p-8 text-center">
+        <p className="text-sm text-pearl">We couldn&apos;t confirm your sign-in, so your orders aren&apos;t shown yet.</p>
+        <button
+          type="button"
+          onClick={() => window.location.reload()}
+          className="mt-4 rounded-full border border-border/60 px-4 py-2 text-xs font-semibold text-pearl"
+        >
+          Try again
+        </button>
+      </div>
+    );
+  }
   if (isLoading || (data === undefined && !isError)) return <OrderListSkeleton />;
 
   if (isError) {
