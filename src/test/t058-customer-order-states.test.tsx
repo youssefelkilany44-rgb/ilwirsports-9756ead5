@@ -33,6 +33,12 @@ vi.mock("@/lib/auth-lapse", () => ({
   useIsAuthLapsed: () => mockLapsed,
 }));
 
+// D-055 (2026-10-11): /orders now also shows the restricted state to a
+// confirmed signed-out visitor, so these signed-in states need a signed-in user.
+vi.mock("@/lib/auth", () => ({
+  useAuth: () => ({ user: { id: "u-1" }, authConfirmed: true }),
+}));
+
 vi.mock("@/components/AuthLapseEmpty", () => ({
   AuthLapseEmpty: () =>
     React.createElement("div", { "data-testid": "auth-lapse-empty" }, "Sign in to continue"),

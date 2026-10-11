@@ -7,6 +7,7 @@ import { useWindowVirtualizer } from "@tanstack/react-virtual";
 import { getMyOrders } from "@/lib/orders.functions";
 import { withAuthFallbackArray } from "@/lib/query-client";
 import { useIsAuthLapsed } from "@/lib/auth-lapse";
+import { useAuth } from "@/lib/auth";
 import { AuthLapseEmpty } from "@/components/AuthLapseEmpty";
 import { OrderListSkeleton } from "@/components/orders/OrderListSkeleton";
 import { ReceiptStatusIndicator } from "@/components/ReceiptStatusIndicator";
@@ -34,7 +35,13 @@ const STATUS_COLOR: Record<string, string> = {
 
 function OrdersPage() {
   const fn = useServerFn(getMyOrders);
-  const lapsed = useIsAuthLapsed();
+  const authLapsed = useIsAuthLapsed();
+  const { user, authConfirmed } = useAuth();
+  // D-055: a guest who never signed in is not "lapsed", so the auth fallback
+  // returned [] and the page claimed "You don't have any orders yet". Treat a
+  // confirmed signed-out visitor the same as a lapsed session (as /library does).
+  const signedOut = authConfirmed && !user;
+  const lapsed = authLapsed || signedOut;
   const { tier, isResolved } = useMembership();
   const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ["my-orders"],
@@ -42,7 +49,7 @@ function OrdersPage() {
     // If the user's session has lapsed, don't fire the query — we'll redirect
     // them to /login from <AuthLapseEmpty />. Disabling here also prevents the
     // skeleton from flashing before that empty/redirect state mounts.
-    enabled: !lapsed,
+    enabled: !lapsed && authConfirmed && !!user,
   });
 
   // Auth-lapsed edge case: render the empty state immediately so the loading
@@ -55,7 +62,11 @@ function OrdersPage() {
           <h1 className="font-display text-sm font-bold text-pearl">My orders</h1>
         </div>
         <div className="p-5" data-testid="orders-restricted">
-          <AuthLapseEmpty />
+          {authLapsed ? (
+            <AuthLapseEmpty />
+          ) : (
+            <AuthLapseEmpty description="Sign in to see your orders, receipts and downloads." />
+          )}
         </div>
       </div>
     );
