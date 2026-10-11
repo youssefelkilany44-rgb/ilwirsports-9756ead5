@@ -50,8 +50,11 @@ These rules bind every agent (Codex, Claude, Gemini, WorkBuddy, Antigravity, Lov
      service role in MCP tools, swallowed errors on money paths, invented enum labels, edited
      migrations, and a stripped A-B-A guard. Critical/Major blocks the push.
    - the `bun.lock` frozen-lockfile check — add packages with `bun add`, commit `bun.lock`;
-   - a production `vite build` at 8 GB heap whenever deps, config, `*.server` files or new
-     package imports change (force with `--build`).
+   - **NO LOCAL BUILDS (owner rule 2026-10-11).** Never run `vite build` / `npm run build` /
+     `--build` locally unless the owner asks for that specific build. It needs ~8 GB of free
+     commit memory and crashed this PC twice. The workflow is: push → Lovable builds → Publish →
+     test on the live URL (`/version.json` = pushed SHA, then real journeys). The guard reports
+     "production build NOT run locally" for boundary changes; the CI twin builds off-machine.
    One-time per clone: `node scripts/install-git-hooks.cjs` (a real `pre-push` hook for every
    agent). CI twin: `.github/workflows/push-gate.yml`. `--no-verify` on main is forbidden.
 

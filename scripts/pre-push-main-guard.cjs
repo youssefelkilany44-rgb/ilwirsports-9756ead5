@@ -189,7 +189,17 @@ if (!quick && !fails.length) {
     /^(package\.json|bun\.lockb?|vite\.config\.|tsconfig|wrangler\.|capacitor\.config|src\/routes\/__root\.tsx|src\/router\.tsx|src\/start\.ts|src\/server\.ts|src\/lib\/client-only-shell-guard\.ts)/.test(f) ||
     /\.server\.(t|j)sx?$/.test(f) || /\.functions\.(t|j)sx?$/.test(f) || /^src\/lib\/mcp\//.test(f) || /\.wasm/.test(f),
   );
-  if (forceBuild || boundary || newImport) {
+  // OWNER RULE 2026-10-11: never run a local production build by default. It
+  // needs ~8 GB of free commit memory on this PC and twice crashed the machine's
+  // headroom (0xC0000409 / OOM). The workflow is push → Lovable builds → test the
+  // live URL. The 2026-10-07 break class (undeclared import) is still caught
+  // here by review R1 + the frozen-lockfile check, and the CI twin
+  // (.github/workflows/push-gate.yml) builds off-machine. `--build` remains for
+  // an explicit, deliberate local build.
+  if (!forceBuild && (boundary || newImport)) {
+    const why = boundary ? "build boundary touched" : `first import of ${newPkgs.join(", ")}`;
+    ok(`production build NOT run locally (owner rule: no local builds; ${why}) — Lovable builds on push; verify its build + the live URL`);
+  } else if (forceBuild) {
     const backup = readFileSync(path.join(root, "public/version.json"), "utf8");
     const fs = require("node:fs");
     const logFile = path.join(require("node:os").tmpdir(), "ilwir-prepush-build.log");
@@ -203,7 +213,7 @@ if (!quick && !fails.length) {
         env: { ...process.env, NODE_OPTIONS: "--max-old-space-size=8192" },
         maxBuffer: 256 * 1024 * 1024,
       });
-    const why = forceBuild ? "forced" : boundary ? "build boundary touched" : `first import of ${newPkgs.join(", ")}`;
+    const why = "forced";
     try {
       for (let attempt = 1; ; attempt++) {
         try {
