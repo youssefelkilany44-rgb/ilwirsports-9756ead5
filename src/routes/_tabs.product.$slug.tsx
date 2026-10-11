@@ -9,6 +9,17 @@ import { fillProductSeo } from "@/lib/store/product-seo";
 import { buildProductJsonLdGraph } from "@/lib/store/product-jsonld";
 import { withDeadline } from "@/lib/ssr-deadline";
 
+/**
+ * The SEO read FAILED (deadline or backend error), which is not the same as
+ * "this product does not exist" (`null`). A failed read must still mount the
+ * PDP, whose own query retries and has an error state, and must never emit
+ * "Unavailable" + noindex (Phase D v5, 2026-10-11).
+ */
+export const SEO_DEGRADED = { __seoDegraded: true } as const;
+export type SeoDegraded = typeof SEO_DEGRADED;
+export const isSeoDegraded = (v: unknown): v is SeoDegraded =>
+  !!v && typeof v === "object" && (v as { __seoDegraded?: unknown }).__seoDegraded === true;
+
 type ProductMetaInput = Pick<
   NonNullable<ProductSeo>,
   "title" | "seo_title" | "seo_description"
@@ -110,20 +121,35 @@ export const Route = createFileRoute("/_tabs/product/$slug")({
     // edge request open until the connection is dropped (ERR_CONNECTION_CLOSED
     // on 2026-09-30). The client still loads the product through its own
     // queries with retry; SEO simply degrades for that one render.
+    // Only a resolved `null` means "no such product". A deadline or a throw is
+    // SEO_DEGRADED: the PDP still mounts and loads the product itself.
     try {
-      return await withDeadline(
+      return await withDeadline<ProductSeo, SeoDegraded>(
         getProductSeo({ data: { slug: params.slug } }),
         6_000,
-        null,
+        SEO_DEGRADED,
         "product.$slug seo",
       );
     } catch (err) {
-      console.error("[product.$slug] seo loader degraded to null", err);
-      return null;
+      console.error("[product.$slug] seo loader degraded (PDP still mounts)", err);
+      return SEO_DEGRADED;
     }
   },
   head: ({ params, loaderData }) => {
     const url = `https://ilwirsports.app/product/${params.slug}`;
+
+    // Degraded read: a neutral, indexable head. Never "Unavailable" + noindex
+    // for a product that may be live; a slow database must not de-index it.
+    if (isSeoDegraded(loaderData)) {
+      return {
+        meta: [
+          { title: "ILWIR Store" },
+          { property: "og:url", content: url },
+          { property: "og:type", content: "product" },
+        ],
+        links: [{ rel: "canonical", href: url }],
+      };
+    }
     const seo = loaderData as ProductSeo;
 
     // Not-found fallback: keep the page indexable-friendly for humans but

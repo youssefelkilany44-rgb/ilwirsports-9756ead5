@@ -224,6 +224,7 @@ export function Cart({ source, mode }: CartProps) {
     isFetching,
   } = useQuery<any>({
     queryKey,
+    refetchOnMount: "always", // the bag always shows server truth (money screen)
     queryFn: async (): Promise<any> => {
       try {
         return ((source === "preview" ? await previewGet() : await liveGet()) ?? {}) as any;

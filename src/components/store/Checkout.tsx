@@ -227,6 +227,7 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
   // screen on /checkout for guests. Gate on the user and swallow rejections.
   const cartQuery = useQuery<any>({
     queryKey: cartKey,
+    refetchOnMount: "always", // checkout always charges for the server's bag
     enabled: source === "preview" || !!user,
     queryFn: async (): Promise<any> => {
       return ((source === "live" ? await fetchLive() : await fetchPreview()) ?? {}) as any;

@@ -37,9 +37,13 @@ describe("SEO backends degrade instead of 500", () => {
     expect(src).toMatch(/getPublicProfileLite[\s\S]{0,1500}degraded to null/);
   });
 
-  it("product PDP loader degrades to null instead of throwing", () => {
+  // 2026-10-11: still never throws, but a failure now degrades to SEO_DEGRADED
+  // (the PDP still mounts), not null (which rendered "Piece unavailable").
+  // Behaviour is proven in pdp-seo-degraded-not-unavailable.test.tsx.
+  it("product PDP loader degrades (never throws, never null-as-unavailable)", () => {
     const src = read("src/routes/_tabs.product.$slug.tsx");
-    expect(src).toMatch(/seo loader degraded to null/);
+    expect(src).toMatch(/seo loader degraded \(PDP still mounts\)/);
+    expect(src).toMatch(/return SEO_DEGRADED;/);
   });
 
   it("blog article loader converts backend failure to a 404, not a 500", () => {

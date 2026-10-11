@@ -313,7 +313,13 @@ export function createAppQueryClient(opts?: { onToast?: (msg: string) => void })
         gcTime: 30 * 60_000,
         refetchOnWindowFocus: false,
         refetchOnReconnect: true,
-        refetchOnMount: false,
+        // Refetch on mount ONLY when the cached data is stale (invalidated by a
+        // mutation, or older than staleTime). `false` here (until 2026-10-11)
+        // meant a mutation on one screen left the next screen on the old cache
+        // forever: invalidateQueries only refetches ACTIVE queries, so "added to
+        // bag" → empty /cart. Fresh data still does not re-spin on tab switches
+        // (staleTime). Pinned by src/test/stale-after-mutation-refetch.test.tsx.
+        refetchOnMount: true,
         placeholderData: (prev: unknown) => prev,
         // Auth lapses (401/403) should NEVER propagate to React error
         // boundaries — that's what triggers the catastrophic SSR error-page
