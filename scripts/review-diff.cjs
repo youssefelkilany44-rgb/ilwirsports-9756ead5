@@ -79,10 +79,7 @@ function addedLines(file) {
 
 const pkgName = (spec) => (spec.startsWith("@") ? spec.split("/").slice(0, 2).join("/") : spec.split("/")[0]);
 const isBare = (s) => !s.startsWith(".") && !s.startsWith("/") && !s.startsWith("@/") && !s.startsWith("~") && !s.startsWith("virtual:") && !/^[a-z]+:\/\//i.test(s);
-// src/lib/mcp/** is server-only: its single entry is src/routes/mcp.ts (a server
-// route), and existing tools have imported *.server modules since Spec 016.
-const isServerFile = (f) => /\.server\.(t|j)sx?$/.test(f) || f.startsWith("src/routes/api.") || f.startsWith("src/lib/mcp/") || f === "src/routes/mcp.ts" || f.startsWith("supabase/functions/") || f.startsWith("scripts/");
-const isClientReachable = (f) => f.startsWith("src/") && !isServerFile(f) && !f.startsWith("src/test/") && !/\.test\.|\.spec\./.test(f);
+const { isClientReachable, isServerOnlyRoute } = require("./review-diff-paths.cjs");
 const code = files.filter((f) => /\.(c|m)?(t|j)sx?$/.test(f) && existsSync(path.join(root, f)));
 
 for (const f of code) {
@@ -112,7 +109,7 @@ for (const f of code) {
   }
 
   // R2 (2026-10-06 client build break): client-reachable code must not import server-only modules.
-  if (isClientReachable(f)) {
+  if (isClientReachable(f) && !isServerOnlyRoute(f, src)) {
     for (const { n, text } of added) {
       const m = /["'](@\/[^"']+\.server)["']/.exec(text) || /["'](@\/integrations\/supabase\/client\.server)["']/.exec(text);
       if (m && !/createServerFn|\.handler\(/.test(src)) {
