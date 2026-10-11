@@ -17,6 +17,11 @@ import { claimPurchaseEmission } from "@/lib/commerce-events.functions";
 import { useMembership } from "@/hooks/use-membership";
 import { computeMembershipUpsell, formatPriceCents } from "@/lib/store-pricing";
 import { CommerceQuoteSummary } from "@/components/store/CommerceQuoteSummary";
+import {
+  orderHasBoostLine,
+  orderHasDownloadLine,
+  orderNeedsShipping,
+} from "@/lib/store/order-fulfilment";
 import type { HashedCommerceQuote } from "@/lib/commerce-quote";
 import type { ProductCustomizationSnapshot } from "@/lib/product-personalization";
 import { usePaidOrderBoostSync } from "@/components/store/BoostBanner";
@@ -192,7 +197,16 @@ function SuccessPage() {
   const qc = useQueryClient();
   const confirmedStatus = String(purchaseOrder?.payment_status ?? purchaseOrder?.status ?? "").toLowerCase();
   const confirmedPaid = !!order_id && (confirmedStatus === "paid" || confirmedStatus === "succeeded");
-  const orderHasBoost = !!purchaseOrder?.commerce_quote?.lines?.some((line) => line.product_kind === "power_up");
+  // Phase E: `commerce_quote.lines[].product_kind` is the INVENTORY projection
+  // (`physical | power_up`), so a PDF reads as `power_up` too. Fulfilment truth
+  // lives on `delivery_method` — reading the kind here told a customer who
+  // bought a download "Activating your XP boost…" (live order 08a3e917).
+  const quoteLines = purchaseOrder?.commerce_quote?.lines;
+  const orderHasBoost = orderHasBoostLine(quoteLines);
+  const orderHasDownload = orderHasDownloadLine(quoteLines);
+  const orderShips = orderNeedsShipping(quoteLines);
+  /** Nothing in this order ever moves physically: never mention shipping. */
+  const isDownloadOnly = orderHasDownload && !orderShips;
   useEffect(() => {
     if (confirmedPaid) void qc.invalidateQueries({ queryKey: ["cart"] });
   }, [confirmedPaid, order_id, qc]);
@@ -210,9 +224,10 @@ function SuccessPage() {
   const sandboxNotice = isSandboxOrder ? (
     <div className="rounded-xl border border-amber-400/40 bg-amber-500/10 px-4 py-3 text-left">
       <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-amber-300">Test order</p>
-      <p className="mt-1 text-xs leading-relaxed text-amber-100/80">
-        This was placed while the store was in sandbox mode. No real payment was taken and nothing
-        will be shipped.
+      <p data-testid="sandbox-notice-body" className="mt-1 text-xs leading-relaxed text-amber-100/80">
+        {isDownloadOnly
+          ? "This was placed while the store was in sandbox mode. No real payment was taken."
+          : "This was placed while the store was in sandbox mode. No real payment was taken and nothing will be shipped."}
       </p>
     </div>
   ) : null;
@@ -297,7 +312,11 @@ function SuccessPage() {
     : receiptPending
       ? "Confirming your payment… Please do not submit payment twice."
       : isPaid
-      ? `Payment confirmed · Reference ${ref}. Your order is on its way.`
+      ? isDownloadOnly
+        ? // Phase E: a download order has nothing "on its way". Say where the
+          // file is instead of borrowing shipping language.
+          `Payment confirmed · Reference ${ref}. Your download is ready in your library.`
+        : `Payment confirmed · Reference ${ref}. Your order is on its way.`
       : isFailed
         ? `Payment could not be completed. You can retry payment or contact support with reference ${ref}.`
         : hasPaymentAttempt
@@ -352,7 +371,26 @@ function SuccessPage() {
         {upsell && (
           <MembershipUpsellCard upsell={upsell} onExplore={() => nav({ to: "/membership" })} />
         )}
-        <PremiumButton variant="gold" onClick={() => nav({ to: "/orders" })} className="w-full">
+        {/*
+          Phase E: a paid download has no shipment to wait for — the file is the
+          whole purchase. Lead with it, above order history.
+        */}
+        {orderHasDownload && isPaid && (
+          <PremiumButton
+            variant="gold"
+            data-testid="receipt-download-now"
+            aria-label="Download now — open my library"
+            onClick={() => nav({ to: "/library" })}
+            className="w-full"
+          >
+            Download now
+          </PremiumButton>
+        )}
+        <PremiumButton
+          variant={orderHasDownload && isPaid ? "ghost" : "gold"}
+          onClick={() => nav({ to: "/orders" })}
+          className="w-full"
+        >
           View my orders
         </PremiumButton>
         <PremiumButton variant="ghost" onClick={() => nav({ to: "/store" })} className="w-full">

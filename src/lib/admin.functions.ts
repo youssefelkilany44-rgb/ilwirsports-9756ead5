@@ -1259,13 +1259,22 @@ export const resendOrderReceiptAdmin = createServerFn({ method: "POST" })
       email = user.user?.email?.trim()?.toLowerCase() || null;
     }
     if (!email) throw new Error("No email address on this order.");
+    // Phase C (C6): order_items has no product_id column — the product is
+    // reached through the variant. The old `products:product_id(...)` embed
+    // errored, so `lines` came back null and the resend never flagged a
+    // digital order.
     const { data: lines } = await (supabaseAdmin as any)
       .from("order_items")
-      .select("product_id, products:product_id(product_kind)")
+      .select("variant_id, variant:variant_id(products(product_kind))")
       .eq("order_id", data.orderId);
     const hasDigitalItems = ((lines ?? []) as any[]).some(
-      (line) => line?.products?.product_kind === "digital_download",
+      (line) => line?.variant?.products?.product_kind === "digital_download",
     );
+    // Phase E: the quote lines decide whether this receipt may promise
+    // shipping and tracking. `product_kind` on a quote line is an inventory
+    // projection, never a catalogue kind.
+    const { orderNeedsShippingById } = await import("@/lib/guest-account.server");
+    const needsShipping = await orderNeedsShippingById(data.orderId);
     const { sendTransactionalEmailServer } = await import("@/lib/email/send.server");
     const { formatPriceCents } = await import("@/lib/store-pricing");
     const result = await sendTransactionalEmailServer({
@@ -1279,6 +1288,7 @@ export const resendOrderReceiptAdmin = createServerFn({ method: "POST" })
         shippingName: o.shipping_name ?? "there",
         isGuest: !o.user_id,
         hasDigitalItems,
+        needsShipping,
       },
     });
     await auditSafe({

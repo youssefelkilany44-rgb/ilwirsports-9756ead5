@@ -16,6 +16,7 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { sendTransactionalEmailServer, type SendResult } from "@/lib/email/send.server";
 import { formatPriceCents } from "@/lib/store-pricing";
+import { orderNeedsShipping } from "@/lib/store/order-fulfilment";
 
 export function isTotalProven(totalCents: unknown): totalCents is number {
   return (
@@ -72,6 +73,50 @@ async function orderHasDigitalItems(orderId: string): Promise<boolean> {
     );
   } catch {
     return false;
+  }
+}
+
+/**
+ * Phase E — does this order actually ship?
+ *
+ * The persisted quote lines are the authority: `delivery_method` on each line
+ * (`orders.commerce_quote.lines[]`). Their `product_kind` is only the inventory
+ * projection and must never be read as a catalogue kind.
+ *
+ * Fallbacks, in order:
+ *   1. no usable quote (legacy order) → the CATALOGUE kind of each item's
+ *      product, reached through the variant (order_items has no product_id —
+ *      see `orderHasDigitalItems`). It ships if any product is `physical`.
+ *   2. nothing readable → `true`, i.e. the pre-Phase-E copy. A read failure
+ *      must never downgrade a jersey receipt to "nothing to ship".
+ */
+export async function orderNeedsShippingById(orderId: string): Promise<boolean> {
+  try {
+    const { data, error } = await supabaseAdmin
+      .from("orders")
+      .select("commerce_quote")
+      .eq("id", orderId)
+      .maybeSingle();
+    const lines = (data as { commerce_quote?: { lines?: unknown } } | null)?.commerce_quote?.lines;
+    if (!error && Array.isArray(lines) && lines.length > 0) {
+      return orderNeedsShipping(lines as Parameters<typeof orderNeedsShipping>[0]);
+    }
+  } catch {
+    // fall through to the catalogue-kind fallback
+  }
+  try {
+    const { data, error } = await supabaseAdmin
+      .from("order_items")
+      .select("variant_id, variant:variant_id(products(product_kind))")
+      .eq("order_id", orderId);
+    if (error) return true;
+    const kinds = ((data ?? []) as any[])
+      .map((line) => (line as any)?.variant?.products?.product_kind)
+      .filter((kind): kind is string => typeof kind === "string");
+    if (kinds.length === 0) return true;
+    return kinds.includes("physical");
+  } catch {
+    return true;
   }
 }
 
@@ -316,6 +361,7 @@ export async function handleGuestOrderPaid(args: GuestPaidArgs): Promise<{
         magicLink: guestReceiptLink ?? undefined,
         isGuest: true,
         hasDigitalItems: await orderHasDigitalItems(args.orderId),
+        needsShipping: await orderNeedsShippingById(args.orderId),
         ...breakdown,
       },
     });
@@ -395,6 +441,7 @@ export async function sendMemberOrderReceipt(args: MemberReceiptArgs): Promise<S
       shippingName: args.shippingName ?? "there",
       isGuest: false,
       hasDigitalItems: await orderHasDigitalItems(args.orderId),
+      needsShipping: await orderNeedsShippingById(args.orderId),
       ...(await fetchOrderBreakdown(args.orderId, args.currency)),
     },
   });

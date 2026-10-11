@@ -31,6 +31,14 @@ export interface OrderReceiptProps {
   taxFormatted?: string;
   /** True when the order contains a digital_download line (T023). */
   hasDigitalItems?: boolean;
+  /**
+   * Phase E — true when some line in the order actually ships
+   * (`orderNeedsShipping` over the persisted quote lines). Only then may this
+   * email promise shipping and tracking. Defaults to `true` so a legacy caller
+   * that has not been updated keeps its old copy rather than silently telling a
+   * jersey buyer there is nothing to ship.
+   */
+  needsShipping?: boolean;
 }
 
 const OrderReceipt: React.FC<OrderReceiptProps> = ({
@@ -46,6 +54,7 @@ const OrderReceipt: React.FC<OrderReceiptProps> = ({
   shippingFormatted,
   taxFormatted,
   hasDigitalItems = false,
+  needsShipping = true,
 }) => {
   const shortRef = orderId.slice(0, 8).toUpperCase();
   const curUpper = (currency || "MYR").toUpperCase();
@@ -68,9 +77,19 @@ const OrderReceipt: React.FC<OrderReceiptProps> = ({
           <Heading as="h1" style={{ color: "#f7d774", margin: "6px 0 14px", fontSize: 22 }}>
             Alhamdulillah, {shippingName}.
           </Heading>
+          {/*
+            Phase E: only an order with a shipping line may promise shipping and
+            tracking. A digital-only receipt said "We'll ship it soon" about a
+            PDF, which is simply untrue.
+          */}
           <Text style={s.text}>
-            Your ILWIR order <b style={{ color: "#f7d774" }}>#{shortRef}</b> is in. We'll ship it
-            soon and email you tracking as soon as it moves.
+            Your ILWIR order <b style={{ color: "#f7d774" }}>#{shortRef}</b> is in.{" "}
+            {needsShipping
+              ? "We'll ship it soon and email you tracking as soon as it moves."
+              : hasDigitalItems
+                ? "Your download is ready in your library — nothing to ship."
+                : // An account unlock (Power-Up) has no file and no parcel.
+                  "It's applied to your ILWIR account — nothing to ship."}
           </Text>
 
           <Section style={s.card}>
@@ -82,7 +101,8 @@ const OrderReceipt: React.FC<OrderReceiptProps> = ({
             {discountFormatted ? (
               <Text style={s.text}>Discount · {discountFormatted}</Text>
             ) : null}
-            {shippingFormatted ? (
+            {/* A digital-only order has no shipping money row to show. */}
+            {needsShipping && shippingFormatted ? (
               <Text style={s.text}>Shipping · {shippingFormatted}</Text>
             ) : null}
             {taxFormatted ? (
