@@ -21,6 +21,11 @@ import React from "react";
 const auth = vi.hoisted(() => ({ value: { user: null as null | { id: string }, authConfirmed: true } }));
 
 vi.mock("@/lib/orders.functions", () => ({ getMyOrders: vi.fn() }));
+// Phase E Task 2: /orders now also reads the store WhatsApp number so the
+// order card can offer "Inquire on WhatsApp". It is a server fn, so it has
+// to be mocked here for the same reason getMyOrders is — importing it for
+// real drags createMiddleware into happy-dom.
+vi.mock("@/lib/store-settings.functions", () => ({ getStoreWhatsappNumber: vi.fn() }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock("@tanstack/react-query", async (importOriginal) => {
   const actual = (await importOriginal()) as Record<string, unknown>;

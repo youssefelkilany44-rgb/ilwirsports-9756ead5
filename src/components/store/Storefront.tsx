@@ -9,7 +9,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { motion } from "framer-motion";
-import { Search, ShoppingBag, Heart, ArrowRight, BookHeart, Crown, Zap, HandHeart, Users, Clock, Plus, Loader2, Package, PencilLine } from "lucide-react";
+import { Search, ShoppingBag, Heart, ArrowRight, BookHeart, Crown, Zap, HandHeart, Users, Clock, Plus, Loader2, Package, PencilLine, Library } from "lucide-react";
 import { useCartCount } from "@/hooks/use-cart-count";
 import { SmartImage } from "@/components/SmartImage";
 import { WishlistButton } from "@/components/store/WishlistButton";
@@ -257,8 +257,8 @@ export function Storefront({ source, mode }: StorefrontProps) {
 
       {/* Top bar */}
       <section className="relative z-10 px-5 pt-5">
-        <div className="flex items-start justify-between">
-          <div>
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
             <p className="text-[10px] font-bold uppercase tracking-[0.32em] text-gold/80">
               {t("store.eyebrow")}
             </p>
@@ -267,7 +267,7 @@ export function Storefront({ source, mode }: StorefrontProps) {
             </h1>
             <p className="mt-1 text-sm text-mist">{t("store.tagline")}</p>
           </div>
-          <div className="flex gap-2">
+          <div className="flex shrink-0 gap-1.5">
             <Link
               to="/orders"
               aria-label="My orders"
@@ -276,6 +276,24 @@ export function Storefront({ source, mode }: StorefrontProps) {
               <Package className="h-4 w-4" />
               <span className="sr-only">My orders</span>
             </Link>
+            {/*
+              Phase E Task 2 — the library had NO entry point from the store.
+              `/library` existed and /orders linked to it from the very bottom
+              of the page, under every order, so a customer who had bought a
+              PDF had to scroll past their whole order history to find the
+              file. Guests have no library, so the control only exists once a
+              session is signed in — an empty gated page is worse than no link.
+            */}
+            {user && (
+              <Link
+                to="/library"
+                aria-label="My library"
+                className="grid h-11 w-11 place-items-center rounded-full border border-border bg-card/60 text-mist backdrop-blur-md transition hover:text-gold"
+              >
+                <Library className="h-4 w-4" />
+                <span className="sr-only">My library</span>
+              </Link>
+            )}
             {/*
               This was a <button> with NO onClick — a dead control sitting
               between two working links. `/wishlist` exists

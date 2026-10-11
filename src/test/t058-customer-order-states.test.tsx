@@ -58,6 +58,11 @@ vi.mock("@tanstack/react-start", () => ({
 }));
 
 vi.mock("@/lib/orders.functions", () => ({ getMyOrders: {} as any }));
+// Phase E Task 2: /orders now also reads the store WhatsApp number so the
+// order card can offer "Inquire on WhatsApp". It is a server fn, so it has
+// to be mocked here for the same reason getMyOrders is — importing it for
+// real drags createMiddleware into happy-dom.
+vi.mock("@/lib/store-settings.functions", () => ({ getStoreWhatsappNumber: {} as any }));
 vi.mock("@/lib/query-client", () => ({
   withAuthFallbackArray: (fn: any) => fn,
 }));

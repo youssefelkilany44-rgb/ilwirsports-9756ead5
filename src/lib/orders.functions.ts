@@ -363,7 +363,14 @@ export const getMyOrders = createServerFn({ method: "GET" })
         // whose order had shipped could not see that anywhere in the app — the
         // list rendered "SHIPPED" and nothing else. The parcel details live in
         // columns this query has to actually ask for.
-        "id, status, total_cents, member_discount_cents, currency, created_at, tracking_number, order_items(id, quantity, product_title, variant_label, unit_price_cents, customer_input_snapshot)",
+        //
+        // Phase E adds `commerce_quote` (orders.commerce_quote, jsonb, present
+        // since the quoted-order migration — verified in
+        // src/integrations/supabase/types.ts and read the same way by
+        // guest-checkout.functions.ts and payment-debug.functions.ts). Without
+        // it the card cannot tell a download from a parcel, so it showed a
+        // shipping journey to someone who had bought a PDF.
+        "id, status, total_cents, member_discount_cents, currency, created_at, tracking_number, commerce_quote, order_items(id, quantity, product_title, variant_label, unit_price_cents, customer_input_snapshot)",
       )
       .eq("user_id", userId)
       .order("created_at", { ascending: false });

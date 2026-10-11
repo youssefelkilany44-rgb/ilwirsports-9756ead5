@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { useWindowVirtualizer } from "@tanstack/react-virtual";
 import { getMyOrders } from "@/lib/orders.functions";
+import { getStoreWhatsappNumber } from "@/lib/store-settings.functions";
 import { withAuthFallbackArray } from "@/lib/query-client";
 import { useIsAuthLapsed } from "@/lib/auth-lapse";
 import { useAuth } from "@/lib/auth";
@@ -12,11 +13,19 @@ import { AuthLapseEmpty } from "@/components/AuthLapseEmpty";
 import { OrderListSkeleton } from "@/components/orders/OrderListSkeleton";
 import { ReceiptStatusIndicator } from "@/components/ReceiptStatusIndicator";
 import { OrderTimeline } from "@/components/orders/OrderTimeline";
+import { OrderStatusTrack, isTerminalOrderStatus } from "@/components/orders/OrderStatusTrack";
+import { OrderActions } from "@/components/orders/OrderActions";
 import { StaffOrderChip } from "@/components/staff/StaffOrderChip";
 import { BackButton } from "@/components/navigation/BackButton";
 import { summariseShipment } from "@/lib/shipping-carriers";
 import { useMembership } from "@/hooks/use-membership";
 import { computeCumulativeOrderSavings, formatPriceCents } from "@/lib/store-pricing";
+import {
+  orderHasBoostLine,
+  orderHasDownloadLine,
+  orderNeedsShipping,
+} from "@/lib/store/order-fulfilment";
+import { formatOrderRef } from "@/lib/store/order-contact";
 
 export const Route = createFileRoute("/orders")({
   head: () => ({ meta: [{ title: "My Orders — ILWIR" }] }),
@@ -53,6 +62,24 @@ function OrdersPage() {
     // skeleton from flashing before that empty/redirect state mounts.
     enabled: !lapsed && authConfirmed && !!user,
   });
+
+  /**
+   * The store's WhatsApp order number. It has been editable at
+   * /admin/store/settings since the setting shipped, and until now NOTHING
+   * outside that editor read it — the owner could set a number no customer
+   * could ever see. Fetched ONCE here and handed down, not per card.
+   */
+  const whatsappFn = useServerFn(getStoreWhatsappNumber);
+  const { data: storeContact } = useQuery({
+    queryKey: ["store-whatsapp-number"],
+    queryFn: () => whatsappFn() as any,
+    staleTime: 10 * 60_000,
+    // Same gate as the orders query: a signed-out visitor sees the restricted
+    // state and no order cards, so there is nothing for the number to label.
+    enabled: !lapsed && authConfirmed && !!user,
+  });
+  const whatsappNumber = (storeContact as { whatsapp_number?: string | null } | undefined)
+    ?.whatsapp_number ?? null;
 
   // If the auth client never confirms (unreachable, boot timeout), the query
   // stays disabled; after a grace period offer a retry instead of an endless
@@ -169,7 +196,7 @@ function OrdersPage() {
                 </span>
               </div>
             )}
-            <OrdersVirtualList orders={orders} />
+            <OrdersVirtualList orders={orders} whatsappNumber={whatsappNumber} />
             {/* T023 — digital purchases live in the library, not in an order row. */}
             <Link
               to="/library"
@@ -190,11 +217,17 @@ function OrdersPage() {
  * a small overscan) render, so scrolling stays smooth on slower devices
  * even with hundreds of orders in memory.
  */
-function OrdersVirtualList({ orders }: { orders: any[] }) {
+function OrdersVirtualList({
+  orders,
+  whatsappNumber,
+}: {
+  orders: any[];
+  whatsappNumber: string | null;
+}) {
   const parentRef = useRef<HTMLDivElement | null>(null);
   const virtualizer = useWindowVirtualizer({
     count: orders.length,
-    estimateSize: () => 180, // px — typical order card incl. spacing
+    estimateSize: () => 260, // px — card now carries a status track + action row
     overscan: 4,
     scrollMargin: parentRef.current?.offsetTop ?? 0,
     measureElement: (el) => el.getBoundingClientRect().height,
@@ -216,6 +249,29 @@ function OrdersVirtualList({ orders }: { orders: any[] }) {
       {items.map((vi) => {
         const o = orders[vi.index];
         if (!o) return null;
+        // Phase E: `commerce_quote.lines[].product_kind` is the INVENTORY
+        // projection (`physical | power_up`), so a PDF reads as `power_up`
+        // there too. Fulfilment truth lives on `delivery_method` — see
+        // src/lib/store/order-fulfilment.ts. Reading the kind here would have
+        // shown a parcel track to someone who bought a download.
+        const quoteLines = o.commerce_quote?.lines;
+        const hasDownload = orderHasDownloadLine(quoteLines);
+        const ships = orderNeedsShipping(quoteLines);
+        // A mixed order follows the parcel: the box is the long pole, and the
+        // Download action is offered alongside it regardless.
+        //
+        // No quote at all means a pre-quote order. Those predate digital
+        // products in this store, so the parcel journey is the honest default
+        // and it is also exactly what these orders rendered before Phase E
+        // (no behaviour change for them).
+        const orderTrack = ships
+          ? "shipping"
+          : hasDownload
+            ? "download"
+            : orderHasBoostLine(quoteLines)
+              ? "unlock"
+              : "shipping";
+        const orderRef = formatOrderRef(o.id);
         return (
           <div
             key={o.id}
@@ -225,20 +281,27 @@ function OrdersVirtualList({ orders }: { orders: any[] }) {
             style={{
               transform: `translateY(${vi.start - scrollMargin}px)`,
               contentVisibility: "auto",
-              containIntrinsicSize: "180px",
+              containIntrinsicSize: "260px",
             }}
           >
             <div className="rounded-2xl border border-border bg-card p-4">
-              <div className="flex items-center justify-between">
-                <p className="font-mono text-xs text-mist">{o.id.slice(0, 8)}</p>
-                <p
-                  className={`text-[11px] font-bold uppercase tracking-[0.2em] ${
-                    STATUS_COLOR[o.status] ?? "text-mist"
-                  }`}
-                >
-                  {o.status.replace("_", " ")}
-                </p>
+              <div className="flex items-center justify-between gap-2">
+                {/* A bare 8-char id fragment read as debug output. `#A099BD6D`
+                    is something a customer can quote down the phone. */}
+                <p className="font-mono text-xs tracking-wider text-mist">{orderRef}</p>
+                {/* A terminal order states itself once, in the chip below —
+                    printing "CANCELLED" twice is noise, not emphasis. */}
+                {isTerminalOrderStatus(o.status) ? null : (
+                  <p
+                    className={`text-[11px] font-bold uppercase tracking-[0.2em] ${
+                      STATUS_COLOR[o.status] ?? "text-mist"
+                    }`}
+                  >
+                    {o.status.replace("_", " ")}
+                  </p>
+                )}
               </div>
+              <OrderStatusTrack status={o.status} track={orderTrack} orderRef={orderRef} />
               {o.status === "pending_review" || o.status === "pending" ? (
                 <div className="mt-3">
                   <ReceiptStatusIndicator orderId={o.id} />
@@ -261,7 +324,7 @@ function OrdersVirtualList({ orders }: { orders: any[] }) {
                         href={shipment.trackingUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        aria-label={`Track shipment for order ${o.id.slice(0, 8)}`}
+                        aria-label={`Track shipment for order ${orderRef}`}
                         className="ml-auto inline-flex items-center gap-1 rounded-full border border-emerald-glow/35 bg-emerald-glow/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-emerald-glow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
                       >
                         Track
@@ -293,6 +356,13 @@ function OrdersVirtualList({ orders }: { orders: any[] }) {
                 <span className="text-xs text-mist">Total</span>
                 <span className="font-bold text-pearl">{formatPriceCents(o.total_cents, o.currency)}</span>
               </div>
+              <OrderActions
+                orderId={o.id}
+                orderRef={orderRef}
+                status={o.status}
+                hasDownload={hasDownload}
+                whatsappNumber={whatsappNumber}
+              />
               <OrderTimeline orderId={o.id} />
               <StaffOrderChip orderId={o.id} />
             </div>
