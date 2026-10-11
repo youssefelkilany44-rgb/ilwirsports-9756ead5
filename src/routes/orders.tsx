@@ -72,7 +72,9 @@ function OrdersPage() {
     );
   }
 
-  if (isLoading) return <OrderListSkeleton />;
+  // No answer yet (auth still confirming → query disabled → data undefined)
+  // is loading, never "You don't have any orders yet" (live 2026-10-12).
+  if (isLoading || (data === undefined && !isError)) return <OrderListSkeleton />;
 
   if (isError) {
     return (

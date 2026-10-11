@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 // auth-lapse side-effects now live in auth-boot.ts
 import { consumeDeepLink, peekDeepLink } from "@/lib/deferred-deeplink";
-import { authBoot, type AuthBootState } from "@/lib/auth-boot";
+import { authBoot, AUTH_BOOT_SERVER_STATE } from "@/lib/auth-boot";
 import { navLog } from "@/lib/nav-log";
 
 /**
@@ -45,8 +45,17 @@ export function replayDeferredDeepLink():
 }
 
 export function useAuth() {
-  const initial = authBoot.getState();
-  const [snapshot, setSnapshot] = useState<AuthBootState>(initial);
+  // Hydration-stable read (React #418, 2026-10-12): while hydrating, React
+  // renders with the SERVER snapshot (auth not ready, nobody signed in), which
+  // is exactly what SSR produced; the live client state is applied right after.
+  // Seeding from authBoot.getState() made the first client render disagree with
+  // the server HTML on every auth-dependent surface.
+  const snapshot = useSyncExternalStore(
+    authBoot.subscribe,
+    authBoot.getState,
+    () => AUTH_BOOT_SERVER_STATE,
+  );
+  const initial = snapshot;
   // Belt-and-suspenders: if `authBoot` itself somehow stalls, force a ready
   // snapshot quickly so no skeleton can ever lock the UI.
   const [watchdogReady, setWatchdogReady] = useState(false);
@@ -58,10 +67,7 @@ export function useAuth() {
         navLog("auth", "authReady=true", { hasUser: !!s.user, hasSession: !!s.session });
         lastReadyRef.current = true;
       }
-      setSnapshot(s);
     });
-    // An auth event may have arrived between render and this subscription.
-    setSnapshot(authBoot.getState());
     void authBoot.ready();
     const t = window.setTimeout(() => {
       // DEF-04: a resolved auth must never pay the watchdog tax. Without this

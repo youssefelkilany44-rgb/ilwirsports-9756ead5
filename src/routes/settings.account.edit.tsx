@@ -47,13 +47,34 @@ interface ProfileRow {
   phone: string | null;
 }
 
+/**
+ * The profile patch Save sends. Private fields (gender, phone) are included
+ * only when the player changed them, so a blank or stale form can never wipe
+ * stored values.
+ */
+export function buildProfileUpdate(
+  form: { displayName: string; username: string; bio: string; gender: "male" | "female" | ""; phone: string },
+  loaded: { gender: "male" | "female" | null; phone: string | null },
+): Record<string, string | null> {
+  const patch: Record<string, string | null> = {
+    display_name: form.displayName.trim(),
+    username: form.username,
+    bio: form.bio.trim() || null,
+  };
+  const gender = form.gender === "" ? null : form.gender;
+  if (gender !== (loaded.gender ?? null)) patch.gender = gender;
+  const phone = form.phone.trim() === "" ? null : form.phone.trim();
+  if (phone !== (loaded.phone ?? null)) patch.phone = phone;
+  return patch;
+}
+
 const USERNAME_RE = /^[a-z0-9_]{3,20}$/;
 const MAX_AVATAR_BYTES = 5 * 1024 * 1024;
 
-async function fetchMyProfile(): Promise<ProfileRow | null> {
+export async function fetchMyProfile(): Promise<ProfileRow | null> {
   const __uid = getClientUserId();
   if (!__uid) return null;
-  const [{ data }, { data: privateRows }] = await Promise.all([
+  const [{ data, error: profileError }, { data: privateRows, error: privateError }] = await Promise.all([
     supabase
       .from("profiles")
       .select("id, display_name, username, avatar_url, bio, is_verified")
@@ -61,6 +82,9 @@ async function fetchMyProfile(): Promise<ProfileRow | null> {
       .maybeSingle(),
     (supabase.rpc as any)("get_my_profile_sensitive_fields"),
   ]);
+  // A failed read is an error, never "blank": Save used to write the blank
+  // gender/phone back over the real values (live 2026-10-12).
+  if (profileError || privateError) throw new Error("We couldn't load your profile. Please try again.");
   const privateRow: any = Array.isArray(privateRows) ? privateRows[0] : privateRows;
   return data
     ? ({
@@ -83,7 +107,7 @@ function EditProfilePage() {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const membership = useMembership();
-  const { data: profile, isLoading } = useQuery({
+  const { data: profile, isLoading, isError, refetch } = useQuery({
     queryKey: ["settings", "account", "edit-profile"],
     queryFn: fetchMyProfile,
     staleTime: 30_000,
@@ -293,13 +317,12 @@ function EditProfilePage() {
 
       const { error } = await supabase
         .from("profiles")
-        .update({
-          display_name: displayName.trim(),
-          username,
-          bio: bio.trim() || null,
-          gender: gender === "" ? null : gender,
-          phone: phone.trim() === "" ? null : phone.trim(),
-        })
+        .update(
+          buildProfileUpdate(
+            { displayName, username, bio, gender, phone },
+            { gender: profile?.gender ?? null, phone: profile?.phone ?? null },
+          ),
+        )
         .eq("id", uid);
       if (error) {
         if (/duplicate|unique/i.test(error.message)) {
@@ -348,7 +371,18 @@ function EditProfilePage() {
       </header>
 
       <SafeScrollPadding role="main" withActionBar className="relative z-10 px-5">
-        {isLoading || !profile ? (
+        {isError && !profile ? (
+          <div role="alert" data-testid="edit-profile-failed" className="mt-8 text-center">
+            <p className="text-sm text-pearl">We couldn&apos;t load your profile, so editing is paused to protect your details.</p>
+            <button
+              type="button"
+              onClick={() => void refetch()}
+              className="mt-4 rounded-full border border-border/60 px-4 py-2 text-xs font-semibold text-pearl"
+            >
+              Try again
+            </button>
+          </div>
+        ) : isLoading || !profile ? (
           <div className="mt-5 space-y-4">
             <Skeleton className="h-32 w-full rounded-3xl" />
             <Skeleton className="h-48 w-full rounded-3xl" />

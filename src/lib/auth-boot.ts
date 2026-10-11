@@ -146,6 +146,20 @@ function writeSnapshot(user: User | null) {
 
 const initialSnapshot = readSnapshot();
 
+/**
+ * What the SERVER renders with: auth never resolves during SSR. React must
+ * hydrate with this exact snapshot (useSyncExternalStore getServerSnapshot),
+ * or every auth-dependent surface throws React #418 (2026-10-12).
+ */
+export const AUTH_BOOT_SERVER_STATE: AuthBootState = Object.freeze({
+  ready: false,
+  session: null,
+  user: null,
+  optimisticUser: null,
+  authConfirmed: false,
+  actorRevision: 0,
+});
+
 let state: AuthBootState = {
   ready: false,
   session: null,

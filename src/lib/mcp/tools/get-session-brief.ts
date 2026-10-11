@@ -37,7 +37,20 @@ export default defineTool({
     const checkedIn = !!mine?.attended_at;
     const prayer = await prayerContextFor((s as any).lat, (s as any).lng);
 
-    const qrStatus = !mine
+    // The brief must follow the clock: a finished or cancelled session never
+    // gets "arrive early" or "confirm to join" (live 2026-10-12).
+    const startMs = Date.parse((s as any).start_at ?? "");
+    const endMs = Date.parse((s as any).end_at ?? "") || (startMs ? startMs + 2 * 3_600_000 : NaN);
+    const cancelled = (s as any).status === "cancelled";
+    const ended = !cancelled && Number.isFinite(endMs) && endMs < Date.now();
+
+    const qrStatus = cancelled || (ended && !checkedIn)
+      ? {
+          checked_in: false,
+          status: cancelled ? "cancelled" : "ended",
+          message: cancelled ? "This session was cancelled — there is nothing to check in to." : "This session has ended; check-in is closed.",
+        }
+      : !mine
       ? {
           checked_in: false,
           status: "not_joined",
@@ -56,7 +69,13 @@ export default defineTool({
             message: "Open ILWIR → your session → Show QR at the venue to check in.",
           };
 
-    const nextAction = !mine
+    const nextAction = cancelled
+      ? "This session was cancelled. Find another nearby session."
+      : ended
+        ? checkedIn
+          ? "This session has ended — thanks for playing. Check the recap for results."
+          : "This session has ended. Find another nearby session."
+        : !mine
       ? spotsLeft > 0
         ? "Spot available — confirm to join."
         : "Session is full. Try another nearby session."

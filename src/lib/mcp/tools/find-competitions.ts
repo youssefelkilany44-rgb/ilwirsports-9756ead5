@@ -24,25 +24,26 @@ export default defineTool({
       wantLeagues
         ? sb
             .from("leagues")
-            .select("id, name, city, status, sport_id, sports(name,slug)")
+            .select("id, name, slug, sport, city, status")
             .limit(lim)
         : Promise.resolve({ data: [] as any[] }),
       wantTournaments
         ? sb
             .from("tournaments")
-            .select("id, name, city, status, sport_id, starts_at, sports(name,slug)")
+            .select("id, name, city, status, starts_at")
             .limit(lim)
         : Promise.resolve({ data: [] as any[] }),
     ]);
+    // Neither table has sport_id (leagues.sport is text); a failed read must
+    // surface as an error, never as "no competitions" (live 2026-10-12).
+    if ((leaguesRes as any).error || (tournamentsRes as any).error)
+      return errorResult("Could not load competitions right now. Please try again.", "read_failed");
     const filter = (rows: any[]) =>
       rows.filter((r) => {
         if (city && !(r.city ?? "").toLowerCase().includes(city.toLowerCase())) return false;
         if (
           sport &&
-          !(
-            r.sports?.slug === sport.toLowerCase() ||
-            r.sports?.name?.toLowerCase().includes(sport.toLowerCase())
-          )
+          !String(r.sport ?? "").toLowerCase().includes(sport.toLowerCase())
         )
           return false;
         return true;

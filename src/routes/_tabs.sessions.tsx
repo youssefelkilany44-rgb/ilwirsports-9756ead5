@@ -178,6 +178,17 @@ type PrimaryTab = "mine" | "nearby";
 type MineSub = "active" | "hosting" | "history";
 type NearbySub = "nearby" | "trending";
 
+/**
+ * Discovery is "loading" until auth has resolved, not "empty". The nearby
+ * query is disabled while `viewerId === undefined` (always the case during
+ * SSR), and a disabled query reports isLoading=false, so the server HTML said
+ * "No sessions in your area yet" to every visitor and crawler, and the client
+ * (auth already resolved) rendered skeletons instead: React #418 (2026-10-12).
+ */
+export function isDiscoveryLoading(queryLoading: boolean, viewerId: string | null | undefined): boolean {
+  return queryLoading || viewerId === undefined;
+}
+
 function SessionsPage() {
   const viewerId = useUserId();
   const { t } = useI18n();
@@ -439,6 +450,8 @@ function SessionsPage() {
     placeholderData: (prev, previousQuery) => previousQuery?.queryKey[1] === viewerId ? prev : undefined,
     staleTime: 30_000,
   });
+
+  const discoveryLoading = isDiscoveryLoading(isLoading, viewerId);
 
   // Grouped "my sessions" query — drives My Sessions tab.
   const fetchGrouped = useServerFn(listMySessionsGrouped);
@@ -930,7 +943,7 @@ function SessionsPage() {
 
       {/* Screen-reader announcement of result counts and loading state */}
       <p className="sr-only" role="status" aria-live="polite">
-        {isLoading
+        {discoveryLoading
           ? t("sessions.results.loading")
           : displayList.length === 0
             ? t("sessions.results.none")
@@ -955,7 +968,7 @@ function SessionsPage() {
           When the list is empty, the SessionsList below renders the single
           empty-state block — rendering the teaser's own "none live" copy
           alongside it produced two empty states. */}
-      {!isMineTab && !isLoading && displayList.length > 0 && (
+      {!isMineTab && !discoveryLoading && displayList.length > 0 && (
         <GoldenWeekTeaser sessions={displayList} />
       )}
 
@@ -981,7 +994,7 @@ function SessionsPage() {
             onClearGender={() => setGender("any")}
             onResetFilters={() => setFilters(DEFAULT_FILTERS)}
             activeAdvanced={isMineTab ? 0 : activeAdvanced}
-            isLoading={isMineTab ? groupedLoading : isLoading}
+            isLoading={isDiscoveryLoading(isMineTab ? groupedLoading : isLoading, viewerId)}
             highlight={highlight ?? null}
             highlightRef={highlightRef}
             sentinelRef={sentinelRef}

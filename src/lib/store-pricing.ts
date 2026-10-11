@@ -311,15 +311,23 @@ export type CumulativeOrderSavings = {
   formattedAmount: string;
 };
 
+/** Orders where no money was captured: they never count as "saved". */
+const UNPAID_ORDER_STATUSES = new Set([
+  "pending", "pending_review", "abandoned", "cancelled", "canceled", "failed", "expired", "refunded",
+]);
+
 export function computeCumulativeOrderSavings(
-  orders: Array<{
+  allOrders: Array<{
+    status?: string | null;
     total_cents?: number | null;
     member_discount_cents?: number | null;
     currency?: string | null;
   }>,
   userTier: MembershipTier = "free",
 ): CumulativeOrderSavings | null {
-  if (!orders || orders.length === 0) {
+  // "You have saved X" summed abandoned checkouts too (live 2026-10-12).
+  const orders = (allOrders ?? []).filter((o) => !UNPAID_ORDER_STATUSES.has(String(o.status ?? "")));
+  if (orders.length === 0) {
     return null;
   }
 

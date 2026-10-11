@@ -34,11 +34,13 @@ export default defineTool({
       const checks: Check[] = [
         { key: "public_title", status: prod.title ? "pass" : "fail" },
         { key: "slug", status: prod.slug ? "pass" : "fail" },
-        {
-          key: "active_and_published",
-          status: prod.is_active && prod.status === "published" ? "pass" : "warn",
-          note: "Not active/published — not on storefront.",
-        },
+        prod.is_active && prod.status === "published"
+          ? { key: "active_and_published", status: "pass" }
+          : {
+              key: "active_and_published",
+              status: "warn",
+              note: "Not active/published — not on storefront.",
+            },
         { key: "image_link", status: (prod.product_images ?? []).length > 0 ? "pass" : "fail" },
         {
           key: "price_myr",
