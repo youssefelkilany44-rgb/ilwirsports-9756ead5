@@ -48,11 +48,35 @@ CREATE UNIQUE INDEX IF NOT EXISTS articles_product_id_key
 ALTER TABLE public.articles
   ADD COLUMN IF NOT EXISTS metadata jsonb NOT NULL DEFAULT '{}'::jsonb;
 
--- 5. Backfill by the OLD rule: a store article that links to /product/<slug>.
---    Only where product_id is still null, so a re-run changes nothing.
+-- 5. Backfill by the OLD rule (a store article that links to /product/<slug>),
+--    made safe for the unique index above. Phase C review found two hazards in
+--    the first draft, which used `body_md LIKE '%/product/' || slug || '%'`:
+--      (a) it is a PREFIX match: an article linking /product/signal-jersey-pro
+--          also matched the product `signal-jersey`;
+--      (b) the unique index is created BEFORE this UPDATE, so any product
+--          claimed by two articles raised 23505 and aborted the whole migration.
+--    Now: the slug must end at a non-slug character or end of text, and only a
+--    pair that is unambiguous in BOTH directions is written. Anything ambiguous
+--    is left NULL for the publish pipeline or a human to link. Only rows that
+--    are still NULL are touched, so a re-run changes nothing.
+WITH m AS (
+  SELECT a.id AS article_id, p.id AS product_id
+    FROM public.articles a
+    JOIN public.products p
+      ON a.sport_slug = 'store'
+     AND a.product_id IS NULL
+     AND a.body_md ~ ('/product/'
+                      || regexp_replace(p.slug, '([^A-Za-z0-9])', '\\\1', 'g')
+                      || '([^A-Za-z0-9_-]|$)')
+),
+u AS (
+  SELECT m.article_id, m.product_id
+    FROM m
+   WHERE m.article_id IN (SELECT article_id FROM m GROUP BY article_id HAVING count(*) = 1)
+     AND m.product_id IN (SELECT product_id FROM m GROUP BY product_id HAVING count(*) = 1)
+     AND NOT EXISTS (SELECT 1 FROM public.articles x WHERE x.product_id = m.product_id)
+)
 UPDATE public.articles a
-   SET product_id = p.id
-  FROM public.products p
- WHERE a.product_id IS NULL
-   AND a.sport_slug = 'store'
-   AND a.body_md LIKE '%/product/' || p.slug || '%';
+   SET product_id = u.product_id
+  FROM u
+ WHERE a.id = u.article_id;
