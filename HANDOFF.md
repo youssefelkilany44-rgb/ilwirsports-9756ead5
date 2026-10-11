@@ -1,3 +1,46 @@
+## 2026-10-11 CURRENT — PHASE C (Spec 018+019) REVIEWED + FIXED; MIGRATIONS NOT APPLIED; NOT PUBLISHED
+
+Coordinator: Claude Code (Opus 5.5) with WorkBuddy experts loaded as skills: Kim
+(`wb-expert-code-review-expert`), Rex (`wb-expert-engineering-practice-expert`), Senior Developer
+(`wb-expert-senior-developer`). WorkBuddy's own Phase C run errored out of credits; its 14-file
+uncommitted fix was recovered from the worktree, reviewed, and committed. Its review text was never
+written to disk.
+
+- Branch `fix/017-launch-blockers` (worktree `_codex_work/phase-c-0929`). Commits on top of the
+  39 Phase B commits: `ee6f2522d` (review fixes), `4d4cb4320` (articles backfill + runbook),
+  `632573d78` (push-gate findings + 3 stale tests), `6e4382e66` (publish-effects metadata wipe + 4 stale tests). **NOT PUSHED: 43 commits ahead of origin/main 3747e1b17, 0 behind.** The push gate blocks on R2 x5 (see below); owner decision pending.
+- Gates: tsc exit 0, zero output (8 GB heap). Full unit suite: 9,321 pass / 31 fail. Every failing file also fails with the same count on a clean `origin/main` worktree, except `attendance-challenge-p1-postgres` (load flake: 5/5 twice in isolation). **origin/main itself has 31 red tests in 17 files**, 10 of them dead membership money tests (`No Start context found in AsyncLocalStorage`).
+- **Live DB measured read-only: none of the 6 migrations are applied.** Runbook with order,
+  pre-flight, dry-run and verify SQL: `evidence/store-first/PHASE_C_APPLY_2026-10-11.md`.
+- **ORDER (new, T904 missed it):** apply `20261009200400` (payment_mode) **BEFORE** Publish —
+  checkout INSERTs `payment_mode` and the webhook reads `select(*)`; without it every membership
+  delivery is held and new membership checkout fails 42703. Apply `20261009200200` **AFTER**
+  Publish (its cron calls the new `publish-due-products` route).
+- `20261009200000` backfill fixed: was a prefix LIKE match + unique index created before the
+  UPDATE (one collision = 23505 aborts the migration).
+- Review fixes: live never falls back to shared HITPAY_* (sandbox-only legacy); unknown-mode
+  membership/club rows held, not settled; webhook-only activations stamp payment_mode; stamp
+  failures are now reported (negative control 5/5 fail old, 5/5 pass new); paid vision-QR
+  fallback removed; OAuth callback reads its payload before scrubbing the URL.
+- **PUSH GATE BLOCKER (owner decision):** R2 flags 5 lines in two server-only routes,
+  `src/routes/api/public/hooks/publish-due-products.ts` and `src/routes/llms[.]txt.ts`. R2 treats every
+  non-`.server` file as client-reachable; it already exempts `src/routes/api.` (dotted) but not the
+  `src/routes/api/` directory form that 10 live hook routes use (e.g. `cart-abandonment.ts`, same top-level
+  server imports, builds on Lovable). Proposed fix: exempt `src/routes/api/` and routes with
+  `server: { handlers }` and no `component`, with unit tests both ways. The agent did NOT apply it:
+  loosening a gate to pass its own diff needs the owner to name the change.
+- Push gate false positive fixed around: R1 read `from "..."` inside a comment as an import.
+- Two tests were ALREADY RED ON origin/main (`a809e5c74` renamed the finalize RPC call to a
+  variable); repaired in `632573d78`.
+- WHY THE AGENT STOPPED AT THE DB: auto mode's classifier blocked further live-DB queries for the
+  rest of that conversation. Not retried, not worked around.
+- OWNER NEXT: (1) run runbook steps 2-4 (pre-flight, dry-run, apply d256/000/100/300/400);
+  (2) Publish; (3) apply 200200; (4) runbook step 6 verify + `/version.json` = pushed SHA;
+  (5) then Phase D v5 per `specs/019-self-marketing-store-and-hitpay-live/quickstart.md`.
+  HitPay stays sandbox. Still owed from 10-08: email confirmation ON, cron secret rotation,
+  HITPAY_SANDBOX_WEBHOOK_SALT.
+- NOT DONE: migrations, Publish, Phase D v5. Production build NOT run: the gate stops before `--build` when review fails.
+
 ## 2026-10-08 01:40 +08 CURRENT — main 959e6a5a0, NEEDS PUBLISH (live = 3a17ffe1c)
 
 - Live 3a17ffe1c already has the OAuth broker-token callback (819bfee15) but **0 real Google/Apple sign-ins since** →
