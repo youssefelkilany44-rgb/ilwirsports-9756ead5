@@ -1,4 +1,21 @@
-## 2026-10-11 CURRENT — PHASE C (Spec 018+019) REVIEWED + FIXED; MIGRATIONS NOT APPLIED; NOT PUBLISHED
+## 2026-10-11 LATEST — main b9bb8ea12 PUSHED; STEP-A MIGRATIONS APPLIED LIVE; NEEDS PUBLISH, THEN 200200
+
+- Owner approved the R2 gate change. `b9bb8ea12` makes R2 exempt `src/routes/api/**` and
+  handler-only routes (`scripts/review-diff-paths.cjs`, test `push-gate-r2-server-routes`, with
+  negative controls). The gate printed OK with a forced production build, and the push was a
+  fast-forward from 3747e1b17. Lovable `latest_commit_sha` = b9bb8ea12.
+- LIVE DB (LIVE_DB_PROVEN): d256, 200000, 200100, 200300 and 200400 went in as ONE transaction
+  (lock_timeout 8s), after one combined rolled-back dry-run and after waiting for
+  idle-in-transaction = 0. Verify query: d256 grant true, D-259 trigger 1, articles.product_id
+  present with 1 article linked, claim_free_product has POWER_UP_REQUIRES_ACCOUNT, anon EXECUTE
+  still false, one cart cron named `ilwir-cart-abandonment` and active (it replaced the old job,
+  which did not read the bearer from Vault), payment_mode nulls 0/0/0.
+- NOT DONE: **Publish** (the agent's deploy_project call was blocked by the auto-mode classifier;
+  the owner clicks Publish). Then apply `20261009200200` (post-publish only), verify
+  `/version.json` + 10x probes, then Phase D v5. The Phase D store cases S1-S13 create products
+  in the production catalog and need the owner's explicit OK. H3 (live flip) is owner-only.
+
+## 2026-10-11 EARLIER — PHASE C (Spec 018+019) REVIEWED + FIXED; MIGRATIONS NOT APPLIED; NOT PUBLISHED
 
 Coordinator: Claude Code (Opus 5.5) with WorkBuddy experts loaded as skills: Kim
 (`wb-expert-code-review-expert`), Rex (`wb-expert-engineering-practice-expert`), Senior Developer
