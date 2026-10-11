@@ -86,7 +86,13 @@ describe("membership webhook topic mapping — pending/failed grant nothing", ()
   it("maps success topics to active, failure topics to past_due, cancel topics to cancelled", () => {
     const idx = webhook.indexOf("const intent = (intentRows ?? [])[0];");
     expect(idx).toBeGreaterThan(-1);
-    const branch = webhook.slice(idx, idx + 1200);
+    // Anchor on the mapping itself: Spec 019 inserted the payment-mode hold
+    // between the intent read and the mapping, which pushed a fixed-size
+    // window past it. The hold must stay BEFORE the mapping.
+    const mapIdx = webhook.indexOf("const status =", idx);
+    expect(mapIdx).toBeGreaterThan(idx);
+    expect(webhook.indexOf("webhook_mode_mismatch", idx)).toBeLessThan(mapIdx);
+    const branch = webhook.slice(mapIdx, mapIdx + 600);
     expect(branch).toMatch(/eventType === "completed"[\s\S]*\? "active"/);
     expect(branch).toContain('"charged"');
     expect(branch).toMatch(/eventType === "failed"[\s\S]*\? "past_due"/);
@@ -98,7 +104,9 @@ describe("membership webhook topic mapping — pending/failed grant nothing", ()
 
   it("pending and unrecognized topics map to null and skip the entitlement RPC", () => {
     const idx = webhook.indexOf("const intent = (intentRows ?? [])[0];");
-    const branch = webhook.slice(idx, idx + 1600);
+    const mapIdx = webhook.indexOf("const status =", idx);
+    expect(mapIdx).toBeGreaterThan(idx);
+    const branch = webhook.slice(mapIdx, mapIdx + 600);
     expect(branch).toContain(": null;");
     const rpcIdx = webhook.indexOf('rpc("apply_membership_event"');
     expect(rpcIdx).toBeGreaterThan(idx);

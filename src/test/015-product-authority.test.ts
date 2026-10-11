@@ -250,7 +250,19 @@ describe("product authority — staff gate and visibility flags", () => {
     expect(calls).toHaveLength(1);
     expect(calls[0].arg).toEqual({ _product_id: "p1", _actor: "staff-uid" });
     // The visibility flags are no longer written by a direct products update.
-    expect(productWrites()).toHaveLength(0);
+    // Spec 019 T204 publish effects DO update products afterwards (SEO fill into
+    // metadata/faq/pillars, metadata.launched_at), so assert on the flags, not
+    // on the absence of any write.
+    const VISIBILITY = ["is_active", "status", "catalog_visible"];
+    const visibilityWrites = productWrites().filter((w) =>
+      VISIBILITY.some((k) => Object.prototype.hasOwnProperty.call(((w as { arg?: unknown }).arg as object | null) ?? {}, k)),
+    );
+    expect(visibilityWrites).toHaveLength(0);
+    // Negative control: the filter itself must see a direct visibility write.
+    const probe = [{ table: "products", op: "update", arg: { is_active: true } }].filter((w) =>
+      VISIBILITY.some((k) => Object.prototype.hasOwnProperty.call(w.arg, k)),
+    );
+    expect(probe).toHaveLength(1);
   });
 
   it("publishProduct refuses a not-ready product without writing", async () => {

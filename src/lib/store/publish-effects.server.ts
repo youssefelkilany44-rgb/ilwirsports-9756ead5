@@ -220,6 +220,23 @@ export async function onProductPublished(
     });
   }
 
+  // Re-read after the SEO write. The launch step stamps metadata.launched_at by
+  // writing the WHOLE metadata object, so building it from the pre-SEO copy
+  // erased every field applySeo had just filled (Phase C review). If the
+  // re-read fails, fall back to the copy we have rather than skipping steps.
+  if (Array.isArray(steps.seo) && steps.seo.length > 0) {
+    try {
+      product = (await readProductForEffects(productId)) ?? product;
+    } catch (e) {
+      // Keep the earlier copy; the launch step's .is(launched_at, null) guard
+      // still prevents a double stamp. Record it like every other step.
+      await audit("store.publish_effects_failed", productId, null, {
+        step: "reread",
+        error: (e as Error).message,
+      });
+    }
+  }
+
   try {
     steps.article = await upsertProductArticle(product);
   } catch (e) {

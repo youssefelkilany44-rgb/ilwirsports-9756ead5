@@ -105,10 +105,16 @@ describe("F8: signup with an immediate session never shows 'check your email'", 
   const src = read("src/routes/login.tsx");
 
   it("returns on data.session before setting verification=pending", () => {
-    const guard = src.indexOf("if (data.session) return;");
+    // D-057 (d27c94a91) added a legal-acceptance write inside the session
+    // branch, so the guard is now a block. The guarantee is unchanged: the
+    // branch RETURNS before "pending" (check your email) can be set.
+    const guardRe = /if \(data\.session\) \{[^{}]*?(?:\{[^{}]*\}[^{}]*?)*return;\s*\}/;
+    const m = guardRe.exec(src);
     const pending = src.indexOf('setVerification({ state: "pending"');
-    expect(guard).toBeGreaterThan(-1);
-    expect(pending).toBeGreaterThan(guard);
+    expect(m).not.toBeNull();
+    expect(pending).toBeGreaterThan(m!.index);
+    // Negative control: the same regex must reject a session block with no return.
+    expect(guardRe.test("if (data.session) {\n  void recordLegalAcceptance(a, { b: 1 });\n}")).toBe(false);
   });
 
   it("no longer promises a 6-digit code (template sends a link only)", () => {
