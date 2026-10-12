@@ -10,8 +10,28 @@ import { buildProductCustomization, parsePublishedProductInput } from "@/lib/pro
 import { CommerceLineRequestSchema } from "@/lib/commerce-line-request";
 import { resolveCapabilities } from "@/lib/product-capabilities";
 
+/**
+ * Phase E Task 5 (review fix) — whether this cart line ships, by the SAME
+ * authority the money quote asks. The quote calls
+ * `resolveProductCapabilities(product)` with the FULL row (kind + the five
+ * capability columns); passing only the kind here would desync preview from
+ * quote on any product whose row overrides its kind default.
+ */
+function cartLineNeedsShipping(product: any): boolean {
+  if (!product || typeof product !== "object") return true;
+  const { product_kind, fulfillment_type, inventory_policy, delivery_method, billing_model, payment_policy } =
+    product as Record<string, unknown>;
+  return resolveCapabilities(product_kind as string | null | undefined, {
+    fulfillment_type: (fulfillment_type ?? null) as any,
+    inventory_policy: (inventory_policy ?? null) as any,
+    delivery_method: (delivery_method ?? null) as any,
+    billing_model: (billing_model ?? null) as any,
+    payment_policy: (payment_policy ?? null) as any,
+  }).needsShipping;
+}
+
 const CART_VARIANT_PRODUCT_SELECT =
-  "preorder, product_kind, is_active, status, archived_at, draft_of, catalog_visible, slug, customer_input_schema";
+  "preorder, product_kind, fulfillment_type, inventory_policy, delivery_method, billing_model, payment_policy, is_active, status, archived_at, draft_of, catalog_visible, slug, customer_input_schema";
 
 async function getOrCreateCartId(supabase: any, userId: string): Promise<string> {
   const { data: existing } = await supabase
@@ -54,7 +74,7 @@ export const getCart = createServerFn({ method: "GET" })
     const { data: items, error } = await supabaseAdmin
       .from("cart_items")
       .select(
-        "id, quantity, variant_id, line_key, customer_input_snapshot, created_at, product_variants:variant_id(id, size, color, price_cents, stock, reserved, product_packages:package_id(code, title, included_items, campaign_eligible), products:product_id(id, slug, title, price_cents, currency, product_kind, product_images(url, position)))",
+        "id, quantity, variant_id, line_key, customer_input_snapshot, created_at, product_variants:variant_id(id, size, color, price_cents, stock, reserved, product_packages:package_id(code, title, included_items, campaign_eligible), products:product_id(id, slug, title, price_cents, currency, product_kind, fulfillment_type, inventory_policy, delivery_method, billing_model, payment_policy, product_images(url, position)))",
       )
       .eq("cart_id", cartId)
       .order("created_at", { ascending: false });
@@ -82,7 +102,7 @@ export const getCart = createServerFn({ method: "GET" })
     const allDigital =
       (items ?? []).length > 0 &&
       (items ?? []).every(
-        (it: any) => !resolveCapabilities(it.product_variants?.products?.product_kind).needsShipping,
+        (it: any) => !cartLineNeedsShipping(it.product_variants?.products),
       );
     const freeAbove = my?.free_above_cents ?? null;
     const shipping = allDigital
