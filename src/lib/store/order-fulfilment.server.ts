@@ -40,10 +40,14 @@ type ItemRow = {
   variant?: { products?: { product_kind?: string | null; delivery_method?: string | null } | null } | null;
 };
 
+type KindOnlyRow = {
+  variant?: { products?: { product_kind?: string | null } | null } | null;
+};
+
 function linesFromItems(rows: readonly ItemRow[]): QuoteLineLike[] {
   return rows
     .map((row) => row?.variant?.products ?? null)
-    .filter((product): product is NonNullable<ItemRow["variant"]>["products"] => !!product)
+    .filter((product): product is { product_kind?: string | null; delivery_method?: string | null } => !!product)
     .map((product) => ({
       // The CATALOGUE kind, deliberately — `resolveCapabilities` understands
       // `digital_download` / `external_link` as well as the legacy pair, and
@@ -76,7 +80,7 @@ export async function orderFulfilmentLinesById(
   }
 
   try {
-    let { data, error } = await supabaseAdmin
+    let { data, error }: { data: any; error: any } = await supabaseAdmin
       .from("order_items")
       .select(ITEM_COLUMNS_WITH_CAPABILITIES)
       .eq("order_id", orderId);
@@ -91,7 +95,7 @@ export async function orderFulfilmentLinesById(
         .eq("order_id", orderId));
     }
     if (error) return null;
-    const derived = linesFromItems((data ?? []) as ItemRow[]);
+    const derived = linesFromItems((data ?? []) as KindOnlyRow[] as ItemRow[]);
     return derived.length > 0 ? derived : null;
   } catch {
     return null;

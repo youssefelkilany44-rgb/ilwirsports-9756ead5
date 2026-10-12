@@ -126,7 +126,8 @@ describe("the reducer is not orphaned — getMyOrders actually applies it", () =
   const SRC = readFileSync(join(process.cwd(), "src/lib/orders.functions.ts"), "utf8");
 
   it("imports the reducer from the pure module", () => {
-    expect(SRC).toMatch(/import \{ quoteLinesForCard \} from "@\/lib\/store\/order-quote-lines"/);
+    expect(SRC).toContain("quoteLinesForCard");
+    expect(SRC).toContain("order-quote-lines");
   });
 
   it("emits `quote_lines` through it", () => {

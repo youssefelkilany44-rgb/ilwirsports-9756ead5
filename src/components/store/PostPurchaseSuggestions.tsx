@@ -102,7 +102,9 @@ export function pickPostPurchaseSuggestions(
   if (!Array.isArray(products)) return [];
   const ownedProducts = new Set((exclude.productIds ?? []).filter(Boolean));
   const ownedVariants = new Set((exclude.variantIds ?? []).filter(Boolean));
-  const ownedTitles = new Set((exclude.titles ?? []).map(lower).filter(Boolean));
+  const ownedTitles = new Set(
+    (exclude.titles ?? []).map((v: string) => lower(v)).filter(Boolean),
+  );
 
   const out: SuggestionProduct[] = [];
   for (const row of products) {
@@ -113,7 +115,7 @@ export function pickPostPurchaseSuggestions(
     if (ownedProducts.has(row.id)) continue;
     if (ownedTitles.has(lower(row.title))) continue;
     const variants = row.product_variants ?? [];
-    if (variants.some((v) => v?.id && ownedVariants.has(v.id))) continue;
+    if (variants.some((v: { id?: string | null } | null | undefined) => v?.id && ownedVariants.has(v.id))) continue;
     if (stockGated(row) && isProductSoldOut(variants, { preorder: row.preorder })) continue;
     out.push(row);
   }
