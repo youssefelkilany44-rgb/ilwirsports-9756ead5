@@ -64,7 +64,17 @@ function ContactSupportPage() {
               : "Your first message carries this reference so we know which order you mean."}
           </p>
         ) : null}
-        <SupportChat asRole="user" contextOrderId={order ?? null} />
+        <SupportChat
+          asRole="user"
+          contextOrderId={order ?? null}
+          composerPrefill={
+            order
+              ? topic === "refund"
+                ? `Refund request for order ${orderRef}: `
+                : `About order ${orderRef}: `
+              : null
+          }
+        />
       </main>
     </div>
   );

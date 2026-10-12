@@ -40,6 +40,15 @@ interface Props {
   contextProductSlug?: string | null;
   contextOrderId?: string | null;
   subjectLabel?: string | null;
+  /**
+   * Phase E Task 4 — composer prefill for a RETURNING customer. `SupportChat`
+   * only prefixes order context onto the FIRST message of an EMPTY thread,
+   * and this app enforces one thread per user, so a returning customer's
+   * `?order=` context was silently dropped. When the thread already has
+   * messages AND the composer is still empty, seed it with this text (once —
+   * never clobber what the customer typed).
+   */
+  composerPrefill?: string | null;
 }
 
 /**
@@ -96,6 +105,7 @@ export function SupportChat({
   contextProductSlug,
   contextOrderId,
   subjectLabel,
+  composerPrefill,
 }: Props) {
   const uidMaybe = useUserId();
   const meId = uidMaybe ?? null;
@@ -105,6 +115,13 @@ export function SupportChat({
   const [sending, setSending] = useState(false);
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
+  /**
+   * Phase E Task 4 — colleague admin display names, ADMIN view only.
+   * Resolved with a separate lookup over the distinct admin sender_ids —
+   * never a profiles join on the shared messages query (customers can read
+   * profiles.display_name, so a join would leak staff names to customers).
+   */
+  const [staffNames, setStaffNames] = useState<Record<string, string>>({});
   const scrollRef = useRef<HTMLDivElement>(null);
   const composerRef = useRef<HTMLTextAreaElement>(null);
   const typingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -212,6 +229,42 @@ export function SupportChat({
       if (cancel) return;
       setMessages((msgs ?? []) as Msg[]);
       setLoading(false);
+
+      // Admin-only staff-name lookup: distinct admin sender_ids excluding self.
+      if (asRole === "admin") {
+        const ids = Array.from(
+          new Set(
+            ((msgs ?? []) as Msg[])
+              .filter((m) => m.sender_role === "admin" && m.sender_id !== meId)
+              .map((m) => m.sender_id),
+          ),
+        );
+        if (ids.length > 0) {
+          supabase
+            .from("profiles")
+            .select("id, display_name")
+            .in("id", ids)
+            .then(({ data }: any) => {
+              if (cancel) return;
+              const names: Record<string, string> = {};
+              for (const row of (data ?? []) as any[]) {
+                if (row?.id && row?.display_name) names[row.id] = String(row.display_name);
+              }
+              setStaffNames(names);
+            });
+        }
+      }
+
+      // Phase E Task 4 — a returning customer arrives with ?order= but the
+      // thread is NOT empty, so the first-message prefix never fires. Seed
+      // the composer once (empty composer only — never clobber typing).
+      // Admin view: never prefill (the prop is only passed on the user route).
+      setText((cur) => {
+        if (cur) return cur;
+        if (!composerPrefill) return cur;
+        if ((msgs ?? []).length === 0) return cur;
+        return composerPrefill;
+      });
 
       // mark this side as read
       await supabase
@@ -381,7 +434,10 @@ export function SupportChat({
         )}
         <AnimatePresence initial={false}>
           {messages.map((m) => {
-            const mine = m.sender_role === asRole;
+            // Phase E Task 4 — alignment by SENDER, not role. Two admins in
+            // one thread used to both render as "mine" for every admin viewer.
+            const mine = meId != null && m.sender_id === meId;
+            const colleagueAdmin = !mine && m.sender_role === "admin" && asRole === "admin";
             return (
               <motion.div
                 key={m.id}
@@ -397,6 +453,17 @@ export function SupportChat({
                       : "bg-black/30 text-pearl border border-border/60"
                   }`}
                 >
+                  {/* A colleague admin's reply names them — in the ADMIN view
+                      only. The customer side keeps presenting every staff reply
+                      as "ILWIR Support" (see header): never leak a personal
+                      name to a customer. Names resolve via staffNames, a
+                      separate admin-only lookup — never a profiles join on the
+                      shared messages query. */}
+                  {colleagueAdmin && staffNames[m.sender_id] ? (
+                    <p className="mb-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-gold">
+                      {staffNames[m.sender_id]}
+                    </p>
+                  ) : null}
                   <p className="whitespace-pre-wrap break-words">{m.body}</p>
                   <p className="mt-1 text-right text-[10px] text-mist">{fmtTime(m.created_at)}</p>
                 </div>
