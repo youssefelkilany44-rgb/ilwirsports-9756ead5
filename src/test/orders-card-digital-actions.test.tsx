@@ -84,9 +84,16 @@ vi.mock("@tanstack/react-query", () => ({
   },
 }));
 
-/** Review finding IMPORTANT A: WhatsApp must hand off through external-open. */
+/**
+ * Review findings IMPORTANT A (round 1) and the round-2 Important: WhatsApp
+ * must hand off through the phone-aware launcher that carries the watchdog.
+ * `openExternal` is ALSO mocked so a regression back to it is observable as a
+ * call on the wrong helper, not merely as a missing call on the right one.
+ */
+const openWhatsAppChatMock = vi.fn(() => ({ ok: true, method: "anchor" as const }));
 const openExternalMock = vi.fn(() => ({ ok: true, method: "window_open" as const }));
 vi.mock("@/lib/external-open", () => ({
+  openWhatsAppChat: (...args: unknown[]) => (openWhatsAppChatMock as any)(...args),
   openExternal: (...args: unknown[]) => (openExternalMock as any)(...args),
 }));
 
@@ -189,6 +196,7 @@ beforeEach(() => {
   mockWhatsapp = null;
   mockWhatsappPending = false;
   openExternalMock.mockClear();
+  openWhatsAppChatMock.mockClear();
 });
 afterEach(cleanup);
 
@@ -279,15 +287,15 @@ describe("Phase E Task 2 — order card tells the customer what they bought", ()
   });
 });
 
-describe("review round 1 — IMPORTANT A: WhatsApp hands off through external-open", () => {
+describe("IMPORTANT A (rounds 1+2): WhatsApp hands off through the launcher WITH the watchdog", () => {
   /**
-   * A raw `<a target="_blank">` on a custom scheme is a dead control off-app:
-   * tapped in the Lovable preview iframe, or in any desktop browser with no
-   * WhatsApp installed, it opens a blank tab and the customer gets no
-   * scheme-denial toast and no copy-and-paste fallback. `openExternal` owns the
-   * strategy ladder (window_open -> anchor -> window_top) and the telemetry.
+   * Round 1: a raw `<a target="_blank">` on a custom scheme was a dead control
+   * off-app. Round 2: routing it through `openExternal` fixed the ladder but
+   * NOT the silence — `openExternal` has no visibility watchdog and no
+   * fallback, so a webview that accepts the navigation without handing off
+   * still left the customer with nothing. `openWhatsAppChat` carries both.
    */
-  it("clicking it calls openExternal with the whatsapp URL, and does not let the browser follow the href", () => {
+  it("clicking it calls openWhatsAppChat with the phone URL, the inquiry text and the number", () => {
     mockWhatsapp = "+60179242617";
     mockOrders = [order({ quote_lines: DOWNLOAD_LINES })];
     render(React.createElement(OrdersPage));
@@ -296,12 +304,27 @@ describe("review round 1 — IMPORTANT A: WhatsApp hands off through external-op
     const event = new MouseEvent("click", { bubbles: true, cancelable: true });
     wa.dispatchEvent(event);
 
-    expect(openExternalMock).toHaveBeenCalledTimes(1);
-    const [url, opts] = openExternalMock.mock.calls[0] as unknown as [string, { context?: string }];
-    expect(url).toContain("60179242617");
-    expect(opts?.context).toBeTruthy();
+    expect(openWhatsAppChatMock).toHaveBeenCalledTimes(1);
+    const [t, opts] = openWhatsAppChatMock.mock.calls[0] as unknown as [
+      { url: string; message: string; phone: string },
+      { context?: string },
+    ];
+    expect(t.url).toMatch(/^whatsapp:\/\/send\?phone=60179242617&text=/);
+    expect(t.message).toContain("#A099BD6D");
+    expect(t.phone).toBe("+60179242617");
+    expect(opts?.context).toBe("order_inquiry");
     // The handler must stop the native navigation, or both paths fire.
     expect(event.defaultPrevented).toBe(true);
+  });
+
+  it("NEGATIVE CONTROL: it does NOT use openExternal, which has no watchdog", () => {
+    mockWhatsapp = "+60179242617";
+    mockOrders = [order({ quote_lines: DOWNLOAD_LINES })];
+    render(React.createElement(OrdersPage));
+    screen
+      .getByRole("link", { name: /inquire on whatsapp/i })
+      .dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+    expect(openExternalMock).not.toHaveBeenCalled();
   });
 
   it("keeps a real href so long-press / open-in-new-tab still work", () => {
@@ -313,10 +336,11 @@ describe("review round 1 — IMPORTANT A: WhatsApp hands off through external-op
     ).toMatch(/^whatsapp:\/\/send\?phone=/);
   });
 
-  it("NEGATIVE CONTROL: no number configured -> openExternal is never reachable", () => {
+  it("NEGATIVE CONTROL: no number configured -> the launcher is never reachable", () => {
     mockOrders = [order({ quote_lines: DOWNLOAD_LINES })];
     render(React.createElement(OrdersPage));
     expect(screen.queryByRole("link", { name: /inquire on whatsapp/i })).toBeNull();
+    expect(openWhatsAppChatMock).not.toHaveBeenCalled();
     expect(openExternalMock).not.toHaveBeenCalled();
   });
 });
@@ -338,10 +362,10 @@ describe("review round 1 — IMPORTANT B: support controls route, they do not co
     expect(href).toContain("topic=refund");
   });
 
-  it("Ask about this order is a router Link carrying the order and NO topic", () => {
+  it("Ask support is a router Link carrying the order and NO topic", () => {
     mockOrders = [order({ quote_lines: DOWNLOAD_LINES })];
     render(React.createElement(OrdersPage));
-    const ask = screen.getByRole("link", { name: /ask about this order/i });
+    const ask = screen.getByRole("link", { name: /ask support about order #A099BD6D/i });
     expect(ask.getAttribute("data-router-link")).toBe("true");
     expect(ask.getAttribute("href")).toBe(
       `/settings/support/contact?order=${ORDER_ID}`,
@@ -377,6 +401,98 @@ describe("review round 1 — MINOR C: the action row does not pop in after the c
     render(React.createElement(OrdersPage));
     expect(screen.getByTestId("order-actions")).toBeTruthy();
     expect(screen.queryByTestId("order-actions-pending")).toBeNull();
+  });
+});
+
+describe("fix round 2 — the reservation matches the real row at 375px, by construction", () => {
+  /**
+   * Round 1 reserved ONE 36px line, but the real row was `flex-wrap`, and at
+   * 375px four pills wrap to two or three lines depending on which ones show —
+   * so the card still re-measured once. No fixed reservation can match a
+   * flex-wrap row whose line count depends on label widths.
+   *
+   * The row is now a 2-column grid with FIXED-height rows, and the reservation
+   * is the SAME grid with the SAME number of cells. Equal height then follows
+   * from identical CSS and an identical cell count, not from pixel arithmetic
+   * this suite cannot perform (happy-dom does no layout).
+   *
+   * UNVERIFIED: the pixel result. Only a real browser at 375px can prove the
+   * labels fit their cells on one line.
+   */
+  const GRID = /\bgrid\b.*\bgrid-cols-2\b.*\bauto-rows-\[36px\]/;
+
+  it("the settled row is a 2-column grid with fixed 36px rows", () => {
+    mockWhatsapp = "+60179242617";
+    mockOrders = [order({ quote_lines: DOWNLOAD_LINES })];
+    render(React.createElement(OrdersPage));
+    expect(screen.getByTestId("order-actions").className).toMatch(GRID);
+  });
+
+  it("the reservation uses the IDENTICAL grid classes", () => {
+    mockWhatsappPending = true;
+    mockOrders = [order({ quote_lines: DOWNLOAD_LINES })];
+    render(React.createElement(OrdersPage));
+    const pending = screen.getByTestId("order-actions-pending").className;
+    cleanup();
+    mockWhatsappPending = false;
+    mockWhatsapp = "+60179242617";
+    render(React.createElement(OrdersPage));
+    expect(screen.getByTestId("order-actions").className).toBe(pending);
+  });
+
+  it.each([
+    ["paid download", "paid", () => DOWNLOAD_LINES, 4],
+    ["paid parcel", "paid", () => SHIPPING_LINES, 3],
+    ["pending", "pending", () => SHIPPING_LINES, 2],
+  ] as const)(
+    "%s: reserved cell count === settled control count when a number is configured (%#)",
+    (_label, status, lines, expected) => {
+      mockWhatsappPending = true;
+      mockOrders = [order({ status, quote_lines: lines() })];
+      render(React.createElement(OrdersPage));
+      const reserved = screen.getByTestId("order-actions-pending").children.length;
+      cleanup();
+      mockWhatsappPending = false;
+      mockWhatsapp = "+60179242617";
+      mockOrders = [order({ status, quote_lines: lines() })];
+      render(React.createElement(OrdersPage));
+      const settled = screen.getByTestId("order-actions").children.length;
+      expect(reserved).toBe(expected);
+      expect(settled).toBe(expected);
+    },
+  );
+
+  it("every control is a single fixed-height line (no label wrap inside a cell)", () => {
+    mockWhatsapp = "+60179242617";
+    mockOrders = [order({ quote_lines: DOWNLOAD_LINES })];
+    render(React.createElement(OrdersPage));
+    const controls = Array.from(screen.getByTestId("order-actions").children);
+    expect(controls.length).toBe(4);
+    for (const c of controls) {
+      expect(c.className).toMatch(/h-9/);
+      expect(c.className).toMatch(/whitespace-nowrap/);
+    }
+  });
+
+  it("reserved cells are inert: hidden from assistive tech, nothing focusable", () => {
+    mockWhatsappPending = true;
+    mockOrders = [order({ quote_lines: DOWNLOAD_LINES })];
+    render(React.createElement(OrdersPage));
+    const pending = screen.getByTestId("order-actions-pending");
+    expect(pending.getAttribute("aria-hidden")).toBe("true");
+    expect(pending.querySelectorAll("a,button,[tabindex]").length).toBe(0);
+  });
+
+  it("visible labels stay inside their accessible names (WCAG 2.5.3 label-in-name)", () => {
+    mockWhatsapp = "+60179242617";
+    mockOrders = [order({ quote_lines: DOWNLOAD_LINES })];
+    render(React.createElement(OrdersPage));
+    for (const c of Array.from(screen.getByTestId("order-actions").children)) {
+      const visible = (c.textContent ?? "").trim();
+      const name = c.getAttribute("aria-label") ?? "";
+      expect(visible.length).toBeGreaterThan(0);
+      expect(name.toLowerCase()).toContain(visible.toLowerCase());
+    }
   });
 });
 

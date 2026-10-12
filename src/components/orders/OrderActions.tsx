@@ -24,8 +24,11 @@
  *   browser with no WhatsApp installed, the browser opened a blank tab and the
  *   customer got no scheme-denial toast and no copy-and-paste fallback.
  *   `external-open.ts` owns the strategy ladder (window_open -> anchor ->
- *   window_top), the visibility watchdog and the telemetry; every WhatsApp
- *   entry point in this app goes through it, and this file is now listed in
+ *   window_top), the visibility watchdog and the telemetry; the WhatsApp
+ *   control here goes through `openWhatsAppChat` (phone-aware, same watchdog
+ *   + inquiry fallback as the share flow) — NOT `openExternal`, which ladders
+ *   and tracks but has NO watchdog and NO fallback.
+ *   Every WhatsApp entry point in this app goes through `external-open.ts`, and this file is now listed in
  *   `src/test/whatsapp-share-uses-external-open.test.ts` so the next person
  *   cannot quietly regress it.
  *
@@ -37,14 +40,14 @@
  */
 import { Link } from "@tanstack/react-router";
 import { Download, LifeBuoy, MessageCircle, Receipt } from "lucide-react";
-import { openExternal } from "@/lib/external-open";
-import { whatsappOrderInquiryUrl } from "@/lib/store/order-contact";
+import { openWhatsAppChat } from "@/lib/external-open";
+import { whatsappOrderInquiry } from "@/lib/store/order-contact";
 
 /** Money has cleared: the states in which a download exists and a refund is a real request. */
 const SETTLED_STATUSES = new Set(["paid", "packed", "shipped", "delivered"]);
 
 const CONTROL_CLASS =
-  "inline-flex min-h-[36px] items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold";
+  "inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1.5 text-[11px] font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold";
 
 const QUIET_CONTROL = `${CONTROL_CLASS} border-border bg-card/60 text-mist hover:text-gold`;
 
@@ -52,7 +55,9 @@ const QUIET_CONTROL = `${CONTROL_CLASS} border-border bg-card/60 text-mist hover
  * The reserved height of the row, so the card measures the same before and
  * after the store contact number resolves (review finding MINOR C).
  */
-export const ORDER_ACTIONS_RESERVED_CLASS = "mt-3 min-h-[36px]";
+export const ORDER_ACTIONS_GRID_CLASS = "mt-3 grid grid-cols-2 auto-rows-[36px] items-center gap-2";
+
+export const ORDER_ACTIONS_RESERVED_CLASS = ORDER_ACTIONS_GRID_CLASS;
 
 export interface OrderActionsProps {
   orderId: string;
@@ -73,7 +78,7 @@ export function OrderActions({
   whatsappNumber,
 }: OrderActionsProps) {
   const settled = SETTLED_STATUSES.has(status);
-  const waHref = whatsappOrderInquiryUrl(whatsappNumber, orderId);
+  const inquiry = whatsappOrderInquiry(whatsappNumber, orderId);
   const showDownload = hasDownload && settled;
   const showRefund = settled;
 
@@ -81,7 +86,11 @@ export function OrderActions({
     // No `border-t` on the row: the card's Total line above already draws one
     // and OrderTimeline below draws its own, so a third stacks two hairlines
     // 8px apart.
-    <div data-testid="order-actions" className="mt-3 flex flex-wrap items-center gap-2">
+    // 2-column grid with fixed 36px rows (fix round 2): at 375px four pills
+    // wrap to ~2 lines under flex-wrap, so a one-line reservation could never
+    // match. Grid + identical reservation class = no re-measure. Pixel result
+    // UNVERIFIED until a real browser at 375px.
+    <div data-testid="order-actions" className={ORDER_ACTIONS_GRID_CLASS}>
       {showDownload ? (
         <Link
           to="/library"
@@ -93,16 +102,19 @@ export function OrderActions({
         </Link>
       ) : null}
 
-      {waHref ? (
+      {inquiry ? (
         // Deliberately an anchor, not a Link: this leaves the app. The `href`
         // stays real so long-press / "open in new tab" / copy-link still work,
-        // and the click is intercepted so the handoff goes through the one
-        // helper that can fall back when the scheme is refused.
+        // and the click is intercepted so the handoff goes through the
+        // phone-aware launcher (watchdog + inquiry fallback), never raw.
         <a
-          href={waHref}
+          href={inquiry.url}
           onClick={(e) => {
             e.preventDefault();
-            openExternal(waHref, { context: "order_inquiry" });
+            openWhatsAppChat(inquiry, {
+              context: "order_inquiry",
+              fallbackHint: "Or use Ask about this order below to reach us in-app.",
+            });
           }}
           aria-label={`Inquire on WhatsApp — order ${orderRef}`}
           className={QUIET_CONTROL}
@@ -115,11 +127,11 @@ export function OrderActions({
       <Link
         to="/settings/support/contact"
         search={{ order: orderId }}
-        aria-label={`Ask about this order — ${orderRef}`}
+        aria-label={`Ask support about order ${orderRef}`}
         className={QUIET_CONTROL}
       >
         <LifeBuoy className="h-3.5 w-3.5" aria-hidden="true" />
-        Ask about this order
+        Ask support
       </Link>
 
       {showRefund ? (

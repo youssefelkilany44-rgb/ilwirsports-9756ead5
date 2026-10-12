@@ -14,7 +14,7 @@ import { OrderListSkeleton } from "@/components/orders/OrderListSkeleton";
 import { ReceiptStatusIndicator } from "@/components/ReceiptStatusIndicator";
 import { OrderTimeline } from "@/components/orders/OrderTimeline";
 import { OrderStatusTrack, isTerminalOrderStatus } from "@/components/orders/OrderStatusTrack";
-import { OrderActions, ORDER_ACTIONS_RESERVED_CLASS } from "@/components/orders/OrderActions";
+import { OrderActions, ORDER_ACTIONS_GRID_CLASS } from "@/components/orders/OrderActions";
 import { StaffOrderChip } from "@/components/staff/StaffOrderChip";
 import { BackButton } from "@/components/navigation/BackButton";
 import { summariseShipment } from "@/lib/shipping-carriers";
@@ -228,6 +228,45 @@ function OrdersPage() {
 }
 
 /**
+ * Inert placeholder for the action row while the store-contact query is
+ * unanswered: the SAME grid with the SAME number of cells as the settled
+ * `OrderActions` row, so the card measures identically before and after.
+ * Spans, never links or buttons (aria-hidden on the row): nothing focusable
+ * may appear and then move. Pixel result UNVERIFIED until a real 375px browser.
+ */
+function OrderActionsReservation({
+  status,
+  hasDownload,
+  whatsappConfigured,
+}: {
+  status: string;
+  hasDownload: boolean;
+  whatsappConfigured: boolean;
+}) {
+  const settled = ["paid", "packed", "shipped", "delivered"].includes(status);
+  const cells: string[] = [];
+  if (hasDownload && settled) cells.push("download");
+  // The number is still loading, so assume the control WILL show: reserving
+  // one cell too many collapses to identical height once settled (grid rows
+  // are fixed 36px and empty columns take no space), while one too few
+  // re-measures the card — the defect MINOR C exists to kill.
+  cells.push("whatsapp");
+  cells.push("support");
+  if (settled) cells.push("refund");
+  return (
+    <div
+      data-testid="order-actions-pending"
+      aria-hidden="true"
+      className={ORDER_ACTIONS_GRID_CLASS}
+    >
+      {cells.map((c) => (
+        <span key={c} className="h-9" />
+      ))}
+    </div>
+  );
+}
+
+/**
  * Virtualized order list — only the rows currently in the viewport (plus
  * a small overscan) render, so scrolling stays smooth on slower devices
  * even with hundreds of orders in memory.
@@ -393,10 +432,14 @@ function OrdersVirtualList({
                   whatsappNumber={whatsappNumber}
                 />
               ) : (
-                <div
-                  data-testid="order-actions-pending"
-                  aria-hidden="true"
-                  className={ORDER_ACTIONS_RESERVED_CLASS}
+                // Same grid, same cell count as the settled row below: the
+                // card measures identically before the number query answers.
+                // Cells are inert spans (aria-hidden on the row, no links or
+                // buttons) so nothing shifts or becomes focusable mid-load.
+                <OrderActionsReservation
+                  status={o.status}
+                  hasDownload={hasDownload}
+                  whatsappConfigured={whatsappNumber != null}
                 />
               )}
               <OrderTimeline orderId={o.id} />

@@ -39,6 +39,24 @@ function phoneDigits(raw: string | null | undefined): string {
 }
 
 /**
+ * Everything the WhatsApp launcher needs to address the store about one order.
+ *
+ * `url` is what gets launched. `message` and `phone` exist for the failure
+ * path (fix round 2): when the OS never hands off, `openWhatsAppChat` copies
+ * `message` to the clipboard and shows `phone` in the fallback toast, so the
+ * customer can still reach the store by hand with the order reference intact.
+ * The shape matches `WhatsAppChatTarget` in `src/lib/external-open.ts`.
+ */
+export type WhatsAppOrderInquiry = {
+  /** `whatsapp://send?phone=<digits>&text=<encoded message>` — never wa.me. */
+  url: string;
+  /** The prefilled inquiry; carries the `#A099BD6D` reference. */
+  message: string;
+  /** The number as a customer would type it: `+` and digits. */
+  phone: string;
+};
+
+/**
  * A WhatsApp inquiry addressed to the store, prefilled with the order
  * reference so the shopkeeper does not have to ask "which order?".
  *
@@ -46,16 +64,32 @@ function phoneDigits(raw: string | null | undefined): string {
  * rather than a control that opens WhatsApp with no recipient. A button that
  * looks live and goes nowhere is the defect, not the placeholder.
  */
-export function whatsappOrderInquiryUrl(
+export function whatsappOrderInquiry(
   whatsappNumber: string | null | undefined,
   orderId: string | null | undefined,
-): string | null {
+): WhatsAppOrderInquiry | null {
   const digits = phoneDigits(whatsappNumber);
   // Shortest plausible E.164 national number; `setStoreWhatsappNumber`
   // validates `^\+[0-9]{8,16}$`, so anything shorter is not a real number.
   if (digits.length < 8) return null;
   const ref = formatOrderRef(orderId);
   if (!ref) return null;
-  const text = `Hi ILWIR, I have a question about order ${ref}.`;
-  return `whatsapp://send?phone=${digits}&text=${encodeURIComponent(text)}`;
+  const message = `Hi ILWIR, I have a question about order ${ref}.`;
+  return {
+    url: `whatsapp://send?phone=${digits}&text=${encodeURIComponent(message)}`,
+    message,
+    phone: `+${digits}`,
+  };
+}
+
+/**
+ * Just the launch URL. Kept for callers that only render a link (Task 4's
+ * admin order detail); anything that LAUNCHES should take the full
+ * `whatsappOrderInquiry` target so the failure path has something to show.
+ */
+export function whatsappOrderInquiryUrl(
+  whatsappNumber: string | null | undefined,
+  orderId: string | null | undefined,
+): string | null {
+  return whatsappOrderInquiry(whatsappNumber, orderId)?.url ?? null;
 }

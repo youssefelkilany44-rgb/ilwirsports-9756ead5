@@ -210,20 +210,102 @@ export function pickWhatsAppLaunchStrategy(
 }
 
 /**
- * Launch WhatsApp via the OS / a real browser tab. Never embedded, never modal.
+ * Telemetry event names for one kind of WhatsApp launch. The share flow keeps
+ * its historical names exactly; the order-inquiry chat flow gets its own, so
+ * an inquiry failure never shows up as a "share" failure in the dashboards.
  */
-export function openWhatsAppShare(
-  text: string,
-  opts: WhatsAppShareOptions = {},
-): OpenExternalResult {
-  const context = opts.context ?? "whatsapp";
-  const platform = opts.platform ?? detectWhatsAppPlatform();
+type WhatsAppFlowEvents = { flow: string; failed: string };
+
+const SHARE_EVENTS: WhatsAppFlowEvents = {
+  flow: "whatsapp_share_flow",
+  failed: "whatsapp_share_failed",
+};
+
+const CHAT_EVENTS: WhatsAppFlowEvents = {
+  flow: "whatsapp_chat_flow",
+  failed: "whatsapp_chat_failed",
+};
+
+/**
+ * What the actionable fallback copies, says and retries.
+ *
+ * Phase E Task 2 fix round 2 generalised this out of the share flow. Before,
+ * the fallback was hard-wired to a share CAPTION: it copied `text` and retried
+ * `whatsappNativeUrl(text)`, which carries no `phone=` — so it could not serve
+ * an order inquiry addressed to the store. `openWhatsAppShare` builds the exact
+ * spec it always had (pinned byte-for-byte by
+ * `src/test/whatsapp-share-behaviour-pin.test.ts`); `openWhatsAppChat` builds
+ * one that fits an inquiry.
+ */
+type WhatsAppFallbackSpec = {
+  copyText: string;
+  retryUrl: string;
+  title: string;
+  description: (reason: WhatsAppShareFailureReason) => string;
+  actionLabel: string;
+  duration: number;
+  events: WhatsAppFlowEvents;
+};
+
+type FallbackCtx = {
+  context: string;
+  platform: WhatsAppPlatform;
+  webview: InAppWebViewKind;
+  method?: OpenExternalMethod;
+  timeoutMs?: number;
+};
+
+/** The share flow's fallback, exactly as it has always read. */
+function shareFallback(text: string): WhatsAppFallbackSpec {
+  return {
+    copyText: text,
+    retryUrl: whatsappNativeUrl(text),
+    title: "Caption copied — paste into WhatsApp",
+    description: (reason) =>
+      reason === "webview_no_handoff"
+        ? "This in-app browser is blocking WhatsApp. Tap “Open WhatsApp” to try anyway, or paste in WhatsApp manually."
+        : reason === "scheme_denied"
+          ? "WhatsApp didn't open. Tap “Open WhatsApp” to retry, or paste it manually."
+          : "Tap “Open WhatsApp” to try again, or paste it in WhatsApp.",
+    actionLabel: "Open WhatsApp",
+    duration: 7000,
+    events: SHARE_EVENTS,
+  };
+}
+
+type WhatsAppLaunchFlow = {
+  url: string;
+  events: WhatsAppFlowEvents;
+  fallback: WhatsAppFallbackSpec;
+  context: string;
+  platform: WhatsAppPlatform;
+  detectSchemeDenial: boolean;
+  schemeDenialTimeoutMs: number;
+  /** Runs after the `start` event and before the first launch attempt. */
+  beforeLaunch?: () => void;
+};
+
+/**
+ * The one launch path both WhatsApp flows share:
+ *   1. try methods in `pickWhatsAppLaunchStrategy` order (anchor-first on
+ *      mobile and in in-app webviews, window_open first on desktop);
+ *   2. after a launch the browser ACCEPTED, run the visibility watchdog —
+ *      hidden / pagehide inside the window is a handoff, anything else is a
+ *      silent denial;
+ *   3. on denial, or when every method is refused, show the actionable
+ *      fallback.
+ *
+ * `openExternal` does step 1 only (with a desktop-ordered default ladder). It
+ * has no watchdog and no fallback — which is why an order inquiry routed
+ * through it still failed silently in a webview that swallowed the scheme.
+ */
+function launchWhatsApp(flow: WhatsAppLaunchFlow): OpenExternalResult {
+  const { context, platform, url, events, fallback } = flow;
   const webview = detectInAppWebView();
   const embedded = isEmbeddedPreviewContext();
-  const shareUrl = whatsappShareUrl(text, platform);
   const strategy = pickWhatsAppLaunchStrategy(platform, webview);
 
-  track("whatsapp_share_flow", {
+  track(events.flow, {
     stage: "start",
     context,
     platform,
@@ -231,10 +313,10 @@ export function openWhatsAppShare(
     webview,
     strategy: strategy.primary,
   });
-  toast.success("Opening WhatsApp ⚡");
+  flow.beforeLaunch?.();
 
   if (typeof window === "undefined") {
-    actionableFallback(text, "no_window", { context, platform, webview });
+    showActionableFallback(fallback, "no_window", { context, platform, webview });
     return { ok: false, method: "blocked" };
   }
 
@@ -242,10 +324,10 @@ export function openWhatsAppShare(
   let lastMethod: OpenExternalMethod = "blocked";
 
   for (const method of order) {
-    const ok = tryLaunch(method, shareUrl);
+    const ok = tryLaunch(method, url);
     if (ok) {
       lastMethod = method;
-      track("whatsapp_share_flow", {
+      track(events.flow, {
         stage: "opened",
         context,
         platform,
@@ -255,23 +337,117 @@ export function openWhatsAppShare(
       });
       // Webviews routinely accept the navigation but never actually hand off
       // to WhatsApp. The visibility watchdog catches this case.
-      if (opts.detectSchemeDenial ?? true) {
-        watchForSchemeDenial(text, {
+      if (flow.detectSchemeDenial) {
+        const ctx: DenialCtx = {
           context,
           platform,
           webview,
           method,
-          timeoutMs: opts.schemeDenialTimeoutMs ?? 1600,
-        });
+          timeoutMs: flow.schemeDenialTimeoutMs,
+        };
+        watchForSchemeDenial(ctx, events, (reason) => showActionableFallback(fallback, reason, ctx));
       }
       return { ok: true, method };
     }
   }
 
   // Every strategy refused — most often a popup-blocker on desktop.
-  trackFailure("blocked", { context, platform, webview, method: lastMethod, url: shareUrl });
-  actionableFallback(text, "blocked", { context, platform, webview });
+  trackFailure("blocked", { context, platform, webview, method: lastMethod, url }, events);
+  showActionableFallback(fallback, "blocked", { context, platform, webview });
   return { ok: false, method: "blocked" };
+}
+
+/**
+ * Launch WhatsApp via the OS / a real browser tab. Never embedded, never modal.
+ */
+export function openWhatsAppShare(
+  text: string,
+  opts: WhatsAppShareOptions = {},
+): OpenExternalResult {
+  const platform = opts.platform ?? detectWhatsAppPlatform();
+  return launchWhatsApp({
+    url: whatsappShareUrl(text, platform),
+    events: SHARE_EVENTS,
+    fallback: shareFallback(text),
+    context: opts.context ?? "whatsapp",
+    platform,
+    detectSchemeDenial: opts.detectSchemeDenial ?? true,
+    schemeDenialTimeoutMs: opts.schemeDenialTimeoutMs ?? 1600,
+    beforeLaunch: () => {
+      toast.success("Opening WhatsApp ⚡");
+    },
+  });
+}
+
+/**
+ * A chat addressed to a SPECIFIC number — the store, about one order.
+ *
+ * `url` must be a `whatsapp://send?phone=…&text=…` scheme URL (never wa.me,
+ * which 302s to api.whatsapp.com and dies in the preview iframe). `message`
+ * and `phone` are only for the failure path: the fallback copies `message`
+ * and shows `phone` so the customer can still reach the number by hand.
+ */
+export type WhatsAppChatTarget = {
+  url: string;
+  message: string;
+  phone: string;
+};
+
+export type WhatsAppChatOptions = {
+  context?: string;
+  platform?: WhatsAppPlatform;
+  /** Disable the visibility-based scheme-denial watchdog (used in tests). */
+  detectSchemeDenial?: boolean;
+  /** Window the watchdog waits before declaring scheme denial (ms). */
+  schemeDenialTimeoutMs?: number;
+  /**
+   * One sentence appended to the fallback description, naming an in-app way
+   * to reach the same people (e.g. the order card's support control). The
+   * launcher does not know the page it runs on, so the caller supplies it.
+   */
+  fallbackHint?: string;
+};
+
+/** The fallback for an inquiry: copy the inquiry, show the number, retry WITH the phone. */
+function chatFallback(target: WhatsAppChatTarget, hint?: string): WhatsAppFallbackSpec {
+  const manual = `Message ${target.phone} on WhatsApp and paste your inquiry — it includes your order reference.`;
+  const tail = hint ? ` ${hint}` : "";
+  return {
+    copyText: target.message,
+    retryUrl: target.url,
+    title: "Inquiry copied — message us on WhatsApp",
+    description: (reason) =>
+      (reason === "webview_no_handoff"
+        ? `This in-app browser is blocking WhatsApp. ${manual}`
+        : reason === "scheme_denied"
+          ? `WhatsApp didn't open. ${manual}`
+          : manual) + tail,
+    actionLabel: "Retry WhatsApp",
+    // Longer than the share toast: there is a phone number to read.
+    duration: 10000,
+    events: CHAT_EVENTS,
+  };
+}
+
+/**
+ * Open a WhatsApp chat with a specific number, with the share flow's whole
+ * safety net: strategy-ordered launch, visibility watchdog, actionable
+ * fallback. No "Opening WhatsApp" toast — the inquiry either hands off or the
+ * fallback says exactly what to do instead.
+ */
+export function openWhatsAppChat(
+  target: WhatsAppChatTarget,
+  opts: WhatsAppChatOptions = {},
+): OpenExternalResult {
+  return launchWhatsApp({
+    url: target.url,
+    events: CHAT_EVENTS,
+    fallback: chatFallback(target, opts.fallbackHint),
+    context: opts.context ?? "whatsapp_chat",
+    platform: opts.platform ?? detectWhatsAppPlatform(),
+    detectSchemeDenial: opts.detectSchemeDenial ?? true,
+    schemeDenialTimeoutMs: opts.schemeDenialTimeoutMs ?? 1600,
+  });
 }
 
 function tryLaunch(method: LaunchMethod, url: string): boolean {
@@ -323,9 +499,13 @@ type DenialCtx = {
  * If the OS hands off to WhatsApp, this tab becomes hidden / fires `pagehide`
  * almost immediately. If neither happens within `timeoutMs`, the scheme was
  * silently denied (no app installed, blocked by webview, or user cancelled
- * the system prompt). We then surface an actionable fallback.
+ * the system prompt). `onDenied` then surfaces the flow's own fallback.
  */
-function watchForSchemeDenial(text: string, ctx: DenialCtx) {
+function watchForSchemeDenial(
+  ctx: DenialCtx,
+  events: WhatsAppFlowEvents,
+  onDenied: (reason: WhatsAppShareFailureReason) => void,
+) {
   if (typeof document === "undefined") return;
   let settled = false;
 
@@ -334,11 +514,11 @@ function watchForSchemeDenial(text: string, ctx: DenialCtx) {
     settled = true;
     cleanup();
     if (reason === "handoff") {
-      track("whatsapp_share_flow", { stage: "handoff_confirmed", ...ctx });
+      track(events.flow, { stage: "handoff_confirmed", ...ctx });
       return;
     }
-    trackFailure(reason, ctx);
-    actionableFallback(text, reason, ctx);
+    trackFailure(reason, ctx, events);
+    onDenied(reason);
   };
 
   const onHide = () => {
@@ -384,44 +564,41 @@ function trackFailure(
     method?: OpenExternalMethod;
     url?: string;
   },
+  events: WhatsAppFlowEvents = SHARE_EVENTS,
 ) {
-  track("whatsapp_share_failed", { reason, ...ctx });
-  track("whatsapp_share_flow", { stage: "failed", reason, ...ctx });
+  track(events.failed, { reason, ...ctx });
+  track(events.flow, { stage: "failed", reason, ...ctx });
 }
 
 /**
- * Premium fallback: copy caption + show an actionable toast with an
- * "Open WhatsApp" button that retries the handoff via top-level navigation
- * (the most permissive path). No red modal, no manual copy dialog.
+ * Premium fallback: copy the flow's text + show an actionable toast whose
+ * button retries the handoff via top-level navigation (the most permissive
+ * path). No red modal, no manual copy dialog. What is copied, said and retried
+ * comes from the flow's `WhatsAppFallbackSpec`.
  */
-function actionableFallback(
-  text: string,
+function showActionableFallback(
+  spec: WhatsAppFallbackSpec,
   reason: WhatsAppShareFailureReason,
-  ctx: { context: string; platform: WhatsAppPlatform; webview: InAppWebViewKind },
+  ctx: FallbackCtx,
 ) {
   try {
-    void navigator.clipboard?.writeText(text);
+    void navigator.clipboard?.writeText(spec.copyText);
   } catch {
     /* ignore */
   }
-  const shareUrl = whatsappNativeUrl(text);
-  toast.success("Caption copied — paste into WhatsApp", {
-    description:
-      reason === "webview_no_handoff"
-        ? "This in-app browser is blocking WhatsApp. Tap “Open WhatsApp” to try anyway, or paste in WhatsApp manually."
-        : reason === "scheme_denied"
-          ? "WhatsApp didn't open. Tap “Open WhatsApp” to retry, or paste it manually."
-          : "Tap “Open WhatsApp” to try again, or paste it in WhatsApp.",
-    duration: 7000,
+  const retryUrl = spec.retryUrl;
+  toast.success(spec.title, {
+    description: spec.description(reason),
+    duration: spec.duration,
     action: {
-      label: "Open WhatsApp",
+      label: spec.actionLabel,
       onClick: () => {
-        track("whatsapp_share_flow", { stage: "fallback_retry", ...ctx, reason });
+        track(spec.events.flow, { stage: "fallback_retry", ...ctx, reason });
         try {
-          (window.top ?? window).location.href = shareUrl;
+          (window.top ?? window).location.href = retryUrl;
         } catch {
           try {
-            window.location.href = shareUrl;
+            window.location.href = retryUrl;
           } catch {
             /* ignore */
           }
@@ -429,5 +606,5 @@ function actionableFallback(
       },
     },
   });
-  track("whatsapp_share_flow", { stage: "fallback_shown", reason, ...ctx });
+  track(spec.events.flow, { stage: "fallback_shown", reason, ...ctx });
 }
