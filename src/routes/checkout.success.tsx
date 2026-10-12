@@ -18,6 +18,12 @@ import { useMembership } from "@/hooks/use-membership";
 import { computeMembershipUpsell, formatPriceCents } from "@/lib/store-pricing";
 import { CommerceQuoteSummary } from "@/components/store/CommerceQuoteSummary";
 import {
+  PostPurchaseSuggestionsRail,
+  pickPostPurchaseSuggestions,
+  type SuggestionProduct,
+} from "@/components/store/PostPurchaseSuggestions";
+import { listProducts } from "@/lib/store.functions";
+import {
   mayMentionShipping,
   orderHasBoostLine,
   orderHasDownloadLine,
@@ -78,6 +84,8 @@ type PurchaseItem = {
 
 type PurchaseOrder = {
   commerce_quote?: HashedCommerceQuote | null;
+  /** Server-derived fulfilment truth for an order with no quote (a free claim). */
+  fulfilment_lines?: QuoteLineLike[] | null;
   payment_mode?: string | null;
   payment_status?: string | null;
   status?: string | null;
@@ -115,6 +123,57 @@ export function paidFulfilmentClause(
   // event_access / none, or a line whose atom the resolver refused: confirm the
   // order and promise nothing we cannot name.
   return "Your order is confirmed.";
+}
+
+/**
+ * Phase E Task 3 — the ONE place both receipt views get their fulfilment lines.
+ *
+ * The quote is the snapshot the customer was charged against, so its lines win
+ * whenever it has any. A free claim writes no quote; for that order the server
+ * returns `fulfilment_lines`, derived from the catalogue kind through the same
+ * `resolveCapabilities` the quote uses. Without this fallback every predicate
+ * kept its legacy parcel default and a PDF claimer read "on its way".
+ *
+ * Only the predicates read this. `CommerceQuoteSummary` stays gated on a real
+ * `commerce_quote` — there is no money breakdown to derive for an MYR 0 claim.
+ */
+export function receiptFulfilmentLines(
+  order:
+    | {
+        commerce_quote?: { lines?: readonly QuoteLineLike[] | null } | null;
+        fulfilment_lines?: readonly QuoteLineLike[] | null;
+      }
+    | null
+    | undefined,
+): readonly QuoteLineLike[] | null | undefined {
+  const quoteLines = order?.commerce_quote?.lines;
+  if (Array.isArray(quoteLines) && quoteLines.length > 0) return quoteLines;
+  return order?.fulfilment_lines ?? quoteLines;
+}
+
+/** How many catalogue rows to read so three survive the honesty filters. */
+const POST_PURCHASE_CANDIDATE_LIMIT = 12;
+
+/**
+ * Phase E Task 3 — "Complete the kit" on a paid download receipt, shared by
+ * both views. The catalogue read only fires when `enabled`, so a parcel order
+ * never pays for it; items already in this order are excluded by variant id and
+ * frozen title (order_items carries no product_id).
+ */
+function PostPurchaseRail({ enabled, items }: { enabled: boolean; items: PurchaseItem[] | null | undefined }) {
+  const fetchProducts = useServerFn(listProducts);
+  const { data } = useQuery({
+    queryKey: ["post-purchase-suggestions"],
+    enabled,
+    queryFn: () => fetchProducts({ data: { limit: POST_PURCHASE_CANDIDATE_LIMIT } }),
+    staleTime: 5 * 60_000,
+  });
+  if (!enabled) return null;
+  const picked = pickPostPurchaseSuggestions(data as SuggestionProduct[] | undefined, {
+    variantIds: (items ?? []).map((item) => item.variant_id ?? "").filter(Boolean),
+    titles: (items ?? []).map((item) => item.product_title ?? "").filter(Boolean),
+  });
+  return <PostPurchaseSuggestionsRail products={picked} />;
 }
 
 export function OrderItemsSummary({ items, currency }: { items: PurchaseItem[] | null | undefined; currency: string }) {
@@ -233,7 +292,7 @@ function SuccessPage() {
   // (`physical | power_up`), so a PDF reads as `power_up` too. Fulfilment truth
   // lives on `delivery_method` — reading the kind here told a customer who
   // bought a download "Activating your XP boost…" (live order 08a3e917).
-  const quoteLines = purchaseOrder?.commerce_quote?.lines;
+  const quoteLines = receiptFulfilmentLines(purchaseOrder);
   const orderHasBoost = orderHasBoostLine(quoteLines);
   const orderHasDownload = orderHasDownloadLine(quoteLines);
   /**
@@ -430,6 +489,7 @@ function SuccessPage() {
         <PremiumButton variant="ghost" onClick={() => nav({ to: "/store" })} className="w-full">
           Continue shopping
         </PremiumButton>
+        <PostPurchaseRail enabled={orderHasDownload && isPaid} items={purchaseOrder?.order_items} />
         <button
           type="button"
           onClick={() => nav({ to: "/settings/support/contact" })}
@@ -526,10 +586,7 @@ function GuestReceiptView({
    * already been fixed to stop saying. `getOrderByToken` already selects
    * `commerce_quote`, so the same lines are right here.
    */
-  const guestQuoteLines = o?.commerce_quote?.lines as
-    | readonly QuoteLineLike[]
-    | null
-    | undefined;
+  const guestQuoteLines = receiptFulfilmentLines(o);
   const guestMayShipTalk = mayMentionShipping(guestQuoteLines);
   const guestStatusLine = !o
     ? null
@@ -581,6 +638,10 @@ function GuestReceiptView({
         <OrderItemsSummary items={o?.order_items} currency={o?.currency ?? "MYR"} />
         {o?.commerce_quote && <CommerceQuoteSummary quote={o.commerce_quote} />}
         {isGuestPaid && <GuestDownloads orderId={orderId} token={token} />}
+        <PostPurchaseRail
+          enabled={isGuestPaid && orderHasDownloadLine(guestQuoteLines)}
+          items={o?.order_items}
+        />
         {(() => {
           const guestUpsell =
             o?.total_cents && o.total_cents > 0

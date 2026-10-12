@@ -171,7 +171,22 @@ describe("T023 receipt library section", () => {
 
   it("passes the flag from both guest and member receipt sends", () => {
     const senders = read("src/lib/guest-account.server.ts");
-    expect(senders.match(/hasDigitalItems: await orderHasDigitalItems\(args\.orderId\)/g)).toHaveLength(2);
+    // The invariant is "EVERY order-receipt sender passes hasDigitalItems", not a
+    // sender COUNT: a count of 2 went stale the moment Phase E Task 3 added the
+    // legitimate third sender `sendFreeClaimReceipt`. Slice the file at each
+    // mailer call and require the flag inside every order-receipt call, so a
+    // fourth sender that forgets it fails here instead of slipping through.
+    const CALL = "sendTransactionalEmailServer({";
+    const calls = senders
+      .split(CALL)
+      .slice(1)
+      .filter((body) => /^\s*templateName: "order-receipt"/.test(body));
+    // Floor guard: guest + member + free-claim. Stops a vacuous pass if the
+    // call shape changes and the split matches nothing.
+    expect(calls.length).toBeGreaterThanOrEqual(3);
+    for (const body of calls) {
+      expect(body).toMatch(/hasDigitalItems: await orderHasDigitalItems\(args\.orderId\)/);
+    }
     // Phase C (C6): order_items has no product_id — reach the product via the variant.
     expect(senders).not.toContain("products:product_id(product_kind)");
     expect(senders).toContain("variant:variant_id(products(product_kind))");

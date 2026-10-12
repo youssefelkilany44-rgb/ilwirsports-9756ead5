@@ -207,9 +207,15 @@ export const getOrderByToken = createServerFn({ method: "GET" })
       .select("id")
       .eq("order_id", data.order_id)
       .limit(1);
+    // Phase E Task 3: a FREE claim writes no `commerce_quote`, so the guest
+    // receipt promised "shipping to you" for a PDF. Same derivation the signed-in
+    // read (`getOrderReceiptStatus`) uses; only reached once the token matched.
+    const { orderFulfilmentLinesById } = await import("@/lib/store/order-fulfilment.server");
+    const fulfilmentLines = await orderFulfilmentLinesById(data.order_id);
     return {
       ...order,
       has_payment_attempt: paymentError ? true : (paymentRows ?? []).length > 0,
+      fulfilment_lines: fulfilmentLines,
     };
   });
 

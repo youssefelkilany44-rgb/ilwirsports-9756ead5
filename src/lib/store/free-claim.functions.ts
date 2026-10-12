@@ -189,5 +189,36 @@ export const claimFreeProduct = createServerFn({ method: "POST" })
     const guestToken = userId
       ? null
       : ((result as { guest_token?: string | null } | null)?.guest_token ?? null);
+
+    /**
+     * Phase E Task 3 — the claim is only half a purchase without a receipt.
+     *
+     * This rail sent NO email at all. The owner claimed a free PDF on the live
+     * site: order `a099bd6d` went to `paid`, the entitlement reached their
+     * library, and `email_send_log` had no row for it. The only confirmation
+     * was the client-side navigation to /checkout/success, so closing the tab
+     * left the claim with nothing in the claimer's inbox.
+     *
+     * Strictly best-effort and strictly AFTER the RPC succeeded: a mailer
+     * outage must never cost a shopper the thing they just claimed, and a
+     * failed claim must never produce a receipt. Same `console.warn` + continue
+     * contract as the guest paid path.
+     *
+     * The recipient is the claim's own identity — the account's address for a
+     * signed-in claimer (resolved server-side inside `sendFreeClaimReceipt`,
+     * never `data.email`), the typed address for a guest.
+     */
+    try {
+      const { sendFreeClaimReceipt } = await import("@/lib/guest-account.server");
+      await sendFreeClaimReceipt({
+        orderId,
+        userId,
+        guestEmail: userId ? null : email,
+        guestToken,
+      });
+    } catch (e) {
+      console.warn("[free-claim] order-receipt send failed", (e as Error).message);
+    }
+
     return { order_id: orderId, guest_token: guestToken };
   });

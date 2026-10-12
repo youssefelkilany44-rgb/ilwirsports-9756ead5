@@ -73,12 +73,23 @@ export const getOrderReceiptStatus = createServerFn({ method: "GET" })
       .limit(1)
       .maybeSingle();
 
+    // Phase E Task 3: a FREE claim writes no `commerce_quote`, so every
+    // fulfilment predicate on the receipt page fell back to its legacy parcel
+    // default — the claimer of a PDF read "Your order is on its way." and got
+    // no download button (live order a099bd6d). `orderFulfilmentLinesById`
+    // returns the quote's own lines when it has them and derives them from the
+    // catalogue when it does not. Ownership is already proven above.
+    const { orderFulfilmentLinesById } = await import("@/lib/store/order-fulfilment.server");
+    const fulfilmentLines = await orderFulfilmentLinesById(order.id);
+
     return {
       order_id: order.id,
       order_status: order.status,
       status: order.status,
       payment_mode: (order as any).payment_mode,
       commerce_quote: (order as any).commerce_quote ?? null,
+      /** Fulfilment truth for every Phase E predicate. See above. */
+      fulfilment_lines: fulfilmentLines,
       payment_status: payment?.status ?? null,
       payment_provider: payment?.provider ?? null,
       provider_ref: payment?.provider_ref ?? null,

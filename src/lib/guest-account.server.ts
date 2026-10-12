@@ -447,6 +447,104 @@ export async function sendMemberOrderReceipt(args: MemberReceiptArgs): Promise<S
   });
 }
 
+export interface FreeClaimReceiptArgs {
+  orderId: string;
+  /**
+   * The authenticated claimer. When set, the address is resolved from auth —
+   * the claim form's `email` field is NEVER used for a signed-in caller, or a
+   * signed-in claim would become a way to mail an ILWIR receipt (carrying the
+   * order reference) to any address an attacker types.
+   */
+  userId?: string | null;
+  /** A signed-out claimer's address, as supplied to (and accepted by) the RPC. */
+  guestEmail?: string | null;
+  /** The per-order guest receipt credential, so the email can reach the file. */
+  guestToken?: string | null;
+}
+
+/**
+ * Phase E Task 3 — the receipt for a MYR 0 claim.
+ *
+ * The free-claim rail (`src/lib/store/free-claim.functions.ts`) sent no mail at
+ * all: the owner claimed a free PDF on the live site, the entitlement landed in
+ * their library, and `email_send_log` held no row for order `a099bd6d`. The
+ * only confirmation was a client-side navigation, so closing the tab left the
+ * claim with no trace in the claimer's inbox.
+ *
+ * This lives beside `handleGuestOrderPaid` and `sendMemberOrderReceipt` on
+ * purpose: it reuses THEIR assembly (`fetchOrderItemsSummary`,
+ * `orderHasDigitalItems`, `orderNeedsShippingById`, `fetchOrderBreakdown`) so a
+ * free claim's receipt cannot drift from a paid one, and it reuses their
+ * idempotency key — `order-receipt:<orderId>` — so a claimed order that later
+ * also runs the guest paid path can never send two receipts for one order.
+ *
+ * `needsShipping` / `hasDigitalItems` are DERIVED, not assumed: a free claim
+ * writes no `commerce_quote`, so `orderNeedsShippingById` falls through to the
+ * catalogue kind of each item's product. A free PHYSICAL freebie therefore
+ * still gets shipping copy.
+ *
+ * Money is read from the order row, never passed in — the receipt must agree
+ * with the row the customer can see.
+ */
+export async function sendFreeClaimReceipt(args: FreeClaimReceiptArgs): Promise<SendResult> {
+  const isGuest = !args.userId;
+
+  let recipientEmail: string | null = null;
+  if (args.userId) {
+    const { data, error } = await supabaseAdmin.auth.admin.getUserById(args.userId);
+    recipientEmail = error ? null : (data.user?.email ?? null);
+    if (!recipientEmail) return { sent: false, reason: "member_email_unavailable" };
+  } else {
+    recipientEmail = (args.guestEmail ?? "").trim().toLowerCase() || null;
+    if (!recipientEmail) return { sent: false, reason: "claimer_email_unavailable" };
+  }
+
+  const { data: orderRow } = await supabaseAdmin
+    .from("orders")
+    .select("total_cents, currency, shipping_name, guest_token, guest_expires_at")
+    .eq("id", args.orderId)
+    .maybeSingle();
+  const row = (orderRow ?? null) as {
+    total_cents: number | null;
+    currency: string | null;
+    shipping_name: string | null;
+    guest_token: string | null;
+    guest_expires_at: string | null;
+  } | null;
+
+  const currency = row?.currency ?? "MYR";
+  const totalCents = typeof row?.total_cents === "number" ? row.total_cents : 0;
+
+  // Same credential rule as the paid guest receipt: only a live token earns a
+  // direct receipt link. Expired or absent → the template falls back to its
+  // "sign in with the email you used" copy rather than linking nowhere.
+  const token = isGuest ? (args.guestToken ?? row?.guest_token ?? null) : null;
+  const expiresAt = row?.guest_expires_at ? Date.parse(row.guest_expires_at) : null;
+  const tokenLive =
+    !!token && (expiresAt === null || (Number.isFinite(expiresAt) && expiresAt > Date.now()));
+  const magicLink = tokenLive
+    ? `${appOrigin()}/checkout/success?order_id=${encodeURIComponent(args.orderId)}&token=${encodeURIComponent(token!)}`
+    : undefined;
+
+  return sendTransactionalEmailServer({
+    templateName: "order-receipt",
+    recipientEmail,
+    idempotencyKey: `order-receipt:${args.orderId}`,
+    templateData: {
+      orderId: args.orderId,
+      totalFormatted: formatPriceCents(totalCents, currency),
+      currency,
+      itemsSummary: await fetchOrderItemsSummary(args.orderId),
+      shippingName: row?.shipping_name ?? "there",
+      magicLink,
+      isGuest,
+      hasDigitalItems: await orderHasDigitalItems(args.orderId),
+      needsShipping: await orderNeedsShippingById(args.orderId),
+      ...(await fetchOrderBreakdown(args.orderId, currency)),
+    },
+  });
+}
+
 export { formatMoney };
 
 /** Resend a passwordless sign-in link for an existing/stealth account. */
