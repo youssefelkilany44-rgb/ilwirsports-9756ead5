@@ -22,6 +22,7 @@ import { Link } from "@tanstack/react-router";
 import { ArrowUpRight } from "lucide-react";
 import { formatPriceCents } from "@/lib/store-pricing";
 import { isProductSoldOut, type AvailabilityInput } from "@/lib/store-availability";
+import { resolveCapabilities } from "@/lib/product-capabilities";
 
 /** The storefront row keys this rail reads — a subset of `listProducts`. */
 export type SuggestionProduct = {
@@ -32,6 +33,13 @@ export type SuggestionProduct = {
   currency?: string | null;
   thumb_url?: string | null;
   preorder?: boolean | null;
+  /** Catalogue kind + capability atoms, so the stock rule matches the cart's. */
+  product_kind?: string | null;
+  fulfillment_type?: string | null;
+  billing_model?: string | null;
+  inventory_policy?: string | null;
+  delivery_method?: string | null;
+  payment_policy?: string | null;
   product_variants?: Array<AvailabilityInput & { id?: string | null }> | null;
   product_images?: Array<{ url?: string | null }> | null;
 };
@@ -57,6 +65,25 @@ export type SuggestionExclusions = {
 export const POST_PURCHASE_SUGGESTION_LIMIT = 3;
 
 const lower = (value: string | null | undefined) => (value ?? "").trim().toLowerCase();
+
+/**
+ * Fix round 1 (M5): would the CART check stock for this row? `cart-stock-gate`
+ * skips the check for a resolved, non-refused row whose inventory is not
+ * finite — a `digital_download` resolves to `inventory: "none"`, so a PDF with
+ * stock 0 is sellable and must not be hidden here. Unknown, refused and
+ * legacy null-kind rows keep the stock check, exactly as the cart does.
+ */
+function stockGated(row: SuggestionProduct): boolean {
+  const caps = resolveCapabilities(row.product_kind ?? null, {
+    preorder: row.preorder ?? null,
+    fulfillment_type: row.fulfillment_type ?? null,
+    billing_model: row.billing_model ?? null,
+    inventory_policy: row.inventory_policy ?? null,
+    delivery_method: row.delivery_method ?? null,
+    payment_policy: row.payment_policy ?? null,
+  });
+  return !(caps.supported && caps.refused === false && !caps.needsStockGate);
+}
 
 /**
  * The rules, in one pure function so they are provable without rendering.
@@ -87,7 +114,7 @@ export function pickPostPurchaseSuggestions(
     if (ownedTitles.has(lower(row.title))) continue;
     const variants = row.product_variants ?? [];
     if (variants.some((v) => v?.id && ownedVariants.has(v.id))) continue;
-    if (isProductSoldOut(variants, { preorder: row.preorder })) continue;
+    if (stockGated(row) && isProductSoldOut(variants, { preorder: row.preorder })) continue;
     out.push(row);
   }
   return out;

@@ -55,6 +55,15 @@ vi.mock("@supabase/supabase-js", () => ({
  * silently pass if those reads are reordered.
  */
 const PRODUCT_KIND = { value: "digital_download" as string };
+/**
+ * Fix round 1 (M2): who the ORDER belongs to, as the orders row records it. A
+ * replayed idempotency key returns an EXISTING order, so the receipt must go to
+ * the order's own address and only when the caller is that order's owner.
+ */
+const ORDER_OWNER = {
+  user_id: null as string | null,
+  guest_email: "guest@example.com" as string | null,
+};
 function fakeDb() {
   const answer = (table: string, columns: string) => {
     if (table === "products") {
@@ -71,6 +80,8 @@ function fakeDb() {
           currency: "MYR",
           shipping_name: "Yusuf",
           guest_token: "tok-1",
+          user_id: ORDER_OWNER.user_id,
+          guest_email: ORDER_OWNER.guest_email,
           guest_expires_at: new Date(Date.now() + 86_400_000).toISOString(),
         },
         error: null,
@@ -129,6 +140,8 @@ function claim(data: Record<string, unknown>) {
 
 beforeEach(() => {
   PRODUCT_KIND.value = "digital_download";
+  ORDER_OWNER.user_id = null;
+  ORDER_OWNER.guest_email = "guest@example.com";
   mocks.authHeader = "";
   mocks.sendEmail.mockReset().mockResolvedValue({ sent: true });
   mocks.getClaims.mockReset().mockResolvedValue({ data: { claims: { sub: USER_ID } } });
@@ -168,6 +181,8 @@ describe("Phase E Task 3 — the free claim emails the claimer", () => {
 
   it("a SIGNED-IN claim mails the account's own address, never the posted one", async () => {
     mocks.authHeader = "Bearer jwt-token";
+    ORDER_OWNER.user_id = USER_ID;
+    ORDER_OWNER.guest_email = null;
     await claim({
       product_id: PRODUCT_ID,
       variant_id: VARIANT_ID,
@@ -223,5 +238,92 @@ describe("Phase E Task 3 — the free claim emails the claimer", () => {
       claim({ product_id: PRODUCT_ID, variant_id: VARIANT_ID, email: "guest@example.com" }),
     ).rejects.toThrow();
     expect(mocks.sendEmail).not.toHaveBeenCalled();
+  });
+});
+
+describe("fix round 1 (I1) — a guest free claim is told the truth about its account", () => {
+  it("a GUEST claim sends accountCreated:false — the RPC creates no auth user", async () => {
+    await claim({ product_id: PRODUCT_ID, variant_id: VARIANT_ID, email: "guest@example.com" });
+    const sent = mocks.sendEmail.mock.calls.find((c) => c[0]?.templateName === "order-receipt")?.[0];
+    expect(sent.templateData.isGuest).toBe(true);
+    expect(sent.templateData.accountCreated).toBe(false);
+    expect(sent.templateData.magicLink).toContain("token=tok-1");
+  });
+
+  it("a MEMBER claim does not say accountCreated:false — the entitlement is theirs (control)", async () => {
+    mocks.authHeader = "Bearer jwt-token";
+    ORDER_OWNER.user_id = USER_ID;
+    ORDER_OWNER.guest_email = null;
+    await claim({ product_id: PRODUCT_ID, variant_id: VARIANT_ID });
+    const sent = mocks.sendEmail.mock.calls.find((c) => c[0]?.templateName === "order-receipt")?.[0];
+    expect(sent.templateData.isGuest).toBe(false);
+    expect(sent.templateData.accountCreated).not.toBe(false);
+  });
+});
+
+describe("fix round 1 (M2) — a replayed key cannot redirect the receipt", () => {
+  it("a guest replay with a DIFFERENT email sends nothing", async () => {
+    // The RPC replay branch returned an order that was claimed by someone else.
+    ORDER_OWNER.guest_email = "victim@example.com";
+    const res = await claim({ product_id: PRODUCT_ID, variant_id: VARIANT_ID, email: "attacker@example.com" });
+    expect(res.order_id).toBe(ORDER_ID);
+    expect(mocks.sendEmail).not.toHaveBeenCalled();
+  });
+
+  it("a guest claim on a MEMBER's order sends nothing", async () => {
+    ORDER_OWNER.user_id = USER_ID;
+    ORDER_OWNER.guest_email = null;
+    await claim({ product_id: PRODUCT_ID, variant_id: VARIANT_ID, email: "guest@example.com" });
+    expect(mocks.sendEmail).not.toHaveBeenCalled();
+  });
+
+  it("a signed-in claim on SOMEONE ELSE's order sends nothing", async () => {
+    mocks.authHeader = "Bearer jwt-token";
+    ORDER_OWNER.user_id = "44444444-4444-4444-8444-444444444444";
+    ORDER_OWNER.guest_email = null;
+    await claim({ product_id: PRODUCT_ID, variant_id: VARIANT_ID });
+    expect(mocks.sendEmail).not.toHaveBeenCalled();
+  });
+
+  it("the owner's own replay still sends, to the ORDER's address (negative control)", async () => {
+    ORDER_OWNER.guest_email = "guest@example.com";
+    await claim({ product_id: PRODUCT_ID, variant_id: VARIANT_ID, email: "  Guest@Example.com " });
+    const sent = mocks.sendEmail.mock.calls.find((c) => c[0]?.templateName === "order-receipt")?.[0];
+    expect(sent?.recipientEmail).toBe("guest@example.com");
+  });
+});
+
+describe("fix round 1 (M3) — a hanging mailer never holds the claim response", () => {
+  it("returns the claim within the send timeout even if the mailer never resolves", async () => {
+    vi.useFakeTimers();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      mocks.sendEmail.mockReturnValue(new Promise(() => {}));
+      let result: unknown = "pending";
+      claim({ product_id: PRODUCT_ID, variant_id: VARIANT_ID, email: "guest@example.com" }).then(
+        (r: unknown) => (result = r),
+      );
+      await vi.advanceTimersByTimeAsync(3_100);
+      expect(result).toEqual({ order_id: ORDER_ID, guest_token: "tok-1" });
+      expect(mocks.sendEmail).toHaveBeenCalled();
+      expect(warn).toHaveBeenCalled();
+    } finally {
+      warn.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
+  it("a fast mailer does not wait for the timeout (control)", async () => {
+    vi.useFakeTimers();
+    try {
+      let result: unknown = "pending";
+      claim({ product_id: PRODUCT_ID, variant_id: VARIANT_ID, email: "guest@example.com" }).then(
+        (r: unknown) => (result = r),
+      );
+      await vi.advanceTimersByTimeAsync(0);
+      expect(result).toEqual({ order_id: ORDER_ID, guest_token: "tok-1" });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

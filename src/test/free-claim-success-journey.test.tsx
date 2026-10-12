@@ -176,6 +176,8 @@ vi.mock("@/lib/commerce-events", () => ({ trackPurchase: vi.fn(async () => undef
 
 let serverOrder: any;
 let suggestionRows: any[] = [];
+/** Every `enabled` the rail's catalogue query was mounted with (M7). */
+let railQueryEnabled: Array<boolean | undefined> = [];
 vi.mock("@tanstack/react-query", () => ({
   useQuery: (opts: any) => {
     const key = JSON.stringify(opts?.queryKey ?? []);
@@ -183,6 +185,7 @@ vi.mock("@tanstack/react-query", () => ({
       return { data: serverOrder, isLoading: false, isError: false, error: null, refetch: vi.fn() };
     }
     if (key.includes("post-purchase")) {
+      railQueryEnabled.push(opts?.enabled);
       return {
         data: opts?.enabled === false ? undefined : suggestionRows,
         isLoading: false,
@@ -273,6 +276,7 @@ beforeEach(() => {
   navigate.mockClear();
   serverOrder = FREE_DOWNLOAD_ORDER;
   suggestionRows = CATALOGUE;
+  railQueryEnabled = [];
   searchParams = { order_id: "order-free-1" };
   sessionStorage.clear();
 });
@@ -348,5 +352,70 @@ describe("the GUEST free claim's receipt screen", () => {
     render(React.createElement(SuccessPage));
     expect(screen.getByTestId("scene-subtitle").textContent ?? "").toMatch(/on its way/i);
     expect(screen.queryByTestId("post-purchase-suggestions")).toBeNull();
+  });
+});
+
+/**
+ * Fix round 1 — M7: the rail is for a PAID download only. Removing `isPaid &&`
+ * / `isGuestPaid &&` kept the suite green, so nothing guarded it. M8: the rail
+ * mounts AFTER the catalogue read returns, so it must sit below every control
+ * that painted first, or the support link jumps under the shopper's thumb.
+ */
+describe("fix round 1 — the rail waits for payment and never pushes controls down", () => {
+  const GUEST_TOKEN = "11111111-2222-4333-8444-555555555555";
+  const PENDING_DOWNLOAD = { ...FREE_DOWNLOAD_ORDER, status: "pending", payment_status: null };
+
+  it("M7 member: a PENDING download order shows no rail and never enables the catalogue read", () => {
+    serverOrder = PENDING_DOWNLOAD;
+    render(React.createElement(SuccessPage));
+    expect(screen.queryByTestId("post-purchase-suggestions")).toBeNull();
+    expect(railQueryEnabled.length).toBeGreaterThan(0);
+    expect(railQueryEnabled.every((e) => e === false)).toBe(true);
+  });
+
+  it("M7 guest: a PENDING download order shows no rail and never enables the catalogue read", () => {
+    searchParams = { order_id: "order-free-1", token: GUEST_TOKEN };
+    serverOrder = { ...PENDING_DOWNLOAD, has_payment_attempt: true };
+    render(React.createElement(SuccessPage));
+    expect(screen.queryByTestId("post-purchase-suggestions")).toBeNull();
+    expect(railQueryEnabled.length).toBeGreaterThan(0);
+    expect(railQueryEnabled.every((e) => e === false)).toBe(true);
+  });
+
+  it("M7 control: a PAID download order does enable it", () => {
+    render(React.createElement(SuccessPage));
+    expect(railQueryEnabled).toContain(true);
+  });
+
+  const follows = (later: Element, earlier: Element) =>
+    (earlier.compareDocumentPosition(later) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+
+  it("M8 member: the rail renders BELOW the support link", () => {
+    render(React.createElement(SuccessPage));
+    const rail = screen.getByTestId("post-purchase-suggestions");
+    const support = screen.getByRole("button", { name: /Message support/i });
+    expect(follows(rail, support)).toBe(true);
+  });
+
+  it("M8 guest: the rail renders BELOW the last action (Continue shopping)", () => {
+    searchParams = { order_id: "order-free-1", token: GUEST_TOKEN };
+    serverOrder = { ...FREE_DOWNLOAD_ORDER, has_payment_attempt: false };
+    render(React.createElement(SuccessPage));
+    const rail = screen.getByTestId("post-purchase-suggestions");
+    const actions = screen.getAllByRole("button");
+    expect(follows(rail, actions[actions.length - 1])).toBe(true);
+  });
+
+  it("M1: an owned item renamed after purchase is still excluded by its variant", () => {
+    serverOrder = {
+      ...FREE_DOWNLOAD_ORDER,
+      order_items: [
+        // The title frozen at purchase no longer matches the catalogue's.
+        { id: "i9", variant_id: "v-socks", product_title: "Old Socks Name", quantity: 1, unit_price_cents: 3500 },
+      ],
+    };
+    render(React.createElement(SuccessPage));
+    expect(screen.queryByRole("link", { name: /Match Socks/i })).toBeNull();
+    expect(screen.getByRole("link", { name: /ILWIR Home Kit/i })).toBeTruthy();
   });
 });

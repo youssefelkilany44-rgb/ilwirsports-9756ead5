@@ -39,6 +39,16 @@ export interface OrderReceiptProps {
    * jersey buyer there is nothing to ship.
    */
   needsShipping?: boolean;
+  /**
+   * Phase E Task 3 (fix round 1) — whether this guest actually HAS an ILWIR
+   * account. The paid guest path creates or links one, so it defaults to
+   * `true` and that email renders exactly as before. A FREE guest claim creates
+   * no auth user and its entitlement has no `user_id`, so the library is empty
+   * for them: pass `false` and the email offers the token receipt link — the
+   * one place their file actually is — instead of an account it never made.
+   * Ignored for members.
+   */
+  accountCreated?: boolean;
 }
 
 const OrderReceipt: React.FC<OrderReceiptProps> = ({
@@ -55,8 +65,11 @@ const OrderReceipt: React.FC<OrderReceiptProps> = ({
   taxFormatted,
   hasDigitalItems = false,
   needsShipping = true,
+  accountCreated = true,
 }) => {
   const shortRef = orderId.slice(0, 8).toUpperCase();
+  // A guest with no account has no library and nothing to sign in to.
+  const guestWithoutAccount = isGuest && !accountCreated;
   const curUpper = (currency || "MYR").toUpperCase();
   const displayTotal =
     totalFormatted !== "—" && totalFormatted.includes(curUpper)
@@ -86,7 +99,9 @@ const OrderReceipt: React.FC<OrderReceiptProps> = ({
             Your ILWIR order <b style={{ color: "#f7d774" }}>#{shortRef}</b> is in.{" "}
             {needsShipping
               ? "We'll ship it soon and email you tracking as soon as it moves."
-              : hasDigitalItems
+              : hasDigitalItems && guestWithoutAccount
+                ? "Your download is ready on your receipt — nothing to ship."
+                : hasDigitalItems
                 ? "Your download is ready in your library — nothing to ship."
                 : // An account unlock (Power-Up) has no file and no parcel.
                   "It's applied to your ILWIR account — nothing to ship."}
@@ -113,7 +128,28 @@ const OrderReceipt: React.FC<OrderReceiptProps> = ({
             </Text>
           </Section>
 
-          {hasDigitalItems ? (
+          {guestWithoutAccount ? (
+            // Free guest claim: the token receipt is the ONLY way to the file.
+            <Section style={{ marginTop: 24 }}>
+              {magicLink ? (
+                <>
+                  <Text style={s.text}>
+                    {hasDigitalItems
+                      ? "Your file is listed on your secure receipt. Tap the button below to open it — no password and no account needed."
+                      : "Your secure receipt has the full details of this order. Tap the button below to open it."}
+                  </Text>
+                  <Link href={magicLink} style={s.buttonPrimary}>
+                    {hasDigitalItems ? "Open your receipt to download" : "Open your receipt"}
+                  </Link>
+                </>
+              ) : (
+                <Text style={s.text}>
+                  This email does not include a secure receipt link. Reply to this email or contact
+                  ILWIR support with order #{shortRef} and we will send it to you.
+                </Text>
+              )}
+            </Section>
+          ) : hasDigitalItems ? (
             <Section style={{ marginTop: 24 }}>
               <Text style={s.text}>
                 Your order includes a digital download — it is waiting in your library, no
@@ -125,7 +161,7 @@ const OrderReceipt: React.FC<OrderReceiptProps> = ({
             </Section>
           ) : null}
 
-          {isGuest && magicLink ? (
+          {guestWithoutAccount ? null : isGuest && magicLink ? (
             <Section style={{ marginTop: 24 }}>
               <Text style={s.text}>
                 We've set up an ILWIR account for you so you can track this order. Tap the button

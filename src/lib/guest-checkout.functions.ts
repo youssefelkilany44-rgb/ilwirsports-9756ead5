@@ -178,7 +178,7 @@ export const getOrderByToken = createServerFn({ method: "GET" })
       .select(
         // payment_mode ships in migration 20260828120000 (applied): a sandbox
         // order must be able to say so on the receipt the customer reads.
-        "id, status, payment_mode, subtotal_cents, shipping_cents, total_cents, currency, commerce_quote, guest_email, guest_expires_at, shipping_name, shipping_city, shipping_country, created_at, order_items(id, quantity, product_title, variant_label, unit_price_cents, customer_input_snapshot)",
+        "id, status, payment_mode, subtotal_cents, shipping_cents, total_cents, currency, commerce_quote, guest_email, guest_expires_at, shipping_name, shipping_city, shipping_country, created_at, order_items(id, variant_id, quantity, product_title, variant_label, unit_price_cents, customer_input_snapshot)",
       )
       .eq("id", data.order_id)
       .eq("guest_token", data.token)

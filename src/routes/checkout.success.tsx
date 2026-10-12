@@ -489,7 +489,6 @@ function SuccessPage() {
         <PremiumButton variant="ghost" onClick={() => nav({ to: "/store" })} className="w-full">
           Continue shopping
         </PremiumButton>
-        <PostPurchaseRail enabled={orderHasDownload && isPaid} items={purchaseOrder?.order_items} />
         <button
           type="button"
           onClick={() => nav({ to: "/settings/support/contact" })}
@@ -497,6 +496,12 @@ function SuccessPage() {
         >
           Need help with this order? Message support
         </button>
+        {/*
+          Fix round 1 (M8): last in the stack. The rail mounts only after the
+          catalogue read returns, so anything below it would jump after first
+          paint at 375px — the support link included.
+        */}
+        <PostPurchaseRail enabled={orderHasDownload && isPaid} items={purchaseOrder?.order_items} />
       </div>
     </CompletionScene>
   );
@@ -638,10 +643,6 @@ function GuestReceiptView({
         <OrderItemsSummary items={o?.order_items} currency={o?.currency ?? "MYR"} />
         {o?.commerce_quote && <CommerceQuoteSummary quote={o.commerce_quote} />}
         {isGuestPaid && <GuestDownloads orderId={orderId} token={token} />}
-        <PostPurchaseRail
-          enabled={isGuestPaid && orderHasDownloadLine(guestQuoteLines)}
-          items={o?.order_items}
-        />
         {(() => {
           const guestUpsell =
             o?.total_cents && o.total_cents > 0
@@ -680,6 +681,11 @@ function GuestReceiptView({
         <PremiumButton variant="ghost" onClick={onStore} className="w-full">
           Continue shopping
         </PremiumButton>
+        {/* Fix round 1 (M8): last, for the same no-layout-shift reason as the member view. */}
+        <PostPurchaseRail
+          enabled={isGuestPaid && orderHasDownloadLine(guestQuoteLines)}
+          items={o?.order_items}
+        />
       </div>
     </CompletionScene>
   );

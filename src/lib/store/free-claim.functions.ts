@@ -101,6 +101,9 @@ function mintIdempotencyKey(provided?: string): string {
   return `fc_${Date.now()}_${Math.random().toString(36).slice(2)}`;
 }
 
+/** Fix round 1 (M3): the longest the claim response waits on its receipt email. */
+const FREE_CLAIM_RECEIPT_TIMEOUT_MS = 3_000;
+
 export const claimFreeProduct = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) => ClaimFreeSchema.parse(data))
   .handler(async ({ data }) => {
@@ -208,7 +211,10 @@ export const claimFreeProduct = createServerFn({ method: "POST" })
      * signed-in claimer (resolved server-side inside `sendFreeClaimReceipt`,
      * never `data.email`), the typed address for a guest.
      */
-    try {
+    // Fix round 1 (M3): bounded. The claim has already COMMITTED; a hanging
+    // mailer must not hold the response until the client times out, because a
+    // retry then hits FREE_CLAIM_LIMIT on a claim that actually succeeded.
+    const send = (async () => {
       const { sendFreeClaimReceipt } = await import("@/lib/guest-account.server");
       await sendFreeClaimReceipt({
         orderId,
@@ -216,8 +222,19 @@ export const claimFreeProduct = createServerFn({ method: "POST" })
         guestEmail: userId ? null : email,
         guestToken,
       });
-    } catch (e) {
-      console.warn("[free-claim] order-receipt send failed", (e as Error).message);
+    })().catch((e: unknown) => {
+      console.warn("[free-claim] order-receipt send failed", (e as Error)?.message);
+    });
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timedOut = new Promise<"timeout">((resolve) => {
+      timer = setTimeout(() => resolve("timeout"), FREE_CLAIM_RECEIPT_TIMEOUT_MS);
+    });
+    const outcome = await Promise.race([send.then(() => "done" as const), timedOut]);
+    clearTimeout(timer);
+    if (outcome === "timeout") {
+      console.warn(
+        `[free-claim] order-receipt send exceeded ${FREE_CLAIM_RECEIPT_TIMEOUT_MS}ms; returning the claim`,
+      );
     }
 
     return { order_id: orderId, guest_token: guestToken };

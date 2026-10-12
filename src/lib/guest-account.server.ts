@@ -489,19 +489,9 @@ export interface FreeClaimReceiptArgs {
 export async function sendFreeClaimReceipt(args: FreeClaimReceiptArgs): Promise<SendResult> {
   const isGuest = !args.userId;
 
-  let recipientEmail: string | null = null;
-  if (args.userId) {
-    const { data, error } = await supabaseAdmin.auth.admin.getUserById(args.userId);
-    recipientEmail = error ? null : (data.user?.email ?? null);
-    if (!recipientEmail) return { sent: false, reason: "member_email_unavailable" };
-  } else {
-    recipientEmail = (args.guestEmail ?? "").trim().toLowerCase() || null;
-    if (!recipientEmail) return { sent: false, reason: "claimer_email_unavailable" };
-  }
-
   const { data: orderRow } = await supabaseAdmin
     .from("orders")
-    .select("total_cents, currency, shipping_name, guest_token, guest_expires_at")
+    .select("total_cents, currency, shipping_name, guest_token, guest_expires_at, user_id, guest_email")
     .eq("id", args.orderId)
     .maybeSingle();
   const row = (orderRow ?? null) as {
@@ -510,7 +500,36 @@ export async function sendFreeClaimReceipt(args: FreeClaimReceiptArgs): Promise<
     shipping_name: string | null;
     guest_token: string | null;
     guest_expires_at: string | null;
+    user_id: string | null;
+    guest_email: string | null;
   } | null;
+  if (!row) return { sent: false, reason: "order_unreadable" };
+
+  /*
+   * Fix round 1 (M2): `claim_free_product` replays an EXISTING order for a
+   * reused idempotency key without checking who is asking. So the receipt goes
+   * to the ORDER's own address, and only when the caller is that order's owner:
+   * the same signed-in user, or a guest whose typed address is the one the
+   * order was claimed with. Anything else sends nothing — the claim result is
+   * untouched, only the email is withheld.
+   */
+  const normalise = (value: string | null | undefined) => (value ?? "").trim().toLowerCase();
+  let recipientEmail: string | null = null;
+  if (args.userId) {
+    if (row.user_id !== args.userId) return { sent: false, reason: "claimer_not_order_owner" };
+    const { data, error } = await supabaseAdmin.auth.admin.getUserById(args.userId);
+    recipientEmail = error ? null : (data.user?.email ?? null);
+    if (!recipientEmail) return { sent: false, reason: "member_email_unavailable" };
+  } else {
+    const orderEmail = normalise(row.guest_email);
+    if (row.user_id !== null || !orderEmail) {
+      return { sent: false, reason: "claimer_not_order_owner" };
+    }
+    if (orderEmail !== normalise(args.guestEmail)) {
+      return { sent: false, reason: "claimer_not_order_owner" };
+    }
+    recipientEmail = orderEmail;
+  }
 
   const currency = row?.currency ?? "MYR";
   const totalCents = typeof row?.total_cents === "number" ? row.total_cents : 0;
@@ -538,6 +557,10 @@ export async function sendFreeClaimReceipt(args: FreeClaimReceiptArgs): Promise<
       shippingName: row?.shipping_name ?? "there",
       magicLink,
       isGuest,
+      // Fix round 1 (I1): the claim RPC creates no auth user and the guest's
+      // entitlement has no user_id, so there is no account and no library to
+      // point at. A member's claim IS linked to their account.
+      ...(isGuest ? { accountCreated: false } : {}),
       hasDigitalItems: await orderHasDigitalItems(args.orderId),
       needsShipping: await orderNeedsShippingById(args.orderId),
       ...(await fetchOrderBreakdown(args.orderId, currency)),

@@ -171,3 +171,54 @@ describe("PostPurchaseSuggestionsRail — the surface a shopper reads", () => {
     expect(screen.getByText(/45\.00/)).toBeTruthy();
   });
 });
+
+/**
+ * Fix round 1 (M5): the sold-out filter must agree with what the CART would
+ * sell. `cart-stock-gate.ts` skips the stock check for a kind whose inventory
+ * policy is not finite (a `digital_download` resolves to `inventory: "none"`),
+ * so a paid PDF with stock 0/NULL IS sellable — and the rail used to hide it.
+ */
+describe("pickPostPurchaseSuggestions — stock gate follows the capability resolver", () => {
+  it("offers a digital download whose variant carries no stock", () => {
+    const picked = pickPostPurchaseSuggestions(
+      [
+        product({
+          id: "pdf",
+          product_kind: "digital_download",
+          product_variants: [{ id: "v-pdf", available: 0, stock: 0 }],
+        }),
+      ],
+      {},
+    );
+    expect(picked.map((p) => p.id)).toEqual(["pdf"]);
+  });
+
+  it("still drops a sold-out PHYSICAL product (negative control)", () => {
+    const picked = pickPostPurchaseSuggestions(
+      [
+        product({
+          id: "kit",
+          product_kind: "physical",
+          product_variants: [{ id: "v-kit", available: 0, stock: 0 }],
+        }),
+      ],
+      {},
+    );
+    expect(picked).toEqual([]);
+  });
+
+  it("drops a sold-out row that DECLARES finite inventory, even on a digital kind", () => {
+    const picked = pickPostPurchaseSuggestions(
+      [
+        product({
+          id: "limited",
+          product_kind: "digital_download",
+          inventory_policy: "finite",
+          product_variants: [{ id: "v-limited", available: 0, stock: 0 }],
+        }),
+      ],
+      {},
+    );
+    expect(picked).toEqual([]);
+  });
+});

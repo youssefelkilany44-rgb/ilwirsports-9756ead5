@@ -59,7 +59,7 @@ export const getOrderReceiptStatus = createServerFn({ method: "GET" })
     const { data: order } = await supabase
       .from("orders")
       .select(
-        "id, user_id, status, payment_mode, total_cents, currency, commerce_quote, order_items(id, quantity, product_title, variant_label, unit_price_cents, customer_input_snapshot)",
+        "id, user_id, status, payment_mode, total_cents, currency, commerce_quote, order_items(id, variant_id, quantity, product_title, variant_label, unit_price_cents, customer_input_snapshot)",
       )
       .eq("id", data.order_id)
       .maybeSingle();
