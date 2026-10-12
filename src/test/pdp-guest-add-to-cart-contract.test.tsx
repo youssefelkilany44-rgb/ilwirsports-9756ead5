@@ -134,7 +134,15 @@ describe("DEF-02 PDP add-to-cart identity contract", () => {
     const destination = mocks.navigate.mock.calls[0]?.[0];
     expect(destination.to).toBe("/checkout/guest");
     expect(destination.search.draft).toEqual(expect.any(String));
-    expect(JSON.stringify(destination.search)).not.toMatch(/YUSUF|07/);
+    // Phase E Task 6: the old assertion stringified the whole payload and
+    // matched /YUSUF|07/ — but `draft` is a random UUID containing "07"
+    // ~9.27% of runs. Assert the ABSENT keys/values instead of bare digits.
+    expect(destination.search.printed_name).toBeUndefined();
+    expect(destination.search.player_number).toBeUndefined();
+    expect(destination.search.customization).toBeUndefined();
+    expect(destination.search.values).toBeUndefined();
+    const { draft, ...rest } = destination.search as Record<string, unknown>;
+    expect(JSON.stringify(rest)).not.toMatch(/YUSUF/);
     expect(readGuestPersonalizationDraft(destination.search.draft, INPUT.variantId,
       window.sessionStorage)?.customization.values.player_number).toBe("07");
   });

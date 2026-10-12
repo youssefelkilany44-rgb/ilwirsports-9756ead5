@@ -8,6 +8,7 @@ import {
 } from "@/lib/cart-stock-gate";
 import { buildProductCustomization, parsePublishedProductInput } from "@/lib/product-personalization";
 import { CommerceLineRequestSchema } from "@/lib/commerce-line-request";
+import { resolveCapabilities } from "@/lib/product-capabilities";
 
 const CART_VARIANT_PRODUCT_SELECT =
   "preorder, product_kind, is_active, status, archived_at, draft_of, catalog_visible, slug, customer_input_schema";
@@ -74,10 +75,15 @@ export const getCart = createServerFn({ method: "GET" })
           it.quantity,
       0,
     );
-    // Digital-only carts (all items are Power-Ups) never charge shipping.
+    // Digital-only carts never charge shipping. Authority: resolveCapabilities,
+    // the same resolver the money quote asks — never a kind equality test
+    // (Phase E Task 5: a digital_download-only bag previewed shipping because
+    // the old test read product_kind === "power_up").
     const allDigital =
       (items ?? []).length > 0 &&
-      (items ?? []).every((it: any) => it.product_variants?.products?.product_kind === "power_up");
+      (items ?? []).every(
+        (it: any) => !resolveCapabilities(it.product_variants?.products?.product_kind).needsShipping,
+      );
     const freeAbove = my?.free_above_cents ?? null;
     const shipping = allDigital
       ? 0
