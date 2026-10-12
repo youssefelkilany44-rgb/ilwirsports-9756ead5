@@ -18,9 +18,10 @@ import { useMembership } from "@/hooks/use-membership";
 import { computeMembershipUpsell, formatPriceCents } from "@/lib/store-pricing";
 import { CommerceQuoteSummary } from "@/components/store/CommerceQuoteSummary";
 import {
+  mayMentionShipping,
   orderHasBoostLine,
   orderHasDownloadLine,
-  orderNeedsShipping,
+  type QuoteLineLike,
 } from "@/lib/store/order-fulfilment";
 import type { HashedCommerceQuote } from "@/lib/commerce-quote";
 import type { ProductCustomizationSnapshot } from "@/lib/product-personalization";
@@ -84,6 +85,37 @@ type PurchaseOrder = {
   currency?: string | null;
   order_items?: PurchaseItem[] | null;
 };
+
+/**
+ * Phase E — the honest "what happens next" clause for a PAID order.
+ *
+ * Both receipt views (signed-in and the guest token view) shared one sentence,
+ * "Your order is on its way.", for every paid order. That is a parcel promise,
+ * and the live PDF buyer read it. This is the screen's counterpart to the
+ * three-way sentence in `order-receipt.tsx`: name the real destination.
+ *
+ * `downloadsAt` exists because the two views deliver files differently — a
+ * signed-in buyer has /library, a guest has the download links rendered on the
+ * receipt itself and cannot reach /library without signing in.
+ *
+ * A pre-quote order (no usable lines) keeps the parcel sentence: see
+ * `mayMentionShipping`.
+ */
+export function paidFulfilmentClause(
+  lines: readonly QuoteLineLike[] | null | undefined,
+  downloadsAt: "library" | "receipt",
+): string {
+  if (mayMentionShipping(lines)) return "Your order is on its way.";
+  if (orderHasDownloadLine(lines)) {
+    return downloadsAt === "library"
+      ? "Your download is ready in your library."
+      : "Your download is ready — the files are listed on this receipt.";
+  }
+  if (orderHasBoostLine(lines)) return "It's applied to your ILWIR account.";
+  // event_access / none, or a line whose atom the resolver refused: confirm the
+  // order and promise nothing we cannot name.
+  return "Your order is confirmed.";
+}
 
 export function OrderItemsSummary({ items, currency }: { items: PurchaseItem[] | null | undefined; currency: string }) {
   if (!items?.length) return null;
@@ -204,9 +236,13 @@ function SuccessPage() {
   const quoteLines = purchaseOrder?.commerce_quote?.lines;
   const orderHasBoost = orderHasBoostLine(quoteLines);
   const orderHasDownload = orderHasDownloadLine(quoteLines);
-  const orderShips = orderNeedsShipping(quoteLines);
-  /** Nothing in this order ever moves physically: never mention shipping. */
-  const isDownloadOnly = orderHasDownload && !orderShips;
+  /**
+   * Review finding MINOR 3: this was `orderHasDownload && !ships`, so an
+   * account-unlock-only order still got parcel copy. The question is not "is it
+   * a download" but "may this order be described with shipping language at
+   * all" — which is also false for a Power-Up.
+   */
+  const mayShipTalk = mayMentionShipping(quoteLines);
   useEffect(() => {
     if (confirmedPaid) void qc.invalidateQueries({ queryKey: ["cart"] });
   }, [confirmedPaid, order_id, qc]);
@@ -225,9 +261,9 @@ function SuccessPage() {
     <div className="rounded-xl border border-amber-400/40 bg-amber-500/10 px-4 py-3 text-left">
       <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-amber-300">Test order</p>
       <p data-testid="sandbox-notice-body" className="mt-1 text-xs leading-relaxed text-amber-100/80">
-        {isDownloadOnly
-          ? "This was placed while the store was in sandbox mode. No real payment was taken."
-          : "This was placed while the store was in sandbox mode. No real payment was taken and nothing will be shipped."}
+        {mayShipTalk
+          ? "This was placed while the store was in sandbox mode. No real payment was taken and nothing will be shipped."
+          : "This was placed while the store was in sandbox mode. No real payment was taken."}
       </p>
     </div>
   ) : null;
@@ -312,11 +348,9 @@ function SuccessPage() {
     : receiptPending
       ? "Confirming your payment… Please do not submit payment twice."
       : isPaid
-      ? isDownloadOnly
-        ? // Phase E: a download order has nothing "on its way". Say where the
-          // file is instead of borrowing shipping language.
-          `Payment confirmed · Reference ${ref}. Your download is ready in your library.`
-        : `Payment confirmed · Reference ${ref}. Your order is on its way.`
+      ? // Phase E: a download has nothing "on its way", and neither has a
+        // Power-Up. Name the real destination.
+        `Payment confirmed · Reference ${ref}. ${paidFulfilmentClause(quoteLines, "library")}`
       : isFailed
         ? `Payment could not be completed. You can retry payment or contact support with reference ${ref}.`
         : hasPaymentAttempt
@@ -485,10 +519,22 @@ function GuestReceiptView({
   const isGuestPaid = guestStatus === "paid" || guestStatus === "succeeded";
   const isGuestFailed = guestStatus === "failed" || guestStatus === "cancelled";
   const guestHasAttempt = o?.has_payment_attempt === true;
+  /**
+   * Review finding IMPORTANT 1 — this view promised a parcel for every paid
+   * order: "shipping to <city>. Your order is on its way.", so the guest who
+   * bought the live PDF read exactly the sentence the signed-in view had
+   * already been fixed to stop saying. `getOrderByToken` already selects
+   * `commerce_quote`, so the same lines are right here.
+   */
+  const guestQuoteLines = o?.commerce_quote?.lines as
+    | readonly QuoteLineLike[]
+    | null
+    | undefined;
+  const guestMayShipTalk = mayMentionShipping(guestQuoteLines);
   const guestStatusLine = !o
     ? null
     : isGuestPaid
-      ? `Payment confirmed · Reference ${ref_}. Your order is on its way.`
+      ? `Payment confirmed · Reference ${ref_}. ${paidFulfilmentClause(guestQuoteLines, "receipt")}`
       : isGuestFailed
         ? `Payment could not be completed. You can retry payment or contact support with reference ${ref_}.`
         : guestHasAttempt
@@ -522,7 +568,7 @@ function GuestReceiptView({
       title={o ? `Bismillah — order #${ref_} is in.` : receiptNotFound ? "We couldn't find this receipt" : "Order received"}
       subtitle={
         o
-          ? `${formatPriceCents(o.total_cents ?? 0, o.currency ?? "MYR")} · shipping to ${o.shipping_city ?? "you"}. ${guestStatusLine} Your secure receipt is below. Use the button below to request a separate sign-in link if you need one.`
+          ? `${formatPriceCents(o.total_cents ?? 0, o.currency ?? "MYR")}${guestMayShipTalk ? ` · shipping to ${o.shipping_city ?? "you"}` : ""}. ${guestStatusLine} Your secure receipt is below. Use the button below to request a separate sign-in link if you need one.`
           : receiptNotFound
             ? "This receipt link is invalid or has expired. Open the latest link from your order email, or sign in to see your orders."
             : guestOrder.isError

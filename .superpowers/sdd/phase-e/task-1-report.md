@@ -384,3 +384,253 @@ embed) was caught by grepping with a second spelling as instructed. Points off
 because the legacy fallback branch of `orderNeedsShippingById` has no test of its
 own, and because nothing here is live-proven — the customer-visible claim stays
 `LOCAL_TESTED` until the owner publishes.
+
+---
+
+# Task 1 — fix round 1 of 5 (review findings)
+
+Date: 2026-10-12. Branch `fix/017-launch-blockers`, on top of `15dc26e67`
+(Task 2). Rebased nothing. All four findings fixed.
+
+Files touched this round: `src/lib/store/order-fulfilment.ts`,
+`src/routes/checkout.success.tsx`, `src/test/order-fulfilment-truth.test.tsx`,
+new `src/test/order-needs-shipping-by-id.test.ts`.
+(`src/routeTree.gen.ts` is generated and was already dirty before this round —
+not staged.)
+
+## IMPORTANT 1 — the guest receipt promised shipping for a PDF
+
+`GuestReceiptView` built its subtitle as
+`"${total} · shipping to ${o.shipping_city ?? "you"}. ${guestStatusLine} …"`,
+and `guestStatusLine` was `"Payment confirmed · Reference X. Your order is on
+its way."` for **any** paid order. So the guest who bought the live PDF read
+"shipping to you… your order is on its way." — the exact sentence the signed-in
+view had already been fixed to stop saying. Confirmed correct: `getOrderByToken`
+selects `commerce_quote` (`src/lib/guest-checkout.functions.ts:181`), so the
+authoritative lines were already in hand.
+
+Fix: derive `guestQuoteLines = o?.commerce_quote?.lines` inside the view, then
+gate **both** halves:
+
+- the `· shipping to <city>` fragment on `mayMentionShipping(guestQuoteLines)`
+  — it is omitted entirely, not reworded, so the sentence reads
+  `"MYR 15.00. Payment confirmed · Reference 08a3e917. …"`;
+- the paid clause on the shared `paidFulfilmentClause` helper.
+
+A guest cannot reach `/library` without signing in, so their download clause
+points at the files already rendered on the receipt by `GuestDownloads`:
+"Your download is ready — the files are listed on this receipt." That is what
+`downloadsAt: "receipt"` selects.
+
+## IMPORTANT 2 — `orderNeedsShippingById` was never executed
+
+Correct: the only coverage was two string pins. New file
+`src/test/order-needs-shipping-by-id.test.ts` (18 tests) mocks
+`@/integrations/supabase/client.server` with a double that answers per-test and
+records every `select()` issued, then asserts the **returned boolean** for all
+three branches:
+
+- **branch 1, quote present** — shipping line → `true`; the live PDF shape
+  `{power_up, download}` → `false`; account-unlock → `false`; mixed → `true`;
+  legacy line with no atom → `true`. Two tests also assert
+  `itemsSelects === []`, proving the quote really is consulted first and wins
+  over the catalogue kinds rather than both being read.
+- **branch 2, no usable quote** → the variant embed. Asserts the select
+  contains `variant:variant_id(products(product_kind))` and does **not** contain
+  `products:product_id` (the Phase C C6 trap). Covers `commerce_quote: null`,
+  an empty `lines` array, a quote read error, and a thrown quote read — each
+  falling through rather than short-circuiting.
+- **branch 3, unreadable** → `true`. Items error, items throw, no items, every
+  product kind missing, order absent.
+
+**The RED here is a mutation check**, because the finding was missing coverage,
+not a defect — a test asserting the existing (correct) behaviour would have
+passed immediately and proved nothing. So the boolean was inverted exactly as
+the review described, in the quote branch:
+
+```
+-      return orderNeedsShipping(lines as Parameters<typeof orderNeedsShipping>[0]);
++      return !orderNeedsShipping(lines as Parameters<typeof orderNeedsShipping>[0]); // MUTANT
+```
+
+New test vs the mutant — **6 failed / 12 passed**:
+
+```
+./node_modules/.bin/vitest run --project unit src/test/order-needs-shipping-by-id.test.ts \
+  --pool=forks --poolOptions.forks.singleFork=true --maxWorkers=1
+
+   × branch 1 > returns true for a shipping line          -> expected false to be true
+   × branch 1 > returns FALSE for the live PDF order's line shape -> expected true to be false
+   × branch 1 > returns false for an account-unlock-only order   -> expected true to be false
+   × branch 1 > returns true for a mixed order            -> expected false to be true
+   × branch 1 > returns true for a legacy quote line with no delivery_method -> expected false to be true
+   × branch 1 > the quote wins over the catalogue kinds (they are not consulted) -> expected true to be false
+   ✓ branch 2 … (7 passed)   ✓ branch 3 … (5 passed)
+      Tests  6 failed | 12 passed (18)
+```
+
+CONTROL, same mutant still in place — the pre-existing suites that "covered"
+this code stay **fully green**, which is precisely the gap the review named:
+
+```
+./node_modules/.bin/vitest run --project unit src/test/015-library.test.tsx \
+  src/test/guest-account-total-cents-audit.test.ts \
+  src/test/email-receipt-and-cart-abandonment.test.ts --pool=forks …
+
+ Test Files  3 passed (3)
+      Tests  37 passed (37)
+```
+
+Mutant reverted; `git diff src/lib/guest-account.server.ts` is empty, so
+`guest-account.server.ts` is unchanged this round and is not in the fix commit.
+
+## MINOR 3 — the screen is now three-way, like the email
+
+`isDownloadOnly = orderHasDownload && !orderShips` asked the wrong question. The
+question is not "is this a download" but "may this order be described with
+shipping language at all", which is also false for a Power-Up. Replaced with
+`mayShipTalk = mayMentionShipping(quoteLines)`, and the paid subtitle now calls
+one shared helper, exported from the route so it can be unit-tested directly:
+
+```ts
+export function paidFulfilmentClause(lines, downloadsAt: "library" | "receipt"): string {
+  if (mayMentionShipping(lines)) return "Your order is on its way.";
+  if (orderHasDownloadLine(lines)) return downloadsAt === "library"
+    ? "Your download is ready in your library."
+    : "Your download is ready — the files are listed on this receipt.";
+  if (orderHasBoostLine(lines)) return "It's applied to your ILWIR account.";
+  return "Your order is confirmed.";
+}
+```
+
+The fourth arm is for `event_access` / `none` and for a line whose atom the
+resolver refused: confirm the order, promise nothing we cannot name. Both
+receipt views use this helper, so the two screens can no longer drift — which
+is how IMPORTANT 1 happened in the first place.
+
+## MINOR 4 — delegated, not documented
+
+**Chosen: delegate to the existing helper's resolver.** `lineDelivery` now asks
+`resolveCapabilities` — the same resolver `commerceLineRequiresShipping` calls
+(`commerce-quote.ts:43`) and therefore the same answer the money quote used at
+`commerce-quote.ts:239`.
+
+Why delegate rather than comment the asymmetry: a receipt that promises carriage
+the quote refused to charge is not an asymmetry worth preserving, it is the
+receipt contradicting its own money rows on the same screen. Documenting it
+would have left a known-wrong promise in place. Two authorities answering one
+question is the defect; a comment does not fix it.
+
+Consequence, deliberate: `LineDelivery` gains `"indeterminate"`, and a line that
+**declared** an atom the resolver rejects keeps it instead of being collapsed to
+a default. The previous behaviour — `{physical, "teleport"} -> "shipping"` — was
+asserted by a test from round 1; that assertion was wrong for the same reason
+and was replaced. The legacy fallback still applies, but only where it belongs:
+an **absent** atom on an unknown/null kind, which resolves on the legacy
+four-key path and reports no delivery atom at all.
+
+The asymmetry that remains is intentional and is now named in code:
+`orderNeedsShipping` is the money question and stays false unless a line is
+proven to ship; `mayMentionShipping` is the copy question and is also true for a
+pre-quote order with no lines, matching `needsShipping`'s `true` default on the
+receipt email and `orderNeedsShippingById`'s final fallback. An over-cautious
+shipping promise is recoverable; telling a jersey buyer "nothing to ship" is not.
+
+Guard: a 9-case `it.each` asserts
+`orderNeedsShipping([line]) === commerceLineRequiresShipping(line)` for every
+combination of `physical`/`power_up` against `shipping`, `download`,
+`account_unlock`, `none`, `null`, `indeterminate` and `teleport`. If the two
+authorities ever diverge again, that table fails.
+
+## RED -> GREEN for findings 1, 3, 4
+
+```
+./node_modules/.bin/vitest run --project unit src/test/order-fulfilment-truth.test.tsx \
+  --pool=forks --poolOptions.forks.singleFork=true --maxWorkers=1
+
+   × MINOR 4 > agrees with the money quote for {"product_kind":"physical","delivery_method":"indeterminate"}
+     -> expected true to be false
+   × MINOR 4 > agrees with the money quote for {"product_kind":"physical","delivery_method":"teleport"}
+     -> expected true to be false
+   × MINOR 4 > an indeterminate atom is reported as indeterminate, never as shipping
+     -> expected 'shipping' to be 'indeterminate'
+   × MINOR 4 > mayMentionShipping allows shipping copy only when the order ships or is pre-quote
+     -> mayMentionShipping is not a function
+   × MINOR 3 > names the real destination for each fulfilment, not always a parcel
+     -> paidFulfilmentClause is not a function
+   × MINOR 3 > an account-unlock-only sandbox order is not told nothing will be shipped
+     -> expected 'This was placed while the store was i…' not to match /ship/i
+   × MINOR 3 > an account-unlock-only paid order does not say the order is on its way
+     -> expected <p></p> to be null
+   × IMPORTANT 1 > drops the 'shipping to' fragment and the parcel clause for a paid download order
+     -> Unable to find an element by: [data-testid="guest-receipt-subtitle"]
+   × IMPORTANT 1 > CONTROL: a paid physical guest order still says shipping to the city and on its way
+   × IMPORTANT 1 > a guest download receipt points at the files on the page, not at a library
+   × IMPORTANT 1 > CONTROL: an unpaid guest download order makes no fulfilment promise at all
+
+      Tests  11 failed | 25 passed (36)
+```
+
+All six round-1 `checkout.success` tests passed inside that same RED run, so the
+new failures are the new gaps, not collateral.
+
+After the fix, same command:
+
+```
+ Test Files  1 passed (1)
+      Tests  36 passed (36)
+```
+
+Note on the harness: `CompletionScene`'s prop is typed `subtitle?: string`, so
+the subtitle cannot carry a production `data-testid`. The id
+(`data-testid="scene-subtitle"`) is on the harness's own mock container; the
+string under assertion is the real one the route computed. The four
+IMPORTANT-1 tests were re-pointed from `guest-receipt-subtitle` to it, which is
+why that id appears in the RED output above and not in the code.
+
+## Covering run — this round's amended code plus every consumer
+
+```
+./node_modules/.bin/vitest run --project unit \
+  src/test/order-fulfilment-truth.test.tsx src/test/order-needs-shipping-by-id.test.ts \
+  src/test/orders-card-digital-actions.test.tsx src/test/015-library.test.tsx \
+  src/test/guest-account-total-cents-audit.test.ts \
+  src/test/email-receipt-and-cart-abandonment.test.ts \
+  src/test/personalized-order-receipt.test.tsx src/test/t072-ga4-money-authority.test.tsx \
+  src/test/receipt-breakdown-wiring.test.ts src/test/launch-money-016.test.ts \
+  src/test/guest-success-nil-token.test.ts src/test/015-free-claim.test.tsx \
+  --pool=forks --poolOptions.forks.singleFork=true --maxWorkers=1
+
+ Test Files  12 passed (12)
+      Tests  156 passed (156)
+```
+
+`orders-card-digital-actions.test.tsx` is Task 2's suite and is included on
+purpose: `src/routes/orders.tsx:267` consumes the three helpers whose semantics
+MINOR 4 changed. Its 18 tests pass. The `indeterminate` change cannot move that
+surface anyway — Task 2's track falls through `ships -> hasDownload -> hasBoost
+-> "shipping"`, so an indeterminate line lands on the same `"shipping"` default
+it had before.
+
+Typecheck: `./node_modules/.bin/tsc --noEmit --pretty false` -> exit 0.
+No production build. Full suite not run this round, per instruction.
+
+## Concerns from this round
+
+- **UNVERIFIED — still nothing live-proven.** `LOCAL_TESTED` only. The guest
+  subtitle fix in particular is the one a real customer reads, and it has not
+  been seen on `ilwirsports.app`. Worth opening the live guest receipt for order
+  `08a3e917` with its token after publish.
+- The machine ran out of OS memory mid-round (`FATAL ERROR: Committing semi
+  space failed` at a 16 MB heap, and one `spawn UNKNOWN`) while the central full
+  suite was running. Every run quoted above is from
+  `--pool=forks --poolOptions.forks.singleFork=true --maxWorkers=1`, which is
+  stable; the default pool is not, concurrently with another suite.
+- `src/lib/cart.functions.ts:79-80` is still unfixed and still previews a
+  shipping charge on a `digital_download`-only bag (logged in round 1). MINOR 4
+  makes the fix one line: ask `resolveCapabilities(kind).needsShipping` instead
+  of the `power_up` string test. Still nobody's task.
+- `paidFulfilmentClause` lives in the route, not in `order-fulfilment.ts`,
+  because it is customer copy and that module is deliberately facts-only. It is
+  exported solely so the test can call it. If a third surface ever needs the
+  sentence, it should move to a copy module rather than be duplicated.

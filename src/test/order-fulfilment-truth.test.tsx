@@ -26,10 +26,12 @@ import React from "react";
 
 import {
   lineDelivery,
+  mayMentionShipping,
   orderHasBoostLine,
   orderHasDownloadLine,
   orderNeedsShipping,
 } from "@/lib/store/order-fulfilment";
+import { commerceLineRequiresShipping } from "@/lib/commerce-quote";
 import OrderReceipt from "@/lib/email-templates/order-receipt";
 
 // ---------------------------------------------------------------------------
@@ -37,11 +39,13 @@ import OrderReceipt from "@/lib/email-templates/order-receipt";
 // ---------------------------------------------------------------------------
 vi.mock("@/components/ads/AdSenseLoader", () => ({ getAdsConsent: () => "denied" }));
 const navigate = vi.fn();
+/** Mutable so one harness can drive both the signed-in and the guest branch. */
+let searchParams: Record<string, string> = { order_id: "order-digital-1" };
 vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => (opts: any) => ({
     ...opts,
     options: opts,
-    useSearch: () => ({ order_id: "order-digital-1" }),
+    useSearch: () => searchParams,
   }),
   Link: ({ children, to, ...props }: any) =>
     React.createElement("a", { href: to, ...props }, children),
@@ -78,7 +82,9 @@ vi.mock("@/lib/commerce-events", () => ({ trackPurchase: vi.fn(async () => undef
 let serverOrder: any;
 vi.mock("@tanstack/react-query", () => ({
   useQuery: (opts: any) => {
-    const isReceipt = JSON.stringify(opts?.queryKey ?? []).includes("receipt");
+    const key = JSON.stringify(opts?.queryKey ?? []);
+    // The signed-in receipt key and the guest token-read key both carry the order.
+    const isReceipt = key.includes("receipt") || key.includes("guest-order");
     return {
       data: isReceipt ? serverOrder : undefined,
       isLoading: false,
@@ -97,8 +103,16 @@ vi.mock("@/hooks/use-membership", () => ({
 vi.mock("@/components/ReceiptStatusIndicator", () => ({ ReceiptStatusIndicator: () => null }));
 vi.mock("@/components/store/CommerceQuoteSummary", () => ({ CommerceQuoteSummary: () => null }));
 vi.mock("@/components/ui/ilwir", () => ({
+  // `CompletionScene.subtitle` is typed `string`, so the subtitle cannot carry
+  // its own test id. The harness provides the container; the string under
+  // assertion is the real one the route computed.
   CompletionScene: ({ children, subtitle }: any) =>
-    React.createElement("div", null, React.createElement("p", null, subtitle), children),
+    React.createElement(
+      "div",
+      null,
+      React.createElement("p", { "data-testid": "scene-subtitle" }, subtitle),
+      children,
+    ),
   PremiumButton: ({ children, ...p }: any) => React.createElement("button", p, children),
 }));
 vi.mock("@/components/ui/ilwir/DiamondIcon", () => ({ DiamondIcon: () => null }));
@@ -110,7 +124,7 @@ vi.mock("@/lib/auth", () => ({
   useAuth: () => ({ user: { id: "u-1" }, authConfirmed: true }),
 }));
 
-import { Route as SuccessRoute } from "@/routes/checkout.success";
+import { Route as SuccessRoute, paidFulfilmentClause } from "@/routes/checkout.success";
 const SuccessPage = (SuccessRoute as any).component as React.ComponentType;
 
 /** The live PDF order's real shape: inventory projection + download delivery. */
@@ -147,6 +161,7 @@ const PHYSICAL_ORDER = {
 beforeEach(() => {
   navigate.mockClear();
   serverOrder = DOWNLOAD_ORDER;
+  searchParams = { order_id: "order-digital-1" };
   sessionStorage.clear();
 });
 afterEach(cleanup);
@@ -163,8 +178,6 @@ describe("order-fulfilment — delivery_method is the fulfilment authority", () 
   it("falls back to the kind default on a legacy line with no delivery_method", () => {
     expect(lineDelivery({ product_kind: "physical" })).toBe("shipping");
     expect(lineDelivery({ product_kind: "power_up" })).toBe("account_unlock");
-    // An unrecognised string is not a delivery method; the legacy default wins.
-    expect(lineDelivery({ product_kind: "physical", delivery_method: "teleport" })).toBe("shipping");
   });
 
   it("a download line is NOT a boost, and an account_unlock line IS (control)", () => {
@@ -201,6 +214,167 @@ describe("order-fulfilment — delivery_method is the fulfilment authority", () 
       expect(helper([])).toBe(false);
     }
     expect(lineDelivery(null)).toBe("account_unlock");
+  });
+});
+
+describe("MINOR 4 — one shipping authority, not two", () => {
+  /**
+   * `commerceLineRequiresShipping` (commerce-quote.ts:43) is what the MONEY
+   * quote uses to decide whether to charge shipping at all
+   * (commerce-quote.ts:239). If the receipt disagreed with it, the quote would
+   * charge nothing while the receipt promised a parcel. These cases are the
+   * disagreement: an unrecognised / `indeterminate` delivery atom makes
+   * `resolveCapabilities` refuse, so the quote charges no shipping.
+   */
+  const cases: Array<{ product_kind: "physical" | "power_up"; delivery_method?: string | null }> = [
+    { product_kind: "physical", delivery_method: "shipping" },
+    { product_kind: "physical", delivery_method: null },
+    { product_kind: "physical", delivery_method: "indeterminate" },
+    { product_kind: "physical", delivery_method: "teleport" },
+    { product_kind: "power_up", delivery_method: "download" },
+    { product_kind: "power_up", delivery_method: "account_unlock" },
+    { product_kind: "power_up", delivery_method: null },
+    { product_kind: "power_up", delivery_method: "none" },
+    { product_kind: "physical", delivery_method: "download" },
+  ];
+
+  it.each(cases)("agrees with the money quote for %j", (line) => {
+    expect(orderNeedsShipping([line])).toBe(commerceLineRequiresShipping(line as never));
+  });
+
+  it("an indeterminate atom is reported as indeterminate, never as shipping", () => {
+    expect(lineDelivery({ product_kind: "physical", delivery_method: "indeterminate" })).toBe(
+      "indeterminate",
+    );
+    expect(lineDelivery({ product_kind: "physical", delivery_method: "teleport" })).toBe(
+      "indeterminate",
+    );
+    // CONTROL: a recognised atom and an absent atom are untouched.
+    expect(lineDelivery({ product_kind: "physical", delivery_method: "shipping" })).toBe("shipping");
+    expect(lineDelivery({ product_kind: "physical" })).toBe("shipping");
+  });
+
+  it("mayMentionShipping allows shipping copy only when the order ships or is pre-quote", () => {
+    // A pre-quote order (no lines at all) keeps the parcel copy it had before
+    // Phase E — that is the legacy default, not a guess about a download.
+    expect(mayMentionShipping(null)).toBe(true);
+    expect(mayMentionShipping(undefined)).toBe(true);
+    expect(mayMentionShipping([])).toBe(true);
+    expect(mayMentionShipping([{ product_kind: "physical", delivery_method: "shipping" }])).toBe(true);
+    // CONTROLS: anything with a known non-shipping fulfilment must not.
+    expect(mayMentionShipping([{ product_kind: "power_up", delivery_method: "download" }])).toBe(false);
+    expect(mayMentionShipping([{ product_kind: "power_up", delivery_method: "account_unlock" }])).toBe(false);
+    // Mixed ships.
+    expect(
+      mayMentionShipping([
+        { product_kind: "power_up", delivery_method: "download" },
+        { product_kind: "physical", delivery_method: "shipping" },
+      ]),
+    ).toBe(true);
+  });
+});
+
+describe("MINOR 3 — the paid clause is three-way on the screen too", () => {
+  it("names the real destination for each fulfilment, not always a parcel", () => {
+    expect(paidFulfilmentClause([{ product_kind: "physical", delivery_method: "shipping" }], "library"))
+      .toMatch(/on its way/i);
+    expect(paidFulfilmentClause([{ product_kind: "power_up", delivery_method: "download" }], "library"))
+      .toMatch(/library/i);
+    // The account-unlock-only order is the gap: it is neither a parcel nor a file.
+    const unlock = paidFulfilmentClause(
+      [{ product_kind: "power_up", delivery_method: "account_unlock" }], "library",
+    );
+    expect(unlock).toMatch(/account/i);
+    expect(unlock).not.toMatch(/on its way|ship|library/i);
+    // A guest has no library yet; their files are listed on the receipt itself.
+    expect(paidFulfilmentClause([{ product_kind: "power_up", delivery_method: "download" }], "receipt"))
+      .toMatch(/listed on this receipt/i);
+    // Pre-quote order keeps the parcel copy.
+    expect(paidFulfilmentClause(null, "library")).toMatch(/on its way/i);
+  });
+
+  it("an account-unlock-only sandbox order is not told nothing will be shipped", async () => {
+    serverOrder = {
+      ...DOWNLOAD_ORDER,
+      payment_mode: "sandbox",
+      commerce_quote: {
+        lines: [{ product_kind: "power_up", delivery_method: "account_unlock", quantity: 1 }],
+      },
+    };
+    render(React.createElement(SuccessPage));
+    const notice = await screen.findByTestId("sandbox-notice-body");
+    expect(notice.textContent).toMatch(/no real payment was taken/i);
+    expect(notice.textContent).not.toMatch(/ship/i);
+  });
+
+  it("an account-unlock-only paid order does not say the order is on its way", async () => {
+    serverOrder = {
+      ...DOWNLOAD_ORDER,
+      commerce_quote: {
+        lines: [{ product_kind: "power_up", delivery_method: "account_unlock", quantity: 1 }],
+      },
+    };
+    render(React.createElement(SuccessPage));
+    await waitFor(() => expect(screen.getByText(/view my orders/i)).toBeTruthy());
+    const text = screen.getByTestId("scene-subtitle").textContent ?? "";
+    expect(text).not.toMatch(/on its way/i);
+    expect(text).toMatch(/applied to your ILWIR account/i);
+  });
+});
+
+describe("IMPORTANT 1 — the GUEST receipt never promises shipping for a download", () => {
+  const asGuest = () => {
+    searchParams = { order_id: "order-digital-1", token: "cf1f9d2e-0000-4000-8000-000000000000" };
+  };
+
+  it("drops the 'shipping to' fragment and the parcel clause for a paid download order", async () => {
+    asGuest();
+    serverOrder = { ...DOWNLOAD_ORDER, shipping_city: "Kuala Lumpur", has_payment_attempt: true };
+    render(React.createElement(SuccessPage));
+    const subtitle = await screen.findByTestId("scene-subtitle");
+    const text = subtitle.textContent ?? "";
+    expect(text).not.toMatch(/shipping to/i);
+    expect(text).not.toMatch(/on its way/i);
+    expect(text).toMatch(/download is ready/i);
+    expect(text).toMatch(/Payment confirmed/i);
+    expect(text).not.toMatch(/tracking/i);
+  });
+
+  it("CONTROL: a paid physical guest order still says shipping to the city and on its way", async () => {
+    asGuest();
+    serverOrder = { ...PHYSICAL_ORDER, shipping_city: "Kuala Lumpur", has_payment_attempt: true };
+    render(React.createElement(SuccessPage));
+    const subtitle = await screen.findByTestId("scene-subtitle");
+    const text = subtitle.textContent ?? "";
+    expect(text).toMatch(/shipping to Kuala Lumpur/i);
+    expect(text).toMatch(/on its way/i);
+  });
+
+  it("a guest download receipt points at the files on the page, not at a library", async () => {
+    asGuest();
+    serverOrder = { ...DOWNLOAD_ORDER, has_payment_attempt: true };
+    render(React.createElement(SuccessPage));
+    const subtitle = await screen.findByTestId("scene-subtitle");
+    const text = subtitle.textContent ?? "";
+    expect(text).toMatch(/listed on this receipt/i);
+    // A guest cannot reach /library without signing in, so never send them there.
+    expect(text).not.toMatch(/in your library/i);
+  });
+
+  it("CONTROL: an unpaid guest download order makes no fulfilment promise at all", async () => {
+    asGuest();
+    serverOrder = {
+      ...DOWNLOAD_ORDER,
+      status: "pending",
+      payment_status: "pending",
+      has_payment_attempt: false,
+    };
+    render(React.createElement(SuccessPage));
+    const subtitle = await screen.findByTestId("scene-subtitle");
+    const text = subtitle.textContent ?? "";
+    expect(text).not.toMatch(/Payment confirmed/i);
+    expect(text).not.toMatch(/shipping to/i);
+    expect(text).not.toMatch(/on its way/i);
   });
 });
 
