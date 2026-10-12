@@ -225,6 +225,14 @@ describe("T023 admin resend/revoke + orders link shape", () => {
     expect(resend).toContain('templateName: "order-receipt"');
   });
 
+  it("Phase E Task 3b: resend renders token-receipt copy for a free guest order (no account)", () => {
+    const resend = bodyOf(ADMIN, "resendOrderReceiptAdmin");
+    expect(resend).toContain("payment_mode");
+    expect(resend).toContain("accountCreated");
+    // Free + guest => false; every other combination => true.
+    expect(resend).toMatch(/payment_mode\s*===\s*"free"\s*&&\s*!o\.user_id/);
+  });
+
   it("shows the section on the order detail page with confirm-gated actions", () => {
     const detail = read("src/routes/admin.orders.$id.tsx");
     expect(detail).toContain("DigitalDownloadsSection");

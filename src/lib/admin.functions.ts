@@ -1241,7 +1241,7 @@ export const resendOrderReceiptAdmin = createServerFn({ method: "POST" })
     await assertStaff(supabase, userId, ["admin", "store_manager"]);
     const { data: order, error } = await supabaseAdmin
       .from("orders")
-      .select("id, user_id, guest_email, shipping_name, total_cents, currency")
+      .select("id, user_id, guest_email, shipping_name, total_cents, currency, payment_mode")
       .eq("id", data.orderId)
       .maybeSingle();
     if (error) throw new Error(error.message);
@@ -1252,6 +1252,7 @@ export const resendOrderReceiptAdmin = createServerFn({ method: "POST" })
       shipping_name: string | null;
       total_cents: number;
       currency: string;
+      payment_mode?: string | null;
     };
     let email: string | null = o.guest_email?.trim()?.toLowerCase() || null;
     if (o.user_id && !email) {
@@ -1289,6 +1290,9 @@ export const resendOrderReceiptAdmin = createServerFn({ method: "POST" })
         isGuest: !o.user_id,
         hasDigitalItems,
         needsShipping,
+        // Phase E Task 3b: a free guest claim creates no account, so the
+        // resend must render the token-receipt copy, not the library copy.
+        accountCreated: !(o.payment_mode === "free" && !o.user_id),
       },
     });
     await auditSafe({
