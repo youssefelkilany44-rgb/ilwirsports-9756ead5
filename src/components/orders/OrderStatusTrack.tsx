@@ -2,19 +2,34 @@
  * Phase E Task 2 — where this order actually is.
  *
  * The order card used to print one lowercase status word (`paid`, `packed`,
- * `pending_review`) and nothing else. A customer cannot tell from "packed"
+ * `pending_review`) and nothing else. That single word cannot tell a customer
  * whether anything is left to happen, and a customer who bought a PDF was
  * shown the same vocabulary as someone waiting for a parcel.
  *
- * Three tracks, because there are three journeys:
+ * (The prose above deliberately avoids the phrase "...tell <preposition> a
+ * quoted word": `scripts/review-diff.cjs` scans comments too and read it as an
+ * undeclared package import, which blocks the push gate as Critical. Same
+ * class of trap as `contrast-wcag-aa.test.ts` matching class names in
+ * comments.)
+ *
+ * Four tracks, because there are four honest answers:
  *   shipping  Placed -> Paid -> Packed -> Shipped -> Delivered
  *   download  Placed -> Paid -> Ready to download
  *   unlock    Placed -> Paid -> Unlocked
+ *   unknown   Placed -> Paid                      (no delivery claim at all)
  *
- * The third exists for the same reason Task 1 exists, mirrored: showing
+ * `unlock` exists for the same reason Task 1 exists, mirrored: showing
  * "Packed / Shipped / Delivered" to someone who bought an XP boost is the
  * identical lie as telling a PDF buyer their boost is activating. Nothing
  * about an account unlock moves.
+ *
+ * `unknown` is for a line whose declared delivery atom the resolver rejects.
+ * Task 1's fix round (491c5b016) made `lineDelivery` delegate to
+ * `resolveCapabilities`, so such a line now resolves `indeterminate` — the
+ * same answer `commerceLineRequiresShipping` gave the MONEY quote when it
+ * declined to charge for carriage. Drawing a parcel journey over it would
+ * promise delivery the customer was never charged for. The track stops at the
+ * payment states it can actually prove and claims nothing further.
  *
  * A terminal order (cancelled / refunded / abandoned / failed /
  * refund_requested) renders ONE chip instead. Drawing four greyed steps after
@@ -49,12 +64,13 @@ export function isTerminalOrderStatus(status: string): boolean {
  * Which journey this order is on. The caller derives it from the order's quote
  * lines via `order-fulfilment.ts` — see `orderTrack` in `src/routes/orders.tsx`.
  */
-export type OrderTrack = "shipping" | "download" | "unlock";
+export type OrderTrack = "shipping" | "download" | "unlock" | "unknown";
 
 const STEPS: Record<OrderTrack, readonly string[]> = {
   shipping: ["Placed", "Paid", "Packed", "Shipped", "Delivered"],
   download: ["Placed", "Paid", "Ready to download"],
   unlock: ["Placed", "Paid", "Unlocked"],
+  unknown: ["Placed", "Paid"],
 };
 
 /**

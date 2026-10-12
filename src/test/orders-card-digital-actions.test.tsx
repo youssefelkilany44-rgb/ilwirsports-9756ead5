@@ -27,10 +27,28 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import React from "react";
 
+/**
+ * The `Link` double builds the href from `to` + `search` the way the real
+ * router does, and stamps `data-router-link` so a test can tell a CLIENT-SIDE
+ * route from a raw `<a href>`. That distinction is the whole point of review
+ * finding IMPORTANT B: inside the Capacitor webview a raw anchor cold-boots
+ * the SPA instead of routing, and both render an identical href, so an href
+ * assertion alone cannot catch the regression.
+ */
 vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => (opts: any) => ({ ...opts, options: opts }),
-  Link: ({ children, to, ...props }: any) =>
-    React.createElement("a", { href: to, ...props }, children),
+  Link: ({ children, to, search, ...props }: any) => {
+    const qs = search
+      ? new URLSearchParams(
+          Object.entries(search).filter(([, v]) => v != null) as [string, string][],
+        ).toString()
+      : "";
+    return React.createElement(
+      "a",
+      { href: qs ? `${to}?${qs}` : to, "data-router-link": "true", ...props },
+      children,
+    );
+  },
 }));
 
 vi.mock("@/lib/auth-lapse", () => ({ useIsAuthLapsed: () => false }));
@@ -44,20 +62,32 @@ vi.mock("@/components/AuthLapseEmpty", () => ({
 /** Orders come from one query; the store WhatsApp number from another. */
 let mockOrders: any[] = [];
 let mockWhatsapp: string | null = null;
+/** Review finding MINOR C: the number query has not answered yet. */
+let mockWhatsappPending = false;
 
 vi.mock("@tanstack/react-query", () => ({
   useQuery: ({ queryKey }: any) => {
     const key = Array.isArray(queryKey) ? queryKey[0] : queryKey;
     if (key === "store-whatsapp-number") {
-      return {
-        data: { whatsapp_number: mockWhatsapp },
-        isLoading: false,
-        isError: false,
-        error: null,
-      };
+      return mockWhatsappPending
+        ? { data: undefined, isLoading: true, isPending: true, isFetched: false, isError: false, error: null }
+        : {
+            data: { whatsapp_number: mockWhatsapp },
+            isLoading: false,
+            isPending: false,
+            isFetched: true,
+            isError: false,
+            error: null,
+          };
     }
     return { data: mockOrders, isLoading: false, isError: false, error: null, refetch: vi.fn() };
   },
+}));
+
+/** Review finding IMPORTANT A: WhatsApp must hand off through external-open. */
+const openExternalMock = vi.fn(() => ({ ok: true, method: "window_open" as const }));
+vi.mock("@/lib/external-open", () => ({
+  openExternal: (...args: unknown[]) => (openExternalMock as any)(...args),
 }));
 
 vi.mock("@tanstack/react-start", () => ({
@@ -90,6 +120,14 @@ vi.mock("@/lib/shipping-carriers", () => ({
 
 import { Route } from "@/routes/orders";
 import { OrderStatusTrack } from "@/components/orders/OrderStatusTrack";
+// NOT mocked, on purpose. `getMyOrders` reduces each order's quote snapshot
+// through this exact function before the response leaves the server, so the
+// fixtures below are built with it rather than hand-written. That is what
+// covers the server/client seam: rename the key or change the shape on either
+// side and these tests fail, instead of production quietly rendering a blank
+// status track. (It lives in its own module precisely so it is importable here
+// — `orders.functions.ts` cannot be imported under happy-dom.)
+import { quoteLinesForCard } from "@/lib/store/order-quote-lines";
 
 const OrdersPage = (Route as any).component as React.ComponentType;
 
@@ -115,40 +153,61 @@ function order(overrides: Record<string, unknown> = {}) {
   };
 }
 
+/**
+ * Fixtures are FULL snapshots run through the real server reducer, so each one
+ * is byte-for-byte what `getMyOrders` would put on the wire. The extra money
+ * keys are here deliberately: if the reduction ever stopped dropping them, the
+ * projection test fails; if it ever stopped KEEPING the two fulfilment keys,
+ * these card tests fail.
+ */
+const cardLines = (lines: Array<Record<string, unknown>>) =>
+  quoteLinesForCard({
+    quote_hash: "e".repeat(64),
+    currency: "MYR",
+    grand_total_cents: 1900,
+    lines,
+  });
+
 /** A paid PDF: stored as `product_kind: "power_up"` (inventory projection). */
-const DOWNLOAD_QUOTE = {
-  lines: [{ product_kind: "power_up", delivery_method: "download" }],
-};
-const SHIPPING_QUOTE = {
-  lines: [{ product_kind: "physical", delivery_method: "shipping" }],
-};
+const DOWNLOAD_LINES = cardLines([
+  { product_kind: "power_up", delivery_method: "download", unit_price_cents: 1900 },
+]);
+const SHIPPING_LINES = cardLines([
+  { product_kind: "physical", delivery_method: "shipping", unit_price_cents: 9900 },
+]);
 /** A real XP boost: same inventory kind as the PDF, different fulfilment. */
-const UNLOCK_QUOTE = {
-  lines: [{ product_kind: "power_up", delivery_method: "account_unlock" }],
-};
+const UNLOCK_LINES = cardLines([
+  { product_kind: "power_up", delivery_method: "account_unlock", unit_price_cents: 500 },
+]);
+/** An atom `resolveCapabilities` rejects -> `indeterminate` (Task 1, 491c5b016). */
+const INDETERMINATE_LINES = cardLines([
+  { product_kind: "power_up", delivery_method: "teleport" },
+]);
 
 beforeEach(() => {
   mockOrders = [];
   mockWhatsapp = null;
+  mockWhatsappPending = false;
+  openExternalMock.mockClear();
 });
 afterEach(cleanup);
 
 describe("Phase E Task 2 — order card tells the customer what they bought", () => {
   it("renders the order reference as a reference, with a leading #", () => {
-    mockOrders = [order({ commerce_quote: DOWNLOAD_QUOTE })];
+    mockOrders = [order({ quote_lines: DOWNLOAD_LINES })];
     render(React.createElement(OrdersPage));
     expect(screen.getByText("#A099BD6D")).toBeTruthy();
   });
 
   it("a paid download-only order offers Download now -> /library", () => {
-    mockOrders = [order({ commerce_quote: DOWNLOAD_QUOTE })];
+    mockOrders = [order({ quote_lines: DOWNLOAD_LINES })];
     render(React.createElement(OrdersPage));
     const dl = screen.getByRole("link", { name: /download now/i });
     expect(dl.getAttribute("href")).toBe("/library");
   });
 
   it("a download-only order NEVER shows a shipping step (nothing ships)", () => {
-    mockOrders = [order({ commerce_quote: DOWNLOAD_QUOTE })];
+    mockOrders = [order({ quote_lines: DOWNLOAD_LINES })];
     render(React.createElement(OrdersPage));
     const track = within(screen.getByTestId("order-status-track"));
     expect(track.getByText(/ready to download/i)).toBeTruthy();
@@ -158,7 +217,7 @@ describe("Phase E Task 2 — order card tells the customer what they bought", ()
   });
 
   it("a shipped physical order shows the shipping track and no download action", () => {
-    mockOrders = [order({ status: "shipped", commerce_quote: SHIPPING_QUOTE })];
+    mockOrders = [order({ status: "shipped", quote_lines: SHIPPING_LINES })];
     render(React.createElement(OrdersPage));
     const track = within(screen.getByTestId("order-status-track"));
     expect(track.getByText("Shipped")).toBeTruthy();
@@ -170,7 +229,7 @@ describe("Phase E Task 2 — order card tells the customer what they bought", ()
     // The mirror image of the Task 1 defect: a PDF was called a boost, and a
     // boost would have been shown "Packed / Shipped / Delivered". Nothing
     // about an account unlock moves.
-    mockOrders = [order({ commerce_quote: UNLOCK_QUOTE })];
+    mockOrders = [order({ quote_lines: UNLOCK_LINES })];
     render(React.createElement(OrdersPage));
     const track = within(screen.getByTestId("order-status-track"));
     expect(track.queryByText("Shipped")).toBeNull();
@@ -182,13 +241,13 @@ describe("Phase E Task 2 — order card tells the customer what they bought", ()
   });
 
   it("an order with NO commerce_quote keeps the parcel journey (pre-quote orders were merch)", () => {
-    mockOrders = [order({ status: "shipped", commerce_quote: null })];
+    mockOrders = [order({ status: "shipped", quote_lines: null })];
     render(React.createElement(OrdersPage));
     expect(within(screen.getByTestId("order-status-track")).getByText("Shipped")).toBeTruthy();
   });
 
   it("a cancelled order renders one terminal chip, not a fake progress track", () => {
-    mockOrders = [order({ status: "cancelled", commerce_quote: SHIPPING_QUOTE })];
+    mockOrders = [order({ status: "cancelled", quote_lines: SHIPPING_LINES })];
     render(React.createElement(OrdersPage));
     expect(screen.getByTestId("order-status-terminal")).toBeTruthy();
     expect(screen.queryByTestId("order-status-track")).toBeNull();
@@ -196,7 +255,7 @@ describe("Phase E Task 2 — order card tells the customer what they bought", ()
 
   it("offers Inquire on WhatsApp when the store has a number, prefilled with the ref", () => {
     mockWhatsapp = "+60179242617";
-    mockOrders = [order({ commerce_quote: DOWNLOAD_QUOTE })];
+    mockOrders = [order({ quote_lines: DOWNLOAD_LINES })];
     render(React.createElement(OrdersPage));
     const wa = screen.getByRole("link", { name: /inquire on whatsapp/i });
     const href = wa.getAttribute("href") ?? "";
@@ -206,17 +265,146 @@ describe("Phase E Task 2 — order card tells the customer what they bought", ()
 
   it("NEGATIVE CONTROL: no configured number -> no WhatsApp control at all", () => {
     mockWhatsapp = null;
-    mockOrders = [order({ commerce_quote: DOWNLOAD_QUOTE })];
+    mockOrders = [order({ quote_lines: DOWNLOAD_LINES })];
     render(React.createElement(OrdersPage));
     expect(screen.queryByRole("link", { name: /inquire on whatsapp/i })).toBeNull();
   });
 
   it("a refund is requested through support, never a customer-triggered money mutation", () => {
-    mockOrders = [order({ commerce_quote: DOWNLOAD_QUOTE })];
+    mockOrders = [order({ quote_lines: DOWNLOAD_LINES })];
     render(React.createElement(OrdersPage));
     const refund = screen.getByRole("link", { name: /request a refund/i });
     expect(refund.getAttribute("href")).toContain("/settings/support/contact");
     expect(refund.getAttribute("href")).toContain(ORDER_ID);
+  });
+});
+
+describe("review round 1 — IMPORTANT A: WhatsApp hands off through external-open", () => {
+  /**
+   * A raw `<a target="_blank">` on a custom scheme is a dead control off-app:
+   * tapped in the Lovable preview iframe, or in any desktop browser with no
+   * WhatsApp installed, it opens a blank tab and the customer gets no
+   * scheme-denial toast and no copy-and-paste fallback. `openExternal` owns the
+   * strategy ladder (window_open -> anchor -> window_top) and the telemetry.
+   */
+  it("clicking it calls openExternal with the whatsapp URL, and does not let the browser follow the href", () => {
+    mockWhatsapp = "+60179242617";
+    mockOrders = [order({ quote_lines: DOWNLOAD_LINES })];
+    render(React.createElement(OrdersPage));
+
+    const wa = screen.getByRole("link", { name: /inquire on whatsapp/i });
+    const event = new MouseEvent("click", { bubbles: true, cancelable: true });
+    wa.dispatchEvent(event);
+
+    expect(openExternalMock).toHaveBeenCalledTimes(1);
+    const [url, opts] = openExternalMock.mock.calls[0] as unknown as [string, { context?: string }];
+    expect(url).toContain("60179242617");
+    expect(opts?.context).toBeTruthy();
+    // The handler must stop the native navigation, or both paths fire.
+    expect(event.defaultPrevented).toBe(true);
+  });
+
+  it("keeps a real href so long-press / open-in-new-tab still work", () => {
+    mockWhatsapp = "+60179242617";
+    mockOrders = [order({ quote_lines: DOWNLOAD_LINES })];
+    render(React.createElement(OrdersPage));
+    expect(
+      screen.getByRole("link", { name: /inquire on whatsapp/i }).getAttribute("href"),
+    ).toMatch(/^whatsapp:\/\/send\?phone=/);
+  });
+
+  it("NEGATIVE CONTROL: no number configured -> openExternal is never reachable", () => {
+    mockOrders = [order({ quote_lines: DOWNLOAD_LINES })];
+    render(React.createElement(OrdersPage));
+    expect(screen.queryByRole("link", { name: /inquire on whatsapp/i })).toBeNull();
+    expect(openExternalMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("review round 1 — IMPORTANT B: support controls route, they do not cold-boot", () => {
+  /**
+   * Inside the Capacitor webview a plain `<a href>` reloads the whole SPA.
+   * Both a Link and an anchor render the same href, so the test asserts the
+   * marker the Link double stamps, not the href.
+   */
+  it("Request a refund is a router Link carrying the order and the topic", () => {
+    mockOrders = [order({ quote_lines: DOWNLOAD_LINES })];
+    render(React.createElement(OrdersPage));
+    const refund = screen.getByRole("link", { name: /request a refund/i });
+    expect(refund.getAttribute("data-router-link")).toBe("true");
+    const href = refund.getAttribute("href") ?? "";
+    expect(href).toContain("/settings/support/contact");
+    expect(href).toContain(`order=${ORDER_ID}`);
+    expect(href).toContain("topic=refund");
+  });
+
+  it("Ask about this order is a router Link carrying the order and NO topic", () => {
+    mockOrders = [order({ quote_lines: DOWNLOAD_LINES })];
+    render(React.createElement(OrdersPage));
+    const ask = screen.getByRole("link", { name: /ask about this order/i });
+    expect(ask.getAttribute("data-router-link")).toBe("true");
+    expect(ask.getAttribute("href")).toBe(
+      `/settings/support/contact?order=${ORDER_ID}`,
+    );
+  });
+
+  it("NEGATIVE CONTROL: the WhatsApp control is NOT a router link (it leaves the app)", () => {
+    mockWhatsapp = "+60179242617";
+    mockOrders = [order({ quote_lines: DOWNLOAD_LINES })];
+    render(React.createElement(OrdersPage));
+    expect(
+      screen
+        .getByRole("link", { name: /inquire on whatsapp/i })
+        .getAttribute("data-router-link"),
+    ).toBeNull();
+  });
+});
+
+describe("review round 1 — MINOR C: the action row does not pop in after the card is measured", () => {
+  it("while the number query is unanswered, the row reserves its space instead of rendering short", () => {
+    mockWhatsappPending = true;
+    mockOrders = [order({ quote_lines: DOWNLOAD_LINES })];
+    render(React.createElement(OrdersPage));
+    expect(screen.getByTestId("order-actions-pending")).toBeTruthy();
+    expect(screen.queryByTestId("order-actions")).toBeNull();
+    // Nothing clickable may appear and then move.
+    expect(screen.queryByRole("link", { name: /request a refund/i })).toBeNull();
+  });
+
+  it("CONTROL: once it answers, the real row replaces the reservation", () => {
+    mockWhatsappPending = false;
+    mockOrders = [order({ quote_lines: DOWNLOAD_LINES })];
+    render(React.createElement(OrdersPage));
+    expect(screen.getByTestId("order-actions")).toBeTruthy();
+    expect(screen.queryByTestId("order-actions-pending")).toBeNull();
+  });
+});
+
+describe("HEAD moved — an indeterminate delivery atom must not become a parcel promise", () => {
+  /**
+   * Task 1's fix round (491c5b016) delegated `lineDelivery` to
+   * `resolveCapabilities` and added `indeterminate` for a line that DECLARED an
+   * atom the resolver rejects. For such a line the money quote charged no
+   * shipping (`commerceLineRequiresShipping` refused it) and
+   * `mayMentionShipping` is false — so drawing Placed/Paid/Packed/Shipped/
+   * Delivered would promise a parcel the customer was never charged to receive.
+   */
+  it("a line with an unrecognised delivery atom gets no delivery step at all", () => {
+    mockOrders = [
+      order({
+        status: "paid",
+        quote_lines: INDETERMINATE_LINES,
+      }),
+    ];
+    render(React.createElement(OrdersPage));
+    const track = within(screen.getByTestId("order-status-track"));
+    expect(track.getByText("Placed")).toBeTruthy();
+    expect(track.getByText("Paid")).toBeTruthy();
+    expect(track.queryByText("Shipped")).toBeNull();
+    expect(track.queryByText("Delivered")).toBeNull();
+    expect(track.queryByText("Packed")).toBeNull();
+    expect(track.queryByText(/ready to download/i)).toBeNull();
+    expect(track.queryByText(/unlocked/i)).toBeNull();
   });
 });
 

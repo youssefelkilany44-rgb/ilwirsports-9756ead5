@@ -578,3 +578,260 @@ anything else; nothing was opened in a browser, so every 375px and WhatsApp-hand
 is reasoned rather than measured; three of the eighteen tests are static source reads; and
 the support-context prefill is knowingly left half-wired because the file belongs to
 another task.
+
+---
+
+# Review round 1 — fix report (Task 2)
+
+Approved on spec, all six declared deviations upheld. Two Important, two Minor.
+HEAD had moved to `491c5b016` (Task 1's fix round) before I started; I read the
+amended `order-fulfilment.ts` first, and that read produced a fifth fix nobody
+had asked for.
+
+## IMPORTANT A — the WhatsApp control was a dead control off-app
+
+`OrderActions.tsx` rendered a raw `<a href="whatsapp://…" target="_blank">`, so the
+browser followed the custom scheme directly and `openExternal` never ran. Off-app that
+is a blank tab with no scheme-denial toast and no copy-and-paste fallback.
+
+Fixed: the anchor keeps a real `href` (long-press, copy-link and open-in-new-tab still
+work) and the click is intercepted —
+`onClick={e => { e.preventDefault(); openExternal(waHref, { context: "order_inquiry" }); }}`
+— so the handoff goes through the one helper that owns the strategy ladder
+(`window_open → anchor → window_top`), the visibility watchdog and the telemetry.
+
+`src/components/orders/OrderActions.tsx` is now the fifth entry in `SHARE_CALL_SITES`
+in `src/test/whatsapp-share-uses-external-open.test.ts`, with a comment recording *why*
+nothing caught this: that test is an allowlist, not a scan, so a new call site is
+invisible to it until someone adds it.
+
+## IMPORTANT B — three support controls cold-booted the SPA
+
+They were plain `<a href>`, copied from the `ReceiptStatusIndicator` precedent — which,
+as the review noted, predates my own change. Now that `/settings/support/contact`
+declares `validateSearch`, the typed form is available and is used:
+`<Link to="/settings/support/contact" search={{ order: orderId, topic: "refund" }}>`.
+`supportHrefForOrder` is deleted from `order-contact.ts` rather than left as dead code;
+`formatOrderRef` and `whatsappOrderInquiryUrl` remain (Task 4 reuses the latter).
+
+Testing this needed a better double. A `Link` and an `<a>` render an **identical href**,
+so an href assertion cannot catch the regression. The `@tanstack/react-router` mock now
+builds the href from `to` + `search` the way the real router does **and** stamps
+`data-router-link="true"`, so the tests assert the marker. The WhatsApp control carries a
+negative control proving it is *not* a router link, because it genuinely leaves the app.
+
+## MINOR C — the action row popped in after the row was measured
+
+`whatsappQuery` resolves after the virtualized cards paint. The row is now withheld until
+the question is settled — answered, failed, or never asked — with a reservation of the
+same height (`ORDER_ACTIONS_RESERVED_CLASS`, exported from `OrderActions.tsx` so the
+height lives next to the controls it reserves) holding the space. An error counts as
+settled, so a failed read renders the row without the WhatsApp control rather than
+leaving a permanent skeleton.
+
+## MINOR D — the full quote snapshot on an unpaginated list
+
+I did not argue that the whole snapshot was needed, because it is not: the card reads
+`product_kind` and `delivery_method`. `getMyOrders` now destructures `commerce_quote`
+out and emits `quote_lines: quoteLinesForCard(commerce_quote)` — deleted, not
+overwritten, so a stale consumer fails loudly instead of silently reading an empty
+object.
+
+**What I did NOT do, and why:** I did not change the SQL to a PostgREST `->` projection.
+The reduction the card wants is two keys from inside each element of a jsonb *array*,
+which `->` cannot express, and I cannot execute a live query from here to verify any
+select syntax I guessed at. This file's own history is the argument: naming a column
+Postgres did not have made it reject the whole statement and blank the customer's orders
+page. So the column is still read, and the bound is applied to the serialised response —
+which is the cost that actually grows with order history. Stated in the code comment too,
+not just here.
+
+### The reducer is its own module, for a reason that matters
+
+`quoteLinesForCard` went into a new pure `src/lib/store/order-quote-lines.ts`, not into
+`orders.functions.ts` (which cannot be imported under happy-dom) and not into
+`order-fulfilment.ts` (Task 1's file, and a different question).
+
+My first pass put it in `orders.functions.ts`, which immediately broke **four of my own
+original tests** — their fixtures still set `commerce_quote` while the card now reads
+`quote_lines`. The cheap fix was to hand-edit the fixtures. That would have left the
+server/client seam uncovered on both sides: the server could emit one key and the card
+read another, and every test would stay green.
+
+Instead the card test now imports the real reducer and **builds its fixtures by running
+it over full snapshots**. The extra money keys are in those fixtures on purpose: if the
+reduction stops dropping them the projection test fails, and if it stops keeping the two
+fulfilment keys the card tests fail. Renaming the key on either side now breaks a test.
+
+## FIFTH FIX, not requested — an `indeterminate` atom was becoming a parcel promise
+
+Found by reading the moved HEAD rather than by the review. Task 1's `lineDelivery` now
+delegates to `resolveCapabilities` and returns `"indeterminate"` for a line that
+*declared* an atom the resolver rejects. My track derivation fell through to `"shipping"`
+for that case — but `mayMentionShipping` is **false** there, and
+`commerceLineRequiresShipping` charged the customer nothing for carriage. The card would
+have drawn Placed/Paid/Packed/Shipped/Delivered over an order that was never billed for
+delivery: the same class of defect as the bug Task 1 exists to fix.
+
+`OrderStatusTrack` gained a fourth track, `unknown` → `Placed → Paid`, which claims only
+the payment states it can prove. The derivation now ends
+`… : mayMentionShipping(quoteLines) ? "shipping" : "unknown"`, so the no-quote legacy
+order still gets the parcel journey (unchanged) and the indeterminate one gets no
+delivery claim at all.
+
+## Files changed in this round
+
+| File | Change |
+|---|---|
+| `src/components/orders/OrderActions.tsx` | `openExternal` handoff; three `<Link search>` controls; `ORDER_ACTIONS_RESERVED_CLASS` |
+| `src/components/orders/OrderStatusTrack.tsx` | fourth `unknown` track; reworded a doc comment the push gate read as an import |
+| `src/routes/orders.tsx` | reads `quote_lines`; `mayMentionShipping` fallback; action-row reservation |
+| `src/lib/orders.functions.ts` | emits `quote_lines`, drops `commerce_quote`; imports the reducer |
+| `src/lib/store/order-quote-lines.ts` | **new** — the pure reducer |
+| `src/lib/store/order-contact.ts` | `supportHrefForOrder` removed (superseded by `Link search`) |
+| `src/test/orders-card-digital-actions.test.tsx` | router double rebuilt; fixtures via the real reducer; 9 new tests |
+| `src/test/my-orders-quote-projection.test.ts` | **new** — 12 tests |
+| `src/test/whatsapp-share-uses-external-open.test.ts` | `OrderActions.tsx` added to `SHARE_CALL_SITES` |
+
+## EVIDENCE
+
+Command (as instructed — the default pool OOMs this machine):
+
+```
+./node_modules/.bin/vitest run --project unit \
+  --pool=forks --poolOptions.forks.singleFork=true --maxWorkers=1 <files>
+```
+
+### RED — 13 failures, one per finding, before any implementation
+
+```
+× IMPORTANT A > clicking it calls openExternal …      → expected "spy" to be called 1 times, but got 0 times
+× IMPORTANT B > Request a refund is a router Link …   → expected null to be 'true'
+× IMPORTANT B > Ask about this order is a router Link → expected null to be 'true'
+× MINOR C    > the row reserves its space …           → Unable to find an element by: [data-testid="order-actions-pending"]
+× HEAD moved > an indeterminate atom gets no delivery step → expected <span …(1)></span> to be null
+× quoteLinesForCard × 8                               → (0 , quoteLinesForCard) is not a function
+ Test Files  2 failed (2)
+      Tests  13 failed | 27 passed (40)
+```
+
+### Intermediate RED — the seam my first pass left open
+
+```
+× a paid download-only order offers Download now -> /library
+× a download-only order NEVER shows a shipping step (nothing ships)
+× an XP boost order is never shown a parcel journey either
+× HEAD moved > an indeterminate delivery atom …
+ Tests  4 failed | 36 passed (40)
+```
+
+Four of my *own* earlier tests, broken by moving the key from `commerce_quote` to
+`quote_lines`. Fixed by running the fixtures through the real reducer, not by editing
+them by hand.
+
+### RED — the push gate, after everything else was green
+
+```
+$ node scripts/review-diff.cjs
+  🔴 Critical [Stability & Availability] src/components/orders/OrderStatusTrack.tsx:5 (R1-undeclared-dependency)
+     imports "packed" but "packed" is not in package.json — Lovable's clean install will fail the build.
+  1 blocking, 0 non-blocking
+```
+
+A false positive on my prose: the sentence contained the words `from` and a quoted
+`"packed"` adjacently, which the scanner read as an import. Reworded (the comment now
+records the trap). This is the **second** time a static scanner in this repo matched my
+explanatory comment rather than my code.
+
+### GREEN — the three directly amended files
+
+```
+ Test Files  3 passed (3)
+      Tests  43 passed (43)
+```
+
+### GREEN — the full covering set (20 files)
+
+```
+$ ./node_modules/.bin/vitest run --project unit --pool=forks \
+    --poolOptions.forks.singleFork=true --maxWorkers=1 \
+    orders-card-digital-actions my-orders-quote-projection \
+    whatsapp-share-uses-external-open whatsapp-no-inapp-rendering-regression \
+    t058-customer-order-states d055-orders-signed-out-guest \
+    orders-no-answer-not-empty-1012 customer-store-five-states \
+    orders-notifications-skeleton skeletons-reduced-motion-virtualization \
+    015-library order-fulfilment-truth order-needs-shipping-by-id \
+    contrast-wcag-aa storefront-wishlist-reachable full-app-a11y-scan \
+    no-unbound-submit-controls query-keys-have-queryfn \
+    public-consumer-boundary catalogue-consumers-converted
+
+ Test Files  3 failed | 17 passed (20)
+      Tests  3 failed | 185 passed | 2 skipped (190)
+```
+
+The three failures are the **same three pre-existing baseline failures** as last round,
+each still reporting its exact known offender and nothing of mine:
+
+| Suite | Offenders | Mine? |
+|---|---|---|
+| `catalogue-consumers-converted` | 5, in `ask-ilwir/registry.ts`, `store-order-ops.server.ts`, `store-preview-quote.server.ts` | no |
+| `whatsapp-no-inapp-rendering-regression` | 1, `src/lib/mcp/index.ts` | no — and my new `openExternal` call added none |
+| `contrast-wcag-aa` | 1, `AddPhoneToJoinSheet.tsx:160` | no |
+
+### GREEN — the remaining WhatsApp contract suites (not in the covering set above)
+
+```
+$ ... whatsapp-share-no-iframe-embedding whatsapp-share-synchronous-open \
+      whatsapp-share-ui-flow whatsapp-webview-and-scheme-denial
+ Test Files  4 passed (4)
+      Tests  17 passed (17)
+```
+
+### GREEN — typecheck and push gate
+
+```
+$ ./node_modules/.bin/tsc --noEmit --pretty false     → no output (exit 0)
+$ node scripts/review-diff.cjs                        → 26 files, 0 blocking, 0 non-blocking
+```
+
+No production build. No full suite (the coordinator runs it centrally).
+
+## NOT DONE / UNVERIFIED (this round)
+
+1. **UNVERIFIED — still nothing in a browser.** The `openExternal` handoff is proven only
+   as "the helper is called with the right URL and the native navigation is cancelled".
+   That the OS then opens WhatsApp, and that the scheme-denial toast appears when it does
+   not, is covered by `external-open.ts`'s own suites, not by mine on a device.
+2. **MINOR C's reservation matches a single-line row.** At 375px four pills wrap to two
+   lines, so the reserved height is short in that case; the virtualizer's
+   `measureElement` ResizeObserver absorbs the difference. Not measured on a screen.
+3. **MINOR D bounds the response, not the SQL read.** Reasoned and stated above; a live
+   `->` projection remains possible for someone who can execute against the DB.
+4. **`quote_lines` is a new client contract.** `getMyOrders` has exactly one consumer
+   (`/orders`), verified by grep, and `computeCumulativeOrderSavings` reads only
+   `total_cents` / `member_discount_cents`. If another surface starts consuming
+   `getMyOrders` it must read `quote_lines`, not `commerce_quote`.
+5. **`SupportChat.tsx` untouched**, as instructed — the composer prefill stays with
+   Task 4, so an admin opening an *existing* thread still does not see the order
+   reference in the message body. The page banner covers the customer.
+6. The `unknown` track is a judgement call I made from reading Task 1's amended module,
+   not a review instruction. If Task 1 would rather `indeterminate` fall back to the
+   parcel journey, this is the one place to change it.
+
+## SKILLS TABLE
+
+| Skill | Invoked how | What it changed |
+|---|---|---|
+| (none) | — | No skill loaded. A four-finding fix round inside a spec'd plan; the senior-fallback clause applies and I am not fabricating rows. |
+
+## Self-score (this round): 8 / 10
+
+Earned: a RED per finding before any implementation; a double rebuilt so it could tell a
+`Link` from an anchor, because the obvious href assertion could not; refusing to
+hand-patch my own fixtures and closing the server/client seam instead; declining the SQL
+change I could not verify and saying so in the code; and a fifth defect found by actually
+reading the moved HEAD.
+
+Lost: I tripped a static scanner with comment prose for the second time in two rounds —
+I should have learned that after the contrast test; and the 375px reservation height is
+still reasoned rather than measured.

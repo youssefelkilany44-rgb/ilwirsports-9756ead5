@@ -59,21 +59,3 @@ export function whatsappOrderInquiryUrl(
   const text = `Hi ILWIR, I have a question about order ${ref}.`;
   return `whatsapp://send?phone=${digits}&text=${encodeURIComponent(text)}`;
 }
-
-/**
- * Deep link into the existing support thread surface carrying the order.
- * `/settings/support/contact` reads `order` (and an optional `topic`) and
- * shows the customer which order the conversation is about, so "Request a
- * refund" lands somewhere that already knows the context.
- */
-export function supportHrefForOrder(
-  orderId: string | null | undefined,
-  topic?: "refund",
-): string {
-  const id = String(orderId ?? "").trim();
-  const base = "/settings/support/contact";
-  if (!id) return base;
-  const params = new URLSearchParams({ order: id });
-  if (topic) params.set("topic", topic);
-  return `${base}?${params.toString()}`;
-}

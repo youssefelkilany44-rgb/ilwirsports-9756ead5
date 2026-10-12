@@ -11,6 +11,11 @@ import { z } from "zod";
 import { REWARDS_CATALOG } from "@/lib/rewards-catalog";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+// Review finding MINOR D. Pure, and in its own module so a happy-dom test can
+// import the real reducer without dragging createServerFn/createMiddleware in
+// — which is what lets the order-card test build its fixtures through the
+// same function the server applies, covering the server/client seam.
+import { quoteLinesForCard } from "@/lib/store/order-quote-lines";
 
 const CANONICAL_APP_ORIGIN = "https://ilwirsports.app";
 function resolveAppOrigin(): string {
@@ -364,18 +369,34 @@ export const getMyOrders = createServerFn({ method: "GET" })
         // list rendered "SHIPPED" and nothing else. The parcel details live in
         // columns this query has to actually ask for.
         //
-        // Phase E adds `commerce_quote` (orders.commerce_quote, jsonb, present
+        // Phase E reads `commerce_quote` (orders.commerce_quote, jsonb, present
         // since the quoted-order migration — verified in
         // src/integrations/supabase/types.ts and read the same way by
         // guest-checkout.functions.ts and payment-debug.functions.ts). Without
         // it the card cannot tell a download from a parcel, so it showed a
         // shipping journey to someone who had bought a PDF.
+        //
+        // It is selected whole and then REDUCED to `quote_lines` before the
+        // response leaves the server (review finding MINOR D). The SQL still
+        // reads the column because the reduction the card wants — two keys from
+        // inside each element of a jsonb ARRAY — is not something a PostgREST
+        // `->` projection can express, and this file's own history is the
+        // argument against guessing at select syntax: naming a column Postgres
+        // did not have made it reject the WHOLE statement and blank the
+        // customer's orders page. The cost that actually grows without bound is
+        // the serialised response, and that is what the reduction bounds.
         "id, status, total_cents, member_discount_cents, currency, created_at, tracking_number, commerce_quote, order_items(id, quantity, product_title, variant_label, unit_price_cents, customer_input_snapshot)",
       )
       .eq("user_id", userId)
       .order("created_at", { ascending: false });
     if (error) throw new Error(error.message);
-    const rows = data ?? [];
+    // Drop the money snapshot here, once, so neither return path below can
+    // forget to. `commerce_quote` is deleted, not overwritten, so a stale
+    // consumer fails loudly instead of silently reading an empty object.
+    const rows = (data ?? []).map((row: any) => {
+      const { commerce_quote, ...rest } = row;
+      return { ...rest, quote_lines: quoteLinesForCard(commerce_quote) };
+    });
 
     // carrier / tracking_url arrive with migration 20260828170000. Naming a
     // column that does not exist yet makes Postgres reject the WHOLE statement

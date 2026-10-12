@@ -15,6 +15,13 @@ const SHARE_CALL_SITES = [
   "src/components/sessions/PlayerShareSheet.tsx",
   "src/routes/sessions_.$sessionId.host.tsx",
   "src/lib/invite-image.ts",
+  // Phase E Task 2, review round 1 (IMPORTANT A). The customer order card's
+  // "Inquire on WhatsApp" shipped as a raw <a target="_blank"> on a custom
+  // scheme, which bypassed this contract entirely — and because this list is
+  // an allowlist rather than a scan, nothing caught it. Off-app that is a dead
+  // control: no scheme-denial toast, no copy-and-paste fallback, just a blank
+  // tab. Listed here so the next person cannot regress it silently.
+  "src/components/orders/OrderActions.tsx",
 ];
 
 describe("WhatsApp share — uses openWhatsAppShare, never raw iframe navigation", () => {

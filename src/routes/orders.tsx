@@ -14,13 +14,14 @@ import { OrderListSkeleton } from "@/components/orders/OrderListSkeleton";
 import { ReceiptStatusIndicator } from "@/components/ReceiptStatusIndicator";
 import { OrderTimeline } from "@/components/orders/OrderTimeline";
 import { OrderStatusTrack, isTerminalOrderStatus } from "@/components/orders/OrderStatusTrack";
-import { OrderActions } from "@/components/orders/OrderActions";
+import { OrderActions, ORDER_ACTIONS_RESERVED_CLASS } from "@/components/orders/OrderActions";
 import { StaffOrderChip } from "@/components/staff/StaffOrderChip";
 import { BackButton } from "@/components/navigation/BackButton";
 import { summariseShipment } from "@/lib/shipping-carriers";
 import { useMembership } from "@/hooks/use-membership";
 import { computeCumulativeOrderSavings, formatPriceCents } from "@/lib/store-pricing";
 import {
+  mayMentionShipping,
   orderHasBoostLine,
   orderHasDownloadLine,
   orderNeedsShipping,
@@ -70,7 +71,7 @@ function OrdersPage() {
    * could ever see. Fetched ONCE here and handed down, not per card.
    */
   const whatsappFn = useServerFn(getStoreWhatsappNumber);
-  const { data: storeContact } = useQuery({
+  const whatsappQuery = useQuery({
     queryKey: ["store-whatsapp-number"],
     queryFn: () => whatsappFn() as any,
     staleTime: 10 * 60_000,
@@ -78,8 +79,18 @@ function OrdersPage() {
     // state and no order cards, so there is nothing for the number to label.
     enabled: !lapsed && authConfirmed && !!user,
   });
-  const whatsappNumber = (storeContact as { whatsapp_number?: string | null } | undefined)
+  const whatsappNumber = (whatsappQuery.data as { whatsapp_number?: string | null } | undefined)
     ?.whatsapp_number ?? null;
+  /**
+   * Review finding MINOR C: this query answers AFTER the virtualized rows have
+   * been measured, so the WhatsApp button used to pop into a card whose height
+   * was already fixed. The action row is withheld until the question is
+   * settled either way — answered, failed, or never asked — and a reservation
+   * of the same height holds the space meanwhile, so the card measures once.
+   * An error is "settled": the row then renders without the WhatsApp control,
+   * which is the correct outcome, not a permanent skeleton.
+   */
+  const storeContactSettled = whatsappQuery.isFetched || whatsappQuery.isError || !whatsappQuery.isLoading;
 
   // If the auth client never confirms (unreachable, boot timeout), the query
   // stays disabled; after a grace period offer a retry instead of an endless
@@ -196,7 +207,11 @@ function OrdersPage() {
                 </span>
               </div>
             )}
-            <OrdersVirtualList orders={orders} whatsappNumber={whatsappNumber} />
+            <OrdersVirtualList
+              orders={orders}
+              whatsappNumber={whatsappNumber}
+              storeContactSettled={storeContactSettled}
+            />
             {/* T023 — digital purchases live in the library, not in an order row. */}
             <Link
               to="/library"
@@ -220,9 +235,11 @@ function OrdersPage() {
 function OrdersVirtualList({
   orders,
   whatsappNumber,
+  storeContactSettled,
 }: {
   orders: any[];
   whatsappNumber: string | null;
+  storeContactSettled: boolean;
 }) {
   const parentRef = useRef<HTMLDivElement | null>(null);
   const virtualizer = useWindowVirtualizer({
@@ -249,28 +266,39 @@ function OrdersVirtualList({
       {items.map((vi) => {
         const o = orders[vi.index];
         if (!o) return null;
-        // Phase E: `commerce_quote.lines[].product_kind` is the INVENTORY
-        // projection (`physical | power_up`), so a PDF reads as `power_up`
-        // there too. Fulfilment truth lives on `delivery_method` — see
-        // src/lib/store/order-fulfilment.ts. Reading the kind here would have
-        // shown a parcel track to someone who bought a download.
-        const quoteLines = o.commerce_quote?.lines;
+        // Phase E: a quote line's `product_kind` is the INVENTORY projection
+        // (`physical | power_up`), so a PDF reads as `power_up` there too.
+        // Fulfilment truth lives on `delivery_method` — see
+        // src/lib/store/order-fulfilment.ts, which asks the same resolver the
+        // MONEY quote asked. Reading the kind here would have shown a parcel
+        // track to someone who bought a download.
+        //
+        // `quote_lines` is the server-reduced snapshot (orders.functions.ts
+        // `quoteLinesForCard`), not the raw `commerce_quote`.
+        const quoteLines = o.quote_lines;
         const hasDownload = orderHasDownloadLine(quoteLines);
         const ships = orderNeedsShipping(quoteLines);
         // A mixed order follows the parcel: the box is the long pole, and the
         // Download action is offered alongside it regardless.
         //
-        // No quote at all means a pre-quote order. Those predate digital
-        // products in this store, so the parcel journey is the honest default
-        // and it is also exactly what these orders rendered before Phase E
-        // (no behaviour change for them).
+        // The last two branches are the ones that matter after Task 1's fix
+        // round. `mayMentionShipping` is true when NO usable quote exists — a
+        // pre-quote order, which predates digital products here, so the parcel
+        // journey is the honest default and is also what these rendered before
+        // Phase E. It is FALSE for a line that declared a delivery atom the
+        // resolver rejected (`indeterminate`): the money quote charged nothing
+        // for carriage, so a parcel journey would promise a delivery the
+        // customer never paid for. That order gets the `unknown` track, which
+        // claims only the payment states it can prove.
         const orderTrack = ships
           ? "shipping"
           : hasDownload
             ? "download"
             : orderHasBoostLine(quoteLines)
               ? "unlock"
-              : "shipping";
+              : mayMentionShipping(quoteLines)
+                ? "shipping"
+                : "unknown";
         const orderRef = formatOrderRef(o.id);
         return (
           <div
@@ -356,13 +384,21 @@ function OrdersVirtualList({
                 <span className="text-xs text-mist">Total</span>
                 <span className="font-bold text-pearl">{formatPriceCents(o.total_cents, o.currency)}</span>
               </div>
-              <OrderActions
-                orderId={o.id}
-                orderRef={orderRef}
-                status={o.status}
-                hasDownload={hasDownload}
-                whatsappNumber={whatsappNumber}
-              />
+              {storeContactSettled ? (
+                <OrderActions
+                  orderId={o.id}
+                  orderRef={orderRef}
+                  status={o.status}
+                  hasDownload={hasDownload}
+                  whatsappNumber={whatsappNumber}
+                />
+              ) : (
+                <div
+                  data-testid="order-actions-pending"
+                  aria-hidden="true"
+                  className={ORDER_ACTIONS_RESERVED_CLASS}
+                />
+              )}
               <OrderTimeline orderId={o.id} />
               <StaffOrderChip orderId={o.id} />
             </div>

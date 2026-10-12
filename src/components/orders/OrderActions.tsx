@@ -15,10 +15,30 @@
  *     rather than rendering a link with no recipient.
  *   - Every control has an accessible name that names the order, so a screen
  *     reader moving through a list of orders can tell them apart.
+ *
+ * Review round 1 fixed two ways these controls were only HALF live:
+ *
+ *   IMPORTANT A — the WhatsApp control was a raw `<a target="_blank">` on a
+ *   custom scheme, which bypassed `openExternal`. Off-app that is a dead
+ *   control: tapped inside the Lovable preview iframe, or in any desktop
+ *   browser with no WhatsApp installed, the browser opened a blank tab and the
+ *   customer got no scheme-denial toast and no copy-and-paste fallback.
+ *   `external-open.ts` owns the strategy ladder (window_open -> anchor ->
+ *   window_top), the visibility watchdog and the telemetry; every WhatsApp
+ *   entry point in this app goes through it, and this file is now listed in
+ *   `src/test/whatsapp-share-uses-external-open.test.ts` so the next person
+ *   cannot quietly regress it.
+ *
+ *   IMPORTANT B — the three support controls were plain `<a href>`, copied
+ *   from the `ReceiptStatusIndicator` precedent. Inside the Capacitor webview
+ *   that cold-boots the whole SPA instead of routing. `/settings/support/
+ *   contact` now declares `validateSearch`, so a typed `<Link search={…}>` is
+ *   available and is used.
  */
 import { Link } from "@tanstack/react-router";
 import { Download, LifeBuoy, MessageCircle, Receipt } from "lucide-react";
-import { supportHrefForOrder, whatsappOrderInquiryUrl } from "@/lib/store/order-contact";
+import { openExternal } from "@/lib/external-open";
+import { whatsappOrderInquiryUrl } from "@/lib/store/order-contact";
 
 /** Money has cleared: the states in which a download exists and a refund is a real request. */
 const SETTLED_STATUSES = new Set(["paid", "packed", "shipped", "delivered"]);
@@ -26,12 +46,20 @@ const SETTLED_STATUSES = new Set(["paid", "packed", "shipped", "delivered"]);
 const CONTROL_CLASS =
   "inline-flex min-h-[36px] items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold";
 
+const QUIET_CONTROL = `${CONTROL_CLASS} border-border bg-card/60 text-mist hover:text-gold`;
+
+/**
+ * The reserved height of the row, so the card measures the same before and
+ * after the store contact number resolves (review finding MINOR C).
+ */
+export const ORDER_ACTIONS_RESERVED_CLASS = "mt-3 min-h-[36px]";
+
 export interface OrderActionsProps {
   orderId: string;
   /** `#A099BD6D`, for accessible names and the WhatsApp prefill. */
   orderRef: string;
   status: string;
-  /** From `orderHasDownloadLine(order.commerce_quote?.lines)`. */
+  /** From `orderHasDownloadLine(order quote lines)`. */
   hasDownload: boolean;
   /** `store_deployment.whatsapp_order_number`, or null when unset. */
   whatsappNumber: string | null;
@@ -66,36 +94,44 @@ export function OrderActions({
       ) : null}
 
       {waHref ? (
+        // Deliberately an anchor, not a Link: this leaves the app. The `href`
+        // stays real so long-press / "open in new tab" / copy-link still work,
+        // and the click is intercepted so the handoff goes through the one
+        // helper that can fall back when the scheme is refused.
         <a
           href={waHref}
-          target="_blank"
-          rel="noopener noreferrer"
+          onClick={(e) => {
+            e.preventDefault();
+            openExternal(waHref, { context: "order_inquiry" });
+          }}
           aria-label={`Inquire on WhatsApp — order ${orderRef}`}
-          className={`${CONTROL_CLASS} border-border bg-card/60 text-mist hover:text-gold`}
+          className={QUIET_CONTROL}
         >
           <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
           Inquire on WhatsApp
         </a>
       ) : null}
 
-      <a
-        href={supportHrefForOrder(orderId)}
+      <Link
+        to="/settings/support/contact"
+        search={{ order: orderId }}
         aria-label={`Ask about this order — ${orderRef}`}
-        className={`${CONTROL_CLASS} border-border bg-card/60 text-mist hover:text-gold`}
+        className={QUIET_CONTROL}
       >
         <LifeBuoy className="h-3.5 w-3.5" aria-hidden="true" />
         Ask about this order
-      </a>
+      </Link>
 
       {showRefund ? (
-        <a
-          href={supportHrefForOrder(orderId, "refund")}
+        <Link
+          to="/settings/support/contact"
+          search={{ order: orderId, topic: "refund" }}
           aria-label={`Request a refund — order ${orderRef}`}
-          className={`${CONTROL_CLASS} border-border bg-card/60 text-mist hover:text-gold`}
+          className={QUIET_CONTROL}
         >
           <Receipt className="h-3.5 w-3.5" aria-hidden="true" />
           Request a refund
-        </a>
+        </Link>
       ) : null}
     </div>
   );
