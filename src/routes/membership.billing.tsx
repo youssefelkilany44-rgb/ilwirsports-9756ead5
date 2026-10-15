@@ -18,6 +18,9 @@ import { cancelMyMembershipAtPeriodEnd } from "@/lib/membership-lifecycle-runtim
 import { TIER_LABEL, type MembershipTier } from "@/lib/membership-perks";
 import { useMembership } from "@/hooks/use-membership";
 import { useI18n } from "@/lib/i18n";
+import { useAuth } from "@/lib/auth";
+import { useIsAuthLapsed } from "@/lib/auth-lapse";
+import { AuthLapseEmpty } from "@/components/AuthLapseEmpty";
 
 export const Route = createFileRoute("/membership/billing")({
   head: () => ({
@@ -67,13 +70,25 @@ function BillingPage() {
   const detailFn = useServerFn(getMyMembershipDetail);
   const cancelFn = useServerFn(cancelMyMembershipAtPeriodEnd);
 
+  // PHD5-007: a signed-out visitor used to fire both billing server fns, which
+  // reject for guests and surfaced as the route error boundary ("Something went
+  // wrong"). Gate exactly like /orders: a lapsed session or a confirmed
+  // signed-out visitor gets the sign-in state and no billing query runs.
+  const authLapsed = useIsAuthLapsed();
+  const { user, authConfirmed } = useAuth();
+  const signedOut = authConfirmed && !user;
+  const restricted = authLapsed || signedOut;
+  const canQuery = !restricted && authConfirmed && !!user;
+
   const hist = useQuery({
     queryKey: ["my-billing"],
     queryFn: () => histFn(),
+    enabled: canQuery,
   });
   const detail = useQuery({
     queryKey: ["my-membership-detail-billing"],
     queryFn: () => detailFn(),
+    enabled: canQuery,
   });
 
   const cancel = useMutation({
@@ -93,6 +108,24 @@ function BillingPage() {
 
   const m = detail.data as any;
   const tier = membership.tier;
+
+  if (restricted) {
+    return (
+      <div className="mx-auto max-w-3xl space-y-6 p-4 md:p-6">
+        <header className="sticky top-0 z-20 -mx-4 flex items-center gap-3 border-b border-border/40 bg-background/85 px-4 py-3 backdrop-blur-md md:-mx-6 md:px-6">
+          <BackButton fallbackTo="/membership" label="Memberships" />
+          <h1 className="font-display text-base font-bold text-pearl">Billing</h1>
+        </header>
+        <div data-testid="billing-restricted">
+          {authLapsed ? (
+            <AuthLapseEmpty />
+          ) : (
+            <AuthLapseEmpty description="Sign in to see your membership receipts and renewal settings." />
+          )}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto max-w-3xl space-y-6 p-4 md:p-6">

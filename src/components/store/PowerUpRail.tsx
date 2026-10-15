@@ -200,14 +200,15 @@ function PowerUpCard({
             ref={btnRef}
             type="button"
             disabled={isPending}
-            aria-label={t("store.quickAdd.add")}
+            // PHD5-006 — no aria-label: the visible text (Boost / Sign in to
+            // activate / Added) is the accessible name (WCAG 2.5.3).
             aria-busy={isPending}
             onClick={(e) => {
               e.preventDefault();
               e.stopPropagation();
               void buy(e.currentTarget.getBoundingClientRect());
             }}
-            className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-amber-300 to-amber-500 px-4 py-2 text-[11px] font-bold uppercase tracking-[0.16em] text-onyx shadow-[0_0_18px_rgba(245,165,36,0.35)] transition hover:scale-[1.03] active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-gradient-to-r from-amber-300 to-amber-500 px-4 py-2 text-[11px] font-bold uppercase tracking-[0.16em] text-onyx shadow-[0_0_18px_rgba(245,165,36,0.35)] transition hover:scale-[1.03] active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {isPending ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />

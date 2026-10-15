@@ -169,6 +169,19 @@ const DEFAULT_FAQS: ReadonlyArray<{ qKey: string; aKey: string }> = [
   },
 ];
 
+// PHD5-005 — a download has no fit, fabric or wash care. Digital lines get
+// access/format questions instead of the physical jersey FAQ.
+const DIGITAL_FAQS: ReadonlyArray<{ qKey: string; aKey: string }> = [
+  {
+    qKey: "store.pdp.faq.digitalAccess.question",
+    aKey: "store.pdp.faq.digitalAccess.answer",
+  },
+  {
+    qKey: "store.pdp.faq.digitalFormat.question",
+    aKey: "store.pdp.faq.digitalFormat.answer",
+  },
+];
+
 // The canonical 5 ILWIR pillars — Brotherhood/Excellence are OFF-BRAND and must not appear.
 const DEFAULT_PILLARS: ReadonlyArray<{
   key: "iman" | "leadership" | "workrate" | "ikhlas" | "respect";
@@ -1690,8 +1703,13 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
               className="mt-5 rounded-2xl border border-emerald-400/25 bg-emerald-400/5 p-4"
             >
               <p className="flex items-center gap-2 text-sm font-semibold text-pearl">
-                <PackageCheck className="h-4 w-4 shrink-0 text-emerald-300" />
-                {t("store.pdp.instantDownload")}
+                  <PackageCheck className="h-4 w-4 shrink-0 text-emerald-300" />
+                  {/* PHD5-005 — a MYR 0.00 line has no payment step. */}
+                  {t(
+                    isFreeLine || price === 0
+                      ? "store.pdp.instantDownloadFree"
+                      : "store.pdp.instantDownload",
+                  )}
               </p>
               {(digitalFormat || digitalSize) && (
                 <dl className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-[11px] text-mist">
@@ -2243,7 +2261,10 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
             const faqs =
               productFaq.length > 0
                 ? productFaq
-                : DEFAULT_FAQS.map(({ qKey, aKey }) => ({ q: t(qKey), a: t(aKey) }));
+                : (isDigitalDownload ? DIGITAL_FAQS : DEFAULT_FAQS).map(({ qKey, aKey }) => ({
+                    q: t(qKey),
+                    a: t(aKey),
+                  }));
             return faqs.map((f, i) => {
               const open = openFaq === i;
               return (

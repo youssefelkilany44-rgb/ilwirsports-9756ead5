@@ -24,19 +24,90 @@ export const LOCALE_COOKIE_NAME = "ilwir_locale";
 
 const LOCALE_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
 
-function readLocaleCookie(): Locale | null {
-  if (typeof document === "undefined") return null;
+function readLocaleCookieFromString(cookieHeader: string | null | undefined): Locale | null {
+  if (!cookieHeader) return null;
   const prefix = `${LOCALE_COOKIE_NAME}=`;
-  for (const part of document.cookie.split(";")) {
+  for (const part of cookieHeader.split(";")) {
     const trimmed = part.trim();
     if (!trimmed.startsWith(prefix)) continue;
+    const raw = trimmed.slice(prefix.length);
     try {
-      return normalizeLocale(decodeURIComponent(trimmed.slice(prefix.length)));
+      return normalizeLocale(decodeURIComponent(raw));
     } catch {
-      return normalizeLocale(trimmed.slice(prefix.length));
+      return normalizeLocale(raw);
     }
   }
   return null;
+}
+
+/**
+ * PHD5-003: resolve the initial locale isomorphically.
+ *
+ * The store used to seed from `document.cookie`, which is `null` during SSR, so
+ * the server always rendered English while `<html dir="rtl">` came from the
+ * Cookie header — a guaranteed #418 on every translated string for ar/ur.
+ *
+ * The server branch reads the request Cookie header so the SSR tree and first
+ * client render resolve the SAME locale.
+ *
+ * `createIsomorphicFn` returns a callable whose branch is picked at build time,
+ * but in a single-process test environment both branches exist. The testable
+ * entry point is `resolveInitialLocale`, which takes the cookie header
+ * explicitly; the isomorphic wrapper only supplies it per environment.
+ */
+export function resolveInitialLocaleFromCookieHeader(
+  cookieHeader: string | null | undefined,
+): Locale {
+  return readLocaleCookieFromString(cookieHeader) ?? "en";
+}
+
+/**
+ * Server-side cookie header accessor. Kept behind a dynamic import so the
+ * client bundle never pulls `@tanstack/react-start/server`. Returns `null`
+ * outside a request scope (including every browser call site).
+ */
+function readServerCookieHeader(): string | null {
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const mod = require("@tanstack/react-start/server") as {
+      getRequest?: () => { headers?: { get(name: string): string | null } } | undefined;
+    };
+    const request = mod.getRequest?.();
+    return request?.headers?.get("cookie") ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Resolve the locale to seed the store with, for the current environment.
+ *
+ * Zustand v5 captures `getInitialState()` once at store creation and uses it as
+ * the SSR snapshot, so the locale MUST be correct at module init — mutating the
+ * store afterwards cannot fix the server render (verified in
+ * `node_modules/zustand/react.js`). Hence:
+ *   - in a request scope → the request Cookie header (server),
+ *   - otherwise → `document.cookie` (browser),
+ *   - otherwise → "en".
+ *
+ * This uses a plain `typeof document` guard instead of `createIsomorphicFn` to
+ * avoid requiring every test mock of `@tanstack/react-start` to export the
+ * isomorphic builder. The `require("@tanstack/react-start/server")` inside
+ * `readServerCookieHeader` is already lazy, so there is no client-bundle leak.
+ */
+function getInitialLocale(): Locale {
+  // Browser path — preferred when document is available (client, jsdom tests).
+  if (typeof document !== "undefined") {
+    return readLocaleCookie() ?? "en";
+  }
+  // Server path — read the request Cookie header directly.
+  const fromRequest = readServerCookieHeader();
+  return resolveInitialLocaleFromCookieHeader(fromRequest);
+}
+
+function readLocaleCookie(): Locale | null {
+  if (typeof document === "undefined") return null;
+  return readLocaleCookieFromString(document.cookie);
 }
 
 export const LOCALE_META: Record<
@@ -6471,6 +6542,10 @@ const STORE_ROWS: Record<string, readonly [string, string, string, string, strin
   "store.pdp.faq.fabric.answer": ["Performance polyester engineered for moisture-wicking, four-way stretch, and rapid dry-down between sets.", "Poliester prestasi yang direka untuk menyerap lembapan, regangan empat hala dan cepat kering antara set.", "بوليستر رياضي مصمم لسحب الرطوبة، والتمدد في أربعة اتجاهات، والجفاف السريع بين الجولات.", "Poliester performa yang dirancang untuk menyerap kelembapan, melar empat arah, dan cepat kering di antara set.", "Nem transferi, dört yönlü esneme ve setler arasında hızlı kuruma için tasarlanmış performans polyesteri.", "نمی کھینچنے، چار طرفہ اسٹریچ اور سیٹس کے درمیان تیزی سے خشک ہونے کے لیے تیار کردہ پرفارمنس پالئیےسٹر۔", "Un polyester technique conçu pour évacuer l’humidité, s’étirer dans quatre directions et sécher rapidement entre les séries."],
   "store.pdp.faq.care.question": ["Care instructions?", "Arahan penjagaan?", "ما تعليمات العناية؟", "Bagaimana cara merawatnya?", "Bakım talimatları?", "دیکھ بھال کی ہدایات؟", "Conseils d’entretien ?"],
   "store.pdp.faq.care.answer": ["Cold machine wash inside-out, low tumble dry. Skip fabric softener to preserve the technical finish.", "Basuh mesin dengan air sejuk secara terbalik, kemudian keringkan pada suhu rendah. Elakkan pelembut fabrik untuk mengekalkan kemasan teknikal.", "اغسلها في الغسالة بالماء البارد مقلوبة، وجففها على حرارة منخفضة. تجنب منعم الأقمشة للحفاظ على التشطيب التقني.", "Cuci dengan mesin menggunakan air dingin dalam keadaan terbalik, lalu keringkan dengan suhu rendah. Hindari pelembut kain agar lapisan teknis tetap terjaga.", "Ters yüz ederek soğuk makinede yıkayın, düşük ısıda kurutun. Teknik yüzeyi korumak için yumuşatıcı kullanmayın.", "اندر سے باہر کر کے ٹھنڈے پانی میں مشین واش کریں، کم درجہ حرارت پر خشک کریں۔ ٹیکنیکل فنش برقرار رکھنے کے لیے فیبرک سافٹنر نہ لگائیں۔", "Lavez en machine à froid sur l’envers, puis séchez à basse température. Évitez l’adoucissant pour préserver la finition technique."],
+  "store.pdp.faq.digitalAccess.question": ["Where do I find my download?", "Di mana saya boleh dapatkan muat turun saya?", "أين أجد ملف التنزيل؟", "Di mana saya menemukan unduhan saya?", "İndirmemi nerede bulurum?", "میرا ڈاؤن لوڈ کہاں ملے گا؟", "Où trouver mon téléchargement ?"],
+  "store.pdp.faq.digitalAccess.answer": ["Once your order is confirmed, the file appears in Library and on your order page. Nothing is shipped.", "Selepas pesanan disahkan, fail akan muncul dalam Pustaka dan di halaman pesanan anda. Tiada penghantaran fizikal.", "بعد تأكيد طلبك يظهر الملف في المكتبة وفي صفحة الطلب. لا يُشحن أي شيء.", "Setelah pesanan dikonfirmasi, file muncul di Pustaka dan di halaman pesanan Anda. Tidak ada pengiriman fisik.", "Siparişiniz onaylandığında dosya Kütüphane'de ve sipariş sayfanızda görünür. Kargo gönderimi yoktur.", "آرڈر کی تصدیق کے بعد فائل لائبریری اور آپ کے آرڈر صفحے پر نظر آئے گی۔ کچھ بھی شپ نہیں ہوتا۔", "Une fois la commande confirmée, le fichier apparaît dans la Bibliothèque et sur la page de commande. Aucun envoi physique."],
+  "store.pdp.faq.digitalFormat.question": ["What format is the file?", "Apakah format fail ini?", "ما صيغة الملف؟", "Apa format filenya?", "Dosya hangi biçimde?", "فائل کس فارمیٹ میں ہے؟", "Quel est le format du fichier ?"],
+  "store.pdp.faq.digitalFormat.answer": ["The format and size are listed above the buy button. Open it on any phone or computer.", "Format dan saiz dinyatakan di atas butang beli. Buka pada mana-mana telefon atau komputer.", "الصيغة والحجم مذكوران فوق زر الشراء. افتحه على أي هاتف أو حاسوب.", "Format dan ukuran tercantum di atas tombol beli. Buka di ponsel atau komputer mana pun.", "Biçim ve boyut satın alma düğmesinin üstünde yazar. Herhangi bir telefon veya bilgisayarda açabilirsiniz.", "فارمیٹ اور سائز خریدنے کے بٹن کے اوپر درج ہیں۔ کسی بھی فون یا کمپیوٹر پر کھولیں۔", "Le format et la taille sont indiqués au-dessus du bouton d’achat. Ouvrez-le sur n’importe quel téléphone ou ordinateur."],
   "store.pdp.support.prompt": ["Still have a sizing, shipping or order question?", "Masih ada soalan tentang saiz, penghantaran atau pesanan?", "هل ما زال لديك سؤال عن المقاس أو الشحن أو الطلب؟", "Masih ada pertanyaan tentang ukuran, pengiriman, atau pesanan?", "Beden, kargo veya sipariş hakkında sorunuz mu var?", "کیا سائز، شپنگ یا آرڈر کے بارے میں کوئی سوال باقی ہے؟", "Encore une question sur la taille, la livraison ou une commande ?"],
   "store.pdp.support.cta": ["Contact ILWIR support", "Hubungi sokongan ILWIR", "اتصل بدعم ILWIR", "Hubungi dukungan ILWIR", "ILWIR desteğiyle iletişime geçin", "ILWIR سپورٹ سے رابطہ کریں", "Contacter l’assistance ILWIR"],
   // Spec 014 T-014-046 — the nine guided support quick actions.
@@ -6525,6 +6600,7 @@ const STORE_ROWS: Record<string, readonly [string, string, string, string, strin
   "store.pdp.addToCart": ["Add to cart", "Tambah ke troli", "أضف إلى السلة", "Tambahkan ke keranjang", "Sepete ekle", "کارٹ میں شامل کریں", "Ajouter au panier"],
   "store.pdp.getItFree": ["Get it free", "Dapatkannya percuma", "احصل عليه مجانًا", "Dapatkan gratis", "Ücretsiz al", "مفت حاصل کریں", "L’obtenir gratuitement"],
   "store.pdp.instantDownload": ["Instant download after payment", "Muat turun segera selepas pembayaran", "تنزيل فوري بعد الدفع", "Unduh instan setelah pembayaran", "Ödeme sonrası anında indirme", "ادائیگی کے بعد فوری ڈاؤن لوڈ", "Téléchargement immédiat après paiement"],
+  "store.pdp.instantDownloadFree": ["Free · instant download once claimed", "Percuma · muat turun segera selepas dituntut", "مجاني · تنزيل فوري بعد المطالبة", "Gratis · unduh instan setelah diklaim", "Ücretsiz · talep edince anında indirme", "مفت · کلیم کرتے ہی فوری ڈاؤن لوڈ", "Gratuit · téléchargement immédiat après réclamation"],
   "store.pdp.digitalFormat": ["Format", "Format", "الصيغة", "Format", "Biçim", "فارمیٹ", "Format"],
   "store.pdp.digitalSize": ["Size", "Saiz", "الحجم", "Ukuran", "Boyut", "سائز", "Taille"],
   "store.pdp.externalLink": ["Open link", "Buka pautan", "افتح الرابط", "Buka tautan", "Bağlantıyı aç", "لنک کھولیں", "Ouvrir le lien"],
@@ -6823,19 +6899,28 @@ interface State {
   setLocale: (l: Locale) => void;
 }
 
-export const useLocaleStore = create<State>()(
-  persist(
-    (set) => ({
-      locale: readLocaleCookie() ?? "en",
-      setLocale: (locale) => {
-        persistLocaleCookie(locale);
-        applyLocaleDocumentAttributes(locale);
-        set({ locale });
-      },
-    }),
-    { name: LOCALE_STORAGE_KEY, skipHydration: true },
-  ),
-);
+/**
+ * Store factory — exported so tests can create an isolated store with an
+ * explicit initial locale, which is the only way to exercise the SSR snapshot
+ * (zustand captures `getInitialState()` once at creation).
+ */
+export function createLocaleStore(initialLocale: Locale = getInitialLocale()) {
+  return create<State>()(
+    persist(
+      (set) => ({
+        locale: initialLocale,
+        setLocale: (locale) => {
+          persistLocaleCookie(locale);
+          applyLocaleDocumentAttributes(locale);
+          set({ locale });
+        },
+      }),
+      { name: LOCALE_STORAGE_KEY, skipHydration: true },
+    ),
+  );
+}
+
+export const useLocaleStore = createLocaleStore();
 
 export function normalizeLocale(value: unknown): Locale | null {
   return typeof value === "string" && LOCALES.includes(value as Locale) ? (value as Locale) : null;

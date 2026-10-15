@@ -111,12 +111,29 @@ function BoardGuide({ board }: { board: BoardType }) {
   );
 }
 
-function IlwirQuoteStrip() {
+/**
+ * Deterministic SSR-safe rotation seed for the quote strip.
+ *
+ * PHD5-001: this used to be `Math.random()`, which produced different text on
+ * the server render and the first client render → React hydration error #418
+ * on /leaderboards. The seed is now a UTC day bucket, so:
+ *   - server and client always agree on first render (same UTC day),
+ *   - the quote still rotates over time (one new quote per UTC day),
+ *   - no per-render nondeterminism, no post-mount reflow, no layout shift.
+ * UTC (not local) is required: a local-time bucket could differ between the
+ * SSR worker's clock/timezone and the browser's.
+ */
+function quoteRotationSeed(now: Date = new Date()): number {
+  const utcDay = Math.floor(now.getTime() / 86_400_000);
+  return (((utcDay % 997) + 997) % 997) * 31 + 17;
+}
+
+export function IlwirQuoteStrip() {
   // Static on mount — no infinite loop, no transitions. Reduced-motion safe
   // by construction; the hook call documents the intent and guarantees no
   // future animation slips in without honouring the preference.
   const { reduced } = useMotionPreference();
-  const [quote] = useState(() => pickIlwirQuote(Math.floor(Math.random() * 1e6)));
+  const [quote] = useState(() => pickIlwirQuote(quoteRotationSeed()));
   return (
     <p
       className="rounded-xl border border-gold/25 bg-card/40 px-3 py-2 text-center text-[12px] italic leading-snug text-pearl"

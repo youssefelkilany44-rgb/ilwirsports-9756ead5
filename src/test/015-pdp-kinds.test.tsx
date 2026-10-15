@@ -211,4 +211,48 @@ describe("015 PDP product kinds", () => {
     expect(screen.queryByTestId("pdp-digital-info")).toBeNull();
     expect(screen.queryByTestId("pdp-external-cta")).toBeNull();
   });
+
+  // PHD5-005 — a free digital line (MYR 0.00, download) must not promise an
+  // "after payment" download, and no digital line may show the physical
+  // jersey fit/fabric/care FAQ.
+  it("PHD5-005: free digital download never says 'after payment' and shows no physical FAQ", () => {
+    renderPDP(
+      fixture({
+        product_kind: "digital_download",
+        billing_model: "free",
+        price_cents: 0,
+        metadata: { format: "PDF" },
+        product_variants: [{ id: "var-1", size: null, stock: 1 }],
+      }),
+    );
+    const info = screen.getByTestId("pdp-digital-info");
+    expect(info).toHaveTextContent("store.pdp.instantDownloadFree");
+    expect(info.textContent ?? "").not.toMatch(/store\.pdp\.instantDownload(?!Free)/);
+    const faq = screen.getByTestId("pdp-faq");
+    expect(faq).not.toHaveTextContent("store.pdp.faq.fabric");
+    expect(faq).not.toHaveTextContent("store.pdp.faq.care");
+    expect(faq).not.toHaveTextContent("store.pdp.faq.fit");
+    expect(faq).toHaveTextContent("store.pdp.faq.digitalAccess.question");
+  });
+
+  it("PHD5-005: paid digital download keeps the after-payment copy but no physical FAQ", () => {
+    renderPDP(
+      fixture({
+        product_kind: "digital_download",
+        price_cents: 1500,
+        product_variants: [{ id: "var-1", size: null, stock: 1 }],
+      }),
+    );
+    expect(screen.getByTestId("pdp-digital-info")).toHaveTextContent("store.pdp.instantDownload");
+    const faq = screen.getByTestId("pdp-faq");
+    expect(faq).not.toHaveTextContent("store.pdp.faq.fabric");
+    expect(faq).not.toHaveTextContent("store.pdp.faq.care");
+  });
+
+  it("PHD5-005: a physical product still shows the fit/fabric/care FAQ", () => {
+    renderPDP(fixture({ product_kind: "physical" }));
+    const faq = screen.getByTestId("pdp-faq");
+    expect(faq).toHaveTextContent("store.pdp.faq.fabric.question");
+    expect(faq).toHaveTextContent("store.pdp.faq.care.question");
+  });
 });
