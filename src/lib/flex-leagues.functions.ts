@@ -985,7 +985,7 @@ export async function finalizeFlexMatchResult(
 
   const winnerSide = (opts.winnerSide ?? (result as any).winner_side) as "a" | "b" | null;
   if (winnerSide !== "a" && winnerSide !== "b") throw new Error("result_winner_missing");
-  const sets = ((opts.sets ?? (result as any).sets ?? []) as SetScore[]) ?? [];
+  const sets = (opts.sets ?? (result as any).sets ?? []) as SetScore[];
   // The score drives standings directly, so it must be internally consistent —
   // the same rule reportFlexResult enforces.
   const setProblem = validateReportedWinner(sets, winnerSide);
