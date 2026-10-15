@@ -1,3 +1,47 @@
+## 2026-10-15 FINAL — PHASE D5 SURGICAL BATCH PUSHED: MAIN_SHA `2ca85e8e7c45755a591505603eed42303f7c36f9`
+
+- MAIN_SHA: `2ca85e8e7c45755a591505603eed42303f7c36f9` (fast-forward `42ea8c56a..2ca85e8e7`, branch `fix/017-launch-blockers` -> `origin/main`). Evidence/HANDOFF in a follow-up docs commit.
+- STEP 0 ruling applied: `x-deployment-id psr2.c2d199be-...` + `/assets/index-BO-AxFat.js` treated as verified identity for `42ea8c56a`; `/version.json build:"unknown"` not blocking.
+- DID (TDD, RED then GREEN each):
+  - PHD5-001 `/leaderboards`: UTC-day deterministic quote seed in `src/routes/leaderboards.tsx`; test `leaderboards-quote-ssr-determinism` (4) uses real `pickIlwirQuote`, spies `Math.random` = 0 calls.
+  - PHD5-003 i18n: `createLocaleStore(initialLocale)` + `resolveInitialLocaleFromCookieHeader` in `src/lib/i18n.tsx`; test `rtl-locale-ssr-hydration` (9) ar/ur/fr renderToString -> hydrateRoot, zero #418.
+  - PHD5-005 PDP: free digital = "Free · instant download once claimed"; digital lines get access/format FAQ, never fit/fabric/care (`ProductDetail.tsx`, 7-locale keys). 3 new cases in `015-pdp-kinds`.
+  - PHD5-006 PowerUpRail boost CTA: `min-h-11` (44px); removed mismatched "Quick add" aria-label (WCAG 2.5.3). Test `phd5-powerup-touch-target` (3).
+  - PHD5-007 `/membership/billing`: guest/lapsed gate via `AuthLapseEmpty`, queries `enabled` only when auth confirmed + user. Test `membership-billing-guest-gate` (4).
+  - Removed untracked scratch `scripts/_tmp-*.mjs` (6) and empty `outputs/*.err` (5).
+- EVIDENCE: focused Vitest 19 files / 128 tests GREEN (`--maxWorkers=1`, 3072 MiB); `tsc --noEmit` (4096) EXIT 0; `pre-push-main-guard.cjs` OK (9/9: ff, A-B-A guard, SSR sanitizer, TRUNCATE scan, diff review, frozen lockfile, tsc, guard tests, build skipped by owner rule). Explicit staging only; `src/routeTree.gen.ts` and `public/version.json` NOT staged.
+- Part 1 DB/anon results unchanged: T034 C-MAIL allow-list PASS; T032/T035 free/paid PDF + kit schema + PII guard PASS; T033 anon ACL (`qr_token`/`payment_qr_url`) 401 PASS. No new P0/P1 found.
+- FAILED: none in gates.
+- BLOCKED: signed-in journeys (SupportChat I2/I3, Flex/Team writes, join/waitlist, host console, kit cart lines, F-W3 admin resend) — no owner-exported storageState. HitPay LIVE NO-GO (sandbox only).
+- KNOWN LIMIT (PHD5-003): server seed reads request cookie via lazy `require("@tanstack/react-start/server")` at module init of the `useLocaleStore` singleton; on Workers no request scope exists at module load, so SSR text may still seed `en`. Unit parity proven; LIVE ar/ur #418 absence NOT proven — must be re-measured on the published `2ca85e8e7`. If still #418, next step is a per-request locale provider (store from root loader), not a module singleton.
+- NOT DONE: PHD5-002 duplicate h1, PHD5-004 /store 5.04 s outlier (record only). Live 375px re-check of PHD5-001/005/006/007 on new SHA. No Publish performed.
+- NEXT: owner Publish `2ca85e8e7`; confirm off-machine Lovable build; re-run 375px browser checks (leaderboards #418, ar/ur #418, free PDF copy/FAQ, boost button height, guest `/membership/billing`); export storageState for signed-in T032/T033/T035.
+
+## 2026-10-15 LATEST — PHASE D CONTINUED: DEPLOYED-CODE IDENTITY PROOF + 6 NEW LIVE DEFECTS (RECORD-ONLY)
+
+- STEP 0 re-measured serially: HEAD = origin/main = `42ea8c56ad8a13a0b94a67398e609df184751116`, 0 incoming. Live `/version.json` still `build: "unknown"`, timestamp 1792064367, branch `edit/edt-4de7bb34-...`. Exact-SHA binding remains UNVERIFIED.
+- **New evidence: deployed-code extraction proves the repair is live.** `/assets/index-BO-AxFat.js` contains the minified A-B-A guard in all three halves (`w=250` retry, revision `Map`, `getItem` revision-vs-startedAt + localStorage comparison, `setItem` `E(_)===P`, `removeItem` `A(_)`). The stripped bot revision had none. So the platform **built and deployed the repaired code but stamped `build: unknown`** — an identity-stamping defect, not unshipped work. Raw: `outputs/PHASE_D_STEP0_IDENTITY_EVIDENCE.txt`.
+- Live re-measurement (guest, serial): **40/40 HTTP 200**, 39/40 <5 s (`/store` attempt 4 = 5.04 s). `scripts/live-smoke.mjs` guest = **29/31** (2 FAIL). T034 harness across 13 routes × {375,1280} px: all 200, **zero overflow**, full alt coverage, zero unnamed controls. RTL harness (cookie `ilwir_locale=ar|ur`): dir/lang correct, zero overflow, **but #418 on 12/12**.
+- **Six new findings recorded, NONE repaired (owner chose "record only"):**
+  - **PHD5-001 Important** — `/leaderboards` SSR text hydration #418 (all locales/viewports). Cause `Math.random()` quote seed, `src/routes/leaderboards.tsx:119`; masked by a test that mocks `pickIlwirQuote` to a constant.
+  - **PHD5-003 Important (RTL launch-blocking)** — site-wide text hydration #418 on **every route** when locale ≠ `en`. Cause `useLocaleStore` `skipHydration` + `readLocaleCookie()` returning `null` server-side → SSR tree (en) ≠ client tree (translated), while `<html dir/lang>` is cookie-derived RTL. Artifact ruled out via controlled cookie/navigator experiment (variants A/B/C).
+  - **PHD5-002 Low** — duplicate `<h1>` on `/membership`, `/compete`.
+  - **PHD5-004 Low** — `/store` 5.04 s outlier probe.
+  - **PHD5-005 Low/Medium** — misleading "instant download after payment"/"kept in your Library" + physical-print FAQ on the **free** MYR 0.00 product.
+  - **PHD5-006 Low/Medium** — undersized 375 px touch targets (Barakah 32×24; several 20–36 px-high).
+  - **PHD5-007 Medium** — guest `/membership/billing` shows "Something went wrong" instead of a sign-in gate; only member surface missing `AuthLapseEmpty`. Client-side only (server HTML is clean 200) — curl misses it.
+- Owner decisions this session: (1) hydration defects → **record only, no repair**; (2) identity stamp → **attempt a republish request** → `outputs/PHASE_D_REPUBLISH_REQUEST.md` drafted (no agent messaging, no secrets, no Publish click).
+- Evidence: `outputs/PHASE_D_STEP0_IDENTITY_EVIDENCE.txt`, `PHASE_D_STEP0_40PROBES.json`, `PHASE_D_STEP0_LIVESMOKE.log`, `PHASE_D_T034_IN_GUEST.json`, `PHASE_D_T034_RTL.json`, `PHASE_D_T034_RTL_CONTROLLED.json`, `PHASE_D_T032_STORE_PDP.json`, `PHASE_D_T032_GUEST_RECEIPTS.json`. Report: `evidence/store-first/PHASE_D_V5_SPEC020_REPORT.md` (+3 new sections).
+- No source edits, no commit, no push, no Publish, no HitPay LIVE, no production writes, no secrets read. Temp harness scripts `scripts/_tmp-phase-d-*.mjs` and `scripts/_tmp-hyd-leaderboards.mjs` are untracked scratch and should be deleted or ignored before any commit.
+- **Verdict: HitPay LIVE NO-GO; unconditional sandbox-web GO WITHHELD** (unresolved PHD5-001/003/007). T031–T035 signed-in/DB/provider cases still not run. Owner next: Publish `42ea8c56a` with a real SHA, then re-run serially.
+
+## 2026-10-15 LATER — LIVE GUEST DIAGNOSTICS RUN; EXACT-SHA ACCEPTANCE STILL BLOCKED
+
+- Owner screenshot shows Lovable preview Updating, not public-publish proof. Fresh main remains `42ea8c56ad8a13a0b94a67398e609df184751116`; live version before/after diagnostic run remains build unknown / timestamp 1792064367.
+- Audited guest-only live-smoke: exit 1, 31/32 predicates pass (only identity fails). Eleven public routes 200, no script-detected overflow/uncaught errors; three in-app PDP CTAs paint in 2251/2839/2231ms. Full 40 serial HTTP probes: 40 HTTP 200, 39 <5s; store attempt 8 5.151112s. These are DIAGNOSTIC_UNBOUND, not matched-release acceptance PASS.
+- Direct guest DOM at true emulated 375x812: no overflow on store/free PDF/membership/orders; guest orders sign-in prompt correct. Free PDF has payment/library/physical-kit copy mismatch. Store Barakah 32x24 and Quick add 197x33 under 44px target. No claim/payment/message action submitted.
+- Updated local D5 prompt/report and this handoff; summary outputs/PHASE_D5_LIVE_DIAGNOSTIC_UPDATE.md, raw smoke and 40-probe evidence in outputs. No source edits/commit/push in this continuation. T031–T035/full case import still incomplete; T036 partial. HitPay LIVE NO-GO, not enabled. Finish owner Publish/exact-SHA identity, then complete approved QA matrix serially. Earlier 0/40 notes below are historical and superseded only for the diagnostic measurements above.
+
 ## 2026-10-15 — SPEC 020 D5 PREFLIGHT STOP: A-B-A RESTORED; REPUBLISH REQUIRED
 
 - Fresh main `acbce9d8d30c4422a453a74a5803f1dbe456f0da` brought five Lovable commits after `8cd0eec92`; inspected incoming diffs and integrated fast-forward only. Bot commit `08c60e854` removed the preview-auth A-B-A guard. No migrations lost; other incoming manifest/types/dependency/Flex changes retained.
