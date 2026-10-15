@@ -676,3 +676,17 @@ The 5-role scenario list expects surfaces the codebase has **deliberately** remo
 **What IS verified and ready:** guest browsing, guest checkout entry, the free/paid/physical PDP honesty split, `/orders` and `/membership/billing` sign-in gates, the 44 px boost CTA, zero-overflow 375 px rendering, and a solid anon ACL (401 across all sensitive tables).
 
 **Recommended path:** fix PHD5-003 → supply one session-unblock mechanism → run B/C/D/E → then re-evaluate. Sandbox remains the correct mode until then.
+
+---
+
+## POSTSCRIPT — A-B-A GUARD STRIPPED BY THE BOT AGAIN, RESTORED (NEW MAIN_SHA `e572470c5`)
+
+While pushing the section above, `origin/main` had advanced to `5f3c47e58` (merge of bot commits `0e4dfc061` "Work in progress" and `5f3c47e58` "Fixed app store listings"). Both Phase D5 commits (`2ca85e8e7`, `2695296d2`) are ancestors of it — **the surgical batch survived the bot's commits**.
+
+**The bot removed the entire 17-line A-B-A revision guard** from `src/integrations/supabase/previewAuthStorage.ts` — the precise regression `pre-push-main-guard.cjs` exists to detect. Removed content: the `revisions` Map, `revision()`/`changed()`, the `startedAt` + `localAtStart` stale-response check in `getItem`, and the `revision(key) === startedAt` check in `setItem`. Without it, a delayed broker response from a previous auth identity can overwrite a newer login/logout (A→B→A resurrection). This reverts `42ea8c56a` — **the third occurrence of this identical bot regression.**
+
+Remedy applied (mirrors `42ea8c56a`): merged `origin/main` (no conflicts; only that file differed) → restored the file to the byte-identical content of `42ea8c56a` (verified: empty diff) → `preview-auth-storage-race` **5/5 green** → committed `e572470c5` → `pre-push-main-guard.cjs` **OK 9/9** including "previewAuthStorage.ts guard intact" → fast-forward push `5f3c47e58..e572470c5`.
+
+**MAIN_SHA is now `e572470c57014ffb859633a0c083006dfa88e924`.** No force-push, no history rewrite, no broad staging; unrelated dirty files preserved.
+
+**Standing risk:** the strip recurs on preview regeneration and is only caught at push time. Recommend a CI gate on `main` (not just pre-push) that fails when the A-B-A markers are absent.
