@@ -1,0 +1,27 @@
+{
+  "observed_at": "2026-10-15T12:03:49.190565+00:00",
+  "origin_main_before_repair": "acbce9d8d30c4422a453a74a5803f1dbe456f0da",
+  "source_guards": {
+    "src/integrations/supabase/previewAuthStorage.ts": {
+      "sha256_raw": "37b125d3a2edc6cc4f0846dc1bbdb7d4e630823b2c52a20638636dc99bb95e7e",
+      "matches_previous_good_content_lf_normalized": true
+    },
+    "src/server.ts": {
+      "sha256_raw": "021502f661bc5644ffce9e32062b30e8a835fbdcfad93407b844ef87201a2775",
+      "matches_previous_good_content_lf_normalized": true
+    },
+    "src/lib/worker-request-context.server.ts": {
+      "sha256_raw": "a746d26bb6d9c3b3597df6e614c35d79deb498f73ecea96021ef0f74d449bcaf",
+      "matches_previous_good_content_lf_normalized": true
+    }
+  },
+  "live_version": {
+    "build": "unknown",
+    "timestamp": 1792064367,
+    "branch": "edit/edt-4de7bb34-e38e-4317-9045-4d9c7ff6a8e7",
+    "repo_owner": null,
+    "repo_name": null
+  },
+  "live_matches_origin_main": false,
+  "journeys": "NOT_RUN: source repair and unidentifiable live SHA"
+}

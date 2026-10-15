@@ -199,3 +199,12 @@ No new actionable, implementable Phase B source gap was found, so **no Convergen
 
 `tasks.md` checkbox state: T001–T024 and T027 marked complete; **T025, T026 deliberately left open** (unverified), and T028–T036 remain open as frontier/owner/Phase D gates.
 
+## 2026-10-15 — D5 preflight intercepted; bounded source repair under current owner exception
+
+- Fresh fetch: main advanced `8cd0eec92` -> `acbce9d8d` via five bot commits. Reviewed commits and all affected diffs; integrated fast-forward only, preserving generated local bytes in `outputs/PHASE_D5_PRE_FF_GENERATED_BACKUP.json`.
+- Incoming `08c60e854` removed preview-auth A-B-A revision tracking. Existing auth-ordering tests reproduced RED: 3 fail / 2 pass, exit 1 (`outputs/PHASE_D5_ABA_RED.log`). Restored the exact prior good source logic; auth and worker-context tests GREEN: 14/14, 2 files, exit 0 (`outputs/PHASE_D5_GUARDS_GREEN.log`). Server/AsyncLocalStorage/bound-receiver guards retained unchanged; normalized source equality to `8cd0eec92` confirmed.
+- Full pre-push-main-guard without --build PASS, exit 0: remote containment, guards, 57 migrations, diff review, lockfile, direct no-emit tsc and guard tests. No production build, full suite, parallel agent or bypass. This fresh TypeScript success supersedes the historical OOM result for this repaired working candidate only, not other unfinished gates.
+- curl live version read: HTTP 200, build unknown, timestamp 1792064367; source/published match cannot be proven. `outputs/PHASE_D5_PREFLIGHT.json` records identity and guard hashes. No behaviour claim substituted for owner's exact-SHA gate.
+- Report and T036 partial handoff: `evidence/store-first/PHASE_D_V5_SPEC020_REPORT.md`, root HANDOFF and Phase E progress. Exact repair SHA/push readback follows in `outputs/PHASE_D5_REPUBLISH_HANDOFF.md`. No legacy-disposition JSON rewrites.
+- T031 partial/blocked; T032–T035 not executed; T036 remains open. 0/40 route probes; no live-smoke, case import, 375px/payment/DB/email journeys. HitPay LIVE NO-GO; sandbox-web acceptance BLOCKED. Current owner rule requires stop after repair/push and request republish.
+- Actual skill invocations: requested test-results analyst (full persona read), webapp-testing, wb-plugin-superpowers-chrome, browser-use; recommend-connectors guidance; systematic-debugging; verification-before-completion. No browser controls or external connector actions needed for this stop branch. Full SKILLS TABLE in report.

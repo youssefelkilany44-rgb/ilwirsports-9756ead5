@@ -1,5 +1,11 @@
 # SDD ledger — plan: evidence/store-first/PHASE_E_DIGITAL_FLOW_PLAN.md
 
+## 2026-10-15 — Spec 020 D5 preflight repair/republish stop (current)
+- Fresh fetch brought five bot commits through `acbce9d8d`; integrated --ff-only after preserving generated local bytes. `08c60e854` stripped preview-auth revision guards; existing race tests reproduced 3 failures out of 5.
+- Restored known-good A-B-A guard only; auth + request-context tests 14/14 PASS. C-RECEIPT AsyncLocalStorage/bound receiver files unchanged. Full pre-push guard without --build PASS, exit 0; hook remains enabled.
+- Published version is HTTP 200 / `build: unknown`: exact-SHA gate BLOCKED. Stop after repair/push per current owner instruction; no 40 probes, live-smoke, 375px/provider/DB/email journeys or case import in this attempt. T031–T035 not complete; T036 partial handoff only.
+- Report `evidence/store-first/PHASE_D_V5_SPEC020_REPORT.md`; final repair SHA/push readback `outputs/PHASE_D5_REPUBLISH_HANDOFF.md`. HitPay LIVE NO-GO, not enabled. Owner republish exact repaired main, require matching version/build evidence, then rerun D5 serially. Existing 629-row disposition inventory accepted unchanged.
+
 ## Pre-flight conflict scan
 | Pair | Shared surface | Produced vs consumed | Finding |
 |---|---|---|---|

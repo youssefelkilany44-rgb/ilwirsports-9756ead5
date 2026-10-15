@@ -1,3 +1,13 @@
+## 2026-10-15 — SPEC 020 D5 PREFLIGHT STOP: A-B-A RESTORED; REPUBLISH REQUIRED
+
+- Fresh main `acbce9d8d30c4422a453a74a5803f1dbe456f0da` brought five Lovable commits after `8cd0eec92`; inspected incoming diffs and integrated fast-forward only. Bot commit `08c60e854` removed the preview-auth A-B-A guard. No migrations lost; other incoming manifest/types/dependency/Flex changes retained.
+- Owner's current repair exception used: existing auth ordering tests RED 3 failed / 2 passed, exit 1; restored previous known-good revision tracking only. Auth + worker-context focused tests GREEN 14/14, exit 0. C-RECEIPT `server.ts` and `worker-request-context.server.ts` unchanged; all three guard files match previous good content after line-ending normalization.
+- Full `scripts/pre-push-main-guard.cjs` without --build: OK, exit 0 (includes no-emit tsc, guard tests, diff review and frozen lockfile). No local build/full suite/parallel agents/hook bypass.
+- Live `/version.json`: HTTP 200, `build: unknown`, timestamp 1792064367. Exact-SHA acceptance gate BLOCKED. Preview-source regression is not claimed as custom-domain reproduction.
+- Report: `evidence/store-first/PHASE_D_V5_SPEC020_REPORT.md`. Exact repair SHA/remote push outcome is recorded after push in `outputs/PHASE_D5_REPUBLISH_HANDOFF.md`. Preserve local generated version/report bytes; backup `outputs/PHASE_D5_PRE_FF_GENERATED_BACKUP.json`.
+- T031 PARTIAL; T032–T035 NOT_RUN/BLOCKED; T036 handoff PARTIAL, not acceptance completion. 0/40 route probes; no live-smoke, 375px cases, fixture/payment/DB/email checks, or complete cases.json import this stopped attempt. Legacy disposition ledgers unchanged.
+- **HitPay LIVE NO-GO — not enabled.** NEXT: owner Publish exact repaired main, retain off-machine build proof, require version.json to match, then re-fetch/guard-check and rerun D5 serially with existing approved QA fixtures. No Lovable-agent message, SQL, account creation, mail, card entry, refund or other production mutation performed. Owner should rotate previously exposed passwords via secure vault workflow; none accessed here.
+
 ## 2026-10-14 BOUNDED RETURNED-FINDING REPAIR — F-W1/F-W2/F-W3 LOCAL_TESTED; PARENT REVIEW/MUTATION PENDING
 
 - Root `D:/app/ilwirsports2/_codex_work/phase-c-0929`, branch `fix/017-launch-blockers`, HEAD unchanged `921ec5a97ef7f5344c61b45d837656de2e6edb72`. Single writer/test controller; no agents, network, build, tsc, commit, push, schema or production writes. Earlier dirty work preserved.
