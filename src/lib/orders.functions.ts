@@ -393,10 +393,18 @@ export const getMyOrders = createServerFn({ method: "GET" })
     // Drop the money snapshot here, once, so neither return path below can
     // forget to. `commerce_quote` is deleted, not overwritten, so a stale
     // consumer fails loudly instead of silently reading an empty object.
-    const rows = (data ?? []).map((row: any) => {
+    const rows = [];
+    for (const row of data ?? []) {
       const { commerce_quote, ...rest } = row;
-      return { ...rest, quote_lines: quoteLinesForCard(commerce_quote) };
-    });
+      let quote_lines = quoteLinesForCard(commerce_quote);
+      if (quote_lines === null) {
+        // Only caller-owned rows reach this privileged legacy/free-claim read.
+        const { orderFulfilmentLinesById } = await import("@/lib/store/order-fulfilment.server");
+        const lines = await orderFulfilmentLinesById(row.id);
+        quote_lines = lines === null ? null : quoteLinesForCard({ lines });
+      }
+      rows.push({ ...rest, quote_lines });
+    }
 
     // carrier / tracking_url arrive with migration 20260828170000. Naming a
     // column that does not exist yet makes Postgres reject the WHOLE statement

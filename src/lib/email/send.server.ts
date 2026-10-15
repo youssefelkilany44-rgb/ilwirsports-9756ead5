@@ -60,8 +60,26 @@ export function qaRecipientAllowed(recipientEmail: string | null | undefined): {
   return { allowed: configured.includes(domain), domain };
 }
 
-async function logSend(row: {
-  message_id: string | null;
+/**
+ * C-MAIL — allow-listed suppression reasons for the operator log.
+ *
+ * `sendTemplateEmail` returns a closed set of reasons. Only a value in this map
+ * is persisted verbatim; anything else becomes a fixed code, so a provider
+ * message (which may embed an address or message content) can never reach
+ * `email_send_log.error_message`. The code names the suppression itself — it
+ * does NOT claim a bounce versus an unsubscribe, because the generic
+ * `recipient_suppressed` result does not carry that distinction.
+ */
+const SUPPRESSION_REASONS: Record<string, string> = {
+  recipient_suppressed: "recipient_suppressed",
+};
+
+function suppressionReason(result: { reason?: string }): string {
+  const reason = typeof result?.reason === "string" ? result.reason : "";
+  return SUPPRESSION_REASONS[reason] ?? "recipient_suppressed_unspecified";
+}
+
+async function logSend(row: {  message_id: string | null;
   template_name: string;
   recipient_email: string;
   status: "sent" | "suppressed" | "failed";
@@ -193,6 +211,11 @@ export async function sendTransactionalEmailServer(args: SendServerEmailArgs): P
         template_name: args.templateName,
         recipient_email: recipient,
         status: "suppressed",
+        // C-MAIL — the provider already told us WHY. Discarding it made a
+        // suppressed recipient indistinguishable from any other non-send in
+        // the operator log. Only an allow-listed bounded code is persisted:
+        // never raw provider text, an address, a body or a token.
+        error_message: suppressionReason(result),
       });
       return { sent: false, reason: "suppressed" };
     }

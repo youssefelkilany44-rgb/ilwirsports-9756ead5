@@ -1241,7 +1241,7 @@ export const resendOrderReceiptAdmin = createServerFn({ method: "POST" })
     await assertStaff(supabase, userId, ["admin", "store_manager"]);
     const { data: order, error } = await supabaseAdmin
       .from("orders")
-      .select("id, user_id, guest_email, shipping_name, total_cents, currency, payment_mode")
+      .select("id, user_id, guest_email, shipping_name, total_cents, currency, payment_mode, guest_token, guest_expires_at")
       .eq("id", data.orderId)
       .maybeSingle();
     if (error) throw new Error(error.message);
@@ -1253,6 +1253,8 @@ export const resendOrderReceiptAdmin = createServerFn({ method: "POST" })
       total_cents: number;
       currency: string;
       payment_mode?: string | null;
+      guest_token: string | null;
+      guest_expires_at: string | null;
     };
     let email: string | null = o.guest_email?.trim()?.toLowerCase() || null;
     if (o.user_id && !email) {
@@ -1274,8 +1276,14 @@ export const resendOrderReceiptAdmin = createServerFn({ method: "POST" })
     // Phase E: the quote lines decide whether this receipt may promise
     // shipping and tracking. `product_kind` on a quote line is an inventory
     // projection, never a catalogue kind.
-    const { orderNeedsShippingById } = await import("@/lib/guest-account.server");
+    const { orderNeedsShippingById, getCanonicalAppOrigin } = await import("@/lib/guest-account.server");
     const needsShipping = await orderNeedsShippingById(data.orderId);
+    const expiresAt = o.guest_expires_at ? Date.parse(o.guest_expires_at) : NaN;
+    const magicLink = !o.user_id && o.payment_mode === "free" &&
+      z.string().uuid().safeParse(o.guest_token).success &&
+      Number.isFinite(expiresAt) && expiresAt > Date.now()
+      ? `${getCanonicalAppOrigin()}/checkout/success?order_id=${encodeURIComponent(data.orderId)}&token=${encodeURIComponent(o.guest_token!)}`
+      : undefined;
     const { sendTransactionalEmailServer } = await import("@/lib/email/send.server");
     const { formatPriceCents } = await import("@/lib/store-pricing");
     const result = await sendTransactionalEmailServer({
@@ -1293,6 +1301,7 @@ export const resendOrderReceiptAdmin = createServerFn({ method: "POST" })
         // Phase E Task 3b: a free guest claim creates no account, so the
         // resend must render the token-receipt copy, not the library copy.
         accountCreated: !(o.payment_mode === "free" && !o.user_id),
+        magicLink,
       },
     });
     await auditSafe({

@@ -99,15 +99,23 @@ function fmtTime(iso: string) {
   return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: true });
 }
 
-export function SupportChat({
+export function SupportChat(props: Props) {
+  const uidMaybe = useUserId();
+  // Identity/role/thread changes start a fresh conversation state. Context-only
+  // changes keep the mounted composer and its explicit authored ownership.
+  const scopeKey = JSON.stringify([props.asRole, uidMaybe === undefined ? "hydrating" : uidMaybe, props.threadId ?? null]);
+  return <SupportChatConversation key={scopeKey} {...props} uidMaybe={uidMaybe} />;
+}
+
+function SupportChatConversation({
   threadId: threadIdProp,
   asRole,
   contextProductSlug,
   contextOrderId,
   subjectLabel,
   composerPrefill,
-}: Props) {
-  const uidMaybe = useUserId();
+  uidMaybe,
+}: Props & { uidMaybe: string | null | undefined }) {
   const meId = uidMaybe ?? null;
   const [thread, setThread] = useState<Thread | null>(null);
   const [messages, setMessages] = useState<Msg[]>([]);
@@ -125,6 +133,33 @@ export function SupportChat({
   const scrollRef = useRef<HTMLDivElement>(null);
   const composerRef = useRef<HTMLTextAreaElement>(null);
   const typingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /**
+   * I2 — explicit draft ownership. Once the customer types, clears, sends or
+   * picks a quick action, the composer text is THEIRS: a later order/topic
+   * context change must never overwrite it. Until then the text is a generated
+   * suggestion the contact route may update or withdraw.
+   */
+  const authoredRef = useRef(false);
+  /**
+   * I3 — staff-name lookup scope. The requested/failed sets and the generation
+   * counter are reset whenever the thread, viewer identity or role changes, so
+   * a reply that lands after the switch can neither populate the new scope nor
+   * log a stale failure.
+   */
+  const staffScopeRef = useRef({
+    key: "",
+    generation: 0,
+    requested: new Set<string>(),
+    failed: new Set<string>(),
+  });
+  /** An in-flight lookup that settles after unmount must stay silent. */
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
   const { t: translate } = useI18n();
 
   // Bootstrap: ensure thread + load messages
@@ -226,45 +261,9 @@ export function SupportChat({
         .select("*")
         .eq("thread_id", t.id)
         .order("created_at", { ascending: true });
-      if (cancel) return;
+      if (cancel || !mountedRef.current) return;
       setMessages((msgs ?? []) as Msg[]);
       setLoading(false);
-
-      // Admin-only staff-name lookup: distinct admin sender_ids excluding self.
-      if (asRole === "admin") {
-        const ids = Array.from(
-          new Set(
-            ((msgs ?? []) as Msg[])
-              .filter((m) => m.sender_role === "admin" && m.sender_id !== meId)
-              .map((m) => m.sender_id),
-          ),
-        );
-        if (ids.length > 0) {
-          supabase
-            .from("profiles")
-            .select("id, display_name")
-            .in("id", ids)
-            .then(({ data }: any) => {
-              if (cancel) return;
-              const names: Record<string, string> = {};
-              for (const row of (data ?? []) as any[]) {
-                if (row?.id && row?.display_name) names[row.id] = String(row.display_name);
-              }
-              setStaffNames(names);
-            });
-        }
-      }
-
-      // Phase E Task 4 — a returning customer arrives with ?order= but the
-      // thread is NOT empty, so the first-message prefix never fires. Seed
-      // the composer once (empty composer only — never clobber typing).
-      // Admin view: never prefill (the prop is only passed on the user route).
-      setText((cur) => {
-        if (cur) return cur;
-        if (!composerPrefill) return cur;
-        if ((msgs ?? []).length === 0) return cur;
-        return composerPrefill;
-      });
 
       // mark this side as read
       await supabase
@@ -276,6 +275,92 @@ export function SupportChat({
       cancel = true;
     };
   }, [threadIdProp, asRole, uidMaybe, meId]);
+
+  /**
+   * I2 — generated context suggestion, owned separately from the bootstrap.
+   *
+   * The contact route can change `composerPrefill` (a different order or topic)
+   * without remounting this component, so the suggestion cannot be applied
+   * once inside the bootstrap effect. It is applied here, and only while the
+   * customer has not authored the draft.
+   *
+   * An EMPTY thread keeps the existing first-message prefix contract instead
+   * (see `send`), so nothing is seeded there. The admin view never receives a
+   * customer suggestion.
+   */
+  useEffect(() => {
+    if (asRole !== "user") return;
+    if (loading) return;
+    if (messages.length === 0) return;
+    if (authoredRef.current) return;
+    setText(composerPrefill ?? "");
+  }, [composerPrefill, asRole, loading, messages.length]);
+
+  /**
+   * I3 — ADMIN-only colleague display names, resolved from the CURRENT sender
+   * set rather than once at bootstrap, so a colleague whose first reply arrives
+   * over realtime is named too.
+   *
+   * The shared messages query stays a bare `support_messages` select: this is a
+   * separate profiles lookup that only the admin view performs. Each distinct
+   * sender is requested at most once per scope (pending senders are not
+   * requeued, and a nameless or failed sender is never retried on every
+   * message). A failed lookup logs one fixed, PII-free diagnostic and keeps the
+   * safe generic label. Customer view: no lookup at all.
+   */
+  useEffect(() => {
+    const key = `${asRole}|${meId ?? ""}|${threadIdProp ?? ""}`;
+    const scope = staffScopeRef.current;
+    if (scope.key !== key) {
+      staffScopeRef.current = {
+        key,
+        generation: scope.generation + 1,
+        requested: new Set<string>(),
+        failed: new Set<string>(),
+      };
+      // A role or identity switch must not keep privileged names on screen.
+      setStaffNames({});
+    }
+    if (asRole !== "admin") return;
+    const current = staffScopeRef.current;
+    const unknown = Array.from(
+      new Set(
+        messages
+          .filter((m) => m.sender_role === "admin" && m.sender_id !== meId)
+          .map((m) => m.sender_id),
+      ),
+    ).filter((id) => !current.requested.has(id) && !current.failed.has(id));
+    if (unknown.length === 0) return;
+    for (const id of unknown) current.requested.add(id);
+    const generation = current.generation;
+    const isCurrent = () => mountedRef.current && staffScopeRef.current.generation === generation;
+    supabase
+      .from("profiles")
+      .select("id, display_name")
+      .in("id", unknown)
+      .then(
+        ({ data, error }: any) => {
+          if (!isCurrent()) return;
+          if (error) {
+            for (const id of unknown) current.failed.add(id);
+            console.warn("Support staff names could not be loaded.");
+            return;
+          }
+          const names: Record<string, string> = {};
+          for (const row of (data ?? []) as any[]) {
+            if (row?.id && row?.display_name) names[row.id] = String(row.display_name);
+          }
+          // Merge, never replace: an earlier overlapping lookup may still be in
+          // flight and must not drop the names it already resolved.
+          setStaffNames((prev) => ({ ...prev, ...names }));
+        },
+        () => {
+          if (!isCurrent()) return;
+          for (const id of unknown) current.failed.add(id);
+          console.warn("Support staff names could not be loaded.");
+        },
+      );
+  }, [messages, asRole, meId, threadIdProp]);
 
   // Realtime subscriptions
   useEffect(() => {
@@ -291,6 +376,7 @@ export function SupportChat({
           filter: `thread_id=eq.${thread.id}`,
         },
         (payload) => {
+          if (!mountedRef.current) return;
           const m = payload.new as Msg;
           setMessages((prev) => (prev.some((x) => x.id === m.id) ? prev : [...prev, m]));
           // mark read on incoming counterparty msg
@@ -313,7 +399,9 @@ export function SupportChat({
           table: "support_threads",
           filter: `id=eq.${thread.id}`,
         },
-        (payload) => setThread(payload.new as Thread),
+        (payload) => {
+          if (mountedRef.current) setThread(payload.new as Thread);
+        },
       );
     safeSubscribe(ch);
     return () => {
@@ -349,6 +437,9 @@ export function SupportChat({
     if (!body || !thread || !meId || sending) return;
     setSending(true);
     setError(null);
+    // I2 — once sent, the draft is the customer's: a later context change or
+    // realtime event must never reseed the composer.
+    authoredRef.current = true;
 
     // T-014-041 — attach the PDP context to the FIRST message of a fresh
     // thread, as an explicit, honest prefix. It states what the shopper was
@@ -381,6 +472,7 @@ export function SupportChat({
       .insert({ thread_id: thread.id, sender_id: meId, sender_role: asRole, body: outgoing })
       .select("*")
       .single();
+    if (!mountedRef.current) return;
     if (insErr) {
       setMessages((p) => p.filter((m) => m.id !== optimistic.id));
       setText(body);
@@ -493,6 +585,7 @@ export function SupportChat({
                 onClick={() => {
                   const label = translate(action.labelKey);
                   setText((prev) => (prev.trim() ? prev : label));
+                  authoredRef.current = true;
                   composerRef.current?.focus();
                 }}
                 className="rounded-full border border-border/60 bg-card/60 px-3 py-1.5 text-xs text-pearl transition hover:border-emerald-glow/60 hover:text-emerald-glow"
@@ -509,6 +602,10 @@ export function SupportChat({
           ref={composerRef}
           value={text}
           onChange={(e) => {
+            // I2 — any keystroke (including clearing, or retyping the generated
+            // suggestion verbatim) makes the draft authored and permanently
+            // immune to context-driven reseeding.
+            authoredRef.current = true;
             setText(e.target.value);
             pingTyping();
           }}

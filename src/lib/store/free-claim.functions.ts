@@ -20,6 +20,7 @@
  */
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { continueAfterResponse } from "@/lib/worker-request-context.server";
 
 /** Fixed, user-facing copy keyed by the RPC's documented codes. */
 export const FREE_CLAIM_COPY = {
@@ -225,6 +226,21 @@ export const claimFreeProduct = createServerFn({ method: "POST" })
     })().catch((e: unknown) => {
       console.warn("[free-claim] order-receipt send failed", (e as Error)?.message);
     });
+    /**
+     * C-RECEIPT — hand the already-caught promise to THIS request's own
+     * `ctx.waitUntil` before racing the response timeout, so the mailer can
+     * finish inside the platform's post-response budget instead of being
+     * cancelled with the response.
+     *
+     * This is bounded best-effort continuation, NOT durable delivery and NOT an
+     * automatic retry. A context-less runtime (local dev, unit tests) keeps the
+     * bounded response and reports the limit instead of implying a guarantee.
+     */
+    if (continueAfterResponse(send) === "unsupported") {
+      console.warn(
+        "[free-claim] no request context; receipt continuation is best-effort only",
+      );
+    }
     let timer: ReturnType<typeof setTimeout> | undefined;
     const timedOut = new Promise<"timeout">((resolve) => {
       timer = setTimeout(() => resolve("timeout"), FREE_CLAIM_RECEIPT_TIMEOUT_MS);

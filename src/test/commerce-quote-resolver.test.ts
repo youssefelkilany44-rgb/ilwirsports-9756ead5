@@ -1,4 +1,5 @@
 import { beforeEach, expect, it, vi } from "vitest";
+import { resolveProductCapabilities } from "@/lib/product-capabilities";
 import { resolveCommerceQuote, persistCommerceQuote } from "@/lib/commerce-quote.server";
 import { OBSIDIAN_INPUT_PRESET } from "@/lib/product-personalization";
 
@@ -11,9 +12,39 @@ beforeEach(() => {
   notifyAdmins.mockClear();
 });
 
-function client(overrides: Record<string, any> = {}) {
+type VariantRow = {
+  id: string;
+  product_id?: string;
+  price_cents: number;
+  stock: number;
+  reserved: number;
+  package_id?: string;
+  products: Record<string, unknown>;
+};
+
+/**
+ * Projection-aware fake: a nested `products` object is filtered to exactly the
+ * fields the production SELECT string asked for, so a column the real query
+ * omits is genuinely absent from the row the resolver sees. This is what makes
+ * the capability-parity tests meaningful — a locally copied predicate cannot
+ * pass them.
+ */
+function projectNested(row: VariantRow, fields: string, omitProductField: string | null): VariantRow {
+  const match = fields.match(/products:product_id\(([^)]*)\)/);
+  if (!match) return row;
+  const selected = match[1].split(/,\s*/).map((field) => field.trim());
+  const products = Object.fromEntries(
+    Object.entries(row.products).filter(
+      ([key]) => key !== omitProductField && (selected.includes(key) || key === "id" || key === "price_cents" || key === "currency"),
+    ),
+  );
+  return { ...row, products };
+}
+
+function client(overrides: Record<string, any> = {}, omitProductField: string | null = null) {
+  const projections: Array<{ table: string; fields: string }> = [];
   const results: Record<string, any> = {
-    product_variants: { data: [{ id: "v1", price_cents: 7900, stock: 10, reserved: 0, products: {
+    product_variants: { data: [{ id: "v1", product_id: "p1", price_cents: 7900, stock: 10, reserved: 0, products: {
       id: "p1", slug: "test-product", currency: "MYR", product_kind: "physical", preorder: false,
       is_active: true, status: "published", catalog_visible: true,
     } }], error: null },
@@ -25,11 +56,41 @@ function client(overrides: Record<string, any> = {}) {
   };
   const from = vi.fn((table: string) => {
     if (!(table in results)) throw new Error(`Unexpected table ${table}`);
-    const query: any = { then: (resolve: any) => Promise.resolve(results[table]).then(resolve) };
-    for (const method of ["select", "in", "eq", "order", "limit", "maybeSingle"]) query[method] = () => query;
+    const query: any = { fields: "", filters: [] as Array<[string, unknown]> };
+    query.select = (fields: string) => {
+      query.fields = fields;
+      projections.push({ table, fields });
+      return query;
+    };
+    query.eq = (column: string, value: unknown) => {
+      query.filters.push([column, value]);
+      return query;
+    };
+    query.in = (column: string, values: unknown[]) => {
+      query.filters.push([column, values]);
+      return query;
+    };
+    const resolve = () => {
+      const result = results[table];
+      if (table !== "product_variants" || !Array.isArray(result?.data)) return result;
+      const rows = (result.data as VariantRow[]).filter((row) =>
+        query.filters.every(([column, value]: [string, unknown]) =>
+          column === "id" ? (value as string[]).includes(row.id)
+          : column === "product_id" ? row.product_id === value
+          : true,
+        ),
+      );
+      return { ...result, data: rows.map((row) => projectNested(row, query.fields, omitProductField)) };
+    };
+    for (const method of ["order", "limit"]) query[method] = () => query;
+    query.maybeSingle = async () => {
+      const resolved = resolve();
+      return { data: Array.isArray(resolved?.data) ? (resolved.data[0] ?? null) : resolved?.data, error: resolved?.error ?? null };
+    };
+    query.then = (onFulfilled: any, onRejected: any) => Promise.resolve(resolve()).then(onFulfilled, onRejected);
     return query;
   });
-  return { from, rpc: vi.fn() };
+  return { from, rpc: vi.fn(), projections };
 }
 const request = { items: [{ variant_id: "v1", quantity: 3 }], shipping_country: "MY" };
 
@@ -37,6 +98,65 @@ it("resolves returning Pro prices from database rows rather than client prices",
   const quote = await resolveCommerceQuote(client(), request, "user-1");
   expect(quote.grand_total_cents).toBe(21263); expect(quote.membership_snapshot.welcome_eligible).toBe(false);
 });
+
+const overrideVariant = (overrides: Record<string, unknown>) => ({
+  data: [{
+    id: "v1", product_id: "p1", price_cents: 7900, stock: 10, reserved: 0,
+    products: {
+      id: "p1", slug: "override-product", currency: "MYR", product_kind: "physical", preorder: false,
+      is_active: true, status: "published", catalog_visible: true,
+      fulfillment_type: "physical", inventory_policy: "finite",
+      delivery_method: "none", billing_model: "one_time", payment_policy: "external_provider",
+      ...overrides,
+    },
+  }],
+  error: null,
+});
+
+it("C-I1: the authoritative quote reads the capability atoms a valid no-shipping override needs", async () => {
+  const db = client({ product_variants: overrideVariant({}) });
+  const quote = await resolveCommerceQuote(db, request, "user-1");
+  expect(quote.lines[0].delivery_method).toBe("none");
+  expect(quote.shipping_cents).toBe(0);
+  expect(quote.payable_shipping_cents).toBe(0);
+});
+
+it("C-I1: the quote refuses a malformed declared atom rather than silently shipping it", async () => {
+  const db = client({ product_variants: overrideVariant({ delivery_method: "teleport" }) });
+  const quote = await resolveCommerceQuote(db, request, "user-1");
+  expect(quote.lines[0].delivery_method).toBe("indeterminate");
+});
+
+it("C-I1: the gift line reads the same capability atoms as the paid line", async () => {
+  const db = client({
+    store_gwp_offers: {
+      data: { id: "offer-1", reward_type: "product", threshold_cents: 1, currency: "MYR",
+        gift_product_id: "gift-p", gift_variant_id: "gift-v", gift_variant_rotation: null },
+      error: null,
+    },
+    product_variants: { data: [
+      { id: "v1", product_id: "p1", price_cents: 7900, stock: 10, reserved: 0,
+        products: { id: "p1", slug: "paid", currency: "MYR", product_kind: "physical", preorder: false,
+          is_active: true, status: "published", catalog_visible: true } },
+      { id: "gift-v", product_id: "gift-p", price_cents: 0, stock: 5, reserved: 0,
+        products: { id: "gift-p", slug: "gift", currency: "MYR", product_kind: "physical", preorder: false,
+          is_active: true, status: "published", catalog_visible: true,
+          fulfillment_type: "physical", inventory_policy: "finite",
+          delivery_method: "none", billing_model: "one_time", payment_policy: "external_provider" } },
+    ], error: null },
+  });
+  const quote = await resolveCommerceQuote(db, request, "user-1");
+  const gift = quote.lines.find((line) => line.gift_offer_id === "offer-1");
+  expect(gift?.delivery_method).toBe("none");
+});
+
+it("NEGATIVE CONTROL: dropping one atom from the real projection loses the override", async () => {
+  const db = client({ product_variants: overrideVariant({}) }, "delivery_method");
+  const quote = await resolveCommerceQuote(db, request, "user-1");
+  expect(quote.lines[0].delivery_method).toBe("shipping");
+  expect(quote.shipping_cents).toBeGreaterThan(0);
+});
+
 it.each(["product_variants", "orders", "commerce_welcome_claims", "store_volume_tiers", "product_bundles", "store_gwp_offers", "shipping_rates"])("fails closed on %s read errors", async (table) => {
   await expect(resolveCommerceQuote(client({ [table]: { data: null, count: null, error: { message: "denied" } } }), request, "user-1")).rejects.toThrow("QUOTE_READ_FAILED");
 });

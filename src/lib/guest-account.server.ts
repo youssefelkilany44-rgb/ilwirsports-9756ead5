@@ -568,7 +568,7 @@ export async function sendFreeClaimReceipt(args: FreeClaimReceiptArgs): Promise<
   });
 }
 
-export { formatMoney };
+export { formatMoney, appOrigin as getCanonicalAppOrigin };
 
 /** Resend a passwordless sign-in link for an existing/stealth account. */
 export async function handleGuestResendLink(args: { orderId: string; email: string; shippingName: string | null }) {

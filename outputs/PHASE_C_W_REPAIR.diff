@@ -1,0 +1,718 @@
+diff --git a/src/lib/admin.functions.ts b/src/lib/admin.functions.ts
+index 3355d1ae9..bfb4ff711 100644
+--- a/src/lib/admin.functions.ts
++++ b/src/lib/admin.functions.ts
+@@ -1241,7 +1241,7 @@ export const resendOrderReceiptAdmin = createServerFn({ method: "POST" })
+     await assertStaff(supabase, userId, ["admin", "store_manager"]);
+     const { data: order, error } = await supabaseAdmin
+       .from("orders")
+-      .select("id, user_id, guest_email, shipping_name, total_cents, currency, payment_mode")
++      .select("id, user_id, guest_email, shipping_name, total_cents, currency, payment_mode, guest_token, guest_expires_at")
+       .eq("id", data.orderId)
+       .maybeSingle();
+     if (error) throw new Error(error.message);
+@@ -1253,6 +1253,8 @@ export const resendOrderReceiptAdmin = createServerFn({ method: "POST" })
+       total_cents: number;
+       currency: string;
+       payment_mode?: string | null;
++      guest_token: string | null;
++      guest_expires_at: string | null;
+     };
+     let email: string | null = o.guest_email?.trim()?.toLowerCase() || null;
+     if (o.user_id && !email) {
+@@ -1274,8 +1276,14 @@ export const resendOrderReceiptAdmin = createServerFn({ method: "POST" })
+     // Phase E: the quote lines decide whether this receipt may promise
+     // shipping and tracking. `product_kind` on a quote line is an inventory
+     // projection, never a catalogue kind.
+-    const { orderNeedsShippingById } = await import("@/lib/guest-account.server");
++    const { orderNeedsShippingById, getCanonicalAppOrigin } = await import("@/lib/guest-account.server");
+     const needsShipping = await orderNeedsShippingById(data.orderId);
++    const expiresAt = o.guest_expires_at ? Date.parse(o.guest_expires_at) : NaN;
++    const magicLink = !o.user_id && o.payment_mode === "free" &&
++      z.string().uuid().safeParse(o.guest_token).success &&
++      Number.isFinite(expiresAt) && expiresAt > Date.now()
++      ? `${getCanonicalAppOrigin()}/checkout/success?order_id=${encodeURIComponent(data.orderId)}&token=${encodeURIComponent(o.guest_token!)}`
++      : undefined;
+     const { sendTransactionalEmailServer } = await import("@/lib/email/send.server");
+     const { formatPriceCents } = await import("@/lib/store-pricing");
+     const result = await sendTransactionalEmailServer({
+@@ -1293,6 +1301,7 @@ export const resendOrderReceiptAdmin = createServerFn({ method: "POST" })
+         // Phase E Task 3b: a free guest claim creates no account, so the
+         // resend must render the token-receipt copy, not the library copy.
+         accountCreated: !(o.payment_mode === "free" && !o.user_id),
++        magicLink,
+       },
+     });
+     await auditSafe({
+diff --git a/src/lib/guest-account.server.ts b/src/lib/guest-account.server.ts
+index b7b237a0e..f2195aba9 100644
+--- a/src/lib/guest-account.server.ts
++++ b/src/lib/guest-account.server.ts
+@@ -568,7 +568,7 @@ export async function sendFreeClaimReceipt(args: FreeClaimReceiptArgs): Promise<
+   });
+ }
+ 
+-export { formatMoney };
++export { formatMoney, appOrigin as getCanonicalAppOrigin };
+ 
+ /** Resend a passwordless sign-in link for an existing/stealth account. */
+ export async function handleGuestResendLink(args: { orderId: string; email: string; shippingName: string | null }) {
+diff --git a/src/lib/guest-checkout.functions.ts b/src/lib/guest-checkout.functions.ts
+index 0c79778f4..476a2a4ce 100644
+--- a/src/lib/guest-checkout.functions.ts
++++ b/src/lib/guest-checkout.functions.ts
+@@ -178,7 +178,7 @@ export const getOrderByToken = createServerFn({ method: "GET" })
+       .select(
+         // payment_mode ships in migration 20260828120000 (applied): a sandbox
+         // order must be able to say so on the receipt the customer reads.
+-        "id, status, payment_mode, subtotal_cents, shipping_cents, total_cents, currency, commerce_quote, guest_email, guest_expires_at, shipping_name, shipping_city, shipping_country, created_at, order_items(id, variant_id, quantity, product_title, variant_label, unit_price_cents, customer_input_snapshot)",
++        "id, user_id, status, payment_mode, subtotal_cents, shipping_cents, total_cents, currency, commerce_quote, guest_email, guest_expires_at, shipping_name, shipping_city, shipping_country, created_at, order_items(id, variant_id, quantity, product_title, variant_label, unit_price_cents, customer_input_snapshot)",
+       )
+       .eq("id", data.order_id)
+       .eq("guest_token", data.token)
+@@ -212,8 +212,10 @@ export const getOrderByToken = createServerFn({ method: "GET" })
+     // read (`getOrderReceiptStatus`) uses; only reached once the token matched.
+     const { orderFulfilmentLinesById } = await import("@/lib/store/order-fulfilment.server");
+     const fulfilmentLines = await orderFulfilmentLinesById(data.order_id);
++    const { user_id, ...receipt } = order;
+     return {
+-      ...order,
++      ...receipt,
++      accountLinked: !!user_id,
+       has_payment_attempt: paymentError ? true : (paymentRows ?? []).length > 0,
+       fulfilment_lines: fulfilmentLines,
+     };
+diff --git a/src/lib/orders.functions.ts b/src/lib/orders.functions.ts
+index d19dace96..70b1d9fba 100644
+--- a/src/lib/orders.functions.ts
++++ b/src/lib/orders.functions.ts
+@@ -393,10 +393,18 @@ export const getMyOrders = createServerFn({ method: "GET" })
+     // Drop the money snapshot here, once, so neither return path below can
+     // forget to. `commerce_quote` is deleted, not overwritten, so a stale
+     // consumer fails loudly instead of silently reading an empty object.
+-    const rows = (data ?? []).map((row: any) => {
++    const rows = [];
++    for (const row of data ?? []) {
+       const { commerce_quote, ...rest } = row;
+-      return { ...rest, quote_lines: quoteLinesForCard(commerce_quote) };
+-    });
++      let quote_lines = quoteLinesForCard(commerce_quote);
++      if (quote_lines === null) {
++        // Only caller-owned rows reach this privileged legacy/free-claim read.
++        const { orderFulfilmentLinesById } = await import("@/lib/store/order-fulfilment.server");
++        const lines = await orderFulfilmentLinesById(row.id);
++        quote_lines = lines === null ? null : quoteLinesForCard({ lines });
++      }
++      rows.push({ ...rest, quote_lines });
++    }
+ 
+     // carrier / tracking_url arrive with migration 20260828170000. Naming a
+     // column that does not exist yet makes Postgres reject the WHOLE statement
+diff --git a/src/routes/checkout.success.tsx b/src/routes/checkout.success.tsx
+index 85146d100..03fccd939 100644
+--- a/src/routes/checkout.success.tsx
++++ b/src/routes/checkout.success.tsx
+@@ -574,6 +574,7 @@ function GuestReceiptView({
+ }) {
+   const o: any = guestOrder.data;
+   const { t } = useI18n();
++  const nav = useNavigate();
+   // Spec 017 D-05: the token read finished and found nothing → the link is
+   // wrong or expired. Say so instead of "Loading your receipt…" forever.
+   const receiptNotFound = guestOrder.isError && isTerminalReceiptError(guestOrder.error);
+@@ -593,10 +594,15 @@ function GuestReceiptView({
+    */
+   const guestQuoteLines = receiptFulfilmentLines(o);
+   const guestMayShipTalk = mayMentionShipping(guestQuoteLines);
++  const guestHasDownload = orderHasDownloadLine(guestQuoteLines);
++  const linkedDownload = o?.accountLinked === true && guestHasDownload;
++  const guestPaidClause = linkedDownload
++    ? `${guestMayShipTalk ? "Your order is on its way. " : ""}Sign in to access your downloads in your library.`
++    : paidFulfilmentClause(guestQuoteLines, "receipt");
+   const guestStatusLine = !o
+     ? null
+     : isGuestPaid
+-      ? `Payment confirmed · Reference ${ref_}. ${paidFulfilmentClause(guestQuoteLines, "receipt")}`
++      ? `Payment confirmed · Reference ${ref_}. ${guestPaidClause}`
+       : isGuestFailed
+         ? `Payment could not be completed. You can retry payment or contact support with reference ${ref_}.`
+         : guestHasAttempt
+@@ -642,7 +648,18 @@ function GuestReceiptView({
+       <div className="flex flex-col gap-3">
+         <OrderItemsSummary items={o?.order_items} currency={o?.currency ?? "MYR"} />
+         {o?.commerce_quote && <CommerceQuoteSummary quote={o.commerce_quote} />}
+-        {isGuestPaid && <GuestDownloads orderId={orderId} token={token} />}
++        {isGuestPaid && guestHasDownload && !o?.accountLinked && (
++          <GuestDownloads orderId={orderId} token={token} />
++        )}
++        {isGuestPaid && linkedDownload && (
++          <PremiumButton
++            variant="gold"
++            onClick={() => nav({ to: "/login", search: { redirect: "/library" } })}
++            className="w-full"
++          >
++            Sign in to access my library
++          </PremiumButton>
++        )}
+         {(() => {
+           const guestUpsell =
+             o?.total_cents && o.total_cents > 0
+diff --git a/src/test/guest-receipt-fulfilment-lines.test.ts b/src/test/guest-receipt-fulfilment-lines.test.ts
+index 7db1edfdd..68dddfc0d 100644
+--- a/src/test/guest-receipt-fulfilment-lines.test.ts
++++ b/src/test/guest-receipt-fulfilment-lines.test.ts
+@@ -11,8 +11,11 @@
+ import { beforeEach, describe, expect, it, vi } from "vitest";
+ 
+ const mocks = vi.hoisted(() => ({
+-  order: null as unknown,
++  order: null as any,
++  reads: [] as any[],
++  readError: null as any,
+   fulfilmentLines: vi.fn(),
++  listUsers: vi.fn(), createUser: vi.fn(), generateLink: vi.fn(), sendEmail: vi.fn(),
+ }));
+ 
+ vi.mock("@tanstack/react-start", () => ({
+@@ -34,29 +37,43 @@ vi.mock("@/lib/rate-limit.server", () => ({ checkRateLimit: () => ({ ok: true })
+ vi.mock("@/lib/store/order-fulfilment.server", () => ({
+   orderFulfilmentLinesById: mocks.fulfilmentLines,
+ }));
++vi.mock("@/lib/email/send.server", () => ({ sendTransactionalEmailServer: mocks.sendEmail }));
++vi.mock("@/lib/error-reporter.server", () => ({ reportServerError: vi.fn() }));
+ vi.mock("@/integrations/supabase/client.server", () => ({
+   supabaseAdmin: {
++    auth: { admin: { listUsers: mocks.listUsers, createUser: mocks.createUser, generateLink: mocks.generateLink } },
+     from: (table: string) => {
++      if (!["orders", "payments", "email_send_log"].includes(table)) throw new Error(`Unexpected table ${table}`);
++      const read = { table, columns: "", filters: [] as any[] };
++      mocks.reads.push(read);
+       const builder: any = {
+-        select: () => builder,
+-        eq: () => builder,
++        select: (columns: string) => { read.columns = columns; return builder; },
++        eq: (key: string, value: any) => { read.filters.push([key, value]); return builder; },
++        gte: () => builder,
+         limit: async () => ({ data: [], error: null }),
+-        maybeSingle: async () =>
+-          table === "orders" ? { data: mocks.order, error: null } : { data: null, error: null },
++        maybeSingle: async () => {
++          const matches = table === "orders" && mocks.order && read.filters.every(([key, value]) => mocks.order[key] === value);
++          const fields = read.columns.split(/,(?![^()]*\))/).map((field) => field.trim().split("(")[0]);
++          return { data: matches ? Object.fromEntries(fields.map((field) => [field, mocks.order[field]])) : null, error: mocks.readError };
++        },
+       };
+       return builder;
+     },
+   },
+ }));
+ 
+-import { getOrderByToken } from "@/lib/guest-checkout.functions";
++import { getOrderByToken, resendGuestSignInLink } from "@/lib/guest-checkout.functions";
+ 
+ const ORDER_ID = "a099bd6d-0000-4000-8000-000000000001";
+ const TOKEN = "11111111-2222-4333-8444-555555555555";
+ const DOWNLOAD_LINES = [{ product_kind: "digital_download", delivery_method: null }];
+ 
+ beforeEach(() => {
+-  mocks.order = { id: ORDER_ID, status: "paid", commerce_quote: null, guest_expires_at: null };
++  mocks.order = { id: ORDER_ID, status: "paid", commerce_quote: null, guest_token: TOKEN,
++    guest_email: "guest@example.com", user_id: null, payment_mode: "free", guest_expires_at: null };
++  mocks.reads = []; mocks.readError = null;
++  mocks.listUsers.mockReset().mockResolvedValue({ data: { users: [] }, error: null });
++  mocks.createUser.mockReset(); mocks.generateLink.mockReset(); mocks.sendEmail.mockReset();
+   mocks.fulfilmentLines.mockReset();
+   mocks.fulfilmentLines.mockResolvedValue(DOWNLOAD_LINES);
+ });
+@@ -75,4 +92,41 @@ describe("getOrderByToken — fulfilment truth for the guest receipt", () => {
+     ).rejects.toThrow(/Order not found/);
+     expect(mocks.fulfilmentLines).not.toHaveBeenCalled();
+   });
++
++  it.each([null, "private-account-id"])("returns only the derived accountLinked signal for user_id %s", async (userId) => {
++    mocks.order.user_id = userId;
++    const res: any = await (getOrderByToken as any)({ data: { order_id: ORDER_ID, token: TOKEN } });
++    expect(res.accountLinked).toBe(userId !== null);
++    expect(res).not.toHaveProperty("user_id");
++    expect(res).not.toHaveProperty("guest_token");
++    expect(JSON.stringify(res)).not.toContain("private-account-id");
++    expect(mocks.reads[0].filters).toEqual([["id", ORDER_ID], ["guest_token", TOKEN]]);
++  });
++
++  it.each(["wrong-token", "expired", "read-error"])("denies %s before downstream reads", async (reason) => {
++    if (reason === "expired") mocks.order.guest_expires_at = new Date(Date.now() - 1000).toISOString();
++    if (reason === "read-error") mocks.readError = { message: "read refused" };
++    const token = reason === "wrong-token" ? "99999999-2222-4333-8444-555555555555" : TOKEN;
++    await expect((getOrderByToken as any)({ data: { order_id: ORDER_ID, token } })).rejects.toThrow();
++    expect(mocks.fulfilmentLines).not.toHaveBeenCalled();
++    expect(mocks.reads.map((read) => read.table)).toEqual(["orders"]);
++  });
++
++  it("resendGuestSignInLink executes the real account guard without creating an account for a free claim", async () => {
++    await expect((resendGuestSignInLink as any)({ data: { order_id: ORDER_ID, token: TOKEN } }))
++      .rejects.toThrow("Unable to send a sign-in link");
++    expect(mocks.listUsers).toHaveBeenCalledOnce();
++    expect(mocks.createUser).not.toHaveBeenCalled();
++    expect(mocks.generateLink).not.toHaveBeenCalled();
++    expect(mocks.sendEmail).not.toHaveBeenCalled();
++  });
++
++  it("also refuses free-claim resend when the email has an existing but unlinked account", async () => {
++    mocks.listUsers.mockResolvedValue({ data: { users: [{ id: "existing", email: "guest@example.com" }] }, error: null });
++    await expect((resendGuestSignInLink as any)({ data: { order_id: ORDER_ID, token: TOKEN } }))
++      .rejects.toThrow("Unable to send a sign-in link");
++    expect(mocks.createUser).not.toHaveBeenCalled();
++    expect(mocks.generateLink).not.toHaveBeenCalled();
++    expect(mocks.sendEmail).not.toHaveBeenCalled();
++  });
+ });
+diff --git a/src/test/my-orders-quote-projection.test.ts b/src/test/my-orders-quote-projection.test.ts
+index 72dddba2c..06eaa7486 100644
+--- a/src/test/my-orders-quote-projection.test.ts
++++ b/src/test/my-orders-quote-projection.test.ts
+@@ -131,7 +131,8 @@ describe("the reducer is not orphaned — getMyOrders actually applies it", () =
+   });
+ 
+   it("emits `quote_lines` through it", () => {
+-    expect(SRC).toMatch(/quote_lines:\s*quoteLinesForCard\(commerce_quote\)/);
++    expect(SRC).toMatch(/let quote_lines = quoteLinesForCard\(commerce_quote\)/);
++    expect(SRC).toMatch(/rows\.push\(\{ \.\.\.rest, quote_lines \}\)/);
+   });
+ 
+   it("does NOT return the raw snapshot alongside it", () => {
+diff --git a/src/test/my-orders-fulfilment-boundary.test.ts b/src/test/my-orders-fulfilment-boundary.test.ts
+new file mode 100644
+index 000000000..fc1f6f800
+--- /dev/null
++++ b/src/test/my-orders-fulfilment-boundary.test.ts
+@@ -0,0 +1,160 @@
++import { beforeEach, describe, expect, it, vi } from "vitest";
++import { mayMentionShipping, orderHasDownloadLine } from "@/lib/store/order-fulfilment";
++
++const state = vi.hoisted(() => ({
++  orders: [] as any[], items: [] as any[], reads: [] as any[],
++  callerError: null as any, itemError: null as any, shipmentError: false,
++}));
++
++vi.mock("@tanstack/react-start", () => ({
++  createServerFn: () => {
++    const chain: any = {
++      middleware: () => chain, inputValidator: () => chain,
++      handler: (fn: any) => (input: any) => {
++        if (!input.context?.userId) throw new Error("Unauthorized");
++        return fn(input);
++      },
++    };
++    return chain;
++  },
++}));
++vi.mock("@tanstack/react-start/server", () => ({ getRequest: () => null }));
++vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
++vi.mock("@/integrations/supabase/client.server", () => ({
++  supabaseAdmin: { from: (table: string) => query("admin", table) },
++}));
++
++function columns(select: string): string[] {
++  let depth = 0;
++  return select.split("").map((char) => {
++    if (char === "(") depth++;
++    if (char === ")") depth--;
++    return char === "," && depth === 0 ? "|" : char;
++  }).join("").split("|").map((column) => column.trim());
++}
++
++function query(client: string, table: string) {
++  if (!["orders", "order_items"].includes(table)) throw new Error(`Unexpected table ${table}`);
++  const read = { client, table, select: "", filters: [] as any[] };
++  state.reads.push(read);
++  const result = () => {
++    const error = client === "caller" && read.select.includes("commerce_quote")
++      ? state.callerError : table === "order_items" ? state.itemError
++      : state.shipmentError && read.select.includes("carrier") ? { message: "legacy columns absent" } : null;
++    const rows = (table === "orders" ? state.orders : state.items)
++      .filter((row) => read.filters.every(([key, value, kind]) => kind === "in" ? value.includes(row[key]) : row[key] === value))
++      .map((row) => Object.fromEntries(columns(read.select).map((column) => {
++        if (column.startsWith("order_items(")) {
++          const keys = columns(column.slice(12, -1));
++          return ["order_items", (row.order_items ?? []).map((item: any) =>
++            Object.fromEntries(keys.map((key) => [key, item[key]])))];
++        }
++        if (column.startsWith("variant:")) {
++          const product = row.variant?.products;
++          return ["variant", product ? { products: Object.fromEntries(
++            ["product_kind", "delivery_method"].filter((key) => column.includes(key)).map((key) => [key, product[key]]),
++          ) } : null];
++        }
++        return [column, row[column]];
++      })));
++    return { data: rows, error };
++  };
++  const builder: any = {
++    select: (value: string) => { read.select = value; return builder; },
++    eq: (key: string, value: any) => { read.filters.push([key, value, "eq"]); return builder; },
++    in: (key: string, value: any) => { read.filters.push([key, value, "in"]); return builder; },
++    order: () => builder,
++    maybeSingle: async () => { const res = result(); return { ...res, data: res.data[0] ?? null }; },
++    then: (resolve: any, reject: any) => Promise.resolve(result()).then(resolve, reject),
++  };
++  return builder;
++}
++
++import { getMyOrders } from "@/lib/orders.functions";
++const caller = { from: (table: string) => query("caller", table) };
++const invoke = () => (getMyOrders as any)({ context: { supabase: caller, userId: "owner" } });
++const download = { product_kind: "digital_download", delivery_method: "download" };
++const physical = { product_kind: "physical", delivery_method: "shipping" };
++function order(id: string, quote: any = null, userId = "owner") {
++  return { id, user_id: userId, status: "paid", total_cents: 0, commerce_quote: quote,
++    order_items: [{ id: `${id}-item`, quantity: 1, product_title: "Fixture", variant_id: "private-variant" }] };
++}
++function item(orderId: string, product: any) {
++  return { order_id: orderId, variant_id: "variant", variant: { products: product } };
++}
++
++beforeEach(() => {
++  state.orders = []; state.items = []; state.reads = [];
++  state.callerError = null; state.itemError = null; state.shipmentError = false;
++});
++
++describe("getMyOrders real handler and fulfilment helper through projected, filtered boundaries", () => {
++  it("keeps the immutable quote ahead of changed catalogue truth and omits raw quote", async () => {
++    state.orders = [order("snapshot", { quote_hash: "private-hash", lines: [{ ...download, unit_price_cents: 1900 }] })];
++    state.items = [item("snapshot", physical)];
++    const [row] = await invoke();
++    expect(row.quote_lines).toEqual([download]);
++    expect(orderHasDownloadLine(row.quote_lines)).toBe(true);
++    expect(row).not.toHaveProperty("commerce_quote");
++    expect(JSON.stringify(row)).not.toContain("private-hash");
++    expect(state.reads.filter((read) => read.client === "admin")).toEqual([]);
++    expect(row.order_items[0]).not.toHaveProperty("variant_id");
++  });
++
++  it("recovers a null-quote free digital claim into the card's exact two keys", async () => {
++    state.orders = [order("free")];
++    state.items = [item("free", { ...download, secret: "catalogue-secret" })];
++    const [row] = await invoke();
++    expect(row.quote_lines).toEqual([download]);
++    expect(mayMentionShipping(row.quote_lines)).toBe(false);
++    expect(orderHasDownloadLine(row.quote_lines)).toBe(true);
++    expect(row).not.toHaveProperty("commerce_quote");
++  });
++
++  it.each([[[physical], false], [[download, physical], true]])("preserves physical/mixed fallback truth %j", async (products, hasDownload) => {
++    state.orders = [order("fallback", { lines: "unusable" })];
++    state.items = products.map((product) => item("fallback", product));
++    const [row] = await invoke();
++    expect(row.quote_lines).toEqual(products);
++    expect(mayMentionShipping(row.quote_lines)).toBe(true);
++    expect(orderHasDownloadLine(row.quote_lines)).toBe(hasDownload);
++  });
++
++  it.each([false, true])("keeps the genuine legacy parcel default when items are absent/unreadable (%s)", async (unreadable) => {
++    state.orders = [order("legacy")];
++    if (unreadable) state.itemError = { message: "denied" };
++    state.shipmentError = true;
++    const [row] = await invoke();
++    expect(row.quote_lines).toBeNull();
++    expect(mayMentionShipping(row.quote_lines)).toBe(true);
++    expect(orderHasDownloadLine(row.quote_lines)).toBe(false);
++    expect(row).not.toHaveProperty("commerce_quote");
++  });
++
++  it("keeps an intentionally empty snapshot without consulting catalogue", async () => {
++    state.orders = [order("empty", { lines: [] })];
++    state.items = [item("empty", physical)];
++    expect((await invoke())[0].quote_lines).toEqual([]);
++    expect(state.reads.filter((read) => read.client === "admin")).toEqual([]);
++  });
++
++  it("does not return or consult another user's order", async () => {
++    state.orders = [order("mine"), order("other", null, "other-user")];
++    state.items = [item("mine", download), item("other", physical)];
++    expect((await invoke()).map((row: any) => row.id)).toEqual(["mine"]);
++    expect(state.reads.filter((read) => read.client === "admin").every((read) =>
++      read.filters.some(([, value]: any) => value === "mine"))).toBe(true);
++    expect(state.reads[0].filters).toContainEqual(["user_id", "owner", "eq"]);
++  });
++
++  it("does not consult privileged fulfilment after caller read denial", async () => {
++    state.orders = [order("free")]; state.callerError = { message: "caller denied" };
++    await expect(invoke()).rejects.toThrow("caller denied");
++    expect(state.reads.filter((read) => read.client === "admin")).toEqual([]);
++  });
++
++  it("does not reach any table after middleware denial", () => {
++    expect(() => (getMyOrders as any)({ context: { supabase: caller } })).toThrow("Unauthorized");
++    expect(state.reads).toEqual([]);
++  });
++});
+diff --git a/src/test/guest-receipt-account-linked.test.tsx b/src/test/guest-receipt-account-linked.test.tsx
+new file mode 100644
+index 000000000..2053587bb
+--- /dev/null
++++ b/src/test/guest-receipt-account-linked.test.tsx
+@@ -0,0 +1,97 @@
++import React from "react";
++import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
++import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
++import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
++
++const mocks = vi.hoisted(() => ({ order: {} as any, navigate: vi.fn(), downloads: vi.fn(), receipt: vi.fn() }));
++vi.mock("@tanstack/react-router", () => ({
++  createFileRoute: () => (options: any) => ({ ...options, useSearch: () => ({
++    order_id: "a099bd6d-0000-4000-8000-000000000001", token: "11111111-2222-4333-8444-555555555555",
++  }) }),
++  useNavigate: () => mocks.navigate,
++}));
++vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: any) => fn }));
++vi.mock("@/lib/guest-checkout.functions", () => ({ getOrderByToken: mocks.receipt, resendGuestSignInLink: vi.fn() }));
++vi.mock("@/lib/store/library.functions", () => ({ listGuestOrderDownloads: mocks.downloads }));
++vi.mock("@/lib/payment-debug.functions", () => ({ getOrderReceiptStatus: vi.fn() }));
++vi.mock("@/lib/commerce-events.functions", () => ({ claimPurchaseEmission: vi.fn() }));
++vi.mock("@/lib/commerce-events", () => ({ trackPurchase: vi.fn() }));
++vi.mock("@/hooks/use-membership", () => ({ useMembership: () => ({ tier: null, isResolved: true }) }));
++vi.mock("@/components/ReceiptStatusIndicator", () => ({ ReceiptStatusIndicator: () => null }));
++vi.mock("@/components/store/CommerceQuoteSummary", () => ({ CommerceQuoteSummary: () => null }));
++vi.mock("@/components/store/PostPurchaseSuggestions", () => ({ PostPurchaseSuggestionsRail: () => null, pickPostPurchaseSuggestions: () => [] }));
++vi.mock("@/lib/store.functions", () => ({ listProducts: async () => [] }));
++vi.mock("@/components/store/BoostBanner", () => ({ usePaidOrderBoostSync: () => ({ state: "idle", multiplier: null }) }));
++vi.mock("@/components/ui/ilwir", () => ({
++  CompletionScene: ({ children, subtitle }: any) => <div><p data-testid="subtitle">{subtitle}</p>{children}</div>,
++  PremiumButton: ({ children, variant, ...props }: any) => <button {...props}>{children}</button>,
++}));
++vi.mock("@/components/ui/ilwir/DiamondIcon", () => ({ DiamondIcon: () => null }));
++vi.mock("@/lib/auth", () => ({ useAuth: () => ({ user: null, authConfirmed: true }) }));
++vi.mock("@/lib/i18n", () => ({ useI18n: () => ({ t: (key: string) => key }) }));
++vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
++
++import { Route } from "@/routes/checkout.success";
++const Page = (Route as any).component;
++let client: QueryClient;
++const download = { product_kind: "power_up", delivery_method: "download" };
++const physical = { product_kind: "physical", delivery_method: "shipping" };
++beforeEach(() => {
++  mocks.order = { id: "a099bd6d-0000-4000-8000-000000000001", status: "paid", payment_mode: "free",
++    total_cents: 0, currency: "MYR", accountLinked: false, commerce_quote: null,
++    fulfilment_lines: [download], order_items: [] };
++  mocks.navigate.mockReset();
++  mocks.receipt.mockReset().mockImplementation(async () => mocks.order);
++  mocks.downloads.mockReset().mockResolvedValue({ items: [{ entitlementId: "entitlement", title: "Fixture PDF", downloadsLeft: 2 }] });
++  client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
++});
++afterEach(() => { cleanup(); client.clear(); });
++async function mount() {
++  render(<QueryClientProvider client={client}><Page /></QueryClientProvider>);
++  await waitFor(() => expect(screen.getByTestId("subtitle").textContent).toContain("Payment confirmed"));
++}
++
++describe("mounted guest receipt account-linked delivery", () => {
++  it("linked paid download says sign in for the library, routes there via login, and never lists guest files", async () => {
++    mocks.order.accountLinked = true; mocks.order.payment_mode = "live";
++    await mount();
++    const text = screen.getByTestId("subtitle").textContent ?? "";
++    expect(text).toMatch(/sign in.*library/i);
++    expect(text).not.toMatch(/files are listed on this receipt/i);
++    expect(mocks.downloads).not.toHaveBeenCalled();
++    expect(screen.queryByTestId("guest-downloads")).toBeNull();
++    fireEvent.click(screen.getByRole("button", { name: /sign in.*library/i }));
++    expect(mocks.navigate).toHaveBeenCalledWith({ to: "/login", search: { redirect: "/library" } });
++  });
++
++  it("unlinked free download lists inline files without claiming an account or routing to a library", async () => {
++    await mount();
++    expect(screen.getByTestId("subtitle").textContent).toMatch(/files are listed on this receipt/i);
++    expect(await screen.findByTestId("guest-downloads")).toBeTruthy();
++    expect(mocks.downloads).toHaveBeenCalledWith({ data: {
++      order_id: mocks.order.id, token: "11111111-2222-4333-8444-555555555555",
++    } });
++    expect(screen.getByRole("link", { name: "Download" }).getAttribute("href"))
++      .toBe("/api/store/download/entitlement?token=11111111-2222-4333-8444-555555555555");
++    expect(screen.queryByRole("button", { name: /sign in.*library/i })).toBeNull();
++    expect(mocks.navigate).not.toHaveBeenCalled();
++  });
++
++  it("physical guest does not promise files or execute guest download reads", async () => {
++    mocks.order.fulfilment_lines = [physical];
++    await mount();
++    expect(screen.getByTestId("subtitle").textContent).toMatch(/on its way/i);
++    expect(mocks.downloads).not.toHaveBeenCalled();
++    expect(screen.queryByRole("button", { name: /sign in.*library/i })).toBeNull();
++  });
++
++  it("mixed linked order retains parcel truth but offers only the account library route", async () => {
++    mocks.order.accountLinked = true; mocks.order.fulfilment_lines = [physical, download];
++    await mount();
++    expect(screen.getByTestId("subtitle").textContent).toMatch(/on its way/i);
++    expect(screen.getByTestId("subtitle").textContent).toMatch(/sign in.*library/i);
++    expect(mocks.downloads).not.toHaveBeenCalled();
++    fireEvent.click(screen.getByRole("button", { name: /sign in.*library/i }));
++    expect(mocks.navigate).toHaveBeenCalledWith({ to: "/login", search: { redirect: "/library" } });
++  });
++});
+diff --git a/src/test/admin-free-guest-receipt-link.test.tsx b/src/test/admin-free-guest-receipt-link.test.tsx
+new file mode 100644
+index 000000000..390f7f694
+--- /dev/null
++++ b/src/test/admin-free-guest-receipt-link.test.tsx
+@@ -0,0 +1,161 @@
++import React from "react";
++import { renderToStaticMarkup } from "react-dom/server";
++import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
++import OrderReceipt from "@/lib/email-templates/order-receipt";
++
++const state = vi.hoisted(() => ({
++  order: {} as any, reads: [] as any[], roles: ["admin"], orderError: null as any,
++  sendEmail: vi.fn(), audit: vi.fn(), getUser: vi.fn(),
++  createUser: vi.fn(), generateLink: vi.fn(), listUsers: vi.fn(), now: 1_800_000_000_000,
++}));
++vi.mock("@tanstack/react-start", () => ({
++  createServerFn: () => {
++    let validate = (value: any) => value;
++    const chain: any = {
++      middleware: () => chain,
++      inputValidator: (fn: any) => { validate = fn; return chain; },
++      handler: (fn: any) => (input: any) => {
++        if (!input.context?.userId) throw new Error("Unauthorized");
++        return fn({ ...input, data: validate(input.data) });
++      },
++    };
++    return chain;
++  },
++}));
++vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
++vi.mock("@/lib/email/send.server", () => ({ sendTransactionalEmailServer: state.sendEmail }));
++vi.mock("@/lib/admin-audit.server", () => ({ writeAdminAudit: state.audit }));
++vi.mock("@/integrations/supabase/client.server", () => ({
++  supabaseAdmin: {
++    auth: { admin: { getUserById: state.getUser, createUser: state.createUser,
++      generateLink: state.generateLink, listUsers: state.listUsers } },
++    from: (table: string) => {
++      if (!["orders", "order_items", "user_roles"].includes(table)) throw new Error(`Unexpected table ${table}`);
++      const read = { table, columns: "", filters: [] as any[] };
++      state.reads.push(read);
++      const answer = () => {
++        if (table === "user_roles") return { data: read.filters.some(([key, value]) => key === "user_id" && value === "staff")
++          ? state.roles.map((role) => ({ role })) : [], error: null };
++        if (table === "order_items") return { data: read.filters.some(([key, value]) => key === "order_id" && value === state.order.id)
++          ? [{ variant_id: "variant", variant: { products: { product_kind: "digital_download" } } }] : [], error: null };
++        const matches = read.filters.every(([key, value]) => state.order[key] === value);
++        return { data: matches ? Object.fromEntries(read.columns.split(",").map((key) => [key.trim(), state.order[key.trim()]])) : null,
++          error: state.orderError };
++      };
++      const builder: any = {
++        select: (columns: string) => { read.columns = columns; return builder; },
++        eq: (key: string, value: any) => { read.filters.push([key, value]); return builder; },
++        maybeSingle: async () => answer(),
++        then: (resolve: any, reject: any) => Promise.resolve(answer()).then(resolve, reject),
++      };
++      return builder;
++    },
++  },
++}));
++
++import { resendOrderReceiptAdmin } from "@/lib/admin.functions";
++const ORDER_ID = "a099bd6d-0000-4000-8000-000000000001";
++const TOKEN = "11111111-2222-4333-8444-555555555555";
++const invoke = (orderId = ORDER_ID) => (resendOrderReceiptAdmin as any)({
++  data: { orderId }, context: { supabase: {}, userId: "staff" },
++});
++const sent = () => state.sendEmail.mock.calls[0][0];
++const html = () => renderToStaticMarkup(React.createElement(OrderReceipt, sent().templateData));
++
++beforeEach(() => {
++  state.now = 1_800_000_000_000;
++  vi.spyOn(Date, "now").mockImplementation(() => state.now);
++  vi.spyOn(console, "log").mockImplementation(() => {});
++  vi.spyOn(console, "warn").mockImplementation(() => {});
++  vi.spyOn(console, "error").mockImplementation(() => {});
++  vi.stubEnv("PUBLIC_APP_ORIGIN", "https://ilwirsports.app");
++  state.order = { id: ORDER_ID, user_id: null, guest_email: "guest@example.com", shipping_name: "Fixture",
++    total_cents: 0, currency: "MYR", payment_mode: "free", commerce_quote: null,
++    guest_token: TOKEN, guest_expires_at: new Date(state.now + 60_000).toISOString() };
++  state.reads = []; state.roles = ["admin"]; state.orderError = null;
++  state.sendEmail.mockReset().mockResolvedValue({ sent: true, messageId: "fixture-message" });
++  state.audit.mockReset().mockResolvedValue(undefined);
++  state.getUser.mockReset().mockResolvedValue({ data: { user: { email: "member@example.com" } }, error: null });
++  state.createUser.mockReset(); state.generateLink.mockReset(); state.listUsers.mockReset();
++});
++afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); });
++
++describe("resendOrderReceiptAdmin real handler, staff authority and projected order boundaries", () => {
++  it("sends the existing live UUID receipt capability for a free guest without leaking it into result/audit/logs", async () => {
++    const result = await invoke();
++    expect(sent().templateData.magicLink).toBe(`https://ilwirsports.app/checkout/success?order_id=${ORDER_ID}&token=${TOKEN}`);
++    expect(sent().templateData).toMatchObject({ accountCreated: false, isGuest: true, hasDigitalItems: true, needsShipping: false });
++    expect(html()).toContain("Open your receipt to download");
++    expect(result).toEqual({ sent: true, messageId: "fixture-message" });
++    expect(JSON.stringify(result)).not.toContain(TOKEN);
++    expect(JSON.stringify(state.audit.mock.calls)).not.toContain(TOKEN);
++    for (const log of [console.log, console.warn, console.error]) expect(JSON.stringify(vi.mocked(log).mock.calls)).not.toContain(TOKEN);
++    expect(state.createUser).not.toHaveBeenCalled();
++    expect(state.generateLink).not.toHaveBeenCalled();
++    expect(state.listUsers).not.toHaveBeenCalled();
++    expect(state.reads[0]).toMatchObject({ table: "user_roles", filters: [["user_id", "staff"]] });
++    expect(state.reads[1].filters).toEqual([["id", ORDER_ID]]);
++  });
++
++  it.each([
++    ["expired", TOKEN, -1000], ["expiry boundary", TOKEN, 0], ["missing token", null, 60_000],
++    ["empty token", "", 60_000], ["malformed token", "not-a-uuid", 60_000],
++    ["whitespace token", ` ${TOKEN} `, 60_000], ["missing expiry", TOKEN, null],
++    ["invalid expiry", TOKEN, "not-a-date"],
++  ])("keeps the truthful no-link fallback for %s", async (_label, token, expiry) => {
++    state.order.guest_token = token;
++    state.order.guest_expires_at = typeof expiry === "number" ? new Date(state.now + expiry).toISOString() : expiry;
++    await invoke();
++    expect(sent().templateData.magicLink).toBeUndefined();
++    expect(sent().templateData.accountCreated).toBe(false);
++    expect(html()).toContain("does not include a secure receipt link");
++    expect(html()).not.toContain("Open your receipt to download");
++    expect(state.createUser).not.toHaveBeenCalled();
++    expect(state.generateLink).not.toHaveBeenCalled();
++  });
++
++  it.each(["https://id-preview--fixture.example", "http://localhost:3000"])("uses the existing canonical fallback for rejected origin %s", async (origin) => {
++    vi.stubEnv("PUBLIC_APP_ORIGIN", origin);
++    await invoke();
++    expect(sent().templateData.magicLink).toBe(`https://ilwirsports.app/checkout/success?order_id=${ORDER_ID}&token=${TOKEN}`);
++  });
++
++  it("keeps a fresh resend key for every requested resend without rotating token or creating accounts", async () => {
++    await invoke(); state.now += 1; await invoke();
++    const sends = state.sendEmail.mock.calls.map(([args]) => args);
++    expect(sends[0].idempotencyKey).toBe(`order-receipt:admin-resend:${ORDER_ID}:1800000000000`);
++    expect(sends[1].idempotencyKey).toBe(`order-receipt:admin-resend:${ORDER_ID}:1800000000001`);
++    expect(sends[0].templateData.magicLink).toBe(sends[1].templateData.magicLink);
++    expect(state.order.guest_token).toBe(TOKEN);
++    expect(state.createUser).not.toHaveBeenCalled(); expect(state.generateLink).not.toHaveBeenCalled();
++  });
++
++  it.each([[null, "live"], ["member", "free"], ["member", "live"]])("does not add a free guest receipt capability to user %s mode %s", async (userId, mode) => {
++    state.order.user_id = userId; state.order.payment_mode = mode;
++    if (userId) state.order.guest_email = null;
++    await invoke();
++    expect(sent().templateData.magicLink).toBeUndefined();
++    expect(sent().templateData.accountCreated).toBe(true);
++    expect(sent().templateData.isGuest).toBe(!userId);
++    expect(sent().recipientEmail).toBe(userId ? "member@example.com" : "guest@example.com");
++    expect(state.createUser).not.toHaveBeenCalled(); expect(state.generateLink).not.toHaveBeenCalled();
++  });
++
++  it.each([[[]], [["moderator"]]])("denies unauthorized roles %j before any order/email/audit access", async (roles) => {
++    state.roles = roles;
++    await expect(invoke()).rejects.toThrow("Staff access required");
++    expect(state.reads.map((read) => read.table)).toEqual(["user_roles"]);
++    expect(state.sendEmail).not.toHaveBeenCalled(); expect(state.audit).not.toHaveBeenCalled();
++  });
++
++  it("denies missing authentication before staff or order reads", () => {
++    expect(() => (resendOrderReceiptAdmin as any)({ data: { orderId: ORDER_ID }, context: {} })).toThrow("Unauthorized");
++    expect(state.reads).toEqual([]); expect(state.sendEmail).not.toHaveBeenCalled();
++  });
++
++  it.each(["read-error", "missing-order"])("does not send for %s", async (reason) => {
++    if (reason === "read-error") state.orderError = { message: "order read denied" };
++    await expect(invoke(reason === "missing-order" ? "99999999-2222-4333-8444-555555555555" : ORDER_ID)).rejects.toThrow();
++    expect(state.sendEmail).not.toHaveBeenCalled(); expect(state.audit).not.toHaveBeenCalled();
++  });
++});

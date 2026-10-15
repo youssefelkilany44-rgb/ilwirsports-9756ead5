@@ -574,6 +574,7 @@ function GuestReceiptView({
 }) {
   const o: any = guestOrder.data;
   const { t } = useI18n();
+  const nav = useNavigate();
   // Spec 017 D-05: the token read finished and found nothing → the link is
   // wrong or expired. Say so instead of "Loading your receipt…" forever.
   const receiptNotFound = guestOrder.isError && isTerminalReceiptError(guestOrder.error);
@@ -593,10 +594,15 @@ function GuestReceiptView({
    */
   const guestQuoteLines = receiptFulfilmentLines(o);
   const guestMayShipTalk = mayMentionShipping(guestQuoteLines);
+  const guestHasDownload = orderHasDownloadLine(guestQuoteLines);
+  const linkedDownload = o?.accountLinked === true && guestHasDownload;
+  const guestPaidClause = linkedDownload
+    ? `${guestMayShipTalk ? "Your order is on its way. " : ""}Sign in to access your downloads in your library.`
+    : paidFulfilmentClause(guestQuoteLines, "receipt");
   const guestStatusLine = !o
     ? null
     : isGuestPaid
-      ? `Payment confirmed · Reference ${ref_}. ${paidFulfilmentClause(guestQuoteLines, "receipt")}`
+      ? `Payment confirmed · Reference ${ref_}. ${guestPaidClause}`
       : isGuestFailed
         ? `Payment could not be completed. You can retry payment or contact support with reference ${ref_}.`
         : guestHasAttempt
@@ -642,7 +648,18 @@ function GuestReceiptView({
       <div className="flex flex-col gap-3">
         <OrderItemsSummary items={o?.order_items} currency={o?.currency ?? "MYR"} />
         {o?.commerce_quote && <CommerceQuoteSummary quote={o.commerce_quote} />}
-        {isGuestPaid && <GuestDownloads orderId={orderId} token={token} />}
+        {isGuestPaid && guestHasDownload && !o?.accountLinked && (
+          <GuestDownloads orderId={orderId} token={token} />
+        )}
+        {isGuestPaid && linkedDownload && (
+          <PremiumButton
+            variant="gold"
+            onClick={() => nav({ to: "/login", search: { redirect: "/library" } })}
+            className="w-full"
+          >
+            Sign in to access my library
+          </PremiumButton>
+        )}
         {(() => {
           const guestUpsell =
             o?.total_cents && o.total_cents > 0

@@ -11,6 +11,7 @@ import {
 } from "./lib/tanstack-version-check";
 import { sanitizeSsrHtmlResponse } from "./lib/ssr-error-sanitizer";
 import { guardClientOnlyShell } from "./lib/client-only-shell-guard";
+import { runWithRequestContext } from "./lib/worker-request-context.server";
 
 function decodeServerFnId(route: string): { file?: string; export?: string } | null {
   const m = route.match(/^\/_serverFn\/([A-Za-z0-9_-]+)/);
@@ -225,66 +226,78 @@ async function normalizeCatastrophicSsrResponse(
 
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
-    const preflight = getTanstackRuntimePreflight();
-    if (!preflight.ok) {
-      console.error("[startup-preflight] TanStack runtime version mismatch", preflight);
-      return tanstackPreflightErrorResponse(preflight);
-    }
-    try {
-      const handler = await getServerEntry();
-      const firstResponse = await handler.fetch(request.clone(), env, ctx);
-      // Phase D v4 A-02: client-only shells (/admin/*) can be cut off by a
-      // React streaming bug → black page. Verify and re-render if truncated.
-      const pathname = (() => {
-        try {
-          return new URL(request.url).pathname;
-        } catch {
-          return "/";
-        }
-      })();
-      const response =
-        request.method === "GET"
-          ? await guardClientOnlyShell(pathname, async () => handler.fetch(request.clone(), env, ctx), firstResponse)
-          : firstResponse;
-      const normalized = await normalizeCatastrophicSsrResponse(response, request);
-      return await sanitizeSsrHtmlResponse(normalized);
-    } catch (error) {
-      console.error(error);
-      const { message, stack } = toReport(error);
-      const route = (() => {
-        try {
-          return new URL(request.url).pathname;
-        } catch {
-          return null;
-        }
-      })();
-      void reportServerError({
-        source: "ssr.wrapper-throw",
-        message,
-        stack,
-        route,
-      });
-      if (route && route.startsWith("/_serverFn/") && isServerFnDispatcherCrash(error)) {
-        recordServerFnFailure({
-          source: "server-fn.dispatcher-throw",
-          request,
-          error,
-          tanstackVersions,
-          minorMismatch: getTanstackMinorMismatch(),
-        });
-        return serverFnLookupErrorResponse(route);
-      }
-      if (route && route.startsWith("/_serverFn/")) {
-        recordServerFnFailure({
-          source: "server-fn.wrapper-throw",
-          request,
-          error,
-          tanstackVersions,
-          minorMismatch: getTanstackMinorMismatch(),
-        });
-        return serverFnSoftFallbackResponse(route, "", 500, error);
-      }
-      return brandedErrorResponse();
-    }
+    // C-RECEIPT — bind this request's own `ctx.waitUntil` for the whole
+    // invocation (including the retry and error paths below), so a caught
+    // best-effort task such as the free-claim receipt can continue after the
+    // response. A runtime without `ctx.waitUntil` keeps working unchanged.
+    const runtimeContext = ctx as { waitUntil?: (promise: Promise<unknown>) => void } | null | undefined;
+    const waitUntil = typeof runtimeContext?.waitUntil === "function"
+      ? runtimeContext.waitUntil.bind(runtimeContext)
+      : undefined;
+    return runWithRequestContext(waitUntil, () => handleRequest(request, env, ctx));
   },
 };
+
+async function handleRequest(request: Request, env: unknown, ctx: unknown): Promise<Response> {
+  const preflight = getTanstackRuntimePreflight();
+  if (!preflight.ok) {
+    console.error("[startup-preflight] TanStack runtime version mismatch", preflight);
+    return tanstackPreflightErrorResponse(preflight);
+  }
+  try {
+    const handler = await getServerEntry();
+    const firstResponse = await handler.fetch(request.clone(), env, ctx);
+    // Phase D v4 A-02: client-only shells (/admin/*) can be cut off by a
+    // React streaming bug → black page. Verify and re-render if truncated.
+    const pathname = (() => {
+      try {
+        return new URL(request.url).pathname;
+      } catch {
+        return "/";
+      }
+    })();
+    const response =
+      request.method === "GET"
+        ? await guardClientOnlyShell(pathname, async () => handler.fetch(request.clone(), env, ctx), firstResponse)
+        : firstResponse;
+    const normalized = await normalizeCatastrophicSsrResponse(response, request);
+    return await sanitizeSsrHtmlResponse(normalized);
+  } catch (error) {
+    console.error(error);
+    const { message, stack } = toReport(error);
+    const route = (() => {
+      try {
+        return new URL(request.url).pathname;
+      } catch {
+        return null;
+      }
+    })();
+    void reportServerError({
+      source: "ssr.wrapper-throw",
+      message,
+      stack,
+      route,
+    });
+    if (route && route.startsWith("/_serverFn/") && isServerFnDispatcherCrash(error)) {
+      recordServerFnFailure({
+        source: "server-fn.dispatcher-throw",
+        request,
+        error,
+        tanstackVersions,
+        minorMismatch: getTanstackMinorMismatch(),
+      });
+      return serverFnLookupErrorResponse(route);
+    }
+    if (route && route.startsWith("/_serverFn/")) {
+      recordServerFnFailure({
+        source: "server-fn.wrapper-throw",
+        request,
+        error,
+        tanstackVersions,
+        minorMismatch: getTanstackMinorMismatch(),
+      });
+      return serverFnSoftFallbackResponse(route, "", 500, error);
+    }
+    return brandedErrorResponse();
+  }
+}

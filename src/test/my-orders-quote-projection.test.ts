@@ -131,7 +131,8 @@ describe("the reducer is not orphaned — getMyOrders actually applies it", () =
   });
 
   it("emits `quote_lines` through it", () => {
-    expect(SRC).toMatch(/quote_lines:\s*quoteLinesForCard\(commerce_quote\)/);
+    expect(SRC).toMatch(/let quote_lines = quoteLinesForCard\(commerce_quote\)/);
+    expect(SRC).toMatch(/rows\.push\(\{ \.\.\.rest, quote_lines \}\)/);
   });
 
   it("does NOT return the raw snapshot alongside it", () => {

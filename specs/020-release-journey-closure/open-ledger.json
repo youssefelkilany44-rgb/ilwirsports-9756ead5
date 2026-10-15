@@ -1,0 +1,2195 @@
+{
+  "capturedAt": "2026-10-13",
+  "sourceHead": "921ec5a97ef7f5344c61b45d837656de2e6edb72",
+  "warning": "Checkboxes are claims, not defects or proof. All rows require current-source/evidence reconciliation.",
+  "total": 204,
+  "counts": [
+    {
+      "spec": "001-connected-competition-platform",
+      "tasksFile": true,
+      "open": 6
+    },
+    {
+      "spec": "002-club-chat",
+      "tasksFile": true,
+      "open": 1
+    },
+    {
+      "spec": "003-competition-operations",
+      "tasksFile": true,
+      "open": 2
+    },
+    {
+      "spec": "004-ilwir-experience-expansion",
+      "tasksFile": true,
+      "open": 55
+    },
+    {
+      "spec": "005-mcp-staff-operations",
+      "tasksFile": true,
+      "open": 3
+    },
+    {
+      "spec": "006-store-commerce-operations",
+      "tasksFile": true,
+      "open": 36
+    },
+    {
+      "spec": "007-launch-readiness-programme",
+      "tasksFile": true,
+      "open": 43
+    },
+    {
+      "spec": "008-club-competition-journey",
+      "tasksFile": true,
+      "open": 1
+    },
+    {
+      "spec": "009-admin-operating-surface",
+      "tasksFile": true,
+      "open": 10
+    },
+    {
+      "spec": "010-adsense-monetisation",
+      "tasksFile": true,
+      "open": 0
+    },
+    {
+      "spec": "011-store-cutover",
+      "tasksFile": true,
+      "open": 9
+    },
+    {
+      "spec": "012-final-release-convergence",
+      "tasksFile": true,
+      "open": 19
+    },
+    {
+      "spec": "013-store-platform-expansion",
+      "tasksFile": true,
+      "open": 0
+    },
+    {
+      "spec": "014-final-public-release-closure",
+      "tasksFile": true,
+      "open": 0
+    },
+    {
+      "spec": "015-omni-store-competition-hardening",
+      "tasksFile": true,
+      "open": 0
+    },
+    {
+      "spec": "016-launch-money-and-growth",
+      "tasksFile": true,
+      "open": 0
+    },
+    {
+      "spec": "017-launch-blockers-and-premium-mcp",
+      "tasksFile": false,
+      "open": 0
+    },
+    {
+      "spec": "018-phase-d-v4-remediation",
+      "tasksFile": true,
+      "open": 5
+    },
+    {
+      "spec": "019-self-marketing-store-and-hitpay-live",
+      "tasksFile": true,
+      "open": 1
+    },
+    {
+      "spec": "admin-order-management",
+      "tasksFile": true,
+      "open": 0
+    },
+    {
+      "spec": "club-model",
+      "tasksFile": false,
+      "open": 0
+    },
+    {
+      "spec": "club-page-rebuild",
+      "tasksFile": true,
+      "open": 1
+    },
+    {
+      "spec": "one-link-product-importer",
+      "tasksFile": false,
+      "open": 0
+    },
+    {
+      "spec": "store-completion",
+      "tasksFile": false,
+      "open": 0
+    },
+    {
+      "spec": "store-inventory-reservation",
+      "tasksFile": false,
+      "open": 0
+    },
+    {
+      "spec": "store-launch-readiness",
+      "tasksFile": false,
+      "open": 0
+    },
+    {
+      "spec": "store-system-audit",
+      "tasksFile": false,
+      "open": 0
+    },
+    {
+      "spec": "supabase-env-hotfix",
+      "tasksFile": true,
+      "open": 2
+    },
+    {
+      "spec": "tier-ranker",
+      "tasksFile": true,
+      "open": 10
+    }
+  ],
+  "rows": [
+    {
+      "key": "L001",
+      "spec": "001-connected-competition-platform",
+      "source": "specs/001-connected-competition-platform/tasks.md",
+      "line": 78,
+      "objective": "T004  Confirm `git log --oneline -1` reports `67b6e5aa5`; if it does not, stop and tell the owner the baseline moved",
+      "original": "- [ ] T004 <!-- RECONCILED 2026-09-19: STALE baseline pin superseded by tree tip (4672 to 5000 plus tests) --> Confirm `git log --oneline -1` reports `67b6e5aa5`; if it does not, stop and tell the owner the baseline moved",
+      "disposition": "RECONCILE_STALE_OR_DUPLICATE",
+      "evidence": null
+    },
+    {
+      "key": "L002",
+      "spec": "001-connected-competition-platform",
+      "source": "specs/001-connected-competition-platform/tasks.md",
+      "line": 87,
+      "objective": "T005 **[BLOCKING — OWNER]** Ask the owner to run the read-only foreign-key query in `specs/001-connected-competition-platform/spec.md` §12 in the Supabase SQL editor, and record the result in `research.md` under R3. This decides whether migration M1 needs one FK or two. It cannot be run from this workspace (no `psql`, no linked DB, `information_schema` is not exposed through PostgREST)",
+      "original": "- [ ] T005 **[BLOCKING — OWNER]** Ask the owner to run the read-only foreign-key query in `specs/001-connected-competition-platform/spec.md` §12 in the Supabase SQL editor, and record the result in `research.md` under R3. This decides whether migration M1 needs one FK or two. It cannot be run from this workspace (no `psql`, no linked DB, `information_schema` is not exposed through PostgREST)",
+      "disposition": "OWNER_OR_EXTERNAL_GATE",
+      "evidence": null
+    },
+    {
+      "key": "L003",
+      "spec": "001-connected-competition-platform",
+      "source": "specs/001-connected-competition-platform/tasks.md",
+      "line": 89,
+      "objective": "T007 Record the owner's answers to R2 (is there a service fee on competition entries?) and R6 (which device and method measures the motion frame budget?) in `research.md`; if unanswered, mark them UNVERIFIED and proceed — neither blocks a phase",
+      "original": "- [ ] T007 Record the owner's answers to R2 (is there a service fee on competition entries?) and R6 (which device and method measures the motion frame budget?) in `research.md`; if unanswered, mark them UNVERIFIED and proceed — neither blocks a phase",
+      "disposition": "OWNER_OR_EXTERNAL_GATE",
+      "evidence": null
+    },
+    {
+      "key": "L004",
+      "spec": "001-connected-competition-platform",
+      "source": "specs/001-connected-competition-platform/tasks.md",
+      "line": 288,
+      "objective": "T153 [OWNER-GATED] Run one HitPay **sandbox** end-to-end cycle: paid → receipt → refund → webhook retry (FR-033). Live credentials are never entered, invented, changed, or committed. Sandbox stays sandbox",
+      "original": "- [ ] T153 [OWNER-GATED] Run one HitPay **sandbox** end-to-end cycle: paid → receipt → refund → webhook retry (FR-033). Live credentials are never entered, invented, changed, or committed. Sandbox stays sandbox",
+      "disposition": "OWNER_OR_EXTERNAL_GATE",
+      "evidence": null
+    },
+    {
+      "key": "L005",
+      "spec": "001-connected-competition-platform",
+      "source": "specs/001-connected-competition-platform/tasks.md",
+      "line": 289,
+      "objective": "T154 [OWNER-GATED] Send one real push through the live path and confirm quiet hours are evaluated in Kuala Lumpur local time, not UTC (FR-130)",
+      "original": "- [ ] T154 [OWNER-GATED] Send one real push through the live path and confirm quiet hours are evaluated in Kuala Lumpur local time, not UTC (FR-130)",
+      "disposition": "OWNER_OR_EXTERNAL_GATE",
+      "evidence": null
+    },
+    {
+      "key": "L006",
+      "spec": "001-connected-competition-platform",
+      "source": "specs/001-connected-competition-platform/tasks.md",
+      "line": 379,
+      "objective": "T165 Report the outcome of the 10 migrations still marked PENDING in `APPLY-ORDER-VERIFIED.md` (missing) per plan: owner-gated application — five were authored in this pass (`20260904020000`, `20260904030000`, `20260904030100`, `20260904030200`, `20260904030300`). Until the owner applies them, the season-close scheduler, the honours ledger and co-host authority are code without a schema",
+      "original": "- [ ] T165 Report the outcome of the 10 migrations still marked PENDING in `APPLY-ORDER-VERIFIED.md` (missing) per plan: owner-gated application — five were authored in this pass (`20260904020000`, `20260904030000`, `20260904030100`, `20260904030200`, `20260904030300`). Until the owner applies them, the season-close scheduler, the honours ledger and co-host authority are code without a schema",
+      "disposition": "OWNER_OR_EXTERNAL_GATE",
+      "evidence": null
+    },
+    {
+      "key": "L007",
+      "spec": "002-club-chat",
+      "source": "specs/002-club-chat/tasks.md",
+      "line": 140,
+      "objective": "C-05 **OWNER — apply `supabase/migrations/20260904120000_club_chat_schema.sql`.** Owner-gated. No agent may claim this, and no agent may claim club chat is live until a member has opened a room on the deployed build.",
+      "original": "- [ ] C-05 **OWNER — apply `supabase/migrations/20260904120000_club_chat_schema.sql`.** Owner-gated. No agent may claim this, and no agent may claim club chat is live until a member has opened a room on the deployed build.",
+      "disposition": "OWNER_OR_EXTERNAL_GATE",
+      "evidence": null
+    },
+    {
+      "key": "L008",
+      "spec": "003-competition-operations",
+      "source": "specs/003-competition-operations/tasks.md",
+      "line": 178,
+      "objective": "**T003-034**: Run owner-gated sandbox payment/replay/refund and real-device quiet-hours checks; record as separate evidence (OWNER-GATED).  ",
+      "original": "- [ ] **T003-034**: Run owner-gated sandbox payment/replay/refund and real-device quiet-hours checks; record as separate evidence (OWNER-GATED).  ",
+      "disposition": "OWNER_OR_EXTERNAL_GATE",
+      "evidence": null
+    },
+    {
+      "key": "L009",
+      "spec": "003-competition-operations",
+      "source": "specs/003-competition-operations/tasks.md",
+      "line": 210,
+      "objective": "**T003-053**: MEDIUM — OWNER SQL: Apply `supabase/migrations/20260904030800_fix_guest_order_support_trigger.sql` (71 lines) in Lovable Cloud SQL Editor. (OWNER-GATED).  ",
+      "original": "- [ ] **T003-053**: MEDIUM — OWNER SQL: Apply `supabase/migrations/20260904030800_fix_guest_order_support_trigger.sql` (71 lines) in Lovable Cloud SQL Editor. (OWNER-GATED).  ",
+      "disposition": "OWNER_OR_EXTERNAL_GATE",
+      "evidence": null
+    },
+    {
+      "key": "L010",
+      "spec": "004-ilwir-experience-expansion",
+      "source": "specs/004-ilwir-experience-expansion/tasks.md",
+      "line": 86,
+      "objective": "T001 Read `plan.md`, `data-model.md`, and `contracts/module-contracts.md` in full, then confirm the baseline by running all three gate commands and recording the vitest pass count in `specs/004-ilwir-experience-expansion/baseline.md`",
+      "original": "- [ ] T001 Read `plan.md`, `data-model.md`, and `contracts/module-contracts.md` in full, then confirm the baseline by running all three gate commands and recording the vitest pass count in `specs/004-ilwir-experience-expansion/baseline.md`",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L011",
+      "spec": "004-ilwir-experience-expansion",
+      "source": "specs/004-ilwir-experience-expansion/tasks.md",
+      "line": 87,
+      "objective": "T002 [P] Create `src/lib/scoring/` and `src/lib/leagues/` directories with an `index.ts` barrel in each",
+      "original": "- [ ] T002 [P] Create `src/lib/scoring/` and `src/lib/leagues/` directories with an `index.ts` barrel in each",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L012",
+      "spec": "004-ilwir-experience-expansion",
+      "source": "specs/004-ilwir-experience-expansion/tasks.md",
+      "line": 88,
+      "objective": "T003 Confirm `.specify/feature.json` still points at `specs/001-connected-competition-platform` and **do not change it** — another agent's tooling reads it. Record the check in `specs/004-ilwir-experience-expansion/baseline.md`",
+      "original": "- [ ] T003 Confirm `.specify/feature.json` still points at `specs/001-connected-competition-platform` and **do not change it** — another agent's tooling reads it. Record the check in `specs/004-ilwir-experience-expansion/baseline.md`",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L013",
+      "spec": "004-ilwir-experience-expansion",
+      "source": "specs/004-ilwir-experience-expansion/tasks.md",
+      "line": 200,
+      "objective": "T091 [US5] Create `/teams` at `src/routes/teams.index.tsx` — search, sport and location filters",
+      "original": "- [ ] T091 [US5] Create `/teams` at `src/routes/teams.index.tsx` — search, sport and location filters",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L014",
+      "spec": "004-ilwir-experience-expansion",
+      "source": "specs/004-ilwir-experience-expansion/tasks.md",
+      "line": 201,
+      "objective": "T092 [US5] Create `/teams/:teamId` at `src/routes/teams.$teamId.tsx` — crest, name, location, captain, manager, roster, history, statistics, upcoming and past matches",
+      "original": "- [ ] T092 [US5] Create `/teams/:teamId` at `src/routes/teams.$teamId.tsx` — crest, name, location, captain, manager, roster, history, statistics, upcoming and past matches",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L015",
+      "spec": "004-ilwir-experience-expansion",
+      "source": "specs/004-ilwir-experience-expansion/tasks.md",
+      "line": 202,
+      "objective": "T093 [US5] Roster visibility follows the club roster rule: a visitor sees a count and leaders, a member sees the list",
+      "original": "- [ ] T093 [US5] Roster visibility follows the club roster rule: a visitor sees a count and leaders, a member sees the list",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L016",
+      "spec": "004-ilwir-experience-expansion",
+      "source": "specs/004-ilwir-experience-expansion/tasks.md",
+      "line": 203,
+      "objective": "T094 [US5] **Use `trustEmpty: false`** on the roster read. An RLS-filtered empty returns `{data: [], error: null}` with no error, and an error-based taxonomy misreads it as \"this team has no players\" (`001` contract C2 row 1)",
+      "original": "- [ ] T094 [US5] **Use `trustEmpty: false`** on the roster read. An RLS-filtered empty returns `{data: [], error: null}` with no error, and an error-based taxonomy misreads it as \"this team has no players\" (`001` contract C2 row 1)",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L017",
+      "spec": "004-ilwir-experience-expansion",
+      "source": "specs/004-ilwir-experience-expansion/tasks.md",
+      "line": 204,
+      "objective": "T095 [US5] Team creation still runs through open-season registration — season selection first, team record and registration record created together. **No orphan season-less teams** (`001` FR-118)",
+      "original": "- [ ] T095 [US5] Team creation still runs through open-season registration — season selection first, team record and registration record created together. **No orphan season-less teams** (`001` FR-118)",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L018",
+      "spec": "004-ilwir-experience-expansion",
+      "source": "specs/004-ilwir-experience-expansion/tasks.md",
+      "line": 205,
+      "objective": "T096 [US5] A team may register for a later season keeping the same identity and history (E3)",
+      "original": "- [ ] T096 [US5] A team may register for a later season keeping the same identity and history (E3)",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L019",
+      "spec": "004-ilwir-experience-expansion",
+      "source": "specs/004-ilwir-experience-expansion/tasks.md",
+      "line": 206,
+      "objective": "T097 [P] [US5] Add all team directory and profile strings to the seven locales in `src/lib/i18n.tsx`, editing bottom-up",
+      "original": "- [ ] T097 [P] [US5] Add all team directory and profile strings to the seven locales in `src/lib/i18n.tsx`, editing bottom-up",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L020",
+      "spec": "004-ilwir-experience-expansion",
+      "source": "specs/004-ilwir-experience-expansion/tasks.md",
+      "line": 207,
+      "objective": "T098 [P] [US5] Create `src/test/team-identity.test.ts` asserting identity survives season end and no orphan team can be created",
+      "original": "- [ ] T098 [P] [US5] Create `src/test/team-identity.test.ts` asserting identity survives season end and no orphan team can be created",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L021",
+      "spec": "004-ilwir-experience-expansion",
+      "source": "specs/004-ilwir-experience-expansion/tasks.md",
+      "line": 208,
+      "objective": "T099 [US5] Run the full verification gate",
+      "original": "- [ ] T099 [US5] Run the full verification gate",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L022",
+      "spec": "004-ilwir-experience-expansion",
+      "source": "specs/004-ilwir-experience-expansion/tasks.md",
+      "line": 220,
+      "objective": "T113 [US6] Add grant and revoke UI to `src/routes/sessions_.$sessionId.settings.tsx`",
+      "original": "- [ ] T113 [US6] Add grant and revoke UI to `src/routes/sessions_.$sessionId.settings.tsx`",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L023",
+      "spec": "004-ilwir-experience-expansion",
+      "source": "specs/004-ilwir-experience-expansion/tasks.md",
+      "line": 234,
+      "objective": "T121 [US7] Implement staff-only granting. **No self-verify path may exist** (E4)",
+      "original": "- [ ] T121 [US7] Implement staff-only granting. **No self-verify path may exist** (E4)",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L024",
+      "spec": "004-ilwir-experience-expansion",
+      "source": "specs/004-ilwir-experience-expansion/tasks.md",
+      "line": 235,
+      "objective": "T122 [US7] **`featured` must never be read as verification.** Add a test asserting no code path treats `clubs.featured` as a verification signal",
+      "original": "- [ ] T122 [US7] **`featured` must never be read as verification.** Add a test asserting no code path treats `clubs.featured` as a verification signal",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L025",
+      "spec": "004-ilwir-experience-expansion",
+      "source": "specs/004-ilwir-experience-expansion/tasks.md",
+      "line": 236,
+      "objective": "T123 [US7] Render the verified badge in canonical club section 3 **only** when the column, rules, badge and audit workflow all exist",
+      "original": "- [ ] T123 [US7] Render the verified badge in canonical club section 3 **only** when the column, rules, badge and audit workflow all exist",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L026",
+      "spec": "004-ilwir-experience-expansion",
+      "source": "specs/004-ilwir-experience-expansion/tasks.md",
+      "line": 238,
+      "objective": "T125 [US7] Populate club honours **only** from verified ILWIR records — completed seasons, confirmed matches, tournament results, playoff qualification, awards (E5)",
+      "original": "- [ ] T125 [US7] Populate club honours **only** from verified ILWIR records — completed seasons, confirmed matches, tournament results, playoff qualification, awards (E5)",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L027",
+      "spec": "004-ilwir-experience-expansion",
+      "source": "specs/004-ilwir-experience-expansion/tasks.md",
+      "line": 239,
+      "objective": "T126 [US7] Manual club stories render as clearly-labelled club content, visually and structurally separate from official honours. **Users cannot write official honours**",
+      "original": "- [ ] T126 [US7] Manual club stories render as clearly-labelled club content, visually and structurally separate from official honours. **Users cannot write official honours**",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L028",
+      "spec": "004-ilwir-experience-expansion",
+      "source": "specs/004-ilwir-experience-expansion/tasks.md",
+      "line": 240,
+      "objective": "T127 [P] [US7] Create `src/test/club-honours-provenance.test.ts` asserting no user-writable path can create an official honour",
+      "original": "- [ ] T127 [P] [US7] Create `src/test/club-honours-provenance.test.ts` asserting no user-writable path can create an official honour",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L029",
+      "spec": "004-ilwir-experience-expansion",
+      "source": "specs/004-ilwir-experience-expansion/tasks.md",
+      "line": 241,
+      "objective": "T128 [US7] Run the full verification gate",
+      "original": "- [ ] T128 [US7] Run the full verification gate",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L030",
+      "spec": "004-ilwir-experience-expansion",
+      "source": "specs/004-ilwir-experience-expansion/tasks.md",
+      "line": 273,
+      "objective": "T150 [P] Verify RTL rendering for Arabic and Urdu on every surface this feature touched, in a browser (CC-6)",
+      "original": "- [ ] T150 [P] Verify RTL rendering for Arabic and Urdu on every surface this feature touched, in a browser (CC-6)",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L031",
+      "spec": "004-ilwir-experience-expansion",
+      "source": "specs/004-ilwir-experience-expansion/tasks.md",
+      "line": 276,
+      "objective": "T153 Verify at 360 px: no horizontal page scroll on `/teams`, `/teams/:id`, or the club room",
+      "original": "- [ ] T153 Verify at 360 px: no horizontal page scroll on `/teams`, `/teams/:id`, or the club room",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L032",
+      "spec": "004-ilwir-experience-expansion",
+      "source": "specs/004-ilwir-experience-expansion/tasks.md",
+      "line": 277,
+      "objective": "T154 [OWNER-GATED] The owner applies N1–N9 per `OWNER-APPLY-RUNBOOK-004.md` and records live evidence",
+      "original": "- [ ] T154 [OWNER-GATED] The owner applies N1–N9 per `OWNER-APPLY-RUNBOOK-004.md` and records live evidence",
+      "disposition": "OWNER_OR_EXTERNAL_GATE",
+      "evidence": null
+    },
+    {
+      "key": "L033",
+      "spec": "004-ilwir-experience-expansion",
+      "source": "specs/004-ilwir-experience-expansion/tasks.md",
+      "line": 278,
+      "objective": "T155 [OWNER-GATED] After N1 and N2, the owner runs the T033 reconciliation and publishes the before/after table",
+      "original": "- [ ] T155 [OWNER-GATED] After N1 and N2, the owner runs the T033 reconciliation and publishes the before/after table",
+      "disposition": "OWNER_OR_EXTERNAL_GATE",
+      "evidence": null
+    },
+    {
+      "key": "L034",
+      "spec": "004-ilwir-experience-expansion",
+      "source": "specs/004-ilwir-experience-expansion/tasks.md",
+      "line": 279,
+      "objective": "T156 Confirm which commit is actually published — `main` is not live (Principle I)",
+      "original": "- [ ] T156 Confirm which commit is actually published — `main` is not live (Principle I)",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L035",
+      "spec": "004-ilwir-experience-expansion",
+      "source": "specs/004-ilwir-experience-expansion/tasks.md",
+      "line": 280,
+      "objective": "T157 Report as `DID:` / `EVIDENCE:` / `NOT DONE:` / `NEXT:`, labelling every claim VERIFIED, FIXED LOCALLY, UNVERIFIED, BLOCKED, or NOT DONE. **`NOT DONE:` must not be empty**",
+      "original": "- [ ] T157 Report as `DID:` / `EVIDENCE:` / `NOT DONE:` / `NEXT:`, labelling every claim VERIFIED, FIXED LOCALLY, UNVERIFIED, BLOCKED, or NOT DONE. **`NOT DONE:` must not be empty**",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L036",
+      "spec": "004-ilwir-experience-expansion",
+      "source": "specs/004-ilwir-experience-expansion/tasks.md",
+      "line": 365,
+      "objective": "T161 [FR-E74] Decide and implement one of: generate occurrences from `sessions.recurrence_rule`, or make the recurrence badge honestly descriptive. Do not leave a badge implying behaviour that does not exist (Principle V). Add `src/test/recurring-sessions.test.ts`",
+      "original": "- [ ] T161 [FR-E74] Decide and implement one of: generate occurrences from `sessions.recurrence_rule`, or make the recurrence badge honestly descriptive. Do not leave a badge implying behaviour that does not exist (Principle V). Add `src/test/recurring-sessions.test.ts`",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L037",
+      "spec": "004-ilwir-experience-expansion",
+      "source": "specs/004-ilwir-experience-expansion/tasks.md",
+      "line": 370,
+      "objective": "T165 [P] Annotate the existing 104 tasks with the FR ids they satisfy so requirement coverage becomes mechanically checkable (`analyze.md` A4)",
+      "original": "- [ ] T165 [P] Annotate the existing 104 tasks with the FR ids they satisfy so requirement coverage becomes mechanically checkable (`analyze.md` A4)",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L038",
+      "spec": "004-ilwir-experience-expansion",
+      "source": "specs/004-ilwir-experience-expansion/tasks.md",
+      "line": 406,
+      "objective": "C3 [MEDIUM] User-facing contact addresses still resolve to the unverified domain: `src/lib/legal-versions.ts:27-28` (`privacy@`, `legal@`) and `src/routes/settings.support.faq.tsx:118` (`mailto:support@`). T310 scoped itself to outbound senders, so these were out of its stated scope — but if `mail.ilwirsports.app` is dead, the privacy, legal and support contact paths are dead with it. Confirm inbound delivery before deciding",
+      "original": "- [ ] C3 [MEDIUM] User-facing contact addresses still resolve to the unverified domain: `src/lib/legal-versions.ts:27-28` (`privacy@`, `legal@`) and `src/routes/settings.support.faq.tsx:118` (`mailto:support@`). T310 scoped itself to outbound senders, so these were out of its stated scope — but if `mail.ilwirsports.app` is dead, the privacy, legal and support contact paths are dead with it. Confirm inbound delivery before deciding",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L039",
+      "spec": "004-ilwir-experience-expansion",
+      "source": "specs/004-ilwir-experience-expansion/tasks.md",
+      "line": 407,
+      "objective": "C4 [MEDIUM] T164 is still open and its test is a string match, not a behaviour test. `src/test/honours-idempotency.test.ts` is 12 lines asserting the migration *file text* contains a constraint; it does not exercise a duplicate award at runtime and does not touch the \"carry match/result/actor metadata\" half of the task. The unticked box is correct — the `SUPPORT_READY` handoff claiming this task complete was not",
+      "original": "- [ ] C4 [MEDIUM] T164 is still open and its test is a string match, not a behaviour test. `src/test/honours-idempotency.test.ts` is 12 lines asserting the migration *file text* contains a constraint; it does not exercise a duplicate award at runtime and does not touch the \"carry match/result/actor metadata\" half of the task. The unticked box is correct — the `SUPPORT_READY` handoff claiming this task complete was not",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L040",
+      "spec": "004-ilwir-experience-expansion",
+      "source": "specs/004-ilwir-experience-expansion/tasks.md",
+      "line": 409,
+      "objective": "C6  [LOW] `a35f43931`'s commit message contains literal `\\n` two-character sequences instead of newlines, from passing a JS string through `JSON.stringify` into `git commit -m`. Cosmetic, but it makes the log unreadable",
+      "original": "- [ ] C6 <!-- RECONCILED 2026-09-19: STALE cosmetic commit-message newline - history immutable, no deliverable --> [LOW] `a35f43931`'s commit message contains literal `\\n` two-character sequences instead of newlines, from passing a JS string through `JSON.stringify` into `git commit -m`. Cosmetic, but it makes the log unreadable",
+      "disposition": "RECONCILE_STALE_OR_DUPLICATE",
+      "evidence": null
+    },
+    {
+      "key": "L041",
+      "spec": "004-ilwir-experience-expansion",
+      "source": "specs/004-ilwir-experience-expansion/tasks.md",
+      "line": 452,
+      "objective": "D09a [MEDIUM] Add cropping to the club crest and banner uploads. The uploads themselves are real now (D09), but the founder cannot frame the image: a non-square crest is object-cover cropped by the browser at render time, so the subject can end up off-centre with no way to correct it. Needs a crop step between pick and upload, plus the same treatment for member avatar face-cropping",
+      "original": "- [ ] D09a [MEDIUM] Add cropping to the club crest and banner uploads. The uploads themselves are real now (D09), but the founder cannot frame the image: a non-square crest is object-cover cropped by the browser at render time, so the subject can end up off-centre with no way to correct it. Needs a crop step between pick and upload, plus the same treatment for member avatar face-cropping",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L042",
+      "spec": "004-ilwir-experience-expansion",
+      "source": "specs/004-ilwir-experience-expansion/tasks.md",
+      "line": 453,
+      "objective": "D09b [LOW] `club-media` uploads are written under `club-drafts/<slug>/…` and are never moved or cleaned up when a draft is abandoned or the slug changes. Decide on a retention path",
+      "original": "- [ ] D09b [LOW] `club-media` uploads are written under `club-drafts/<slug>/…` and are never moved or cleaned up when a draft is abandoned or the slug changes. Decide on a retention path",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L043",
+      "spec": "004-ilwir-experience-expansion",
+      "source": "specs/004-ilwir-experience-expansion/tasks.md",
+      "line": 473,
+      "objective": "E02 [HIGH] **UNVERIFIED — the upload has never actually run.** Gates cannot",
+      "original": "- [ ] E02 [HIGH] **UNVERIFIED — the upload has never actually run.** Gates cannot",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L044",
+      "spec": "004-ilwir-experience-expansion",
+      "source": "specs/004-ilwir-experience-expansion/tasks.md",
+      "line": 552,
+      "objective": "S-X09  **A1 reported \"0 failures\" while the Postgres idempotency suite SKIPPED.** Its edit was a defensible `timeout: 5000` on `docker info`, not a weakened constraint, so this is not the earlier regression. But a suite that skips is not a suite that passes, and the report reads as though it did. Report skips as skips.",
+      "original": "- [ ] S-X09 <!-- RECONCILED 2026-09-19: STALE one-off correction to past lane report; no code artefact --> **A1 reported \"0 failures\" while the Postgres idempotency suite SKIPPED.** Its edit was a defensible `timeout: 5000` on `docker info`, not a weakened constraint, so this is not the earlier regression. But a suite that skips is not a suite that passes, and the report reads as though it did. Report skips as skips.",
+      "disposition": "RECONCILE_STALE_OR_DUPLICATE",
+      "evidence": null
+    },
+    {
+      "key": "L045",
+      "spec": "004-ilwir-experience-expansion",
+      "source": "specs/004-ilwir-experience-expansion/tasks.md",
+      "line": 752,
+      "objective": "S-X33 **MEDIUM — restore scroll position by content id, not pixel offset**, on the three long lists a player actually scrolls: sessions, clubs and leagues. Capture on blur, restore after the query settles, and anchor to the id of the first visible card. **Negative control:** scroll a list, open a card, come back, and assert the same card is in view after the data has loaded, not merely at the moment of navigation.",
+      "original": "- [ ] S-X33 **MEDIUM — restore scroll position by content id, not pixel offset**, on the three long lists a player actually scrolls: sessions, clubs and leagues. Capture on blur, restore after the query settles, and anchor to the id of the first visible card. **Negative control:** scroll a list, open a card, come back, and assert the same card is in view after the data has loaded, not merely at the moment of navigation.",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L046",
+      "spec": "004-ilwir-experience-expansion",
+      "source": "specs/004-ilwir-experience-expansion/tasks.md",
+      "line": 753,
+      "objective": "S-X34 **MEDIUM — preserve the selected tab and filters too.** The club detail page has tabs and the sessions page has filter chips. Returning to a screen and losing the tab you were on is the same betrayal at a smaller scale. **Negative control:** select the Competitions tab on a club, open a competition, go back, and assert Competitions is still selected.",
+      "original": "- [ ] S-X34 **MEDIUM — preserve the selected tab and filters too.** The club detail page has tabs and the sessions page has filter chips. Returning to a screen and losing the tab you were on is the same betrayal at a smaller scale. **Negative control:** select the Competitions tab on a club, open a competition, go back, and assert Competitions is still selected.",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L047",
+      "spec": "004-ilwir-experience-expansion",
+      "source": "specs/004-ilwir-experience-expansion/tasks.md",
+      "line": 758,
+      "objective": "S-X35  **A2 reported building the refund adapters this round. They already existed on `main`.** `src/lib/refund/rail.ts`, `refund-order.ts`, `reconcile.ts` and both adapters are present in `origin/main` before the merge. A2's real new work was `admin.clubs.tsx`, `updateClubListingKind`, the deterministic `bump-version.sh` and the evidence documents, which is genuine and valuable. Describing pre-existing code as this round's output is the recurring overclaim shape. Report what the diff contains.",
+      "original": "- [ ] S-X35 <!-- RECONCILED 2026-09-19: STALE correction to past overclaim; refund rails pre-existed --> **A2 reported building the refund adapters this round. They already existed on `main`.** `src/lib/refund/rail.ts`, `refund-order.ts`, `reconcile.ts` and both adapters are present in `origin/main` before the merge. A2's real new work was `admin.clubs.tsx`, `updateClubListingKind`, the deterministic `bump-version.sh` and the evidence documents, which is genuine and valuable. Describing pre-existing code as this round's output is the recurring overclaim shape. Report what the diff contains.",
+      "disposition": "RECONCILE_STALE_OR_DUPLICATE",
+      "evidence": null
+    },
+    {
+      "key": "L048",
+      "spec": "004-ilwir-experience-expansion",
+      "source": "specs/004-ilwir-experience-expansion/tasks.md",
+      "line": 759,
+      "objective": "S-X36  **The `hitpay-terminal` seam is correct and worth keeping as the pattern.** `adapters/index.ts` throws `not_implemented: hitpay-terminal is a future seam` rather than silently falling through to another rail. An unimplemented path that fails loudly is the right shape for money. Use it as the template for every future rail.",
+      "original": "- [ ] S-X36 <!-- RECONCILED 2026-09-19: STALE endorsement of existing fail-loud seam - pattern note --> **The `hitpay-terminal` seam is correct and worth keeping as the pattern.** `adapters/index.ts` throws `not_implemented: hitpay-terminal is a future seam` rather than silently falling through to another rail. An unimplemented path that fails loudly is the right shape for money. Use it as the template for every future rail.",
+      "disposition": "RECONCILE_STALE_OR_DUPLICATE",
+      "evidence": null
+    },
+    {
+      "key": "L049",
+      "spec": "004-ilwir-experience-expansion",
+      "source": "specs/004-ilwir-experience-expansion/tasks.md",
+      "line": 790,
+      "objective": "S-Y01 **CRITICAL — enable RLS on `public.season_close_jobs` and write explicit policies.** The queue is written by the scheduler and read by staff. No anon or authenticated role needs either. **Negative control:** attempt a select with the anon key and require zero rows AND an explicit denial, then attempt it as staff and require rows. A migration that only enables RLS without policies locks out the scheduler; prove both sides.",
+      "original": "- [ ] S-Y01 **CRITICAL — enable RLS on `public.season_close_jobs` and write explicit policies.** The queue is written by the scheduler and read by staff. No anon or authenticated role needs either. **Negative control:** attempt a select with the anon key and require zero rows AND an explicit denial, then attempt it as staff and require rows. A migration that only enables RLS without policies locks out the scheduler; prove both sides.",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L050",
+      "spec": "004-ilwir-experience-expansion",
+      "source": "specs/004-ilwir-experience-expansion/tasks.md",
+      "line": 792,
+      "objective": "S-Y03 **HIGH — the other three Lovable findings.** *Server-side image validator fetches arbitrary staff-supplied URLs with no SSRF protection* (a staff-supplied URL is still attacker-influenced if a staff account is phished; block private ranges and link-local metadata endpoints). *League roster user IDs readable by anyone.* *Function search path mutable.* Each needs its own negative control.",
+      "original": "- [ ] S-Y03 **HIGH — the other three Lovable findings.** *Server-side image validator fetches arbitrary staff-supplied URLs with no SSRF protection* (a staff-supplied URL is still attacker-influenced if a staff account is phished; block private ranges and link-local metadata endpoints). *League roster user IDs readable by anyone.* *Function search path mutable.* Each needs its own negative control.",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L051",
+      "spec": "004-ilwir-experience-expansion",
+      "source": "specs/004-ilwir-experience-expansion/tasks.md",
+      "line": 793,
+      "objective": "S-Y04 **MEDIUM — 16 issues are marked ignored and 96 packages carry 74 known issues.** Nobody has read the ignored list. An ignored finding is a decision, and no decision is recorded. Enumerate them and record why each was ignored, or un-ignore it.",
+      "original": "- [ ] S-Y04 **MEDIUM — 16 issues are marked ignored and 96 packages carry 74 known issues.** Nobody has read the ignored list. An ignored finding is a decision, and no decision is recorded. Enumerate them and record why each was ignored, or un-ignore it.",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L052",
+      "spec": "004-ilwir-experience-expansion",
+      "source": "specs/004-ilwir-experience-expansion/tasks.md",
+      "line": 831,
+      "objective": "S-Y09 **MEDIUM — find out why a message carries a future timestamp.** Either a seed fixture wrote it or a client clock did. If a client can write `created_at`, ordering can be manipulated by anyone. **Negative control:** attempt to insert a message with a future `created_at` as a normal user and require the server to overwrite or refuse it.",
+      "original": "- [ ] S-Y09 **MEDIUM — find out why a message carries a future timestamp.** Either a seed fixture wrote it or a client clock did. If a client can write `created_at`, ordering can be manipulated by anyone. **Negative control:** attempt to insert a message with a future `created_at` as a normal user and require the server to overwrite or refuse it.",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L053",
+      "spec": "004-ilwir-experience-expansion",
+      "source": "specs/004-ilwir-experience-expansion/tasks.md",
+      "line": 848,
+      "objective": "S-Y11 **HIGH — prove production parity before any further feature work.** Read `version.json` on the deployed origin, compare to `main`, and record the delta. Every \"live\" claim in every lane must name that SHA. **Negative control:** probe a nonsense path on the same origin and require a 404, because a 200 on the root proves only that something is serving.",
+      "original": "- [ ] S-Y11 **HIGH — prove production parity before any further feature work.** Read `version.json` on the deployed origin, compare to `main`, and record the delta. Every \"live\" claim in every lane must name that SHA. **Negative control:** probe a nonsense path on the same origin and require a 404, because a 200 on the root proves only that something is serving.",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L054",
+      "spec": "004-ilwir-experience-expansion",
+      "source": "specs/004-ilwir-experience-expansion/tasks.md",
+      "line": 885,
+      "objective": "S-Z01  **CRITICAL — OWNER DECISION REQUIRED. Are Honours XP or not?** Three coherent answers exist and only the owner can pick: **(a)** honours count toward displayed XP and the leaderboard but never toward reward codes or boosts — this restores 5,168 and keeps the money separation; **(b)** honours are a separate scoreboard shown beside XP, never summed into it — this keeps 26 but requires a visible Honours figure so the player can see where the rest went; **(c)** honours are excluded everywhere, which is today's behaviour and silently deletes visible progress. **No agent may choose.** Until the answer lands, the app tells a player their history did not happen.",
+      "original": "- [ ] S-Z01 <!-- RECONCILED 2026-09-19: SUPERSEDED by OWNER DECISION block (honours excluded from displayed XP) --> **CRITICAL — OWNER DECISION REQUIRED. Are Honours XP or not?** Three coherent answers exist and only the owner can pick: **(a)** honours count toward displayed XP and the leaderboard but never toward reward codes or boosts — this restores 5,168 and keeps the money separation; **(b)** honours are a separate scoreboard shown beside XP, never summed into it — this keeps 26 but requires a visible Honours figure so the player can see where the rest went; **(c)** honours are excluded everywhere, which is today's behaviour and silently deletes visible progress. **No agent may choose.** Until the answer lands, the app tells a player their history did not happen.",
+      "disposition": "RECONCILE_STALE_OR_DUPLICATE",
+      "evidence": null
+    },
+    {
+      "key": "L055",
+      "spec": "004-ilwir-experience-expansion",
+      "source": "specs/004-ilwir-experience-expansion/tasks.md",
+      "line": 887,
+      "objective": "S-Z03 **HIGH — a read function must not redefine a product rule.** `get_my_total_xp()` introduced an exclusion its own parent migration never claimed. Any filter in a read path that changes what a number *means* belongs in the spec first. **Negative control:** grep every `get_*` and `list_*` SQL function for a `WHERE` clause that excludes a category, and confirm each exclusion is named in a spec.",
+      "original": "- [ ] S-Z03 **HIGH — a read function must not redefine a product rule.** `get_my_total_xp()` introduced an exclusion its own parent migration never claimed. Any filter in a read path that changes what a number *means* belongs in the spec first. **Negative control:** grep every `get_*` and `list_*` SQL function for a `WHERE` clause that excludes a category, and confirm each exclusion is named in a spec.",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L056",
+      "spec": "004-ilwir-experience-expansion",
+      "source": "specs/004-ilwir-experience-expansion/tasks.md",
+      "line": 925,
+      "objective": "S-Z09 **HIGH — assign each lane a timestamp band** (A1 `...01xxxx`, A2 `...02xxxx`, A3 `...03xxxx`, A4 `...04xxxx`) and add a gate that fails on any duplicate prefix. Four lanes picking their own timestamps will keep colliding. **Negative control:** add a duplicate prefix and require the gate to fail.",
+      "original": "- [ ] S-Z09 **HIGH — assign each lane a timestamp band** (A1 `...01xxxx`, A2 `...02xxxx`, A3 `...03xxxx`, A4 `...04xxxx`) and add a gate that fails on any duplicate prefix. Four lanes picking their own timestamps will keep colliding. **Negative control:** add a duplicate prefix and require the gate to fail.",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L057",
+      "spec": "004-ilwir-experience-expansion",
+      "source": "specs/004-ilwir-experience-expansion/tasks.md",
+      "line": 958,
+      "objective": "S-Z11 **CRITICAL — find out whether any order row actually carries a null or zero `total_cents`.** If `orders_recompute_totals` has ever failed to run, rows exist with no total and every downstream surface is guessing. **Negative control:** count `orders` where `total_cents IS NULL OR total_cents = 0` and `status = 'paid'`. Report the count before changing anything. This is a read-only query and needs no owner approval.",
+      "original": "- [ ] S-Z11 **CRITICAL — find out whether any order row actually carries a null or zero `total_cents`.** If `orders_recompute_totals` has ever failed to run, rows exist with no total and every downstream surface is guessing. **Negative control:** count `orders` where `total_cents IS NULL OR total_cents = 0` and `status = 'paid'`. Report the count before changing anything. This is a read-only query and needs no owner approval.",
+      "disposition": "OWNER_OR_EXTERNAL_GATE",
+      "evidence": null
+    },
+    {
+      "key": "L058",
+      "spec": "004-ilwir-experience-expansion",
+      "source": "specs/004-ilwir-experience-expansion/tasks.md",
+      "line": 1014,
+      "objective": "S-Z19 **CRITICAL — find out why every workflow fails, before trusting any gate again.** Open one failed run and read the **first red step**. If it is `Set up job` or `checkout`, this is billing, minutes, or permissions after the repo transfer — not code. If it is a later step, it is per-workflow. **Do not \"fix\" the workflows until the first red step is known.** Nineteen simultaneous failures with one shared cause is one fix; treated as nineteen bugs it is a week.",
+      "original": "- [ ] S-Z19 **CRITICAL — find out why every workflow fails, before trusting any gate again.** Open one failed run and read the **first red step**. If it is `Set up job` or `checkout`, this is billing, minutes, or permissions after the repo transfer — not code. If it is a later step, it is per-workflow. **Do not \"fix\" the workflows until the first red step is known.** Nineteen simultaneous failures with one shared cause is one fix; treated as nineteen bugs it is a week.",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L059",
+      "spec": "004-ilwir-experience-expansion",
+      "source": "specs/004-ilwir-experience-expansion/tasks.md",
+      "line": 1015,
+      "objective": "S-Z20 **HIGH — a red CI that nobody reads is worse than no CI.** Whatever the cause, the end state must be that a red main is visible in under a minute and cannot be mistaken for noise. Nineteen identical emails is how a real failure gets filtered.",
+      "original": "- [ ] S-Z20 **HIGH — a red CI that nobody reads is worse than no CI.** Whatever the cause, the end state must be that a red main is visible in under a minute and cannot be mistaken for noise. Nineteen identical emails is how a real failure gets filtered.",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L060",
+      "spec": "004-ilwir-experience-expansion",
+      "source": "specs/004-ilwir-experience-expansion/tasks.md",
+      "line": 1035,
+      "objective": "S-Z21 **CRITICAL — prove the webhook shape before declaring checkout wired.** Send one sandbox payment and read what actually arrives: the request's content type, whether a field named `hmac` exists, and whether any signature header is present. One real delivery settles it; no amount of reading settles it. **Negative control:** a delivery that the handler rejects must leave an audit row, not a silent 200.",
+      "original": "- [ ] S-Z21 **CRITICAL — prove the webhook shape before declaring checkout wired.** Send one sandbox payment and read what actually arrives: the request's content type, whether a field named `hmac` exists, and whether any signature header is present. One real delivery settles it; no amount of reading settles it. **Negative control:** a delivery that the handler rejects must leave an audit row, not a silent 200.",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L061",
+      "spec": "004-ilwir-experience-expansion",
+      "source": "specs/004-ilwir-experience-expansion/tasks.md",
+      "line": 1036,
+      "objective": "S-Z22 **CRITICAL — `HITPAY_SALT` must equal that endpoint's salt.** `hitpay-mode.ts:88` already fails closed with \"Missing HITPAY_SALT in environment\", but a *wrong* salt fails the same way a *missing* one does, from the customer's side. Verify presence and match, never print the value. The sandbox salt is visible in a screenshot; that is acceptable for sandbox and must never happen for live.",
+      "original": "- [ ] S-Z22 **CRITICAL — `HITPAY_SALT` must equal that endpoint's salt.** `hitpay-mode.ts:88` already fails closed with \"Missing HITPAY_SALT in environment\", but a *wrong* salt fails the same way a *missing* one does, from the customer's side. Verify presence and match, never print the value. The sandbox salt is visible in a screenshot; that is acceptable for sandbox and must never happen for live.",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L062",
+      "spec": "004-ilwir-experience-expansion",
+      "source": "specs/004-ilwir-experience-expansion/tasks.md",
+      "line": 1037,
+      "objective": "S-Z23 **HIGH — if the handler only speaks the classic shape, also set the classic webhook field.** HitPay's payment-request settings carry their own webhook URL. Setting that one costs nothing and is what today's code verifies. **Negative control:** with only the event webhook configured, a completed sandbox payment must still move an order to `paid`; if it does not, the classic field is required.",
+      "original": "- [ ] S-Z23 **HIGH — if the handler only speaks the classic shape, also set the classic webhook field.** HitPay's payment-request settings carry their own webhook URL. Setting that one costs nothing and is what today's code verifies. **Negative control:** with only the event webhook configured, a completed sandbox payment must still move an order to `paid`; if it does not, the classic field is required.",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L063",
+      "spec": "004-ilwir-experience-expansion",
+      "source": "specs/004-ilwir-experience-expansion/tasks.md",
+      "line": 1038,
+      "objective": "S-Z24 **MEDIUM — the endpoint subscribes to ~25 topics the handler does not implement.** Every unhandled topic still costs a request and a signature check. Confirm an unknown topic returns 2xx and is ignored rather than erroring — an endpoint that 500s makes HitPay retry and back off, which delays the topics that do matter.",
+      "original": "- [ ] S-Z24 **MEDIUM — the endpoint subscribes to ~25 topics the handler does not implement.** Every unhandled topic still costs a request and a signature check. Confirm an unknown topic returns 2xx and is ignored rather than erroring — an endpoint that 500s makes HitPay retry and back off, which delays the topics that do matter.",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L064",
+      "spec": "004-ilwir-experience-expansion",
+      "source": "specs/004-ilwir-experience-expansion/tasks.md",
+      "line": 1075,
+      "objective": "S-Z30 **MEDIUM — the 25 inferred rows still need a real probe.** A shell guard is code that can be edited. Reach them through their server functions with a member token and record the refusal, or leave them UNVERIFIED forever. **Negative control:** grant the member an admin role and require at least one of the 25 to stop refusing; a check that cannot flip is not a check.",
+      "original": "- [ ] S-Z30 **MEDIUM — the 25 inferred rows still need a real probe.** A shell guard is code that can be edited. Reach them through their server functions with a member token and record the refusal, or leave them UNVERIFIED forever. **Negative control:** grant the member an admin role and require at least one of the 25 to stop refusing; a check that cannot flip is not a check.",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L065",
+      "spec": "005-mcp-staff-operations",
+      "source": "specs/005-mcp-staff-operations/tasks.md",
+      "line": 203,
+      "objective": "**T005-032**: OWNER — Verify `SELECT prosrc FROM pg_proc WHERE proname = 'has_role';` in live database. (OWNER-GATED).  ",
+      "original": "- [ ] **T005-032**: OWNER — Verify `SELECT prosrc FROM pg_proc WHERE proname = 'has_role';` in live database. (OWNER-GATED).  ",
+      "disposition": "OWNER_OR_EXTERNAL_GATE",
+      "evidence": null
+    },
+    {
+      "key": "L066",
+      "spec": "005-mcp-staff-operations",
+      "source": "specs/005-mcp-staff-operations/tasks.md",
+      "line": 206,
+      "objective": "**T005-033**: OWNER — Decide whether to revoke `has_role` EXECUTE from `anon`. (OWNER-GATED).",
+      "original": "- [ ] **T005-033**: OWNER — Decide whether to revoke `has_role` EXECUTE from `anon`. (OWNER-GATED).",
+      "disposition": "OWNER_OR_EXTERNAL_GATE",
+      "evidence": null
+    },
+    {
+      "key": "L067",
+      "spec": "005-mcp-staff-operations",
+      "source": "specs/005-mcp-staff-operations/tasks.md",
+      "line": 208,
+      "objective": "**T005-034**: OWNER — Query `SELECT role, count(*) FROM public.user_roles GROUP BY role;` for live user verification. (OWNER-GATED).",
+      "original": "- [ ] **T005-034**: OWNER — Query `SELECT role, count(*) FROM public.user_roles GROUP BY role;` for live user verification. (OWNER-GATED).",
+      "disposition": "OWNER_OR_EXTERNAL_GATE",
+      "evidence": null
+    },
+    {
+      "key": "L068",
+      "spec": "006-store-commerce-operations",
+      "source": "specs/006-store-commerce-operations/tasks.md",
+      "line": 80,
+      "objective": "S-C12r [P0] [Agent1] **Runtime proof for S-C12.** Seed one eligible `amount` code and one",
+      "original": "- [ ] S-C12r [P0] [Agent1] **Runtime proof for S-C12.** Seed one eligible `amount` code and one",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L069",
+      "spec": "006-store-commerce-operations",
+      "source": "specs/006-store-commerce-operations/tasks.md",
+      "line": 93,
+      "objective": "S-C13r [P0] [Agent1] **Runtime proof for S-C13.** With a first-purchase account, confirm the",
+      "original": "- [ ] S-C13r [P0] [Agent1] **Runtime proof for S-C13.** With a first-purchase account, confirm the",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L070",
+      "spec": "006-store-commerce-operations",
+      "source": "specs/006-store-commerce-operations/tasks.md",
+      "line": 100,
+      "objective": "S-C01 [P0] [Agent1] Walk guest checkout end to end in the connected browser against the deployed SHA, HitPay **sandbox** only, and record each step in `specs/006-store-commerce-operations/evidence/guest-checkout.md`. Do not complete a real paid order.",
+      "original": "- [ ] S-C01 [P0] [Agent1] Walk guest checkout end to end in the connected browser against the deployed SHA, HitPay **sandbox** only, and record each step in `specs/006-store-commerce-operations/evidence/guest-checkout.md`. Do not complete a real paid order.",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L071",
+      "spec": "006-store-commerce-operations",
+      "source": "specs/006-store-commerce-operations/tasks.md",
+      "line": 101,
+      "objective": "S-C02 [P0] [Agent1] Prove the reservation lifecycle for one safe guest sandbox order. **There is no `stock_reservations` table** — the model is `product_variants.reserved` plus `orders.reservation_expires_at` / `orders.reservation_released` (spec §4.1). Record the before/after value of every column named. All six steps are required; a partial pass is `partial`, not `proven`:",
+      "original": "- [ ] S-C02 [P0] [Agent1] Prove the reservation lifecycle for one safe guest sandbox order. **There is no `stock_reservations` table** — the model is `product_variants.reserved` plus `orders.reservation_expires_at` / `orders.reservation_released` (spec §4.1). Record the before/after value of every column named. All six steps are required; a partial pass is `partial`, not `proven`:",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L072",
+      "spec": "006-store-commerce-operations",
+      "source": "specs/006-store-commerce-operations/tasks.md",
+      "line": 102,
+      "objective": "S-C02a Null-owner guest path is accepted — `reserve_order_stock` does not raise `ORDER_NOT_FOUND` for an order with `user_id IS NULL`. This is the exact failure the guest-fix migration addresses, so it is the one step with a known prior defect.",
+      "original": "  - [ ] S-C02a Null-owner guest path is accepted — `reserve_order_stock` does not raise `ORDER_NOT_FOUND` for an order with `user_id IS NULL`. This is the exact failure the guest-fix migration addresses, so it is the one step with a known prior defect.",
+      "disposition": "OWNER_OR_EXTERNAL_GATE",
+      "evidence": null
+    },
+    {
+      "key": "L073",
+      "spec": "006-store-commerce-operations",
+      "source": "specs/006-store-commerce-operations/tasks.md",
+      "line": 103,
+      "objective": "S-C02b The correct variant's `product_variants.reserved` increases by exactly the ordered quantity, and no other variant moves.",
+      "original": "  - [ ] S-C02b The correct variant's `product_variants.reserved` increases by exactly the ordered quantity, and no other variant moves.",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L074",
+      "spec": "006-store-commerce-operations",
+      "source": "specs/006-store-commerce-operations/tasks.md",
+      "line": 104,
+      "objective": "S-C02c `orders.reservation_expires_at` is set to a future timestamp on that order.",
+      "original": "  - [ ] S-C02c `orders.reservation_expires_at` is set to a future timestamp on that order.",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L075",
+      "spec": "006-store-commerce-operations",
+      "source": "specs/006-store-commerce-operations/tasks.md",
+      "line": 105,
+      "objective": "S-C02d A retry of `reserve_order_stock` for the same order does **not** double-reserve — `reserved` is unchanged after the second call.",
+      "original": "  - [ ] S-C02d A retry of `reserve_order_stock` for the same order does **not** double-reserve — `reserved` is unchanged after the second call.",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L076",
+      "spec": "006-store-commerce-operations",
+      "source": "specs/006-store-commerce-operations/tasks.md",
+      "line": 106,
+      "objective": "S-C02e `pending -> paid` consumes the hold: `stock` decreases and `reserved` decreases by the same quantity. HitPay **sandbox** only; no real payment.",
+      "original": "  - [ ] S-C02e `pending -> paid` consumes the hold: `stock` decreases and `reserved` decreases by the same quantity. HitPay **sandbox** only; no real payment.",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L077",
+      "spec": "006-store-commerce-operations",
+      "source": "specs/006-store-commerce-operations/tasks.md",
+      "line": 107,
+      "objective": "S-C02f Cancellation, abandonment and TTL expiry each release the hold **exactly once** — `reserved` returns to its starting value and `orders.reservation_released` flips, with no double-release on a repeated trigger.",
+      "original": "  - [ ] S-C02f Cancellation, abandonment and TTL expiry each release the hold **exactly once** — `reserved` returns to its starting value and `orders.reservation_released` flips, with no double-release on a repeated trigger.",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L078",
+      "spec": "006-store-commerce-operations",
+      "source": "specs/006-store-commerce-operations/tasks.md",
+      "line": 108,
+      "objective": "S-C03 [P0] [Agent1] Walk signed-in member checkout the same way; record in `evidence/member-checkout.md`.",
+      "original": "- [ ] S-C03 [P0] [Agent1] Walk signed-in member checkout the same way; record in `evidence/member-checkout.md`.",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L079",
+      "spec": "006-store-commerce-operations",
+      "source": "specs/006-store-commerce-operations/tasks.md",
+      "line": 148,
+      "objective": "S-X02 [P1] Webhook proof in sandbox: a duplicate HitPay event must not double-apply, observed against the deployed build, not only in `hitpay-idempotency.test.ts`.",
+      "original": "- [ ] S-X02 [P1] Webhook proof in sandbox: a duplicate HitPay event must not double-apply, observed against the deployed build, not only in `hitpay-idempotency.test.ts`.",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L080",
+      "spec": "006-store-commerce-operations",
+      "source": "specs/006-store-commerce-operations/tasks.md",
+      "line": 149,
+      "objective": "S-X03 [P1] Email delivery remains UNVERIFIED. Prove one real send end to end or keep it marked unverified — DNS records are not delivery proof.",
+      "original": "- [ ] S-X03 [P1] Email delivery remains UNVERIFIED. Prove one real send end to end or keep it marked unverified — DNS records are not delivery proof.",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L081",
+      "spec": "006-store-commerce-operations",
+      "source": "specs/006-store-commerce-operations/tasks.md",
+      "line": 151,
+      "objective": "S-X05 [P0] Build the QA fixtures specified in `qa-fixtures.md` before any further TestSprite spend. Nine of the 38 checks on 2026-09-02 were blocked on missing fixtures, not on product behaviour, so a rerun without them mostly re-measures absent data at credit cost. Owner creates the accounts and promo codes (credential-bearing); agents seed the product and orders additively behind the `qa-` / `QA-` markers, recording every inserted id for teardown. No production catalog data is created, renamed or mutated.",
+      "original": "- [ ] S-X05 [P0] Build the QA fixtures specified in `qa-fixtures.md` before any further TestSprite spend. Nine of the 38 checks on 2026-09-02 were blocked on missing fixtures, not on product behaviour, so a rerun without them mostly re-measures absent data at credit cost. Owner creates the accounts and promo codes (credential-bearing); agents seed the product and orders additively behind the `qa-` / `QA-` markers, recording every inserted id for teardown. No production catalog data is created, renamed or mutated.",
+      "disposition": "OWNER_OR_EXTERNAL_GATE",
+      "evidence": null
+    },
+    {
+      "key": "L082",
+      "spec": "006-store-commerce-operations",
+      "source": "specs/006-store-commerce-operations/tasks.md",
+      "line": 152,
+      "objective": "S-X04 [P2] Targeted TestSprite reruns only — payment, promo, physical shipping, admin orders — after S-X05 and after a human has walked the journey. Never the broad suite. Record credit spend, and report reproduced defects separately from false positives. The 2026-09-02 baseline was 25 passed / 4 failed / 9 blocked; two failures were real (S-C12, S-C13), the DuitNow one expects an admin-gated optional rail that is off by default, and Web Vitals cannot be measured by this harness at all.",
+      "original": "- [ ] S-X04 [P2] Targeted TestSprite reruns only — payment, promo, physical shipping, admin orders — after S-X05 and after a human has walked the journey. Never the broad suite. Record credit spend, and report reproduced defects separately from false positives. The 2026-09-02 baseline was 25 passed / 4 failed / 9 blocked; two failures were real (S-C12, S-C13), the DuitNow one expects an admin-gated optional rail that is off by default, and Web Vitals cannot be measured by this harness at all.",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L083",
+      "spec": "006-store-commerce-operations",
+      "source": "specs/006-store-commerce-operations/tasks.md",
+      "line": 194,
+      "objective": "S-C11g MEDIUM — Re-measure TTFB against a build that contains the change (contradicts). The lane cited 0.817s and 2.593s from `https://ilwirsports.app`, which serves `4733fd9e8` and does **not** contain the streaming fix. The fix is correct by inspection, but the cited measurement cannot evidence it. Re-measure locally or after deploy, with a before/after pair.",
+      "original": "- [ ] S-C11g MEDIUM — Re-measure TTFB against a build that contains the change (contradicts). The lane cited 0.817s and 2.593s from `https://ilwirsports.app`, which serves `4733fd9e8` and does **not** contain the streaming fix. The fix is correct by inspection, but the cited measurement cannot evidence it. Re-measure locally or after deploy, with a before/after pair.",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L084",
+      "spec": "006-store-commerce-operations",
+      "source": "specs/006-store-commerce-operations/tasks.md",
+      "line": 196,
+      "objective": "S-X07 MEDIUM — Require the skills-usage report from the admin lane too (process). Agent 1 returned one; Agent 2's report has none, so there is no way to tell which of its loadout was actually applied.",
+      "original": "- [ ] S-X07 MEDIUM — Require the skills-usage report from the admin lane too (process). Agent 1 returned one; Agent 2's report has none, so there is no way to tell which of its loadout was actually applied.",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L085",
+      "spec": "006-store-commerce-operations",
+      "source": "specs/006-store-commerce-operations/tasks.md",
+      "line": 242,
+      "objective": "S-R10-live (SC-014) [A3] PROVIDER half — one real HitPay SANDBOX refund API call with the four effects observed against the sandbox dashboard. BLOCKED: needs sandbox keys + a paid sandbox order (owner-gated, cutover packet §R).",
+      "original": "- [ ] S-R10-live (SC-014) [A3] PROVIDER half — one real HitPay SANDBOX refund API call with the four effects observed against the sandbox dashboard. BLOCKED: needs sandbox keys + a paid sandbox order (owner-gated, cutover packet §R).",
+      "disposition": "OWNER_OR_EXTERNAL_GATE",
+      "evidence": null
+    },
+    {
+      "key": "L086",
+      "spec": "006-store-commerce-operations",
+      "source": "specs/006-store-commerce-operations/tasks.md",
+      "line": 278,
+      "objective": "S-P03  (FR-056) [A1] Every customer store surface renders distinct **empty / loading / restricted / failed / success** states, in `src/routes/cart.tsx`, `checkout.tsx`, `orders.tsx`, `product.$slug.tsx`. **Negative control:** force each read to fail and confirm \"couldn't load\" renders — never \"none yet\". A failed read rendered as absence is the exact defect Principle V names.",
+      "original": "- [ ] S-P03 <!-- RECONCILED 2026-09-19: DUPLICATE of checked S-P03 - same evidence customer-store-five-states --> (FR-056) [A1] Every customer store surface renders distinct **empty / loading / restricted / failed / success** states, in `src/routes/cart.tsx`, `checkout.tsx`, `orders.tsx`, `product.$slug.tsx`. **Negative control:** force each read to fail and confirm \"couldn't load\" renders — never \"none yet\". A failed read rendered as absence is the exact defect Principle V names.",
+      "disposition": "RECONCILE_STALE_OR_DUPLICATE",
+      "evidence": null
+    },
+    {
+      "key": "L087",
+      "spec": "006-store-commerce-operations",
+      "source": "specs/006-store-commerce-operations/tasks.md",
+      "line": 280,
+      "objective": "S-P05 (FR-056) [A3] Keyboard and screen-reader pass over the refund control and the new discount surfaces, recorded in `specs/006-store-commerce-operations/evidence/store-a11y.md` with the axe version pinned and its ~50% WCAG coverage limit printed alongside the result. **Negative control:** introduce one known violation and confirm the run reports it.",
+      "original": "- [ ] S-P05 (FR-056) [A3] Keyboard and screen-reader pass over the refund control and the new discount surfaces, recorded in `specs/006-store-commerce-operations/evidence/store-a11y.md` with the axe version pinned and its ~50% WCAG coverage limit printed alongside the result. **Negative control:** introduce one known violation and confirm the run reports it.",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L088",
+      "spec": "006-store-commerce-operations",
+      "source": "specs/006-store-commerce-operations/tasks.md",
+      "line": 327,
+      "objective": "S-G02 **CRITICAL — orders are paid for and never confirmed** per FR-046 / SC-014 and Constitution Principle IV (missing, configuration). A3 walked the real journey: PDP → cart → checkout → **HitPay sandbox iframe proven** (`sandbox.hit-pay.com`, never live) → card submitted → success page \"Awaiting payment\". Order `22a49f6d` then sat at `status=pending` with no payment columns for **25+ minutes**, and three further probe orders behaved identically. **The webhook route exists** — `src/routes/api.public.webhooks.hitpay.ts` is present and registered — so this is **configuration, not code**. Owner action: HitPay dashboard → set the webhook URL to `https://ilwirsports.app/api/public/webhooks/hitpay`, then re-run `e2e/cuj-6-buy.spec.ts`. **Negative control:** after configuring, submit one sandbox payment and confirm the order reaches `paid`; then replay the same webhook event and confirm it is ignored, proving idempotency end to end rather than only in the (now genuine) unit suite.",
+      "original": "- [ ] S-G02 **CRITICAL — orders are paid for and never confirmed** per FR-046 / SC-014 and Constitution Principle IV (missing, configuration). A3 walked the real journey: PDP → cart → checkout → **HitPay sandbox iframe proven** (`sandbox.hit-pay.com`, never live) → card submitted → success page \"Awaiting payment\". Order `22a49f6d` then sat at `status=pending` with no payment columns for **25+ minutes**, and three further probe orders behaved identically. **The webhook route exists** — `src/routes/api.public.webhooks.hitpay.ts` is present and registered — so this is **configuration, not code**. Owner action: HitPay dashboard → set the webhook URL to `https://ilwirsports.app/api/public/webhooks/hitpay`, then re-run `e2e/cuj-6-buy.spec.ts`. **Negative control:** after configuring, submit one sandbox payment and confirm the order reaches `paid`; then replay the same webhook event and confirm it is ignored, proving idempotency end to end rather than only in the (now genuine) unit suite.",
+      "disposition": "OWNER_OR_EXTERNAL_GATE",
+      "evidence": null
+    },
+    {
+      "key": "L089",
+      "spec": "006-store-commerce-operations",
+      "source": "specs/006-store-commerce-operations/tasks.md",
+      "line": 331,
+      "objective": "S-G03 **HIGH — the stale-order sweeper appears not to be firing either** (missing, inferred). `src/routes/api.public.hooks.sweep-pending-orders.ts` flips `pending` orders to `abandoned` after **15 minutes**. A3's probe orders were still `pending` at **25+ minutes**. If the sweeper cron were running they would read `abandoned`. **This is an inference from an observation, not a proof** — mark it `UNVERIFIED` until checked. Verify the scheduled hook is registered and firing; a customer whose payment silently fails should see an honest abandoned order, not an eternal \"Awaiting payment\". **Negative control:** create one pending order, wait past the threshold, and observe the transition — or observe that it does not happen, which confirms the finding.",
+      "original": "- [ ] S-G03 **HIGH — the stale-order sweeper appears not to be firing either** (missing, inferred). `src/routes/api.public.hooks.sweep-pending-orders.ts` flips `pending` orders to `abandoned` after **15 minutes**. A3's probe orders were still `pending` at **25+ minutes**. If the sweeper cron were running they would read `abandoned`. **This is an inference from an observation, not a proof** — mark it `UNVERIFIED` until checked. Verify the scheduled hook is registered and firing; a customer whose payment silently fails should see an honest abandoned order, not an eternal \"Awaiting payment\". **Negative control:** create one pending order, wait past the threshold, and observe the transition — or observe that it does not happen, which confirms the finding.",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L090",
+      "spec": "006-store-commerce-operations",
+      "source": "specs/006-store-commerce-operations/tasks.md",
+      "line": 333,
+      "objective": "S-G05 **HIGH — CUJ-6 has no guest leg and no `paid` leg** per SC-014 (partial). Both are blocked by S-G02 and share its root cause. Re-run the member leg to `paid` and then the guest leg once the webhook is configured. Do not execute further probe orders before then — A3 correctly declined to create a fifth for zero new information.",
+      "original": "- [ ] S-G05 **HIGH — CUJ-6 has no guest leg and no `paid` leg** per SC-014 (partial). Both are blocked by S-G02 and share its root cause. Re-run the member leg to `paid` and then the guest leg once the webhook is configured. Do not execute further probe orders before then — A3 correctly declined to create a fifth for zero new information.",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L091",
+      "spec": "006-store-commerce-operations",
+      "source": "specs/006-store-commerce-operations/tasks.md",
+      "line": 334,
+      "objective": "S-G06 **HIGH — A1's T038 hydration proof could not run** per 009 T038 (partial). The lane's dev server persistently 404s `/@id/virtual:tanstack-start-client-entry` while `main` serves 200, so hydration never ran locally and A1 honestly refused to claim it. That refusal was correct. Diagnose the lane's Vite entry resolution, or re-measure against a published build under T037's frozen SHA. **Negative control:** confirm `main`'s dev server still serves 200 on the same path, which is what isolates the fault to the lane.",
+      "original": "- [ ] S-G06 **HIGH — A1's T038 hydration proof could not run** per 009 T038 (partial). The lane's dev server persistently 404s `/@id/virtual:tanstack-start-client-entry` while `main` serves 200, so hydration never ran locally and A1 honestly refused to claim it. That refusal was correct. Diagnose the lane's Vite entry resolution, or re-measure against a published build under T037's frozen SHA. **Negative control:** confirm `main`'s dev server still serves 200 on the same path, which is what isolates the fault to the lane.",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L092",
+      "spec": "006-store-commerce-operations",
+      "source": "specs/006-store-commerce-operations/tasks.md",
+      "line": 339,
+      "objective": "S-G08 **MEDIUM — four pending sandbox probe orders exist on the QA member account** (unrequested). `22a49f6d`, `9eda081e`, `8898c073`, `55dd22bc`. No real money moved. Void them from the admin console so they do not pollute the first real order metrics. **Negative control:** confirm the order list is clean afterwards, and that voiding wrote an audit row.",
+      "original": "- [ ] S-G08 **MEDIUM — four pending sandbox probe orders exist on the QA member account** (unrequested). `22a49f6d`, `9eda081e`, `8898c073`, `55dd22bc`. No real money moved. Void them from the admin console so they do not pollute the first real order metrics. **Negative control:** confirm the order list is clean afterwards, and that voiding wrote an audit row.",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L093",
+      "spec": "006-store-commerce-operations",
+      "source": "specs/006-store-commerce-operations/tasks.md",
+      "line": 340,
+      "objective": "S-G09 **MEDIUM — prayer times are one minute late on two of five** per 004 (partial). A3 measured KL against e-Solat: 3/5 exact, **Asr 16:23 vs 16:22** and **Maghrib 19:20 vs 19:19**. No `+1` logic was found in the audited pipeline; truncation is confirmed and the IHTIYATI map is debug-only. Two live hypotheses — a stale cache, or an adjustment applied outside the audited path. This is worship content, so a minute matters more here than anywhere else in the product. **Negative control:** clear the cache and re-measure; if the drift persists, the adjustment is in code that the audit did not reach and the search widens.",
+      "original": "- [ ] S-G09 **MEDIUM — prayer times are one minute late on two of five** per 004 (partial). A3 measured KL against e-Solat: 3/5 exact, **Asr 16:23 vs 16:22** and **Maghrib 19:20 vs 19:19**. No `+1` logic was found in the audited pipeline; truncation is confirmed and the IHTIYATI map is debug-only. Two live hypotheses — a stale cache, or an adjustment applied outside the audited path. This is worship content, so a minute matters more here than anywhere else in the product. **Negative control:** clear the cache and re-measure; if the drift persists, the adjustment is in code that the audit did not reach and the search widens.",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L094",
+      "spec": "006-store-commerce-operations",
+      "source": "specs/006-store-commerce-operations/tasks.md",
+      "line": 341,
+      "objective": "S-G10 **MEDIUM — CUJ-2 Play cannot run** per SC-014 (missing fixtures). \"No sessions in your area yet\" near KL. The anon-refusal control passes and A3 fabricated no RSVP. Build the session fixtures named in `qa-fixtures.md` (S-X05) before spending further TestSprite credits — nine of the 38 checks on 2026-09-02 were blocked on missing fixtures, not on defects.",
+      "original": "- [ ] S-G10 **MEDIUM — CUJ-2 Play cannot run** per SC-014 (missing fixtures). \"No sessions in your area yet\" near KL. The anon-refusal control passes and A3 fabricated no RSVP. Build the session fixtures named in `qa-fixtures.md` (S-X05) before spending further TestSprite credits — nine of the 38 checks on 2026-09-02 were blocked on missing fixtures, not on defects.",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L095",
+      "spec": "006-store-commerce-operations",
+      "source": "specs/006-store-commerce-operations/tasks.md",
+      "line": 345,
+      "objective": "S-G11 **The store is green only when every row below is true**, recorded in `specs/006-store-commerce-operations/evidence/green-light.md` against one frozen published SHA. Do not report the store as ready on a subset. (1) A sandbox order reaches `paid` via a real webhook. (2) A replayed webhook changes nothing. (3) A member order carries the member's real tier and a non-zero discount, and a failed tier read **refuses** rather than defaulting to free. (4) Mark Packed → Shipped → Delivered each write an audit row and notify the buyer. (5) One sandbox refund passes its four independent assertions. (6) Every price renders a valid currency. (7) Zero class-C or class-D rows remain in the 25-route sweep. **Negative control:** assert one row falsely and confirm the gate reports RED — a gate that cannot fail is not a gate.",
+      "original": "- [ ] S-G11 **The store is green only when every row below is true**, recorded in `specs/006-store-commerce-operations/evidence/green-light.md` against one frozen published SHA. Do not report the store as ready on a subset. (1) A sandbox order reaches `paid` via a real webhook. (2) A replayed webhook changes nothing. (3) A member order carries the member's real tier and a non-zero discount, and a failed tier read **refuses** rather than defaulting to free. (4) Mark Packed → Shipped → Delivered each write an audit row and notify the buyer. (5) One sandbox refund passes its four independent assertions. (6) Every price renders a valid currency. (7) Zero class-C or class-D rows remain in the 25-route sweep. **Negative control:** assert one row falsely and confirm the gate reports RED — a gate that cannot fail is not a gate.",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L096",
+      "spec": "006-store-commerce-operations",
+      "source": "specs/006-store-commerce-operations/tasks.md",
+      "line": 389,
+      "objective": "S-U01 [A1] **CRITICAL — reduce the bottom navigation to at most five primary items at 375px**, in the app shell component that renders the tab bar. Every item must have a minimum 44x44pt hit area **and** non-zero separation from its neighbours. **Negative control:** re-measure all gaps at 320px, 375px and 414px and require every gap greater than zero at all three. A gap of exactly zero passes a \"no overflow\" check and still produces an ambiguous tap, so overflow is the wrong assertion here.",
+      "original": "- [ ] S-U01 [A1] **CRITICAL — reduce the bottom navigation to at most five primary items at 375px**, in the app shell component that renders the tab bar. Every item must have a minimum 44x44pt hit area **and** non-zero separation from its neighbours. **Negative control:** re-measure all gaps at 320px, 375px and 414px and require every gap greater than zero at all three. A gap of exactly zero passes a \"no overflow\" check and still produces an ambiguous tap, so overflow is the wrong assertion here.",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L097",
+      "spec": "006-store-commerce-operations",
+      "source": "specs/006-store-commerce-operations/tasks.md",
+      "line": 427,
+      "objective": "S-U07 [A3] **Extend the measurement to every route in the tab bar** and record one row per route in `specs/006-store-commerce-operations/evidence/mobile-shell.md`, naming the SHA measured. **Negative control:** point the harness at a deliberately broken selector and confirm it reports failure rather than an empty pass.",
+      "original": "- [ ] S-U07 [A3] **Extend the measurement to every route in the tab bar** and record one row per route in `specs/006-store-commerce-operations/evidence/mobile-shell.md`, naming the SHA measured. **Negative control:** point the harness at a deliberately broken selector and confirm it reports failure rather than an empty pass.",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L098",
+      "spec": "006-store-commerce-operations",
+      "source": "specs/006-store-commerce-operations/tasks.md",
+      "line": 430,
+      "objective": "S-C04  [P1] Discount precedence (decomposed into S-C05..S-C11).",
+      "original": "- [ ] S-C04 <!-- RECONCILED 2026-09-19: DUPLICATE parent tracker - decomposed S-C05..S-D07 all checked --> [P1] Discount precedence (decomposed into S-C05..S-C11).",
+      "disposition": "RECONCILE_STALE_OR_DUPLICATE",
+      "evidence": null
+    },
+    {
+      "key": "L099",
+      "spec": "006-store-commerce-operations",
+      "source": "specs/006-store-commerce-operations/tasks.md",
+      "line": 431,
+      "objective": "S-A07  [P1] Inventory reservations and stock admin surface (Phase 10).",
+      "original": "- [ ] S-A07 <!-- RECONCILED 2026-09-19: DUPLICATE parent tracker - DECIDED equals document (checked) --> [P1] Inventory reservations and stock admin surface (Phase 10).",
+      "disposition": "RECONCILE_STALE_OR_DUPLICATE",
+      "evidence": null
+    },
+    {
+      "key": "L100",
+      "spec": "006-store-commerce-operations",
+      "source": "specs/006-store-commerce-operations/tasks.md",
+      "line": 432,
+      "objective": "S-M01  [P1] Store MCP tool audit and safety verification.",
+      "original": "- [ ] S-M01 <!-- RECONCILED 2026-09-19: DUPLICATE parent tracker - completed via mcp-tools (checked) --> [P1] Store MCP tool audit and safety verification.",
+      "disposition": "RECONCILE_STALE_OR_DUPLICATE",
+      "evidence": null
+    },
+    {
+      "key": "L101",
+      "spec": "006-store-commerce-operations",
+      "source": "specs/006-store-commerce-operations/tasks.md",
+      "line": 444,
+      "objective": "S-K06 [P1] Verify physical reservation concurrency, explicit preorder policy, digital exclusions, and paid-order sweeper protection (CK-03, CK-07).",
+      "original": "- [ ] S-K06 [P1] Verify physical reservation concurrency, explicit preorder policy, digital exclusions, and paid-order sweeper protection (CK-03, CK-07).",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L102",
+      "spec": "006-store-commerce-operations",
+      "source": "specs/006-store-commerce-operations/tasks.md",
+      "line": 448,
+      "objective": "S-K09  [P1] Verify admin import draft/validation/approval, feeds, committed domain-event outbox and independent consent-aware notifications (CK-08).",
+      "original": "- [ ] S-K09 <!-- RECONCILED 2026-09-19: PARTIAL - import drafts exist; committed outbox recorded FUTURE_NON_LAUNCH --> [P1] Verify admin import draft/validation/approval, feeds, committed domain-event outbox and independent consent-aware notifications (CK-08).",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L103",
+      "spec": "006-store-commerce-operations",
+      "source": "specs/006-store-commerce-operations/tasks.md",
+      "line": 451,
+      "objective": "S-K12 [P1] Execute the owner-requested journey matrix on one published SHA, correlate a fresh sandbox payment row, then run final full gate and convergence (CK-01, CK-07).",
+      "original": "- [ ] S-K12 [P1] Execute the owner-requested journey matrix on one published SHA, correlate a fresh sandbox payment row, then run final full gate and convergence (CK-01, CK-07).",
+      "disposition": "OWNER_OR_EXTERNAL_GATE",
+      "evidence": null
+    },
+    {
+      "key": "L104",
+      "spec": "007-launch-readiness-programme",
+      "source": "specs/007-launch-readiness-programme/tasks.md",
+      "line": 74,
+      "objective": "T001  Create the customer worktree with `git worktree add ../ilwir-007-customer -b feat/007-customer` from the repo root, and confirm `git log --oneline -1` reports `8bc19ffc2`",
+      "original": "- [ ] T001 <!-- RECONCILED 2026-09-19: STALE baseline worktree superseded by successor lanes --> Create the customer worktree with `git worktree add ../ilwir-007-customer -b feat/007-customer` from the repo root, and confirm `git log --oneline -1` reports `8bc19ffc2`",
+      "disposition": "RECONCILE_STALE_OR_DUPLICATE",
+      "evidence": null
+    },
+    {
+      "key": "L105",
+      "spec": "007-launch-readiness-programme",
+      "source": "specs/007-launch-readiness-programme/tasks.md",
+      "line": 75,
+      "objective": "T002  Create the admin worktree with `git worktree add ../ilwir-007-admin -b feat/007-admin` from the repo root, and confirm `git log --oneline -1` reports `8bc19ffc2`",
+      "original": "- [ ] T002 <!-- RECONCILED 2026-09-19: STALE same baseline; isolation holds under successor names --> Create the admin worktree with `git worktree add ../ilwir-007-admin -b feat/007-admin` from the repo root, and confirm `git log --oneline -1` reports `8bc19ffc2`",
+      "disposition": "RECONCILE_STALE_OR_DUPLICATE",
+      "evidence": null
+    },
+    {
+      "key": "L106",
+      "spec": "007-launch-readiness-programme",
+      "source": "specs/007-launch-readiness-programme/tasks.md",
+      "line": 107,
+      "objective": "T013 [US1] Write the failing resolver test in `src/test/admin-resolver-contextual.test.ts` asserting a contextual URL (`/admin/users?tab=directory&userId=<uuid>&sheet=safety`) resolves to the contextual entry, not its parent. **Control in the same file:** the parent URL alone must NOT resolve to the contextual entry (FR-002)",
+      "original": "- [ ] T013 [US1] Write the failing resolver test in `src/test/admin-resolver-contextual.test.ts` asserting a contextual URL (`/admin/users?tab=directory&userId=<uuid>&sheet=safety`) resolves to the contextual entry, not its parent. **Control in the same file:** the parent URL alone must NOT resolve to the contextual entry (FR-002)",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L107",
+      "spec": "007-launch-readiness-programme",
+      "source": "specs/007-launch-readiness-programme/tasks.md",
+      "line": 109,
+      "objective": "T015 [P] [US1] Write the failing fallback test in `src/test/admin-resolver-fallback.test.ts` asserting `/admin/users?sheet=overview` (a sheet parameter with no `userId`) falls back to a safe parent and does NOT resolve to a detail guide. **Control:** a nonsense admin path resolves to no entry at all (FR-003)",
+      "original": "- [ ] T015 [P] [US1] Write the failing fallback test in `src/test/admin-resolver-fallback.test.ts` asserting `/admin/users?sheet=overview` (a sheet parameter with no `userId`) falls back to a safe parent and does NOT resolve to a detail guide. **Control:** a nonsense admin path resolves to no entry at all (FR-003)",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L108",
+      "spec": "007-launch-readiness-programme",
+      "source": "specs/007-launch-readiness-programme/tasks.md",
+      "line": 112,
+      "objective": "T018 [US1] Write the URL-state test in `src/test/admin-pcc-url-state.test.ts` asserting each filter round-trips through the URL. **Control:** a filter that survives only because component state is alive must fail this test — assert by constructing a fresh route context, not by re-reading state",
+      "original": "- [ ] T018 [US1] Write the URL-state test in `src/test/admin-pcc-url-state.test.ts` asserting each filter round-trips through the URL. **Control:** a filter that survives only because component state is alive must fail this test — assert by constructing a fresh route context, not by re-reading state",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L109",
+      "spec": "007-launch-readiness-programme",
+      "source": "specs/007-launch-readiness-programme/tasks.md",
+      "line": 114,
+      "objective": "T020 [US1] Write guides for the surfaces T005's inventory named — **and only those** — in `src/lib/admin-operations-registry.ts`, each satisfying all seven clauses of `contracts/admin-registry-entry.md` C2: source, freshness, action chain, audit trail, empty meaning, warning meaning, next action (FR-006)",
+      "original": "- [ ] T020 [US1] Write guides for the surfaces T005's inventory named — **and only those** — in `src/lib/admin-operations-registry.ts`, each satisfying all seven clauses of `contracts/admin-registry-entry.md` C2: source, freshness, action chain, audit trail, empty meaning, warning meaning, next action (FR-006)",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L110",
+      "spec": "007-launch-readiness-programme",
+      "source": "specs/007-launch-readiness-programme/tasks.md",
+      "line": 115,
+      "objective": "T021 [US1] Add the guide-completeness test in `src/test/admin-guide-clauses.test.ts` asserting every entry marked `full_guide` carries all seven clauses and that no clause is generic filler that would read identically on another surface",
+      "original": "- [ ] T021 [US1] Add the guide-completeness test in `src/test/admin-guide-clauses.test.ts` asserting every entry marked `full_guide` carries all seven clauses and that no clause is generic filler that would read identically on another surface",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L111",
+      "spec": "007-launch-readiness-programme",
+      "source": "specs/007-launch-readiness-programme/tasks.md",
+      "line": 116,
+      "objective": "T022 [P] [US1] Re-verify each `progress.txt` §C1 item against current code and record findings in `specs/007-launch-readiness-programme/evidence/c1-reverification.md`: server-side authorization on Play-page sponsor/ad writes in `src/lib/play-page.functions.ts`, Bearer auth on the FCM dispatch cron, authorization on manual campaign send, the legacy notifications route not bypassing the audited campaign system, and VerifiedTick coverage (FR-007)",
+      "original": "- [ ] T022 [P] [US1] Re-verify each `progress.txt` §C1 item against current code and record findings in `specs/007-launch-readiness-programme/evidence/c1-reverification.md`: server-side authorization on Play-page sponsor/ad writes in `src/lib/play-page.functions.ts`, Bearer auth on the FCM dispatch cron, authorization on manual campaign send, the legacy notifications route not bypassing the audited campaign system, and VerifiedTick coverage (FR-007)",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L112",
+      "spec": "007-launch-readiness-programme",
+      "source": "specs/007-launch-readiness-programme/tasks.md",
+      "line": 117,
+      "objective": "T023 [US1] Exclude orphan profile rows (no matching auth user) from growth metrics, Player Command Center, Live Pulse, Atlas, showcase and campaigns in `src/lib/admin.functions.ts`. **They are never deleted and never relabelled Test or Internal** (FR-008)",
+      "original": "- [ ] T023 [US1] Exclude orphan profile rows (no matching auth user) from growth metrics, Player Command Center, Live Pulse, Atlas, showcase and campaigns in `src/lib/admin.functions.ts`. **They are never deleted and never relabelled Test or Internal** (FR-008)",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L113",
+      "spec": "007-launch-readiness-programme",
+      "source": "specs/007-launch-readiness-programme/tasks.md",
+      "line": 118,
+      "objective": "T024 [P] [US1] Add the account-classification test in `src/test/account-classification.test.ts` asserting internal and test accounts are excluded from real-player metrics, and that a classification change is audited and reversible (FR-009)",
+      "original": "- [ ] T024 [P] [US1] Add the account-classification test in `src/test/account-classification.test.ts` asserting internal and test accounts are excluded from real-player metrics, and that a classification change is audited and reversible (FR-009)",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L114",
+      "spec": "007-launch-readiness-programme",
+      "source": "specs/007-launch-readiness-programme/tasks.md",
+      "line": 131,
+      "objective": "T025 [US2] Write the failing host-roster test in `src/test/session-host-not-participant.test.tsx` asserting the host never appears in the participant roster and appears exactly once as Host. **Control:** a host who is also playing appears once, not twice (FR-010, contract C1)",
+      "original": "- [ ] T025 [US2] Write the failing host-roster test in `src/test/session-host-not-participant.test.tsx` asserting the host never appears in the participant roster and appears exactly once as Host. **Control:** a host who is also playing appears once, not twice (FR-010, contract C1)",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L115",
+      "spec": "007-launch-readiness-programme",
+      "source": "specs/007-launch-readiness-programme/tasks.md",
+      "line": 133,
+      "objective": "T027 [US2] Write the failing include-host count test in `src/test/session-include-host-count.test.ts`. **Control:** flipping the setting changes the participant count by exactly one (FR-013)",
+      "original": "- [ ] T027 [US2] Write the failing include-host count test in `src/test/session-include-host-count.test.ts`. **Control:** flipping the setting changes the participant count by exactly one (FR-013)",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L116",
+      "spec": "007-launch-readiness-programme",
+      "source": "specs/007-launch-readiness-programme/tasks.md",
+      "line": 137,
+      "objective": "T031 [US2] Write the action-sheet test in `src/test/participant-action-sheet.test.tsx` proving each action persists and survives a full reload. **Control, mandatory:** the same action is refused for a non-host, proven from the denied side (contract C3)",
+      "original": "- [ ] T031 [US2] Write the action-sheet test in `src/test/participant-action-sheet.test.tsx` proving each action persists and survives a full reload. **Control, mandatory:** the same action is refused for a non-host, proven from the denied side (contract C3)",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L117",
+      "spec": "007-launch-readiness-programme",
+      "source": "specs/007-launch-readiness-programme/tasks.md",
+      "line": 138,
+      "objective": "T032 [US2] Write the idempotency test in `src/test/participant-action-idempotent.test.ts` running each action twice and asserting the second is a no-op (contract C5)",
+      "original": "- [ ] T032 [US2] Write the idempotency test in `src/test/participant-action-idempotent.test.ts` running each action twice and asserting the second is a no-op (contract C5)",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L118",
+      "spec": "007-launch-readiness-programme",
+      "source": "specs/007-launch-readiness-programme/tasks.md",
+      "line": 140,
+      "objective": "T034 [US2] Write the chip test in `src/test/session-chip-states.test.tsx` asserting every chip corresponds to a real record — read the row, then assert the chip; never infer the chip from the chip",
+      "original": "- [ ] T034 [US2] Write the chip test in `src/test/session-chip-states.test.tsx` asserting every chip corresponds to a real record — read the row, then assert the chip; never infer the chip from the chip",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L119",
+      "spec": "007-launch-readiness-programme",
+      "source": "specs/007-launch-readiness-programme/tasks.md",
+      "line": 144,
+      "objective": "T038 [US2] Add the post-session recap surface in `src/components/sessions/` and mount it on Home after a session ends (FR-015)",
+      "original": "- [ ] T038 [US2] Add the post-session recap surface in `src/components/sessions/` and mount it on Home after a session ends (FR-015)",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L120",
+      "spec": "007-launch-readiness-programme",
+      "source": "specs/007-launch-readiness-programme/tasks.md",
+      "line": 145,
+      "objective": "T039 [US2] Implement waitlist backfill on `Out` in `src/lib/sessions.functions.ts`, with a T-60 confirmation and an arrival-time prompt. **Escalation stops at messaging — no player-facing calling** (FR-016, owner decision)",
+      "original": "- [ ] T039 [US2] Implement waitlist backfill on `Out` in `src/lib/sessions.functions.ts`, with a T-60 confirmation and an arrival-time prompt. **Escalation stops at messaging — no player-facing calling** (FR-016, owner decision)",
+      "disposition": "OWNER_OR_EXTERNAL_GATE",
+      "evidence": null
+    },
+    {
+      "key": "L121",
+      "spec": "007-launch-readiness-programme",
+      "source": "specs/007-launch-readiness-programme/tasks.md",
+      "line": 146,
+      "objective": "T040 [US2] Write the waitlist test in `src/test/session-waitlist-backfill.test.ts`. **Control:** two concurrent `Out` events must not promote two players into one slot (contract C5)",
+      "original": "- [ ] T040 [US2] Write the waitlist test in `src/test/session-waitlist-backfill.test.ts`. **Control:** two concurrent `Out` events must not promote two players into one slot (contract C5)",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L122",
+      "spec": "007-launch-readiness-programme",
+      "source": "specs/007-launch-readiness-programme/tasks.md",
+      "line": 158,
+      "objective": "T041 [US6] Author the SECURITY DEFINER enumeration SQL at `supabase/verify/security-definer-sweep.sql` listing every such function with owner, `search_path` and grants, plus the expected-state assertions. **The owner runs this; no agent runs it against production** (FR-033)",
+      "original": "- [ ] T041 [US6] Author the SECURITY DEFINER enumeration SQL at `supabase/verify/security-definer-sweep.sql` listing every such function with owner, `search_path` and grants, plus the expected-state assertions. **The owner runs this; no agent runs it against production** (FR-033)",
+      "disposition": "OWNER_OR_EXTERNAL_GATE",
+      "evidence": null
+    },
+    {
+      "key": "L123",
+      "spec": "007-launch-readiness-programme",
+      "source": "specs/007-launch-readiness-programme/tasks.md",
+      "line": 159,
+      "objective": "T042 [US6] Document in `specs/007-launch-readiness-programme/evidence/security-definer.md` the Postgres codes to map rather than guess: `42703` column missing, `42P01` relation missing, `22P02` failed cast, `42501` RLS or grant denial — and mark the task `owner-gated` until the owner returns output",
+      "original": "- [ ] T042 [US6] Document in `specs/007-launch-readiness-programme/evidence/security-definer.md` the Postgres codes to map rather than guess: `42703` column missing, `42P01` relation missing, `22P02` failed cast, `42501` RLS or grant denial — and mark the task `owner-gated` until the owner returns output",
+      "disposition": "OWNER_OR_EXTERNAL_GATE",
+      "evidence": null
+    },
+    {
+      "key": "L124",
+      "spec": "007-launch-readiness-programme",
+      "source": "specs/007-launch-readiness-programme/tasks.md",
+      "line": 195,
+      "objective": "T051 [US5] Extract every hardcoded user-facing string on the seven main tabs into locale keys, listing each in `specs/007-launch-readiness-programme/evidence/i18n-gaps.md`. **Include accessible names** — `aria-label` values are user-facing text (FR-036)",
+      "original": "- [ ] T051 [US5] Extract every hardcoded user-facing string on the seven main tabs into locale keys, listing each in `specs/007-launch-readiness-programme/evidence/i18n-gaps.md`. **Include accessible names** — `aria-label` values are user-facing text (FR-036)",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L125",
+      "spec": "007-launch-readiness-programme",
+      "source": "specs/007-launch-readiness-programme/tasks.md",
+      "line": 197,
+      "objective": "T053 [US5] Verify right-to-left layout route by route at 375px, recording `scrollWidth > clientWidth`, reading order and focus order per route in `specs/007-launch-readiness-programme/evidence/rtl-audit.md` (FR-036)",
+      "original": "- [ ] T053 [US5] Verify right-to-left layout route by route at 375px, recording `scrollWidth > clientWidth`, reading order and focus order per route in `specs/007-launch-readiness-programme/evidence/rtl-audit.md` (FR-036)",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L126",
+      "spec": "007-launch-readiness-programme",
+      "source": "specs/007-launch-readiness-programme/tasks.md",
+      "line": 207,
+      "objective": "T056 [P] Audit every XP source displayed in the UI against a real award rule in `src/lib/xp-logger.server.ts` and `src/lib/xp-utils.ts`, removing any source with no rule behind it, and add \"how to climb\" guidance per leaderboard. **Do not rewrite the XP engine — it is locked** (FR-023)",
+      "original": "- [ ] T056 [P] Audit every XP source displayed in the UI against a real award rule in `src/lib/xp-logger.server.ts` and `src/lib/xp-utils.ts`, removing any source with no rule behind it, and add \"how to climb\" guidance per leaderboard. **Do not rewrite the XP engine — it is locked** (FR-023)",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L127",
+      "spec": "007-launch-readiness-programme",
+      "source": "specs/007-launch-readiness-programme/tasks.md",
+      "line": 208,
+      "objective": "T057 Make public and self overall-rating views compute from one canonical source, in `src/lib/` profile computation. **Control:** the two views must be asserted equal in a test (FR-024)",
+      "original": "- [ ] T057 Make public and self overall-rating views compute from one canonical source, in `src/lib/` profile computation. **Control:** the two views must be asserted equal in a test (FR-024)",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L128",
+      "spec": "007-launch-readiness-programme",
+      "source": "specs/007-launch-readiness-programme/tasks.md",
+      "line": 210,
+      "objective": "T059 [P] Audit AvatarTier and VerifiedTick coverage across chat, rosters, leaderboards, search and notifications, recording gaps in `specs/007-launch-readiness-programme/evidence/identity-coverage.md` (FR-026)",
+      "original": "- [ ] T059 [P] Audit AvatarTier and VerifiedTick coverage across chat, rosters, leaderboards, search and notifications, recording gaps in `specs/007-launch-readiness-programme/evidence/identity-coverage.md` (FR-026)",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L129",
+      "spec": "007-launch-readiness-programme",
+      "source": "specs/007-launch-readiness-programme/tasks.md",
+      "line": 212,
+      "objective": "T061 [P] Verify the public play route and guest home remain reachable and crawlable without login, extending `src/test/seo-private-routes.test.ts` and recording results in `specs/007-launch-readiness-programme/evidence/public-crawlability.md`. **Control:** probe a nonsense path and confirm it 404s, so the check discriminates (FR-028)",
+      "original": "- [ ] T061 [P] Verify the public play route and guest home remain reachable and crawlable without login, extending `src/test/seo-private-routes.test.ts` and recording results in `specs/007-launch-readiness-programme/evidence/public-crawlability.md`. **Control:** probe a nonsense path and confirm it 404s, so the check discriminates (FR-028)",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L130",
+      "spec": "007-launch-readiness-programme",
+      "source": "specs/007-launch-readiness-programme/tasks.md",
+      "line": 213,
+      "objective": "T062 [P] Verify structured data, sitemap and canonical URLs on public routes via `src/lib/seo-public.functions.ts`, recording results in `specs/007-launch-readiness-programme/evidence/seo-audit.md`, and remove any SEO surface asserting a metric it cannot evidence. **Note:** a `curl -I` HEAD request misreports sitemap content-type — use GET (FR-029)",
+      "original": "- [ ] T062 [P] Verify structured data, sitemap and canonical URLs on public routes via `src/lib/seo-public.functions.ts`, recording results in `specs/007-launch-readiness-programme/evidence/seo-audit.md`, and remove any SEO surface asserting a metric it cannot evidence. **Note:** a `curl -I` HEAD request misreports sitemap content-type — use GET (FR-029)",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L131",
+      "spec": "007-launch-readiness-programme",
+      "source": "specs/007-launch-readiness-programme/tasks.md",
+      "line": 215,
+      "objective": "T064 Record native acceptance criteria — verified push delivery, deep linking, camera/QR on real devices — in `specs/007-launch-readiness-programme/evidence/native-readiness.md` and mark `owner-gated` (FR-031)",
+      "original": "- [ ] T064 Record native acceptance criteria — verified push delivery, deep linking, camera/QR on real devices — in `specs/007-launch-readiness-programme/evidence/native-readiness.md` and mark `owner-gated` (FR-031)",
+      "disposition": "OWNER_OR_EXTERNAL_GATE",
+      "evidence": null
+    },
+    {
+      "key": "L132",
+      "spec": "007-launch-readiness-programme",
+      "source": "specs/007-launch-readiness-programme/tasks.md",
+      "line": 216,
+      "objective": "T065 Back the AI Companion with `ai_coach_snapshots` in `src/lib/`, replacing the `localStorage` shell in `src/components/profile/ReminderCompanionCard.tsx`. **The table exists in `src/integrations/supabase/types.ts` with no reader or writer today.** Keep tier gates on the existing membership seam, fail-open on reads, and never produce a blank screen",
+      "original": "- [ ] T065 Back the AI Companion with `ai_coach_snapshots` in `src/lib/`, replacing the `localStorage` shell in `src/components/profile/ReminderCompanionCard.tsx`. **The table exists in `src/integrations/supabase/types.ts` with no reader or writer today.** Keep tier gates on the existing membership seam, fail-open on reads, and never produce a blank screen",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L133",
+      "spec": "007-launch-readiness-programme",
+      "source": "specs/007-launch-readiness-programme/tasks.md",
+      "line": 224,
+      "objective": "T066 Bring light mode to premium parity on the seven main tabs and the customer Store and club journeys, using the tokens in `src/index.css` and the theme seam in `src/components/settings/ThemeSettings.tsx`, designing every state — empty, loading, restricted, failed, success — not merely making them legible. Record per-route results in `specs/007-launch-readiness-programme/evidence/light-mode.md`. **Deep admin surfaces are explicitly out of scope** (FR-037, owner decision)",
+      "original": "- [ ] T066 Bring light mode to premium parity on the seven main tabs and the customer Store and club journeys, using the tokens in `src/index.css` and the theme seam in `src/components/settings/ThemeSettings.tsx`, designing every state — empty, loading, restricted, failed, success — not merely making them legible. Record per-route results in `specs/007-launch-readiness-programme/evidence/light-mode.md`. **Deep admin surfaces are explicitly out of scope** (FR-037, owner decision)",
+      "disposition": "OWNER_OR_EXTERNAL_GATE",
+      "evidence": null
+    },
+    {
+      "key": "L134",
+      "spec": "007-launch-readiness-programme",
+      "source": "specs/007-launch-readiness-programme/tasks.md",
+      "line": 228,
+      "objective": "T070 Write the final report with `DID: / EVIDENCE: / NOT DONE: / NEXT:`, the skills-usage table, and your self-score against the 10/10 rubric with justification",
+      "original": "- [ ] T070 Write the final report with `DID: / EVIDENCE: / NOT DONE: / NEXT:`, the skills-usage table, and your self-score against the 10/10 rubric with justification",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L135",
+      "spec": "007-launch-readiness-programme",
+      "source": "specs/007-launch-readiness-programme/tasks.md",
+      "line": 299,
+      "objective": "T071 Record the eight CUJs from spec §9.2 as the repository's named journey list at `specs/007-launch-readiness-programme/cuj.md`, one file, each entry carrying its indicator, owning spec, and the routes it traverses (FR-039). **Control:** a test asserting the file names exactly eight journeys and that each names at least one real route that exists in the route tree",
+      "original": "- [ ] T071 Record the eight CUJs from spec §9.2 as the repository's named journey list at `specs/007-launch-readiness-programme/cuj.md`, one file, each entry carrying its indicator, owning spec, and the routes it traverses (FR-039). **Control:** a test asserting the file names exactly eight journeys and that each names at least one real route that exists in the route tree",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L136",
+      "spec": "007-launch-readiness-programme",
+      "source": "specs/007-launch-readiness-programme/tasks.md",
+      "line": 300,
+      "objective": "T072 [P] Map each of the eight CUJs to the task(s) that prove it, across specs 003, 004, 006, 007 and 008, and record any CUJ with no owning task as a gap in `cuj.md` (FR-039)",
+      "original": "- [ ] T072 [P] Map each of the eight CUJs to the task(s) that prove it, across specs 003, 004, 006, 007 and 008, and record any CUJ with no owning task as a gap in `cuj.md` (FR-039)",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L137",
+      "spec": "007-launch-readiness-programme",
+      "source": "specs/007-launch-readiness-programme/tasks.md",
+      "line": 309,
+      "objective": "T074 [P] [US4] CUJ-2 Play — find a session, RSVP, confirm it survives reload and appears in the upcoming list, in `evidence/cuj-2-play.md`. **Control:** RSVP as a signed-out visitor must be refused",
+      "original": "- [ ] T074 [P] [US4] CUJ-2 Play — find a session, RSVP, confirm it survives reload and appears in the upcoming list, in `evidence/cuj-2-play.md`. **Control:** RSVP as a signed-out visitor must be refused",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L138",
+      "spec": "007-launch-readiness-programme",
+      "source": "specs/007-launch-readiness-programme/tasks.md",
+      "line": 310,
+      "objective": "T075 [US4] CUJ-3 Pay to compete — HitPay **sandbox only**, entry payment reaches `paid`, registration row exists, customer notified, in `evidence/cuj-3-pay-entry.md`. **Control:** an unsigned webhook must not register anyone",
+      "original": "- [ ] T075 [US4] CUJ-3 Pay to compete — HitPay **sandbox only**, entry payment reaches `paid`, registration row exists, customer notified, in `evidence/cuj-3-pay-entry.md`. **Control:** an unsigned webhook must not register anyone",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L139",
+      "spec": "007-launch-readiness-programme",
+      "source": "specs/007-launch-readiness-programme/tasks.md",
+      "line": 311,
+      "objective": "T076 [US4] CUJ-4 Organise — create and publish a competition on one account, then see and enter it from a **second** account, in `evidence/cuj-4-organise.md`. **Control:** an unpublished competition must not be enterable",
+      "original": "- [ ] T076 [US4] CUJ-4 Organise — create and publish a competition on one account, then see and enter it from a **second** account, in `evidence/cuj-4-organise.md`. **Control:** an unpublished competition must not be enterable",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L140",
+      "spec": "007-launch-readiness-programme",
+      "source": "specs/007-launch-readiness-programme/tasks.md",
+      "line": 312,
+      "objective": "T077 [US4] CUJ-5 Belong to a club — depends on spec 008 Phase 2; record the journey as far as it exists today and name the exact step where it stops, in `evidence/cuj-5-club.md`",
+      "original": "- [ ] T077 [US4] CUJ-5 Belong to a club — depends on spec 008 Phase 2; record the journey as far as it exists today and name the exact step where it stops, in `evidence/cuj-5-club.md`",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L141",
+      "spec": "007-launch-readiness-programme",
+      "source": "specs/007-launch-readiness-programme/tasks.md",
+      "line": 314,
+      "objective": "T078b [US4] CUJ-6 Buy (LIVE half) — order reaches `paid` via webhook, stock reserved, confirmation delivered. BLOCKED: sandbox merchant has no webhook URL configured (evidence/cuj-6-buy.md verdict PARTIAL). Requires HitPay sandbox keys + webhook config (owner-gated). Control: duplicate webhook must not fulfil twice (unit-proven meanwhile: hitpay-webhook-idempotency 10/10).",
+      "original": "- [ ] T078b [US4] CUJ-6 Buy (LIVE half) — order reaches `paid` via webhook, stock reserved, confirmation delivered. BLOCKED: sandbox merchant has no webhook URL configured (evidence/cuj-6-buy.md verdict PARTIAL). Requires HitPay sandbox keys + webhook config (owner-gated). Control: duplicate webhook must not fulfil twice (unit-proven meanwhile: hitpay-webhook-idempotency 10/10).",
+      "disposition": "OWNER_OR_EXTERNAL_GATE",
+      "evidence": null
+    },
+    {
+      "key": "L142",
+      "spec": "007-launch-readiness-programme",
+      "source": "specs/007-launch-readiness-programme/tasks.md",
+      "line": 315,
+      "objective": "T079 [US4] CUJ-7 Fulfil — admin moves one order paid → packed → shipped → delivered, each transition writing `store_audit_log` and notifying the customer, in `evidence/cuj-7-fulfil.md`. **Control:** a non-admin must be refused, proven from the denied side",
+      "original": "- [ ] T079 [US4] CUJ-7 Fulfil — admin moves one order paid → packed → shipped → delivered, each transition writing `store_audit_log` and notifying the customer, in `evidence/cuj-7-fulfil.md`. **Control:** a non-admin must be refused, proven from the denied side",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L143",
+      "spec": "007-launch-readiness-programme",
+      "source": "specs/007-launch-readiness-programme/tasks.md",
+      "line": 316,
+      "objective": "T080 [P] [US4] CUJ-8 Worship — Deen prayer times match e-Solat for the resolved zone and are reachable without any paywall, in `evidence/cuj-8-deen.md`. **Control:** an unresolvable location must degrade honestly, never silently show another zone's times",
+      "original": "- [ ] T080 [P] [US4] CUJ-8 Worship — Deen prayer times match e-Solat for the resolved zone and are reachable without any paywall, in `evidence/cuj-8-deen.md`. **Control:** an unresolvable location must degrade honestly, never silently show another zone's times",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L144",
+      "spec": "007-launch-readiness-programme",
+      "source": "specs/007-launch-readiness-programme/tasks.md",
+      "line": 317,
+      "objective": "T081 Assert the end-to-end share of the suite stays within 5-10% and that no CUJ test spans more than one journey (FR-040), as a repeatable check in `specs/007-launch-readiness-programme/analyze.mjs`",
+      "original": "- [ ] T081 Assert the end-to-end share of the suite stays within 5-10% and that no CUJ test spans more than one journey (FR-040), as a repeatable check in `specs/007-launch-readiness-programme/analyze.mjs`",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L145",
+      "spec": "007-launch-readiness-programme",
+      "source": "specs/007-launch-readiness-programme/tasks.md",
+      "line": 328,
+      "objective": "T086 Script each of the eight CUJs as a short synthetic transaction and run them after every publish, recording the deployed SHA with each result (FR-042). Dispatch TestSprite tests **individually** — `--all` silently dispatches 0 frontend tests",
+      "original": "- [ ] T086 Script each of the eight CUJs as a short synthetic transaction and run them after every publish, recording the deployed SHA with each result (FR-042). Dispatch TestSprite tests **individually** — `--all` silently dispatches 0 frontend tests",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L146",
+      "spec": "007-launch-readiness-programme",
+      "source": "specs/007-launch-readiness-programme/tasks.md",
+      "line": 330,
+      "objective": "T088 Establish the standing measure for SC-013 — zero CUJ regressions first reported by a user rather than by monitoring — and record where that count lives",
+      "original": "- [ ] T088 Establish the standing measure for SC-013 — zero CUJ regressions first reported by a user rather than by monitoring — and record where that count lives",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L147",
+      "spec": "008-club-competition-journey",
+      "source": "specs/008-club-competition-journey/tasks.md",
+      "line": 63,
+      "objective": "T018b Confirm the DEPLOYED endpoint reports the published SHA (DEPLOYED half). STALE since 2026-09-08 — live reports an orphan build, not any wave HEAD. Requires Lovable publish of the cutover candidate (owner-gated).",
+      "original": "- [ ] T018b Confirm the DEPLOYED endpoint reports the published SHA (DEPLOYED half). STALE since 2026-09-08 — live reports an orphan build, not any wave HEAD. Requires Lovable publish of the cutover candidate (owner-gated).",
+      "disposition": "OWNER_OR_EXTERNAL_GATE",
+      "evidence": null
+    },
+    {
+      "key": "L148",
+      "spec": "009-admin-operating-surface",
+      "source": "specs/009-admin-operating-surface/tasks.md",
+      "line": 92,
+      "objective": "**T012**: [P] [US1] Replace every fabricated or placeholder value found in Phase 1 with an honest empty state naming what would appear and why it is absent (FR-003).",
+      "original": "- [ ] **T012**: [P] [US1] Replace every fabricated or placeholder value found in Phase 1 with an honest empty state naming what would appear and why it is absent (FR-003).",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L149",
+      "spec": "009-admin-operating-surface",
+      "source": "specs/009-admin-operating-surface/tasks.md",
+      "line": 93,
+      "objective": "**T013**:  [US1] For every class-B tab, fix the read and prove the fix by rendering the tab with real data (FR-004). (Reconciled in T035).",
+      "original": "- [ ] **T013**: <!-- RECONCILED 2026-09-19: SUPERSEDED - reconciled in T035 (auth-flap fixes shipped with tests) --> [US1] For every class-B tab, fix the read and prove the fix by rendering the tab with real data (FR-004). (Reconciled in T035).",
+      "disposition": "RECONCILE_STALE_OR_DUPLICATE",
+      "evidence": null
+    },
+    {
+      "key": "L150",
+      "spec": "009-admin-operating-surface",
+      "source": "specs/009-admin-operating-surface/tasks.md",
+      "line": 97,
+      "objective": "**T014**:  [US2] For every class-C control found in Phase 1, either make it act or remove it (FR-005, SC-003). (Reconciled in T036).",
+      "original": "- [ ] **T014**: <!-- RECONCILED 2026-09-19: SUPERSEDED - reconciled in T036 (denied-side 91 rows probed) --> [US2] For every class-C control found in Phase 1, either make it act or remove it (FR-005, SC-003). (Reconciled in T036).",
+      "disposition": "RECONCILE_STALE_OR_DUPLICATE",
+      "evidence": null
+    },
+    {
+      "key": "L151",
+      "spec": "009-admin-operating-surface",
+      "source": "specs/009-admin-operating-surface/tasks.md",
+      "line": 102,
+      "objective": "**T016**:  [US4] Prove every in-scope tab refuses a non-admin at runtime, with a real Postgres `42501` or equivalent HTTP refusal, recorded in `evidence/denied-side.md` (FR-008, SC-004). (Claim honestly narrowed per T023).",
+      "original": "- [ ] **T016**: <!-- RECONCILED 2026-09-19: SUPERSEDED - delivered under denied-side sweep (real 403 and 42501) --> [US4] Prove every in-scope tab refuses a non-admin at runtime, with a real Postgres `42501` or equivalent HTTP refusal, recorded in `evidence/denied-side.md` (FR-008, SC-004). (Claim honestly narrowed per T023).",
+      "disposition": "RECONCILE_STALE_OR_DUPLICATE",
+      "evidence": null
+    },
+    {
+      "key": "L152",
+      "spec": "009-admin-operating-surface",
+      "source": "specs/009-admin-operating-surface/tasks.md",
+      "line": 107,
+      "objective": "**T018**: [US3] Prove every in-scope tab is operable at 375px with no horizontal page scroll and wide tables scrolling inside their own container (FR-010, SC-005).",
+      "original": "- [ ] **T018**: [US3] Prove every in-scope tab is operable at 375px with no horizontal page scroll and wide tables scrolling inside their own container (FR-010, SC-005).",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L153",
+      "spec": "009-admin-operating-surface",
+      "source": "specs/009-admin-operating-surface/tasks.md",
+      "line": 108,
+      "objective": "**T019**: [P] [US3] Bring every in-scope tab to the app's contrast and minimum-size standards (FR-011).",
+      "original": "- [ ] **T019**: [P] [US3] Bring every in-scope tab to the app's contrast and minimum-size standards (FR-011).",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L154",
+      "spec": "009-admin-operating-surface",
+      "source": "specs/009-admin-operating-surface/tasks.md",
+      "line": 110,
+      "objective": "**T021**: [P] [US5] Give every in-scope tab a one-line purpose statement (FR-013).",
+      "original": "- [ ] **T021**: [P] [US5] Give every in-scope tab a one-line purpose statement (FR-013).",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L155",
+      "spec": "009-admin-operating-surface",
+      "source": "specs/009-admin-operating-surface/tasks.md",
+      "line": 161,
+      "objective": "**T031** (T009-031): Re-run production observations against frozen published commit SHA.  ",
+      "original": "- [ ] **T031** (T009-031): Re-run production observations against frozen published commit SHA.  ",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L156",
+      "spec": "009-admin-operating-surface",
+      "source": "specs/009-admin-operating-surface/tasks.md",
+      "line": 191,
+      "objective": "**T037** (T009-037): Re-stamp W0 rows against single published SHA. (OWNER-GATED).",
+      "original": "- [ ] **T037** (T009-037): Re-stamp W0 rows against single published SHA. (OWNER-GATED).",
+      "disposition": "OWNER_OR_EXTERNAL_GATE",
+      "evidence": null
+    },
+    {
+      "key": "L157",
+      "spec": "009-admin-operating-surface",
+      "source": "specs/009-admin-operating-surface/tasks.md",
+      "line": 193,
+      "objective": "**T038** (T009-038): [P] Re-probe residual hydration bounces on clean build.",
+      "original": "- [ ] **T038** (T009-038): [P] Re-probe residual hydration bounces on clean build.",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L158",
+      "spec": "011-store-cutover",
+      "source": "specs/011-store-cutover/tasks.md",
+      "line": 18,
+      "objective": "T007 [A3] Record in `evidence/webhook-shape.md` the first order in the database that reaches `paid` through the webhook, by id, with no personal data. Until that row exists, checkout is **not** proven.",
+      "original": "- [ ] T007 [A3] Record in `evidence/webhook-shape.md` the first order in the database that reaches `paid` through the webhook, by id, with no personal data. Until that row exists, checkout is **not** proven.",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L159",
+      "spec": "011-store-cutover",
+      "source": "specs/011-store-cutover/tasks.md",
+      "line": 23,
+      "objective": "T008 [A1] Seed one order and screenshot the total on: PDP, cart, discount line, shipping line, order total, HitPay payment page, success screen, receipt email, order history. Nine images, one number. `evidence/money-path.md`. **Negative control:** any two disagreeing, including by one cent, is a defect and must be listed.",
+      "original": "- [ ] T008 [A1] Seed one order and screenshot the total on: PDP, cart, discount line, shipping line, order total, HitPay payment page, success screen, receipt email, order history. Nine images, one number. `evidence/money-path.md`. **Negative control:** any two disagreeing, including by one cent, is a defect and must be listed.",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L160",
+      "spec": "011-store-cutover",
+      "source": "specs/011-store-cutover/tasks.md",
+      "line": 35,
+      "objective": "T017 [A1] Buy the product created in T013 as a guest, end to end, in sandbox. This is the proof that T013 produced something real.",
+      "original": "- [ ] T017 [A1] Buy the product created in T013 as a guest, end to end, in sandbox. This is the proof that T013 produced something real.",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L161",
+      "spec": "011-store-cutover",
+      "source": "specs/011-store-cutover/tasks.md",
+      "line": 64,
+      "objective": "T033 [A3] Execute the runbook end to end **against sandbox**, and record where it was wrong. A runbook that has never been executed is a draft.",
+      "original": "- [ ] T033 [A3] Execute the runbook end to end **against sandbox**, and record where it was wrong. A runbook that has never been executed is a draft.",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L162",
+      "spec": "011-store-cutover",
+      "source": "specs/011-store-cutover/tasks.md",
+      "line": 66,
+      "objective": "T035 [OWNER GATED] After all sandbox proof, perform the explicitly authorized live cutover and one controlled purchase with disclosed amount and authorized payment method. No prerequisite may be skipped.",
+      "original": "- [ ] T035 [OWNER GATED] After all sandbox proof, perform the explicitly authorized live cutover and one controlled purchase with disclosed amount and authorized payment method. No prerequisite may be skipped.",
+      "disposition": "OWNER_OR_EXTERNAL_GATE",
+      "evidence": null
+    },
+    {
+      "key": "L163",
+      "spec": "011-store-cutover",
+      "source": "specs/011-store-cutover/tasks.md",
+      "line": 73,
+      "objective": "T039 [US-3] Exercise src/components/store/Storefront.tsx, ProductDetail.tsx, wishlist/cart and checkout in a real browser with actual DB data; catalogue errors stay errors (FR-029/030).",
+      "original": "- [ ] T039 [US-3] Exercise src/components/store/Storefront.tsx, ProductDetail.tsx, wishlist/cart and checkout in a real browser with actual DB data; catalogue errors stay errors (FR-029/030).",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L164",
+      "spec": "011-store-cutover",
+      "source": "specs/011-store-cutover/tasks.md",
+      "line": 74,
+      "objective": "T040 [US-1] Verify src/lib/membership-perks.ts prices, built/unbuilt gates and four test identities without fabrication; prove actual billing lifecycle (FR-031, SC-009).",
+      "original": "- [ ] T040 [US-1] Verify src/lib/membership-perks.ts prices, built/unbuilt gates and four test identities without fabrication; prove actual billing lifecycle (FR-031, SC-009).",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L165",
+      "spec": "011-store-cutover",
+      "source": "specs/011-store-cutover/tasks.md",
+      "line": 75,
+      "objective": "T041 [US-2] Execute real sandbox Store quote/payment/webhook/refund and membership sale; persist nonsecret transaction evidence, do not mark paid manually (SC-008/009).",
+      "original": "- [ ] T041 [US-2] Execute real sandbox Store quote/payment/webhook/refund and membership sale; persist nonsecret transaction evidence, do not mark paid manually (SC-008/009).",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L166",
+      "spec": "011-store-cutover",
+      "source": "specs/011-store-cutover/tasks.md",
+      "line": 77,
+      "objective": "T043 [US-7] Only after T039-T042, publish exact candidate, compare public/version.json and run conditional live verification/rollback (SC-010).",
+      "original": "- [ ] T043 [US-7] Only after T039-T042, publish exact candidate, compare public/version.json and run conditional live verification/rollback (SC-010).",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L167",
+      "spec": "012-final-release-convergence",
+      "source": "specs/012-final-release-convergence/tasks.md",
+      "line": 103,
+      "objective": "T005 [P] — Verify deployed build identity",
+      "original": "- [ ] T005 [P] — Verify deployed build identity",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L168",
+      "spec": "012-final-release-convergence",
+      "source": "specs/012-final-release-convergence/tasks.md",
+      "line": 122,
+      "objective": "T010 P0 — Storefront journey probe (guest + member)",
+      "original": "- [ ] T010 P0 — Storefront journey probe (guest + member)",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L169",
+      "spec": "012-final-release-convergence",
+      "source": "specs/012-final-release-convergence/tasks.md",
+      "line": 149,
+      "objective": "T012 P0 OWNER-GATED (OG-2) — Checkout → HitPay sandbox, screen to screen",
+      "original": "- [ ] T012 P0 OWNER-GATED (OG-2) — Checkout → HitPay sandbox, screen to screen",
+      "disposition": "OWNER_OR_EXTERNAL_GATE",
+      "evidence": null
+    },
+    {
+      "key": "L170",
+      "spec": "012-final-release-convergence",
+      "source": "specs/012-final-release-convergence/tasks.md",
+      "line": 212,
+      "objective": "T017 — Membership purchase → entitlement",
+      "original": "- [ ] T017 — Membership purchase → entitlement",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L171",
+      "spec": "012-final-release-convergence",
+      "source": "specs/012-final-release-convergence/tasks.md",
+      "line": 240,
+      "objective": "T020 P0 OWNER-GATED (OG-1 step 5) — Join migration live application + matrix",
+      "original": "- [ ] T020 P0 OWNER-GATED (OG-1 step 5) — Join migration live application + matrix",
+      "disposition": "OWNER_OR_EXTERNAL_GATE",
+      "evidence": null
+    },
+    {
+      "key": "L172",
+      "spec": "012-final-release-convergence",
+      "source": "specs/012-final-release-convergence/tasks.md",
+      "line": 283,
+      "objective": "T024 P0 OWNER-GATED (OG-1 steps 2+4) — attended_at boundary + verified XP",
+      "original": "- [ ] T024 P0 OWNER-GATED (OG-1 steps 2+4) — attended_at boundary + verified XP",
+      "disposition": "OWNER_OR_EXTERNAL_GATE",
+      "evidence": null
+    },
+    {
+      "key": "L173",
+      "spec": "012-final-release-convergence",
+      "source": "specs/012-final-release-convergence/tasks.md",
+      "line": 327,
+      "objective": "T032 P0 EXTERNAL-GATED (OG-3) — Device push proof",
+      "original": "- [ ] T032 P0 EXTERNAL-GATED (OG-3) — Device push proof",
+      "disposition": "OWNER_OR_EXTERNAL_GATE",
+      "evidence": null
+    },
+    {
+      "key": "L174",
+      "spec": "012-final-release-convergence",
+      "source": "specs/012-final-release-convergence/tasks.md",
+      "line": 352,
+      "objective": "T035  [P] — Transactional email coverage map",
+      "original": "- [ ] T035 <!-- RECONCILED 2026-09-19: DUPLICATE - coverage map absorbed into T076 final report --> [P] — Transactional email coverage map",
+      "disposition": "RECONCILE_STALE_OR_DUPLICATE",
+      "evidence": null
+    },
+    {
+      "key": "L175",
+      "spec": "012-final-release-convergence",
+      "source": "specs/012-final-release-convergence/tasks.md",
+      "line": 364,
+      "objective": "T037  — Notification trigger audit",
+      "original": "- [ ] T037 <!-- RECONCILED 2026-09-19: DUPLICATE - trigger audit owned by T076 --> — Notification trigger audit",
+      "disposition": "RECONCILE_STALE_OR_DUPLICATE",
+      "evidence": null
+    },
+    {
+      "key": "L176",
+      "spec": "012-final-release-convergence",
+      "source": "specs/012-final-release-convergence/tasks.md",
+      "line": 413,
+      "objective": "T046 [P] — Decide `20260914163500` on evidence",
+      "original": "- [ ] T046 [P] — Decide `20260914163500` on evidence",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L177",
+      "spec": "012-final-release-convergence",
+      "source": "specs/012-final-release-convergence/tasks.md",
+      "line": 452,
+      "objective": "T060 P0 — Screen-by-screen audit matrix",
+      "original": "- [ ] T060 P0 — Screen-by-screen audit matrix",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L178",
+      "spec": "012-final-release-convergence",
+      "source": "specs/012-final-release-convergence/tasks.md",
+      "line": 480,
+      "objective": "T064 — Native-feeling transitions + Capacitor check",
+      "original": "- [ ] T064 — Native-feeling transitions + Capacitor check",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L179",
+      "spec": "012-final-release-convergence",
+      "source": "specs/012-final-release-convergence/tasks.md",
+      "line": 500,
+      "objective": "T072 P0 — Browser critical journeys green or explicitly blocked",
+      "original": "- [ ] T072 P0 — Browser critical journeys green or explicitly blocked",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L180",
+      "spec": "012-final-release-convergence",
+      "source": "specs/012-final-release-convergence/tasks.md",
+      "line": 506,
+      "objective": "T073 P0 — Integrate latest main (again) pre-merge",
+      "original": "- [ ] T073 P0 — Integrate latest main (again) pre-merge",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L181",
+      "spec": "012-final-release-convergence",
+      "source": "specs/012-final-release-convergence/tasks.md",
+      "line": 511,
+      "objective": "T074 P0 — Push, merge without force, verify SHA equality",
+      "original": "- [ ] T074 P0 — Push, merge without force, verify SHA equality",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L182",
+      "spec": "012-final-release-convergence",
+      "source": "specs/012-final-release-convergence/tasks.md",
+      "line": 517,
+      "objective": "T075 — Post-merge verification (separate claims)",
+      "original": "- [ ] T075 — Post-merge verification (separate claims)",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L183",
+      "spec": "012-final-release-convergence",
+      "source": "specs/012-final-release-convergence/tasks.md",
+      "line": 524,
+      "objective": "T076 P0 — Final report + handoff update",
+      "original": "- [ ] T076 P0 — Final report + handoff update",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L184",
+      "spec": "012-final-release-convergence",
+      "source": "specs/012-final-release-convergence/tasks.md",
+      "line": 671,
+      "objective": "T087  P1 — Six-width browser matrix for the twelve session-detail cases",
+      "original": "- [ ] T087 <!-- RECONCILED 2026-09-19: OPEN test artefact - settled-states e2e spec absent; FUTURE_NON_LAUNCH --> P1 — Six-width browser matrix for the twelve session-detail cases",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L185",
+      "spec": "012-final-release-convergence",
+      "source": "specs/012-final-release-convergence/tasks.md",
+      "line": 690,
+      "objective": "T089  P0 — Phase 8 honest completion report",
+      "original": "- [ ] T089 <!-- RECONCILED 2026-09-19: OPEN evidence artefact - Phase 8 completion report unwritten; FUTURE_NON_LAUNCH doc --> P0 — Phase 8 honest completion report",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L186",
+      "spec": "018-phase-d-v4-remediation",
+      "source": "specs/018-phase-d-v4-remediation/tasks.md",
+      "line": 74,
+      "objective": "T031 D-338/339/340: canonicals on `/leagues/<id>` and `/sessions/<id>`. Bad ids throw `notFound()` so the response is a real 404. D-341: PDP `og:image:type` taken from the file extension. D-342/343: fix the sitemaps.",
+      "original": "- [ ] T031 D-338/339/340: canonicals on `/leagues/<id>` and `/sessions/<id>`. Bad ids throw `notFound()` so the response is a real 404. D-341: PDP `og:image:type` taken from the file extension. D-342/343: fix the sitemaps.",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L187",
+      "spec": "018-phase-d-v4-remediation",
+      "source": "specs/018-phase-d-v4-remediation/tasks.md",
+      "line": 75,
+      "objective": "T032 D-055: `LegalConsentGate.tsx:60` skips `/reset-password`, `/forgot-password`, `/auth/callback` and `/login`. D-056: a bare `/auth/callback` short-circuits to `/login` in ≤5s (`src/lib/oauth-callback-session.ts:13`). Keep `auth-callback-never-hangs-1008` green. D-057: signup records agreement versions, idempotently.",
+      "original": "- [ ] T032 D-055: `LegalConsentGate.tsx:60` skips `/reset-password`, `/forgot-password`, `/auth/callback` and `/login`. D-056: a bare `/auth/callback` short-circuits to `/login` in ≤5s (`src/lib/oauth-callback-session.ts:13`). Keep `auth-callback-never-hangs-1008` green. D-057: signup records agreement versions, idempotently.",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L188",
+      "spec": "018-phase-d-v4-remediation",
+      "source": "specs/018-phase-d-v4-remediation/tasks.md",
+      "line": 76,
+      "objective": "T033 D-198: show the push success toast only after the token row is persisted. D-196: fix the delivered_at stamp guard (no DB default change). D-195: never downgrade `fcm_tokens.platform` to `web`.",
+      "original": "- [ ] T033 D-198: show the push success toast only after the token row is persisted. D-196: fix the delivered_at stamp guard (no DB default change). D-195: never downgrade `fcm_tokens.platform` to `web`.",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L189",
+      "spec": "018-phase-d-v4-remediation",
+      "source": "specs/018-phase-d-v4-remediation/tasks.md",
+      "line": 77,
+      "objective": "T034 D-321: hide the Playbook chip on `/checkout*` and `/cart`. D-158/238/262: fix the hydration mismatches that can be proven (move time/locale reads into effects).",
+      "original": "- [ ] T034 D-321: hide the Playbook chip on `/checkout*` and `/cart`. D-158/238/262: fix the hydration mismatches that can be proven (move time/locale reads into effects).",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L190",
+      "spec": "018-phase-d-v4-remediation",
+      "source": "specs/018-phase-d-v4-remediation/tasks.md",
+      "line": 78,
+      "objective": "Test file: `src/test/seo-ux-fixes-1008.test.ts`.",
+      "original": "- [ ] Test file: `src/test/seo-ux-fixes-1008.test.ts`.",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L191",
+      "spec": "019-self-marketing-store-and-hitpay-live",
+      "source": "specs/019-self-marketing-store-and-hitpay-live/tasks.md",
+      "line": 161,
+      "objective": "T904 Hand off to **Phase C** (review → push gate `--build` → apply migrations 1–5 live with dry-run + lock_timeout → Publish) and **Phase D v5** (quickstart.md).",
+      "original": "- [ ] T904 Hand off to **Phase C** (review → push gate `--build` → apply migrations 1–5 live with dry-run + lock_timeout → Publish) and **Phase D v5** (quickstart.md).",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L192",
+      "spec": "club-page-rebuild",
+      "source": "specs/club-page-rebuild/tasks.md",
+      "line": 161,
+      "objective": "T058 **OWNER ACTION** — republish so any of this reaches customers; do not publish (Principle VI)",
+      "original": "- [ ] T058 **OWNER ACTION** — republish so any of this reaches customers; do not publish (Principle VI)",
+      "disposition": "OWNER_OR_EXTERNAL_GATE",
+      "evidence": null
+    },
+    {
+      "key": "L193",
+      "spec": "supabase-env-hotfix",
+      "source": "specs/supabase-env-hotfix/tasks.md",
+      "line": 22,
+      "objective": "Owner Publish — makes fix live on `ilwirsports.app` (GIT ≠ LIVE)",
+      "original": "- [ ] Owner Publish — makes fix live on `ilwirsports.app` (GIT ≠ LIVE)",
+      "disposition": "OWNER_OR_EXTERNAL_GATE",
+      "evidence": null
+    },
+    {
+      "key": "L194",
+      "spec": "supabase-env-hotfix",
+      "source": "specs/supabase-env-hotfix/tasks.md",
+      "line": 23,
+      "objective": "Post-Publish: verify `/store` loads, re-run TestSprite",
+      "original": "- [ ] Post-Publish: verify `/store` loads, re-run TestSprite",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L195",
+      "spec": "tier-ranker",
+      "source": "specs/tier-ranker/tasks.md",
+      "line": 4,
+      "objective": "`src/lib/tier-ranker.ts` — `tierPriorityBoost(...)` (hasPerk-gated, fail-closed, spotlight",
+      "original": "- [ ] `src/lib/tier-ranker.ts` — `tierPriorityBoost(...)` (hasPerk-gated, fail-closed, spotlight",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L196",
+      "spec": "tier-ranker",
+      "source": "specs/tier-ranker/tasks.md",
+      "line": 6,
+      "objective": "`src/test/tier-ranker.test.ts` — gated/fail-closed, tier ordering, spotlight edges, cap+fairness",
+      "original": "- [ ] `src/test/tier-ranker.test.ts` — gated/fail-closed, tier ordering, spotlight edges, cap+fairness",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L197",
+      "spec": "tier-ranker",
+      "source": "specs/tier-ranker/tasks.md",
+      "line": 7,
+      "objective": "`vitest run --project unit` + `tsc --noEmit` green",
+      "original": "- [ ] `vitest run --project unit` + `tsc --noEmit` green",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L198",
+      "spec": "tier-ranker",
+      "source": "specs/tier-ranker/tasks.md",
+      "line": 10,
+      "objective": "migration: `sessions.host_tier`, `clubs.owner_tier` + trigger on membership change + backfill",
+      "original": "- [ ] migration: `sessions.host_tier`, `clubs.owner_tier` + trigger on membership change + backfill",
+      "disposition": "OWNER_OR_EXTERNAL_GATE",
+      "evidence": null
+    },
+    {
+      "key": "L199",
+      "spec": "tier-ranker",
+      "source": "specs/tier-ranker/tasks.md",
+      "line": 13,
+      "objective": "`discovery-rails.functions.ts` clubs rail (tie-break member_count) + sessions rail (start_at)",
+      "original": "- [ ] `discovery-rails.functions.ts` clubs rail (tie-break member_count) + sessions rail (start_at)",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L200",
+      "spec": "tier-ranker",
+      "source": "specs/tier-ranker/tasks.md",
+      "line": 14,
+      "objective": "`sessions.functions.ts` Sessions-tab list",
+      "original": "- [ ] `sessions.functions.ts` Sessions-tab list",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L201",
+      "spec": "tier-ranker",
+      "source": "specs/tier-ranker/tasks.md",
+      "line": 15,
+      "objective": "live render: Pro/Elite host outranks equal free host",
+      "original": "- [ ] live render: Pro/Elite host outranks equal free host",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L202",
+      "spec": "tier-ranker",
+      "source": "specs/tier-ranker/tasks.md",
+      "line": 18,
+      "objective": "\"Featured\" chip on boosted cards (brand-guardian checked)",
+      "original": "- [ ] \"Featured\" chip on boosted cards (brand-guardian checked)",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L203",
+      "spec": "tier-ranker",
+      "source": "specs/tier-ranker/tasks.md",
+      "line": 19,
+      "objective": "remove the 5 keys from `UNBUILT_PERKS`; confirm `membership.tsx` drops \"Coming soon\"",
+      "original": "- [ ] remove the 5 keys from `UNBUILT_PERKS`; confirm `membership.tsx` drops \"Coming soon\"",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    },
+    {
+      "key": "L204",
+      "spec": "tier-ranker",
+      "source": "specs/tier-ranker/tasks.md",
+      "line": 22,
+      "objective": "full unit suite + tsc; commit + push; update `store-launch-readiness` row 13 note",
+      "original": "- [ ] full unit suite + tsc; commit + push; update `store-launch-readiness` row 13 note",
+      "disposition": "VERIFY_THEN_IMPLEMENT_OR_CLOSE",
+      "evidence": null
+    }
+  ]
+}

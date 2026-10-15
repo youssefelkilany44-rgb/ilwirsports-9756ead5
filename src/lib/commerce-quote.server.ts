@@ -112,7 +112,7 @@ export async function resolveCommerceQuote(
   const { data: variants, error: variantError } = previewCatalogue
     ? { data: previewCatalogue.variants, error: null }
     : await client.from("product_variants")
-    .select("id, price_cents, stock, reserved, package_id, products:product_id(id, slug, price_cents, currency, product_kind, preorder, is_active, status, catalog_visible, archived_at, draft_of, early_access_until, customer_input_schema, requires_package)")
+    .select("id, price_cents, stock, reserved, package_id, products:product_id(id, slug, price_cents, currency, product_kind, preorder, fulfillment_type, inventory_policy, delivery_method, billing_model, payment_policy, is_active, status, catalog_visible, archived_at, draft_of, early_access_until, customer_input_schema, requires_package)")
     .in("id", [...quantityByVariant.keys()]);
   requireRead(variantError, "variants");
   if (!variants || variants.length !== quantityByVariant.size) throw new Error("QUOTE_ITEMS_UNAVAILABLE");
@@ -243,7 +243,7 @@ export async function resolveCommerceQuote(
       skippedOffers.push({ scope: "gift offer", id: String(giftOffer.id), reason: "missing gift product" });
     } else {
       const { data: gifts, error } = await client.from("product_variants")
-        .select("id, stock, reserved, products:product_id(id, currency, product_kind, preorder, is_active, status, customer_input_schema)")
+        .select("id, stock, reserved, products:product_id(id, currency, product_kind, preorder, fulfillment_type, inventory_policy, delivery_method, billing_model, payment_policy, is_active, status, customer_input_schema)")
         .eq("product_id", giftOffer.gift_product_id).order("id");
       requireRead(error, "gift_variants");
       const rotation: string[] = Array.isArray(giftOffer.gift_variant_rotation) ? giftOffer.gift_variant_rotation : [];

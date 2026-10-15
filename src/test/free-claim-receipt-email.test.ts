@@ -23,6 +23,7 @@ const mocks = vi.hoisted(() => ({
   getUserById: vi.fn(),
   getClaims: vi.fn(),
   authHeader: "",
+  continueAfterResponse: vi.fn(),
 }));
 
 vi.mock("@tanstack/react-start", () => ({
@@ -43,6 +44,9 @@ vi.mock("@tanstack/react-start/server", () => ({
   getRequest: () => ({ headers: { get: () => mocks.authHeader } }),
 }));
 vi.mock("@/lib/rate-limit.server", () => ({ checkRateLimit: () => ({ ok: true }) }));
+vi.mock("@/lib/worker-request-context.server", () => ({
+  continueAfterResponse: mocks.continueAfterResponse,
+}));
 vi.mock("@/lib/email/send.server", () => ({ sendTransactionalEmailServer: mocks.sendEmail }));
 vi.mock("@supabase/supabase-js", () => ({
   createClient: () => ({ auth: { getClaims: mocks.getClaims }, rpc: mocks.rpc }),
@@ -144,6 +148,7 @@ beforeEach(() => {
   ORDER_OWNER.guest_email = "guest@example.com";
   mocks.authHeader = "";
   mocks.sendEmail.mockReset().mockResolvedValue({ sent: true });
+  mocks.continueAfterResponse.mockReset().mockReturnValue("registered");
   mocks.getClaims.mockReset().mockResolvedValue({ data: { claims: { sub: USER_ID } } });
   mocks.getUserById
     .mockReset()
@@ -325,5 +330,78 @@ describe("fix round 1 (M3) — a hanging mailer never holds the claim response",
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe("C-RECEIPT — the caught receipt promise continues on its own request", () => {
+  it("registers exactly one already-caught promise on the request context", async () => {
+    const registered: Array<Promise<unknown>> = [];
+    mocks.continueAfterResponse.mockImplementation((promise: Promise<unknown>) => {
+      registered.push(promise);
+      return "registered";
+    });
+
+    const res = await claim({
+      product_id: PRODUCT_ID,
+      variant_id: VARIANT_ID,
+      email: "guest@example.com",
+    });
+
+    expect(res).toEqual({ order_id: ORDER_ID, guest_token: "tok-1" });
+    expect(mocks.continueAfterResponse).toHaveBeenCalledTimes(1);
+    expect(registered).toHaveLength(1);
+    // The registered promise is the CAUGHT one: it settles, so a mailer
+    // failure can never surface as an unhandled rejection on the runtime.
+    await expect(registered[0]).resolves.toBeUndefined();
+  });
+
+  it("registers the promise even when the mailer is still hanging (bounded, not awaited)", async () => {
+    vi.useFakeTimers();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      mocks.sendEmail.mockReturnValue(new Promise(() => {}));
+      let result: unknown = "pending";
+      claim({ product_id: PRODUCT_ID, variant_id: VARIANT_ID, email: "guest@example.com" }).then(
+        (r: unknown) => (result = r),
+      );
+      await vi.advanceTimersByTimeAsync(0);
+      // Registered BEFORE the race resolves — the continuation is what keeps
+      // the send alive; the response does not wait for it.
+      expect(mocks.continueAfterResponse).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(3_100);
+      expect(result).toEqual({ order_id: ORDER_ID, guest_token: "tok-1" });
+      expect(warn).toHaveBeenCalled();
+    } finally {
+      warn.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
+  it("reports the limit honestly when the runtime has no context (control)", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      mocks.continueAfterResponse.mockReturnValue("unsupported");
+      const res = await claim({
+        product_id: PRODUCT_ID,
+        variant_id: VARIANT_ID,
+        email: "guest@example.com",
+      });
+      // The shopper keeps the claim; the runtime limit is stated, not hidden.
+      expect(res).toEqual({ order_id: ORDER_ID, guest_token: "tok-1" });
+      expect(warn).toHaveBeenCalledWith(
+        "[free-claim] no request context; receipt continuation is best-effort only",
+      );
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it("registers nothing for a claim that never committed (negative control)", async () => {
+    mocks.rpc.mockResolvedValue({ data: null, error: { message: "OUT_OF_STOCK" } });
+    await expect(
+      claim({ product_id: PRODUCT_ID, variant_id: VARIANT_ID, email: "guest@example.com" }),
+    ).rejects.toThrow();
+    expect(mocks.continueAfterResponse).not.toHaveBeenCalled();
+    expect(mocks.sendEmail).not.toHaveBeenCalled();
   });
 });
