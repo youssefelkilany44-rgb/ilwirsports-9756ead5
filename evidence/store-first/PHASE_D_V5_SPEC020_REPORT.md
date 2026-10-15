@@ -511,3 +511,168 @@ None in local gates.
 1. Owner Publishes `2ca85e8e7`; confirm Lovable off-machine build passes.
 2. 375×812 browser re-check: `/leaderboards` zero #418; `ilwir_locale=ar`/`ur` zero #418; free PDF copy + FAQ; boost button ≥44 px with name "Boost"; guest `/membership/billing` shows sign-in.
 3. Export storageState for signed-in T032/T033/T035 journeys.
+
+---
+
+## PHASE D5 — LIVE 5-ROLE RUN ON PUBLISHED `2ca85e8e7` / `2695296d2` (2026-10-15/16)
+
+### Deployment identity (re-measured)
+
+- `curl -sI https://ilwirsports.app/` → **`x-deployment-id: psr2.29d18173-72bf-4f38-891f-eae1c0988103.1792684670.djM2VZvO95UlLw1wNS8DVmnyLEL7xAjJLvgyNMwNWR8`** — a **NEW** deployment id (previous was `psr2.c2d199be-…`), so a fresh build shipped.
+- New client bundle set: `index-BBAr6lVB.js` (3.75 MB entry), replacing `index-BO-AxFat.js`. **Deployed-code extraction confirms the fixes are in the shipped bundle:** `index-BBAr6lVB.js` contains `instantDownloadFree` and `store.pdp.faq.digitalAccess` (PHD5-005).
+- `/version.json` is **still stale**: `build:"unknown"`, `timestamp:1792064367`, `branch:"edit/edt-4de7bb34-…"` — identical to the previous deployment. The identity stamping defect persists; the `x-deployment-id` is the only reliable deployment signal.
+
+### Step 1 — the five fixed defects, live at 375x812
+
+| ID | Live result | Evidence |
+|---|---|---|
+| **PHD5-001** | ✅ **FIXED** | `/leaderboards` → HTTP 200, **React #418 count = 0**, no other console/page errors; two consecutive loads render identical text. |
+| **PHD5-003** | ❌ **NOT FIXED (still broken)** | `ilwir_locale=ar` and `ilwir_locale=ur` on `/`, `/store`, `/sessions`, `/membership` → **#418 on 8/8 probes**. Raw SSR with the cookie: `<html lang="ar" dir="rtl">` but `<h1>` = English "Your sports ecosystem for prayer-aware sessions, brotherhood, and venues." and **zero** Arabic in the SSR payload. Server renders English, client renders Arabic → text mismatch. |
+| **PHD5-005** | ✅ **FIXED** | `/product/qa-free-dua-card`: "**Free · instant download once claimed**" present; **no** "after payment"; FAQ = "Where do I find my download?" / "What format is the file?"; **no** fit/fabric/care FAQ. Paid `qa-ramadan-training-plan` (MYR 19.00) correctly **keeps** "Instant download after payment". Physical `ilwir-obsidian-energy` (MYR 79.00) correctly keeps the fabric FAQ and has no "after payment". |
+| **PHD5-006** | ✅ **FIXED** | `/store` boost rail: three CTAs now measure **197×44** (was 197×33), visible text "SIGN IN TO ACTIVATE", `aria-label` **null** (accessible name = visible text). |
+| **PHD5-007** | ✅ **FIXED** | Guest `/membership/billing` → "Billing / Sign in to continue / **Sign in to see your membership receipts and renewal settings.**" No "Something went wrong". Matches `/orders` ("Sign in to see your orders, receipts and downloads."). |
+
+**PHD5-003 root cause (now confirmed, not theoretical).** `useLocaleStore` is a module-level zustand singleton. On Cloudflare Workers the module initialises **outside any request scope**, so `readServerCookieHeader()` cannot reach `getRequest()` and the store seeds `"en"`; zustand v5 freezes `getInitialState()` as the SSR snapshot, so `setState`/rehydrate cannot repair the server render. `<html lang/dir>` is correct only because `RootShell` resolves it through a **separate** `createIsomorphicFn` path that runs per render. The unit test passes because it constructs the store with an explicit locale — it never exercises the module-init path.
+
+### Step 2 — passwordless QA session bootstrap: **BLOCKED**
+
+`auth.admin.generateLink({ type:'magiclink' })` requires a **service-role** key. Findings:
+
+- `.env` contains **only** `SUPABASE_PROJECT_ID`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_URL`, `VITE_*` equivalents, and a Mapbox public token. **No `SUPABASE_SERVICE_ROLE_KEY`.**
+- The repo's entire E2E suite authenticates with **passwords** (`ADMIN_E2E_PASSWORD`, `QA_MEMBER_PASSWORD`, `E2E_PASSWORD`, `E2E_HOST_PASSWORD`, `GALLERY_E2E_PASSWORD`, `NON_STAFF_E2E_PASSWORD`) — all **unset**. The only login mechanism present is `signInWithPassword`, which the owner directive forbids.
+- No pre-existing `storageState`, `.auth/`, or `ILWIR_STORAGE_STATE` exists anywhere in the repo.
+- `signInWithOtp` (anon key) would send a real email and needs inbox access — not available, and an email action.
+
+**No path to a signed-in browser session exists on this machine without owner-supplied material.** Scenarios B–E could not be executed as browser journeys.
+
+**Security note (new, unrelated to the release):** `.env` is **NOT gitignored** (`git check-ignore .env` → not ignored). It currently holds only publishable values, so there is no live secret exposure today, but a service-role key added later would be committable. Recommend adding `.env` to `.gitignore`.
+
+### Step 3 — Scenario A (Guest): **PASS** — 13/13 probes
+
+All at 375×812, `https://ilwirsports.app`:
+
+| Route | HTTP | #418 | h-overflow | token leak |
+|---|---|---|---|---|
+| `/` | 200 | 0 | none | none |
+| `/sessions` | 200 | 0 | none | none |
+| `/leaderboards` | 200 | 0 | none | none |
+| `/compete` | 200 | 0 | none | none |
+| `/clubs` | 200 | 0 | none | none |
+| `/store` | 200 | 0 | none | none |
+| `/membership` | 200 | 0 | none | none |
+| `/orders` (gate) | 200 | 0 | none | none |
+| `/membership/billing` (gate) | 200 | 0 | none | none |
+| `/product/qa-free-dua-card` | 200 | 0 | none | none |
+| `/product/qa-ramadan-training-plan` | 200 | 0 | none | none |
+| `/product/ilwir-obsidian-energy` | 200 | 0 | none | none |
+
+- **Guest checkout is honest.** Adding the paid digital to the bag routes a guest to `/checkout/guest?variant=…&qty=1&slug=…` with "Claim your ILWIR item", "Your ILWIR player account is set up for you the moment you order — no password to remember", "Receipt & order status, no account needed", Email/Full name/Phone, Subtotal MYR 19.00 / Tax MYR 0.00 / Total MYR 19.00. `/checkout` for a guest shows "Sign in to view your cart … or buy as a guest from any product page." **No payment was submitted** (deliberate: a submit is a production write).
+- **Free-PDF claim CTA is reachable.** The free PDP carries two `data-testid="pdp-primary-cta"` nodes: a collapsed inline one (0×0, desktop) and a **sticky bottom bar** (`fixed`, 79 px tall, containing "Get it free · MYR 0.00" at **h=44**). The mobile CTA is fine; the duplicate testid is a testability smell only.
+
+### Step 3 — Scenarios B (Free), C (Plus), D (Pro), E (Elite): **BLOCKED**
+
+Not executed as browser journeys — no session obtainable (see Step 2). Partial **data-layer** substitutes:
+
+**Tier config (`membership_tiers`, read via service-role `admin_select`):**
+
+| tier | price_monthly_cents | active |
+|---|---|---|
+| free | 0 | true |
+| plus | 1200 (MYR 12.00) | true |
+| pro | 2900 (MYR 29.00) | true |
+| elite | 5900 (MYR 59.00) | true |
+
+`features` is `{}` for all four (perks live in code, not the DB). **`hitpay_plan_monthly_id` and `hitpay_plan_yearly_id` are `null` for every tier** — relevant to a recurring-billing LIVE cutover.
+
+**Live membership rows:** 14 exist — plus (active + 1 cancelled), pro (active ×5, 1 cancelled), elite (active ×2, 1 cancelled). The paid tiers are genuinely exercised in production.
+
+**T033 anon ACL re-verified on the new deployment** (anon/publishable key, `select=*`):
+
+| table | result |
+|---|---|
+| `sessions` | **401** permission denied (42501) |
+| `orders` | **401** |
+| `memberships` | **401** |
+| `profiles` | **401** |
+| `email_send_log` | **401** |
+| `session_participants` | **401** |
+| `store_orders`, `payment_requests`, `qr_tokens` | 404 — table does not exist (expected) |
+
+No `qr_token` / `payment_qr_url` exposure; no PII exposure. Guest browser sweep independently found zero token leaks in the DOM or `href`s.
+
+**Products (QA rows):** only two QA products are `is_active:true` — `qa-free-dua-card` (digital_download, billing_model `free`, 0 cents) and `qa-ramadan-training-plan` (digital_download, `one_time`, 1900). `delivery_method` is **null** on both; digital behaviour is derived from `product_kind`, not `delivery_method`.
+
+### ⚠️ Test-plan expectation mismatches found in source (would produce false failures)
+
+The 5-role scenario list expects surfaces the codebase has **deliberately** removed or never built:
+
+1. **Scenario E expects a "Barakah Fund 10% attribution display".** `barakahFund` was **removed from `PerkKey` entirely on 2026-09-06**. `src/lib/membership-perks.ts` states: *"Listing a charitable pledge as 'Coming soon' is still making the pledge, and the app had no mechanism to honour, track or report on it."* **There is no Barakah Fund feature to verify.** A test asserting its presence is testing a removed feature.
+2. **Scenario C expects "all-4 companion voices".** `voices.all` is in **`UNBUILT_PERKS`** → advertised as "Coming soon", no real entry point.
+3. **Scenario E expects Elite "SupportChat … priority".** `support.priority` and `vip` are both in **`UNBUILT_PERKS`**.
+4. **Scenario D expects Pro "competitive league perks".** `leagues.advancedStandings` is built; **`leagues.coachTools` is in `UNBUILT_PERKS`**. Five host-ranking perks (`host.featured`, `host.spotlight7d`, `host.proTools`, `host.topOfSessions`, `host.topOfHome`) and `clubs.featured`, `missions.membersOnly`, `themes.custom` are also unbuilt.
+5. `boost.24hMonthly` (Pro) / `boost.7dMonthly` (Elite) **are** built — `grant_monthly_membership_boosts()` + monthly pg_cron (migration `20260823140100`).
+
+### HitPay LIVE readiness
+
+`src/lib/hitpay-mode.ts` is well-hardened: sandbox is the default; only the exact value `"live"` (trimmed, case-insensitive) enables live; **live requires `HITPAY_LIVE_API_KEY` + `HITPAY_LIVE_SALT` with NO fallback** to the shared `HITPAY_API_KEY`/`HITPAY_SALT` (which have only ever held sandbox values). Dashboard event webhooks use a separate per-endpoint salt chain (`HITPAY_LIVE_WEBHOOK_SALT`). Boot status is exposed only through admin-gated surfaces (`admin.payments-health`, `payment-debug.functions.ts`), which were **not** callable anonymously.
+
+**Live credential presence is UNVERIFIED** — production env is on the platform, not on this machine, and `.env` holds no HitPay variables at all.
+
+---
+
+## PHASE D5 — DID / EVIDENCE / FAILED / BLOCKED / NOT DONE / NEXT
+
+**DID**
+- Re-measured deployment identity; extracted the deployed bundle and confirmed PHD5-005 shipped in `index-BBAr6lVB.js`.
+- Re-verified all five PHD5 defects live at 375×812 in Chromium (Playwright 1.61.1).
+- Proved PHD5-003's exact server/client split with raw cookie-bearing SSR HTML.
+- Ran the full Scenario A guest sweep (13 routes + 3 PDPs) and the guest cart/checkout-entry flow.
+- Re-verified T033 anon ACL on the new deployment across 8 tables.
+- Pulled tier/membership/product rows via service-role read-only `admin_select`.
+- Audited `membership-perks.ts` and `hitpay-mode.ts` against the 5-role scenario expectations.
+
+**EVIDENCE**
+- `C:/Users/joo/AppData/Local/Temp/ilwir-d5/step1-live-verify.json`, `step1b-followup.json`, `scenario-a-guest.json`, `scenario-a2-guest-checkout.json`, `free-cta-investigation.json` (scratch, outside the repo).
+- Deployment id `psr2.29d18173-…`; bundle `index-BBAr6lVB.js`.
+- Live #418 counts: PHD5-001 = 0; PHD5-003 = 1 on each of 8 ar/ur probes.
+- Anon ACL: 401 on sessions/orders/memberships/profiles/email_send_log/session_participants.
+
+**FAILED**
+- **PHD5-003 remains an open launch blocker.** Every non-English locale renders English text on the server while declaring the translated `lang`/`dir`, producing React #418 site-wide. Confirmed ar/ur; by the same mechanism any locale ≠ `en` is expected to fail (**UNVERIFIED** for ms/id/tr/fr).
+
+**BLOCKED**
+- Scenarios B/C/D/E (Free, Plus, Pro, Elite) — no session possible: no service-role key, no exported storageState, all E2E password vars unset, and typing passwords is forbidden. This covers SupportChat I2/I3, kit personalisation cart lines (`YUSUF`/`07`), Flex/Team scan-gated writes, join/waitlist, host console, member perk gates, and `/library` download.
+- HitPay LIVE credential presence — production env not inspectable from here.
+
+**NOT DONE**
+- No payment submitted (a submit is a production write); no order, membership, or session created.
+- PHD5-002 (duplicate h1) and PHD5-004 (`/store` 5.04 s) remain record-only.
+- No fix applied for PHD5-003 in this run (diagnosis only).
+- No Publish performed.
+
+**NEXT**
+1. **Fix PHD5-003 properly.** Seed the locale per request: render a `LocaleProvider` from the root route loader (which has the request `Cookie` header) and have `useI18n` read context first, falling back to the store; or use `useStore(api, selector, getServerSnapshot)` with a request-scoped snapshot. TDD: extend `rtl-locale-ssr-hydration` to drive the real module-init path, not `createLocaleStore(locale)`.
+2. Correct the 5-role scenario list: drop the Barakah Fund assertion and mark `voices.all`, `support.priority`, `vip`, `leagues.coachTools` and the host-ranking perks as "Coming soon" rather than defects.
+3. Owner to supply ONE of: service-role key (for `generateLink`), an exported `storageState`, or QA account credentials — then run B/C/D/E.
+4. Add `.env` to `.gitignore`.
+5. Provide `HITPAY_MODE=live` + `HITPAY_LIVE_API_KEY` + `HITPAY_LIVE_SALT` + `HITPAY_LIVE_WEBHOOK_SALT` before any live cutover; confirm via `admin.payments-health`.
+
+### SKILLS TABLE
+
+| Skill | Invoked how | What it changed |
+|---|---|---|
+| `wb-team-engineering-assurance-team` | Loaded via Skill tool | Adopted the Engineering Director lead role; ran the deployment pre-check (Workflow 4) serially as instructed instead of dispatching parallel members |
+| `test-driven-development` | Loaded in the prior batch | Governed the RED→GREEN discipline for PHD5-001/003/005/006/007 (unchanged this run) |
+
+### GO / NO-GO — flipping HitPay LIVE
+
+**NO-GO.**
+
+- **Blocking:** PHD5-003 is confirmed still broken in production (site-wide #418 for every non-English locale).
+- **Blocking:** the entire signed-in and paid path is **UNVERIFIED** — Scenarios B/C/D/E could not run. Flipping to live money without ever having exercised a signed-in paid purchase or a membership renewal is not defensible.
+- **Blocking:** live credential presence (`HITPAY_LIVE_*`) is unverified, and no HitPay plan IDs are configured on any tier.
+- **Non-blocking but must be corrected:** the 5-role scenario list asserts features (Barakah Fund, all-4 voices, priority support, VIP) that were deliberately removed or never built.
+
+**What IS verified and ready:** guest browsing, guest checkout entry, the free/paid/physical PDP honesty split, `/orders` and `/membership/billing` sign-in gates, the 44 px boost CTA, zero-overflow 375 px rendering, and a solid anon ACL (401 across all sensitive tables).
+
+**Recommended path:** fix PHD5-003 → supply one session-unblock mechanism → run B/C/D/E → then re-evaluate. Sandbox remains the correct mode until then.
