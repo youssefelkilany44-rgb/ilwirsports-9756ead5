@@ -745,57 +745,9 @@
         "outputSchema": null
       },
       {
-        "name": "publish_product_with_confirmation",
-        "title": "Publish a validated product",
-        "description": "Staff/Admin. Validates product truth and returns a publish preview. Activates the product only after a second call with confirm=true. Never invents missing price, media, identifiers, variants, or claims.",
-        "annotations": {
-          "readOnlyHint": false,
-          "destructiveHint": true,
-          "idempotentHint": true,
-          "openWorldHint": false
-        },
-        "inputSchema": {
-          "type": "object",
-          "properties": {
-            "product_id": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "confirm": {
-              "type": "boolean",
-              "default": false
-            },
-            "trace_id": {
-              "anyOf": [
-                {
-                  "anyOf": [
-                    {
-                      "not": {}
-                    },
-                    {
-                      "type": "string",
-                      "maxLength": 128
-                    }
-                  ]
-                },
-                {
-                  "type": "null"
-                }
-              ]
-            }
-          },
-          "required": [
-            "product_id"
-          ],
-          "additionalProperties": false,
-          "$schema": "http://json-schema.org/draft-07/schema#"
-        },
-        "outputSchema": null
-      },
-      {
         "name": "store_create_product_draft",
         "title": "Create a product draft (inactive)",
-        "description": "Staff only (admin/super_admin/store_manager). Creates an INACTIVE product draft via the product authority — visibility is forced off, never inferred. Every call is audited. Never invent price, stock, images, or identifiers: omit what the admin did not provide.",
+        "description": "Staff only (admin/super_admin/store_manager). Creates an INACTIVE product draft via the product authority — visibility is forced off, never inferred. Every call is audited. Never invent price, stock, images, or identifiers: omit what the admin did not provide. billing_model: free (price 0, no compare-at) or one_time (needs price_cents). Subscriptions are refused — memberships live in /admin/memberships. physical: title, price_cents (0 if free); variants with stock and an image are added before publish. digital_download: title, price_cents (0 if free); the file is attached with store_attach_digital_asset before publish. external_link: title, external_url (https://), price_cents (display price, 0 if free). power_up: title, price_cents (0 if free), power_up.multiplier (1.1–5), power_up.duration_hours (1–720).",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": false,
@@ -844,6 +796,36 @@
                 "one_time",
                 "free"
               ]
+            },
+            "external_url": {
+              "type": "string",
+              "format": "uri",
+              "maxLength": 2048
+            },
+            "metadata": {
+              "type": "object",
+              "properties": {
+                "power_up": {
+                  "type": "object",
+                  "properties": {
+                    "multiplier": {
+                      "type": "number"
+                    },
+                    "duration_hours": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "multiplier",
+                    "duration_hours"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "power_up"
+              ],
+              "additionalProperties": false
             },
             "trace_id": {
               "anyOf": [
@@ -1196,7 +1178,7 @@
       {
         "name": "publish_product_page",
         "title": "Publish product page content (FAQ + pillars)",
-        "description": "Copy an admin-only FAQ/pillar draft into the product content fields. First call returns a preview of exactly what would be copied; the copy happens only after a second call with confirm=true. This does not activate the product or publish it to shoppers; use publish_product_with_confirmation for that. Admin only.",
+        "description": "Copy an admin-only FAQ/pillar draft into the product content fields. First call returns a preview of exactly what would be copied; the copy happens only after a second call with confirm=true. This does not activate the product or publish it to shoppers; use store_publish_product_with_confirmation for that. Admin only.",
         "annotations": {
           "readOnlyHint": false,
           "idempotentHint": false,
@@ -1247,7 +1229,7 @@
       {
         "name": "validate_product_jsonld",
         "title": "Validate JSON-LD (and FAQPage honesty)",
-        "description": "Validate JSON-LD for schema.org completeness (SportsClub/Event/Person/BreadcrumbList/FAQPage). Also flags honesty warnings when a FAQPage is emitted with no authored questions. Accepts a raw JSON-LD object/string OR full HTML with <script type=application/ld+json> blocks. Admin only.",
+        "description": "Validate JSON-LD for schema.org completeness (Product/Offer, SportsClub/Event/Person/BreadcrumbList/FAQPage). Also flags honesty warnings when a FAQPage is emitted with no authored questions. Accepts a raw JSON-LD object/string OR full HTML with <script type=application/ld+json> blocks, OR a `product` row which is built with the SAME per-kind builder the PDP uses (one source of truth). Admin only.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -1274,6 +1256,15 @@
             "html": {
               "type": "string",
               "description": "Full HTML containing one or more ld+json script tags."
+            },
+            "product": {
+              "type": "object",
+              "additionalProperties": {},
+              "description": "A product row. When given, the canonical per-kind JSON-LD is built with the shared builder and validated."
+            },
+            "url": {
+              "type": "string",
+              "description": "Canonical product URL used when building from `product`."
             }
           },
           "additionalProperties": false,
@@ -3423,7 +3414,7 @@
       {
         "name": "store_create_product_from_json",
         "title": "Create a product draft from JSON",
-        "description": "Staff only (admin/super_admin/store_manager). Creates an INACTIVE product draft (is_active=false, status=draft, catalog_visible=false) from one JSON product: title, description, price_cents, currency (default MYR), kind, images [{url, alt}], variants [{name or size, color?, sku?, stock?, price_cents?}]. Never publishes. Images already in ILWIR storage are attached; any other image URL is returned as pending_media to attach via attach_product_media_with_confirmation (rights + rehost). Next step: review, then store_publish_product_with_confirmation. Never invent prices, stock, images or identifiers — omit what the owner did not provide. dry_run=true returns the would-be draft without writing.",
+        "description": "Staff only (admin/super_admin/store_manager). Creates an INACTIVE product draft (is_active=false, status=draft, catalog_visible=false) from one JSON product: title, description, price_cents, currency (default MYR), kind, images [{url, alt}], variants [{name or size, color?, sku?, stock?, price_cents?}]. Never publishes. Images already in ILWIR storage are attached; any other image URL is returned as pending_media to attach via attach_product_media_with_confirmation (rights + rehost). Next step: review, then store_publish_product_with_confirmation. Never invent prices, stock, images or identifiers — omit what the owner did not provide. dry_run=true returns the would-be draft without writing. billing_model: free (price 0, no compare-at) or one_time (needs price_cents). Subscriptions are refused — memberships live in /admin/memberships. physical: title, price_cents (0 if free); variants with stock and an image are added before publish. digital_download: title, price_cents (0 if free); the file is attached with store_attach_digital_asset before publish. external_link: title, external_url (https://), price_cents (display price, 0 if free). power_up: title, price_cents (0 if free), power_up.multiplier (1.1–5), power_up.duration_hours (1–720).",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": false,
@@ -3467,6 +3458,43 @@
                     "external_link"
                   ],
                   "default": "physical"
+                },
+                "billing_model": {
+                  "type": "string",
+                  "enum": [
+                    "one_time",
+                    "free"
+                  ]
+                },
+                "external_url": {
+                  "type": "string",
+                  "format": "uri",
+                  "maxLength": 2048
+                },
+                "metadata": {
+                  "type": "object",
+                  "properties": {
+                    "power_up": {
+                      "type": "object",
+                      "properties": {
+                        "multiplier": {
+                          "type": "number"
+                        },
+                        "duration_hours": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "multiplier",
+                        "duration_hours"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "power_up"
+                  ],
+                  "additionalProperties": false
                 },
                 "images": {
                   "type": "array",
@@ -4847,6 +4875,305 @@
           "required": [
             "product_ids",
             "set"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "store_list_articles",
+        "title": "List store articles",
+        "description": "Staff only (admin/super_admin/store_manager). Lists store articles with optional filters: product_id, status, sport_slug. Read-only. Returns id, slug, title, status, product_id, metadata.auto, published_at and updated_at.",
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "product_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "status": {
+              "type": "string",
+              "maxLength": 40
+            },
+            "sport_slug": {
+              "type": "string",
+              "maxLength": 80
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20
+            },
+            "offset": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0
+            }
+          },
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "store_get_article",
+        "title": "Get a store article",
+        "description": "Staff only (admin/super_admin/store_manager). Fetches one article by id OR slug and returns the full row including body_md, seo_title, meta_description, faq and metadata. Read-only.",
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "slug": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          },
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "store_update_article",
+        "title": "Edit a store article",
+        "description": "Staff only (admin/super_admin/store_manager). Edits an article by id OR slug. Any edit sets metadata.auto=false so the auto-publish pipeline will not overwrite the owner's copy, and bumps updated_at. Audited. Returns the updated row.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "slug": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300
+            },
+            "body_md": {
+              "type": "string",
+              "maxLength": 200000
+            },
+            "excerpt": {
+              "anyOf": [
+                {
+                  "anyOf": [
+                    {
+                      "not": {}
+                    },
+                    {
+                      "type": "string",
+                      "maxLength": 600
+                    }
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "seo_title": {
+              "anyOf": [
+                {
+                  "anyOf": [
+                    {
+                      "not": {}
+                    },
+                    {
+                      "type": "string",
+                      "maxLength": 120
+                    }
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "meta_description": {
+              "anyOf": [
+                {
+                  "anyOf": [
+                    {
+                      "not": {}
+                    },
+                    {
+                      "type": "string",
+                      "maxLength": 400
+                    }
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "faq": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "q": {
+                    "type": "string"
+                  },
+                  "a": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "q",
+                  "a"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "trace_id": {
+              "anyOf": [
+                {
+                  "anyOf": [
+                    {
+                      "not": {}
+                    },
+                    {
+                      "type": "string",
+                      "maxLength": 128
+                    }
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "store_set_article_status",
+        "title": "Set a store article's status",
+        "description": "Staff only (admin/super_admin/store_manager). Sets an article's status to draft, published or scheduled, by id OR slug. Publishing stamps published_at only when it is currently null. Audited. Returns the updated row.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "slug": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "draft",
+                "published",
+                "scheduled"
+              ]
+            },
+            "trace_id": {
+              "anyOf": [
+                {
+                  "anyOf": [
+                    {
+                      "not": {}
+                    },
+                    {
+                      "type": "string",
+                      "maxLength": 128
+                    }
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "status"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "store_rerun_publish_effects",
+        "title": "Re-run publish effects for a product",
+        "description": "Staff only (admin/super_admin/store_manager). Re-runs the publish side effects (product SEO fill, auto article upsert, launch announcement) for an already-published product. Use this to retry an effect that failed when the product was published. Audited. Returns the per-step effects result.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "product_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "trace_id": {
+              "anyOf": [
+                {
+                  "anyOf": [
+                    {
+                      "not": {}
+                    },
+                    {
+                      "type": "string",
+                      "maxLength": 128
+                    }
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "product_id"
           ],
           "additionalProperties": false,
           "$schema": "http://json-schema.org/draft-07/schema#"

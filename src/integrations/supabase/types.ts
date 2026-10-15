@@ -485,9 +485,9 @@ export type Database = {
           hero_url: string | null
           id: string
           meta_description: string | null
-          published_at: string | null
-          product_id: string | null
           metadata: Json
+          product_id: string | null
+          published_at: string | null
           seo_title: string | null
           slug: string
           sport_slug: string | null
@@ -510,9 +510,9 @@ export type Database = {
           hero_url?: string | null
           id?: string
           meta_description?: string | null
-          published_at?: string | null
-          product_id?: string | null
           metadata?: Json
+          product_id?: string | null
+          published_at?: string | null
           seo_title?: string | null
           slug: string
           sport_slug?: string | null
@@ -535,9 +535,9 @@ export type Database = {
           hero_url?: string | null
           id?: string
           meta_description?: string | null
-          published_at?: string | null
-          product_id?: string | null
           metadata?: Json
+          product_id?: string | null
+          published_at?: string | null
           seo_title?: string | null
           slug?: string
           sport_slug?: string | null
@@ -545,7 +545,22 @@ export type Database = {
           title?: string
           updated_at?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "articles_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "articles_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "store_public_products"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       attendance_anomalies: {
         Row: {
@@ -14083,6 +14098,17 @@ export type Database = {
       get_my_phone: {
         Args: never
         Returns: {
+          phone: string
+          phone_verified_at: string
+        }[]
+      }
+      get_my_profile_sensitive_fields: {
+        Args: never
+        Returns: {
+          ai_call_trial_session_id: string
+          allow_ai_calls: boolean
+          arena_pro_trial_session_id: string
+          gender: string
           phone: string
           phone_verified_at: string
         }[]
