@@ -50,6 +50,9 @@ export const Route = createFileRoute("/llms.txt")({
             .order("sort", { ascending: true })
             .limit(2000);
           if (pErr) throw pErr;
+          // 021 FR-007 — AI crawlers are never directed to QA fixtures.
+          const { isPublicCatalogueEligible } = await import("@/lib/store-public-catalogue.server");
+          const eligibleProducts = (products ?? []).filter(isPublicCatalogueEligible);
 
           const { data: articles, error: aErr } = await client
             .from("articles")
@@ -60,7 +63,7 @@ export const Route = createFileRoute("/llms.txt")({
             .limit(2000);
           if (aErr) throw aErr;
 
-          const productLines = (products ?? []).flatMap((p) => {
+          const productLines = eligibleProducts.flatMap((p) => {
             const row = p as unknown as Record<string, unknown>;
             if (!row.slug) return [];
             const answer = oneLine(row);

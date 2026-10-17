@@ -335,6 +335,13 @@ export const getHomeFeed = createServerFn({ method: "POST" }).handler(async () =
   // For head:true count queries, the count lives on the value, not on data.
   const myJoinsCount =
     results[6].status === "fulfilled" && !(results[6].value as any)?.stale ? (results[6].value as any)?.count ?? null : null;
+  // Index 6 resolves to the mapper's `{count, error, stale}` (see the snapshot read above),
+  // NOT to the raw OpenSessionSnapshot. A stale value is shown as a count; an error or an
+  // unresolved read becomes null so the tile reports "unknown" instead of a confident zero.
+  const openSessionsRead = results[6].status === "fulfilled" ? (results[6].value as any) : null;
+  const openSessionsCount = openSessionsRead && openSessionsRead.error == null
+    ? openSessionsRead.count ?? null
+    : null;
   const mvpCount =
     results[7].status === "fulfilled" && !(results[7].value as any)?.stale ? (results[7].value as any)?.count ?? null : null;
   const featuredTournament = safe<any>("tournament", results[8], null);
@@ -367,7 +374,10 @@ export const getHomeFeed = createServerFn({ method: "POST" }).handler(async () =
     sponsors,
     whatsapp,
     profile,
-    stats: { sessions: myJoinsCount, mvps: mvpCount, clubs: myClubsCount },
+    // 021 FR-003 — `openSessions` is the APP-WIDE public count (the shared snapshot).
+    // `sessions` stays the personal joined count it has always been; the proof tile
+    // must read `openSessions`, never a personal number under a public label.
+    stats: { sessions: myJoinsCount, mvps: mvpCount, clubs: myClubsCount, openSessions: openSessionsCount, openSessionsState: openSessionsRead?.error != null ? "error" : openSessionsRead?.stale ? "stale" : null },
     featuredTournament,
   };
 });

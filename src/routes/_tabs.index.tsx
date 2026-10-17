@@ -765,7 +765,8 @@ function HomePage() {
         />
 
         {/* ── GLOBAL PROOF TILES ── */}
-        <GlobalProofTiles sessions={stats?.sessions} clubs={stats?.clubs} mvps={stats?.mvps} />
+        {/* 021 FR-003 — the sessions tile reads the app-wide open-session count, not the viewer's joined count. */}
+        <GlobalProofTiles sessions={stats?.openSessions} sessionsState={stats?.openSessionsState ?? null} clubs={stats?.clubs} mvps={stats?.mvps} />
 
         {/* Home → Leaderboards entry card (Part 2) */}
         <HomeLeaderboardCard />

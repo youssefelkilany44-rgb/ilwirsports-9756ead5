@@ -25,7 +25,15 @@ export type HomeFeed = {
   sponsors: any[];
   whatsapp: any[];
   profile: { display_name?: string | null } | null;
-  stats: { sessions: number | null; mvps: number | null; clubs: number | null };
+  stats: {
+    sessions: number | null;
+    mvps: number | null;
+    clubs: number | null;
+    /** 021 FR-003 — the APP-WIDE public open-session count. Never the viewer's joined count. */
+    openSessions: number | null;
+    /** 021 FR-004 — why openSessions is null or stale: a failed read, or a last-good value past TTL. */
+    openSessionsState: "error" | "stale" | null;
+  };
   featuredTournament: {
     id: string;
     name?: string | null;
@@ -45,7 +53,7 @@ const EMPTY: HomeFeed = {
   sponsors: [],
   whatsapp: [],
   profile: null,
-  stats: { sessions: null, mvps: null, clubs: null },
+  stats: { sessions: null, mvps: null, clubs: null, openSessions: null, openSessionsState: null },
   featuredTournament: null,
 };
 
@@ -97,7 +105,16 @@ export function normalizeHomeFeed(raw: unknown): HomeFeed {
     sponsors: arr(r.sponsors).filter((s) => s && (s as any).id),
     whatsapp: arr(r.whatsapp).filter((w) => w && (w as any).id),
     profile,
-    stats: { sessions: count(stats.sessions), mvps: count(stats.mvps), clubs: count(stats.clubs) },
+    stats: {
+      sessions: count(stats.sessions),
+      mvps: count(stats.mvps),
+      clubs: count(stats.clubs),
+      openSessions: count(stats.openSessions),
+      openSessionsState:
+        stats.openSessionsState === "error" || stats.openSessionsState === "stale"
+          ? stats.openSessionsState
+          : null,
+    },
     featuredTournament,
   };
 }

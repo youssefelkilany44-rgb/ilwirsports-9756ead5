@@ -212,6 +212,9 @@ export function AdSenseLoader({ pathname }: { pathname?: string } = {}) {
       pushDebug({ ts: Date.now(), level: "info", message: `ads forbidden on ${currentPath}` });
       return;
     }
+    // Every listener below is torn down by this cleanup. Without it, each route
+    // change would stack another TCF and consent listener on the same window.
+    const tcfHandle: { active: boolean } = { active: true };
     // ADS_ENABLED=false (owner decision 2026-09-19): ads are off, so no script
     // is injected from here either. Consent state is still honoured internally
     // (the SSR head tag is the only other injection site and it is gated too).
@@ -245,6 +248,7 @@ export function AdSenseLoader({ pathname }: { pathname?: string } = {}) {
       if (typeof w.__tcfapi === "function") {
         try {
           w.__tcfapi("addEventListener", 2, (tcData: any, success: boolean) => {
+            if (!tcfHandle.active) return;
             if (
               success &&
               tcData &&
@@ -276,7 +280,10 @@ export function AdSenseLoader({ pathname }: { pathname?: string } = {}) {
       else removeAdSenseScript();
     };
     window.addEventListener("ilwir:ads-consent", onConsent);
-    return () => window.removeEventListener("ilwir:ads-consent", onConsent);
+    return () => {
+      tcfHandle.active = false;
+      window.removeEventListener("ilwir:ads-consent", onConsent);
+    };
   }, [pathname]);
 
   return null;

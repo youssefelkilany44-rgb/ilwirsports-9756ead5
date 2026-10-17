@@ -23,7 +23,7 @@ describe("021 T014 honest count states", () => {
 
   it("the tile renders the state it computed, and a missing count shows no 0", () => {
     const src = readFileSync(join(ROOT, "src/components/home/GlobalProofTiles.tsx"), "utf8");
-    expect(src).toContain("const countState = countStateFor(s.raw);");
+    expect(src).toMatch(/const countState = countStateFor\(s\.raw, /);
     expect(src).toContain("data-count-state={countState}");
     // The fallback display is an em dash, not a numeric zero.
     expect(src).toContain('const displayValue = hasValue ? String(s.raw) : "—";');

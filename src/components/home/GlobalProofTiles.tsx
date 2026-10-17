@@ -16,10 +16,20 @@ export type StatTone = "emerald" | "gold";
  * 021 FR-004 — the four honest states a public count can be in. A read that has
  * not resolved is "unknown" (or "loading"), never a confident zero.
  */
-export type CountState = "loading" | "unknown" | "zero" | "ok";
+export type CountState = "loading" | "unknown" | "error" | "stale" | "zero" | "ok";
 
-export function countStateFor(raw: number | null | undefined): CountState {
+/**
+ * `failure` and `stale` come from the public snapshot's state, which is richer than
+ * the value alone. A failed read is "error" (distinct from a value that was never
+ * requested, "unknown"); a last-good value served past its TTL is "stale".
+ */
+export function countStateFor(
+  raw: number | null | undefined,
+  failure?: "error" | "stale" | null,
+): CountState {
   if (raw === undefined) return "loading";
+  if (failure === "error") return "error";
+  if (failure === "stale" && typeof raw === "number" && Number.isFinite(raw)) return "stale";
   if (typeof raw !== "number" || !Number.isFinite(raw)) return "unknown";
   return raw === 0 ? "zero" : "ok";
 }
@@ -27,6 +37,8 @@ export function countStateFor(raw: number | null | undefined): CountState {
 export interface GlobalProofTilesProps {
   /** Use `undefined` for "loading" (skeleton). Use `null` for "unavailable" (— fallback). */
   sessions: number | null | undefined;
+  /** Public snapshot state for the sessions tile only; other tiles pass nothing. */
+  sessionsState?: "error" | "stale" | null;
   clubs: number | null | undefined;
   mvps: number | null | undefined;
   /** Switch between subtle and premium cascades. Defaults to "premium". */
@@ -55,6 +67,7 @@ interface TileConfig {
  */
 function GlobalProofTilesImpl({
   sessions,
+  sessionsState,
   clubs,
   mvps,
   motionMode = "premium",
@@ -174,7 +187,7 @@ function GlobalProofTilesImpl({
         const hasValue = typeof s.raw === "number" && Number.isFinite(s.raw);
         const isPending = s.raw === undefined;
         // 021 FR-004/FR-005 — a missing value is UNKNOWN, never a confident zero.
-        const countState = countStateFor(s.raw);
+        const countState = countStateFor(s.raw, s.label === translate("home.proof.sessions") ? sessionsState : null);
         const displayValue = hasValue ? String(s.raw) : "—";
         const ariaLabel = isPending
           ? translate("home.proof.loading", { label: s.label, guide: s.guide })
