@@ -4,6 +4,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { fetchProfilesByIds, sortByProfileCompleteness } from "@/lib/profile-cache.server";
 import { postPaymentNotice } from "@/lib/payments-notice.server";
+import { hasAdminAuthority } from "@/lib/require-admin.server";
 
 /**
  * Re-check the caller is an admin against `user_roles` before any service-role
@@ -16,7 +17,7 @@ async function assertVerificationAdmin(userId: string): Promise<void> {
     .select("role")
     .eq("user_id", userId);
   if (error) throw new Error(error.message);
-  if (!(data ?? []).some((r: any) => r.role === "admin")) {
+  if (!hasAdminAuthority((data ?? []).map((r: any) => r.role))) {
     throw new Error("Admin access required");
   }
 }

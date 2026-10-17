@@ -16,6 +16,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { MAIL_DOMAIN } from "@/lib/email/router";
+import { ADMIN_AUTHORITY_ROLES } from "@/lib/admin-authority-roles";
 
 /**
  * Spec 014 T-014-059 — this module reads `email_send_log` and
@@ -30,7 +31,7 @@ async function assertAdmin(userId: string) {
     .from("user_roles")
     .select("role")
     .eq("user_id", userId)
-    .in("role", ["admin"])
+    .in("role", ADMIN_AUTHORITY_ROLES)
     .maybeSingle();
   if (!data) throw new Error("Admin access required");
 }

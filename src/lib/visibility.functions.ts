@@ -13,6 +13,8 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { supabase } from "@/integrations/supabase/client";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { ADMIN_AUTHORITY_ROLES } from "@/lib/admin-authority-roles";
+import { dedupeAdminRecipients } from "@/lib/admin-recipients";
 
 const FLAG_KEY = "third_party_comps_visible";
 
@@ -114,11 +116,10 @@ export const setThirdPartyVisibility = createServerFn({ method: "POST" })
     try {
       const { data: admins } = await supabaseAdmin
         .from("user_roles")
-        .select("user_id")
-        .eq("role", "admin");
-      const recipients = (admins ?? [])
-        .map((r: any) => r.user_id as string)
-        .filter((id) => id && id !== userId);
+        .select("user_id, role")
+        .in("role", ADMIN_AUTHORITY_ROLES);
+      const recipients = dedupeAdminRecipients((admins ?? []) as Array<{ user_id: string; role: string }>)
+        .filter((id) => id !== userId);
       if (recipients.length) {
         await supabaseAdmin.from("notifications").insert(
           recipients.map((uid) => ({

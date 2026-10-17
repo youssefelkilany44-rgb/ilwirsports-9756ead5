@@ -2,6 +2,8 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { ADMIN_AUTHORITY_ROLES } from "@/lib/admin-authority-roles";
+import { dedupeAdminRecipients } from "@/lib/admin-recipients";
 
 /**
  * Verification alert thresholds — derived from the Stage 2 rollout doc:
@@ -104,9 +106,9 @@ export const evaluateVerificationAlerts = createServerFn({ method: "POST" })
     const cooldownSince = new Date(Date.now() - ALERT_RULES.cooldownMinutes * 60_000).toISOString();
     const { data: admins } = await supabaseAdmin
       .from("user_roles")
-      .select("user_id")
-      .in("role", ["admin"]);
-    const adminIds = Array.from(new Set((admins ?? []).map((r: any) => r.user_id as string)));
+      .select("user_id, role")
+      .in("role", ADMIN_AUTHORITY_ROLES);
+    const adminIds = dedupeAdminRecipients((admins ?? []) as Array<{ user_id: string; role: string }>);
 
     let delivered = 0;
     for (const t of triggered) {

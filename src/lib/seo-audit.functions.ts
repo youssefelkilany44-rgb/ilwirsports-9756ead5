@@ -11,6 +11,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { hasAdminAuthority } from "@/lib/require-admin.server";
 
 interface HistoryPoint {
   ts: string;
@@ -88,7 +89,8 @@ export const exportSeoHistoryCsv = createServerFn({ method: "POST" })
       .select("role")
       .eq("user_id", userId);
     if (error) throw new Error(error.message);
-    const isAdmin = (roleRows ?? []).some((r: { role: string }) => r.role === "admin");
+    // 021 FR-012 — the shared authority: admin, and super_admin via the admin superset.
+    const isAdmin = hasAdminAuthority((roleRows ?? []).map((r: { role: string }) => r.role));
     if (!isAdmin) throw new Error("Admin access required");
 
     const failure = data?.failure ?? "all";

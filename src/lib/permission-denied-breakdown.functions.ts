@@ -5,6 +5,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { hasAdminAuthority } from "@/lib/require-admin.server";
 
 const Input = z.object({
   days: z.number().int().min(1).max(90).default(7),
@@ -24,7 +25,7 @@ export const getPermissionDeniedBreakdown = createServerFn({ method: "POST" })
       .select("role")
       .eq("user_id", userId);
     if (roleErr) throw new Error(roleErr.message);
-    if (!(roles ?? []).some((r: any) => r.role === "admin")) {
+    if (!hasAdminAuthority((roles ?? []).map((r: any) => r.role))) {
       throw new Error("Admin access required");
     }
 

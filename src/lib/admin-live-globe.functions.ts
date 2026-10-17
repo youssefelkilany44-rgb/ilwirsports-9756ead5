@@ -32,7 +32,8 @@ export const getLiveGlobeEvents = createServerFn({ method: "POST" })
     const { supabase, userId } = context;
     // Staff gate — mirrors assertStaffRole in admin-pulse.functions.
     let isStaff = false;
-    for (const role of ["admin", "moderator", "store_manager", "tournament_manager"] as const) {
+    // 021 T026 — admin authority includes super_admin; the other staff roles are unchanged.
+    for (const role of ["admin", "super_admin", "moderator", "store_manager", "tournament_manager"] as const) {
       const { data: ok } = await supabase.rpc("has_role", { _user_id: userId, _role: role });
       if (ok) {
         isStaff = true;

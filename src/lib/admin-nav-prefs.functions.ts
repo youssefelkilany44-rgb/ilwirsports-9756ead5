@@ -2,12 +2,17 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { ADMIN_AUTHORITY_ROLES } from "@/lib/admin-authority-roles";
+
+// The admin shell admits every staff role, and store/moderation staff keep the pinned tabs
+// they already use. The admin authority set (admin + super_admin) is added beside them.
+const PIN_STAFF_ROLES: readonly string[] = [...ADMIN_AUTHORITY_ROLES, "store_manager", "moderator"];
 
 async function assertAdmin(supabase: any, userId: string) {
   const { data, error } = await supabase.from("user_roles").select("role").eq("user_id", userId);
   if (error) throw new Error(error.message);
   const roles = (data ?? []).map((r: any) => r.role);
-  if (!roles.some((r: string) => r === "admin" || r === "store_manager" || r === "moderator")) {
+  if (!roles.some((r: string) => PIN_STAFF_ROLES.includes(r))) {
     throw new Error("Admin access required");
   }
 }

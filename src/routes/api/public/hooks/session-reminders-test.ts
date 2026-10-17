@@ -15,6 +15,7 @@ import { createClient } from "@supabase/supabase-js";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { requireCronAuth } from "@/lib/cron-auth.server";
 import { runEmailReminders } from "./session-reminders";
+import { ADMIN_AUTHORITY_ROLES } from "@/lib/admin-authority-roles";
 
 const ALLOWED_WINDOWS = ["24h", "3h", "both"] as const;
 const EMAIL_TEMPLATE_BY_WINDOW: Record<"24h" | "3h", string> = {
@@ -47,7 +48,7 @@ export const Route = createFileRoute("/api/public/hooks/session-reminders-test")
                 .from("user_roles")
                 .select("role")
                 .eq("user_id", uid)
-                .in("role", ["admin"])
+                .in("role", ADMIN_AUTHORITY_ROLES)
                 .maybeSingle();
               if (role) isAuthorized = true;
             }

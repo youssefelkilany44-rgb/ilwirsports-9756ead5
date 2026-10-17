@@ -36,9 +36,11 @@ describe("021 T005 admin authority inventory", () => {
 
   it("every remaining exact admin query is explicitly classified", () => {
     const sites = SITES.filter((site) => site.kind === "role-eq-admin");
-    expect(sites.length).toBeGreaterThan(0);
     expect(sites.filter((site) => !classifications.has(site.file))).toEqual([]);
-    expect(new Set(sites.map((site) => classifications.get(site.file)))).toEqual(new Set(["gate", "recipient"]));
+    // 021 T026/T027: every gate and recipient now reads the shared admin authority set, so no
+    // exact `.eq("role","admin")` query should remain. Zero is the correct post-change state.
+    // If one reappears it must be classified above, or this unclassified-site check fails.
+    expect(sites.map((site) => site.file)).toEqual([]);
   });
 
   it("canonical server authority includes super_admin; club and badge meanings stay separate", () => {

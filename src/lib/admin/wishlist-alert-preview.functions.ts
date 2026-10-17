@@ -18,6 +18,7 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { TEMPLATES } from "@/lib/email-templates/registry";
 import { sendTransactionalEmailServer } from "@/lib/email/send.server";
 import { assertProductUrl, productUrl } from "@/lib/product-urls";
+import { ADMIN_AUTHORITY_ROLES } from "@/lib/admin-authority-roles";
 
 export type WishlistAlertKind = "back_in_stock" | "price_drop" | "low_stock";
 
@@ -34,7 +35,7 @@ async function assertAdmin(userId: string) {
     .from("user_roles")
     .select("role")
     .eq("user_id", userId)
-    .in("role", ["admin"])
+    .in("role", ADMIN_AUTHORITY_ROLES)
     .maybeSingle();
   if (!data) throw new Error("Admin access required");
 }

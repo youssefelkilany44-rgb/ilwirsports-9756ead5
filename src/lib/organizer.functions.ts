@@ -14,6 +14,8 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 // One definition of who may create a competition, shared with the /leagues/new
 // and /tournaments/new paths so the rule cannot drift between the two doors.
 import { loadCanOrganize } from "@/lib/organizer-capability";
+import { ADMIN_AUTHORITY_ROLES } from "@/lib/admin-authority-roles";
+import { dedupeAdminRecipients } from "@/lib/admin-recipients";
 
 const MIN_ACCOUNT_AGE_DAYS = 14;
 const MIN_SESSIONS_JOINED = 5;
@@ -39,7 +41,7 @@ async function pickAdminRecipient(supabaseAdmin: any): Promise<string | null> {
   const { data } = await supabaseAdmin
     .from("user_roles")
     .select("user_id, created_at")
-    .eq("role", "admin")
+    .in("role", ADMIN_AUTHORITY_ROLES)
     .order("created_at", { ascending: true })
     .limit(1)
     .maybeSingle();
@@ -185,9 +187,9 @@ export const submitOrganizerApplication = createServerFn({ method: "POST" })
       const { notifyUsers } = await import("@/lib/notify.server");
       const { data: admins } = await supabaseAdmin
         .from("user_roles")
-        .select("user_id")
-        .eq("role", "admin");
-      const adminIds = ((admins ?? []) as Array<{ user_id: string }>).map((r) => r.user_id);
+        .select("user_id, role")
+        .in("role", ADMIN_AUTHORITY_ROLES);
+      const adminIds = dedupeAdminRecipients((admins ?? []) as Array<{ user_id: string; role: string }>);
       if (adminIds.length > 0) {
         await notifyUsers({
           userIds: adminIds,
@@ -593,9 +595,9 @@ async function notifyAdmins(
     const { notifyUsers } = await import("@/lib/notify.server");
     const { data: admins } = await supabaseAdmin
       .from("user_roles")
-      .select("user_id")
-      .eq("role", "admin");
-    const ids = ((admins ?? []) as Array<{ user_id: string }>).map((r) => r.user_id);
+      .select("user_id, role")
+      .in("role", ADMIN_AUTHORITY_ROLES);
+    const ids = dedupeAdminRecipients((admins ?? []) as Array<{ user_id: string; role: string }>);
     if (ids.length > 0) {
       await notifyUsers({
         userIds: ids,

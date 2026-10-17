@@ -3,6 +3,8 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { recordAdminAudit } from "./admin-audit.server";
+import { ADMIN_AUTHORITY_ROLES } from "@/lib/admin-authority-roles";
+import { dedupeAdminRecipients } from "@/lib/admin-recipients";
 
 /**
  * Campaign-Center server fns: CRUD, audience resolution / preview counts,
@@ -123,8 +125,9 @@ export async function resolveAudienceUserIds(audience: AudienceInput): Promise<s
     case "tokens":
       return audience.user_ids;
     case "admins": {
-      const { data } = await supabaseAdmin.from("user_roles").select("user_id").eq("role", "admin");
-      return (data ?? []).map((r) => (r as { user_id: string }).user_id);
+      const { data } = await supabaseAdmin.from("user_roles").select("user_id, role").in("role", ADMIN_AUTHORITY_ROLES);
+      // A dual-role admin appears twice in user_roles; the audience must list them once.
+      return dedupeAdminRecipients((data ?? []) as Array<{ user_id: string; role: string }>);
     }
     case "countries": {
       const { data } = await supabaseAdmin

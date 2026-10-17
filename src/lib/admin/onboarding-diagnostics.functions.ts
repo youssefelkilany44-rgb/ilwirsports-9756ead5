@@ -4,7 +4,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { withAdminErrorReporting } from "./_report";
 
-const STAFF_ROLES = ["admin", "moderator", "store_manager", "tournament_manager"] as const;
+const STAFF_ROLES = ["admin", "super_admin", "moderator", "store_manager", "tournament_manager"] as const;
 
 async function assertStaff(userId: string) {
   const { data, error } = await supabaseAdmin

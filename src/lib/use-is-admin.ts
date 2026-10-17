@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { currentSession } from "@/lib/current-user";
 import { getStaffDiagnostics } from "@/lib/admin.functions";
+import { ADMIN_AUTHORITY_ROLES } from "@/lib/admin-authority-roles";
 
 /**
  * Source of truth: database (user_roles) via server fn `getStaffDiagnostics`.
@@ -11,7 +12,9 @@ import { getStaffDiagnostics } from "@/lib/admin.functions";
  * Never reads from localStorage / sessionStorage.
  */
 export function useIsAdmin() {
-  return useHasAnyStaffRole(["admin"]);
+  // 021 T026 — the same admin set the server accepts (admin + super_admin), so a super_admin
+  // is never shown a stricter UI than the server enforces.
+  return useHasAnyStaffRole(ADMIN_AUTHORITY_ROLES);
 }
 
 /** True when the signed-in user holds ANY of the given roles (DB-resolved). */

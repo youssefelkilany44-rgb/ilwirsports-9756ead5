@@ -30,6 +30,8 @@ import { getRequest } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { MembershipTier } from "@/lib/membership-perks";
+import { ADMIN_AUTHORITY_ROLES } from "@/lib/admin-authority-roles";
+import { dedupeAdminRecipients } from "@/lib/admin-recipients";
 
 const CYCLE = z.enum(["monthly", "yearly"]);
 const PAID_TIER = z.enum(["plus", "pro", "elite"]);
@@ -887,11 +889,11 @@ export const submitMembershipDuitnowReceipt = createServerFn({ method: "POST" })
     try {
       const { data: admins } = await supabaseAdmin
         .from("user_roles")
-        .select("user_id")
-        .eq("role", "admin");
-      for (const a of admins ?? []) {
+        .select("user_id, role")
+        .in("role", ADMIN_AUTHORITY_ROLES);
+      for (const userId of dedupeAdminRecipients((admins ?? []) as Array<{ user_id: string; role: string }>)) {
         await supabaseAdmin.rpc("create_notification", {
-          _user_id: a.user_id,
+          _user_id: userId,
           _type: "payment_to_review",
           _title: "DuitNow membership receipt to review",
           _body: `User submitted a ${data.tier} yearly receipt.`,

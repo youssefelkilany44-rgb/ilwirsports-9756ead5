@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { withAdminErrorReporting } from "./_report";
+import { hasAdminAuthority } from "@/lib/require-admin.server";
 
 const OUTCOMES = ["success", "access_denied", "role_check_failed", "redirected"] as const;
 
@@ -76,7 +77,7 @@ export const listAdminAuditLog = createServerFn({ method: "POST" })
         .select("role")
         .eq("user_id", userId);
       const roles = (rolesRow ?? []).map((r: any) => r.role);
-      if (!roles.includes("admin")) throw new Error("Admin access required");
+      if (!hasAdminAuthority(roles)) throw new Error("Admin access required");
 
       let q = supabaseAdmin
         .from("admin_audit_log")
@@ -129,7 +130,7 @@ export const getAdminDebugSnapshot = createServerFn({ method: "GET" })
         roles,
         staffRoles: staff,
         isStaff: staff.length > 0,
-        isAdmin: roles.includes("admin"),
+        isAdmin: hasAdminAuthority(roles),
         rolesError: rolesErr?.message ?? null,
         profile: profile ?? null,
         profileError: profileErr?.message ?? null,

@@ -32,6 +32,7 @@ import {
   type BroadcastAudienceTier,
 } from "@/lib/session-broadcast";
 import type { BroadcastOutcome } from "@/lib/session-broadcast.server";
+import { ADMIN_AUTHORITY_ROLES } from "@/lib/admin-authority-roles";
 
 export type SignalDelivery = {
   sent: number;
@@ -140,7 +141,7 @@ export const getSessionSignalStatus = createServerFn({ method: "GET" })
       .from("user_roles")
       .select("role")
       .eq("user_id", userId)
-      .eq("role", "admin")
+      .in("role", ADMIN_AUTHORITY_ROLES)
       .maybeSingle();
     const isAdmin = !!adminRow;
 
@@ -235,7 +236,7 @@ export const retrySessionSignal = createServerFn({ method: "POST" })
       .from("user_roles")
       .select("role")
       .eq("user_id", userId)
-      .eq("role", "admin")
+      .in("role", ADMIN_AUTHORITY_ROLES)
       .maybeSingle();
     const [{ data: hostProfile }, { data: sport }] = await Promise.all([
       supabase.from("profiles").select("city").eq("id", userId).maybeSingle(),

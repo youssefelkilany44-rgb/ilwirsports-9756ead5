@@ -12,7 +12,7 @@
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
-const ADMIN_AUTHORITY_ROLES = ["admin", "super_admin"] as const;
+import { ADMIN_AUTHORITY_ROLES } from "@/lib/admin-authority-roles";
 
 /** Pure predicate: does this role set carry admin authority (admin superset)? */
 export function hasAdminAuthority(roles: readonly string[]): boolean {

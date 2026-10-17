@@ -47,9 +47,11 @@ describe("005 T032 code half: requireAdmin is admin-exact, requireStaff loops ro
     expect(forward).toContain("grant execute on function public.has_role(uuid, public.app_role) to anon, authenticated");
   });
 
-  it("requireAdmin checks 'admin' only — the super_admin exclusion set is explicit", () => {
+  it("requireAdmin checks admin, then falls back to super_admin in code (T028, FR-011)", () => {
     const guard = readFileSync("src/lib/mcp/tools/_admin.ts", "utf8");
     expect(guard).toContain('_role: "admin"');
+    // The MCP gate inherits super_admin itself, so it does not depend on the database superset.
+    expect(guard).toContain('_role: "super_admin"');
     // requireStaff loops an explicit list INCLUDING super_admin.
     const staff = readFileSync("src/lib/mcp/tools/_staff.ts", "utf8");
     expect(staff).toContain('"super_admin"');

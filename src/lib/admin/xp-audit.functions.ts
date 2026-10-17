@@ -5,7 +5,7 @@ import { z } from "zod";
 import { levelFromXp } from "@/lib/xp-utils";
 import { withAdminErrorReporting } from "./_report";
 
-const STAFF_ROLES = ["admin", "moderator"] as const;
+const STAFF_ROLES = ["admin", "super_admin", "moderator"] as const;
 
 async function assertStaff(userId: string) {
   const { data, error } = await supabaseAdmin

@@ -16,6 +16,8 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 // — which is what lets the order-card test build its fixtures through the
 // same function the server applies, covering the server/client seam.
 import { quoteLinesForCard } from "@/lib/store/order-quote-lines";
+import { ADMIN_AUTHORITY_ROLES } from "@/lib/admin-authority-roles";
+import { dedupeAdminRecipients } from "@/lib/admin-recipients";
 
 const CANONICAL_APP_ORIGIN = "https://ilwirsports.app";
 function resolveAppOrigin(): string {
@@ -516,11 +518,11 @@ export const submitDuitNowProof = createServerFn({ method: "POST" })
     // Notify all admins
     const { data: admins } = await supabaseAdmin
       .from("user_roles")
-      .select("user_id")
-      .eq("role", "admin");
-    for (const a of admins ?? []) {
+      .select("user_id, role")
+      .in("role", ADMIN_AUTHORITY_ROLES);
+    for (const userId of dedupeAdminRecipients((admins ?? []) as Array<{ user_id: string; role: string }>)) {
       await supabaseAdmin.rpc("create_notification", {
-        _user_id: a.user_id,
+        _user_id: userId,
         _type: "payment_to_review",
         _title: "New DuitNow receipt to review",
         _body: `Order ${order.id.slice(0, 8)} is awaiting verification.`,

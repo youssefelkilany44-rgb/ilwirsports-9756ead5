@@ -212,7 +212,7 @@ Test command (serial): `C:/Users/joo/.workbuddy-ai/binaries/node/versions/22.22.
 ## Phase 5 — US2 Admin authority (P1) · lane ADM
 
   - **DONE 2026-10-18**: `evidence/lane-ses.md`.
-- [ ] T026 [US2] Unify the server and UI admin checks. Replace every literal admin gate classified in T005 with `hasAdminAuthority` / `assertAdmin` from `src/lib/require-admin.server.ts`. Known files:
+- [x] T026 [US2] Unify the server and UI admin checks. Replace every literal admin gate classified in T005 with `hasAdminAuthority` / `assertAdmin` from `src/lib/require-admin.server.ts`. Known files:
   - admin-analytics, admin/login-audit, admin/rpc-errors, admin-competitions-hub, admin-entity-backfill, admin/sw-errors, admin-mosque-metrics
   - admin.functions (:329, :382), permission-denied-breakdown, personal-motivation (:563), product-article (:192), payments-flow, admin-truth (:30, :71)
   - seo-audit, seo-findings, store-inventory-summary, admin-pulse (:38-49, :99, :100, :671), admin-player-command (:21-31, :68)
@@ -222,7 +222,7 @@ Test command (serial): `C:/Users/joo/.workbuddy-ai/binaries/node/versions/22.22.
   - PIP: 10-03
   - FR: FR-012, FR-014
   - Test: `src/test/admin-authority-parity-021.test.ts`. Cover a super_admin-only account, admin-only, and store_manager / tournament_manager / moderator denied.
-- [ ] T027 [US2] Add `listAdminRecipientIds()` to `src/lib/notify-admins.server.ts`. It returns the union of admin and super_admin, de-duplicated. Replace every recipient lookup classified in T005; known files:
+- [x] T027 [US2] Add `listAdminRecipientIds()` to `src/lib/notify-admins.server.ts`. It returns the union of admin and super_admin, de-duplicated. Replace every recipient lookup classified in T005; known files:
   - admin/auth-email-diagnostics, admin/wishlist-alert-preview, admin/session-edit-events, admin/email-send-failures, admin/email-failures
   - admin.functions (:3766), campaigns, `src/routes/api/public/hooks/session-reminders-test.ts`, email/dual-domain-health, membership-billing (:891), orders (:520)
   - organizer (:42, :189, :597), payments-alerts (:108), session-signal (:143, :238), visibility (:118)
@@ -232,7 +232,7 @@ Test command (serial): `C:/Users/joo/.workbuddy-ai/binaries/node/versions/22.22.
   - 11:1.2–1.5 are regression-only here: inbox cursor, push truth, delivery isolation and SupportChat. Keep the existing tests GREEN, for example `support-chat-attribution.test.tsx`. New behaviour belongs to the deferred messaging-connect follow-up.
   - FR: FR-013
   - Tests: `src/test/admin-recipient-parity-021.test.ts`, `src/test/021-admin-recipient-parity.test.ts`
-- [ ] T028 [US2] Point the MCP admin check at the same authority. `src/lib/mcp/tools/_admin.ts` `requireAdmin` keeps calling `has_role(...,'admin')` and inherits super_admin via T009, so confirm by test only and do not duplicate the logic.
+- [x] T028 [US2] Point the MCP admin check at the same authority. `src/lib/mcp/tools/_admin.ts` `requireAdmin` keeps calling `has_role(...,'admin')` and inherits super_admin via T009, so confirm by test only and do not duplicate the logic.
   - FR: FR-011, FR-012
   - Test: extend `src/test/mcp-registry-count.test.ts` (:47-53 assertions remain true)
 

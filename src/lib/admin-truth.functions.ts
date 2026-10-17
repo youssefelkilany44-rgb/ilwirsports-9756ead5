@@ -18,6 +18,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { hasAdminAuthority } from "@/lib/require-admin.server";
 
 async function assertAdmin(userId: string, surface: string) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -27,7 +28,7 @@ async function assertAdmin(userId: string, surface: string) {
     .eq("user_id", userId);
   if (error) throw new Error("Role check failed");
   const roles = (data ?? []).map((r: any) => r.role);
-  if (!roles.includes("admin")) {
+  if (!hasAdminAuthority(roles)) {
     // Best-effort audit of the unauthorized attempt. Never throw from logging.
     try {
       await supabaseAdmin.from("admin_audit_log").insert({
@@ -68,7 +69,7 @@ export const logAdminUnauthorizedAttempt = createServerFn({ method: "POST" })
       .select("role")
       .eq("user_id", userId);
     const roles = (roleRows ?? []).map((r: any) => r.role);
-    if (roles.includes("admin")) return { logged: false, reason: "is_admin" };
+    if (hasAdminAuthority(roles)) return { logged: false, reason: "is_admin" };
     try {
       await supabaseAdmin.from("admin_audit_log").insert({
         actor_id: userId,

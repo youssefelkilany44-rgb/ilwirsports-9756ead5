@@ -21,8 +21,10 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { validateBroadcastAudience } from "@/lib/broadcast-lifecycle";
 import { recordAdminAudit } from "./admin-audit.server";
+import { ADMIN_AUTHORITY_ROLES } from "@/lib/admin-authority-roles";
 
-const ADMIN_ROLES = ["admin"] as const;
+// 021 T026 — the one admin set: admin + super_admin, shared with the server gates.
+const ADMIN_ROLES = ADMIN_AUTHORITY_ROLES;
 
 async function assertAdmin(supabase: any, userId: string) {
   const { data, error } = await supabase.from("user_roles").select("role").eq("user_id", userId);

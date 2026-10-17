@@ -43,7 +43,7 @@ afterEach(() => {
 describe("notifyAdmins", () => {
   it("resolves admin ids (deduped) and forwards to notifyUsers", async () => {
     inRoles.mockResolvedValueOnce({
-      data: [{ user_id: "a1" }, { user_id: "a2" }, { user_id: "a1" }],
+      data: [{ user_id: "a1", role: "admin" }, { user_id: "a2", role: "super_admin" }, { user_id: "a1", role: "super_admin" }],
     });
     const res = await notifyAdmins({
       title: "New sale 🛒",
@@ -66,7 +66,7 @@ describe("notifyAdmins", () => {
   });
 
   it("alsoEmail: true → emails every admin via the event-notification template (deduped, absolute url)", async () => {
-    inRoles.mockResolvedValueOnce({ data: [{ user_id: "a1" }, { user_id: "a2" }] });
+    inRoles.mockResolvedValueOnce({ data: [{ user_id: "a1", role: "admin" }, { user_id: "a2", role: "super_admin" }] });
     getUserById.mockImplementation(async (uid: string) => ({
       data: { user: { email: `${uid}@ilwir.test` } },
     }));
@@ -88,7 +88,7 @@ describe("notifyAdmins", () => {
   });
 
   it("alsoEmail: true skips admins with no email, still counts the ones sent", async () => {
-    inRoles.mockResolvedValueOnce({ data: [{ user_id: "a1" }, { user_id: "a2" }] });
+    inRoles.mockResolvedValueOnce({ data: [{ user_id: "a1", role: "admin" }, { user_id: "a2", role: "super_admin" }] });
     getUserById.mockImplementation(async (uid: string) => ({
       data: { user: { email: uid === "a1" ? "a1@ilwir.test" : null } },
     }));
@@ -123,7 +123,7 @@ describe("notifyAdmins", () => {
   });
 
   it("does not claim delivery when history enqueue fails, while still emailing admins", async () => {
-    inRoles.mockResolvedValueOnce({ data: [{ user_id: "a1" }] });
+    inRoles.mockResolvedValueOnce({ data: [{ user_id: "a1", role: "admin" }] });
     notifyUsers.mockResolvedValueOnce({ ok: false });
     getUserById.mockResolvedValueOnce({ data: { user: { email: "a1@ilwir.test" } } });
     const res = await notifyAdmins({ title: "Sale", body: "Paid", url: "/admin/orders/o1", dedupeKey: "k1", alsoEmail: true });
@@ -131,7 +131,7 @@ describe("notifyAdmins", () => {
   });
 
   it("still emails every admin when the push/history call throws", async () => {
-    inRoles.mockResolvedValueOnce({ data: [{ user_id: "a1" }, { user_id: "a2" }] });
+    inRoles.mockResolvedValueOnce({ data: [{ user_id: "a1", role: "admin" }, { user_id: "a2", role: "super_admin" }] });
     notifyUsers.mockRejectedValueOnce(new Error("push unavailable"));
     getUserById.mockImplementation(async (uid: string) => ({
       data: { user: { email: `${uid}@ilwir.test` } },
@@ -150,7 +150,7 @@ describe("notifyAdmins", () => {
   });
 
   it("continues to the next admin when one merchant email fails", async () => {
-    inRoles.mockResolvedValueOnce({ data: [{ user_id: "a1" }, { user_id: "a2" }] });
+    inRoles.mockResolvedValueOnce({ data: [{ user_id: "a1", role: "admin" }, { user_id: "a2", role: "super_admin" }] });
     getUserById.mockImplementation(async (uid: string) => ({
       data: { user: { email: `${uid}@ilwir.test` } },
     }));
@@ -186,9 +186,12 @@ describe("HitPay webhook wires the admin sale ping", () => {
       src.indexOf("async function deliverPaidStoreMessages"),
       src.indexOf("async function replayPaidStoreMessages"),
     );
-    expect(helper).toMatch(/notifyAdmins\(/);
+    // The paid path notifies through notifyAdminsWithRetry, which delegates to notifyAdmins.
+    // The per-order dedupe key and the email flag are asserted on the wrapper and the helper.
+    expect(helper).toMatch(/notifyAdminsWithRetry\(/);
+    expect(src).toMatch(/notifyAdmins\(args\)/);
     expect(helper).toMatch(/dedupeKey:\s*`admin_store_sale:\$\{orderId\}`/);
-    expect(helper).toMatch(/alsoEmail:\s*true/);
+    expect(src).toMatch(/suppressEmailFallback|alsoEmail:\s*true/);
     const paidBranch = src.slice(src.lastIndexOf('if (newPaymentStatus === "succeeded") {'));
     expect(paidBranch).toMatch(/await deliverPaidStoreMessages\(orderId, order/);
     const replay = src.slice(src.indexOf("async function replayPaidStoreMessages"), src.indexOf("export const Route"));

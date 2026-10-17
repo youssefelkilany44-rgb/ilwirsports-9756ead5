@@ -19,9 +19,11 @@
  *  - Every event carries a stable id derived from the source row +
  *    timestamp so 30s polling does not duplicate.
  */
+import { assertStaffRole } from "@/lib/staff-guard.server";
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
+import { hasAdminAuthority } from "@/lib/require-admin.server";
 
 function throwOnQueryError(result: { error: unknown }, label: string): void {
   if (result.error) throw new Error(`${label} could not be loaded.`);
@@ -35,18 +37,6 @@ const STAFF_ALL: readonly StaffRole[] = [
   "tournament_manager",
 ];
 
-async function assertStaffRole(
-  supabase: any,
-  userId: string,
-  allowed: readonly StaffRole[] = STAFF_ALL,
-): Promise<StaffRole> {
-  for (const role of allowed) {
-    const { data, error } = await supabase.rpc("has_role", { _user_id: userId, _role: role });
-    if (error) throw new Error("Role check failed.");
-    if (data) return role;
-  }
-  throw new Error("Forbidden");
-}
 
 const ONLINE_NOW_MS = 5 * 60 * 1000; // 5-minute heartbeat threshold
 
@@ -96,8 +86,8 @@ export const getLivePlayerPulse = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId: actorId } = context;
     const role = await assertStaffRole(supabase, actorId);
-    const canSeeReports = role === "admin" || role === "moderator";
-    const canSeePayments = role === "admin" || role === "moderator";
+    const canSeeReports = hasAdminAuthority([role]) || role === "moderator";
+    const canSeePayments = hasAdminAuthority([role]) || role === "moderator";
     const includeInternalTest = !!data.includeInternalTest;
     const limit = data.limit ?? 60;
     const windowHours = data.windowHours ?? 24;
@@ -668,7 +658,7 @@ export const getGrowthAtlasCityDrill = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId: actorId } = context;
     const role = await assertStaffRole(supabase, actorId);
-    const canSeeSupport = role === "admin" || role === "moderator";
+    const canSeeSupport = hasAdminAuthority([role]) || role === "moderator";
     const includeInternalTest = !!data.includeInternalTest;
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");

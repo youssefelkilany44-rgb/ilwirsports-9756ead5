@@ -21,6 +21,7 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { levelFromXp } from "@/lib/xp-utils";
 import { REWARDS_CATALOG } from "@/lib/rewards-catalog";
 import { excludeNonXpReasons } from "@/lib/scoring/xp-reasons";
+import { hasAdminAuthority } from "@/lib/require-admin.server";
 
 const SURFACES = [
   "profile",
@@ -560,7 +561,7 @@ export const getRecentPersonalMotivationIssues = createServerFn({
       .select("role")
       .eq("user_id", userId);
     if (error) throw new Error(error.message);
-    const isAdmin = (roles ?? []).some((r: any) => r.role === "admin");
+    const isAdmin = hasAdminAuthority((roles ?? []).map((r: any) => r.role));
     if (!isAdmin) throw new Error("Admin access required");
     const limit = data.limit ?? 50;
 

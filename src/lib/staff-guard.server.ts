@@ -36,6 +36,29 @@ export class StaffAccessError extends Error {
   }
 }
 
+/**
+ * 021 FR-012 — the ONE per-role staff check for admin pages that call has_role via RPC.
+ * It fails CLOSED and keeps the two outcomes distinct: a real RPC failure is reported as
+ * "Role check failed." (an outage), while a genuine non-staff user is "Forbidden". Earlier
+ * copies swallowed the RPC error and reported every outage as Forbidden.
+ */
+// `supabase: any` matches the two original copies exactly; the typed client's rpc overloads
+// are not assignable to a narrow structural type, so a narrower annotation fails tsc.
+export async function assertStaffRole(
+  supabase: any,
+  userId: string,
+  // super_admin is listed explicitly so the check is correct before the has_role superset
+  // migration (021 T009) is applied to the live database; the code must not depend on it.
+  allowed: readonly StaffRole[] = ["admin", "super_admin", "moderator", "store_manager", "tournament_manager"],
+): Promise<StaffRole> {
+  for (const role of allowed) {
+    const { data, error } = await supabase.rpc("has_role", { _user_id: userId, _role: role });
+    if (error) throw new Error("Role check failed.");
+    if (data) return role;
+  }
+  throw new Error("Forbidden");
+}
+
 /** Read a user's roles. Throws when the read fails — never returns a guess. */
 export async function getRoles(userId: string): Promise<string[]> {
   const { data, error } = await supabaseAdmin

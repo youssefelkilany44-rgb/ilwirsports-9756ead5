@@ -25,6 +25,7 @@ import {
   coerceArticleDraft,
   DEFAULT_ARTICLE_LIMITS,
 } from "@/lib/article-draft-coercion";
+import { hasAdminAuthority } from "@/lib/require-admin.server";
 
 /** ILWIR athletic values threaded into every product narrative. */
 export const PRODUCT_ARTICLE_PILLARS = [
@@ -189,7 +190,7 @@ export function buildFaqJsonLd(faq: Array<{ q: string; a: string }>) {
 async function assertAdmin(userId: string) {
   const { data, error } = await supabaseAdmin.from("user_roles").select("role").eq("user_id", userId);
   if (error) throw new Error(error.message);
-  if (!(data ?? []).some((r: any) => r.role === "admin" || r.role === "store_manager"))
+  if (!(data ?? []).some((r: any) => hasAdminAuthority([r.role]) || r.role === "store_manager"))
     throw new Error("Admin access required");
 }
 

@@ -18,6 +18,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { hasAdminAuthority } from "@/lib/require-admin.server";
 
 const RangeInput = z
   .object({
@@ -35,7 +36,7 @@ async function assertAdmin(userId: string, surface: string) {
     .eq("user_id", userId);
   if (error) throw new Error("Role check failed");
   const roles = ((data ?? []) as any[]).map((r) => r.role);
-  if (!roles.includes("admin")) {
+  if (!hasAdminAuthority(roles)) {
     try {
       await supabaseAdmin.from("admin_audit_log").insert({
         actor_id: userId,

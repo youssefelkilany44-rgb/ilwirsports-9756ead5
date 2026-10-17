@@ -1,13 +1,17 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { ADMIN_AUTHORITY_ROLES } from "@/lib/admin-authority-roles";
 
+// 021 T026 — the one admin check. Admin authority is admin + super_admin; the private
+// copy that asked only for "admin" refused a super_admin (the duplicate is removed).
 async function assertAdmin(supabase: any, userId: string) {
-  const { data, error } = await supabase.rpc("has_role", {
-    _user_id: userId,
-    _role: "admin",
-  });
-  if (error || !data) throw new Error("Forbidden");
+  for (const role of ADMIN_AUTHORITY_ROLES) {
+    const { data, error } = await supabase.rpc("has_role", { _user_id: userId, _role: role });
+    if (error) throw new Error("Role check failed.");
+    if (data) return;
+  }
+  throw new Error("Forbidden");
 }
 
 export const getAdminUserEngagement = createServerFn({ method: "POST" })

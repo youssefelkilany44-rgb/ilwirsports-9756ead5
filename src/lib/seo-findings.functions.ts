@@ -9,6 +9,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { hasAdminAuthority } from "@/lib/require-admin.server";
 
 export type FindingStatus = "fixed" | "failing" | "pending" | "ignored";
 export type FindingSeverity = "low" | "mid" | "high" | "critical";
@@ -56,7 +57,7 @@ async function assertAdmin(userId: string) {
     .select("role")
     .eq("user_id", userId);
   if (error) throw new Error(error.message);
-  if (!(data ?? []).some((r: { role: string }) => r.role === "admin")) {
+  if (!hasAdminAuthority((data ?? []).map((r: { role: string }) => r.role))) {
     throw new Error("Admin access required");
   }
 }

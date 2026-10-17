@@ -42,6 +42,9 @@ import {
   distinctOrderUserIds,
   type OrderCustomerProfile,
 } from "@/lib/order-customer-tier";
+import { hasAdminAuthority } from "@/lib/require-admin.server";
+import { ADMIN_AUTHORITY_ROLES } from "@/lib/admin-authority-roles";
+import { dedupeAdminRecipients } from "@/lib/admin-recipients";
 
 export { CANONICAL_PILLAR_KEYS } from "@/lib/store-product-truth";
 
@@ -326,7 +329,7 @@ export const getStaffDiagnostics = createServerFn({ method: "GET" })
     const email = userRow?.user?.email ?? null;
     const provider = (userRow?.user?.app_metadata?.provider as string | undefined) ?? "email";
     const roles = await getRoles(null, userId);
-    const isAdmin = roles.includes("admin");
+    const isAdmin = hasAdminAuthority(roles);
 
     const isStaff = roles.some((r) => (STAFF_ROLES as readonly string[]).includes(r));
     const permissions = computePermissions(roles);
@@ -379,7 +382,7 @@ export const verifyAdminAccess = createServerFn({ method: "GET" })
       detail: perms.length ? `${perms.length} permission(s)` : "no permissions",
     });
 
-    const isAdmin = roles.includes("admin");
+    const isAdmin = hasAdminAuthority(roles);
     steps.push({
       name: "Effective admin status",
       pass: isAdmin,
@@ -3762,9 +3765,9 @@ export async function updatePaymentStatusCore(
           try {
             const { data: admins } = await supabaseAdmin
               .from("user_roles")
-              .select("user_id")
-              .eq("role", "admin");
-            recipients = (admins ?? []).map((r: any) => r.user_id as string).filter(Boolean);
+              .select("user_id, role")
+              .in("role", ADMIN_AUTHORITY_ROLES);
+            recipients = dedupeAdminRecipients((admins ?? []) as Array<{ user_id: string; role: string }>);
             if (recipients.length) {
               await supabaseAdmin.from("notifications").insert(
                 recipients.map((uid: string) => ({

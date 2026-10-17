@@ -6,9 +6,11 @@
  * Nothing here writes user-facing content; the only mutation is opening / reusing
  * a support thread, which never notifies the player.
  */
+import { assertStaffRole } from "@/lib/staff-guard.server";
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
+import { hasAdminAuthority } from "@/lib/require-admin.server";
 
 type StaffRole = "admin" | "moderator" | "store_manager" | "tournament_manager";
 const STAFF_ALL: readonly StaffRole[] = [
@@ -18,17 +20,6 @@ const STAFF_ALL: readonly StaffRole[] = [
   "tournament_manager",
 ];
 
-async function assertStaffRole(
-  supabase: any,
-  userId: string,
-  allowed: readonly StaffRole[] = STAFF_ALL,
-): Promise<StaffRole> {
-  for (const role of allowed) {
-    const { data } = await supabase.rpc("has_role", { _user_id: userId, _role: role });
-    if (data) return role;
-  }
-  throw new Error("Forbidden");
-}
 
 const uuid = z.string().uuid();
 
@@ -65,7 +56,7 @@ export const getPlayerActivity = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId: actorId } = context as any;
     const role = await assertStaffRole(supabase, actorId);
-    const canSeeReports = role === "admin" || role === "moderator";
+    const canSeeReports = hasAdminAuthority([role]) || role === "moderator";
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const uid = data.userId;
@@ -438,7 +429,7 @@ export const getPlayerPaymentsAndOrders = createServerFn({ method: "POST" })
   .inputValidator((d: { userId: string }) => z.object({ userId: uuid }).parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId: actorId } = context as any;
-    await assertStaffRole(supabase, actorId, ["admin", "moderator", "store_manager"]);
+    await assertStaffRole(supabase, actorId, ["admin", "super_admin", "moderator", "store_manager"]);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const uid = data.userId;
 
@@ -499,7 +490,7 @@ export const getPlayerSupportThread = createServerFn({ method: "POST" })
   .inputValidator((d: { userId: string }) => z.object({ userId: uuid }).parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId: actorId } = context as any;
-    await assertStaffRole(supabase, actorId, ["admin", "moderator"]);
+    await assertStaffRole(supabase, actorId, ["admin", "super_admin", "moderator"]);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
     const { data: thread } = await supabaseAdmin
@@ -515,7 +506,7 @@ export const openSupportThreadForUser = createServerFn({ method: "POST" })
   .inputValidator((d: { userId: string }) => z.object({ userId: uuid }).parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId: actorId } = context as any;
-    await assertStaffRole(supabase, actorId, ["admin", "moderator"]);
+    await assertStaffRole(supabase, actorId, ["admin", "super_admin", "moderator"]);
 
     // Atomic reuse-or-create via SECURITY DEFINER RPC. The RPC uses
     // INSERT ... ON CONFLICT (user_id) DO NOTHING RETURNING id and returns
@@ -570,7 +561,7 @@ export const getAccountClassificationCounts = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { supabase, userId: actorId } = context as any;
-    await assertStaffRole(supabase, actorId, ["admin", "moderator"]);
+    await assertStaffRole(supabase, actorId, ["admin", "super_admin", "moderator"]);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
     const { data: classes } = await supabaseAdmin
@@ -608,7 +599,7 @@ export const classifyAccount = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId: actorId } = context as any;
     // Server-side role gate in addition to the RPC's SECURITY DEFINER check.
-    await assertStaffRole(supabase, actorId, ["admin", "moderator"]);
+    await assertStaffRole(supabase, actorId, ["admin", "super_admin", "moderator"]);
     const { data: row, error } = await supabase.rpc("classify_account", {
       _user_id: data.userId,
       _kind: data.kind,
@@ -628,7 +619,7 @@ export const getAccountClassificationsForUsers = createServerFn({ method: "POST"
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId: actorId } = context as any;
-    await assertStaffRole(supabase, actorId, ["admin", "moderator"]);
+    await assertStaffRole(supabase, actorId, ["admin", "super_admin", "moderator"]);
     if (data.userIds.length === 0) return { byUser: {} as Record<string, string> };
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: rows } = await supabaseAdmin
@@ -650,7 +641,7 @@ export const scanSupportThreadDuplicates = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { supabase, userId: actorId } = context as any;
-    await assertStaffRole(supabase, actorId, ["admin", "moderator"]);
+    await assertStaffRole(supabase, actorId, ["admin", "super_admin", "moderator"]);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
     // Group live rows by user_id and detect duplicates. The DB also enforces
@@ -703,7 +694,7 @@ export const getProfileIntegrityReport = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { supabase, userId: actorId } = context as any;
-    await assertStaffRole(supabase, actorId, ["admin", "moderator"]);
+    await assertStaffRole(supabase, actorId, ["admin", "super_admin", "moderator"]);
     const { data, error } = await supabase.rpc("get_profile_integrity_report");
     if (error) throw new Error(error.message);
     const rows = (data ?? []) as Array<{
@@ -727,7 +718,7 @@ export const deleteEmptyStaffSupportThread = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId: actorId } = context as any;
-    await assertStaffRole(supabase, actorId, ["admin"]);
+    await assertStaffRole(supabase, actorId, ["admin", "super_admin"]);
     const { data: ok, error } = await supabase.rpc("delete_empty_staff_support_thread", {
       _thread_id: data.threadId,
       _reason: data.reason,
@@ -750,7 +741,7 @@ export const getPlayerLifecycle = createServerFn({ method: "POST" })
   .inputValidator((d: { userId: string }) => z.object({ userId: uuid }).parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId: actorId } = context as any;
-    await assertStaffRole(supabase, actorId, ["admin", "moderator"]);
+    await assertStaffRole(supabase, actorId, ["admin", "super_admin", "moderator"]);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const uid = data.userId;
 

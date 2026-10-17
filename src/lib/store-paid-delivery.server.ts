@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { sendTransactionalEmailServer, type SendResult } from "@/lib/email/send.server";
 import { handleGuestOrderPaid, sendMemberOrderReceipt } from "@/lib/guest-account.server";
+import { ADMIN_AUTHORITY_ROLES } from "@/lib/admin-authority-roles";
 
 type PaidDeliveryJob = {
   id: string;
@@ -94,7 +95,7 @@ async function sendMerchantEmail(db: SupabaseClient, job: PaidDeliveryJob,
   if (!job.recipient_user_id) throw new Error("store_paid_recipient_missing");
   const { data: roles, error: roleError } = await db.from("user_roles")
     .select("role").eq("user_id", job.recipient_user_id)
-    .in("role", ["admin", "super_admin"]).limit(1);
+    .in("role", ADMIN_AUTHORITY_ROLES).limit(1);
   if (roleError) throw new Error("store_paid_role_unavailable");
   if (!roles?.length) return { sent: false, reason: "recipient_role_changed" };
   const { data, error } = await supabaseAdmin.auth.admin.getUserById(job.recipient_user_id);

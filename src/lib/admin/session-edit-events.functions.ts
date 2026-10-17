@@ -6,6 +6,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { ADMIN_AUTHORITY_ROLES } from "@/lib/admin-authority-roles";
 
 const MATERIAL_FIELDS = [
   "start_at",
@@ -94,7 +95,7 @@ export const listSessionEditEvents = createServerFn({ method: "POST" })
       .from("user_roles")
       .select("role")
       .eq("user_id", userId)
-      .eq("role", "admin")
+      .in("role", ADMIN_AUTHORITY_ROLES)
       .maybeSingle();
     if (!role) throw new Error("Admin access required");
 

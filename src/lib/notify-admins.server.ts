@@ -1,4 +1,19 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { ADMIN_AUTHORITY_ROLES, dedupeAdminRecipients } from "@/lib/admin-recipients";
+
+/**
+ * 021 T027 — the named recipient contract: admin ∪ super_admin, once per user.
+ * A thin wrapper over the shared seam (dedupeAdminRecipients); it adds no logic of its own,
+ * so there is exactly one definition of who an admin-wide alert reaches.
+ */
+export async function listAdminRecipientIds(client: any = supabaseAdmin): Promise<string[]> {
+  const { data, error } = await client
+    .from("user_roles")
+    .select("user_id, role")
+    .in("role", ADMIN_AUTHORITY_ROLES);
+  if (error) throw new Error(error.message);
+  return dedupeAdminRecipients((data ?? []) as Array<{ user_id: string; role: string }>);
+}
 
 /**
  * Canonical "the owner should know about this" fan-out.
@@ -28,15 +43,14 @@ export async function notifyAdmins(args: {
   alsoEmail?: boolean;
 }): Promise<{ admins: number; delivered: boolean; emailed: number }> {
   try {
+    // 021 T027 — the shared recipient seam: admin ∪ super_admin, once per user, scoped roles out.
     const { data: admins, error: rolesError } = await supabaseAdmin
       .from("user_roles")
-      .select("user_id")
-      .in("role", ["admin", "super_admin"]);
+      .select("user_id, role")
+      .in("role", ADMIN_AUTHORITY_ROLES);
     if (rolesError) throw new Error(rolesError.message);
-    const ids = Array.from(
-      new Set(
-        ((admins ?? []) as Array<{ user_id: string }>).map((r) => r.user_id).filter(Boolean),
-      ),
+    const ids = dedupeAdminRecipients(
+      ((admins ?? []) as Array<{ user_id: string; role: string }>).filter((r) => r.user_id),
     );
     if (ids.length === 0) return { admins: 0, delivered: false, emailed: 0 };
     let delivered = false;

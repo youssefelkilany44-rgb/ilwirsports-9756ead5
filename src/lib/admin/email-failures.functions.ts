@@ -6,13 +6,14 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { withAdminErrorReporting } from "./_report";
+import { ADMIN_AUTHORITY_ROLES } from "@/lib/admin-authority-roles";
 
 async function assertAdmin(userId: string) {
   const { data } = await supabaseAdmin
     .from("user_roles")
     .select("role")
     .eq("user_id", userId)
-    .in("role", ["admin"])
+    .in("role", ADMIN_AUTHORITY_ROLES)
     .maybeSingle();
   if (!data) throw new Error("Admin access required");
 }
