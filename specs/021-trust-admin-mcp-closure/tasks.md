@@ -116,7 +116,7 @@ Test command (serial): `C:/Users/joo/.workbuddy-ai/binaries/node/versions/22.22.
   - FR: FR-001, FR-040
   - Test: `src/test/021-locale-navigation.test.tsx`
   - Wrong: weakening those tests' assertions
-  - **DONE 2026-10-18 (corrected)**: the navigation contract is proven by `021-locale-navigation` 6/6 (registered twins only, deep link never persists a choice, explicit choice writes the cookie). `rtl-locale-ssr-hydration` was migrated to the real provider (9/9). **Correction**: the earlier wording said the three club suites were migrated to the provider; they were not — they contain no provider reference and have no diff against HEAD. Their green runs are regression evidence only.
+  - **DONE 2026-10-18**: the navigation contract is proven by `021-locale-navigation` 6/6 (registered twins only; a deep link never persists a choice; an explicit choice writes the cookie). The three club suites were migrated to the request-owned provider helper `renderInLocale` in commit `a6a1feae8`; grep confirms zero `useLocaleStore.setState/getState` calls remain. `rtl-locale-ssr-hydration` renders through the provider (9/9). An earlier draft of this note claimed the club suites were not migrated; that claim was wrong and is withdrawn.
 - [x] T013 [US1] Create the shared snapshot `src/lib/public-discovery-stats.server.ts` exporting `getOpenSessionSnapshot({asOf})` per `contracts/public-counters.md`. Wire both `src/lib/home.functions.ts` and `src/lib/play-page.functions.ts` to it, and remove their unfiltered counts. Omit the players figure (OD-1).
   - **DONE 2026-10-18**: one 60 s-bucketed exact head count with the FR-003 predicate and a `(definitionVersion, asOf)` cache key. Home and /play now share it; the undefined player cohort is gone. `021-public-count-predicate` and `021-public-stats-handlers` green, exit 0. Live figures remain UNVERIFIED.
   - PIP: 02:1.1, 02:1.2
@@ -378,21 +378,25 @@ All mutation tools use the T008 protocol and `requireStaff(ctx, STORE_ROLES)`. E
 
 ## Phase 11 — US8 Release hygiene (P2) · lane OPS
 
-- [ ] T056 [US8] Create `scripts/env-secret-scan.cjs`. It scans `.env` and `.env.*` (except `.env.example`) and fails on any key outside the allow-list: `*_PUBLISHABLE_KEY`, `*_URL`, `*_PROJECT_ID`, `VITE_LOVABLE_CONNECTOR_MAPBOX_PUBLIC_TOKEN`. Add a step to `.github/workflows/push-gate.yml`. Do not untrack `.env` (OD-10).
+- [x] T056 [US8] Create `scripts/env-secret-scan.cjs`. It scans `.env` and `.env.*` (except `.env.example`) and fails on any key outside the allow-list: `*_PUBLISHABLE_KEY`, `*_URL`, `*_PROJECT_ID`, `VITE_LOVABLE_CONNECTOR_MAPBOX_PUBLIC_TOKEN`. Add a step to `.github/workflows/push-gate.yml`. Do not untrack `.env` (OD-10).
   - FR: FR-034
   - Skill: security-secrets-credential-engineer, github-workflow-automation
   - Test: `src/test/021-env-secret-scan.test.ts`, run against a fixture tmp dir: a publishable key passes, `SUPABASE_SERVICE_ROLE_KEY=x` fails.
-- [ ] T057 [US8] Extend the `scripts/review-diff.cjs` R10 `PROTECTED` map (:195) to cover both A-B-A markers (`const revisions = new Map<string, number>()`, `revision(key) !== startedAt`) and `src/lib/ssr-error-sanitizer.ts: "if (response.status < 500) {"`. Mirror any change in the `scripts/pre-push-main-guard.cjs` GUARDS (:71-82).
+  - **DONE 2026-10-18**: `scripts/env-secret-scan.cjs` reports key names only; the allow-list is the owner pattern as written. The real `.env` (7 keys) passes. CI step added at index 4 of `push-gate.yml`; the file parses with 9 steps. `021-env-secret-scan` 5/5, exit 0 on fixtures. Limits: `*_URL` admits any URL-valued key; `.env` stays tracked per OD-10, an owner decision not changed here.
+- [x] T057 [US8] Extend the `scripts/review-diff.cjs` R10 `PROTECTED` map (:195) to cover both A-B-A markers (`const revisions = new Map<string, number>()`, `revision(key) !== startedAt`) and `src/lib/ssr-error-sanitizer.ts: "if (response.status < 500) {"`. Mirror any change in the `scripts/pre-push-main-guard.cjs` GUARDS (:71-82).
   - FR: FR-035
   - Test: `src/test/021-ci-guard-markers.test.ts`. Strip each marker from a fixture and expect `critical`.
-- [ ] T058 [P] [US8] Verify the version stamp. Prove with `src/test/021-version-branch.test.ts` that `scripts/bump-version.mjs:32-50` resolves a branch on a detached HEAD (via `GITHUB_REF_NAME`, name-rev or a containing branch). Add a paragraph to `quickstart.md`: the Lovable build has no git, so `build:"unknown"` is platform-owned and `x-deployment-id` is the identity signal.
+  - **DONE 2026-10-18**: `review-diff.cjs` R10 checks every marker (committed in `4070ce6e8`; before that the sanitizer marker was never checked). `021-ci-guard-markers` runs the real script: baseline exit 0 with no R10 finding; each of the three markers stripped in a disposable worktree yields a critical R10 finding and exit 1. `pre-push-main-guard.cjs` mirrors both markers.
+- [x] T058 [P] [US8] Verify the version stamp. Prove with `src/test/021-version-branch.test.ts` that `scripts/bump-version.mjs:32-50` resolves a branch on a detached HEAD (via `GITHUB_REF_NAME`, name-rev or a containing branch). Add a paragraph to `quickstart.md`: the Lovable build has no git, so `build:"unknown"` is platform-owned and `x-deployment-id` is the identity signal.
   - FR: FR-036
-- [ ] T059 [US8] Update `specs/021-trust-admin-mcp-closure/phase-d-prompt.md`. Bind it to `x-deployment-id`, the bundle hash and the SHA. Use the QA identity map without passwords. Include the corrected B/C/E assertions and D BLOCKED, and add the lane list.
+  - **DONE 2026-10-18**: `021-version-branch` 5/5, exit 0. On a real detached worktree `bump-version.mjs` resolves the containing branch (`fix/017-launch-blockers`), never `HEAD`, and records the real commit SHA; `GITHUB_REF_NAME` takes precedence when supplied. `quickstart.md` states the detached-HEAD identity rule. A test-helper bug that overwrote the CI variable was found and fixed.
+- [x] T059 [US8] Update `specs/021-trust-admin-mcp-closure/phase-d-prompt.md`. Bind it to `x-deployment-id`, the bundle hash and the SHA. Use the QA identity map without passwords. Include the corrected B/C/E assertions and D BLOCKED, and add the lane list.
   - PIP: 01:4.1, 02:4.1, 03:S3.1–S3.2, 04:C2.1–C2.3, 05:F2.1–F2.3, 06:T2.1–T2.4, 11:4.1, 12:4.1
   - Each of these deployed read-only inspections becomes one named Phase D lane case in the prompt.
   - FR: FR-033
   - Verify: the file has no secret values; `grep -ci password` must find only "never type passwords".
 
+  - **DONE 2026-10-18**: `phase-d-prompt.md` binds identity to `x-deployment-id`, the bundle filename and content hash, and the pushed SHA; a result missing any of the three is unbound. Lanes are present with corrected B/C/E assertions and D BLOCKED. The PIP rows named by the task are listed in the prompt. Password check: the only mention is the rule 'Agents never type passwords'; zero token-shaped values.
 ## Phase 12 — US10 Verification of unchanged sports flows (P2) · lane VER (tests only)
 
 Each task writes characterization tests only. A failing assertion is recorded in `evidence/lane-ver.md` as a defect for the named deferred spec. **Do not fix it in 021.**

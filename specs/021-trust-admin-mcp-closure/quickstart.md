@@ -15,6 +15,8 @@ Never `npm run typecheck|build` (rewrites `public/version.json`), never local `v
 Step 0 identity: `curl -sI https://ilwirsports.app/ | grep -i x-deployment-id` + main bundle name; `/version.json` `build:"unknown"`
 is platform-owned (Lovable build has no git; `scripts/bump-version.mjs:32-50` already handles detached HEAD) → identity = deployment id + bundle containing a marker string from the pushed diff. Mismatch ⇒ BLOCKED-ON-PUBLISH.
 
+**Version identity on a detached HEAD (T058).** The Lovable build runs without git, so the build has no branch to read. `scripts/bump-version.mjs` resolves the branch from `GITHUB_REF_NAME`, then `rev-parse`, then `name-rev`, then the containing branch; on a detached HEAD it falls back to the committed `version.json`. That was proven on a real detached worktree during Phase B (it resolved to the containing branch). `build:"unknown"` in the deployed `/version.json` is therefore platform-owned and says nothing about the code. The identity signal is `x-deployment-id` together with the bundle hash and the pushed SHA, as bound in `phase-d-prompt.md`.
+
 | SC | Scenario | Expected |
 |---|---|---|
 | SC-001 | 10 anonymous loads of `/` and `/play` | identical open-session figure |

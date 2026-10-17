@@ -73,7 +73,7 @@ FR-001, FR-002, FR-004, FR-005, FR-006, FR-007, FR-009, FR-010, FR-040, FR-041, 
 
 - `src/lib/store-public-catalogue.server.ts`, `src/routes/sitemap-products[.]xml.ts` and `src/lib/store.functions.ts` are named by T018 itself, so the QA guard there is in scope for this lane.
 - `src/routes/membership.tsx` was edited in error and reverted to HEAD; it is COM-owned and runs after T050. T019 is therefore only partially done and is not ticked.
-- Club test files were **not** migrated to the provider, despite an earlier note. They are unchanged regression suites.
+- Club test files **were** migrated to the provider helper `renderInLocale` in commit `a6a1feae8`. An earlier draft said they were not; that was wrong and is withdrawn.
 
 ## Honest limits
 

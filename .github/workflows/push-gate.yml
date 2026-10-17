@@ -33,6 +33,9 @@ jobs:
       - name: Lockfile matches package.json (what Lovable installs)
         run: bun install --frozen-lockfile
 
+      - name: Env files carry only public keys (021 FR-034)
+        run: node scripts/env-secret-scan.cjs
+
       - name: CodeRabbit-style diff review
         run: |
           BASE="${{ github.event.pull_request.base.sha || github.event.before }}"

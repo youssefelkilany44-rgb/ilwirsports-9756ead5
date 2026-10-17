@@ -7,6 +7,9 @@ PHASE D (spec 021) on https://ilwirsports.app. Load: `e2e-testing`, `browser-qa`
 Step 0 identity:
   - Read `curl -sI / | x-deployment-id`, the main bundle filename, and a marker string from the pushed diff found inside
     the bundle. Read /version.json too, but `build:"unknown"` is platform-owned and is NOT used to decide identity.
+  - Bind every result to THREE identities, all recorded: (1) `x-deployment-id`, (2) the main bundle filename
+    AND its content hash (sha256 of the served bundle), (3) the git SHA of the pushed commit the marker came from.
+    A result that cannot name all three is recorded as unbound and cannot be used as GO evidence.
   - If the marker is not in the live bundle, every item is BLOCKED-ON-PUBLISH (never FAIL).
 
 Accounts:
@@ -34,6 +37,8 @@ Lanes (≤4 at a time):
   - SECURITY: anon ACL re-check (qr_token, payment_qr_url → 401); the has_role catalog as read by the owner.
   - DESIGN-I18N-PERF and SEO: 375 px, RTL, 44 px targets, one h1, no overflow.
   - Deferred-area read-only cases from tasks T059 (Clubs, Flex, Team, Messaging): observe and record only.
+
+PIP rows in scope of these lanes (from T059): 01:4.1, 02:4.1, 03:S3.1–S3.2, 04:C2.1–C2.3, 05:F2.1–F2.3, 06:T2.1–T2.4, 11:4.1, 12:4.1. Each deployed read-only inspection above is one named lane case.
 
 Every finding records: where / observed / why / principle / severity P0–P3 / fix / how to verify, with evidence.
 Also run the Senior Product Experience Auditor pass (score 0–100).
