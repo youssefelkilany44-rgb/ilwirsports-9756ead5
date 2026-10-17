@@ -262,10 +262,11 @@ Test command (serial): `C:/Users/joo/.workbuddy-ai/binaries/node/versions/22.22.
   - FR: FR-017
   - Skill: react-patterns, better-accessibility
   - Test: `src/test/admin-kpi-states-021.test.tsx`
-- [ ] T032 [US4] Neutral timezone labels. Replace `{today.date} · Kuala Lumpur` in `src/components/admin/StoreTodayStrip.tsx:103` with a neutral business-timezone label. Keep `src/routes/admin.users.tsx` locale-safe.
+- [x] T032 [US4] Neutral timezone labels. Replace `{today.date} · Kuala Lumpur` in `src/components/admin/StoreTodayStrip.tsx:103` with a neutral business-timezone label. Keep `src/routes/admin.users.tsx` locale-safe.
   - PIP: 10-09
   - FR: FR-005
   - Test: `src/test/admin-trust-labels-021.test.tsx`
+  - **DONE 2026-10-18**: the Today label reads `{date} · MYT`. `MYT` is exported as `BUSINESS_TIME_ZONE_LABEL` from `src/lib/business-day.ts`, beside the zone constant, so it cannot drift from the day boundary. The city claim is gone. `admin-trust-labels-021` 4/4 exit 0; siblings `store-today-summary` 18/18 and `public-catalogue-health` 11/11 exit 0; typecheck exit 0. `admin.users.tsx` has no city literal (grep). Its paging and focus work belongs to T030 and T036 and is not claimed here.
 
 ## Phase 8 — US5 Merged user journey (P2) · lane ADM
 
@@ -296,14 +297,16 @@ Test command (serial): `C:/Users/joo/.workbuddy-ai/binaries/node/versions/22.22.
 
 All mutation tools use the T008 protocol and `requireStaff(ctx, STORE_ROLES)`. Each returns `isError:true` with an actionable message on validation failure.
 
-- [ ] T038 [US6] **G1** Restore. Add `mode:"restore"` to `src/lib/mcp/tools/store-set-product-active.ts`, using `restorePatch()` from `src/lib/product-lifecycle.ts:64`, so the product becomes a hidden inactive draft. Handle slug collisions.
+- [x] T038 [US6] **G1** Restore. Add `mode:"restore"` to `src/lib/mcp/tools/store-set-product-active.ts`, using `restorePatch()` from `src/lib/product-lifecycle.ts:64`, so the product becomes a hidden inactive draft. Handle slug collisions.
   - PIP: 08-05
   - FR: FR-020
   - Test: `src/test/mcp-store-restore-021.test.ts`
-- [ ] T039 [US6] **G2** Safe delete. Create the new tool `src/lib/mcp/tools/store-delete-product.ts`. It runs `requireStaff`, then calls RPC `delete_store_product_if_unordered(p_product_id, p_actor)` through a local typed wrapper using the service-role client, passing the verified user ID as `p_actor`. Follow the contract exactly; do not use `auth.uid()`. If the product has orders, return `has_orders` with a suggestion to archive.
+  - **DONE 2026-10-18**: `store_set_product_active` mode `restore` (zod enum extended). A non-archived product returns `not_archived`. Restore runs in the shared authority `restoreProductVisibility` (staff check, `restorePatch()`, `store.product_restore` audit), so the tool no longer writes directly. A slug collision is suffixed and reported as `slug_suffixed`. `mcp-store-restore-021` 6/6; siblings `product-lifecycle` 7/7, `015-publish-visibility` 4/4, `mcp-host-store-016` 29/29, `mcp-store-current-authority` 4/4, `mcp-store-durable-audit` 7/7, `mcp-store-confirmation-boundary` 5/5, all exit 0; typecheck exit 0. Live restore is UNVERIFIED.
+- [x] T039 [US6] **G2** Safe delete. Create the new tool `src/lib/mcp/tools/store-delete-product.ts`. It runs `requireStaff`, then calls RPC `delete_store_product_if_unordered(p_product_id, p_actor)` through a local typed wrapper using the service-role client, passing the verified user ID as `p_actor`. Follow the contract exactly; do not use `auth.uid()`. If the product has orders, return `has_orders` with a suggestion to archive.
   - PIP: 08-06
   - FR: FR-021
   - Test: `src/test/mcp-store-delete-concurrency.test.ts`. Cover more than 1000 variants with only the last one ordered, archived variants, and both interleavings against an order insert. The FK `order_items.variant_id … on delete restrict` is the backstop.
+  - **DONE 2026-10-18**: new tool `store_delete_product` (staff-gated first; passes the verified user as `p_actor`; never `auth.uid()`; `has_orders` returns an archive suggestion). Proven on disposable PGlite against the shipped migration: an unordered product is deleted; an ordered product is refused and kept; an unauthorised caller is rejected; an order placed after the check on a later variant still blocks deletion (full-product check, no cap). `mcp-store-delete-concurrency` 15/15 exit 0 (verbose names every test). Concurrent interleaving under real parallel sessions is Phase D; the admin UI route (T046) is not yet switched to the RPC.
 - [ ] T040 [US6] **G3/G4/G5/G9** Typed draft patch:
   - In `src/lib/mcp/tools/store-update-product-draft.ts`, replace `z.record(z.any())` with `productSchema.partial().omit({id,is_active,validation_intent}).strict()` from `src/lib/store-product-schema.ts:37`.
   - Add `customer_input_schema`, validated via `parseProductInputDraft` (`src/lib/product-personalization.ts:141`).

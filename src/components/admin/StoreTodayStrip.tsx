@@ -5,6 +5,7 @@ import { AlertTriangle, ArrowUpRight } from "lucide-react";
 import { getStoreToday } from "@/lib/store-admin.functions";
 import { needsAttention, type StoreToday } from "@/lib/store-today";
 import { StoreAdminSurfaceState } from "@/components/admin/StoreAdminSurfaceState";
+import { BUSINESS_TIME_ZONE_LABEL } from "@/lib/business-day";
 
 /**
  * TODAY — the first thing on /admin/store.
@@ -100,7 +101,7 @@ export function StoreTodayStrip() {
               <h2 className="font-display text-sm font-bold uppercase tracking-[0.18em] text-muted-foreground">
                 Today
               </h2>
-              <span className="text-[11px] text-muted-foreground">{today.date} · Kuala Lumpur</span>
+              <span className="text-[11px] text-muted-foreground">{today.date} · {BUSINESS_TIME_ZONE_LABEL}</span>
             </div>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
               <Tile

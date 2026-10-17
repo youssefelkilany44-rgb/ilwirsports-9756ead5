@@ -11,6 +11,8 @@
 import { localDateInTz } from "@/lib/time-zone";
 
 export const BUSINESS_TIME_ZONE = "Asia/Kuala_Lumpur";
+/** Neutral label for the business timezone. Names the zone, never a user's city. */
+export const BUSINESS_TIME_ZONE_LABEL = "MYT";
 const KL_OFFSET = "+08:00";
 
 /** Start of the KL calendar day containing `now`, as an ISO instant. */

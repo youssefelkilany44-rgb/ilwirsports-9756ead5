@@ -18,7 +18,7 @@ export default defineTool({
     "Staff only (admin/super_admin/store_manager). Takes a product off the storefront: mode='unpublish' returns it to an inactive draft; mode='archive' archives it (hidden, kept for order history). Requires confirm=true — call without it first to see the preview. To PUBLISH use store_publish_product_with_confirmation instead; this tool never publishes.",
   inputSchema: {
     product_id: z.string().uuid(),
-    mode: z.enum(["unpublish", "archive"]).default("unpublish"),
+    mode: z.enum(["unpublish", "archive", "restore"]).default("unpublish"),
     confirm: z.boolean().default(false),
     trace_id: z.string().max(128).optional().nullable(),
   },
@@ -34,6 +34,15 @@ export default defineTool({
       .maybeSingle();
     if (readErr) return errorResult("Could not read the product", "read_failed");
     if (!before) return errorResult("Product not found", "not_found");
+
+    // 021 G1: restore only ever acts on an archived product. Anything else is refused, never
+    // silently re-drafted, so an active or unpublished product is not disturbed.
+    if (mode === "restore" && before.status !== "archived") {
+      return errorResult(
+        "Only an archived product can be restored. Use mode 'unpublish' to take a live product off the storefront.",
+        "not_archived",
+      );
+    }
 
     const preview = {
       product_id,
@@ -62,8 +71,18 @@ export default defineTool({
     }
 
     let row: Record<string, any> | null = null;
+    let slugSuffixed: string | null = null;
     try {
-      if (mode === "unpublish") {
+      if (mode === "restore") {
+        // Restore goes through the shared authority: the same staff check and audit as unpublish.
+        const { restoreProductVisibility } = await import("@/lib/store/product-authority.server");
+        const restored = await restoreProductVisibility({ productId: product_id }, {
+          supabase: sb as never,
+          userId: guard.userId,
+        });
+        row = restored.row;
+        slugSuffixed = restored.slugSuffixed;
+      } else if (mode === "unpublish") {
         const { unpublishProduct } = await import("@/lib/store/product-authority.server");
         row = (await unpublishProduct({ productId: product_id }, {
           supabase: sb as never,
@@ -101,6 +120,8 @@ export default defineTool({
         is_active: row?.is_active ?? false,
         status: row?.status ?? (mode === "archive" ? "archived" : "draft"),
         catalog_visible: row?.catalog_visible ?? false,
+        // Set only when a restore had to suffix a colliding slug. Reported, never silent.
+        ...(slugSuffixed ? { slug_suffixed: slugSuffixed } : {}),
       },
       "product_visibility",
     );
