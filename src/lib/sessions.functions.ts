@@ -1202,10 +1202,34 @@ const finiteNumber = z
   .optional()
   .nullable()
   .transform((v) => (typeof v === "number" && Number.isFinite(v) ? v : null));
+/**
+ * 021 FR-008 / OD-6 — the radius recovery summary.
+ *
+ * `beyondCount` is an EXACT count of rows outside the radius whose distance is
+ * known. It is null when the page was truncated, because a truncated page cannot
+ * prove how many rows lie beyond it — an approximate number would be a fabricated
+ * statistic. `complete` says whether the caller has seen the whole result set.
+ */
+export function summariseRadiusRecovery(
+  items: ReadonlyArray<{ distance_km?: number | null }>,
+  radiusKm: number,
+  truncated: boolean,
+): { beyondCount: number | null; complete: boolean } {
+  const complete = !truncated;
+  if (!complete) return { beyondCount: null, complete };
+  const beyondCount = items.filter(
+    (row) => typeof row.distance_km === "number" && Number.isFinite(row.distance_km) && row.distance_km > radiusKm,
+  ).length;
+  return { beyondCount, complete };
+}
+
 const NearbyInput = z.object({
   lat: finiteNumber,
   lng: finiteNumber,
   radius_km: z.number().min(1).max(500).default(50).catch(50),
+  // 021 FR-008 — distance-free mode. Removes ONLY the distance filter; every
+  // other filter (sport, fee, when, query) still applies.
+  ignore_radius: z.boolean().default(false).catch(false),
   sport_id: z.string().uuid().optional().nullable().catch(null),
   fee: z.enum(["any", "free", "paid"]).default("any").catch("any"),
   when: z.enum(["any", "today", "tomorrow", "week"]).default("any").catch("any"),
@@ -1427,14 +1451,19 @@ export const listNearbySessions = createServerFn({ method: "POST" })
         };
       });
 
+      const distanceApplied = data.lat != null && data.lng != null && !data.ignore_radius;
       const filtered =
-        data.lat != null && data.lng != null
+        distanceApplied
           ? items.filter((r: any) => r.distance_km == null || r.distance_km <= data.radius_km)
           : items;
 
-      const nextCursor = rows && rows.length === data.limit ? rows[rows.length - 1].start_at : null;
-      log("info", "ok", { rows: rows?.length ?? 0, returned: filtered.length });
-      const payload = { items: filtered, nextCursor };
+      const truncated = !!(rows && rows.length === data.limit);
+      const nextCursor = truncated ? rows![rows!.length - 1].start_at : null;
+      const radiusRecovery = data.lat != null && data.lng != null
+        ? summariseRadiusRecovery(items as Array<{ distance_km?: number | null }>, data.radius_km, truncated)
+        : { beyondCount: null, complete: !truncated };
+      log("info", "ok", { rows: rows?.length ?? 0, returned: filtered.length, distanceApplied });
+      const payload = { items: filtered, nextCursor, radiusRecovery };
       return payload;
     } catch (err: any) {
       log("error", "unhandled", { message: err?.message ?? String(err), name: err?.name });

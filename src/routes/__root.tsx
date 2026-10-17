@@ -13,7 +13,7 @@ import { Toaster } from "sonner";
 import { BottomNav } from "@/components/layout/BottomNav";
 import { AdSlot, isWorshipSurface } from "@/components/ads/AdSlot";
 import { ConsentBanner } from "@/components/ads/ConsentBanner";
-import { adsEnabled } from "@/lib/ads-config";
+import { adsEnabled, adsAllowedOnRoute } from "@/lib/ads-config";
 import { isArenaRoute } from "@/lib/arena-routes";
 
 import { reportClientError } from "@/lib/error-reporter";
@@ -778,8 +778,8 @@ function RootComponent() {
           <PlayerIdentityProvider>
             <MembershipHydrator />
             <StaffLensBanner />
-            <AdSenseLoader />
-            <MetaPixelLoader />
+            <AdSenseLoader pathname={pathname} />
+            {adsAllowedOnRoute(pathname) ? <MetaPixelLoader /> : null}
 
             <MembershipBanner />
             <ReportingErrorBoundary

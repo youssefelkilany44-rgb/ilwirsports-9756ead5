@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
 import { createClient } from "@supabase/supabase-js";
 import { getOpenSessionSnapshot } from "@/lib/public-discovery-stats.server";
+import { isPublicCatalogueEligible } from "@/lib/store-public-catalogue.server";
 import type { Database } from "@/integrations/supabase/types";
 
 const EMPTY_FEED = {
@@ -318,7 +319,7 @@ export const getHomeFeed = createServerFn({ method: "POST" }).handler(async () =
 
   const sessions = safe<any[]>("sessions", results[0], []);
   const clubs = safe<any[]>("clubs", results[1], []);
-  const productRows = safe<any[]>("products", results[2], []);
+  const productRows = safe<any[]>("products", results[2], []).filter(isPublicCatalogueEligible);
   // Follow-up hydration already raced the batch (see RT-07 note above) —
   // await the three chained promises here. Each resolved to its fallback on
   // failure, so no extra try/catch is needed.

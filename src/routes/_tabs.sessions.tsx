@@ -38,6 +38,15 @@ import { SessionMapView } from "@/components/sessions/SessionMapView";
 import { useScrollFps } from "@/lib/perf";
 import { useIsAuthLapsed } from "@/lib/auth-lapse";
 import { AuthLapseEmpty } from "@/components/AuthLapseEmpty";
+
+/** 021 FR-008 — the radii the recovery control may step through. */
+const RADIUS_STEPS = [10, 25, 50, 100, 250, 500] as const;
+
+/** The next wider radius, or the widest one. Pure, so both the parent and the
+ *  empty-state control agree on what "Widen" means. */
+export function nextRadius(current: number): number {
+  return RADIUS_STEPS.find((step) => step > current) ?? RADIUS_STEPS[RADIUS_STEPS.length - 1];
+}
 import { PremiumSessionCard } from "@/components/cards/PremiumSessionCard";
 import { SessionChatShortcut } from "@/components/sessions/SessionChatShortcut";
 import { useSessionsUnread } from "@/lib/session-unread";
@@ -356,6 +365,9 @@ function SessionsPage() {
   }, [filters.distanceUnit, filters.distancePrecision]);
 
   const { skill, gender, visibility, radiusKm, sortMode, barakah, liveOnly } = filters;
+  // 021 FR-008 — "Show all distances" removes ONLY the distance filter. Every
+  // other filter stays exactly as the visitor set it.
+  const [ignoreRadius, setIgnoreRadius] = useState(false);
   const setGender = (v: SessionsFilterValues["gender"]) => setFilters((p) => ({ ...p, gender: v }));
   const activeAdvanced = activeFilterCount(filters);
   const qc = useQueryClient();
@@ -402,7 +414,7 @@ function SessionsPage() {
     queryKey: [
       "nearby-sessions",
       viewerId,
-      { sportId, fee, when, query: debouncedQuery, radiusKm, lat: geo.lat, lng: geo.lng },
+      { sportId, fee, when, query: debouncedQuery, radiusKm, ignoreRadius, lat: geo.lat, lng: geo.lng },
     ],
     initialPageParam: null as string | null,
     queryFn: async ({ pageParam }) => {
@@ -415,6 +427,7 @@ function SessionsPage() {
             lat: geo.lat,
             lng: geo.lng,
             radius_km: radiusKm,
+            ignore_radius: ignoreRadius,
             sport_id: sportId,
             fee,
             when,
@@ -1005,7 +1018,14 @@ function SessionsPage() {
             }
             genderFilter={isMineTab ? "any" : gender}
             onClearGender={() => setGender("any")}
-            onResetFilters={() => setFilters(DEFAULT_FILTERS)}
+            onResetFilters={() => {
+              setFilters(DEFAULT_FILTERS);
+              setIgnoreRadius(false);
+            }}
+            radiusKm={radiusKm}
+            radiusRecovery={(data?.pages?.[0] as any)?.radiusRecovery ?? null}
+            onWidenRadius={() => setFilters((f) => ({ ...f, radiusKm: nextRadius(f.radiusKm) }))}
+            onShowAllDistances={() => setIgnoreRadius(true)}
             activeAdvanced={isMineTab ? 0 : activeAdvanced}
             isLoading={isDiscoveryLoading(isMineTab ? groupedLoading : isLoading, viewerId)}
             highlight={highlight ?? null}
@@ -1252,6 +1272,10 @@ function SessionsList({
   serverError,
   onRetry,
   emptyTab,
+  radiusKm,
+  radiusRecovery,
+  onWidenRadius,
+  onShowAllDistances,
 }: {
   list: any[];
   rawCount: number;
@@ -1269,6 +1293,10 @@ function SessionsList({
   serverError?: string | null;
   onRetry?: () => void;
   emptyTab?: string;
+  radiusKm?: number;
+  radiusRecovery?: { beyondCount: number | null; complete: boolean } | null;
+  onWidenRadius?: () => void;
+  onShowAllDistances?: () => void;
 }) {
   const { t } = useI18n();
   const parentRef = useRef<HTMLDivElement | null>(null);
@@ -1419,6 +1447,52 @@ function SessionsList({
               >
                 {t("sessions.action.resetFilters")}
               </button>
+            }
+          />
+        </section>
+      );
+    }
+    // 021 FR-008 — an empty page inside a radius is not "no sessions". Say how
+    // many are further away (only when that number is exact) and offer the two
+    // recovery actions. Loading/error/auth states above always win.
+    if (radiusKm != null && (onWidenRadius || onShowAllDistances) && radiusRecovery) {
+      const beyond = radiusRecovery.beyondCount;
+      const description = !radiusRecovery.complete || beyond == null
+        ? t("sessions.empty.radius.beyondUnknown")
+        : beyond > 0
+          ? t("sessions.empty.radius.beyondCount", { count: beyond })
+          : t("sessions.empty.radius.beyondUnknown");
+      return (
+        <section
+          className="mt-6 px-5 pb-[calc(var(--bottom-nav-h)+var(--fab-clearance))]"
+          data-testid="sessions-empty-radius"
+          aria-live="polite"
+        >
+          <EmptyState
+            icon={CalendarOff}
+            title={t("sessions.empty.radius.title", { km: radiusKm })}
+            description={description}
+            action={
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                {onWidenRadius && (
+                  <button
+                    type="button"
+                    onClick={onWidenRadius}
+                    className="inline-flex min-h-[44px] items-center rounded-full bg-gradient-emerald px-5 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-primary-foreground focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:outline-none"
+                  >
+                    {t("sessions.empty.radius.widen", { km: nextRadius(radiusKm) })}
+                  </button>
+                )}
+                {onShowAllDistances && (
+                  <button
+                    type="button"
+                    onClick={onShowAllDistances}
+                    className="inline-flex min-h-[44px] items-center rounded-full border border-border px-5 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-foreground focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:outline-none"
+                  >
+                    {t("sessions.empty.radius.showAll")}
+                  </button>
+                )}
+              </div>
             }
           />
         </section>

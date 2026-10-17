@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { getAdsConsent } from "./AdSenseLoader";
 import { adsEnabled } from "@/lib/ads-config";
+import { isAdForbiddenRoute } from "@/lib/worship-privacy";
 
 type AdSlotProps = {
   /** Horizontal padding override (e.g. 24 to match a page's section padding). */
@@ -249,6 +250,13 @@ export function AdSlot({ paddingX, className, slotId }: AdSlotProps) {
     observer.observe(el, { attributes: true, attributeFilter: ["data-ad-status"] });
     return () => observer.disconnect();
   }, [ready]);
+
+  // 021 FR-006/FR-041 — a non-staff visitor never sees an empty ad frame, and a
+  // forbidden route (worship, private messaging, checkout, orders, library,
+  // settings, admin) renders no slot at all. Staff keep the diagnostic card.
+  if (!debug && (isAdForbiddenRoute(typeof window !== "undefined" ? window.location.pathname : "/") || blockReason === "no-slot" || collapsed || blockReason)) {
+    return null;
+  }
 
   // Pre-approval / no real slot configured: render NOTHING.
   if (blockReason === "no-slot" || collapsed) {

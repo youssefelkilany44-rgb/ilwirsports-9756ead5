@@ -16,8 +16,10 @@ export const Route = createFileRoute("/sitemap-products.xml")({
             .order("updated_at", { ascending: false })
             .limit(2000);
           if (error) throw error;
+          // 021 FR-007 — QA fixtures are never advertised to a crawler.
+          const { isPublicCatalogueEligible } = await import("@/lib/store-public-catalogue.server");
 
-          const entries: SitemapEntry[] = (data ?? []).flatMap((product) =>
+          const entries: SitemapEntry[] = (data ?? []).filter(isPublicCatalogueEligible).flatMap((product) =>
             product.slug
               ? [
                   {

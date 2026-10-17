@@ -36,8 +36,8 @@ export function HomeIntro() {
       </h1>
       <div className="mt-3 h-px w-16 rounded-full bg-emerald-core/40" />
       <p className="mt-4 max-w-[46ch] text-[13.5px] leading-relaxed text-mist">
-        Find futsal, badminton, padel and pickleball sessions across Kuala Lumpur, Petaling Jaya,
-        Subang, Penang and Johor Bahru. Prayer-aware scheduling, verified venues, and clubs you can
+        Find futsal, badminton, padel and pickleball sessions near you. Prayer-aware scheduling,
+        clubs you can join, and venues listed by the people who play there
         actually join.
       </p>
 

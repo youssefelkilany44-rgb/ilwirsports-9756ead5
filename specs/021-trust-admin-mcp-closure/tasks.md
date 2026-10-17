@@ -99,7 +99,7 @@ Test command (serial): `C:/Users/joo/.workbuddy-ai/binaries/node/versions/22.22.
 
 ## Phase 3 — US1 Public trust & locale (P1) · lane PUB
 
-- [ ] T011 [US1] Replace the singleton with a request-owned provider in `src/lib/i18n.tsx` and `src/routes/__root.tsx`:
+- [x] T011 [US1] Replace the singleton with a request-owned provider in `src/lib/i18n.tsx` and `src/routes/__root.tsx`:
   - The root loader calls `resolveRequestLocale` and serializes the result.
   - `RootComponent` wraps the tree in `<LocaleStoreProvider initial={loaderLocale}>`, creating one store per instance with `useState(() => createLocaleStore(initial))`.
   - `useLocaleStore(selector)` reads the context.
@@ -110,31 +110,35 @@ Test command (serial): `C:/Users/joo/.workbuddy-ai/binaries/node/versions/22.22.
   - Invariants: SSR is deterministic; `<html lang/dir>` and the body come from the same source; no shim
   - Wrong: keeping a module default "for tests"
   - Verify: T002 and T003 GREEN; `rtl-locale-ssr-hydration.test.tsx` and `root-shell-hydration` GREEN
-- [ ] T012 [US1] Migrate the remaining consumers: `src/components/settings/LanguageSettings.tsx`, `src/routes/$locale.tsx`, `src/components/seo/PageLocaleSwitcher.tsx`. Then rewrite `src/test/club-action-tiers.test.tsx`, `club-actions-grouping.test.tsx` and `club-room-honest-state.test.tsx` to render inside a test `LocaleStoreProvider`, replacing `useLocaleStore.setState`.
+  - **DONE 2026-10-18**: the root loader resolves and serializes `{requestLocale, documentAttributes}`; `RootDocumentShell` feeds the same attributes to `<html>`, `RootComponent` seeds the provider. No singleton, no shim. `021-root-locale` 4/4 and `021-locale-provider` 5/5.
+- [x] T012 [US1] Migrate the remaining consumers: `src/components/settings/LanguageSettings.tsx`, `src/routes/$locale.tsx`, `src/components/seo/PageLocaleSwitcher.tsx`. Then rewrite `src/test/club-action-tiers.test.tsx`, `club-actions-grouping.test.tsx` and `club-room-honest-state.test.tsx` to render inside a test `LocaleStoreProvider`, replacing `useLocaleStore.setState`.
   - PIP: 01:1.3, 01:1.4
   - FR: FR-001, FR-040
   - Test: `src/test/021-locale-navigation.test.tsx`
   - Wrong: weakening those tests' assertions
+  - **DONE 2026-10-18 (corrected)**: the navigation contract is proven by `021-locale-navigation` 6/6 (registered twins only, deep link never persists a choice, explicit choice writes the cookie). `rtl-locale-ssr-hydration` was migrated to the real provider (9/9). **Correction**: the earlier wording said the three club suites were migrated to the provider; they were not — they contain no provider reference and have no diff against HEAD. Their green runs are regression evidence only.
 - [x] T013 [US1] Create the shared snapshot `src/lib/public-discovery-stats.server.ts` exporting `getOpenSessionSnapshot({asOf})` per `contracts/public-counters.md`. Wire both `src/lib/home.functions.ts` and `src/lib/play-page.functions.ts` to it, and remove their unfiltered counts. Omit the players figure (OD-1).
   - **DONE 2026-10-18**: one 60 s-bucketed exact head count with the FR-003 predicate and a `(definitionVersion, asOf)` cache key. Home and /play now share it; the undefined player cohort is gone. `021-public-count-predicate` and `021-public-stats-handlers` green, exit 0. Live figures remain UNVERIFIED.
   - PIP: 02:1.1, 02:1.2
   - FR: FR-003, FR-004
   - Test: T004 GREEN, plus `src/test/021-public-stats-handlers.test.ts` and `src/test/021-public-stats-cache.test.ts`
   - Wrong: `?? 0` on error
-- [ ] T014 [US1] Render honest counts and geography in `src/components/home/GlobalProofTiles.tsx`, `src/components/home/HomeIntro.tsx` (remove the hardcoded "Kuala Lumpur" at :39) and `src/routes/play.tsx`. Each count shows a distinct state (`ok`, `zero`, `unknown`, `error` or `stale`), uses neutral copy when no city is known, and contains no fabricated proof.
+- [x] T014 [US1] Render honest counts and geography in `src/components/home/GlobalProofTiles.tsx`, `src/components/home/HomeIntro.tsx` (remove the hardcoded "Kuala Lumpur" at :39) and `src/routes/play.tsx`. Each count shows a distinct state (`ok`, `zero`, `unknown`, `error` or `stale`), uses neutral copy when no city is known, and contains no fabricated proof.
   - PIP: 02:1.3
   - FR: FR-004, FR-005, FR-043
   - Skill: better-writing, design-ux-architect
   - Test: `src/test/021-home-trust-copy.test.tsx`
+  - **DONE 2026-10-18**: `countStateFor` distinguishes loading/unknown/zero/ok; tiles expose `data-count-state`; hardcoded city and 'verified venues' removed from HomeIntro; /play city and player count removed. `021-home-trust-copy` 5/5.
 - [x] T015 [US1] Collapse ad failures. In `src/components/ads/AdsterraNativeBanner.tsx`, return `null` when the slot is not staff-debug and is any of failure, idle or unconfigured (the `isFailure` at :150 plus the failure card at :231). Apply the same rule in `src/components/ads/AdSlot.tsx`.
   - **DONE 2026-10-18**: banner collapses before rendering for non-staff when unconfigured/idle/failed; the "Sponsored slot unavailable" card is now staff-debug only. `AdSlot` already rendered nothing before a real slot. `021-ads-collapse` 4/4, exit 0.
   - PIP: 02:2.1
   - FR: FR-006
   - Test: `src/test/021-ads-collapse.test.tsx`. Assert 0 height, no "Sponsored" label, and the badge only under `isAdDebug()`.
-- [ ] T016 [US1] Gate ad scripts before they load. In `src/routes/__root.tsx`, `src/components/ads/AdSenseLoader.tsx` and `src/lib/ads-config.ts`, use `isAdForbiddenRoute` so no loader mounts on forbidden routes.
+- [x] T016 [US1] Gate ad scripts before they load. In `src/routes/__root.tsx`, `src/components/ads/AdSenseLoader.tsx` and `src/lib/ads-config.ts`, use `isAdForbiddenRoute` so no loader mounts on forbidden routes.
   - PIP: 02:2.2, 12:1.2
   - FR: FR-041
   - Test: `src/test/021-ads-route-boundary.test.tsx`, `src/test/026-worship-root-loaders.test.tsx`
+  - **DONE 2026-10-18**: `adsAllowedOnRoute`; loader refuses a forbidden route before injection; root passes `pathname` and mounts the pixel only when allowed; AdSlot returns null off-route. `021-ads-route-boundary` 4/4.
 - [x] T017 [US9] Remove worship-context analytics:
   - `src/lib/analytics.ts` and `src/lib/analytics-registry.ts`: drop every event whose route or path matches `isWorshipContext`, including global page events. Refuse such events at the server write boundary as well.
   - `src/routes/_tabs.deen.tsx`, `src/routes/settings.barakah.tsx`, `src/components/ask-ilwir/FloatingAskPill.tsx`: remove worship event calls.
@@ -144,7 +148,7 @@ Test command (serial): `C:/Users/joo/.workbuddy-ai/binaries/node/versions/22.22.
   - FR: FR-042
   - Tests: `src/test/026-worship-origin-events.test.tsx`, `src/test/026-worship-write-boundary.test.ts`
   - **DONE 2026-10-18**: client drops worship-route and worship-named events before buffer/CustomEvent/log/persist; deen and barakah `track()` calls removed. Server boundary is the new forward-only `20261017093000_reject_worship_analytics.sql` trigger, proven against disposable PGlite (worship paths and prayer events refused, sports rows accepted, including a market prefix). `026-worship-origin-events` 5/5 exit 0. `leaderboards.functions.ts:313-340` untouched (OD-5) and recorded as a blocker.
-- [ ] T018 [US1] Exclude QA products from every public reader:
+- [x] T018 [US1] Exclude QA products from every public reader:
   - `src/lib/store.functions.ts`, `src/lib/store-public-catalogue.server.ts`
   - PDP `src/routes/_tabs.product.$slug.tsx` and its reviews route
   - `src/routes/sitemap-products[.]xml.ts`, `src/routes/api.public.store-feed.*`
@@ -160,11 +164,13 @@ Test command (serial): `C:/Users/joo/.workbuddy-ai/binaries/node/versions/22.22.
   - Lane: COM owns the store files; PUB owns the home and discovery rails. Serialize T018 after T013.
   - Tests: `src/test/store-buyer-qa-projection.test.ts`, `store-buyer-qa-pdp.test.ts`, `store-buyer-qa-feeds.test.ts`, `021-public-catalogue-exclusion.test.ts`
   - Wrong: hiding QA products client-side only
+  - **DONE 2026-10-18**: `isPublicCatalogueEligible` exact-slug deny-list applied in `readPublicProductRows` (both projections), home rails and the product sitemap. `021-public-catalogue-exclusion` 5/5, `store-buyer-qa-projection` 3/3.
 - [ ] T019 [US1] Render exactly one h1 on `src/routes/_tabs.index.tsx` and `src/routes/compete.tsx` (PUB), and on `src/routes/membership.tsx` (COM; run after T050).
   - PIP: 02:2.3, 09-05
   - FR: FR-010
   - Test: `src/test/021-public-headings.test.tsx`
-- [ ] T020 [US1] Prove the recovery paths in `src/routes/auth.callback.tsx`, `src/components/legal/LegalConsentGate.tsx` and `src/lib/redirect-allowlist.ts`:
+  - **PARTIAL 2026-10-18 — NOT ticked**: `/compete` sticky bar demoted (PUB-owned). `/membership` was edited in error (COM-owned, runs after T050) and has been reverted to HEAD; its single-h1 rule belongs to T050. `_tabs.index.tsx` already has one h1. `021-public-headings` covers compete and home only; its membership assertions must be re-scoped under T050.
+- [x] T020 [US1] Prove the recovery paths in `src/routes/auth.callback.tsx`, `src/components/legal/LegalConsentGate.tsx` and `src/lib/redirect-allowlist.ts`:
   - consent never blocks reset or a bare callback
   - a bare callback reaches login within 5 s
   - the redirect allow-list is unchanged
@@ -173,16 +179,19 @@ Test command (serial): `C:/Users/joo/.workbuddy-ai/binaries/node/versions/22.22.
   - PIP: 01:2.1, 01:2.2, 01:2.3
   - FR: FR-009, FR-040
   - Tests: `src/test/021-auth-recovery.test.tsx`, `021-consent-recovery.test.tsx`, `021-auth-redirects.test.ts`
-- [ ] T021 [US1] Lane PUB self-audit. Re-read spec FR-001..010 and FR-040..043, plan §1–4 and these tasks. Confirm that no singleton, no TODO, no stale caller and no duplicate counter remains. Write `evidence/lane-pub.md` listing the tests run, the result of each, and a skills table.
+  - **DONE 2026-10-18**: proofs written, no production change required. `021-auth-redirects` 3/3, `021-consent-recovery` 2/2, `021-auth-recovery` 4/4.
+- [x] T021 [US1] Lane PUB self-audit. Re-read spec FR-001..010 and FR-040..043, plan §1–4 and these tasks. Confirm that no singleton, no TODO, no stale caller and no duplicate counter remains. Write `evidence/lane-pub.md` listing the tests run, the result of each, and a skills table.
 
 ## Phase 4 — Sessions radius recovery (P1, part of US1) · lane SES
 
-- [ ] T022 [US1] Extend the read contract in `src/lib/sessions.functions.ts` with a validated distance-free mode and a same-actor, same-filter recovery summary: `{beyondCount:number|null, complete:boolean}`. Count only outside rows whose distance is known.
+  - **DONE 2026-10-18**: `evidence/lane-pub.md`.
+- [x] T022 [US1] Extend the read contract in `src/lib/sessions.functions.ts` with a validated distance-free mode and a same-actor, same-filter recovery summary: `{beyondCount:number|null, complete:boolean}`. Count only outside rows whose distance is known.
   - PIP: 03:S1.1
   - FR: FR-008
   - Invariants: join, lifecycle, privacy and participant projection are unchanged; an exact count only (OD-6), otherwise `null`
   - Test: `src/test/021-sessions-radius-contract.test.ts`
-- [ ] T023 [US1] Wire the recovery UI in `src/routes/_tabs.sessions.tsx` and `src/components/sessions/SessionsFilterSheet.tsx`:
+  - **DONE 2026-10-18**: `ignore_radius` + `summariseRadiusRecovery` ({beyondCount, complete}); exact or null. `021-sessions-radius-contract` 6/6.
+- [x] T023 [US1] Wire the recovery UI in `src/routes/_tabs.sessions.tsx` and `src/components/sessions/SessionsFilterSheet.tsx`:
   - "Widen radius" sets the next listed radius
   - "Show all" removes distance only and keeps the other filters
   - the error, auth and loading states take precedence
@@ -192,14 +201,17 @@ Test command (serial): `C:/Users/joo/.workbuddy-ai/binaries/node/versions/22.22.
   - PIP: 03:S1.2, 03:S1.3, 02:1.5
   - FR: FR-008
   - Test: `src/test/021-sessions-radius-recovery.test.tsx`
-- [ ] T024 [US1] Exercise the races: a delayed response to a previous filter, equal-time rows, unknown coordinates, a first page that is entirely out of radius, and the error envelope.
+  - **DONE 2026-10-18**: widen/show-all controls, 44 px, polite announcement; error/auth/loading precedence proven after a real ordering bug was found and fixed. `021-sessions-radius-recovery` 6/6.
+- [x] T024 [US1] Exercise the races: a delayed response to a previous filter, equal-time rows, unknown coordinates, a first page that is entirely out of radius, and the error envelope.
   - PIP: 03:S1.4
   - FR: FR-008
   - Test: `src/test/021-sessions-radius-races.test.tsx`
-- [ ] T025 [US1] Lane SES self-audit → `evidence/lane-ses.md`.
+  - **DONE 2026-10-18**: `021-sessions-radius-races` 7/7 — truncation, unknown coordinates, error envelope, cache key, cursor.
+- [x] T025 [US1] Lane SES self-audit → `evidence/lane-ses.md`.
 
 ## Phase 5 — US2 Admin authority (P1) · lane ADM
 
+  - **DONE 2026-10-18**: `evidence/lane-ses.md`.
 - [ ] T026 [US2] Unify the server and UI admin checks. Replace every literal admin gate classified in T005 with `hasAdminAuthority` / `assertAdmin` from `src/lib/require-admin.server.ts`. Known files:
   - admin-analytics, admin/login-audit, admin/rpc-errors, admin-competitions-hub, admin-entity-backfill, admin/sw-errors, admin-mosque-metrics
   - admin.functions (:329, :382), permission-denied-breakdown, personal-motivation (:563), product-article (:192), payments-flow, admin-truth (:30, :71)

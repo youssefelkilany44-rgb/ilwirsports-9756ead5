@@ -1,3 +1,4 @@
+import { isAdForbiddenRoute } from "@/lib/worship-privacy";
 /**
  * Ads configuration boundary — the ONE place ads are switched on or off.
  *
@@ -67,4 +68,17 @@ export function adsensePublisherId(): string {
       : undefined;
   if (fromClient && String(fromClient).trim()) return String(fromClient).trim();
   return "ca-pub-8601180242474373";
+}
+
+/**
+ * 021 FR-041 — the single route gate for every ad surface.
+ *
+ * `adsEnabled()` answers "may this build serve ads at all"; this answers "may
+ * THIS route serve them". Worship, private messaging, checkout, orders, library,
+ * settings and admin must never load an ad SDK, slot or pixel, even when ads are
+ * switched on globally. Both conditions are required.
+ */
+export function adsAllowedOnRoute(pathname: string | null | undefined): boolean {
+  if (!adsEnabled()) return false;
+  return !isAdForbiddenRoute(pathname ?? "/");
 }

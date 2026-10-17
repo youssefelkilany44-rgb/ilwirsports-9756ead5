@@ -17,6 +17,7 @@
 import { useEffect } from "react";
 import { track } from "@/lib/analytics";
 import { adsEnabled } from "@/lib/ads-config";
+import { isAdForbiddenRoute } from "@/lib/worship-privacy";
 
 const SRC =
   "https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8601180242474373";
@@ -198,8 +199,19 @@ function injectOnce() {
   document.head.appendChild(s);
 }
 
-export function AdSenseLoader() {
+export function AdSenseLoader({ pathname }: { pathname?: string } = {}) {
   useEffect(() => {
+    // 021 FR-041 — a forbidden route (worship, private messaging, checkout,
+    // orders, library, settings, admin) must never load the SDK, whatever the
+    // global flag says. This runs before any injection or consent work.
+    const currentPath = pathname ?? (typeof location !== "undefined" ? location.pathname : "/");
+    if (isAdForbiddenRoute(currentPath)) {
+      removeAdSenseScript();
+      pushConsentModeUpdate("denied");
+      setStatus("denied");
+      pushDebug({ ts: Date.now(), level: "info", message: `ads forbidden on ${currentPath}` });
+      return;
+    }
     // ADS_ENABLED=false (owner decision 2026-09-19): ads are off, so no script
     // is injected from here either. Consent state is still honoured internally
     // (the SSR head tag is the only other injection site and it is gated too).
@@ -265,7 +277,7 @@ export function AdSenseLoader() {
     };
     window.addEventListener("ilwir:ads-consent", onConsent);
     return () => window.removeEventListener("ilwir:ads-consent", onConsent);
-  }, []);
+  }, [pathname]);
 
   return null;
 }

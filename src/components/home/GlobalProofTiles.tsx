@@ -12,6 +12,18 @@ import {
 
 export type StatTone = "emerald" | "gold";
 
+/**
+ * 021 FR-004 — the four honest states a public count can be in. A read that has
+ * not resolved is "unknown" (or "loading"), never a confident zero.
+ */
+export type CountState = "loading" | "unknown" | "zero" | "ok";
+
+export function countStateFor(raw: number | null | undefined): CountState {
+  if (raw === undefined) return "loading";
+  if (typeof raw !== "number" || !Number.isFinite(raw)) return "unknown";
+  return raw === 0 ? "zero" : "ok";
+}
+
 export interface GlobalProofTilesProps {
   /** Use `undefined` for "loading" (skeleton). Use `null` for "unavailable" (— fallback). */
   sessions: number | null | undefined;
@@ -161,6 +173,8 @@ function GlobalProofTilesImpl({
       {tiles.map((s) => {
         const hasValue = typeof s.raw === "number" && Number.isFinite(s.raw);
         const isPending = s.raw === undefined;
+        // 021 FR-004/FR-005 — a missing value is UNKNOWN, never a confident zero.
+        const countState = countStateFor(s.raw);
         const displayValue = hasValue ? String(s.raw) : "—";
         const ariaLabel = isPending
           ? translate("home.proof.loading", { label: s.label, guide: s.guide })
@@ -178,6 +192,7 @@ function GlobalProofTilesImpl({
               aria-busy={isPending || undefined}
               data-testid={`stat-tile-${s.label.toLowerCase()}`}
               data-state={isPending ? "loading" : hasValue ? "ready" : "fallback"}
+              data-count-state={countState}
               className={
                 "group relative flex min-h-11 flex-col items-center justify-center overflow-hidden rounded-2xl border p-3.5 text-center backdrop-blur-md " +
                 "transition-[transform,border-color,box-shadow] duration-300 ease-out touch-manipulation select-none " +
