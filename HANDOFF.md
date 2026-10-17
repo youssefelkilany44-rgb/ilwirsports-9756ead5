@@ -1,3 +1,50 @@
+## 2026-10-18 (later) — SPEC 021 PHASE B: SETUP + FOUNDATIONS GREEN; PUB PRIVACY/ADS LANDED; TWO LANE COMMITS
+
+- **Commits (not pushed)**: `spec021: setup evidence, request-owned locale, shared public snapshot, admin superset, durable store audit` and `136af6363 spec021 PUB: worship analytics exclusion, ad failure collapse, public snapshot`. Branch `fix/017-launch-blockers`; unrelated dirty/generated files preserved; `src/routeTree.gen.ts` and `public/version.json` never staged.
+- **Typecheck now passes**: direct installed `tsc.js --noEmit` (4096 MiB) exit **0** twice (after foundations and after PUB). Earlier Zone crashes were commit-memory pressure, not code.
+- **Closed tasks (evidence in tasks.md)**: T001–T010, T013, T015, T017.
+  - Locale: request locale is resolved once in the root **loader** and serialized; `RootDocumentShell` feeds the same `documentAttributes` to `<html>`, so header-only Arabic now renders Arabic body **and** `lang="ar" dir="rtl"`. Provider rehydrate can no longer override the server-negotiated locale. Real-root SSR 4/4, provider 5/5, `rtl-locale-ssr-hydration` 9/9, three club suites and `root-shell-hydration` green.
+  - Counters: one `getOpenSessionSnapshot` (public + scheduled/live + shared bucketed asOf, 60 s cache) used by Home and /play; undefined player cohort removed from /play.
+  - Admin SQL: `has_role` superset executed against disposable PGlite — full 6×6 truth table, grants unchanged, stable SECURITY DEFINER.
+  - Store audit: `previewMutation`/`confirmMutation` + `confirm_store_product_mutation` RPC. PGlite proof: retry replays the original audit id, no-op writes nothing, stale changes nothing, audit-insert failure rolls the product change back, protected fields/unknown tools refused, service_role-only. Audit identity flows through the existing `log_store_change` trigger, so no duplicate row.
+  - Worship: client refuses worship-route/name events before buffer/CustomEvent/log/persist; deen and barakah `track()` calls removed; new `20261017093000_reject_worship_analytics.sql` trigger refuses worship rows server-side (PGlite-proven, including market prefixes). OD-5 aggregate untouched.
+  - Ads: banner collapses for non-staff when unconfigured/idle/failed; diagnostic card is staff-debug only.
+- **NOT DONE**: PUB T011 (root loader wiring is done but the task's remaining consumer/navigation scope is partial), T012, T014 (Home tiles/intro copy), T016 (ad loader route gate), T018 (QA catalogue exclusion), T019–T021. SES/ADM/COM/OPS/VER lanes not started. `/speckit-converge` not run. No push, build, production migration, Publish, LIVE activation or Lovable-agent contact.
+- **NEXT**: finish PUB T012/T014/T016/T018, then run the disjoint lanes; keep one Vitest process at a time; do not emit a convergence line before `/speckit-converge` reports Converged.
+
+## 2026-10-18 — SPEC 021 PHASE B SETUP RESUMED; REAL ROOT/COUNT RED CAPTURED; COMPILER BLOCKED
+
+- **Active source**: `D:/app/ilwirsports2/_codex_work/phase-c-0929`, branch `fix/017-launch-blockers`, HEAD `e9d1a328a4c7cb236bc17bed8ada1d25d3c3c8fe`. No branch switch, commit, push, build, production SQL, Publish, secrets or Lovable-agent invocation. Unrelated dirty/generated files preserved. Earlier provider/root/club edits remain partial.
+- **Owner continuation** resolved the previously reported checklist gate; 27 reviewer-owned release-quality items remain unchecked. No specs rewritten. Prerequisite check resolved Spec 021 with no feature-state persistence.
+- **Setup evidence**: `specs/021-trust-admin-mcp-closure/evidence/baseline.md`, `admin-inventory.md`, `source-inventory.json`. Exact admin-role query count is 11, not the planning estimate of 15: 3 actor gates and 8 recipient sites. session-edit-events and both session-signal reads are gates. Five additional diagnostic/mail `.in(role,[admin])` sites are gates too; never replace them with recipient lookup. 113 capped-read candidates are not 113 defects; some listed tasks point at lists rather than KPI reductions.
+- **T002**: executable AST inventory replaces comment-prone singleton scan. Nested persist access and aliased named-import negative controls included. Final run 5/5, exit 0.
+- **T005 inventory tests**: admin-authority 3/3 and admin-data-contract 4/4, both exit 0. Still incomplete: semantic dispositions for all caps/alternative sites and timestamp provenance. Snapshot pins will need explicit dispositions when repaired; do not silently weaken them.
+- **T003 actual root SSR** now uses production Route, real TanStack router/request AsyncLocalStorage, real dictionaries and provider (no caller-created store). Cookie ar/ur and 50 overlapping mixed-locale requests including per-response html/body attributes pass. Header-only Arabic gives Arabic h1 but html lang=en/dir=ltr: 3 passed, 1 failed, exit 1. Hydration remains NOT DONE; plain Vitest does not transform createIsomorphicFn client branch. Source text checks are no longer misreported as root proof.
+- **T004 real handler RED**: Home and Play each count 7 synthetic rows versus 3 eligible rows; undefined-cohort playerCount still exposed. 3/3 expected failures, exit 1. Structural count suite also RED 2/2, exit 1. Production functions unchanged in this continuation.
+- **Compiler BLOCKED**: direct installed tsc.js --noEmit (4096 MiB) crashed before TS diagnostics with Fatal process out of memory: Zone. Task runner exposed failure but not numeric exit; do not invent one. Windows commit headroom measured as low as 744372 KiB, latest 1045888 KiB despite free physical RAM. No owner processes terminated/system settings changed; do not repeat expensive compiler retries without adequate headroom.
+- **Checkpoint/report**: `outputs/SPEC021_PHASE_B_CHECKPOINT_20261018.md`; numeric per-test exits and immutable latest log paths in `outputs/SPEC021_SETUP_RESULTS_20261018.jsonl`. Latest reviewed root/handler run fingerprint `2026-10-17T18-30-41-706Z` retained.
+- **NOT DONE**: no newly closed task boxes; T001 cross-area reconciliation, T003 hydration, T005 completeness and successful compiler remain open. Foundations not complete (notably T008 actual durable atomic audit). Six story lanes, lane commits, full gate and convergence NOT DONE. OD-5 untouched. No success/convergence claim.
+- **NEXT**: complete remaining setup and authentic client hydration; owner frees commit headroom without agent killing processes; run compiler once viable; then foundations T006–T010 before any parallel disjoint lane writers. Use task cross-dependencies (T039→T046), not stale plan wording T057→T046.
+
+## 2026-10-17 — SPEC 021 v2 PHASE A COMPLETE (docs only); READY FOR PHASE B ON A FAST MODEL
+
+- **Scope**: `specs/021-trust-admin-mcp-closure/`, uncommitted. No changes to `src/`, migrations, CI or git history. Branch `fix/017-launch-blockers`, HEAD = origin/main = `e9d1a328`.
+- **Knowledge base**: 12 researched BRD/PRDs (`prds-v2/01…12`, 174 FRs) and 12 paired PIPs (`pips/01…12`, 201 work items). Research is in `research/R1-user-evidence.md` and `research/R2-competitive-consumer.md`. R3 and R4 were interrupted by provider usage limits; PRDs 07–10 cite official sources directly instead. The v1 drafts are kept in `_superseded-2026-10-16/`.
+- **Spec Kit chain run**: specify → clarify → plan → checklist → tasks → analyze.
+  - `spec.md` v2 has 47 FRs. FR-001…039 IDs are preserved. FR-032 is **corrected**: NULL HitPay plan IDs no longer block, because the ad-hoc path exists at `membership-billing.functions.ts:9-12`. FR-040…047 are new.
+  - Supporting docs: `plan.md` (6 lanes, constitution I–XV PASS), `research.md`, `data-model.md`, `contracts/` (5 files), `quickstart.md`, `checklists/release-quality.md` (27 items), `tasks.md` (66 tasks).
+  - `analyze.md` result: 0 CRITICAL / 0 HIGH open after fixes A1–A13. The worst catch was A1: the safe-delete RPC used `auth.uid()` under a service-role caller. It now takes `p_actor` and runs as service_role only.
+  - `traceability.md` covers 174/174 PRD FRs, 141/141 PIP items in 021, and every ORL/REQ/OL/PHD5 ID.
+- **Analyzer**: `node specs/021-…/research/_analyze.cjs`, with negative controls proven: a removed FR mapping and a corrupted path are both caught.
+- **Owner decisions** (each has a safe default and none blocks Phase B), OD-1…OD-10:
+  - OD-3: apply 3 migrations after Phase C.
+  - OD-5: cross-user prayer aggregate at `leaderboards.functions.ts:313-340`. Privacy PASS is withheld.
+  - OD-8: storageState plus a Pro account.
+  - OD-10: `.env` is tracked in git despite `.gitignore:47`.
+- **Spec Kit**: project is on 1.1.2; upstream latest is v1.2.1 (2026-10-16). Nothing changes in the flow, so upgrade after Phase C. The CLI on PATH is stale at 0.16.4.
+- **NEXT**: switch to a fast model and paste `specs/021-…/phase-b-prompt.md`. Then run Phase C (`phase-c-review.md`) and Phase D (`phase-d-prompt.md`).
+- **NOT DONE**: any implementation, R3/R4 research files, any live verification. HitPay LIVE remains NO-GO.
+
 ## 2026-10-16 — ⚠️ BOT STRIPPED THE A-B-A GUARD AGAIN ON MAIN; RESTORED AND PUSHED (`e572470c5`)
 
 - While pushing the Phase D5 docs, `origin/main` had moved to `5f3c47e58` (merge of bot commits `0e4dfc061` "Work in progress" + `5f3c47e58` "Fixed app store listings"). Both my pushed commits (`2ca85e8e7`, `2695296d2`) are ancestors — the surgical batch survived.
