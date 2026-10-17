@@ -115,7 +115,8 @@ Test command (serial): `C:/Users/joo/.workbuddy-ai/binaries/node/versions/22.22.
   - FR: FR-001, FR-040
   - Test: `src/test/021-locale-navigation.test.tsx`
   - Wrong: weakening those tests' assertions
-- [ ] T013 [US1] Create the shared snapshot `src/lib/public-discovery-stats.server.ts` exporting `getOpenSessionSnapshot({asOf})` per `contracts/public-counters.md`. Wire both `src/lib/home.functions.ts` and `src/lib/play-page.functions.ts` to it, and remove their unfiltered counts. Omit the players figure (OD-1).
+- [x] T013 [US1] Create the shared snapshot `src/lib/public-discovery-stats.server.ts` exporting `getOpenSessionSnapshot({asOf})` per `contracts/public-counters.md`. Wire both `src/lib/home.functions.ts` and `src/lib/play-page.functions.ts` to it, and remove their unfiltered counts. Omit the players figure (OD-1).
+  - **DONE 2026-10-18**: one 60 s-bucketed exact head count with the FR-003 predicate and a `(definitionVersion, asOf)` cache key. Home and /play now share it; the undefined player cohort is gone. `021-public-count-predicate` and `021-public-stats-handlers` green, exit 0. Live figures remain UNVERIFIED.
   - PIP: 02:1.1, 02:1.2
   - FR: FR-003, FR-004
   - Test: T004 GREEN, plus `src/test/021-public-stats-handlers.test.ts` and `src/test/021-public-stats-cache.test.ts`
@@ -125,7 +126,8 @@ Test command (serial): `C:/Users/joo/.workbuddy-ai/binaries/node/versions/22.22.
   - FR: FR-004, FR-005, FR-043
   - Skill: better-writing, design-ux-architect
   - Test: `src/test/021-home-trust-copy.test.tsx`
-- [ ] T015 [US1] Collapse ad failures. In `src/components/ads/AdsterraNativeBanner.tsx`, return `null` when the slot is not staff-debug and is any of failure, idle or unconfigured (the `isFailure` at :150 plus the failure card at :231). Apply the same rule in `src/components/ads/AdSlot.tsx`.
+- [x] T015 [US1] Collapse ad failures. In `src/components/ads/AdsterraNativeBanner.tsx`, return `null` when the slot is not staff-debug and is any of failure, idle or unconfigured (the `isFailure` at :150 plus the failure card at :231). Apply the same rule in `src/components/ads/AdSlot.tsx`.
+  - **DONE 2026-10-18**: banner collapses before rendering for non-staff when unconfigured/idle/failed; the "Sponsored slot unavailable" card is now staff-debug only. `AdSlot` already rendered nothing before a real slot. `021-ads-collapse` 4/4, exit 0.
   - PIP: 02:2.1
   - FR: FR-006
   - Test: `src/test/021-ads-collapse.test.tsx`. Assert 0 height, no "Sponsored" label, and the badge only under `isAdDebug()`.
@@ -133,7 +135,7 @@ Test command (serial): `C:/Users/joo/.workbuddy-ai/binaries/node/versions/22.22.
   - PIP: 02:2.2, 12:1.2
   - FR: FR-041
   - Test: `src/test/021-ads-route-boundary.test.tsx`, `src/test/026-worship-root-loaders.test.tsx`
-- [ ] T017 [US9] Remove worship-context analytics:
+- [x] T017 [US9] Remove worship-context analytics:
   - `src/lib/analytics.ts` and `src/lib/analytics-registry.ts`: drop every event whose route or path matches `isWorshipContext`, including global page events. Refuse such events at the server write boundary as well.
   - `src/routes/_tabs.deen.tsx`, `src/routes/settings.barakah.tsx`, `src/components/ask-ilwir/FloatingAskPill.tsx`: remove worship event calls.
   - Leave `src/lib/leaderboards.functions.ts:313-340` unchanged (OD-5) and record that file as a blocker in evidence.
@@ -141,6 +143,7 @@ Test command (serial): `C:/Users/joo/.workbuddy-ai/binaries/node/versions/22.22.
   - 12:1.4 (remove the aggregate) is **explicitly not done in 021**. It is OD-5. Record the blocker only.
   - FR: FR-042
   - Tests: `src/test/026-worship-origin-events.test.tsx`, `src/test/026-worship-write-boundary.test.ts`
+  - **DONE 2026-10-18**: client drops worship-route and worship-named events before buffer/CustomEvent/log/persist; deen and barakah `track()` calls removed. Server boundary is the new forward-only `20261017093000_reject_worship_analytics.sql` trigger, proven against disposable PGlite (worship paths and prayer events refused, sports rows accepted, including a market prefix). `026-worship-origin-events` 5/5 exit 0. `leaderboards.functions.ts:313-340` untouched (OD-5) and recorded as a blocker.
 - [ ] T018 [US1] Exclude QA products from every public reader:
   - `src/lib/store.functions.ts`, `src/lib/store-public-catalogue.server.ts`
   - PDP `src/routes/_tabs.product.$slug.tsx` and its reviews route

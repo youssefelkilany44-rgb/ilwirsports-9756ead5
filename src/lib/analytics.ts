@@ -8,6 +8,25 @@
 import { supabase } from "@/integrations/supabase/client";
 import { currentUserId } from "@/lib/current-user";
 import { validateEvent, type EventProps, type KnownEventName } from "@/lib/analytics-registry";
+import { isWorshipContext } from "@/lib/worship-privacy";
+
+/**
+ * 021 FR-042 — names that can only describe worship behaviour. They are refused
+ * even when emitted from a non-worship route (a shared component, a stale tab).
+ */
+const WORSHIP_EVENT_PREFIXES = ["prayer_", "deen.", "barakah."];
+const WORSHIP_EVENT_NAMES = new Set([
+  "settings.barakah_toggled",
+  "prayer_location_saved",
+  "prayer_location_cleared",
+]);
+
+function isWorshipEvent(name: string, props?: Record<string, unknown>): boolean {
+  if (WORSHIP_EVENT_NAMES.has(name)) return true;
+  if (WORSHIP_EVENT_PREFIXES.some((prefix) => name.startsWith(prefix))) return true;
+  const path = props?.path ?? props?.route;
+  return typeof path === "string" && isWorshipContext(path);
+}
 
 export type AnalyticsEvent = {
   name: string;
@@ -47,8 +66,7 @@ function getSessionId() {
 //   2. localStorage — survives reloads / route changes.
 const ONCE_PREFIX = "ilwir.once.";
 const seenOnce = new Set<string>();
-function persistedOnce(key: string): boolean {
-  if (seenOnce.has(key)) return true;
+function persistedOnce(key: string): boolean {  if (seenOnce.has(key)) return true;
   seenOnce.add(key);
   if (typeof window === "undefined") return false;
   try {
@@ -87,6 +105,11 @@ export function track<K extends KnownEventName>(
 ): void;
 export function track(name: string, props?: Record<string, unknown>): void;
 export function track(name: string, props?: Record<string, unknown>) {
+  // 021 FR-042 — worship is private: no analytics of ANY kind, including global
+  // page events. This guard sits before the buffer, the CustomEvent, the debug
+  // log and persistence, so no downstream subscriber can observe the visit.
+  if (typeof location !== "undefined" && isWorshipContext(location.pathname)) return;
+  if (isWorshipEvent(name, props)) return;
   // Optional short-window dedupe: caller can pass `__dedupe_key` (and optional
   // `__dedupe_ms`) to suppress a duplicate fired within the window. Used to
   // ride out races between realtime push + polling refetch.
@@ -194,12 +217,16 @@ function scheduleFlush() {
 
 function enqueuePersist(event: AnalyticsEvent) {
   if (!shouldPersist(event.name)) return;
+  // 021 FR-042 — second gate: even an event emitted from another surface that
+  // carries a worship path must never reach the database.
+  const path = typeof location !== "undefined" ? location.pathname : null;
+  if (path && isWorshipContext(path)) return;
   bindLifecycle();
   pending.push({
     name: event.name,
     props: event.props ?? {},
     session_id: getSessionId(),
-    path: typeof location !== "undefined" ? location.pathname : null,
+    path,
   });
   if (pending.length > MAX_PENDING) pending.splice(0, pending.length - MAX_PENDING);
   if (pending.length >= FLUSH_AT) void flushAnalytics();

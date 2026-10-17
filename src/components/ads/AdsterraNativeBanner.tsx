@@ -149,6 +149,13 @@ export function AdsterraNativeBanner({ scriptUrl, containerId, enabled, paddingX
   const showPlaceholder = state !== "loaded";
   const isFailure = state === "error" || state === "timeout" || state === "blocked";
 
+  // 021 FR-006 / AdSense policy — an unfilled, unconfigured or failed slot must
+  // COLLAPSE for real visitors. A visible "slot unavailable" card is an empty ad
+  // frame with an apology attached; only staff diagnostics may see it.
+  if (!isAdDebug() && (!configured || isFailure || state === "idle")) {
+    return null;
+  }
+
   const statusMsg =
     state === "loaded"
       ? "Sponsored advertisement loaded."

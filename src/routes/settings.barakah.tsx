@@ -9,7 +9,7 @@ import { Switch } from "@/components/ui/switch";
 import { SettingsGroup } from "@/components/settings/SettingsPrimitives";
 import { MotionPreferenceSettings } from "@/components/settings/MotionPreferenceSettings";
 import { useI18n } from "@/lib/i18n";
-import { track } from "@/lib/analytics";
+
 import { toast } from "sonner";
 import { BackButton } from "@/components/navigation/BackButton";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
@@ -153,7 +153,7 @@ function BarakahSettingsPage() {
       return;
     }
     setState((s) => ({ ...s, [key]: "saved" }));
-    track("settings.barakah_toggled", { key, enabled: next });
+    // No analytics: worship preference changes are private (021 FR-042).
     window.setTimeout(() => setState((s) => ({ ...s, [key]: "idle" })), 1400);
   }
 

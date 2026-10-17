@@ -34,7 +34,7 @@ import { BookOpen, Heart, Flame, Moon, Sun, RotateCcw, ChevronLeft, ChevronRight
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { getFriendlyDataError } from "@/lib/data-errors";
-import { track } from "@/lib/analytics";
+
 import { PremiumSheet, PremiumButton } from "@/components/ui/ilwir";
 import { AiPlanCard } from "@/routes/_tabs.profile";
 import { CommunityPrayerCounter } from "@/components/deen/CommunityPrayerCounter";
@@ -361,11 +361,9 @@ function usePrayerLocation(): {
             duration: 5000,
             closeButton: true,
           });
-          // Belt-and-braces a11y: assertive announcement + analytics ping.
+          // Belt-and-braces a11y: assertive announcement. No analytics ping —
+          // worship activity is never instrumented (021 FR-042).
            announce(`${title}. ${t("deen.location.updatedTimesSoon")}`);
-          try {
-            track("prayer_location_saved", { source: hadPrev ? "change" : "initial" });
-          } catch {}
         }
       },
       () => {
@@ -387,9 +385,6 @@ function usePrayerLocation(): {
     } catch {}
     toast.message(t("deen.location.cleared"), { duration: 4000, closeButton: true });
     announce(`${t("deen.location.cleared")}.`);
-    try {
-      track("prayer_location_cleared");
-    } catch {}
   };
 
   // Auto-request once on mount when we have no cached coords AND we haven't
