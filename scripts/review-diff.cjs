@@ -192,10 +192,17 @@ if (touchedPkg && !touchedLock) {
 }
 
 // R10: protected files the Lovable bot keeps rewriting (A-B-A guard, 4× incidents).
-const PROTECTED = { "src/integrations/supabase/previewAuthStorage.ts": "revision(key) !== startedAt" };
-for (const [f, marker] of Object.entries(PROTECTED)) {
-  if (existsSync(path.join(root, f)) && !readFileSync(path.join(root, f), "utf8").includes(marker))
-    add("critical", "Security & Privacy", f, 1, "R10-guard-stripped", "preview-auth A-B-A guard missing (Lovable bot strips it).", `git show 30507d72f:${f} > ${f}`);
+// 021 T057 / FR-035 — every marker must be present; the bot has stripped each one.
+const PROTECTED = [
+  { file: "src/integrations/supabase/previewAuthStorage.ts", markers: ["const revisions = new Map<string, number>()", "revision(key) !== startedAt"], why: "preview-auth A-B-A guard (bot strips it on 'Refreshed Supabase keys')" },
+  { file: "src/lib/ssr-error-sanitizer.ts", markers: ["if (response.status < 500) {"], why: "healthy SSR must stream unbuffered" },
+];
+for (const { file: f, markers, why } of PROTECTED) {
+  const src = existsSync(path.join(root, f)) ? readFileSync(path.join(root, f), "utf8") : null;
+  for (const marker of markers) {
+    if (src !== null && src.includes(marker)) continue;
+    add("critical", "Security & Privacy", f, 1, "R10-guard-stripped", `guard marker missing: ${why}.`, `git show 30507d72f:${f} > ${f}`);
+  }
 }
 
 // R11: migrations — forward-only, no edits to applied files, no TRUNCATE in functions, lock_timeout.
