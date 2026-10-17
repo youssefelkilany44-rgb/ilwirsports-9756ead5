@@ -919,9 +919,11 @@ function PlayPage() {
                 ? "retrying"
                 : "loading"
               : stats.data
-                ? stats.data.degraded
-                  ? "partial"
-                  : "ready"
+                ? stats.data.state === "error"
+                  ? "unavailable"
+                  : stats.data.state === "stale"
+                    ? "stale"
+                    : "ready"
                 : "unavailable"
           }
         >
@@ -957,9 +959,15 @@ function PlayPage() {
           ) : stats.data ? (
             <>
               {[
-                stats.data.playerCount != null ? `${stats.data.playerCount}+ Players` : null,
-                stats.data.sessionCount != null ? `${stats.data.sessionCount} Sessions` : null,
-                "Kuala Lumpur",
+                // 021 FR-004/FR-043: only a confirmed count is shown; a failed or
+                // stale read says so instead of printing a confident number, and no
+                // city is claimed when the source does not provide one.
+                stats.data.state === "ok" && stats.data.sessionCount != null
+                  ? `${stats.data.sessionCount} Sessions`
+                  : null,
+                stats.data.state === "zero" ? "No open sessions right now" : null,
+                stats.data.state === "stale" ? "Updated a moment ago" : null,
+                stats.data.state === "error" ? "Session count unavailable" : null,
               ]
                 .filter((v): v is string => Boolean(v))
                 .map((label) => (

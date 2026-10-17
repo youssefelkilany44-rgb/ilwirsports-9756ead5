@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
 import { createClient } from "@supabase/supabase-js";
+import { getOpenSessionSnapshot } from "@/lib/public-discovery-stats.server";
 import type { Database } from "@/integrations/supabase/types";
 
 const EMPTY_FEED = {
@@ -282,13 +283,14 @@ export const getHomeFeed = createServerFn({ method: "POST" }).handler(async () =
           .maybeSingle()
       : noopMaybe,
     // Part 1 — Home global stats: counts are app-wide, not personal.
-    // Cached for 60s to avoid full scans on every home load.
-    cachedGlobalStat("sessions_total", () =>
-      supabase
-        .from("sessions")
-        .select("id", { count: "exact", head: true })
-        .abortSignal(dbTimeout()),
-    ),
+    // 021 FR-003: open sessions come from the shared public snapshot so Home and
+    // /play can never disagree, and private/cancelled/past rows are excluded.
+    getOpenSessionSnapshot({ asOf: new Date(nowIso) }).then((snapshot) => ({
+      count: snapshot.openSessions.value,
+      error: snapshot.openSessions.state === "error" ? new Error("open_sessions_unavailable") : null,
+      data: null,
+      stale: snapshot.openSessions.state === "stale",
+    })),
     cachedGlobalStat("mvps_total", () =>
       supabase
         .from("tournament_matches")

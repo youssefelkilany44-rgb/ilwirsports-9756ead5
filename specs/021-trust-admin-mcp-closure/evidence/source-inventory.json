@@ -1,0 +1,2261 @@
+{
+  "capturedAt": "2026-10-17T18:10:37.584Z",
+  "head": "e9d1a328a4c7cb236bc17bed8ada1d25d3c3c8fe",
+  "branch": "fix/017-launch-blockers",
+  "locale": [
+    {
+      "file": "src/components/settings/LanguageSettings.tsx",
+      "line": 5,
+      "kind": "locale-import",
+      "expression": "useLocaleStore"
+    },
+    {
+      "file": "src/routes/__root.tsx",
+      "line": 36,
+      "kind": "locale-import",
+      "expression": "LocaleStoreProvider"
+    }
+  ],
+  "roles": [
+    {
+      "file": "src/components/admin/PublicCatalogueHealthCard.tsx",
+      "line": 18,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"store\", \"public-catalogue-health\"]"
+    },
+    {
+      "file": "src/components/admin/StoreTodayStrip.tsx",
+      "line": 69,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"store\", \"today\"]"
+    },
+    {
+      "file": "src/components/admin/ThirdPartyVisibilityCard.tsx",
+      "line": 18,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"third-party-visibility\"]"
+    },
+    {
+      "file": "src/components/admin/ThirdPartyVisibilityCard.tsx",
+      "line": 30,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"third-party-visibility\"]"
+    },
+    {
+      "file": "src/components/clubs/ClubMemberRow.tsx",
+      "line": 58,
+      "kind": "admin-comparison",
+      "expression": "m.role === \"admin\""
+    },
+    {
+      "file": "src/components/clubs/detail/Competitions.tsx",
+      "line": 85,
+      "kind": "admin-comparison",
+      "expression": "authority === \"admin\""
+    },
+    {
+      "file": "src/components/clubs/detail/Roster.tsx",
+      "line": 68,
+      "kind": "admin-comparison",
+      "expression": "roleLower === \"admin\""
+    },
+    {
+      "file": "src/components/identity/VerifiedTick.tsx",
+      "line": 85,
+      "kind": "admin-comparison",
+      "expression": "p.role === \"admin\""
+    },
+    {
+      "file": "src/components/layout/AppShell.tsx",
+      "line": 38,
+      "kind": "admin-comparison",
+      "expression": "accent === \"admin\""
+    },
+    {
+      "file": "src/components/sessions/GoldenHeroStrip.tsx",
+      "line": 59,
+      "kind": "admin-comparison",
+      "expression": "goldenSource === \"admin\""
+    },
+    {
+      "file": "src/components/sessions/GoldenHeroStrip.tsx",
+      "line": 115,
+      "kind": "admin-comparison",
+      "expression": "goldenSource === \"admin\""
+    },
+    {
+      "file": "src/components/support/SupportChat.tsx",
+      "line": 324,
+      "kind": "admin-comparison",
+      "expression": "asRole !== \"admin\""
+    },
+    {
+      "file": "src/components/support/SupportChat.tsx",
+      "line": 329,
+      "kind": "admin-comparison",
+      "expression": "m.sender_role === \"admin\""
+    },
+    {
+      "file": "src/components/support/SupportChat.tsx",
+      "line": 384,
+      "kind": "admin-comparison",
+      "expression": "m.sender_role === \"admin\""
+    },
+    {
+      "file": "src/components/support/SupportChat.tsx",
+      "line": 385,
+      "kind": "admin-comparison",
+      "expression": "asRole === \"admin\""
+    },
+    {
+      "file": "src/components/support/SupportChat.tsx",
+      "line": 532,
+      "kind": "admin-comparison",
+      "expression": "m.sender_role === \"admin\""
+    },
+    {
+      "file": "src/components/support/SupportChat.tsx",
+      "line": 532,
+      "kind": "admin-comparison",
+      "expression": "asRole === \"admin\""
+    },
+    {
+      "file": "src/integrations/supabase/types.ts",
+      "line": 15106,
+      "kind": "admin-array",
+      "expression": "[ \"admin\", \"moderator\", \"user\", \"super_admin\", \"store_manager\", \"tournament_manager\", ]"
+    },
+    {
+      "file": "src/integrations/supabase/types.ts",
+      "line": 15123,
+      "kind": "admin-array",
+      "expression": "[\"owner\", \"admin\", \"member\"]"
+    },
+    {
+      "file": "src/lib/admin-analytics.functions.ts",
+      "line": 38,
+      "kind": "includes-admin",
+      "expression": "roles.includes(\"admin\")"
+    },
+    {
+      "file": "src/lib/admin-competitions-hub.functions.ts",
+      "line": 23,
+      "kind": "includes-admin",
+      "expression": "roles.includes(\"admin\")"
+    },
+    {
+      "file": "src/lib/admin-entity-backfill.functions.ts",
+      "line": 27,
+      "kind": "admin-comparison",
+      "expression": "r.role === \"admin\""
+    },
+    {
+      "file": "src/lib/admin-live-globe.functions.ts",
+      "line": 35,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"moderator\", \"store_manager\", \"tournament_manager\"]"
+    },
+    {
+      "file": "src/lib/admin-mosque-metrics.functions.ts",
+      "line": 12,
+      "kind": "admin-comparison",
+      "expression": "r.role === \"admin\""
+    },
+    {
+      "file": "src/lib/admin-nav-prefs.functions.ts",
+      "line": 10,
+      "kind": "admin-comparison",
+      "expression": "r === \"admin\""
+    },
+    {
+      "file": "src/lib/admin-operations-registry.ts",
+      "line": 143,
+      "kind": "admin-array",
+      "expression": "[\"admin\"]"
+    },
+    {
+      "file": "src/lib/admin-operations-registry.ts",
+      "line": 2950,
+      "kind": "admin-array",
+      "expression": "[\"host\", \"admin\"]"
+    },
+    {
+      "file": "src/lib/admin-operations-registry.ts",
+      "line": 2985,
+      "kind": "admin-array",
+      "expression": "[\"host\", \"admin\"]"
+    },
+    {
+      "file": "src/lib/admin-operations-registry.ts",
+      "line": 3020,
+      "kind": "admin-array",
+      "expression": "[\"host\", \"admin\"]"
+    },
+    {
+      "file": "src/lib/admin-operations-registry.ts",
+      "line": 3058,
+      "kind": "admin-array",
+      "expression": "[\"host\", \"admin\"]"
+    },
+    {
+      "file": "src/lib/admin-operations-registry.ts",
+      "line": 3085,
+      "kind": "admin-array",
+      "expression": "[\"participant\", \"host\", \"admin\"]"
+    },
+    {
+      "file": "src/lib/admin-operations-registry.ts",
+      "line": 3156,
+      "kind": "admin-array",
+      "expression": "[\"participant\", \"host\", \"admin\"]"
+    },
+    {
+      "file": "src/lib/admin-operations-registry.ts",
+      "line": 3184,
+      "kind": "admin-array",
+      "expression": "[\"participant\", \"host\", \"admin\"]"
+    },
+    {
+      "file": "src/lib/admin-operations-registry.ts",
+      "line": 3212,
+      "kind": "admin-array",
+      "expression": "[\"host\", \"scorekeeper\", \"admin\", \"participant\"]"
+    },
+    {
+      "file": "src/lib/admin-operations-registry.ts",
+      "line": 3257,
+      "kind": "admin-array",
+      "expression": "[\"participant\", \"host\", \"admin\"]"
+    },
+    {
+      "file": "src/lib/admin-operations-registry.ts",
+      "line": 3497,
+      "kind": "admin-comparison",
+      "expression": "e.scope === \"admin\""
+    },
+    {
+      "file": "src/lib/admin-operations-registry.ts",
+      "line": 3498,
+      "kind": "admin-comparison",
+      "expression": "e.scope === \"admin\""
+    },
+    {
+      "file": "src/lib/admin-player-command.functions.ts",
+      "line": 14,
+      "kind": "admin-array",
+      "expression": "[ \"admin\", \"moderator\", \"store_manager\", \"tournament_manager\", ]"
+    },
+    {
+      "file": "src/lib/admin-player-command.functions.ts",
+      "line": 68,
+      "kind": "admin-comparison",
+      "expression": "role === \"admin\""
+    },
+    {
+      "file": "src/lib/admin-player-command.functions.ts",
+      "line": 441,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"moderator\", \"store_manager\"]"
+    },
+    {
+      "file": "src/lib/admin-player-command.functions.ts",
+      "line": 502,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"moderator\"]"
+    },
+    {
+      "file": "src/lib/admin-player-command.functions.ts",
+      "line": 518,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"moderator\"]"
+    },
+    {
+      "file": "src/lib/admin-player-command.functions.ts",
+      "line": 573,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"moderator\"]"
+    },
+    {
+      "file": "src/lib/admin-player-command.functions.ts",
+      "line": 611,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"moderator\"]"
+    },
+    {
+      "file": "src/lib/admin-player-command.functions.ts",
+      "line": 631,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"moderator\"]"
+    },
+    {
+      "file": "src/lib/admin-player-command.functions.ts",
+      "line": 653,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"moderator\"]"
+    },
+    {
+      "file": "src/lib/admin-player-command.functions.ts",
+      "line": 706,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"moderator\"]"
+    },
+    {
+      "file": "src/lib/admin-player-command.functions.ts",
+      "line": 730,
+      "kind": "admin-array",
+      "expression": "[\"admin\"]"
+    },
+    {
+      "file": "src/lib/admin-player-command.functions.ts",
+      "line": 753,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"moderator\"]"
+    },
+    {
+      "file": "src/lib/admin-pulse.functions.ts",
+      "line": 31,
+      "kind": "admin-array",
+      "expression": "[ \"admin\", \"moderator\", \"store_manager\", \"tournament_manager\", ]"
+    },
+    {
+      "file": "src/lib/admin-pulse.functions.ts",
+      "line": 99,
+      "kind": "admin-comparison",
+      "expression": "role === \"admin\""
+    },
+    {
+      "file": "src/lib/admin-pulse.functions.ts",
+      "line": 100,
+      "kind": "admin-comparison",
+      "expression": "role === \"admin\""
+    },
+    {
+      "file": "src/lib/admin-pulse.functions.ts",
+      "line": 671,
+      "kind": "admin-comparison",
+      "expression": "role === \"admin\""
+    },
+    {
+      "file": "src/lib/admin-recipients.ts",
+      "line": 5,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"super_admin\"]"
+    },
+    {
+      "file": "src/lib/admin-truth.functions.ts",
+      "line": 30,
+      "kind": "includes-admin",
+      "expression": "roles.includes(\"admin\")"
+    },
+    {
+      "file": "src/lib/admin-truth.functions.ts",
+      "line": 71,
+      "kind": "includes-admin",
+      "expression": "roles.includes(\"admin\")"
+    },
+    {
+      "file": "src/lib/admin.functions.ts",
+      "line": 66,
+      "kind": "admin-array",
+      "expression": "[ \"admin\", \"super_admin\", \"moderator\", \"store_manager\", \"tournament_manager\", ]"
+    },
+    {
+      "file": "src/lib/admin.functions.ts",
+      "line": 110,
+      "kind": "admin-array",
+      "expression": "[\"admin\"]"
+    },
+    {
+      "file": "src/lib/admin.functions.ts",
+      "line": 329,
+      "kind": "includes-admin",
+      "expression": "roles.includes(\"admin\")"
+    },
+    {
+      "file": "src/lib/admin.functions.ts",
+      "line": 382,
+      "kind": "includes-admin",
+      "expression": "roles.includes(\"admin\")"
+    },
+    {
+      "file": "src/lib/admin.functions.ts",
+      "line": 500,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"moderator\"]"
+    },
+    {
+      "file": "src/lib/admin.functions.ts",
+      "line": 630,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"moderator\"]"
+    },
+    {
+      "file": "src/lib/admin.functions.ts",
+      "line": 664,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"moderator\"]"
+    },
+    {
+      "file": "src/lib/admin.functions.ts",
+      "line": 704,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"moderator\"]"
+    },
+    {
+      "file": "src/lib/admin.functions.ts",
+      "line": 745,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"moderator\", \"store_manager\", \"tournament_manager\", \"user\"]"
+    },
+    {
+      "file": "src/lib/admin.functions.ts",
+      "line": 760,
+      "kind": "admin-comparison",
+      "expression": "data.role === \"admin\""
+    },
+    {
+      "file": "src/lib/admin.functions.ts",
+      "line": 1098,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"store_manager\"]"
+    },
+    {
+      "file": "src/lib/admin.functions.ts",
+      "line": 1129,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"store_manager\"]"
+    },
+    {
+      "file": "src/lib/admin.functions.ts",
+      "line": 1156,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"store_manager\"]"
+    },
+    {
+      "file": "src/lib/admin.functions.ts",
+      "line": 1188,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"store_manager\"]"
+    },
+    {
+      "file": "src/lib/admin.functions.ts",
+      "line": 1215,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"store_manager\"]"
+    },
+    {
+      "file": "src/lib/admin.functions.ts",
+      "line": 1241,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"store_manager\"]"
+    },
+    {
+      "file": "src/lib/admin.functions.ts",
+      "line": 1323,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"store_manager\", \"moderator\"]"
+    },
+    {
+      "file": "src/lib/admin.functions.ts",
+      "line": 1337,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"store_manager\"]"
+    },
+    {
+      "file": "src/lib/admin.functions.ts",
+      "line": 1493,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"store_manager\"]"
+    },
+    {
+      "file": "src/lib/admin.functions.ts",
+      "line": 1526,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"store_manager\"]"
+    },
+    {
+      "file": "src/lib/admin.functions.ts",
+      "line": 1569,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"store_manager\"]"
+    },
+    {
+      "file": "src/lib/admin.functions.ts",
+      "line": 1596,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"store_manager\"]"
+    },
+    {
+      "file": "src/lib/admin.functions.ts",
+      "line": 1610,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"store_manager\"]"
+    },
+    {
+      "file": "src/lib/admin.functions.ts",
+      "line": 1631,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"store_manager\"]"
+    },
+    {
+      "file": "src/lib/admin.functions.ts",
+      "line": 1665,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"store_manager\"]"
+    },
+    {
+      "file": "src/lib/admin.functions.ts",
+      "line": 1706,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"store_manager\"]"
+    },
+    {
+      "file": "src/lib/admin.functions.ts",
+      "line": 1718,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"store_manager\"]"
+    },
+    {
+      "file": "src/lib/admin.functions.ts",
+      "line": 1776,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"store_manager\"]"
+    },
+    {
+      "file": "src/lib/admin.functions.ts",
+      "line": 1878,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"store_manager\"]"
+    },
+    {
+      "file": "src/lib/admin.functions.ts",
+      "line": 2000,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"store_manager\"]"
+    },
+    {
+      "file": "src/lib/admin.functions.ts",
+      "line": 2028,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"store_manager\"]"
+    },
+    {
+      "file": "src/lib/admin.functions.ts",
+      "line": 2059,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"store_manager\"]"
+    },
+    {
+      "file": "src/lib/admin.functions.ts",
+      "line": 2090,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"store_manager\"]"
+    },
+    {
+      "file": "src/lib/admin.functions.ts",
+      "line": 2153,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"store_manager\"]"
+    },
+    {
+      "file": "src/lib/admin.functions.ts",
+      "line": 2174,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"store_manager\"]"
+    },
+    {
+      "file": "src/lib/admin.functions.ts",
+      "line": 2194,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"store_manager\"]"
+    },
+    {
+      "file": "src/lib/admin.functions.ts",
+      "line": 2219,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"store_manager\"]"
+    },
+    {
+      "file": "src/lib/admin.functions.ts",
+      "line": 2232,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"store_manager\"]"
+    },
+    {
+      "file": "src/lib/admin.functions.ts",
+      "line": 2255,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"store_manager\"]"
+    },
+    {
+      "file": "src/lib/admin.functions.ts",
+      "line": 2296,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"store_manager\"]"
+    },
+    {
+      "file": "src/lib/admin.functions.ts",
+      "line": 2325,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"store_manager\"]"
+    },
+    {
+      "file": "src/lib/admin.functions.ts",
+      "line": 2399,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"super_admin\", \"store_manager\"]"
+    },
+    {
+      "file": "src/lib/admin.functions.ts",
+      "line": 2428,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"super_admin\", \"store_manager\"]"
+    },
+    {
+      "file": "src/lib/admin.functions.ts",
+      "line": 2552,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"store_manager\"]"
+    },
+    {
+      "file": "src/lib/admin.functions.ts",
+      "line": 2581,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"store_manager\"]"
+    },
+    {
+      "file": "src/lib/admin.functions.ts",
+      "line": 2681,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"store_manager\"]"
+    },
+    {
+      "file": "src/lib/admin.functions.ts",
+      "line": 2722,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"store_manager\"]"
+    },
+    {
+      "file": "src/lib/admin.functions.ts",
+      "line": 2757,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"store_manager\"]"
+    },
+    {
+      "file": "src/lib/admin.functions.ts",
+      "line": 3312,
+      "kind": "admin-array",
+      "expression": "[\"admin\"]"
+    },
+    {
+      "file": "src/lib/admin.functions.ts",
+      "line": 3376,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"store_manager\"]"
+    },
+    {
+      "file": "src/lib/admin.functions.ts",
+      "line": 3409,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"store_manager\"]"
+    },
+    {
+      "file": "src/lib/admin.functions.ts",
+      "line": 3432,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"store_manager\"]"
+    },
+    {
+      "file": "src/lib/admin.functions.ts",
+      "line": 3450,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"store_manager\"]"
+    },
+    {
+      "file": "src/lib/admin.functions.ts",
+      "line": 3565,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"store_manager\"]"
+    },
+    {
+      "file": "src/lib/admin.functions.ts",
+      "line": 3598,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"store_manager\"]"
+    },
+    {
+      "file": "src/lib/admin.functions.ts",
+      "line": 3763,
+      "kind": "role-eq-admin",
+      "expression": "supabaseAdmin .from(\"user_roles\") .select(\"user_id\") .eq(\"role\", \"admin\")"
+    },
+    {
+      "file": "src/lib/admin.functions.ts",
+      "line": 3883,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"store_manager\"]"
+    },
+    {
+      "file": "src/lib/admin.functions.ts",
+      "line": 3904,
+      "kind": "admin-array",
+      "expression": "[\"admin\"]"
+    },
+    {
+      "file": "src/lib/admin.functions.ts",
+      "line": 3905,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"store_manager\", \"moderator\", \"tournament_manager\"]"
+    },
+    {
+      "file": "src/lib/admin.functions.ts",
+      "line": 3910,
+      "kind": "admin-comparison",
+      "expression": "role === \"admin\""
+    },
+    {
+      "file": "src/lib/admin.functions.ts",
+      "line": 4088,
+      "kind": "admin-comparison",
+      "expression": "data.role === \"admin\""
+    },
+    {
+      "file": "src/lib/admin.functions.ts",
+      "line": 4427,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"moderator\"]"
+    },
+    {
+      "file": "src/lib/admin.functions.ts",
+      "line": 4586,
+      "kind": "admin-array",
+      "expression": "[\"admin\"]"
+    },
+    {
+      "file": "src/lib/admin.functions.ts",
+      "line": 4615,
+      "kind": "admin-array",
+      "expression": "[\"admin\"]"
+    },
+    {
+      "file": "src/lib/admin/auth-email-diagnostics.functions.ts",
+      "line": 15,
+      "kind": "role-in-admin",
+      "expression": "supabaseAdmin .from(\"user_roles\") .select(\"role\") .eq(\"user_id\", userId) .in(\"role\", [\"admin\"])"
+    },
+    {
+      "file": "src/lib/admin/auth-email-diagnostics.functions.ts",
+      "line": 19,
+      "kind": "admin-array",
+      "expression": "[\"admin\"]"
+    },
+    {
+      "file": "src/lib/admin/email-failures.functions.ts",
+      "line": 11,
+      "kind": "role-in-admin",
+      "expression": "supabaseAdmin .from(\"user_roles\") .select(\"role\") .eq(\"user_id\", userId) .in(\"role\", [\"admin\"])"
+    },
+    {
+      "file": "src/lib/admin/email-failures.functions.ts",
+      "line": 15,
+      "kind": "admin-array",
+      "expression": "[\"admin\"]"
+    },
+    {
+      "file": "src/lib/admin/email-send-failures.functions.ts",
+      "line": 16,
+      "kind": "role-in-admin",
+      "expression": "supabaseAdmin .from(\"user_roles\") .select(\"role\") .eq(\"user_id\", userId) .in(\"role\", [\"admin\"])"
+    },
+    {
+      "file": "src/lib/admin/email-send-failures.functions.ts",
+      "line": 20,
+      "kind": "admin-array",
+      "expression": "[\"admin\"]"
+    },
+    {
+      "file": "src/lib/admin/login-audit.functions.ts",
+      "line": 79,
+      "kind": "includes-admin",
+      "expression": "roles.includes(\"admin\")"
+    },
+    {
+      "file": "src/lib/admin/login-audit.functions.ts",
+      "line": 108,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"moderator\", \"store_manager\", \"tournament_manager\"]"
+    },
+    {
+      "file": "src/lib/admin/login-audit.functions.ts",
+      "line": 132,
+      "kind": "includes-admin",
+      "expression": "roles.includes(\"admin\")"
+    },
+    {
+      "file": "src/lib/admin/onboarding-diagnostics.functions.ts",
+      "line": 7,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"moderator\", \"store_manager\", \"tournament_manager\"]"
+    },
+    {
+      "file": "src/lib/admin/rpc-errors.functions.ts",
+      "line": 38,
+      "kind": "admin-comparison",
+      "expression": "r.role === \"admin\""
+    },
+    {
+      "file": "src/lib/admin/session-edit-events.functions.ts",
+      "line": 93,
+      "kind": "role-eq-admin",
+      "expression": "supabaseAdmin .from(\"user_roles\") .select(\"role\") .eq(\"user_id\", userId) .eq(\"role\", \"admin\")"
+    },
+    {
+      "file": "src/lib/admin/sw-errors.functions.ts",
+      "line": 45,
+      "kind": "admin-comparison",
+      "expression": "r.role === \"admin\""
+    },
+    {
+      "file": "src/lib/admin/wishlist-alert-preview.functions.ts",
+      "line": 33,
+      "kind": "role-in-admin",
+      "expression": "supabaseAdmin .from(\"user_roles\") .select(\"role\") .eq(\"user_id\", userId) .in(\"role\", [\"admin\"])"
+    },
+    {
+      "file": "src/lib/admin/wishlist-alert-preview.functions.ts",
+      "line": 37,
+      "kind": "admin-array",
+      "expression": "[\"admin\"]"
+    },
+    {
+      "file": "src/lib/admin/xp-audit.functions.ts",
+      "line": 8,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"moderator\"]"
+    },
+    {
+      "file": "src/lib/ask-ilwir/actions.functions.ts",
+      "line": 38,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"super_admin\", \"store_manager\"]"
+    },
+    {
+      "file": "src/lib/ask-ilwir/registry.ts",
+      "line": 316,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"super_admin\", \"store_manager\"]"
+    },
+    {
+      "file": "src/lib/brand-image.functions.ts",
+      "line": 15,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"store_manager\"]"
+    },
+    {
+      "file": "src/lib/broadcasts.functions.ts",
+      "line": 25,
+      "kind": "admin-array",
+      "expression": "[\"admin\"]"
+    },
+    {
+      "file": "src/lib/campaigns.functions.ts",
+      "line": 126,
+      "kind": "role-eq-admin",
+      "expression": "supabaseAdmin.from(\"user_roles\").select(\"user_id\").eq(\"role\", \"admin\")"
+    },
+    {
+      "file": "src/lib/club-announcement-auth.ts",
+      "line": 36,
+      "kind": "admin-comparison",
+      "expression": "memberRole === \"admin\""
+    },
+    {
+      "file": "src/lib/club-authority.ts",
+      "line": 68,
+      "kind": "admin-comparison",
+      "expression": "meRole === \"admin\""
+    },
+    {
+      "file": "src/lib/club-authority.ts",
+      "line": 76,
+      "kind": "admin-comparison",
+      "expression": "authority === \"admin\""
+    },
+    {
+      "file": "src/lib/club-authority.ts",
+      "line": 81,
+      "kind": "admin-comparison",
+      "expression": "authority === \"admin\""
+    },
+    {
+      "file": "src/lib/club-chat.functions.ts",
+      "line": 234,
+      "kind": "admin-comparison",
+      "expression": "membership?.role === \"admin\""
+    },
+    {
+      "file": "src/lib/club-chat.functions.ts",
+      "line": 525,
+      "kind": "admin-comparison",
+      "expression": "membership?.role === \"admin\""
+    },
+    {
+      "file": "src/lib/club-chat.functions.ts",
+      "line": 611,
+      "kind": "admin-comparison",
+      "expression": "membership?.role === \"admin\""
+    },
+    {
+      "file": "src/lib/club-fees.functions.ts",
+      "line": 287,
+      "kind": "role-in-admin",
+      "expression": "supabaseAdmin .from(\"club_members\") .select(\"user_id, role\") .eq(\"club_id\", data.clubId) .in(\"role\", [\"owner\", \"admin\"])"
+    },
+    {
+      "file": "src/lib/club-fees.functions.ts",
+      "line": 291,
+      "kind": "admin-array",
+      "expression": "[\"owner\", \"admin\"]"
+    },
+    {
+      "file": "src/lib/club-join-requests.functions.ts",
+      "line": 43,
+      "kind": "role-in-admin",
+      "expression": "supabaseAdmin .from(\"club_members\") .select(\"user_id, role\") .eq(\"club_id\", clubId) .in(\"role\", [\"admin\", \"owner\"])"
+    },
+    {
+      "file": "src/lib/club-join-requests.functions.ts",
+      "line": 47,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"owner\"]"
+    },
+    {
+      "file": "src/lib/club-roster.ts",
+      "line": 24,
+      "kind": "admin-array",
+      "expression": "[\"owner\", \"admin\", \"captain\", \"vice_captain\"]"
+    },
+    {
+      "file": "src/lib/club-section-order.ts",
+      "line": 89,
+      "kind": "admin-comparison",
+      "expression": "authority === \"admin\""
+    },
+    {
+      "file": "src/lib/clubs.functions.ts",
+      "line": 226,
+      "kind": "admin-comparison",
+      "expression": "memberRow?.role === \"admin\""
+    },
+    {
+      "file": "src/lib/clubs.functions.ts",
+      "line": 331,
+      "kind": "role-in-admin",
+      "expression": "supabaseAdmin .from(\"club_members\") .select(\"user_id, role\") .eq(\"club_id\", data.clubId) .in(\"role\", [\"admin\", \"owner\"])"
+    },
+    {
+      "file": "src/lib/clubs.functions.ts",
+      "line": 335,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"owner\"]"
+    },
+    {
+      "file": "src/lib/clubs.functions.ts",
+      "line": 1020,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"member\"]"
+    },
+    {
+      "file": "src/lib/clubs.functions.ts",
+      "line": 1154,
+      "kind": "admin-array",
+      "expression": "[\"owner\", \"admin\"]"
+    },
+    {
+      "file": "src/lib/competition-roles.ts",
+      "line": 1,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"super_admin\", \"tournament_manager\"]"
+    },
+    {
+      "file": "src/lib/email/dual-domain-health.functions.ts",
+      "line": 29,
+      "kind": "role-in-admin",
+      "expression": "supabaseAdmin .from(\"user_roles\") .select(\"role\") .eq(\"user_id\", userId) .in(\"role\", [\"admin\"])"
+    },
+    {
+      "file": "src/lib/email/dual-domain-health.functions.ts",
+      "line": 33,
+      "kind": "admin-array",
+      "expression": "[\"admin\"]"
+    },
+    {
+      "file": "src/lib/entitlements.ts",
+      "line": 58,
+      "kind": "admin-array",
+      "expression": "[\"hitpay\", \"manual\", \"admin\", \"promo\"]"
+    },
+    {
+      "file": "src/lib/entitlements.ts",
+      "line": 61,
+      "kind": "admin-array",
+      "expression": "[\"manual\", \"admin\", \"promo\"]"
+    },
+    {
+      "file": "src/lib/entitlements.ts",
+      "line": 66,
+      "kind": "admin-array",
+      "expression": "[\"hitpay\", \"manual\", \"admin\", \"promo\"]"
+    },
+    {
+      "file": "src/lib/entitlements.ts",
+      "line": 128,
+      "kind": "admin-comparison",
+      "expression": "rawSource === \"admin\""
+    },
+    {
+      "file": "src/lib/invite-tokens.functions.ts",
+      "line": 211,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"moderator\"]"
+    },
+    {
+      "file": "src/lib/mcp/tools/_staff.ts",
+      "line": 26,
+      "kind": "admin-array",
+      "expression": "[ \"admin\", \"super_admin\", \"moderator\", \"store_manager\", \"tournament_manager\", ]"
+    },
+    {
+      "file": "src/lib/mcp/tools/_staff.ts",
+      "line": 34,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"super_admin\", \"store_manager\"]"
+    },
+    {
+      "file": "src/lib/membership-billing.functions.ts",
+      "line": 888,
+      "kind": "role-eq-admin",
+      "expression": "supabaseAdmin .from(\"user_roles\") .select(\"user_id\") .eq(\"role\", \"admin\")"
+    },
+    {
+      "file": "src/lib/notify-admins.server.ts",
+      "line": 31,
+      "kind": "role-in-admin",
+      "expression": "supabaseAdmin .from(\"user_roles\") .select(\"user_id\") .in(\"role\", [\"admin\", \"super_admin\"])"
+    },
+    {
+      "file": "src/lib/notify-admins.server.ts",
+      "line": 34,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"super_admin\"]"
+    },
+    {
+      "file": "src/lib/orders.functions.ts",
+      "line": 517,
+      "kind": "role-eq-admin",
+      "expression": "supabaseAdmin .from(\"user_roles\") .select(\"user_id\") .eq(\"role\", \"admin\")"
+    },
+    {
+      "file": "src/lib/organizer.functions.ts",
+      "line": 39,
+      "kind": "role-eq-admin",
+      "expression": "supabaseAdmin .from(\"user_roles\") .select(\"user_id, created_at\") .eq(\"role\", \"admin\")"
+    },
+    {
+      "file": "src/lib/organizer.functions.ts",
+      "line": 186,
+      "kind": "role-eq-admin",
+      "expression": "supabaseAdmin .from(\"user_roles\") .select(\"user_id\") .eq(\"role\", \"admin\")"
+    },
+    {
+      "file": "src/lib/organizer.functions.ts",
+      "line": 594,
+      "kind": "role-eq-admin",
+      "expression": "supabaseAdmin .from(\"user_roles\") .select(\"user_id\") .eq(\"role\", \"admin\")"
+    },
+    {
+      "file": "src/lib/payments-alerts.functions.ts",
+      "line": 105,
+      "kind": "role-in-admin",
+      "expression": "supabaseAdmin .from(\"user_roles\") .select(\"user_id\") .in(\"role\", [\"admin\"])"
+    },
+    {
+      "file": "src/lib/payments-alerts.functions.ts",
+      "line": 108,
+      "kind": "admin-array",
+      "expression": "[\"admin\"]"
+    },
+    {
+      "file": "src/lib/payments-flow.functions.ts",
+      "line": 19,
+      "kind": "admin-comparison",
+      "expression": "r.role === \"admin\""
+    },
+    {
+      "file": "src/lib/permission-denied-breakdown.functions.ts",
+      "line": 27,
+      "kind": "admin-comparison",
+      "expression": "r.role === \"admin\""
+    },
+    {
+      "file": "src/lib/personal-motivation.functions.ts",
+      "line": 563,
+      "kind": "admin-comparison",
+      "expression": "r.role === \"admin\""
+    },
+    {
+      "file": "src/lib/product-article.functions.ts",
+      "line": 192,
+      "kind": "admin-comparison",
+      "expression": "r.role === \"admin\""
+    },
+    {
+      "file": "src/lib/product-import.functions.ts",
+      "line": 54,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"store_manager\"]"
+    },
+    {
+      "file": "src/lib/refund/refund-order.ts",
+      "line": 62,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"store_manager\"]"
+    },
+    {
+      "file": "src/lib/require-admin.server.ts",
+      "line": 15,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"super_admin\"]"
+    },
+    {
+      "file": "src/lib/seo-audit.functions.ts",
+      "line": 91,
+      "kind": "admin-comparison",
+      "expression": "r.role === \"admin\""
+    },
+    {
+      "file": "src/lib/seo-findings.functions.ts",
+      "line": 59,
+      "kind": "admin-comparison",
+      "expression": "r.role === \"admin\""
+    },
+    {
+      "file": "src/lib/session-manage.functions.ts",
+      "line": 1151,
+      "kind": "role-in-admin",
+      "expression": "supabase .from(\"club_members\") .select(\"role, club:clubs(id, name, slug, logo_url, region, suspended)\") .eq(\"user_id\", userId) .in(\"role\", [\"owner\", \"admin\"])"
+    },
+    {
+      "file": "src/lib/session-manage.functions.ts",
+      "line": 1155,
+      "kind": "admin-array",
+      "expression": "[\"owner\", \"admin\"]"
+    },
+    {
+      "file": "src/lib/session-manage.functions.ts",
+      "line": 1331,
+      "kind": "role-in-admin",
+      "expression": "supabaseAdmin .from(\"club_members\") .select(\"role\") .eq(\"club_id\", clubId) .eq(\"user_id\", userId) .in(\"role\", [\"owner\", \"admin\"])"
+    },
+    {
+      "file": "src/lib/session-manage.functions.ts",
+      "line": 1336,
+      "kind": "admin-array",
+      "expression": "[\"owner\", \"admin\"]"
+    },
+    {
+      "file": "src/lib/session-signal.functions.ts",
+      "line": 139,
+      "kind": "role-eq-admin",
+      "expression": "supabase .from(\"user_roles\") .select(\"role\") .eq(\"user_id\", userId) .eq(\"role\", \"admin\")"
+    },
+    {
+      "file": "src/lib/session-signal.functions.ts",
+      "line": 234,
+      "kind": "role-eq-admin",
+      "expression": "supabase .from(\"user_roles\") .select(\"role\") .eq(\"user_id\", userId) .eq(\"role\", \"admin\")"
+    },
+    {
+      "file": "src/lib/sessions.functions.ts",
+      "line": 220,
+      "kind": "role-in-admin",
+      "expression": "supabase .from(\"club_members\") .select(\"club_id, role\") .eq(\"user_id\", userId) .in(\"role\", [\"owner\", \"admin\"])"
+    },
+    {
+      "file": "src/lib/sessions.functions.ts",
+      "line": 224,
+      "kind": "admin-array",
+      "expression": "[\"owner\", \"admin\"]"
+    },
+    {
+      "file": "src/lib/slug.ts",
+      "line": 40,
+      "kind": "admin-array",
+      "expression": "[ \"admin\", \"api\", \"app\", \"auth\", \"cart\", \"checkout\", \"clubs\", \"deen\", \"discover\", \"elite\", \"forgot-password\", \"gallery\", \"guidelines\", \"host\", \"invite\", \"join\", \"login\", \"me\", \"new\", \"notifications\", \"onboarding\", \"orders\", \"privacy\", \"profile\", \"ref\", \"reset-password\", \"rewards\", \"saved\", \"session\", \"sessions\", \"settings\", \"share\", \"store\", \"support\", \"terms\", \"u\", \"verify\", \"well-known\", ]"
+    },
+    {
+      "file": "src/lib/staff-guard.server.ts",
+      "line": 19,
+      "kind": "admin-array",
+      "expression": "[ \"admin\", \"super_admin\", \"moderator\", \"store_manager\", \"tournament_manager\", ]"
+    },
+    {
+      "file": "src/lib/staff-guard.server.ts",
+      "line": 29,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"store_manager\"]"
+    },
+    {
+      "file": "src/lib/staff-guard.server.ts",
+      "line": 70,
+      "kind": "admin-array",
+      "expression": "[\"admin\"]"
+    },
+    {
+      "file": "src/lib/store-inventory-summary.functions.ts",
+      "line": 65,
+      "kind": "admin-comparison",
+      "expression": "r.role === \"admin\""
+    },
+    {
+      "file": "src/lib/store-order-ops.server.ts",
+      "line": 34,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"super_admin\", \"store_manager\"]"
+    },
+    {
+      "file": "src/lib/store-paid-delivery.server.ts",
+      "line": 95,
+      "kind": "role-in-admin",
+      "expression": "db.from(\"user_roles\") .select(\"role\").eq(\"user_id\", job.recipient_user_id) .in(\"role\", [\"admin\", \"super_admin\"])"
+    },
+    {
+      "file": "src/lib/store-paid-delivery.server.ts",
+      "line": 97,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"super_admin\"]"
+    },
+    {
+      "file": "src/lib/tournaments.functions.ts",
+      "line": 40,
+      "kind": "role-in-admin",
+      "expression": "supabaseAdmin .from(\"club_members\") .select(\"role\") .eq(\"club_id\", data.club_id) .eq(\"user_id\", userId) .in(\"role\", [\"owner\", \"admin\"])"
+    },
+    {
+      "file": "src/lib/tournaments.functions.ts",
+      "line": 45,
+      "kind": "admin-array",
+      "expression": "[\"owner\", \"admin\"]"
+    },
+    {
+      "file": "src/lib/tournaments.functions.ts",
+      "line": 494,
+      "kind": "admin-array",
+      "expression": "[\"owner\", \"admin\"]"
+    },
+    {
+      "file": "src/lib/tournaments.functions.ts",
+      "line": 652,
+      "kind": "role-in-admin",
+      "expression": "supabase .from(\"club_members\") .select(\"role\") .eq(\"club_id\", tournament.club_id) .eq(\"user_id\", userId) .in(\"role\", [\"owner\", \"admin\"])"
+    },
+    {
+      "file": "src/lib/tournaments.functions.ts",
+      "line": 657,
+      "kind": "admin-array",
+      "expression": "[\"owner\", \"admin\"]"
+    },
+    {
+      "file": "src/lib/use-is-admin.ts",
+      "line": 14,
+      "kind": "admin-array",
+      "expression": "[\"admin\"]"
+    },
+    {
+      "file": "src/lib/visibility.functions.ts",
+      "line": 115,
+      "kind": "role-eq-admin",
+      "expression": "supabaseAdmin .from(\"user_roles\") .select(\"user_id\") .eq(\"role\", \"admin\")"
+    },
+    {
+      "file": "src/lib/wishlist-admin.functions.ts",
+      "line": 9,
+      "kind": "role-in-admin",
+      "expression": "supabase .from(\"user_roles\") .select(\"role\") .eq(\"user_id\", userId) .in(\"role\", [\"admin\", \"super_admin\"])"
+    },
+    {
+      "file": "src/lib/wishlist-admin.functions.ts",
+      "line": 13,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"super_admin\"]"
+    },
+    {
+      "file": "src/routes/admin.announcements.tsx",
+      "line": 36,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"moderator\", \"store_manager\", \"tournament_manager\"]"
+    },
+    {
+      "file": "src/routes/admin.invite-tokens.tsx",
+      "line": 55,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"invite-tokens\"]"
+    },
+    {
+      "file": "src/routes/admin.leagues.$leagueId.tsx",
+      "line": 52,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"league\", leagueId]"
+    },
+    {
+      "file": "src/routes/admin.leagues.$leagueId.tsx",
+      "line": 121,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"league\", leagueId]"
+    },
+    {
+      "file": "src/routes/admin.leagues.$leagueId.tsx",
+      "line": 165,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"league\", leagueId]"
+    },
+    {
+      "file": "src/routes/admin.leagues.index.tsx",
+      "line": 34,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"leagues\"]"
+    },
+    {
+      "file": "src/routes/admin.leagues.index.tsx",
+      "line": 46,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"leagues\"]"
+    },
+    {
+      "file": "src/routes/admin.leagues.index.tsx",
+      "line": 168,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"leagues\"]"
+    },
+    {
+      "file": "src/routes/admin.mosque-metrics.tsx",
+      "line": 32,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"mosque-metrics\", hours]"
+    },
+    {
+      "file": "src/routes/admin.notifications.audit.tsx",
+      "line": 21,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"notification_audit\"]"
+    },
+    {
+      "file": "src/routes/admin.notifications.campaigns.status.tsx",
+      "line": 23,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"push_campaigns\", \"status\", status]"
+    },
+    {
+      "file": "src/routes/admin.notifications.monitoring.tsx",
+      "line": 715,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"notification-events\"]"
+    },
+    {
+      "file": "src/routes/admin.notifications.monitoring.tsx",
+      "line": 732,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"notification-event-rows\", expanded]"
+    },
+    {
+      "file": "src/routes/admin.notifications.sw-failures.tsx",
+      "line": 37,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"fcm_sw_failures\", stageFilter]"
+    },
+    {
+      "file": "src/routes/admin.onboarding-diagnostics.tsx",
+      "line": 27,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"data-api-grants\"]"
+    },
+    {
+      "file": "src/routes/admin.orders.$id.tsx",
+      "line": 89,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"store_manager\"]"
+    },
+    {
+      "file": "src/routes/admin.permission-denied-analytics.tsx",
+      "line": 33,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"permission-denied-breakdown\", days]"
+    },
+    {
+      "file": "src/routes/admin.permissions-test.tsx",
+      "line": 510,
+      "kind": "admin-comparison",
+      "expression": "r === \"admin\""
+    },
+    {
+      "file": "src/routes/admin.personal-motivation-errors.tsx",
+      "line": 29,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"personal-motivation-errors\", limit]"
+    },
+    {
+      "file": "src/routes/admin.push-diagnostics.tsx",
+      "line": 110,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"fcm-tokens\"]"
+    },
+    {
+      "file": "src/routes/admin.push-diagnostics.tsx",
+      "line": 116,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"push-attempts\", attemptLimit, onlyFailed]"
+    },
+    {
+      "file": "src/routes/admin.security-findings.tsx",
+      "line": 108,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"security-findings\", fPage, fSort, fDir, fStatus, wPage, wSort, wDir]"
+    },
+    {
+      "file": "src/routes/admin.security-findings.tsx",
+      "line": 140,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"security-findings\"]"
+    },
+    {
+      "file": "src/routes/admin.session-edit-emails.tsx",
+      "line": 133,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"session-edit-events\", filters]"
+    },
+    {
+      "file": "src/routes/admin.store.automation.tsx",
+      "line": 37,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"store\", \"automation\"]"
+    },
+    {
+      "file": "src/routes/admin.store.health.tsx",
+      "line": 38,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"store\", \"health\"]"
+    },
+    {
+      "file": "src/routes/admin.store.tsx",
+      "line": 636,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"store\", \"inventory-summary\"]"
+    },
+    {
+      "file": "src/routes/admin.venue-coverage-reports.tsx",
+      "line": 90,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"coverage-reports\"]"
+    },
+    {
+      "file": "src/routes/admin.venue-coverage-reports.tsx",
+      "line": 94,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"seeding-runs\", statusFilter]"
+    },
+    {
+      "file": "src/routes/admin.venue-coverage.tsx",
+      "line": 58,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"venue-coverage\", country, ecosystem, sportSlug]"
+    },
+    {
+      "file": "src/routes/admin.venue-signals.tsx",
+      "line": 138,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"venue-signals-runs\", status]"
+    },
+    {
+      "file": "src/routes/admin.venue-signals.tsx",
+      "line": 143,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"venue-signals-alerts\"]"
+    },
+    {
+      "file": "src/routes/admin.venue-signals.tsx",
+      "line": 165,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"venue-signals-runs\"]"
+    },
+    {
+      "file": "src/routes/admin.venue-signals.tsx",
+      "line": 166,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"venue-signals-alerts\"]"
+    },
+    {
+      "file": "src/routes/admin.venues.tsx",
+      "line": 45,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"venues\", q, filter]"
+    },
+    {
+      "file": "src/routes/admin.venues.tsx",
+      "line": 57,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"venues\"]"
+    },
+    {
+      "file": "src/routes/admin.venues.tsx",
+      "line": 77,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"venues\"]"
+    },
+    {
+      "file": "src/routes/admin.venues.tsx",
+      "line": 85,
+      "kind": "admin-array",
+      "expression": "[\"admin\", \"venues\"]"
+    },
+    {
+      "file": "src/routes/api/public/hooks/session-reminders-test.ts",
+      "line": 46,
+      "kind": "role-in-admin",
+      "expression": "supabaseAdmin .from(\"user_roles\") .select(\"role\") .eq(\"user_id\", uid) .in(\"role\", [\"admin\"])"
+    },
+    {
+      "file": "src/routes/api/public/hooks/session-reminders-test.ts",
+      "line": 50,
+      "kind": "admin-array",
+      "expression": "[\"admin\"]"
+    },
+    {
+      "file": "src/routes/clubs.$clubId.tsx",
+      "line": 163,
+      "kind": "admin-comparison",
+      "expression": "meRole === \"admin\""
+    },
+    {
+      "file": "src/routes/clubs_.$clubId.announcements.new.tsx",
+      "line": 49,
+      "kind": "admin-comparison",
+      "expression": "authority === \"admin\""
+    },
+    {
+      "file": "src/routes/clubs_.$clubId.announcements.new.tsx",
+      "line": 49,
+      "kind": "admin-comparison",
+      "expression": "meRole === \"admin\""
+    },
+    {
+      "file": "src/routes/clubs_.$clubId.chat.tsx",
+      "line": 77,
+      "kind": "admin-comparison",
+      "expression": "clubDetail?.authority === \"admin\""
+    },
+    {
+      "file": "src/routes/clubs_.$clubId.manage.tsx",
+      "line": 140,
+      "kind": "admin-comparison",
+      "expression": "detailAuthority === \"admin\""
+    },
+    {
+      "file": "src/routes/clubs_.$clubId.manage.tsx",
+      "line": 142,
+      "kind": "admin-comparison",
+      "expression": "detailMeRole === \"admin\""
+    },
+    {
+      "file": "src/routes/clubs_.$clubId.manage.tsx",
+      "line": 159,
+      "kind": "admin-comparison",
+      "expression": "vars.role === \"admin\""
+    },
+    {
+      "file": "src/routes/settings.sports.tsx",
+      "line": 838,
+      "kind": "admin-array",
+      "expression": "[\"owner\", \"admin\", \"captain\"]"
+    }
+  ],
+  "adminCaps": [
+    {
+      "file": "src/lib/admin-analytics.functions.ts",
+      "line": 101,
+      "kind": "limit",
+      "expression": "supabaseAdmin .from(\"analytics_events\") .select(\"user_id\") .gte(\"created_at\", since1d) .not(\"user_id\", \"is\", null) .limit(20000)"
+    },
+    {
+      "file": "src/lib/admin-analytics.functions.ts",
+      "line": 107,
+      "kind": "limit",
+      "expression": "supabaseAdmin .from(\"analytics_events\") .select(\"user_id\") .gte(\"created_at\", since30d) .not(\"user_id\", \"is\", null) .limit(50000)"
+    },
+    {
+      "file": "src/lib/admin-analytics.functions.ts",
+      "line": 170,
+      "kind": "limit",
+      "expression": "supabaseAdmin .from(\"analytics_events\") .select(\"props, user_id\") .eq(\"name\", \"cart_add\") .gte(\"created_at\", fromIso) .lte(\"created_at\", toIsoStr) .limit(20000)"
+    },
+    {
+      "file": "src/lib/admin-articles-ai.functions.ts",
+      "line": 69,
+      "kind": "limit",
+      "expression": "supabaseAdmin .from(\"clubs\") .select(\"name, slug, city\") .ilike(\"city\", `%${data.city}%`) .limit(5)"
+    },
+    {
+      "file": "src/lib/admin-articles-ai.functions.ts",
+      "line": 74,
+      "kind": "limit",
+      "expression": "supabaseAdmin .from(\"sessions\") .select(\"title, city\") .ilike(\"city\", `%${data.city}%`) .order(\"created_at\", { ascending: false }) .limit(5)"
+    },
+    {
+      "file": "src/lib/admin-articles.functions.ts",
+      "line": 89,
+      "kind": "limit",
+      "expression": "supabaseAdmin .from(\"articles\") .select( \"id, slug, title, status, sport_slug, country_code, city, published_at, updated_at, featured\", ) .order(\"featured\", { ascending: false }) .order(\"updated_at\", { ascending: false }) .limit(500)"
+    },
+    {
+      "file": "src/lib/admin-articles.functions.ts",
+      "line": 161,
+      "kind": "limit",
+      "expression": "supabaseAdmin .from(\"admin_audit_log\") .select(\"resource_id, metadata, created_at\") .eq(\"action\", \"article.create_first_attempt\") .contains(\"metadata\", { trace_id: traceId, outcome: \"success\" } as any) .order(\"created_at\", { ascending: false }) .limit(1)"
+    },
+    {
+      "file": "src/lib/admin-articles.functions.ts",
+      "line": 701,
+      "kind": "limit",
+      "expression": "dQ.limit(1)"
+    },
+    {
+      "file": "src/lib/admin-articles.functions.ts",
+      "line": 722,
+      "kind": "limit",
+      "expression": "supabaseAdmin .from(\"articles\") .select(\"slug, body_md\") .in(\"status\", [\"published\", \"scheduled\"]) .order(\"updated_at\", { ascending: false }) .limit(40)"
+    },
+    {
+      "file": "src/lib/admin-articles.functions.ts",
+      "line": 975,
+      "kind": "limit",
+      "expression": "supabaseAdmin .from(\"articles\") .select(\"slug, title, excerpt, hero_url, sport_slug, country_code, city, published_at\") .neq(\"slug\", data.slug) .in(\"status\", [\"published\", \"scheduled\"]) .lte(\"published_at\", nowIso) .order(\"published_at\", { ascending: false }) .limit(data.limit)"
+    },
+    {
+      "file": "src/lib/admin-audit-list.functions.ts",
+      "line": 90,
+      "kind": "limit",
+      "expression": "supabase .from(\"admin_audit_log\") .select(\"action,target_table,resource_type\") .order(\"created_at\", { ascending: false }) .limit(500)"
+    },
+    {
+      "file": "src/lib/admin-audit-list.functions.ts",
+      "line": 114,
+      "kind": "limit",
+      "expression": "supabase .from(\"admin_audit_log\") .select( \"id,created_at,actor_id,actor_email,action,target_table,target_id,resource_type,resource_id\", ) .order(\"created_at\", { ascending: false }) .limit(5)"
+    },
+    {
+      "file": "src/lib/admin-competitions-hub.functions.ts",
+      "line": 75,
+      "kind": "limit",
+      "expression": "sb .from(\"flex_matches\") .select( // dispute_note lives on flex_match_results, not flex_matches — // selecting it from the parent row is a PostgREST 400. \"id, scheduled_at, \" + \"side_a:flex_players!flex_matches_side_a_player_id_fkey(user_id, profiles(display_name)), \" + \"side_b:flex_players!flex_matches_side_b_player_id_fkey(user_id, profiles(display_name)), \" + \"season:league_seasons(id, name, league:leagues(id, name)), \" + \"result:flex_match_results(dispute_note, sets, reported_at, status)\", ) .eq(\"status\", \"disputed\") .order(\"scheduled_at\", { ascending: false, nullsFirst: false }) .limit(10)"
+    },
+    {
+      "file": "src/lib/admin-competitions-hub.functions.ts",
+      "line": 92,
+      "kind": "limit",
+      "expression": "(sb.from(\"league_fixtures\") as any) .select( \"id, round, scheduled_at, sheet_dispute_note, season:league_seasons(id, name, league:leagues(id, name))\", ) .eq(\"sheet_status\", \"disputed\") .order(\"sheet_disputed_at\", { ascending: false, nullsFirst: false }) .limit(10)"
+    },
+    {
+      "file": "src/lib/admin-competitions-hub.functions.ts",
+      "line": 99,
+      "kind": "limit",
+      "expression": "sb .from(\"league_fixtures\") .select( \"id, round, scheduled_at, season:league_seasons(id, name, league:leagues(id, name))\", ) .eq(\"status\", \"scheduled\") .lt(\"scheduled_at\", new Date().toISOString()) .order(\"scheduled_at\", { ascending: true }) .limit(10)"
+    },
+    {
+      "file": "src/lib/admin-competitions-hub.functions.ts",
+      "line": 108,
+      "kind": "limit",
+      "expression": "sb .from(\"leagues\") .select(\"id, name, review_status, status\") .eq(\"status\", \"draft\") .order(\"created_at\", { ascending: false }) .limit(10)"
+    },
+    {
+      "file": "src/lib/admin-entity-backfill.functions.ts",
+      "line": 54,
+      "kind": "limit",
+      "expression": "supabaseAdmin .from(\"sessions\") .select(\"id, title, start_at, sport_id, city, venue_name, venue_id, lat, lng\") .order(\"start_at\", { ascending: false }) .limit(data.limit)"
+    },
+    {
+      "file": "src/lib/admin-live-globe.functions.ts",
+      "line": 51,
+      "kind": "limit",
+      "expression": "supabaseAdmin .from(\"profiles\") .select(\"id, city, created_at\") .gte(\"created_at\", since) .order(\"created_at\", { ascending: false }) .limit(limit)"
+    },
+    {
+      "file": "src/lib/admin-live-globe.functions.ts",
+      "line": 57,
+      "kind": "limit",
+      "expression": "supabaseAdmin .from(\"session_participants\") .select(\"user_id, session_id, joined_at, status\") .gte(\"joined_at\", since) .order(\"joined_at\", { ascending: false }) .limit(limit)"
+    },
+    {
+      "file": "src/lib/admin-live-globe.functions.ts",
+      "line": 63,
+      "kind": "limit",
+      "expression": "supabaseAdmin .from(\"session_participants\") .select(\"user_id, session_id, attended_at\") .not(\"attended_at\", \"is\", null) .gte(\"attended_at\", since) .order(\"attended_at\", { ascending: false }) .limit(limit)"
+    },
+    {
+      "file": "src/lib/admin-live-globe.functions.ts",
+      "line": 70,
+      "kind": "limit",
+      "expression": "supabaseAdmin .from(\"orders\") .select(\"id, user_id, created_at, status\") .gte(\"created_at\", since) .order(\"created_at\", { ascending: false }) .limit(limit)"
+    },
+    {
+      "file": "src/lib/admin-live-globe.functions.ts",
+      "line": 76,
+      "kind": "limit",
+      "expression": "supabaseAdmin .from(\"carts\") .select(\"id, user_id, created_at\") .gte(\"created_at\", since) .order(\"created_at\", { ascending: false }) .limit(limit)"
+    },
+    {
+      "file": "src/lib/admin-live-globe.functions.ts",
+      "line": 82,
+      "kind": "limit",
+      "expression": "supabaseAdmin.from(\"account_classifications\").select(\"user_id, account_kind\").limit(50000)"
+    },
+    {
+      "file": "src/lib/admin-mosque-metrics.functions.ts",
+      "line": 45,
+      "kind": "limit",
+      "expression": "supabaseAdmin .from(\"analytics_events\") .select(\"props\") .eq(\"name\", name) .gte(\"created_at\", since) .limit(10000)"
+    },
+    {
+      "file": "src/lib/admin-player-command.functions.ts",
+      "line": 86,
+      "kind": "limit",
+      "expression": "supabaseAdmin .from(\"session_participants\") .select(\"session_id, status, joined_at, attended_at, moderation_status, moderated_at\") .eq(\"user_id\", uid) .order(\"joined_at\", { ascending: false }) .limit(limit)"
+    },
+    {
+      "file": "src/lib/admin-player-command.functions.ts",
+      "line": 92,
+      "kind": "limit",
+      "expression": "supabaseAdmin .from(\"sessions\") .select(\"id, title, start_at, city\") .eq(\"host_id\", uid) .order(\"start_at\", { ascending: false }) .limit(limit)"
+    },
+    {
+      "file": "src/lib/admin-player-command.functions.ts",
+      "line": 98,
+      "kind": "limit",
+      "expression": "supabaseAdmin .from(\"participant_payments\") .select(\"id, session_id, status, amount_cents, created_at, approved_at, refunded_at\") .eq(\"user_id\", uid) .order(\"created_at\", { ascending: false }) .limit(limit)"
+    },
+    {
+      "file": "src/lib/admin-player-command.functions.ts",
+      "line": 104,
+      "kind": "limit",
+      "expression": "supabaseAdmin .from(\"club_members\") .select(\"club_id, joined_at, role\") .eq(\"user_id\", uid) .order(\"joined_at\", { ascending: false }) .limit(limit)"
+    },
+    {
+      "file": "src/lib/admin-player-command.functions.ts",
+      "line": 121,
+      "kind": "limit",
+      "expression": "supabaseAdmin .from(\"reports\") .select(\"id, reason, created_at, status\") .eq(\"target_type\", \"user\") .eq(\"target_id\", uid) .order(\"created_at\", { ascending: false }) .limit(limit)"
+    },
+    {
+      "file": "src/lib/admin-player-command.functions.ts",
+      "line": 345,
+      "kind": "limit",
+      "expression": "supabaseAdmin .from(\"session_participants\") .select( \"session_id, status, joined_at, attended_at, rsvp_status, reconfirmed_at, moderation_status\", ) .eq(\"user_id\", uid) .order(\"joined_at\", { ascending: false }) .limit(200)"
+    },
+    {
+      "file": "src/lib/admin-player-command.functions.ts",
+      "line": 353,
+      "kind": "limit",
+      "expression": "supabaseAdmin .from(\"sessions\") .select(\"id, title, start_at, city, fee_cents\") .eq(\"host_id\", uid) .order(\"start_at\", { ascending: false }) .limit(100)"
+    },
+    {
+      "file": "src/lib/admin-player-command.functions.ts",
+      "line": 446,
+      "kind": "limit",
+      "expression": "supabaseAdmin .from(\"participant_payments\") .select( \"id, session_id, method, status, amount_cents, created_at, approved_at, refunded_at, refund_amount_cents, rejection_reason\", ) .eq(\"user_id\", uid) .order(\"created_at\", { ascending: false }) .limit(100)"
+    },
+    {
+      "file": "src/lib/admin-player-command.functions.ts",
+      "line": 454,
+      "kind": "limit",
+      "expression": "supabaseAdmin .from(\"orders\") .select(\"id, status, total_cents, currency, created_at, updated_at, tracking_number\") .eq(\"user_id\", uid) .order(\"created_at\", { ascending: false }) .limit(100)"
+    },
+    {
+      "file": "src/lib/admin-pulse.functions.ts",
+      "line": 116,
+      "kind": "limit",
+      "expression": "supabaseAdmin.from(\"account_classifications\").select(\"user_id, account_kind\").limit(50000)"
+    },
+    {
+      "file": "src/lib/admin-pulse.functions.ts",
+      "line": 117,
+      "kind": "limit",
+      "expression": "supabaseAdmin .from(\"user_presence\") .select(\"user_id, last_seen_at\") .gte(\"last_seen_at\", d7) .limit(50000)"
+    },
+    {
+      "file": "src/lib/admin-pulse.functions.ts",
+      "line": 122,
+      "kind": "limit",
+      "expression": "supabaseAdmin .from(\"profiles\") .select(\"id, display_name, username, city, created_at, onboarded\") .gte(\"created_at\", windowStart) .order(\"created_at\", { ascending: false }) .limit(limit)"
+    },
+    {
+      "file": "src/lib/admin-pulse.functions.ts",
+      "line": 132,
+      "kind": "limit",
+      "expression": "supabaseAdmin .from(\"profiles\") .select(\"id, display_name, username, city, onboarded_at\") .not(\"onboarded_at\", \"is\", null) .gte(\"onboarded_at\", windowStart) .order(\"onboarded_at\", { ascending: false }) .limit(limit)"
+    },
+    {
+      "file": "src/lib/admin-pulse.functions.ts",
+      "line": 139,
+      "kind": "limit",
+      "expression": "supabaseAdmin .from(\"session_participants\") .select(\"user_id, session_id, joined_at, status\") .gte(\"joined_at\", windowStart) .order(\"joined_at\", { ascending: false }) .limit(limit * 2)"
+    },
+    {
+      "file": "src/lib/admin-pulse.functions.ts",
+      "line": 145,
+      "kind": "limit",
+      "expression": "supabaseAdmin .from(\"session_participants\") .select(\"user_id, session_id, attended_at\") .not(\"attended_at\", \"is\", null) .gte(\"attended_at\", windowStart) .order(\"attended_at\", { ascending: false }) .limit(limit * 2)"
+    },
+    {
+      "file": "src/lib/admin-pulse.functions.ts",
+      "line": 152,
+      "kind": "limit",
+      "expression": "supabaseAdmin .from(\"support_threads\") .select(\"id, user_id, status, admin_unread_count\") .limit(50000)"
+    },
+    {
+      "file": "src/lib/admin-pulse.functions.ts",
+      "line": 158,
+      "kind": "limit",
+      "expression": "supabaseAdmin .from(\"support_messages\") .select(\"id, thread_id, sender_id, sender_role, created_at\") .gte(\"created_at\", windowStart) .order(\"created_at\", { ascending: true }) .limit(limit * 4)"
+    },
+    {
+      "file": "src/lib/admin-pulse.functions.ts",
+      "line": 164,
+      "kind": "limit",
+      "expression": "supabaseAdmin .from(\"user_suspensions\") .select(\"id, user_id, reason, suspended_at, lifted_at\") .gte(\"suspended_at\", windowStart) .order(\"suspended_at\", { ascending: false }) .limit(limit)"
+    },
+    {
+      "file": "src/lib/admin-pulse.functions.ts",
+      "line": 275,
+      "kind": "limit",
+      "expression": "supabaseAdmin .from(\"reports\") .select( \"id, reported_user_id:target_id, reporter_id, reason, created_at, status, target_type\", ) .gte(\"created_at\", windowStart) .order(\"created_at\", { ascending: false }) .limit(limit)"
+    },
+    {
+      "file": "src/lib/admin-pulse.functions.ts",
+      "line": 320,
+      "kind": "limit",
+      "expression": "supabaseAdmin .from(\"payment_audit_logs\") .select( \"id, payment_id, session_id, actor_id, action, previous_status, new_status, created_at\", ) .gte(\"created_at\", windowStart) .order(\"created_at\", { ascending: false }) .limit(limit)"
+    },
+    {
+      "file": "src/lib/admin-pulse.functions.ts",
+      "line": 686,
+      "kind": "limit",
+      "expression": "supabaseAdmin .from(\"profiles\") .select(\"id, city, created_at, onboarded\") .ilike(\"city\", data.city) .limit(20000)"
+    },
+    {
+      "file": "src/lib/admin-truth.functions.ts",
+      "line": 123,
+      "kind": "limit",
+      "expression": "q.limit(5000)"
+    },
+    {
+      "file": "src/lib/admin-truth.functions.ts",
+      "line": 150,
+      "kind": "limit",
+      "expression": "e.limit(10000)"
+    },
+    {
+      "file": "src/lib/admin-truth.functions.ts",
+      "line": 228,
+      "kind": "limit",
+      "expression": "pq.limit(20000)"
+    },
+    {
+      "file": "src/lib/admin-truth.functions.ts",
+      "line": 393,
+      "kind": "limit",
+      "expression": "q .order(\"occurred_at\", { ascending: data.sort === \"occurred_asc\" }) .limit(data.limit ?? 100)"
+    },
+    {
+      "file": "src/lib/admin-truth.functions.ts",
+      "line": 453,
+      "kind": "limit",
+      "expression": "supabaseAdmin .from(\"client_error_prune_runs\") .select(\"id, ran_at, deleted_count, triggered_by\") .order(\"ran_at\", { ascending: false }) .limit(10)"
+    },
+    {
+      "file": "src/lib/admin-truth.functions.ts",
+      "line": 459,
+      "kind": "limit",
+      "expression": "supabaseAdmin .from(\"client_error_ingest_drops\") .select(\"reason, dedupe_key, drop_count, first_dropped_at, last_dropped_at\") .order(\"last_dropped_at\", { ascending: false }) .limit(25)"
+    },
+    {
+      "file": "src/lib/admin-user-activity.functions.ts",
+      "line": 85,
+      "kind": "limit",
+      "expression": "supabase .from(\"analytics_events\") .select(\"id, name, props, user_id, path, created_at\") .order(\"created_at\", { ascending: false }) .limit(data.limit)"
+    },
+    {
+      "file": "src/lib/admin-user-engagement.functions.ts",
+      "line": 37,
+      "kind": "limit",
+      "expression": "supabaseAdmin .from(\"profiles\") .select(\"id, display_name, username, avatar_url, city, created_at, onboarded\") .order(\"created_at\", { ascending: false }) .limit(2000)"
+    },
+    {
+      "file": "src/lib/admin-users-geo.functions.ts",
+      "line": 46,
+      "kind": "limit",
+      "expression": "supabaseAdmin.from(\"profiles\").select(\"id, city, created_at\").limit(50000)"
+    },
+    {
+      "file": "src/lib/admin-users-geo.functions.ts",
+      "line": 48,
+      "kind": "limit",
+      "expression": "supabaseAdmin.from(\"user_sport_prefs\").select(\"user_id, favorite_sport_ids\").limit(50000)"
+    },
+    {
+      "file": "src/lib/admin-users-geo.functions.ts",
+      "line": 49,
+      "kind": "limit",
+      "expression": "supabaseAdmin .from(\"user_presence\") .select(\"user_id, last_seen_at\") .gte(\"last_seen_at\", d7) .limit(50000)"
+    },
+    {
+      "file": "src/lib/admin-users-geo.functions.ts",
+      "line": 54,
+      "kind": "limit",
+      "expression": "supabaseAdmin.from(\"account_classifications\").select(\"user_id, account_kind\").limit(50000)"
+    },
+    {
+      "file": "src/lib/admin-users-geo.functions.ts",
+      "line": 60,
+      "kind": "limit",
+      "expression": "supabaseAdmin.from(\"profiles_private\").select(\"id, preferred_country\").limit(50000)"
+    },
+    {
+      "file": "src/lib/admin.functions.ts",
+      "line": 222,
+      "kind": "limit",
+      "expression": "supabaseAdmin .from(\"email_send_log\" as any) .select( \"id, message_id, template_name, recipient_email, status, error_message, metadata, created_at\", ) .in(\"template_name\", authTemplates) .gte(\"created_at\", since) .order(\"created_at\", { ascending: false }) .limit(data.limit ?? 200)"
+    },
+    {
+      "file": "src/lib/admin.functions.ts",
+      "line": 245,
+      "kind": "limit",
+      "expression": "supabaseAdmin .from(\"email_send_log\" as any) .select(\"message_id, template_name, status, created_at\") .in(\"template_name\", authTemplates) .gte(\"created_at\", since) .order(\"created_at\", { ascending: false }) .limit(1000)"
+    },
+    {
+      "file": "src/lib/admin.functions.ts",
+      "line": 467,
+      "kind": "limit",
+      "expression": "supabase.from(\"session_mvp_awards\").select(\"id\").eq(\"user_id\", userId).limit(1)"
+    },
+    {
+      "file": "src/lib/admin.functions.ts",
+      "line": 472,
+      "kind": "limit",
+      "expression": "supabase.from(\"player_shares\").select(\"id\").eq(\"sharer_user_id\", userId).limit(1)"
+    },
+    {
+      "file": "src/lib/admin.functions.ts",
+      "line": 631,
+      "kind": "limit",
+      "expression": "supabaseAdmin .from(\"reports\") .select(\"*, reporter:profiles!reports_reporter_id_fkey(display_name, username, avatar_url)\") .order(\"created_at\", { ascending: false }) .limit(200)"
+    },
+    {
+      "file": "src/lib/admin.functions.ts",
+      "line": 640,
+      "kind": "limit",
+      "expression": "supabaseAdmin .from(\"reports\") .select(\"*\") .order(\"created_at\", { ascending: false }) .limit(200)"
+    },
+    {
+      "file": "src/lib/admin.functions.ts",
+      "line": 705,
+      "kind": "limit",
+      "expression": "supabaseAdmin .from(\"profiles\") .select(\"id, display_name, username, avatar_url, city, created_at\") .order(\"created_at\", { ascending: false }) .limit(100)"
+    },
+    {
+      "file": "src/lib/admin.functions.ts",
+      "line": 2326,
+      "kind": "limit",
+      "expression": "supabaseAdmin .from(\"orders\") .select(\"*, order_items(*)\") .order(\"created_at\", { ascending: false }) .limit(200)"
+    },
+    {
+      "file": "src/lib/admin.functions.ts",
+      "line": 2901,
+      "kind": "limit",
+      "expression": "supabaseAdmin .from(table) .select(cols) .order(\"created_at\", { ascending: false }) .limit(100)"
+    },
+    {
+      "file": "src/lib/admin.functions.ts",
+      "line": 3137,
+      "kind": "limit",
+      "expression": "supabaseAdmin .from(\"orders\") .select(\"id, status, total_cents, created_at\") .order(\"created_at\", { ascending: false }) .limit(10)"
+    },
+    {
+      "file": "src/lib/admin.functions.ts",
+      "line": 3142,
+      "kind": "limit",
+      "expression": "supabaseAdmin .from(\"payments\") .select(\"id, status, amount_cents, created_at\") .order(\"created_at\", { ascending: false }) .limit(10)"
+    },
+    {
+      "file": "src/lib/admin.functions.ts",
+      "line": 3147,
+      "kind": "limit",
+      "expression": "supabaseAdmin .from(\"reports\") .select(\"id, reason, status, created_at\") .order(\"created_at\", { ascending: false }) .limit(10)"
+    },
+    {
+      "file": "src/lib/admin.functions.ts",
+      "line": 3152,
+      "kind": "limit",
+      "expression": "supabaseAdmin .from(\"sessions\") .select(\"id, title, created_at\") .order(\"created_at\", { ascending: false }) .limit(10)"
+    },
+    {
+      "file": "src/lib/admin.functions.ts",
+      "line": 3157,
+      "kind": "limit",
+      "expression": "supabaseAdmin .from(\"profiles\") .select(\"id, display_name, created_at\") .order(\"created_at\", { ascending: false }) .limit(10)"
+    },
+    {
+      "file": "src/lib/admin.functions.ts",
+      "line": 3162,
+      "kind": "limit",
+      "expression": "supabaseAdmin .from(\"store_audit_log\") .select(\"id, action, entity, created_at\") .order(\"created_at\", { ascending: false }) .limit(10)"
+    },
+    {
+      "file": "src/lib/admin.functions.ts",
+      "line": 3330,
+      "kind": "limit",
+      "expression": "supabaseAdmin .from(\"analytics_events\") .select(\"name, props, created_at, session_id, path\") .eq(\"user_id\", data.userId) .like(\"name\", \"onboarding%\") .order(\"created_at\", { ascending: true }) .limit(500)"
+    },
+    {
+      "file": "src/lib/admin.functions.ts",
+      "line": 3964,
+      "kind": "limit",
+      "expression": "supabaseAdmin .from(\"admin_invites\") .select(\"*\") .order(\"created_at\", { ascending: false }) .limit(200)"
+    },
+    {
+      "file": "src/lib/admin.functions.ts",
+      "line": 4490,
+      "kind": "limit",
+      "expression": "supabaseAdmin! .from(\"profiles\") .select(\"id\") .or(\"city.is.null,city.eq.\") .order(\"created_at\", { ascending: false }) .limit(limit)"
+    },
+    {
+      "file": "src/lib/admin.functions.ts",
+      "line": 4588,
+      "kind": "limit",
+      "expression": "supabaseAdmin! .from(\"clubs\") .select(\"id, name, slug, listing_kind, verified, created_at\") .order(\"created_at\", { ascending: false }) .limit(data.limit ?? 50)"
+    },
+    {
+      "file": "src/lib/admin/auth-email-diagnostics.functions.ts",
+      "line": 61,
+      "kind": "limit",
+      "expression": "supabaseAdmin .from(\"email_send_log\") .select(\"id, message_id, recipient_email, status, error_message, created_at, template_name\") .eq(\"template_name\", \"auth_emails\") .gte(\"created_at\", since) .order(\"created_at\", { ascending: false }) .limit(2000)"
+    },
+    {
+      "file": "src/lib/admin/email-failures.functions.ts",
+      "line": 53,
+      "kind": "limit",
+      "expression": "supabaseAdmin .from(\"session_email_dispatches\") .select( \"id, session_id, template_name, window_key, source, status, reason, recipient_email, recipient_user_id, idempotency_key, message_id, is_test, created_at\", ) .gte(\"created_at\", since) .order(\"created_at\", { ascending: false }) .limit(data.limit ?? 200)"
+    },
+    {
+      "file": "src/lib/admin/email-failures.functions.ts",
+      "line": 155,
+      "kind": "limit",
+      "expression": "supabaseAdmin .from(\"session_email_dispatches\") .select(\"id, message_id, template_name, recipient_email, created_at\") .eq(\"status\", \"sent\") .not(\"message_id\", \"is\", null) .lt(\"created_at\", olderThanIso) .order(\"created_at\", { ascending: true }) .limit(limit)"
+    },
+    {
+      "file": "src/lib/admin/email-failures.functions.ts",
+      "line": 182,
+      "kind": "limit",
+      "expression": "supabaseAdmin .from(\"admin_email_alerts\") .select(\"id\") .eq(\"alert_type\", ALERT_TYPE) .is(\"acknowledged_at\", null) .gte(\"created_at\", olderThanIso) .limit(1)"
+    },
+    {
+      "file": "src/lib/admin/email-send-failures.functions.ts",
+      "line": 64,
+      "kind": "limit",
+      "expression": "supabaseAdmin .from(\"email_send_log\") .select(\"id, message_id, template_name, recipient_email, status, error_message, created_at\") .gte(\"created_at\", since) .order(\"created_at\", { ascending: false }) .limit(2000)"
+    },
+    {
+      "file": "src/lib/admin/email-send-failures.functions.ts",
+      "line": 126,
+      "kind": "limit",
+      "expression": "supabaseAdmin .from(\"admin_email_alerts\") .select(\"*\") .order(\"created_at\", { ascending: false }) .limit(data.limit ?? 20)"
+    },
+    {
+      "file": "src/lib/admin/login-audit.functions.ts",
+      "line": 81,
+      "kind": "limit",
+      "expression": "supabaseAdmin .from(\"admin_audit_log\") .select( \"id, actor_id, actor_email, action, resource_type, resource_id, metadata, created_at\", ) .order(\"created_at\", { ascending: false }) .limit(data.limit ?? 200)"
+    },
+    {
+      "file": "src/lib/admin/onboarding-diagnostics.functions.ts",
+      "line": 185,
+      "kind": "limit",
+      "expression": "supabaseAdmin .from(req.table as any) .select(\"*\", { head: true, count: \"exact\" }) .limit(1)"
+    },
+    {
+      "file": "src/lib/admin/rpc-errors.functions.ts",
+      "line": 42,
+      "kind": "limit",
+      "expression": "supabaseAdmin .from(\"client_errors\") .select(\"id, created_at, last_seen_at, occurrences, message, stack, context\") .eq(\"source\", \"admin-rpc\") .order(\"last_seen_at\", { ascending: false }) .limit(data.limit)"
+    },
+    {
+      "file": "src/lib/admin/sw-errors.functions.ts",
+      "line": 49,
+      "kind": "limit",
+      "expression": "supabaseAdmin .from(\"client_errors\") .select( \"id, created_at, last_seen_at, occurrences, message, stack, route, user_agent, context\", ) .eq(\"source\", \"firebase-sw\") .order(\"last_seen_at\", { ascending: false }) .limit(data.limit)"
+    },
+    {
+      "file": "src/lib/admin/wishlist-alert-preview.functions.ts",
+      "line": 190,
+      "kind": "limit",
+      "expression": "supabaseAdmin .from(\"wishlist_alert_preview_audit\") .select( \"id, action, kind, template_name, product_slug, product_url, recipient_email, result, reason, message_id, created_at\", ) .order(\"created_at\", { ascending: false }) .limit(100)"
+    },
+    {
+      "file": "src/lib/admin/wishlist-alert-preview.functions.ts",
+      "line": 215,
+      "kind": "limit",
+      "expression": "supabaseAdmin .from(\"email_send_blocks\") .select(\"id, template_name, recipient_email, reason, offending_value, created_at\") .eq(\"reason\", \"invalid_product_url\") .order(\"created_at\", { ascending: false }) .limit(100)"
+    },
+    {
+      "file": "src/lib/admin/xp-audit.functions.ts",
+      "line": 53,
+      "kind": "limit",
+      "expression": "supabaseAdmin .from(\"plan_item_completions\") .select(\"user_id,week_start,category,title\") .neq(\"category\", \"challenge\") .limit(50000)"
+    },
+    {
+      "file": "src/lib/admin/xp-audit.functions.ts",
+      "line": 63,
+      "kind": "limit",
+      "expression": "supabaseAdmin .from(\"xp_events\") .select(\"user_id,metadata\") .eq(\"reason\", \"weekly_mission\") .limit(50000)"
+    },
+    {
+      "file": "src/lib/admin/xp-audit.functions.ts",
+      "line": 103,
+      "kind": "limit",
+      "expression": "supabaseAdmin .from(\"weekly_milestone_unlocks\") .select(\"user_id,week_start\") .limit(50000)"
+    },
+    {
+      "file": "src/lib/admin/xp-audit.functions.ts",
+      "line": 111,
+      "kind": "limit",
+      "expression": "supabaseAdmin .from(\"xp_events\") .select(\"user_id,metadata\") .eq(\"reason\", \"weekly_milestone\") .limit(50000)"
+    },
+    {
+      "file": "src/lib/admin/xp-audit.functions.ts",
+      "line": 240,
+      "kind": "limit",
+      "expression": "supabaseAdmin .from(\"xp_events\") .select(\"amount,reason,created_at,metadata\") .eq(\"user_id\", userId) .order(\"created_at\", { ascending: false }) .limit(50000)"
+    },
+    {
+      "file": "src/lib/admin/xp-audit.functions.ts",
+      "line": 246,
+      "kind": "limit",
+      "expression": "supabaseAdmin .from(\"plan_item_completions\") .select(\"week_start,category,title\") .eq(\"user_id\", userId) .neq(\"category\", \"challenge\") .limit(50000)"
+    },
+    {
+      "file": "src/lib/admin/xp-audit.functions.ts",
+      "line": 252,
+      "kind": "limit",
+      "expression": "supabaseAdmin .from(\"weekly_milestone_unlocks\") .select(\"week_start\") .eq(\"user_id\", userId) .limit(5000)"
+    },
+    {
+      "file": "src/lib/mcp/tools/admin-store-overview.ts",
+      "line": 65,
+      "kind": "limit",
+      "expression": "sb.from(\"orders\").select(\"id, status, total_cents\", { count: \"exact\" }).limit(1000)"
+    },
+    {
+      "file": "src/lib/store-admin.functions.ts",
+      "line": 80,
+      "kind": "limit",
+      "expression": "supabaseAdmin .from(\"orders\") .select(\"id, status, total_cents, currency, created_at, paid_at, updated_at, payment_mode\") .or(`created_at.gte.${since},status.in.(pending,paid,packed,failed,refund_requested)`) .order(\"created_at\", { ascending: false }) .limit(2000)"
+    },
+    {
+      "file": "src/lib/store-admin.functions.ts",
+      "line": 91,
+      "kind": "limit",
+      "expression": "supabaseAdmin .from(\"orders\") .select(\"id, status, total_cents, currency, created_at, updated_at, payment_mode\") .or(`created_at.gte.${since},status.in.(pending,paid,packed,failed,refund_requested)`) .order(\"created_at\", { ascending: false }) .limit(2000)"
+    },
+    {
+      "file": "src/lib/store-admin.functions.ts",
+      "line": 334,
+      "kind": "limit",
+      "expression": "supabaseAdmin .from(\"store_versions\") .select(\"id, label, notes, created_at, created_by\") .order(\"created_at\", { ascending: false }) .limit(20)"
+    },
+    {
+      "file": "src/lib/store-admin.functions.ts",
+      "line": 534,
+      "kind": "limit",
+      "expression": "supabaseAdmin .from(\"store_audit_log\") .select(\"*\", { count: \"exact\" }) .order(\"created_at\", { ascending: false }) .limit(fetchLimit)"
+    },
+    {
+      "file": "src/lib/store-admin.functions.ts",
+      "line": 610,
+      "kind": "limit",
+      "expression": "supabaseAdmin .from(\"store_versions\") .select(\"id\") .lt(\"created_at\", targetRow.created_at) .order(\"created_at\", { ascending: false }) .limit(1)"
+    },
+    {
+      "file": "src/lib/store-admin.functions.ts",
+      "line": 709,
+      "kind": "limit",
+      "expression": "q.limit(10000)"
+    },
+    {
+      "file": "src/lib/store-admin.functions.ts",
+      "line": 746,
+      "kind": "limit",
+      "expression": "supabaseAdmin .from(\"store_events\") .select(\"event, mode, version_id, user_id, amount_cents, created_at\") .in(\"event\", [\"checkout_start\", \"payment_success\", \"payment_failure\"]) .gte(\"created_at\", since) .limit(20000)"
+    },
+    {
+      "file": "src/lib/store-admin.functions.ts",
+      "line": 790,
+      "kind": "limit",
+      "expression": "supabaseAdmin .from(\"orders\") .select(\"status, total_cents, created_at, payment_mode\") .gte(\"created_at\", since) // SF09: sandbox orders are never merchant sales. Unknown (pre-column) // rows stay visible rather than silently disappearing. .or(\"payment_mode.is.null,payment_mode.neq.sandbox\") .limit(5000)"
+    },
+    {
+      "file": "src/lib/store-admin.functions.ts",
+      "line": 798,
+      "kind": "limit",
+      "expression": "supabaseAdmin .from(\"preview_orders\") .select(\"status, total_cents, payment_outcome, created_at\") .gte(\"created_at\", since) .limit(5000)"
+    },
+    {
+      "file": "src/lib/store-admin.functions.ts",
+      "line": 803,
+      "kind": "limit",
+      "expression": "supabaseAdmin .from(\"store_versions\") .select(\"id, label, created_at\") .order(\"created_at\", { ascending: false }) .limit(20)"
+    },
+    {
+      "file": "src/lib/store-admin.functions.ts",
+      "line": 1004,
+      "kind": "limit",
+      "expression": "supabaseAdmin .from(\"webhook_events\") .select( \"id, provider, event_type, order_id, signature_valid, http_status, error, created_at\", ) .gte(\"created_at\", since) .order(\"created_at\", { ascending: false }) .limit(200)"
+    },
+    {
+      "file": "src/lib/store-admin.functions.ts",
+      "line": 1071,
+      "kind": "limit",
+      "expression": "supabaseAdmin.from(\"payments\").select(\"status\").limit(2000)"
+    },
+    {
+      "file": "src/lib/store-admin.functions.ts",
+      "line": 1132,
+      "kind": "limit",
+      "expression": "supabaseAdmin.from(\"product_variants\").select(\"stock, reserved\").limit(5000)"
+    },
+    {
+      "file": "src/lib/store-admin.functions.ts",
+      "line": 1133,
+      "kind": "limit",
+      "expression": "supabaseAdmin .from(\"orders\") .select(\"id\") .eq(\"reservation_released\", false) .gt(\"reservation_expires_at\", new Date().toISOString()) .limit(500)"
+    },
+    {
+      "file": "src/lib/store-admin.functions.ts",
+      "line": 1238,
+      "kind": "limit",
+      "expression": "supabaseAdmin .from(\"webhook_events\") .select(\"id, error, order_id, created_at\") .eq(\"provider\", \"hitpay\") .or( \"error.like.amount_mismatch:%,error.like.amount_unverified:%,error.like.paid_after_order_closed:%,error.like.fulfilment_failed:%,error.like.payment_ledger_unavailable:%,error.like.payment_ledger_update_failed:%,error.like.mode_mismatch:%\", ) .gte(\"created_at\", since) .order(\"created_at\", { ascending: false }) .limit(100)"
+    },
+    {
+      "file": "src/lib/store-admin.functions.ts",
+      "line": 1293,
+      "kind": "limit",
+      "expression": "supabaseAdmin .from(\"webhook_events\") .select(\"id, provider, event_type, order_id, signature_valid, http_status, error, created_at\") .order(\"created_at\", { ascending: false }) .limit(100)"
+    }
+  ]
+}

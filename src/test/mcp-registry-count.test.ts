@@ -42,6 +42,9 @@ describe("005 T032 code half: requireAdmin is admin-exact, requireStaff loops ro
       "utf8",
     );
     expect(m).toMatch(/where user_id = _user_id and role = _role/);
+    const forward = readFileSync("supabase/migrations/20261017090000_has_role_admin_superset.sql", "utf8");
+    expect(forward).toMatch(/_role = 'admin'::public\.app_role and role = 'super_admin'::public\.app_role/);
+    expect(forward).toContain("grant execute on function public.has_role(uuid, public.app_role) to anon, authenticated");
   });
 
   it("requireAdmin checks 'admin' only — the super_admin exclusion set is explicit", () => {

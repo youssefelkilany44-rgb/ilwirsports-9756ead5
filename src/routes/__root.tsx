@@ -33,7 +33,49 @@ import { RootShell } from "@/components/root/RootShell";
 import "@/lib/haptics-prefs";
 import { useRealtimeNotifications } from "@/hooks/use-realtime-notifications";
 import { useKeyboardInset } from "@/hooks/use-keyboard-inset";
-import { I18nDirEffect, useLocaleStore } from "@/lib/i18n";
+import { I18nDirEffect, LocaleStoreProvider } from "@/lib/i18n";
+import { resolveRequestLocale } from "@/lib/locale-resolution";
+import { getRootDocumentAttributesFromCookieHeader } from "@/lib/root-document-attrs";
+import { createIsomorphicFn } from "@tanstack/react-start";
+import { getRequest } from "@tanstack/react-start/server";
+
+/**
+ * 021 FR-001/FR-002 — the request-resolved locale for the first paint.
+ * Server: from the request (route + cookie + Accept-Language), so SSR text matches the
+ * `<html lang/dir>` that RootShell already derives from the same request.
+ * Client: from the document, so hydration starts from the same value.
+ */
+function rootLocaleData(cookie: string | null, pathname: string, acceptLanguage: string | null) {
+  const requestLocale = resolveRequestLocale({
+    routeLocale: pathname.split("/").filter(Boolean)[0] ?? null,
+    cookie: readCookie(cookie, "ilwir_locale"),
+    acceptLanguage,
+  });
+  const attributes = getRootDocumentAttributesFromCookieHeader(cookie, { pathname });
+  // Regional metadata may be retained only when its language really matches
+  // the UI dictionary selected for this request.
+  const lang = attributes.lang.toLowerCase().split("-")[0] === requestLocale.locale
+    ? attributes.lang : requestLocale.locale;
+  return { requestLocale, documentAttributes: { ...attributes, lang, dir: requestLocale.dir } };
+}
+
+const getRequestLocale = createIsomorphicFn()
+  .server(() => {
+    const request = getRequest();
+    return rootLocaleData(request.headers.get("cookie"), new URL(request.url).pathname,
+      request.headers.get("accept-language"));
+  })
+  .client(() => rootLocaleData(document.cookie, window.location.pathname,
+    document.documentElement.lang || navigator.language));
+
+function readCookie(header: string | null, name: string): string | null {
+  if (!header) return null;
+  for (const part of header.split(";")) {
+    const [k, ...v] = part.trim().split("=");
+    if (k === name) return v.join("=") || null;
+  }
+  return null;
+}
 import { LegalConsentGate } from "@/components/legal/LegalConsentGate";
 import { BarakahAmbience } from "@/components/BarakahAmbience";
 import { PwaInstallSheet } from "@/components/PwaInstallSheet";
@@ -288,6 +330,7 @@ function ErrorComponent({ error: rawError, reset }: ErrorComponentProps) {
 }
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
+  loader: () => getRequestLocale(),
   head: ({ matches }) => {
     // Locale pairing for every route the app renders. Without hreflang,
     // Google saw the ~27 /en-my and /ms-my variants as duplicate content
@@ -433,13 +476,19 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     ],
   };
   },
-  shellComponent: RootShell,
+  shellComponent: RootDocumentShell,
   component: RootComponent,
   notFoundComponent: NotFoundComponent,
   errorComponent: ErrorComponent,
 });
 
+function RootDocumentShell({ children }: { children: import("react").ReactNode }) {
+  const data = Route.useLoaderData();
+  return <RootShell documentAttributes={data?.documentAttributes}>{children}</RootShell>;
+}
+
 function RootComponent() {
+  const { requestLocale } = Route.useLoaderData();
   const { queryClient } = Route.useRouteContext();
   const router = useRouter();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
@@ -448,7 +497,6 @@ function RootComponent() {
   useEffect(() => installDynamicImportRecovery(), []);
   useEffect(() => installServerFnBreadcrumbs(), []);
   useEffect(() => {
-    useLocaleStore.persist.rehydrate();
     useThemePrefsStore.persist.rehydrate();
   }, []);
   useEffect(() => {
@@ -720,6 +768,7 @@ function RootComponent() {
     hideBottomNav || isArena || isWorshipSurface(pathname) || isTransactionalOrPrivate;
 
   return (
+    <LocaleStoreProvider initial={requestLocale.locale}>
     <QueryClientProvider client={queryClient}>
       {/* One place, app-wide: honour the OS "reduce motion" preference for
           every framer-motion animation that doesn't check it itself. */}
@@ -836,6 +885,7 @@ function RootComponent() {
       </FeatureFlagsProvider>
       </MotionConfig>
     </QueryClientProvider>
+    </LocaleStoreProvider>
   );
 }
 

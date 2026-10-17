@@ -11,9 +11,10 @@ async function assertPlayPageAdmin(supabase: any, userId: string) {
 }
 
 export type PlayPageStats = {
-  playerCount: number | null;
   sessionCount: number | null;
-  degraded?: boolean;
+  /** 021 FR-004 — never let a failed read render as a confident zero. */
+  state: "ok" | "zero" | "unknown" | "error" | "stale";
+  asOf: string;
 } | null;
 
 /**
@@ -29,43 +30,15 @@ export const getPlayPageStats = createServerFn({ method: "GET" }).handler(
     const startedAt = Date.now();
     try {
       // Dynamic import keeps service-role bundle out of the client graph.
-      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-      const [players, sessions] = await Promise.all([
-        supabaseAdmin.from("profiles").select("*", { count: "exact", head: true }),
-        // Never select("*") on sessions: qr_token is column-revoked and a
-        // star projection fails the whole query with permission denied.
-        supabaseAdmin.from("sessions").select("id", { count: "exact", head: true }),
-      ]);
-
-      const playerErr = players.error;
-      const sessionErr = sessions.error;
-
-      if (playerErr || sessionErr) {
-        console.error(
-          JSON.stringify({
-            kind: "play_stats_partial_error",
-            at: new Date().toISOString(),
-            ms: Date.now() - startedAt,
-            playerError: playerErr
-              ? { message: playerErr.message, code: (playerErr as any).code ?? null }
-              : null,
-            sessionError: sessionErr
-              ? { message: sessionErr.message, code: (sessionErr as any).code ?? null }
-              : null,
-          }),
-        );
-        // Partial fallback: render whatever side succeeded.
-        if (playerErr && sessionErr) return null;
-        return {
-          playerCount: playerErr ? null : (players.count ?? 0),
-          sessionCount: sessionErr ? null : (sessions.count ?? 0),
-          degraded: true,
-        };
-      }
-
+      const { getOpenSessionSnapshot } = await import("@/lib/public-discovery-stats.server");
+      // 021 FR-003: the same snapshot Home uses. The player figure is omitted
+      // (OD-1) because no approved cohort definition exists yet — an invented
+      // "players" total would be a fabricated proof claim.
+      const snapshot = await getOpenSessionSnapshot();
       return {
-        playerCount: players.count ?? 0,
-        sessionCount: sessions.count ?? 0,
+        sessionCount: snapshot.openSessions.value,
+        state: snapshot.openSessions.state,
+        asOf: snapshot.asOf,
       };
     } catch (err) {
       console.error(

@@ -16,6 +16,8 @@
  * `publish_product_atomic` RPC; until then the single statement IS the contract.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { createHash } from "node:crypto";
+import { mutationKey } from "@/lib/store/mutation-protocol";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import {
   evaluatePublishReadiness,
@@ -86,7 +88,79 @@ async function assertStaff(ctx: ProductAuthorityContext): Promise<string[]> {
   }
 }
 
-/** One `store_audit_log` row per mutation, reusing the existing writer. */
+export type StoreMutationInput = {
+  productId: string;
+  tool: "store_update_product_draft" | "store_update_live_product" | "store_manage_product_media" | "store_set_product_active";
+  patch: Record<string, unknown>;
+};
+
+type MutationPreview = {
+  mode: "preview";
+  diff: Record<string, { before: unknown; after: unknown }>;
+  diffHash: string;
+};
+
+function canonicalJson(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
+  if (value !== null && typeof value === "object") return `{${Object.entries(value)
+    .filter(([, item]) => item !== undefined).sort(([a], [b]) => a.localeCompare(b))
+    .map(([key, item]) => `${JSON.stringify(key)}:${canonicalJson(item)}`).join(",")}}`;
+  return JSON.stringify(value) ?? "null";
+}
+
+async function readMutation(input: StoreMutationInput, ctx: ProductAuthorityContext) {
+  await assertStaff(ctx);
+  for (const key of Object.keys(input.patch)) {
+    if ((PROTECTED_KEYS as readonly string[]).includes(key)
+      || ((VISIBILITY_KEYS as readonly string[]).includes(key) && input.tool !== "store_set_product_active")) {
+      throw new Error("protected_field");
+    }
+  }
+  const { data, error } = await supabaseAdmin.from("products").select("*").eq("id", input.productId).maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!data) throw new Error("not_found");
+  const before = data as unknown as Record<string, unknown>;
+  const diff = Object.fromEntries(Object.entries(input.patch).filter(([key, value]) =>
+    canonicalJson(before[key]) !== canonicalJson(value)).map(([key, value]) => [key, { before: before[key] ?? null, after: value }]));
+  const diffHash = createHash("sha256").update(canonicalJson({ actor: ctx.userId, product: input.productId,
+    tool: input.tool, before, patch: input.patch })).digest("hex");
+  return { before, diff, diffHash };
+}
+
+/** Authorized disclosure only; preview never invokes a write or grants a capability. */
+export async function previewMutation(input: StoreMutationInput, ctx: ProductAuthorityContext): Promise<MutationPreview> {
+  const { diff, diffHash } = await readMutation(input, ctx);
+  return { mode: "preview", diff, diffHash };
+}
+
+/** Current authority + optimistic snapshot, followed by one database-owned mutation/audit transaction. */
+export async function confirmMutation(input: StoreMutationInput & { diffHash: string }, ctx: ProductAuthorityContext) {
+  const current = await readMutation(input, ctx);
+  const key = mutationKey(input.tool, input.productId, input.diffHash);
+  if (current.diffHash !== input.diffHash) {
+    // A successful retry has a different current row: consult durable operation identity
+    // before declaring stale, but never before rechecking this caller's current role.
+    const { data: prior, error } = await supabaseAdmin.from("store_audit_log")
+      .select("id,actor,action,entity_id").eq("idempotency_key" as never, key).maybeSingle();
+    if (error) throw new Error(error.message);
+    if (prior && prior.actor === ctx.userId && prior.entity_id === input.productId && prior.action === `mcp.${input.tool}`) {
+      return { mode: "applied" as const, changed: false, audit_id: prior.id };
+    }
+    throw new Error("stale_preview");
+  }
+  const rpc = supabaseAdmin.rpc.bind(supabaseAdmin) as unknown as (
+    name: string, args: Record<string, unknown>,
+  ) => PromiseLike<{ data: { changed: boolean; audit_id: string | null } | null; error: { message: string } | null }>;
+  const { data, error } = await rpc("confirm_store_product_mutation", {
+    p_product_id: input.productId, p_actor: ctx.userId, p_tool: input.tool,
+    p_before: current.before, p_patch: input.patch, p_key: key,
+  });
+  if (error) throw new Error(error.message);
+  if (!data) throw new Error("mutation_result_missing");
+  return { mode: "applied" as const, changed: data.changed, audit_id: data.audit_id };
+}
+
+/** One `store_audit_log` row per legacy mutation, reusing the existing writer. */
 async function auditProductMutation(
   ctx: ProductAuthorityContext,
   action: string,

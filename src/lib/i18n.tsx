@@ -11,7 +11,7 @@
  * Coverage in this pass: EN, MS, AR, ID, TR, UR, FR.
  */
 import * as React from "react";
-import { create } from "zustand";
+import { create, useStore as zustandUseStore } from "zustand";
 import { persist } from "zustand/middleware";
 import { parseLocale as parseRouteLocale } from "@/lib/locales";
 import { DOMAIN_DICTIONARIES } from "@/lib/i18n-domain-resources";
@@ -6873,6 +6873,39 @@ const PROFILE_ROWS: Record<string, readonly [string, string, string, string, str
   "club.chat.subtitle": ["Connect and discuss with fellow club members", "Berhubung dan berbincang dengan rakan ahli kelab", "تواصل وناقش مع زملائك أعضاء النادي", "Terhubung dan berdiskusi dengan sesama anggota klub", "Diğer kulüp üyeleriyle bağlantı kurun ve sohbet edin", "ساتھی کلب ممبران کے ساتھ جڑیں اور بات چیت کریں", "Connectez-vous et échangez avec les membres du club"],
 };
 
+// Spec 021 release states. Order: en, ms, ar, id, tr, ur, fr.
+// Placeholders are preserved for the owning screen's city, distance, paging and time context.
+const RELEASE_021_ROWS: Record<string, readonly [string, string, string, string, string, string, string]> = {
+  "home.stats.openSessions": ["Open sessions", "Sesi terbuka", "الجلسات المفتوحة", "Sesi terbuka", "Açık oturumlar", "کھلے سیشن", "Sessions ouvertes"],
+  "home.stats.unknown": ["Not available right now", "Tidak tersedia buat masa ini", "غير متاح حاليًا", "Belum tersedia saat ini", "Şu anda kullanılamıyor", "فی الحال دستیاب نہیں", "Indisponible pour le moment"],
+  "home.stats.stale": ["Updated a moment ago", "Dikemas kini sebentar tadi", "تم التحديث منذ قليل", "Diperbarui beberapa saat lalu", "Az önce güncellendi", "کچھ دیر پہلے اپ ڈیٹ ہوا", "Mis à jour il y a un instant"],
+  "home.intro.nearYou": ["Sessions near you", "Sesi berhampiran anda", "جلسات بالقرب منك", "Sesi di dekatmu", "Yakınınızdaki oturumlar", "آپ کے قریب سیشن", "Sessions près de vous"],
+  "home.intro.inCity": ["Sessions in {city}", "Sesi di {city}", "جلسات في {city}", "Sesi di {city}", "{city} içindeki oturumlar", "{city} میں سیشن", "Sessions à {city}"],
+  "sessions.empty.radius.title": ["No sessions within {km} km", "Tiada sesi dalam lingkungan {km} km", "لا توجد جلسات ضمن {km} كم", "Tidak ada sesi dalam jarak {km} km", "{km} km içinde oturum yok", "{km} کلومیٹر کے اندر کوئی سیشن نہیں", "Aucune session dans un rayon de {km} km"],
+  "sessions.empty.radius.beyondCount": ["{count} more beyond this distance", "{count} lagi di luar jarak ini", "{count} جلسات أخرى خارج هذه المسافة", "{count} lagi di luar jarak ini", "Bu mesafenin ötesinde {count} oturum daha", "اس فاصلے سے آگے مزید {count}", "{count} autres au-delà de cette distance"],
+  "sessions.empty.radius.beyondUnknown": ["More sessions may be further away", "Mungkin ada lagi sesi yang lebih jauh", "قد توجد جلسات أخرى أبعد", "Mungkin ada sesi lain yang lebih jauh", "Daha uzakta başka oturumlar olabilir", "مزید سیشن دور ہو سکتے ہیں", "D’autres sessions peuvent se trouver plus loin"],
+  "sessions.empty.radius.widen": ["Widen to {km} km", "Luaskan kepada {km} km", "توسيع النطاق إلى {km} كم", "Perluas ke {km} km", "{km} km’ye genişlet", "{km} کلومیٹر تک بڑھائیں", "Élargir à {km} km"],
+  "sessions.empty.radius.showAll": ["Show all distances", "Tunjukkan semua jarak", "عرض جميع المسافات", "Tampilkan semua jarak", "Tüm mesafeleri göster", "تمام فاصلے دکھائیں", "Afficher toutes les distances"],
+  "sessions.empty.radius.updated": ["Showing sessions within {km} km", "Menunjukkan sesi dalam lingkungan {km} km", "عرض الجلسات ضمن {km} كم", "Menampilkan sesi dalam jarak {km} km", "{km} km içindeki oturumlar gösteriliyor", "{km} کلومیٹر کے اندر سیشن دکھائے جا رہے ہیں", "Sessions affichées dans un rayon de {km} km"],
+  "admin.kpi.authLapse": ["Session expired — sign in again to see this", "Sesi tamat — log masuk semula untuk melihat ini", "انتهت الجلسة — سجّل الدخول مجددًا لعرض هذا", "Sesi berakhir — masuk lagi untuk melihat ini", "Oturum süresi doldu — görmek için yeniden giriş yapın", "سیشن ختم ہو گیا — دیکھنے کے لیے دوبارہ سائن ان کریں", "Session expirée — reconnectez-vous pour consulter ceci"],
+  "admin.kpi.error": ["Couldn't load — retry", "Tidak dapat dimuatkan — cuba lagi", "تعذر التحميل — أعد المحاولة", "Gagal memuat — coba lagi", "Yüklenemedi — yeniden deneyin", "لوڈ نہیں ہو سکا — دوبارہ کوشش کریں", "Chargement impossible — réessayer"],
+  "admin.kpi.offline": ["You're offline", "Anda di luar talian", "أنت غير متصل بالإنترنت", "Kamu sedang offline", "Çevrimdışısınız", "آپ آف لائن ہیں", "Vous êtes hors ligne"],
+  "admin.list.range": ["Showing {from}–{to} of {total}", "Menunjukkan {from}–{to} daripada {total}", "عرض {from}–{to} من {total}", "Menampilkan {from}–{to} dari {total}", "{total} kayıttan {from}–{to} gösteriliyor", "{total} میں سے {from}–{to} دکھائے جا رہے ہیں", "Affichage de {from} à {to} sur {total}"],
+  "admin.journey.title": ["Journey", "Perjalanan", "المسار", "Perjalanan", "Yolculuk", "سفر", "Parcours"],
+  "admin.journey.timeUnknown": ["Time unknown", "Masa tidak diketahui", "الوقت غير معروف", "Waktu tidak diketahui", "Zaman bilinmiyor", "وقت نامعلوم", "Heure inconnue"],
+  "admin.journey.loadMore": ["Load older activity", "Muatkan aktiviti terdahulu", "تحميل نشاط أقدم", "Muat aktivitas sebelumnya", "Önceki etkinlikleri yükle", "پرانی سرگرمی لوڈ کریں", "Charger les activités précédentes"],
+  "admin.journey.partial": ["Some sources couldn't load: {sources}", "Sesetengah sumber tidak dapat dimuatkan: {sources}", "تعذر تحميل بعض المصادر: {sources}", "Beberapa sumber gagal dimuat: {sources}", "Bazı kaynaklar yüklenemedi: {sources}", "کچھ ذرائع لوڈ نہیں ہو سکے: {sources}", "Certaines sources n’ont pas pu être chargées : {sources}"],
+  "admin.store.businessDay": ["{date} · business day ({tz})", "{date} · hari perniagaan ({tz})", "{date} · يوم العمل ({tz})", "{date} · hari operasional ({tz})", "{date} · iş günü ({tz})", "{date} · کاروباری دن ({tz})", "{date} · journée d’activité ({tz})"],
+  "membership.perk.comingSoon": ["Coming soon", "Akan datang", "قريبًا", "Segera hadir", "Yakında", "جلد آ رہا ہے", "Bientôt disponible"],
+  "membership.tier.unknown": ["We couldn't confirm your plan — retry", "Kami tidak dapat mengesahkan pelan anda — cuba lagi", "تعذر تأكيد خطتك — أعد المحاولة", "Kami belum dapat memastikan paketmu — coba lagi", "Planınızı doğrulayamadık — yeniden deneyin", "آپ کے پلان کی تصدیق نہیں ہو سکی — دوبارہ کوشش کریں", "Impossible de confirmer votre formule — réessayer"],
+  "membership.tier.unavailable": ["This plan isn't available to buy right now", "Pelan ini tidak tersedia untuk dibeli sekarang", "هذه الخطة غير متاحة للشراء حاليًا", "Paket ini belum tersedia untuk dibeli saat ini", "Bu plan şu anda satın alınamıyor", "یہ پلان فی الحال خریدنے کے لیے دستیاب نہیں", "Cette formule n’est pas disponible à l’achat actuellement"],
+  "boost.state.pending": ["Payment received — activating", "Bayaran diterima — sedang diaktifkan", "تم استلام الدفع — جارٍ التفعيل", "Pembayaran diterima — sedang diaktifkan", "Ödeme alındı — etkinleştiriliyor", "ادائیگی موصول — فعال کیا جا رہا ہے", "Paiement reçu — activation en cours"],
+  "boost.state.delayed": ["Taking longer than usual — we'll update you", "Mengambil masa lebih lama — kami akan maklumkan anda", "يستغرق وقتًا أطول من المعتاد — سنطلعك على المستجدات", "Memerlukan waktu lebih lama — kami akan mengabarimu", "Normalden uzun sürüyor — sizi bilgilendireceğiz", "معمول سے زیادہ وقت لگ رہا ہے — ہم آپ کو آگاہ کریں گے", "Cela prend plus de temps que prévu — nous vous tiendrons informé"],
+};
+const RELEASE_021_MESSAGES = Object.fromEntries(LOCALES.map((locale, index) => [locale,
+  Object.fromEntries(Object.entries(RELEASE_021_ROWS).map(([key, values]) => [key, values[index]])),
+])) as Record<Locale, Dict>;
+
 const PROFILE_MESSAGES: Record<Locale, Dict> = Object.fromEntries(
   LOCALES.map((locale, index) => [locale, Object.fromEntries(Object.entries(PROFILE_ROWS).map(([key, values]) => [key, values[index]]))]),
 ) as Record<Locale, Dict>;
@@ -6888,7 +6921,7 @@ const BASE_DICTIONARIES: Record<Locale, Dict> = {
 };
 const DICTS = LOCALES.reduce<Record<Locale, Dict>>(
   (all, locale) => {
-    all[locale] = { ...BASE_DICTIONARIES[locale], ...DOMAIN_DICTIONARIES[locale] };
+    all[locale] = { ...BASE_DICTIONARIES[locale], ...DOMAIN_DICTIONARIES[locale], ...RELEASE_021_MESSAGES[locale] };
     return all;
   },
   {} as Record<Locale, Dict>,
@@ -6920,7 +6953,45 @@ export function createLocaleStore(initialLocale: Locale = getInitialLocale()) {
   );
 }
 
-export const useLocaleStore = createLocaleStore();
+/**
+ * 021 FR-001 — the locale store is owned by one app instance, seeded from the
+ * request. There is no module-level instance. Consumers call `useLocaleStore(selector)`
+ * exactly as before; the selector now reads the provider's store.
+ */
+type LocaleStore = ReturnType<typeof createLocaleStore>;
+const LocaleStoreContext = React.createContext<LocaleStore | null>(null);
+
+/**
+ * 021 FR-001 / FR-040 — `initial` is the server-negotiated request locale
+ * (route → cookie → profile → Accept-Language → en). It is authoritative for
+ * the first client tree, so a persisted value may never replace it: doing so
+ * reintroduces the SSR/client divergence this cutover exists to remove. Only an
+ * explicit `setLocale` (a real user choice) changes the locale afterwards.
+ */
+export function LocaleStoreProvider({
+  initial,
+  children,
+}: {
+  initial: Locale;
+  children: React.ReactNode;
+}) {
+  const [store] = React.useState<LocaleStore>(() => createLocaleStore(initial));
+  React.useEffect(() => {
+    store.persist.rehydrate();
+    store.setState({ locale: initial });
+  }, [store, initial]);
+  return <LocaleStoreContext.Provider value={store}>{children}</LocaleStoreContext.Provider>;
+}
+
+/**
+ * Selector hook. Throws outside the provider so a missing provider fails loudly
+ * instead of silently reading "en".
+ */
+export function useLocaleStore<T>(selector: (s: State) => T): T {
+  const store = React.useContext(LocaleStoreContext);
+  if (!store) throw new Error("useLocaleStore must be used inside LocaleStoreProvider");
+  return zustandUseStore(store, selector);
+}
 
 export function normalizeLocale(value: unknown): Locale | null {
   return typeof value === "string" && LOCALES.includes(value as Locale) ? (value as Locale) : null;

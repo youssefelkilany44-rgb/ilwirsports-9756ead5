@@ -1,0 +1,40 @@
+/**
+ * 021 FR-041 / FR-042 — route policies for worship privacy and ad eligibility.
+ * Pure path predicates. Locale-prefixed paths (`/ar/deen`) are matched after the prefix is stripped.
+ */
+import { isLocaleSegment } from "@/lib/locales";
+const UI_LANGUAGES = new Set(["en", "ms", "ar", "id", "tr", "ur", "fr"]);
+
+function stripLocale(pathname: string): string {
+  const path = pathname.split(/[?#]/, 1)[0];
+  const first = path.split("/")[1] ?? "";
+  const p = UI_LANGUAGES.has(first.toLowerCase()) || isLocaleSegment(first)
+    ? path.slice(first.length + 1) : path;
+  return p === "" ? "/" : p;
+}
+
+/** Worship context: no analytics of any kind, no ads. */
+export function isWorshipContext(pathname: string): boolean {
+  const p = stripLocale(pathname);
+  return p === "/deen" || p.startsWith("/deen/") || p === "/settings/barakah" || p.startsWith("/settings/barakah/");
+}
+
+const AD_FORBIDDEN: ReadonlyArray<RegExp> = [
+  /^\/deen(\/|$)/,
+  /^\/settings\/barakah(\/|$)/,
+  /^\/dm(\/|$)/,
+  /^\/chats(\/|$)/,
+  /^\/sessions\/[^/]+\/(chat|dm)(\/|$)/,
+  /^\/clubs\/[^/]+\/chat(\/|$)/,
+  /^\/checkout(\/|$)/,
+  /^\/orders(\/|$)/,
+  /^\/library(\/|$)/,
+  /^\/settings(\/|$)/,
+  /^\/admin(\/|$)/,
+];
+
+/** Routes where no ad SDK, slot or pixel may load (FR-041). */
+export function isAdForbiddenRoute(pathname: string): boolean {
+  const p = stripLocale(pathname);
+  return isWorshipContext(pathname) || AD_FORBIDDEN.some((re) => re.test(p));
+}

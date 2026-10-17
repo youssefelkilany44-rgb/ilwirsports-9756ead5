@@ -7,7 +7,7 @@ import {
   visibleSections,
 } from "@/lib/club-section-order";
 import { ClubActionTiersView } from "@/components/clubs/ClubActionTiersView";
-import { useLocaleStore } from "@/lib/i18n";
+import { renderInLocale } from "@/test/support/locale-provider";
 
 /**
  * P3-D / S-C11f: club action tier accessible names must be localized —
@@ -17,15 +17,13 @@ import { useLocaleStore } from "@/lib/i18n";
 describe("club action tiers localized landmarks (P3-D / S-C11f)", () => {
   afterEach(() => {
     cleanup();
-    useLocaleStore.setState({ locale: "en" });
   });
 
   it("renders each tier group with localized aria-label (en)", () => {
-    useLocaleStore.setState({ locale: "en" });
     const slots = visibleSections({ authority: "owner", detail: true });
     const grouped = groupSectionsByActionTier(slots, "owner");
 
-    const { getByRole, getAllByRole } = render(
+    const { getByRole, getAllByRole } = renderInLocale(
       <ClubActionTiersView
         actionTiers={grouped}
         renderSection={(slot) => (
@@ -34,6 +32,7 @@ describe("club action tiers localized landmarks (P3-D / S-C11f)", () => {
           </div>
         )}
       />,
+      "en",
     );
 
     const exploreGroup = getByRole("group", { name: "Explore" });

@@ -1,0 +1,102 @@
+{
+ "pipItems": 201,
+ "pipItemsByPip": {
+  "01-auth-profile-i18n.md": 14,
+  "02-home-discovery.md": 15,
+  "03-sessions.md": 15,
+  "04-clubs.md": 19,
+  "05-flex-league.md": 20,
+  "06-team-league-tournaments.md": 24,
+  "07-store-buyer.md": 12,
+  "08-store-staff-mcp.md": 18,
+  "09-membership-boosts.md": 14,
+  "10-admin.md": 17,
+  "11-chats-notifications.md": 17,
+  "12-deen.md": 16
+ },
+ "pipItems021": 141,
+ "missingPaths": [],
+ "orl": {
+  "total": 47,
+  "missing": [
+   "F8",
+   "F9"
+  ]
+ },
+ "req": {
+  "total": 81,
+  "missing": [
+   "REQ-STR-09",
+   "REQ-STR-17",
+   "REQ-PAY-02",
+   "REQ-PAY-03",
+   "REQ-PAY-05",
+   "REQ-FLX-03",
+   "REQ-SES-03",
+   "REQ-SES-06",
+   "REQ-SES-08",
+   "REQ-CLB-02",
+   "REQ-UUX-02",
+   "REQ-UUX-03",
+   "REQ-UUX-04",
+   "REQ-NOT-03",
+   "REQ-SEO-03",
+   "REQ-PRC-03",
+   "OPS-01",
+   "OPS-02",
+   "OPS-03",
+   "SEC-01",
+   "SEC-02"
+  ]
+ },
+ "ol": {
+  "key": "key",
+  "total": 204,
+  "sample": [
+   "L001",
+   "L002",
+   "L003"
+  ],
+  "missing": [
+   "L001",
+   "L010",
+   "L011",
+   "L012",
+   "L037",
+   "L040",
+   "L044",
+   "L056",
+   "L058",
+   "L059",
+   "L104",
+   "L105",
+   "L134",
+   "L135",
+   "L136",
+   "L144",
+   "L145",
+   "L146",
+   "L176",
+   "L178",
+   "L180",
+   "L184",
+   "L185",
+   "L191",
+   "L193"
+  ]
+ },
+ "phd5Missing": [
+  "PHD5-001",
+  "PHD5-006"
+ ],
+ "olFields": [
+  "key",
+  "spec",
+  "source",
+  "line",
+  "objective",
+  "original",
+  "disposition",
+  "evidence"
+ ]
+}

@@ -30,14 +30,14 @@ import { RootShell } from "@/components/root/RootShell";
 import { getRootDocumentAttributesFromCookieHeader } from "@/lib/root-document-attrs";
 import {
   createLocaleStore,
+  LocaleStoreProvider,
   resolveInitialLocaleFromCookieHeader,
   useI18n,
   type Locale,
 } from "@/lib/i18n";
 
-function TranslatedProbe({ store }: { store: LocaleStore }) {
-  const locale = store((s) => s.locale);
-  const { t, dir } = useI18n();
+function TranslatedProbe() {
+  const { t, locale, dir } = useI18n();
   return (
     <main id="main-content" data-locale={locale} data-dir={dir}>
       <h1>{t("nav.home")}</h1>
@@ -51,11 +51,13 @@ type LocaleStore = ReturnType<typeof createLocaleStore>;
 
 function shell(
   attrs: ReturnType<typeof getRootDocumentAttributesFromCookieHeader>,
-  store: LocaleStore,
+  locale: Locale,
 ) {
   return (
     <RootShell documentAttributes={attrs} headContent={null} scripts={null}>
-      <TranslatedProbe store={store} />
+      <LocaleStoreProvider initial={locale}>
+        <TranslatedProbe />
+      </LocaleStoreProvider>
     </RootShell>
   );
 }
@@ -78,9 +80,8 @@ describe("PHD5-003 — locale SSR hydration parity", () => {
 
     it(`server-renders the ${testCase.name} locale (no English leak)`, () => {
       const locale = resolveInitialLocaleFromCookieHeader(testCase.cookie);
-      const store = createLocaleStore(locale);
       const attrs = getRootDocumentAttributesFromCookieHeader(testCase.cookie);
-      const html = renderToString(shell(attrs, store));
+      const html = renderToString(shell(attrs, locale));
 
       expect(html).toMatch(new RegExp(`dir="${testCase.dir}"`));
       expect(html).toMatch(new RegExp(`lang="${testCase.lang}"`));
@@ -93,8 +94,7 @@ describe("PHD5-003 — locale SSR hydration parity", () => {
       const attrs = getRootDocumentAttributesFromCookieHeader(testCase.cookie);
 
       // "Server" render with the init-resolved locale.
-      const serverStore = createLocaleStore(locale);
-      const serverHtml = `<!doctype html>${renderToString(shell(attrs, serverStore))}`;
+      const serverHtml = `<!doctype html>${renderToString(shell(attrs, locale))}`;
       document.open();
       document.write(serverHtml);
       document.close();
@@ -103,15 +103,13 @@ describe("PHD5-003 — locale SSR hydration parity", () => {
         testCase.lang,
       );
 
-      // "Client" hydrates from an identically-seeded store — the fix guarantees
-      // both sides resolve to the same cookie locale.
-      const clientStore = createLocaleStore(locale);
-
+      // "Client" hydrates from the same request-resolved locale through the
+      // request-owned provider — both sides resolve to the same cookie locale.
       const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
       let root: ReturnType<typeof hydrateRoot> | null = null;
       try {
         await act(async () => {
-          root = hydrateRoot(document, shell(attrs, clientStore));
+          root = hydrateRoot(document, shell(attrs, locale));
           await Promise.resolve();
         });
 

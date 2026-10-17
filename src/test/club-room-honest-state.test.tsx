@@ -2,7 +2,8 @@
 import React from "react";
 import { render, screen, cleanup } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
-import { LOCALES, useLocaleStore } from "@/lib/i18n";
+import { LOCALES } from "@/lib/i18n";
+import { renderInLocale } from "@/test/support/locale-provider";
 
 // The route module wires Route.useParams at import time through
 // createFileRoute; stub the factory so the page renders detached.
@@ -57,12 +58,11 @@ import { ClubRoomPage } from "@/routes/clubs_.$clubId.room";
 
 afterEach(() => {
   cleanup();
-  useLocaleStore.setState({ locale: "en" });
 });
 
 describe("004 T015: club room honest state (FR-E01/FR-E02)", () => {
   it("renders announcements and rankings â€” the route is NOT gated off (T013)", () => {
-    render(<ClubRoomPage />);
+    renderInLocale(<ClubRoomPage />, "en");
     // Vacuity guard: the page renders real content, so the absences below are
     // proven against a live DOM, not an empty one.
     expect(screen.getByText("Saturday session on")).toBeInTheDocument();
@@ -71,27 +71,26 @@ describe("004 T015: club room honest state (FR-E01/FR-E02)", () => {
   });
 
   it("has no chat composer: no text input and no Send control (T010)", () => {
-    render(<ClubRoomPage />);
+    renderInLocale(<ClubRoomPage />, "en");
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /send/i })).not.toBeInTheDocument();
   });
 
   it("claims nothing live and promises no delivery (T011/T012)", () => {
-    render(<ClubRoomPage />);
+    renderInLocale(<ClubRoomPage />, "en");
     expect(screen.queryByText(/\bLive\b/)).not.toBeInTheDocument();
     expect(screen.queryByText(/warming up/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/deliver/i)).not.toBeInTheDocument();
   });
 
   it("renders the honest unavailable state instead (T011)", () => {
-    render(<ClubRoomPage />);
+    renderInLocale(<ClubRoomPage />, "en");
     expect(screen.getByText("Club chat unavailable")).toBeInTheDocument();
   });
 
   it("T014: the honest-state strings resolve in all seven locales (never the raw key)", () => {
     for (const locale of LOCALES) {
-      useLocaleStore.setState({ locale });
-      const { unmount } = render(<ClubRoomPage />);
+      const { unmount } = renderInLocale(<ClubRoomPage />, locale);
       expect(
         screen.queryByText("club.room.chat.unavailableTitle"),
         `raw key leaked in ${locale}`,
