@@ -6,9 +6,13 @@
  * "coming soon". A failed source shows the failure, never a fake 0.
  */
 import { useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { AlertTriangle, RefreshCw } from "lucide-react";
+import { kpiFromFailure, kpiFromPayload, type KpiResult } from "@/lib/admin-kpi-state";
+import { isAuthLapsed, markAuthLapse } from "@/lib/auth-lapse";
+import { isAuthError } from "@/lib/query-client";
 import {
   getMissionControlTelemetry,
   type TelemetryMetric,
@@ -53,19 +57,32 @@ function MetricTile({ m }: { m: TelemetryMetric }) {
 export function MissionControlTelemetry() {
   const fetcher = useServerFn(getMissionControlTelemetry);
   const [rangeKey, setRangeKey] = useState<"7" | "30" | "90">("30");
+  // 021 T031 / FR-017: the query never resolves to a silent null. The result is a typed KPI state at the client
+  // boundary, as admin.index does; the server function still returns its payload.
   const q = useQuery({
     queryKey: ["mission-control-telemetry", rangeKey],
-    queryFn: () =>
-      fetcher({
-        data: {
-          from: new Date(Date.now() - Number(rangeKey) * 86_400_000).toISOString().slice(0, 10),
-          to: new Date().toISOString().slice(0, 10),
-        },
-      }),
+    queryFn: async (): Promise<KpiResult<TelemetryMetric[]>> => {
+      if (isAuthLapsed()) return kpiFromFailure(null, { authLapsed: true, online: true });
+      try {
+        const payload = await fetcher({
+          data: {
+            from: new Date(Date.now() - Number(rangeKey) * 86_400_000).toISOString().slice(0, 10),
+            to: new Date().toISOString().slice(0, 10),
+          },
+        });
+        const metrics = (payload as { metrics?: TelemetryMetric[] } | null)?.metrics;
+        return kpiFromPayload(metrics && metrics.length > 0 ? metrics : null);
+      } catch (err) {
+        const authError = isAuthError(err);
+        if (authError) markAuthLapse();
+        const online = typeof navigator === "undefined" ? true : navigator.onLine;
+        return kpiFromFailure(err, { authLapsed: authError, online });
+      }
+    },
     staleTime: 60_000,
   });
-
-  const metrics = (q.data as any)?.metrics as TelemetryMetric[] | undefined;
+  const kpi = q.data;
+  const metrics = kpi?.state === "ok" ? kpi.value : null;
 
   return (
     <section aria-label="Behavioral telemetry">
@@ -98,19 +115,35 @@ export function MissionControlTelemetry() {
         </div>
       </header>
 
-      {q.isError ? (
-        <p role="alert" className="mt-4 rounded-lg border border-rose-500/30 bg-rose-500/10 p-4 text-sm text-rose-100">
-          Telemetry unavailable: {(q.error as Error)?.message ?? "unknown error"}
-        </p>
-      ) : !metrics ? (
+      {q.isPending ? (
         <p className="mt-4 text-sm text-emerald-200/50">Loading telemetry…</p>
-      ) : (
+      ) : kpi?.state === "auth_lapse" ? (
+        <p role="status" className="mt-4 rounded-lg border border-amber-500/30 bg-amber-500/5 p-4 text-sm text-amber-200">
+          Your session has expired, so these figures are hidden.{" "}
+          <Link to="/login" className="underline underline-offset-4">Sign in again</Link> to see them.
+        </p>
+      ) : kpi?.state === "offline" ? (
+        <p role="status" className="mt-4 rounded-lg border border-border bg-black/40 p-4 text-sm text-muted-foreground">
+          You are offline. Figures are hidden because they may be out of date. Reconnect to refresh.
+        </p>
+      ) : kpi?.state === "error" ? (
+        <p role="alert" className="mt-4 rounded-lg border border-rose-500/30 bg-rose-500/10 p-4 text-sm text-rose-100">
+          {kpi.message ?? "Telemetry unavailable."}{" "}
+          <button type="button" onClick={() => q.refetch()} className="underline underline-offset-4">
+            Retry
+          </button>
+        </p>
+      ) : kpi?.state === "empty" ? (
+        <p className="mt-4 rounded-lg border border-border bg-black/40 p-4 text-sm text-muted-foreground">
+          No telemetry recorded in this window.
+        </p>
+      ) : metrics ? (
         <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {metrics.map((m) => (
             <MetricTile key={m.id} m={m} />
           ))}
         </div>
-      )}
+      ) : null}
     </section>
   );
 }
