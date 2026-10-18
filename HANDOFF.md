@@ -1,3 +1,15 @@
+## 2026-10-18 (latest) — SPEC 021 PHASE B CONTINUED: NOT CONVERGED; 40 OF 66 ORIGINAL TASKS TICKED
+
+- **Branch** `fix/017-launch-blockers`, not pushed. Git is the PortableGit binary at `D:\workbuddy\WorkBuddyAI\resources\vendor\PortableGit\cmd` (the PATH git was missing).
+- **Commits this pass**: `da7175083` ADM (T029 partial, aggregates) · `7c64ce4b9` ADM (T031, T030, T046 partial) · `b86fc9c73` COM (T039 rework, T040 partial, T041, T042, T046, converge T067 partial) · `395d2ffb8` membership (T050, T051 partial, T054, T019) · `892bf98a5` VER (T060–T063 partial, characterization only).
+- **Migrations (NOT applied; owner applies after a catalog precheck, lock_timeout 8s)**: `20261017091000_admin_aggregates_journey_audit.sql` (`admin_account_truth`, `staff_store_overview_totals`), `20261017092000` (candidate, delete envelope now carries the actor), `20261017094000_store_delete_confirm.sql`, `20261017095000_store_variants_confirm.sql`. PGlite proofs run against the shipped SQL, not live.
+- **Tasks**: 41 of 70 boxes ticked (40 of the original 66, plus converge T070). Open originals: T029, T030, T031, T033–T037, T040, T043–T045, T047–T049, T051–T053, T055, T060–T066. Converge Phase 13 appended T067–T070; T067 partial, T068 open, T069 blocked on the owner.
+- **Blockers that need the owner**: T044 "link" has no definition in the schema (see tasks.md). T069: the `primary_media = 'spin'` CHECK decision. T043: provider signed-upload semantics need verified documentation before a grant can be promised.
+- **Not verified live**: every database result here is PGlite. No Publish, no push, no production migration, HitPay stays sandbox, no Lovable-agent contact, no secrets read.
+- **Not converged**: `BUILD CONVERGED` is not printed. `/speckit-converge` appended four tasks; the remaining open items are existing tasks, so the next converge pass will not add duplicates.
+- **OWNER_REQUEST_LEDGER.md**: no spec 021 rows exist, so nothing was updated there (T066 said to update status columns in place; none apply).
+- **NEXT**: T068 (photo-row protocol, needs a product-image confirm function); T067 durability for restore and unpublish; T029 email-stat, join-funnel and engagement aggregates; T033–T037 journey; T043/T044 once the owner decisions land; then the VER remainder and the T065 serial gate.
+
 ## 2026-10-18 (later) — SPEC 021 PHASE B: SETUP + FOUNDATIONS GREEN; PUB PRIVACY/ADS LANDED; TWO LANE COMMITS
 
 - **Commits (not pushed)**: `spec021: setup evidence, request-owned locale, shared public snapshot, admin superset, durable store audit` and `136af6363 spec021 PUB: worship analytics exclusion, ad failure collapse, public snapshot`. Branch `fix/017-launch-blockers`; unrelated dirty/generated files preserved; `src/routeTree.gen.ts` and `public/version.json` never staged.

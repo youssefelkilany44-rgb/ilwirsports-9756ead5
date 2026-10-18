@@ -165,7 +165,7 @@ Test command (serial): `C:/Users/joo/.workbuddy-ai/binaries/node/versions/22.22.
   - Tests: `src/test/store-buyer-qa-projection.test.ts`, `store-buyer-qa-pdp.test.ts`, `store-buyer-qa-feeds.test.ts`, `021-public-catalogue-exclusion.test.ts`
   - Wrong: hiding QA products client-side only
   - **DONE 2026-10-18**: `isPublicCatalogueEligible` exact-slug deny-list applied in `readPublicProductRows` (both projections), home rails and the product sitemap. `021-public-catalogue-exclusion` 5/5, `store-buyer-qa-projection` 3/3.
-- [ ] T019 [US1] Render exactly one h1 on `src/routes/_tabs.index.tsx` and `src/routes/compete.tsx` (PUB), and on `src/routes/membership.tsx` (COM; run after T050).
+- [x] T019 [US1] Render exactly one h1 on `src/routes/_tabs.index.tsx` and `src/routes/compete.tsx` (PUB), and on `src/routes/membership.tsx` (COM; run after T050).
   - PIP: 02:2.3, 09-05
   - FR: FR-010
   - Test: `src/test/021-public-headings.test.tsx`
@@ -250,10 +250,12 @@ Test command (serial): `C:/Users/joo/.workbuddy-ai/binaries/node/versions/22.22.
   - FR: FR-015
   - Tests: `src/test/admin-exact-aggregates-021.test.ts` (seed above 5000), `admin-account-eligibility-021.test.ts`
   - Wrong: raising `.limit()`
+  - **PARTIAL 2026-10-18 — NOT ticked**: DONE — accounts truth (`admin_account_truth`: profiles 5000 and events 10000 caps removed, classification in SQL) and store overview (`staff_store_overview_totals`: product breakdown and order count/gross exact). Proof: `admin-exact-aggregates-021` 9/9 and `admin-account-eligibility-021` 5/5 on PGlite against a JS oracle (6,000 profiles; 10,200+ events), inventory pins 4/4, commit `da7175083`. OPEN: `admin.functions.ts` email stats (`.limit(1000)`, feeds counts), `admin-truth.ts` join funnel (`.limit(20000)`), `admin-user-engagement.functions.ts` (`.limit(2000)` plus unbounded reads that PostgREST also caps at its default row limit; needs an SQL port with a parity oracle).
 - [ ] T030 [US3] Add stable paging with exact totals: `.range()` plus `count:"exact"`, ordered by primary key and `id`, with "Showing X–Y of Z". Cover `src/lib/admin-audit-list.functions.ts` (:94), `src/lib/admin-articles.functions.ts` (:96) and the list readers in `admin.functions.ts`, and update the UIs in `src/routes/admin.orders.tsx`, `src/routes/admin.analytics.tsx` and `src/routes/admin.users.tsx`.
   - PIP: 10-06
   - FR: FR-016
   - Test: `src/test/admin-list-pagination-021.test.ts`
+  - **PARTIAL 2026-10-18 — NOT ticked**: DONE — `src/lib/admin-page-window.ts` (inclusive window; "Showing X–Y of Z" label; past-the-end says so); `admin-audit-list.functions.ts` now orders by created_at then id, so equal timestamps cannot shift a row across pages, and keeps the exact count for the same query. `admin-list-pagination-021` 5/5 exit 0. OPEN: `admin-articles.functions.ts` (`.limit(500)`, no pager); the list readers in `admin.functions.ts`; the UIs in `admin.orders.tsx`, `admin.analytics.tsx`, `admin.users.tsx`. The remaining routes named in the task are not yet paged.
 
 ## Phase 7 — US4 KPI states (P2) · lane ADM
 
@@ -262,6 +264,7 @@ Test command (serial): `C:/Users/joo/.workbuddy-ai/binaries/node/versions/22.22.
   - FR: FR-017
   - Skill: react-patterns, better-accessibility
   - Test: `src/test/admin-kpi-states-021.test.tsx`
+  - **PARTIAL 2026-10-18 — NOT ticked**: DONE — `src/lib/admin-kpi-state.ts` (typed `KpiResult`: ok / empty / error / auth_lapse / offline); `admin.index.tsx` KPI query no longer resolves to a silent null (the old `withLoggedAuthFallback(..., null)` path rendered a blank grid), and each state has its own render branch with a sign-in link (`/login`) for an expired session. `admin-kpi-states-021` 7/7 exit 0. OPEN: `MissionControlTelemetry.tsx` (named by the task) is not yet typed, and the server functions still return bare payloads rather than a `KpiResult`.
 - [x] T032 [US4] Neutral timezone labels. Replace `{today.date} · Kuala Lumpur` in `src/components/admin/StoreTodayStrip.tsx:103` with a neutral business-timezone label. Keep `src/routes/admin.users.tsx` locale-safe.
   - PIP: 10-09
   - FR: FR-005
@@ -315,14 +318,17 @@ All mutation tools use the T008 protocol and `requireStaff(ctx, STORE_ROLES)`. E
   - PIP: 08-09, 08-10
   - FR: FR-022, FR-023, FR-024, FR-028
   - Tests: `src/test/mcp-store-typed-patch-021.test.ts`, `mcp-store-scheduling-021.test.ts`
-- [ ] T041 [US6] **G6** Media. In `src/lib/mcp/tools/store-manage-product-media.ts`, add `set_video` (url, poster, aspect, size), `set_spin` (≤72 frames) and `set_primary_media`. They are validated together and go through confirm only.
+  - **PARTIAL 2026-10-18 — NOT ticked**: DONE — strict `draftPatchSchema` (allowlist, unknown keys refused), customer_input_schema through `parseProductInputDraft`, `publish_at` / `early_access_until` as UTC datetimes or null, a due publish gated by `assertDuePublishReady` before any preview, and the draft tool on the preview/confirm protocol with one database audit row. OPEN: "validate the capability fields against merged catalogue truth" is enum-validated at the write boundary only. The cross-field resolver check against merged truth is not added. Proof: 8/8 and 4/4 exit 0.
+- [x] T041 [US6] **G6** Media. In `src/lib/mcp/tools/store-manage-product-media.ts`, add `set_video` (url, poster, aspect, size), `set_spin` (≤72 frames) and `set_primary_media`. They are validated together and go through confirm only.
   - PIP: 08-11
   - FR: FR-025
   - Test: `src/test/mcp-store-media-021.test.ts`
-- [ ] T042 [US6] **G7** Typed variants. In `src/lib/mcp/tools/store-set-variants.ts`, replace `z.array(z.record(z.string(), z.any()))` with a strict owned-variant schema. Clearing requires `clear:true` plus confirm, and ordered variants are refused. The replacement is atomic.
+  - **DONE 2026-10-18 (scope of this task)**: `set_video`, `set_spin`, `set_primary_media` are validated (https only, aspect > 0, 1..72 frames, primary image|video) and written only through previewMutation / confirmMutation. `mediaProtocol` never fetches or re-hosts. `primary_media = 'spin'` is refused because the database CHECK allows only image|video; widening it is an owner decision. `mcp-store-media-021` 9/9 exit 0; `015-mcp-store-tools` 14/14 exit 0. GAP, not claimed: the existing photo-row actions (add/remove/set_alt/reorder/make_primary) still write `product_images` directly and are not on the protocol (see evidence/lane-com.md).
+- [x] T042 [US6] **G7** Typed variants. In `src/lib/mcp/tools/store-set-variants.ts`, replace `z.array(z.record(z.string(), z.any()))` with a strict owned-variant schema. Clearing requires `clear:true` plus confirm, and ordered variants are refused. The replacement is atomic.
   - PIP: 08-07
   - FR: FR-026
   - Test: `src/test/mcp-store-variants-021.test.ts`
+  - **DONE 2026-10-18**: strict owned-variant schema (`src/lib/store-variant-input.ts`: sku/size/color/stock/price_cents/package_id, `.strict()`, gtin/mpn refused). Empty list needs `clear:true`. Migration `20261017095000_store_variants_confirm.sql` validates everything before the first write, refuses ordered drops (`variant_has_orders`), refuses foreign ids (`not_owned`), rolls the whole call back on a duplicate SKU, and writes one audit row keyed by idempotency_key. Contract note: the database has no `title` column, so size and color are the owned differentiators. `mcp-store-variants-021` 9/9 and `mcp-store-variant-schema-021` 6/6, exit 0.
 - [ ] T043 [US6] **G8** Signed upload. Create the new tool `src/lib/mcp/tools/store-create-digital-upload.ts`:
   - preview returns metadata only
   - confirm issues the grant, reusing the `getDigitalAssetUploadUrl` logic (`admin.functions.ts` ~1085, `validateDigitalAssetFile`, `buildDigitalAssetPath`)
@@ -335,13 +341,15 @@ All mutation tools use the T008 protocol and `requireStaff(ctx, STORE_ROLES)`. E
   - PIP: 08-08
   - FR: FR-029
   - Test: `src/test/mcp-store-packages-021.test.ts`
+  - **BLOCKED 2026-10-18 — NOT started**: the task says "link and unlink", but the schema has no link concept. `product_packages` rows already belong to exactly one product (`product_id NOT NULL`, `unique (product_id, code)`), and variants reference a package through `product_variants.package_id`. What "link a package to a product" should write is an owner definition, not something to infer. Question for the owner: should link set `product_variants.package_id` for named variants, or is it a catalogue-visibility flag? No code or test was written for T044.
 - [ ] T045 [US6] Register the three new tools in `src/lib/mcp/index.ts`. Update `src/test/mcp-registry-count.test.ts` from `toHaveLength(107)` to `toHaveLength(110)`. Update `src/test/mcp-store-manager-lane.test.ts`: it currently expects 9 at :57, and the new tools must be in the store_manager lane while 5 generic roles are refused.
   - PIP: 08-14
   - FR: FR-030
   - Test: `src/test/mcp-store-registry-021.test.ts`
-- [ ] T046 [US6] Route the admin UI `deleteProduct` (`src/lib/admin.functions.ts:1995-2021`) through the same safe-delete RPC, so the UI and MCP behave identically. This is an ADM-lane edit and runs after T039.
+- [x] T046 [US6] Route the admin UI `deleteProduct` (`src/lib/admin.functions.ts:1995-2021`) through the same safe-delete RPC, so the UI and MCP behave identically. This is an ADM-lane edit and runs after T039.
   - FR: FR-021
   - Test: `src/test/mcp-store-delete-concurrency.test.ts`, with a UI path case
+  - **DONE 2026-10-18**: `deleteProduct` calls `delete_store_product_if_unordered` with the verified admin as `p_actor` and maps `has_orders` / `not_found` to the same refusal. The count-then-delete and the second `auditSafe` row are removed. Three UI-path source cases in `mcp-store-delete-concurrency` 19/19 exit 0.
 - [ ] T047 [US6] Run the serial contract gate `src/test/mcp-store-gap-closure-021.test.ts`, covering all of G1–G10. For each gap, preview writes 0 rows, a stale confirm is refused, a revoked role is denied, a confirm writes 1 audit row and a retry writes 0.
   - PIP: 08-15
   - FR: FR-030, SC-008
@@ -352,19 +360,22 @@ All mutation tools use the T008 protocol and `requireStaff(ctx, STORE_ROLES)`. E
   - PIP: 09-00
   - FR: FR-044, FR-032
   - Test: `src/test/membership-price-contract-021.test.ts`
+  - **PARTIAL 2026-10-18 — NOT ticked**: DONE — the price comes from the tier row (no literal RM19.90 or 1990 in the billing module); a NULL plan ID takes the ad-hoc path (`plan_id` null, amount and cycle set); `plan_id` is only sent when set. `membership-price-contract-021` 4/4 exit 0. OPEN: "assert the last-evidence prices" is not asserted. The only evidence is the 2026-10-16 live read in HANDOFF, and no fixture or live read is available here. A tautological check was removed rather than kept. Live HitPay is UNVERIFIED.
   - Wrong: hardcoding RM19.90
 - [ ] T049 [US7] Share one availability-aware perk renderer across `src/lib/membership-perks.ts`, `src/routes/membership.tsx`, `membership.overview.tsx`, `membership.success.tsx`, `membership.playbook.tsx` and `src/components/membership/MembershipEntry.tsx`. Every unbuilt perk shows "Coming soon" and has no Open link. Barakah and charity appear in neither copy nor metadata, and the five host-ranking perks stay unbuilt.
   - PIP: 09-02, 09-03, 09-04
   - FR: FR-031
   - Tests: `src/test/membership-perk-truth-021.test.tsx`, `membership-arrival-truth-021.test.tsx`, `membership-pledge-absence-021.test.tsx`. The existing `membership-unbuilt-perks-honesty.test.ts` must stay GREEN.
-- [ ] T050 [US7] Unknown is not Free. In `src/hooks/use-membership.ts`, `src/routes/membership.billing.tsx` and `src/routes/membership.tsx`, an unresolved or errored read renders "unknown" rather than Free, and the page has one h1.
+- [x] T050 [US7] Unknown is not Free. In `src/hooks/use-membership.ts`, `src/routes/membership.billing.tsx` and `src/routes/membership.tsx`, an unresolved or errored read renders "unknown" rather than Free, and the page has one h1.
   - PIP: 09-05
   - FR: FR-045, FR-010
   - Test: `src/test/membership-state-h1-021.test.tsx`
+  - **DONE 2026-10-18 (with a repair)**: `/membership` rendered two h1 when enabled (the sticky bar title and the hero). The bar title is now a paragraph, so the enabled page has one h1. The hook returns `tier: null` on failure; the page shows "Your current plan" only when the tier is known and an explicit status line on error; billing shows "checking" or "unavailable", never a plan. `membership-state-h1-021` 6/6 exit 0. The T019 test (`021-public-headings.test.ts`) passes 3/3; its membership check moved here as its own note said.
 - [ ] T051 [US7] Recurring-rail readiness. In `src/lib/membership-billing.functions.ts` and `src/lib/hitpay-mode.ts`, compute `RecurringRail` as plan, adhoc or none, and fail closed only when it is `none` or a guard fails. A repeated same-tier request is non-destructive. HitPay stays sandbox.
   - PIP: 09-06, 09-07
   - FR: FR-032
   - Tests: `src/test/membership-recurring-readiness-021.test.ts`, `membership-recurring-negative-021.test.ts`
+  - **PARTIAL 2026-10-18 — NOT ticked**: DONE — `src/lib/membership-recurring-rail.ts` (`plan` / `adhoc` / `none`); billing calls it before the HitPay recurring POST and fails closed on `none`. `membership-recurring-readiness-021` 4/4 and `membership-recurring-negative-021` 4/4, exit 0. OPEN: "a repeated same-tier request is non-destructive" is enforced by the claim RPC, which is not exercised here. `hitpay-mode.ts` is not changed. HitPay stays sandbox; live is UNVERIFIED.
 - [ ] T052 [US7] Boost honesty. In `src/components/store/BoostBanner.tsx`, `src/lib/store-boosts.functions.ts`, `src/routes/checkout.success.tsx` and `src/routes/_tabs.profile.tsx`, show "active" only after an authoritative payment or grant; otherwise show pending, delayed or error. Separate a read failure from "no boost".
   - PIP: 09-08, 09-09
   - FR: FR-045
@@ -373,8 +384,9 @@ All mutation tools use the T008 protocol and `requireStaff(ctx, STORE_ROLES)`. E
   - PIP: 07-05, 07-06, 07-07
   - FR: FR-046
   - Tests: `src/test/store-buyer-view-states.test.tsx`, `store-buyer-checkout-states.test.tsx`, `store-buyer-locale-boundary.test.tsx`
-- [ ] T054 [US7] Encode the scenario contract in `src/test/membership-scenarios-be-021.test.ts`. The B, C and E assertions match the real perks; for example `voices.all`, `support.priority` and `vip` are unbuilt, so they assert "Coming soon". D is BLOCKED.
+- [x] T054 [US7] Encode the scenario contract in `src/test/membership-scenarios-be-021.test.ts`. The B, C and E assertions match the real perks; for example `voices.all`, `support.priority` and `vip` are unbuilt, so they assert "Coming soon". D is BLOCKED.
   - PIP: 09-10
+  - **DONE 2026-10-18**: `membership-scenarios-be-021` 5/5 exit 0. Scenario B: the 24h and 7d boosts are built. Scenarios C and E assert the unbuilt perks (`voices.all`, `support.priority`, `vip`) as coming soon. Scenario D is BLOCKED because `leagues.coachTools` is unbuilt. The Barakah pledge is absent from the perk map.
   - FR: FR-033
 - [ ] T055 [US7] Lane COM self-audit → `evidence/lane-com.md`. Consolidate with `src/test/store-buyer-release-contract.test.ts`.
   - PIP: 07-11
@@ -406,18 +418,22 @@ Each task writes characterization tests only. A failing assertion is recorded in
 
 - [ ] T060 [P] [US10] Sessions: canonical join, lifecycle, lock, capacity/waitlist, host math, private projections, QR trust, host action persistence, current-session share identity, recap reachability.
   - PIP: 03:S2.1–S2.4
+  - **PARTIAL 2026-10-18 — NOT ticked**: `021-ver-sessions-access` 16/16 exit 0 characterizes access, the private gate, invite lifecycle, discovery and join copy against the pure mirror. OPEN: the canonical `join_session` SQL, lifecycle, lock, capacity and waitlist, host math, private projections, QR trust, host action persistence, share identity and recap reachability. No failing assertion has been found so far.
   - FR: FR-047 (SES-FR-05..08, 11, 12)
   - Tests: `src/test/021-ver-sessions-*.test.ts`
 - [ ] T061 [P] [US10] Clubs: community vs directory, the free default, fee tamper, owner from the owning record, honest states, verification workflow, honours source, chat roles, CUJ-5.
   - PIP: 04:C1.1–C1.6
+  - **PARTIAL 2026-10-18 — NOT ticked**: `021-ver-clubs-authority` 11/11 exit 0 characterizes the owner-from-owning-record rule (community only), failed reads as indeterminate, membership roles and the capability gates. OPEN: community versus directory presentation, the free default, fee tamper, the verification workflow, honours source, chat roles and CUJ-5.
   - FR: FR-047 (CLB-FR-01..07, 09, 10, 12)
   - Tests: `src/test/021-ver-clubs-*.test.ts`
 - [ ] T062 [P] [US10] Flex: entry authority, QR independent presence and self-scan denial, report/confirm, disputes, the auto-confirm boundary, Honours idempotency, doubles identity, states, anti-grind, season history.
   - PIP: 05:F1.1–F1.7
+  - **PARTIAL 2026-10-18 — NOT ticked**: `021-ver-flex-set-score` 13/13 exit 0 characterizes the set-score rules (winner, tiebreak, super tie-break, report and winner consistency). OPEN: entry authority, QR presence, disputes, auto-confirm, Honours idempotency, doubles identity, states, anti-grind and season history. OBSERVED for the owner: a standard set of 7-2 is accepted, which standard scoring cannot produce. Not changed in 021.
   - FR: FR-047 (FLX-FR-01, 02, 04..07, 09..13)
   - Tests: `src/test/021-ver-flex-*.test.ts`
 - [ ] T063 [P] [US10] Team/Tournaments: roster rules, captain transfer, server quote boundary, capacity/withdrawal, public vs private roster, signed-sheet authority, standings, close paths, qualifier idempotency, queue RLS, tournament authority, staff two-step.
   - PIP: 06:T1.1–T1.9
+  - **PARTIAL 2026-10-18 — NOT ticked**: `021-ver-team-roster` 6/6 exit 0 characterizes the per-sport roster bounds, the general fallback and slug case. OBSERVED for the owner: the fuzzy slug match gives `beach-volleyball` the volleyball bounds. OPEN: the other nine T1 items, including captain transfer, capacity, standings, qualifiers, queue RLS and the staff two-step.
   - FR: FR-047 (TLG-FR-01..14)
   - Tests: `src/test/021-ver-team-*.test.ts`
 - [ ] T064 [US10] Lane VER report → `evidence/lane-ver.md`: pass, fail-with-defect, or blocked-with-reason for every FR-047 item (SC-013).
@@ -460,3 +476,12 @@ Unavailable, and never to be claimed: i18n-localization, tanstack-start, supabas
 - `[P]` appears only on tasks whose files are disjoint from every running task. Tests run serially even when lanes run in parallel: one vitest process at a time per machine.
 - **MVP slice**: T001–T018 + T026–T028. That covers honest public pages, RTL and admin authority.
 - Coverage: every FR-001..047 maps to ≥1 task, and every 021 PIP item maps to a task or to an explicit verification row. See `traceability.md` and `analyze.md`.
+
+## Phase 13: Convergence
+
+- [ ] T067 [CRITICAL] Route the store_set_product_active tool (restore, archive and unpublish) through the preview/confirm protocol: preview writes nothing, confirm binds to the diff, and each change writes exactly one audit row per FR-020 and FR-030 (contradicts)
+  - **PARTIAL 2026-10-18 — NOT ticked**: `store_set_product_active` now has a preview with `diff_hash`, a confirm that needs the hash and refuses a changed product (`stale_preview`), and exactly one audit row per change (archive writes it in the tool; restore and unpublish write it in the authority, not twice). `mcp-store-visibility-protocol-021` 5/5, `mcp-host-store-016` 29/29, `mcp-store-restore-021` 6/6, `015-publish-visibility` 4/4, exit 0. OPEN: the authority's audit for restore and unpublish is best-effort and not transactional with the change, so FR-030's "durable audit" is not met for those two modes.
+- [ ] T068 [HIGH] Move the store_manage_product_media photo-row actions (add, remove, set_alt, reorder, make_primary) onto the preview/confirm protocol and remove their separate best-effort audit insert, so each change writes one durable audit row per FR-030 (missing)
+- [ ] T069 [MEDIUM] Record the owner decision on primary_media = 'spin' and align the schema or FR-025 with it: either a new forward migration widens the primary_media CHECK, or the spin option is removed from the contract (contradicts)
+- [x] T070 [MEDIUM] Reconcile the variant contract's title field with the product_variants schema, which has no title column, by amending contracts/mcp-store-tools.md to the owned size and color fields per FR-026 (contradicts)
+  - **DONE 2026-10-18**: `contracts/mcp-store-tools.md` G7 now lists the owned fields `size` and `color`, and says `title` does not exist in `product_variants`. Documentation only; the spec is unchanged.
