@@ -1,4 +1,22 @@
-## 2026-10-18 (latest) — SPEC 021 PHASE B CONTINUED: NOT CONVERGED; 40 OF 66 ORIGINAL TASKS TICKED
+## 2026-10-18 (latest, later pass) — SPEC 021 PHASE B: T067 + T068 CLOSED, GATE GREEN, NOT CONVERGED; 43 OF 70 BOXES TICKED
+
+- **Branch** `fix/017-launch-blockers`, not pushed, not published. Git: PortableGit at `D:\workbuddy\WorkBuddyAI\resources\vendor\PortableGit\cmd` (not on the default PATH). The git-based suites `021-ci-guard-markers` and `021-version-branch` need it on PATH.
+- **Closed this pass**: T067 (restore, archive and unpublish confirm through `confirm_store_product_mutation`, one durable audit row per change, in the same transaction) and T068 (photo-row add, remove, set_alt, reorder and make_primary confirm through the new forward-only migration `20261018100000_store_product_images_confirm.sql`, one durable audit row, re-host only after the hash is verified). T019 note corrected (box was already ticked; the one-h1 proof is `021-public-headings` 3/3 plus `membership-state-h1-021` 6/6).
+- **Gate**: `evidence/phase-b-gate.md`. 59 of 59 existing named files pass, 455 of 455 tests, exit 0. `tsc --noEmit` exit 0 after two fixes. The first run's 9 failures were `git` missing from the child PATH, not product code.
+- **Migrations (NOT applied; owner applies after a catalog precheck, lock_timeout 8 s)**: `20261017092000_store_safe_delete_and_audit.sql` (the audit envelope; already in the tree), and the new `20261018100000_store_product_images_confirm.sql`. PGlite proofs run against the shipped SQL, not live.
+- **Known failing test outside the gate**: `015-honest-signals.test.tsx` (2 tests, "T081 zero reviews invite", `RatingSummary`). Not touched by this pass; not verified against HEAD.
+- **Tasks**: 43 of 70 boxes ticked. Open (27): T029 T030 T031 T033 T034 T035 T036 T037 T040 T043 T044 T045 T047 T048 T049 T051 T052 T053 T055 T060 T061 T062 T063 T064 T065 T066 T069.
+- **Owner decisions needed**:
+  - T044 "link": what linking a package to a product writes. Options: `product_variants.package_id` for named variants, or a catalogue-visibility flag.
+  - T069 `primary_media = 'spin'`: widen the CHECK with a new forward migration, or drop spin from the contract.
+  - T049 wording: this task requires "Coming soon" on every unbuilt perk. `015-honest-signals` pins "On the roadmap" on `membership.tsx` (the T081 decision). `membership-unbuilt-perks-honesty` pins the Coming-soon markup in `membership.overview.tsx`, so the shared renderer cannot be extracted without changing both pins.
+  - T040: which fields count as "capability fields" for the cross-field check against catalogue truth. `store-update-product-draft.ts` references none today.
+  - T043: confirm the provider's signed-upload semantics against current Supabase Storage documentation before a grant can be promised.
+- **Not verified live**: every database result here is PGlite. No Publish, no push, no production migration, HitPay stays sandbox, no Lovable-agent contact, no secrets read.
+- **Not converged**: `BUILD CONVERGED` is not printed. Converge cannot report Converged while 27 boxes are open.
+- **NEXT**: T043 after the signed-upload check; T040 after its field definition; T031 KPI result type; T030 pagers for `admin-articles` and the three routes; T029 email stats, join funnel and engagement aggregates (each needs an SQL port with a parity oracle); T033–T036 journey (new module, audit, Journey tab); T052–T053 boost and buyer states; T060–T064 VER characterization; then T065 and T066 once the named files exist.
+
+## 2026-10-18 (previous pass) — SPEC 021 PHASE B CONTINUED: NOT CONVERGED; 40 OF 66 ORIGINAL TASKS TICKED
 
 - **Branch** `fix/017-launch-blockers`, not pushed. Git is the PortableGit binary at `D:\workbuddy\WorkBuddyAI\resources\vendor\PortableGit\cmd` (the PATH git was missing).
 - **Commits this pass**: `da7175083` ADM (T029 partial, aggregates) · `7c64ce4b9` ADM (T031, T030, T046 partial) · `b86fc9c73` COM (T039 rework, T040 partial, T041, T042, T046, converge T067 partial) · `395d2ffb8` membership (T050, T051 partial, T054, T019) · `892bf98a5` VER (T060–T063 partial, characterization only).
