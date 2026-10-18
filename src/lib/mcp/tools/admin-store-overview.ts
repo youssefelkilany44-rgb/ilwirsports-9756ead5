@@ -1,6 +1,16 @@
 import { defineTool } from "@lovable.dev/mcp-js";
 import { requireAdmin, guardError, supabaseServiceRole, jsonResult, errorResult } from "./_admin";
 import { requireStaff, guardStaffError, STORE_ROLES } from "./_staff";
+import {
+  callAdminAggregate,
+  type AdminAggregateClient,
+} from "@/lib/admin-aggregates.server";
+
+// 021 T029 — exact totals from `staff_store_overview_totals` (migration 20261017091000).
+type StoreOverviewTotals = {
+  products: { total: number; live: number; published: number; draft: number; archived: number };
+  orders: { count: number; gross_cents: number };
+};
 
 type OverviewProduct = {
   is_active?: boolean | null;
@@ -60,34 +70,32 @@ export default defineTool({
       const sb = supabaseServiceRole();
       const nowIso = new Date().toISOString();
       const { loadFeedItems } = await import("@/lib/store-feed.server");
-      const [prod, ord, boosts, offers, feed] = await Promise.all([
-        sb.from("products").select("id, is_active, status, archived_at", { count: "exact" }),
-        sb.from("orders").select("id, status, total_cents", { count: "exact" }).limit(1000),
+      // 021 T029 / FR-015: product breakdown and order count/gross come from one exact aggregate.
+      // Summing returned rows would stop at PostgREST's default row cap, so no row sample is used.
+      const [totalsRes, boosts, offers, feed] = await Promise.all([
+        callAdminAggregate<StoreOverviewTotals>(
+          sb as unknown as AdminAggregateClient,
+          "staff_store_overview_totals",
+          { p_actor: g.userId },
+        ).then(
+          (value) => ({ value, error: null as unknown }),
+          (error: unknown) => ({ value: null as StoreOverviewTotals | null, error }),
+        ),
         sb.from("xp_boosts").select("id", { count: "exact" }).gt("expires_at", nowIso),
         sb.from("store_gwp_offers").select("id", { count: "exact" }).eq("active", true),
         loadFeedItems(),
       ]);
-      if (overviewReadFailed([prod, ord, boosts, offers], feed.error)) {
+      if (overviewReadFailed([totalsRes, boosts, offers], feed.error) || totalsRes.value === null) {
         return errorResult("Could not compute overview", "overview_failed");
       }
-      const products = (prod.data ?? []) as any[];
-      const orders = (ord.data ?? []) as any[];
-      if (typeof ord.count === "number" && ord.count > orders.length) {
-        return errorResult(
-          "Could not compute overview from a truncated order result",
-          "overview_failed",
-        );
-      }
+      const totals = totalsRes.value;
       return jsonResult(
         {
-          products: {
-            ...summariseOverviewProducts(products),
-            total: prod.count ?? products.length,
-          },
+          products: totals.products,
           feed: labelFeedCounts(feed),
           orders: {
-            total: ord.count ?? orders.length,
-            gross_cents: orders.reduce((s: number, r: any) => s + (r.total_cents ?? 0), 0),
+            total: totals.orders.count,
+            gross_cents: totals.orders.gross_cents,
           },
           offers_active: offers.count ?? 0,
           boosts_active: boosts.count ?? 0,

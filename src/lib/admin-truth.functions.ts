@@ -19,6 +19,28 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { hasAdminAuthority } from "@/lib/require-admin.server";
+import {
+  callAdminAggregate,
+  type AdminAggregateClient,
+} from "@/lib/admin-aggregates.server";
+
+// 021 T029 — exact account totals from `admin_account_truth` (migration 20261017091000).
+type AccountTruth = {
+  total_in_window: number;
+  accounts_created: number;
+  onboarding_complete: number;
+  observed_onboarding_users: number;
+  unclassified_in_window: number;
+  recent: Array<{
+    id: string;
+    display_name: string | null;
+    username: string | null;
+    onboarded: boolean;
+    created_at: string;
+    updated_at: string;
+    observed_event: boolean;
+  }>;
+};
 
 async function assertAdmin(userId: string, surface: string) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -115,57 +137,36 @@ export const getAdminAccountsTruth = createServerFn({ method: "GET" })
     const fromIso = data.from ? new Date(data.from).toISOString() : null;
     const toIso = data.to ? new Date(new Date(data.to).getTime() + 86_399_000).toISOString() : null;
 
-    let q = supabaseAdmin
-      .from("profiles")
-      .select("id, display_name, username, created_at, onboarded, updated_at")
-      .order("created_at", { ascending: false });
-    if (fromIso) q = q.gte("created_at", fromIso);
-    if (toIso) q = q.lte("created_at", toIso);
-    const { data: profiles, error } = await q.limit(5000);
-    if (error) throw new Error(error.message);
-    const allRows = (profiles ?? []) as any[];
-
-    // Load classification and filter to `real` unless staff toggles the flag.
-    const { data: classRows } = await supabaseAdmin
-      .from("account_classifications")
-      .select("user_id, account_kind");
-    const kindByUser = new Map<string, string>(
-      ((classRows ?? []) as any[]).map((r) => [r.user_id, r.account_kind]),
+    // 021 T029 / FR-015: one exact server aggregate. The cohort, its onboarding split and the
+    // observed-event count come from SQL over the whole window, so no 5000-profile, 1000-row
+    // classification or 10000-event cap can truncate a total. `real` only unless the toggle is on.
+    const truth = await callAdminAggregate<AccountTruth>(
+      supabaseAdmin as unknown as AdminAggregateClient,
+      "admin_account_truth",
+      {
+        p_actor: userId,
+        p_from: fromIso,
+        p_to: toIso,
+        p_include_internal: includeInternalTest,
+        p_recent_limit: 100,
+      },
     );
-    const rows = includeInternalTest
-      ? allRows
-      : allRows.filter((r) => kindByUser.get(r.id) === "real");
-    const excludedByClassification = allRows.length - rows.length;
 
-    const ids = rows.map((r) => r.id);
-    // Observed onboarding_completed events for this same user set + window.
-    let observedIds = new Set<string>();
-    if (ids.length) {
-      let e = supabaseAdmin
-        .from("analytics_events")
-        .select("user_id")
-        .eq("name", "onboarding_completed")
-        .in("user_id", ids);
-      if (fromIso) e = e.gte("created_at", fromIso);
-      if (toIso) e = e.lte("created_at", toIso);
-      const { data: evs } = await e.limit(10000);
-      observedIds = new Set(((evs ?? []) as any[]).map((r) => r.user_id).filter(Boolean));
-    }
-
-    const accountsCreated = rows.length;
-    const onboardingComplete = rows.filter((r) => r.onboarded).length;
+    const accountsCreated = truth.accounts_created;
+    const onboardingComplete = truth.onboarding_complete;
     const stillOnboarding = accountsCreated - onboardingComplete;
-    const observedEvents = observedIds.size;
+    const observedEvents = truth.observed_onboarding_users;
     const telemetryGap = Math.max(0, onboardingComplete - observedEvents);
+    const excludedByClassification = truth.total_in_window - accountsCreated;
 
     // Recent drill-down rows: safe fields only, display_name first.
-    const recent = rows.slice(0, 100).map((r) => ({
+    const recent = truth.recent.map((r) => ({
       id: r.id,
       display_name: r.display_name ?? r.username ?? null,
       onboarded: !!r.onboarded,
       created_at: r.created_at,
       updated_at: r.updated_at,
-      observed_event: observedIds.has(r.id),
+      observed_event: !!r.observed_event,
     }));
 
     return {
@@ -181,6 +182,8 @@ export const getAdminAccountsTruth = createServerFn({ method: "GET" })
       classification: {
         scope: includeInternalTest ? "all_accounts" : "real_only",
         excluded_by_classification: excludedByClassification,
+        // Profiles with no classification row: reported, never deleted or relabelled (PIP 10-07).
+        unclassified_in_window: truth.unclassified_in_window,
       },
       recent,
     };
