@@ -135,7 +135,10 @@ export async function previewMutation(input: StoreMutationInput, ctx: ProductAut
 }
 
 /** Current authority + optimistic snapshot, followed by one database-owned mutation/audit transaction. */
-export async function confirmMutation(input: StoreMutationInput & { diffHash: string }, ctx: ProductAuthorityContext) {
+export async function confirmMutation(
+  input: StoreMutationInput & { diffHash: string; stamp?: Record<string, unknown> },
+  ctx: ProductAuthorityContext,
+) {
   const current = await readMutation(input, ctx);
   const key = mutationKey(input.tool, input.productId, input.diffHash);
   if (current.diffHash !== input.diffHash) {
@@ -153,8 +156,10 @@ export async function confirmMutation(input: StoreMutationInput & { diffHash: st
     name: string, args: Record<string, unknown>,
   ) => PromiseLike<{ data: { changed: boolean; audit_id: string | null } | null; error: { message: string } | null }>;
   const { data, error } = await rpc("confirm_store_product_mutation", {
+    // A stamp is a server-clock value (archived_at) applied at confirm. It is outside the diff hash, so the preview
+    // binds the decision and the timestamp is the moment of the change.
     p_product_id: input.productId, p_actor: ctx.userId, p_tool: input.tool,
-    p_before: current.before, p_patch: input.patch, p_key: key,
+    p_before: current.before, p_patch: { ...input.patch, ...(input.stamp ?? {}) }, p_key: key,
   });
   if (error) throw new Error(error.message);
   if (!data) throw new Error("mutation_result_missing");
@@ -683,6 +688,237 @@ export async function restoreProductVisibility(
   if (error) throw new Error(error.message);
   await auditProductMutation(ctx, "store.product_restore", input.productId, before, row);
   return { row: row as Record<string, any>, slugSuffixed };
+}
+
+/**
+ * 021 converge T067 — restore, archive and unpublish on the preview/confirm protocol. The diff covers the three
+ * visibility fields and, for a restore that collides, the suffixed slug. `archived_at` is a server-clock value
+ * (or null on restore) passed as a stamp at confirm: it is not in the hash and is not a caller-set field.
+ * Confirm runs confirm_store_product_mutation, so the change and its single audit row share one transaction.
+ */
+export type VisibilityMode = "unpublish" | "archive" | "restore";
+const VISIBILITY_TOOL = "store_set_product_active" as const;
+
+async function visibilityPlan(productId: string, mode: VisibilityMode, enforceArchived: boolean) {
+  const { data: before, error } = await supabaseAdmin
+    .from("products")
+    .select("id, slug, status")
+    .eq("id", productId)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!before) throw new Error("not_found");
+  if (mode === "archive") {
+    return {
+      patch: { is_active: false, status: "archived", catalog_visible: false } as Record<string, unknown>,
+      stamp: { archived_at: new Date().toISOString() } as Record<string, unknown>,
+      slugSuffixed: null as string | null,
+    };
+  }
+  if (mode === "unpublish") {
+    return {
+      patch: { is_active: false, status: "draft", catalog_visible: false } as Record<string, unknown>,
+      stamp: undefined as Record<string, unknown> | undefined,
+      slugSuffixed: null as string | null,
+    };
+  }
+  // Only the preview refuses a non-archived product. A confirm must still reach the hash check, so a retry after
+  // the first success replays through the durable audit row instead of failing on the new state.
+  if (enforceArchived && before.status !== "archived") throw new Error("not_archived");
+  const { data: clash, error: clashError } = await supabaseAdmin
+    .from("products")
+    .select("id")
+    .eq("slug", before.slug)
+    .neq("id", productId)
+    .limit(1)
+    .maybeSingle();
+  if (clashError) throw new Error(clashError.message);
+  const slugSuffixed = clash ? `${before.slug}-${productId.slice(0, 6)}` : null;
+  const restore = restorePatch();
+  return {
+    patch: {
+      is_active: restore.is_active,
+      status: restore.status,
+      catalog_visible: restore.catalog_visible,
+      ...(slugSuffixed ? { slug: slugSuffixed } : {}),
+    } as Record<string, unknown>,
+    stamp: { archived_at: restore.archived_at } as Record<string, unknown>,
+    slugSuffixed,
+  };
+}
+
+export async function previewVisibilityChange(
+  input: { productId: string; mode: VisibilityMode },
+  ctx: ProductAuthorityContext,
+) {
+  await assertStaff(ctx);
+  const plan = await visibilityPlan(input.productId, input.mode, true);
+  const preview = await previewMutation({ productId: input.productId, tool: VISIBILITY_TOOL, patch: plan.patch }, ctx);
+  return { ...preview, slugSuffixed: plan.slugSuffixed };
+}
+
+export async function confirmVisibilityChange(
+  input: { productId: string; mode: VisibilityMode; diffHash: string },
+  ctx: ProductAuthorityContext,
+) {
+  await assertStaff(ctx);
+  const plan = await visibilityPlan(input.productId, input.mode, false);
+  const result = await confirmMutation(
+    { productId: input.productId, tool: VISIBILITY_TOOL, patch: plan.patch, stamp: plan.stamp, diffHash: input.diffHash },
+    ctx,
+  );
+  // Publish effects run once, on the first real change. A replay returns changed:false and must not repeat them.
+  if (result.changed && input.mode === "unpublish") {
+    await runPublishEffects("onProductUnpublished", input.productId, ctx.userId ?? null);
+  }
+  const { data: row, error } = await supabaseAdmin
+    .from("products")
+    .select("id, is_active, status, catalog_visible, slug, archived_at")
+    .eq("id", input.productId)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  return { ...result, row: row as Record<string, unknown> | null, slugSuffixed: plan.slugSuffixed };
+}
+
+/**
+ * 021 converge T068 — the photo-row actions on the preview/confirm protocol. Confirm runs
+ * confirm_store_product_images, which writes the change and its single audit row in one transaction. Preview reads
+ * and validates only. Confirm verifies the diff hash BEFORE the optional materialize step (the storage re-host), so a
+ * refused confirm stores no file.
+ */
+export type ProductImageAction = "add" | "remove" | "set_alt" | "reorder" | "make_primary";
+const IMAGES_TOOL = "store_manage_product_media" as const;
+type ProductImageRow = { id: string; url: string; alt: string | null; position: number };
+
+async function readImageState(productId: string) {
+  const { data: product, error: productError } = await supabaseAdmin
+    .from("products")
+    .select("id, title, is_active")
+    .eq("id", productId)
+    .maybeSingle();
+  if (productError) throw new Error(productError.message);
+  if (!product) throw new Error("not_found");
+  const { data, error } = await supabaseAdmin
+    .from("product_images")
+    .select("id, url, alt, position")
+    .eq("product_id", productId)
+    .order("position", { ascending: true })
+    .order("id", { ascending: true });
+  if (error) throw new Error(error.message);
+  return {
+    product: product as { id: string; title: string; is_active: boolean | null },
+    images: (data ?? []) as ProductImageRow[],
+  };
+}
+
+/** Validates the request against the current photos and returns the canonical change the hash binds. */
+function resolveImageChange(
+  action: ProductImageAction,
+  change: Record<string, unknown>,
+  product: { title: string; is_active: boolean | null },
+  images: ProductImageRow[],
+): Record<string, unknown> {
+  const ids = new Set(images.map((image) => image.id));
+  const knownImageId = () => {
+    const id = change.image_id;
+    if (typeof id !== "string" || !ids.has(id)) throw new Error("not_found");
+    return id;
+  };
+  if (action === "add") {
+    if (typeof change.image_url !== "string" || change.image_url.length === 0) throw new Error("missing_image_url");
+    const alt = typeof change.alt === "string" && change.alt.trim()
+      ? change.alt.trim().slice(0, 200)
+      : `${product.title} — photo ${images.length + 1}`.slice(0, 200);
+    return { image_url: change.image_url, alt };
+  }
+  if (action === "remove") {
+    const image_id = knownImageId();
+    // A live product never loses its last photo (catalog truth), decided on the same snapshot the hash binds.
+    if (product.is_active && images.length <= 1) throw new Error("last_live_image");
+    return { image_id };
+  }
+  if (action === "set_alt") {
+    const image_id = knownImageId();
+    if (typeof change.alt !== "string" || !change.alt) throw new Error("missing_fields");
+    return { image_id, alt: change.alt };
+  }
+  if (action === "make_primary") return { image_id: knownImageId() };
+  // reorder: the order must list every current photo exactly once.
+  const order = change.order;
+  if (!Array.isArray(order) || order.length !== images.length || new Set(order).size !== images.length
+      || !order.every((id) => typeof id === "string" && ids.has(id))) {
+    throw new Error("bad_order");
+  }
+  return { order };
+}
+
+function imageDiffHash(userId: string, productId: string, action: ProductImageAction, images: ProductImageRow[], change: Record<string, unknown>) {
+  return createHash("sha256")
+    .update(canonicalJson({ actor: userId, product: productId, tool: IMAGES_TOOL, action, before: images, change }))
+    .digest("hex");
+}
+
+export async function previewProductImages(
+  input: { productId: string; action: ProductImageAction; change: Record<string, unknown> },
+  ctx: ProductAuthorityContext,
+) {
+  await assertStaff(ctx);
+  const { product, images } = await readImageState(input.productId);
+  const change = resolveImageChange(input.action, input.change, product, images);
+  const diffHash = imageDiffHash(ctx.userId, input.productId, input.action, images, change);
+  return {
+    mode: "preview" as const,
+    diff: {
+      photos: { before: images.length, after: images.length + (input.action === "add" ? 1 : input.action === "remove" ? -1 : 0) },
+      change: { before: null, after: change },
+    } as Record<string, { before: unknown; after: unknown }>,
+    diffHash,
+  };
+}
+
+export async function confirmProductImages(
+  input: {
+    productId: string;
+    action: ProductImageAction;
+    change: Record<string, unknown>;
+    diffHash: string;
+    /** Runs only after the hash is verified; its fields are added to the change (the re-hosted image URL). */
+    materialize?: () => Promise<Record<string, unknown>>;
+  },
+  ctx: ProductAuthorityContext,
+) {
+  await assertStaff(ctx);
+  const { product, images } = await readImageState(input.productId);
+  const change = resolveImageChange(input.action, input.change, product, images);
+  const key = mutationKey(IMAGES_TOOL, input.productId, input.diffHash);
+  if (imageDiffHash(ctx.userId, input.productId, input.action, images, change) !== input.diffHash) {
+    // A retry after a successful confirm sees changed photos. The durable audit row is the replay truth.
+    const { data: prior, error } = await supabaseAdmin
+      .from("store_audit_log")
+      .select("id,actor,action,entity_id")
+      .eq("idempotency_key" as never, key)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (prior && prior.actor === ctx.userId && prior.entity_id === input.productId
+        && prior.action === `mcp.${IMAGES_TOOL}.${input.action}`) {
+      return { mode: "applied" as const, changed: false, audit_id: prior.id };
+    }
+    throw new Error("stale_preview");
+  }
+  const extra = input.materialize ? await input.materialize() : {};
+  const rpc = supabaseAdmin.rpc.bind(supabaseAdmin) as unknown as (
+    name: string, args: Record<string, unknown>,
+  ) => PromiseLike<{ data: { changed: boolean; audit_id: string | null } | null; error: { message: string } | null }>;
+  const { data, error } = await rpc("confirm_store_product_images", {
+    p_product_id: input.productId,
+    p_actor: ctx.userId,
+    p_action: input.action,
+    p_before: images,
+    p_change: { ...change, ...extra },
+    p_key: key,
+  });
+  if (error) throw new Error(error.message);
+  if (!data) throw new Error("mutation_result_missing");
+  return { mode: "applied" as const, changed: data.changed, audit_id: data.audit_id };
 }
 
 export const SCHEDULED_PUBLISH_BLOCKED_ACTION = "store.scheduled_publish_blocked";

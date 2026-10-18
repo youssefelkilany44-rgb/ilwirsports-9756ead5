@@ -26,13 +26,16 @@ describe("021 T038 G1 restore to a hidden draft", () => {
   });
 
   it("restore is delegated to the shared authority, not written by the tool", () => {
-    // One owner: the authority does the staff check, the write and the audit, as unpublish does.
-    expect(TOOL).toContain("restoreProductVisibility");
+    // Disposition (021 converge T067): restore moved onto the preview/confirm authority. The tool asks the authority for
+    // the diff and for the confirm; the authority owns restorePatch() and the single audit row the confirm RPC writes,
+    // so the earlier restoreProductVisibility path and its JS audit call are gone.
+    expect(TOOL).toContain("previewVisibilityChange");
+    expect(TOOL).toContain("confirmVisibilityChange");
     expect(TOOL).not.toContain("restorePatch()");
     const AUTH = read("src/lib/store/product-authority.server.ts");
-    expect(AUTH).toContain("export async function restoreProductVisibility");
+    expect(AUTH).toContain("export async function confirmVisibilityChange");
     expect(AUTH).toContain("restorePatch()");
-    expect(AUTH).toContain('auditProductMutation(ctx, "store.product_restore"');
+    expect(AUTH).toContain("stamp: { archived_at: restore.archived_at }");
   });
 
   it("a product that is not archived is refused with not_archived", () => {
@@ -41,12 +44,11 @@ describe("021 T038 G1 restore to a hidden draft", () => {
   });
 
   it("a slug collision is resolved with a suffix and reported, never a failed restore", () => {
-    // The unique violation is caught in the authority and retried under a suffix; the suffix is
-    // returned to the tool and reported in the response.
+    // Disposition (T067): the collision is found before the write by a clash lookup, so the restore never raises a
+    // unique violation. The suffix is part of the previewed diff and is returned by the confirm.
     const AUTH = read("src/lib/store/product-authority.server.ts");
-    expect(AUTH).toContain("/duplicate key|unique/i.test(error.message)");
-    expect(AUTH).toContain("slugSuffixed = `${before.slug}-${input.productId.slice(0, 6)}`;");
-    expect(TOOL).toContain("...(slugSuffixed ? { slug_suffixed: slugSuffixed } : {})");
+    expect(AUTH).toContain("const slugSuffixed = clash ? `${before.slug}-${productId.slice(0, 6)}` : null;");
+    expect(TOOL).toContain("...(confirmed.slugSuffixed ? { slug_suffixed: confirmed.slugSuffixed } : {})");
   });
 
   it("restore never publishes: the tool still refuses to publish", () => {

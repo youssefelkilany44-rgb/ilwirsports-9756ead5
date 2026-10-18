@@ -1,22 +1,31 @@
-import { createHash } from "node:crypto";
 import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import { requireStaff, guardStaffError, STORE_ROLES } from "./_staff";
 import { errorResult, jsonResult, supabaseServiceRole } from "./_admin";
-import { archivePatch } from "@/lib/product-lifecycle";
 
 /**
- * Spec 016 FR-016-20 — take a product off the storefront. Unpublish goes
- * through the product authority's unpublishProduct (atomic RPC, all three
- * visibility flags); archive applies the same archivePatch admin.functions
- * archiveProduct uses. Publishing is NOT offered here — it stays with
+ * Spec 016 FR-016-20 — take a product off the storefront. Unpublish, archive and restore all run through the product
+ * authority's preview/confirm protocol (021 converge T067). The authority owns the hash, the stale check and the
+ * single durable audit row, so this tool writes nothing itself. Publishing is NOT offered here — it stays with
  * store_publish_product_with_confirmation.
  */
+const REFUSAL_MESSAGES: Record<string, string> = {
+  stale_preview: "The product changed after the preview. Preview again for a new diff_hash.",
+  not_archived: "Only an archived product can be restored. Use mode 'unpublish' to take a live product off the storefront.",
+  not_found: "Product not found",
+};
+
+function visibilityError(e: unknown) {
+  const message = e instanceof Error ? e.message : "Visibility change failed";
+  if (message in REFUSAL_MESSAGES) return errorResult(REFUSAL_MESSAGES[message], message);
+  return errorResult(message, "update_failed");
+}
+
 export default defineTool({
   name: "store_set_product_active",
-  title: "Unpublish or archive a product",
+  title: "Unpublish, archive or restore a product",
   description:
-    "Staff only (admin/super_admin/store_manager). Takes a product off the storefront: mode='unpublish' returns it to an inactive draft; mode='archive' archives it (hidden, kept for order history). Call without confirm first to see the preview and diff_hash; then call with confirm=true and that diff_hash. A changed product is refused as stale_preview. To PUBLISH use store_publish_product_with_confirmation instead; this tool never publishes.",
+    "Staff only (admin/super_admin/store_manager). Takes a product off the storefront: mode='unpublish' returns it to an inactive draft; mode='archive' archives it (hidden, kept for order history); mode='restore' returns an archived product to a hidden, inactive draft. Call without confirm first to see the preview and diff_hash; then call with confirm=true and that diff_hash. A changed product is refused as stale_preview. To PUBLISH use store_publish_product_with_confirmation instead; this tool never publishes.",
   inputSchema: {
     product_id: z.string().uuid(),
     mode: z.enum(["unpublish", "archive", "restore"]).default("unpublish"),
@@ -26,7 +35,7 @@ export default defineTool({
     trace_id: z.string().max(128).optional().nullable(),
   },
   annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
-  handler: async ({ product_id, mode, confirm, diff_hash, trace_id }, ctx) => {
+  handler: async ({ product_id, mode, confirm, diff_hash }, ctx) => {
     const guard = await requireStaff(ctx, STORE_ROLES);
     if (!guard.ok) return guardStaffError(guard);
     const sb = supabaseServiceRole() as any;
@@ -41,10 +50,7 @@ export default defineTool({
     // 021 G1: restore only ever acts on an archived product. Anything else is refused, never
     // silently re-drafted, so an active or unpublished product is not disturbed.
     if (mode === "restore" && before.status !== "archived") {
-      return errorResult(
-        "Only an archived product can be restored. Use mode 'unpublish' to take a live product off the storefront.",
-        "not_archived",
-      );
+      return errorResult(REFUSAL_MESSAGES.not_archived, "not_archived");
     }
 
     const preview = {
@@ -56,17 +62,24 @@ export default defineTool({
           ? { is_active: false, status: "archived", catalog_visible: false }
           : { is_active: false, status: "draft", catalog_visible: false },
     };
-    // The diff the preview shows is bound into diff_hash. A confirm for a different product state is refused.
-    const diffHash = createHash("sha256")
-      .update(JSON.stringify({ actor: guard.userId, product: product_id, tool: "store_set_product_active", mode, before: preview.current, after: preview.after }))
-      .digest("hex");
+    const authority = { supabase: sb as never, userId: guard.userId };
+    const { previewVisibilityChange, confirmVisibilityChange } = await import("@/lib/store/product-authority.server");
+
     if (!confirm) {
+      let previewed;
+      try {
+        previewed = await previewVisibilityChange({ productId: product_id, mode }, authority);
+      } catch (e) {
+        return visibilityError(e);
+      }
       return jsonResult(
         {
           preview,
-          diff_hash: diffHash,
+          diff_hash: previewed.diffHash,
           confirmation_required: true,
           next_action: "Confirm with the owner that this product should leave the storefront, then call again with confirm=true.",
+          // Reported before the change, so the operator sees the suffix a restore would apply.
+          ...(previewed.slugSuffixed ? { slug_suffixed: previewed.slugSuffixed } : {}),
         },
         "product_visibility",
       );
@@ -80,59 +93,14 @@ export default defineTool({
     if (!diff_hash) {
       return errorResult("confirm=true needs the diff_hash from the preview. Call without confirm first.", "diff_hash_required");
     }
-    if (diff_hash !== diffHash) {
-      return errorResult("The product changed after the preview. Preview again for a new diff_hash.", "stale_preview");
-    }
 
-    let row: Record<string, any> | null = null;
-    let slugSuffixed: string | null = null;
+    let confirmed;
     try {
-      if (mode === "restore") {
-        // Restore goes through the shared authority: the same staff check and audit as unpublish.
-        const { restoreProductVisibility } = await import("@/lib/store/product-authority.server");
-        const restored = await restoreProductVisibility({ productId: product_id }, {
-          supabase: sb as never,
-          userId: guard.userId,
-        });
-        row = restored.row;
-        slugSuffixed = restored.slugSuffixed;
-      } else if (mode === "unpublish") {
-        const { unpublishProduct } = await import("@/lib/store/product-authority.server");
-        row = (await unpublishProduct({ productId: product_id }, {
-          supabase: sb as never,
-          userId: guard.userId,
-        })) as Record<string, any>;
-      } else {
-        const { data, error } = await sb
-          .from("products")
-          .update(archivePatch(new Date().toISOString()))
-          .eq("id", product_id)
-          .select("id, is_active, status, catalog_visible")
-          .single();
-        if (error) throw new Error(error.message);
-        row = data;
-      }
+      confirmed = await confirmVisibilityChange({ productId: product_id, mode, diffHash: diff_hash }, authority);
     } catch (e) {
-      return errorResult(e instanceof Error ? e.message : "Visibility change failed", "update_failed");
+      return visibilityError(e);
     }
-
-    // Exactly one audit row per change (FR-030, converge T067). Restore and unpublish already write their
-    // audit inside the authority, so writing another here made two rows. Only archive, which has no
-    // authority call, writes its audit row here. The authority's audit is best-effort, not transactional;
-    // that durability gap is recorded in evidence/lane-com.md, not claimed closed.
-    if (mode === "archive") {
-      await sb.from("store_audit_log").insert({
-        actor: guard.userId,
-        action: "mcp.store_set_product_active",
-        entity: "products",
-        entity_id: product_id,
-        before: preview.current,
-        after: { via: "mcp", mode, result: row ? { is_active: row.is_active, status: row.status } : null, trace_id: trace_id ?? null },
-      });
-    }
-    // Spec 019 T106: the article is kept in step by the publish authority's own
-    // effects (unpublishProduct → onProductUnpublished), so the old ILIKE-based
-    // syncProductArticleVisibility call here is gone — one owner, not two.
+    const row = confirmed.row as Record<string, any> | null;
     return jsonResult(
       {
         product_id,
@@ -141,7 +109,7 @@ export default defineTool({
         status: row?.status ?? (mode === "archive" ? "archived" : "draft"),
         catalog_visible: row?.catalog_visible ?? false,
         // Set only when a restore had to suffix a colliding slug. Reported, never silent.
-        ...(slugSuffixed ? { slug_suffixed: slugSuffixed } : {}),
+        ...(confirmed.slugSuffixed ? { slug_suffixed: confirmed.slugSuffixed } : {}),
       },
       "product_visibility",
     );

@@ -110,6 +110,18 @@ function fakeClient() {
       if (fn === "get_session_checkin_code") {
         return Promise.resolve({ data: { code: "AB12CD", step_ends_at: "2030-01-01T00:00:15Z" }, error: null });
       }
+      if (fn === "confirm_store_product_mutation") {
+        // 021 converge T067: the confirm RPC applies the patch and writes one audit row keyed by the idempotency key.
+        const p = (db.tables.products ?? []).find((r) => r.id === params.p_product_id);
+        if (!p) return Promise.resolve({ data: null, error: { message: "not_found" } });
+        Object.assign(p, params.p_patch ?? {});
+        db.tables.store_audit_log = [
+          ...(db.tables.store_audit_log ?? []),
+          { id: `audit-${params.p_key}`, actor: params.p_actor, action: `mcp.${params.p_tool}`, entity: "products", entity_id: params.p_product_id, idempotency_key: params.p_key },
+        ];
+        db.writes.push({ table: "products", op: "update", payload: { rpc: fn, patch: params.p_patch } });
+        return Promise.resolve({ data: { changed: true, audit_id: `audit-${params.p_key}` }, error: null });
+      }
       if (fn === "unpublish_product_atomic") {
         const p = (db.tables.products ?? []).find((r) => r.id === params._product_id);
         if (p) Object.assign(p, { is_active: false, status: "draft", catalog_visible: false });
@@ -459,8 +471,13 @@ describe("016 store tools", () => {
     const preview = await call("store-set-product-active", { product_id: LIVE_PRODUCT, mode: "unpublish", confirm: false }, STAFF);
     const diffHash = preview.structuredContent?.product_visibility?.diff_hash;
     expect(typeof diffHash, JSON.stringify(preview)).toBe("string");
+    // Counts the change's own row only. Unpublish effects (store.article_drafted, …) are separate actions with their own rows.
+    const auditFor = () => (db.tables.store_audit_log ?? []).filter((r: Row) => r.entity_id === LIVE_PRODUCT && r.action === "mcp.store_set_product_active").length;
+    const auditBefore = auditFor();
     const res = await call("store-set-product-active", { product_id: LIVE_PRODUCT, mode: "unpublish", confirm: true, diff_hash: diffHash }, STAFF);
     expect(res.isError, JSON.stringify(res)).toBeUndefined();
     expect(db.tables.products[0]).toMatchObject({ is_active: false, status: "draft", catalog_visible: false });
+    // Disposition (T067): the tool writes no audit row itself; the confirm RPC writes exactly one for this change.
+    expect(auditFor() - auditBefore).toBe(1);
   });
 });
