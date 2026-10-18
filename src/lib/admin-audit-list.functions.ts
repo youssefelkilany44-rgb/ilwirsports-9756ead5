@@ -45,6 +45,8 @@ export const listAdminAuditMutations = createServerFn({ method: "POST" })
         { count: "exact" },
       )
       .order("created_at", { ascending: false })
+      // 021 T030: a unique tiebreaker makes the page order total, so equal timestamps cannot shift a row across pages.
+      .order("id", { ascending: false })
       .range(data.offset, data.offset + data.limit - 1);
 
     if (data.actions && data.actions.length > 0) q = q.in("action", data.actions);

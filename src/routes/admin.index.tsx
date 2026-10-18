@@ -13,7 +13,10 @@ import { toast } from "sonner";
 import { listRecentAdminActivity } from "@/lib/admin-audit-list.functions";
 import { listRecentUserActivity } from "@/lib/admin-user-activity.functions";
 import { getAdminAnalytics } from "@/lib/admin.functions";
-import { withLoggedAuthFallback } from "@/lib/auth-fallback-log";
+import { logAuthFallback } from "@/lib/auth-fallback-log";
+import { isAuthLapsed, markAuthLapse } from "@/lib/auth-lapse";
+import { isAuthError } from "@/lib/query-client";
+import { kpiFromFailure, kpiFromPayload, type KpiResult } from "@/lib/admin-kpi-state";
 import { StaffLensKillSwitchCard } from "@/components/staff/StaffLensKillSwitchCard";
 import { ThirdPartyVisibilityCard } from "@/components/admin/ThirdPartyVisibilityCard";
 import { AdminSurfaceGuide } from "@/components/admin/AdminSurfaceGuide";
@@ -126,14 +129,33 @@ function money(c: number) {
 
 function KpiCards() {
   const fn = useServerFn(getAdminAnalytics);
-  const { data, isLoading, error, refetch, isFetching, dataUpdatedAt } = useQuery({
+  // 021 T031 / FR-017: the query never resolves to a silent null. Every outcome is a typed KPI state, and the
+  // page renders a distinct state for each, so a failed or lapsed read is never a blank grid or a zero.
+  const { data: kpi, isLoading, refetch, isFetching, dataUpdatedAt } = useQuery({
     queryKey: ["admin-analytics"],
-    queryFn: withLoggedAuthFallback("admin-analytics", () => fn(), null),
+    queryFn: async (): Promise<KpiResult<unknown>> => {
+      if (isAuthLapsed()) {
+        logAuthFallback("admin-analytics", "lapsed");
+        return kpiFromFailure(null, { authLapsed: true, online: true });
+      }
+      try {
+        return kpiFromPayload(await fn());
+      } catch (err) {
+        const authError = isAuthError(err);
+        if (authError) {
+          markAuthLapse();
+          logAuthFallback("admin-analytics", "auth-error", undefined, err);
+        }
+        const online = typeof navigator === "undefined" ? true : navigator.onLine;
+        return kpiFromFailure(err, { authLapsed: authError, online });
+      }
+    },
     staleTime: 0,
     refetchOnWindowFocus: true,
     refetchInterval: 60_000,
   });
 
+  const data = kpi?.state === "ok" ? (kpi.value as any) : null;
   const statByKey: Record<string, { ms: number; rows: number | null; error: string | null }> = {};
   for (const s of (data as any)?.stats ?? []) statByKey[s.key] = s;
 
@@ -239,12 +261,31 @@ function KpiCards() {
           ))}
         </div>
       )}
-      {error && (
-        <p className="rounded-xl border border-rose-500/30 bg-rose-500/5 p-4 text-sm text-rose-300">
-          {(error as any).message}
+      {!isLoading && kpi?.state === "auth_lapse" && (
+        <p role="status" className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-4 text-sm text-amber-200">
+          Your session has expired, so these figures are hidden.{" "}
+          <Link to="/login" className="underline underline-offset-4">Sign in again</Link> to see them.
         </p>
       )}
-      {!isLoading && !error && (
+      {!isLoading && kpi?.state === "offline" && (
+        <p role="status" className="rounded-xl border border-border bg-black/40 p-4 text-sm text-muted-foreground">
+          You are offline. Figures are hidden because they may be out of date. Reconnect to refresh.
+        </p>
+      )}
+      {!isLoading && kpi?.state === "error" && (
+        <p role="alert" className="rounded-xl border border-rose-500/30 bg-rose-500/5 p-4 text-sm text-rose-300">
+          {kpi.message ?? "Analytics could not be loaded."}{" "}
+          <button type="button" onClick={() => refetch()} className="underline underline-offset-4">
+            Retry
+          </button>
+        </p>
+      )}
+      {!isLoading && kpi?.state === "empty" && (
+        <p className="rounded-xl border border-border bg-black/40 p-4 text-sm text-muted-foreground">
+          No analytics recorded yet.
+        </p>
+      )}
+      {!isLoading && kpi?.state === "ok" && (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {cards.map((c) => (
             <div

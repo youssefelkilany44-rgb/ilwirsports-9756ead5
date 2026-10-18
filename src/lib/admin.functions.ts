@@ -32,7 +32,6 @@ import {
 } from "@/lib/product-personalization";
 import {
   archivePatch,
-  refuseHardDeleteIfOrdered,
   refuseKindChangeIfOrdered,
   restorePatch,
   slugForDuplicate,
@@ -45,6 +44,7 @@ import {
 import { hasAdminAuthority } from "@/lib/require-admin.server";
 import { ADMIN_AUTHORITY_ROLES } from "@/lib/admin-authority-roles";
 import { dedupeAdminRecipients } from "@/lib/admin-recipients";
+import { callAdminAggregate, type AdminAggregateClient } from "@/lib/admin-aggregates.server";
 
 export { CANONICAL_PILLAR_KEYS } from "@/lib/store-product-truth";
 
@@ -2001,25 +2001,19 @@ export const deleteProduct = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     await assertStaff(supabase, userId, ["admin", "store_manager"]);
-    const { data: before } = await supabaseAdmin
-      .from("products")
-      .select("*")
-      .eq("id", data.id)
-      .maybeSingle();
-    if (!before) throw new Error("Product not found");
-    const orderLineCount = await countOrderLinesForProduct(data.id);
-    const gate = refuseHardDeleteIfOrdered(orderLineCount);
-    if (!gate.ok) throw new Error(gate.message);
-    const { error } = await supabaseAdmin.from("products").delete().eq("id", data.id);
-    if (error) throw new Error(error.message);
-    await auditSafe({
-      actorUserId: userId,
-      action: "store.product_delete",
-      targetTable: "products",
-      targetId: data.id,
-      before,
-      after: null,
-    });
+    // 021 T046 / FR-021: the admin UI and the MCP tool share one database check and one delete. The RPC locks
+    // the row, checks every variant's order history with no sample cap, and writes exactly one audit row with
+    // the verified actor. This replaces a count-then-delete that could race an order insert.
+    const outcome = await callAdminAggregate<string>(
+      supabaseAdmin as unknown as AdminAggregateClient,
+      "delete_store_product_if_unordered",
+      { p_product_id: data.id, p_actor: userId },
+    );
+    if (outcome === "not_found") throw new Error("Product not found");
+    if (outcome === "has_orders") {
+      throw new Error("This product has orders. Archive it instead of deleting.");
+    }
+    if (outcome !== "deleted") throw new Error("Unexpected delete outcome");
     return { ok: true };
   });
 
