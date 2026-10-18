@@ -405,7 +405,7 @@ function MembershipLanding() {
     >
       <div className="sticky top-0 z-30 flex items-center gap-2 border-b border-border/40 bg-background/85 px-4 py-3 backdrop-blur-md">
         <BackButton fallbackTo="/profile" />
-        <h1 className="font-display text-sm font-bold text-pearl">Membership</h1>
+        <p className="font-display text-sm font-bold text-pearl">Membership</p>
       </div>
       {handoff && (
         <SecureCheckoutHandoff

@@ -32,6 +32,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { MembershipTier } from "@/lib/membership-perks";
 import { ADMIN_AUTHORITY_ROLES } from "@/lib/admin-authority-roles";
 import { dedupeAdminRecipients } from "@/lib/admin-recipients";
+import { recurringRailFor } from "@/lib/membership-recurring-rail";
 
 const CYCLE = z.enum(["monthly", "yearly"]);
 const PAID_TIER = z.enum(["plus", "pro", "elite"]);
@@ -463,6 +464,11 @@ export const startMembershipCheckout = createServerFn({ method: "POST" })
       data.cycle === "yearly"
         ? (tierRow as any).hitpay_plan_yearly_id
         : (tierRow as any).hitpay_plan_monthly_id;
+    // 021 T051 / FR-032: checkout needs a recurring rail, either the HitPay plan or the ad-hoc amount.
+    // A plan-less tier with a valid amount is still a rail; only "none" fails closed.
+    if (recurringRailFor({ planId, amountCents }) === "none") {
+      throw new Error("No recurring rail for this tier");
+    }
 
     // Need an email to create a HitPay recurring subscription
     const email =
