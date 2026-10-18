@@ -33,8 +33,10 @@ describe("021 T037 ADM release contract", () => {
   });
 
   it("admin totals come from complete reads, never a capped sample", () => {
-    const exact = read("src/lib/admin-exact-reads.server.ts");
-    expect(exact).toContain("export async function fetchAllRows");
+    // The loop lives in the pure module (T074) and is re-exported for server callers; both halves
+    // are asserted so a future move cannot silently drop one of them.
+    expect(read("src/lib/exact-pages.ts")).toContain("export async function fetchAllRows");
+    expect(read("src/lib/admin-exact-reads.server.ts")).toContain("fetchAllRows");
     for (const f of [
       "src/lib/admin.functions.ts",
       "src/lib/admin-truth.functions.ts",
