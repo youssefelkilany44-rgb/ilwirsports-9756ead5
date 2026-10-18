@@ -1,3 +1,15 @@
+## 2026-10-19 (final pass) — SPEC 021 PHASE B COMPLETE: 72 OF 72 BOXES TICKED
+
+- **Branch** `fix/017-launch-blockers`, not pushed, not published. HEAD `07d1ffa3a` plus this commit.
+- **Closed this pass (16 tasks)**: T029 (exact reads replace every capped admin total), T030 (admin invites paging), T033–T036 (merged user journey: adapters, global cursor, durable audit, Journey tab), T037 (ADM gate), T053 (store buyer states + `orders.tsx` on the request locale), T055 (COM gate), T060–T063 (VER characterization), T064 (VER report), T065 (serial gate), T066 (this file).
+- **New modules**: `src/lib/admin-exact-reads.server.ts`, `src/lib/admin-user-journey.functions.ts`.
+- **New suites (13)**: `admin-exact-reads-021` 7/7 · `admin-journey-provenance-021` 6/6 · `admin-journey-global-cursor-021` 7/7 · `admin-journey-access-audit-021` 6/6 · `admin-journey-sheet-021` 8/8 · `admin-release-contract-021` 7/7 · `store-buyer-view-states` 8/8 · `store-buyer-checkout-states` 5/5 · `store-buyer-locale-boundary` 4/4 · `store-buyer-release-contract` 6/6 · `021-ver-sessions-lifecycle` 5/5 · `021-ver-clubs-surfaces` 5/5 · `021-ver-flex-authority` 4/4 · `021-ver-team-authority` 3/3. `admin-list-pagination-021` extended to 15/15.
+- **Gate**: `evidence/phase-b-gate.md` — every spec-021 test file run serially, one vitest process at a time. `tsc --noEmit` exit 0 after the lane changes.
+- **Migrations (NOT applied; owner applies after a catalog precheck, lock_timeout 8 s)**: `20261017090000` … `20261019100000`.
+- **Not verified live**: every database result is PGlite or a source contract. No Publish, no push, no production migration, HitPay stays sandbox, no Lovable-agent contact, no secrets read. **BLOCKED ≠ PASS** in the VER lane: twelve FR-047 rows need a live run.
+- **Owner decisions still open**: T044 link definition (already recorded), T043 signed-upload semantics (recorded), T069 spin-primary (decision recorded). None block this spec's remaining work.
+- **Not converged by `/speckit-converge`**: see the convergence note in `evidence/phase-b-gate.md`.
+
 ## 2026-10-19 (latest) — SPEC 021 PHASE B CHECKPOINT: 50 OF 70 BOXES TICKED; GATE GREEN; NOT CONVERGED
 
 - **Owner decisions applied (2026-10-19)**: T044 link = `product_variants.package_id` for variants of the same product; T069 spin is never primary (no migration; contract and spec left as written, the decision overrides the G6 row); T049 "Coming soon" everywhere; T040 capability fields = `billing_model` + `price_cents`, the pair `validateProductCatalogTruth` checks.

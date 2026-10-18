@@ -7,10 +7,12 @@ const ROOT = join(__dirname, "..", "..");
 const SITES = inventory(ROOT);
 // Disposition after 021 T029: admin-store-overview.ts no longer contains any capped read (its totals
 // come from the exact staff_store_overview_totals aggregate), so it leaves this list explicitly.
+// Disposition after 021 T029: admin-user-engagement.functions.ts no longer contains any capped
+// read (every input now goes through fetchAllRows), so it leaves this list explicitly, exactly as
+// admin-store-overview.ts did when its totals moved into the aggregate.
 const capFiles = [
   "src/lib/admin.functions.ts",
   "src/lib/admin-truth.functions.ts",
-  "src/lib/admin-user-engagement.functions.ts",
   "src/lib/admin-player-command.functions.ts",
   "src/lib/admin-audit-list.functions.ts",
   "src/lib/admin-articles.functions.ts",
@@ -50,10 +52,10 @@ describe("021 T005 admin data contract inventory", () => {
     ).toBe(false);
     // Repaired: the store overview has no capped read left.
     expect(sites.some((site) => site.file === "src/lib/mcp/tools/admin-store-overview.ts")).toBe(false);
-    // Still open (T029 follow-up): the engagement profile list keeps its 2000-row cap, recorded here.
+    // Repaired by T029: the engagement inputs are complete reads, so no cap remains to record.
     expect(
       sites.some((site) => site.file === "src/lib/admin-user-engagement.functions.ts" && site.expression.endsWith(".limit(2000)")),
-    ).toBe(true);
+    ).toBe(false);
   });
 
   it("the store overview reads exact staff totals and fails closed on a failed aggregate", () => {

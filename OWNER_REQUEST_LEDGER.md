@@ -204,3 +204,14 @@ Clubs tab visual redesign, the Ask companion, MCP skills for users/admins, the
 product-import skill, leagues/tournaments guidance copy, light-mode contrast
 pass, blog-post click-through, and the admin back-hierarchy. Signed-in
 verification remains impossible for an agent that cannot enter a password.
+
+## N · Spec 021 — Trust, admin authority & MCP closure (Phase B)
+
+| # | Request | Status | Note |
+|---|---|---|---|
+| N1 | Finish Spec 021 Phase B: implement every open task, do not leave a box unticked | WIP `07d1ffa3a` | 70 of 72 tasks ticked on `fix/017-launch-blockers`. T065 (serial gate) and T066 (this handoff) are the remainder. Not pushed, not published. |
+| N2 | Admin numbers must be exact, not sampled | DONE `07d1ffa3a` | `admin-exact-reads.server.ts` removes the 1000/20000/2000-row caps in email stats, join funnel and engagement. PGlite-proven. Live rows UNVERIFIED. |
+| N3 | One merged user journey per player in the admin sheet | DONE `07d1ffa3a` | 13 adapters, no contact columns, worship rows dropped, global cursor, durable read/denied audit, six-state tab. |
+| N4 | Store buyer surfaces must not lie about state | DONE `07d1ffa3a` | Six states pinned per surface; `orders.tsx` was English-only and is now on the request locale. |
+| N5 | Apply the spec-021 migrations | OWNER | `20261017090000` … `20261019100000` await a catalog precheck and `lock_timeout ≤ 8s`. Never applied by an agent. |
+| N6 | Publish the build and run Phase D | OWNER | A push is not a deploy. `/version.json` must equal the pushed SHA before Phase D means anything. |

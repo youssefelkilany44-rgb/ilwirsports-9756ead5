@@ -15,13 +15,15 @@ function git(args: string[], cwd: string) {
   return execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
 }
 
+// Worktree removal is slow on this machine. The assertions are unchanged; only the cleanup
+// budget is raised so a passing suite does not report a failed file.
 afterAll(() => {
   for (const dir of cleanup) {
     try { git(["worktree", "remove", "--force", dir], REPO); } catch { /* already gone */ }
     rmSync(dir, { recursive: true, force: true });
   }
   try { git(["worktree", "prune"], REPO); } catch { /* none */ }
-});
+}, 120_000);
 
 function detachedWorktree(): string {
   const dir = join(mkdtempSync(join(tmpdir(), "version-branch-")), "wt");
