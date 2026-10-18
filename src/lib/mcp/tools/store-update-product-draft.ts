@@ -14,7 +14,7 @@ import {
 const TOOL = "store_update_product_draft" as const;
 
 /** Failure tokens the authority and database can raise; anything else is a generic draft failure. */
-const KNOWN_FAILURES = ["protected_field", "not_found", "stale_preview", "kind_locked", "unknown_tool", "idempotency_conflict"];
+const KNOWN_FAILURES = ["protected_field", "not_found", "stale_preview", "kind_locked", "unknown_tool", "idempotency_conflict", "capability_conflict"];
 
 /**
  * 021 G3/G4/G5/G9 — update a product's draft content on the shared preview/confirm protocol.
@@ -87,6 +87,12 @@ export default defineTool({
       }
       if (code === "protected_field") {
         return errorResult("A protected or visibility field cannot be changed here.", "unknown_field");
+      }
+      if (code === "capability_conflict") {
+        return errorResult(
+          "A live product must keep a price above zero unless its billing line is free. Change the price or the billing line together.",
+          "capability_conflict",
+        );
       }
       return errorResult(code ? `Draft update refused: ${code}` : "Draft update failed", code ?? "draft_update_failed");
     }

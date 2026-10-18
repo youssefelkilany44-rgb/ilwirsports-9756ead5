@@ -31,6 +31,7 @@ import {
   type PerkKey,
 } from "@/lib/membership-perks";
 import { TiltCard } from "@/components/membership/TiltCard";
+import { PerkComingSoonBadge } from "@/components/membership/PerkAvailability";
 import { SecureCheckoutHandoff } from "@/components/membership/SecureCheckoutHandoff";
 import { Button } from "@/components/ui/button";
 import {
@@ -714,10 +715,7 @@ function MembershipLanding() {
                             <span>
                               {p.label}
                               {isPerkUnbuilt(p.key) && (
-                                <span className="ml-2 rounded-full border border-amber-300/40 bg-amber-300/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-200 align-middle">
-                                  {/* T081: roadmap status, not an imminence claim. */}
-                                  On the roadmap
-                                </span>
+                                <PerkComingSoonBadge className="ml-2 rounded-full border border-amber-300/40 bg-amber-300/10 px-1.5 py-0.5 align-middle text-[10px] font-semibold uppercase tracking-wide text-amber-200" />
                               )}
                             </span>
                           </li>
@@ -800,10 +798,7 @@ function MembershipLanding() {
                         <td className="py-2 px-2">
                           {row.label}
                           {isPerkUnbuilt(row.key) && (
-                            <span className="ml-2 rounded-full border border-amber-300/40 bg-amber-300/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-200 align-middle">
-                              {/* T081: roadmap status, not an imminence claim. */}
-                              On the roadmap
-                            </span>
+                            <PerkComingSoonBadge className="ml-2 rounded-full border border-amber-300/40 bg-amber-300/10 px-1.5 py-0.5 align-middle text-[10px] font-semibold uppercase tracking-wide text-amber-200" />
                           )}
                         </td>
                         {(["free", "plus", "pro", "elite"] as MembershipTier[]).map((t) => (

@@ -85,6 +85,18 @@ function cleanText(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
 }
 
+/**
+ * 021 T040 — the one price rule, shared by validateProductCatalogTruth and the capability check on patches. A free line
+ * may be priced at zero; every other line needs a whole-cent price above zero.
+ */
+export function priceMatchesBilling(
+  billingModel: string | null | undefined,
+  priceCents: number | null | undefined,
+): boolean {
+  const price = Number(priceCents);
+  return Number.isInteger(priceCents) && (billingModel === "free" ? price >= 0 : price > 0);
+}
+
 /** Shared truth contract for every path that can expose a paid product. */
 export function validateProductCatalogTruth(
   product: ProductCatalogTruth,
@@ -108,10 +120,7 @@ export function validateProductCatalogTruth(
     errors.push("Write a product description of at least 40 characters.");
   // Spec 015 FR-A03: a free line (`billing_model='free'`) is legitimately
   // priced at zero. The strict > 0 rule still holds for every paid product.
-  const isFreeLine = product.billing_model === "free";
-  const price = Number(product.price_cents);
-  const priceOk =
-    Number.isInteger(product.price_cents) && (isFreeLine ? price >= 0 : price > 0);
+  const priceOk = priceMatchesBilling(product.billing_model, product.price_cents);
   if (!priceOk) {
     errors.push("Set a verified selling price greater than zero.");
   }

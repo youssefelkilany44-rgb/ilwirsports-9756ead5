@@ -86,6 +86,10 @@ import storeCreateProductFromJsonTool from "./tools/store-create-product-from-js
 import storeSetProductActiveTool from "./tools/store-set-product-active";
 // 021 G2 — confirmed safe delete (T039). Registered here so the tool is reachable, not only present on disk.
 import storeDeleteProductTool from "./tools/store-delete-product";
+// 021 T043 — signed upload grant (preview metadata only; grant on confirm, audited first).
+import storeCreateDigitalUploadTool from "./tools/store-create-digital-upload";
+// 021 T044 — link or unlink a package on product variants (owner decision 2026-10-19).
+import storeManageProductPackagesTool from "./tools/store-manage-product-packages";
 // Spec 017 FR-017-20..31 — guided session creation, payment console, marketing, media
 import hostSearchVenueTool from "./tools/host-search-venue";
 import hostUploadPaymentQrTool from "./tools/host-upload-payment-qr";
@@ -233,6 +237,8 @@ export default defineMcp({
     storeCreateProductFromJsonTool,
     storeSetProductActiveTool,
     storeDeleteProductTool,
+    storeCreateDigitalUploadTool,
+    storeManageProductPackagesTool,
     hostSearchVenueTool,
     hostUploadPaymentQrTool,
     hostCreateSessionTool,

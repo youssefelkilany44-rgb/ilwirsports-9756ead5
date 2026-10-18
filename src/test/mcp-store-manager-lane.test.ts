@@ -9,7 +9,10 @@ vi.mock("@supabase/supabase-js", () => {
       rpc: vi.fn().mockImplementation((fn: string, params: { _user_id: string; _role: string }) => {
         return Promise.resolve({ data: params?._role === currentRole, error: null });
       }),
-      from: vi.fn(() => ({
+      // 021 T045 disposition: the chain is awaitable like the real client. `user_roles` resolves to the current role, so
+      // the authority's own staff check (getRoles -> user_roles) sees the role under test. Other tables resolve to null,
+      // as an unmocked await did before.
+      from: vi.fn((table: string) => ({
         select: vi.fn().mockReturnThis(),
         insert: vi.fn().mockReturnThis(),
         update: vi.fn().mockReturnThis(),
@@ -20,6 +23,8 @@ vi.mock("@supabase/supabase-js", () => {
         range: vi.fn().mockReturnThis(),
         single: vi.fn().mockResolvedValue({ data: { id: "1" }, error: null }),
         maybeSingle: vi.fn().mockResolvedValue({ data: { id: "1" }, error: null }),
+        then: (resolve: (v: unknown) => unknown) =>
+          Promise.resolve({ data: table === "user_roles" ? [{ role: currentRole }] : null, error: null }).then(resolve),
       })),
     })),
   };
@@ -39,7 +44,9 @@ describe("T018 — Store Manager MCP Lane Authorization", () => {
   });
 
 
-  it("admits store_manager to the 9 store tools", async () => {
+  // Disposition (021 T045): the three tools added by the G-gaps (store_delete_product, store_create_digital_upload,
+  // store_manage_product_packages) are store tools on requireStaff, so store_manager is admitted to them too.
+  it("admits store_manager to the 12 store tools", async () => {
     currentRole = "store_manager";
 
     const tools = [
@@ -52,9 +59,12 @@ describe("T018 — Store Manager MCP Lane Authorization", () => {
       (await import("@/lib/mcp/tools/save-product-draft")).default,
       (await import("@/lib/mcp/tools/restore-product-draft")).default,
       (await import("@/lib/mcp/tools/store-publish-product-with-confirmation")).default,
+      (await import("@/lib/mcp/tools/store-delete-product")).default,
+      (await import("@/lib/mcp/tools/store-create-digital-upload")).default,
+      (await import("@/lib/mcp/tools/store-manage-product-packages")).default,
     ];
 
-    expect(tools).toHaveLength(9);
+    expect(tools).toHaveLength(12);
 
     for (const tool of tools) {
       const dummyInput: any = {
@@ -62,6 +72,8 @@ describe("T018 — Store Manager MCP Lane Authorization", () => {
         id: "00000000-0000-0000-0000-000000000001",
         patch: { title: "New Title" },
         snapshot: { title: "Snapshot Title" },
+        // 021 T045: the digital upload tool reads `ext`; handlers run without zod here, so the shared input carries it.
+        ext: "pdf",
         dry_run: true,
       };
 

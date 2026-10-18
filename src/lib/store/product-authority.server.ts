@@ -25,6 +25,7 @@ import {
   type ProductCatalogTruth,
 } from "@/lib/store-product-truth";
 import { refuseKindChangeIfOrdered, restorePatch } from "@/lib/product-lifecycle";
+import { CAPABILITY_FIELDS, capabilityConflicts } from "@/lib/store-capability-truth";
 import {
   SKU_CONFLICT_MESSAGE,
   isSkuConflictError,
@@ -121,6 +122,12 @@ async function readMutation(input: StoreMutationInput, ctx: ProductAuthorityCont
   if (error) throw new Error(error.message);
   if (!data) throw new Error("not_found");
   const before = data as unknown as Record<string, unknown>;
+  // 021 T040: a patch that touches a capability field is checked against the merged row before it can be previewed
+  // or confirmed. A live product may not be left with a paid line priced at zero.
+  if (Object.keys(input.patch).some((key) => (CAPABILITY_FIELDS as readonly string[]).includes(key))
+      && capabilityConflicts({ ...before, ...input.patch }).length > 0) {
+    throw new Error("capability_conflict");
+  }
   const diff = Object.fromEntries(Object.entries(input.patch).filter(([key, value]) =>
     canonicalJson(before[key]) !== canonicalJson(value)).map(([key, value]) => [key, { before: before[key] ?? null, after: value }]));
   const diffHash = createHash("sha256").update(canonicalJson({ actor: ctx.userId, product: input.productId,
@@ -607,6 +614,14 @@ export async function assertDuePublishReady(productId: string, ctx: ProductAutho
   if (!readiness.ok) throw new PublishNotReadyError(readiness.reasons);
 }
 
+/**
+ * The one owner of the unpublish side effects (T106). Every unpublish path calls this, so the effect runs once per
+ * unpublish and the rule is not copied.
+ */
+async function applyUnpublishEffects(productId: string, actor: string | null): Promise<void> {
+  await runPublishEffects("onProductUnpublished", productId, actor);
+}
+
 /** Unpublish: clear all three visibility flags atomically via the RPC. */
 export async function unpublishProduct(
   input: { productId: string },
@@ -634,7 +649,7 @@ export async function unpublishProduct(
   if (error) throw new Error(error.message);
   await auditProductMutation(ctx, "store.product_unpublish", input.productId, before, row);
   // Inverse: draft the auto article and stop promotion.
-  await runPublishEffects("onProductUnpublished", input.productId, ctx.userId ?? null);
+  await applyUnpublishEffects(input.productId, ctx.userId ?? null);
   return row;
 }
 
@@ -768,7 +783,7 @@ export async function confirmVisibilityChange(
   );
   // Publish effects run once, on the first real change. A replay returns changed:false and must not repeat them.
   if (result.changed && input.mode === "unpublish") {
-    await runPublishEffects("onProductUnpublished", input.productId, ctx.userId ?? null);
+    await applyUnpublishEffects(input.productId, ctx.userId ?? null);
   }
   const { data: row, error } = await supabaseAdmin
     .from("products")
@@ -914,6 +929,133 @@ export async function confirmProductImages(
     p_action: input.action,
     p_before: images,
     p_change: { ...change, ...extra },
+    p_key: key,
+  });
+  if (error) throw new Error(error.message);
+  if (!data) throw new Error("mutation_result_missing");
+  return { mode: "applied" as const, changed: data.changed, audit_id: data.audit_id };
+}
+
+/**
+ * 021 converge T044 / FR-029 — link and unlink a package on named variants. Owner decision 2026-10-19: this sets
+ * product_variants.package_id. The database owns the write and its single audit row (confirm_store_variant_packages),
+ * in one transaction. Preview reads and validates only.
+ */
+export type VariantPackageAction = "link" | "unlink";
+const PACKAGES_TOOL = "store_manage_product_packages" as const;
+type VariantPackageRow = { id: string; package_id: string | null };
+
+async function readVariantPackageState(productId: string) {
+  const { data: product, error: productError } = await supabaseAdmin
+    .from("products")
+    .select("id, requires_package")
+    .eq("id", productId)
+    .maybeSingle();
+  if (productError) throw new Error(productError.message);
+  if (!product) throw new Error("not_found");
+  const { data: variants, error: variantError } = await supabaseAdmin
+    .from("product_variants")
+    .select("id, package_id")
+    .eq("product_id", productId)
+    .order("id", { ascending: true });
+  if (variantError) throw new Error(variantError.message);
+  const { data: packages, error: packageError } = await supabaseAdmin
+    .from("product_packages")
+    .select("id")
+    .eq("product_id", productId);
+  if (packageError) throw new Error(packageError.message);
+  return {
+    product: product as { id: string; requires_package: boolean | null },
+    variants: (variants ?? []) as VariantPackageRow[],
+    packageIds: new Set((packages ?? []).map((p: { id: string }) => p.id)),
+  };
+}
+
+/** Validates the request against the product's variants and packages, and returns the canonical change the hash binds. */
+function resolveVariantPackageChange(
+  action: VariantPackageAction,
+  change: Record<string, unknown>,
+  state: Awaited<ReturnType<typeof readVariantPackageState>>,
+): Record<string, unknown> {
+  const variantIds = change.variant_ids;
+  if (!Array.isArray(variantIds) || variantIds.length === 0 || !variantIds.every((id) => typeof id === "string")) {
+    throw new Error("no_variants");
+  }
+  const owned = new Set(state.variants.map((v) => v.id));
+  if (!variantIds.every((id) => owned.has(id as string)) || new Set(variantIds).size !== variantIds.length) {
+    throw new Error("not_owned");
+  }
+  if (action === "link") {
+    const packageId = change.package_id;
+    if (typeof packageId !== "string" || !state.packageIds.has(packageId)) throw new Error("not_owned");
+    return { variant_ids: [...variantIds], package_id: packageId };
+  }
+  // A product that requires a package keeps one on every variant, so unlink is refused there.
+  if (state.product.requires_package) throw new Error("requires_package");
+  return { variant_ids: [...variantIds] };
+}
+
+function variantPackageDiffHash(
+  userId: string,
+  productId: string,
+  action: VariantPackageAction,
+  variants: VariantPackageRow[],
+  change: Record<string, unknown>,
+) {
+  return createHash("sha256")
+    .update(canonicalJson({ actor: userId, product: productId, tool: PACKAGES_TOOL, action, before: variants, change }))
+    .digest("hex");
+}
+
+export async function previewVariantPackages(
+  input: { productId: string; action: VariantPackageAction; change: Record<string, unknown> },
+  ctx: ProductAuthorityContext,
+) {
+  await assertStaff(ctx);
+  const state = await readVariantPackageState(input.productId);
+  const change = resolveVariantPackageChange(input.action, input.change, state);
+  const diffHash = variantPackageDiffHash(ctx.userId, input.productId, input.action, state.variants, change);
+  return {
+    mode: "preview" as const,
+    diff: {
+      variants: { before: state.variants.length, after: state.variants.length },
+      change: { before: null, after: change },
+    } as Record<string, { before: unknown; after: unknown }>,
+    diffHash,
+  };
+}
+
+export async function confirmVariantPackages(
+  input: { productId: string; action: VariantPackageAction; change: Record<string, unknown>; diffHash: string },
+  ctx: ProductAuthorityContext,
+) {
+  await assertStaff(ctx);
+  const state = await readVariantPackageState(input.productId);
+  const change = resolveVariantPackageChange(input.action, input.change, state);
+  const key = mutationKey(PACKAGES_TOOL, input.productId, input.diffHash);
+  if (variantPackageDiffHash(ctx.userId, input.productId, input.action, state.variants, change) !== input.diffHash) {
+    // A retry after a successful confirm sees the new variant state. The durable audit row is the replay truth.
+    const { data: prior, error } = await supabaseAdmin
+      .from("store_audit_log")
+      .select("id,actor,action,entity_id")
+      .eq("idempotency_key" as never, key)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (prior && prior.actor === ctx.userId && prior.entity_id === input.productId
+        && prior.action === `mcp.${PACKAGES_TOOL}.${input.action}`) {
+      return { mode: "applied" as const, changed: false, audit_id: prior.id };
+    }
+    throw new Error("stale_preview");
+  }
+  const rpc = supabaseAdmin.rpc.bind(supabaseAdmin) as unknown as (
+    name: string, args: Record<string, unknown>,
+  ) => PromiseLike<{ data: { changed: boolean; audit_id: string | null } | null; error: { message: string } | null }>;
+  const { data, error } = await rpc("confirm_store_variant_packages", {
+    p_product_id: input.productId,
+    p_actor: ctx.userId,
+    p_action: input.action,
+    p_before: state.variants,
+    p_change: change,
     p_key: key,
   });
   if (error) throw new Error(error.message);

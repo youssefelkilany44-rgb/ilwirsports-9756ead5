@@ -8,26 +8,44 @@ import {
   MAX_DIGITAL_ASSET_BYTES,
   buildDigitalAssetPath,
   digitalAssetExt,
+  isDigitalAssetPathFor,
   validateDigitalAssetFile,
 } from "@/lib/store/digital-asset-upload";
 
+/**
+ * Two ways in, one attach authority:
+ *  - file_url: fetch a URL (SSRF-guarded) into the private bucket, then attach. A failed attach removes the copy we made.
+ *  - storage_path (021 T043): attach an object a signed upload already wrote. The object must exist at a path this
+ *    product owns. A failed attach never removes it: the merchant uploaded it, not this call.
+ * The storage_path helper is defined below the tool, and is reached only after the staff guard in the handler.
+ */
 export default defineTool({
   name: "store_attach_digital_asset",
-  title: "Attach a digital file to a product (URL fetch)",
+  title: "Attach a digital file to a product",
   description:
-    "Staff only (admin/super_admin/store_manager). Fetches a file URL (SSRF-guarded) into the private store-digital bucket with allow-list + 200 MB checks, then attaches it via the product authority (version bump, old file kept). Every call is audited. Never invent file content: only attach files the merchant owns or licenses.",
+    "Staff only (admin/super_admin/store_manager). Attaches one digital file to a product, through the product authority (version bump, old file kept). Give exactly one source: file_url (fetched through the SSRF guard into the private store-digital bucket, with allow-list and 200 MB checks), or storage_path (the object a store_create_digital_upload signed upload already wrote; it must exist, or the call is refused). Every call is audited. Never invent file content: only attach files the merchant owns or licenses.",
 
   inputSchema: {
     product_id: z.string().uuid(),
-    file_url: z.string().url().max(2048),
+    file_url: z.string().url().max(2048).optional(),
+    storage_path: z.string().min(1).max(512).optional(),
     filename: z.string().min(1).max(255).optional(),
     trace_id: z.string().max(128).optional().nullable(),
   },
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
-  handler: async ({ product_id, file_url, filename, trace_id }, ctx) => {
+  handler: async ({ product_id, file_url, storage_path, filename, trace_id }, ctx) => {
     const guard = await requireStaff(ctx, STORE_ROLES);
     if (!guard.ok) return guardStaffError(guard);
     const sb = supabaseServiceRole();
+    if (file_url && storage_path) {
+      return errorResult("Give either file_url or storage_path, not both.", "ambiguous_source");
+    }
+    if (storage_path) {
+      return attachUploaded({ sb, userId: guard.userId, product_id, storage_path, filename, trace_id });
+    }
+    if (!file_url) {
+      return errorResult("Give a file_url to fetch, or the storage_path of an upload you already made.", "missing_source");
+    }
     try {
       const { assertSafeUrl } = await import("@/lib/ssrf-guard.server");
       await assertSafeUrl(file_url);
@@ -86,3 +104,57 @@ export default defineTool({
     }
   },
 });
+
+async function attachUploaded(args: {
+  sb: any;
+  userId: string;
+  product_id: string;
+  storage_path: string;
+  filename?: string;
+  trace_id?: string | null;
+}) {
+  const { sb, userId, product_id, storage_path, filename, trace_id } = args;
+  if (!isDigitalAssetPathFor(storage_path, product_id)) {
+    return errorResult("storage_path is not a digital asset path for this product.", "path_not_for_product");
+  }
+  const slash = storage_path.lastIndexOf("/");
+  const dir = storage_path.slice(0, slash);
+  const objectName = storage_path.slice(slash + 1);
+  const { data: listed, error: listErr } = await sb.storage
+    .from(DIGITAL_BUCKET)
+    .list(dir, { search: objectName, limit: 10 });
+  if (listErr) return errorResult(`Could not check the upload: ${listErr.message}`, "list_failed");
+  const object = (listed ?? []).find((o: { name: string }) => o.name === objectName) as
+    | { name: string; metadata?: { size?: number; mimetype?: string } }
+    | undefined;
+  if (!object) return errorResult("No file is at that storage_path. Upload it with the signed URL first.", "object_missing");
+
+  const size = Number(object.metadata?.size);
+  const bytes = Number.isFinite(size) ? size : null;
+  if (bytes !== null && bytes > MAX_DIGITAL_ASSET_BYTES) {
+    return errorResult("File is larger than the 200 MB digital asset limit.", "too_large");
+  }
+  const name = filename?.trim() || objectName;
+  const ext = digitalAssetExt(name);
+  const check = validateDigitalAssetFile({ filename: ext ? `file.${ext}` : name, bytes });
+  if (!check.ok) return errorResult(check.message, "type_rejected");
+
+  const mime = object.metadata?.mimetype ?? null;
+  const { attachDigitalAsset } = await import("@/lib/store/product-authority.server");
+  try {
+    const row = (await attachDigitalAsset(
+      { productId: product_id, storage_path, filename: name, mime, bytes },
+      { supabase: sb as never, userId },
+    )) as Record<string, unknown>;
+    await logAdminMutation(sb, userId, "store.product_asset_attach", {
+      tool: "store_attach_digital_asset",
+      table: "product_digital_assets",
+      traceId: trace_id ?? null,
+      rowCount: 1,
+      extra: { product_id, version: row?.version ?? null, source: "storage_path" },
+    });
+    return jsonResult({ product_id, version: row?.version ?? null, filename: name, bytes, storage_path }, "digital_asset");
+  } catch (e) {
+    return errorResult(e instanceof Error ? e.message : "Attach failed", "attach_failed");
+  }
+}

@@ -9,7 +9,7 @@
  * - Reviews: zero reviews render an invitation, never a zero score.
  */
 import { describe, expect, it, vi, afterEach } from "vitest";
-import { render, screen, cleanup } from "@testing-library/react";
+import { screen, cleanup } from "@testing-library/react";
 import React from "react";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -19,6 +19,7 @@ import {
 } from "@/lib/store-badges";
 import { MEMBERSHIP_PRICING } from "@/lib/membership-perks";
 import { RatingSummary } from "@/components/store/ProductDetail";
+import { renderInLocale } from "./support/locale-provider";
 
 vi.mock("@tanstack/react-router", () => ({
   Link: ({ children, ...rest }: any) => (
@@ -46,12 +47,14 @@ describe("T081 membership — recommendation, roadmap, arithmetic", () => {
     expect(MEMBERSHIP).toContain("Recommended");
   });
 
-  it("marks unbuilt perks On the roadmap (both surfaces)", () => {
-    const chips = MEMBERSHIP.match(/On the roadmap/g) ?? [];
-    expect(chips.length).toBeGreaterThanOrEqual(2);
-    // Perk chips no longer promise imminence; the feature-flag holding page
-    // keeps its own honest "Coming soon".
-    expect(MEMBERSHIP).not.toMatch(/isPerkUnbuilt\(.*\)[\s\S]{0,400}Coming soon/);
+  // Disposition (021 T049, owner decision 2026-10-19): unbuilt perks read "Coming soon" everywhere. The T081 "On the
+  // roadmap" chip is retired. Both membership surfaces render the single shared PerkComingSoonBadge, so the page
+  // carries no roadmap wording and no inline unbuilt copy of its own.
+  it("marks unbuilt perks Coming soon through the shared badge (both surfaces), never On the roadmap", () => {
+    expect(MEMBERSHIP).not.toMatch(/On the roadmap/);
+    const badges = MEMBERSHIP.match(/<PerkComingSoonBadge/g) ?? [];
+    expect(badges.length).toBeGreaterThanOrEqual(2);
+    expect(MEMBERSHIP).toMatch(/import \{ PerkComingSoonBadge \} from "@\/components\/membership\/PerkAvailability"/);
   });
 
   it("the 2-months-free yearly claim matches pricing arithmetic", () => {
@@ -110,14 +113,16 @@ describe("T081 unbacked copy removed (keys + usages)", () => {
 });
 
 describe("T081 zero reviews invite, never display a zero", () => {
+  // Disposition (021 T011/T012): useI18n now needs the request-owned LocaleStoreProvider, so the render goes through
+  // renderInLocale. The assertions are unchanged.
   it("renders the be-first prompt with no stars and no zero", () => {
-    render(<RatingSummary reviews={[]} productSlug="tee" source="live" />);
+    renderInLocale(<RatingSummary reviews={[]} productSlug="tee" source="live" />, "en");
     expect(screen.getByText(/be the first/i)).toBeDefined();
     expect(document.body.textContent).not.toMatch(/0(\.0)?\s*(reviews|stars)/i);
   });
 
   it("renders the real average and count when reviews exist", () => {
-    render(
+    renderInLocale(
       <RatingSummary
         reviews={[
           { user_id: "a", rating: 5 } as any,
@@ -126,6 +131,7 @@ describe("T081 zero reviews invite, never display a zero", () => {
         productSlug="tee"
         source="live"
       />,
+      "en",
     );
     expect(screen.getByText("4.0")).toBeDefined();
     expect(document.body.textContent).toMatch(/2/);

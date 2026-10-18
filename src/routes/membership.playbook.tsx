@@ -60,8 +60,8 @@ const FINALE: Record<
         desc: "New Store drops show up on your account 48 hours before everyone else.",
       },
       {
-        title: "Unlimited hosting + Featured",
-        desc: "Host as many sessions as you want. Yours carry a Featured badge for 7 days.",
+        title: "Unlimited hosting",
+        desc: "Host as many sessions as you want.",
       },
       {
         title: "Full session history",
@@ -70,10 +70,6 @@ const FINALE: Record<
       {
         title: "Advanced weather & ETA",
         desc: "Every session card shows precise weather + travel time before you commit.",
-      },
-      {
-        title: "Members-only missions",
-        desc: "Extra monthly challenges, plus 2 streak freezes a month.",
       },
     ],
   },
@@ -91,10 +87,6 @@ const FINALE: Record<
         desc: "Your member price is auto-applied at checkout on every item — no code needed.",
       },
       {
-        title: "Top-of-list sessions",
-        desc: "Your hosted sessions ride the top of the Sessions list so more players see them.",
-      },
-      {
         title: "Free XP Boost",
         desc: "Your free XP Boost — earn double XP for 24 hours, once a month.",
       },
@@ -103,8 +95,8 @@ const FINALE: Record<
         desc: "Deeper breakdowns of your game on your Profile and after each session.",
       },
       {
-        title: "10% off platform fees + priority support",
-        desc: "Lower fees on bookings and a faster line to the team.",
+        title: "10% off platform fees",
+        desc: "Lower fees on bookings.",
       },
     ],
   },
@@ -121,14 +113,13 @@ const FINALE: Record<
         title: "10% off + free shipping",
         desc: "Your member price + free shipping is auto-applied at checkout in the Store.",
       },
-      { title: "Top of Home", desc: "Your hosted sessions sit on the very top of the Home feed." },
       {
         title: "Free XP Boost",
         desc: "Your free XP Boost — earn double XP for 7 days, once a month.",
       },
       {
-        title: "72h early drops + priority slot",
-        desc: "First in line for every Store drop and for priority match slots.",
+        title: "72h early drops",
+        desc: "First in line for every Store drop.",
       },
       {
         title: "Free shipping on every order",

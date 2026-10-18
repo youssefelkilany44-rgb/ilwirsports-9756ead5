@@ -10,16 +10,16 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { BackButton } from "@/components/navigation/BackButton";
-import { ArrowRight, Crown, RefreshCw, Zap } from "lucide-react";
+import { Crown, RefreshCw, Zap } from "lucide-react";
 import { useMembership } from "@/hooks/use-membership";
 import { useI18n } from "@/lib/i18n";
 import {
   hasPerk,
-  isPerkUnbuilt,
   TIER_LABEL,
   type MembershipTier,
   type PerkKey,
 } from "@/lib/membership-perks";
+import { PerkAvailability } from "@/components/membership/PerkAvailability";
 import { PremiumButton } from "@/components/ui/ilwir";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
@@ -217,13 +217,11 @@ function OverviewPage() {
   }
 
   const Icon = TIER_ICON[t as "plus" | "pro" | "elite"] ?? DiamondIcon;
+  // A perk listed in UNBUILT_PERKS is rendered by PerkAvailability as "Coming soon" with no "Open" link, so this page
+  // never advertises a benefit the product cannot deliver (021 T049).
   const unlocked = ALL_PERKS.filter((k) => hasPerk(t, k)).map((k) => ({
     key: k,
-    // A perk listed in UNBUILT_PERKS has no real entry point yet. It must be
-    // shown as "Coming soon" and must NOT offer an "Open" link, or this page
-    // advertises a benefit the product cannot deliver.
     ...(GUIDE[k] as Guidance),
-    unbuilt: isPerkUnbuilt(k),
   }));
 
   return (
@@ -279,31 +277,10 @@ function OverviewPage() {
                 <DiamondIcon className="h-3.5 w-3.5" />
               </span>
               <div className="flex-1">
-                <p className="font-display text-[14px] font-bold text-pearl">
-                  {g.label}
-                  {g.unbuilt ? (
-                    <span className="ml-2 rounded-full border border-amber-300/40 bg-amber-300/10 px-1.5 py-0.5 align-middle text-[10px] font-semibold uppercase tracking-wide text-amber-200">
-                      Coming soon
-                    </span>
-                  ) : null}
-                </p>
+                <p className="font-display text-[14px] font-bold text-pearl">{g.label}</p>
                 <p className="text-[12px] text-mist">{g.how}</p>
               </div>
-              {g.unbuilt ? (
-                <span
-                  data-testid="perk-coming-soon"
-                  className="rounded-full border border-mist/40 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-mist"
-                >
-                  Coming soon
-                </span>
-              ) : g.to ? (
-                <Link
-                  to={g.to as any}
-                  className="flex items-center gap-1 rounded-full border border-gold/40 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-gold hover:bg-gold/10"
-                >
-                  Open <ArrowRight className="h-3 w-3" />
-                </Link>
-              ) : null}
+              <PerkAvailability perk={g.key} to={g.to as string | undefined} />
             </div>
           </li>
         ))}
