@@ -32,7 +32,8 @@ export default defineTool({
     confirm: z.boolean().default(false),
     // Converge T067 / FR-030: confirm binds to the diff the preview showed, so a changed product is refused.
     diff_hash: z.string().min(16).max(128).optional(),
-    trace_id: z.string().max(128).optional().nullable(),
+    // 021 T071: no trace_id. The one audit row is written by the database confirm from the product trigger, which has
+    // no field for it, so accepting the argument would drop it silently. A caller that still sends it is not rejected.
   },
   annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
   handler: async ({ product_id, mode, confirm, diff_hash }, ctx) => {

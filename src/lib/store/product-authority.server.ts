@@ -665,47 +665,6 @@ export async function unpublishProduct(
  * here (T106) so manual and scheduled publish get identical effects.
  */
 /**
- * 021 G1 — restore an archived product to a hidden, inactive draft through the same staff
- * check and audit as unpublish. Restore is not publish: catalogue visibility stays off. A slug
- * that another product now owns is suffixed and reported, so the restore never fails on the
- * unique slug. Returns the row and the suffix that was applied, if any.
- */
-export async function restoreProductVisibility(
-  input: { productId: string },
-  ctx: ProductAuthorityContext,
-): Promise<{ row: Record<string, any>; slugSuffixed: string | null }> {
-  await assertStaff(ctx);
-  const { data: before, error: beforeErr } = await supabaseAdmin
-    .from("products")
-    .select("id, slug, status, is_active, catalog_visible")
-    .eq("id", input.productId)
-    .maybeSingle();
-  if (beforeErr) throw new Error(beforeErr.message);
-  if (!before) throw new Error("Product not found");
-  if (before.status !== "archived") throw new Error("not_archived");
-
-  let slugSuffixed: string | null = null;
-  let { data: row, error } = await supabaseAdmin
-    .from("products")
-    .update(restorePatch())
-    .eq("id", input.productId)
-    .select("*")
-    .single();
-  if (error && /duplicate key|unique/i.test(error.message)) {
-    slugSuffixed = `${before.slug}-${input.productId.slice(0, 6)}`;
-    ({ data: row, error } = await supabaseAdmin
-      .from("products")
-      .update({ ...restorePatch(), slug: slugSuffixed })
-      .eq("id", input.productId)
-      .select("*")
-      .single());
-  }
-  if (error) throw new Error(error.message);
-  await auditProductMutation(ctx, "store.product_restore", input.productId, before, row);
-  return { row: row as Record<string, any>, slugSuffixed };
-}
-
-/**
  * 021 converge T067 — restore, archive and unpublish on the preview/confirm protocol. The diff covers the three
  * visibility fields and, for a restore that collides, the suffixed slug. `archived_at` is a server-clock value
  * (or null on restore) passed as a stamp at confirm: it is not in the hash and is not a caller-set field.

@@ -502,5 +502,7 @@ Unavailable, and never to be claimed: i18n-localization, tanstack-start, supabas
 
 ## Phase 14: Convergence
 
-- [ ] T071 Record the `trace_id` argument in the visibility audit: `store_set_product_active` accepts `trace_id` but its handler no longer reads it, so restore, archive and unpublish audit rows lose it. Pass it through `confirmVisibilityChange` into the confirm, or remove the argument from the schema with a recorded disposition, per FR-030 (partial)
-- [ ] T072 Remove or justify `restoreProductVisibility` in `src/lib/store/product-authority.server.ts`: no caller remains, and its JS audit call is the non-durable path that T067 retired (unrequested)
+- [x] T071 Record the `trace_id` argument in the visibility audit: `store_set_product_active` accepts `trace_id` but its handler no longer reads it, so restore, archive and unpublish audit rows lose it. Pass it through `confirmVisibilityChange` into the confirm, or remove the argument from the schema with a recorded disposition, per FR-030 (partial)
+  - **DONE 2026-10-19 (disposition: argument removed)**: the one audit row comes from the database confirm through the products trigger, which has no field for a trace id, so the argument was accepted and dropped. It is removed from the schema; a caller that still sends it is not rejected (zod strips unknown keys). Proof: `021-converge-t071-t072` 3/3, 93/93 across 8 files, exit 0. Disclosed: the test was written after the change.
+- [x] T072 Remove or justify `restoreProductVisibility` in `src/lib/store/product-authority.server.ts`: no caller remains, and its JS audit call is the non-durable path that T067 retired (unrequested)
+  - **DONE 2026-10-19**: `restoreProductVisibility` and its JS audit call are deleted from `product-authority.server.ts`; `confirmVisibilityChange` is the only restore path. Proof: `021-converge-t071-t072` with the visibility suites, 93/93 across 8 files, exit 0.
