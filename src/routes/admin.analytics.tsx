@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { fetchAllRows } from "@/lib/exact-pages";
 import {
   TrendingDown,
   Users,
@@ -155,6 +156,8 @@ export const Route = createFileRoute("/admin/analytics")({
 
 function AdminAnalyticsPage() {
   const [rows, setRows] = useState<Row[] | null>(null);
+  // 021 T030: the exact number of onboarding events, from the same query as the rows the funnel uses.
+  const [rowTotal, setRowTotal] = useState<number | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [filterFrom, setFilterFrom] = useState<string>(defaultFromDate);
   const [filterTo, setFilterTo] = useState<string>(defaultToDate);
@@ -168,20 +171,33 @@ function AdminAnalyticsPage() {
 
   useEffect(() => {
     (async () => {
-      const { data, error } = await supabase
-        .from("analytics_events")
-        .select("name, props, user_id, created_at")
-        .in("name", [
-          "onboarding_step_viewed",
-          "onboarding_sport_selected",
-          "onboarding_sport_deselected",
-          "onboarding_sports_shown",
-          "onboarding_completed",
-        ])
-        .order("created_at", { ascending: false })
-        .limit(5000);
-      if (error) setErr(error.message);
-      else setRows((data ?? []) as Row[]);
+      // 021 T074 / FR-016: this was a 5000-row sample filtered in the browser, so every cohort
+      // number past 5000 was wrong. Read every matching row; `id` breaks created_at ties so the
+      // pages are a total order. The total is the exact count of the same filter.
+      try {
+        const build = () =>
+          supabase
+            .from("analytics_events")
+            .select("name, props, user_id, created_at", { count: "exact" })
+            .in("name", [
+              "onboarding_step_viewed",
+              "onboarding_sport_selected",
+              "onboarding_sport_deselected",
+              "onboarding_sports_shown",
+              "onboarding_completed",
+            ])
+            .order("created_at", { ascending: false })
+            .order("id", { ascending: false });
+        const { rows: all, complete } = await fetchAllRows<Row>(build);
+        if (!complete) {
+          setErr("This event table is too large to read exactly; refusing to show a sampled funnel.");
+          return;
+        }
+        setRows(all);
+        setRowTotal(all.length);
+      } catch (e) {
+        setErr((e as Error)?.message ?? "Could not read onboarding events.");
+      }
     })();
   }, []);
 
@@ -428,6 +444,12 @@ function AdminAnalyticsPage() {
       <header className="flex items-start justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl font-bold text-foreground">Onboarding Funnel</h1>
+          {rowTotal != null && rows && rowTotal > rows.length && (
+            <p role="status" className="mt-2 rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-xs text-amber-200">
+              These figures come from the newest {rows.length.toLocaleString()} of {rowTotal.toLocaleString()} onboarding
+              events. They are capped until an aggregate replaces the row read.
+            </p>
+          )}
           <p className="mt-1 text-sm text-muted-foreground">
             Step-by-step drop-off and sport selection analysis.
           </p>

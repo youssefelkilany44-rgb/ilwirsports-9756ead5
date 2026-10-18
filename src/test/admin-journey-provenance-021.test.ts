@@ -6,6 +6,7 @@ import { join } from "node:path";
 import {
   JOURNEY_ADAPTERS,
   JOURNEY_SOURCES,
+  JOURNEY_USER_COLUMN,
   journeyEventAllowed,
   type JourneyEvent,
 } from "@/lib/admin-user-journey.functions";
@@ -75,5 +76,43 @@ describe("021 T033 journey provenance", () => {
     const firstAdapterRead = SRC.indexOf(".select(adapter.columns)");
     expect(gate).toBeGreaterThan(-1);
     expect(gate).toBeLessThan(firstAdapterRead);
+  });
+});
+
+// 021 T073 — the defect this suite missed the first time: every adapter was filtered by `user_id`,
+// which `profiles` (id) and `sessions` (host_id) do not have, so three sources always failed.
+describe("021 T073 journey user column exists on every table", () => {
+  /** Column names of one table, read from the generated types so a rename fails here. */
+  function columnsOf(table: string): string[] {
+    const types = read("src/integrations/supabase/types.ts");
+    const start = types.indexOf(`      ${table}: {`);
+    expect(start, table).toBeGreaterThan(-1);
+    const rest = types.slice(start + 10);
+    const next = rest.search(/\n      [a-z_]+: \{/);
+    const block = next === -1 ? rest : rest.slice(0, next);
+    return [...block.matchAll(/^ {10}([a-z_]+):/gm)].map((m) => m[1]);
+  }
+
+  it("covers every declared source", () => {
+    for (const source of JOURNEY_SOURCES) expect(JOURNEY_USER_COLUMN[source], source).toBeTruthy();
+  });
+
+  it("each adapter filters by a column that actually exists on its table", () => {
+    for (const adapter of JOURNEY_ADAPTERS) {
+      const column = JOURNEY_USER_COLUMN[adapter.source];
+      expect(columnsOf(adapter.table), `${adapter.source} -> ${adapter.table}.${column}`).toContain(column);
+    }
+  });
+
+  it("uses the owning key where the table has no user_id", () => {
+    expect(JOURNEY_USER_COLUMN.profile).toBe("id");
+    expect(JOURNEY_USER_COLUMN.onboarding).toBe("id");
+    expect(JOURNEY_USER_COLUMN.session_host).toBe("host_id");
+    expect(JOURNEY_USER_COLUMN.report).toBe("reporter_id");
+  });
+
+  it("the handler no longer hardcodes a single user column", () => {
+    expect(SRC).toContain("JOURNEY_USER_COLUMN[adapter.source]");
+    expect(SRC).not.toContain('adapter.source === "report" ? "reporter_id" : "user_id"');
   });
 });

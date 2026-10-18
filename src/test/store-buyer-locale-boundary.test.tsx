@@ -48,3 +48,21 @@ describe("021 T053 locale on first paint", () => {
     expect(root).toContain("RootDocumentShell");
   });
 });
+
+// 021 T075 — no visible label on /orders bypasses the provider.
+describe("021 T075 orders has no untranslated label", () => {
+  it("every visible capitalised label on the orders page is routed through t()", () => {
+    const src = read("src/routes/orders.tsx");
+    const literals = [...src.matchAll(/>([A-Z][A-Za-z ,'’&/–-]{3,})</g)]
+      .map((m) => m[1].trim())
+      .filter((text) => !/^(MYR|RM|ILWIR)/.test(text));
+    expect(literals).toEqual([]);
+  });
+
+  it("the total label has all seven locales", () => {
+    const i18n = read("src/lib/i18n.tsx");
+    const row = i18n.slice(i18n.indexOf('"orders.total":'));
+    const values = row.slice(row.indexOf("["), row.indexOf("]") + 1);
+    expect(values.split('",').length).toBeGreaterThanOrEqual(7);
+  });
+});

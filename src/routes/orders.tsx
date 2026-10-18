@@ -282,6 +282,7 @@ function OrdersVirtualList({
   whatsappNumber: string | null;
   storeContactSettled: boolean;
 }) {
+  const { t } = useI18n();
   const parentRef = useRef<HTMLDivElement | null>(null);
   const virtualizer = useWindowVirtualizer({
     count: orders.length,
@@ -422,7 +423,7 @@ function OrdersVirtualList({
                 ))}
               </ul>
               <div className="mt-2 flex justify-between border-t border-border pt-2">
-                <span className="text-xs text-mist">Total</span>
+                <span className="text-xs text-mist">{t("orders.total")}</span>
                 <span className="font-bold text-pearl">{formatPriceCents(o.total_cents, o.currency)}</span>
               </div>
               {storeContactSettled ? (

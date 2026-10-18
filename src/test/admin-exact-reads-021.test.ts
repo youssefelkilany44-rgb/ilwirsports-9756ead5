@@ -97,3 +97,28 @@ describe("021 T029 fetchAllRows", () => {
     expect(engagement).not.toContain(".limit(2000)");
   });
 });
+
+// 021 T074 — the analytics funnel was a 5000-row sample filtered in the browser.
+describe("021 T074 analytics funnel is exact", () => {
+  const ANALYTICS = readFileSync(join(ROOT, "src/routes/admin.analytics.tsx"), "utf8");
+
+  it("no longer caps the onboarding event read", () => {
+    expect(ANALYTICS).not.toContain(".limit(5000)");
+  });
+
+  it("pages through the shared pure helper, ordered by created_at then id", () => {
+    expect(ANALYTICS).toContain('from "@/lib/exact-pages"');
+    expect(ANALYTICS).toContain("fetchAllRows");
+    expect(ANALYTICS).toContain('.order("created_at", { ascending: false })');
+    expect(ANALYTICS).toContain('.order("id", { ascending: false })');
+  });
+
+  it("refuses to show a funnel when the read could not be completed", () => {
+    expect(ANALYTICS).toContain("refusing to show a sampled funnel");
+  });
+
+  it("the helper is pure, so a browser route can import it", () => {
+    const pure = readFileSync(join(ROOT, "src/lib/exact-pages.ts"), "utf8");
+    expect(pure).not.toMatch(/client\.server|@\/integrations/);
+  });
+});

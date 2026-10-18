@@ -6908,6 +6908,7 @@ const RELEASE_021_ROWS: Record<string, readonly [string, string, string, string,
   "orders.tryAgain": ["Try again", "Cuba lagi", "حاول مرة أخرى", "Coba lagi", "Tekrar dene", "دوبارہ کوشش کریں", "Réessayer"],
   "orders.messageSupport": ["Message support", "Hubungi sokongan", "مراسلة الدعم", "Hubungi dukungan", "Desteğe yaz", "سپورٹ کو پیغام دیں", "Contacter le support"],
   "orders.myDownloads": ["My downloads", "Muat turun saya", "تنزيلاتي", "Unduhan saya", "İndirmelerim", "میری ڈاؤن لوڈز", "Mes téléchargements"],
+  "orders.total": ["Total", "Jumlah", "الإجمالي", "Total", "Toplam", "کل", "Total"],
 };
 const RELEASE_021_MESSAGES = Object.fromEntries(LOCALES.map((locale, index) => [locale,
   Object.fromEntries(Object.entries(RELEASE_021_ROWS).map(([key, values]) => [key, values[index]])),

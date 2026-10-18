@@ -112,6 +112,28 @@ export function isAfterCursor(event: JourneyEvent, cursor: JourneyCursor): boole
   }) > 0;
 }
 
+/**
+ * 021 T073 — the column that identifies the user differs per table. `profiles` is keyed by `id`,
+ * `sessions` by `host_id`, `reports` by `reporter_id`; everything else carries `user_id`. Filtering
+ * them all by `user_id` made the profile, onboarding and session_host adapters fail on every read.
+ * Typed as a Record over the source union, so a new source cannot be added without deciding this.
+ */
+export const JOURNEY_USER_COLUMN: Record<JourneySource, string> = {
+  profile: "id",
+  onboarding: "id",
+  session_participant: "user_id",
+  session_host: "host_id",
+  participant_payment: "user_id",
+  order: "user_id",
+  club_member: "user_id",
+  club_membership: "user_id",
+  support_thread: "user_id",
+  report: "reporter_id",
+  suspension: "user_id",
+  membership_event: "user_id",
+  analytics_page: "user_id",
+};
+
 type Adapter = {
   source: JourneySource;
   table: string;
@@ -409,7 +431,7 @@ export const listUserJourney = createServerFn({ method: "GET" })
     const pages: JourneyEvent[][] = [];
 
     for (const adapter of JOURNEY_ADAPTERS) {
-      const userColumn = adapter.source === "report" ? "reporter_id" : "user_id";
+      const userColumn = JOURNEY_USER_COLUMN[adapter.source];
       const base = () =>
         (supabaseAdmin as any)
           .from(adapter.table)
