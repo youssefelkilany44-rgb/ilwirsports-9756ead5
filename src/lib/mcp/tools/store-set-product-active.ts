@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import { requireStaff, guardStaffError, STORE_ROLES } from "./_staff";
@@ -15,15 +16,17 @@ export default defineTool({
   name: "store_set_product_active",
   title: "Unpublish or archive a product",
   description:
-    "Staff only (admin/super_admin/store_manager). Takes a product off the storefront: mode='unpublish' returns it to an inactive draft; mode='archive' archives it (hidden, kept for order history). Requires confirm=true — call without it first to see the preview. To PUBLISH use store_publish_product_with_confirmation instead; this tool never publishes.",
+    "Staff only (admin/super_admin/store_manager). Takes a product off the storefront: mode='unpublish' returns it to an inactive draft; mode='archive' archives it (hidden, kept for order history). Call without confirm first to see the preview and diff_hash; then call with confirm=true and that diff_hash. A changed product is refused as stale_preview. To PUBLISH use store_publish_product_with_confirmation instead; this tool never publishes.",
   inputSchema: {
     product_id: z.string().uuid(),
     mode: z.enum(["unpublish", "archive", "restore"]).default("unpublish"),
     confirm: z.boolean().default(false),
+    // Converge T067 / FR-030: confirm binds to the diff the preview showed, so a changed product is refused.
+    diff_hash: z.string().min(16).max(128).optional(),
     trace_id: z.string().max(128).optional().nullable(),
   },
   annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
-  handler: async ({ product_id, mode, confirm, trace_id }, ctx) => {
+  handler: async ({ product_id, mode, confirm, diff_hash, trace_id }, ctx) => {
     const guard = await requireStaff(ctx, STORE_ROLES);
     if (!guard.ok) return guardStaffError(guard);
     const sb = supabaseServiceRole() as any;
@@ -53,10 +56,15 @@ export default defineTool({
           ? { is_active: false, status: "archived", catalog_visible: false }
           : { is_active: false, status: "draft", catalog_visible: false },
     };
+    // The diff the preview shows is bound into diff_hash. A confirm for a different product state is refused.
+    const diffHash = createHash("sha256")
+      .update(JSON.stringify({ actor: guard.userId, product: product_id, tool: "store_set_product_active", mode, before: preview.current, after: preview.after }))
+      .digest("hex");
     if (!confirm) {
       return jsonResult(
         {
           preview,
+          diff_hash: diffHash,
           confirmation_required: true,
           next_action: "Confirm with the owner that this product should leave the storefront, then call again with confirm=true.",
         },
@@ -68,6 +76,12 @@ export default defineTool({
     }
     if (mode === "archive" && before.status === "archived") {
       return jsonResult({ product_id, unchanged: true, current: preview.current }, "product_visibility");
+    }
+    if (!diff_hash) {
+      return errorResult("confirm=true needs the diff_hash from the preview. Call without confirm first.", "diff_hash_required");
+    }
+    if (diff_hash !== diffHash) {
+      return errorResult("The product changed after the preview. Preview again for a new diff_hash.", "stale_preview");
     }
 
     let row: Record<string, any> | null = null;
@@ -102,14 +116,20 @@ export default defineTool({
       return errorResult(e instanceof Error ? e.message : "Visibility change failed", "update_failed");
     }
 
-    await sb.from("store_audit_log").insert({
-      actor: guard.userId,
-      action: "mcp.store_set_product_active",
-      entity: "products",
-      entity_id: product_id,
-      before: preview.current,
-      after: { via: "mcp", mode, result: row ? { is_active: row.is_active, status: row.status } : null, trace_id: trace_id ?? null },
-    });
+    // Exactly one audit row per change (FR-030, converge T067). Restore and unpublish already write their
+    // audit inside the authority, so writing another here made two rows. Only archive, which has no
+    // authority call, writes its audit row here. The authority's audit is best-effort, not transactional;
+    // that durability gap is recorded in evidence/lane-com.md, not claimed closed.
+    if (mode === "archive") {
+      await sb.from("store_audit_log").insert({
+        actor: guard.userId,
+        action: "mcp.store_set_product_active",
+        entity: "products",
+        entity_id: product_id,
+        before: preview.current,
+        after: { via: "mcp", mode, result: row ? { is_active: row.is_active, status: row.status } : null, trace_id: trace_id ?? null },
+      });
+    }
     // Spec 019 T106: the article is kept in step by the publish authority's own
     // effects (unpublishProduct → onProductUnpublished), so the old ILIKE-based
     // syncProductArticleVisibility call here is gone — one owner, not two.

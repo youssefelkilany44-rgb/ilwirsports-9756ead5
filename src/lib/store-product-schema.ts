@@ -10,6 +10,7 @@
  *  - faq <= 12 entries, spin_frames <= 72 URLs.
  */
 import { z } from "zod";
+import { parseProductInputDraft } from "@/lib/product-personalization";
 import {
   BILLING_MODELS,
   CATALOGUE_KINDS,
@@ -111,3 +112,35 @@ export const productSchema = z.object({
 });
 
 export type ProductInput = z.infer<typeof productSchema>;
+
+/**
+ * 021 T040 / FR-022..024 — the only fields an MCP draft patch may set. It is the shared product schema
+ * minus identity, the is_active flag and validation intent (publish and unpublish own those), plus the
+ * two schedule instants and the customer input configuration. `.strict()` refuses unknown keys, so an
+ * unrestricted record can never reach the authority. Null clears a nullable field.
+ */
+export const draftPatchSchema = productSchema
+  .partial()
+  .omit({ id: true, is_active: true, validation_intent: true })
+  .extend({
+    customer_input_schema: z
+      .unknown()
+      .nullable()
+      .optional()
+      .superRefine((value, ctx) => {
+        if (value == null) return;
+        try {
+          parseProductInputDraft(value);
+        } catch (error) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: `customer_input_schema is invalid: ${error instanceof Error ? error.message : "unknown error"}`,
+          });
+        }
+      }),
+    publish_at: z.string().datetime().nullable().optional(),
+    early_access_until: z.string().datetime().nullable().optional(),
+  })
+  .strict();
+
+export type DraftPatch = z.infer<typeof draftPatchSchema>;

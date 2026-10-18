@@ -18,6 +18,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createHash } from "node:crypto";
 import { mutationKey } from "@/lib/store/mutation-protocol";
+import { normalizeVariantInput, type VariantInput } from "@/lib/store-variant-input";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import {
   evaluatePublishReadiness,
@@ -158,6 +159,67 @@ export async function confirmMutation(input: StoreMutationInput & { diffHash: st
   if (error) throw new Error(error.message);
   if (!data) throw new Error("mutation_result_missing");
   return { mode: "applied" as const, changed: data.changed, audit_id: data.audit_id };
+}
+
+/**
+ * 021 T039 — confirmed safe delete on the same preview/confirm protocol. The preview reads the product
+ * and returns the removal it would make, writing nothing. The confirm re-checks current staff, refuses a
+ * changed product (stale_preview), and calls the database-owned confirm_store_product_delete, which
+ * writes one audit row keyed by idempotency_key. Products with any order history are refused there.
+ */
+const DELETE_TOOL = "store_delete_product" as const;
+
+async function readDelete(productId: string, ctx: ProductAuthorityContext) {
+  await assertStaff(ctx);
+  const { data, error } = await supabaseAdmin.from("products").select("*").eq("id", productId).maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!data) throw new Error("not_found");
+  const before = data as unknown as Record<string, unknown>;
+  const diffHash = createHash("sha256").update(canonicalJson({ actor: ctx.userId, product: productId,
+    tool: DELETE_TOOL, before })).digest("hex");
+  return { before, diffHash };
+}
+
+export async function previewDelete(productId: string, ctx: ProductAuthorityContext) {
+  const { before, diffHash } = await readDelete(productId, ctx);
+  const summary = { id: before.id ?? null, title: before.title ?? null, status: before.status ?? null };
+  return {
+    mode: "preview" as const,
+    diff: { deleted: { before: summary, after: null } } as Record<string, { before: unknown; after: unknown }>,
+    diffHash,
+  };
+}
+
+export async function confirmDelete(input: { productId: string; diffHash: string }, ctx: ProductAuthorityContext) {
+  const key = mutationKey(DELETE_TOOL, input.productId, input.diffHash);
+  let current: Awaited<ReturnType<typeof readDelete>> | null = null;
+  try {
+    current = await readDelete(input.productId, ctx);
+  } catch (error) {
+    // Current staff authority is checked inside readDelete and still propagates; only a gone product is handled here.
+    if (!(error instanceof Error && error.message === "not_found")) throw error;
+  }
+  if (!current || current.diffHash !== input.diffHash) {
+    // A successful retry removes the product, so consult the durable operation identity before declaring stale.
+    const { data: prior, error } = await supabaseAdmin.from("store_audit_log")
+      .select("id,actor,action,entity_id").eq("idempotency_key" as never, key).maybeSingle();
+    if (error) throw new Error(error.message);
+    if (prior && prior.actor === ctx.userId && prior.entity_id === input.productId
+      && prior.action === `mcp.${DELETE_TOOL}`) {
+      return { mode: "applied" as const, outcome: "deleted" as const, changed: false, audit_id: prior.id };
+    }
+    if (!current) return { mode: "applied" as const, outcome: "not_found" as const, changed: false, audit_id: null };
+    throw new Error("stale_preview");
+  }
+  const rpc = supabaseAdmin.rpc.bind(supabaseAdmin) as unknown as (
+    name: string, args: Record<string, unknown>,
+  ) => PromiseLike<{ data: { outcome: string; changed: boolean; audit_id: string | null } | null; error: { message: string } | null }>;
+  const { data, error } = await rpc("confirm_store_product_delete", {
+    p_product_id: input.productId, p_actor: ctx.userId, p_tool: DELETE_TOOL, p_before: current.before, p_key: key,
+  });
+  if (error) throw new Error(error.message);
+  if (!data) throw new Error("mutation_result_missing");
+  return { mode: "applied" as const, outcome: data.outcome, changed: data.changed, audit_id: data.audit_id };
 }
 
 /** One `store_audit_log` row per legacy mutation, reusing the existing writer. */
@@ -321,6 +383,75 @@ export async function setVariants(
 }
 
 /**
+ * 021 T042 / FR-026 — confirmed, atomic variant replacement. Preview reads the current set and returns the
+ * replacement, writing nothing. Confirm re-checks staff, refuses a changed set (stale_preview), and calls
+ * confirm_store_variant_set, which validates first and applies or rolls back the whole set in one transaction.
+ */
+const VARIANTS_TOOL = "store_set_variants" as const;
+
+type VariantsRequest = { productId: string; variants: VariantInput[]; clear: boolean };
+
+async function readVariantSet(productId: string, ctx: ProductAuthorityContext): Promise<Record<string, unknown>[]> {
+  await assertStaff(ctx);
+  const { data: product, error: productError } = await supabaseAdmin
+    .from("products")
+    .select("id")
+    .eq("id", productId)
+    .maybeSingle();
+  if (productError) throw new Error(productError.message);
+  if (!product) throw new Error("not_found");
+  const { data, error } = await supabaseAdmin
+    .from("product_variants")
+    .select("*")
+    .eq("product_id", productId)
+    .order("id", { ascending: true });
+  if (error) throw new Error(error.message);
+  return (data ?? []) as Record<string, unknown>[];
+}
+
+function variantSetHash(ctx: ProductAuthorityContext, request: VariantsRequest, before: unknown[]) {
+  return createHash("sha256").update(canonicalJson({ actor: ctx.userId, product: request.productId,
+    tool: VARIANTS_TOOL, before, variants: normalizeVariantInput(request.variants), clear: request.clear })).digest("hex");
+}
+
+export async function previewVariants(request: VariantsRequest, ctx: ProductAuthorityContext) {
+  const before = await readVariantSet(request.productId, ctx);
+  return {
+    mode: "preview" as const,
+    diff: { variants: { before, after: normalizeVariantInput(request.variants) } } as Record<
+      string, { before: unknown; after: unknown }
+    >,
+    diffHash: variantSetHash(ctx, request, before),
+  };
+}
+
+export async function confirmVariants(request: VariantsRequest & { diffHash: string }, ctx: ProductAuthorityContext) {
+  const key = mutationKey(VARIANTS_TOOL, request.productId, request.diffHash);
+  const before = await readVariantSet(request.productId, ctx);
+  if (variantSetHash(ctx, request, before) !== request.diffHash) {
+    // A successful retry has already moved the set, so consult the durable operation identity before stale.
+    const { data: prior, error } = await supabaseAdmin.from("store_audit_log")
+      .select("id,actor,action,entity_id").eq("idempotency_key" as never, key).maybeSingle();
+    if (error) throw new Error(error.message);
+    if (prior && prior.actor === ctx.userId && prior.entity_id === request.productId
+      && prior.action === `mcp.${VARIANTS_TOOL}`) {
+      return { mode: "applied" as const, changed: false, audit_id: prior.id };
+    }
+    throw new Error("stale_preview");
+  }
+  const rpc = supabaseAdmin.rpc.bind(supabaseAdmin) as unknown as (
+    name: string, args: Record<string, unknown>,
+  ) => PromiseLike<{ data: { changed: boolean; audit_id: string | null } | null; error: { message: string } | null }>;
+  const { data, error } = await rpc("confirm_store_variant_set", {
+    p_product_id: request.productId, p_actor: ctx.userId, p_tool: VARIANTS_TOOL, p_before: before,
+    p_variants: normalizeVariantInput(request.variants), p_clear: request.clear, p_key: key,
+  });
+  if (error) throw new Error(error.message);
+  if (!data) throw new Error("mutation_result_missing");
+  return { mode: "applied" as const, changed: data.changed, audit_id: data.audit_id };
+}
+
+/**
  * Attach a digital asset to a product. Supersedes the current asset (version
  * bump, old row kept for audit) — the private object itself is never deleted.
  * `product_digital_assets` arrives in T020; callers depend on that migration.
@@ -458,6 +589,17 @@ export async function publishProduct(
   // Best-effort: SEO, the linked article and the one-time launch announcement.
   await runPublishEffects("onProductPublished", input.productId, ctx.userId ?? null);
   return row;
+}
+
+/**
+ * 021 T040 / FR-023 — a schedule instant that is already due must pass the same readiness gate as a manual
+ * publish. A product that is not ready cannot be written with a due publish_at.
+ */
+export async function assertDuePublishReady(productId: string, ctx: ProductAuthorityContext): Promise<void> {
+  await assertStaff(ctx);
+  const product = await readProductForReadiness(productId);
+  const readiness = evaluatePublishReadiness(product);
+  if (!readiness.ok) throw new PublishNotReadyError(readiness.reasons);
 }
 
 /** Unpublish: clear all three visibility flags atomically via the RPC. */

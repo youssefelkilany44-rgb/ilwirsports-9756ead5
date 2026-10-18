@@ -454,8 +454,12 @@ describe("016 store tools", () => {
     expect(upd!.payload.metadata).toMatchObject({ seo_title: "Pro Jersey" });
   });
 
-  it("set_product_active unpublishes only with confirm=true", async () => {
-    const res = await call("store-set-product-active", { product_id: LIVE_PRODUCT, mode: "unpublish", confirm: true }, STAFF);
+  it("set_product_active unpublishes only with confirm=true and the preview's diff_hash", async () => {
+    // 021 converge T067: confirm needs the hash the preview returned for this product state.
+    const preview = await call("store-set-product-active", { product_id: LIVE_PRODUCT, mode: "unpublish", confirm: false }, STAFF);
+    const diffHash = preview.structuredContent?.product_visibility?.diff_hash;
+    expect(typeof diffHash, JSON.stringify(preview)).toBe("string");
+    const res = await call("store-set-product-active", { product_id: LIVE_PRODUCT, mode: "unpublish", confirm: true, diff_hash: diffHash }, STAFF);
     expect(res.isError, JSON.stringify(res)).toBeUndefined();
     expect(db.tables.products[0]).toMatchObject({ is_active: false, status: "draft", catalog_visible: false });
   });

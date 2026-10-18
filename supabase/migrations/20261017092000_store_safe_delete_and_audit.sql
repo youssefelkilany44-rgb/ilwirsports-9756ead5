@@ -124,11 +124,17 @@ begin
   ) then
     return 'has_orders';
   end if;
+  -- The single audit row is written by log_store_change from this envelope, so it carries the
+  -- verified actor. auth.uid() is NULL for service-role callers, so it cannot be used here.
+  perform set_config('ilwir.store_mutation', jsonb_build_object('product_id', p_product_id,
+    'actor', p_actor, 'action', 'store.product_delete')::text, true);
   begin
     delete from public.products where id = p_product_id;
   exception when foreign_key_violation then
+    perform set_config('ilwir.store_mutation', '', true);
     return 'has_orders';
   end;
+  perform set_config('ilwir.store_mutation', '', true);
   return 'deleted';
 end
 $$;

@@ -1,76 +1,88 @@
 import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import { requireStaff, guardStaffError, STORE_ROLES } from "./_staff";
-import { errorResult, jsonResult, supabaseServiceRole } from "./_admin";
+import { errorResult, jsonResult, supabaseForUser } from "./_admin";
+import { previewDelete, confirmDelete } from "@/lib/store/product-authority.server";
 
 /**
- * 021 G2 — permanently delete a product, but only when it has no order history.
+ * 021 G2 — permanently delete a product, but only when it has no order history, on the shared
+ * preview/confirm protocol.
  *
- * The check and the delete run inside ONE database transaction (the
- * delete_store_product_if_unordered RPC): it locks the product row, checks every variant's order
- * history with no sample cap, and maps a foreign-key race to has_orders. The RPC is service-role
- * only, so this tool does the staff check first and passes the verified user as p_actor.
- * A product with orders is never deleted; the tool points the caller at archive instead.
+ * Preview (confirm absent or false) reads the product and returns the removal and a diff_hash. It writes
+ * nothing. Confirm (confirm=true with the diff_hash) re-checks staff, refuses a changed product with
+ * stale_preview, and deletes inside one database transaction that writes exactly one audit row. A product
+ * with any order history is never deleted; the tool points the caller at archive instead.
  */
 export default defineTool({
   name: "store_delete_product",
   title: "Delete a product that has no orders",
   description:
-    "Staff only (admin/super_admin/store_manager). Permanently deletes a product, but only when no order has ever included it. A product with orders is refused with has_orders: use store_set_product_active with mode='archive' instead. Requires confirm=true — call without it first to see the preview.",
+    "Staff only (admin/super_admin/store_manager). Permanently deletes a product, but only when no order has ever included it. Call without confirm first to get the preview and diff_hash (nothing is written). Then call again with confirm=true and that diff_hash. A product with orders is refused with has_orders: use store_set_product_active with mode='archive' instead.",
   inputSchema: {
     product_id: z.string().uuid(),
     confirm: z.boolean().default(false),
+    diff_hash: z.string().min(16).max(128).optional(),
     trace_id: z.string().max(128).optional().nullable(),
   },
-  annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
-  handler: async ({ product_id, confirm }, ctx) => {
+  annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
+  handler: async ({ product_id, confirm, diff_hash }, ctx) => {
     const guard = await requireStaff(ctx, STORE_ROLES);
     if (!guard.ok) return guardStaffError(guard);
-    const sb = supabaseServiceRole() as any;
+    const authority = { supabase: supabaseForUser(ctx), userId: guard.userId };
 
-    const { data: before, error: readErr } = await sb
-      .from("products")
-      .select("id, title, slug, status, is_active, catalog_visible")
-      .eq("id", product_id)
-      .maybeSingle();
-    if (readErr) return errorResult("Could not read the product", "read_failed");
-    if (!before) return errorResult("Product not found", "not_found");
+    try {
+      if (!confirm) {
+        const preview = await previewDelete(product_id, authority);
+        return jsonResult(
+          {
+            mode: "preview",
+            product_id,
+            diff: preview.diff,
+            diff_hash: preview.diffHash,
+            confirmation_required: true,
+            next_action:
+              "Confirm that this product should be permanently deleted. Products with orders cannot be deleted; they must be archived. Call again with confirm=true and this diff_hash.",
+          },
+          "product_delete",
+        );
+      }
+      if (!diff_hash) {
+        return errorResult(
+          "confirm=true needs the diff_hash from the preview. Call without confirm first.",
+          "diff_hash_required",
+        );
+      }
 
-    if (!confirm) {
+      const applied = await confirmDelete({ productId: product_id, diffHash: diff_hash }, authority);
+      if (applied.outcome === "has_orders") {
+        return errorResult(
+          "This product has orders, so it cannot be deleted. Archive it instead: store_set_product_active with mode='archive' hides it and keeps order history intact.",
+          "has_orders",
+        );
+      }
+      if (applied.outcome === "not_found") return errorResult("Product not found", "not_found");
       return jsonResult(
         {
-          preview: { product_id, title: before.title, status: before.status },
-          confirmation_required: true,
-          next_action:
-            "Confirm that this product should be permanently deleted. Products with orders cannot be deleted; they must be archived. Call again with confirm=true.",
+          product_id,
+          deleted: applied.outcome === "deleted",
+          changed: applied.changed,
+          audit_id: applied.audit_id,
         },
         "product_delete",
       );
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      if (error instanceof Error && error.name === "StaffAccessError") {
+        return errorResult("Staff access required for this product.", "forbidden");
+      }
+      if (message.includes("stale_preview")) {
+        return errorResult(
+          "The product changed after the preview. Call again without confirm to get a new diff_hash.",
+          "stale_preview",
+        );
+      }
+      if (message === "not_found") return errorResult("Product not found", "not_found");
+      return errorResult("Could not delete the product", "delete_failed");
     }
-
-    const { data: outcome, error } = await sb.rpc("delete_store_product_if_unordered", {
-      p_product_id: product_id,
-      p_actor: guard.userId,
-    });
-    if (error) return errorResult(error.message, "delete_failed");
-
-    if (outcome === "has_orders") {
-      return errorResult(
-        "This product has orders, so it cannot be deleted. Archive it instead: store_set_product_active with mode='archive' hides it and keeps order history intact.",
-        "has_orders",
-      );
-    }
-    if (outcome === "not_found") return errorResult("Product not found", "not_found");
-    if (outcome !== "deleted") return errorResult("Unexpected delete outcome", "delete_failed");
-
-    await sb.from("store_audit_log").insert({
-      actor: guard.userId,
-      action: "mcp.store_delete_product",
-      entity: "products",
-      entity_id: product_id,
-      before: { title: before.title, status: before.status },
-      after: { deleted: true },
-    });
-    return jsonResult({ product_id, deleted: true }, "product_delete");
   },
 });

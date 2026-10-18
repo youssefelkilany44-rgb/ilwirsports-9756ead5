@@ -141,23 +141,56 @@ describe("021 T039 G2 store_delete_product tool", () => {
     expect(tool()).toContain('name: "store_delete_product"');
   });
 
-  it("is staff-gated with requireStaff before it reaches the RPC", () => {
+  // Disposition after 021 T039 re-work: the tool no longer calls the RPC directly. It uses the shared
+  // preview/confirm authority (previewDelete / confirmDelete), which calls confirm_store_product_delete.
+  // The RPC contract itself is proven in mcp-store-delete-confirm-021.test.ts on PGlite.
+  it("is staff-gated with requireStaff before it reaches the authority", () => {
     const TOOL = tool();
-    // Compare the real call sites, not the first textual mention (the doc comment names the RPC too).
+    // Compare the real call sites, not the first textual mention (the doc comment names them too).
     const gate = TOOL.indexOf("await requireStaff(ctx, STORE_ROLES)");
-    const call = TOOL.indexOf('sb.rpc("delete_store_product_if_unordered"');
+    const call = TOOL.indexOf("await confirmDelete(");
     expect(gate).toBeGreaterThan(-1);
     expect(call).toBeGreaterThan(-1);
     expect(gate).toBeLessThan(call);
   });
 
-  it("passes the verified staff user as p_actor and never trusts auth.uid()", () => {
-    expect(tool()).toContain("p_actor: guard.userId");
+  it("passes the verified staff user to the authority and never trusts auth.uid()", () => {
+    expect(tool()).toContain("userId: guard.userId");
     expect(tool()).not.toContain("auth.uid()");
+    expect(tool()).not.toContain("store_audit_log");
+  });
+
+  it("requires the preview's diff_hash before any confirmed delete", () => {
+    expect(tool()).toContain("diff_hash");
+    expect(tool()).toContain("diff_hash_required");
   });
 
   it("returns has_orders with an archive suggestion, not a silent refusal", () => {
     expect(tool()).toContain('"has_orders"');
     expect(tool()).toContain("archive");
+  });
+});
+
+// 021 T046 — the admin UI deleteProduct uses the same database delete as the MCP tool. The RPC's one-row
+// audit and actor behaviour is proven on PGlite above; this case proves the UI path is wired to it.
+describe("021 T046 admin UI delete uses the shared RPC", () => {
+  const ADMIN = readFileSync(join(ROOT, "src/lib/admin.functions.ts"), "utf8");
+  const deleteBody = () =>
+    ADMIN.slice(ADMIN.indexOf("export const deleteProduct"), ADMIN.indexOf("export const archiveProduct"));
+
+  it("calls delete_store_product_if_unordered with the verified admin as p_actor", () => {
+    expect(deleteBody()).toContain('"delete_store_product_if_unordered"');
+    expect(deleteBody()).toContain("p_actor: userId");
+  });
+
+  it("no longer runs a count-then-delete or adds its own second audit row", () => {
+    expect(deleteBody()).not.toContain('.from("products").delete()');
+    expect(deleteBody()).not.toContain("auditSafe(");
+    expect(deleteBody()).not.toContain("countOrderLinesForProduct");
+  });
+
+  it("maps the RPC outcomes to the same refusal the MCP tool gives", () => {
+    expect(deleteBody()).toContain('outcome === "has_orders"');
+    expect(deleteBody()).toContain("Archive it instead of deleting");
   });
 });

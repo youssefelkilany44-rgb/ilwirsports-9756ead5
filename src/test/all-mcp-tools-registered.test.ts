@@ -42,11 +42,12 @@ describe("MCP tool registration guard (Spec 005 Reconciliation)", () => {
     expect(helperFiles).toContain("_staff.ts");
   });
 
-  it("file count minus _-prefixed helpers strictly equals the registered tools count (107)", () => {
+  // 021 T039/G2: store_delete_product is a tool file and is now registered, so the pinned count is 108.
+  it("file count minus _-prefixed helpers strictly equals the registered tools count (108)", () => {
     const netToolCount = allEntries.length - helperFiles.length;
-    expect(toolFiles.length).toBe(107);
-    expect(netToolCount).toBe(107);
-    expect(registeredIdentifiers.length).toBe(107);
+    expect(toolFiles.length).toBe(108);
+    expect(netToolCount).toBe(108);
+    expect(registeredIdentifiers.length).toBe(108);
   });
 
   it("every non-helper tool file is imported and registered in src/lib/mcp/index.ts", () => {

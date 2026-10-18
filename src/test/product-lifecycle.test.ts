@@ -62,11 +62,12 @@ describe("T-014-053 product lifecycle safety", () => {
 
   it("deleteProduct in admin.functions.ts consults the order-line check (source shape)", () => {
     const src = readFileSync("src/lib/admin.functions.ts", "utf8");
-    expect(src).toContain("refuseHardDeleteIfOrdered");
     expect(src).toContain("refuseKindChangeIfOrdered");
     expect(src).toContain("slugForDuplicate");
-    // Hard-delete must not be the only path.
+    // 021 T046 disposition: the order-line check moved into the database. deleteProduct calls the shared RPC,
+    // which checks every variant's order history and returns has_orders, so the TypeScript helper is no longer used here.
     const deleteFn = src.slice(src.indexOf("export const deleteProduct"));
-    expect(deleteFn).toMatch(/order_items/);
+    expect(deleteFn).toContain("delete_store_product_if_unordered");
+    expect(deleteFn).toContain('outcome === "has_orders"');
   });
 });

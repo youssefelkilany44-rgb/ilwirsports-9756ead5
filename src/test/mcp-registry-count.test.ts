@@ -16,11 +16,12 @@ import { readFileSync, readdirSync } from "node:fs";
  *    super_admin) and are unaffected. The live `SELECT prosrc` + role census
  *    stay owner-gated; this file pins the code-side consequences.
  */
-describe("005/015: MCP registry is 107 tools, helpers unregistered", () => {
-  it("exactly 107 tool modules imported, none underscore-prefixed", () => {
+// 021 G2 registers store_delete_product (T039): 107 -> 108 here. T043/T044 add two more (final 110, T045).
+describe("005/015: MCP registry is 108 tools, helpers unregistered", () => {
+  it("exactly 108 tool modules imported, none underscore-prefixed", () => {
     const src = readFileSync("src/lib/mcp/index.ts", "utf8");
     const imports = [...src.matchAll(/from "\.\/tools\/([^"]+)"/g)].map((m) => m[1]);
-    expect(imports).toHaveLength(107);
+    expect(imports).toHaveLength(108);
     expect(imports.filter((n) => n.startsWith("_"))).toEqual([]);
   });
 

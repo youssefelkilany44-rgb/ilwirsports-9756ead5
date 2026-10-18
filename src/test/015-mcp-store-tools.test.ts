@@ -99,7 +99,8 @@ describe("T042 new tools — staff guard, authority delegation, audit", () => {
   it("names match file, index, and verb_noun convention", () => {
     for (const name of tools) {
       const src = tool(name);
-      expect(src).toContain(`name: "${name.replace(/-/g, "_")}"`);
+      // 021 T040: the draft tool names itself through a TOOL constant; the quoted value must still match the file name.
+      expect(src).toContain(`"${name.replace(/-/g, "_")}"`);
       expect(INDEX).toContain(`./tools/${name}`);
     }
   });
@@ -114,10 +115,14 @@ describe("T042 new tools — staff guard, authority delegation, audit", () => {
 
   it("every write delegates to the product authority and is audited", () => {
     expect(tool("store-create-product-draft")).toContain("createProductDraft(");
-    expect(tool("store-update-product-draft")).toContain("updateProductDraft(");
-    expect(tool("store-update-product-draft")).toContain("store.product_draft_update");
-    expect(tool("store-set-variants")).toContain("setVariants(");
-    expect(tool("store-set-variants")).toContain("store.product_variants_set");
+    // 021 T040 disposition: the draft write goes through the preview/confirm protocol, and the single audit
+    // row is written by the database, so the tool no longer adds its own store.product_draft_update row.
+    expect(tool("store-update-product-draft")).toContain("confirmMutation(");
+    expect(tool("store-update-product-draft")).not.toContain("logAdminMutation");
+    // 021 T042 disposition: the variant set goes through the preview/confirm protocol; the single audit row is
+    // written by confirm_store_variant_set in the same transaction, so the tool adds no second audit.
+    expect(tool("store-set-variants")).toContain("confirmVariants(");
+    expect(tool("store-set-variants")).not.toContain("logAdminMutation");
     expect(tool("store-attach-digital-asset")).toContain("attachDigitalAsset(");
     expect(tool("store-attach-digital-asset")).toContain("store.product_asset_attach");
     expect(tool("store-publish-product-with-confirmation")).toContain("publishProduct(");
@@ -188,7 +193,7 @@ describe("T042 publish flow — two-step token, patch application, preview-first
       const src = tool(name);
       const guardAt = src.indexOf("requireStaff(ctx, STORE_ROLES)");
       const workAt = Math.min(
-        ...["createProductDraft(", "updateProductDraft(", "setVariants(", "attachDigitalAsset(", "publishProduct(", "fetch("]
+        ...["createProductDraft(", "updateProductDraft(", "previewMutation(", "confirmMutation(", "previewVariants(", "confirmVariants(", "setVariants(", "attachDigitalAsset(", "publishProduct(", "fetch("]
           .map((m) => (src.indexOf(m) === -1 ? Infinity : src.indexOf(m))),
       );
       expect(guardAt, name).toBeGreaterThanOrEqual(0);

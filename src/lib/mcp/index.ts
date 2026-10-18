@@ -84,6 +84,8 @@ import hostGetShareLinksTool from "./tools/host-get-share-links";
 import storeUpdateLiveProductTool from "./tools/store-update-live-product";
 import storeCreateProductFromJsonTool from "./tools/store-create-product-from-json";
 import storeSetProductActiveTool from "./tools/store-set-product-active";
+// 021 G2 — confirmed safe delete (T039). Registered here so the tool is reachable, not only present on disk.
+import storeDeleteProductTool from "./tools/store-delete-product";
 // Spec 017 FR-017-20..31 — guided session creation, payment console, marketing, media
 import hostSearchVenueTool from "./tools/host-search-venue";
 import hostUploadPaymentQrTool from "./tools/host-upload-payment-qr";
@@ -230,6 +232,7 @@ export default defineMcp({
     storeUpdateLiveProductTool,
     storeCreateProductFromJsonTool,
     storeSetProductActiveTool,
+    storeDeleteProductTool,
     hostSearchVenueTool,
     hostUploadPaymentQrTool,
     hostCreateSessionTool,
