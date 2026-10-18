@@ -99,7 +99,6 @@ point at the real code — no assertion was weakened and no product code was cha
 
 ## Skills actually loaded this lane
 
-| Skill | Used for |
-|---|---|
-| verification-loop | Ordering the serial gate and recording per-item disposition |
-| testing-reality-checker | Keeping BLOCKED distinct from PASS |
+None. The serial ordering and the PASS/BLOCKED distinction were applied directly from the task
+contract and the observed exit codes. An earlier draft listed `verification-loop` and
+`testing-reality-checker`; neither was invoked, so both rows are withdrawn.

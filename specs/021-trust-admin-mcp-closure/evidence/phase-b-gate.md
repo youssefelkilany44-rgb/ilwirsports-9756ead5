@@ -114,7 +114,6 @@ claimed only if it reports Converged, never on the strength of the gate alone.
 
 ## Skills actually loaded
 
-| Skill | Used for |
-|---|---|
-| verification-loop | Serial gate ordering and per-file exit recording |
-| testing-reality-checker | Separating environment failures from product failures |
+No skill was loaded for this section. The serial ordering and the PASS/BLOCKED split were done
+directly from the task contract and the observed exit codes. Earlier drafts of this file listed
+`verification-loop` and `testing-reality-checker`; neither was invoked, so both rows are withdrawn.
