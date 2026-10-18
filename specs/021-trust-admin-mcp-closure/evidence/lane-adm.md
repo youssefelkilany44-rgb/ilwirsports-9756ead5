@@ -41,3 +41,68 @@ Not loaded and therefore not claimed: database-migrations, react-patterns, bette
 1. Email-stat, join-funnel and engagement aggregates (T029 remainder), each with a PGlite oracle.
 2. T030 paging, then T031 `MissionControlTelemetry`.
 3. T033–T036 journey (adapters, global cursor, durable read audit, Journey tab), then T037.
+
+---
+
+# 2026-10-19 pass — ADM lane closed (T029–T037)
+
+The rows above are the 2026-10-18 state. This section supersedes them for T029–T037.
+
+| Task | Final state | Proof | Exit |
+|---|---|---|---|
+| T029 | **closed** | `admin-exact-reads-021` 7/7; `admin-exact-aggregates-021` 9/9; `admin-account-eligibility-021` 5/5 | 0 |
+| T030 | **closed** | `admin-list-pagination-021` 15/15 | 0 |
+| T031 | **closed** | `admin-kpi-server-contract-021` 7/7; `admin-telemetry-kpi-states-021` 4/4; `admin-kpi-states-021` 7/7 | 0 |
+| T033 | **closed** | `admin-journey-provenance-021` 6/6 | 0 |
+| T034 | **closed** | `admin-journey-global-cursor-021` 7/7 (4,800 events, ties + nulls, each once) | 0 |
+| T035 | **closed** | `admin-journey-access-audit-021` 6/6 | 0 |
+| T036 | **closed** | `admin-journey-sheet-021` 8/8 | 0 |
+| T037 | **closed** | `admin-release-contract-021` 7/7 | 0 |
+
+## What closed T029
+
+The three remaining sites computed totals from a capped sample:
+
+- `admin.functions.ts` email stats read `.limit(1000)` and counted "latest status per message".
+  Past 1000 rows every bucket under-reported. Now `fetchAllRows` pages to the end.
+- `admin-truth.functions.ts` join funnel read `.limit(20000)` of participant rows. The funnel is a
+  count of **distinct journeys**, so a sample was wrong at scale. Now complete.
+- `admin-user-engagement.functions.ts` read 2000 profiles and every other table at the PostgREST
+  row ceiling, then scored client-side, so tiers, distribution and cohort counts were short. Now
+  every input is complete; the helper throws rather than present a partial score.
+
+New module: `src/lib/admin-exact-reads.server.ts` — inclusive `.range()` pages, a short page as
+the only end signal, and a hard ceiling that returns `complete: false` instead of lying.
+
+## What closed T030
+
+`listAdminInvites` was a 200-row cap with no total. It now pages in a total order with an exact
+count, and `admin.roles.tsx` renders `Showing X–Y of Z`. Orders, users, articles and the audit list
+already complied and were re-asserted, not rebuilt.
+
+## What closed T033–T036
+
+New module `src/lib/admin-user-journey.functions.ts`: 13 adapters with explicit column lists, the
+worship exclusion at the analytics adapter, a base64url cursor over
+`(occurred_at DESC NULLS LAST, source ASC, id DESC)`, and durable read/denied audit rows. The merge
+and cursor helpers are pure and exported, so the exhaustive-paging property is proven directly.
+`PccJourneyTab` renders six states, source chips, owning links and a cursor "Load more".
+
+## Limits carried forward
+
+- `fetchAllRows` needs a unique tiebreaker; every call site orders by its timestamp then `id`.
+- Journey adapters are proven by source contract and the pure core, not against a live database.
+  Column names were checked against `types.ts`.
+- The Journey tab's error branch is asserted at source level: this runner reports a rejected query
+  promise as a test failure before the component can paint. Disclosed, not hidden.
+- Live admin authority remains UNVERIFIED until the owner applies
+  `20261017090000_has_role_admin_superset.sql`.
+
+## Skills actually loaded this pass
+
+| Skill | Used for |
+|---|---|
+| security-review | Admin gate review; journey PII exclusion |
+| react-testing | Parity, KPI and Journey-tab test shape |
+| postgres-patterns | Aggregate vs complete-read decision; distinct-journey counting |
+| engineering-database-optimizer | Same decision, from the query-cost side |

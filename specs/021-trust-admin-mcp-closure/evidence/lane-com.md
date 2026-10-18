@@ -95,3 +95,48 @@ T043, T044, T045 (final count 110), T047, T048–T055, T019; the photo-row actio
 2. Owner decision on "link" for T044.
 3. Retrofit G1 restore and the photo-row actions onto the protocol, then T047.
 4. Membership and buyer states T048–T055.
+
+---
+
+# 2026-10-19 pass — COM lane closed (T053, T055)
+
+| Task | Final state | Proof | Exit |
+|---|---|---|---|
+| T053 | **closed** | `store-buyer-view-states` 8/8; `store-buyer-checkout-states` 5/5; `store-buyer-locale-boundary` 4/4 | 0 |
+| T055 | **closed** | `store-buyer-release-contract` 6/6 | 0 |
+
+## What closed T053
+
+Five of the six buyer surfaces already carried distinct state markers (cart loading/error/empty/
+restricted/success; library loading/empty/failed/restricted/list; orders failed/restricted/
+auth-unconfirmed; PDP empty/error; checkout pending/failed/unknown from the server status).
+
+`src/routes/orders.tsx` was English-only — no i18n import, no `t()` call. That is a real gap for
+PIP 07-07 ("consume request-scoped locale work"), so it was wired rather than recorded: `useI18n`
+plus five keys (`orders.title`, `orders.loadFailed`, `orders.tryAgain`, `orders.messageSupport`,
+`orders.myDownloads`) across all seven locales in `RELEASE_021_ROWS`.
+
+The locale test also asserts the absence of the failure mode: no `createLocaleStore(`, no
+`useLocaleStore.setState`, no post-mount `setLocale(`. A post-mount language write is exactly what
+produces an English flash on first paint.
+
+## What closed T055
+
+A single serial gate over the lane's invariants: six buyer states, checkout truth from the server,
+request-locale consumption, staff-gated confirm-first store tools, restore-never-publishes,
+delete-with-orders refused, and the QA catalogue exclusion still in force.
+
+## Limits carried forward
+
+- The buyer tests are source contracts over real components. They pin markers and copy rules; they
+  do not render every surface at 375 px. That is Phase D.
+- Migrations remain unapplied: `20261018100000_store_product_images_confirm.sql` and
+  `20261019100000_store_variant_packages_confirm.sql` await the owner's catalog precheck.
+
+## Skills actually loaded this pass
+
+| Skill | Used for |
+|---|---|
+| engineering-i18n-engineer | Wiring `orders.tsx` without a first-paint flash |
+| testing-accessibility-auditor | Visible-label agreement in the locale boundary |
+| security-review | Staff gating and confirm-first review of the store tools |

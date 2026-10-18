@@ -18,6 +18,7 @@ import { OrderActions, ORDER_ACTIONS_GRID_CLASS } from "@/components/orders/Orde
 import { StaffOrderChip } from "@/components/staff/StaffOrderChip";
 import { BackButton } from "@/components/navigation/BackButton";
 import { summariseShipment } from "@/lib/shipping-carriers";
+import { useI18n } from "@/lib/i18n";
 import { useMembership } from "@/hooks/use-membership";
 import { computeCumulativeOrderSavings, formatPriceCents } from "@/lib/store-pricing";
 import {
@@ -46,6 +47,7 @@ const STATUS_COLOR: Record<string, string> = {
 const AUTH_CONFIRM_GRACE_MS = 8_000;
 
 function OrdersPage() {
+  const { t } = useI18n();
   const fn = useServerFn(getMyOrders);
   const authLapsed = useIsAuthLapsed();
   const { user, authConfirmed } = useAuth();
@@ -112,7 +114,7 @@ function OrdersPage() {
       <div className="mx-auto max-w-2xl pb-[calc(var(--bottom-nav-h)+3rem)]">
         <div className="sticky top-0 z-20 flex items-center gap-2 border-b border-border/40 bg-background/85 px-4 py-3 backdrop-blur-md">
           <BackButton fallbackTo="/profile" />
-          <h1 className="font-display text-sm font-bold text-pearl">My orders</h1>
+          <h1 className="font-display text-sm font-bold text-pearl">{t("orders.title")}</h1>
         </div>
         <div className="p-5" data-testid="orders-restricted">
           {authLapsed ? (
@@ -136,7 +138,7 @@ function OrdersPage() {
           onClick={() => window.location.reload()}
           className="mt-4 rounded-full border border-border/60 px-4 py-2 text-xs font-semibold text-pearl"
         >
-          Try again
+          {t("orders.tryAgain")}
         </button>
       </div>
     );
@@ -148,10 +150,10 @@ function OrdersPage() {
       <div className="mx-auto max-w-2xl pb-[calc(var(--bottom-nav-h)+3rem)]">
         <div className="sticky top-0 z-20 flex items-center gap-2 border-b border-border/40 bg-background/85 px-4 py-3 backdrop-blur-md">
           <BackButton fallbackTo="/profile" />
-          <h1 className="font-display text-sm font-bold text-pearl">My orders</h1>
+          <h1 className="font-display text-sm font-bold text-pearl">{t("orders.title")}</h1>
         </div>
         <div role="alert" data-testid="orders-failed" className="mx-auto max-w-md p-8 text-center">
-          <p className="font-display text-base font-bold text-pearl">Couldn't load your orders</p>
+          <p className="font-display text-base font-bold text-pearl">{t("orders.loadFailed")}</p>
           <p className="mt-2 text-xs text-mist">
             {(error as Error)?.message ||
               "We couldn't load your order history. Please check your connection and try again."}
@@ -161,7 +163,7 @@ function OrdersPage() {
             onClick={() => refetch()}
             className="mt-4 inline-flex items-center gap-2 rounded-full border border-gold/40 bg-gold/10 px-4 py-2 text-xs font-semibold uppercase tracking-[0.16em] text-gold hover:bg-gold/20"
           >
-            Try again
+            {t("orders.tryAgain")}
           </button>
         </div>
       </div>
@@ -179,13 +181,13 @@ function OrdersPage() {
     >
       <div className="sticky top-0 z-20 flex items-center gap-2 border-b border-border/40 bg-background/85 px-4 py-3 backdrop-blur-md">
         <BackButton fallbackTo="/profile" />
-        <h1 className="font-display text-sm font-bold text-pearl">My orders</h1>
+        <h1 className="font-display text-sm font-bold text-pearl">{t("orders.title")}</h1>
         <Link
           to="/settings/support/contact"
           className="ml-auto inline-flex items-center gap-1.5 rounded-full border border-border bg-card/60 px-3 py-1.5 text-[11px] font-semibold text-mist transition hover:text-gold"
         >
           <LifeBuoy className="h-3.5 w-3.5" />
-          Message support
+          {t("orders.messageSupport")}
         </Link>
       </div>
       <div className="p-5">
@@ -218,7 +220,7 @@ function OrdersPage() {
               className="mt-4 flex min-h-[44px] items-center justify-center gap-2 rounded-2xl border border-border bg-card text-sm font-medium text-pearl"
             >
               <Download className="h-4 w-4" aria-hidden="true" />
-              My downloads
+              {t("orders.myDownloads")}
             </Link>
           </>
         )}

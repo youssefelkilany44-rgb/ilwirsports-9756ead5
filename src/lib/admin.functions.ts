@@ -1,7 +1,10 @@
 import { pgrstQuote } from "@/lib/postgrest-quote";
 import { createServerFn } from "@tanstack/react-start";
+import { kpiServerResult } from "@/lib/admin-kpi-state";
 import { z } from "zod";
-import { checkOrderTransition } from "@/lib/order-transitions";
+import { checkOrderTransition, ORDER_STATUSES } from "@/lib/order-transitions";
+import { applyStablePage, toListPage } from "@/lib/admin-list-page";
+import { fetchAllRows } from "@/lib/admin-exact-reads.server";
 import { notifyCustomerBestEffort } from "@/lib/notify-best-effort";
 import { restockOrderItemsOrThrow } from "@/lib/restock-reconciliation.server";
 import { businessDayStartIso } from "@/lib/business-day";
@@ -245,25 +248,34 @@ export const listAuthEmailSendLog = createServerFn({ method: "POST" })
     const { data: rows, error } = await q;
     if (error) throw new Error(error.message);
 
-    let statsQ = supabaseAdmin
-      .from("email_send_log" as any)
-      .select("message_id, template_name, status, created_at")
-      .in("template_name", authTemplates)
-      .gte("created_at", since)
-      .order("created_at", { ascending: false })
-      .limit(1000);
-    if (data.template && data.template !== "all")
-      statsQ = statsQ.eq("template_name", data.template);
-    if (data.status && data.status !== "all") statsQ = statsQ.eq("status", data.status);
-    if (data.recipient)
-      statsQ = statsQ.ilike("recipient_email", `%${data.recipient.toLowerCase()}%`);
-    if (data.subject) statsQ = statsQ.ilike("metadata->>subject", `%${data.subject}%`);
-    if (data.sender) {
-      statsQ = statsQ.or(
-        senderOrFilter(data.sender),
-      );
+    // 021 T029 / FR-015: read every matching row, not the first 1000. The counts below are
+    // "latest status per message", so a capped sample silently under-reported every bucket.
+    // `id` is the unique tiebreaker that keeps pages from overlapping when created_at ties.
+    const buildStatsQ = () => {
+      let q = supabaseAdmin
+        .from("email_send_log" as any)
+        .select("message_id, template_name, status, created_at")
+        .in("template_name", authTemplates)
+        .gte("created_at", since)
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: false });
+      if (data.template && data.template !== "all")
+        q = q.eq("template_name", data.template);
+      if (data.status && data.status !== "all") q = q.eq("status", data.status);
+      if (data.recipient)
+        q = q.ilike("recipient_email", `%${data.recipient.toLowerCase()}%`);
+      if (data.subject) q = q.ilike("metadata->>subject", `%${data.subject}%`);
+      if (data.sender) {
+        q = q.or(
+          senderOrFilter(data.sender),
+        );
+      }
+      return q;
+    };
+    const { rows: statRows, complete: statsComplete } = await fetchAllRows<any>(buildStatsQ);
+    if (!statsComplete) {
+      throw new Error("Email stats exceeded the exact-read ceiling; refusing a partial count.");
     }
-    const { data: statRows } = await statsQ;
 
     const latestByMessage = new Map<string, any>();
     for (const row of statRows ?? []) {
@@ -623,32 +635,34 @@ export const getDuitnowQrUploadUrl = createServerFn({ method: "POST" })
 
 export const listReports = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { status?: string } | undefined) =>
+  .inputValidator((d: { status?: string; target_type?: string; offset?: number; limit?: number } | undefined) =>
     z
-      .object({ status: z.enum(["open", "reviewing", "resolved", "dismissed"]).optional() })
+      .object({
+        status: z.enum(["open", "reviewing", "resolved", "dismissed"]).optional(),
+        target_type: z.string().min(1).max(40).optional(),
+        offset: z.number().int().min(0).optional(),
+        limit: z.number().int().min(1).max(100).optional(),
+      })
       .parse(d ?? {}),
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     await assertStaff(supabase, userId, ["admin", "moderator"]);
-    let q = supabaseAdmin
-      .from("reports")
-      .select("*, reporter:profiles!reports_reporter_id_fkey(display_name, username, avatar_url)")
-      .order("created_at", { ascending: false })
-      .limit(200);
-    if (data.status) q = q.eq("status", data.status);
-    const { data: rows, error } = await q;
-    if (error) {
-      // fall back without join (if FK alias not set)
-      const { data: r2, error: e2 } = await supabaseAdmin
-        .from("reports")
-        .select("*")
-        .order("created_at", { ascending: false })
-        .limit(200);
-      if (e2) throw new Error(e2.message);
-      return r2 ?? [];
-    }
-    return rows ?? [];
+    const offset = data.offset ?? 0;
+    const limit = data.limit ?? 50;
+    // The status filter applies to both attempts, so the fallback cannot widen the list.
+    const reportsPage = (select: string) => {
+      let q = supabaseAdmin.from("reports").select(select, { count: "exact" });
+      if (data.status) q = q.eq("status", data.status);
+      if (data.target_type) q = q.eq("target_type", data.target_type as any);
+      return applyStablePage(q, { column: "created_at", offset, limit });
+    };
+    const joined = await reportsPage(
+      "*, reporter:profiles!reports_reporter_id_fkey(display_name, username, avatar_url)",
+    );
+    // fall back without join (if FK alias not set)
+    const result = joined.error ? await reportsPage("*") : joined;
+    return toListPage(result, { offset, limit });
   });
 
 export const resolveReport = createServerFn({ method: "POST" })
@@ -2312,23 +2326,41 @@ export const getStoreAssetUploadUrl = createServerFn({ method: "POST" })
 
 // ============ ORDERS ============
 
+/** 021 T030: exact count per order status, plus "all", for the filter chips. Head counts transfer no rows. */
+async function orderStatusCounts(): Promise<Record<string, number>> {
+  const keys = ["all", ...ORDER_STATUSES] as const;
+  const entries = await Promise.all(
+    keys.map(async (key) => {
+      let q = supabaseAdmin.from("orders").select("id", { count: "exact", head: true });
+      if (key !== "all") q = q.eq("status", key as any);
+      const { count, error } = await q;
+      if (error || count == null) throw new Error("Order status counts could not be read.");
+      return [key, count] as const;
+    }),
+  );
+  return Object.fromEntries(entries);
+}
+
 export const listOrders = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { status?: string } | undefined) =>
-    z.object({ status: z.string().optional() }).parse(d ?? {}),
+  .inputValidator((d: { status?: string; offset?: number; limit?: number } | undefined) =>
+    z
+      .object({
+        status: z.string().optional(),
+        offset: z.number().int().min(0).optional(),
+        limit: z.number().int().min(1).max(100).optional(),
+      })
+      .parse(d ?? {}),
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     await assertStaff(supabase, userId, ["admin", "store_manager"]);
-    let q = supabaseAdmin
-      .from("orders")
-      .select("*, order_items(*)")
-      .order("created_at", { ascending: false })
-      .limit(200);
+    const offset = data.offset ?? 0;
+    const limit = data.limit ?? 50;
+    let q = supabaseAdmin.from("orders").select("*, order_items(*)", { count: "exact" });
     if (data.status) q = q.eq("status", data.status as any);
-    const { data: rows, error } = await q;
-    if (error) throw new Error(error.message);
-    const list = (rows ?? []) as any[];
+    const page = toListPage(await applyStablePage(q, { column: "created_at", offset, limit }), { offset, limit });
+    const list = page.rows as any[];
 
     // Surface each member order's customer tier for the AvatarTier ring. Read
     // admin-side via supabaseAdmin (bypasses the profiles column grants) in one
@@ -2371,7 +2403,11 @@ export const listOrders = createServerFn({ method: "GET" })
       }
     }
 
-    return attachCustomerTier(list, profileMap);
+    return {
+      ...page,
+      rows: attachCustomerTier(list, profileMap),
+      status_counts: await orderStatusCounts(),
+    };
   });
 
 export const updateOrderStatus = createServerFn({ method: "POST" })
@@ -3098,7 +3134,7 @@ export const getAdminAnalytics = createServerFn({ method: "GET" })
       },
     ];
 
-    return {
+    return kpiServerResult({
       total_users: users.res.count ?? 0,
       total_clubs: clubs.res.count ?? 0,
       sessions_7d: sessions.res.count ?? 0,
@@ -3109,7 +3145,7 @@ export const getAdminAnalytics = createServerFn({ method: "GET" })
       pending_payments: pendingPayments.res.count ?? 0,
       stats,
       generated_at: new Date().toISOString(),
-    };
+    });
   });
 
 // ============ RECENT ACTIVITY ============
@@ -3955,16 +3991,26 @@ export const listAdmins = createServerFn({ method: "GET" })
 
 export const listAdminInvites = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
+  .inputValidator((d: { offset?: number; limit?: number } | undefined) =>
+    z
+      .object({
+        offset: z.number().int().min(0).optional(),
+        limit: z.number().int().min(1).max(100).optional(),
+      })
+      .parse(d ?? {}),
+  )
+  .handler(async ({ context, data }) => {
     const { supabase, userId } = context;
     await assertAdmin(supabase, userId);
-    const { data, error } = await supabaseAdmin
-      .from("admin_invites")
-      .select("*")
-      .order("created_at", { ascending: false })
-      .limit(200);
-    if (error) throw new Error(error.message);
-    return data ?? [];
+    // 021 T030 / FR-016: this list was a 200-row cap with no total, so an admin could not tell
+    // whether they were seeing every invite. It now pages in a total order with an exact count.
+    const offset = data.offset ?? 0;
+    const limit = data.limit ?? 50;
+    const query = supabaseAdmin.from("admin_invites").select("*", { count: "exact" });
+    return toListPage(await applyStablePage(query, { column: "created_at", offset, limit }), {
+      offset,
+      limit,
+    });
   });
 
 export const createAdminInvite = createServerFn({ method: "POST" })
@@ -4231,6 +4277,7 @@ export const listAdminUsers = createServerFn({ method: "POST" })
         count: "exact",
       })
       .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
       .range(offset, offset + limit - 1);
 
     if (restrictIds) q = q.in("id", restrictIds);
@@ -4570,11 +4617,12 @@ export const backfillProfileCitiesFromVenues = createServerFn({ method: "POST" }
 
 export const listAdminClubs = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { q?: string; limit?: number }) =>
+  .inputValidator((d: { q?: string; limit?: number; offset?: number }) =>
     z
       .object({
         q: z.string().optional(),
         limit: z.number().int().min(1).max(150).optional().default(50),
+        offset: z.number().int().min(0).optional().default(0),
       })
       .parse(d),
   )
@@ -4582,19 +4630,17 @@ export const listAdminClubs = createServerFn({ method: "GET" })
     const { supabase, userId } = context;
     await assertStaff(supabase, userId, ["admin"]);
 
+    const offset = data.offset ?? 0;
+    const limit = data.limit ?? 50;
     let query = supabaseAdmin!
       .from("clubs")
-      .select("id, name, slug, listing_kind, verified, created_at")
-      .order("created_at", { ascending: false })
-      .limit(data.limit ?? 50);
+      .select("id, name, slug, listing_kind, verified, created_at", { count: "exact" });
 
     if (data.q && data.q.trim()) {
       query = query.ilike("name", `%${sanitizeLikeValue(data.q.trim())}%`);
     }
 
-    const { data: rows, error } = await query;
-    if (error) throw new Error(error.message);
-    return rows ?? [];
+    return toListPage(await applyStablePage(query, { column: "created_at", offset, limit }), { offset, limit });
   });
 
 export const updateClubListingKind = createServerFn({ method: "POST" })

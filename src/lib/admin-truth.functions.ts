@@ -1,3 +1,5 @@
+import { applyStablePage, toListPage } from "@/lib/admin-list-page";
+import { fetchAllRows } from "@/lib/admin-exact-reads.server";
 /**
  * Admin truth-layer server functions.
  *
@@ -222,16 +224,24 @@ export const getAdminJoinFunnelTruth = createServerFn({ method: "GET" })
     const fromIso = data.from ? new Date(data.from).toISOString() : null;
     const toIso = data.to ? new Date(new Date(data.to).getTime() + 86_399_000).toISOString() : null;
 
-    let pq = supabaseAdmin
-      .from("session_participants")
-      .select("session_id, user_id, status, joined_at, confirmed_at, attended_at")
-      .neq("moderation_status", "removed")
-      .order("joined_at", { ascending: false });
-    if (fromIso) pq = pq.gte("joined_at", fromIso);
-    if (toIso) pq = pq.lte("joined_at", toIso);
-    const { data: participants, error } = await pq.limit(20000);
-    if (error) throw new Error(error.message);
-    const parts = (participants ?? []) as any[];
+    // 021 T029 / FR-015: the funnel is a count of distinct journeys, so a 20k sample made every
+    // stage wrong once the table grew past it. Read every row; `id` breaks joined_at ties.
+    const buildParticipantsQ = () => {
+      let q = supabaseAdmin
+        .from("session_participants")
+        .select("session_id, user_id, status, joined_at, confirmed_at, attended_at")
+        .neq("moderation_status", "removed")
+        .order("joined_at", { ascending: false })
+        .order("id", { ascending: false });
+      if (fromIso) q = q.gte("joined_at", fromIso);
+      if (toIso) q = q.lte("joined_at", toIso);
+      return q;
+    };
+    const { rows: participants, complete: participantsComplete } = await fetchAllRows<any>(buildParticipantsQ);
+    if (!participantsComplete) {
+      throw new Error("Join funnel exceeded the exact-read ceiling; refusing a partial funnel.");
+    }
+    const parts = participants;
 
     const key = (r: any) => `${r.user_id}::${r.session_id}`;
     const rosterStatuses = new Set(["joined", "waitlist", "attended"]);
@@ -361,6 +371,7 @@ export const getErrorOccurrences = createServerFn({ method: "GET" })
     (d: {
       dedupe_key: string;
       limit?: number;
+      offset?: number;
       route?: string;
       source?: string;
       from?: string;
@@ -371,6 +382,7 @@ export const getErrorOccurrences = createServerFn({ method: "GET" })
         .object({
           dedupe_key: z.string().min(1).max(400),
           limit: z.number().int().min(1).max(200).optional(),
+          offset: z.number().int().min(0).optional(),
           route: z.string().max(300).optional(),
           source: z.string().max(120).optional(),
           from: z.string().optional(),
@@ -388,19 +400,26 @@ export const getErrorOccurrences = createServerFn({ method: "GET" })
       .from("client_error_occurrences")
       .select(
         "id, user_id, browser_instance_hash, route, source, message, user_agent_summary, context, occurred_at",
+        { count: "exact" },
       )
       .eq("dedupe_key", data.dedupe_key);
     if (data.route) q = q.ilike("route", `%${data.route}%`);
     if (data.source) q = q.eq("source", data.source);
     if (data.from) q = q.gte("occurred_at", data.from);
     if (data.to) q = q.lte("occurred_at", data.to);
-    q = q
-      .order("occurred_at", { ascending: data.sort === "occurred_asc" })
-      .limit(data.limit ?? 100);
-
-    const { data: occ, error } = await q;
-    if (error) throw new Error(error.message);
-    const rows = (occ ?? []) as any[];
+    // 021 T030: the total is the exact count of this filter, not the length of the page.
+    const offset = data.offset ?? 0;
+    const limit = data.limit ?? 100;
+    const occurrences = toListPage(
+      await applyStablePage(q, {
+        column: "occurred_at",
+        offset,
+        limit,
+        ascending: data.sort === "occurred_asc",
+      }),
+      { offset, limit },
+    );
+    const rows = occurrences.rows as any[];
 
     const userIds = Array.from(new Set(rows.map((r) => r.user_id).filter(Boolean)));
     const nameMap = new Map<string, string>();
@@ -421,7 +440,9 @@ export const getErrorOccurrences = createServerFn({ method: "GET" })
 
     return {
       generated_at: new Date().toISOString(),
-      total: rows.length,
+      total: occurrences.total,
+      offset,
+      limit,
       affected_users: affectedUsers,
       anonymous_instances: anonymousInstances,
       rows: rows.map((r) => ({

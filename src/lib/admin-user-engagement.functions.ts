@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { ADMIN_AUTHORITY_ROLES } from "@/lib/admin-authority-roles";
+import { fetchAllRows } from "@/lib/admin-exact-reads.server";
 
 // 021 T026 — the one admin check. Admin authority is admin + super_admin; the private
 // copy that asked only for "admin" refused a super_admin (the duplicate is removed).
@@ -25,6 +26,58 @@ export const getAdminUserEngagement = createServerFn({ method: "POST" })
     const sinceISO = (ms: number) => new Date(now - ms).toISOString();
     const D30 = sinceISO(30 * 86400_000);
 
+    // 021 T029 / FR-015: every input was a capped sample (profiles 2000, the rest at the
+    // PostgREST row ceiling), so tiers, distribution and the cohort counts were all wrong past
+    // the cap. Read every row; `id` is the unique tiebreaker for stable pages.
+    const raw = await Promise.all([
+      fetchAllRows<any>(() =>
+        supabaseAdmin
+          .from("profiles")
+          .select("id, display_name, username, avatar_url, city, created_at, onboarded")
+          .order("created_at", { ascending: false })
+          .order("id", { ascending: false }),
+      ),
+      fetchAllRows<any>(() =>
+        supabaseAdmin.from("user_sport_prefs").select("user_id").order("id", { ascending: true }),
+      ),
+      fetchAllRows<any>(() =>
+        supabaseAdmin
+          .from("session_participants")
+          .select("user_id, session_id, status, joined_at, attended_at")
+          .order("id", { ascending: true }),
+      ),
+      fetchAllRows<any>(() =>
+        supabaseAdmin
+          .from("session_views")
+          .select("user_id, viewed_at")
+          .gte("viewed_at", D30)
+          .order("id", { ascending: true }),
+      ),
+      fetchAllRows<any>(() =>
+        supabaseAdmin.from("tournament_teams").select("captain_id, created_at").order("id", { ascending: true }),
+      ),
+      fetchAllRows<any>(() =>
+        supabaseAdmin.from("club_members").select("user_id, joined_at").order("id", { ascending: true }),
+      ),
+      fetchAllRows<any>(() =>
+        supabaseAdmin.from("reviews").select("user_id, created_at").order("id", { ascending: true }),
+      ),
+      fetchAllRows<any>(() =>
+        supabaseAdmin.from("user_presence").select("user_id, last_seen_at").order("id", { ascending: true }),
+      ),
+      fetchAllRows<any>(() =>
+        supabaseAdmin.from("carts").select("user_id, updated_at").order("id", { ascending: true }),
+      ),
+      fetchAllRows<any>(() =>
+        supabaseAdmin.from("orders").select("user_id, created_at, status").order("id", { ascending: true }),
+      ),
+      fetchAllRows<any>(() =>
+        supabaseAdmin.from("sessions").select("id, start_at").order("id", { ascending: true }),
+      ),
+    ]);
+    if (raw.some((r) => !r.complete)) {
+      throw new Error("Engagement read exceeded the exact-read ceiling; refusing a partial score.");
+    }
     const [
       profilesRes,
       prefsRes,
@@ -37,25 +90,7 @@ export const getAdminUserEngagement = createServerFn({ method: "POST" })
       cartsRes,
       ordersRes,
       sessionsRes,
-    ] = await Promise.all([
-      supabaseAdmin
-        .from("profiles")
-        .select("id, display_name, username, avatar_url, city, created_at, onboarded")
-        .order("created_at", { ascending: false })
-        .limit(2000),
-      supabaseAdmin.from("user_sport_prefs").select("user_id"),
-      supabaseAdmin
-        .from("session_participants")
-        .select("user_id, session_id, status, joined_at, attended_at"),
-      supabaseAdmin.from("session_views").select("user_id, viewed_at").gte("viewed_at", D30),
-      supabaseAdmin.from("tournament_teams").select("captain_id, created_at"),
-      supabaseAdmin.from("club_members").select("user_id, joined_at"),
-      supabaseAdmin.from("reviews").select("user_id, created_at"),
-      supabaseAdmin.from("user_presence").select("user_id, last_seen_at"),
-      supabaseAdmin.from("carts").select("user_id, updated_at"),
-      supabaseAdmin.from("orders").select("user_id, created_at, status"),
-      supabaseAdmin.from("sessions").select("id, start_at"),
-    ]);
+    ] = raw.map((r) => ({ data: r.rows }));
 
     const profiles = (profilesRes.data ?? []) as any[];
     const sessionStart = new Map<string, string>(

@@ -72,6 +72,7 @@ import { LivePlayerPulse } from "@/components/admin/LivePlayerPulse";
 import { GrowthAtlas } from "@/components/admin/GrowthAtlas";
 import {
   PccActivityTab,
+  PccJourneyTab,
   PccSessionsTab,
   PccPaymentsTab,
   PccSupportTab,
@@ -949,6 +950,9 @@ function PlayerCommandSheet({
                 <TabsTrigger value="activity">
                   <Activity className="mr-1 h-3 w-3" /> Activity
                 </TabsTrigger>
+                <TabsTrigger value="journey">
+                  <Activity className="mr-1 h-3 w-3" /> Journey
+                </TabsTrigger>
                 <TabsTrigger value="sessions">
                   <CalendarDays className="mr-1 h-3 w-3" /> Sessions & Clubs
                 </TabsTrigger>
@@ -1016,6 +1020,10 @@ function PlayerCommandSheet({
 
               <TabsContent value="activity" className="mt-0">
                 <PccActivityTab userId={userId!} />
+              </TabsContent>
+
+              <TabsContent value="journey" className="mt-0">
+                <PccJourneyTab userId={userId!} />
               </TabsContent>
 
               <TabsContent value="sessions" className="mt-0">

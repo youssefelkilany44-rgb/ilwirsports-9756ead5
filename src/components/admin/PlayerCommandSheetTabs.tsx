@@ -2,10 +2,11 @@
  * Player Command Sheet — Activity / Sessions & Clubs / Payments & Orders tabs.
  * Real data only. Every server call is protected (see admin-player-command.functions.ts).
  */
-import { useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Link } from "@tanstack/react-router";
 import { ExternalLink, Info } from "lucide-react";
+import { listUserJourney } from "@/lib/admin-user-journey.functions";
 import {
   getPlayerActivity,
   getPlayerSessionsAndClubs,
@@ -567,6 +568,133 @@ export function PccSupportTab({ userId }: { userId: string }) {
           { k: "Audit", v: "admin_audit_log action = support_thread_created / _reused" },
         ]}
       />
+    </div>
+  );
+}
+
+// -----------------------------------------------------------------------------
+// JOURNEY (021 T036) — every source merged into one timeline, paged by cursor.
+// Six states: loading / empty / error / restricted (some sources failed) / success / offline.
+// -----------------------------------------------------------------------------
+const JOURNEY_SOURCE_LABEL: Record<string, string> = {
+  profile: "Profile",
+  onboarding: "Onboarding",
+  session_participant: "Session",
+  session_host: "Hosting",
+  participant_payment: "Payment",
+  order: "Order",
+  club_member: "Club",
+  club_membership: "Membership",
+  support_thread: "Support",
+  report: "Report",
+  suspension: "Suspension",
+  membership_event: "Billing",
+  analytics_page: "Page view",
+};
+
+/** Only surfaces whose route is known. Anything else renders the reference as text, never a dead link. */
+function journeyHref(event: { source: string; ref_table: string; ref_id: string }): string | null {
+  if (event.source === "order") return "/admin/orders";
+  if (event.source === "support_thread") return "/admin/support";
+  if (event.source === "report") return "/admin/reports";
+  if (event.source === "profile" || event.source === "onboarding") return "/admin/users";
+  return null;
+}
+
+export function PccJourneyTab({ userId }: { userId: string }) {
+  const fn = useServerFn(listUserJourney);
+  const offline = typeof navigator !== "undefined" && navigator.onLine === false;
+
+  const q = useInfiniteQuery({
+    queryKey: ["pcc-journey", userId],
+    initialPageParam: null as string | null,
+    queryFn: ({ pageParam }) =>
+      fn({ data: { userId, cursor: pageParam ?? undefined, limit: 25 } }),
+    getNextPageParam: (last: any) => last?.nextCursor ?? null,
+    enabled: !offline,
+  });
+
+  const events = (q.data?.pages ?? []).flatMap((p: any) => p?.events ?? []);
+  const partial: string[] = Array.from(
+    new Set((q.data?.pages ?? []).flatMap((p: any) => p?.partial ?? [])),
+  );
+  const chips = Array.from(new Set(events.map((e: any) => e.source)));
+
+  return (
+    <div className="mt-4">
+      {offline ? (
+        <div className="rounded border border-border bg-card p-4 text-center text-xs text-muted-foreground">
+          You are offline. The journey needs a live connection — reconnect and try again.
+        </div>
+      ) : q.isLoading ? (
+        <div className="py-6 text-center text-xs text-emerald-200/50">Loading journey…</div>
+      ) : q.isError ? (
+        <div className="rounded border border-red-900/40 bg-red-950/30 p-3 text-xs text-red-200">
+          Could not load the journey: {(q.error as any)?.message ?? "unknown error"}
+        </div>
+      ) : !events.length ? (
+        <div className="rounded border border-emerald-900/40 bg-emerald-950/30 p-4 text-center text-xs text-emerald-200/60">
+          No journey events recorded for this player yet.
+        </div>
+      ) : (
+        <>
+          {partial.length > 0 && (
+            <div
+              data-journey-state="restricted"
+              className="mb-2 rounded border border-amber-900/40 bg-amber-950/20 px-3 py-2 text-[11px] text-amber-100/80"
+            >
+              Some sources could not be read: {partial.map((s) => JOURNEY_SOURCE_LABEL[s] ?? s).join(", ")}.
+              The events below are real; this list may be incomplete.
+            </div>
+          )}
+          <div className="mb-2 flex flex-wrap gap-1" data-journey-chips>
+            {chips.map((s: string) => (
+              <span
+                key={s}
+                className="rounded-full border border-border bg-card px-2 py-0.5 text-[10px] text-muted-foreground"
+              >
+                {JOURNEY_SOURCE_LABEL[s] ?? s}
+              </span>
+            ))}
+          </div>
+          <ol className="space-y-1.5" data-journey-state="ok">
+            {events.map((e: any) => {
+              const href = journeyHref(e);
+              return (
+                <li
+                  key={`${e.source}:${e.id}`}
+                  className="flex flex-col gap-0.5 rounded border border-border bg-card px-2 py-1.5 text-xs sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <span className="min-w-0 truncate text-foreground">{e.label}</span>
+                  <span className="flex shrink-0 items-center gap-2 text-[10px] text-muted-foreground">
+                    <span className="rounded bg-emerald-950/40 px-1.5 py-0.5">
+                      {JOURNEY_SOURCE_LABEL[e.source] ?? e.source}
+                    </span>
+                    <span>{e.occurred_at ? fmt(e.occurred_at) : "time unknown"}</span>
+                    {href ? (
+                      <Link to={href as any} className="text-emerald-300/80 underline">
+                        Open
+                      </Link>
+                    ) : (
+                      <span className="text-muted-foreground/60">{e.ref_table}</span>
+                    )}
+                  </span>
+                </li>
+              );
+            })}
+          </ol>
+          {q.hasNextPage && (
+            <button
+              type="button"
+              onClick={() => q.fetchNextPage()}
+              disabled={q.isFetchingNextPage}
+              className="mt-3 inline-flex min-h-[44px] items-center rounded border border-border px-3 text-xs text-emerald-300/80 hover:bg-emerald-900/30 disabled:opacity-50"
+            >
+              {q.isFetchingNextPage ? "Loading…" : "Load more"}
+            </button>
+          )}
+        </>
+      )}
     </div>
   );
 }

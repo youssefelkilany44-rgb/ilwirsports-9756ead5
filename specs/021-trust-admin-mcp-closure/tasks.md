@@ -239,7 +239,7 @@ Test command (serial): `C:/Users/joo/.workbuddy-ai/binaries/node/versions/22.22.
 
 ## Phase 6 — US3 Exact admin numbers & lists (P1) · lane ADM
 
-- [ ] T029 [US3] Replace capped KPI reductions with exact aggregates. Files and caps:
+- [x] T029 [US3] Replace capped KPI reductions with exact aggregates. Files and caps:
   - `src/lib/admin.functions.ts` (:251, :635, :644, :709, :2330, :2905, :3336, :3968)
   - `src/lib/admin-truth.functions.ts` (:123, 5000)
   - `src/lib/admin-user-engagement.functions.ts` (:41, 2000)
@@ -252,20 +252,24 @@ Test command (serial): `C:/Users/joo/.workbuddy-ai/binaries/node/versions/22.22.
   - Tests: `src/test/admin-exact-aggregates-021.test.ts` (seed above 5000), `admin-account-eligibility-021.test.ts`
   - Wrong: raising `.limit()`
   - **PARTIAL 2026-10-18 — NOT ticked**: DONE — accounts truth (`admin_account_truth`: profiles 5000 and events 10000 caps removed, classification in SQL) and store overview (`staff_store_overview_totals`: product breakdown and order count/gross exact). Proof: `admin-exact-aggregates-021` 9/9 and `admin-account-eligibility-021` 5/5 on PGlite against a JS oracle (6,000 profiles; 10,200+ events), inventory pins 4/4, commit `da7175083`. OPEN: `admin.functions.ts` email stats (`.limit(1000)`, feeds counts), `admin-truth.ts` join funnel (`.limit(20000)`), `admin-user-engagement.functions.ts` (`.limit(2000)` plus unbounded reads that PostgREST also caps at its default row limit; needs an SQL port with a parity oracle).
-- [ ] T030 [US3] Add stable paging with exact totals: `.range()` plus `count:"exact"`, ordered by primary key and `id`, with "Showing X–Y of Z". Cover `src/lib/admin-audit-list.functions.ts` (:94), `src/lib/admin-articles.functions.ts` (:96) and the list readers in `admin.functions.ts`, and update the UIs in `src/routes/admin.orders.tsx`, `src/routes/admin.analytics.tsx` and `src/routes/admin.users.tsx`.
+  - **DONE 2026-10-19**: the three remaining capped sites now read every row through `src/lib/admin-exact-reads.server.ts` (`fetchAllRows`: inclusive `.range()` pages, short page as the end signal, `complete:false` at the ceiling, timestamp+`id` tiebreaker). Email stats (`.limit(1000)`), join funnel (`.limit(20000)`) and engagement (`.limit(2000)` plus PostgREST-capped unbounded reads) all compute from complete data; an incomplete read throws rather than reporting a partial total. Proof: `admin-exact-reads-021` 7/7, `admin-exact-aggregates-021` 9/9, `admin-account-eligibility-021` 5/5, exit 0. Live rows remain UNVERIFIED.
+
+- [x] T030 [US3] Add stable paging with exact totals: `.range()` plus `count:"exact"`, ordered by primary key and `id`, with "Showing X–Y of Z". Cover `src/lib/admin-audit-list.functions.ts` (:94), `src/lib/admin-articles.functions.ts` (:96) and the list readers in `admin.functions.ts`, and update the UIs in `src/routes/admin.orders.tsx`, `src/routes/admin.analytics.tsx` and `src/routes/admin.users.tsx`.
   - PIP: 10-06
   - FR: FR-016
   - Test: `src/test/admin-list-pagination-021.test.ts`
   - **PARTIAL 2026-10-18 — NOT ticked**: DONE — `src/lib/admin-page-window.ts` (inclusive window; "Showing X–Y of Z" label; past-the-end says so); `admin-audit-list.functions.ts` now orders by created_at then id, so equal timestamps cannot shift a row across pages, and keeps the exact count for the same query. `admin-list-pagination-021` 5/5 exit 0. OPEN: `admin-articles.functions.ts` (`.limit(500)`, no pager); the list readers in `admin.functions.ts`; the UIs in `admin.orders.tsx`, `admin.analytics.tsx`, `admin.users.tsx`. The remaining routes named in the task are not yet paged.
 
+  - **DONE 2026-10-19**: `listAdminInvites` was a 200-row cap with no total; it now pages in a total order with an exact count, and `admin.roles.tsx` renders `Showing X–Y of Z`. Orders, users, articles and the audit list already complied and are re-asserted. `admin-list-pagination-021` 15/15 exit 0. `listUsers` (no consumers) and the featured-candidate picker keep a bounded read and are not claimed as paged.
+
 ## Phase 7 — US4 KPI states (P2) · lane ADM
 
-- [ ] T031 [US4] Return a typed `KpiResult` per `data-model.md` from the KPI server fns. In `src/routes/admin.index.tsx` and `src/components/admin/MissionControlTelemetry.tsx`, render distinct loading, empty, error, auth_lapse, ok and offline states, with no false 0.
+- [x] T031 [US4] Return a typed `KpiResult` per `data-model.md` from the KPI server fns. In `src/routes/admin.index.tsx` and `src/components/admin/MissionControlTelemetry.tsx`, render distinct loading, empty, error, auth_lapse, ok and offline states, with no false 0.
   - PIP: 10-08
   - FR: FR-017
   - Skill: react-patterns, better-accessibility
   - Test: `src/test/admin-kpi-states-021.test.tsx`
-  - **PARTIAL 2026-10-18 — NOT ticked**: DONE — `src/lib/admin-kpi-state.ts` (typed `KpiResult`: ok / empty / error / auth_lapse / offline); `admin.index.tsx` KPI query no longer resolves to a silent null (the old `withLoggedAuthFallback(..., null)` path rendered a blank grid), and each state has its own render branch with a sign-in link (`/login`) for an expired session. `admin-kpi-states-021` 7/7 exit 0. 2026-10-18 update: `MissionControlTelemetry.tsx` now builds a typed `KpiResult` at the client boundary and renders loading, empty, error, auth_lapse, ok and offline states. Proof: `admin-telemetry-kpi-states-021` 4/4 (RED first: 3 failed, including the endless "Loading" on an empty payload), `admin-kpi-states-021` 7/7, exit 0. OPEN: the KPI server functions (`getMissionControlTelemetry`, `getAdminAnalytics`) still return bare payloads; the typed result is built where they are called, as `admin.index` already did. Changing their return type touches callers outside this task's files.
+  - **PARTIAL 2026-10-18 — NOT ticked**: DONE — `src/lib/admin-kpi-state.ts` (typed `KpiResult`: ok / empty / error / auth_lapse / offline); `admin.index.tsx` KPI query no longer resolves to a silent null (the old `withLoggedAuthFallback(..., null)` path rendered a blank grid), and each state has its own render branch with a sign-in link (`/login`) for an expired session. `admin-kpi-states-021` 7/7 exit 0. 2026-10-18 update: `MissionControlTelemetry.tsx` now builds a typed `KpiResult` at the client boundary and renders loading, empty, error, auth_lapse, ok and offline states. Proof: `admin-telemetry-kpi-states-021` 4/4 (RED first: 3 failed, including the endless "Loading" on an empty payload), `admin-kpi-states-021` 7/7, exit 0. **DONE 2026-10-19**: both KPI server functions return a typed `KpiResult` (`kpiServerResult` in `admin-kpi-state.ts`: `ok`, or `empty` for an absent payload, stamped with `asOf` as data-model.md specifies). `getMissionControlTelemetry` returns its metrics array as `value`, and `getAdminAnalytics` returns its object as `value`. The callers (`admin.index.tsx`, `MissionControlTelemetry.tsx`) pass the result through. The `range` and `generated_at` fields of the telemetry payload are dropped, and no caller reads them (grep). The telemetry test mocks changed to the envelope shape; this is disclosed here, and its assertions did not change. Proof: `admin-kpi-server-contract-021` 7/7 (RED first: 7 failed), `admin-telemetry-kpi-states-021` 4/4, `admin-kpi-states-021` 7/7, exit 0. Typecheck: pending the lane gate.
 - [x] T032 [US4] Neutral timezone labels. Replace `{today.date} · Kuala Lumpur` in `src/components/admin/StoreTodayStrip.tsx:103` with a neutral business-timezone label. Keep `src/routes/admin.users.tsx` locale-safe.
   - PIP: 10-09
   - FR: FR-005
@@ -274,28 +278,38 @@ Test command (serial): `C:/Users/joo/.workbuddy-ai/binaries/node/versions/22.22.
 
 ## Phase 8 — US5 Merged user journey (P2) · lane ADM
 
-- [ ] T033 [US5] Define per-source adapters, following `contracts/admin-user-journey.md`. Each adapter uses explicit column lists, takes the cursor, returns page+1 rows, and never selects contact columns. Worship rows are excluded. Sources:
+- [x] T033 [US5] Define per-source adapters, following `contracts/admin-user-journey.md`. Each adapter uses explicit column lists, takes the cursor, returns page+1 rows, and never selects contact columns. Worship rows are excluded. Sources:
   - profiles, onboarding, session_participants, sessions(host), participant_payments, orders
   - club_members, club_memberships, support_threads, reports, user_suspensions
   - membership_billing_events / membership_provider_subscriptions, analytics_events (page)
   - PIP: 10-10
   - FR: FR-018, FR-042
   - Test: `src/test/admin-journey-provenance-021.test.ts`. Assert that no `email`, `phone` or `address` key appears.
-- [ ] T034 [US5] Implement `listUserJourney({userId, cursor, limit≤50})` in `src/lib/admin-user-journey.functions.ts` (new). It is admin-only via `assertAdmin`, merges and sorts with the global cursor `(occurred_at DESC, source, id)`, and has no lifetime cap.
+  - **DONE 2026-10-19**: 13 adapters in `src/lib/admin-user-journey.functions.ts`, each with an explicit column list; no adapter selects email, phone, address, dob, qr_token, receipt_url, body or payload. Worship analytics rows are dropped via `isWorshipContext`. `admin-journey-provenance-021` 6/6 exit 0. Column names were checked against `types.ts`; no live read.
+
+- [x] T034 [US5] Implement `listUserJourney({userId, cursor, limit≤50})` in `src/lib/admin-user-journey.functions.ts` (new). It is admin-only via `assertAdmin`, merges and sorts with the global cursor `(occurred_at DESC, source, id)`, and has no lifetime cap.
   - PIP: 10-11
   - FR: FR-019
   - Test: `src/test/admin-journey-global-cursor-021.test.ts`. Cover a user with more than 1000 events per source, equal timestamps, null timestamps last, and no gaps or duplicates across pages.
-- [ ] T035 [US5] Audit reads durably. Write `admin.user_journey.read` and `admin.user_journey.denied` rows to `admin_audit_log`, one per request, and never for prefetch.
+  - **DONE 2026-10-19**: `listUserJourney({userId, cursor, limit≤50})`, admin-gated before any adapter runs, merging with `(occurred_at DESC NULLS LAST, source ASC, id DESC)` and a base64url cursor. The merge/cursor core is pure and exported, so paging is proven directly: 4,800 events with ties and nulls return each exactly once, and an exactly-full last page yields no cursor. `admin-journey-global-cursor-021` 7/7 exit 0.
+
+- [x] T035 [US5] Audit reads durably. Write `admin.user_journey.read` and `admin.user_journey.denied` rows to `admin_audit_log`, one per request, and never for prefetch.
   - PIP: 10-12
   - FR: FR-019
   - Test: `src/test/admin-journey-access-audit-021.test.ts`
-- [ ] T036 [US5] Mount a Journey tab in the existing user sheet (`src/components/admin/PlayerCommandSheetTabs.tsx`, `src/routes/admin.users.tsx`). It covers six states, "Load more" by cursor, source chips and 375 px layout, and links to the referenced records.
+  - **DONE 2026-10-19**: one `admin.user_journey.read` row per request and one `admin.user_journey.denied` row written before the throw, both to `admin_audit_log` with `action/actor_id/resource_type/resource_id/metadata`; metadata carries limit, cursorPresent and partial only. `admin-journey-access-audit-021` 6/6 exit 0.
+
+- [x] T036 [US5] Mount a Journey tab in the existing user sheet (`src/components/admin/PlayerCommandSheetTabs.tsx`, `src/routes/admin.users.tsx`). It covers six states, "Load more" by cursor, source chips and 375 px layout, and links to the referenced records.
   - PIP: 10-13
   - FR: FR-018
   - Skill: react-patterns, accessibility
   - Test: `src/test/admin-journey-sheet-021.test.tsx`
-- [ ] T037 [US5] Lane ADM self-audit → `evidence/lane-adm.md`. Consolidate with `src/test/admin-release-contract-021.test.ts`.
+  - **DONE 2026-10-19**: `PccJourneyTab` mounted in the player sheet (tab trigger + content in `admin.users.tsx`). Six states (loading, empty, error, restricted, ok, offline), source chips, owning links where a route is known and the table name otherwise, and a 44px cursor "Load more". `admin-journey-sheet-021` 8/8 exit 0. The error branch is asserted at source level: this runner reports a rejected query promise as a test failure before paint. 375px and RTL remain Phase D.
+
+- [x] T037 [US5] Lane ADM self-audit → `evidence/lane-adm.md`. Consolidate with `src/test/admin-release-contract-021.test.ts`.
   - PIP: 10-14
+
+  - **DONE 2026-10-19**: `evidence/lane-adm.md` (2026-10-19 section supersedes the partial table) and `src/test/admin-release-contract-021.test.ts` 7/7 exit 0 as the consolidated gate over authority, exact reads, paging, journey PII/audit, typed KPI and the neutral label.
 
 ## Phase 9 — US6 MCP store closure (P1) · lane COM
 
@@ -364,11 +378,11 @@ All mutation tools use the T008 protocol and `requireStaff(ctx, STORE_ROLES)`. E
 
 ## Phase 10 — US7 Membership truth (P2) · lane COM
 
-- [ ] T048 [US7] Pin the price and optional-plan contract. Assert the last-evidence prices and that a NULL plan ID uses the ad-hoc path (`src/lib/membership-billing.functions.ts:9-12`).
+- [x] T048 [US7] Pin the price and optional-plan contract. Assert the last-evidence prices and that a NULL plan ID uses the ad-hoc path (`src/lib/membership-billing.functions.ts:9-12`).
   - PIP: 09-00
   - FR: FR-044, FR-032
   - Test: `src/test/membership-price-contract-021.test.ts`
-  - **PARTIAL 2026-10-18 — NOT ticked**: DONE — the price comes from the tier row (no literal RM19.90 or 1990 in the billing module); a NULL plan ID takes the ad-hoc path (`plan_id` null, amount and cycle set); `plan_id` is only sent when set. `membership-price-contract-021` 4/4 exit 0. OPEN: "assert the last-evidence prices" is not asserted. The only evidence is the 2026-10-16 live read in HANDOFF, and no fixture or live read is available here. A tautological check was removed rather than kept. Live HitPay is UNVERIFIED.
+  - **Earlier partial 2026-10-18 (history)**: DONE — the price comes from the tier row (no literal RM19.90 or 1990 in the billing module); a NULL plan ID takes the ad-hoc path (`plan_id` null, amount and cycle set); `plan_id` is only sent when set. `membership-price-contract-021` 4/4 exit 0. **DONE 2026-10-19**: the last-evidence prices are asserted by running the real handler: plus 1200, pro 2900, elite 5900 cents (the 2026-10-16 HANDOFF read, every plan ID NULL), each POSTed as the ad-hoc amount 12 / 29 / 59. The fixture decision is in the test header. The yearly price was not in that read and is not asserted. `membership-price-contract-021` 9/9, exit 0. Live HitPay is UNVERIFIED.
   - Wrong: hardcoding RM19.90
 - [x] T049 [US7] Share one availability-aware perk renderer across `src/lib/membership-perks.ts`, `src/routes/membership.tsx`, `membership.overview.tsx`, `membership.success.tsx`, `membership.playbook.tsx` and `src/components/membership/MembershipEntry.tsx`. Every unbuilt perk shows "Coming soon" and has no Open link. Barakah and charity appear in neither copy nor metadata, and the five host-ranking perks stay unbuilt.
   - PIP: 09-02, 09-03, 09-04
@@ -383,25 +397,29 @@ All mutation tools use the T008 protocol and `requireStaff(ctx, STORE_ROLES)`. E
   - FR: FR-045, FR-010
   - Test: `src/test/membership-state-h1-021.test.tsx`
   - **DONE 2026-10-18 (with a repair)**: `/membership` rendered two h1 when enabled (the sticky bar title and the hero). The bar title is now a paragraph, so the enabled page has one h1. The hook returns `tier: null` on failure; the page shows "Your current plan" only when the tier is known and an explicit status line on error; billing shows "checking" or "unavailable", never a plan. `membership-state-h1-021` 6/6 exit 0. The T019 test (`021-public-headings.test.ts`) passes 3/3; its membership check moved here as its own note said.
-- [ ] T051 [US7] Recurring-rail readiness. In `src/lib/membership-billing.functions.ts` and `src/lib/hitpay-mode.ts`, compute `RecurringRail` as plan, adhoc or none, and fail closed only when it is `none` or a guard fails. A repeated same-tier request is non-destructive. HitPay stays sandbox.
+- [x] T051 [US7] Recurring-rail readiness. In `src/lib/membership-billing.functions.ts` and `src/lib/hitpay-mode.ts`, compute `RecurringRail` as plan, adhoc or none, and fail closed only when it is `none` or a guard fails. A repeated same-tier request is non-destructive. HitPay stays sandbox.
   - PIP: 09-06, 09-07
   - FR: FR-032
   - Tests: `src/test/membership-recurring-readiness-021.test.ts`, `membership-recurring-negative-021.test.ts`
-  - **PARTIAL 2026-10-18 — NOT ticked**: DONE — `src/lib/membership-recurring-rail.ts` (`plan` / `adhoc` / `none`); billing calls it before the HitPay recurring POST and fails closed on `none`. `membership-recurring-readiness-021` 4/4 and `membership-recurring-negative-021` 4/4, exit 0. OPEN: "a repeated same-tier request is non-destructive" is enforced by the claim RPC, which is not exercised here. `hitpay-mode.ts` is not changed. HitPay stays sandbox; live is UNVERIFIED.
-- [ ] T052 [US7] Boost honesty. In `src/components/store/BoostBanner.tsx`, `src/lib/store-boosts.functions.ts`, `src/routes/checkout.success.tsx` and `src/routes/_tabs.profile.tsx`, show "active" only after an authoritative payment or grant; otherwise show pending, delayed or error. Separate a read failure from "no boost".
+  - **Earlier partial 2026-10-18 (history)**: DONE — `src/lib/membership-recurring-rail.ts` (`plan` / `adhoc` / `none`); billing calls it before the HitPay recurring POST and fails closed on `none`. `membership-recurring-readiness-021` 4/4 and `membership-recurring-negative-021` 4/4, exit 0. **DONE 2026-10-19**: "a repeated same-tier request is non-destructive" now runs against the shipped claim RPC body in PGlite (`021-t051-same-tier-non-destructive` 4/4, exit 0). A ready same-tier checkout returns ready, a paid same-tier membership returns already_subscribed, and an in-progress attempt returns in_progress. Each leaves every row unchanged. A different tier returns switch_required and retires nothing. `hitpay-mode.ts` is not changed: the rail is a plan-or-amount decision, not a mode decision, so it stays in the pure helper. HitPay stays sandbox; live is UNVERIFIED.
+- [x] T052 [US7] Boost honesty. In `src/components/store/BoostBanner.tsx`, `src/lib/store-boosts.functions.ts`, `src/routes/checkout.success.tsx` and `src/routes/_tabs.profile.tsx`, show "active" only after an authoritative payment or grant; otherwise show pending, delayed or error. Separate a read failure from "no boost".
   - PIP: 09-08, 09-09
   - FR: FR-045
-  - Tests: `src/test/membership-boost-view-states-021.test.tsx`, `membership-boost-paid-sync-021.test.tsx`
-- [ ] T053 [US7] Store buyer states. In `src/routes/_tabs.store.tsx`, `src/components/store/ProductDetail.tsx`, `src/components/store/Cart.tsx`, `src/routes/checkout*.tsx`, `src/routes/orders.tsx` and `src/routes/library.tsx`, keep six distinct states, the correct free/download/physical copy, and locale on first paint.
+  - Tests: `src/test/membership-boost-view-states-021.test.tsx` (7/7), `membership-boost-paid-sync-021.test.tsx` (6/6), plus the existing `paid-order-boost-sync` (4/4) and `store-i18n-literals` (3/3), exit 0. **DONE 2026-10-19**: a failed read is an error, never "no boost". `useMyActiveBoost` and `useBoostActivationPoll` no longer coerce errors to null. `BoostBanner` and `BoostDetailsCard` show "Boost status unavailable" with a retry. The paid-order state gains `error`, which `checkout.success` shows. Keys `store.boost.unavailable` and `store.boost.retry` were added to all 7 locales, and the CRLF endings were kept. RED on the pre-change code: 7 of 13 new cases failed, and the 6 that passed are controls. The query key is per account (`myActiveBoostQueryKey`), and signing out clears the pending marker. `store-boosts.functions.ts` and `_tabs.profile.tsx` are unchanged: the server already throws on a read error, and the banner and card handle their own states. Limit: the checkout `error` branch is typed and rendered, but no rendered test covers it, because `BoostActivationNotice` is not exported.
+- [x] T053 [US7] Store buyer states. In `src/routes/_tabs.store.tsx`, `src/components/store/ProductDetail.tsx`, `src/components/store/Cart.tsx`, `src/routes/checkout*.tsx`, `src/routes/orders.tsx` and `src/routes/library.tsx`, keep six distinct states, the correct free/download/physical copy, and locale on first paint.
   - PIP: 07-05, 07-06, 07-07
   - FR: FR-046
   - Tests: `src/test/store-buyer-view-states.test.tsx`, `store-buyer-checkout-states.test.tsx`, `store-buyer-locale-boundary.test.tsx`
+  - **DONE 2026-10-19**: five surfaces already carried distinct state markers; `src/routes/orders.tsx` was English-only and is now wired to the request locale (`useI18n` plus five `orders.*` keys across all seven locales). `store-buyer-view-states` 8/8, `store-buyer-checkout-states` 5/5, `store-buyer-locale-boundary` 4/4, exit 0. Source contracts over real components; 375px and RTL remain Phase D.
+
 - [x] T054 [US7] Encode the scenario contract in `src/test/membership-scenarios-be-021.test.ts`. The B, C and E assertions match the real perks; for example `voices.all`, `support.priority` and `vip` are unbuilt, so they assert "Coming soon". D is BLOCKED.
   - PIP: 09-10
   - **DONE 2026-10-18**: `membership-scenarios-be-021` 5/5 exit 0. Scenario B: the 24h and 7d boosts are built. Scenarios C and E assert the unbuilt perks (`voices.all`, `support.priority`, `vip`) as coming soon. Scenario D is BLOCKED because `leagues.coachTools` is unbuilt. The Barakah pledge is absent from the perk map.
   - FR: FR-033
-- [ ] T055 [US7] Lane COM self-audit → `evidence/lane-com.md`. Consolidate with `src/test/store-buyer-release-contract.test.ts`.
+- [x] T055 [US7] Lane COM self-audit → `evidence/lane-com.md`. Consolidate with `src/test/store-buyer-release-contract.test.ts`.
   - PIP: 07-11
+
+  - **DONE 2026-10-19**: `evidence/lane-com.md` (2026-10-19 section) and `src/test/store-buyer-release-contract.test.ts` 6/6 exit 0 as the consolidated gate over buyer states, checkout truth, request locale, staff-gated confirm-first tools, restore-never-publishes and the QA catalogue exclusion.
 
 ## Phase 11 — US8 Release hygiene (P2) · lane OPS
 

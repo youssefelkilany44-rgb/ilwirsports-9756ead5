@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { TabGuide } from "@/components/admin/TabGuide";
+import { showingLabel } from "@/lib/admin-page-window";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -173,6 +174,16 @@ function AdminRolesPage() {
         <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
           Pending invites
         </h2>
+        {/* 021 T030: the total is the exact server count, so the list can never look shorter than it is. */}
+        {invites.data && (
+          <p className="mt-1 text-[11px] text-muted-foreground">
+            {showingLabel({
+              offset: invites.data.offset,
+              rowCount: invites.data.rows.length,
+              total: invites.data.total,
+            })}
+          </p>
+        )}
         <div className="mt-3 overflow-x-auto">
           <Table>
             <TableHeader>
@@ -185,7 +196,7 @@ function AdminRolesPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {(invites.data ?? []).map((inv: any) => {
+              {(invites.data?.rows ?? []).map((inv: any) => {
                 const expired = new Date(inv.expires_at).getTime() < Date.now();
                 const status = inv.used_at ? "used" : expired ? "expired" : "pending";
                 return (
@@ -233,7 +244,7 @@ function AdminRolesPage() {
                   </TableRow>
                 );
               })}
-              {!invites.data?.length && (
+              {!invites.data?.rows?.length && (
                 <TableRow>
                   <TableCell colSpan={5} className="text-center text-muted-foreground py-6">
                     No invites yet.
