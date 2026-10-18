@@ -499,3 +499,8 @@ Unavailable, and never to be claimed: i18n-localization, tanstack-start, supabas
   - **DONE 2026-10-19 — owner decision (2026-10-19)**: spin is never primary; spin frames stay extra media. No migration. Code already enforces it: `mediaPrimaryInputSchema = z.enum(["image","video"])` (`src/lib/store-media-input.ts:33`), proven by `mcp-store-media-021` ("primary_media accepts only ... so spin is refused", 9/9, exit 0 in the 2026-10-18 gate). Phase B does not edit `contracts/mcp-store-tools.md` or `spec.md`: the G6 row still lists `"spin"`; this owner decision overrides it, and the contract text is for Phase C to align.
 - [x] T070 [MEDIUM] Reconcile the variant contract's title field with the product_variants schema, which has no title column, by amending contracts/mcp-store-tools.md to the owned size and color fields per FR-026 (contradicts)
   - **DONE 2026-10-18**: `contracts/mcp-store-tools.md` G7 now lists the owned fields `size` and `color`, and says `title` does not exist in `product_variants`. Documentation only; the spec is unchanged.
+
+## Phase 14: Convergence
+
+- [ ] T071 Record the `trace_id` argument in the visibility audit: `store_set_product_active` accepts `trace_id` but its handler no longer reads it, so restore, archive and unpublish audit rows lose it. Pass it through `confirmVisibilityChange` into the confirm, or remove the argument from the schema with a recorded disposition, per FR-030 (partial)
+- [ ] T072 Remove or justify `restoreProductVisibility` in `src/lib/store/product-authority.server.ts`: no caller remains, and its JS audit call is the non-durable path that T067 retired (unrequested)
