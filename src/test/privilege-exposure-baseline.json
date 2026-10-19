@@ -701,6 +701,13 @@
       ],
       "reviewed": true,
       "reason": "T052 host review queue (20261003104000): a host/co-host accepts or rejects a proof sent to review. SECURITY DEFINER with the host/admin guard inside; admin-only when an anomaly is flagged."
+    },
+    "set_my_badge_pin": {
+      "roles": [
+        "authenticated"
+      ],
+      "reviewed": true,
+      "reason": "Phase C R6 (20261019160000): a player pins or unpins one of their own earned badges. The row is found by user_id = auth.uid() and only pinned changes; the 3-pin cap is the existing user_achievements_pin_limit trigger. anon and PUBLIC are revoked. The app cannot write this table through the caller's own client (no UPDATE policy), so authenticated EXECUTE is required."
     }
   }
 }

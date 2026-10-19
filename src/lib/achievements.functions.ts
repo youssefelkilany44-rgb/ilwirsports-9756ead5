@@ -383,28 +383,53 @@ export const getMyAchievements = createServerFn({ method: "POST" })
     };
   });
 
+/** PostgREST's "function not found" codes, for a database that has not applied the RPC yet. */
+function isMissingBadgePinRpc(error: { code?: string | null; message?: string | null }): boolean {
+  return (
+    ["PGRST202", "42883"].includes(error.code ?? "") ||
+    /could not find the function|function public\.set_my_badge_pin/i.test(error.message ?? "")
+  );
+}
+
+function badgePinError(error: { message?: string | null }): Error {
+  const msg = error.message ?? "";
+  if (msg.includes("pin_limit_exceeded")) {
+    return new Error("You can pin up to 3 badges. Unpin one first.");
+  }
+  return new Error(msg || "Could not update pin");
+}
+
 /**
  * Pin or unpin an earned badge to the user's profile.
  * Max 3 pins enforced by DB trigger (raises `pin_limit_exceeded`).
+ *
+ * Returns ok:false when nothing was updated (the badge is not held by this
+ * user). Writes go through set_my_badge_pin (migration 20261019160000):
+ * user_achievements has no UPDATE policy, so a direct update matched 0 rows
+ * and still reported success.
  */
 export const setBadgePin = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: { code: string; pinned: boolean }) => input)
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
-    const { error } = await supabase
+    const { data: changed, error: rpcError } = await supabase.rpc("set_my_badge_pin", {
+      _code: data.code,
+      _pinned: data.pinned,
+    });
+    if (!rpcError) return { ok: changed === true };
+    if (!isMissingBadgePinRpc(rpcError)) throw badgePinError(rpcError);
+
+    // Fallback until 20261019160000 is applied. Without the RPC this matches 0
+    // rows (no UPDATE policy), so the caller gets ok:false, not a silent success.
+    const { data: rows, error } = await supabase
       .from("user_achievements")
       .update({ pinned: data.pinned })
       .eq("user_id", userId)
-      .eq("code", data.code);
-    if (error) {
-      const msg = (error as any)?.message ?? "";
-      if (msg.includes("pin_limit_exceeded")) {
-        throw new Error("You can pin up to 3 badges. Unpin one first.");
-      }
-      throw new Error(msg || "Could not update pin");
-    }
-    return { ok: true };
+      .eq("code", data.code)
+      .select("code");
+    if (error) throw badgePinError(error);
+    return { ok: (rows ?? []).length > 0 };
   });
 
 /**

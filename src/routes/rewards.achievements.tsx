@@ -254,7 +254,11 @@ function AchievementTile({ a }: { a: any }) {
     if (busy) return;
     setBusy(true);
     try {
-      await pinFn({ data: { code: a.code, pinned: !a.pinned } });
+      const res = await pinFn({ data: { code: a.code, pinned: !a.pinned } });
+      if (!res.ok) {
+        toast.error("That badge could not be pinned. Refresh and try again.");
+        return;
+      }
       toast.success(a.pinned ? "Unpinned" : "Pinned to profile");
       qc.invalidateQueries({ queryKey: ["achievements-rewards"] });
     } catch (e: any) {
