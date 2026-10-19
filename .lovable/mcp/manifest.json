@@ -858,11 +858,11 @@
       {
         "name": "store_update_product_draft",
         "title": "Update a product draft (visibility untouched)",
-        "description": "Staff only (admin/super_admin/store_manager). Updates product content via the product authority — visibility flags are stripped, so a draft stays a draft. Kind changes on ordered products are refused. Every call is audited. Never invent values the admin did not provide.",
+        "description": "Staff only (admin/super_admin/store_manager). Updates product content on the preview/confirm protocol. Call without confirm to preview the diff and get a diff_hash (nothing is written); call again with confirm=true and that diff_hash to apply. Visibility flags are never patchable here, so a draft stays a draft. Unknown fields are refused. Never invent values the admin did not provide.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": false,
-          "idempotentHint": false,
+          "idempotentHint": true,
           "openWorldHint": false
         },
         "inputSchema": {
@@ -874,7 +874,428 @@
             },
             "patch": {
               "type": "object",
-              "additionalProperties": {}
+              "properties": {
+                "title": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "slug": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120
+                },
+                "description": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 5000
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "price_cents": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "currency": {
+                  "type": "string",
+                  "default": "MYR"
+                },
+                "product_kind": {
+                  "type": "string",
+                  "enum": [
+                    "physical",
+                    "power_up",
+                    "digital_download",
+                    "external_link"
+                  ]
+                },
+                "fulfillment_type": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "physical",
+                        "digital",
+                        "service",
+                        "entitlement",
+                        "bundle",
+                        "none"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "billing_model": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "free",
+                        "one_time",
+                        "subscription"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "inventory_policy": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "finite",
+                        "preorder",
+                        "unlimited",
+                        "none"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "delivery_method": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "shipping",
+                        "download",
+                        "account_unlock",
+                        "event_access",
+                        "none"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "payment_policy": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "external_provider",
+                        "apple_iap",
+                        "google_play",
+                        "none"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "requires_package": {
+                  "type": "boolean"
+                },
+                "free_claim_limit": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100
+                },
+                "download_limit": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100
+                },
+                "external_url": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "compare_at_price_cents": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "preorder": {
+                  "type": "boolean"
+                },
+                "unlock_level": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "club_id": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "collection_id": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "spin_frames": {
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "format": "uri"
+                      },
+                      "maxItems": 72
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "video_url": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "video_poster_url": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "video_aspect": {
+                  "anyOf": [
+                    {
+                      "type": "number",
+                      "exclusiveMinimum": 0,
+                      "maximum": 10
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "video_width": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 8192
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "video_height": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 8192
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "primary_media": {
+                  "type": "string",
+                  "enum": [
+                    "image",
+                    "video"
+                  ]
+                },
+                "metadata": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "additionalProperties": {}
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "faq": {
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "q": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 300
+                          },
+                          "a": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 1200
+                          }
+                        },
+                        "required": [
+                          "q",
+                          "a"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "maxItems": 12
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "pillars": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "iman": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "maxLength": 400
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "leadership": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "maxLength": 400
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "workrate": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "maxLength": 400
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "ikhlas": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "maxLength": 400
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "respect": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "maxLength": 400
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "customer_input_schema": {
+                  "anyOf": [
+                    {},
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "publish_at": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "early_access_until": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "additionalProperties": false
+            },
+            "confirm": {
+              "type": "boolean",
+              "default": false
+            },
+            "diff_hash": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 128
             },
             "trace_id": {
               "anyOf": [
@@ -907,11 +1328,11 @@
       {
         "name": "store_set_variants",
         "title": "Replace a product's variant set",
-        "description": "Staff only (admin/super_admin/store_manager). Replaces the variant set via the product authority (upsert by id, drop the rest). Every call is audited. Never invent variant prices or stock: they come from the admin.",
+        "description": "Staff only (admin/super_admin/store_manager). Replaces the owned variant set on the preview/confirm protocol. Call without confirm for the diff and diff_hash (nothing is written); then call with confirm=true and that diff_hash. Each variant has sku (nullable), size, color, stock, price_cents and an optional package_id; pass id to keep an existing variant. An empty list needs clear=true. A variant with orders cannot be removed. Never invent prices or stock: they come from the admin.",
         "annotations": {
           "readOnlyHint": false,
-          "destructiveHint": false,
-          "idempotentHint": false,
+          "destructiveHint": true,
+          "idempotentHint": true,
           "openWorldHint": false
         },
         "inputSchema": {
@@ -925,10 +1346,87 @@
               "type": "array",
               "items": {
                 "type": "object",
-                "additionalProperties": {}
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "sku": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 64
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "size": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 40
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "color": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 40
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "stock": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 1000000
+                  },
+                  "price_cents": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 100000000
+                  },
+                  "package_id": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "sku",
+                  "stock",
+                  "price_cents"
+                ],
+                "additionalProperties": false
               },
-              "minItems": 1,
               "maxItems": 100
+            },
+            "clear": {
+              "type": "boolean",
+              "default": false
+            },
+            "confirm": {
+              "type": "boolean",
+              "default": false
+            },
+            "diff_hash": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 128
             },
             "trace_id": {
               "anyOf": [
@@ -960,8 +1458,8 @@
       },
       {
         "name": "store_attach_digital_asset",
-        "title": "Attach a digital file to a product (URL fetch)",
-        "description": "Staff only (admin/super_admin/store_manager). Fetches a file URL (SSRF-guarded) into the private store-digital bucket with allow-list + 200 MB checks, then attaches it via the product authority (version bump, old file kept). Every call is audited. Never invent file content: only attach files the merchant owns or licenses.",
+        "title": "Attach a digital file to a product",
+        "description": "Staff only (admin/super_admin/store_manager). Attaches one digital file to a product, through the product authority (version bump, old file kept). Give exactly one source: file_url (fetched through the SSRF guard into the private store-digital bucket, with allow-list and 200 MB checks), or storage_path (the object a store_create_digital_upload signed upload already wrote; it must exist, or the call is refused). Every call is audited. Never invent file content: only attach files the merchant owns or licenses.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": false,
@@ -979,6 +1477,11 @@
               "type": "string",
               "format": "uri",
               "maxLength": 2048
+            },
+            "storage_path": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
             },
             "filename": {
               "type": "string",
@@ -1005,8 +1508,7 @@
             }
           },
           "required": [
-            "product_id",
-            "file_url"
+            "product_id"
           ],
           "additionalProperties": false,
           "$schema": "http://json-schema.org/draft-07/schema#"
@@ -3600,8 +4102,8 @@
       },
       {
         "name": "store_set_product_active",
-        "title": "Unpublish or archive a product",
-        "description": "Staff only (admin/super_admin/store_manager). Takes a product off the storefront: mode='unpublish' returns it to an inactive draft; mode='archive' archives it (hidden, kept for order history). Requires confirm=true — call without it first to see the preview. To PUBLISH use store_publish_product_with_confirmation instead; this tool never publishes.",
+        "title": "Unpublish, archive or restore a product",
+        "description": "Staff only (admin/super_admin/store_manager). Takes a product off the storefront: mode='unpublish' returns it to an inactive draft; mode='archive' archives it (hidden, kept for order history); mode='restore' returns an archived product to a hidden, inactive draft. Call without confirm first to see the preview and diff_hash; then call with confirm=true and that diff_hash. A changed product is refused as stale_preview. To PUBLISH use store_publish_product_with_confirmation instead; this tool never publishes.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": true,
@@ -3619,13 +4121,54 @@
               "type": "string",
               "enum": [
                 "unpublish",
-                "archive"
+                "archive",
+                "restore"
               ],
               "default": "unpublish"
             },
             "confirm": {
               "type": "boolean",
               "default": false
+            },
+            "diff_hash": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 128
+            }
+          },
+          "required": [
+            "product_id"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "store_delete_product",
+        "title": "Delete a product that has no orders",
+        "description": "Staff only (admin/super_admin/store_manager). Permanently deletes a product, but only when no order has ever included it. Call without confirm first to get the preview and diff_hash (nothing is written). Then call again with confirm=true and that diff_hash. A product with orders is refused with has_orders: use store_set_product_active with mode='archive' instead.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "product_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "confirm": {
+              "type": "boolean",
+              "default": false
+            },
+            "diff_hash": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 128
             },
             "trace_id": {
               "anyOf": [
@@ -3648,6 +4191,132 @@
           },
           "required": [
             "product_id"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "store_create_digital_upload",
+        "title": "Create a signed upload for a digital product file",
+        "description": "Staff only (admin/super_admin/store_manager). Issues a signed upload URL into the private store-digital bucket for one allow-listed file (pdf, zip, epub, mp4, mp3, png, jpg; max 200 MB). Call without confirm for the preview: metadata only, no grant. Call with confirm=true and that diff_hash to receive the URL, valid for 2 hours. The grant is audited before it is issued. After the upload, attach the file with store_attach_digital_asset using storage_path.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "product_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "ext": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 5
+            },
+            "bytes": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "confirm": {
+              "type": "boolean",
+              "default": false
+            },
+            "diff_hash": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 128
+            },
+            "trace_id": {
+              "anyOf": [
+                {
+                  "anyOf": [
+                    {
+                      "not": {}
+                    },
+                    {
+                      "type": "string",
+                      "maxLength": 128
+                    }
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "product_id",
+            "ext"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "store_manage_product_packages",
+        "title": "Store: link or unlink a package on product variants",
+        "description": "Staff only. action=list shows the product's packages and each variant's current package. action=link sets the package on the named variants (variant_ids) to one package of this product (package_id). action=unlink clears the package on the named variants; it is refused for a product that requires a package. Changes use the preview/confirm protocol: call without confirm for the diff and diff_hash, then call with confirm=true and that diff_hash. Each change writes one audit row.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "product_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "action": {
+              "type": "string",
+              "enum": [
+                "list",
+                "link",
+                "unlink"
+              ]
+            },
+            "variant_ids": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "minItems": 1,
+              "maxItems": 100
+            },
+            "package_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "confirm": {
+              "type": "boolean",
+              "default": false
+            },
+            "diff_hash": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 128
+            }
+          },
+          "required": [
+            "product_id",
+            "action"
           ],
           "additionalProperties": false,
           "$schema": "http://json-schema.org/draft-07/schema#"
@@ -4103,7 +4772,7 @@
       {
         "name": "store_manage_product_media",
         "title": "Store: add, remove, reorder or label product photos",
-        "description": "Staff only. Works on live and draft products. action=list shows the photos (id, url, alt, position). action=add takes image_url (it is fetched safely and re-hosted to ILWIR storage) and optional alt. action=remove deletes a photo by image_id (refused if it is the last photo of a live product). action=set_alt sets alt text. action=reorder takes image_ids in the new order. action=make_primary moves one photo to the front (the storefront hero). Only use images the owner has the rights to.",
+        "description": "Staff only. Works on live and draft products. action=list shows the photos (id, url, alt, position). Photo changes use the preview/confirm protocol: call without confirm for the diff and diff_hash, then call with confirm=true and that diff_hash. add takes image_url (fetched and re-hosted to ILWIR storage only at confirm) and optional alt. remove deletes a photo by image_id (refused if it is the last photo of a live product). set_alt takes image_id and alt. reorder takes image_ids in the new order (every photo exactly once). make_primary moves one photo (image_id) to the front, the storefront hero. set_video / set_spin / set_primary_media take video, spin_frames (up to 72 https URLs) or primary_media (image|video). Only use images the owner has the rights to.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": true,
@@ -4124,7 +4793,10 @@
                 "remove",
                 "set_alt",
                 "reorder",
-                "make_primary"
+                "make_primary",
+                "set_video",
+                "set_spin",
+                "set_primary_media"
               ]
             },
             "image_url": {
@@ -4147,6 +4819,72 @@
             "alt": {
               "type": "string",
               "maxLength": 200
+            },
+            "video": {
+              "type": "object",
+              "properties": {
+                "url": {
+                  "type": "string",
+                  "format": "uri",
+                  "maxLength": 2048
+                },
+                "poster_url": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/properties/video/properties/url"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "aspect": {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "maximum": 10
+                },
+                "height": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 8192
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "url",
+                "aspect"
+              ],
+              "additionalProperties": false
+            },
+            "spin_frames": {
+              "type": "array",
+              "items": {
+                "$ref": "#/properties/video/properties/url"
+              },
+              "minItems": 1,
+              "maxItems": 72
+            },
+            "primary_media": {
+              "type": "string",
+              "enum": [
+                "image",
+                "video"
+              ]
+            },
+            "confirm": {
+              "type": "boolean",
+              "default": false
+            },
+            "diff_hash": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 128
             }
           },
           "required": [
