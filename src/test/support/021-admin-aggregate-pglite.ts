@@ -32,10 +32,15 @@ export async function bootstrapAdminAggregateDb(): Promise<PGlite> {
     create table public.account_classifications(user_id uuid primary key, account_kind text not null default 'real');
     create table public.analytics_events(id bigserial primary key, user_id uuid, name text not null, created_at timestamptz not null);
     create table public.orders(id uuid primary key, total_cents integer);
-    create table public.products(id uuid primary key, is_active boolean, status text, archived_at timestamptz);
+    -- Live type (2026-10-20): products.status is the store_entity_status ENUM, not text. Modelling it as
+    -- text hid a crash in staff_store_overview_totals (coalesce(status, '') casts '' to the enum).
+    create type public.store_entity_status as enum ('draft','scheduled','published','archived');
+    create table public.products(id uuid primary key, is_active boolean, status public.store_entity_status, archived_at timestamptz);
     insert into public.user_roles(user_id, role) values ('${ADMIN_ACTOR}', 'admin'), ('${USER_ACTOR}', 'user');
   `);
   await db.exec(readFileSync(AGGREGATE_MIGRATION, "utf8"));
+  // Forward fix for the enum cast (applied after 20261017091000, as live).
+  await db.exec(readFileSync(AGGREGATE_MIGRATION.replace("20261017091000_admin_aggregates_journey_audit.sql", "20261020090000_fix_store_overview_status_enum.sql"), "utf8"));
   return db;
 }
 

@@ -68,7 +68,9 @@ const orders = Array.from({ length: ORDER_N }, (_, k) => {
 const PRODUCT_N = 2500;
 const products = Array.from({ length: PRODUCT_N }, (_, k) => {
   const i = k + 1;
-  const statuses = ["published", "draft", "archived", "", "Published"];
+  // Real store_entity_status values only (live column is an enum; '' and 'Published' cannot exist).
+  // null covers the "no status" branch the coalesce exists for; 'scheduled' matches no bucket.
+  const statuses: (string | null)[] = ["published", "draft", "archived", null, "scheduled"];
   return {
     id: uid(200_000 + i),
     is_active: i % 2 === 0 ? true : i % 3 === 0 ? null : false,
@@ -149,7 +151,7 @@ describe("021 T029 exact admin aggregates", () => {
       `insert into public.products(id, is_active, status, archived_at)`,
       products.map(
         (p) =>
-          `('${p.id}', ${p.is_active === null ? "null" : p.is_active}, '${p.status}', ${p.archived_at ? `'${p.archived_at}'` : "null"})`,
+          `('${p.id}', ${p.is_active === null ? "null" : p.is_active}, ${p.status === null ? "null" : `'${p.status}'`}, ${p.archived_at ? `'${p.archived_at}'` : "null"})`,
       ),
     );
   });
