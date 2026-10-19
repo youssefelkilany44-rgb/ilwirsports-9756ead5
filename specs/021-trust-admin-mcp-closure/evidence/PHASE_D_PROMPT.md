@@ -1,7 +1,8 @@
-# PHASE D — Live verification of everything (v5 final handoff, 2026-10-20)
+# PHASE D — Live verification of everything (v6 final handoff, 2026-10-20)
 
-> Paste this whole file to the Phase D lead agent. It replaces v1–v3.
-> v5 adds: the live test-account registry (no passwords), saved sign-in states so agents never type passwords, and the membership-truth findings (§4 rows 7a and 7b).
+> Paste this whole file to the Phase D lead agent. It replaces v1–v5.
+> v6 adds: Laya in Phase D (§1c), the tools already on this PC (§1d) and persona walkthroughs (§2b).
+> v5 added: the live test-account registry (no passwords), saved sign-in states so agents never type passwords, and the membership-truth findings (§4 rows 7a and 7b).
 > v4 added:
 > - §0a: the work already in flight in 5 worktrees, with the defects already found (finish this first);
 > - §4: one list of everything still to implement or fix.
@@ -213,7 +214,48 @@ Checked on this PC on 2026-10-20. Use these; don't install anything new.
 | **Haiku 5.5 (max)** executors | Cheap, careful execution | One session per lane; Opus only plans and reviews |
 | Output filtering | Avoid dumping big output | `| tail -25`, `grep`, line ranges; never read a whole large file |
 
-Not adopted (measured): Headroom (0–4.6 % saving, telemetry on by default) and Trim-1 (lossy on errors). Roles needed: `anon`, `player_m` (gender male), `player_f` (female), `player_nocat` (no category,
+Not adopted (measured): Headroom (0–4.6 % saving, telemetry on by default) and Trim-1 (lossy on errors).
+
+### 1c. Laya in Phase D (free, local, what it is good for)
+
+**What Laya is.** A free (Apache-2.0) local *decision* model. You give it a list of named criteria and a piece of
+text, and it returns the best-matching label with no LLM call and no tokens. On this PC it is installed at
+`D:\AI_Tools\venvs\laya`, with the wrapper `00_Brain\tools\laya_router.py`. Measured here: 18/20 correct, about
+520 ms per call on CPU, and about 24 s for the first call.
+
+**Laya and JEV.** JEV is a **paid** hosted API that does the same kind of job. The "Laya 0.766 vs JEV 0.727" figure
+is the vendor's own table and was never measured here. Laya's confidences are uncalibrated.
+
+**Rule: Laya sorts and suggests; it never decides PASS or FAIL.** Every label it gives is re-checked by the agent
+before it goes into a report.
+
+Where it earns its place in Phase D (copy the wrapper, swap in your own criteria dict):
+
+| Use | Criteria (labels) | Input | Saves |
+|---|---|---|---|
+| **Error-log triage** (G5 baseline and every lane's after-snapshot) | `customer_visible_defect`, `expected_state_logged_as_error`, `telemetry_noise`, `config_gap`, `stale_fixed` | each `admin_get_recent_store_errors` / `client_errors` message | sorting 500+ rows by hand |
+| **Raw-text leak scan** | `friendly_user_copy`, `raw_technical_error` | every toast, error and empty-state string from `src/lib/i18n.tsx` and the `throw new Error(` / `toast.error(` sites | finds the next `duplicate key …` message before a customer does |
+| **Defect routing** | one label per lane (D1 … D13) | each new finding's one-line summary | sends it to the right lane |
+| **Persona reaction tagging** (§2b) | `confident`, `confused`, `anxious_about_money`, `distrust`, `delight` | the walkthrough note the agent writes per screen | turns notes into a heat map of the worst screens |
+
+Run it in batches (load the model once, loop over lines), and keep each output next to its input in
+`evidence/phase-d/laya-<use>.jsonl`.
+
+### 1d. Other tools and repos already on this PC (use these before writing anything new)
+
+| Tool | Status (checked 2026-10-20) | Phase D use |
+|---|---|---|
+| Playwright + `@playwright/test` | in node_modules | every click-through; saved sign-in states; traces and videos as evidence |
+| `@axe-core/playwright` + `axe-core` | in node_modules | a11y scan inside each Playwright journey (0 serious/critical) |
+| TestSprite CLI `0.6.0` | on PATH; 4 plans in `.testsprite/` (club-lifecycle, flex-ladder, store-checkout, team-league-matchday) | D12 regression lock against the live URL (AGENTS.md loop); extend the plans to every CUJ |
+| chrome-devtools MCP | configured | Lighthouse, performance traces, console and network capture |
+| ilwirsports MCP (owner is admin) | connected | read-only admin truth: errors, orders, products, standings, readiness |
+| Lovable `query_database` | connected | SELECT-only DB before/after checks |
+| Gmail MCP | connected | read-only: OTP, confirmation, receipt and notification emails arrive and look right |
+| HitPay MCP | connected | read-only: charges/orders match app orders (check sandbox vs live in the result before trusting it) |
+| graphify `0.9.30` | on PATH | map an unfamiliar module before testing it (grep is faster for known names) |
+| wigolo / WebSearch | connected | current docs (HitPay sandbox test cards, Supabase auth behaviour) |
+| Brain MCP | connected | past decisions, truths, prior defects | Roles needed: `anon`, `player_m` (gender male), `player_f` (female), `player_nocat` (no category,
 no phone), `host`, `cohost`, `club_admin`, `store_manager`, `admin`, `super_admin`.
 
 ## 2. How the big apps test, applied here
@@ -235,6 +277,34 @@ no phone), `host`, `cohost`, `club_admin`, `store_manager`, `admin`, `super_admi
    "act as a confused grandparent at 375 px", "lose network mid-payment".
 8. **Every defect → failing test first** (vitest/PGlite for logic, Playwright/TestSprite for UI), then fix, then live
    re-check. No fix without a test that would have caught it.
+
+### 2b. Imagine, think, feel, react: persona walkthroughs (load skill `design-persona-walkthrough`)
+
+Big apps don't stop at "it works". They watch real kinds of people use it. For every CUJ, walk it **as each persona**
+at 375 px. For each screen, write one line covering:
+- what the person expects;
+- what they see;
+- how they feel (confident / confused / anxious about money / distrust / delight);
+- what they do next.
+
+Any "confused", "anxious" or "distrust" line is a defect candidate, with a screenshot.
+
+| Persona | Device / context | Must be easy for them |
+|---|---|---|
+| Amir, 19, first-time player | cheap Android, 4G, Malay/English | find a futsal session near him tonight, join, pay by DuitNow, get his QR |
+| Aisyah, sister player | iPhone, privacy-minded | women-only sessions only; her phone and email never shown to others |
+| Pak Ismail, 58, low tech confidence | big font, slow taps | read prayer times, join a session his son shared on WhatsApp |
+| Coach Hafiz, host on match day | outdoors, one hand, bright sun | approve 10 receipts fast, scan QRs, handle a no-show and a refund |
+| Nadia, store buyer | slow 3G, card or FPX | buy a jersey in the right size, see the member price, track the order, never be charged twice |
+| Guest gift buyer | no account | checkout as guest, get the receipt link by email, open it later |
+| League captain | desktop + phone | register a team, submit a score, dispute a wrong score, see standings change |
+| Store manager / admin, Friday rush | laptop | 50 orders: filter, pack, ship, refund one, fix a product typo live |
+| Arabic speaker | RTL | the whole app reads right-to-left, numbers and prices stay correct |
+| Malicious player | any | tries other people's order, session, DM and receipt ids; tries to pay less; tries admin URLs |
+
+**React** means: after each walkthrough, also try the "wrong" moves real people make. Double-tap, back button,
+refresh mid-payment, leave and come back tomorrow, lose signal in the lift, switch language mid-flow, rotate the
+phone. The app must recover every time without an error.
 
 ## 3. Lanes and their exact checklists
 
