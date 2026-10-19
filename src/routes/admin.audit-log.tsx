@@ -4,6 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { listAdminAuditLog } from "@/lib/admin/login-audit.functions";
+import { AdminPager } from "@/components/admin/AdminPager";
 import { ScrollText, RefreshCw, Download } from "lucide-react";
 
 export const Route = createFileRoute("/admin/audit-log")({
@@ -119,6 +120,8 @@ function zonedDayBoundaryUtc(dateStr: string, tz: string, endOfDay = false): Dat
   }
 }
 
+const AUDIT_PAGE_SIZE = 50;
+
 function AdminAuditLogPage() {
   const fn = useServerFn(listAdminAuditLog);
   const [action, setAction] = useState<string>("admin_login_attempt");
@@ -136,6 +139,7 @@ function AdminAuditLogPage() {
   });
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
+  const [offset, setOffset] = useState(0);
 
   const fromIso = useMemo(() => zonedDayBoundaryUtc(from, tz, false)?.toISOString(), [from, tz]);
   const toIso = useMemo(() => zonedDayBoundaryUtc(to, tz, true)?.toISOString(), [to, tz]);
@@ -145,10 +149,13 @@ function AdminAuditLogPage() {
     return null;
   }, [fromIso, toIso]);
 
+  // 021 T030: one page per request; the exact total is the count of the server filters (action and date range).
   const { data, isLoading, error, refetch, isFetching } = useQuery({
-    queryKey: ["admin-audit-log", action, fromIso, toIso],
+    queryKey: ["admin-audit-log", action, fromIso, toIso, offset],
     queryFn: () =>
-      fn({ data: { action: action || undefined, limit: 500, from: fromIso, to: toIso } }),
+      fn({
+        data: { action: action || undefined, limit: AUDIT_PAGE_SIZE, offset, from: fromIso, to: toIso },
+      }),
     staleTime: 0,
     refetchOnWindowFocus: true,
     enabled: !rangeError,
@@ -213,7 +220,7 @@ function AdminAuditLogPage() {
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
             Admin login attempts, role checks, redirect outcomes. {filtered.length} of {rows.length}{" "}
-            entries · TZ {tz}.
+            entries on this page · TZ {tz}.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -231,7 +238,7 @@ function AdminAuditLogPage() {
             disabled={filtered.length === 0}
             className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-3 py-1.5 text-xs text-foreground hover:border-emerald-400/40 disabled:opacity-40"
           >
-            <Download className="h-3.5 w-3.5" /> CSV
+            <Download className="h-3.5 w-3.5" /> CSV (this page)
           </button>
         </div>
       </div>
@@ -284,7 +291,10 @@ function AdminAuditLogPage() {
         />
         <select
           value={action}
-          onChange={(e) => setAction(e.target.value)}
+          onChange={(e) => {
+            setAction(e.target.value);
+            setOffset(0);
+          }}
           className="rounded-md border border-border bg-card px-2 py-1.5 text-xs text-foreground"
         >
           <option value="">All actions</option>
@@ -309,14 +319,20 @@ function AdminAuditLogPage() {
           <input
             type="date"
             value={from}
-            onChange={(e) => setFrom(e.target.value)}
+            onChange={(e) => {
+              setFrom(e.target.value);
+              setOffset(0);
+            }}
             className="rounded-md border border-border bg-card px-2 py-1.5 text-xs text-foreground"
           />
           <label className="text-[10px] uppercase tracking-widest text-muted-foreground">To</label>
           <input
             type="date"
             value={to}
-            onChange={(e) => setTo(e.target.value)}
+            onChange={(e) => {
+              setTo(e.target.value);
+              setOffset(0);
+            }}
             className="rounded-md border border-border bg-card px-2 py-1.5 text-xs text-foreground"
           />
         </div>
@@ -335,6 +351,16 @@ function AdminAuditLogPage() {
       {isLoading ? (
         <div className="mt-8 h-40 rounded-xl border border-border bg-emerald-500/[0.02]" />
       ) : (
+        <>
+        {data && (
+          <AdminPager
+            offset={offset}
+            limit={AUDIT_PAGE_SIZE}
+            total={data.total}
+            rowCount={rows.length}
+            onPage={setOffset}
+          />
+        )}
         <div className="mt-6 overflow-x-auto rounded-2xl border border-border bg-card">
           <table className="min-w-full text-left text-xs text-foreground/80">
             <thead className="bg-emerald-500/[0.04] text-[10px] uppercase tracking-widest text-muted-foreground">
@@ -398,6 +424,7 @@ function AdminAuditLogPage() {
             </tbody>
           </table>
         </div>
+        </>
       )}
     </div>
   );

@@ -1,3 +1,4 @@
+import { applyStablePage, toListPage } from "@/lib/admin-list-page";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -59,11 +60,12 @@ export const recordAdminLoginAttempt = createServerFn({ method: "POST" })
 /** List recent admin audit entries (admin-only). */
 export const listAdminAuditLog = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { action?: string; limit?: number; from?: string; to?: string }) =>
+  .inputValidator((d: { action?: string; limit?: number; offset?: number; from?: string; to?: string }) =>
     z
       .object({
         action: z.string().max(64).optional(),
         limit: z.number().int().min(1).max(500).optional(),
+        offset: z.number().int().min(0).optional(),
         from: z.string().datetime().optional(),
         to: z.string().datetime().optional(),
       })
@@ -79,19 +81,19 @@ export const listAdminAuditLog = createServerFn({ method: "POST" })
       const roles = (rolesRow ?? []).map((r: any) => r.role);
       if (!hasAdminAuthority(roles)) throw new Error("Admin access required");
 
+      // 021 T030: the exact total comes from the same query as the page; a page is never its own total.
+      const offset = data.offset ?? 0;
+      const limit = data.limit ?? 200;
       let q = supabaseAdmin
         .from("admin_audit_log")
         .select(
           "id, actor_id, actor_email, action, resource_type, resource_id, metadata, created_at",
-        )
-        .order("created_at", { ascending: false })
-        .limit(data.limit ?? 200);
+          { count: "exact" },
+        );
       if (data.action) q = q.eq("action", data.action);
       if (data.from) q = q.gte("created_at", data.from);
       if (data.to) q = q.lte("created_at", data.to);
-      const { data: rows, error } = await q;
-      if (error) throw new Error(error.message);
-      return { rows: rows ?? [] };
+      return toListPage(await applyStablePage(q, { column: "created_at", offset, limit }), { offset, limit });
     }),
   );
 

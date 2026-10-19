@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useMemo, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 import {
   createFirstArticle,
@@ -13,6 +13,7 @@ import { requireAdminSession } from "@/lib/admin-guard";
 import { AdminTabDiagnostics } from "@/components/admin/AdminTabDiagnostics";
 import { SeoTabsQuickLinks } from "@/components/admin/SeoTabsQuickLinks";
 import { AdminNavButton } from "@/components/admin/AdminNavButton";
+import { AdminPager } from "@/components/admin/AdminPager";
 
 export const Route = createFileRoute("/admin/articles")({
   beforeLoad: async ({ location }) => requireAdminSession("admin-articles", location.pathname),
@@ -21,6 +22,7 @@ export const Route = createFileRoute("/admin/articles")({
 
 type Status = "all" | "draft" | "scheduled" | "published" | "archived";
 const FILTERS: Status[] = ["all", "draft", "scheduled", "published", "archived"];
+const ARTICLES_PAGE_SIZE = 50;
 
 type ErrorCategory =
   | "network"
@@ -67,11 +69,14 @@ function ArticlesList() {
   const logAuthFailFn = useServerFn(logCreateFirstArticleAuthFailure);
   const navigate = useNavigate();
   const qc = useQueryClient();
-  const { data, isLoading, isFetching, dataUpdatedAt, error, refetch } = useQuery({
-    queryKey: ["admin-articles-list"],
-    queryFn: () => fn(),
-  });
   const [filter, setFilter] = useState<Status>("all");
+  const [offset, setOffset] = useState(0);
+  // 021 T030: one page per request, filtered by status on the server, with exact counts for every chip.
+  const { data, isLoading, isFetching, dataUpdatedAt, error, refetch } = useQuery({
+    queryKey: ["admin-articles-list", filter, offset],
+    queryFn: () =>
+      fn({ data: { ...(filter === "all" ? {} : { status: filter }), offset, limit: ARTICLES_PAGE_SIZE } }),
+  });
   const [createDiagnostic, setCreateDiagnostic] = useState<CreateDiagnostic | null>(null);
   const [createBusy, setCreateBusy] = useState(false);
   const [transitioningId, setTransitioningId] = useState<string | null>(null);
@@ -79,15 +84,8 @@ function ArticlesList() {
   // Stable idempotency key across retries of the same logical attempt.
   const attemptIdRef = useRef<string | null>(null);
   const attemptCountRef = useRef(0);
-  const rows = useMemo(
-    () => (data ?? []).filter((a) => filter === "all" || a.status === filter),
-    [data, filter],
-  );
-  const counts = useMemo(() => {
-    const c: Record<string, number> = { all: (data ?? []).length };
-    for (const a of data ?? []) c[a.status] = (c[a.status] ?? 0) + 1;
-    return c;
-  }, [data]);
+  const rows = (data?.rows ?? []) as any[];
+  const counts = (data?.status_counts ?? {}) as Record<string, number>;
 
   async function transition(row: any, status: "draft" | "scheduled" | "published") {
     setTransitioningId(row.id);
@@ -267,7 +265,7 @@ function ArticlesList() {
     }
   }
 
-  const totalCount = (data ?? []).length;
+  const totalCount = counts.all ?? 0;
 
   return (
     <div className="p-6 text-foreground">
@@ -298,6 +296,7 @@ function ArticlesList() {
             type="button"
             onClick={() => {
               setFilter(s);
+              setOffset(0);
               // Re-fetch fresh data when changing tabs so the chip click
               // never leaves the table looking stale or "dead".
               void refetch();
@@ -317,7 +316,7 @@ function ArticlesList() {
         tabName="SEO Articles"
         filters={{ status: filter }}
         lastFetchedAt={dataUpdatedAt ? new Date(dataUpdatedAt) : null}
-        hasData={(data?.length ?? 0) > 0}
+        hasData={rows.length > 0}
         visibleCount={rows.length}
         totalCount={totalCount}
         isFetching={isFetching}
@@ -326,6 +325,16 @@ function ArticlesList() {
       />
 
       {isLoading && <p className="mt-4 text-sm text-muted-foreground">Loading…</p>}
+
+      {data && (
+        <AdminPager
+          offset={offset}
+          limit={ARTICLES_PAGE_SIZE}
+          total={data.total}
+          rowCount={rows.length}
+          onPage={setOffset}
+        />
+      )}
 
       {data && totalCount === 0 ? (
         <div className="mt-8 rounded-2xl border border-border bg-card/40 p-8">

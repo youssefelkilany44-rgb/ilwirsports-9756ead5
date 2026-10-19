@@ -119,6 +119,14 @@ for (const f of recent) {
 }
 ok(`scanned ${recent.length} recent migrations for TRUNCATE-in-function`);
 
+// 3a. Committed closure (incident 2026-10-19): tsc below runs on the WORKING TREE, so an
+//     untracked or uncommitted file can hide a HEAD that Lovable cannot build.
+try {
+  ok(sh(`"${process.execPath}" scripts/committed-closure-check.cjs`, { timeout: 300_000 }).split("\n").pop());
+} catch (e) {
+  bad(`committed code depends on uncommitted files:\n${String(e.stdout || e.message).slice(-2500)}`);
+}
+
 // 3b. CodeRabbit-style diff review (always, even --quick: it is static and fast).
 try {
   const out = sh(`"${process.execPath}" scripts/review-diff.cjs`, { timeout: 120_000 });

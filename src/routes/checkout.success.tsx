@@ -709,9 +709,10 @@ function GuestReceiptView({
 }
 
 function BoostActivationNotice({ state, multiplier }: {
-  state: "activating" | "active" | "delayed";
+  state: "activating" | "active" | "delayed" | "error";
   multiplier: number | null;
 }) {
+  const { t } = useI18n();
   return (
     <div
       role="status"
@@ -724,7 +725,9 @@ function BoostActivationNotice({ state, multiplier }: {
       <span>
         {state === "active"
           ? `Your ${multiplier}× XP boost is active.`
-          : state === "delayed"
+          : state === "error"
+            ? t("store.boost.unavailable")
+            : state === "delayed"
             ? "Your XP boost is still activating. It will appear on your profile shortly."
             : "Activating your XP boost…"}
       </span>

@@ -1,9 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useState } from "react";
 import { listReports, resolveReport } from "@/lib/admin.functions";
 import { TabGuide } from "@/components/admin/TabGuide";
+import { AdminPager } from "@/components/admin/AdminPager";
 import { Button } from "@/components/ui/button";
 import {
   Table,
@@ -86,19 +87,22 @@ function ReportsPage() {
   const resolveFn = useServerFn(resolveReport);
   const qc = useQueryClient();
 
+  // 021 T030: the status and type filters, the page and the exact total all come from the server.
   const { data, isLoading } = useQuery({
-    queryKey: ["admin-reports", status],
-    queryFn: () => listFn({ data: status === "all" ? {} : { status: status as Status } }),
+    queryKey: ["admin-reports", status, typeFilter, page],
+    queryFn: () =>
+      listFn({
+        data: {
+          ...(status === "all" ? {} : { status: status as Status }),
+          ...(typeFilter === "all" ? {} : { target_type: typeFilter }),
+          offset: page * PAGE_SIZE,
+          limit: PAGE_SIZE,
+        },
+      }),
   });
 
-  const filtered = useMemo(() => {
-    const rows = (data ?? []) as any[];
-    if (typeFilter === "all") return rows;
-    return rows.filter((r) => r.target_type === typeFilter);
-  }, [data, typeFilter]);
-
-  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-  const pageRows = filtered.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
+  const pageRows = (data?.rows ?? []) as any[];
+  const total = data?.total ?? 0;
 
   const mut = useMutation({
     mutationFn: async (v: { ids: string[]; status: Status; note?: string }) => {
@@ -341,34 +345,15 @@ function ReportsPage() {
         </Table>
       </div>
 
-      <div className="flex items-center justify-between text-xs text-muted-foreground">
-        <div>
-          {filtered.length > 0
-            ? `Showing ${page * PAGE_SIZE + 1}–${Math.min(
-                (page + 1) * PAGE_SIZE,
-                filtered.length,
-              )} of ${filtered.length}`
-            : "0 results"}
-        </div>
-        <div className="flex gap-2">
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={page === 0}
-            onClick={() => setPage((p) => Math.max(0, p - 1))}
-          >
-            Previous
-          </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={page + 1 >= totalPages}
-            onClick={() => setPage((p) => p + 1)}
-          >
-            Next
-          </Button>
-        </div>
-      </div>
+      {data && (
+        <AdminPager
+          offset={page * PAGE_SIZE}
+          limit={PAGE_SIZE}
+          total={total}
+          rowCount={pageRows.length}
+          onPage={(next) => setPage(next / PAGE_SIZE)}
+        />
+      )}
 
       <Dialog open={dialog.open} onOpenChange={(o) => setDialog((d) => ({ ...d, open: o }))}>
         <DialogContent>

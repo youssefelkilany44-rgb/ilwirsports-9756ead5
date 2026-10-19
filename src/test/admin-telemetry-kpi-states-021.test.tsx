@@ -32,7 +32,7 @@ afterEach(() => {
 
 describe("021 T031 Mission Control telemetry states", () => {
   it("an empty payload is the named empty state, not an endless loading state", async () => {
-    h.fetch.mockResolvedValue(null);
+    h.fetch.mockResolvedValue({ state: "empty", value: null, message: null, asOf: "2026-10-19T00:00:00.000Z" });
     renderTelemetry();
     expect(await screen.findByText(/no telemetry recorded in this window/i)).toBeTruthy();
     expect(screen.queryByText(/loading telemetry/i)).toBeNull();
@@ -40,7 +40,10 @@ describe("021 T031 Mission Control telemetry states", () => {
 
   it("a payload with metrics renders one tile per metric, with its real value", async () => {
     h.fetch.mockResolvedValue({
-      metrics: [{ id: "dau", label: "DAU", value: 12, pct: null, denominator: null, detail: "d", error: null }],
+      state: "ok",
+      value: [{ id: "dau", label: "DAU", value: 12, pct: null, denominator: null, detail: "d", error: null }],
+      message: null,
+      asOf: "2026-10-19T00:00:00.000Z",
     });
     renderTelemetry();
     expect(await screen.findByTestId("telemetry-dau")).toBeTruthy();

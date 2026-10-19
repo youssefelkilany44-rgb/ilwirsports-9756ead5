@@ -20,13 +20,15 @@ const WINDOW_DAYS = 30;
 function InstallAnalyticsPage() {
   const [events, setEvents] = useState<EventRow[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  // 021 T030: the exact number of events in the window, from the same query as the rows the figures use.
+  const [eventTotal, setEventTotal] = useState<number | null>(null);
 
   useEffect(() => {
     (async () => {
       const since = new Date(Date.now() - WINDOW_DAYS * 86400_000).toISOString();
-      const { data, error } = await supabase
+      const { data, error, count } = await supabase
         .from("pwa_install_events")
-        .select("event,platform,browser,created_at")
+        .select("event,platform,browser,created_at", { count: "exact" })
         .gte("created_at", since)
         .order("created_at", { ascending: false })
         .limit(5000);
@@ -36,6 +38,7 @@ function InstallAnalyticsPage() {
         return;
       }
       setEvents((data as EventRow[]) ?? []);
+      setEventTotal(count ?? null);
     })();
   }, []);
 
@@ -93,6 +96,12 @@ function InstallAnalyticsPage() {
         </div>
       )}
 
+      {eventTotal != null && events && eventTotal > events.length && (
+        <p role="status" className="mt-4 rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-xs text-amber-200">
+          These figures come from the newest {events.length.toLocaleString()} of {eventTotal.toLocaleString()} install
+          events in the last {WINDOW_DAYS} days. They are capped until an aggregate replaces the row read.
+        </p>
+      )}
       {stats && (
         <>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
