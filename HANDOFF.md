@@ -1,3 +1,13 @@
+## 2026-10-20 — OWNER DECISION: A PAYER'S OCR VERDICT IS NEVER CLEAN (20261019140000, edited in place, NOT applied)
+
+- **Decision:** players can only escalate, and nothing uses the service role. A payer's OCR data and flags are stored as sent. A payer's done verdict always sets `manual_review_status` to `needs_review`, whatever `_needs_review` says, and a payer's call never lowers it. A host or admin keeps the caller's `_needs_review`. This closes the payer-written clean verdict recorded earlier in this file.
+- **Change:** `record_receipt_ocr_result` in `supabase/migrations/20261019140000_payer_receipt_ocr_rpcs.sql` decides the flag from `is_session_host(session_id, auth.uid())` or an admin/super_admin role. The migration was edited in place: it is not applied, and no new migration was added.
+- **UI:** no code change needed. `getAiBadge` in `ReceiptModal.tsx` checks `manual_review_status === "needs_review"` before the VERIFIED branch, and the payments console reads the same column for its needs-review filter and row badge. A payer's scan therefore shows NEEDS REVIEW. `src/test/receipt-badge-needs-review.test.ts` (3 tests) pins that.
+- **Server:** payer-triggered analysis is unchanged and still writes through the RPC. Only host-triggered scans can produce a clean verdict.
+- **Re-anchored test:** `phase-c-receipt-ocr-rpcs` "the payer's clean verdict" expected `manual_review_status: "none"`. The owner reversed that, so it now expects `needs_review`. New tests (a) to (d) cover the rule, the host's clean path, forged `amount_cents` / `status` / `approved_by` / `approved_at` through the flag, and re-runs that never lower the flag.
+- **Known consequence:** a payer's done verdict reopens a receipt the host had marked `reviewed`. That follows the owner's "always" rule as written.
+- **Gates on this tree:** receipt-ocr 33/33 (28 before, plus the new and re-anchored cases); badge 3/3; privilege 11/11; payment-suspicious 4/4. Full pinning run of 126 files: 7 exit 1, each identical to `origin/main`. tsc exit 0. Core contract gate exit 0. `committed-closure-check` ok.
+
 ## 2026-10-20 — PLANNER REVIEW: NOTIFIER ALLOW-LIST AND RESTRICTED LEDGER RPC
 
 - **Notifier:** `serviceNotifier` moved to `src/lib/service-notifier.server.ts`. It runs `create_notification` only. Any other function name returns `serviceNotifier refuses <fn>` before the service-role client loads. `src/test/service-notifier-allow-list.test.ts` (6 tests) proves the refusal and that the client is not loaded.

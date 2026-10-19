@@ -22,10 +22,11 @@
 -- 'running' AND receipt_ocr_started_at equals the caller's claim token, so a
 -- re-claim or a replaced receipt cannot be overwritten by an old scan.
 --
--- Known residual (owner decision, see HANDOFF.md): the OCR verdict is written
--- from the payer's own client, so a payer can call record_receipt_ocr_result
--- directly with a fabricated verdict. Before this migration a payer could not
--- write any OCR column at all. The host still approves or rejects every payment.
+-- Owner decision (2026-10-20): players can only escalate, and nothing here uses the
+-- service role. A payer's verdict is never clean: a done verdict from the payer always
+-- sets manual_review_status to needs_review, whatever _needs_review says, and a payer's
+-- call never lowers it. Only the session host or an admin leaves a clean verdict. The
+-- payer's OCR data and flags are stored as sent, so a payer's scan keeps working.
 --
 -- Forward-only and idempotent. NOT applied by the agent; the owner applies it
 -- with lock_timeout 8 s. The guard swap is a function replace (no table lock).
@@ -185,9 +186,10 @@ GRANT EXECUTE ON FUNCTION public.claim_my_receipt_ocr(uuid) TO authenticated;
 
 -- ---------------------------------------------------------------------------
 -- record_receipt_ocr_result — write the scan outcome for the claim the caller
--- holds. 'done' stores the verdict (and flags needs_review when the scan tripped
--- a check); 'failed' stores the error and keeps the previous analysis, the same
--- as the previous direct writes. Returns false, writing nothing, when the claim
+-- holds. 'done' stores the verdict. A host or admin verdict flags needs_review when
+-- _needs_review is set; a payer's done verdict always flags needs_review (owner
+-- decision, 2026-10-20). 'failed' stores the error and keeps the previous analysis,
+-- as the previous direct writes did. Returns false, writing nothing, when the claim
 -- is stale.
 -- ---------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION public.record_receipt_ocr_result(
@@ -207,6 +209,9 @@ AS $$
 DECLARE
   _uid uuid := auth.uid();
   _allowed boolean;
+  _session_id uuid;
+  _staff boolean;
+  _flag boolean;
   _updated integer;
 BEGIN
   IF _uid IS NULL THEN
@@ -229,13 +234,24 @@ BEGIN
     RAISE EXCEPTION 'NOT_YOUR_PAYMENT' USING ERRCODE = '42501';
   END IF;
 
+  -- Who is calling decides the flag. A host or an admin keeps the caller's _needs_review.
+  -- Anyone else is the payer, and a payer's done verdict always needs a host look (owner
+  -- decision, 2026-10-20). The CASE below sets needs_review or leaves the column as it is,
+  -- so a payer's call never lowers manual_review_status.
+  SELECT pp.session_id INTO _session_id
+    FROM public.participant_payments pp
+   WHERE pp.id = _payment_id;
+  _staff := public.is_session_host(_session_id, _uid)
+         OR public.has_role(_uid, 'admin'::public.app_role)
+         OR public.has_role(_uid, 'super_admin'::public.app_role);
+  _flag := CASE WHEN _staff THEN (_status = 'done' AND _needs_review) ELSE (_status = 'done') END;
+
   PERFORM set_config('ilwir.payer_payment_op', 'receipt_ocr', true);
   UPDATE public.participant_payments SET
     receipt_ocr         = CASE WHEN _status = 'done' THEN _ocr ELSE receipt_ocr END,
     receipt_flags       = CASE WHEN _status = 'done' THEN _flags ELSE receipt_flags END,
     receipt_analyzed_at = CASE WHEN _status = 'done' THEN now() ELSE receipt_analyzed_at END,
-    manual_review_status = CASE WHEN _status = 'done' AND _needs_review
-                                THEN 'needs_review' ELSE manual_review_status END,
+    manual_review_status = CASE WHEN _flag THEN 'needs_review' ELSE manual_review_status END,
     receipt_ocr_status  = _status,
     receipt_ocr_error   = CASE WHEN _status = 'failed' THEN left(_error, 280) ELSE NULL END
   WHERE id = _payment_id
@@ -257,6 +273,8 @@ COMMIT;
 --   payer, receipt queued            -> claim_my_receipt_ocr -> token; row running
 --   second claim while running        -> NULL
 --   payer, done verdict with token    -> receipt_ocr set; status and approval unchanged
+--   payer, done verdict, clean flags  -> manual_review_status needs_review (owner decision)
+--   host, done verdict, clean flags   -> manual_review_status unchanged
 --   payer, failed with token          -> receipt_ocr_status failed, error stored
 --   stale token                       -> record returns false; row unchanged
 --   stranger                          -> claim NULL; record NOT_YOUR_PAYMENT

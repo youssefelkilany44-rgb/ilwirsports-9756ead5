@@ -191,13 +191,17 @@ describe.sequential("after 20261019140000 — the OCR RPCs", () => {
     await expect(db.query("select public.claim_my_receipt_ocr($1::uuid)", [await payment()])).rejects.toThrow(/UNAUTHORIZED/);
   });
 
-  it("the payer records a clean verdict: status and approval stay put, the OCR columns are written", async () => {
+  // Re-anchored (owner decision, 2026-10-20): a payer's done verdict is never clean. It is
+  // stored, and manual_review_status goes to needs_review. The old expectation (none)
+  // pinned the behaviour the owner reversed; status, approval and the OCR columns are
+  // still asserted as before.
+  it("the payer's clean verdict is stored, status and approval stay put, and needs_review is set", async () => {
     await seed("approved", { receipt_ocr_status: "queued" });
     const id = await payment();
     const token = await claim(PLAYER, id);
     expect(await record(PLAYER, id, token, "done", { ocr: OCR, flags: FLAGS })).toBe(true);
     const r = await row();
-    expect(r).toMatchObject({ status: "approved", receipt_ocr_status: "done", receipt_ocr_error: null, manual_review_status: "none" });
+    expect(r).toMatchObject({ status: "approved", receipt_ocr_status: "done", receipt_ocr_error: null, manual_review_status: "needs_review" });
     expect(r.receipt_ocr).toEqual(OCR);
     expect(r.receipt_flags).toEqual(FLAGS);
     expect(r.receipt_analyzed_at).not.toBeNull();
@@ -209,6 +213,59 @@ describe.sequential("after 20261019140000 — the OCR RPCs", () => {
     const token = await claim(PLAYER, id);
     expect(await record(PLAYER, id, token, "done", { ocr: OCR, flags: { suspicious: true }, needsReview: true })).toBe(true);
     expect(await row()).toMatchObject({ status: "pending", manual_review_status: "needs_review", receipt_ocr_status: "done" });
+  });
+
+  // Owner decision (2026-10-20): players can only escalate. The payer's verdict is stored
+  // as sent, but it can never be clean, and a payer's call can never lower the review flag.
+  it("(a) a payer sends _needs_review=false with clean flags, and the database still sets needs_review", async () => {
+    await seed("pending", { receipt_ocr_status: "queued" });
+    const id = await payment();
+    const token = await claim(PLAYER, id);
+    expect(await record(PLAYER, id, token, "done", { ocr: OCR, flags: FLAGS, needsReview: false })).toBe(true);
+    expect(await row()).toMatchObject({ receipt_ocr_status: "done", manual_review_status: "needs_review", status: "pending" });
+  });
+
+  it("(b) the host's clean verdict leaves manual_review_status none", async () => {
+    await seed("pending", { receipt_ocr_status: "queued" });
+    const id = await payment();
+    const token = await claim(HOST, id);
+    expect(token).not.toBeNull();
+    expect(await record(HOST, id, token, "done", { ocr: OCR, flags: FLAGS, needsReview: false })).toBe(true);
+    expect(await row()).toMatchObject({ receipt_ocr_status: "done", manual_review_status: "none", status: "pending" });
+  });
+
+  it("(c) a payer cannot change amount_cents, status, approved_by or approved_at through the receipt_ocr flag", async () => {
+    await seed("pending", { receipt_ocr_status: "queued" });
+    await as(PLAYER);
+    const forged: Array<[string, unknown[]]> = [
+      ["update public.participant_payments set amount_cents=1 where session_id=$1 and user_id=$2", [S_PLAIN, PLAYER]],
+      ["update public.participant_payments set status='approved' where session_id=$1 and user_id=$2", [S_PLAIN, PLAYER]],
+      ["update public.participant_payments set approved_by=$1 where session_id=$2 and user_id=$3", [PLAYER, S_PLAIN, PLAYER]],
+      ["update public.participant_payments set approved_at=now() where session_id=$1 and user_id=$2", [S_PLAIN, PLAYER]],
+    ];
+    for (const [sql, params] of forged) {
+      await expect(withForgedFlag("receipt_ocr", sql, params)).rejects.toThrow(/payment_protected_fields/);
+    }
+    expect(await row()).toMatchObject({ amount_cents: 1500, status: "pending", approved_by: null, approved_at: null });
+  });
+
+  it("(d) a payer's re-run never resets needs_review to none, whether the new verdict is done or failed", async () => {
+    await seed("pending", { receipt_ocr_status: "queued", manual_review_status: "needs_review" });
+    const id = await payment();
+    let token = await claim(PLAYER, id);
+    expect(await record(PLAYER, id, token, "done", { ocr: OCR, flags: FLAGS, needsReview: false })).toBe(true);
+    expect((await row()).manual_review_status).toBe("needs_review");
+    token = await claim(PLAYER, id);
+    expect(await record(PLAYER, id, token, "failed", { error: "blurry" })).toBe(true);
+    expect((await row()).manual_review_status).toBe("needs_review");
+  });
+
+  it("(d, cont.) a payer's re-run after a host review sets needs_review again: a payer's done verdict always needs a host look", async () => {
+    await seed("pending", { receipt_ocr_status: "queued", manual_review_status: "reviewed" });
+    const id = await payment();
+    const token = await claim(PLAYER, id);
+    expect(await record(PLAYER, id, token, "done", { ocr: OCR, flags: FLAGS })).toBe(true);
+    expect((await row()).manual_review_status).toBe("needs_review");
   });
 
   it("a failed scan stores the error and keeps the previous analysis", async () => {

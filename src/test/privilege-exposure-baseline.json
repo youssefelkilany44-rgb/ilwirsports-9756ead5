@@ -735,7 +735,7 @@
         "authenticated"
       ],
       "reviewed": true,
-      "reason": "Phase C R3 (20261019140000): the payer, or the session host, records the OCR outcome for the claim they hold. auth.uid() is required; the status must be done or failed; a stale claim writes nothing (status must be running and the started_at must equal the token). Known residual, owner decision in HANDOFF: the payer can write a fabricated verdict through this RPC; the host still approves or rejects every payment. anon revoked."
+      "reason": "Phase C R3 (20261019140000): the payer, or the session host, records the OCR outcome for the claim they hold. auth.uid() is required; the status must be done or failed; a stale claim writes nothing (status must be running and the started_at must equal the token). Owner decision (2026-10-20): a payer's done verdict always sets manual_review_status to needs_review and never lowers it; only the session host or an admin leaves a clean verdict. anon revoked."
     },
     "record_payment_refund_event": {
       "roles": [
