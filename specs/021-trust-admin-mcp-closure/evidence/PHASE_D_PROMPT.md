@@ -1,11 +1,80 @@
-# PHASE D — Live verification of everything (v3, 2026-10-20)
+# PHASE D — Live verification of everything (v4 final handoff, 2026-10-20)
 
-> Paste this whole file to the Phase D lead. It replaces v1 and v2.
-> v3 adds:
-> - live-case testing with the owner's test accounts (§1, owner sign-in protocol);
-> - the auth lane D13 (sign up → OTP → sign in → reset → sign out → delete);
-> - digital products and free downloads in D2;
-> - the token-saving toolkit (§1b).
+> Paste this whole file to the Phase D lead agent. It replaces v1–v3.
+> v4 adds:
+> - §0a: the work already in flight in 5 worktrees, with the defects already found (finish this first);
+> - §4: one list of everything still to implement or fix.
+> v3 added: live testing with the owner's test accounts (§1), the auth lane D13, free downloads in D2, and the
+> token toolkit (§1b).
+
+## Kickoff card for the receiving agent (read this first)
+
+| What | Where |
+|---|---|
+| Live app under test | `https://ilwirsports.app` (production; HitPay **SANDBOX**) |
+| Repo | `youssefelkilany44-rgb/ilwirsports-9756ead5`; canonical checkout `D:\app\ilwirsports2\_codex_work\phase-c-0929` (branch `fix/017-launch-blockers`, tracks `origin/main`) |
+| This plan | `specs/021-trust-admin-mcp-closure/evidence/PHASE_D_PROMPT.md` (on `origin/main`) |
+| Phase C evidence | same folder: `phase-c-review.md`, `live-status-2026-10-19.md`, `live-status-2026-10-20.md` |
+| Lane evidence output | `specs/021-trust-admin-mcp-closure/evidence/phase-d/<lane>.md` |
+| Test accounts | `D:\yusuf\mh islam\test accounts.txt`, **owner use only** (see §1: agents never open it) |
+| Lovable project | `30f83fcd-12f5-4c50-9ee3-df47d5332543`. **Never message, prompt or invoke the Lovable agent.** `query_database` is SELECT-only for testing. |
+| Admin data | ilwirsports MCP (the owner is admin): read tools only unless the owner OKs a specific write |
+| Brain | `brain_search` MCP before asking anything about ILWIR's past (§1b) |
+
+**git on this PC:**
+- Use PortableGit at `D:\workbuddy\WorkBuddyAI\resources\vendor\PortableGit\cmd`.
+- Set `GIT_TERMINAL_PROMPT=0`, `GCM_INTERACTIVE=never` and `GIT_CONFIG_PARAMETERS="'credential.helper'='' 'credential.helper'='manager'"`.
+
+**Node and tests:**
+- Never `npm install` (C: is nearly full). In a new worktree, link node_modules with
+  `cmd /c mklink /J node_modules D:\app\ilwirsports2\_codex_work\phase-c-0929\node_modules`.
+- Set TEMP/TMP to `D:\tmp-claude`.
+- Tests: `node node_modules/vitest/vitest.mjs run <files>`.
+- Types: `node node_modules/typescript/bin/tsc --noEmit -p .`.
+
+**Push law:**
+- Before pushing main, run `git fetch origin main` and merge `--ff-only`, keeping the Lovable bot's commits and migration files.
+- Re-check the A-B-A guard in `src/integrations/supabase/previewAuthStorage.ts` (the bot removed it 5×).
+- `node scripts/pre-push-main-guard.cjs` must print OK, then push. Never force-push.
+- A push is not a deploy; only the owner's Publish reaches the live domain.
+
+**Live DDL law:**
+- Forward-only migrations.
+- Dry run first, in a block that ends with `raise exception '..._DRYRUN_OK'`.
+- `set lock_timeout = '8s'`, no explicit BEGIN, and no idle-in-transaction afterwards.
+- Add a tracking row in `supabase_migrations.schema_migrations`.
+- Never TRUNCATE in cron/refresh functions.
+- No service-role writes of payer data.
+
+## 0a. Work already in flight: finish these first (found 2026-10-20, all UNCOMMITTED)
+
+Five lane sessions started on 2026-10-20 and stopped mid-way. Their work sits **uncommitted** in these worktrees under
+`D:\app\ilwirsports2\_codex_work\workspace-move-recovery\.claude\worktrees\`, each on a branch cut from `ed9eb79ec`.
+
+For each worktree:
+1. Review the diff and run its tests plus tsc.
+2. Commit with explicit paths.
+3. Merge into `fix/017-launch-blockers` and push main through the guard.
+
+**Nothing below is proven yet: SOURCE_READY at best.**
+
+| Worktree (branch) | What is there | Defect it fixes / finding | To do |
+|---|---|---|---|
+| `phase-d-d0-scatter-d3d96b` (`phase-d/d0-scatter`) | 21 new test files: the 12 `021-ver-*` suites ported from `wt-ver-021` (clubs affiliation/chat/honours/verification; sessions host-actions/join/lock/MCP-join/QR-privacy/share-identity/waitlist) + `admin-guide-clauses`, `admin-pcc-url-state`, `admin-resolver-contextual`, … | Locks session/club behaviour with regression tests | Run each. Keep the ones that pass. For each failing suite, decide whether the test or main is wrong, and write it up. The rest of the D0 table (§3 D0) is still to do. |
+| `phase-d-d2d3-store-3824e9` (`phase-d/d2-d3-store`) | `admin-get-channel-feed-status.ts`, `admin-diagnose-product.ts`, `feed-preview-diff.ts` + 3 new tests; webhook + sweeper tests extended; **G5 baseline** `evidence/phase-d/errors-baseline.json` + `errors-baseline-grouped.md` | **Real defects:** (1) the MCP feed-status tool handed merchants `/api/public/feeds/*.xml/csv`, which returns **404** (the real path is `/api/public/store-feed/*`); (2) diagnose and feed-diff compared `itemGroupId` (`<uuid>:<packageCode>`) to the bare product id, so packaged products showed "not in feed"; (3) pre-order products were flagged "Out of stock" | Commit, run the tests. Then do the rest of D2/D2a/D2b/D2c/D3. |
+| `phase-d-d5d7-sessions-8dd603` (`phase-d/d1-d5-d6-d7`) | `admin-season-close-readiness.ts` + `021-d5-session-state-machine.pglite.test.ts`, `021-d6-season-readiness-flex.test.ts`, fixture `join_session.live-2026-10-20.sql` | **Real defect:** season-close readiness never read `flex_matches`, so a **flex season reported READY with 0 fixtures** (disputed and unplayed matches were ignored) | Finish the fix, run the tests. Then do the rest of D1/D5/D6/D7. |
+| `phase-d-d9-mcp-perf-a5a015` (`phase-d/d8-d9-d11`) | new `src/lib/mcp/_protocol-errors.ts` + 2 tests; `_telemetry.ts`; `src/routes/mcp.ts` wraps the handler | **Real defect:** the SDK's schema-validation failures return `MCP error -32602: Input validation error …` text, not `[code] message — hint`; the wrapper rewrites it to `[invalid_input]`. ⚠ It removed the AUTO-GENERATED banner on `src/routes/mcp.ts`, so the Lovable Vite plugin stops regenerating that file. **Review this choice:** the alternative is an upstream fix, or wrapping in a file the plugin doesn't own. | Review, test. Prove that GET SSE streams pass through untouched. Then do the rest of D8/D9/D11. |
+| `phase-d-d4d10-admin-sec-0c57d8` (`phase-d/d4-d10-admin-security`) | nothing yet | — | All of D4 + D10. |
+
+**Live error baseline (G5, 2026-10-20, 40 rows / 493 occurrences):**
+- 86% is Realtime `TIMED_OUT` / `CHANNEL_ERROR` on `/store` (423).
+- Then `QUOTE_ZERO_TOTAL_USE_FREE_CLAIM` (21), `QUOTE_SIGN_IN_REQUIRED` on XP power-ups (22) and `/checkout/success`
+  `Order not found` reaching the error boundary (8).
+- Then one `reading 'slice'` crash; raw `duplicate key product_variants_sku_key`, `missing_alt` and Zod-array texts
+  shown to admins/guests; `photon wasm 404` (5); a missing HitPay sandbox salt on 10-08 (2); a sitemap statement
+  timeout (09-26).
+
+Each one is a row in §4.
 > Goal: **no user ever reports an error.** Every screen, every role, every money path is clicked, seen, measured,
 > and checked in the database before and after, on the live domain. Every defect found becomes a failing test
 > first, then a fix, then a live re-check. Phase D is not "testing until it looks fine". It is a closed checklist.
@@ -351,17 +420,36 @@ Check in the DB for every step:
 
 The error log must have 0 new entries.
 
-## 4. Known open items to resolve in Phase D
+## 4. Everything still to implement or fix (priority order)
 
-| Item | Owner decision? |
-|---|---|
-| QA fixtures `qa-ramadan-training-plan` (public), `qa-free-dua-card`, `qa-training-tee-a1`: archive / `catalog_visible=false` | yes, owner data fix |
-| Refunds have no status precondition and no ceiling (≤ paid) | yes |
-| 7 red suites that also fail on main: 4× missing LocaleStoreProvider wrapper, `league-publish`, `server-roster-enforcement` (needs service key env), `store-e2e-comprehensive` ×2 + `release-payment-boundaries` (product decisions) | fix wrappers; decide the rest |
-| Realtime `TIMED_OUT` / `CHANNEL_ERROR` volume on `/store` | investigate in D5 |
-| `photon wasm 404` in brand images | fix asset path |
-| MCP `offline_access` | owner approval for test client |
-| Lovable bot keeps removing the A-B-A guard | consider asking Lovable to preserve it, or accept the platform version and drop the guard |
+Every row needs a failing test first, then the fix, then a live re-check. **P0** = a customer can see an error or money
+can go wrong. **P1** = a wrong admin/merchant result or a broken promise. **P2** = quality.
+
+| # | P | Item | Where to look | Done when |
+|---|---|---|---|---|
+| 1 | P0 | `/checkout/success` with a wrong/forged/expired order link hits the error boundary (`Order not found`, 8×) | `src/routes/checkout.success.tsx`, guest order lookup | friendly "order not found" state with support link; 0 boundary hits |
+| 2 | P0 | `reading 'slice'` crash on `/checkout/success` (10-04) | same | test with partial/undefined order data; no crash |
+| 3 | P0 | XP power-up PDP as anon throws `QUOTE_SIGN_IN_REQUIRED` into query-cache/boundary (22×) | PDP quote hook, `commerce-quote*` | anon sees a "Sign in to buy" state; no error logged |
+| 4 | P0 | Free claim logs `QUOTE_ZERO_TOTAL_USE_FREE_CLAIM` as an error (21×) | PDP/cart quote path | zero-total products go straight to the claim rail; nothing logged |
+| 5 | P0 | Refunds: no status precondition, no ceiling (refund ≤ paid) | `store_refund_order`, `record_refund_with_ledger`, `release-refunds-0915` worktree (`refund/reconcile.ts`) | **owner decides** the rule; then the DB enforces it plus a concurrency test (two refunds at once can't exceed paid) |
+| 6 | P0 | HitPay sandbox salt was missing (10-08) | env (owner checks; never print) | sandbox checklist green; a test webhook verifies the HMAC |
+| 7 | P0 | Realtime `TIMED_OUT`/`CHANNEL_ERROR` storm on `/store` (423×) | `realtimenotifications` hub (`9a3741e89` made it one channel per user), `/store` mount | decide whether it is real data loss or telemetry noise; anon gets no channel; backoff; the error count stops growing |
+| 8 | P1 | MCP feed-status tool gives merchants 404 feed URLs | §0a d2d3 worktree | merged + live MCP call returns `/api/public/store-feed/*` |
+| 9 | P1 | diagnose-product / feed-diff wrong for packaged products; pre-order flagged out of stock | §0a d2d3 worktree | merged + tests |
+| 10 | P1 | Flex season close readiness says READY with 0 fixtures | §0a d5d7 worktree | merged + test + live `admin_season_close_readiness` on a flex season |
+| 11 | P1 | MCP schema-validation errors not in `[code]` form | §0a d9 worktree | merged after the banner decision; every tool's bad input → `[invalid_input] …` |
+| 12 | P1 | Raw DB/validation text shown to people: `duplicate key product_variants_sku_key`, `Can't publish product: missing_alt`, Zod JSON arrays on `/checkout/guest` and admin products | admin product save, guest checkout form | friendly mapped messages; raw text only in logs |
+| 13 | P1 | QA fixtures public: `qa-ramadan-training-plan`, `qa-free-dua-card`, `qa-training-tee-a1` | catalog | **owner OK**, then archive / `catalog_visible=false`; absent from feeds, sitemap, llms.txt and search |
+| 14 | P1 | Store order drawer gaps (tier badge, HitPay request/payment ids, channel, tracking link): list them, then build what's missing | `/admin/orders*`, `/admin/store/orders` | each field present, or listed as a product decision |
+| 15 | P1 | 12 FR-047 league rows still BLOCKED since Phase B | D7 | each a live PASS |
+| 16 | P2 | `photon wasm 404` in brand images | `brandImageAssetForStore` | asset served (200) or the feature degrades silently |
+| 17 | P2 | Sitemap statement timeout (09-26) | `/sitemap-products.xml` | < 5 s, 10× |
+| 18 | P2 | 7 red suites that also fail on main: 4× missing `LocaleStoreProvider` wrapper (015-session-ux, session-gender-chip, session-play-format-chip, start-matching-cta), `league-publish` (console source assertion), `server-roster-enforcement` (needs a service-key env; skip-guard it), `service-role-rpc-guard` (verify) | `src/test/*` | green, or a written skip reason |
+| 19 | P2 | BoostBanner / BoostDetailsCard WIP (uncommitted in `phase-c-0929`) breaks `db-load-client-polling` | `src/components/*Boost*` | finish without client polling, or drop |
+| 20 | P2 | Scatter worktrees not yet triaged: `wt-adm-021`, `wt-com-021`, `workspace-move-recovery` (GrowthAtlas, `security-definer-sweep.sql`), `release-refunds-0915`, `release-final-2026-09-20` | §3 D0 | each LANDED / SUPERSEDED / PORT with proof |
+| 21 | — | MCP `offline_access` (supabase/auth#2628) | D9 | **owner approves** registering one test client; then the soak test |
+| 22 | — | Lovable bot keeps removing the A-B-A guard | `previewAuthStorage.ts` | **owner decides**: keep restoring, or accept the platform version and drop the guard |
+| 23 | — | HitPay live flip | — | **owner only**, after Phase D exits |
 
 ## 5. Reporting (every lane, every agent)
 
