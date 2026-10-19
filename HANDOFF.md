@@ -1,3 +1,18 @@
+## 2026-10-19 (night) — PHASE C FINISH: R3, R4, R5, R7 CODED, MIGRATIONS NOT APPLIED
+
+- **Branch** `claude/phase-c-pay-writes-7804dc`. This commit is not pushed and not merged.
+- **Migrations, forward-only, NOT applied:** `20261019140000_payer_receipt_ocr_rpcs.sql` (R3: `claim_my_receipt_ocr`, `record_receipt_ocr_result`, OCR branch of the guard) and `20261019150000_host_refund_ledger_rpc.sql` (R4: `record_payment_refund_event`). The other session renumbers its file to 20261019160000.
+- **Owner decision before applying 20261019140000:** the OCR verdict is written from the payer's client, so a payer can record a fabricated verdict through `record_receipt_ocr_result`. Before this change a payer could write no OCR column. The host still approves or rejects every payment. Accept the residual, or restrict the verdict to the host.
+- **Known gap, decide and refund:** the ledger row is written before the status update. If the status update fails after the row, the row stays and a retry writes a second one. The atomic fix moves the status change into the RPC, as `request_my_refund` does.
+- **R5 bells:** every bell row for another user goes through `src/lib/bell-notification.server.ts` (service-role `create_notification`). `profile.functions.ts` (reward expiry) is the caller's own bell on the same refused call; it is outside R5's list and kept.
+- **R4 ledger rows:** `src/lib/payment-rpc.ts`. Decide and refund keep their previous lenient write until the migration is applied. Manual refund keeps its previous throw (`requireLedger`).
+- **R7:** the payment-message report upsert uses `ignoreDuplicates`. Proven at source level only.
+- **Behaviour change once applied:** bell rows that were silently refused are now written: access requests and decisions, payment decisions, league and tournament approvals, check-in verification, and club competition publish (one row per member).
+- **Gates on this tree:** 125 vitest files, one process each. 112 ran, 3 skipped by their own gates (`describe.skipIf` on Docker, and two `describe.skip`), 10 exit 1 (pre-existing, below). Core contract gate exit 0; `session-core-contract.test.ts` 9/9. `tsc --noEmit` exit 2: 5 errors, all from `src/lib/admin-list-page.ts`, which is absent from HEAD, plus `kpiServerResult` in `admin-kpi-state`. None from this change.
+- **Pre-existing failures on this branch:** 7 suites fail to load because `admin.functions.ts` imports `@/lib/admin-list-page`; a copy exists uncommitted in `phase-c-0929`. `league-publish` fails an organizer-console UI assertion. `service-role-rpc-guard` fails on `assertVerificationAdmin` (no `"admin"` literal). `server-roster-enforcement` needs `SUPABASE_SERVICE_ROLE_KEY`, which this worktree does not set.
+- **NOT PROVEN:** live behaviour of the RPCs after apply; R7 on a database; the club-competition fan-out (one RPC per recipient, in `Promise.all`).
+- **Disk:** C: had 0 bytes free during this session. Temp and log output went to D:.
+
 ## 2026-10-19 (evening) — PHASE C: REVIEW DONE, 3 LIVE DEFECTS FIXED, PAYMENT GUARD DEFECT NEEDS OWNER DECISION
 
 - **Branch** `fix/017-launch-blockers`. Commits: `4ce042d86` (push-token claim, inline category join, actionable MCP errors, stale 110 pins) · `fe9641c3b` (client-bundle boundary, review-diff false positives, Windows-portable guard) · this docs commit.

@@ -98,7 +98,7 @@ async function notifyClubCompetitionPublished(
     ]);
     const clubName = club?.name ?? "your club";
     const who = organizer?.display_name ?? "An organizer";
-    const rows = (members ?? [])
+    const rows: Array<{ user_id: string; type: string; title: string; body: string; link: string }> = (members ?? [])
       .map((m: { user_id: string }) => m.user_id)
       .filter((uid: string) => uid && uid !== args.organizerId)
       .map((uid: string) => ({
@@ -108,7 +108,21 @@ async function notifyClubCompetitionPublished(
         body: `${who} launched ${args.compName} in ${clubName}`,
         link: args.link,
       }));
-    if (rows.length) await supabase.from("notifications").insert(rows);
+    if (rows.length) {
+      const { createBellNotification } = await import("@/lib/bell-notification.server");
+      await Promise.all(
+        rows.map((r) =>
+          createBellNotification({
+            userId: r.user_id,
+            type: r.type,
+            title: r.title,
+            body: r.body,
+            link: r.link,
+            logTag: "notifyClubCompetitionPublished",
+          }),
+        ),
+      );
+    }
   } catch {
     /* notifications are best-effort; never block create */
   }

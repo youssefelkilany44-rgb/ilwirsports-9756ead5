@@ -160,12 +160,14 @@ async function tryHostAutoVerify(supabase: any, sessionId: string, hostId: strin
       .eq("is_verified", false);
     if (upErr) return;
 
-    await supabase.from("notifications").insert({
-      user_id: hostId,
+    const { createBellNotification } = await import("@/lib/bell-notification.server");
+    await createBellNotification({
+      userId: hostId,
       type: "verification_earned",
       title: "You're Verified ✓",
       body: "Hosting a real session earned your ILWIR blue tick.",
       link: "/profile",
+      logTag: "attendance.hostVerified",
     });
 
     try {

@@ -10,19 +10,23 @@ describe("FR-E72 — Host manual refund status update error capture", () => {
     expect(src).toContain("if (upErr) throw new Error(upErr.message);");
   });
 
-  it("orders payment_refund_events before participant_payments update and throws on either failure", () => {
+  it("orders the refund ledger row before the participant_payments update, and passes requireLedger so a refused write still throws", () => {
     const fnStart = src.indexOf("export const issueManualRefund");
     expect(fnStart).toBeGreaterThan(-1);
     const fnBody = src.slice(fnStart, src.indexOf("export const", fnStart + 1));
 
-    const eventInsertIdx = fnBody.indexOf('.from("payment_refund_events").insert');
-    const evErrCheckIdx = fnBody.indexOf("if (evErr) throw new Error(evErr.message);");
+    // The ledger write is the RPC wrapper. requireLedger makes a refused legacy
+    // insert throw before the status moves, as the direct insert always did.
+    // The throw itself is unit-tested in phase-c-payment-rpc-wrapper.test.ts.
+    const ledgerIdx = fnBody.indexOf("await recordRefundLedgerRow(supabase, {");
+    const requireIdx = fnBody.indexOf("{ requireLedger: true }");
     const payUpdateIdx = fnBody.indexOf('.from("participant_payments")\n      .update');
     const upErrCheckIdx = fnBody.indexOf("if (upErr) throw new Error(upErr.message);");
 
-    expect(eventInsertIdx).toBeGreaterThan(-1);
-    expect(evErrCheckIdx).toBeGreaterThan(eventInsertIdx);
-    expect(payUpdateIdx).toBeGreaterThan(evErrCheckIdx);
+    expect(src).toContain('import { recordRefundLedgerRow } from "@/lib/payment-rpc";');
+    expect(ledgerIdx).toBeGreaterThan(-1);
+    expect(requireIdx).toBeGreaterThan(ledgerIdx);
+    expect(payUpdateIdx).toBeGreaterThan(requireIdx);
     expect(upErrCheckIdx).toBeGreaterThan(payUpdateIdx);
   });
 });

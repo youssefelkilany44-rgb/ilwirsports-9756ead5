@@ -5,6 +5,8 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { fetchProfilesByIds, sortByProfileCompleteness } from "@/lib/profile-cache.server";
 import { postPaymentNotice } from "@/lib/payments-notice.server";
 import { hasAdminAuthority } from "@/lib/require-admin.server";
+import { createBellNotification } from "@/lib/bell-notification.server";
+import { isMissingRpc, recordRefundLedgerRow } from "@/lib/payment-rpc";
 
 /**
  * Re-check the caller is an admin against `user_roles` before any service-role
@@ -389,15 +391,82 @@ export const submitReceipt = createServerFn({ method: "POST" })
  * Extracts amount/receiver/txn-id and computes heuristic fraud flags.
  * Stores results in receipt_ocr, receipt_flags, receipt_analyzed_at.
  */
-async function analyzeReceiptInternal(supabase: any, paymentId: string) {
-  const { data: claimed, error: claimErr } = await supabase.rpc("claim_receipt_ocr", {
+/** One OCR run's claim: the started_at token the database stored, or null on the legacy path. */
+type OcrClaim = { claimedAt: string | null };
+
+type OcrOutcome =
+  | { status: "done"; ocr: unknown; flags: unknown; needsReview: boolean }
+  | { status: "failed"; error: string };
+
+/**
+ * Claims a receipt for analysis. The payer may claim their own receipt (and the
+ * host may claim any), through claim_my_receipt_ocr. Returns null when this
+ * caller did not get the claim. Before 20261019140000 is applied, the previous
+ * claim_receipt_ocr runs unchanged and the token is null.
+ */
+async function claimReceiptOcr(supabase: any, paymentId: string): Promise<OcrClaim | null> {
+  const { data, error } = await supabase.rpc("claim_my_receipt_ocr", { _payment_id: paymentId });
+  if (!error) return typeof data === "string" ? { claimedAt: data } : null;
+  if (!isMissingRpc(error, "claim_my_receipt_ocr")) {
+    console.error("[analyzeReceipt] claim error", error.message);
+    return null;
+  }
+  const { data: claimed, error: legacyErr } = await supabase.rpc("claim_receipt_ocr", {
     _payment_id: paymentId,
   });
-  if (claimErr) {
-    console.error("[analyzeReceipt] claim error", claimErr.message);
-    return;
+  if (legacyErr) {
+    console.error("[analyzeReceipt] claim error", legacyErr.message);
+    return null;
   }
-  if (!claimed) return;
+  return claimed ? { claimedAt: null } : null;
+}
+
+/**
+ * Writes the scan outcome. With a claim token it goes through
+ * record_receipt_ocr_result, which ignores a stale token and reports it. Without
+ * one (legacy path) it is the previous direct update, unchanged.
+ */
+async function writeOcrOutcome(
+  supabase: any,
+  paymentId: string,
+  claim: OcrClaim,
+  outcome: OcrOutcome,
+): Promise<void> {
+  if (claim.claimedAt) {
+    const { data, error } = await supabase.rpc("record_receipt_ocr_result", {
+      _payment_id: paymentId,
+      _claimed_at: claim.claimedAt,
+      _status: outcome.status,
+      _ocr: outcome.status === "done" ? outcome.ocr : null,
+      _flags: outcome.status === "done" ? outcome.flags : null,
+      _error: outcome.status === "failed" ? outcome.error : null,
+      _needs_review: outcome.status === "done" && outcome.needsReview,
+    });
+    if (!error) {
+      if (data !== true) console.warn("[analyzeReceipt] stale OCR result ignored", paymentId);
+      return;
+    }
+    if (!isMissingRpc(error, "record_receipt_ocr_result")) throw new Error(error.message);
+    console.warn("[analyzeReceipt] record_receipt_ocr_result not applied yet; legacy direct write");
+  }
+  const patch =
+    outcome.status === "done"
+      ? {
+          receipt_ocr: outcome.ocr,
+          receipt_flags: outcome.flags,
+          receipt_analyzed_at: new Date().toISOString(),
+          receipt_ocr_status: "done",
+          receipt_ocr_error: null,
+          ...(outcome.needsReview ? { manual_review_status: "needs_review" } : {}),
+        }
+      : { receipt_ocr_status: "failed", receipt_ocr_error: outcome.error };
+  const { error } = await supabase.from("participant_payments").update(patch).eq("id", paymentId);
+  if (error) throw new Error(error.message);
+}
+
+async function analyzeReceiptInternal(supabase: any, paymentId: string) {
+  const claim = await claimReceiptOcr(supabase, paymentId);
+  if (!claim) return;
 
   // Look up session for monitoring metadata.
   const { data: payMeta } = await supabase
@@ -417,17 +486,15 @@ async function analyzeReceiptInternal(supabase: any, paymentId: string) {
   });
 
   try {
-    await runAnalysis(supabase, paymentId);
+    await runAnalysis(supabase, paymentId, claim);
   } catch (e) {
     const msg = (e as Error).message ?? "Unknown error";
     console.error("[analyzeReceipt] failed:", msg);
-    await supabase
-      .from("participant_payments")
-      .update({
-        receipt_ocr_status: "failed",
-        receipt_ocr_error: msg.slice(0, 280),
-      })
-      .eq("id", paymentId);
+    try {
+      await writeOcrOutcome(supabase, paymentId, claim, { status: "failed", error: msg.slice(0, 280) });
+    } catch (writeErr) {
+      console.error("[analyzeReceipt] could not record the failure:", (writeErr as Error).message);
+    }
     await supabase.rpc("log_verification_event", {
       _session_id: sessionId,
       _payment_id: paymentId,
@@ -439,20 +506,17 @@ async function analyzeReceiptInternal(supabase: any, paymentId: string) {
   }
 }
 
-async function runAnalysis(supabase: any, paymentId: string) {
+async function runAnalysis(supabase: any, paymentId: string, claim: OcrClaim) {
   const { data: pay } = await supabase
     .from("participant_payments")
     .select("id, session_id, receipt_path, receipt_url, sessions:session_id(fee_cents, currency)")
     .eq("id", paymentId)
     .single();
   if (!pay || !pay.receipt_path) {
-    await supabase
-      .from("participant_payments")
-      .update({
-        receipt_ocr_status: "failed",
-        receipt_ocr_error: "No receipt image to scan",
-      })
-      .eq("id", paymentId);
+    await writeOcrOutcome(supabase, paymentId, claim, {
+      status: "failed",
+      error: "No receipt image to scan",
+    });
     return;
   }
   const sess = (pay as any).sessions ?? {};
@@ -649,20 +713,13 @@ Be conservative on tamper_suspected and looks_ai_generated — only flag true wi
     bank_or_app: parsed.bank_or_app ?? null,
   };
 
-  // If anything tripped, auto-flag for manual review.
-  const reviewPatch = flags.suspicious ? { manual_review_status: "needs_review" } : {};
-
-  await supabase
-    .from("participant_payments")
-    .update({
-      receipt_ocr: ocr,
-      receipt_flags: flags,
-      receipt_analyzed_at: new Date().toISOString(),
-      receipt_ocr_status: "done",
-      receipt_ocr_error: null,
-      ...reviewPatch,
-    })
-    .eq("id", paymentId);
+  // If anything tripped, the verdict also flags the payment for manual review.
+  await writeOcrOutcome(supabase, paymentId, claim, {
+    status: "done",
+    ocr,
+    flags,
+    needsReview: flags.suspicious,
+  });
 
   // Monitoring: emit one event per anomaly + a final ocr_done.
   const sessionId = (pay as any).session_id ?? null;
@@ -881,6 +938,16 @@ export const decidePayment = createServerFn({ method: "POST" })
     if (previousStatus === data.decision) {
       return { ok: true as const, deduped: true as const };
     }
+    // Ledger row first, through the host's RPC: if it refuses, the decision stops
+    // before anything changes. If the status update below fails after this row is
+    // written, the row stays and a retry writes another (known gap, see HANDOFF).
+    await recordRefundLedgerRow(supabase, {
+      payment_id: data.payment_id,
+      action: data.decision,
+      actor_id: userId,
+      note: data.reason ?? null,
+    });
+
     const patch: any = {
       status: data.decision,
       approved_by: userId,
@@ -917,14 +984,6 @@ export const decidePayment = createServerFn({ method: "POST" })
       reason: data.reason ?? null,
     });
 
-    // Legacy refund-events row for backwards compat
-    await supabase.from("payment_refund_events").insert({
-      payment_id: data.payment_id,
-      action: data.decision,
-      actor_id: userId,
-      note: data.reason ?? null,
-    });
-
     // AI-polished system chat message
     const aiBody = await aiSystemMessage(data.decision, data.reason);
     await supabase.from("payment_messages").insert({
@@ -942,12 +1001,13 @@ export const decidePayment = createServerFn({ method: "POST" })
         : data.decision === "rejected"
           ? "Payment rejected"
           : "Re-upload required";
-    await supabase.from("notifications").insert({
-      user_id: pay.user_id,
+    await createBellNotification({
+      userId: pay.user_id as string,
       type: `payment_${data.decision}`,
       title: notifTitle,
       body: aiBody,
       link: `/sessions/${pay.session_id}`,
+      logTag: "decidePayment.participant",
     });
     try {
       const { notifyUsers } = await import("@/lib/notify.server");
@@ -1097,6 +1157,16 @@ export const processRefund = createServerFn({ method: "POST" })
       .eq("id", data.payment_id)
       .single();
     if (!pay || (pay as any).sessions.host_id !== userId) throw new Error("Not the host");
+    // Ledger row first: a refused ledger write leaves the payment untouched. If the
+    // status update below fails after this row is written, the row stays (known
+    // gap, see HANDOFF).
+    await recordRefundLedgerRow(supabase, {
+      payment_id: data.payment_id,
+      action: "refunded",
+      actor_id: userId,
+      note: data.note ?? null,
+      amount_cents: data.amount_cents,
+    });
     const { error } = await supabase
       .from("participant_payments")
       .update({
@@ -1106,13 +1176,6 @@ export const processRefund = createServerFn({ method: "POST" })
       })
       .eq("id", data.payment_id);
     if (error) throw new Error(error.message);
-    await supabase.from("payment_refund_events").insert({
-      payment_id: data.payment_id,
-      action: "refunded",
-      actor_id: userId,
-      note: data.note ?? null,
-      amount_cents: data.amount_cents,
-    });
     await supabase.from("payment_messages").insert({
       session_id: pay.session_id,
       participant_id: pay.user_id,
@@ -1191,13 +1254,16 @@ export const reportPaymentMessage = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
+    // A second report of the same message by the same reporter is a no-op. Without
+    // ignoreDuplicates the upsert takes the UPDATE path, and the table has no
+    // UPDATE policy for reporters, so the duplicate failed.
     const { error } = await supabase.from("payment_message_reports").upsert(
       {
         message_id: data.message_id,
         reporter_id: userId,
         reason: data.reason,
       },
-      { onConflict: "message_id,reporter_id" },
+      { onConflict: "message_id,reporter_id", ignoreDuplicates: true },
     );
     if (error) throw new Error(error.message);
     return { ok: true };
@@ -1274,12 +1340,13 @@ export const sendPaymentMessage = createServerFn({ method: "POST" })
         const preview =
           data.body?.trim()?.slice(0, 200) || (data.media_url ? "📎 Sent an image" : "New message");
         const url = `/sessions/${data.session_id}`;
-        await supabase.from("notifications").insert({
-          user_id: recipientId,
+        await createBellNotification({
+          userId: recipientId as string,
           type: "payment_message",
           title,
           body: `${senderName}: ${preview}`,
           link: url,
+          logTag: "sendPaymentMessage.recipient",
         });
         const { notifyUsers } = await import("@/lib/notify.server");
         await notifyUsers({
