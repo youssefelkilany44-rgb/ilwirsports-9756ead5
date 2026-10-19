@@ -58,7 +58,8 @@ try {
   sh("git fetch -q origin main", { timeout: 60_000 });
   const ahead = sh("git rev-list --count HEAD..origin/main");
   if (ahead !== "0") {
-    const list = sh("git log --format=%h\\ %an\\ %s HEAD..origin/main");
+    // Quoted format: cmd.exe does not understand the backslash-escaped spaces.
+    const list = sh('git log "--format=%h %an %s" HEAD..origin/main');
     bad(`origin/main has ${ahead} commit(s) not in HEAD — merge them first (never force-push):\n${list}`);
   } else ok("origin/main is contained in HEAD (fast-forward push)");
   // Informational only. `|| true` is not a cmd.exe command, so on Windows the
