@@ -13753,6 +13753,7 @@ export type Database = {
         }
         Returns: Json
       }
+      claim_my_receipt_ocr: { Args: { _payment_id: string }; Returns: string }
       claim_purchase_emission: { Args: { _order_id: string }; Returns: Json }
       claim_receipt_ocr: { Args: { _payment_id: string }; Returns: boolean }
       claim_season_close_job: {
@@ -14047,6 +14048,10 @@ export type Database = {
       decide_all_pending_session_access_requests_with_audit: {
         Args: { _decision: string; _session_id: string }
         Returns: Json
+      }
+      decide_payment_with_ledger: {
+        Args: { _decision: string; _payment_id: string; _reason?: string }
+        Returns: string
       }
       decide_session_access_request_with_audit: {
         Args: { _decision: string; _request_id: string }
@@ -14600,6 +14605,15 @@ export type Database = {
         }
         Returns: string
       }
+      record_payment_refund_event: {
+        Args: {
+          _action: string
+          _amount_cents?: number
+          _note?: string
+          _payment_id: string
+        }
+        Returns: string
+      }
       record_player_share: {
         Args: {
           _caption?: string
@@ -14612,6 +14626,22 @@ export type Database = {
           id: string
           token: string
         }[]
+      }
+      record_receipt_ocr_result: {
+        Args: {
+          _claimed_at: string
+          _error?: string
+          _flags?: Json
+          _needs_review?: boolean
+          _ocr?: Json
+          _payment_id: string
+          _status: string
+        }
+        Returns: boolean
+      }
+      record_refund_with_ledger: {
+        Args: { _amount_cents: number; _note?: string; _payment_id: string }
+        Returns: string
       }
       record_share_referral: { Args: { _token: string }; Returns: Json }
       record_store_item_manufacturing: {
@@ -14827,6 +14857,10 @@ export type Database = {
       session_chat_auto_lock_at: {
         Args: { _session_id: string }
         Returns: string
+      }
+      set_my_badge_pin: {
+        Args: { _code: string; _pinned: boolean }
+        Returns: boolean
       }
       set_payout_bank_account: {
         Args: {
