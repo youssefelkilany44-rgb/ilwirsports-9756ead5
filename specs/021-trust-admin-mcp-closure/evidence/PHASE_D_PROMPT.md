@@ -37,8 +37,14 @@ pushing nothing until the planner reviews the diff. Skills must be loaded with t
 | D11 Performance, a11y, SEO | `wb-expert-performance-testing-expert` | `frontend-lighthouse`, `testing-accessibility-auditor`, `seo` | Lighthouse, axe, 10× probes |
 | D12 Regression & release | `testsprite-verify` | `verification-loop`, `speckit-converge` | TestSprite CLI against `https://ilwirsports.app` (AGENTS.md loop) |
 
-Test accounts: create **test-only** accounts on the live domain (owner approves each). Record them in the project seed
-file, never in chat. Roles needed: `anon`, `player_m` (gender male), `player_f` (female), `player_nocat` (no category,
+Test accounts: **the owner** creates the test-only accounts on the live domain and signs them in; agents never create
+accounts or type passwords on `ilwirsports.app` (production). Agents drive an already signed-in browser tab, or run the
+same journeys on the local dev server (localhost) with seeded test accounts. Record the account emails in the project
+seed file, never in chat.
+
+**Codebase-first rule for every executor:** before testing or changing a flow, read the code that owns it, list what
+already works, and preserve it. Report a missing feature as a gap with file paths; never "fix" by redesigning a working
+surface. Every change ships with a test that failed before it. Roles needed: `anon`, `player_m` (gender male), `player_f` (female), `player_nocat` (no category,
 no phone), `host`, `cohost`, `club_admin`, `store_manager`, `admin`, `super_admin`.
 
 ## 2. How the big apps test, applied here
@@ -105,6 +111,57 @@ For **each product type** (physical, digital download, XP power-up / boost, free
 11. Emails: confirmation, shipped, refund; links work; no PII leak.
 12. 375 px + AR/RTL: thumb-reachable CTA, no horizontal scroll, prices LTR inside RTL, keyboard never covers inputs.
 DB checks per order: `orders`, `order_items`, payment rows, `store_audit_log`, stock decrement exactly once.
+
+#### D2a — Tier × product journey matrix (every cell clicked at 375 px, then checked in the DB)
+
+Rules checked against the repo on 2026-10-20 (`src/lib/store-pricing.ts`): `memberDiscountPct` Pro = 5, Elite = 10,
+others 0; `eliteGetsFreeShipping` = Elite only; Free and Plus see the **Pro price as an upgrade teaser** (`teaserTierFor`);
+the saving is `round(fixed × pct)` on the fixed subtotal, never on shipping. The server quote (`calculateCommerceQuote`
+→ `finalize_commerce_quote`) is the authority; a promo code does not stack with the member percent (check
+`commerce-quote.ts` before asserting the exact stacking rule for store orders).
+
+| Buyer | Physical (sized jersey) | Digital download | Bundle / package | XP power-up | Free claim |
+|---|---|---|---|---|---|
+| Guest | base price, contact + address form, tokenised receipt link | allowed? (check code) — receipt link gives the download only after paid | base | **sign-in prompt state**, never the error boundary | sign-in or claim rail, never an error |
+| Free | base + "Pro pays RM x" teaser | base | base | base | claim rail |
+| Plus | same as Free | same | same | same | same |
+| Pro | −5 % line, total drops by the same sen | −5 % | −5 % on the fixed subtotal after bundle discount | per rule in code | claim rail |
+| Elite | −10 % + free shipping line | −10 % | −10 % | per rule in code | claim rail |
+
+For every cell, record: PDP price shown, cart lines, checkout total, HitPay amount, `orders.total_cents`, the quote
+snapshot, the receipt screen and the admin order drawer. **All six must show the same number.** A cell whose expected
+behaviour you can't find in the code goes to the owner as a question; never invent the rule.
+
+Customer screens to see per order: success page (itemised: subtotal, member saving, promo, shipping, total), `/orders`
+status badge through paid → processing → shipped (tracking link) → delivered, `/library` for digital, profile for boosts,
+the WhatsApp/support link with the order id. Admin screens: `/admin/orders` list + `$id` drawer (customer, tier,
+lines with variant and kind, money audit in sen, HitPay request/payment ids, channel, timestamps, fulfilment actions,
+slip). Note any of these fields that does not exist yet as a **gap**, not a fail, and list it for the owner.
+
+#### D2b — HitPay sandbox release checklist (expected result / failure signal)
+
+| Step | Expected | Failure signal |
+|---|---|---|
+| Mode | `resolveHitpayMode()` = sandbox; `/admin/.../sandbox-checklist` green; checkout redirects to a `sandbox` HitPay host | any `hit-pay.com` live host, or the env flag missing |
+| Webhook URL | sandbox dashboard points at `https://ilwirsports.app/api/public/webhooks/hitpay` (owner checks the dashboard; agents never touch keys or salts) | events not arriving in `hitpay_webhook_events` |
+| Signature | a request with a wrong HMAC → 4xx and **no** order change | 200, or any order row change |
+| Pay success | order goes to paid **only** from the webhook; the redirect alone changes nothing | paid before the webhook row exists |
+| Fail / cancel / expiry | order stays pending or is released; stock released; friendly page | stuck reservation, raw error |
+| Replay ×3, out of order | one paid transition, one stock decrement, one email | a second ledger/fulfilment/email row |
+| Test card | use the test card numbers from **HitPay's current sandbox docs** (look them up; do not trust a number from chat) | — |
+| Sweep | `api/public/hooks/sweep-pending-orders` releases abandoned orders and is safe to run twice | double release |
+
+#### D2c — Product feed checklist (Google / Meta / TikTok)
+
+Live on 2026-10-20: `google.xml` 200 `application/xml` 30 items; `meta.csv` and `tiktok.csv` 200 `text/csv`; a
+nonsense path returns 404 (negative control). For each feed:
+- 200 within 5 s, correct content type, no QA fixture, no draft/archived/zero-price/no-image item.
+- Each item: price matches the PDP, `availability` matches stock (pre-order date if pre-order), image URL loads (200),
+  link opens the right PDP and variant.
+- After a product edit or unpublish (QA product only), the feed changes on the next fetch.
+- `/admin/store` feeds card: preview and the skipped-products list explain every exclusion.
+- Connecting Merchant Center, Commerce Manager or TikTok Catalog is an **owner** action (accounts, terms); agents only
+  verify the URLs.
 
 ### D3 — Store, admin side (`/admin/store*` 31 routes, `/admin/orders*`, `/admin/payments`, `/admin/payouts`, `/admin/shipping`, `/admin/sponsors`)
 
