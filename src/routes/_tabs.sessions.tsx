@@ -1022,10 +1022,16 @@ function SessionsPage() {
               setFilters(DEFAULT_FILTERS);
               setIgnoreRadius(false);
             }}
-            radiusKm={radiusKm}
-            radiusRecovery={(data?.pages?.[0] as any)?.radiusRecovery ?? null}
-            onWidenRadius={() => setFilters((f) => ({ ...f, radiusKm: nextRadius(f.radiusKm) }))}
-            onShowAllDistances={() => setIgnoreRadius(true)}
+            radiusKm={isMineTab ? undefined : radiusKm}
+            radiusRecovery={
+              isMineTab ? null : ((data?.pages?.[0] as any)?.radiusRecovery ?? null)
+            }
+            onWidenRadius={
+              isMineTab
+                ? undefined
+                : () => setFilters((f) => ({ ...f, radiusKm: nextRadius(f.radiusKm) }))
+            }
+            onShowAllDistances={isMineTab ? undefined : () => setIgnoreRadius(true)}
             activeAdvanced={isMineTab ? 0 : activeAdvanced}
             isLoading={isDiscoveryLoading(isMineTab ? groupedLoading : isLoading, viewerId)}
             highlight={highlight ?? null}
