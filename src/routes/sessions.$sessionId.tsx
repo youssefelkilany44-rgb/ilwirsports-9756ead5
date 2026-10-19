@@ -84,6 +84,7 @@ import { sportUsesPositions } from "@/lib/squad-composition";
 import { CapacityBar } from "@/components/sessions/CapacityBar";
 import { DuaBeforeLeavingModal } from "@/components/sessions/DuaBeforeLeavingModal";
 import { AddPhoneToJoinSheet } from "@/components/sessions/AddPhoneToJoinSheet";
+import { SetCategoryToJoinSheet } from "@/components/sessions/SetCategoryToJoinSheet";
 import { ShareSheet } from "@/components/sessions/ShareSheet";
 import { PlayerShareSheet } from "@/components/sessions/PlayerShareSheet";
 import YourTeamCallout from "@/components/sessions/YourTeamCallout";
@@ -252,6 +253,7 @@ function SessionDetailPageInner() {
   const [showDua, setShowDua] = useState(false);
   // Spec 017 FR-017-60: PHONE_REQUIRED opens an inline add-number sheet.
   const [showPhoneSheet, setShowPhoneSheet] = useState(false);
+  const [showCategorySheet, setShowCategorySheet] = useState(false);
   const [acting, setActing] = useState(false);
   const [hostOpsNavigating, setHostOpsNavigating] = useState(false);
   const [hostOpsError, setHostOpsError] = useState<string | null>(null);
@@ -756,10 +758,16 @@ function SessionDetailPageInner() {
           setShowPhoneSheet(true);
           return;
         }
+        // Same pattern for a missing/mismatched player category: resolve it in
+        // a sheet on this page instead of a dead-end toast.
+        if (refusalCode === "CATEGORY_RESTRICTED") {
+          setShowCategorySheet(true);
+          return;
+        }
         if (isJoinRefusalCode(refusalCode)) {
-          toast.error(t(JOIN_REFUSAL_I18N_KEY[refusalCode]), {
-            description: r.message ?? undefined,
-          });
+          // The localised title already says it; r.message is the same text in
+          // English — showing both rendered the refusal twice.
+          toast.error(t(JOIN_REFUSAL_I18N_KEY[refusalCode]), { id: `join-refusal-${refusalCode}` });
           return;
         }
         throw new Error(r.message ?? "Could not join session");
@@ -1721,6 +1729,16 @@ function SessionDetailPageInner() {
         onSavedJoin={async () => {
           await doJoin();
           setShowPhoneSheet(false);
+        }}
+      />
+
+      <SetCategoryToJoinSheet
+        open={showCategorySheet}
+        onOpenChange={setShowCategorySheet}
+        joining={acting}
+        onSavedJoin={async () => {
+          setShowCategorySheet(false);
+          await doJoin();
         }}
       />
 

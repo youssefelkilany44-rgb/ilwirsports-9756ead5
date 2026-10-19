@@ -15,6 +15,7 @@
  * app closed. On the web build every function is a no-op.
  */
 import { supabase } from "@/integrations/supabase/client";
+import { claimFcmToken } from "@/lib/fcm-claim";
 
 type CapGlobal = { Capacitor?: { isNativePlatform?: () => boolean; getPlatform?: () => string } };
 
@@ -45,16 +46,13 @@ async function persistNativeToken(token: string, platform: string) {
   const { data } = await supabase.auth.getSession();
   const uid = data.session?.user?.id;
   if (!uid) return;
-  await supabase.from("fcm_tokens").upsert(
-    {
-      user_id: uid,
-      token,
-      platform,
-      user_agent: typeof navigator !== "undefined" ? navigator.userAgent.slice(0, 500) : null,
-      last_seen_at: new Date().toISOString(),
-    } as never,
-    { onConflict: "token" },
-  );
+  const r = await claimFcmToken(supabase, {
+    userId: uid,
+    token,
+    platform,
+    userAgent: typeof navigator !== "undefined" ? navigator.userAgent.slice(0, 500) : null,
+  });
+  if (!r.ok) console.warn("[native-push] token not persisted", r.code);
 }
 
 /** Call from a user gesture (e.g. "Turn on notifications"). */

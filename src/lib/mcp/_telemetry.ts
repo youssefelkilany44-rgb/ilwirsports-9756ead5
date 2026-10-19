@@ -54,6 +54,41 @@ async function logCall(row: {
   }
 }
 
+/**
+ * Phase C — turn a thrown error into a stable, actionable code for the AI
+ * client. The transport already answers HTTP 200 with `isError` (mcp-js +
+ * SDK 1.28), so the connector never drops; this makes the text useful: the
+ * model gets a code it can branch on and a hint, not raw Postgres wording.
+ * A tool that already threw `[some_code] message` keeps its own code.
+ */
+export function classifyToolError(e: unknown): { code: string; message: string; hint: string | null } {
+  const raw = (e as { message?: unknown })?.message;
+  const message = typeof raw === "string" && raw ? raw : String(e);
+  const pgCode = String((e as { code?: unknown })?.code ?? "");
+  const own = /^\[([a-z0-9_]{2,64})\]\s*(.*)$/is.exec(message);
+  if (own) return { code: own[1], message: own[2] || message, hint: null };
+  if ((e as { name?: string })?.name === "ZodError" || pgCode === "22P02" || pgCode === "23502" || pgCode === "23514") {
+    return { code: "invalid_input", message, hint: "Check the tool's input schema and resend corrected arguments." };
+  }
+  if (pgCode === "42501" || /row-level security|permission denied/i.test(message)) {
+    return {
+      code: "not_permitted",
+      message: "This account is not allowed to do that.",
+      hint: "Use a tool that acts on the signed-in user's own data, or ask an admin.",
+    };
+  }
+  if (pgCode === "PGRST116" || /not found/i.test(message)) {
+    return { code: "not_found", message, hint: "Look the id up with a list/find tool first; never guess ids." };
+  }
+  if (pgCode === "23505") {
+    return { code: "conflict", message: "That record already exists.", hint: "Fetch the existing record instead of creating it again." };
+  }
+  if (/timeout|timed out|aborted/i.test(message)) {
+    return { code: "timeout", message, hint: "Retry once; if it repeats, narrow the request." };
+  }
+  return { code: "uncaught", message, hint: "Retry once. If it repeats, report this tool name and code." };
+}
+
 export function wrapTool<T extends ToolDefinition<any, any>>(tool: T): T {
   const original = tool.handler as (input: any, ctx: ToolContext) => any;
   const wrappedHandler = async (input: any, ctx: ToolContext) => {
@@ -93,6 +128,21 @@ export function wrapTool<T extends ToolDefinition<any, any>>(tool: T): T {
 
     try {
       const result = await original(input, ctx);
+      if (result == null) {
+        void logCall({
+          user_id: userId,
+          tool: tool.name,
+          duration_ms: Date.now() - started,
+          ok: false,
+          error_code: "empty_result",
+          error_message: "handler returned no result",
+        });
+        return {
+          content: [{ type: "text" as const, text: `[empty_result] ${tool.name} returned nothing. Retry once.` }],
+          structuredContent: { error: { code: "empty_result", message: "handler returned no result" } },
+          isError: true,
+        };
+      }
       const isError = !!(result && (result as any).isError);
       const code = isError
         ? ((result as any)?.structuredContent?.error?.code ?? "tool_error")
@@ -110,18 +160,20 @@ export function wrapTool<T extends ToolDefinition<any, any>>(tool: T): T {
       });
       return result;
     } catch (e: any) {
-      const message = e?.message ?? String(e);
+      const raw = e?.message ?? String(e);
+      const c = classifyToolError(e);
       void logCall({
         user_id: userId,
         tool: tool.name,
         duration_ms: Date.now() - started,
         ok: false,
-        error_code: "uncaught",
-        error_message: message.slice(0, 500),
+        error_code: c.code,
+        error_message: String(raw).slice(0, 500),
       });
+      const text = `[${c.code}] ${tool.name}: ${c.message}${c.hint ? ` — ${c.hint}` : ""}`;
       return {
-        content: [{ type: "text" as const, text: `[uncaught] ${tool.name} failed: ${message}` }],
-        structuredContent: { error: { code: "uncaught", message } },
+        content: [{ type: "text" as const, text }],
+        structuredContent: { error: { code: c.code, message: c.message, hint: c.hint } },
         isError: true,
       };
     }

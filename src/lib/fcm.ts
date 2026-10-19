@@ -8,6 +8,7 @@
  */
 import { supabase } from "@/integrations/supabase/client";
 import { currentSession, currentUserId } from "@/lib/current-user";
+import { claimFcmToken } from "@/lib/fcm-claim";
 import { isStandalone, isInstalledPWA } from "@/hooks/use-pwa-install";
 
 export { isStandalone, isInstalledPWA };
@@ -605,17 +606,10 @@ async function persistToken(token: string): Promise<void> {
       detectFcmPlatform(),
     );
     const ua = typeof navigator !== "undefined" ? navigator.userAgent.slice(0, 500) : null;
-    const { error } = await supabase.from("fcm_tokens").upsert(
-      {
-        user_id: uid,
-        token,
-        platform,
-        user_agent: ua,
-        last_seen_at: new Date().toISOString(),
-      } as never,
-      { onConflict: "token" },
-    );
-    if (error) throw error;
+    // Phase C: claim, not upsert — a token still owned by another account on
+    // this device moves to the signed-in user instead of failing RLS.
+    const claimed = await claimFcmToken(supabase, { userId: uid, token, platform, userAgent: ua });
+    if (!claimed.ok) throw new Error(claimed.message);
   } catch (err) {
     const message = (err as Error)?.message ?? String(err);
     cachedToken = null;

@@ -22,17 +22,14 @@ export const registerFcmToken = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    const { error } = await supabase.from("fcm_tokens").upsert(
-      {
-        user_id: userId,
-        token: data.token,
-        platform: data.platform,
-        user_agent: data.userAgent ?? null,
-        last_seen_at: new Date().toISOString(),
-      } as never,
-      { onConflict: "token" },
-    );
-    if (error) throw new Error(error.message);
+    const { claimFcmToken } = await import("./fcm-claim");
+    const r = await claimFcmToken(supabase, {
+      userId,
+      token: data.token,
+      platform: data.platform,
+      userAgent: data.userAgent ?? null,
+    });
+    if (!r.ok) throw new Error(r.message);
     return { ok: true as const };
   });
 
@@ -72,11 +69,16 @@ export const subscribeFcmTopic = createServerFn({ method: "POST" })
     if (!result.ok) {
       return { ok: false as const, error: result.error || "iid_failed" };
     }
-    await supabase
+    // fcm_topic_subscriptions has INSERT/SELECT/DELETE policies but no UPDATE
+    // policy, so ON CONFLICT DO UPDATE is refused on every re-subscribe.
+    // DO NOTHING keeps the existing (identical) row and needs no UPDATE grant.
+    const { error: subErr } = await supabase
       .from("fcm_topic_subscriptions")
       .upsert({ user_id: userId, token: data.token, topic: data.topic } as never, {
         onConflict: "token,topic",
+        ignoreDuplicates: true,
       });
+    if (subErr) return { ok: false as const, error: "subscription_not_saved" };
     return { ok: true as const };
   });
 

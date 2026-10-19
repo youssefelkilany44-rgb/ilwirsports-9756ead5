@@ -19,10 +19,10 @@ describe("MCP Boundary Audit — Spec 006 S-M01…S-M05", () => {
   const adminDeleteSrc = readFileSync("src/lib/mcp/tools/admin-delete.ts", "utf8");
 
   // ---------------- S-M01: Inventory & Reachability ----------------
-  it("S-M01: 108 tools are registered in index.ts with strict helper isolation", () => {
+  it("S-M01: 110 tools are registered in index.ts with strict helper isolation", () => {
     const allFiles = readdirSync("src/lib/mcp/tools");
     const nonHelpers = allFiles.filter((f) => !f.startsWith("_") && f.endsWith(".ts"));
-    expect(nonHelpers.length).toBe(108);
+    expect(nonHelpers.length).toBe(110);
 
     for (const file of nonHelpers) {
       const stem = file.replace(/\.ts$/, "");

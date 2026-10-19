@@ -24,6 +24,8 @@ vi.mock("@/integrations/supabase/client", () => ({
       getUser: async () => ({ data: { user: null }, error: null }),
       onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }),
     },
+    // Phase C: tokens persist through the claim_fcm_token RPC.
+    rpc: vi.fn().mockResolvedValue({ data: null, error: null }),
     from: () => ({
       // persistToken reads the token's existing platform first (D-195).
       select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: null, error: null }) }) }),

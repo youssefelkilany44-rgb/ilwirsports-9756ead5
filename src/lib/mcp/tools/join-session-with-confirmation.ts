@@ -116,6 +116,17 @@ export default defineTool({
         return errorResult("Joins are locked for this session.", "joins_locked");
       if (/kicked|removed/i.test(message))
         return errorResult("You were removed from this session.", "kicked");
+      // Retrying never fixes these two — tell the model what will.
+      if (message.includes("PHONE_REQUIRED"))
+        return errorResult(
+          "Add a mobile number before your first session: call update_my_profile_contact with the player's number, then retry the join.",
+          "phone_required",
+        );
+      if (message.includes("CATEGORY_RESTRICTED"))
+        return errorResult(
+          `This session is for a specific player category (men/women) and this profile has none set or a different one. Ask the player to open ${sessionUrl} and pick their category when prompted, then retry.`,
+          "category_restricted",
+        );
       return errorResult("Could not join — please try again from the app.", "join_failed");
     }
     if (status === "waitlist")
