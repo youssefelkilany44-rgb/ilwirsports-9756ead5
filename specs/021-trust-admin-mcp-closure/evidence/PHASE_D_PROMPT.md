@@ -1,102 +1,215 @@
-# PHASE D PROMPT — live verification of spec 021 + Phase C fixes
+# PHASE D — Live verification of everything (v2, 2026-10-20)
 
-Paste this whole file to the Phase D agent. Read `HANDOFF.md` (top entry) and
-`specs/021-trust-admin-mcp-closure/evidence/phase-c-review.md` first.
+> Paste this whole file to the Phase D lead. It replaces v1.
+> Goal: **no user ever reports an error.** Every screen, every role, every money path is clicked, seen, measured,
+> and checked in the database before and after, on the live domain. Every defect found becomes a failing test
+> first, then a fix, then a live re-check. Phase D is not "testing until it looks fine". It is a closed checklist.
 
-## Entry gate (do not start until all are true)
+## 0. Entry gate (STOP if any is false)
 
-1. `https://ilwirsports.app/version.json` `sha` equals the pushed `main` SHA from the Phase C check-out.
-   If it does not, STOP — the owner has not Published. A push to `main` is not a deploy.
-2. The owner confirms these migrations are applied live, in this order, each with
-   `SET lock_timeout = '8s'`, a rolled-back dry run first, and no `idle in transaction`
-   sessions waiting (repo MERGE/PUSH/PUBLISH LAW, rule 4):
-   `20261017090000_has_role_admin_superset` → `20261017091000_admin_aggregates_journey_audit`
-   → `20261017092000_store_safe_delete_and_audit` → `20261017093000_reject_worship_analytics`
-   → `20261017094000_store_delete_confirm` → `20261017095000_store_variants_confirm`
-   → `20261018100000_store_product_images_confirm` → `20261019100000_store_variant_packages_confirm`
-   → `20261019120000_claim_fcm_token` → `20261019130000_payer_payment_rpcs` (Phase C).
-   Prove each with a catalog read (`pg_proc` / `pg_trigger`), not with the owner's word.
-3. HitPay stays SANDBOX for all of Phase D. The live flip is a separate, owner-authorised step after Phase D signs off.
-
-## Rules
-
-- Never message or prompt the Lovable agent. Never force-push. Never read or print secrets.
-- Evidence classes, never mixed: `SOURCE_READY` / `LOCAL_TESTED` / `LIVE_DB_PROVEN` / `DEPLOYED_BROWSER_PROVEN`.
-- Every check below needs a positive case AND a negative control. A grep returning zero is a naming mismatch until proven otherwise.
-- 375 px is a first-class target. Measure the DOM, do not trust a screenshot alone.
-- Report: `DID / EVIDENCE / FAILED / BLOCKED / NOT DONE / NEXT / SKILLS TABLE / self-score`. `NOT DONE` is never empty while work remains.
-
-## D1 — The three live defects from 2026-10-19 (highest priority)
-
-| # | Defect | Live proof required |
+| # | Check | How |
 |---|---|---|
-| D1.1 | Push: "new row violates row-level security policy (USING expression)" when a second account signs in on the same phone | Two test accounts, one device/browser profile. Sign in A → enable push → sign out → sign in B → enable push. Expect: no error banner, no toast; one `fcm_tokens` row for that token with `user_id = B`; A's `fcm_topic_subscriptions` for that token gone. Negative: anon `rpc('claim_fcm_token')` is refused. |
-| D1.2 | Join on a men/women session by an account with no category showed the same sentence twice and no way forward | Account with `profiles.gender IS NULL` opens a MEN ONLY session → Join → the "Which sessions are yours?" sheet opens (no toast) → Men → joined in the same motion. Negative: an account already set to the other category gets the "isn't in your category" state, no write, no retry loop. Host of the session sees Cancel / SCAN QR, never Join. |
-| D1.3 | MCP join returned "please try again" for refusals a retry can never fix | Via the MCP connector: `join_session_with_confirmation` on a category-restricted session with a no-category account returns `category_restricted`; with no phone returns `phone_required`. |
+| G1 | Live build includes main ≥ `9304b64d1` | `/version.json` (note: a Lovable-side publish shows `build: "unknown"` + `branch: edit/...`; then verify by a code marker, e.g. the restored A-B-A guard and the `SetCategoryToJoinSheet` testid in the shipped JS) |
+| G2 | All 15 Phase B/C migrations tracked live | `select count(*) from supabase_migrations.schema_migrations where version between '20261017090000' and '20261020090000'` = 15 |
+| G3 | Preview-auth A-B-A guard present on `origin/main` | `node scripts/pre-push-main-guard.cjs --quick`. **The Lovable bot removes it on almost every edit (5× so far); re-check after every bot commit.** |
+| G4 | HitPay is SANDBOX | `resolveHitpayMode()` → sandbox; admin `sandbox-checklist` page green |
+| G5 | Baseline error snapshot taken | `admin_get_recent_store_errors(100)` + `client_errors` count by route via ilwirsports MCP → saved as `evidence/phase-d/errors-baseline.json` |
 
-Note for the owner: the 2026-10-19 screenshots were taken signed in as a **different account** than the MCP host
-(`SessionDetailActionBar` gives the host Cancel / SCAN QR, never Join). Confirm which account the phone uses before
-reporting D1.2 as "host sees Join".
+## 1. The team (planner + experts + skills)
 
-## D2 — MCP connector stays connected ("one authorization, 24/7")
+Planner/reviewer: **Opus**. Executors: **Haiku 5.5 (max effort)**, one session per lane, each in its own worktree, each
+pushing nothing until the planner reviews the diff. Skills must be loaded with the Skill tool (an unloaded skill is not
+"used"; the SKILLS TABLE in every report is audited).
 
-Repo truth (Phase C, read from `node_modules`, `@lovable.dev/mcp-js@0.20.0` + `@modelcontextprotocol/sdk@1.28.0`):
-- Transport is already stateless (`sessionIdGenerator: undefined`, fresh server per request, Bearer verified per request). No in-memory session map exists to lose on a cold start.
-- Every tool error — thrown, invalid input, unknown tool — already returns HTTP 200 with a `CallToolResult` `isError: true`. Phase C made the text a stable `[code] message — hint`.
+| Lane | Expert persona (Skill) | Supporting skills / agents | Tools |
+|---|---|---|---|
+| D0 Scatter triage | `wb-expert-code-review-expert` | `git-workflow`, agent `code-reviewer` | git (PortableGit), content diff vs `origin/main` |
+| D1 Live defects re-check | `wb-expert-webapp-testing-expert` | `browser-qa`, `testing-evidence-collector` | built-in browser, ilwirsports MCP |
+| D2 Store — buyer | `wb-expert-webapp-testing-expert` | `e2e-testing`, `hitpay`, `engineering-payments-billing-engineer`, `testing-accessibility-auditor` | browser @375/desktop, HitPay sandbox, `admin_select` |
+| D3 Store — admin | `wb-expert-api-testing-expert` | `engineering-payments-billing-engineer`, agent `database-reviewer` | browser, MCP store tools (preview/confirm) |
+| D4 Admin console (124 routes) | `wb-expert-reality-checker` | `browser-qa`, `testing-reality-checker`, agent `silent-failure-hunter` | browser as admin / store_manager / player |
+| D5 Sessions | `wb-expert-webapp-testing-expert` | `e2e-testing`, `testing-evidence-collector` | 3 test accounts (host, player A, player B) |
+| D6 Flex league | `wb-expert-webapp-testing-expert` | `postgres-patterns`, agent `database-reviewer` | browser + `admin_select` |
+| D7 Team league / tournaments | same as D6 | same | same |
+| D8 Clubs, Deen, Profile, Membership | `wb-expert-user-experience-researcher` | `testing-accessibility-auditor`, `engineering-i18n-engineer` | browser EN + AR (RTL) |
+| D9 MCP connector | `wb-expert-mcp-build-expert` | `mcp-server-patterns` | claude.ai connector, ilwirsports MCP |
+| D10 Security & RLS | `security-review` | `security-penetration-tester`, agent `security-reviewer` | role-matrix probes via REST with each test account's JWT |
+| D11 Performance, a11y, SEO | `wb-expert-performance-testing-expert` | `frontend-lighthouse`, `testing-accessibility-auditor`, `seo` | Lighthouse, axe, 10× probes |
+| D12 Regression & release | `testsprite-verify` | `verification-loop`, `speckit-converge` | TestSprite CLI against `https://ilwirsports.app` (AGENTS.md loop) |
 
-What is NOT proven and is the most likely cause of "drops": **token refresh.** Supabase's hosted OAuth server
-issues refresh tokens, but MCP clients (claude.ai, ChatGPT, Copilot) only use them when `offline_access` is
-advertised and granted (supabase/auth#2628; fix PR #2630 was not merged as written). On 2026-10-19 the live AS
-metadata (`/.well-known/oauth-authorization-server/auth/v1`) DID list `offline_access`, but whether
-`/oauth/authorize` accepts it could not be checked without registering an OAuth client.
+Test accounts: create **test-only** accounts on the live domain (owner approves each). Record them in the project seed
+file, never in chat. Roles needed: `anon`, `player_m` (gender male), `player_f` (female), `player_nocat` (no category,
+no phone), `host`, `cohost`, `club_admin`, `store_manager`, `admin`, `super_admin`.
 
-Phase D steps (owner approval needed for step 1 — it creates an OAuth client on the project):
-1. Register one throwaway public client via DCR; call `/oauth/authorize?...&scope=openid%20offline_access`.
-   - Accepted → add `scopes_supported: ["openid","email","profile","offline_access"]` to the protected-resource
-     metadata (mcp-js handler options) and re-test a full connect in claude.ai.
-   - Rejected ("unsupported scope") → do NOT advertise it (it would break every new sign-in); record BLOCKED on Supabase.
-2. Supabase Auth settings (dashboard, owner): confirm "Time-box user sessions" and "Inactivity timeout" are OFF
-   and refresh-token rotation reuse interval is ≥ 10 s. Any of these silently ends MCP sessions.
-3. Live soak: connect claude.ai once, call `get_my_profile` now, then again after 75 min idle. Expect no re-auth
-   prompt. Repeat once in ChatGPT and Cursor if available. Record timestamps.
-4. Probe: `POST /mcp` without a token → 401 with `WWW-Authenticate: Bearer ... resource_metadata=...`.
-   `POST /mcp` with a valid token and a bogus `Mcp-Session-Id` → 200 (stateless accepts it). Nonsense tool name → 200 `isError`.
+## 2. How the big apps test, applied here
 
-## D3 — Spec 021 live rows (BLOCKED in Phase B, never PASS without a live run)
+1. **Critical User Journeys (CUJ) first.** Each CUJ is clicked end to end on a real device size, with DB checks at each
+   step. A CUJ passes only if UI, DB rows, notifications and the error log all agree.
+2. **State matrix per screen.** For every screen: `loading`, `empty`, `success`, `error` (forced: offline, 500,
+   revoked session), `restricted` (wrong role), `partial` (slow network). A missing state is a defect.
+3. **Role matrix per action.** Every write is tried by every role. The allowed ones succeed; the rest fail with a
+   friendly message and **no row written** (verify in the DB).
+4. **Money invariants (Stripe/Shopify style).** Idempotency (double tap, two tabs, browser back, retry after timeout,
+   webhook replay ×3, webhook out of order). Every paid order has exactly one payment record, one ledger trail and
+   one fulfilment. Refund ≤ paid. Totals = sum of lines + shipping − discounts, to the sen.
+5. **Device / locale matrix.** 375×812 Android Chrome (primary), iOS Safari, 1440 desktop; light + dark; EN + AR
+   (RTL); reduced motion; slow 3G.
+6. **Observability gate.** Snapshot the error log before each lane and after it. **New client errors must be 0.**
+   Any new error is a defect even if the UI looked fine.
+7. **Exploratory charters** (time-boxed, 30 min each): "break checkout", "break join", "act as a malicious player",
+   "act as a confused grandparent at 375 px", "lose network mid-payment".
+8. **Every defect → failing test first** (vitest/PGlite for logic, Playwright/TestSprite for UI), then fix, then live
+   re-check. No fix without a test that would have caught it.
 
-Run the twelve FR-047 rows recorded BLOCKED in `evidence/phase-b-gate.md` (share identity, recap, CUJ-5, honours,
-captain transfer, standings, close paths, qualifier idempotency, queue RLS), plus:
-- Admin authority: a `super_admin`-only account passes every `has_role(...,'admin')` gate after `20261017090000`.
-- Exact admin totals equal `count(*)` from the catalog for the same window (no capped sample).
-- Store safe delete: product with an order → `has_orders`, no delete; product without → deleted, exactly one `store_audit_log` row; replay with the same key → `changed:false`.
+## 3. Lanes and their exact checklists
 
-## D4 — Store readiness for the HitPay flip (sandbox only in Phase D)
+### D0 — Scatter triage (do first; it can change what's under test)
 
-- Buyer states at 375 px and RTL (`ar`): empty, loading, failed, success, out of stock — each visible and actionable.
-- Sandbox checkout end to end for: physical product, digital product (library download after paid webhook only), session fee, club fee, membership. Each must mark paid only from the signed webhook.
-- `resolveHitpayMode`: confirm every checkout surface resolves through it (no surface reads `HITPAY_MODE` directly).
-- Produce a one-page flip checklist for the owner (env keys, salt, webhook URL, a RM1 live test, rollback). Do not flip.
+Content-compared against `origin/main` on 2026-10-20 (history is single-rooted, so branch ancestry is meaningless; compare
+**file content**). For each row, decide **LANDED / SUPERSEDED / PORT** with a one-line reason; a PORT needs a test.
 
-## D5 — App-wide RLS write paths
+| Worktree | Only-here / differing files | First read |
+|---|---|---|
+| `wt-ver-021` | 12 VER suites (sessions join/waitlist/lock/QR privacy/share identity/MCP join; clubs chat/honours/verification/affiliation) | likely PORT (tests only) |
+| `wt-adm-021` | `admin-user-journey-{keys,page,sources}.ts` (new), journey functions + 4 tests differ | compare with main's T073 fix; PORT only if main lacks it |
+| `wt-com-021` | Cart, Checkout, Storefront, `checkout.success`, i18n, 2 buyer-state tests differ | likely earlier versions; verify |
+| `workspace-move-recovery` | GrowthAtlas, `admin-operations-registry.ts`, 8 tests, `supabase/verify/security-definer-sweep.sql` | review |
+| `release-refunds-0915` | `refund/reconcile.ts`, `refund-order.ts`, concurrency test | money: review carefully |
+| `release-final-2026-09-20` | ProductDetail, Gallery, capabilities, i18n, types | probably SUPERSEDED |
+| `release-notifications-0915` | `use-unread-notifications.ts` | **SUPERSEDED** (main is newer; checked 2026-10-20) |
+| `phase-c-0929` | BoostBanner/BoostDetailsCard WIP + 2 tests (breaks `db-load-client-polling`) | finish properly or drop |
 
-Phase C ran a read-only audit of every user-scoped insert/upsert/update/delete against the latest policies
-(`evidence/phase-c-review.md` § RLS, rows R1–R7). For each row: reproduce live with a test account, then fix with
-a forward-only migration or a narrow SECURITY DEFINER RPC (never by widening a policy to `true`).
+### D1 — Re-check the live defects fixed in Phase C
 
-**R1/R2 first (HIGH, payments) — fixed in `20261019130000`, prove it live after apply:**
-paid sandbox session, test player + host. (1) Player uploads a receipt → host "Re-upload required" → player
-re-uploads → status `pending`, new receipt, host sees it. (2) Same after "Rejected". (3) Host approves → player
-requests a refund → `refund_requested` + exactly one `payment_refund_events` row; tap again → still one row.
-Negatives: player cannot set `approved` directly; a stranger's `request_my_refund` → `NOT_YOUR_PAYMENT`;
-resubmit on an approved payment → "already settled". R3 (payer OCR) and R4 (host ledger rows) remain open.
+- Push: account A enables push → sign out → account B on the same phone enables push → no error banner; DB: one
+  `fcm_tokens` row for that token, `user_id = B`; A's topic subs for it gone.
+- Category join: `player_nocat` joins a MEN ONLY session → "Which sessions are yours?" sheet → Men → joined; `player_f`
+  → "isn't in your category", nothing written; the host sees Cancel / SCAN QR, never Join.
+- MCP join tool: category → `category_restricted`, no phone → `phone_required`.
 
-## D6 — UI/UX sweep (375 px first)
+### D2 — Store, buyer side (`/store`, `/product/$slug`, reviews, `/cart`, `/checkout`, `/checkout/guest`, `/checkout/success`, `/orders`, `/library`, `/wishlist/manage`, `/rewards`, `/rewards/achievements`, `/membership*`)
 
-Sessions list/detail, Join flow, Store, Checkout, Profile, Notifications settings, Admin journey tab.
-Every control acts; no raw database text ever reaches a user (search the live DOM for "row-level security",
-"violates", "PGRST", "42501"); empty/loading/error/success states exist; reduced-motion respected.
+For **each product type** (physical, digital download, XP power-up / boost, free claim, bundle, personalised):
+1. Browse as anon → PDP shows price, stock, gallery, variants; QA fixtures **never** visible (search, sitemap, llms.txt, feed).
+2. Variant change updates price/stock/image; out-of-stock disabled; a sold-out variant can't reach the cart.
+3. Add to cart ×1, ×max stock, ×(stock+1) → refused politely. Cart survives refresh and sign-in merge.
+4. Promo code valid / expired / wrong product / min qty; volume tier; free-shipping threshold; Malaysian address & postcode validation.
+5. **Guest checkout** and **member checkout** → HitPay sandbox: success, failure, cancel, abandon (expiry), back
+   button, double-click Pay, two tabs. Success page loads by order link; a wrong / forged link → friendly "not found",
+   **never** a crash (old live errors: `reading 'slice'`, `Order not found` boundary).
+6. Webhook: replay ×3 and out of order → exactly one paid transition, one fulfilment, one email.
+7. Digital: library shows the download only after the paid webhook; link expiry; re-download.
+8. XP power-up as guest → **sign-in prompt state, not an error** (live error `QUOTE_SIGN_IN_REQUIRED` hit the error boundary); after purchase the boost is active, additive to earned XP, shown in profile.
+9. Free claim: zero total → claim rail (live `QUOTE_ZERO_TOTAL_USE_FREE_CLAIM` must never surface as an error).
+10. Orders page: statuses, refund request (approved only), cancellation window, reorder.
+11. Emails: confirmation, shipped, refund; links work; no PII leak.
+12. 375 px + AR/RTL: thumb-reachable CTA, no horizontal scroll, prices LTR inside RTL, keyboard never covers inputs.
+DB checks per order: `orders`, `order_items`, payment rows, `store_audit_log`, stock decrement exactly once.
 
-## Exit
+### D3 — Store, admin side (`/admin/store*` 31 routes, `/admin/orders*`, `/admin/payments`, `/admin/payouts`, `/admin/shipping`, `/admin/sponsors`)
 
-Phase D signs off only when D1 and D2.3 are `DEPLOYED_BROWSER_PROVEN`, D3/D4 have no FAIL, and NOT DONE lists
-only owner-only items (the HitPay live flip).
+- Products: create draft → publish gates (no image, missing alt, duplicate SKU: friendly message, not a raw
+  `duplicate key` error, as seen live) → publish → unpublish → archive → restore → safe delete (has orders → refused).
+  Each change writes **exactly one** `store_audit_log` row (`idempotency_key` replay → no second row).
+- Variants (replace set, keep ids, drop a variant with orders → refused), packages link/unlink, images add / remove last
+  image of a live product (refused) / reorder / make primary / alt text.
+- Store overview totals equal `count(*)` (fixed live 2026-10-20: was `[overview_failed]`).
+- Collections, homepage sections, bundles, offers/GWP, boosts, automation, feeds (`feed-diff`, GMC), JSON-LD check,
+  PDP check, health, versions, import / import-verify, MCP audit & control, wishlist alerts, analytics.
+- Orders: every status transition, packing slip (`orders_.$id.slip`), refund (≤ paid; **no ceiling today — decide**),
+  shipping label fields, customer message.
+- Roles: `store_manager` sees store, not users/roles; `player` gets `permission-denied`, no data flash.
+- MCP store tools: every write is preview → confirm; a stale preview is refused; audit row exists.
+
+### D4 — Admin console, all 124 `src/routes/admin.*` routes
+
+For **each** route: as `admin` → loads < 3 s, no console error, exact totals (no capped sample), paging works, filters work,
+empty and error states exist, every button does what its label says, destructive actions confirm and audit. As
+`store_manager` and `player` → correct redirect/denied page, no data flash. Produce `evidence/phase-d/admin-routes.csv`:
+`route, admin_ok, empty_state, error_state, paging, actions_audited, sm_denied, player_denied, console_errors, notes`.
+Highest risk first: `users`, `roles`, `orders`, `payments`, `payouts`, `memberships`, `audit-log`, `security-findings`,
+`webhook-logs`, `notifications.campaigns*`, `competitions*`, `flex-disputes*`, `leagues*`, `xp-audit`, `support*`.
+
+### D5 — Sessions (`/sessions` tabs nearby/trending/mine, map, new (5 steps + pin), `$sessionId` + info/host/settings/requests/payments/scan/qr/checkin/chat/dm/arena/recap, `join.$slug`, `host`)
+
+- Create free and paid (DuitNow QR upload + merchant name read-back), private / approval / locked, men / women / mixed,
+  each sport format. Share links render a rich preview.
+- Discover: radius tabs (the Mine tab must not show "no sessions within 50 km" — Lovable fix a9fcc26c3), filters,
+  search, map.
+- Join paths: open → joined; full → waitlist → promotion on leave (notification row written); phone required →
+  inline sheet; category → inline sheet; private → request → host approves/declines; locked → explained; host never
+  sees Join.
+- Payments: upload → host approves / rejects / requests re-upload → player re-uploads (fixed 20261019130000) → approved
+  → refund request (one ledger row) → host refunds (atomic 20261019170000); pay at venue; player-triggered OCR always
+  shows NEEDS REVIEW to the host (owner rule); host scan can be clean.
+- Host tools: roster, co-host permissions, remove player (paid → refund prompt), message players, cancel (everyone
+  notified), QR check-in scan (only real QR validates; the host alone never validates), attendance → XP once.
+- Chat / DM: realtime delivery, unread counts, reconnect after offline (investigate live `Realtime TIMED_OUT/CHANNEL_ERROR`,
+  ~420 occurrences: real loss, or noisy telemetry?).
+- Recap and arena: results, MVP votes once per user.
+
+### D6 — Flex league (`leagues*` flex mode, `flexmatch.$leagueId.$matchId`, `admin/flex-disputes*`)
+
+Create league → season → register (free / paid) → fixtures → match QR attendance → result submit by both sides →
+conflict → dispute → admin resolves → standings recompute → void match reverses effects
+(`flex_void_match_effects`) → season close → honours. Idempotency: submit result twice, two devices. RLS: team A can't
+edit team B's result.
+
+### D7 — Team league & tournaments (`leagues_.$leagueId.team.$teamId`, `leagues.$leagueId.console`, `tournaments*`, `admin/competitions*`, `admin/leagues*`)
+
+Team creation, roster (cross-season duplicate player blocked), captain transfer, registration payment, organizer console
+publish (`league-publish` test is red: check the console source assertion), fixtures, team sheets (standings gate),
+results, qualifiers idempotent, close paths, standings review (MCP `admin_standings_review`), season close readiness.
+These cover the **12 FR-047 rows** that stayed BLOCKED in Phase B. Each needs a live PASS.
+
+### D8 — Clubs, Deen, Profile, Membership
+
+Clubs: create, join (open / recruiting / manual approval), chat, announcements, teams, honours, manage. **Deen:**
+prayer times / qibla / tracker work and **zero analytics rows** (the trigger refuses them; verify that 0 new worship
+events land); worship stays free and private. Profile: edit, phone, category, sports, badges pin (fixed 20261019160000,
+max 3), privacy. Membership ILWIR+: subscribe (sandbox), perks visible and real, "Coming soon" for unbuilt perks, cancel.
+
+### D9 — MCP connector (ilwirsports.app/mcp)
+
+Every tool in `src/lib/mcp/index.ts` (110) with a valid call and an invalid one: errors are `[code] message — hint`,
+never a dropped connection. OAuth: get owner approval to register one test client, then prove `/oauth/authorize` accepts
+`offline_access`. If it does, add `scopes_supported`; then soak (call, idle 75 min, call again: no re-auth).
+
+### D10 — Security & RLS
+
+Role × table write matrix for every table in `phase-c-review.md` § RLS plus payments, orders, sessions, clubs, leagues:
+each forbidden write returns an error **and** writes no row. IDOR: change ids in URLs and RPC args (orders, payments,
+sessions, DMs). Confirm the privilege baseline matches live grants (`has_function_privilege` for every SECURITY DEFINER
+function). Service-role never reachable from the browser bundle (grep the shipped JS). Rate limits on auth, MCP and
+checkout. No PII in client error logs.
+
+### D11 — Performance, accessibility, SEO
+
+Lighthouse mobile on `/`, `/store`, a PDP, `/sessions`, a session page, `/leagues`: LCP < 2.5 s, CLS < 0.1, INP < 200 ms.
+axe: 0 serious/critical. Keyboard-only checkout. Screen-reader labels on icon buttons. Sitemap/llms.txt exclude QA
+fixtures and private sessions (old live sitemap statement timeout: re-check).
+
+### D12 — Regression lock & release
+
+TestSprite (AGENTS.md loop) on the live URL: seed a broad suite covering every CUJ above. All defects found in D1–D11 have
+a test. Final `speckit-converge` over spec 021 and this file. Error log diff vs G5 baseline = 0 new errors.
+
+## 4. Known open items to resolve in Phase D
+
+| Item | Owner decision? |
+|---|---|
+| QA fixtures `qa-ramadan-training-plan` (public), `qa-free-dua-card`, `qa-training-tee-a1`: archive / `catalog_visible=false` | yes, owner data fix |
+| Refunds have no status precondition and no ceiling (≤ paid) | yes |
+| 7 red suites that also fail on main: 4× missing LocaleStoreProvider wrapper, `league-publish`, `server-roster-enforcement` (needs service key env), `store-e2e-comprehensive` ×2 + `release-payment-boundaries` (product decisions) | fix wrappers; decide the rest |
+| Realtime `TIMED_OUT` / `CHANNEL_ERROR` volume on `/store` | investigate in D5 |
+| `photon wasm 404` in brand images | fix asset path |
+| MCP `offline_access` | owner approval for test client |
+| Lovable bot keeps removing the A-B-A guard | consider asking Lovable to preserve it, or accept the platform version and drop the guard |
+
+## 5. Reporting (every lane, every agent)
+
+`DID / EVIDENCE / FAILED / BLOCKED / NOT DONE / NEXT / SKILLS TABLE / self-score`. Evidence classes are never mixed:
+`SOURCE_READY / LOCAL_TESTED / LIVE_DB_PROVEN / DEPLOYED_BROWSER_PROVEN`. Screenshots at 375 px for every PASS row that
+involves UI. A lane is done only when its checklist is 100% PASS or each remaining row is a named owner decision.
+**Phase D exits only when D1–D8 are `DEPLOYED_BROWSER_PROVEN`, D10 has 0 findings, the error-log diff is 0, and
+`NOT DONE` lists only owner-only items (the HitPay live flip).**
