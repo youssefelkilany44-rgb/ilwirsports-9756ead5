@@ -39,3 +39,32 @@ applier. The order and procedure are in `PHASE_D_PROMPT.md` (Entry gate, step 2)
 - ⚠️ QA fixture `qa-ramadan-training-plan` is **publicly visible** in `store_public_products`
   (`qa-free-dua-card` is not). The FR-007 code filter is in the unpublished branch; the durable fix is owner data
   fix OD-2 (archive it or set `catalog_visible = false`).
+
+## UPDATE ~12:30 UTC — all 10 Phase B/C migrations APPLIED LIVE (LIVE_DB_PROVEN)
+
+Applied by Claude via the Lovable `query_database` connector, after the owner explicitly asked for it and added a permission rule.
+Repo law #4 procedure:
+
+1. Pre-checks: 0 idle-in-transaction, 0 waiting locks. Every column the PL/pgSQL bodies reference exists, except
+   `store_audit_log.idempotency_key`, which 20261017092000 adds. Enum values and unique keys confirmed. The live
+   `log_store_change` generic branch is equivalent to the replacement (its trigger serves 4 tables).
+2. Proved the connector honours rollback (probe table absent afterwards).
+3. **Dry run**: all 10 files in one implicit transaction ending in `raise exception 'PHASE_C_DRYRUN_OK'` → that exact
+   error came back; afterwards 0 new functions, 0 new column, 0 new trigger, 0 idle transactions.
+   No explicit BEGIN was used, so a failure could never leave an aborted transaction holding DDL locks.
+4. **Apply**: the same statements in one atomic batch, plus 10 `supabase_migrations.schema_migrations` rows and
+   `notify pgrst, 'reload schema'`.
+5. **Verify**: 14/14 new functions; 10/10 tracked; guard enum bug gone; `has_role` superset present; 3 triggers;
+   `idempotency_key` column present; grants: anon cannot execute `claim_fcm_token` / `request_my_refund`, authenticated
+   can execute `claim_fcm_token` / `resubmit_my_payment_receipt`, `admin_account_truth` service_role only.
+   Public API: the 7 probed functions now answer `42501` (they were `PGRST202`); nonsense control still `PGRST202`.
+   Worship trigger probe (rolled back): a normal `/sessions` insert succeeds; `/deen/prayer` and `/ar/deen` are refused.
+   2 Supavisor `dumpFunc` idle-in-transaction sessions appeared after the DDL (expected, law #4) and drained to 0.
+   0 waiting locks throughout. Site: `/` `/store` `/sessions` `/leagues` all 200 (max 4.05 s).
+
+Trade-off (known, accepted for privacy): until Publish, the OLD bundle (`e9d1a328a`) has no client-side worship filter
+and sends analytics as one array insert. A batch that contains a `/deen` event is refused whole (the client drops it
+silently, no user-visible error). It ends once the new bundle is published.
+
+Still NOT applied (new, unreviewed, in Haiku worktrees): 20261019140000 / 20261019150000 (pay-writes),
+20261019160000 (red-suites, renumbered).
