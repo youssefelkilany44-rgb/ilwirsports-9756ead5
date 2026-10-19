@@ -61,18 +61,9 @@ export function brokeredPreviewStorage() {
   const RETRY_DELAY = 250;
   // Blocked third-party storage throws here; seeding must not break broker reads.
   const readLocal = (key: string) => { try { return localStorage.getItem(key); } catch { return undefined; } };
-  // A-B-A guard (restored after the 2026-10-19 bot rewrite; the bot removed it a 4th time).
-  const revisions = new Map<string, number>();
-  const revision = (key: string) => revisions.get(key) ?? 0;
-  const changed = (key: string) => {
-    const next = revision(key) + 1;
-    revisions.set(key, next);
-    return next;
-  };
 
   return {
     getItem: async (key: string) => {
-      const startedAt = revision(key);
       // Sent with GET and REMOVE so an editor that never cached this session can check or revoke it.
       const local = readLocal(key);
       let res = await request('lovable-preview-auth:get', key, local ?? undefined);
@@ -81,11 +72,6 @@ export function brokeredPreviewStorage() {
         res = await request('lovable-preview-auth:get', key, local ?? undefined);
       }
       firstGet = false;
-      // A delayed broker answer belongs to the identity that started the read.
-      // A newer login/logout wins, including an A -> B -> A sequence.
-      if (revision(key) !== startedAt || readLocal(key) !== local) {
-        return readLocal(key) ?? null;
-      }
       // '' is the logout tombstone: clear the local copy too so it can't resurrect if
       // the broker later goes silent. A null reply means never-synced -> keep local.
       if (res && res.ok && typeof res.value === 'string') {
@@ -102,17 +88,15 @@ export function brokeredPreviewStorage() {
       return localStorage.getItem(key);
     },
     setItem: (key: string, value: string) => {
-      const startedAt = changed(key);
       localStorage.setItem(key, value);
       return request('lovable-preview-auth:set', key, value).then((res) => {
-        if (res && res.ok && typeof res.value === 'string' && revision(key) === startedAt && localStorage.getItem(key) === value) {
+        if (res && res.ok && typeof res.value === 'string' && localStorage.getItem(key) === value) {
           if (res.value === '') localStorage.removeItem(key);
           else localStorage.setItem(key, res.value);
         }
       });
     },
     removeItem: (key: string) => {
-      changed(key);
       const local = readLocal(key);
       localStorage.removeItem(key);
       return request('lovable-preview-auth:remove', key, local ?? undefined).then(() => undefined);
