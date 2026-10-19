@@ -24,7 +24,7 @@ const chatPolicy = source(
 );
 const share = source("src/lib/slug.functions.ts");
 const mcpJoin = source("src/lib/mcp/tools/join-session-with-confirmation.ts");
-const askRegistry = source("src/lib/ask-ilwir/registry.ts");
+const askRegistry = source("src/lib/ask-ilwir/registry.server.ts");
 
 function between(body: string, from: string, to: string): string {
   const start = body.indexOf(from);

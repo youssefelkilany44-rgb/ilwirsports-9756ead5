@@ -17,7 +17,7 @@ import {
   listActions,
   runAskAction,
   type ActionContext,
-} from "@/lib/ask-ilwir/registry";
+} from "@/lib/ask-ilwir/registry.server";
 
 vi.mock("@/lib/store/product-authority.server", () => ({
   createProductDraft: vi.fn(),

@@ -9,7 +9,7 @@
 import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import { supabaseForUser } from "./_admin";
-import { runAskAction, listActions, ASK_ACTIONS } from "@/lib/ask-ilwir/registry";
+import { runAskAction, listActions, ASK_ACTIONS } from "@/lib/ask-ilwir/registry.server";
 
 const actionIds = Object.keys(ASK_ACTIONS) as [string, ...string[]];
 

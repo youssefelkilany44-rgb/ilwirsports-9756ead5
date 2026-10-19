@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { runAskAction, type ActionContext } from "@/lib/ask-ilwir/registry";
+import { runAskAction, type ActionContext } from "@/lib/ask-ilwir/registry.server";
 
 const SESSION = "00000000-0000-4000-8000-000000000001";
 const USER = "00000000-0000-4000-8000-000000000030";

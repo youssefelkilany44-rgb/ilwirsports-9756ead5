@@ -7,7 +7,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { runAskAction, ASK_ACTIONS, listActions } from "./registry";
+import { runAskAction, ASK_ACTIONS, listActions } from "./registry.server";
 
 const InputSchema = z.object({
   action: z.string().min(1),

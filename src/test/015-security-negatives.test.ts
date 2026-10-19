@@ -86,7 +86,7 @@ describe("T090 MCP + Ask — staff-only, audited, two-step publish", () => {
   });
 
   it("Ask hides store actions from non-staff and never guesses price", () => {
-    const registry = read("src/lib/ask-ilwir/registry.ts");
+    const registry = read("src/lib/ask-ilwir/registry.server.ts");
     expect(registry).toContain("staffOnly");
   });
 });
