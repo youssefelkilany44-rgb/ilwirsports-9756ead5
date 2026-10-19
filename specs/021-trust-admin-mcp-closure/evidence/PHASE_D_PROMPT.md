@@ -14,7 +14,7 @@ Paste this whole file to the Phase D agent. Read `HANDOFF.md` (top entry) and
    → `20261017092000_store_safe_delete_and_audit` → `20261017093000_reject_worship_analytics`
    → `20261017094000_store_delete_confirm` → `20261017095000_store_variants_confirm`
    → `20261018100000_store_product_images_confirm` → `20261019100000_store_variant_packages_confirm`
-   → `20261019120000_claim_fcm_token` (Phase C).
+   → `20261019120000_claim_fcm_token` → `20261019130000_payer_payment_rpcs` (Phase C).
    Prove each with a catalog read (`pg_proc` / `pg_trigger`), not with the owner's word.
 3. HitPay stays SANDBOX for all of Phase D. The live flip is a separate, owner-authorised step after Phase D signs off.
 
@@ -83,10 +83,12 @@ Phase C ran a read-only audit of every user-scoped insert/upsert/update/delete a
 (`evidence/phase-c-review.md` § RLS, rows R1–R7). For each row: reproduce live with a test account, then fix with
 a forward-only migration or a narrow SECURITY DEFINER RPC (never by widening a policy to `true`).
 
-**R1/R2 first (HIGH, payments):** a player cannot re-upload a receipt after "Re-upload required"/"Rejected", and
-no refund request can succeed, because `guard_participant_payment_update` reserves those writes for
-host/admin/service. Only start once the owner has chosen the fix shape recorded in HANDOFF (Phase C entry) —
-the Phase C service-role attempt was refused by the permission classifier and reverted.
+**R1/R2 first (HIGH, payments) — fixed in `20261019130000`, prove it live after apply:**
+paid sandbox session, test player + host. (1) Player uploads a receipt → host "Re-upload required" → player
+re-uploads → status `pending`, new receipt, host sees it. (2) Same after "Rejected". (3) Host approves → player
+requests a refund → `refund_requested` + exactly one `payment_refund_events` row; tap again → still one row.
+Negatives: player cannot set `approved` directly; a stranger's `request_my_refund` → `NOT_YOUR_PAYMENT`;
+resubmit on an approved payment → "already settled". R3 (payer OCR) and R4 (host ledger rows) remain open.
 
 ## D6 — UI/UX sweep (375 px first)
 

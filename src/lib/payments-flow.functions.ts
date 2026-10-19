@@ -22,6 +22,39 @@ async function assertVerificationAdmin(userId: string): Promise<void> {
   }
 }
 
+/**
+ * Phase C (20261019130000) — payer writes go through narrow SECURITY DEFINER
+ * RPCs on the caller's own client: resubmit_my_payment_receipt (first
+ * submission, re-upload after "Re-upload required"/"Rejected", switch to pay at
+ * venue) and request_my_refund. The payment guard trusts them only for those
+ * exact transitions. Until the migration is applied the RPC is missing and the
+ * caller falls back to the previous direct write, unchanged.
+ */
+const PAYER_RPC_MESSAGES: Record<string, string> = {
+  PAYMENT_SETTLED: "This payment is already settled. Message the host if something looks wrong.",
+  RECEIPT_REQUIRED: "Attach your receipt screenshot first.",
+  INVALID_RECEIPT: "That receipt couldn't be read. Upload a PNG or JPG screenshot.",
+  SESSION_NOT_FOUND: "This session no longer exists.",
+  NOT_YOUR_PAYMENT: "Not your payment",
+  REFUND_NOT_ALLOWED: "Only approved payments can request a refund",
+  INVALID_REASON: "Give a short reason (at least 3 characters).",
+  UNAUTHORIZED: "Please sign in again.",
+};
+
+function isMissingPayerRpc(error: { code?: string | null; message?: string | null } | null): boolean {
+  if (!error) return false;
+  return (
+    ["PGRST202", "42883"].includes(error.code ?? "") ||
+    /could not find the function|function public\.(resubmit_my_payment_receipt|request_my_refund)/i.test(error.message ?? "")
+  );
+}
+
+function payerRpcError(error: { message?: string | null }): Error {
+  const text = error.message ?? "";
+  const code = Object.keys(PAYER_RPC_MESSAGES).find((c) => text.includes(c));
+  return new Error(code ? PAYER_RPC_MESSAGES[code] : "Couldn't save your payment. Please try again.");
+}
+
 /** Returns the current user's payment row for a session (or null). */
 export const getMyPayment = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -151,6 +184,13 @@ export const choosePayAtVenue = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
+    const { data: claimed, error: rpcError } = await supabase.rpc("resubmit_my_payment_receipt", {
+      _session_id: data.session_id,
+      _method: "venue",
+    });
+    if (!rpcError) return claimed;
+    if (!isMissingPayerRpc(rpcError)) throw payerRpcError(rpcError);
+    // Legacy path until 20261019130000 is applied.
     const { data: row, error } = await supabase
       .from("participant_payments")
       .upsert(
@@ -243,33 +283,52 @@ export const submitReceipt = createServerFn({ method: "POST" })
       }
     }
 
-    const { data: row, error } = await supabase
-      .from("participant_payments")
-      .upsert(
-        {
-          session_id: data.session_id,
-          user_id: userId,
-          method: "upload",
-          status: "pending",
-          receipt_url: data.receipt_url,
-          receipt_path: data.receipt_path,
-          receipt_hash: data.receipt_hash ?? null,
-          notes: data.notes ?? null,
-          // Reset prior analysis so the new screenshot gets re-scanned.
-          receipt_ocr: null,
-          receipt_flags: null,
-          receipt_analyzed_at: null,
-          receipt_ocr_status: verifyOn ? "queued" : "idle",
-          receipt_ocr_error: null,
-          manual_review_status: "none",
-          manual_reviewed_at: null,
-          manual_reviewed_by: null,
-        },
-        { onConflict: "session_id,user_id" },
-      )
-      .select("*")
-      .single();
-    if (error) throw new Error(error.message);
+    // The RPC resets prior analysis itself and reads verification from the
+    // session, so a re-upload after "Re-upload required" is accepted.
+    let row: any;
+    const { data: claimed, error: rpcError } = await supabase.rpc("resubmit_my_payment_receipt", {
+      _session_id: data.session_id,
+      _method: "upload",
+      _receipt_url: data.receipt_url,
+      _receipt_path: data.receipt_path,
+      _receipt_hash: data.receipt_hash ?? null,
+      _notes: data.notes ?? null,
+    });
+    if (!rpcError) {
+      row = claimed;
+    } else if (!isMissingPayerRpc(rpcError)) {
+      throw payerRpcError(rpcError);
+    } else {
+      // Legacy path until 20261019130000 is applied.
+      const { data: legacy, error } = await supabase
+        .from("participant_payments")
+        .upsert(
+          {
+            session_id: data.session_id,
+            user_id: userId,
+            method: "upload",
+            status: "pending",
+            receipt_url: data.receipt_url,
+            receipt_path: data.receipt_path,
+            receipt_hash: data.receipt_hash ?? null,
+            notes: data.notes ?? null,
+            // Reset prior analysis so the new screenshot gets re-scanned.
+            receipt_ocr: null,
+            receipt_flags: null,
+            receipt_analyzed_at: null,
+            receipt_ocr_status: verifyOn ? "queued" : "idle",
+            receipt_ocr_error: null,
+            manual_review_status: "none",
+            manual_reviewed_at: null,
+            manual_reviewed_by: null,
+          },
+          { onConflict: "session_id,user_id" },
+        )
+        .select("*")
+        .single();
+      if (error) throw new Error(error.message);
+      row = legacy;
+    }
 
     // Auto-open the private payment thread with a structured AI notice
     // addressed to the host. Best-effort — never block submission on this.
@@ -984,18 +1043,30 @@ export const requestRefund = createServerFn({ method: "POST" })
       .eq("id", data.payment_id)
       .single();
     if (!pay || pay.user_id !== userId) throw new Error("Not your payment");
+    // A retry after success is already done — no second ledger row or message.
+    if (pay.status === "refund_requested") return { ok: true };
     if (pay.status !== "approved") throw new Error("Only approved payments can request a refund");
-    const { error } = await supabase
-      .from("participant_payments")
-      .update({ status: "refund_requested", refund_reason: data.reason })
-      .eq("id", data.payment_id);
-    if (error) throw new Error(error.message);
-    await supabase.from("payment_refund_events").insert({
-      payment_id: data.payment_id,
-      action: "refund_requested",
-      actor_id: userId,
-      note: data.reason,
+    // The RPC changes the status and writes the refund ledger row in one
+    // transaction (payment_refund_events has no client INSERT policy).
+    const { error: rpcError } = await supabase.rpc("request_my_refund", {
+      _payment_id: data.payment_id,
+      _reason: data.reason,
     });
+    if (rpcError && !isMissingPayerRpc(rpcError)) throw payerRpcError(rpcError);
+    if (rpcError) {
+      // Legacy path until 20261019130000 is applied.
+      const { error } = await supabase
+        .from("participant_payments")
+        .update({ status: "refund_requested", refund_reason: data.reason })
+        .eq("id", data.payment_id);
+      if (error) throw new Error(error.message);
+      await supabase.from("payment_refund_events").insert({
+        payment_id: data.payment_id,
+        action: "refund_requested",
+        actor_id: userId,
+        note: data.reason,
+      });
+    }
     await supabase.from("payment_messages").insert({
       session_id: pay.session_id,
       participant_id: userId,
