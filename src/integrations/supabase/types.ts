@@ -10527,6 +10527,7 @@ export type Database = {
           entity: string
           entity_id: string | null
           id: string
+          idempotency_key: string | null
         }
         Insert: {
           action: string
@@ -10537,6 +10538,7 @@ export type Database = {
           entity: string
           entity_id?: string | null
           id?: string
+          idempotency_key?: string | null
         }
         Update: {
           action?: string
@@ -10547,6 +10549,7 @@ export type Database = {
           entity?: string
           entity_id?: string | null
           id?: string
+          idempotency_key?: string | null
         }
         Relationships: []
       }
@@ -13511,6 +13514,16 @@ export type Database = {
         }
         Returns: string
       }
+      admin_account_truth: {
+        Args: {
+          p_actor: string
+          p_from: string
+          p_include_internal: boolean
+          p_recent_limit: number
+          p_to: string
+        }
+        Returns: Json
+      }
       admin_broadcast_notification: {
         Args: { _body: string; _link?: string; _title: string }
         Returns: number
@@ -13715,6 +13728,10 @@ export type Database = {
         }
         Returns: Json
       }
+      claim_fcm_token: {
+        Args: { _platform: string; _token: string; _user_agent?: string }
+        Returns: undefined
+      }
       claim_free_product: {
         Args: {
           _email: string
@@ -13838,6 +13855,61 @@ export type Database = {
       confirm_league_match_sheet: {
         Args: { _fixture_id: string }
         Returns: Database["public"]["Enums"]["league_sheet_status"]
+      }
+      confirm_store_product_delete: {
+        Args: {
+          p_actor: string
+          p_before: Json
+          p_key: string
+          p_product_id: string
+          p_tool: string
+        }
+        Returns: Json
+      }
+      confirm_store_product_images: {
+        Args: {
+          p_action: string
+          p_actor: string
+          p_before: Json
+          p_change: Json
+          p_key: string
+          p_product_id: string
+        }
+        Returns: Json
+      }
+      confirm_store_product_mutation: {
+        Args: {
+          p_actor: string
+          p_before: Json
+          p_key: string
+          p_patch: Json
+          p_product_id: string
+          p_tool: string
+        }
+        Returns: Json
+      }
+      confirm_store_variant_packages: {
+        Args: {
+          p_action: string
+          p_actor: string
+          p_before: Json
+          p_change: Json
+          p_key: string
+          p_product_id: string
+        }
+        Returns: Json
+      }
+      confirm_store_variant_set: {
+        Args: {
+          p_actor: string
+          p_before: Json
+          p_clear: boolean
+          p_key: string
+          p_product_id: string
+          p_tool: string
+          p_variants: Json
+        }
+        Returns: Json
       }
       consume_attendance_challenge: {
         Args: {
@@ -13983,6 +14055,10 @@ export type Database = {
       delete_empty_staff_support_thread: {
         Args: { _reason: string; _thread_id: string }
         Returns: boolean
+      }
+      delete_store_product_if_unordered: {
+        Args: { p_actor: string; p_product_id: string }
+        Returns: string
       }
       deploy_store_live: {
         Args: { _label: string; _notes?: string }
@@ -14461,6 +14537,11 @@ export type Database = {
       process_membership_grace: { Args: never; Returns: number }
       process_scheduled_store_publishes: { Args: never; Returns: undefined }
       process_session_chat_archives: { Args: never; Returns: Json }
+      product_image_snapshot: { Args: { p_product_id: string }; Returns: Json }
+      product_variant_package_snapshot: {
+        Args: { p_product_id: string }
+        Returns: Json
+      }
       promote_next_waitlist_player: {
         Args: { p_session_id: string }
         Returns: string
@@ -14600,6 +14681,45 @@ export type Database = {
         Args: { _fixture_id: string; _reason: string }
         Returns: undefined
       }
+      request_my_refund: {
+        Args: { _payment_id: string; _reason: string }
+        Returns: {
+          amount_cents: number | null
+          approved_at: string | null
+          approved_by: string | null
+          created_at: string
+          id: string
+          manual_review_status: string
+          manual_reviewed_at: string | null
+          manual_reviewed_by: string | null
+          method: Database["public"]["Enums"]["payment_method"]
+          notes: string | null
+          receipt_analyzed_at: string | null
+          receipt_flags: Json | null
+          receipt_hash: string | null
+          receipt_ocr: Json | null
+          receipt_ocr_error: string | null
+          receipt_ocr_started_at: string | null
+          receipt_ocr_status: string
+          receipt_path: string | null
+          receipt_url: string | null
+          reference_id: string | null
+          refund_amount_cents: number | null
+          refund_reason: string | null
+          refunded_at: string | null
+          rejection_reason: string | null
+          session_id: string
+          status: Database["public"]["Enums"]["payment_review_status"]
+          updated_at: string
+          user_id: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "participant_payments"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       reserve_commerce_quote_stock: {
         Args: { _order_id: string; _quote: Json }
         Returns: undefined
@@ -14621,6 +14741,52 @@ export type Database = {
       }
       restock_order_items: { Args: { _order_id: string }; Returns: number }
       restore_album: { Args: { _album_id: string }; Returns: undefined }
+      resubmit_my_payment_receipt: {
+        Args: {
+          _method: Database["public"]["Enums"]["payment_method"]
+          _notes?: string
+          _receipt_hash?: string
+          _receipt_path?: string
+          _receipt_url?: string
+          _session_id: string
+        }
+        Returns: {
+          amount_cents: number | null
+          approved_at: string | null
+          approved_by: string | null
+          created_at: string
+          id: string
+          manual_review_status: string
+          manual_reviewed_at: string | null
+          manual_reviewed_by: string | null
+          method: Database["public"]["Enums"]["payment_method"]
+          notes: string | null
+          receipt_analyzed_at: string | null
+          receipt_flags: Json | null
+          receipt_hash: string | null
+          receipt_ocr: Json | null
+          receipt_ocr_error: string | null
+          receipt_ocr_started_at: string | null
+          receipt_ocr_status: string
+          receipt_path: string | null
+          receipt_url: string | null
+          reference_id: string | null
+          refund_amount_cents: number | null
+          refund_reason: string | null
+          refunded_at: string | null
+          rejection_reason: string | null
+          session_id: string
+          status: Database["public"]["Enums"]["payment_review_status"]
+          updated_at: string
+          user_id: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "participant_payments"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       retire_membership_provider_subscription: {
         Args: { _note?: string; _recurring_id: string; _user_id: string }
         Returns: Json
@@ -14673,6 +14839,7 @@ export type Database = {
       }
       settle_order_refund: { Args: { _key: string }; Returns: Json }
       soft_delete_album: { Args: { _album_id: string }; Returns: undefined }
+      staff_store_overview_totals: { Args: { p_actor: string }; Returns: Json }
       storage_collect_orphans: {
         Args: never
         Returns: {
