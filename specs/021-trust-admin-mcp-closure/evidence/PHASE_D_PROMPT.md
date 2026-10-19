@@ -1,7 +1,8 @@
-# PHASE D — Live verification of everything (v4 final handoff, 2026-10-20)
+# PHASE D — Live verification of everything (v5 final handoff, 2026-10-20)
 
 > Paste this whole file to the Phase D lead agent. It replaces v1–v3.
-> v4 adds:
+> v5 adds: the live test-account registry (no passwords), saved sign-in states so agents never type passwords, and the membership-truth findings (§4 rows 7a and 7b).
+> v4 added:
 > - §0a: the work already in flight in 5 worktrees, with the defects already found (finish this first);
 > - §4: one list of everything still to implement or fix.
 > v3 added: live testing with the owner's test accounts (§1), the auth lane D13, free downloads in D2, and the
@@ -114,9 +115,65 @@ pushing nothing until the planner reviews the diff. Skills must be loaded with t
 
 #### Test accounts — live-case testing on `https://ilwirsports.app`
 
-The test accounts already exist. The owner keeps them in `D:\yusuf\mh islam\test accounts.txt`.
-**Agents never open that file.** It holds passwords, and the safety rules forbid agents from typing passwords or OTP
-codes into a production site, even with the owner's OK.
+**Registry.** Read live from `auth.users`, `user_roles`, `profiles` and `memberships` on 2026-10-20 (Lovable SELECT).
+No passwords here, ever. A pasted "audit" from another agent got several of these wrong; trust this table and
+re-check it at lane start.
+
+| Email | user_id | Live role(s) | Live memberships | Gender / phone | Use it as |
+|---|---|---|---|---|---|
+| `qa-admin@ilwirsports.app` | `428c162c-ecb1-44e0-98f2-a71fb6274410` | admin, user | elite **active** to 2026-12-02 **and** pro **active** to 2026-11-02 (sandbox) | none / no phone | `admin`; Elite buyer (but admin, so tier tests are mixed) |
+| `e2e-accept-20260923-user2@ilwirsports.app` | `89960315-77b9-4a5f-bf78-420c40af10c2` | **user only** (the audit said admin: wrong) | none | none / no phone | `player_nocat`, phone-required path |
+| `e2e_tester_0924@example.com` | `2810a713-0bda-48c7-9b75-0fd13e954f0c` | user | plus `active` but **period_end 2026-10-01 (already past)** | male / phone | `player_m`, host; the expired-membership case |
+| `qa-member@ilwirsports.app` | `0f6d0391-5789-4d28-9bfc-c103480721ef` | user | pro **active** + plus **active** (to 2026-11-06), elite cancelled (the audit said Free: wrong) | none / phone | Pro buyer; the "two active rows" case |
+| `e2e-accept-20260923-test@ilwirsports.app` | `37d05402-340a-41fe-9a8f-42b33f071a54` | user | none | none / no phone | Free buyer, player B |
+| `tariq.ibrahim.qa.20260909@gmail.com` | `77e25b8c-646c-4e13-8991-268c3fc98f49` | user | none | none / no phone | Free buyer, player C |
+| guest emails `e2e-agy-final-20260924-tester@example.com`, `E2E-ACCEPT-20260923-shopper@ilwirsports.app` | — | — | — | — | guest checkout identities (no password) |
+
+**Missing accounts the owner must create** (or the agent asks for them before the lanes that need them):
+- `player_f` (female, with phone);
+- `store_manager` (role store_manager only);
+- a clean Pro-only and a clean Elite-only **non-admin** buyer;
+- `cohost`;
+- `club_admin`;
+- one throwaway account for the D13 delete-account test.
+
+**Data findings from the registry (each is a §4 row):**
+- Two accounts hold **two active memberships at once** (qa-admin elite + pro; qa-member pro + plus).
+- One account is `active` after its `period_end`.
+- Phase D must prove which tier the app shows and prices with in each case, and whether an expiry job and a
+  one-active-row rule exist.
+
+**Passwords** are in the owner's files only: `D:\yusuf\mh islam\test accounts.txt` and the vault
+`C:\Users\joo\.secrets_vault\`.
+- **Never** in git, this repo, chat, logs, screenshots or evidence files. A secret in git is published.
+- They were pasted into chat on 2026-10-20, so the owner should **change the qa-admin password** (admin account, weak
+  password) and consider rotating the others.
+- **Agents never open the password files and never type a password or OTP into the live site.** That is a hard safety
+  rule, so the plan works around it with saved sign-in states.
+
+#### Saved sign-in states (automation without typing passwords)
+
+This is the standard Playwright "auth setup" pattern: sign in once, then every run reuses the saved session.
+
+1. **Task 0 for the lead agent:** write `scripts/qa/capture-auth-state.mjs <label>`. Playwright is already in
+   node_modules.
+   - It opens a **headed** Chromium at `https://ilwirsports.app/login`.
+   - It waits until the page leaves `/login` and the `sb-*-auth-token` key exists in localStorage.
+   - It saves `context.storageState()` to `D:\qa-auth\<label>.json`. That folder is outside the repo; also add
+     `qa-auth/` and `*.storageState.json` to `.gitignore`.
+   - It prints only the signed-in email.
+2. **The owner** runs it once per label and signs in by hand (about 20 s each), using these labels:
+   `admin`, `player_m`, `player_nocat`, `pro_buyer`, `free_b`, `free_c`, plus the new accounts when created.
+3. **Agents** start Playwright with `browser.newContext({ storageState: 'D:/qa-auth/<label>.json' })`. They never
+   see a password.
+   - At the end of each run, save the state back (`context.storageState({ path })`), because Supabase rotates
+     refresh tokens.
+   - **One state file per lane per account.** Two agents sharing one file can trip refresh-token reuse detection and
+     sign the account out everywhere.
+4. If a run lands on `/login`, the state has expired. The agent stops and asks the owner to re-run step 2 for that
+   label. It never tries to sign in itself.
+5. Sign-up, OTP entry, password reset and delete-account (D13) stay **owner steps (✍)**, since they are the typing
+   of credentials itself. The agent drives every screen around them and checks Gmail (read only) and the DB.
 
 The split that makes live testing work:
 
@@ -434,6 +491,8 @@ can go wrong. **P1** = a wrong admin/merchant result or a broken promise. **P2**
 | 5 | P0 | Refunds: no status precondition, no ceiling (refund ≤ paid) | `store_refund_order`, `record_refund_with_ledger`, `release-refunds-0915` worktree (`refund/reconcile.ts`) | **owner decides** the rule; then the DB enforces it plus a concurrency test (two refunds at once can't exceed paid) |
 | 6 | P0 | HitPay sandbox salt was missing (10-08) | env (owner checks; never print) | sandbox checklist green; a test webhook verifies the HMAC |
 | 7 | P0 | Realtime `TIMED_OUT`/`CHANNEL_ERROR` storm on `/store` (423×) | `realtimenotifications` hub (`9a3741e89` made it one channel per user), `/store` mount | decide whether it is real data loss or telemetry noise; anon gets no channel; backoff; the error count stops growing |
+| 7a | P0 | Membership truth: 2 accounts have **two active membership rows** (elite+pro, pro+plus), 1 is `active` past `period_end` (2026-10-01) | `memberships`, tier resolver (`membership-perks`, `useMembership`), any expiry cron, `hitpay` recurring webhooks | Tests prove the shown tier and the store/league discount pick the right row (highest valid, unexpired). An expiry job flips stale rows. A new subscription supersedes the old one (`membership_provider_subscriptions.superseded_*`). Owner decides whether to clean the 3 rows. |
+| 7b | P0 | Test credentials scattered in transcripts, scratch scripts and chat; qa-admin has a weak password | owner | qa-admin password changed; passwords only in the vault; `git log -S` finds none in the repo |
 | 8 | P1 | MCP feed-status tool gives merchants 404 feed URLs | §0a d2d3 worktree | merged + live MCP call returns `/api/public/store-feed/*` |
 | 9 | P1 | diagnose-product / feed-diff wrong for packaged products; pre-order flagged out of stock | §0a d2d3 worktree | merged + tests |
 | 10 | P1 | Flex season close readiness says READY with 0 fixtures | §0a d5d7 worktree | merged + test + live `admin_season_close_readiness` on a flex season |
