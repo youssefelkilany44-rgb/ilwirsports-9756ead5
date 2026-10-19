@@ -1012,7 +1012,7 @@ function ProductDetailForActor({ slug, source, mode }: ProductDetailProps) {
           // id, slug, title or price is not an upsell card — skip it rather
           // than render a dead tile.
           // 021 FR-007 — a QA fixture is never offered as an upsell.
-          const { isPublicCatalogueEligible } = await import("@/lib/store-public-catalogue.server");
+          const { isPublicCatalogueEligible } = await import("@/lib/store-public-catalogue-eligibility");
           if (seo && seo.id && seo.slug && seo.title && seo.price_cents != null && isPublicCatalogueEligible(seo)) {
             const { data: upsellImages } = await browserClient
               .from("store_public_product_images")

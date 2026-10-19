@@ -93,13 +93,25 @@ for (const f of code) {
   const importRe = /(?:from\s+|import\s*\(\s*(?:\/\*[^*]*\*\/\s*)?|require\(\s*)["']([^"']+)["']/g;
   for (const { n, text } of added) {
     // Regex literals / RegExp strings in tests mention `from "./x"` as data, not imports.
-    if (/\.matchAll\(|new RegExp\(|\.match\(\s*\//.test(text)) continue;
+    // Phase C: `.toMatch(/…/)` assertions are the same case as `.match(/…/)`.
+    if (/\.matchAll\(|new RegExp\(|\.(?:to)?[mM]atch\(\s*\//.test(text)) continue;
     let m;
     importRe.lastIndex = 0;
     while ((m = importRe.exec(text))) {
       const spec = m[1].split("?")[0];
       if (!isBare(spec) || builtins.has(spec) || spec.startsWith("cloudflare:")) continue;
+      // A backslash cannot appear in a package name — it is an escaped regex literal.
+      if (spec.includes("\\")) continue;
       const name = pkgName(spec);
+      // Test files are never bundled by Lovable's build. A test-only import that
+      // resolves (e.g. a transitive dep) is reported, but cannot break the build.
+      const isTestFile = /(^|\/)src\/test\/|\.(test|spec)\.[cm]?[tj]sx?$/.test(f);
+      if (!declared.has(name) && isTestFile && existsSync(path.join(root, "node_modules", name))) {
+        add("minor", "Stability & Availability", f, n, "R1-undeclared-dependency",
+          `test imports "${spec}"; "${name}" resolves transitively but is not declared in package.json.`,
+          `declare it as a devDependency if CI ever installs without hoisting.`);
+        continue;
+      }
       if (!declared.has(name) && !f.startsWith("supabase/functions/")) {
         add("critical", "Stability & Availability", f, n, "R1-undeclared-dependency",
           `imports "${spec}" but "${name}" is not in package.json — Lovable's clean install will fail the build.`,

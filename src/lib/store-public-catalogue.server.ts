@@ -101,27 +101,11 @@ type ProductReadResult<T> = { data: T[] | null; error: { code?: string; message?
  * thing that falls back — any other error is a real failure and is surfaced
  * (the storefront must never paint an empty shop over a permission error).
  */
-/**
- * 021 FR-007 — QA fixtures must never be reachable by a buyer.
- *
- * These are the two QA products the D5 service-role read found ACTIVE in the live
- * catalogue (HANDOFF 2026-10-16). They are evidence-backed, not a pattern: a
- * prefix rule such as "hide anything starting with qa-" could hide a real
- * product, so the exclusion is an exact slug list. It is deleted once the owner
- * data fix (OD-2: `catalog_visible=false` or archive) is verified live.
- */
-export const PUBLIC_CATALOGUE_EXCLUDED_SLUGS: readonly string[] = [
-  "qa-free-dua-card",
-  "qa-ramadan-training-plan",
-];
-
-/** One guard for every public reader. Exact slug match only. */
-export function isPublicCatalogueEligible(product: { slug?: string | null } | null | undefined): boolean {
-  if (!product) return false;
-  const slug = typeof product.slug === "string" ? product.slug.trim().toLowerCase() : "";
-  if (!slug) return true; // a row without a slug cannot be reached by any public URL
-  return !PUBLIC_CATALOGUE_EXCLUDED_SLUGS.includes(slug);
-}
+// 021 FR-007 — QA fixtures must never be reachable by a buyer. The guard is pure
+// and lives in a client-safe module (ProductDetail's browser upsell read uses it);
+// re-exported here so every server caller keeps its import.
+import { isPublicCatalogueEligible } from "@/lib/store-public-catalogue-eligibility";
+export { PUBLIC_CATALOGUE_EXCLUDED_SLUGS, isPublicCatalogueEligible } from "@/lib/store-public-catalogue-eligibility";
 
 export async function readPublicProductRows<T extends AnyRow>(
   build: (columns: string) => PromiseLike<ProductReadResult<T>>,

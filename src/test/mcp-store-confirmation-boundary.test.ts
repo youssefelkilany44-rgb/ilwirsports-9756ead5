@@ -2,7 +2,7 @@
 // Contract-level, no DB: a preview writes 0 rows; the confirm key is a function of the
 // diff hash; a retry with the same key yields no new audit; a stale preview is refused.
 import { describe, expect, it } from "vitest";
-import { mutationKey, planConfirm } from "@/lib/store/mutation-protocol";
+import { mutationKey, planConfirm } from "@/lib/store/mutation-protocol.server";
 
 const base = { tool: "store_update_product_draft", productId: "p1", diffHash: "h-1" };
 

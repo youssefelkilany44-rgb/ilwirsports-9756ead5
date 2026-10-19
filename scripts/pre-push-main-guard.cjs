@@ -61,7 +61,14 @@ try {
     const list = sh("git log --format=%h\\ %an\\ %s HEAD..origin/main");
     bad(`origin/main has ${ahead} commit(s) not in HEAD — merge them first (never force-push):\n${list}`);
   } else ok("origin/main is contained in HEAD (fast-forward push)");
-  const bot = sh("git log --format=%h\\ %s --author=gpt-engineer-app -n 5 HEAD~20..HEAD || true");
+  // Informational only. `|| true` is not a cmd.exe command, so on Windows the
+  // shell form threw and failed the whole remote check; JS try/catch is portable.
+  let bot = "";
+  try {
+    bot = sh('git log "--format=%h %s" --author=gpt-engineer-app -n 5 HEAD~20..HEAD');
+  } catch {
+    /* listing bot commits is advisory; the ahead-count check above is the gate */
+  }
   if (bot) process.stdout.write(`  info recent Lovable bot commits in range (review them):\n${bot.replace(/^/gm, "       ")}\n`);
 } catch (e) {
   bad(`git fetch/compare failed: ${String(e.message).split("\n")[0]}`);

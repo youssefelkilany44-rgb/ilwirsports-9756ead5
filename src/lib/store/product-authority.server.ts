@@ -17,7 +17,7 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createHash } from "node:crypto";
-import { mutationKey } from "@/lib/store/mutation-protocol";
+import { mutationKey } from "@/lib/store/mutation-protocol.server";
 import { normalizeVariantInput, type VariantInput } from "@/lib/store-variant-input";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import {
