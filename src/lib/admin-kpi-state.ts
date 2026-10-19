@@ -9,6 +9,8 @@ export type KpiResult<T> = {
   state: KpiState;
   value: T | null;
   message: string | null;
+  /** Stamped by kpiServerResult on the server: when the read was made. Absent on client-only results. */
+  asOf?: string;
 };
 
 /** A payload that is absent is `empty`, never an invented `ok` with zero values. */
@@ -29,4 +31,12 @@ export function kpiFromFailure<T>(
   if (!context.online) return { state: "offline", value: null, message: null };
   const message = error instanceof Error && error.message ? error.message : "Analytics could not be loaded.";
   return { state: "error", value: null, message };
+}
+
+/**
+ * Server side (021 T031): a KPI server function returns this, so the typed state is decided where the data is read.
+ * A null payload is "empty"; anything else is "ok". `asOf` is the time of the read.
+ */
+export function kpiServerResult<T>(payload: T | null | undefined, asOf: string = new Date().toISOString()): KpiResult<T> {
+  return { ...kpiFromPayload(payload), asOf };
 }

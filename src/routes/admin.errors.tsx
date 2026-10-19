@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { AdminSurfaceGuide } from "@/components/admin/AdminSurfaceGuide";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { AdminPager } from "@/components/admin/AdminPager";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
@@ -398,23 +399,31 @@ function ClientErrorsPage() {
   );
 }
 
+const OCCURRENCE_PAGE_SIZE = 50;
+
 function OccurrencesPanel({ dedupeKey }: { dedupeKey: string }) {
   const fn = useServerFn(getErrorOccurrences);
   const [routeFilter, setRouteFilter] = useState("");
   const [sourceFilter, setSourceFilter] = useState("");
   const [windowH, setWindowH] = useState<"1" | "24" | "168" | "720" | "">("");
   const [sort, setSort] = useState<"occurred_desc" | "occurred_asc">("occurred_desc");
+  const [offset, setOffset] = useState(0);
+  // 021 T030: a changed group or filter starts from the first page.
+  useEffect(() => {
+    setOffset(0);
+  }, [dedupeKey, routeFilter, sourceFilter, windowH, sort]);
   const fromIso = useMemo(() => {
     if (!windowH) return undefined;
     return new Date(Date.now() - Number(windowH) * 3600_000).toISOString();
   }, [windowH]);
   const { data, isLoading, error } = useQuery({
-    queryKey: ["error-occurrences", dedupeKey, routeFilter, sourceFilter, windowH, sort],
+    queryKey: ["error-occurrences", dedupeKey, routeFilter, sourceFilter, windowH, sort, offset],
     queryFn: () =>
       fn({
         data: {
           dedupe_key: dedupeKey,
-          limit: 100,
+          limit: OCCURRENCE_PAGE_SIZE,
+          offset,
           route: routeFilter || undefined,
           source: sourceFilter || undefined,
           from: fromIso,
@@ -429,7 +438,7 @@ function OccurrencesPanel({ dedupeKey }: { dedupeKey: string }) {
         <p className="text-[10px] uppercase tracking-[0.2em] text-muted-foreground">
           Per-occurrence history{" "}
           {data
-            ? `· ${data.total} shown · ${data.affected_users} users · ${data.anonymous_instances} anon browsers`
+            ? `· ${data.total} occurrences · ${data.affected_users} users and ${data.anonymous_instances} anon browsers on this page`
             : ""}
         </p>
         <div className="flex flex-wrap items-center gap-1.5">
@@ -466,6 +475,15 @@ function OccurrencesPanel({ dedupeKey }: { dedupeKey: string }) {
           </select>
         </div>
       </div>
+      {data && (
+        <AdminPager
+          offset={offset}
+          limit={OCCURRENCE_PAGE_SIZE}
+          total={data.total}
+          rowCount={data.rows.length}
+          onPage={setOffset}
+        />
+      )}
       {isLoading ? (
         <div className="mt-2 flex items-center gap-2 text-muted-foreground">
           <Loader2 className="h-3.5 w-3.5 animate-spin" /> loading occurrences…

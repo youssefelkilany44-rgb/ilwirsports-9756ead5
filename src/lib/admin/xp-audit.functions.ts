@@ -308,6 +308,8 @@ export const getUserXpAudit = createServerFn({ method: "POST" })
           missingMilestoneXp,
           // If hit, profile.functions.ts would have truncated the all-time sum.
           xpEventsAtLimit: xpRows.length >= 50000,
+          planCompletionsAtLimit: (picRes.data?.length ?? 0) >= 50000,
+          milestoneUnlocksAtLimit: (mileRes.data?.length ?? 0) >= 5000,
         },
         recent: (xpRows as any[]).slice(0, 25).map((r) => ({
           amount: r.amount,

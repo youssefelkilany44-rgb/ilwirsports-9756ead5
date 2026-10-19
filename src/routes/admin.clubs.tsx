@@ -3,8 +3,11 @@ import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { listAdminClubs, updateClubListingKind } from "@/lib/admin.functions";
+import { AdminPager } from "@/components/admin/AdminPager";
 import { Search, RefreshCw, CheckCircle2, Building2, Users2, ShieldAlert } from "lucide-react";
 import { toast } from "sonner";
+
+const CLUBS_PAGE_SIZE = 50;
 
 export const Route = createFileRoute("/admin/clubs")({
   head: () => ({ meta: [{ title: "Clubs Management · Admin — ILWIR" }] }),
@@ -13,21 +16,18 @@ export const Route = createFileRoute("/admin/clubs")({
 
 export function AdminClubsPage() {
   const [searchTerm, setSearchTerm] = useState("");
+  const [offset, setOffset] = useState(0);
   const queryClient = useQueryClient();
 
   const listFn = useServerFn(listAdminClubs);
   const updateFn = useServerFn(updateClubListingKind);
 
-  const {
-    data: clubs = [],
-    isLoading,
-    isError,
-    error,
-    refetch,
-  } = useQuery({
-    queryKey: ["admin-clubs", searchTerm],
-    queryFn: () => listFn({ data: { q: searchTerm, limit: 100 } }),
+  // 021 T030: one page per request, with the exact total for the search from the server.
+  const { data, isLoading, isError, error, refetch } = useQuery({
+    queryKey: ["admin-clubs", searchTerm, offset],
+    queryFn: () => listFn({ data: { q: searchTerm, offset, limit: CLUBS_PAGE_SIZE } }),
   });
+  const clubs = (data?.rows ?? []) as any[];
 
   const flipMutation = useMutation({
     mutationFn: async ({
@@ -64,7 +64,10 @@ export function AdminClubsPage() {
           <input
             type="search"
             value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
+            onChange={(e) => {
+              setSearchTerm(e.target.value);
+              setOffset(0);
+            }}
             placeholder="Search clubs by name..."
             className="w-full rounded-lg border bg-background pl-9 pr-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20"
             data-testid="search-clubs-input"
@@ -178,6 +181,16 @@ export function AdminClubsPage() {
             );
           })}
         </div>
+      )}
+
+      {data && (
+        <AdminPager
+          offset={offset}
+          limit={CLUBS_PAGE_SIZE}
+          total={data.total}
+          rowCount={clubs.length}
+          onPage={setOffset}
+        />
       )}
 
       <footer className="text-xs text-muted-foreground border-t pt-4">

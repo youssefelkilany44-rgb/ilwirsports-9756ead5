@@ -241,6 +241,18 @@ function AdminXpAuditPage() {
                     totals may undercount.
                   </li>
                 )}
+                {audit.data.anomalies.planCompletionsAtLimit && (
+                  <li className="flex items-center gap-1.5">
+                    <AlertTriangle className="h-4 w-4" /> plan completion query hit the 50k row cap —
+                    missing-mission checks may undercount.
+                  </li>
+                )}
+                {audit.data.anomalies.milestoneUnlocksAtLimit && (
+                  <li className="flex items-center gap-1.5">
+                    <AlertTriangle className="h-4 w-4" /> milestone unlock query hit the 5k row cap —
+                    missing-milestone checks may undercount.
+                  </li>
+                )}
               </ul>
             )}
           </Section>
