@@ -68,3 +68,27 @@ silently, no user-visible error). It ends once the new bundle is published.
 
 Still NOT applied (new, unreviewed, in Haiku worktrees): 20261019140000 / 20261019150000 (pay-writes),
 20261019160000 (red-suites, renumbered).
+
+## UPDATE 2026-10-20 — Haiku branches merged; 4 more migrations APPLIED LIVE (LIVE_DB_PROVEN)
+
+**Code.** Both planner-reviewed branches were merged into `fix/017-launch-blockers`: red-suites as `a18dea625`, pay-writes as
+`adb8156f7`. The privilege baseline was resolved as a union (121 entries, no conflicting key).
+Lovable's bot had pushed 3 commits to main (63c1b606f..cfc63212f, 16:01 UTC) and **stripped the preview-auth A-B-A guard a
+4th time**. Those commits are merged; the guard is restored around the bot's new behaviour (blocked-storage tolerant
+`readLocal`, local value sent with get/remove, new-tab seeding) in `f12260582`. `ask-ilwir/registry.ts` is now
+`registry.server.ts` (diff-review R2; server-only by use). Combined tree: tsc 0, closure check ok, 32 suites / 411 tests
+green. Pushed through the guard: **main = `ee9be54be`**.
+
+**Database.** 20261019140000 (payer OCR, owner rule "players only escalate"), 20261019150000 (ledger RPC,
+manual_host_refund only), 20261019160000 (badge pin), 20261019170000 (atomic decision/refund + ledger).
+Prechecks: every referenced column present, `user_achievements_pin_limit` trigger present, live guard = the 130000 version,
+0 idle / 0 waiting. Dry run ended in the expected `PHASE_C2_DRYRUN_OK`, with nothing left behind. The apply was one atomic
+batch plus 4 tracking rows and a schema reload.
+Verify: 6/6 functions; 14/14 Phase B/C migrations tracked; guard has resubmit/refund_request/receipt_ocr branches and no
+enum bug; ledger RPC restricted; payer-always-needs_review present; anon refused on all; authenticated can decide.
+Live rolled-back probe: ledger 'refunded' → INVALID_REFUND_ACTION; OCR on a foreign payment → NOT_YOUR_PAYMENT; pin of an
+unheld badge → false. API: the 4 probed functions answer 42501 (control PGRST202). Site 200 on / /store /sessions /leagues.
+2 `dumpFunc` idle sessions after the DDL (expected, law #4), 0 waiting locks.
+
+**Publish observed:** `/version.json` = `c7a0a6165` (an owner Publish happened before the bot commits). It does not yet
+include today's merges; the next Publish ships `ee9be54be`.
