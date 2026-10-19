@@ -352,7 +352,10 @@ async function resolveStoreProduct(
       result: askClarification("Which product? Give me its name or product ID."),
     };
   }
-  const q = ctx.supabase.from("products").select("id, title");
+  // Both callers run requireStoreStaff first. The caller's own credential holds no grant on the raw
+  // catalogue table (migration 20260907040000), so the staff-authorised read uses the service client.
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const q = supabaseAdmin.from("products").select("id, title");
   const { data, error } = input.product_id
     ? await q.eq("id", input.product_id).maybeSingle()
     : await q.eq("slug", input.slug!).maybeSingle();
@@ -435,7 +438,8 @@ export const storeUpdatePriceStockAction: ActionDef<z.infer<typeof storePriceSto
         await updateProductDraft({ id: resolved.product.id, price_cents: input.price_cents }, actor);
       }
       if (input.stock !== undefined) {
-        const { data: variants, error } = await ctx.supabase
+        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+        const { data: variants, error } = await supabaseAdmin
           .from("product_variants")
           .select("id, size, color, stock, price_cents")
           .eq("product_id", resolved.product.id);

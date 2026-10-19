@@ -142,6 +142,18 @@ const COVERED_ELSEWHERE: Record<
       'admin.from("products")',
     ],
   },
+  // store-preview-quote.server.ts takes `client` as a parameter; every caller in store-preview.functions.ts
+  // passes supabaseAdmin. store-preview-boundary.test.ts asserts that for every call site.
+  "src/lib/store-preview-quote.server.ts": {
+    coveringTest: "src/test/store-preview-boundary.test.ts",
+    requiredEvidence: ["resolveStorePreviewQuote(supabaseAdmin"],
+  },
+  // store-order-ops.server.ts reads `sb` from guardStore, which returns supabaseServiceRole(). The scan cannot
+  // follow a destructured guard, so mcp-full-control-1008.test.ts asserts the guard's client directly.
+  "src/lib/store-order-ops.server.ts": {
+    coveringTest: "src/test/mcp-full-control-1008.test.ts",
+    requiredEvidence: ["sb: supabaseServiceRole() as any"],
+  },
 };
 
 function callerCredentialReads(): Read[] {

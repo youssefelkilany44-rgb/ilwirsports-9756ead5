@@ -14,13 +14,20 @@
  *     route, VenuePickerSheet) must keep doing so.
  */
 import { describe, it, expect, afterEach, vi } from "vitest";
-import { render, screen, cleanup } from "@testing-library/react";
+import type { ReactElement } from "react";
+import { screen, cleanup } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 import { VenueBadgeChip } from "@/components/sessions/VenueBadgeChip";
 import { VenueSocialProof } from "@/components/sessions/VenueSocialProof";
 import type { VenueBadgeKind } from "@/lib/venues-utils";
+import { renderInLocale } from "@/test/support/locale-provider";
+
+// Disposition (021 T011/T012, same as 015-honest-signals): useI18n now needs the
+// request-owned LocaleStoreProvider that __root.tsx mounts in the app. The render
+// goes through renderInLocale; the assertions are unchanged.
+const render = (ui: ReactElement) => renderInLocale(ui, "en");
 
 // Avoid analytics + IntersectionObserver noise.
 vi.mock("@/lib/venue-badge-analytics", () => ({

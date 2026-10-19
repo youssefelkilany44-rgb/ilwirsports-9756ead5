@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
+import { ADMIN_AUTHORITY_ROLES } from "@/lib/admin-authority-roles";
 
 /**
  * Migration 20260704045941 moved a set of SECURITY DEFINER functions into a
@@ -162,7 +163,10 @@ describe("elevating to service role is paired with an admin check", () => {
     expect(start).toBeGreaterThan(-1);
     const fn = src.slice(start, start + 600);
     expect(fn).toContain('.from("user_roles")');
-    expect(fn).toContain('"admin"');
+    // Stale literal replaced: commit d8590b163 (spec021 ADM T026-T028, "one admin authority") moved every
+    // admin gate onto the shared predicate so super_admin is admitted. The predicate's set is asserted here.
+    expect(fn).toContain("hasAdminAuthority(");
+    expect(ADMIN_AUTHORITY_ROLES).toEqual(expect.arrayContaining(["admin", "super_admin"]));
     expect(fn).toContain("throw");
   });
 
