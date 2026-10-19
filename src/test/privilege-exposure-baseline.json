@@ -701,6 +701,27 @@
       ],
       "reviewed": true,
       "reason": "T052 host review queue (20261003104000): a host/co-host accepts or rejects a proof sent to review. SECURITY DEFINER with the host/admin guard inside; admin-only when an anomaly is flagged."
+    },
+    "claim_fcm_token": {
+      "roles": [
+        "authenticated"
+      ],
+      "reviewed": true,
+      "reason": "Phase C (20261019120000): a signed-in device claims its own push token. SECURITY DEFINER pins user_id=auth.uid() (UNAUTHORIZED when null), validates token length and platform, and moves ownership only for that token; it drops the previous owner topic subs for it. Needed because fcm_tokens UPDATE USING(auth.uid()=user_id) refused re-registration when two accounts share a phone. anon revoked."
+    },
+    "resubmit_my_payment_receipt": {
+      "roles": [
+        "authenticated"
+      ],
+      "reviewed": true,
+      "reason": "Phase C owner option (b) (20261019130000): a player submits or re-uploads their OWN receipt, or switches to pay at venue. user_id=auth.uid(), verification read from the session, settled payments refused (PAYMENT_SETTLED); guard_participant_payment_update trusts the transaction-local flag only for pending|rejected|reupload_requested -> pending with receipt/review columns. anon revoked."
+    },
+    "request_my_refund": {
+      "roles": [
+        "authenticated"
+      ],
+      "reviewed": true,
+      "reason": "Phase C owner option (b) (20261019130000): a player asks for a refund on their OWN approved payment. Ownership and approved status checked under FOR UPDATE; idempotent; the guard allows only approved -> refund_requested (status/refund_reason); writes one payment_refund_events row. Settlement stays host-only. anon revoked."
     }
   }
 }
