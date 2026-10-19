@@ -10,7 +10,7 @@ import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { AlertTriangle, RefreshCw } from "lucide-react";
-import { kpiFromFailure, kpiFromPayload, type KpiResult } from "@/lib/admin-kpi-state";
+import { kpiFromFailure, type KpiResult } from "@/lib/admin-kpi-state";
 import { isAuthLapsed, markAuthLapse } from "@/lib/auth-lapse";
 import { isAuthError } from "@/lib/query-client";
 import {
@@ -58,20 +58,19 @@ export function MissionControlTelemetry() {
   const fetcher = useServerFn(getMissionControlTelemetry);
   const [rangeKey, setRangeKey] = useState<"7" | "30" | "90">("30");
   // 021 T031 / FR-017: the query never resolves to a silent null. The result is a typed KPI state at the client
-  // boundary, as admin.index does; the server function still returns its payload.
+  // boundary, as admin.index does. Since T031 the server function returns the typed KpiResult itself.
   const q = useQuery({
     queryKey: ["mission-control-telemetry", rangeKey],
     queryFn: async (): Promise<KpiResult<TelemetryMetric[]>> => {
       if (isAuthLapsed()) return kpiFromFailure(null, { authLapsed: true, online: true });
       try {
-        const payload = await fetcher({
+        // The server decides ok or empty and stamps the read (021 T031). The typed result passes through unchanged.
+        return await fetcher({
           data: {
             from: new Date(Date.now() - Number(rangeKey) * 86_400_000).toISOString().slice(0, 10),
             to: new Date().toISOString().slice(0, 10),
           },
         });
-        const metrics = (payload as { metrics?: TelemetryMetric[] } | null)?.metrics;
-        return kpiFromPayload(metrics && metrics.length > 0 ? metrics : null);
       } catch (err) {
         const authError = isAuthError(err);
         if (authError) markAuthLapse();

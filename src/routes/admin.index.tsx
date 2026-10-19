@@ -16,7 +16,7 @@ import { getAdminAnalytics } from "@/lib/admin.functions";
 import { logAuthFallback } from "@/lib/auth-fallback-log";
 import { isAuthLapsed, markAuthLapse } from "@/lib/auth-lapse";
 import { isAuthError } from "@/lib/query-client";
-import { kpiFromFailure, kpiFromPayload, type KpiResult } from "@/lib/admin-kpi-state";
+import { kpiFromFailure, type KpiResult } from "@/lib/admin-kpi-state";
 import { useSignInSearch } from "@/components/auth/SignInToContinue";
 import { StaffLensKillSwitchCard } from "@/components/staff/StaffLensKillSwitchCard";
 import { ThirdPartyVisibilityCard } from "@/components/admin/ThirdPartyVisibilityCard";
@@ -142,7 +142,8 @@ function KpiCards() {
         return kpiFromFailure(null, { authLapsed: true, online: true });
       }
       try {
-        return kpiFromPayload(await fn());
+        // The server decides ok or empty and stamps the read (021 T031). The typed result passes through unchanged.
+        return await fn();
       } catch (err) {
         const authError = isAuthError(err);
         if (authError) {

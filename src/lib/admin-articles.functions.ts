@@ -1,3 +1,4 @@
+import { applyStablePage, toListPage } from "@/lib/admin-list-page";
 import { pgrstQuote } from "@/lib/postgrest-quote";
 /**
  * Admin Article CMS server fns. Admin-only (has_role check). Authoring
@@ -82,20 +83,49 @@ function firstArticlePayload(attemptId: string) {
   };
 }
 
+const ARTICLE_LIST_STATUSES = ["draft", "scheduled", "published", "archived"] as const;
+
+/** 021 T030: exact count per article status, plus "all", for the filter chips. Head counts transfer no rows. */
+async function articleStatusCounts(): Promise<Record<string, number>> {
+  const keys = ["all", ...ARTICLE_LIST_STATUSES] as const;
+  const entries = await Promise.all(
+    keys.map(async (key) => {
+      let q = supabaseAdmin.from("articles").select("id", { count: "exact", head: true });
+      if (key !== "all") q = q.eq("status", key);
+      const { count, error } = await q;
+      if (error || count == null) throw new Error("Article status counts could not be read.");
+      return [key, count] as const;
+    }),
+  );
+  return Object.fromEntries(entries);
+}
+
 export const listArticles = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
+  .inputValidator((d: { status?: string; offset?: number; limit?: number } | undefined) =>
+    z
+      .object({
+        status: z.enum(ARTICLE_LIST_STATUSES).optional(),
+        offset: z.number().int().min(0).optional(),
+        limit: z.number().int().min(1).max(100).optional(),
+      })
+      .parse(d ?? {}),
+  )
+  .handler(async ({ context, data }) => {
     await assertAdmin((context as any).userId);
-    const { data, error } = await supabaseAdmin
+    const offset = data.offset ?? 0;
+    const limit = data.limit ?? 50;
+    // 021 T030: featured first, then the newest update; applyStablePage adds id so the pages are a total order.
+    let query = supabaseAdmin
       .from("articles")
       .select(
         "id, slug, title, status, sport_slug, country_code, city, published_at, updated_at, featured",
+        { count: "exact" },
       )
-      .order("featured", { ascending: false })
-      .order("updated_at", { ascending: false })
-      .limit(500);
-    if (error) throw new Error(error.message);
-    return data ?? [];
+      .order("featured", { ascending: false });
+    if (data.status) query = query.eq("status", data.status);
+    const page = toListPage(await applyStablePage(query, { column: "updated_at", offset, limit }), { offset, limit });
+    return { ...page, status_counts: await articleStatusCounts() };
   });
 
 export const logCreateFirstArticleAuthFailure = createServerFn({ method: "POST" })

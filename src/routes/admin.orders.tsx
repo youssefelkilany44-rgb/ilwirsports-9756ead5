@@ -8,6 +8,7 @@ import { PaymentModeBadge } from "@/components/admin/PaymentModeBadge";
 import { fulfilmentUrgency, sortByUrgency, lateCount } from "@/lib/order-fulfilment-sla";
 import { nextOrderAction, canCancelOrder, orderWaitingReason } from "@/lib/order-status-flow";
 import { filterOrders } from "@/lib/order-search";
+import { AdminPager } from "@/components/admin/AdminPager";
 import { AvatarTier, asDisplayTier } from "@/components/identity/AvatarTier";
 import { Receipt, Mail, ExternalLink, Truck, X, ChevronRight, Search } from "lucide-react";
 import { StoreAdminSurfaceState } from "@/components/admin/StoreAdminSurfaceState";
@@ -101,14 +102,19 @@ export function OrderFreeChip({
   );
 }
 
+const ORDERS_PAGE_SIZE = 50;
+
 function OrdersPage() {
   const [status, setStatus] = useState<string>("all");
   const [query, setQuery] = useState("");
+  const [offset, setOffset] = useState(0);
   const list = useServerFn(listOrders);
 
+  // 021 T030: one page per request. The total and the status counts are exact server values for the filter.
   const { data, isLoading, error, refetch } = useQuery({
-    queryKey: ["admin-orders", status],
-    queryFn: () => list({ data: status === "all" ? {} : { status } }),
+    queryKey: ["admin-orders", status, offset],
+    queryFn: () =>
+      list({ data: { ...(status === "all" ? {} : { status }), offset, limit: ORDERS_PAGE_SIZE } }),
   });
 
   const qc = useQueryClient();
@@ -158,14 +164,11 @@ function OrdersPage() {
 
   // Late-then-due-soon first, the way Shopee's "To Ship" tab surfaces work.
   // A flat newest-first list buries the order that has been waiting a week.
-  const shown = sortByUrgency(filterOrders((data ?? []) as any[], query));
-  const statusCounts = shown.reduce(
-    (acc: Record<string, number>, o: any) => {
-      acc[o.status] = (acc[o.status] ?? 0) + 1;
-      return acc;
-    },
-    {} as Record<string, number>,
-  );
+  // The urgency order and the search apply to the rows on this page; the page is newest-first from the server.
+  const pageRows = (data?.rows ?? []) as any[];
+  const shown = sortByUrgency(filterOrders(pageRows, query));
+  const statusCounts = (data?.status_counts ?? {}) as Record<string, number>;
+  const total = data?.total ?? 0;
   // T032: free claims are real orders but not revenue — count them in the list
   // and the status counts, exclude their (zero) cents from the money figure.
   const shownRevenue = shown
@@ -187,7 +190,10 @@ function OrdersPage() {
         {FILTERS.map((s) => (
           <button
             key={s}
-            onClick={() => setStatus(s)}
+            onClick={() => {
+              setStatus(s);
+              setOffset(0);
+            }}
             className={`rounded-full px-3 py-1.5 text-[11px] uppercase tracking-wider ${
               status === s
                 ? "bg-emerald-500/20 text-foreground ring-1 ring-emerald-400/40"
@@ -215,28 +221,38 @@ function OrdersPage() {
       {!isLoading && shown.length > 0 && (
         <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 rounded-2xl border border-border bg-card px-5 py-3 text-sm">
           <span className="text-foreground">
-            <b className="font-semibold">{shown.length}</b>{" "}
+            <b className="font-semibold">{total}</b>{" "}
             {status === "all" ? "orders" : `${status} orders`}
           </span>
           <span className="text-muted-foreground">
-            Revenue shown: <b className="text-foreground">{money(shownRevenue)}</b>
+            Revenue on this page: <b className="text-foreground">{money(shownRevenue)}</b>
           </span>
           {needsAction > 0 && (
             <span className="rounded-full bg-amber-500/15 px-3 py-1 text-xs font-semibold text-amber-200 ring-1 ring-amber-400/30">
-              {needsAction} need{needsAction === 1 ? "s" : ""} action
+              {needsAction} need{needsAction === 1 ? "s" : ""} action on this page
             </span>
           )}
           {late > 0 && (
             <span className="rounded-full bg-red-500/20 px-3 py-1 text-xs font-semibold text-red-100 ring-1 ring-red-400/40">
-              {late} past dispatch deadline
+              {late} past dispatch deadline on this page
             </span>
           )}
           {driftCount > 0 && (
             <span className="rounded-full bg-purple-500/20 px-3 py-1 text-xs font-semibold text-purple-200 ring-1 ring-purple-400/40">
-              {driftCount} refund drift
+              {driftCount} refund drift on this page
             </span>
           )}
         </div>
+      )}
+
+      {data && (
+        <AdminPager
+          offset={offset}
+          limit={ORDERS_PAGE_SIZE}
+          total={total}
+          rowCount={pageRows.length}
+          onPage={setOffset}
+        />
       )}
 
       <div className="mt-6">

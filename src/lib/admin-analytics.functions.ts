@@ -16,6 +16,7 @@
  * an explicit error string instead of a fake zero.
  */
 import { createServerFn } from "@tanstack/react-start";
+import { kpiServerResult } from "@/lib/admin-kpi-state";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { hasAdminAuthority } from "@/lib/require-admin.server";
@@ -304,9 +305,5 @@ export const getMissionControlTelemetry = createServerFn({ method: "GET" })
       });
     }
 
-    return {
-      generated_at: new Date().toISOString(),
-      range: { from: fromIso, to: toIsoStr },
-      metrics,
-    };
+    return kpiServerResult(metrics.length > 0 ? metrics : null);
   });
