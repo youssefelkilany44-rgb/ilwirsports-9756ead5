@@ -722,6 +722,41 @@
       ],
       "reviewed": true,
       "reason": "Phase C owner option (b) (20261019130000): a player asks for a refund on their OWN approved payment. Ownership and approved status checked under FOR UPDATE; idempotent; the guard allows only approved -> refund_requested (status/refund_reason); writes one payment_refund_events row. Settlement stays host-only. anon revoked."
+    },
+    "claim_my_receipt_ocr": {
+      "roles": [
+        "authenticated"
+      ],
+      "reviewed": true,
+      "reason": "Phase C R3 (20261019140000): the payer, or the session host, claims a receipt for OCR from their own browser session. auth.uid() is required (UNAUTHORIZED otherwise). Only the payment owner or the session host gets a claim token; anyone else gets NULL. The claim moves the row to running only when no fresh claim holds it. anon revoked."
+    },
+    "record_receipt_ocr_result": {
+      "roles": [
+        "authenticated"
+      ],
+      "reviewed": true,
+      "reason": "Phase C R3 (20261019140000): the payer, or the session host, records the OCR outcome for the claim they hold. auth.uid() is required; the status must be done or failed; a stale claim writes nothing (status must be running and the started_at must equal the token). Known residual, owner decision in HANDOFF: the payer can write a fabricated verdict through this RPC; the host still approves or rejects every payment. anon revoked."
+    },
+    "record_payment_refund_event": {
+      "roles": [
+        "authenticated"
+      ],
+      "reviewed": true,
+      "reason": "Phase C R4 (20261019150000): the session host, or an admin, appends one host-side refund ledger row for a payment. auth.uid() is required; the action is limited to the host vocabulary, so the payer's refund_requested row is refused here; actor_id is pinned to auth.uid(); the payment must exist. Append-only: the function has no UPDATE or DELETE path. anon revoked."
+    },
+    "decide_payment_with_ledger": {
+      "roles": [
+        "authenticated"
+      ],
+      "reviewed": true,
+      "reason": "Atomic host decision (20261019170000): the session host sets approved, rejected or reupload_requested and appends the ledger row in one transaction. auth.uid() is required; the decision is validated; the payment row is locked FOR UPDATE; session host only, no admin path; a repeated decision is a no-op. anon revoked."
+    },
+    "record_refund_with_ledger": {
+      "roles": [
+        "authenticated"
+      ],
+      "reviewed": true,
+      "reason": "Atomic host refund settlement (20261019170000): the session host settles a refund and appends its refunded ledger row in one transaction. auth.uid() is required; the amount and note are validated; the payment row is locked FOR UPDATE; session host only. Refunds are not deduplicated, as before. anon revoked."
     }
   }
 }

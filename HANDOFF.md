@@ -1,3 +1,15 @@
+## 2026-10-20 — MISSING admin-list-page RESOLVED BY MERGING origin/main; tsc EXIT 0
+
+- **Merge:** `git merge --no-ff origin/main` (main head `c7a0a6165`) into `claude/phase-c-pay-writes-7804dc`, merge commit `6a281ebaf`. No conflicts. It brings `src/lib/admin-list-page.ts`, committed on main in `b6ab93cc6`. That file is byte-identical to the uncommitted copy in `phase-c-0929`, which was not copied.
+- **tsc:** `node node_modules/typescript/bin/tsc --noEmit -p .` exits 0 on the merged tree. The five errors recorded in the earlier entries are gone.
+- **Privilege baseline:** five reviewed entries added to `src/test/privilege-exposure-baseline.json`, one per new SECURITY DEFINER function that `authenticated` can execute: `claim_my_receipt_ocr` and `record_receipt_ocr_result` (20261019140000), `record_payment_refund_event` (20261019150000), `decide_payment_with_ledger` and `record_refund_with_ledger` (20261019170000). Each reason was checked against the function body. `record_receipt_ocr_result` states the payer-verdict residual. `privilege-least-privilege-invariant`: 11/11.
+- **committed-closure-check:** `ok (0 untracked, 0 modified src files checked)`, exit 0.
+- **Pinning run:** 125 files. 118 exit 0, including 6 that skip (explicit `describe.skip` or `it.skip` in five files; a Docker gate in `session-detail-projection-postgres`). 7 exit 1, and each fails identically on `origin/main` (checked in a temporary worktree, since removed):
+  - `015-session-ux` (5), `session-gender-chip` (7), `session-play-format-chip` (8), `start-matching-cta` (4): `useLocaleStore must be used inside LocaleStoreProvider`. The tests render the components without the provider.
+  - `league-publish` (1): an organizer-console source assertion (`league.organizer_id !== uid && …`) is not found in `src/routes/leagues.$leagueId.console.tsx`.
+  - `server-roster-enforcement` (1): needs `SUPABASE_SERVICE_ROLE_KEY`, which this worktree does not set.
+  - `service-role-rpc-guard` (1): `assertVerificationAdmin` has no `"admin"` literal.
+
 ## 2026-10-19 (night, follow-up) — DECISION AND REFUND WRITES ARE ONE TRANSACTION (20261019170000, NOT APPLIED)
 
 - **Branch** `claude/phase-c-pay-writes-7804dc`. Not pushed.
