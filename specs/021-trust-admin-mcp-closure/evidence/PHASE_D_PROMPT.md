@@ -1,6 +1,11 @@
-# PHASE D — Live verification of everything (v2, 2026-10-20)
+# PHASE D — Live verification of everything (v3, 2026-10-20)
 
-> Paste this whole file to the Phase D lead. It replaces v1.
+> Paste this whole file to the Phase D lead. It replaces v1 and v2.
+> v3 adds:
+> - live-case testing with the owner's test accounts (§1, owner sign-in protocol);
+> - the auth lane D13 (sign up → OTP → sign in → reset → sign out → delete);
+> - digital products and free downloads in D2;
+> - the token-saving toolkit (§1b).
 > Goal: **no user ever reports an error.** Every screen, every role, every money path is clicked, seen, measured,
 > and checked in the database before and after, on the live domain. Every defect found becomes a failing test
 > first, then a fix, then a live re-check. Phase D is not "testing until it looks fine". It is a closed checklist.
@@ -36,15 +41,53 @@ pushing nothing until the planner reviews the diff. Skills must be loaded with t
 | D10 Security & RLS | `security-review` | `security-penetration-tester`, agent `security-reviewer` | role-matrix probes via REST with each test account's JWT |
 | D11 Performance, a11y, SEO | `wb-expert-performance-testing-expert` | `frontend-lighthouse`, `testing-accessibility-auditor`, `seo` | Lighthouse, axe, 10× probes |
 | D12 Regression & release | `testsprite-verify` | `verification-loop`, `speckit-converge` | TestSprite CLI against `https://ilwirsports.app` (AGENTS.md loop) |
+| D13 Accounts & auth | `engineering-identity-access-engineer` | `wb-expert-webapp-testing-expert`, `testing-evidence-collector` | owner-signed-in tabs, Gmail (read only), `auth.users` SELECT |
 
-Test accounts: **the owner** creates the test-only accounts on the live domain and signs them in; agents never create
-accounts or type passwords on `ilwirsports.app` (production). Agents drive an already signed-in browser tab, or run the
-same journeys on the local dev server (localhost) with seeded test accounts. Record the account emails in the project
-seed file, never in chat.
+#### Test accounts — live-case testing on `https://ilwirsports.app`
+
+The test accounts already exist. The owner keeps them in `D:\yusuf\mh islam\test accounts.txt`.
+**Agents never open that file.** It holds passwords, and the safety rules forbid agents from typing passwords or OTP
+codes into a production site, even with the owner's OK.
+
+The split that makes live testing work:
+
+| Step | Who |
+|---|---|
+| Type an email + password, or an OTP code, on ilwirsports.app | **Owner** |
+| Submit the sign-up form (creates an account) | **Owner** |
+| Everything after sign-in: every click, every screen, every state, 375 px + desktop, EN + AR | **Agent** |
+| Read the OTP / confirmation / receipt emails in Gmail to check they arrived, are on-brand, and the links are right (read only, never type the code) | **Agent** |
+| DB checks before and after each step (Lovable `query_database` SELECT, ilwirsports MCP read tools) | **Agent** |
+
+**Owner sign-in protocol (once per lane, about 2 minutes):**
+1. The agent asks for the role it needs (e.g. "host + player A + player B").
+2. The owner signs each account into its own Chrome profile (Claude in Chrome), or into the agent's built-in browser
+   pane, and replies "signed in".
+3. The agent drives those tabs. It identifies each account by the email shown in the app, never from the file.
+4. On sign-out, session expiry or OTP prompts, the agent pauses and asks the owner, then continues.
+
+Roles to cover: `anon`, `player_m`, `player_f`, `player_nocat` (no category, no phone), `host`, `cohost`, `club_admin`,
+`store_manager`, `admin`, `super_admin`. Member tiers for the store: Free, Plus, Pro, Elite.
 
 **Codebase-first rule for every executor:** before testing or changing a flow, read the code that owns it, list what
 already works, and preserve it. Report a missing feature as a gap with file paths; never "fix" by redesigning a working
-surface. Every change ships with a test that failed before it. Roles needed: `anon`, `player_m` (gender male), `player_f` (female), `player_nocat` (no category,
+surface. Every change ships with a test that failed before it.
+
+### 1b. Token-saving toolkit (every agent, every lane)
+
+Checked on this PC on 2026-10-20. Use these; don't install anything new.
+
+| Tool | What it does | How |
+|---|---|---|
+| **Brain MCP** (second brain) | Answers about ILWIR, past decisions and truths, with citations | `brain_search` / `brain_get_current_truth` **before** asking or reading big files; `not_found` → say "not in the brain" |
+| **RTK 0.48** | Compresses shell output (≈59 % saved, measured) | Already active via the Bash hook; don't prefix `rtk` by hand |
+| **caveman** skill | Terse report style | Load it for lane reports and status lines |
+| **token-reduction-doctrine** / **zero-waste-token-engine-200iq** skills | Rules: query don't load, filter at source, no re-reads | Load once at lane start |
+| **Laya router** | Picks the cheapest model that fits a sub-task (18/20 correct, measured) | Opt-in CLI `C:\Users\joo\Documents\Second_Brain\00_Brain\tools\laya_router.py`; not wired into hooks |
+| **Haiku 5.5 (max)** executors | Cheap, careful execution | One session per lane; Opus only plans and reviews |
+| Output filtering | Avoid dumping big output | `| tail -25`, `grep`, line ranges; never read a whole large file |
+
+Not adopted (measured): Headroom (0–4.6 % saving, telemetry on by default) and Trim-1 (lossy on errors). Roles needed: `anon`, `player_m` (gender male), `player_f` (female), `player_nocat` (no category,
 no phone), `host`, `cohost`, `club_admin`, `store_manager`, `admin`, `super_admin`.
 
 ## 2. How the big apps test, applied here
@@ -107,6 +150,16 @@ For **each product type** (physical, digital download, XP power-up / boost, free
 7. Digital: library shows the download only after the paid webhook; link expiry; re-download.
 8. XP power-up as guest → **sign-in prompt state, not an error** (live error `QUOTE_SIGN_IN_REQUIRED` hit the error boundary); after purchase the boost is active, additive to earned XP, shown in profile.
 9. Free claim: zero total → claim rail (live `QUOTE_ZERO_TOTAL_USE_FREE_CLAIM` must never surface as an error).
+9a. **Digital + free downloads, end to end, signed in:**
+   - claim each free product;
+   - download it from `/library` and open the file (it must be the right file, not 0 bytes, with a correct name and type);
+   - re-download;
+   - after an expiry, a fresh link works;
+   - a second account can't use the first account's link (403, no file);
+   - anon can't reach the file URL;
+   - a paid digital product unlocks only after the paid webhook;
+   - the free-claim limit per account holds (claim twice → second refused politely);
+   - the claim shows in `/orders` and in admin orders with total 0.
 10. Orders page: statuses, refund request (approved only), cancellation window, reorder.
 11. Emails: confirmation, shipped, refund; links work; no PII leak.
 12. 375 px + AR/RTL: thumb-reachable CTA, no horizontal scroll, prices LTR inside RTL, keyboard never covers inputs.
@@ -250,6 +303,53 @@ fixtures and private sessions (old live sitemap statement timeout: re-check).
 
 TestSprite (AGENTS.md loop) on the live URL: seed a broad suite covering every CUJ above. All defects found in D1–D11 have
 a test. Final `speckit-converge` over spec 021 and this file. Error log diff vs G5 baseline = 0 new errors.
+
+### D13 — Accounts & auth, every scenario (routes: `signup`, `login`, `auth.callback`, `forgot-password`, `reset-password`, `onboarding*` (gender, phone), `verify.$tier`, `settings.account*` (edit, change-password, connections, sessions), `settings.phone`, `settings.data.export`, `settings.data.delete`, `admin.login`, `admin.forgot-password`, `admin.reset-password`, `admin.auth-emails`, `admin.auth-email-diagnostics`, `.lovable.oauth.consent`)
+
+The owner does every step marked ✍ (typing a password or OTP, submitting sign-up). The agent does the rest: it clicks,
+checks every screen and state, reads the email in Gmail, and checks the DB.
+
+1. **Sign up** (✍ the owner submits with a fresh test email):
+   - validation messages for empty, bad email, weak password and an already-used email;
+   - the confirmation/OTP email arrives within 60 s, with brand and links correct;
+   - ✍ the owner enters the OTP;
+   - wrong OTP, expired OTP and resend each show a friendly message;
+   - the profile row is created once;
+   - the onboarding steps (gender, phone) run in order, can be skipped or resumed, and survive a refresh.
+2. **Sign in** (✍):
+   - correct credentials;
+   - wrong password → friendly message;
+   - unconfirmed email → resend path;
+   - Google / OAuth connections if enabled;
+   - after sign-in, the user lands back on the page they came from (deep link, e.g. a session or product);
+   - sign-in from the store cart keeps the cart.
+3. **Forgot / reset password** (✍):
+   - the email arrives;
+   - the link opens `reset-password`;
+   - an expired or reused link is refused politely;
+   - after the reset, the old password fails and the new one works.
+4. **Sessions:**
+   - sign out everywhere (`settings.account.sessions`);
+   - the session-expired sheet appears, not a crash;
+   - two devices;
+   - the A-B-A preview-auth guard (G3) holds after a refresh.
+5. **Phone:** add, verify and change the phone; joining a session needs the phone (`phone_required`).
+6. **Change password and edit profile:** both save once, then show a toast.
+7. **Data:**
+   - the export downloads your own data only;
+   - delete account (✍ on a throwaway test account only) → signed out, the data is gone or anonymised as designed;
+   - signing in again fails.
+8. **Admin login / reset:**
+   - a non-staff account gets permission-denied;
+   - auth email diagnostics show the sends.
+9. **MCP OAuth consent page:** renders, deny → no grant, allow → the connector works (D9).
+
+Check in the DB for every step:
+- `auth.users` (confirmed_at, last_sign_in_at) via SELECT;
+- `profiles`;
+- `user_roles` unchanged.
+
+The error log must have 0 new entries.
 
 ## 4. Known open items to resolve in Phase D
 
