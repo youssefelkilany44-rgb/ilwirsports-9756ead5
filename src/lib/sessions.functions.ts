@@ -14,6 +14,7 @@ import { coHostCan } from "@/lib/sessions/co-host-authority";
 import { mapJoinRefusal } from "@/lib/sessions/join-refusal";
 import { resolveActiveMembershipTier } from "@/lib/membership.functions";
 import { notifyCustomerBestEffort } from "@/lib/notify-best-effort";
+import { serviceNotifier } from "@/lib/service-notifier.server";
 import { readSessionOccupancy } from "@/lib/session-occupancy";
 export { sanitizePlayFormat, PLAY_FORMATS_BY_SPORT } from "@/lib/play-format";
 
@@ -1181,12 +1182,14 @@ export const checkInWithQr = createServerFn({ method: "POST" })
               verification_celebrated_at: null,
             })
             .eq("id", userId);
-          await supabase.from("notifications").insert({
-            user_id: userId,
+          const { createBellNotification } = await import("@/lib/bell-notification.server");
+          await createBellNotification({
+            userId,
             type: "verification_earned",
             title: "You're Verified ✓",
             body: "Your first real check-in earned your ILWIR blue tick.",
             link: "/profile",
+            logTag: "checkIn.verificationEarned",
           });
         }
       } catch {
@@ -2415,7 +2418,7 @@ export const requestSessionAccess = createServerFn({ method: "POST" })
       .maybeSingle();
     const requesterName = (prof as any)?.display_name ?? (prof as any)?.username ?? "Someone";
 
-    await notifyCustomerBestEffort(supabase, {
+    await notifyCustomerBestEffort(serviceNotifier, {
       userId: sess.host_id,
       type: "session_access_request",
       title: `${requesterName} requested access`,
@@ -2700,7 +2703,7 @@ export const decideAllPendingSessionAccessRequests = createServerFn({ method: "P
 
     await Promise.all(
       changedRows.map((r) =>
-        notifyCustomerBestEffort(supabase, {
+        notifyCustomerBestEffort(serviceNotifier, {
           userId: r.requester_id,
           type: "session_access_decision",
           title,
@@ -2783,7 +2786,7 @@ export const decideSessionAccessRequest = createServerFn({ method: "POST" })
         ? `Access approved by ${hostName}`
         : `Access declined by ${hostName}`;
 
-    await notifyCustomerBestEffort(supabase, {
+    await notifyCustomerBestEffort(serviceNotifier, {
       userId: requesterId,
       type: "session_access_decision",
       title: decisionTitle,

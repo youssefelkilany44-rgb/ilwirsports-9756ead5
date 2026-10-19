@@ -981,14 +981,16 @@ export const checkRewardExpiryAlerts = createServerFn({ method: "POST" })
         0,
         Math.ceil((new Date(r.expires_at).getTime() - Date.now()) / 86400_000),
       );
-      const { error } = await supabase.rpc("create_notification", {
-        _user_id: userId,
-        _type: "reward_expiry",
-        _title: `Reward expiring in ${dleft}d`,
-        _body: `${r.percent}% off · ${r.label} (${r.reward_code}) — use it before it disappears.`,
-        _link: link,
+      const { createBellNotification } = await import("@/lib/bell-notification.server");
+      const ok = await createBellNotification({
+        userId,
+        type: "reward_expiry",
+        title: `Reward expiring in ${dleft}d`,
+        body: `${r.percent}% off · ${r.label} (${r.reward_code}) — use it before it disappears.`,
+        link,
+        logTag: "rewardExpiry",
       });
-      if (!error) created += 1;
+      if (ok) created += 1;
     }
     return { created };
   });

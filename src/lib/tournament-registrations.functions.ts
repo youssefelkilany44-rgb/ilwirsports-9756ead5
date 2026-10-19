@@ -198,12 +198,14 @@ export const approveRegistration = createServerFn({ method: "POST" })
 
     // Best-effort in-app notification.
     if (updated) {
-      await supabase.from("notifications").insert({
-        user_id: updated.user_id,
+      const { createBellNotification } = await import("@/lib/bell-notification.server");
+      await createBellNotification({
+        userId: updated.user_id,
         type: "tournament_registration_approved",
         title: "You're in!",
         body: "Your tournament registration is confirmed.",
         link: `/tournaments/${updated.tournament_id}`,
+        logTag: "approveTournamentRegistration",
       });
     }
     return updated;

@@ -118,7 +118,8 @@ describe("HOST-4 · manual refund ledger discipline", () => {
   });
 
   it("writes append-only payment_refund_events row with reason + amount", () => {
-    expect(body).toContain('from("payment_refund_events").insert');
+    expect(body).toContain("await recordRefundLedgerRow(supabase, {");
+    expect(body).toContain("{ requireLedger: true }");
     expect(body).toContain('action: "manual_host_refund"');
     expect(body).toContain("note: data.reason");
     expect(body).toContain("amount_cents: pay.amount_cents ?? null");
@@ -138,7 +139,7 @@ describe("HOST-4 · manual refund ledger discipline", () => {
     expect(body).toMatch(/\.eq\("action", "manual_host_refund"\)/);
     expect(body).toContain("alreadyIssued: true");
     const dedupeIdx = body.indexOf('(count ?? 0) > 0');
-    const insertIdx = body.indexOf('from("payment_refund_events").insert');
+    const insertIdx = body.indexOf("await recordRefundLedgerRow(supabase, {");
     expect(dedupeIdx).toBeGreaterThan(-1);
     expect(dedupeIdx).toBeLessThan(insertIdx);
   });

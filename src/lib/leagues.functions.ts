@@ -11,6 +11,7 @@ import { z } from "zod";
 import { seasonFinalsPath } from "@/lib/flex-links";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { createBellNotification } from "@/lib/bell-notification.server";
 import { hasPerk, type MembershipTier } from "@/lib/membership-perks";
 import { resolveActiveMembershipTier } from "@/lib/membership.functions";
 import { applyLeagueMemberDiscount, leagueMemberDiscount } from "@/lib/competition-pricing";
@@ -554,18 +555,14 @@ export const approveRegistration = createServerFn({ method: "POST" })
     if (!updated) throw new Error("Team registration changed; refresh before approving");
 
     // Best-effort notification.
-    try {
-      const { error: notifyError } = await supabase.from("notifications").insert({
-        user_id: team.captain_user_id,
-        type: "league_team_confirmed",
-        title: "Your team is confirmed",
-        body: "Your league registration has been approved.",
-        link: `/leagues/${leagueId}`,
-      });
-      if (notifyError) console.warn("[approveRegistration] captain notification failed", notifyError.message);
-    } catch {
-      /* ignore */
-    }
+    await createBellNotification({
+      userId: team.captain_user_id,
+      type: "league_team_confirmed",
+      title: "Your team is confirmed",
+      body: "Your league registration has been approved.",
+      link: `/leagues/${leagueId}`,
+      logTag: "approveRegistration.captain",
+    });
     return { ok: true };
   });
 
@@ -595,12 +592,13 @@ export const rejectRegistration = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     if (count !== 1) throw new Error("This registration is no longer awaiting a decision.");
 
-    await supabase.from("notifications").insert({
-      user_id: team.captain_user_id,
+    await createBellNotification({
+      userId: team.captain_user_id,
       type: "league_team_rejected",
       title: "Team registration not accepted",
       body: data.reason,
       link: `/leagues/${leagueId}`,
+      logTag: "rejectRegistration.captain",
     });
     return { ok: true };
   });

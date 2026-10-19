@@ -63,12 +63,14 @@ export const maybeAutoVerify = createServerFn({ method: "POST" })
     if (upErr) throw new Error(upErr.message);
 
     const copy = TRIGGER_COPY[data.trigger];
-    await supabase.from("notifications").insert({
-      user_id: userId,
+    const { createBellNotification } = await import("@/lib/bell-notification.server");
+    await createBellNotification({
+      userId,
       type: "verification_earned",
       title: copy.title,
       body: copy.body,
       link: "/profile",
+      logTag: "verification.earned",
     });
 
     return { newlyVerified: true as const, trigger: data.trigger };

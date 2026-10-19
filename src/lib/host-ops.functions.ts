@@ -6,6 +6,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { fetchProfilesByIds, sortByProfileCompleteness } from "@/lib/profile-cache.server";
+import { recordRefundLedgerRow } from "@/lib/payment-rpc";
 
 async function assertHost(_supabase: any, userId: string, sessionId: string) {
   // Authorization must not depend on RLS row visibility. Use the service-role
@@ -745,14 +746,17 @@ export const issueManualRefund = createServerFn({ method: "POST" })
       return { ok: true, alreadyIssued: true };
     }
 
-    const { error: evErr } = await supabase.from("payment_refund_events").insert({
+    // Ledger row first, through the host-gated RPC. The direct insert it replaces
+    // was refused by RLS (no host INSERT policy), so this action failed at that
+    // line before the migration. requireLedger keeps that: no ledger row, no
+    // status change.
+    await recordRefundLedgerRow(supabase, {
       payment_id: pay.id,
       action: "manual_host_refund",
       actor_id: userId,
       note: data.reason,
       amount_cents: pay.amount_cents ?? null,
-    });
-    if (evErr) throw new Error(evErr.message);
+    }, { requireLedger: true });
 
     // Route into the admin settlement funnel — do NOT self-settle.
     const { error: upErr } = await supabase
@@ -895,18 +899,18 @@ export const removeParticipant = createServerFn({ method: "POST" })
             note: "Auto-promoted after removal",
             source: "host_action",
           });
-          // Notify the promoted player.
-          try {
-            await supabase.from("notifications").insert({
-              user_id: w.user_id,
-              type: "session_waitlist_promoted",
-              title: "You're in!",
-              body: "A spot opened up — you've been promoted from the waitlist.",
-              data: { session_id: data.session_id },
-            } as any);
-          } catch {
-            /* best-effort */
-          }
+          // Notify the promoted player. Bell rows for another user go through the
+          // service-role create_notification RPC; the previous direct insert was
+          // refused by RLS and its `data` column does not exist.
+          const { createBellNotification } = await import("@/lib/bell-notification.server");
+          await createBellNotification({
+            userId: w.user_id as string,
+            type: "session_waitlist_promoted",
+            title: "You're in!",
+            body: "A spot opened up — you've been promoted from the waitlist.",
+            link: `/sessions/${data.session_id}`,
+            logTag: "removeParticipant.waitlistPromoted",
+          });
         }
       }
     }

@@ -9,6 +9,60 @@
 - **Weaker evidence**: the two `catalogue-consumers-converted` exemptions are source-text checks; comments now say so (`3a4f87855`).
 - **Load-sensitive**: `021-locale-consumers` hit the 30 s timeout once in a batch run (passes 5/5 alone and in the last batch).
 
+## 2026-10-20 — OWNER DECISION: A PAYER'S OCR VERDICT IS NEVER CLEAN (20261019140000, edited in place, NOT applied)
+
+- **Decision:** players can only escalate, and nothing uses the service role. A payer's OCR data and flags are stored as sent. A payer's done verdict always sets `manual_review_status` to `needs_review`, whatever `_needs_review` says, and a payer's call never lowers it. A host or admin keeps the caller's `_needs_review`. This closes the payer-written clean verdict recorded earlier in this file.
+- **Change:** `record_receipt_ocr_result` in `supabase/migrations/20261019140000_payer_receipt_ocr_rpcs.sql` decides the flag from `is_session_host(session_id, auth.uid())` or an admin/super_admin role. The migration was edited in place: it is not applied, and no new migration was added.
+- **UI:** no code change needed. `getAiBadge` in `ReceiptModal.tsx` checks `manual_review_status === "needs_review"` before the VERIFIED branch, and the payments console reads the same column for its needs-review filter and row badge. A payer's scan therefore shows NEEDS REVIEW. `src/test/receipt-badge-needs-review.test.ts` (3 tests) pins that.
+- **Server:** payer-triggered analysis is unchanged and still writes through the RPC. Only host-triggered scans can produce a clean verdict.
+- **Re-anchored test:** `phase-c-receipt-ocr-rpcs` "the payer's clean verdict" expected `manual_review_status: "none"`. The owner reversed that, so it now expects `needs_review`. New tests (a) to (d) cover the rule, the host's clean path, forged `amount_cents` / `status` / `approved_by` / `approved_at` through the flag, and re-runs that never lower the flag.
+- **Known consequence:** a payer's done verdict reopens a receipt the host had marked `reviewed`. That follows the owner's "always" rule as written.
+- **Gates on this tree:** receipt-ocr 33/33 (28 before, plus the new and re-anchored cases); badge 3/3; privilege 11/11; payment-suspicious 4/4. Full pinning run of 126 files: 7 exit 1, each identical to `origin/main`. tsc exit 0. Core contract gate exit 0. `committed-closure-check` ok.
+
+## 2026-10-20 — PLANNER REVIEW: NOTIFIER ALLOW-LIST AND RESTRICTED LEDGER RPC
+
+- **Notifier:** `serviceNotifier` moved to `src/lib/service-notifier.server.ts`. It runs `create_notification` only. Any other function name returns `serviceNotifier refuses <fn>` before the service-role client loads. `src/test/service-notifier-allow-list.test.ts` (6 tests) proves the refusal and that the client is not loaded.
+- **Ledger RPC:** `record_payment_refund_event` (20261019150000, NOT applied) accepts `manual_host_refund` only. Decision rows (`approved`, `rejected`, `reupload_requested`) and the `refunded` settlement row are refused with `INVALID_REFUND_ACTION`. The decision and refund fallbacks write their ledger row with `recordLegacyLedgerRow`, the direct insert that RLS refuses (logged, not thrown). `issueManualRefund` keeps `recordRefundLedgerRow` with `requireLedger`, for `manual_host_refund` only.
+- **Apply order:** apply 20261019150000 and 20261019170000 together. Until 20261019170000 is applied, a host decision or refund writes no ledger row, because the direct insert is refused for hosts. The atomic RPCs are the only ledger writers for decisions and refunds once both are applied.
+- **Gates on this tree:** service-notifier 6/6; refund-ledger 16/16; wrapper 24/24; atomic 21/21; routing 23/23. Full pinning run of 126 files: 7 exit 1, each identical to `origin/main` (see the merge entry below). tsc exit 0. `privilege-least-privilege-invariant` 11/11. `committed-closure-check` ok.
+
+## 2026-10-20 — MISSING admin-list-page RESOLVED BY MERGING origin/main; tsc EXIT 0
+
+- **Merge:** `git merge --no-ff origin/main` (main head `c7a0a6165`) into `claude/phase-c-pay-writes-7804dc`, merge commit `6a281ebaf`. No conflicts. It brings `src/lib/admin-list-page.ts`, committed on main in `b6ab93cc6`. That file is byte-identical to the uncommitted copy in `phase-c-0929`, which was not copied.
+- **tsc:** `node node_modules/typescript/bin/tsc --noEmit -p .` exits 0 on the merged tree. The five errors recorded in the earlier entries are gone.
+- **Privilege baseline:** five reviewed entries added to `src/test/privilege-exposure-baseline.json`, one per new SECURITY DEFINER function that `authenticated` can execute: `claim_my_receipt_ocr` and `record_receipt_ocr_result` (20261019140000), `record_payment_refund_event` (20261019150000), `decide_payment_with_ledger` and `record_refund_with_ledger` (20261019170000). Each reason was checked against the function body. `record_receipt_ocr_result` states the payer-verdict residual. `privilege-least-privilege-invariant`: 11/11.
+- **committed-closure-check:** `ok (0 untracked, 0 modified src files checked)`, exit 0.
+- **Pinning run:** 125 files. 118 exit 0, including 6 that skip (explicit `describe.skip` or `it.skip` in five files; a Docker gate in `session-detail-projection-postgres`). 7 exit 1, and each fails identically on `origin/main` (checked in a temporary worktree, since removed):
+  - `015-session-ux` (5), `session-gender-chip` (7), `session-play-format-chip` (8), `start-matching-cta` (4): `useLocaleStore must be used inside LocaleStoreProvider`. The tests render the components without the provider.
+  - `league-publish` (1): an organizer-console source assertion (`league.organizer_id !== uid && …`) is not found in `src/routes/leagues.$leagueId.console.tsx`.
+  - `server-roster-enforcement` (1): needs `SUPABASE_SERVICE_ROLE_KEY`, which this worktree does not set.
+  - `service-role-rpc-guard` (1): `assertVerificationAdmin` has no `"admin"` literal.
+
+## 2026-10-19 (night, follow-up) — DECISION AND REFUND WRITES ARE ONE TRANSACTION (20261019170000, NOT APPLIED)
+
+- **Branch** `claude/phase-c-pay-writes-7804dc`. Not pushed.
+- **Migration, forward-only, NOT applied:** `20261019170000_atomic_payment_decision_rpcs.sql` adds `decide_payment_with_ledger` and `record_refund_with_ledger`. Each locks the payment row, checks that the caller hosts the session, writes the status and appends the ledger row in one function, so a failed status update rolls the row back too.
+- **Call sites:** `decidePayment` and `processRefund` (`src/lib/payments-flow.functions.ts`) call the atomic RPC first. When it is missing (`null` from `src/lib/payment-rpc.ts`), the previous two-step write runs unchanged.
+- **Rules unchanged:** session host only (no admin path); a repeated decision is a no-op (NULL, no row); a changed decision is applied; refunds are not deduplicated, and a test pins that a second deliberate settlement writes a second row; no transition rules were added.
+- **Gap closed:** the orphan ledger row left when the status update failed after the row was written. `src/test/phase-c-atomic-decision-rpcs.test.ts` has the negative control (21 tests) and a characterization of the old order.
+- **Still open:** `issueManualRefund` in `src/lib/host-ops.functions.ts` has the same ledger-first order with an idempotency check and is unchanged. `payment_audit_logs` and the bell rows stay outside the transaction.
+- **Gates on this tree:** atomic suite 21/21; wrapper suite 22/22; routing suite 23/23; payments subset 12 of 13 files pass. `service-role-rpc-guard` fails on its `assertVerificationAdmin` literal, as before. Core contract gate exit 0.
+
+## 2026-10-19 (night) — PHASE C FINISH: R3, R4, R5, R7 CODED, MIGRATIONS NOT APPLIED
+
+- **Branch** `claude/phase-c-pay-writes-7804dc`. This commit is not pushed and not merged.
+- **Migrations, forward-only, NOT applied:** `20261019140000_payer_receipt_ocr_rpcs.sql` (R3: `claim_my_receipt_ocr`, `record_receipt_ocr_result`, OCR branch of the guard) and `20261019150000_host_refund_ledger_rpc.sql` (R4: `record_payment_refund_event`). The other session renumbers its file to 20261019160000.
+- **Owner decision before applying 20261019140000:** the OCR verdict is written from the payer's client, so a payer can record a fabricated verdict through `record_receipt_ocr_result`. Before this change a payer could write no OCR column. The host still approves or rejects every payment. Accept the residual, or restrict the verdict to the host.
+- **Known gap, decide and refund:** the ledger row is written before the status update. If the status update fails after the row, the row stays and a retry writes a second one. The atomic fix moves the status change into the RPC, as `request_my_refund` does.
+- **R5 bells:** every bell row for another user goes through `src/lib/bell-notification.server.ts` (service-role `create_notification`). `profile.functions.ts` (reward expiry) is the caller's own bell on the same refused call; it is outside R5's list and kept.
+- **R4 ledger rows:** `src/lib/payment-rpc.ts`. Decide and refund keep their previous lenient write until the migration is applied. Manual refund keeps its previous throw (`requireLedger`).
+- **R7:** the payment-message report upsert uses `ignoreDuplicates`. Proven at source level only.
+- **Behaviour change once applied:** bell rows that were silently refused are now written: access requests and decisions, payment decisions, league and tournament approvals, check-in verification, and club competition publish (one row per member).
+- **Gates on this tree:** 125 vitest files, one process each. 112 ran, 3 skipped by their own gates (`describe.skipIf` on Docker, and two `describe.skip`), 10 exit 1 (pre-existing, below). Core contract gate exit 0; `session-core-contract.test.ts` 9/9. `tsc --noEmit` exit 2: 5 errors, all from `src/lib/admin-list-page.ts`, which is absent from HEAD, plus `kpiServerResult` in `admin-kpi-state`. None from this change.
+- **Pre-existing failures on this branch:** 7 suites fail to load because `admin.functions.ts` imports `@/lib/admin-list-page`; a copy exists uncommitted in `phase-c-0929`. `league-publish` fails an organizer-console UI assertion. `service-role-rpc-guard` fails on `assertVerificationAdmin` (no `"admin"` literal). `server-roster-enforcement` needs `SUPABASE_SERVICE_ROLE_KEY`, which this worktree does not set.
+- **NOT PROVEN:** live behaviour of the RPCs after apply; R7 on a database; the club-competition fan-out (one RPC per recipient, in `Promise.all`).
+- **Disk:** C: had 0 bytes free during this session. Temp and log output went to D:.
+
 ## 2026-10-19 (evening) — PHASE C: REVIEW DONE, 3 LIVE DEFECTS FIXED, PAYMENT GUARD DEFECT NEEDS OWNER DECISION
 
 - **Branch** `fix/017-launch-blockers`. Commits: `4ce042d86` (push-token claim, inline category join, actionable MCP errors, stale 110 pins) · `fe9641c3b` (client-bundle boundary, review-diff false positives, Windows-portable guard) · this docs commit.
