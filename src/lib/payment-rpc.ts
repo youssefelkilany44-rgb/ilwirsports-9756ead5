@@ -22,12 +22,12 @@ export function isMissingRpc(error: RpcErrorLike | null | undefined, fn: string)
   return names && /could not find|does not exist/i.test(text);
 }
 
-export type RefundLedgerAction =
-  | "approved"
-  | "rejected"
-  | "reupload_requested"
-  | "refunded"
-  | "manual_host_refund";
+/**
+ * The only action record_payment_refund_event accepts (restricted 2026-10-20).
+ * Decision and settlement rows are written atomically by decide_payment_with_ledger
+ * and record_refund_with_ledger (20261019170000).
+ */
+export type RefundLedgerAction = "manual_host_refund";
 
 export interface RefundLedgerRow {
   payment_id: string;
@@ -39,12 +39,10 @@ export interface RefundLedgerRow {
 }
 
 /**
- * Appends one payment_refund_events row as the host or an admin. A real RPC
- * failure throws, so a caller that writes the ledger first stops before it
- * changes the payment. Before the migration is applied, the legacy direct insert
- * runs as the call site had it before (RLS refuses it). A refusal is logged, not
- * thrown, so decide and refund keep working in that window. A caller whose
- * previous write threw on that refusal passes requireLedger and still throws.
+ * Appends one manual_host_refund ledger row (issueManualRefund). A real RPC failure
+ * throws. Before 20261019150000 is applied, the legacy direct insert runs (RLS refuses
+ * it); its refusal is logged, not thrown, unless requireLedger is set, which keeps the
+ * previous throw.
  */
 export async function recordRefundLedgerRow(
   supabase: any,
@@ -75,6 +73,32 @@ export async function recordRefundLedgerRow(
 
 /** The decisions a host records (the ledger's host vocabulary, minus refunds). */
 export type PaymentDecision = "approved" | "rejected" | "reupload_requested";
+
+/**
+ * A decision or settlement row for the two-step write that the call sites run before
+ * 20261019170000 is applied. record_payment_refund_event refuses these actions now, so
+ * this is the direct insert those call sites ran before the ledger RPC existed. RLS
+ * refuses it for a host; the refusal is logged, not thrown, so the decision keeps
+ * working in that window.
+ */
+export interface LegacyLedgerRow {
+  payment_id: string;
+  action: PaymentDecision | "refunded";
+  note: string | null;
+  amount_cents?: number | null;
+  actor_id: string;
+}
+
+export async function recordLegacyLedgerRow(supabase: any, row: LegacyLedgerRow): Promise<void> {
+  const { error } = await supabase.from("payment_refund_events").insert({
+    payment_id: row.payment_id,
+    action: row.action,
+    actor_id: row.actor_id,
+    note: row.note,
+    amount_cents: row.amount_cents ?? null,
+  });
+  if (error) console.error("[payment-rpc] legacy refund ledger insert refused", error.message);
+}
 
 export interface DecisionWrite {
   payment_id: string;

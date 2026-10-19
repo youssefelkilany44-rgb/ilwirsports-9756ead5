@@ -9,7 +9,7 @@ import { createBellNotification } from "@/lib/bell-notification.server";
 import {
   decidePaymentAtomic,
   isMissingRpc,
-  recordRefundLedgerRow,
+  recordLegacyLedgerRow,
   refundPaymentAtomic,
 } from "@/lib/payment-rpc";
 
@@ -954,7 +954,7 @@ export const decidePayment = createServerFn({ method: "POST" })
     });
     if (atomic && !atomic.applied) return { ok: true as const, deduped: true as const };
     if (atomic === null) {
-      await recordRefundLedgerRow(supabase, {
+      await recordLegacyLedgerRow(supabase, {
         payment_id: data.payment_id,
         action: data.decision,
         actor_id: userId,
@@ -1180,7 +1180,7 @@ export const processRefund = createServerFn({ method: "POST" })
       note: data.note ?? null,
     });
     if (atomic === null) {
-      await recordRefundLedgerRow(supabase, {
+      await recordLegacyLedgerRow(supabase, {
         payment_id: data.payment_id,
         action: "refunded",
         actor_id: userId,

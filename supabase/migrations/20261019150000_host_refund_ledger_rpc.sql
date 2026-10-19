@@ -9,9 +9,13 @@
 --
 -- Fix: one narrow SECURITY DEFINER RPC that writes a ledger row for a payment
 -- only when the caller is that session's host or an admin. actor_id is pinned
--- to auth.uid(), not taken from the client. The action is limited to the host
--- vocabulary; the payer's own 'refund_requested' row is written by
--- request_my_refund (20261019130000) and is not accepted here.
+-- to auth.uid(), not taken from the client.
+--
+-- Restricted 2026-10-20 (planner review): the only action it records is
+-- manual_host_refund. Decision and settlement rows are written atomically by
+-- decide_payment_with_ledger and record_refund_with_ledger (20261019170000), so
+-- this RPC no longer accepts them. The payer's refund_requested row (written by
+-- request_my_refund, 20261019130000) is not accepted here either.
 --
 -- Forward-only and idempotent. NOT applied by the agent; the owner applies it
 -- with lock_timeout 8 s. No RLS policy is changed and no table grant is added.
@@ -38,8 +42,7 @@ BEGIN
   IF _uid IS NULL THEN
     RAISE EXCEPTION 'UNAUTHORIZED' USING ERRCODE = '42501';
   END IF;
-  IF _action IS NULL
-     OR _action NOT IN ('approved', 'rejected', 'reupload_requested', 'refunded', 'manual_host_refund') THEN
+  IF _action IS NULL OR _action <> 'manual_host_refund' THEN
     RAISE EXCEPTION 'INVALID_REFUND_ACTION' USING ERRCODE = '22023';
   END IF;
   IF length(_note) > 500 THEN
@@ -78,8 +81,8 @@ NOTIFY pgrst, 'reload schema';
 COMMIT;
 
 -- POST-APPLY VERIFICATION (each SHOULD hold):
---   session host, decision or refund  -> one payment_refund_events row, actor = host
---   admin, any session                -> row written
---   payer or stranger                 -> NOT_HOST, no row
---   action refund_requested           -> INVALID_REFUND_ACTION
---   anon EXECUTE                      -> permission denied
+--   session host, manual refund obligation -> one payment_refund_events row, actor = host
+--   admin, any session                     -> row written
+--   payer or stranger                      -> NOT_HOST, no row
+--   action approved, refunded, refund_requested -> INVALID_REFUND_ACTION, no row
+--   anon EXECUTE                           -> permission denied

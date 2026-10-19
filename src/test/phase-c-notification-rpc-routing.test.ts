@@ -78,11 +78,16 @@ describe("R5 — every bell row for another user goes through the service-role h
     expect(read("src/lib/sessions.functions.ts")).toContain('logTag: "checkIn.verificationEarned"');
   });
 
-  it("sessions.functions: the best-effort notifier gets the service-role adapter, not the caller's client", () => {
+  it("sessions.functions: the best-effort notifier is the allow-listed service-role adapter, not the caller's client", () => {
+    // Re-anchored (planner review, 2026-10-20): the adapter moved to service-notifier.server.ts,
+    // where the allow-list and the lazy client import are pinned. Its behaviour is in
+    // service-notifier-allow-list.test.ts.
     const src = read("src/lib/sessions.functions.ts");
-    expect(src).toContain("const serviceNotifier: NotifyAdminLike = {");
-    expect(src).toContain('import("@/integrations/supabase/client.server")');
+    expect(src).toContain('import { serviceNotifier } from "@/lib/service-notifier.server";');
     expect(src.match(/notifyCustomerBestEffort\(serviceNotifier,/g)?.length).toBe(3);
+    const adapter = read("src/lib/service-notifier.server.ts");
+    expect(adapter).toContain("if (fn !== SERVICE_NOTIFY_RPC) {");
+    expect(adapter).toContain('import("@/integrations/supabase/client.server")');
   });
 
   it("the module keeps no static import of client.server where it was dynamic before", () => {
@@ -104,14 +109,14 @@ describe("R4 — host decisions and refunds write the status and the ledger row 
     const decideFallback = decide.indexOf("if (atomic === null) {");
     expect(decideAtomic).toBeGreaterThan(-1);
     expect(decideFallback).toBeGreaterThan(decideAtomic);
-    expect(decide.indexOf("recordRefundLedgerRow(supabase, {")).toBeGreaterThan(decideFallback);
+    expect(decide.indexOf("recordLegacyLedgerRow(supabase, {")).toBeGreaterThan(decideFallback);
     expect(decide.indexOf("const patch: any")).toBeGreaterThan(decideFallback);
     const refund = src.slice(src.indexOf("export const processRefund"), src.indexOf("/** Host hides a payment-thread message"));
     const refundAtomic = refund.indexOf("refundPaymentAtomic(supabase, {");
     const refundFallback = refund.indexOf("if (atomic === null) {");
     expect(refundAtomic).toBeGreaterThan(-1);
     expect(refundFallback).toBeGreaterThan(refundAtomic);
-    expect(refund.indexOf("recordRefundLedgerRow(supabase, {")).toBeGreaterThan(refundFallback);
+    expect(refund.indexOf("recordLegacyLedgerRow(supabase, {")).toBeGreaterThan(refundFallback);
     expect(refund.indexOf('status: "refunded",')).toBeGreaterThan(refundFallback);
     // The host paths never insert into the ledger directly. requestRefund (payer)
     // keeps its direct insert as the fallback until 20261019130000 is applied, so

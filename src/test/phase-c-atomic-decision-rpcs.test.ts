@@ -3,17 +3,16 @@
 // ledger row in ONE transaction (20261019170000). PGlite runs the SHIPPED migrations on
 // a catalogue that mirrors what the RPCs touch: the payment_review_status enum, the
 // payment columns, the read-only payment_refund_events policy, and the guard function
-// from 20261019140000 with its trigger. A test trigger, which fires only on sentinel
-// values, makes the status update fail, so the negative control is a real failure
-// inside the same transaction.
+// from 20261019130000 (the guard the live database runs) with its trigger. A test trigger,
+// which fires only on sentinel values, makes the status update fail, so the negative
+// control is a real failure inside the same transaction.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { PGlite } from "@electric-sql/pglite";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const MIG = join(__dirname, "../../supabase/migrations");
-const LEDGER_MIG = "20261019150000_host_refund_ledger_rpc.sql";
-const GUARD_MIG = "20261019140000_payer_receipt_ocr_rpcs.sql";
+const GUARD_MIG = "20261019130000_payer_payment_rpcs.sql";
 const ATOMIC_MIG = "20261019170000_atomic_payment_decision_rpcs.sql";
 const PLAYER = "00000000-0000-4000-8000-0000000000a1";
 const STRANGER = "00000000-0000-4000-8000-0000000000a2";
@@ -148,7 +147,7 @@ async function settle(uid: string, amount: number, note: string | null = null, p
 beforeAll(async () => {
   db = new PGlite();
   await db.exec(SCHEMA);
-  // The guard function and its trigger, as the shipped 20261019140000 defines them.
+  // The guard function and its trigger, as the shipped 20261019130000 defines them.
   // Its host and admin branch returns NEW, so the host's write through the RPC passes.
   const guardSql = readFileSync(join(MIG, GUARD_MIG), "utf8");
   await db.exec(
@@ -160,7 +159,6 @@ beforeAll(async () => {
   await db.exec(
     "create trigger participant_payments_guard before update on public.participant_payments for each row execute function public.guard_participant_payment_update();",
   );
-  await db.exec(readFileSync(join(MIG, LEDGER_MIG), "utf8"));
   await db.exec(readFileSync(join(MIG, ATOMIC_MIG), "utf8"));
 });
 afterAll(async () => {
@@ -217,10 +215,13 @@ describe.sequential("decide_payment_with_ledger — the status and the ledger ro
 
   it("characterization: the two statements the old code issued left an orphan row when the update failed", async () => {
     await reset("pending");
-    // The order before this migration: the ledger row through record_payment_refund_event,
-    // then the status update as its own statement. Each commits on its own.
-    await as(HOST);
-    await db.query("select public.record_payment_refund_event($1::uuid, 'rejected', $2, null)", [P_PAID, SENTINEL_REASON]);
+    // The order before this migration: the ledger row, then the status update as its own
+    // statement. Each commits on its own. The row is inserted directly, as the superuser:
+    // the restricted ledger RPC refuses decision actions now (2026-10-20).
+    await db.query(
+      "insert into public.payment_refund_events(payment_id, action, actor_id, note) values ($1, 'rejected', $2, $3)",
+      [P_PAID, HOST, SENTINEL_REASON],
+    );
     await as(HOST);
     await expect(
       db.query("update public.participant_payments set status = 'rejected', rejection_reason = $2 where id = $1", [

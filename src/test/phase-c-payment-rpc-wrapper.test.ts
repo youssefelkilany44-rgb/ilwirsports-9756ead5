@@ -10,6 +10,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   decidePaymentAtomic,
   isMissingRpc,
+  recordLegacyLedgerRow,
   recordRefundLedgerRow,
   refundPaymentAtomic,
   type RefundLedgerRow,
@@ -17,7 +18,7 @@ import {
 
 const ROW: RefundLedgerRow = {
   payment_id: "11111111-1111-4111-8111-111111111111",
-  action: "approved",
+  action: "manual_host_refund",
   note: "checked",
   actor_id: "22222222-2222-4222-8222-222222222222",
 };
@@ -61,7 +62,7 @@ describe("recordRefundLedgerRow — once the RPC is applied", () => {
     expect(rpcCalls).toEqual([
       [
         "record_payment_refund_event",
-        { _payment_id: ROW.payment_id, _action: "approved", _note: "checked", _amount_cents: null },
+        { _payment_id: ROW.payment_id, _action: "manual_host_refund", _note: "checked", _amount_cents: null },
       ],
     ]);
     expect(inserts).toEqual([]);
@@ -131,6 +132,31 @@ describe("isMissingRpc — recognises the name, not the code", () => {
         "claim_my_receipt_ocr",
       ),
     ).toBe(false);
+  });
+});
+
+// The decision and settlement fallback (2026-10-20). The ledger RPC refuses these
+// actions now, so the call sites write them with the direct insert and never call it.
+describe("recordLegacyLedgerRow — the decision and settlement fallback never calls the ledger RPC", () => {
+  const WRITE = { payment_id: ROW.payment_id, action: "approved" as const, note: "Looks good", actor_id: ROW.actor_id };
+
+  it("writes the direct insert and does not call record_payment_refund_event", async () => {
+    const { supabase, rpcCalls, inserts } = fakeClient({});
+    await recordLegacyLedgerRow(supabase, WRITE);
+    expect(rpcCalls).toEqual([]);
+    expect(inserts).toEqual([
+      [
+        "payment_refund_events",
+        { payment_id: ROW.payment_id, action: "approved", actor_id: ROW.actor_id, note: "Looks good", amount_cents: null },
+      ],
+    ]);
+  });
+
+  it("a refused direct insert is logged, not thrown, so the decision keeps working", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { supabase } = fakeClient({ insertError: REFUSED_INSERT });
+    await expect(recordLegacyLedgerRow(supabase, { ...WRITE, action: "refunded", amount_cents: 1200 })).resolves.toBeUndefined();
+    expect(error).toHaveBeenCalledWith("[payment-rpc] legacy refund ledger insert refused", REFUSED_INSERT.message);
   });
 });
 

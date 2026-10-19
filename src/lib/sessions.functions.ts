@@ -13,21 +13,9 @@ import { assertSessionPayment } from "@/lib/session-payment-rules";
 import { coHostCan } from "@/lib/sessions/co-host-authority";
 import { mapJoinRefusal } from "@/lib/sessions/join-refusal";
 import { resolveActiveMembershipTier } from "@/lib/membership.functions";
-import { notifyCustomerBestEffort, type NotifyAdminLike } from "@/lib/notify-best-effort";
+import { notifyCustomerBestEffort } from "@/lib/notify-best-effort";
+import { serviceNotifier } from "@/lib/service-notifier.server";
 import { readSessionOccupancy } from "@/lib/session-occupancy";
-
-/**
- * create_notification is service-role only (20260608172613), so a caller's own
- * client cannot write these bell rows (the best-effort helper logged the refusal
- * and reported nothing). This adapter loads the service-role client on first use,
- * so the module keeps no static import of client.server.
- */
-const serviceNotifier: NotifyAdminLike = {
-  rpc: async (fn, args) => {
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    return (supabaseAdmin as any).rpc(fn, args);
-  },
-};
 export { sanitizePlayFormat, PLAY_FORMATS_BY_SPORT } from "@/lib/play-format";
 
 type CallerSupabaseResult =

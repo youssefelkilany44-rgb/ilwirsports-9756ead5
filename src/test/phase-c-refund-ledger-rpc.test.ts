@@ -3,9 +3,10 @@
 // payment_refund_events has SELECT policies only, so a host's direct INSERT is
 // refused (and the old code did not check the error, so the row silently never
 // existed). PGlite runs the SHIPPED migration on a catalog that has RLS enabled
-// with the same read-only policy shape, then proves: the RPC writes the row for
-// the session host and for an admin, refuses everyone else, and pins actor_id to
-// auth.uid().
+// with the same read-only policy shape, then proves: the RPC writes the manual_host_refund
+// row for the session host and for an admin, refuses everyone else, pins actor_id to
+// auth.uid(), and refuses every other action (2026-10-20 restriction). Decision and
+// settlement rows are written only by the atomic RPCs (20261019170000).
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { PGlite } from "@electric-sql/pglite";
 import { readFileSync } from "node:fs";
@@ -105,44 +106,46 @@ describe.sequential("the defect — a host's direct ledger insert is refused by 
   });
 });
 
-describe.sequential("after 20261019150000 — record_payment_refund_event", () => {
-  it("the session host records a decision row; actor_id is the host", async () => {
+describe.sequential("after 20261019150000 — record_payment_refund_event records manual_host_refund only", () => {
+  it("the session host records a manual refund obligation; actor_id is the host", async () => {
     await reset();
-    expect(await record(HOST, "approved", "Looks good")).toMatch(/^[0-9a-f-]{36}$/);
-    expect(await ledger()).toEqual([{ action: "approved", actor_id: HOST, note: "Looks good", amount_cents: null, payment_id: P_PAID }]);
-  });
-
-  it("the host records a manual refund obligation with the reason and amount", async () => {
-    await reset();
-    await record(HOST, "manual_host_refund", "Left early, ok", 1500);
+    expect(await record(HOST, "manual_host_refund", "Left early, ok", 1500)).toMatch(/^[0-9a-f-]{36}$/);
     expect(await ledger()).toEqual([{ action: "manual_host_refund", actor_id: HOST, note: "Left early, ok", amount_cents: 1500, payment_id: P_PAID }]);
   });
 
-  it("the host records a settled refund (processRefund)", async () => {
+  it("an admin may record a manual refund obligation for a session they do not host", async () => {
     await reset();
-    await record(HOST, "refunded", "Processed by bank transfer", 1200);
-    expect((await ledger())[0]).toMatchObject({ action: "refunded", amount_cents: 1200 });
+    await record(ADMIN, "manual_host_refund", "Receipt not legible", 500);
+    expect((await ledger())[0]).toMatchObject({ action: "manual_host_refund", actor_id: ADMIN });
   });
 
-  it("an admin may record for a payment in a session they do not host", async () => {
+  it("negative: a decision row is refused (approved, rejected, reupload_requested)", async () => {
     await reset();
-    await record(ADMIN, "rejected", "Receipt not legible");
-    expect((await ledger())[0]).toMatchObject({ action: "rejected", actor_id: ADMIN });
-  });
-
-  it("negative: the payer cannot write a ledger row for their own payment", async () => {
-    await reset();
-    await expect(record(PLAYER, "refunded", "I want my money", 1500)).rejects.toThrow(/NOT_HOST/);
+    await expect(record(HOST, "approved", "Looks good")).rejects.toThrow(/INVALID_REFUND_ACTION/);
+    await expect(record(HOST, "rejected", "Receipt not legible")).rejects.toThrow(/INVALID_REFUND_ACTION/);
+    await expect(record(HOST, "reupload_requested", "Photo cut off")).rejects.toThrow(/INVALID_REFUND_ACTION/);
     expect(await ledger()).toEqual([]);
   });
 
-  it("negative: a stranger cannot write a ledger row", async () => {
+  it("negative: a settled refund ('refunded') is refused here; settlement goes through record_refund_with_ledger", async () => {
     await reset();
-    await expect(record(STRANGER, "approved")).rejects.toThrow(/NOT_HOST/);
+    await expect(record(HOST, "refunded", "Processed by bank transfer", 1200)).rejects.toThrow(/INVALID_REFUND_ACTION/);
     expect(await ledger()).toEqual([]);
   });
 
-  it("negative: the payer-side action refund_requested is not a host action here", async () => {
+  it("negative: the payer cannot write a manual refund row for their own payment", async () => {
+    await reset();
+    await expect(record(PLAYER, "manual_host_refund", "I want my money", 1500)).rejects.toThrow(/NOT_HOST/);
+    expect(await ledger()).toEqual([]);
+  });
+
+  it("negative: a stranger cannot write a manual refund row", async () => {
+    await reset();
+    await expect(record(STRANGER, "manual_host_refund", "x", 100)).rejects.toThrow(/NOT_HOST/);
+    expect(await ledger()).toEqual([]);
+  });
+
+  it("negative: the payer-side action refund_requested and an unknown action are refused", async () => {
     await reset();
     await expect(record(HOST, "refund_requested", "x y z")).rejects.toThrow(/INVALID_REFUND_ACTION/);
     await expect(record(HOST, "paid")).rejects.toThrow(/INVALID_REFUND_ACTION/);
@@ -151,20 +154,20 @@ describe.sequential("after 20261019150000 — record_payment_refund_event", () =
 
   it("negative: an unknown payment is refused", async () => {
     await reset();
-    await expect(record(HOST, "approved", null, null, "00000000-0000-4000-8000-00000000ffff")).rejects.toThrow(/PAYMENT_NOT_FOUND/);
+    await expect(record(HOST, "manual_host_refund", null, null, "00000000-0000-4000-8000-00000000ffff")).rejects.toThrow(/PAYMENT_NOT_FOUND/);
   });
 
   it("negative: an over-long note and a negative amount are refused", async () => {
     await reset();
-    await expect(record(HOST, "approved", "x".repeat(501))).rejects.toThrow(/INVALID_NOTE/);
-    await expect(record(HOST, "refunded", "ok", -1)).rejects.toThrow(/INVALID_AMOUNT/);
+    await expect(record(HOST, "manual_host_refund", "x".repeat(501))).rejects.toThrow(/INVALID_NOTE/);
+    await expect(record(HOST, "manual_host_refund", "ok", -1)).rejects.toThrow(/INVALID_AMOUNT/);
     expect(await ledger()).toEqual([]);
   });
 
   it("negative: signed-out callers are refused", async () => {
     await reset();
     await as(null);
-    await expect(db.query("select public.record_payment_refund_event($1::uuid, 'approved', null, null)", [P_PAID])).rejects.toThrow(/UNAUTHORIZED/);
+    await expect(db.query("select public.record_payment_refund_event($1::uuid, 'manual_host_refund', null, null)", [P_PAID])).rejects.toThrow(/UNAUTHORIZED/);
   });
 
   it("negative: anon cannot execute the RPC (checked as the anon role)", async () => {
@@ -172,7 +175,7 @@ describe.sequential("after 20261019150000 — record_payment_refund_event", () =
     await as(HOST);
     await db.exec("set role anon");
     try {
-      await expect(db.query("select public.record_payment_refund_event($1::uuid, 'approved', null, null)", [P_PAID])).rejects.toThrow(/permission denied/);
+      await expect(db.query("select public.record_payment_refund_event($1::uuid, 'manual_host_refund', null, null)", [P_PAID])).rejects.toThrow(/permission denied/);
     } finally {
       await db.exec("reset role");
     }
@@ -184,7 +187,7 @@ describe.sequential("after 20261019150000 — record_payment_refund_event", () =
     await as(HOST);
     await db.exec("set role authenticated");
     try {
-      const r = await db.query<{ id: string }>("select public.record_payment_refund_event($1::uuid, 'approved', 'ok', null) as id", [P_PAID]);
+      const r = await db.query<{ id: string }>("select public.record_payment_refund_event($1::uuid, 'manual_host_refund', 'ok', null) as id", [P_PAID]);
       expect(r.rows[0].id).toBeTruthy();
     } finally {
       await db.exec("reset role");
@@ -193,7 +196,7 @@ describe.sequential("after 20261019150000 — record_payment_refund_event", () =
   });
 });
 
-describe.sequential("the shipped ledger migration — grants and no policy changes", () => {
+describe.sequential("the shipped ledger migration — grants, no policy changes, one action", () => {
   const sql = () => readFileSync(join(MIG, LEDGER_MIG), "utf8");
 
   it("does not add, drop or alter any RLS policy", () => {
@@ -203,5 +206,9 @@ describe.sequential("the shipped ledger migration — grants and no policy chang
   it("revokes from PUBLIC and anon, grants to authenticated only", () => {
     expect(sql()).toMatch(/REVOKE ALL ON FUNCTION public\.record_payment_refund_event\(uuid, text, text, integer\) FROM PUBLIC, anon/);
     expect(sql()).toMatch(/GRANT EXECUTE ON FUNCTION public\.record_payment_refund_event\(uuid, text, text, integer\) TO authenticated/);
+  });
+
+  it("accepts exactly one action, manual_host_refund", () => {
+    expect(sql()).toMatch(/_action IS NULL OR _action <> 'manual_host_refund'/);
   });
 });

@@ -1,3 +1,10 @@
+## 2026-10-20 — PLANNER REVIEW: NOTIFIER ALLOW-LIST AND RESTRICTED LEDGER RPC
+
+- **Notifier:** `serviceNotifier` moved to `src/lib/service-notifier.server.ts`. It runs `create_notification` only. Any other function name returns `serviceNotifier refuses <fn>` before the service-role client loads. `src/test/service-notifier-allow-list.test.ts` (6 tests) proves the refusal and that the client is not loaded.
+- **Ledger RPC:** `record_payment_refund_event` (20261019150000, NOT applied) accepts `manual_host_refund` only. Decision rows (`approved`, `rejected`, `reupload_requested`) and the `refunded` settlement row are refused with `INVALID_REFUND_ACTION`. The decision and refund fallbacks write their ledger row with `recordLegacyLedgerRow`, the direct insert that RLS refuses (logged, not thrown). `issueManualRefund` keeps `recordRefundLedgerRow` with `requireLedger`, for `manual_host_refund` only.
+- **Apply order:** apply 20261019150000 and 20261019170000 together. Until 20261019170000 is applied, a host decision or refund writes no ledger row, because the direct insert is refused for hosts. The atomic RPCs are the only ledger writers for decisions and refunds once both are applied.
+- **Gates on this tree:** service-notifier 6/6; refund-ledger 16/16; wrapper 24/24; atomic 21/21; routing 23/23. Full pinning run of 126 files: 7 exit 1, each identical to `origin/main` (see the merge entry below). tsc exit 0. `privilege-least-privilege-invariant` 11/11. `committed-closure-check` ok.
+
 ## 2026-10-20 — MISSING admin-list-page RESOLVED BY MERGING origin/main; tsc EXIT 0
 
 - **Merge:** `git merge --no-ff origin/main` (main head `c7a0a6165`) into `claude/phase-c-pay-writes-7804dc`, merge commit `6a281ebaf`. No conflicts. It brings `src/lib/admin-list-page.ts`, committed on main in `b6ab93cc6`. That file is byte-identical to the uncommitted copy in `phase-c-0929`, which was not copied.
