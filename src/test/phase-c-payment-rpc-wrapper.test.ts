@@ -7,7 +7,13 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { isMissingRpc, recordRefundLedgerRow, type RefundLedgerRow } from "../lib/payment-rpc";
+import {
+  decidePaymentAtomic,
+  isMissingRpc,
+  recordRefundLedgerRow,
+  refundPaymentAtomic,
+  type RefundLedgerRow,
+} from "../lib/payment-rpc";
 
 const ROW: RefundLedgerRow = {
   payment_id: "11111111-1111-4111-8111-111111111111",
@@ -24,6 +30,7 @@ const REFUSED_INSERT = { message: 'new row violates row-level security policy fo
 
 function fakeClient(outcome: {
   rpcError?: { code?: string; message: string } | null;
+  rpcData?: unknown;
   insertError?: { message: string } | null;
 }) {
   const rpcCalls: Array<[string, Record<string, unknown>]> = [];
@@ -31,7 +38,7 @@ function fakeClient(outcome: {
   const supabase = {
     rpc: async (fn: string, args: Record<string, unknown>) => {
       rpcCalls.push([fn, args]);
-      return { data: null, error: outcome.rpcError ?? null };
+      return { data: outcome.rpcData ?? null, error: outcome.rpcError ?? null };
     },
     from: (table: string) => ({
       insert: async (values: Record<string, unknown>) => {
@@ -127,12 +134,101 @@ describe("isMissingRpc — recognises the name, not the code", () => {
   });
 });
 
+// The host's atomic writes (20261019170000). The RPC returns the ledger row id when it
+// writes, and NULL for a repeated decision. A missing function is the fallback (null);
+// any other refusal throws.
+describe("decidePaymentAtomic — the decision and its ledger row in one call", () => {
+  const WRITE = { payment_id: ROW.payment_id, decision: "rejected" as const, reason: "Receipt not legible" };
+
+  it("sends the three arguments the migration declares, and reports applied when a ledger row id comes back", async () => {
+    const { supabase, rpcCalls } = fakeClient({ rpcData: "33333333-3333-4333-8333-333333333333" });
+    await expect(decidePaymentAtomic(supabase, WRITE)).resolves.toEqual({ applied: true });
+    expect(rpcCalls).toEqual([
+      [
+        "decide_payment_with_ledger",
+        { _payment_id: ROW.payment_id, _decision: "rejected", _reason: "Receipt not legible" },
+      ],
+    ]);
+  });
+
+  it("a NULL result means the payment already carries this decision: applied false", async () => {
+    const { supabase, rpcCalls, inserts } = fakeClient({ rpcData: null });
+    await expect(decidePaymentAtomic(supabase, WRITE)).resolves.toEqual({ applied: false });
+    expect(rpcCalls).toHaveLength(1);
+    expect(inserts).toEqual([]);
+  });
+
+  it("the migration not applied yet (RPC missing): resolves null, so the caller runs its previous two-step write", async () => {
+    const { supabase } = fakeClient({
+      rpcError: {
+        code: "PGRST202",
+        message:
+          "Could not find the function public.decide_payment_with_ledger(_decision, _payment_id, _reason) in the schema cache",
+      },
+    });
+    await expect(decidePaymentAtomic(supabase, WRITE)).resolves.toBeNull();
+  });
+
+  it("a host refusal reads as the host's message, and the wrapper writes nothing itself", async () => {
+    const { supabase, inserts } = fakeClient({ rpcError: { code: "42501", message: "NOT_HOST" } });
+    await expect(decidePaymentAtomic(supabase, WRITE)).rejects.toThrow("Not the host");
+    expect(inserts).toEqual([]);
+  });
+
+  it("negative control: a missing function with another name is a real failure, not the fallback", async () => {
+    const { supabase } = fakeClient({
+      rpcError: {
+        code: "PGRST202",
+        message: "Could not find the function public.record_refund_with_ledger(_amount_cents, _note, _payment_id) in the schema cache",
+      },
+    });
+    await expect(decidePaymentAtomic(supabase, WRITE)).rejects.toThrow(/record_refund_with_ledger/);
+  });
+});
+
+describe("refundPaymentAtomic — the settlement and its ledger row in one call", () => {
+  const WRITE = { payment_id: ROW.payment_id, amount_cents: 1200, note: "Processed by bank transfer" };
+
+  it("sends the three arguments the migration declares, and reports applied when a ledger row id comes back", async () => {
+    const { supabase, rpcCalls } = fakeClient({ rpcData: "44444444-4444-4444-8444-444444444444" });
+    await expect(refundPaymentAtomic(supabase, WRITE)).resolves.toEqual({ applied: true });
+    expect(rpcCalls).toEqual([
+      [
+        "record_refund_with_ledger",
+        { _payment_id: ROW.payment_id, _amount_cents: 1200, _note: "Processed by bank transfer" },
+      ],
+    ]);
+  });
+
+  it("the migration not applied yet (RPC missing): resolves null, so the caller runs its previous two-step write", async () => {
+    const { supabase } = fakeClient({
+      rpcError: {
+        code: "PGRST202",
+        message:
+          "Could not find the function public.record_refund_with_ledger(_amount_cents, _note, _payment_id) in the schema cache",
+      },
+    });
+    await expect(refundPaymentAtomic(supabase, WRITE)).resolves.toBeNull();
+  });
+
+  it("a host refusal throws the host's message", async () => {
+    const { supabase } = fakeClient({ rpcError: { code: "42501", message: "NOT_HOST" } });
+    await expect(refundPaymentAtomic(supabase, WRITE)).rejects.toThrow("Not the host");
+  });
+
+  it("negative control: a refused amount is a real failure, not the fallback", async () => {
+    const { supabase } = fakeClient({ rpcError: { code: "22023", message: "INVALID_AMOUNT" } });
+    await expect(refundPaymentAtomic(supabase, WRITE)).rejects.toThrow("INVALID_AMOUNT");
+  });
+});
+
 // The client sends argument names. A mismatch reads as a missing function and would
 // silently take the fallback, so the names are pinned to the migrations' signatures.
 describe("the RPC argument names match the shipped migrations", () => {
   const migration = (file: string) => readFileSync(join(__dirname, "../../supabase/migrations", file), "utf8");
   const ledgerSql = migration("20261019150000_host_refund_ledger_rpc.sql");
   const ocrSql = migration("20261019140000_payer_receipt_ocr_rpcs.sql");
+  const decisionSql = migration("20261019170000_atomic_payment_decision_rpcs.sql");
   const rpcSrc = readFileSync(join(__dirname, "../lib/payment-rpc.ts"), "utf8");
   const flowSrc = readFileSync(join(__dirname, "../lib/payments-flow.functions.ts"), "utf8");
 
@@ -165,6 +261,18 @@ describe("the RPC argument names match the shipped migrations", () => {
   it("record_receipt_ocr_result (payments-flow.functions.ts)", () => {
     expect(clientParams(flowSrc, "record_receipt_ocr_result")).toEqual(
       sqlParams(ocrSql, "record_receipt_ocr_result"),
+    );
+  });
+
+  it("decide_payment_with_ledger (payment-rpc.ts)", () => {
+    expect(clientParams(rpcSrc, "decide_payment_with_ledger")).toEqual(
+      sqlParams(decisionSql, "decide_payment_with_ledger"),
+    );
+  });
+
+  it("record_refund_with_ledger (payment-rpc.ts)", () => {
+    expect(clientParams(rpcSrc, "record_refund_with_ledger")).toEqual(
+      sqlParams(decisionSql, "record_refund_with_ledger"),
     );
   });
 });

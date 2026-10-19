@@ -1,3 +1,13 @@
+## 2026-10-19 (night, follow-up) — DECISION AND REFUND WRITES ARE ONE TRANSACTION (20261019170000, NOT APPLIED)
+
+- **Branch** `claude/phase-c-pay-writes-7804dc`. Not pushed.
+- **Migration, forward-only, NOT applied:** `20261019170000_atomic_payment_decision_rpcs.sql` adds `decide_payment_with_ledger` and `record_refund_with_ledger`. Each locks the payment row, checks that the caller hosts the session, writes the status and appends the ledger row in one function, so a failed status update rolls the row back too.
+- **Call sites:** `decidePayment` and `processRefund` (`src/lib/payments-flow.functions.ts`) call the atomic RPC first. When it is missing (`null` from `src/lib/payment-rpc.ts`), the previous two-step write runs unchanged.
+- **Rules unchanged:** session host only (no admin path); a repeated decision is a no-op (NULL, no row); a changed decision is applied; refunds are not deduplicated, and a test pins that a second deliberate settlement writes a second row; no transition rules were added.
+- **Gap closed:** the orphan ledger row left when the status update failed after the row was written. `src/test/phase-c-atomic-decision-rpcs.test.ts` has the negative control (21 tests) and a characterization of the old order.
+- **Still open:** `issueManualRefund` in `src/lib/host-ops.functions.ts` has the same ledger-first order with an idempotency check and is unchanged. `payment_audit_logs` and the bell rows stay outside the transaction.
+- **Gates on this tree:** atomic suite 21/21; wrapper suite 22/22; routing suite 23/23; payments subset 12 of 13 files pass. `service-role-rpc-guard` fails on its `assertVerificationAdmin` literal, as before. Core contract gate exit 0.
+
 ## 2026-10-19 (night) — PHASE C FINISH: R3, R4, R5, R7 CODED, MIGRATIONS NOT APPLIED
 
 - **Branch** `claude/phase-c-pay-writes-7804dc`. This commit is not pushed and not merged.

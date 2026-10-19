@@ -6,7 +6,12 @@ import { fetchProfilesByIds, sortByProfileCompleteness } from "@/lib/profile-cac
 import { postPaymentNotice } from "@/lib/payments-notice.server";
 import { hasAdminAuthority } from "@/lib/require-admin.server";
 import { createBellNotification } from "@/lib/bell-notification.server";
-import { isMissingRpc, recordRefundLedgerRow } from "@/lib/payment-rpc";
+import {
+  decidePaymentAtomic,
+  isMissingRpc,
+  recordRefundLedgerRow,
+  refundPaymentAtomic,
+} from "@/lib/payment-rpc";
 
 /**
  * Re-check the caller is an admin against `user_roles` before any service-role
@@ -938,27 +943,35 @@ export const decidePayment = createServerFn({ method: "POST" })
     if (previousStatus === data.decision) {
       return { ok: true as const, deduped: true as const };
     }
-    // Ledger row first, through the host's RPC: if it refuses, the decision stops
-    // before anything changes. If the status update below fails after this row is
-    // written, the row stays and a retry writes another (known gap, see HANDOFF).
-    await recordRefundLedgerRow(supabase, {
+    // One RPC writes the status and the ledger row in one transaction: if the status
+    // update fails, the ledger row rolls back with it. A repeat of the current
+    // decision is a no-op. Before 20261019170000 the RPC is missing (null), and the
+    // previous two-step write runs: ledger row first, then the status update.
+    const atomic = await decidePaymentAtomic(supabase, {
       payment_id: data.payment_id,
-      action: data.decision,
-      actor_id: userId,
-      note: data.reason ?? null,
+      decision: data.decision,
+      reason: data.reason ?? null,
     });
-
-    const patch: any = {
-      status: data.decision,
-      approved_by: userId,
-      approved_at: new Date().toISOString(),
-    };
-    if (data.decision !== "approved") patch.rejection_reason = data.reason ?? null;
-    const { error } = await supabase
-      .from("participant_payments")
-      .update(patch)
-      .eq("id", data.payment_id);
-    if (error) throw new Error(error.message);
+    if (atomic && !atomic.applied) return { ok: true as const, deduped: true as const };
+    if (atomic === null) {
+      await recordRefundLedgerRow(supabase, {
+        payment_id: data.payment_id,
+        action: data.decision,
+        actor_id: userId,
+        note: data.reason ?? null,
+      });
+      const patch: any = {
+        status: data.decision,
+        approved_by: userId,
+        approved_at: new Date().toISOString(),
+      };
+      if (data.decision !== "approved") patch.rejection_reason = data.reason ?? null;
+      const { error } = await supabase
+        .from("participant_payments")
+        .update(patch)
+        .eq("id", data.payment_id);
+      if (error) throw new Error(error.message);
+    }
 
     // On approval: stamp confirmed_at + last_payment_id on the participant
     // row so the UI can render the unlock state without re-querying payments.
@@ -1157,25 +1170,33 @@ export const processRefund = createServerFn({ method: "POST" })
       .eq("id", data.payment_id)
       .single();
     if (!pay || (pay as any).sessions.host_id !== userId) throw new Error("Not the host");
-    // Ledger row first: a refused ledger write leaves the payment untouched. If the
-    // status update below fails after this row is written, the row stays (known
-    // gap, see HANDOFF).
-    await recordRefundLedgerRow(supabase, {
+    // One RPC settles the refund and writes its ledger row in one transaction: a
+    // failed status update rolls the row back too. Before 20261019170000 the RPC is
+    // missing (null), and the previous two-step write runs: ledger row first, then
+    // the status update.
+    const atomic = await refundPaymentAtomic(supabase, {
       payment_id: data.payment_id,
-      action: "refunded",
-      actor_id: userId,
-      note: data.note ?? null,
       amount_cents: data.amount_cents,
+      note: data.note ?? null,
     });
-    const { error } = await supabase
-      .from("participant_payments")
-      .update({
-        status: "refunded",
-        refund_amount_cents: data.amount_cents,
-        refunded_at: new Date().toISOString(),
-      })
-      .eq("id", data.payment_id);
-    if (error) throw new Error(error.message);
+    if (atomic === null) {
+      await recordRefundLedgerRow(supabase, {
+        payment_id: data.payment_id,
+        action: "refunded",
+        actor_id: userId,
+        note: data.note ?? null,
+        amount_cents: data.amount_cents,
+      });
+      const { error } = await supabase
+        .from("participant_payments")
+        .update({
+          status: "refunded",
+          refund_amount_cents: data.amount_cents,
+          refunded_at: new Date().toISOString(),
+        })
+        .eq("id", data.payment_id);
+      if (error) throw new Error(error.message);
+    }
     await supabase.from("payment_messages").insert({
       session_id: pay.session_id,
       participant_id: pay.user_id,

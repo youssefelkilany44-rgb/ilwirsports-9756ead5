@@ -1,7 +1,7 @@
 /**
  * Phase C — payment writes that RLS refuses to the caller's own client go
  * through narrow SECURITY DEFINER RPCs (20261019130000, 20261019140000,
- * 20261019150000). Until the owner applies a migration its RPC does not exist,
+ * 20261019150000, 20261019170000). Until the owner applies a migration its RPC does not exist,
  * and each call site falls back to the write it had before, so nothing
  * regresses between deploy and apply.
  *
@@ -71,4 +71,70 @@ export async function recordRefundLedgerRow(
   if (!legacyErr) return;
   if (options.requireLedger) throw new Error(legacyErr.message);
   console.error("[payment-rpc] legacy refund ledger insert refused", legacyErr.message);
+}
+
+/** The decisions a host records (the ledger's host vocabulary, minus refunds). */
+export type PaymentDecision = "approved" | "rejected" | "reupload_requested";
+
+export interface DecisionWrite {
+  payment_id: string;
+  decision: PaymentDecision;
+  reason: string | null;
+}
+
+export interface RefundSettleWrite {
+  payment_id: string;
+  amount_cents: number;
+  note: string | null;
+}
+
+/** The host's message for a refusal; any other RPC text passes through. */
+function hostRpcError(error: RpcErrorLike): Error {
+  const text = error.message ?? "";
+  if (text.includes("NOT_HOST")) return new Error("Not the host");
+  return new Error(text || "Couldn't save the decision. Please try again.");
+}
+
+/**
+ * Writes a host decision and its ledger row in one call, so they commit together or
+ * not at all. Resolves { applied: false } when the payment already carries this
+ * decision (nothing was written). Resolves null when the migration is not applied
+ * yet, and the caller then runs its previous two-step write. Any other refusal
+ * throws.
+ */
+export async function decidePaymentAtomic(
+  supabase: any,
+  write: DecisionWrite,
+): Promise<{ applied: boolean } | null> {
+  const { data, error } = await supabase.rpc("decide_payment_with_ledger", {
+    _payment_id: write.payment_id,
+    _decision: write.decision,
+    _reason: write.reason,
+  });
+  if (error) {
+    if (isMissingRpc(error, "decide_payment_with_ledger")) return null;
+    throw hostRpcError(error);
+  }
+  return { applied: data !== null && data !== undefined };
+}
+
+/**
+ * Settles a refund and writes its ledger row in one call. Resolves null when the
+ * migration is not applied yet, and the caller then runs its previous two-step
+ * write. Any other refusal throws.
+ */
+export async function refundPaymentAtomic(
+  supabase: any,
+  write: RefundSettleWrite,
+): Promise<{ applied: true } | null> {
+  const { error } = await supabase.rpc("record_refund_with_ledger", {
+    _payment_id: write.payment_id,
+    _amount_cents: write.amount_cents,
+    _note: write.note,
+  });
+  if (error) {
+    if (isMissingRpc(error, "record_refund_with_ledger")) return null;
+    throw hostRpcError(error);
+  }
+  return { applied: true };
 }

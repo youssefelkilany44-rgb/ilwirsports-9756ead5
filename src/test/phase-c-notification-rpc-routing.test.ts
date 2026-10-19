@@ -92,14 +92,27 @@ describe("R5 — every bell row for another user goes through the service-role h
   });
 });
 
-describe("R4 — refund ledger rows from the host side go through record_payment_refund_event", () => {
-  it("decidePayment and processRefund write the ledger before changing the payment", () => {
+describe("R4 — host decisions and refunds write the status and the ledger row together", () => {
+  // Re-anchored (2026-10-19 follow-up, 20261019170000). The old anchors pinned the
+  // two-step order (ledger row, then status) that the atomic RPC removes. The atomic
+  // call now comes first, and the two-step write sits behind `if (atomic === null)`,
+  // which runs only before the migration is applied.
+  it("decidePayment and processRefund call the atomic RPC first; the two-step write runs only when it is missing", () => {
     const src = read("src/lib/payments-flow.functions.ts");
     const decide = src.slice(src.indexOf("export const decidePayment"), src.indexOf("/** Host: list audit log entries"));
-    expect(decide.indexOf("recordRefundLedgerRow(supabase, {")).toBeGreaterThan(-1);
-    expect(decide.indexOf("recordRefundLedgerRow(supabase, {")).toBeLessThan(decide.indexOf("const patch: any"));
+    const decideAtomic = decide.indexOf("decidePaymentAtomic(supabase, {");
+    const decideFallback = decide.indexOf("if (atomic === null) {");
+    expect(decideAtomic).toBeGreaterThan(-1);
+    expect(decideFallback).toBeGreaterThan(decideAtomic);
+    expect(decide.indexOf("recordRefundLedgerRow(supabase, {")).toBeGreaterThan(decideFallback);
+    expect(decide.indexOf("const patch: any")).toBeGreaterThan(decideFallback);
     const refund = src.slice(src.indexOf("export const processRefund"), src.indexOf("/** Host hides a payment-thread message"));
-    expect(refund.indexOf("recordRefundLedgerRow(supabase, {")).toBeLessThan(refund.indexOf('status: "refunded",'));
+    const refundAtomic = refund.indexOf("refundPaymentAtomic(supabase, {");
+    const refundFallback = refund.indexOf("if (atomic === null) {");
+    expect(refundAtomic).toBeGreaterThan(-1);
+    expect(refundFallback).toBeGreaterThan(refundAtomic);
+    expect(refund.indexOf("recordRefundLedgerRow(supabase, {")).toBeGreaterThan(refundFallback);
+    expect(refund.indexOf('status: "refunded",')).toBeGreaterThan(refundFallback);
     // The host paths never insert into the ledger directly. requestRefund (payer)
     // keeps its direct insert as the fallback until 20261019130000 is applied, so
     // it is not checked here.
