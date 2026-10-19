@@ -365,6 +365,13 @@ describe("store orders", () => {
     expect(src).not.toMatch(/HITPAY_MODE\s*=/);
   });
 
+  it("store tools read through the guard's service client, never the caller's", () => {
+    // Covering evidence for catalogue-consumers-converted: `sb` is destructured from guardStore's result.
+    const src = readFileSync("src/lib/store-order-ops.server.ts", "utf8");
+    expect(src).toContain("sb: supabaseServiceRole() as any");
+    expect(src).toContain("const { sb } = g;");
+  });
+
   it("sales report counts paid orders only and is explicit when empty", async () => {
     const r = await call("store-sales-report", { from: "2026-09-01T00:00:00Z", to: "2026-10-31T00:00:00Z", group_by: "product" }, STAFF);
     expect(body(r).totals).toEqual([{ currency: "MYR", orders: 1, revenue_cents: 5000 }]);

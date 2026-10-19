@@ -38,10 +38,9 @@ const mockedUpdate = vi.mocked(updateProductDraft);
 const mockedSetVariants = vi.mocked(setVariants);
 const mockedPublish = vi.mocked(publishProduct);
 
-const tables: Record<string, { data?: unknown; error?: unknown }> = {};
-
-function stubSupabase(roles: Record<string, boolean>) {
-  const chain = (result: { data?: unknown; error?: unknown }): any => {
+const { tables, chainOf } = vi.hoisted(() => {
+  const tables: Record<string, { data?: unknown; error?: unknown }> = {};
+  const chainOf = (result: { data?: unknown; error?: unknown }): any => {
     const c: any = {};
     for (const m of ["select", "eq", "maybeSingle", "single", "limit", "order", "neq"]) {
       c[m] =
@@ -53,8 +52,20 @@ function stubSupabase(roles: Record<string, boolean>) {
     c.then = (resolve: (v: unknown) => unknown) => Promise.resolve(result).then(resolve);
     return c;
   };
+  return { tables, chainOf };
+});
+
+// Catalogue reads after requireStoreStaff use the service client (registry.ts), not the caller's
+// credential (migration 20260907040000 revokes the raw tables from authenticated). Same fixtures.
+vi.mock("@/integrations/supabase/client.server", () => ({
+  supabaseAdmin: {
+    from: (table: string) => chainOf(tables[table] ?? { data: null, error: null }),
+  },
+}));
+
+function stubSupabase(roles: Record<string, boolean>) {
   return {
-    from: (table: string) => chain(tables[table] ?? { data: null, error: null }),
+    from: (table: string) => chainOf(tables[table] ?? { data: null, error: null }),
     rpc: async (name: string, args: Record<string, unknown>) => {
       if (name === "has_role") return { data: !!roles[args._role as string], error: null };
       return { data: null, error: { message: "unknown rpc" } };

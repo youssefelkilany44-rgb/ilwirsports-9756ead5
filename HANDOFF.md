@@ -1,3 +1,14 @@
+## 2026-10-19 (late) — PHASE C RED SUITES: R6 BADGE PIN, TEST CORRECTIONS, OPEN BLOCKERS
+
+- **Branch** `claude/phase-c-red-suites-5df8e9` (worktree of `3136d3d13`). Not pushed.
+- **R6 badge pin**: `setBadgePin` wrote `user_achievements` with no UPDATE policy (20260603053807 has SELECT + INSERT only), so 0 rows matched and `ok:true` was returned. Fix: `supabase/migrations/20261019160000_set_my_badge_pin.sql` (SECURITY DEFINER, own row only, anon/PUBLIC revoked) + server fallback that returns `ok:false` on 0 rows until the owner applies it. **NOT applied.** Proof: `phase-c-badge-pin-rpc` 13/13 (PGlite).
+- **Product fixes**: ask-ilwir registry reads `products`/`product_variants` through `supabaseAdmin` after `requireStoreStaff` (20260907040000 revokes both from `authenticated`); admin dashboard auth-lapse link keeps the return path (`useSignInSearch`).
+- **Test corrections** (stale literals or missing provider, assertions kept): `service-role-rpc-guard` (`"admin"` literal → `hasAdminAuthority`, commit d8590b163); `venue-badge-social-proof-render` (`renderInLocale`); `015-ask-store-actions` (mocks the service client the registry now uses); `catalogue-consumers-converted` (2 covered-elsewhere entries, evidence = string checks in `store-preview-boundary` and `mcp-full-control-1008`; owner review requested).
+- **Still red, NOT caused by this branch**: `privilege-least-privilege-invariant` (unreviewed `claim_fcm_token`, `request_my_refund`, `resubmit_my_payment_receipt`); `release-payment-boundaries` (HitPay webhook literal); `store-e2e-comprehensive` (2: `Checkout.tsx` has no `tier` literal; `commerce-quote` seam replaced the `product_kind` literal with `quoteLineKind`, which maps non-physical to `power_up`, needs a product decision before the assertion changes).
+- **Closed by merge `051617c6f`** (origin/main `c7a0a6165`, which commits `admin-list-page.ts` and the `kpiServerResult` export, `b6ab93cc6`): `tsc --noEmit` exits 0, `pending-migrations-safety` 8/8, `scripts/committed-closure-check.cjs` ok. The earlier HEAD break is gone.
+- **Weaker evidence**: the two `catalogue-consumers-converted` exemptions are source-text checks; comments now say so (`3a4f87855`).
+- **Load-sensitive**: `021-locale-consumers` hit the 30 s timeout once in a batch run (passes 5/5 alone and in the last batch).
+
 ## 2026-10-19 (evening) — PHASE C: REVIEW DONE, 3 LIVE DEFECTS FIXED, PAYMENT GUARD DEFECT NEEDS OWNER DECISION
 
 - **Branch** `fix/017-launch-blockers`. Commits: `4ce042d86` (push-token claim, inline category join, actionable MCP errors, stale 110 pins) · `fe9641c3b` (client-bundle boundary, review-diff false positives, Windows-portable guard) · this docs commit.

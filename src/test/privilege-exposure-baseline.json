@@ -722,6 +722,13 @@
       ],
       "reviewed": true,
       "reason": "Phase C owner option (b) (20261019130000): a player asks for a refund on their OWN approved payment. Ownership and approved status checked under FOR UPDATE; idempotent; the guard allows only approved -> refund_requested (status/refund_reason); writes one payment_refund_events row. Settlement stays host-only. anon revoked."
+    },
+    "set_my_badge_pin": {
+      "roles": [
+        "authenticated"
+      ],
+      "reviewed": true,
+      "reason": "Phase C R6 (20261019160000): a player pins or unpins one of their own earned badges. The row is found by user_id = auth.uid() and only pinned changes; the 3-pin cap is the existing user_achievements_pin_limit trigger. anon and PUBLIC are revoked. The app cannot write this table through the caller's own client (no UPDATE policy), so authenticated EXECUTE is required."
     }
   }
 }

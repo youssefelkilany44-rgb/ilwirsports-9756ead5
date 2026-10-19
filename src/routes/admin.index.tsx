@@ -17,6 +17,7 @@ import { logAuthFallback } from "@/lib/auth-fallback-log";
 import { isAuthLapsed, markAuthLapse } from "@/lib/auth-lapse";
 import { isAuthError } from "@/lib/query-client";
 import { kpiFromFailure, type KpiResult } from "@/lib/admin-kpi-state";
+import { useSignInSearch } from "@/components/auth/SignInToContinue";
 import { StaffLensKillSwitchCard } from "@/components/staff/StaffLensKillSwitchCard";
 import { ThirdPartyVisibilityCard } from "@/components/admin/ThirdPartyVisibilityCard";
 import { AdminSurfaceGuide } from "@/components/admin/AdminSurfaceGuide";
@@ -129,6 +130,8 @@ function money(c: number) {
 
 function KpiCards() {
   const fn = useServerFn(getAdminAnalytics);
+  // A lapsed session here returns the admin to this dashboard after sign-in, not to Home.
+  const signInSearch = useSignInSearch();
   // 021 T031 / FR-017: the query never resolves to a silent null. Every outcome is a typed KPI state, and the
   // page renders a distinct state for each, so a failed or lapsed read is never a blank grid or a zero.
   const { data: kpi, isLoading, refetch, isFetching, dataUpdatedAt } = useQuery({
@@ -265,7 +268,7 @@ function KpiCards() {
       {!isLoading && kpi?.state === "auth_lapse" && (
         <p role="status" className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-4 text-sm text-amber-200">
           Your session has expired, so these figures are hidden.{" "}
-          <Link to="/login" className="underline underline-offset-4">Sign in again</Link> to see them.
+          <Link to="/login" search={signInSearch} className="underline underline-offset-4">Sign in again</Link> to see them.
         </p>
       )}
       {!isLoading && kpi?.state === "offline" && (

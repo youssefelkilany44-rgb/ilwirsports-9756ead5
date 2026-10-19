@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
 
 const mocks = vi.hoisted(() => ({ from: vi.fn(), resolveQuote: vi.fn() }));
 vi.mock("@tanstack/react-start", () => ({
@@ -37,6 +38,15 @@ function context(role: string) {
 }
 const orderId = "22222222-2222-4222-8222-222222222222";
 beforeEach(() => { mocks.from.mockReset(); mocks.resolveQuote.mockReset(); });
+
+// Covering evidence for catalogue-consumers-converted: every preview quote is resolved with the service client.
+describe("preview quote call sites inject the service client", () => {
+  it("every resolveStorePreviewQuote call in store-preview.functions passes supabaseAdmin", () => {
+    const src = readFileSync("src/lib/store-preview.functions.ts", "utf8");
+    expect(src).toContain("resolveStorePreviewQuote(supabaseAdmin");
+    expect(src).not.toMatch(/resolveStorePreviewQuote\((?!supabaseAdmin)/);
+  });
+});
 
 describe("preview server boundary (authentication middleware tested separately)", () => {
   it.each(["member", "moderator"])("denies %s before any service-role catalogue read", async (role) => {

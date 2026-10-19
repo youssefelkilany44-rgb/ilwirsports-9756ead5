@@ -142,6 +142,22 @@ const COVERED_ELSEWHERE: Record<
       'admin.from("products")',
     ],
   },
+  // WEAKER EVIDENCE (source-text, not a runtime check). store-preview-quote.server.ts takes `client` as a
+  // parameter; every caller in store-preview.functions.ts passes supabaseAdmin. store-preview-boundary.test.ts
+  // checks the call-site text: it requires `resolveStorePreviewQuote(supabaseAdmin` and rejects any other first
+  // argument. A new caller that passes a different client in another file would not be caught here.
+  "src/lib/store-preview-quote.server.ts": {
+    coveringTest: "src/test/store-preview-boundary.test.ts",
+    requiredEvidence: ["resolveStorePreviewQuote(supabaseAdmin"],
+  },
+  // WEAKER EVIDENCE (source-text, not a runtime check). store-order-ops.server.ts reads `sb` from guardStore,
+  // which returns supabaseServiceRole(). The scan cannot follow a destructured guard. mcp-full-control-1008.test.ts
+  // only checks that the guard's return line and the `const { sb } = g;` destructure are present, so a future
+  // change to another client in the same file would not be caught here. Owner review requested.
+  "src/lib/store-order-ops.server.ts": {
+    coveringTest: "src/test/mcp-full-control-1008.test.ts",
+    requiredEvidence: ["sb: supabaseServiceRole() as any"],
+  },
 };
 
 function callerCredentialReads(): Read[] {
