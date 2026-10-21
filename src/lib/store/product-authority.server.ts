@@ -572,14 +572,51 @@ async function runPublishEffects(
   }
 }
 
+const PUBLISH_AUDIT_ACTION = "store.product_publish" as const;
+
+/** A duplicate-key write is the unique index telling us the operation already happened. */
+function isUniqueViolation(error: { code?: string; message?: string } | null): boolean {
+  if (!error) return false;
+  return error.code === "23505" || /duplicate key value|unique constraint/i.test(error.message ?? "");
+}
+
 export async function publishProduct(
-  input: { productId: string },
+  input: { productId: string; idempotencyKey?: string },
   ctx: ProductAuthorityContext,
 ) {
   await assertStaff(ctx);
   const product = await readProductForReadiness(input.productId);
   const readiness = evaluatePublishReadiness(product);
   if (!readiness.ok) throw new PublishNotReadyError(readiness.reasons);
+
+  // 022 T011 — one audit row per operation. A retried publish (MCP retry, double
+  // click, timeout retry) must not write a second `store.product_publish` row and
+  // must not re-run the article/SEO/announcement effects. The key is the caller's
+  // request id when it has one; otherwise the state the publish starts from, which
+  // is what makes a bare retry of the same click reuse the same key.
+  const startingState = product as unknown as Record<string, unknown>;
+  const key = mutationKey(
+    PUBLISH_AUDIT_ACTION,
+    input.productId,
+    input.idempotencyKey ?? canonicalJson({
+      status: startingState.status ?? null,
+      is_active: startingState.is_active ?? null,
+      catalog_visible: startingState.catalog_visible ?? null,
+    }),
+  );
+  const { data: prior, error: priorError } = await supabaseAdmin
+    .from("store_audit_log")
+    .select("id,actor,action,entity_id")
+    .eq("idempotency_key" as never, key)
+    .maybeSingle();
+  if (priorError) throw new Error(priorError.message);
+  if (prior && prior.actor === ctx.userId && prior.entity_id === input.productId
+      && prior.action === PUBLISH_AUDIT_ACTION) {
+    const { data: already, error: alreadyError } = await supabaseAdmin
+      .from("products").select("*").eq("id", input.productId).single();
+    if (alreadyError) throw new Error(alreadyError.message);
+    return already;
+  }
 
   const { data: rpcResult, error: rpcError } = await supabaseAdmin.rpc(
     "publish_product_atomic" as any,
@@ -597,7 +634,23 @@ export async function publishProduct(
     .eq("id", input.productId)
     .single();
   if (error) throw new Error(error.message);
-  await auditProductMutation(ctx, "store.product_publish", input.productId, null, row);
+  // Claim the operation. The unique index on `idempotency_key` is the dedupe: a
+  // concurrent identical publish loses the insert and returns here without
+  // running the effects a second time.
+  const { error: auditError } = await supabaseAdmin.from("store_audit_log").insert({
+    actor: ctx.userId,
+    action: PUBLISH_AUDIT_ACTION,
+    entity: "products",
+    entity_id: input.productId,
+    before: null,
+    after: row,
+    idempotency_key: key,
+  } as never);
+  if (auditError && isUniqueViolation(auditError)) return row;
+  if (auditError) {
+    // Audit must never block a mutation that already committed.
+    console.warn("[product-authority] publish audit failed", auditError.message);
+  }
   // Best-effort: SEO, the linked article and the one-time launch announcement.
   await runPublishEffects("onProductPublished", input.productId, ctx.userId ?? null);
   return row;
