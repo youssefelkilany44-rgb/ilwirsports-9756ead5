@@ -26,6 +26,11 @@ Disallow: /gallery/
 # AI answer-engine & citation crawlers — explicitly welcomed to public content
 # (AEO/GEO). robots.txt groups do not inherit, so each declares its own private
 # disallows. Keep these in sync with the User-agent: * block above.
+Disallow: /seo-findings.json
+Disallow: /seo-audit-history.json
+Disallow: /sport-hub-qa-history.json
+Disallow: /sport-hub-qa-report.json
+
 User-agent: GPTBot
 Allow: /
 Disallow: /admin
@@ -50,6 +55,10 @@ Disallow: /poster-qa
 Disallow: /verify/
 Disallow: /gallery
 Disallow: /gallery/
+Disallow: /seo-findings.json
+Disallow: /seo-audit-history.json
+Disallow: /sport-hub-qa-history.json
+Disallow: /sport-hub-qa-report.json
 
 User-agent: OAI-SearchBot
 Allow: /
@@ -75,6 +84,10 @@ Disallow: /poster-qa
 Disallow: /verify/
 Disallow: /gallery
 Disallow: /gallery/
+Disallow: /seo-findings.json
+Disallow: /seo-audit-history.json
+Disallow: /sport-hub-qa-history.json
+Disallow: /sport-hub-qa-report.json
 
 User-agent: ChatGPT-User
 Allow: /
@@ -100,6 +113,10 @@ Disallow: /poster-qa
 Disallow: /verify/
 Disallow: /gallery
 Disallow: /gallery/
+Disallow: /seo-findings.json
+Disallow: /seo-audit-history.json
+Disallow: /sport-hub-qa-history.json
+Disallow: /sport-hub-qa-report.json
 
 User-agent: ClaudeBot
 Allow: /
@@ -125,6 +142,10 @@ Disallow: /poster-qa
 Disallow: /verify/
 Disallow: /gallery
 Disallow: /gallery/
+Disallow: /seo-findings.json
+Disallow: /seo-audit-history.json
+Disallow: /sport-hub-qa-history.json
+Disallow: /sport-hub-qa-report.json
 
 User-agent: Claude-Web
 Allow: /
@@ -150,6 +171,10 @@ Disallow: /poster-qa
 Disallow: /verify/
 Disallow: /gallery
 Disallow: /gallery/
+Disallow: /seo-findings.json
+Disallow: /seo-audit-history.json
+Disallow: /sport-hub-qa-history.json
+Disallow: /sport-hub-qa-report.json
 
 User-agent: PerplexityBot
 Allow: /
@@ -175,6 +200,10 @@ Disallow: /poster-qa
 Disallow: /verify/
 Disallow: /gallery
 Disallow: /gallery/
+Disallow: /seo-findings.json
+Disallow: /seo-audit-history.json
+Disallow: /sport-hub-qa-history.json
+Disallow: /sport-hub-qa-report.json
 
 User-agent: Google-Extended
 Allow: /
@@ -200,6 +229,10 @@ Disallow: /poster-qa
 Disallow: /verify/
 Disallow: /gallery
 Disallow: /gallery/
+Disallow: /seo-findings.json
+Disallow: /seo-audit-history.json
+Disallow: /sport-hub-qa-history.json
+Disallow: /sport-hub-qa-report.json
 
 User-agent: Applebot-Extended
 Allow: /
@@ -225,5 +258,40 @@ Disallow: /poster-qa
 Disallow: /verify/
 Disallow: /gallery
 Disallow: /gallery/
+Disallow: /seo-findings.json
+Disallow: /seo-audit-history.json
+Disallow: /sport-hub-qa-history.json
+Disallow: /sport-hub-qa-report.json
+
+User-agent: Mediapartners-Google
+Allow: /
+Disallow: /admin
+Disallow: /admin/
+Disallow: /api/
+Disallow: /auth/
+Disallow: /checkout
+Disallow: /checkout/
+Disallow: /cart
+Disallow: /settings
+Disallow: /settings/
+Disallow: /onboarding
+Disallow: /notifications
+Disallow: /my-reports
+Disallow: /orders
+Disallow: /unsubscribe
+Disallow: /reset-password
+Disallow: /forgot-password
+Disallow: /lovable/
+Disallow: /verify/
+Disallow: /gallery
+Disallow: /gallery/
+Disallow: /seo-findings.json
+Disallow: /seo-audit-history.json
+Disallow: /sport-hub-qa-history.json
+Disallow: /sport-hub-qa-report.json
 
 Sitemap: https://ilwirsports.app/sitemap.xml
+Disallow: /seo-findings.json
+Disallow: /seo-audit-history.json
+Disallow: /sport-hub-qa-history.json
+Disallow: /sport-hub-qa-report.json

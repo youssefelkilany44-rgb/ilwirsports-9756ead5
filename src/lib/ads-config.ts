@@ -50,6 +50,44 @@ export function adsEnabled(): boolean {
 }
 
 /**
+ * 022 AD T106 (FR-057) — the AdSense REVIEW WINDOW.
+ *
+ * Google will not approve a site whose ad code it cannot see. Review mode loads
+ * the AdSense loader site-wide so the crawler can verify ownership, while every
+ * ad UNIT stays off (`adsAllowedOnRoute` is false), so no reader ever sees an
+ * empty grey box and no ad request is made from a content surface.
+ *
+ * ADS_REVIEW_MODE / VITE_ADS_REVIEW_MODE = 1 turns it on. It is a public flag,
+ * never a secret, and it is read isomorphically for the same reason ADS_ENABLED
+ * is: Vite only inlines VITE_-prefixed vars.
+ */
+export function adsReviewMode(): boolean {
+  const read = (value: string | undefined): boolean =>
+    value !== undefined && !FALSEY.has(String(value).trim().toLowerCase());
+  const serverVal =
+    typeof process !== "undefined" && typeof process.env !== "undefined"
+      ? process.env.ADS_REVIEW_MODE
+      : undefined;
+  if (read(serverVal)) return true;
+  const clientVal =
+    typeof import.meta !== "undefined" &&
+    typeof (import.meta as { env?: Record<string, unknown> }).env !== "undefined"
+      ? ((import.meta as { env: Record<string, unknown> }).env.VITE_ADS_REVIEW_MODE as
+          | string
+          | undefined)
+      : undefined;
+  return read(clientVal);
+}
+
+/**
+ * May the AdSense LOADER be injected? True when ads are on, or during the review
+ * window. Ad units use `adsAllowedOnRoute`, which stays false in review mode.
+ */
+export function adsenseLoaderAllowed(): boolean {
+  return adsEnabled() || adsReviewMode();
+}
+
+/**
  * The AdSense publisher id. Only meaningful when adsEnabled(); kept here so the
  * day ads are switched on there is exactly one place to configure it.
  */
@@ -79,6 +117,8 @@ export function adsensePublisherId(): string {
  * switched on globally. Both conditions are required.
  */
 export function adsAllowedOnRoute(pathname: string | null | undefined): boolean {
-  if (!adsEnabled()) return false;
+  // Review mode never renders a unit: the loader is present so Google can verify
+  // the site, but a unit would be an empty box for a reader.
+  if (!adsEnabled() || adsReviewMode()) return false;
   return !isAdForbiddenRoute(pathname ?? "/");
 }
