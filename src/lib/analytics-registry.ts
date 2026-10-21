@@ -55,7 +55,7 @@ export interface EventProps {
   nearest_mosque_load: {
     session_id: string;
     outcome: "hit" | "miss" | "error";
-    distance_m: number | null;
+    distance_m?: number | null; // D8-F1: no longer emitted (practice signal)
     overpass_latency_ms?: number | null;
     cache_source?: "memory" | "db" | "overpass" | null;
     render_latency_ms?: number;

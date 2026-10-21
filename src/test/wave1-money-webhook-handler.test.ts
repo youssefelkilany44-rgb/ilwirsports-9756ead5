@@ -46,7 +46,14 @@ vi.mock("@/integrations/supabase/client.server", () => ({
         update: (patch: Record<string, unknown>) => {
           operation = "update";
           updatePatch = patch;
-          if (table === "orders") state.orderUpdates.push(patch);
+          if (table === "orders") {
+            state.orderUpdates.push(patch);
+            // A committed status change is visible to the next delivery, as in
+            // Postgres. Without this, a replay would always see "pending".
+            if (typeof patch.status === "string" && state.order) {
+              state.order = { ...state.order, status: patch.status };
+            }
+          }
           if (table === "payments") state.paymentUpdates.push(patch);
           return builder;
         },
@@ -109,6 +116,8 @@ vi.mock("@/integrations/supabase/client.server", () => ({
 vi.mock("@/lib/hitpay-mode", () => ({
   resolveHitpayMode: () => "sandbox",
   resolveWebhookSalts: () => [{ name: "HITPAY_SALT", value: state.salt }],
+  // Header deliveries try the per-endpoint salts first, then the API-key salts.
+  resolveEventWebhookSalts: () => [{ name: "HITPAY_SALT", value: state.salt }],
   // The shared salt now binds to the configured mode (sandbox here) rather
   // than reporting "unknown" and disabling the environment check.
   webhookDeliveryMode: (saltName: string | null) =>
@@ -339,7 +348,9 @@ describe("Wave 1 Store HitPay webhook evidence gate", () => {
     expectNoFinancialMutation();
   });
 
-  it("treats a duplicate callback as a no-op before any financial write", async () => {
+  it("treats a duplicate callback as a no-op once the order is already paid", async () => {
+    // The first worker committed pending -> paid; the replay must not touch money.
+    state.order!.status = "paid";
     state.dedupeError = { code: "23505", message: "duplicate key" };
 
     const { response, body } = await invoke(payload());
@@ -347,6 +358,19 @@ describe("Wave 1 Store HitPay webhook evidence gate", () => {
     expect(response.status).toBe(200);
     expect(body).toBe("duplicate ignored");
     expectNoFinancialMutation();
+  });
+
+  it("resumes a duplicate claim whose first worker died before the paid CAS, exactly once", async () => {
+    // Claim exists but the order is still pending: the replay must complete
+    // the pending -> paid transition itself, and never a second time.
+    state.dedupeError = { code: "23505", message: "duplicate key" };
+
+    await invoke(payload());
+    await invoke(payload());
+    await invoke(payload());
+
+    expect(state.orderUpdates).toEqual([{ status: "paid" }]);
+    expect(state.paymentUpdates).toEqual([{ status: "succeeded" }]);
   });
 
   it("does not turn a store cancellation into a paid order", async () => {

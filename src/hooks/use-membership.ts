@@ -24,6 +24,10 @@ type MembershipQueryData = {
   tier: MembershipTier | null;
   membership_id: string | null;
   period_start: string | null;
+  /** D8-F2: status of the row that produced `tier` (active | cancelled | null). */
+  status: string | null;
+  /** D8-F2: end of the paid period the current tier is entitled to. */
+  period_end: string | null;
   ok: boolean;
   reason?: string;
 };
@@ -43,6 +47,8 @@ export function useMembership() {
           tier: ok ? ((r?.tier ?? null) as MembershipTier | null) : null,
           membership_id: r?.membership_id ?? null,
           period_start: r?.period_start ?? null,
+          status: r?.status ?? null,
+          period_end: r?.period_end ?? null,
           ok,
           reason: ok ? undefined : "Membership status unavailable",
         };
@@ -51,6 +57,8 @@ export function useMembership() {
           tier: null,
           membership_id: null,
           period_start: null,
+          status: null,
+          period_end: null,
           ok: false,
           reason: "Membership status unavailable",
         };
@@ -109,6 +117,10 @@ export function useMembership() {
     tier,
     membershipId: q.data?.membership_id ?? null,
     periodStart: q.data?.period_start ?? null,
+    /** D8-F2: "active" | "cancelled" | null — the status of the effective row. */
+    status: q.data?.status ?? null,
+    /** D8-F2: ISO end of the paid period, for honest end-date copy. */
+    periodEnd: q.data?.period_end ?? null,
     isReady: isReadyForMembership,
     isResolved,
     isError,

@@ -242,14 +242,26 @@ export function createAppQueryClient(opts?: { onToast?: (msg: string) => void })
   return new QueryClient({
     queryCache: new QueryCache({
       onError: (error, query) => {
-        // Always log structured query errors so production crashes are
-        // diagnosable, even when the UI silently falls back to cached data.
-        // (query-logger only forwards non-overload errors to the DB reporter.)
-        void import("./query-logger")
-          .then(({ logQueryError }) =>
-            logQueryError(query.queryKey, error, { source: "query-cache" }),
-          )
-          .catch(() => {});
+        // P0-1 / P0-3 / P0-4 (spec 021 §4): a query that opts into
+        // `errorHandledLocally` has ALREADY rendered its own user-facing state
+        // — "Receipt not found", "Sign in to buy", the zero-total free claim
+        // rail. Reporting those here is what kept `Order not found`,
+        // `QUOTE_SIGN_IN_REQUIRED` and `QUOTE_ZERO_TOTAL_USE_FREE_CLAIM`
+        // growing in the live client_errors log (14 / 28 / 21 occurrences, last
+        // seen 2026-10-19..20) long after the UI stopped showing them. No user
+        // ever sees an error for these, so they are not production incidents.
+        //
+        // Everything else is still logged: the whole point of the query logger
+        // is that a query failing while the UI silently serves cached data
+        // remains diagnosable, and that behaviour is unchanged.
+        const handledLocally = query.meta?.errorHandledLocally === true;
+        if (!handledLocally) {
+          void import("./query-logger")
+            .then(({ logQueryError }) =>
+              logQueryError(query.queryKey, error, { source: "query-cache" }),
+            )
+            .catch(() => {});
+        }
         if (isAuthError(error)) {
           // Set the global lapse flag so other queries short-circuit instead
           // of hammering the server while the auth guard navigates to /login.
@@ -257,7 +269,7 @@ export function createAppQueryClient(opts?: { onToast?: (msg: string) => void })
           return;
         }
         if (query.state.data !== undefined) return;
-        if (query.meta?.errorHandledLocally === true) return;
+        if (handledLocally) return;
         notify(userMessage(error, "Couldn't load. Tap retry to try again."));
       },
     }),

@@ -21,6 +21,13 @@ function formatRemaining(ms: number, t: (key: string, values?: Record<string, st
 }
 
 export const MY_ACTIVE_BOOST_KEY = ["my-active-boost"] as const;
+/**
+ * The boost query is per account (021 T052 / PIP 09-09). A signed-out or switched account never reads another
+ * account's cached boost. Prefix invalidation on MY_ACTIVE_BOOST_KEY still reaches every account's entry.
+ */
+export function myActiveBoostQueryKey(userId: string | null | undefined) {
+  return [...MY_ACTIVE_BOOST_KEY, userId ?? "anonymous"] as const;
+}
 /** PowerUpRail's per-source key; invalidate by this prefix. */
 export const STORE_ACTIVE_BOOST_KEY_PREFIX = ["store", "active-boost"] as const;
 /** A boost changes on purchase/expiry only; expiry is handled by the local countdown. */
@@ -98,8 +105,9 @@ export function useBoostActivationPoll(active: boolean) {
     return () => clearTimeout(timer);
   }, [startedAt]);
   const query = useQuery({
-    queryKey: MY_ACTIVE_BOOST_KEY,
-    queryFn: () => fn().catch(() => null),
+    queryKey: myActiveBoostQueryKey(user?.id),
+    // A read failure stays an error. It is never coerced into "no boost" (021 T052 / PIP 09-08).
+    queryFn: () => fn(),
     enabled: active && !!user,
     retry: false,
     staleTime: MY_ACTIVE_BOOST_POLL_MS,
@@ -110,7 +118,11 @@ export function useBoostActivationPoll(active: boolean) {
     },
     refetchIntervalInBackground: false,
   });
-  return { boost: query.data ?? null, timedOut: timedOut && !query.data };
+  return {
+    boost: query.data ?? null,
+    timedOut: timedOut && !query.data,
+    failed: query.isError && !query.data,
+  };
 }
 
 /**
@@ -123,7 +135,7 @@ export function usePaidOrderBoostSync({ orderId, paid, hasBoost, signedIn }: {
   paid: boolean;
   hasBoost: boolean;
   signedIn: boolean;
-}): { state: "idle" | "activating" | "active" | "delayed"; multiplier: number | null } {
+}): { state: "idle" | "activating" | "active" | "delayed" | "error"; multiplier: number | null } {
   const qc = useQueryClient();
   useEffect(() => {
     if (paid && orderId) invalidateActiveBoostQueries(qc);
@@ -143,7 +155,7 @@ export function usePaidOrderBoostSync({ orderId, paid, hasBoost, signedIn }: {
   }, [live, qc]);
   if (!paid || !hasBoost) return { state: "idle", multiplier: null };
   return {
-    state: activation.boost ? "active" : activation.timedOut ? "delayed" : "activating",
+    state: activation.boost ? "active" : activation.failed ? "error" : activation.timedOut ? "delayed" : "activating",
     multiplier: activation.boost?.multiplier ?? null,
   };
 }
@@ -156,10 +168,15 @@ export function useMyActiveBoost() {
   const fn = useServerFn(getMyActiveBoost);
   const { user } = useAuth();
   const pendingOnMount = isBoostPending();
+  // Signed out: the pending marker belongs to the previous account, so it goes (021 T052 / PIP 09-09).
+  useEffect(() => {
+    if (!user) clearBoostPending();
+  }, [user]);
   return useQuery({
-    queryKey: MY_ACTIVE_BOOST_KEY,
+    queryKey: myActiveBoostQueryKey(user?.id),
+    // No catch: a failed read is an error, not a confirmed "no boost". Only a real boost clears the pending marker.
     queryFn: async () => {
-      const boost = await fn().catch(() => null);
+      const boost = await fn();
       if (boost) clearBoostPending();
       return boost;
     },
@@ -177,10 +194,35 @@ export function useMyActiveBoost() {
   });
 }
 
+/**
+ * Shown when the boost read failed and nothing is cached (021 T052 / PIP 09-08). It says the status is unknown and
+ * offers a retry. It is not "no boost", and it never claims a boost is active.
+ */
+export function BoostUnavailable({ className = "", onRetry }: { className?: string; onRetry: () => void }) {
+  const { t } = useI18n();
+  return (
+    <div
+      role="status"
+      data-testid="boost-unavailable"
+      className={`flex items-center gap-2 rounded-full border border-white/15 bg-black/30 px-3 py-1.5 text-xs text-white/70 ${className}`}
+    >
+      <Zap className="h-3.5 w-3.5 text-white/40" aria-hidden="true" />
+      <span>{t("store.boost.unavailable")}</span>
+      <button
+        type="button"
+        onClick={onRetry}
+        className="min-h-11 rounded-md px-2 underline underline-offset-2 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+      >
+        {t("store.boost.retry")}
+      </button>
+    </div>
+  );
+}
+
 export function BoostBanner({ className = "" }: { className?: string }) {
   const { t } = useI18n();
   const qc = useQueryClient();
-  const { data } = useMyActiveBoost();
+  const { data, isError, refetch } = useMyActiveBoost();
 
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -214,7 +256,10 @@ export function BoostBanner({ className = "" }: { className?: string }) {
     };
   }, []);
 
-  if (!data) return null;
+  if (!data) {
+    // A failed read with nothing cached is shown as unavailable, never as silence that reads as "no boost".
+    return isError ? <BoostUnavailable className={className} onRetry={() => void refetch()} /> : null;
+  }
   const remaining = Math.max(0, new Date(data.expiresAt).getTime() - now);
   if (remaining <= 0) return null;
 

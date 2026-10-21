@@ -8,7 +8,6 @@ import {
   type Hub,
 } from "@/integrations/supabase/user-realtime-hub";
 import { currentUserId } from "@/lib/current-user";
-import { reportClientError } from "@/lib/error-reporter";
 
 type NotificationRow = {
   id: string;
@@ -79,23 +78,29 @@ export function useRealtimeNotifications() {
 
     const handleFailure = (uid: string, reason: string, err?: unknown) => {
       failureCountRef.current += 1;
-      // Report the FIRST failure per (uid, reason) per session. The 46k-log
-      // storm came from reporting every retry cycle of every mount while the
-      // shared socket flapped — the telemetry that matters (that realtime is
-      // flapping at all) is preserved by the first report; the offline toast
-      // and backoff below already tell the user.
+      // P0-7 (spec 021 §4): a realtime transport flap is connection STATE, not
+      // an application error, and it must not page anyone.
+      //
+      // History: every retry cycle of every mount used to report, producing a
+      // 46k-row storm. That was cut to one report per (uid, reason) per session
+      // — but `Realtime subscription TIMED_OUT` still sits at 169 occurrences
+      // (first seen 2026-06-13, last 2026-10-19), because one report per user
+      // session across a flapping socket is still one report per session,
+      // forever. The count never stops growing, so the log can never be used
+      // as a regression gate.
+      //
+      // The user-facing contract is unaffected and is in fact the only signal
+      // that matters: after OFFLINE_THRESHOLD failures they get a persistent
+      // "Notifications offline" toast with a working Reconnect action, and the
+      // exponential backoff below keeps retrying. Diagnosability is preserved
+      // through a console.warn (console-only, never written to the DB).
       const reportKey = `${uid}:${reason}`;
       if (!reportedFailureKeysRef.current.has(reportKey)) {
         reportedFailureKeysRef.current.add(reportKey);
-        void reportClientError({
-          source: "realtimenotifications",
-          message: `Realtime subscription ${reason}`,
-          stack: err instanceof Error ? err.stack : null,
-          context: {
-            reason,
-            consecutiveFailures: failureCountRef.current,
-            userId: uid,
-          },
+        console.warn("[realtime] subscription flap (not reported to client_errors)", {
+          reason,
+          consecutiveFailures: failureCountRef.current,
+          // No user id: this is transport state, and the log no longer needs it.
         });
       }
       if (failureCountRef.current >= OFFLINE_THRESHOLD && !offlineToastShownRef.current) {

@@ -60,10 +60,43 @@ export default defineTool({
       (f) => f.status === "played" && (f.sheet_status === "draft" || f.sheet_status === "pending_confirm"),
     );
 
+    // Flex seasons keep their matches in flex_matches (lifecycle proposed -> accepted -> confirmed;
+    // void is terminal). Without this read a flex season reported READY with fixture_count 0.
+    const { data: flexMatches, error: mErr } = await sb
+      .from("flex_matches")
+      .select("id, status")
+      .eq("season_id", input.season_id);
+    if (mErr) {
+      return {
+        content: [{ type: "text", text: `[query_failed] ${mErr.message}` }],
+        isError: true,
+      };
+    }
+    const flexRows = (flexMatches || []) as Array<{ id: string; status: string }>;
+    const flexUnplayed = flexRows.filter((m) => m.status === "proposed" || m.status === "accepted");
+    const flexIds = flexRows.map((m) => m.id);
+    let flexDisputed: Array<{ match_id: string; status: string }> = [];
+    if (flexIds.length > 0) {
+      const { data: flexResults, error: rErr } = await sb
+        .from("flex_match_results")
+        .select("match_id, status")
+        .in("match_id", flexIds)
+        .eq("status", "disputed");
+      if (rErr) {
+        return {
+          content: [{ type: "text", text: `[query_failed] ${rErr.message}` }],
+          isError: true,
+        };
+      }
+      flexDisputed = (flexResults || []) as Array<{ match_id: string; status: string }>;
+    }
+
     const issues: string[] = [];
     if (unplayed.length > 0) issues.push(`${unplayed.length} fixtures remain unplayed.`);
+    if (flexUnplayed.length > 0) issues.push(`${flexUnplayed.length} flex matches remain unplayed.`);
     if (unconfirmed.length > 0) issues.push(`${unconfirmed.length} played fixtures have unconfirmed score sheets.`);
     if (disputed.length > 0) issues.push(`${disputed.length} match score disputes remain unresolved.`);
+    if (flexDisputed.length > 0) issues.push(`${flexDisputed.length} flex match score disputes remain unresolved.`);
 
     const isReady = issues.length === 0;
 

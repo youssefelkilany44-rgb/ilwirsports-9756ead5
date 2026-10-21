@@ -2,7 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Zap, Clock, Store, Crown } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useI18n } from "@/lib/i18n";
-import { MY_ACTIVE_BOOST_KEY, useMyActiveBoost } from "@/components/store/BoostBanner";
+import { BoostUnavailable, MY_ACTIVE_BOOST_KEY, useMyActiveBoost } from "@/components/store/BoostBanner";
 
 function fmt(ms: number) {
   if (ms <= 0) return "Expired";
@@ -26,7 +26,7 @@ export function BoostDetailsCard({ className = "" }: { className?: string }) {
   const { t } = useI18n();
   const qc = useQueryClient();
   // Same shared query as BoostBanner — one request on /profile, not two.
-  const { data } = useMyActiveBoost();
+  const { data, isError, refetch } = useMyActiveBoost();
 
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -43,7 +43,9 @@ export function BoostDetailsCard({ className = "" }: { className?: string }) {
     return () => clearInterval(t);
   }, [data, qc]);
 
-  if (!data) return null;
+  if (!data) {
+    return isError ? <BoostUnavailable className={className} onRetry={() => void refetch()} /> : null;
+  }
   const remaining = Math.max(0, new Date(data.expiresAt).getTime() - now);
   if (remaining <= 0) return null;
 

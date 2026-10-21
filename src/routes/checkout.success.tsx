@@ -216,6 +216,12 @@ function SuccessPage() {
     refetchInterval: (q) => (isGuestView && q.state.data ? 6_000 : false),
     retry: (count, err) => !isTerminalReceiptError(err) && count < 1,
     throwOnError: false,
+    // P0-1 (spec 021 §4): a forged or stale receipt link is a *user* condition,
+    // not a production incident — the page already renders the "Receipt not
+    // found" state below. Opting into local handling stops the query cache from
+    // also writing "Order not found" into client_errors, where it had 14
+    // occurrences and was last seen 2026-10-20.
+    meta: { errorHandledLocally: true },
   });
   // D-04: no token AND no session → the receipt read can only 401. Don't fire
   // it; show the "open your receipt link or sign in" state instead.

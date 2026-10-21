@@ -32,13 +32,32 @@ function useClientMounted() {
 
 function useMembershipEntryState() {
   const flag = useFeatureFlag("memberships");
-  const { tier, isReady, isResolved, isError } = useMembership();
+  const { tier, status, periodEnd, isReady, isResolved, isError } = useMembership();
   const enabled = flag?.enabled !== false;
   // `tier: null` means the read is pending or failed. It is not proof that
   // this user is Free, so presentation stays neutral until the read resolves.
   const knownTier = isResolved && !isError && tier !== null;
   const isMember = knownTier && tier !== "free";
-  return { enabled, isMember, tier, isReady, isResolved: knownTier, isError };
+  return { enabled, isMember, tier, status, periodEnd, isReady, isResolved: knownTier, isError };
+}
+
+/**
+ * D8-F2: membership status copy.
+ *
+ * `get_active_membership_tier` deliberately ranks a `cancelled` row that is
+ * still inside its paid period (cancel-at-period-end), so a cancelled Elite row
+ * legitimately outranks an active Pro row and the user keeps Elite access until
+ * `period_end`. Entitlement is correct — but labelling that state "Active"
+ * tells a user who has cancelled that they are still subscribed. Render the
+ * honest end date instead.
+ */
+function membershipStatusLabel(status: string | null, periodEnd: string | null): string {
+  if (status !== "cancelled") return "Active";
+  if (!periodEnd) return "Cancelled";
+  const d = new Date(periodEnd);
+  if (Number.isNaN(d.getTime())) return "Cancelled";
+  const fmt = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" });
+  return `Ends ${fmt.format(d)}`;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -46,7 +65,7 @@ function useMembershipEntryState() {
 /* -------------------------------------------------------------------------- */
 
 export function MembershipProfileCard() {
-  const { enabled, isMember, tier, isResolved } = useMembershipEntryState();
+  const { enabled, isMember, tier, status, periodEnd, isResolved } = useMembershipEntryState();
   if (!enabled || !isResolved || !tier) return null;
 
   if (isMember) {
@@ -74,7 +93,7 @@ export function MembershipProfileCard() {
                 Membership
               </p>
               <p className="font-display text-base font-bold text-pearl">
-                {TIER_LABEL[tier]} · Active
+                {TIER_LABEL[tier]} · {membershipStatusLabel(status, periodEnd)}
               </p>
               <p className="text-[11px] text-mist">Manage plan & billing</p>
             </div>

@@ -78,9 +78,15 @@ const CampaignWriteSchema = z.object({
 });
 
 async function assertAdmin(supabase: unknown, userId: string) {
+  // D4-F2: `const rpc = supabase.rpc` DETACHES the method from its instance, so
+  // it runs with `this === undefined` and supabase-js dies inside rpc() reading
+  // `this.rest` — surfacing as the opaque "Cannot read properties of undefined
+  // (reading 'rest')" on every route that used this helper (mon-list,
+  // mon-failures, campaigns-drafts). Bind it. Same pattern as
+  // src/lib/store/product-authority.server.ts, which already did this correctly.
   const rpc = (
     supabase as { rpc: (fn: string, args: Record<string, unknown>) => Promise<{ data: unknown }> }
-  ).rpc;
+  ).rpc.bind(supabase);
   const { data } = await rpc("has_role", { _user_id: userId, _role: "admin" });
   if (!data) throw new Error("Forbidden");
 }

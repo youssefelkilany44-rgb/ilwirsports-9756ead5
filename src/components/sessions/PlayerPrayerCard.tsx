@@ -160,7 +160,7 @@ export function PlayerPrayerCard({
         track("nearest_mosque_load", {
           session_id: sessionId,
           outcome: err ? "error" : r.found ? "hit" : "miss",
-          distance_m: r.found ? r.distance_m : null,
+          // D8-F1: distance_m removed — distance-to-nearest-mosque is a religious-practice signal.
           overpass_latency_ms: r.overpass_latency_ms ?? null,
           cache_source: r.cache_source ?? null,
           render_latency_ms: Date.now() - t0,
@@ -173,7 +173,7 @@ export function PlayerPrayerCard({
         track("nearest_mosque_load", {
           session_id: sessionId,
           outcome: "error",
-          distance_m: null,
+          // D8-F1: distance_m removed (see above).
           overpass_latency_ms: null,
           cache_source: null,
           render_latency_ms: Date.now() - t0,

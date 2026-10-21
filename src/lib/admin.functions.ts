@@ -2491,6 +2491,17 @@ export async function updateOrderStatusCore(
   if (data.status === "paid" && (prev as any).status !== "paid") {
     throw new Error("Payment must be verified through the provider or reviewed receipt before marking an order paid");
   }
+  // D3-F4: `refunded` is NOT reachable through the generic fulfilment mutation.
+  // The transition graph allows refund_requested -> refunded, which let a caller
+  // mark an order refunded with no provider refund, no commission reversal and no
+  // restock — and `refunded` is terminal, so the lie could never be corrected.
+  // Refunds must go through the payment refund workflow, which verifies the
+  // provider, writes the payment row, reverses commission and restocks.
+  if (data.status === "refunded") {
+    throw new Error(
+      "Refunds must go through the refund workflow (store_refund_order or the admin Refund action) so the provider refund, commission reversal and restock all run. The fulfilment path cannot mark an order refunded.",
+    );
+  }
 
   const update: any = { status: data.status };
   if (data.notes !== undefined) update.notes = data.notes;

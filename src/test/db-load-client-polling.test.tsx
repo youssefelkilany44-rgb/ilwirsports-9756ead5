@@ -176,7 +176,17 @@ describe("Active boost query", () => {
     const card = read("src/components/store/BoostDetailsCard.tsx");
     expect(banner).toMatch(/refetchIntervalInBackground: false/);
     expect(banner).not.toMatch(/refetchInterval: 60_000/);
-    expect(banner).not.toMatch(/refetch\(\)/);
+    // The focus/visibility resync only moves the local clock (021 T052 / PIP 09-08:
+    // a failed read is surfaced, never silently retried). Extract that effect and
+    // assert it performs no network call.
+    const resyncEffect = banner.slice(banner.indexOf("const resync = () => setNow"));
+    const resyncBody = resyncEffect.slice(0, resyncEffect.indexOf("}, []);"));
+    expect(resyncBody).not.toMatch(/refetch|invalidate/);
+    // Every refetch() in the banner is the user's own retry click — never automatic.
+    const refetchCalls = banner.match(/refetch\(\)/g) ?? [];
+    const userRetries = banner.match(/onRetry=\{\(\) => void refetch\(\)\}/g) ?? [];
+    expect(refetchCalls).toHaveLength(userRetries.length);
+    expect(userRetries.length).toBeGreaterThan(0);
     expect(card).toContain("useMyActiveBoost()");
     expect(card).not.toMatch(/useQuery\(/);
   });

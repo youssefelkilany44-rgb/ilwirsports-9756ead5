@@ -6428,6 +6428,8 @@ const STORE_ROWS: Record<string, readonly [string, string, string, string, strin
   "store.boost.active": ["Active", "Aktif", "نشط", "Aktif", "Aktif", "فعال", "Actif"],
   "store.boost.remaining": ["remaining", "berbaki", "متبقٍ", "tersisa", "kalan", "باقی", "restant"],
   "store.boost.ends": ["Ends {date}", "Tamat {date}", "ينتهي {date}", "Berakhir {date}", "Bitiş {date}", "اختتام {date}", "Se termine le {date}"],
+  "store.boost.unavailable": ["Boost status unavailable", "Status boost tidak tersedia", "حالة التعزيز غير متوفرة", "Status boost tidak tersedia", "Boost durumu kullanılamıyor", "بوسٹ کی صورتحال دستیاب نہیں", "Statut du bonus indisponible"],
+  "store.boost.retry": ["Try again", "Cuba lagi", "حاول مرة أخرى", "Coba lagi", "Tekrar dene", "دوبارہ کریں", "Réessayer"],
   "store.product.loading": ["Loading the drop…", "Memuatkan keluaran…", "جار تحميل الإصدار…", "Memuat koleksi…", "Seri yükleniyor…", "ڈراپ لوڈ ہو رہا ہے…", "Chargement de la sortie…"],
   "store.quickAdd.add": ["Quick add", "Tambah pantas", "إضافة سريعة", "Tambah cepat", "Hızlı ekle", "فوری شامل کریں", "Ajout rapide"],
   "store.quickAdd.adding": ["Adding…", "Menambah…", "جارٍ الإضافة…", "Menambahkan…", "Ekleniyor…", "شامل کیا جا رہا ہے…", "Ajout…"],

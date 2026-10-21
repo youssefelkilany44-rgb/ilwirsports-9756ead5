@@ -19,7 +19,10 @@ export default defineTool({
     const feed = await loadFeedItems();
     if (feed.error) return errorResult("Could not load product feed", "feed_failed");
     const { items, skipped } = feed;
-    const ids = items.map((i) => i.itemGroupId);
+    // itemGroupId is `<productUuid>:<packageCode>` for packaged products; the
+    // products.id column only accepts the bare uuid.
+    const productIdOf = (groupId: string) => groupId.split(":")[0];
+    const ids = [...new Set(items.map((i) => productIdOf(i.itemGroupId)))];
     const { data: products, error: productsError } = await supabaseAdmin
       .from("products")
       .select("id, slug, title, price_cents, currency, product_variants(stock)")
@@ -29,7 +32,7 @@ export default defineTool({
     for (const p of products ?? []) byId.set((p as any).id, p);
 
     const rows = items.map((it) => {
-      const p = byId.get(it.itemGroupId);
+      const p = byId.get(productIdOf(it.itemGroupId));
       const storefront = p
         ? {
             title: p.title as string,

@@ -89,6 +89,35 @@ export function classifyToolError(e: unknown): { code: string; message: string; 
   return { code: "uncaught", message, hint: "Retry once. If it repeats, report this tool name and code." };
 }
 
+const CODE_LINE = /^\[[a-z0-9_]{2,64}\] /;
+
+/**
+ * Contract (D9): every error result reads `[code] tool: message — hint`, so the model can branch on
+ * the code. Handlers that return `{ isError: true }` without throwing (e.g. "Not authenticated") are
+ * normalised here; the code comes from `structuredContent.error.code` when present.
+ */
+export function normalizeIsErrorResult<R extends { isError?: boolean; content?: unknown; structuredContent?: unknown }>(
+  result: R,
+  toolName: string,
+): R {
+  if (!result || !result.isError) return result;
+  const content = Array.isArray(result.content) ? (result.content as Array<{ type?: string; text?: unknown }>) : [];
+  const text = content.find((c) => c?.type === "text" && typeof c.text === "string")?.text as string | undefined;
+  if (typeof text === "string" && CODE_LINE.test(text)) return result;
+  const structured = (result.structuredContent as { error?: { code?: unknown; message?: unknown; hint?: unknown } } | undefined)
+    ?.error;
+  const structuredCode = typeof structured?.code === "string" && /^[a-z0-9_]{2,64}$/.test(structured.code) ? structured.code : null;
+  const code = structuredCode ?? (text && /not authenticated|sign in|signed in/i.test(text) ? "unauthenticated" : "tool_error");
+  const message =
+    (typeof structured?.message === "string" && structured.message) ||
+    (text && text.trim()) ||
+    "The tool returned an error.";
+  const hint = typeof structured?.hint === "string" && structured.hint ? structured.hint : null;
+  const line = `[${code}] ${toolName}: ${message}${hint ? ` — ${hint}` : ""}`;
+  const rest = content.filter((c) => !(c?.type === "text" && c.text === text));
+  return { ...result, content: [{ type: "text", text: line }, ...rest] };
+}
+
 export function wrapTool<T extends ToolDefinition<any, any>>(tool: T): T {
   const original = tool.handler as (input: any, ctx: ToolContext) => any;
   const wrappedHandler = async (input: any, ctx: ToolContext) => {
@@ -143,12 +172,13 @@ export function wrapTool<T extends ToolDefinition<any, any>>(tool: T): T {
           isError: true,
         };
       }
-      const isError = !!(result && (result as any).isError);
+      const normalized = normalizeIsErrorResult(result as any, tool.name);
+      const isError = !!(normalized && (normalized as any).isError);
       const code = isError
         ? ((result as any)?.structuredContent?.error?.code ?? "tool_error")
         : null;
       const msg = isError
-        ? ((result as any)?.structuredContent?.error?.message ?? "Tool returned isError")
+        ? ((normalized as any)?.structuredContent?.error?.message ?? "Tool returned isError")
         : null;
       void logCall({
         user_id: userId,
@@ -158,7 +188,7 @@ export function wrapTool<T extends ToolDefinition<any, any>>(tool: T): T {
         error_code: code,
         error_message: msg,
       });
-      return result;
+      return normalized;
     } catch (e: any) {
       const raw = e?.message ?? String(e);
       const c = classifyToolError(e);

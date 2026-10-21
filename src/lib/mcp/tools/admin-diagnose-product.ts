@@ -51,8 +51,9 @@ export default defineTool({
         },
         {
           key: "availability",
-          status: stock > 0 ? "pass" : "warn",
-          note: stock > 0 ? undefined : "Out of stock",
+          // A pre-order is sold before stock lands; the feed publishes it as `preorder`.
+          status: stock > 0 || prod.preorder === true ? "pass" : "warn",
+          note: stock > 0 || prod.preorder === true ? undefined : "Out of stock",
         },
         { key: "seo_title", status: meta.seo_title ? "pass" : "warn" },
         { key: "seo_meta", status: meta.seo_description ? "pass" : "warn" },
@@ -72,9 +73,12 @@ export default defineTool({
         const { loadFeedItems } = await import("@/lib/store-feed.server");
         const feed = await loadFeedItems();
         if (feed.error) return errorResult("Could not load product feed", "feed_failed");
-        feed_included = feed.items.some((i: any) => i.itemGroupId === product_id);
+        // Feed group ids are `<productId>:<packageCode>` for packaged products and
+        // the bare product id otherwise, so compare the product part only.
+        const productPart = (value: unknown) => String(value ?? "").split(":")[0];
+        feed_included = feed.items.some((i: any) => productPart(i.itemGroupId) === product_id);
         if (!feed_included) {
-          const s = (feed.skipped ?? []).find((x: any) => (x.id ?? x.productId) === product_id);
+          const s = (feed.skipped ?? []).find((x: any) => productPart(x.id ?? x.productId) === product_id);
           feed_reason = s?.reason ?? "Not present in feed output.";
         }
       } catch {}

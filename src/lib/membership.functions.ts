@@ -21,6 +21,9 @@ const MEMBERSHIP_UNAVAILABLE = {
   tier: null as MembershipTier | null,
   membership_id: null as string | null,
   period_start: null as string | null,
+  // D8-F2: present on every branch so callers can read them unconditionally.
+  status: null as string | null,
+  period_end: null as string | null,
   ok: false as const,
   reason: "Membership status unavailable",
 };
@@ -101,10 +104,17 @@ export const getMyMembership = createServerFn({ method: "GET" }).handler(async (
     // Playbook can key its progress to a specific membership cycle.
     let membership_id: string | null = null;
     let period_start: string | null = null;
+    // D8-F2: the effective row's own status has to travel with the tier.
+    // get_active_membership_tier deliberately counts a `cancelled` row that is
+    // still inside its paid period (cancel-at-period-end), so a cancelled Elite
+    // row legitimately outranks an active Pro row — but the UI must not render
+    // that as "Active". Without the status the badge can only hard-code it.
+    let status: string | null = null;
+    let period_end: string | null = null;
     if (tier !== "free") {
       const { data: row } = await supabase
         .from("memberships")
-        .select("id,period_start")
+        .select("id,period_start,status,period_end")
         .eq("user_id", userId)
         .eq("tier", tier)
         .in("status", ["active", "cancelled"])
@@ -113,8 +123,10 @@ export const getMyMembership = createServerFn({ method: "GET" }).handler(async (
         .maybeSingle();
       membership_id = row?.id ?? null;
       period_start = row?.period_start ?? null;
+      status = row?.status ?? null;
+      period_end = row?.period_end ?? null;
     }
-    return { tier, membership_id, period_start, ok: true as const };
+    return { tier, membership_id, period_start, status, period_end, ok: true as const };
   } catch (error) {
     console.warn("[membership] getMyMembership could not resolve membership", {
       message: error instanceof Error ? error.message : String(error),

@@ -26,16 +26,23 @@ export const getFeedDiff = createServerFn({ method: "GET" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { items, skipped } = await loadFeedItems();
 
-    const ids = items.map((i) => i.itemGroupId);
-    const { data: products } = await supabaseAdmin
+    // D3-F6: itemGroupId is `<productUuid>:<packageCode>` for packaged products
+    // (store-feed.server.ts). Passing the composite string into products.id made
+    // PostgREST reject the whole read, so every packaged row rendered
+    // "Product no longer live" and no mismatch was ever computed. Split first.
+    const productIdOf = (groupId: string) => groupId.split(":")[0];
+    const ids = [...new Set(items.map((i) => productIdOf(i.itemGroupId)))];
+    const { data: products, error: productsError } = await supabaseAdmin
       .from("products")
       .select("id, slug, title, description, price_cents, currency, product_variants(stock)")
       .in("id", ids.length ? ids : ["00000000-0000-0000-0000-000000000000"]);
+    // Never discard the error: a silent null storefront is what hid this bug.
+    if (productsError) throw new Error(productsError.message);
     const byId = new Map<string, any>();
     for (const p of products ?? []) byId.set((p as any).id, p);
 
     const rows = items.map((it) => {
-      const p = byId.get(it.itemGroupId);
+      const p = byId.get(productIdOf(it.itemGroupId));
       const storefront = p
         ? {
             title: p.title as string,

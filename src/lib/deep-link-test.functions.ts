@@ -11,9 +11,13 @@ import { ALL_DEEP_LINK_TYPES, resolveDeepLink, type DeepLinkTargetType } from "@
  */
 
 async function assertAdmin(supabase: unknown, userId: string) {
+  // D4-F2: same detached-method bug as campaigns.functions.ts — `supabase.rpc`
+  // was copied into a local, so `this` was undefined and supabase-js threw
+  // "Cannot read properties of undefined (reading 'rest')" inside rpc(),
+  // breaking dl-targets and dl-events on the deep-link tester.
   const rpc = (
     supabase as { rpc: (fn: string, args: Record<string, unknown>) => Promise<{ data: unknown }> }
-  ).rpc;
+  ).rpc.bind(supabase);
   const { data } = await rpc("has_role", { _user_id: userId, _role: "admin" });
   if (!data) throw new Error("Forbidden");
 }

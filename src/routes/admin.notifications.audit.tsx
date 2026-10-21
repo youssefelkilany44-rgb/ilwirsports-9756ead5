@@ -20,11 +20,13 @@ function NotificationAuditPage() {
   const { data, isLoading, error } = useQuery({
     queryKey: ["admin", "notification_audit"],
     queryFn: async () => {
-      // mcp_tool_calls RLS restricts to admins.
-      const orClause = TOOL_PATTERNS.map((p) => `tool_name.ilike.%${p}%`).join(",");
+      // mcp_tool_calls RLS restricts to admins. Column names must match the live
+      // table exactly: `tool` and `user_id` (not tool_name/actor_id), and there is
+      // no `input` column — the telemetry writer stores only the fields below.
+      const orClause = TOOL_PATTERNS.map((p) => `tool.ilike.%${p}%`).join(",");
       const { data, error } = await supabase
         .from("mcp_tool_calls")
-        .select("id,created_at,actor_id,tool_name,ok,error_code,error_message,duration_ms,input")
+        .select("id,created_at,user_id,tool,ok,error_code,error_message,duration_ms")
         .or(orClause)
         .order("created_at", { ascending: false })
         .limit(300);
@@ -93,9 +95,9 @@ function NotificationAuditPage() {
                   <td className="whitespace-nowrap px-3 py-2 text-muted-foreground">
                     {new Date(r.created_at).toLocaleString()}
                   </td>
-                  <td className="px-3 py-2 font-mono text-xs">{r.tool_name}</td>
+                  <td className="px-3 py-2 font-mono text-xs">{r.tool}</td>
                   <td className="px-3 py-2 font-mono text-xs">
-                    {r.actor_id ? r.actor_id.slice(0, 8) : "—"}
+                    {r.user_id ? String(r.user_id).slice(0, 8) : "—"}
                   </td>
                   <td className="px-3 py-2">
                     <span

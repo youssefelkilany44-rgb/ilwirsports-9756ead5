@@ -24,10 +24,12 @@ export default defineTool({
       }
       return jsonResult(
         {
+          // Must match the served routes (src/routes/api.public.store-feed.*);
+          // /api/public/feeds/* returns 404 and was handed to merchants.
           production: {
-            google: `${PROD}/api/public/feeds/google.xml`,
-            meta: `${PROD}/api/public/feeds/meta.csv`,
-            tiktok: `${PROD}/api/public/feeds/tiktok.csv`,
+            google: `${PROD}/api/public/store-feed/google.xml`,
+            meta: `${PROD}/api/public/store-feed/meta.csv`,
+            tiktok: `${PROD}/api/public/store-feed/tiktok.csv`,
           },
           counts: { included: feed.items.length, skipped: (feed.skipped ?? []).length },
           skipped_reasons: reasons,

@@ -256,4 +256,22 @@ describe("the sweeper cannot cancel an order somebody paid for", () => {
 
     expect(state.updateGuardedOnPending).toBe(true);
   });
+
+  it("is safe to run twice: the second run finds nothing left to sweep and writes nothing", async () => {
+    state.candidates = [{ id: "stale-a" }, { id: "stale-b" }];
+
+    const first = await runSweep();
+    expect(first.body.swept).toBe(2);
+    expect(state.sweptIds).toEqual(["stale-a", "stale-b"]);
+
+    // The UPDATE made both orders `abandoned`, so the next candidate read is empty.
+    state.candidates = [];
+    state.sweptIds = [];
+    vi.resetModules();
+
+    const second = await runSweep();
+    expect(second.res.status).toBe(200);
+    expect(state.sweptIds).toEqual([]);
+    expect(second.body.swept).toBe(0);
+  });
 });
