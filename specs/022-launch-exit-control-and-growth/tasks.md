@@ -509,6 +509,25 @@ Every new tool:
   - **Wrong:** indexing every recap; making uniqueness depend on the title.
   - **Test:** `022-rv-auto-recap.test.ts` and `022-rv-recap-sitemap.test.ts`.
   - **Skill:** `seo`; expert `wb-expert-seo-expert`.
+- [ ] T185 [US7] [RV] Inline review moderation in the staff lens (FR-089).
+  - **Surface:**
+    - a `ReviewStaffChip` (hide / restore / delete) on every review render site (session, recap, host profile,
+      article comments), shown only when `useStaffLens()` is ON **and** `getMyStaffStatus` confirms a role;
+    - `moderate_session_review(review_id, action hide|restore|soft_delete|purge, reason)`, which is server-authorized:
+      hide/restore for moderator and up, soft_delete/purge for admin only;
+    - reason required (≥ 8 chars); one `admin_audit_log` row per action;
+    - aggregate recomputed in the same transaction;
+    - soft-deleted reviews are recoverable for 30 days on a new `/admin/reviews` list (filter: hidden / deleted /
+      pending guest);
+    - the same for article comments.
+  - **Wrong:**
+    - client-only gating;
+    - a hard delete without the soft-delete step;
+    - a stale aggregate or a stale JSON-LD count after a hide.
+  - **Test:** PGlite `022-rv-review-moderation.pglite.test.ts` (player refused / moderator hide ok / moderator
+    delete refused / admin delete ok / aggregate updated / audit row) and `022-rv-staff-chip.test.tsx` (hidden when
+    the lens is off or the role is missing).
+  - **Skill:** `security-review`, `react-patterns`.
 - [ ] T149 [US7] [RV] Lane self-audit + TIER PERK IDEAS in `lanes/rv.md`.
 
 ## Lane DX — diagnostics and staff lens UX (US8)
@@ -652,3 +671,4 @@ lane MCP.
 | FR-086 | T183 |
 | FR-087 | T184 |
 | FR-088 | spec rule + T143, T184 (real-traffic loop) |
+| FR-089 | T185 |

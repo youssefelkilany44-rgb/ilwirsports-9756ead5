@@ -237,6 +237,8 @@ LANES (at most 4 in parallel; each writes evidence/phase-d-v5/<lane>.md)
       - after a QA session ends, the recap exists automatically; it is noindex until it qualifies, then appears in
         sitemap-recaps.xml with an IndexNow ping;
       - the host may review only once; the host cannot review their own session (0 rows);
+      - staff lens ON: a moderator can hide/restore, an admin can delete (soft, then purge); a reason is required;
+        one audit row; the aggregate and JSON-LD update at once; a player never sees the chips;
       - XP is the same for 1★ and 5★;
       - host nudges respect the 2-reminder cap;
       - the recap is noindex below the threshold and indexable above it;

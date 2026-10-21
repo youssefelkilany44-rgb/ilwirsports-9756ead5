@@ -509,6 +509,16 @@ session action done through the ilwirsports MCP takes effect everywhere it shoul
   - The verified review + recap loop is the main real-traffic engine: every ended session sends players back to the
     site.
 
+- **FR-089 Inline review moderation in the staff lens.** When the staff lens is ON and the server confirms a staff
+  role, every review (on the session page, recap, host profile, article comments) shows a small staff chip:
+  - **Hide / Restore** for staff (moderator and up);
+  - **Delete** for admins only.
+  - Each action needs a short reason and a confirm sheet, writes one audit row, and updates the star aggregate at
+    once.
+  - Delete first soft-deletes (recoverable for 30 days from `/admin/reviews`); an admin may then purge.
+  - Hidden and deleted reviews disappear from public pages, the sitemap counts and JSON-LD immediately.
+  - Players never see the chips, even if they force the lens flag locally.
+
 ## Owner backlog: add, delete, make sure (2026-10-22; ✅ = folded into tasks, 🟡 = needs owner OK)
 
 | # | Kind | Item | Why | State |

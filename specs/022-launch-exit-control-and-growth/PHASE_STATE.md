@@ -32,7 +32,7 @@
 | AD AdSense/content | Haiku 5.5 max | phase-e/ad | 0/10 | not started | — |
 | HP HitPay | Haiku 5.5 max | phase-e/hp | 0/5 | not started | — |
 | REC reconciliation | Haiku 5.5 max | phase-e/rec | 0/3 | not started | — |
-| RV reviews/recap/journal | Haiku 5.5 max | phase-e/rv | 0/15 | not started (recap after SE T021; blog after AD T101/T102) | — |
+| RV reviews/recap/journal | Haiku 5.5 max | phase-e/rv | 0/16 | not started (recap after SE T021; blog after AD T101/T102) | — |
 | DX diagnostics/staff lens | Haiku 5.5 max | phase-e/dx | 0/4 | not started | — |
 | SM MCP store+sessions final | Haiku 5.5 max | phase-e/sm | 0/6 | not started | — |
 | RS audience research | Haiku 5.5 max | phase-e/rs | 0/1 | not started | — |
