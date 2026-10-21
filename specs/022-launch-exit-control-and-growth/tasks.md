@@ -38,14 +38,14 @@
 
 ## Lane S — store (US1)
 
-- [ ] T010 [P] [US1] [S] Record `member_discount_pct` on orders (PD D2-F2) — `src/lib/orders.functions.ts`, the
+- [x] T010 [P] [US1] [S] Record `member_discount_pct` on orders (PD D2-F2) — `src/lib/orders.functions.ts`, the
   `finalize_commerce_quote` caller.
   - **Why:** the snapshot stores the discount in cents but the pct column stays 0.
   - **Keep:** the quote engine is the single authority (Constitution II).
   - **Wrong:** recomputing the pct on the client; editing an applied migration.
   - **Test:** `src/test/022-s-member-discount-pct.test.ts`.
   - **Skill:** `engineering-payments-billing-engineer`.
-- [ ] T011 [P] [US1] [S] Make publish replay idempotent (PD D3-F1) — the `store_publish_product_with_confirmation`
+- [x] T011 [P] [US1] [S] Make publish replay idempotent (PD D3-F1) — the `store_publish_product_with_confirmation`
   path in `src/lib/product-authority.server.ts`.
   - **Keep:** exactly one `store_audit_log` row per `idempotency_key`.
   - **Wrong:** a read-then-write dedupe without a unique constraint or lock.
@@ -69,7 +69,7 @@
   Write a **read-only** list of the 12 bad sandbox orders to the evidence folder. Data repair is OWNER.
   - **Wrong:** deleting orders.
   - **Test:** `022-s-no-itemless-paid.test.ts`.
-- [ ] T016 [US1] [S] **Refund ceiling** (FR-012, PD P0 #5; owner rule Q1: allowed only when the order is paid,
+- [x] T016 [US1] [S] **Refund ceiling** (FR-012, PD P0 #5; owner rule Q1: allowed only when the order is paid,
   fulfilled or partially_refunded, and cumulative refunds ≤ amount paid) — migration `20261022091000_refund_ceiling.sql` plus the
   callers `store-refund-order.ts` and `admin.orders.$id.tsx`.
   - **Keep:**
@@ -81,7 +81,7 @@
   - **Test:** PGlite `022-s-refund-ceiling.pglite.test.ts` with two concurrent refunds; re-run
     `phase-c-payer-payment-rpcs.test.ts`.
   - **Skill:** `engineering-payments-billing-engineer`, `database-migrations`.
-- [ ] T017 [US1] [S] Lane self-audit against spec/plan/tasks: no TODOs, no stale callers, no duplicate systems.
+- [x] T017 [US1] [S] Lane self-audit against spec/plan/tasks: no TODOs, no stale callers, no duplicate systems.
 
 ## Lane SE — sessions (US1)
 
@@ -317,7 +317,7 @@ Every new tool:
 
 ## Lane MEM — membership truth (US1)
 
-- [ ] T090 [US1] [MEM] Expiry and supersede (FR-011) — migration `20261022093000_membership_expiry_supersede.sql`
+- [x] T090 [US1] [MEM] Expiry and supersede (FR-011) — migration `20261022093000_membership_expiry_supersede.sql`
   plus the tier resolver.
   - **Surface:**
     - stale `active` rows past `period_end` become `expired` (a job with an advisory lock; no TRUNCATE);
@@ -325,7 +325,7 @@ Every new tool:
     - the resolver picks the highest valid unexpired row (the `021-7a` test already covers the picker).
   - **Test:** PGlite `022-mem-expiry.pglite.test.ts`.
   - **Skill:** `database-migrations`, `engineering-payments-billing-engineer`.
-- [ ] T091 [US1] [MEM] Lane self-audit. Write a read-only list of the 3 accounts affected live; the cleanup is OWNER.
+- [x] T091 [US1] [MEM] Lane self-audit. Write a read-only list of the 3 accounts affected live; the cleanup is OWNER.
 
 ## Lane AD — AdSense, SEO and content engine (US5)
 
