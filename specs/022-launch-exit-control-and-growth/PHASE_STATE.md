@@ -24,7 +24,7 @@
 | S store | Haiku 5.5 max | phase-e/s | 4/8 | **in progress** — T010, T011, T016, T017 closed; T012 blocked on SM; T013/T014/T015 not done (reasons in `lanes/s.md`) | 3 × SM (package slot code, unlink-on-missing, publish idempotency key) |
 | SE sessions | Haiku 5.5 max | phase-e/se | 0/7 | not started | — |
 | LG leagues | Haiku 5.5 max | phase-e/lg | 0/10 | not started | — |
-| SEC security | Haiku 5.5 max | phase-e/sec | 0/6 | not started | — |
+| SEC security | Haiku 5.5 max | phase-e/sec | 5/6 | **in progress** — T040, T042, T043, T044, T045 closed; T041 blocked (needs the SE view split) | 1 × SE (split session_participants reads) |
 | MCP tools | Haiku 5.5 max | phase-e/mcp | 0/19 | not started | — |
 | ADM admin UI | Haiku 5.5 max | phase-e/adm | 0/5 | starts after MCP T050 | — |
 | UX perf/a11y | Haiku 5.5 max | phase-e/ux | 0/5 | not started | — |
@@ -93,3 +93,8 @@ migrations" (Constitution VI).
   T011 (publish replay), T016 (refund ceiling, migration 091000) — T012 blocked on SM, T013/T014/T015 open with
   reasons. MEM converged 2/2 (T090 expiry+supersede, migration 093000; T091 live inventory: 5 accounts, not 3).
   14 lanes still `not started`. `git fetch` unavailable in that shell, so base_sha is UNVERIFIED vs origin.
+- 2026-10-22 · B continued: lane SEC 5/6 (T040 has_role role oracle closed, migration 092000; T042 hardening
+  prose out of the browser bundle; T043 worship tables denied + contact/bank masking in admin_select; T044
+  staff gate proven before every staff mutation; T045 audit). T041 BLOCKED: a column revoke on
+  session_participants would break the block/remove UI that reads moderation_status — needs the SE view split
+  (REQUEST filed). Branches stacked: phase-e/s → mem → sec → ux.
