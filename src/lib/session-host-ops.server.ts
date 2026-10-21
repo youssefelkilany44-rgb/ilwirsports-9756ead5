@@ -332,7 +332,13 @@ export async function hostGetRoster(ctx: ToolContext, input: { session_id: strin
       hostPlays && !hostSeated
         ? "The host is set to play but is not on the roster. Use host_seat_myself to take your spot."
         : null,
-    share_link: (inc as any)?.slug ? `https://ilwirsports.app/join/${(inc as any).slug}` : `https://ilwirsports.app/sessions/${session.id}`,
+    // 022 SE T022 (PD D5-F1): a private session has no public join surface — the
+    // /join/<slug> page refuses with "This invite has expired" and the slug view
+    // 404s. Handing the host that link made them share a dead end. Only a public
+    // session gets a /join link; anything else points at the authenticated view.
+    share_link: (inc as any)?.slug && ((inc as any)?.visibility ?? "public") === "public"
+      ? `https://ilwirsports.app/join/${(inc as any).slug}`
+      : `https://ilwirsports.app/sessions/${session.id}`,
     capacity: session.capacity,
     joined_count: rows.filter((r) => (ROSTER_STATUSES as readonly string[]).includes(r.status))
       .length,

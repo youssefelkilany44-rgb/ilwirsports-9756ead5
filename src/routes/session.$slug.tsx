@@ -75,13 +75,18 @@ export const Route = createFileRoute("/session/$slug")({
       ? (p.description?.slice(0, 155) ??
         `Join ${p.sportName ?? "this session"}${p.venueName ? ` at ${p.venueName}` : ""}${p.hostName ? ` · hosted by ${p.hostName}` : ""}. No Ego. Just ILWIR.`)
       : "Join this ILWIR session. Premium, prayer-aware, no ego.";
+    // Indexing rule (T026): open + public + upcoming + not a QA fixture.
+    const status = String((p as { status?: string } | null)?.status ?? "open").toLowerCase();
+    const isQaFixture = /^\s*(\[qa\]|qa[-_ ]|test[-_ ])/i.test(p?.title ?? "");
+    const isUpcoming = !!p?.startAt && new Date(p.startAt).getTime() > Date.now();
+    const indexable = !!p && status === "open" && isUpcoming && !isQaFixture;
     const scripts = p
       ? [
           {
             type: "application/ld+json",
             children: JSON.stringify({
               "@context": "https://schema.org",
-              "@type": "Event",
+              "@type": "SportsEvent",
               name: p.title,
               startDate: p.startAt,
               ...(p.endAt ? { endDate: p.endAt } : {}),
@@ -100,6 +105,11 @@ export const Route = createFileRoute("/session/$slug")({
       meta: [
         { title },
         { name: "description", content: descCore },
+        // 022 SE T026 (FR-059, owner Q2): an OPEN, PUBLIC, UPCOMING session is a
+        // real event page and should be found. A private, past, cancelled or QA
+        // session must not be — a QA fixture in Google is both noise and an
+        // unvetted page. The rule lives here, next to the data it reads.
+        { name: "robots", content: indexable ? "index,follow" : "noindex,follow" },
         { property: "og:title", content: titleCore },
         { property: "og:description", content: descCore },
         { property: "og:url", content: canonical },
