@@ -34,7 +34,11 @@ export const Route = createFileRoute("/.lovable/oauth/consent")({
     authorization_id: typeof s.authorization_id === "string" ? s.authorization_id : "",
   }),
   beforeLoad: async ({ search, location }) => {
-    if (!search.authorization_id) throw new Error("Missing authorization_id");
+    // 022 UX T083 (PD D9-F2b): a missing authorization_id is a dead link, not an
+    // exception. Throwing here rendered the same "Connection request failed"
+    // panel but also logged a console error on every such visit — noise in the
+    // client error log with no user benefit. The loader reports it as state.
+    if (!search.authorization_id) return;
     const session = await currentSession();
     if (!session) {
       const next = location.pathname + location.searchStr;
@@ -42,7 +46,8 @@ export const Route = createFileRoute("/.lovable/oauth/consent")({
     }
   },
   loader: async ({ location }) => {
-    const authorizationId = new URLSearchParams(location.search).get("authorization_id")!;
+    const authorizationId = new URLSearchParams(location.search).get("authorization_id") ?? "";
+    if (!authorizationId) return { __missing: "Missing authorization_id" as const };
     const { data, error } = await oauthNs().getAuthorizationDetails(authorizationId);
     if (error) throw new Error(error.message);
     const immediate = data?.redirect_url ?? data?.redirect_to;
@@ -59,16 +64,21 @@ export const Route = createFileRoute("/.lovable/oauth/consent")({
   },
   component: Consent,
   errorComponent: ({ error }) => (
+    <ConsentFailure message={String((error as Error)?.message ?? error)} />
+  ),
+});
+
+/** The one failure panel: a dead link and a thrown loader error look the same. */
+function ConsentFailure({ message }: { message: string }) {
+  return (
     <main className="min-h-screen flex items-center justify-center p-6">
       <div className="max-w-md w-full rounded-2xl border border-border bg-card p-6 text-card-foreground">
         <h1 className="text-lg font-semibold mb-2">Connection request failed</h1>
-        <p className="text-sm text-muted-foreground">
-          {String((error as Error)?.message ?? error)}
-        </p>
+        <p className="text-sm text-muted-foreground">{message}</p>
       </div>
     </main>
-  ),
-});
+  );
+}
 
 function Consent() {
   const details = Route.useLoaderData();
@@ -76,6 +86,10 @@ function Consent() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [returning, setReturning] = useState(false);
+
+  if (details && "__missing" in details) {
+    return <ConsentFailure message={details.__missing ?? "Missing authorization_id"} />;
+  }
 
   const clientName = details?.client?.name ?? details?.client?.client_name ?? "an app";
 
