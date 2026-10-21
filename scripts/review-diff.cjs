@@ -137,8 +137,11 @@ for (const f of code) {
   }
 
   // R3 (2026-10-06 D-016): Workers forbid eval / new Function / runtime wasm compile.
-  for (const { n, text } of added) {
-    if (/\bnew Function\s*\(|\beval\s*\(/.test(text))
+  // Node-only QA scripts and tests never run on Workers; `page.$$eval(` / `x.eval(` are
+  // Playwright/method calls, not the global function; false positive found 2026-10-22.
+  const workerShipped = !/^scripts\/qa\//.test(f) && !/^src\/test\//.test(f);
+  for (const { n, text } of workerShipped ? added : []) {
+    if (/\bnew Function\s*\(|(?<![$.\w])eval\s*\(/.test(text))
       add("critical", "Stability & Availability", f, n, "R3-eval-on-workers",
         "eval/new Function is forbidden on Cloudflare Workers (always throws in production).", "Use a static import or a supported API.");
     if (/WebAssembly\.(compile|instantiate)\s*\(/.test(text) && !isClientReachable(f))
