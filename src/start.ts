@@ -8,6 +8,7 @@ import { createStart, createMiddleware } from "@tanstack/react-start";
 import "./lib/tanstack-version-check";
 import { renderErrorPage } from "./lib/error-page";
 import { attachSupabaseAuthHeader } from "./integrations/supabase/server-fn-headers";
+import { normalizeMcpToolErrorResponse } from "./lib/mcp/_protocol-errors";
 
 const errorMiddleware = createMiddleware().server(async ({ next, request }) => {
   // Email/cron/webhook routes self-authenticate and must bypass the error
@@ -19,7 +20,16 @@ const errorMiddleware = createMiddleware().server(async ({ next, request }) => {
     }
   }
   try {
-    return await next();
+    const response = await next();
+    // D9 (2026-10-20): src/routes/mcp.ts is plugin-generated, so the
+    // schema-invalid tool-call rewrite lives here at the request layer.
+    if (request && response instanceof Response) {
+      const url = new URL(request.url);
+      if (url.pathname === "/mcp") {
+        return normalizeMcpToolErrorResponse(request, response);
+      }
+    }
+    return response;
   } catch (error) {
     // Structured logging for `requireSupabaseAuth` failures and any other
     // thrown Response. Surfaces the exact status / headers / body that the
