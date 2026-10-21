@@ -94,29 +94,29 @@
   - **Test:** `022-se-sessions-filter-perf.test.tsx` (the filter is pure and memoised), then `d11-inp.mjs` in
     Phase D.
   - **Skill:** `react-performance`.
-- [ ] T021 [P] [US1] [SE] Remove the scaffold copy ("SOURCE PENDING", "FRESHNESS — Unknown", "DO NEXT — Audit this
+- [x] T021 [P] [US1] [SE] Remove the scaffold copy ("SOURCE PENDING", "FRESHNESS — Unknown", "DO NEXT — Audit this
   surface") from `/sessions/$id/info` and `/recap` (PD D5-F2) — find the component by grepping those literals. Gate
   it behind the staff lens or delete it.
   - **Test:** `022-se-no-scaffold-copy.test.tsx` asserts the literals are absent for a player.
-- [ ] T022 [P] [US1] [SE] Stop private hosts getting a dead `/join` link (PD D5-F1) — the share-link builder.
+- [x] T022 [P] [US1] [SE] Stop private hosts getting a dead `/join` link (PD D5-F1) — the share-link builder.
   - **Test:** `022-se-private-share-link.test.ts`.
 - [ ] T023 [P] [US1] [SE] Fix the "Account changed while loading sessions" race (PD D5-F3) — the sessions query key
   must include the user id, and an aborted fetch is ignored.
   - **Test:** `022-se-account-race.test.tsx`.
-- [ ] T024 [US1] [SE] Prepare the Phase D paid-join script: extend `scripts/qa/d5-*.mjs` into `d5-paid-join.mjs`
+- [x] T024 [US1] [SE] Prepare the Phase D paid-join script: extend `scripts/qa/d5-*.mjs` into `d5-paid-join.mjs`
   covering QR receipt upload → host approve → refund on a paid seat → waitlist promote → leave → QR check-in.
   - Uses the saved states (`D:/qa-auth/*.json`, re-minted).
   - Never types into HitPay.
   - Sandbox only.
   - **Test:** a dry run with `--dry` prints the planned steps.
-- [ ] T026 [US1] [SE] Public session SEO (FR-059, owner Q2) — the head of `src/routes/sessions.$sessionId.tsx` plus
+- [x] T026 [US1] [SE] Public session SEO (FR-059, owner Q2) — the head of `src/routes/sessions.$sessionId.tsx` plus
   `src/routes/sitemap-sessions[.]xml.ts`.
   - Open, public, upcoming sessions: `index,follow` + canonical + `SportsEvent` JSON-LD (`buildSportsEventJsonLd`).
   - Private, past, cancelled and QA-owned sessions: `noindex` and excluded from the sitemap.
   - **Wrong:** indexing private or QA sessions; leaking the roster or phone in JSON-LD.
   - **Test:** `022-se-session-indexing.test.ts`.
   - **Skill:** `seo`.
-- [ ] T025 [US1] [SE] Lane self-audit.
+- [x] T025 [US1] [SE] Lane self-audit.
 
 ## Lane LG — flex league, team league, conduct (US1, US4)
 
@@ -329,7 +329,7 @@ Every new tool:
 
 ## Lane AD — AdSense, SEO and content engine (US5)
 
-- [ ] T100 [P] [US5] [AD] `public/robots.txt`: add an explicit `User-agent: Mediapartners-Google` allow group. Move
+- [x] T100 [P] [US5] [AD] `public/robots.txt`: add an explicit `User-agent: Mediapartners-Google` allow group. Move
   `public/seo-findings.json`, `seo-audit-history.json` and `sport-hub-qa-*.json` out of `public/` (update their
   readers) or disallow them.
   - **Test:** `022-ad-robots.test.ts`.
@@ -352,10 +352,10 @@ Every new tool:
 - [ ] T105 [US5] [AD] Point the publish cron at the production host (FR-055) — migration
   `20261022096000_publish_cron_host.sql`.
   - **Test:** a PGlite or SQL text test asserts no `lovable.app` host remains.
-- [ ] T106 [US5] [AD] AdSense review-window loader flag (FR-057), `src/lib/ads-config.ts`: when
+- [x] T106 [US5] [AD] AdSense review-window loader flag (FR-057), `src/lib/ads-config.ts`: when
   `ADS_REVIEW_MODE=1`, the loader script is injected site-wide with no ad units. Document it for the owner.
   - **Test:** `022-ad-review-mode.test.ts`.
-- [ ] T107 [US5] [AD] Make the content engine runnable. `.claude/skills/ilwir-article-engine/SKILL.md` exists; add
+- [x] T107 [US5] [AD] Make the content engine runnable. `.claude/skills/ilwir-article-engine/SKILL.md` exists; add
   `docs/content/RUN_ARTICLE_ENGINE.md` with:
   - the one-line prompt;
   - how to schedule it every 2 days (Claude `schedule` routine, or paste into any task runner);
