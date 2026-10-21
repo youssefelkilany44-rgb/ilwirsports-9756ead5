@@ -47,6 +47,10 @@ STEP 3 — Preflight (agent, read-only)
     - one sandbox purchase each of physical, digital and membership.
   - The refund rule is live: paid/fulfilled/partially_refunded only, cumulative ≤ paid (try an over-refund in
     sandbox → refused).
+  - The owner confirms a DB backup / point-in-time-restore window exists (Lovable/Supabase dashboard; screenshot or
+    "yes").
+  - Email deliverability: dual-domain-health shows SPF/DKIM/DMARC passing; one sandbox receipt landed in the Gmail
+    inbox (not spam).
   - /admin/payments-health: mode = sandbox, sandbox credentials ready, live credentials present = no (or yes if the
     owner already pasted them). Names only; NEVER print a value.
   Print a GO/NO-GO preflight table.

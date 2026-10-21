@@ -26,11 +26,26 @@ Shared facts for every phase:
 ```
 PHASE B for spec 022. Do NOT re-plan or rewrite the spec.
 Repo D:/app/ilwirsports2/_codex_work/phase-c-0929. Read, in order:
+  0. specs/022-launch-exit-control-and-growth/PHASE_STATE.md
+     REFUSE unless phase = B, and unless your lane is listed and not "done".
+     Also read docs/agentic/PHASE_WORKFLOW.md (the contract).
   1. AGENTS.md
   2. specs/022-launch-exit-control-and-growth/spec.md
   3. plan.md (find YOUR lane's owned paths)
   4. tasks.md (YOUR lane only)
+  5. brain_search "<your lane topic> ILWIR". Use what the brain already knows; never ask the owner something it
+     answers.
 YOUR LANE: <S | SE | LG | SEC | MCP | ADM | UX | MEM | AD | HP | REC>.
+Lane status file (only you write it): specs/022-launch-exit-control-and-growth/lanes/<lane>.md. Update it after
+EVERY task:
+  - tasks done/total, the last commit SHA;
+  - focused tests: pass/fail;
+  - REQUESTS to other lanes;
+  - blockers.
+Other lanes read it to see your requests. Before each task, read every other lanes/*.md for REQUESTS addressed to
+you and do them first when they fall inside your owned paths.
+New feature rule (owner preference): when a task adds something users see, add a line "TIER PERK IDEA:" to your lane
+file proposing how Free/Plus/Pro/Elite could differ. Owner approval comes in Phase C. Never build a perk unasked.
 
 Setup:
   git fetch origin main
@@ -62,6 +77,9 @@ Commit per task, explicit paths only. Message:
 End: run /speckit-converge for your lane. Implement appended tasks for your lane. Converge again.
 Report (caveman style): lane table (task | files | test | result), REQUESTS to other lanes,
 DID / EVIDENCE / FAILED / BLOCKED / NOT DONE / NEXT / SKILLS TABLE / self-score.
+Set "status: converged" in lanes/<lane>.md and commit it.
+If ALL lanes/*.md say converged: print "NEXT: PROMPTS.md → PROMPT C".
+Otherwise print "NEXT: wait for lanes <list>".
 Last line exactly: BUILD CONVERGED — READY FOR REVIEW.
 ```
 
@@ -78,6 +96,10 @@ Last line exactly: BUILD CONVERGED — READY FOR REVIEW.
 ```
 PHASE C for spec 022. Review, don't build. Load the skills: review, security-review, receiving-code-review,
 and the code-reviewer agent.
+0. Read PHASE_STATE.md and every lanes/*.md. REFUSE unless every lane says converged (or is listed as deferred, with
+   a reason). Set PHASE_STATE phase = C, status = running.
+   Collect every "TIER PERK IDEA" and every unresolved REQUEST into one owner list. Print it for owner approval;
+   approved ideas become Phase R tasks.
 
 1. Merge each phase-e/<lane> branch into fix/017-launch-blockers in this order (ff or a no-conflict merge):
    SEC → MEM → S → SE → LG → MCP → ADM → UX → AD → HP → REC.
@@ -96,14 +118,24 @@ and the code-reviewer agent.
    restore any guard it stripped.
 5. node scripts/pre-push-main-guard.cjs → OK → git push origin HEAD:main.
    Never --no-verify, never force.
-6. Migrations 20261022090000..096000 live via the Lovable query_database tool, each:
-   - dry run inside a statement that ends with raise exception '..._DRYRUN_OK';
-   - then apply in an implicit transaction (no explicit BEGIN);
-   - set lock_timeout='8s';
-   - INSERT the tracking row into supabase_migrations.schema_migrations;
-   - re-read to prove;
-   - wait until there is no idle-in-transaction.
+6. Migrations 20261022090000..096000 live via the Lovable connector MCP tool `query_database` (project
+   30f83fcd-12f5-4c50-9ee3-df47d5332543, runs as role postgres; checked 2026-10-22).
+   Constitution VI: production migrations need the owner's OK. Print the list and its dry-run results, then ask:
+   "apply migrations? yes/no". Apply only on yes. Each migration:
+   - preflight SELECT: the version is not already in supabase_migrations.schema_migrations, and 0 idle-in-transaction
+     sessions;
+   - dry run: the migration body + `do $$ begin raise exception '<name>_DRYRUN_OK'; end $$;` in ONE call (an
+     implicit transaction, so the error rolls everything back). Expect exactly that error text;
+   - apply: `set lock_timeout='8s';` + the body + `insert into supabase_migrations.schema_migrations(version, name)
+     values('<ts>','<name>')`, in one implicit-transaction call. No explicit BEGIN, so a failure never leaves locks
+     held;
+   - verify: re-read the objects (pg_proc / pg_policies / information_schema / function privileges) and run one
+     behavioural probe inside a rolled-back block;
+   - then 0 idle-in-transaction before the next one;
+   - record each row in PHASE_STATE "Migrations".
 7. Ask the owner to press Publish in Lovable. A push is not a deploy.
+8. Update PHASE_STATE: phase = D; pushed_sha = <sha>; migrations table; history line.
+   Print "NEXT: owner Publish, then PROMPTS.md → PROMPT D".
 Last line exactly: PUSHED <sha> — READY FOR PHASE D.
 ```
 
@@ -116,7 +148,9 @@ PHASE D v5 on https://ilwirsports.app for spec 022. You are a QA team that think
 users. Test EVERY scenario, screen by screen. Click EVERYTHING, front end to back end. Watch every email arrive.
 
 STEP 0 — binding
-  - /version.json SHA must equal the PUSHED SHA from Phase C. If not, every item is BLOCKED-ON-PUBLISH (never FAIL).
+  - Read specs/022-launch-exit-control-and-growth/PHASE_STATE.md. REFUSE unless phase = D (or the orchestrator
+    sent you). Take pushed_sha and the migrations table from it.
+  - /version.json SHA must equal pushed_sha. If not, every item is BLOCKED-ON-PUBLISH (never FAIL).
   - Snapshot the errors: MCP admin_errors (or admin_get_recent_store_errors + client_errors) → evidence/phase-d-v5/
     errors-before.json.
 
@@ -175,7 +209,9 @@ LANES (at most 4 in parallel; each writes evidence/phase-d-v5/<lane>.md)
         wishlist-low-stock, new-arrival;
       - sessions: session-confirmation, session-cancelled, session-rescheduled, venue-update, event-notification;
       - staff: reversal-failure-alert;
-      - also check the admin auth-email diagnostics page.
+      - also check the admin auth-email diagnostics page;
+      - deliverability: src/lib/email/dual-domain-health.functions.ts shows SPF/DKIM/DMARC passing, and each email
+        lands in the inbox, not spam (Gmail labels).
   14. SECURITY: D10 re-probe (anon RPCs refused, has_role self-only, tier self-only, participant columns),
       role × table write matrix (forbidden write = error + 0 rows), IDOR on ids, no service key in the bundle,
       no security comments shipped.
@@ -210,6 +246,13 @@ LAST SECTION, "WHAT TO RUN NEXT" (always present, so the owner never has to ask)
   - If EXIT is not met: list each blocker with its fix task id, then "Run PROMPT B for lanes <x,y>, then PROMPT C,
     then PROMPT D again (only the failed lanes + the regression set)".
 End with GO / NO-GO + rollback (republish the previous SHA; HITPAY_MODE stays sandbox).
+Update PHASE_STATE.md:
+  - the "Phase D score" table;
+  - blockers;
+  - phase = OCCASION if EXIT is met. Otherwise phase = B, and mark the failed lanes "re-opened" with the fix task
+    ids appended to tasks.md (Phase R).
+  - a history line.
+Print NEXT with the exact prompt path.
 ```
 
 ---

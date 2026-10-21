@@ -330,6 +330,30 @@ None may expose worship data. None may unmask phone or email except via `admin_u
   readiness tool is all green.
 - **SC-006:** `reconciliation.md` has 0 rows without a disposition.
 
+## Owner backlog: add, delete, make sure (2026-10-22; ✅ = folded into tasks, 🟡 = needs owner OK)
+
+| # | Kind | Item | Why | State |
+|---|---|---|---|---|
+| 1 | delete | The Adsterra native banner on `/play` (`PlaySponsorSection.tsx:175-183`) during the AdSense review | Running a second ad network next to AdSense during review is a policy risk | 🟡 recommend OFF until approval (one env/DB toggle in `admin.sponsors`) |
+| 2 | delete | `src/lib/flex-journey.ts` stage machine (not wired; only `FLEX_SPORTS` is imported) | A duplicate system that drifts from the real flow | ✅ LG self-audit T038: wire it or delete the unused parts |
+| 3 | delete | The duplicate `autoConfirmStaleMatchSheets` | Two sources of truth | ✅ T033 |
+| 4 | delete | QA data: 8 indexable QA sessions, 3 QA products, club `KLlll…`, tournament `klklkk`, league `QA Team League v4`, article `QA D3 Lifecycle Probe` | Thin and junk pages hurt AdSense and trust | 🟡 MCP `admin_qa_data_cleanup` dry run (T059), then owner OK per batch |
+| 5 | delete | Stale ledgers: `docs/ai/TASK_LEDGER_CURRENT.md` (2026-09-13) and the old HANDOFF "not applied" claims | They mislead agents | ✅ REC T121 marks them superseded |
+| 6 | make sure | Email deliverability (SPF / DKIM / DMARC on the sending domains) before live receipts | Receipts must reach the inbox, not spam | ✅ added to the Phase D EMAIL lane: `src/lib/email/dual-domain-health.functions.ts` + an inbox-vs-spam check in Gmail |
+| 7 | make sure | DB backup / point-in-time-restore window confirmed before the HitPay live flip | Rollback for money data | ✅ added to the HITPAY_FLIP preflight (owner confirms in the Lovable/Supabase dashboard) |
+| 8 | make sure | Cron secret rotated and QA admin roles removed (runbook G3/G4) | Security before real money | ✅ HITPAY_FLIP preflight |
+| 9 | add | **Tier perks for the new features** (owner preference: always proposed with the feature) | — | 🟡 proposals, see below |
+| 10 | add | Owner daily digest: errors, new signups, sales, disputes (MCP tools, read-only) as a scheduled report | See the app's health without opening admin | 🟡 after MCP lane; uses the `schedule` skill |
+
+**Tier perk proposals** (🟡 owner decides; never "pay to win" in competition):
+- **Flex reschedules per match:** Free 1, Plus 1, Pro 2, Elite 3. Fair play is untouched; it is convenience only.
+- **Public session pages (FR-059):** Pro/Elite hosts' public sessions get the "Featured" chip on city hubs. This
+  reuses the existing tier-ranker (`specs/tier-ranker`).
+- **Articles:** Elite clubs can request a club spotlight article (still written through the engine with real data
+  and readiness ≥ 60).
+- **Disputes:** every tier gets the same rules and the same organizer. Elite gets a faster staff-review target (e.g.
+  24 h vs 48 h) as a service level, never a different outcome.
+
 ## Out of scope
 
 - Native app store releases.
