@@ -21,14 +21,14 @@
 
 | Lane | Model | Branch | Tasks | Status | Requests to other lanes |
 |---|---|---|---|---|---|
-| S store | Haiku 5.5 max | phase-e/s | 0/8 | not started | — |
+| S store | Haiku 5.5 max | phase-e/s | 4/8 | **in progress** — T010, T011, T016, T017 closed; T012 blocked on SM; T013/T014/T015 not done (reasons in `lanes/s.md`) | 3 × SM (package slot code, unlink-on-missing, publish idempotency key) |
 | SE sessions | Haiku 5.5 max | phase-e/se | 0/7 | not started | — |
 | LG leagues | Haiku 5.5 max | phase-e/lg | 0/10 | not started | — |
 | SEC security | Haiku 5.5 max | phase-e/sec | 0/6 | not started | — |
 | MCP tools | Haiku 5.5 max | phase-e/mcp | 0/19 | not started | — |
 | ADM admin UI | Haiku 5.5 max | phase-e/adm | 0/5 | starts after MCP T050 | — |
 | UX perf/a11y | Haiku 5.5 max | phase-e/ux | 0/5 | not started | — |
-| MEM membership | Haiku 5.5 max | phase-e/mem | 0/2 | not started | — |
+| MEM membership | Haiku 5.5 max | phase-e/mem | 2/2 | **converged** (`4cffc7e89`) | — |
 | AD AdSense/content | Haiku 5.5 max | phase-e/ad | 0/10 | not started | — |
 | HP HitPay | Haiku 5.5 max | phase-e/hp | 0/5 | not started | — |
 | REC reconciliation | Haiku 5.5 max | phase-e/rec | 0/3 | not started | — |
@@ -89,3 +89,7 @@ migrations" (Constitution VI).
 - 2026-10-22 · A round 2: reviews/recaps/journal (RV), diagnostics + staff lens (DX), MCP store/session final stage (SM), refactor (RF), audience research (RS) added.
 - 2026-10-22 · A done: spec, plan, tasks (84), PROMPTS, HITPAY_FLIP_PROMPT, the ledger, the article engine; owner
   answers recorded. Pushed to main (see `git log`).
+- 2026-10-22 · B started (single writer, lanes serial): lanes S and MEM. S closed T010 (member_discount_pct),
+  T011 (publish replay), T016 (refund ceiling, migration 091000) — T012 blocked on SM, T013/T014/T015 open with
+  reasons. MEM converged 2/2 (T090 expiry+supersede, migration 093000; T091 live inventory: 5 accounts, not 3).
+  14 lanes still `not started`. `git fetch` unavailable in that shell, so base_sha is UNVERIFIED vs origin.
