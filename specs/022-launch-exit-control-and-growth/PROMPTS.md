@@ -35,7 +35,7 @@ Repo D:/app/ilwirsports2/_codex_work/phase-c-0929. Read, in order:
   4. tasks.md (YOUR lane only)
   5. brain_search "<your lane topic> ILWIR". Use what the brain already knows; never ask the owner something it
      answers.
-YOUR LANE: <S | SE | LG | SEC | MCP | ADM | UX | MEM | AD | HP | REC>.
+YOUR LANE: <S | SE | LG | SEC | MCP | ADM | UX | MEM | AD | HP | REC | RV | DX | SM | RS | RF>.
 Lane status file (only you write it): specs/022-launch-exit-control-and-growth/lanes/<lane>.md. Update it after
 EVERY task:
   - tasks done/total, the last commit SHA;
@@ -84,7 +84,11 @@ Last line exactly: BUILD CONVERGED — READY FOR REVIEW.
 ```
 
 **Parallel plan:**
-- Run lanes S, SE, LG, SEC, MCP, AD, UX, MEM and REC at the same time; their files don't overlap.
+- Run lanes S, SE, LG, SEC, MCP, AD, UX, MEM, REC, DX, SM, RS and HP at the same time; their files don't overlap.
+- RV starts with T140, T141, T143, T147 and T148, then takes over the recap file (after SE T021) and the blog files
+  (after AD T101/T102).
+- MCP registers the RV tool files when `lanes/rv.md` asks for it.
+- RF runs last, after every other lane says converged.
 - ADM runs after MCP T050.
 - MCP T063 runs after ADM T072.
 - HP runs any time.
@@ -102,7 +106,8 @@ and the code-reviewer agent.
    approved ideas become Phase R tasks.
 
 1. Merge each phase-e/<lane> branch into fix/017-launch-blockers in this order (ff or a no-conflict merge):
-   SEC → MEM → S → SE → LG → MCP → ADM → UX → AD → HP → REC.
+   SEC → MEM → S → SE → LG → SM → MCP → ADM → DX → UX → AD → RV → HP → RS → REC → RF.
+   Then apply the tracking row for 20261022080000 (the drizzle mirror; already live) with the other migrations.
    Resolve conflicts by lane ownership (plan.md).
 2. Severity-ranked review of origin/main..HEAD (Critical/Major/Minor, file:line + fix).
    Fix every Critical and Major now.
@@ -220,6 +225,25 @@ LANES (at most 4 in parallel; each writes evidence/phase-d-v5/<lane>.md)
       EN + AR RTL (prices LTR); light + dark; reduced motion.
   16. SEO / AEO / ADSENSE: MCP seo_route_audit + site_adsense_readiness all green; trust pages 200; robots has
       Mediapartners-Google; sitemap includes indexable sessions only; articles carry readiness ≥ 60 + sources.
+  17. REVIEWS / RECAP / JOURNAL:
+      - a QR-verified attendee reviews; a non-attendee, the host and a reviewer after 14 days are refused (0 rows);
+      - XP is the same for 1★ and 5★;
+      - host nudges respect the 2-reminder cap;
+      - the recap is noindex below the threshold and indexable above it;
+      - Rich Results Test on one indexable recap;
+      - "Turn into article" goes through the engine gate;
+      - comments are moderated, rate-limited and reported;
+      - /journal counts are live.
+  18. DIAGNOSTICS / STAFF LENS:
+      - the lens OFF shows no diagnostics, even to admins;
+      - lens ON: plain-language rows, failure help, the per-member error view;
+      - a player can never see it, even by forcing localStorage;
+      - the toggle and banner work at 375 px and with a screen reader.
+  19. MCP FINAL STAGE: scripts/qa/dsm-store-mcp-live.mjs + dsm-session-mcp-live.mjs.
+      - Every product type × action and every session action through the ilwirsports MCP, each checked on the PDP,
+        grid, cart price, feeds, sitemap, JSON-LD, article, admin, audit row (store), and on the session page,
+        discovery, map, notifications/emails, share preview and SEO (sessions).
+      - Use only [QA]-titled fixtures; archive them at the end.
 
 PERSONAS (§2b of PHASE_D_PROMPT): walk each core journey as each persona. Per screen write:
   expects / sees / feels (confident · confused · anxious about money · distrust · delight) / does next.

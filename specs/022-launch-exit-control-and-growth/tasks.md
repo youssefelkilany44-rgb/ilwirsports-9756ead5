@@ -415,6 +415,120 @@ Every new tool:
 - [ ] T122 [US6] [REC] For every NEW-TASK row, append a task to this file under "Phase R — appended" using the same
   contract. `speckit-converge` picks them up.
 
+## Lane RV — reviews, recaps, article social, journal (US7)
+
+- [ ] T140 [US7] [RV] `session_reviews` schema + RPCs (FR-070) — migration `20261022097000_session_reviews.sql`.
+  - **Surface:**
+    - the table plus RLS: the reviewer owns their row; public read only `status='visible' AND consent_public`;
+      staff read all;
+    - `submit_session_review(session_id, stars, tags, text, consent)` SECURITY DEFINER pinned to `auth.uid()`,
+      which checks a QR-verified attendance row, the 14-day window, not-host and the unique pair;
+    - `reply_session_review` (host, once);
+    - `moderate_session_review` (staff, reason, audited).
+  - **Wrong:**
+    - trusting a client flag for attendance;
+    - letting the host review themselves;
+    - an XP grant inside the client.
+  - **Test:** PGlite `022-rv-session-reviews.pglite.test.ts` (each refusal path plus the happy path).
+  - **Skill:** `database-migrations`, `security-review`.
+- [ ] T141 [US7] [RV] Rating-neutral review XP (FR-071) via the existing XP authority (find the award function the
+  QR check-in uses).
+  - +10 once per (session, reviewer), whatever the stars.
+  - **Test:** `022-rv-review-xp.pglite.test.ts`, which proves 1★ and 5★ get the same XP.
+- [ ] T142 [US7] [RV] Review UI: an animated star picker + tags + text on the session page after the session ends,
+  with the XP disclosure line.
+  - Reduced motion and RTL respected; 375 px first.
+  - **Test:** `022-rv-review-ui.test.tsx`.
+  - **Skill:** `awwwards-ui`, `motion-ui`, `emil-design-eng`, `no-ai-slop`, `accessibility`.
+- [ ] T143 [US7] [RV] Host nudges (FR-072): a "Collect reviews" card (WhatsApp share deep link) and the player
+  prompt, through the existing notifications path (cap 2).
+  - **Test:** `022-rv-nudges.test.ts`.
+- [ ] T144 [US7] [RV] Premium recap page (FR-073) — `src/routes/sessions.$sessionId.recap.tsx` and its components.
+  - The index/noindex rule follows the threshold.
+  - `SportsEvent` + `aggregateRating` per the guidelines.
+  - The "Turn into article" button calls `store_create_article` through the engine.
+  - **Coordination:** this file belongs to lane SE. Lane RV takes it over for T144, and SE finishes T021 first;
+    write that in `lanes/rv.md`.
+  - **Test:** `022-rv-recap.test.tsx`.
+- [ ] T145 [US7] [RV] Article social (FR-074) — migration `20261022098000_article_comments_reactions.sql`.
+  - The comment and reaction tables plus RLS, rate limit and the moderation RPC.
+  - The premium article layout in `blog.$slug.tsx`. Lane AD owns that file and finishes T102 first; RV takes over
+    after.
+  - **Test:** PGlite `022-rv-comments.pglite.test.ts` + `022-rv-article-layout.test.tsx`.
+- [ ] T146 [US7] [RV] `/journal` hub (FR-075): upgrade `blog.index.tsx` (AD hands it over after T101) into the
+  premium hub with live counts only.
+  - **Test:** `022-rv-journal.test.tsx`.
+  - **Skill:** `awwwards-ui`, `high-end-visual-design`, `design-taste-frontend`.
+- [ ] T147 [US7] [RV] MCP content tool files (FR-076): `src/lib/mcp/tools/get-session-reviews.ts`,
+  `host-request-reviews.ts`, `admin-reviews-moderate.ts`, `share-article.ts`, `admin-article-comments-moderate.ts`.
+  - Write a REQUEST to lane MCP to register them in `index.ts`.
+  - **Test:** `022-rv-mcp-content.test.ts` (allowed / refused / audited).
+- [ ] T148 [US7] [RV] Connector guide page (FR-076) at `src/routes/settings.account.connections.tsx`: what the ILWIR
+  MCP does, tools by role, example prompts.
+  - **Test:** `022-rv-connector-guide.test.tsx`.
+- [ ] T149 [US7] [RV] Lane self-audit + TIER PERK IDEAS in `lanes/rv.md`.
+
+## Lane DX — diagnostics and staff lens UX (US8)
+
+- [ ] T150 [US8] [DX] The `DiagnosticsCard` component (FR-077) in `src/components/staff/DiagnosticsCard.tsx`.
+  - Plain-language names, a status chip, seconds with a threshold, counts, and on failure "What this means / What to
+    do / Copy error".
+  - Replace the Home feed diagnostics panel. Find it by the literal "Home feed diagnostics" and migrate the other
+    admin diagnostic panels to the card.
+  - **Test:** `022-dx-diagnostics-card.test.tsx`.
+  - **Skill:** `better-interface`, `make-interfaces-feel-better`, `accessibility`.
+- [ ] T151 [US8] [DX] Per-user error view on member profiles in the staff lens: "This member hit N errors today",
+  readable causes from `client_errors` (no PII, no stack).
+  - It reuses the admin error functions; the server checks the staff role.
+  - **Test:** `022-dx-user-errors.test.ts`.
+- [ ] T152 [US8] [DX] Staff lens toggle redesign (FR-078): `StaffLensToggle.tsx`, `StaffLensBanner.tsx`,
+  `use-staff-lens.ts`.
+  - The pill toggle, the first-use explainer, the "Back to member view" banner, the kill switch kept.
+  - Diagnostics render only when the lens is ON and staff is server-confirmed.
+  - **Test:** `022-dx-staff-lens.test.tsx`.
+- [ ] T153 [US8] [DX] Lane self-audit.
+
+## Lane SM — MCP store and sessions final stage (US9)
+
+SM owns the existing tool files `src/lib/mcp/tools/store-*.ts`, `admin-*product*.ts`, `publish-product-page.ts`,
+`attach-product-media-with-confirmation.ts`, `host-*.ts` and `draft-edit-*.ts`, for bug fixes. New tools stay with
+lane MCP.
+
+- [ ] T160 [US9] [SM] Store contract matrix (FR-079): `src/test/022-sm-store-mcp-matrix.test.ts`.
+  - It drives the MCP tool handlers against a fake Supabase and an in-memory feed builder.
+  - Every product type × every action asserts the propagation targets (PDP data, grid, quote price, feeds, sitemap
+    entry, JSON-LD, article state, one audit row, cache invalidation).
+  - Write it first (red), then fix each gap. Store lib fixes go through a REQUEST to lane S.
+  - **Skill:** `mcp-server-patterns`, `engineering-payments-billing-engineer`.
+- [ ] T161 [US9] [SM] Price-edit propagation: an edited price must change the PDP, the cart quote, the feeds and
+  JSON-LD on the next read (no stale cache).
+  - Find the caches (react-query keys, `store-public-catalogue-eligibility.ts`, the feed builder) and add the
+    invalidation.
+  - **Test:** `022-sm-price-propagation.test.ts`.
+- [ ] T162 [US9] [SM] Sessions contract matrix (FR-080): `src/test/022-sm-session-mcp-matrix.test.ts`. Every host
+  tool action asserts the propagation targets. Fix the gaps.
+- [ ] T163 [US9] [SM] Raw DB errors never reach the caller: every tool maps Postgres codes to
+  `[code] tool: message — hint` (extends the D9 contract).
+  - **Test:** `022-sm-error-mapping.test.ts`.
+- [ ] T164 [US9] [SM] Phase D live runners: `scripts/qa/dsm-store-mcp-live.mjs` and `dsm-session-mcp-live.mjs`.
+  - They use only `[QA]`-titled fixtures created and archived by the run itself.
+  - Dry-run mode for Phase B.
+- [ ] T165 [US9] [SM] Lane self-audit.
+
+## Lane RF — refactor (FR-081), runs after the other lanes converge
+
+- [ ] T170 [RF] Dead and duplicate code sweep: the `knip`/`ts-prune` style listing via the `refactor-cleaner` agent.
+  Remove only provably unused code (0 importers, 0 route refs). Tests stay green; bundle size before and after.
+  - **Skill:** `code-simplifier`.
+
+## Lane RS — audience research (FR-082), docs only
+
+- [ ] T175 [RS] `docs/research/audience-2026-10.md`: cited deep research.
+  - It covers motivations, trust, money anxiety, sisters' privacy, faith fit, WhatsApp-group pain points, review
+    psychology, and the benchmarks (Kotam, DeuceLeague, Playtomic).
+  - End with 10 concrete recommendations mapped to tasks. Any new one becomes a Phase R task.
+  - **Skill:** `deep-research`; experts `wb-expert-user-experience-researcher`, `wb-expert-malaysia-marketing-expert`.
+
 ## Phase C and Phase D hooks (not Phase B)
 
 - [ ] T130 [Phase C] Review: `review` + `security-review` + `code-reviewer`. Gate. Apply migrations 090000–096000
@@ -476,3 +590,17 @@ Every new tool:
 | FR-060 | T120 |
 | FR-061 | T121 |
 | FR-062 | T122 |
+| FR-070 | T140 |
+| FR-071 | T141 |
+| FR-072 | T142, T143 |
+| FR-073 | T144 |
+| FR-074 | T145 |
+| FR-075 | T146 |
+| FR-076 | T147, T148 |
+| FR-077 | T150, T151 |
+| FR-078 | T152 |
+| FR-079 | T160, T161, T163, T164 |
+| FR-080 | T162, T163, T164 |
+| FR-081 | T170 |
+| FR-082 | T175 |
+| FR-083 | AD lane T107 (engine) + spec rule (no paid traffic) |

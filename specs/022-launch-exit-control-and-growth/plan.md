@@ -63,6 +63,16 @@ Phase C applies them live: dry run first, re-read to prove, add a tracking row.
 | **HP** HitPay | `specs/016-launch-money-and-growth/HITPAY_LIVE_FLIP_RUNBOOK.md`, `OWNER_REQUEST_LEDGER.md` (HitPay rows), `src/routes/admin.payments-health.tsx` (read-only display), `docs/hitpay-live-checklist.md` |
 | **REC** reconciliation | `specs/022-launch-exit-control-and-growth/reconciliation.md` only (read everything, write one file) |
 
+| **RV** reviews/recap/journal | migrations 097000, 098000; new `src/lib/session-reviews*.ts`, `src/components/reviews/*`, `src/lib/mcp/tools/{get-session-reviews,host-request-reviews,admin-reviews-moderate,share-article,admin-article-comments-moderate}.ts`, `settings.account.connections.tsx`; **after hand-over:** `sessions.$sessionId.recap.tsx` (from SE after T021), `blog.$slug.tsx` and `blog.index.tsx` (from AD after T101/T102); `src/test/022-rv-*` |
+| **DX** diagnostics/staff lens | `src/components/staff/*` (Diagnostics, StaffLensToggle, StaffLensBanner), `src/hooks/use-staff-lens.ts`, the admin diagnostics panels, `src/test/022-dx-*` |
+| **SM** MCP final stage | the existing `src/lib/mcp/tools/store-*.ts`, `admin-*product*.ts`, `publish-product-page.ts`, `attach-product-media-with-confirmation.ts`, `host-*.ts`, `draft-edit-*.ts`; `scripts/qa/dsm-*`; `src/test/022-sm-*` |
+| **RF** refactor | runs after all the other lanes converge; touches only provably dead code |
+| **RS** research | `docs/research/*` only |
+
+**Hand-over rule:** a lane that needs a file another lane owns waits until that lane's `lanes/<x>.md` shows the
+named task done, then writes "TAKEN OVER <file> from <lane>" in both lane files. Migration order:
+`20261022080000` (drizzle mirror, already live) → 090000 … 098000.
+
 Shared files are resolved by owning lane: `src/lib/mcp/index.ts` belongs to MCP and `src/lib/i18n.tsx` to LG. Any
 other lane that needs a change in those files writes it as a request in its lane report, and the owning lane applies
 it.

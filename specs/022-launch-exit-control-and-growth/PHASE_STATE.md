@@ -32,11 +32,17 @@
 | AD AdSense/content | Haiku 5.5 max | phase-e/ad | 0/10 | not started | — |
 | HP HitPay | Haiku 5.5 max | phase-e/hp | 0/5 | not started | — |
 | REC reconciliation | Haiku 5.5 max | phase-e/rec | 0/3 | not started | — |
+| RV reviews/recap/journal | Haiku 5.5 max | phase-e/rv | 0/10 | not started (recap after SE T021; blog after AD T101/T102) | — |
+| DX diagnostics/staff lens | Haiku 5.5 max | phase-e/dx | 0/4 | not started | — |
+| SM MCP store+sessions final | Haiku 5.5 max | phase-e/sm | 0/6 | not started | — |
+| RS audience research | Haiku 5.5 max | phase-e/rs | 0/1 | not started | — |
+| RF refactor | Haiku 5.5 max | phase-e/rf | 0/1 | after all other lanes converge | — |
 
 ### Migrations (Phase C)
 
 | File | Dry run | Applied | Tracked | Verified |
 |---|---|---|---|---|
+| 20261022080000_mirror_drizzle_club_verification_audit_admin_read | n/a | **live already** (bot, drizzle, verified 2026-10-22) | tracking row pending | policy present |
 | 20261022090000_league_conduct_acceptances | — | — | — | — |
 | 20261022091000_refund_ceiling | — | — | — | — |
 | 20261022092000_rpc_exposure_d10 | — | — | — | — |
@@ -44,6 +50,8 @@
 | 20261022094000_mcp_tool_calls_reason | — | — | — | — |
 | 20261022095000_session_participants_grants | — | — | — | — |
 | 20261022096000_publish_cron_host | — | — | — | — |
+| 20261022097000_session_reviews | — | — | — | — |
+| 20261022098000_article_comments_reactions | — | — | — | — |
 
 **Migration path (checked 2026-10-22):** the Lovable connector `query_database` on project
 `30f83fcd-12f5-4c50-9ee3-df47d5332543` runs as role `postgres`. 15/15 spec-021 migrations are tracked (latest
@@ -77,5 +85,7 @@ migrations" (Constitution VI).
 
 - 2026-10-21 · A started. Phase D package reviewed; passwords scrubbed from 35 unpushed commits (history rebuilt;
   backup `backup/phase-d-pre-scrub-20261021`, local only).
+- 2026-10-22 · Bot merged (32 commits: MCP build fix in start.ts middleware OK; drizzle migration system added; A-B-A guard stripped a 6th time → restored, race tests 5/5). Main 97ee3ccbf.
+- 2026-10-22 · A round 2: reviews/recaps/journal (RV), diagnostics + staff lens (DX), MCP store/session final stage (SM), refactor (RF), audience research (RS) added.
 - 2026-10-22 · A done: spec, plan, tasks (84), PROMPTS, HITPAY_FLIP_PROMPT, the ledger, the article engine; owner
   answers recorded. Pushed to main (see `git log`).

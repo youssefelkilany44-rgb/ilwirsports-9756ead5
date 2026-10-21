@@ -330,6 +330,129 @@ None may expose worship data. None may unmask phone or email except via `admin_u
   readiness tool is all green.
 - **SC-006:** `reconciliation.md` has 0 rows without a disposition.
 
+### G. Owner additions (2026-10-22, round 2): reviews, recaps, premium content, diagnostics, MCP final stage
+
+**US7 — Verified session reviews and match recaps (P1).** After a session ends, players who were **QR-verified at
+the session** rate it and its host:
+- 1–5 stars, quick tags (on time, fair, organised, friendly, good level) and an optional short text.
+- Hosts are nudged to collect reviews: a premium share card and a "thank your players" message.
+- A **match recap page** is built from real data: attendance, sport, venue, MVP votes, review excerpts with
+  consent, and host photos.
+- The recap can be turned into a full article through the article engine.
+
+**US8 — Admins understand problems at a glance (P1).** Today the "Home feed diagnostics (admin)" panel shows raw
+table names and milliseconds. Diagnostics become plain language, per user and mobile-friendly, and appear only when
+the staff lens is ON. The staff lens toggle becomes obvious: on/off, what it shows, and back to member view.
+
+**US9 — The MCP connector really controls the store and sessions end to end (P1).** Every product type and every
+session action done through the ilwirsports MCP takes effect everywhere it should, with no errors.
+
+**Requirements:**
+
+- **FR-070 Reviews.**
+  - **Table:** `session_reviews` (session, reviewer, host, stars 1–5, tags[], text ≤ 500, consent_public,
+    status visible/hidden/flagged, created_at); unique (session, reviewer).
+  - **Who can review:** only reviewers with a QR-verified attendance row for that session; only inside 14 days after
+    the end; no self-review; the host may reply once.
+  - **Moderation:** a profanity/PII filter; report; staff hide (audited).
+  - **Display:** the host profile aggregate shows only at ≥ 3 visible reviews.
+  - **Skills:** `database-migrations`, `security-review`.
+- **FR-071 Review reward.** +XP for submitting a review, **the same for any star rating**. Shown before submitting
+  ("you earn N XP for honest feedback; any rating"). Once per session. Through the existing XP authority (no new
+  XP path).
+  - **Rule:** a reward that depends on a positive rating is banned (FTC / consumer-review rules; Google's review
+  policies).
+  - The N value is owner-tunable (default 10).
+- **FR-072 Host review nudges (premium).**
+  - After the session ends, the host gets an animated "Collect reviews" card with a one-tap WhatsApp share.
+  - Players get a gentle in-app prompt plus one push; never more than 2 reminders.
+  - The star picker is an interactive animated UI with haptics on native and reduced-motion respected.
+  - **Skills:** `awwwards-ui`, `motion-ui`, `emil-design-eng`, `design-ux-architect`, `no-ai-slop`, `apple-design`.
+- **FR-073 Match recap page** `/sessions/$id/recap`, upgraded from the existing route.
+  - A premium layout: hero with the sport visual, the attendance count, MVP, the review wall, host photos and a
+    share card.
+  - **Indexable only when real content exists:** ≥ 3 visible consented reviews, OR a host write-up ≥ 150 words plus
+    ≥ 1 photo. Otherwise `noindex`. This avoids scaled thin pages.
+  - **JSON-LD:** `SportsEvent` plus `aggregateRating` only when Google's review-snippet guidelines allow it (no
+    self-serving ILWIR-run sessions; ≥ 3 reviews). Verify with the Rich Results Test in Phase D. **Never promise
+    stars in Google.**
+  - The host can press "Turn into article", which runs the `ilwir-article-engine` with the recap facts
+    (humanizer + gate).
+- **FR-074 Article social.**
+  - Share (WhatsApp/IG/X deep links with an OG image).
+  - Reactions (one per user).
+  - **Comments:** signed-in only; rate-limited; profanity/PII filter; report; staff moderation (audited); `noindex`
+    on comment fragments.
+  - Article pages get the premium reading layout: progress bar, answer-first box, related sessions/products rail,
+    ILWIR intro block, an upcoming-sessions rail, a store promotion (live products only), a Deen link and a
+    leaderboard teaser.
+  - Ad slots go only where AdSense policy allows (never next to buttons; clearly separated).
+- **FR-075 `/journal` hub** (the upgraded blog index).
+  - It introduces ILWIR (what it is, the five pillars, how sessions and leagues work), then shows: featured articles,
+    match recaps, the store promo, upcoming sessions, the Deen tab entry and a leaderboard.
+  - Premium, mobile-first, fast (LCP < 2.5 s). No fake numbers; every count is live.
+- **FR-076 MCP tools for content.** All of these are server-authorized and audited:
+  - `get_session_reviews` (public view);
+  - `host_request_reviews` (host only; sends the nudge, respecting the 2-reminder cap);
+  - `admin_reviews_moderate` (list, hide, restore, with a reason);
+  - `share_article` (returns share links and an OG card);
+  - `admin_article_comments_moderate`.
+  - Also an in-app **connector guide** at `/settings/account/connections` (from the old ledger D2/D4): what the
+    ILWIR MCP can do, the tool list by role, and example prompts per role (player, host, staff, admin).
+- **FR-077 Diagnostics redesign** (from the screenshot: "Home feed diagnostics (admin)").
+  - Every admin diagnostics panel uses one `DiagnosticsCard` component. Each row reads: a plain-language name ("Clubs
+    loaded"), a status chip (OK / Slow / Failing), the time in seconds with a threshold ("0.45 s · fast"), the count
+    ("114 clubs"), and on failure "What this means" + "What to do" + a copy-error button.
+  - A **per-user error view** in the staff lens on a member profile: "This member hit 2 errors today", with
+    human-readable causes from `client_errors` (no stack traces, no PII).
+  - Mobile-first, collapsible, 44 px targets.
+  - Rendered only when the staff lens is ON **and** the server confirms a staff role.
+- **FR-078 Staff lens UX.**
+  - An obvious pill toggle in the top bar ("Staff view: ON / OFF") with a 1-line explanation sheet the first time.
+  - A persistent thin banner while ON, with a "Back to member view" button.
+  - Keyboard and screen-reader accessible; remembers the choice per device.
+  - The kill switch still works.
+  - **Skills:** `better-interface`, `accessibility`, `make-interfaces-feel-better`.
+- **FR-079 MCP store final stage.** A contract-test matrix plus a Phase D live matrix covering every product type:
+  physical (variants + packages), digital download, bundle, XP power-up, free claim, preorder, and personalised if
+  supported.
+  - **Actions through MCP:** create draft → media add/reorder/primary/alt → variants → publish → edit live (title,
+    description, **price**, compare-at, stock, images, tags, SEO) → share links → unpublish → archive → restore →
+    delete (refused when orders exist).
+  - **Each action must propagate to:** the PDP, store grid, search, cart/checkout quote (new price), the Google/Meta/
+    TikTok feeds, the sitemap, JSON-LD, the auto article (published / unpublished / noindex), admin views, the audit
+    row (exactly one).
+  - Cache invalidation is proven (no stale price after an edit).
+  - No raw DB error ever reaches the caller.
+- **FR-080 MCP sessions final stage.** The same matrix for sessions: create (5 steps, venue confirm, paid with QR
+  read-back) → edit (time, venue, fee, capacity, visibility) → lock/unlock → message → roster add/remove (paid →
+  refund prompt) → payments decide → check-in code → cancel → delete (never-used only).
+  - **Each action must propagate to:** the session page, discovery tabs, the map, notifications/emails, share
+    preview, calendar/ICS, public SEO (FR-059) and the recap.
+- **FR-081 Refactor (no behaviour change).**
+  - Remove dead and duplicate systems found in this spec: `flex-journey.ts` unused stages, the duplicate
+    auto-confirm, duplicate email-sending helpers if any, unused admin panels.
+  - Merge diagnostics panels into the `DiagnosticsCard`.
+  - Tests stay green; bundle size is measured before and after.
+  - **Skills:** `code-simplifier`, `refactor-cleaner` agent.
+- **FR-082 Audience research.** Deep research on ILWIR's audience: Malaysian and SEA Muslim recreational athletes,
+  hosts and club organisers. Cover motivations, trust triggers, money anxiety, privacy (sisters), faith fit, what
+  they love and hate in WhatsApp-group organising, Kotam/Deuce/Playtomic patterns, and review psychology
+  (reciprocity, social proof, loss aversion without dark patterns).
+  - Output: `docs/research/audience-2026-10.md` with sources. It feeds copy, nudges and the tier perks.
+  - Experts: `wb-expert-user-experience-researcher`, `design-ux-researcher`, `product-trend-researcher`,
+    `wb-expert-malaysia-marketing-expert`, `marketing-skills`.
+- **FR-083 AdSense: legitimate speed only.**
+  - **Banned:** buying visits or "search my title" micro-worker campaigns (SproutGigs, WorkersHub and similar).
+    AdSense counts that as invalid traffic and can disable the account permanently.
+  - **Allowed accelerators:**
+    - Search Console URL inspection plus sitemaps;
+    - internal linking from high-traffic pages (home, sessions, store) to the journal;
+    - real community distribution (the ILWIR WhatsApp groups, IG, club pages);
+    - the 15–20 strong articles + recaps rule;
+    - the trust pages;
+    - 2–4 weeks before (re)applying.
+
 ## Owner backlog: add, delete, make sure (2026-10-22; ✅ = folded into tasks, 🟡 = needs owner OK)
 
 | # | Kind | Item | Why | State |
@@ -345,7 +468,18 @@ None may expose worship data. None may unmask phone or email except via `admin_u
 | 9 | add | **Tier perks for the new features** (owner preference: always proposed with the feature) | — | 🟡 proposals, see below |
 | 10 | add | Owner daily digest: errors, new signups, sales, disputes (MCP tools, read-only) as a scheduled report | See the app's health without opening admin | 🟡 after MCP lane; uses the `schedule` skill |
 
+**Round-2 defaults** (decided per the owner's "decide, recommend, act" preference; the owner can override):
+- the review XP is 10, for any rating;
+- the review window is 14 days;
+- reminders are capped at 2;
+- article comments are on (signed-in, moderated);
+- the recap index threshold is ≥ 3 reviews, or a 150-word write-up + a photo.
+
 **Tier perk proposals** (🟡 owner decides; never "pay to win" in competition):
+- **Reviews:** Pro/Elite hosts get a "Review insights" panel (tag trends, monthly average). Every host sees their
+  reviews; Pro/Elite get the analytics.
+- **Recaps:** Elite hosts get the premium animated recap theme and a custom cover photo. Every host gets the standard
+  premium recap.
 - **Flex reschedules per match:** Free 1, Plus 1, Pro 2, Elite 3. Fair play is untouched; it is convenience only.
 - **Public session pages (FR-059):** Pro/Elite hosts' public sessions get the "Featured" chip on city hubs. This
   reuses the existing tier-ranker (`specs/tier-ranker`).
