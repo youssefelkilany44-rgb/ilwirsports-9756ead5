@@ -121,3 +121,20 @@ open it and measure the DOM.
 `NOT DONE:` is mandatory. Unprovable claims are prefixed `UNVERIFIED —`. Git sync, HTTP 200, a
 passing build and data presence are not production proof. A push to `main` is not a deploy.
 <!-- END SPEC KIT LAW -->
+
+## ARTICLES & SITE CONTENT LAW (2026-10-21 — every agent)
+- Any blog post, guide, article or SEO page copy for ilwirsports.app MUST go through the repo skill
+  `.claude/skills/ilwir-article-engine/SKILL.md`. No exceptions, no shortcuts.
+- The `humanizer` skill pass is mandatory, then `no-ai-slop` detect = 0 flags. The readiness gate must score ≥ 60.
+- Real facts only (DB / brain / cited source). Never invent specs, features, prices, reviews or attendance.
+- Each article needs real information gain: a live-data table, a real flow walk, or an owner note from
+  `docs/content/owner-notes.md`.
+- Publish by drip schedule only (`status:'scheduled'` + `published_at`; default every 2 days 20:00 MYT, see
+  `docs/content/article-queue.md`). Never by code push or rebuild, and never more than one per slot.
+
+## SECRETS LAW (2026-10-21)
+- Test-account passwords, session tokens (`storage_*.json`, `D:/qa-auth/*.json`) and the `outputs/` package are never
+  committed. `.gitignore` enforces it; do not weaken it.
+- Scripts read credentials from env at run time and never print them.
+- Before any push, scan `git log -p origin/main..HEAD` for credential strings. If one is found, stop and rebuild the
+  unpushed commits.

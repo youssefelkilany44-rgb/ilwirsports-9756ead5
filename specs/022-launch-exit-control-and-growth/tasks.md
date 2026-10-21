@@ -1,0 +1,377 @@
+# Tasks — spec 022 (execution-grade for Haiku 5.5 max)
+
+## Task format
+
+**Line form:** `- [ ] T### [P] [US#] [Lane] Action — file(s)`
+
+**Block fields:**
+- **Why:** the root cause.
+- **Surface:** what changes.
+- **Keep:** the invariants that must hold.
+- **Wrong:** the likely wrong implementation; do NOT do this.
+- **Test:** the new test file name + command, `node node_modules/vitest/vitest.mjs run <file>`, then tsc on the
+  touched files.
+- **Skill:** the skill or expert to load with the Skill tool before editing.
+
+**Rules for every task:**
+- Read the owning code first; reuse the existing function.
+- Write the failing test first, then the fix.
+- No stubs, no TODOs, no weakened tests, no new dependency.
+- Never touch secrets.
+- Never message the Lovable agent.
+
+**Evidence class:** every task ends as LOCAL_TESTED. Phase D lifts it to LIVE_DB_PROVEN or DEPLOYED_BROWSER_PROVEN.
+
+---
+
+## Phase 0 — Gate (Opus + owner; Phase B starts after T002)
+
+- [ ] T001 [Gate] **Owner Publish** of the scrubbed branch. The push goes through `scripts/pre-push-main-guard.cjs`
+  in Phase C; the owner then presses Publish in Lovable.
+  - **Why:** 10 Phase D fixes in `e74ec359d` are undeployed.
+  - **Test:** `/version.json` SHA = the pushed SHA.
+- [ ] T002 [Gate] **Owner answers the clarify questions** in `spec.md` §Clarifications (refund rule, public session
+  indexing, flex steps in or out of scope, live flip date). T040, T051, T062 and T113 wait for these answers.
+
+## Lane S — store (US1)
+
+- [ ] T010 [P] [US1] [S] Record `member_discount_pct` on orders (PD D2-F2) — `src/lib/orders.functions.ts`, the
+  `finalize_commerce_quote` caller.
+  - **Why:** the snapshot stores the discount in cents but the pct column stays 0.
+  - **Keep:** the quote engine is the single authority (Constitution II).
+  - **Wrong:** recomputing the pct on the client; editing an applied migration.
+  - **Test:** `src/test/022-s-member-discount-pct.test.ts`.
+  - **Skill:** `engineering-payments-billing-engineer`.
+- [ ] T011 [P] [US1] [S] Make publish replay idempotent (PD D3-F1) — the `store_publish_product_with_confirmation`
+  path in `src/lib/product-authority.server.ts`.
+  - **Keep:** exactly one `store_audit_log` row per `idempotency_key`.
+  - **Wrong:** a read-then-write dedupe without a unique constraint or lock.
+  - **Test:** `022-s-publish-idempotent.test.ts`.
+  - **Skill:** `database-migrations`.
+- [ ] T012 [P] [US1] [S] Make package slot collision errors specific (PD D3-F2), and stop omitting `package_id` from
+  unlinking all variants (PD D3-F3) — `src/lib/store/*package*`, `src/lib/mcp/tools/store-set-variants.ts`
+  (read-only reference; a fix there is requested from the MCP lane).
+  - **Wrong:** treating a missing `package_id` as `null` = unlink. Missing must mean "unchanged".
+  - **Test:** `022-s-packages.test.ts`.
+- [ ] T013 [P] [US1] [S] Show store_manager a denial notice, never the error boundary (PD D3-F5, D4-F4) —
+  `src/routes/admin.store.*` beforeLoad gates and `src/lib/admin-route-gate*`.
+  - **Keep:** server-side authority.
+  - **Wrong:** hiding the nav only.
+  - **Test:** `022-s-store-manager-gating.test.tsx`.
+  - **Skill:** `react-patterns`.
+- [ ] T014 [P] [US1] [S] Stop logging the preview-order empty state as an error (PD D3-F7) —
+  `src/routes/admin.store.preview.checkout.tsx`.
+  - **Test:** `022-s-preview-empty.test.tsx`.
+- [ ] T015 [US1] [S] Stop paid orders being created without items (PD D3-F8) — a guard in the order creation path.
+  Write a **read-only** list of the 12 bad sandbox orders to the evidence folder. Data repair is OWNER.
+  - **Wrong:** deleting orders.
+  - **Test:** `022-s-no-itemless-paid.test.ts`.
+- [ ] T016 [US1] [S] **Refund ceiling** (FR-012, PD P0 #5) — migration `20261022091000_refund_ceiling.sql` plus the
+  callers `store-refund-order.ts` and `admin.orders.$id.tsx`.
+  - **Keep:**
+    - status precondition per the owner's rule (T002);
+    - `sum(refunds) + new ≤ amount_paid`;
+    - `FOR UPDATE` row lock;
+    - the existing host refund ledger RPC still passes.
+  - **Wrong:** a client-side check; a check without a lock.
+  - **Test:** PGlite `022-s-refund-ceiling.pglite.test.ts` with two concurrent refunds; re-run
+    `phase-c-payer-payment-rpcs.test.ts`.
+  - **Skill:** `engineering-payments-billing-engineer`, `database-migrations`.
+- [ ] T017 [US1] [S] Lane self-audit against spec/plan/tasks: no TODOs, no stale callers, no duplicate systems.
+
+## Lane SE — sessions (US1)
+
+- [ ] T020 [P] [US1] [SE] Fix `/sessions` INP p98 > 1 s (PD D11-F1b) — `src/routes/sessions.index.tsx` and its tab
+  and filter handlers.
+  - **Why:** find the long task with a Performance trace from `scripts/qa/d11-inp.mjs`. Likely a synchronous filter
+    or sort over the full list, or a map re-render, on the click.
+  - **Surface:** `startTransition` / `useDeferredValue`, memoised derived lists, virtualised rows.
+  - **Wrong:** a debounce that delays the visible tab switch.
+  - **Test:** `022-se-sessions-filter-perf.test.tsx` (the filter is pure and memoised), then `d11-inp.mjs` in
+    Phase D.
+  - **Skill:** `react-performance`.
+- [ ] T021 [P] [US1] [SE] Remove the scaffold copy ("SOURCE PENDING", "FRESHNESS — Unknown", "DO NEXT — Audit this
+  surface") from `/sessions/$id/info` and `/recap` (PD D5-F2) — find the component by grepping those literals. Gate
+  it behind the staff lens or delete it.
+  - **Test:** `022-se-no-scaffold-copy.test.tsx` asserts the literals are absent for a player.
+- [ ] T022 [P] [US1] [SE] Stop private hosts getting a dead `/join` link (PD D5-F1) — the share-link builder.
+  - **Test:** `022-se-private-share-link.test.ts`.
+- [ ] T023 [P] [US1] [SE] Fix the "Account changed while loading sessions" race (PD D5-F3) — the sessions query key
+  must include the user id, and an aborted fetch is ignored.
+  - **Test:** `022-se-account-race.test.tsx`.
+- [ ] T024 [US1] [SE] Prepare the Phase D paid-join script: extend `scripts/qa/d5-*.mjs` into `d5-paid-join.mjs`
+  covering QR receipt upload → host approve → refund on a paid seat → waitlist promote → leave → QR check-in.
+  - Uses the saved states (`D:/qa-auth/*.json`, re-minted).
+  - Never types into HitPay.
+  - Sandbox only.
+  - **Test:** a dry run with `--dry` prints the planned steps.
+- [ ] T025 [US1] [SE] Lane self-audit.
+
+## Lane LG — flex league, team league, conduct (US1, US4)
+
+- [ ] T030 [US1] [LG] Make the flex flow reachable (PD D6-F1).
+  - Readiness must refuse READY on an empty season; that fix is in `e74ec359d`, so verify it.
+  - Write `scripts/qa/d6-flex-flow.mjs`: player A proposes → B accepts → venue → QR check-in → A reports → B
+    confirms. A second match: dispute → staff resolves via `/admin/flex-disputes/$matchId`.
+  - Uses saved states; it is a Phase D runner, so here it is a dry run only.
+  - **Keep:** a fixture is created only through `proposeFlexMatch`; never seed via SQL.
+- [ ] T031 [US4] [LG] **Server-side conduct acceptance** (FR-040) — migration
+  `20261022090000_league_conduct_acceptances.sql`, `src/lib/flex-leagues.functions.ts` (`joinFlexDivision`),
+  `src/lib/leagues.functions.ts` (`registerForLeagueSeason`), `FlexJoinSheet.tsx`,
+  `leagues.$leagueId.register.$seasonId.tsx`, `HonoursCodeOfConductModal.tsx`.
+  - **Surface:**
+    - the version hash = sha256 of the effective conduct text (the season `code_of_conduct_md` or the default);
+    - the client sends `conduct_version_hash`;
+    - the server function calls `accept_league_conduct` and refuses a stale or missing hash with
+      `[conduct_required]`;
+    - a backfill writes `legacy` for existing entries.
+  - **Keep:** RLS own-rows; staff read.
+  - **Wrong:** trusting a client boolean; blocking existing members.
+  - **Test:** PGlite `022-lg-conduct-acceptance.pglite.test.ts` and `022-lg-conduct-gate.test.ts`.
+  - **Skill:** `database-migrations`, `security-review`.
+- [ ] T032 [P] [US4] [LG] Localize the conduct and honours text (FR-041) in 7 languages — `src/lib/i18n.tsx`
+  (conduct keys only), `src/lib/honours-code.ts`.
+  - **Keep:** faith wording sincere; "under 18 with parent or guardian" kept.
+  - **Wrong:** machine-translating without the existing i18n tone review.
+  - **Test:** `022-lg-conduct-i18n.test.ts` (every key in all 7 locales).
+  - **Skill:** `engineering-i18n-engineer`.
+- [ ] T033 [US1] [LG] Keep one `autoConfirmStaleMatchSheets` (FR-043) — keep the one in
+  `league-sheet-confirm.functions.ts`. Point every caller at it, including `admin.leagues.$leagueId.tsx:17,349`, and
+  delete the duplicate in `leagues.functions.ts:781`.
+  - **Test:** `022-lg-single-auto-confirm.test.ts` (grep test: exactly one export).
+- [ ] T034 [US1] [LG] Make the organizer's team dispute resolution reachable in the console and audited (FR-044) —
+  `leagues.$leagueId.console.tsx`, `league-sheet-confirm.functions.ts` (`reopenMatchSheet`).
+  - **Test:** `022-lg-organizer-dispute.test.tsx`.
+- [ ] T035 [US1] [LG] Missing flex steps (FR-042), per the owner's T002 answer. Either build:
+  - `rescheduleFlexMatch`;
+  - walkover / no-show (`reportFlexWalkover`, staff-confirmable);
+  - the organizer's flex season close button in the console;
+  - archive + honours finalize;
+  - or record "out of scope (owner)" in `docs/journeys/flex-league.md`.
+  - **Test:** `022-lg-flex-steps.test.ts`.
+- [ ] T036 [P] [US4] [LG] Write `docs/journeys/flex-league.md` and `docs/journeys/team-league.md`: each step's
+  route, server function, states and the conduct step. Add `022-lg-journey-routes-exist.test.ts`, which parses the
+  docs and asserts every route file exists.
+- [ ] T037 [US1] [LG] Prepare the D7 runner `scripts/qa/d7-team-flow.mjs`: organizer generates fixtures → both
+  captains sign → one disputes → organizer resolves → result → standings equal a recompute → close (dry run only).
+- [ ] T038 [US1] [LG] Lane self-audit.
+
+## Lane SEC — security and privacy (US2, US1)
+
+- [ ] T040 [US1] [SEC] RPC exposure fix (PD D10-F1..F3) — migration `20261022092000_rpc_exposure_d10.sql`.
+  - **Surface:**
+    - revoke anon and authenticated EXECUTE on `store_recent_aov_cents` and `store_suggested_gwp_threshold_cents`
+      (service_role keeps it);
+    - `has_role(_user, _role)` and `get_active_membership_tier(_user)`: when `_user <> auth.uid()` and the caller
+      is not staff, return false / null.
+  - **First:** grep every caller of `has_role(` in `supabase/migrations` policies and in `src/`, and list them in
+    the lane report.
+  - **Wrong:** revoking `has_role` from authenticated (it breaks RLS).
+  - **Test:** PGlite `022-sec-rpc-exposure.pglite.test.ts` (anon refused; self ok; staff ok; the policies using
+    has_role still pass).
+  - **Skill:** `security-review`, `database-migrations`.
+- [ ] T041 [P] [US1] [SEC] Restrict `session_participants` columns (PD D10-F5) — migration
+  `20261022095000_session_participants_grants.sql`.
+  - **Test:** `022-sec-participants-grants.pglite.test.ts`; also run `profiles-column-grants.test.ts`.
+- [ ] T042 [P] [US1] [SEC] Remove security comments from the client bundle (PD D10-F4).
+  - **Surface:** move them to `.server.ts`, or strip them in the build config. Find the strings named in
+    `d10-security-rls.md`.
+  - **Test:** `022-sec-bundle-comments.test.ts`, which greps `src/**/*.tsx` client files for the strings.
+- [ ] T043 [US2] [SEC] Mask in `admin_select` (FR-036) — `src/lib/mcp/tools/admin-select.ts`, `_mask.ts`.
+  - **Surface:** deny or mask `profiles.phone`, `email`, `country` and the bank fields; deny every worship /
+    prayer / `deen_*` table (enumerate them from the migrations).
+  - **Test:** `022-sec-admin-select-privacy.test.ts`.
+  - **Skill:** `security-review`.
+- [ ] T044 [US2] [SEC] Prove a server-side role check in each `staff-surfaces.functions.ts` action (FR-037):
+  `voidFlexMatch`, `forceConfirmFlexMatch`, `cancelStaffSession`, `featureStaffClub`, `suspendStaffClub`.
+  - Add a missing check if one is absent.
+  - **Test:** `022-sec-staff-surfaces-authz.test.ts` (player → refused, no write).
+- [ ] T045 [US2] [SEC] Lane self-audit.
+
+## Lane MCP — full control tools (US2)
+
+Every new tool:
+- uses `requireAdmin` or `requireStaff`;
+- takes a `reason: string (min 8)`;
+- writes go through preview → `confirm_token`;
+- calls the existing server function;
+- is registered in `src/lib/mcp/index.ts`;
+- has one test file `src/test/022-mcp-<tool>.test.ts` covering allowed, refused-for-player and audit-row-written.
+
+**Skill:** `mcp-server-patterns`, `wb-expert-mcp-build-expert`.
+
+- [ ] T050 [US2] [MCP] Add `reason` and `args_hash` to `mcp_tool_calls` — migration
+  `20261022094000_mcp_tool_calls_reason.sql`, `src/lib/mcp/_telemetry.ts`.
+  - **Keep:** never store raw args.
+  - **Test:** `022-mcp-telemetry-reason.test.ts`.
+- [ ] T051 [US2] [MCP] `admin_user_activity_timeline` (FR-020) wraps `listUserJourney`
+  (`src/lib/admin-user-journey.functions.ts:410`) and `getPlayerActivity`.
+  - **Keep:** no worship events; masked contact details.
+- [ ] T052 [P] [US2] [MCP] `admin_live_pulse` and `admin_recent_signups` (FR-021) wrap `getLivePlayerPulse`
+  (`admin-pulse.functions.ts:75`) plus a profiles `created_at` window. Masked.
+- [ ] T053 [P] [US2] [MCP] `admin_errors` (FR-022): client_errors for all routes (grouped), `getErrorOccurrences`
+  (`admin-truth.functions.ts:368`), SW errors, RPC errors, and `diff_against_baseline` using
+  `evidence/phase-d/errors-baseline.json`.
+- [ ] T054 [US2] [MCP] `admin_sessions` (list / search) and `admin_session_action` (cancel with a reason via
+  `cancelStaffSession`) (FR-023). Also confirm the generic `admin_insert`/`admin_update`/`admin_delete` refuse
+  `sessions`; add the block if it is missing.
+- [ ] T055 [US2] [MCP] `staff_flex_match_action` (resolve / void / force_confirm) and `staff_close_flex_season`
+  (FR-024), using `COMPETITION_ROLES`.
+- [ ] T056 [US2] [MCP] `staff_team_league_action` (FR-025): generate_fixtures, approve_registration,
+  reject_registration, enter_result, reopen_sheet.
+- [ ] T057 [P] [US2] [MCP] `staff_club_action` (FR-026): feature, suspend, listing_kind.
+- [ ] T058 [US2] [MCP] `store_create_article` and `store_delete_article`; gate `store_set_article_status` (FR-027).
+  - **Surface:**
+    - create = draft → `buildReadinessReport` → optional `schedule_at`;
+    - set-status `scheduled` requires `published_at`;
+    - publish requires score ≥ 60.
+  - **Wrong:** bypassing the gate for MCP.
+- [ ] T059 [US2] [MCP] `admin_qa_data_cleanup` (FR-028).
+  - The dry run lists QA / test / probe rows: name patterns `[QA]`, `qa-`, `test`, `probe`, `klklkk`, `KLlll…`,
+    plus the `account_classifications` test/internal owners.
+  - Apply archives (never hard-deletes) one batch per confirm token.
+  - **Wrong:** pattern-deleting real rows. Always list first.
+- [ ] T060 [P] [US2] [MCP] `seo_route_audit` and `site_adsense_readiness` (FR-029). Server fetches its own public
+  URLs only (allow-list `https://ilwirsports.app/*`, to prevent SSRF).
+- [ ] T061 [P] [US2] [MCP] `admin_membership_action` (FR-030) wraps `membership-admin.functions.ts`.
+- [ ] T062 [P] [US2] [MCP] `admin_campaign_action` (FR-031) wraps `campaigns.functions.ts` (create / update /
+  cancel / schedule) and `announcements`.
+- [ ] T063 [P] [US2] [MCP] `admin_feature_flags` (FR-032). Calls the ADM lane's new `feature-flags.functions.ts`, so
+  it runs after T072.
+- [ ] T064 [US2] [MCP] `admin_user_action` (FR-033): suspend and classify; grant_role and revoke_role are
+  super_admin only and need a second confirm.
+- [ ] T065 [P] [US2] [MCP] `admin_payments_action` (FR-034): manual approve/reject, payout mark, webhook retry.
+  Also `admin_payments_health` (FR-016): names only, never values.
+- [ ] T066 [P] [US2] [MCP] `admin_security_findings` (FR-035).
+- [ ] T067 [P] [US1] [MCP] Fix inconsistent MCP error hints (PD D9-F1): normalize the `[code] tool: message — hint`
+  text across tools.
+  - **Test:** extend `mcp-tool-error-contract-d9.test.ts`.
+- [ ] T068 [US2] [MCP] Lane self-audit. Update `src/lib/mcp/index.ts` server instructions so the assistant knows the
+  new tools and the reason/confirm rules.
+
+## Lane ADM — admin UI gaps (US2)
+
+- [ ] T070 [P] [US2] [ADM] `/admin/sessions`: all-sessions list with search, filter by status/date/city, roster
+  drawer and cancel with a reason (uses `cancelStaffSession`). Add to the `admin.tsx` nav.
+  - **Test:** `022-adm-sessions.test.tsx`.
+  - **Skill:** `react-patterns`, `accessibility`.
+- [ ] T071 [P] [US2] [ADM] `/admin/promo-codes` and `/admin/signups`: list and act through the existing server
+  functions.
+  - **Test:** `022-adm-promo-signups.test.tsx`.
+- [ ] T072 [US2] [ADM] Move feature flags to a server function (FR-032): new `src/lib/feature-flags.functions.ts`
+  (admin check + audit). `admin.features.tsx` stops writing from the browser client.
+  - **Test:** `022-adm-feature-flags.test.ts`.
+- [ ] T073 [P] [US2] [ADM] UI for `archiveCompetitionTestData` (owner-confirmed, dry-run first) on
+  `admin.leagues.index.tsx`.
+  - **Test:** `022-adm-archive-test-data.test.tsx`.
+- [ ] T074 [US2] [ADM] Lane self-audit.
+
+## Lane UX — performance and accessibility (US1)
+
+- [ ] T080 [P] [US1] [UX] `/leagues` CLS 0.222 → < 0.1 (PD D11-F1a): reserve image and card dimensions, skeleton
+  heights. **Skill:** `web-perf`.
+- [ ] T081 [P] [US1] [UX] `/` LCP 2.67 s → < 2.5 s (PD D11-F2): preload the hero, size the image, defer non-critical
+  scripts. **Skill:** `frontend-lighthouse`.
+- [ ] T082 [P] [US1] [UX] a11y (PD D11-F3..F6): `/sessions` aria-required-children, named map markers, 44 px
+  targets, label-content-name, heading order on `/`.
+  - **Test:** `022-ux-a11y.test.tsx` with `axe-core` on the rendered components.
+  - **Skill:** `accessibility`.
+- [ ] T083 [P] [US1] [UX] Stop the consent-route `beforeLoad` console error (PD D9-F2b), and add `attempt` to
+  `nearest_mosque_retry` (PD D8-F3).
+  - **Test:** `022-ux-consent-and-mosque.test.ts`.
+- [ ] T084 [US1] [UX] Lane self-audit.
+
+## Lane MEM — membership truth (US1)
+
+- [ ] T090 [US1] [MEM] Expiry and supersede (FR-011) — migration `20261022093000_membership_expiry_supersede.sql`
+  plus the tier resolver.
+  - **Surface:**
+    - stale `active` rows past `period_end` become `expired` (a job with an advisory lock; no TRUNCATE);
+    - a new active row supersedes older ones;
+    - the resolver picks the highest valid unexpired row (the `021-7a` test already covers the picker).
+  - **Test:** PGlite `022-mem-expiry.pglite.test.ts`.
+  - **Skill:** `database-migrations`, `engineering-payments-billing-engineer`.
+- [ ] T091 [US1] [MEM] Lane self-audit. Write a read-only list of the 3 accounts affected live; the cleanup is OWNER.
+
+## Lane AD — AdSense, SEO and content engine (US5)
+
+- [ ] T100 [P] [US5] [AD] `public/robots.txt`: add an explicit `User-agent: Mediapartners-Google` allow group. Move
+  `public/seo-findings.json`, `seo-audit-history.json` and `sport-hub-qa-*.json` out of `public/` (update their
+  readers) or disallow them.
+  - **Test:** `022-ad-robots.test.ts`.
+- [ ] T101 [P] [US5] [AD] New pages `/cookies`, `/disclaimer` and `/editorial-policy` in the same layout as `/privacy`
+  (KILANY (M) SDN BHD). Add footer links. Make `/faq` indexable. Add them to the sitemap.
+  - **Wrong:** invented legal claims. Restate what `privacy.tsx` and `terms.tsx` already say, and mark anything new
+    "[OWNER REVIEW]".
+  - **Test:** `022-ad-trust-pages.test.tsx`.
+  - **Skill:** `seo`.
+- [ ] T102 [P] [US5] [AD] Founder author page in `authors.$slug.tsx`: bio from `docs/content/owner-notes.md`
+  (owner-written), `Person` JSON-LD via `buildFounderPersonNode`, and an editorial-policy link on `blog.$slug.tsx`.
+  - **Test:** `022-ad-author.test.tsx`.
+- [ ] T103 [US5] [AD] Data-driven city/sport pages (FR-053): replace the hard-coded "RM10–RM30" and the template
+  FAQs in `$sportCity.tsx`, `SportLanding.tsx` and the static city routes with a server read (min/max session price,
+  counts, the next 3 sessions). Keep noindex for empty pages.
+  - **Test:** `022-ad-city-data.test.ts`.
+- [ ] T104 [US5] [AD] Template product articles become noindex until enriched (`metadata.auto=true` and no
+  `metadata.enriched`). Deleting a product unpublishes its article (PD D11-F9) — `publish-effects.server.ts`.
+  - **Test:** `022-ad-product-article.test.ts`.
+- [ ] T105 [US5] [AD] Point the publish cron at the production host (FR-055) — migration
+  `20261022096000_publish_cron_host.sql`.
+  - **Test:** a PGlite or SQL text test asserts no `lovable.app` host remains.
+- [ ] T106 [US5] [AD] AdSense review-window loader flag (FR-057), `src/lib/ads-config.ts`: when
+  `ADS_REVIEW_MODE=1`, the loader script is injected site-wide with no ad units. Document it for the owner.
+  - **Test:** `022-ad-review-mode.test.ts`.
+- [ ] T107 [US5] [AD] Make the content engine runnable. `.claude/skills/ilwir-article-engine/SKILL.md` exists; add
+  `docs/content/RUN_ARTICLE_ENGINE.md` with:
+  - the one-line prompt;
+  - how to schedule it every 2 days (Claude `schedule` routine, or paste into any task runner);
+  - how to pause it.
+  - It depends on T058 (MCP `store_create_article`).
+- [ ] T108 [US5] [AD] Lane self-audit.
+
+## Lane HP — HitPay live (US3, owner-gated)
+
+- [ ] T110 [P] [US3] [HP] Fix the stale docs (FR-015): the OWNER_REQUEST_LEDGER HitPay row must say `HITPAY_LIVE_*`;
+  correct the runbook's line citations; reconcile with `docs/HITPAY_GO_LIVE.md` and
+  `docs/ai/HITPAY_PRODUCTION_CUTOVER.md` (one canonical doc; the others link to it).
+- [ ] T111 [US3] [HP] Write `docs/hitpay-live-checklist.md`: a numbered owner checklist with exact clicks and
+  expected screens.
+  - Gates G1–G6 come from the runbook.
+  - Then: business verified; Card, FPX and DuitNow on; Recurring on; live webhook URL plus 5 events; paste the 3
+    `HITPAY_LIVE_*` secrets.
+  - Then: dry check on `/admin/payments-health`; set `HITPAY_MODE=live`; Publish; RM 1 test; refund; membership
+    test.
+  - Then: rollback.
+- [ ] T112 [US3] [HP] Make `/admin/payments-health` show live-credential presence (names only) and the current mode.
+  Read-only.
+  - **Test:** `022-hp-health.test.tsx`.
+- [ ] T113 [US3] [HP] **Phase D only, after the owner flips:** verify the live host, RM 1 paid via webhook, refund,
+  membership; and that mode stays `live` across refresh.
+
+## Lane REC — reconciliation of older specs (US6)
+
+- [ ] T120 [US6] [REC] Build `reconciliation.md`. Take the inventory (202 open tasks across specs 001–020, 140
+  checklist items, 27 OWNER_REQUEST_LEDGER rows, 7 store-first rows, 204 `open-ledger.json` rows, 368
+  `missing-ledger-dispositions.json` gaps) and work in batches of 25.
+  - Each row: `source:line | text | disposition (CLOSED-PROVEN / STALE / OWNER / NEW-TASK) | evidence`.
+  - The evidence must be a file:line, a test name or a live SELECT result. **Negative control** before any "absent".
+- [ ] T121 [US6] [REC] Close the known stale rows with proof (FR-061): the spec-021 migrations applied (SELECT
+  `supabase_migrations.schema_migrations` 20261017090000..20261020090000 = 15); the ledger N1; HANDOFF "not applied"
+  lines.
+- [ ] T122 [US6] [REC] For every NEW-TASK row, append a task to this file under "Phase R — appended" using the same
+  contract. `speckit-converge` picks them up.
+
+## Phase C and Phase D hooks (not Phase B)
+
+- [ ] T130 [Phase C] Review: `review` + `security-review` + `code-reviewer`. Gate. Apply migrations 090000–096000
+  live (dry run → apply → re-read). Push through the guard. Owner Publish.
+- [ ] T131 [Phase D] Run the v4 lanes on the published SHA: AUTH, GATE, SESSIONS, STORE, PAY, MCP, MEMBERSHIPS,
+  FLEX, TEAM, SECURITY, DESIGN/I18N/PERF, SEO. Use the T024/T030/T037 runners and the existing `scripts/qa/*`.
+  - The error-log diff must be 0 new.
+  - The Senior Product Experience Auditor score must be ≥ 80.
+- [ ] T132 [Phase D] TestSprite on the live URL across every CUJ (extend the 4 plans in `.testsprite/`), then
+  `speckit-converge` over 021 and 022.
+
+## Phase R — appended by reconciliation (T122)
+
+(empty until T120 runs)
