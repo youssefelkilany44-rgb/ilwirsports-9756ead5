@@ -192,7 +192,7 @@
 
 ## Lane SEC — security and privacy (US2, US1)
 
-- [ ] T040 [US1] [SEC] RPC exposure fix (PD D10-F1..F3) — migration `20261022092000_rpc_exposure_d10.sql`.
+- [x] T040 [US1] [SEC] RPC exposure fix (PD D10-F1..F3) — migration `20261022092000_rpc_exposure_d10.sql`.
   - **Surface:**
     - revoke anon and authenticated EXECUTE on `store_recent_aov_cents` and `store_suggested_gwp_threshold_cents`
       (service_role keeps it);
@@ -207,20 +207,20 @@
 - [ ] T041 [P] [US1] [SEC] Restrict `session_participants` columns (PD D10-F5) — migration
   `20261022095000_session_participants_grants.sql`.
   - **Test:** `022-sec-participants-grants.pglite.test.ts`; also run `profiles-column-grants.test.ts`.
-- [ ] T042 [P] [US1] [SEC] Remove security comments from the client bundle (PD D10-F4).
+- [x] T042 [P] [US1] [SEC] Remove security comments from the client bundle (PD D10-F4).
   - **Surface:** move them to `.server.ts`, or strip them in the build config. Find the strings named in
     `d10-security-rls.md`.
   - **Test:** `022-sec-bundle-comments.test.ts`, which greps `src/**/*.tsx` client files for the strings.
-- [ ] T043 [US2] [SEC] Mask in `admin_select` (FR-036) — `src/lib/mcp/tools/admin-select.ts`, `_mask.ts`.
+- [x] T043 [US2] [SEC] Mask in `admin_select` (FR-036) — `src/lib/mcp/tools/admin-select.ts`, `_mask.ts`.
   - **Surface:** deny or mask `profiles.phone`, `email`, `country` and the bank fields; deny every worship /
     prayer / `deen_*` table (enumerate them from the migrations).
   - **Test:** `022-sec-admin-select-privacy.test.ts`.
   - **Skill:** `security-review`.
-- [ ] T044 [US2] [SEC] Prove a server-side role check in each `staff-surfaces.functions.ts` action (FR-037):
+- [x] T044 [US2] [SEC] Prove a server-side role check in each `staff-surfaces.functions.ts` action (FR-037):
   `voidFlexMatch`, `forceConfirmFlexMatch`, `cancelStaffSession`, `featureStaffClub`, `suspendStaffClub`.
   - Add a missing check if one is absent.
   - **Test:** `022-sec-staff-surfaces-authz.test.ts` (player → refused, no write).
-- [ ] T045 [US2] [SEC] Lane self-audit.
+- [x] T045 [US2] [SEC] Lane self-audit.
 
 ## Lane MCP — full control tools (US2)
 
