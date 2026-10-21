@@ -138,3 +138,10 @@ passing build and data presence are not production proof. A push to `main` is no
 - Scripts read credentials from env at run time and never print them.
 - Before any push, scan `git log -p origin/main..HEAD` for credential strings. If one is found, stop and rebuild the
   unpushed commits.
+
+## DRIZZLE MIRROR LAW (2026-10-22)
+- The Lovable bot now also writes SQL to `drizzle/migrations/*.sql` (platform-applied live).
+- After every bot merge, mirror each new drizzle migration into `supabase/migrations/<ts>_mirror_drizzle_<name>.sql`:
+  idempotent, `lock_timeout 8s`, with a header naming the source file and the live verification query.
+- Then add the tracking row in Phase C.
+- Never delete the drizzle files; they are the platform's record.
