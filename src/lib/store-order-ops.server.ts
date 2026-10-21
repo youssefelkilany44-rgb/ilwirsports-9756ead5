@@ -342,7 +342,16 @@ export async function storeRefundOrder(
     idempotency_key: key,
   };
   if (!pay) return fail("no_captured_payment", "This order has no captured payment to refund.");
-  if (input.dry_run) return ok({ dry_run: true, would_refund: preview });
+  // 022 T016 / FR-012 — the ceiling is the database's decision, under a FOR UPDATE
+  // lock on the order row. The reads above are only a preview: two concurrent
+  // refunds would both see "0 refunded so far" and both pass a client-side check.
+  const requestedCents = input.amount ?? pay.amount_cents ?? 0;
+  const { data: ceiling, error: ceilingError } = await sb.rpc("assert_refund_allowed" as never, {
+    p_order_id: input.order_id,
+    p_amount_cents: requestedCents,
+  } as never);
+  if (ceilingError) return fail("refund_refused", ceilingError.message);
+  if (input.dry_run) return ok({ dry_run: true, would_refund: { ...preview, ceiling } });
   if (input.confirm !== true) {
     return ok({
       confirmation_required: true,
