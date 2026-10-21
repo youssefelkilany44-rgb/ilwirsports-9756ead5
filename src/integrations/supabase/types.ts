@@ -1888,6 +1888,55 @@ export type Database = {
           },
         ]
       }
+      club_verification_audit: {
+        Row: {
+          club_id: string
+          granted_at: string
+          granted_by: string
+          id: string
+          reason: string | null
+          revoked_at: string | null
+        }
+        Insert: {
+          club_id: string
+          granted_at?: string
+          granted_by: string
+          id?: string
+          reason?: string | null
+          revoked_at?: string | null
+        }
+        Update: {
+          club_id?: string
+          granted_at?: string
+          granted_by?: string
+          id?: string
+          reason?: string | null
+          revoked_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "club_verification_audit_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: false
+            referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "club_verification_audit_granted_by_fkey"
+            columns: ["granted_by"]
+            isOneToOne: false
+            referencedRelation: "community_builder_stats"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "club_verification_audit_granted_by_fkey"
+            columns: ["granted_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       clubs: {
         Row: {
           banner_url: string | null
@@ -1915,6 +1964,7 @@ export type Database = {
           suspended_reason: string | null
           tags: string[]
           updated_at: string
+          verified: boolean
         }
         Insert: {
           banner_url?: string | null
@@ -1942,6 +1992,7 @@ export type Database = {
           suspended_reason?: string | null
           tags?: string[]
           updated_at?: string
+          verified?: boolean
         }
         Update: {
           banner_url?: string | null
@@ -1969,6 +2020,7 @@ export type Database = {
           suspended_reason?: string | null
           tags?: string[]
           updated_at?: string
+          verified?: boolean
         }
         Relationships: [
           {

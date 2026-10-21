@@ -59,10 +59,12 @@ describe("D9 protocol normalisation of SDK input-validation errors", () => {
     expect(body).not.toContain("invalid_input");
   });
 
-  it("the route is wired through the normaliser (source pin, same style as the registry guards)", () => {
+  it("the /mcp request middleware is wired through the normaliser (source pin)", () => {
+    const start = readFileSync("src/start.ts", "utf8");
+    expect(start).toContain('url.pathname === "/mcp"');
+    expect(start).toContain("normalizeMcpToolErrorResponse(request, response)");
     const route = readFileSync("src/routes/mcp.ts", "utf8");
-    expect(route).toContain("normalizeMcpToolErrorResponse(ctx.request, await mcpHandler(ctx))");
-    expect(route).not.toMatch(/^\/\/ AUTO-GENERATED/m);
+    expect(route).toMatch(/^\/\/ AUTO-GENERATED/m);
   });
 
   it("does not buffer non-POST responses (GET SSE streams stay live)", async () => {

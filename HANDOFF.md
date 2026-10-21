@@ -5629,6 +5629,11 @@ in isolated worktree `D:/app/ilwirsports2/_codex_work/release-accelerator-0922`.
 - PUSHED: `6ac65149..275822200` to origin; PR #12 head confirmed
   `275822200`. Still DRAFT, still DO NOT MERGE / DO NOT PUBLISH.
 
+## 2026-10-21 — Build blocked by MCP route ownership (fixed)
+- Cause: D9 had taken ownership of `src/routes/mcp.ts` by deleting the AUTO-GENERATED banner, but the MCP Vite plugin refuses ANY file at an emit path without the banner (`refusing to overwrite user-authored route`), so dev server and builds failed.
+- Fix: restored the plugin-generated `src/routes/mcp.ts` verbatim; moved the schema-invalid tool-call rewrite into the request middleware in `src/start.ts` (POST /mcp only, GET SSE untouched). The D9 `_protocol-errors.ts` contract is unchanged.
+- Evidence: D9 tests 7/7 (mcp-protocol-error-normalize-d9, mcp-tool-error-contract-d9); dev server restarted cleanly, no refusal in log; build-errors.log "build OK" 2026-10-21T20:09:54Z.
+
 ## 2026-10 — Preview 500 after TanStack security update (fixed)
 - Cause: src/lib/tanstack-version-check.ts required every @tanstack runtime package to equal react-start's version; TanStack versions packages independently, so the startup preflight threw. Now compares each package to the exact version pinned by the installed react-start/react-router release.
 - Newer router-generator rejects cast route ids: removed `as never`/`as any` from createFileRoute in about, contact, faq, memberships, support, clubs_.$clubId.teams.new; routeTree regenerated.
