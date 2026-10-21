@@ -310,7 +310,7 @@ Every new tool:
   targets, label-content-name, heading order on `/`.
   - **Test:** `022-ux-a11y.test.tsx` with `axe-core` on the rendered components.
   - **Skill:** `accessibility`.
-- [ ] T083 [P] [US1] [UX] Stop the consent-route `beforeLoad` console error (PD D9-F2b), and add `attempt` to
+- [x] T083 [P] [US1] [UX] Stop the consent-route `beforeLoad` console error (PD D9-F2b), and add `attempt` to
   `nearest_mosque_retry` (PD D8-F3).
   - **Test:** `022-ux-consent-and-mosque.test.ts`.
 - [ ] T084 [US1] [UX] Lane self-audit.
