@@ -74,6 +74,16 @@ export type CommerceQuoteInput = {
   tax_cents: number;
 };
 
+/**
+ * The one member store-discount rate. The quote applies it and the order writer
+ * snapshots it into `orders.member_discount_pct`; both read this so a reported
+ * rate can never drift from the discount that was actually charged.
+ * (The DB trigger `orders_recompute_totals` accepts only these exact pairs.)
+ */
+export function memberStoreDiscountPercent(tier: MembershipTier): number {
+  return tier === "elite" ? 10 : tier === "pro" ? 5 : 0;
+}
+
 export type QuoteDiscount = {
   rule_id: string;
   source: "volume" | "bundle" | "member" | "welcome" | "promo" | "threshold";
@@ -221,7 +231,7 @@ export function calculateCommerceQuote(input: CommerceQuoteInput): CommerceQuote
   }
   const eligibleSubtotal = baseSubtotal - productDiscounts.reduce((sum, discount) => sum + discount.amount_cents, 0);
   const tier = input.membership.tier;
-  const memberPercent = tier === "elite" ? 10 : tier === "pro" ? 5 : 0;
+  const memberPercent = memberStoreDiscountPercent(tier);
   // Stable ties favour an existing member perk, then welcome, then a promo.
   const benefits: QuoteDiscount[] = [
     { rule_id: `member:${tier}`, source: "member", amount_cents: percentOf(eligibleSubtotal, memberPercent) },

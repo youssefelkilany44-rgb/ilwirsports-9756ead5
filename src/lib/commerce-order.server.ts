@@ -1,4 +1,5 @@
 import { resolveCommerceQuote, persistCommerceQuote, type QuoteRequest } from "@/lib/commerce-quote.server";
+import { memberStoreDiscountPercent } from "@/lib/commerce-quote";
 import { resolveHitpayMode } from "@/lib/hitpay-mode";
 
 type OrderInput = QuoteRequest & {
@@ -99,6 +100,10 @@ export async function createQuotedOrder(input: OrderInput, userId: string | null
     guest_email: guestEmail ?? null, guest_token: guestToken,
     guest_expires_at: guestToken ? new Date(Date.now() + 30 * 86400000).toISOString() : null,
     member_tier_snapshot: quote.membership_snapshot.tier,
+    // The rate the quote charged, so the order's own record and the totals
+    // trigger agree with the money. Without it the column stayed 0 and any
+    // item change recomputed the member discount as zero.
+    member_discount_pct: memberStoreDiscountPercent(quote.membership_snapshot.tier),
     gwp_offer_id: quote.lines.find((line) => line.gift_offer_id)?.gift_offer_id ?? null,
   } as any).select("id").single();
   if (orderError || !order) throw new Error("Your order could not be created. Please try again.");
