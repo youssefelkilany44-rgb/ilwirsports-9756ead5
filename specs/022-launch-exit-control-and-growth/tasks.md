@@ -466,6 +466,49 @@ Every new tool:
 - [ ] T148 [US7] [RV] Connector guide page (FR-076) at `src/routes/settings.account.connections.tsx`: what the ILWIR
   MCP does, tools by role, example prompts.
   - **Test:** `022-rv-connector-guide.test.tsx`.
+- [ ] T180 [US7] [RV] Guest and signed-in reviews (FR-084) — extend T140's migration and RPCs before they are
+  applied (one file, `20261022097000`).
+  - **Surface:**
+    - `reviewer_kind` (`verified` / `member` / `guest`) and `verified_attendance boolean`, set **server-side** from
+      the QR attendance row;
+    - guest fields (`guest_name`, `guest_email_hash`; the email is never stored in plain text and never shown);
+    - status `pending` for guests;
+    - `submit_guest_session_review` (anon + Turnstile token verified server-side through
+      `src/lib/turnstile.functions.ts`, rate limit per IP-hash and email-hash);
+    - aggregate = verified reviews only.
+  - **Wrong:** trusting a client "verified" flag; storing the guest email in plain text; counting guest reviews in
+    `aggregateRating`.
+  - **Test:** PGlite `022-rv-guest-reviews.pglite.test.ts` and `022-rv-turnstile-guest.test.ts`.
+  - **Skill:** `security-review`, `database-migrations`.
+- [ ] T181 [US7] [RV] Blue tick, unverified tip and sign-in nudge in the review UI.
+  - Reuse the VerifiedTick visual.
+  - The plain-text tip for joined-but-unscanned reviewers (the spec FR-084 wording).
+  - The calm sign-in nudge, with the draft kept through sign-in (sessionStorage) and a return to the form.
+  - The guest form: name, email, Turnstile.
+  - All 7 locales via i18n keys. **REQUEST to LG** for the i18n file, or add the keys in RV's own namespace file if
+    i18n supports splitting; check first.
+  - **Test:** `022-rv-review-ui-kinds.test.tsx`.
+  - **Skill:** `better-writing` (microcopy), `accessibility`, `product-behavioral-nudge-engine` (ethical nudges
+    only).
+- [ ] T182 [US7] [RV] Review photos go to the Gallery (FR-085): up to 4 photos via `src/lib/gallery.ts`, in a
+  session-linked album (album type `session`).
+  - The "Saved to your Memories… Profile → Gallery" line.
+  - The recap shows only consented photos; staff can hide.
+  - **Test:** `022-rv-review-photos-gallery.test.ts`.
+- [ ] T183 [US7] [RV] Review deep link and MCP tool (FR-086): route `src/routes/sessions.$sessionId.review.tsx`
+  (opens the sheet; signed-out lands on the guest form) and the tool file
+  `src/lib/mcp/tools/get-session-review-link.ts` (REQUEST to MCP to register it).
+  - It returns the link, the WhatsApp text and the OG image.
+  - **Test:** `022-rv-review-link.test.ts`.
+- [ ] T184 [US7] [RV] Auto recap on session end (FR-087).
+  - Hook into the existing session-completion path: find where status becomes completed/ended (a cron or trigger)
+    and build the recap data there.
+  - A new `src/routes/sitemap-recaps[.]xml.ts` lists qualifying recaps only.
+  - IndexNow ping on qualify (key file served from `public/`; the key value is non-secret by design).
+  - Internal links from the host profile, the city hub and `/journal`.
+  - **Wrong:** indexing every recap; making uniqueness depend on the title.
+  - **Test:** `022-rv-auto-recap.test.ts` and `022-rv-recap-sitemap.test.ts`.
+  - **Skill:** `seo`; expert `wb-expert-seo-expert`.
 - [ ] T149 [US7] [RV] Lane self-audit + TIER PERK IDEAS in `lanes/rv.md`.
 
 ## Lane DX — diagnostics and staff lens UX (US8)
@@ -604,3 +647,8 @@ lane MCP.
 | FR-081 | T170 |
 | FR-082 | T175 |
 | FR-083 | AD lane T107 (engine) + spec rule (no paid traffic) |
+| FR-084 | T180, T181 |
+| FR-085 | T182 |
+| FR-086 | T183 |
+| FR-087 | T184 |
+| FR-088 | spec rule + T143, T184 (real-traffic loop) |

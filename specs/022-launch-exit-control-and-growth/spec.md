@@ -453,6 +453,62 @@ session action done through the ilwirsports MCP takes effect everywhere it shoul
     - the trust pages;
     - 2–4 weeks before (re)applying.
 
+### H. Owner additions (2026-10-22, round 3): guest reviews, blue tick, gallery, auto recaps
+
+- **FR-084 Guest and signed-in reviews.**
+  - **Signed-in reviewers:** if they hold a QR-verified attendance row for the session, their review gets the **blue
+    tick** ("Verified attendance" badge, the same visual language as the existing VerifiedTick).
+  - **Signed-in, joined but not scanned:** the review posts without the tick. They see one plain-text line:
+    > Your review is posted. To get the blue tick next time, open the session page about 30 minutes before kickoff and
+    > show your check-in QR to the host.
+  - **Guests (no account):** they can review using a name + email + Turnstile (reuse `src/lib/turnstile.ts` and
+    `turnstile-widget.tsx`), rate-limited per IP/email.
+    - No XP, no tick.
+    - Held as `pending` until auto-checks pass (Turnstile ok, profanity/PII filter clean, not a duplicate) or staff
+      approves.
+    - **Shown with the label "Guest".**
+  - **Sign-in nudge** (psychology, no dark patterns): on the review form a calm line, "Sign in to get the blue tick,
+    +10 XP and keep this in your Memories", with a one-tap sign-in that returns them to the form with the text kept.
+    Never block a guest; never use fake urgency.
+  - **Aggregates:** the public star average and the Google `aggregateRating` count **verified reviews only**. Guest
+    and unverified reviews are visible but not counted. This keeps the rating honest (Ikhlas) and protects against
+    review spam.
+- **FR-085 Review photos → Gallery.**
+  - Signed-in reviewers can attach up to 4 photos. They are stored through the existing gallery
+    (`src/lib/gallery.ts`, tables `gallery_albums` / `gallery_items`) in an album linked to that session; the
+    `session` album type already exists on `/gallery`.
+  - Modesty and brand rules apply; staff can hide.
+  - After upload, one plain-text line:
+    > Saved to your Memories. Find your photos anytime in Profile → Gallery (Memories & Moments).
+  - Photos show on the recap only with consent.
+- **FR-086 Review links via MCP and the share card.**
+  - `get_session_review_link(session_id)`: for the host or any participant. It returns the premium review link
+    `https://ilwirsports.app/sessions/<id>/review` (opens the review sheet directly), a WhatsApp share text and the
+    OG card image.
+  - The host's "Collect reviews" card uses the same link.
+- **FR-087 Auto recap for every ended session**, plus the honest SEO rules.
+  - When a session ends, the app **always** builds its recap page (title, sport, venue, date, attendance, MVP,
+    reviews, photos). This is good for users and memories.
+  - **Indexing is earned, not automatic:** the recap is `index` only when it has real unique content (FR-073
+    threshold). Otherwise `noindex`, and it is listed in the sitemap only once it qualifies.
+  - When it qualifies: added to `sitemap-recaps.xml`, an IndexNow ping (Bing / Yandex), and internal links from the
+    host profile, the city hub and `/journal`.
+  - **Correction recorded:**
+    - Google cannot be forced to index a page. Its Indexing API only covers JobPosting and livestream BroadcastEvent
+      pages (developers.google.com/search/apis/indexing-api/v3/quickstart, read 2026-10-22).
+    - Mass-producing near-identical pages where only the title changes is "scaled content abuse" under Google's spam
+      policies (developers.google.com/search/docs/essentials/spam-policies#scaled-content).
+    - So uniqueness must come from the session's real reviews, photos and the host write-up, not from the title.
+  - A qualifying recap can be promoted to a full article via the engine (humanizer + gate).
+- **FR-088 Traffic truth for AdSense.**
+  - AdSense review is about policy compliance, original valuable content, site navigation and trust pages; there is
+    no published minimum traffic.
+  - **Real** visitors (the ILWIR community via WhatsApp/IG, players opening recaps and review links) help, because
+    they make the site alive and produce real content (reviews, photos).
+  - Bought or bot traffic is forbidden (FR-083).
+  - The verified review + recap loop is the main real-traffic engine: every ended session sends players back to the
+    site.
+
 ## Owner backlog: add, delete, make sure (2026-10-22; ✅ = folded into tasks, 🟡 = needs owner OK)
 
 | # | Kind | Item | Why | State |

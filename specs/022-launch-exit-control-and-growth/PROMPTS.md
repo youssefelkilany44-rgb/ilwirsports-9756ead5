@@ -226,7 +226,17 @@ LANES (at most 4 in parallel; each writes evidence/phase-d-v5/<lane>.md)
   16. SEO / AEO / ADSENSE: MCP seo_route_audit + site_adsense_readiness all green; trust pages 200; robots has
       Mediapartners-Google; sitemap includes indexable sessions only; articles carry readiness ≥ 60 + sources.
   17. REVIEWS / RECAP / JOURNAL:
-      - a QR-verified attendee reviews; a non-attendee, the host and a reviewer after 14 days are refused (0 rows);
+      - review kinds:
+        - verified gets the blue tick;
+        - joined-but-unscanned gets no tick and the plain "next time" tip;
+        - a guest needs name + email + Turnstile, is held pending, is labelled "Guest", gets no XP;
+        - the aggregate counts verified only;
+      - the sign-in nudge keeps the draft through sign-in;
+      - photos appear in Profile → Gallery (Memories & Moments) and on the recap only with consent;
+      - MCP get_session_review_link as host and as participant returns the premium link + WhatsApp text;
+      - after a QA session ends, the recap exists automatically; it is noindex until it qualifies, then appears in
+        sitemap-recaps.xml with an IndexNow ping;
+      - the host may review only once; the host cannot review their own session (0 rows);
       - XP is the same for 1★ and 5★;
       - host nudges respect the 2-reminder cap;
       - the recap is noindex below the threshold and indexable above it;
