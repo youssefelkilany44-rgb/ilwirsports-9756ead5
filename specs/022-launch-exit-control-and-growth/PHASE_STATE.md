@@ -27,7 +27,7 @@
 | SEC security | Haiku 5.5 max | phase-e/sec | 5/6 | **in progress** — T040, T042, T043, T044, T045 closed; T041 blocked (needs the SE view split) | 1 × SE (split session_participants reads) |
 | MCP tools | Haiku 5.5 max | phase-e/mcp | 0/19 | not started | — |
 | ADM admin UI | Haiku 5.5 max | phase-e/adm | 0/5 | starts after MCP T050 | — |
-| UX perf/a11y | Haiku 5.5 max | phase-e/ux | 0/5 | not started | — |
+| UX perf/a11y | Haiku 5.5 max | phase-e/ux | 1/5 | **in progress** — T083 closed; T080/T081 need Phase D measurement, T082 needs `axe-core` (dependency) | — |
 | MEM membership | Haiku 5.5 max | phase-e/mem | 2/2 | **converged** (`4cffc7e89`) | — |
 | AD AdSense/content | Haiku 5.5 max | phase-e/ad | 0/10 | not started | — |
 | HP HitPay | Haiku 5.5 max | phase-e/hp | 0/5 | not started | — |
