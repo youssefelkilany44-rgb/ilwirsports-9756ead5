@@ -30,8 +30,11 @@
   in Phase C; the owner then presses Publish in Lovable.
   - **Why:** 10 Phase D fixes in `e74ec359d` are undeployed.
   - **Test:** `/version.json` SHA = the pushed SHA.
-- [ ] T002 [Gate] **Owner answers the clarify questions** in `spec.md` §Clarifications (refund rule, public session
-  indexing, flex steps in or out of scope, live flip date). T040, T051, T062 and T113 wait for these answers.
+- [x] T002 [Gate] **The owner answered the clarify questions on 2026-10-22** (`spec.md` §Clarifications):
+  - refund: paid/fulfilled/partially_refunded only, cumulative ≤ paid;
+  - public upcoming sessions indexable;
+  - all flex steps built now;
+  - HitPay flip only after Phase D = 100%, via `HITPAY_FLIP_PROMPT.md`.
 
 ## Lane S — store (US1)
 
@@ -66,7 +69,8 @@
   Write a **read-only** list of the 12 bad sandbox orders to the evidence folder. Data repair is OWNER.
   - **Wrong:** deleting orders.
   - **Test:** `022-s-no-itemless-paid.test.ts`.
-- [ ] T016 [US1] [S] **Refund ceiling** (FR-012, PD P0 #5) — migration `20261022091000_refund_ceiling.sql` plus the
+- [ ] T016 [US1] [S] **Refund ceiling** (FR-012, PD P0 #5; owner rule Q1: allowed only when the order is paid,
+  fulfilled or partially_refunded, and cumulative refunds ≤ amount paid) — migration `20261022091000_refund_ceiling.sql` plus the
   callers `store-refund-order.ts` and `admin.orders.$id.tsx`.
   - **Keep:**
     - status precondition per the owner's rule (T002);
@@ -105,6 +109,13 @@
   - Never types into HitPay.
   - Sandbox only.
   - **Test:** a dry run with `--dry` prints the planned steps.
+- [ ] T026 [US1] [SE] Public session SEO (FR-059, owner Q2) — the head of `src/routes/sessions.$sessionId.tsx` plus
+  `src/routes/sitemap-sessions[.]xml.ts`.
+  - Open, public, upcoming sessions: `index,follow` + canonical + `SportsEvent` JSON-LD (`buildSportsEventJsonLd`).
+  - Private, past, cancelled and QA-owned sessions: `noindex` and excluded from the sitemap.
+  - **Wrong:** indexing private or QA sessions; leaking the roster or phone in JSON-LD.
+  - **Test:** `022-se-session-indexing.test.ts`.
+  - **Skill:** `seo`.
 - [ ] T025 [US1] [SE] Lane self-audit.
 
 ## Lane LG — flex league, team league, conduct (US1, US4)
@@ -142,18 +153,41 @@
 - [ ] T034 [US1] [LG] Make the organizer's team dispute resolution reachable in the console and audited (FR-044) —
   `leagues.$leagueId.console.tsx`, `league-sheet-confirm.functions.ts` (`reopenMatchSheet`).
   - **Test:** `022-lg-organizer-dispute.test.tsx`.
-- [ ] T035 [US1] [LG] Missing flex steps (FR-042), per the owner's T002 answer. Either build:
-  - `rescheduleFlexMatch`;
-  - walkover / no-show (`reportFlexWalkover`, staff-confirmable);
-  - the organizer's flex season close button in the console;
-  - archive + honours finalize;
-  - or record "out of scope (owner)" in `docs/journeys/flex-league.md`.
-  - **Test:** `022-lg-flex-steps.test.ts`.
+- [ ] T035 [US1] [LG] Missing flex steps (FR-042). **Owner Q3: build all now.**
+  - `rescheduleFlexMatch` (both players agree; history kept; cap of 2 reschedules).
+  - Walkover / no-show: `reportFlexWalkover`. Needs the QR evidence that the reporter was present; the opponent
+    can dispute within 48 h; staff confirms.
+  - The organizer's flex season close button in the console (`closeFlexSeason`).
+  - Archive + honours finalize: freeze standings and write the honours podium.
+  - Each is server-authorized and audited.
+  - **Test:** `022-lg-flex-steps.test.ts` plus PGlite where SQL is involved.
+  - **Skill:** `security-review`, `database-migrations`.
 - [ ] T036 [P] [US4] [LG] Write `docs/journeys/flex-league.md` and `docs/journeys/team-league.md`: each step's
   route, server function, states and the conduct step. Add `022-lg-journey-routes-exist.test.ts`, which parses the
   docs and asserts every route file exists.
 - [ ] T037 [US1] [LG] Prepare the D7 runner `scripts/qa/d7-team-flow.mjs`: organizer generates fixtures → both
   captains sign → one disputes → organizer resolves → result → standings equal a recompute → close (dry run only).
+- [ ] T039 [US1] [LG] **Rules conformance to `10-COMPETITION-SYSTEM.md` §5–§6** (FR-046).
+  - **Source:** `C:/Users/joo/Downloads/New folder/ILWIR-AUDIT/10-COMPETITION-SYSTEM.md`.
+  - Write `022-lg-flex-rules.test.ts` with one case per rule:
+    - divisions (V plays only V; B = C);
+    - Honours 5 / 3 / 1 / 0;
+    - cross-division ×2 / ×0.5;
+    - same-opponent cap 2 / 4;
+    - no report without full match-QR attendance;
+    - 48 h confirm window + hourly auto-confirm;
+    - dispute → organizer side by side;
+    - top-N playoff seeding.
+  - Use PGlite where the rule lives in an SQL trigger.
+  - Fix mismatches. If code and doc disagree and the doc looks outdated, record an OWNER question; never silently
+    change scoring.
+  - Add the Quick Guide sheets ("how to report a result", "how scoring works") to the league and match pages if they
+    are missing.
+  - **UI copy:** never "Kotam"; use "Honours" and "Honours Board".
+  - **Benchmark:** compare the join → match → report → standings screens with DeuceLeague.com and Kotam League (the
+    owner-approved references, 2026-06-18). Each concrete gap (clarity, steps, empty states) becomes a fix task here.
+    **No redesign for sport.**
+  - **Skill:** `postgres-patterns`; expert `wb-expert-user-experience-researcher`.
 - [ ] T038 [US1] [LG] Lane self-audit.
 
 ## Lane SEC — security and privacy (US2, US1)
@@ -327,6 +361,15 @@ Every new tool:
   - how to schedule it every 2 days (Claude `schedule` routine, or paste into any task runner);
   - how to pause it.
   - It depends on T058 (MCP `store_create_article`).
+- [ ] T109 [US5] [AD] AEO/GEO (FR-058).
+  - Answer-first summary blocks on blog guides and sport-city hubs.
+  - `FAQPage` / `HowTo` JSON-LD only where the content is real.
+  - `Organization.sameAs` consistent (the `__root.tsx` org node).
+  - `src/routes/llms[.]txt.ts` covers hubs and indexable public sessions.
+  - Entity naming consistent: ILWIR SPORTS; KILANY (M) SDN BHD.
+  - **Test:** `022-ad-aeo.test.ts`.
+  - **Skill:** `marketing-aeo-foundations`, `marketing-agentic-search-optimizer`, `marketing-ai-citation-strategist`;
+    expert `wb-expert-brand-geo-visibility-analyst`.
 - [ ] T108 [US5] [AD] Lane self-audit.
 
 ## Lane HP — HitPay live (US3, owner-gated)
@@ -345,8 +388,19 @@ Every new tool:
 - [ ] T112 [US3] [HP] Make `/admin/payments-health` show live-credential presence (names only) and the current mode.
   Read-only.
   - **Test:** `022-hp-health.test.tsx`.
-- [ ] T113 [US3] [HP] **Phase D only, after the owner flips:** verify the live host, RM 1 paid via webhook, refund,
-  membership; and that mode stays `live` across refresh.
+- [ ] T113 [US3] [HP] Keep `specs/022-launch-exit-control-and-growth/HITPAY_FLIP_PROMPT.md` (the one-time occasion
+  prompt, run only after Phase D = 100%) current with what T114 finds.
+- [ ] T114 [US3] [HP] Research the latest **official** HitPay material:
+  - docs and API changes;
+  - the live vs sandbox hosts;
+  - webhook events and signature;
+  - test cards;
+  - any HitPay CLI;
+  - the HitPay MCP connector tools;
+  - HitPay agent skills (and the repo `.claude/skills/hitpay`).
+  - Write `docs/hitpay-latest.md` with source URLs and access dates.
+  - Any change that affects `src/lib/hitpay-mode.ts` or `api.public.webhooks.hitpay.ts` becomes a NEW-TASK.
+  - **Skill:** `hitpay`; agent `researcher`.
 
 ## Lane REC — reconciliation of older specs (US6)
 
@@ -375,3 +429,50 @@ Every new tool:
 ## Phase R — appended by reconciliation (T122)
 
 (empty until T120 runs)
+
+## Traceability (FR → tasks)
+
+| FR | Tasks |
+|---|---|
+| FR-001 | T001, T131 |
+| FR-002 | T030 |
+| FR-003 | T020 |
+| FR-004 | T021, T022, T023 |
+| FR-005 | T024, T131 |
+| FR-006 | T037, T131 |
+| FR-007 | T010, T011, T012, T013, T014, T015 |
+| FR-008 | T040, T041, T042 |
+| FR-009 | T026, T080, T081, T082 |
+| FR-010 | T067, T083 |
+| FR-011 | T090, T091 |
+| FR-012 | T016 |
+| FR-013 | T132 |
+| FR-014 | T111 |
+| FR-015 | T110 |
+| FR-016 | T065, T112 |
+| FR-017 | T111, HITPAY_FLIP_PROMPT.md |
+| FR-018 | T113, T114 |
+| FR-020..FR-035 | T050–T066 (one tool per task) |
+| FR-036 | T043 |
+| FR-037 | T044 |
+| FR-038 | T070, T071, T073 |
+| FR-040 | T031 |
+| FR-041 | T032 |
+| FR-042 | T035 |
+| FR-043 | T033 |
+| FR-044 | T034 |
+| FR-045 | T036 |
+| FR-046 | T039 |
+| FR-050 | T100 |
+| FR-051 | T101 |
+| FR-052 | T102 |
+| FR-053 | T103 |
+| FR-054 | T104 |
+| FR-055 | T105 |
+| FR-056 | T107 |
+| FR-057 | T106 |
+| FR-058 | T109 |
+| FR-059 | T026 |
+| FR-060 | T120 |
+| FR-061 | T121 |
+| FR-062 | T122 |

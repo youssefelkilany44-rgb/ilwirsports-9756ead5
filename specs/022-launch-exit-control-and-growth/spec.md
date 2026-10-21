@@ -175,6 +175,10 @@ Every open item from specs 001–021 (and the owner ledgers) ends with one dispo
   `HITPAY_LIVE_*`), and the wrong line citations in the runbook.
 - **FR-016 (HP B6, B17).** `/admin/payments-health` and a new MCP `admin_payments_health` show
   `live credentials present: yes/no` (names only) before the flip.
+- **FR-018 (HP, owner Q4).** The flip happens only after the Phase D report shows **100%** of non-owner checks
+  passing. It runs as the separate occasion prompt `HITPAY_FLIP_PROMPT.md`. Before it, research the latest official
+  HitPay docs, API changes, CLI, the HitPay MCP connector and agent skills, and record them in
+  `docs/hitpay-latest.md` (T114).
 - **FR-017 (HP B18–B20).** The flip and rollback are executed by the **owner**. The agent verifies:
   - live host;
   - RM 1 purchase paid via webhook;
@@ -245,6 +249,19 @@ None may expose worship data. None may unmask phone or email except via `admin_u
 - **FR-043 (LG).** One `autoConfirmStaleMatchSheets` (there are duplicates today, in `league-sheet-confirm.functions.ts`
   and `leagues.functions.ts`); all callers point at the kept one.
 - **FR-044 (LG).** The team organizer's dispute-resolution action is reachable in the console and audited.
+- **FR-046 (LG, owner Q3).** The flex ladder conforms to `10-COMPETITION-SYSTEM.md` §5–§6. Each rule is proven by a
+  test; any mismatch is fixed or recorded as an owner decision:
+  - divisions E/A/B/C/V (V plays only V);
+  - Honours scoring: Win 5, super-tie-break loss 3, at least 3 games in a lost set 1, loss 0;
+  - cross-division: beating a higher division ×2, a lower one ×0.5, and B = C;
+  - same-opponent cap: 2 (singles) / 4 per pair (doubles) per season;
+  - no result without complete match-QR attendance;
+  - the winner reports, the opponent confirms or disputes within 48 h, and an hourly auto-confirm runs;
+  - a dispute goes to the organizer with both submissions side by side;
+  - the top N per division seed a playoff tournament; promotion and relegation are suggested;
+  - Quick Guide tap-to-open sheets on the league and match pages;
+  - conduct per season with an "I commit" gate (step 3 of the join flow);
+  - zero tolerance for harassment; a guardian is required under 18.
 - **FR-045 (LG).** `docs/journeys/flex-league.md` and `docs/journeys/team-league.md`: screen-by-screen journeys (route,
   server function, states, conduct step), generated from the code and checked by a test that each route exists.
 
@@ -269,6 +286,18 @@ None may expose worship data. None may unmask phone or email except via `admin_u
   - schedules one slot.
 - **FR-057 (AD).** The AdSense review-window loader: the owner sets the env flag to load the verification script
   site-wide while no ad units render (`src/lib/ads-config.ts`).
+
+- **FR-058 (AD, owner Q2): AEO / GEO.** Pages AI answer engines can cite:
+  - answer-first summary blocks on guides and city hubs;
+  - `FAQPage` and `HowTo` JSON-LD where real;
+  - `SportsEvent` JSON-LD on indexable public sessions;
+  - `Organization` `sameAs` (Instagram, WhatsApp channel) kept consistent;
+  - `llms.txt` covering published articles, hubs and public sessions;
+  - entity names consistent (ILWIR SPORTS, KILANY (M) SDN BHD).
+  - Experts: `wb-expert-seo-expert`, `wb-expert-brand-geo-visibility-analyst`. Skills: `marketing-aeo-foundations`,
+    `marketing-agentic-search-optimizer`, `marketing-ai-citation-strategist`, `seo`.
+- **FR-059 (AD, owner Q2).** Public session SEO: open, public, upcoming session pages are indexable and listed in
+  `sitemap-sessions.xml`. Private, past, cancelled and QA sessions are `noindex` and excluded.
 
 ### F. Reconciliation of older specs — US6
 
@@ -322,9 +351,26 @@ None may expose worship data. None may unmask phone or email except via `admin_u
 - **OpenSEO.** `github.com/every-app/open-seo` has an MCP server and a seo-audit skill and needs a DataForSEO API
   key. It is optional and owner-connected.
 
-### For the owner (asked 2026-10-22; answers recorded here)
+### Owner answers (2026-10-22): binding
 
-- **Q1 Refund rule** (FR-012): which statuses allow a refund, and is the ceiling the amount paid?
-- **Q2 Public session pages** (D11-F7): indexable or `noindex`?
-- **Q3 Flex steps** (FR-042): build reschedule, walkover/no-show, organizer close and archive now, or later?
-- **Q4 HitPay live flip:** flip right after the Phase C publish (gates G1–G6 green), or after the full Phase D pass?
+- **Q1 Refund rule (FR-012).** A refund is allowed only when the order is paid, fulfilled or partially refunded.
+  Cumulative refunds never exceed the amount actually paid. Enforced in the DB with a row lock.
+- **Q2 Public session pages (D11-F7).** **Indexable:** open, public, upcoming sessions. **noindex:** private, past,
+  cancelled and QA sessions. Add AEO/GEO work (FR-058) with WorkBuddy experts and skills.
+- **Q3 Flex steps (FR-042).** **Build all now, secure, every journey tested:** reschedule, walkover/no-show
+  (staff-confirmable), the organizer's season close, archive and honours finalize.
+  - Benchmark the flex and team journeys and their UI/UX against the owner-approved references from 2026-06-18:
+    **Kotam League** (code of conduct, divisions, scoring) and **DeuceLeague.com**.
+  - The canonical rules are `C:\Users\joo\Downloads\New folder\ILWIR-AUDIT\10-COMPETITION-SYSTEM.md` §5–§6
+    (FR-046).
+  - **UI copy rule:** never show the word "Kotam" to users. Points are "Honours"; standings are the "Honours Board".
+- **Q4 HitPay live flip.** **Only after Phase D passes 100%** of the non-owner checks. The flip is its own one-time
+  "occasion" prompt, `HITPAY_FLIP_PROMPT.md`, which the owner runs when the Phase D report shows 100%. Before the
+  flip, research the latest HitPay docs, CLI, MCP and agent skills (T114).
+- **Phase D scope (owner, 2026-10-22).**
+  - Test every scenario, screen by screen.
+  - Click everything, front end to back end, including admin store, orders and **every admin tab**.
+  - Check every email in Gmail.
+  - Think, feel and react like real users (personas).
+  - The report gives **percentages** per lane and overall, and ends with the exact next prompt to run, so the owner
+    never has to ask what is next.

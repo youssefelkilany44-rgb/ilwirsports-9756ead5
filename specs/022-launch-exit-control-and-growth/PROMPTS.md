@@ -109,32 +109,124 @@ Last line exactly: PUSHED <sha> — READY FOR PHASE D.
 
 ---
 
-## PROMPT D — Live verification (QA team + UI/UX auditor; Haiku 5.5 max lanes, Opus reviews)
+## PROMPT D — Live verification, every scenario (QA team + UI/UX auditor; Haiku 5.5 max lanes, Opus reviews)
 
 ```
-PHASE D v5 on https://ilwirsports.app for spec 022.
-Step 0: /version.json SHA must equal the PUSHED SHA. If not, mark items BLOCKED-ON-PUBLISH (never FAIL them).
-Read:
-  - specs/021-trust-admin-mcp-closure/evidence/PHASE_D_PROMPT.md (v6: method, personas, tools, Laya, the account
-    registry; passwords are NOT in the repo);
-  - PHASE_D_LEDGER.md;
-  - specs/022-.../spec.md success criteria.
-Accounts: saved sign-in states in D:/qa-auth/*.json. Re-mint per lane with scripts/qa/mint-auth-state.mjs; the
-  credentials come via env from the owner's file D:/qa-auth/accounts.md and are never printed. Steps that need typing
-  an OTP or sign-up submit are OWNER (✍).
-Lanes, at most 4 at a time:
-  AUTH, GATE, SESSIONS (scripts/qa/d5-paid-join.mjs), STORE (d2-*, d3-*), PAY (HitPay sandbox; after the owner flips,
-  live RM 1), MCP (every spec-022 tool: allowed / refused / audited), MEMBERSHIPS, FLEX (d6-flex-flow.mjs),
-  TEAM (d7-team-flow.mjs), PUSH, EMAIL (Gmail read-only), SECURITY (D10 re-probe), DESIGN/I18N/PERF
-  (Lighthouse, axe, 375 px, RTL, d11-inp.mjs), SEO (MCP seo_route_audit + site_adsense_readiness).
-Every finding: where / observed / why / principle / severity P0–P3 / fix / how to verify / evidence (screenshot at
-  375 px, DB row, network).
-Senior Product Experience Auditor pass, scored 0–100 (80+ is shippable). It covers: visual craft, Nielsen heuristics,
-  platform conventions, every state (empty / loading / error / restricted / success), perceived performance, 375 px,
-  RTL and WCAG.
-Error gate: admin_errors diff vs evidence/phase-d/errors-baseline.json = 0 new groups.
-Report: DID / EVIDENCE / FAILED / BLOCKED / NOT DONE / NEXT / SKILLS TABLE / self-score.
-End with GO / NO-GO: the blockers, and the rollback (HITPAY_MODE=sandbox + Publish; republish the previous SHA).
+PHASE D v5 on https://ilwirsports.app for spec 022. You are a QA team that thinks, feels and reacts like real
+users. Test EVERY scenario, screen by screen. Click EVERYTHING, front end to back end. Watch every email arrive.
+
+STEP 0 — binding
+  - /version.json SHA must equal the PUSHED SHA from Phase C. If not, every item is BLOCKED-ON-PUBLISH (never FAIL).
+  - Snapshot the errors: MCP admin_errors (or admin_get_recent_store_errors + client_errors) → evidence/phase-d-v5/
+    errors-before.json.
+
+READ
+  - specs/021-trust-admin-mcp-closure/evidence/PHASE_D_PROMPT.md v6: method §2, personas §2b, tools §1c–1d (Laya,
+    Playwright, axe, TestSprite), the account registry §1 (no passwords in the repo).
+  - PHASE_D_LEDGER.md.
+  - specs/022-.../spec.md (FR list + success criteria).
+  - docs/journeys/flex-league.md and docs/journeys/team-league.md.
+
+ACCOUNTS
+  - Saved states in D:/qa-auth/*.json. Re-mint per lane with scripts/qa/mint-auth-state.mjs; the credentials come
+    via env from the owner's D:/qa-auth/accounts.md and are never printed.
+  - One state file per lane per account.
+  - ✍ steps (typing an OTP, sign-up submit) are OWNER: pause and ask.
+
+LANES (at most 4 in parallel; each writes evidence/phase-d-v5/<lane>.md)
+  1. AUTH: signup (validation, OTP email, wrong/expired OTP ✍), login, forgot/reset (email + link), sign-out
+     everywhere, session-expired sheet, onboarding gender/phone, the A-B-A guard after refresh.
+  2. GATE/ROLES: every admin route as admin / store_manager / player / anon. Denied = a clean page, no data flash
+     (check the network panel).
+  3. SESSIONS: discover tabs/map/filters (INP < 200 ms), create free + paid (DuitNow QR read-back), every join path
+     (open, full → waitlist → promote, phone required, category sheet, private request → approve/decline, locked),
+     paid receipt → host approve/reject/re-upload → refund on a paid seat (scripts/qa/d5-paid-join.mjs), host tools
+     (roster, co-host, remove, message, cancel → everyone notified), QR check-in (a host alone never validates),
+     XP once, chat/DM realtime, recap/arena, share links, public session SEO (indexable vs noindex per FR-059).
+  4. STORE BUYER: every product type × tier matrix (Guest/Free/Plus/Pro/Elite × physical/digital/bundle/XP/free
+     claim), PDP, variants, cart limits, promo codes, guest + member checkout to the HitPay SANDBOX, success/forged
+     links, library download, free downloads, orders page, wishlist, rewards.
+  5. STORE ADMIN + ORDERS: products (create → gates → publish → unpublish → archive → restore → safe delete),
+     variants, packages, media, collections, homepage, bundles, offers, boosts, feeds, JSON-LD, audit (exactly one
+     row per change), every order status transition, slip, refund (owner rule: paid/fulfilled/partially_refunded
+     only; cumulative ≤ paid; two parallel refunds cannot exceed it), shipping, payments, payouts, webhook logs.
+  6. EVERY ADMIN TAB: all /admin/* routes (130+; list them from src/routes/admin*.tsx). For each: loads < 3 s, 0
+     console errors, exact totals vs a count(*) SELECT, paging, filters, every button does what its label says,
+     destructive actions confirm and audit, empty / error / restricted states. Write admin-routes-v5.csv.
+  7. PAY: HitPay SANDBOX: success, fail, cancel, expiry, back button, double-click, two tabs, webhook bad HMAC →
+     4xx + no change, replay ×3, out of order → one paid transition, one stock decrement, one email.
+  8. MCP: every spec-022 tool (FR-020..FR-036) as admin (works + audit row with reason) and as a player (refused,
+     0 rows written). admin_select masks profiles and denies worship tables. A stale confirm token is refused.
+     Error contract "[code] tool: message — hint".
+  9. MEMBERSHIPS: the tier shown and the discounts with duplicate/stale rows; purchase in sandbox; cancel; the badge
+     end date; perks marked "Coming soon" where unbuilt.
+  10. FLEX: d6-flex-flow.mjs: join with the conduct gate (server-recorded) → propose → accept → reschedule → venue
+      QR (all players) → report (winner) → confirm; a second match: dispute → organizer side by side → resolve;
+      walkover/no-show; 48 h auto-confirm; Honours scoring and cross-division math vs 10-COMPETITION-SYSTEM.md §5;
+      the same-opponent cap; season close → playoff seeding → archive → honours podium. "Kotam" never appears.
+  11. TEAM: d7-team-flow.mjs: register (captain conduct gate) → approve → fixtures → team sheet → two-captain
+      sign-off → dispute → organizer resolve → result → standings = recompute → close.
+  12. CLUBS / DEEN / PROFILE: create, join (open/approval), chat, honours; prayer times vs e-Solat, qibla,
+      0 worship analytics rows; profile edit, badges pin (max 3), privacy.
+  13. EMAIL (Gmail, read only): each email below arrives within 60 s, is on-brand, has correct links, contains no
+      PII leak, and the unsubscribe works where required.
+      - auth: signup, magic-link, recovery, email-change, invite, reauthentication;
+      - store: order-receipt, guest-welcome, cart-recovery, membership-receipt, wishlist-back-in-stock,
+        wishlist-low-stock, new-arrival;
+      - sessions: session-confirmation, session-cancelled, session-rescheduled, venue-update, event-notification;
+      - staff: reversal-failure-alert;
+      - also check the admin auth-email diagnostics page.
+  14. SECURITY: D10 re-probe (anon RPCs refused, has_role self-only, tier self-only, participant columns),
+      role × table write matrix (forbidden write = error + 0 rows), IDOR on ids, no service key in the bundle,
+      no security comments shipped.
+  15. DESIGN / I18N / PERF / A11Y: Lighthouse mobile on /, /store, a PDP, /sessions, a session, /leagues
+      (LCP < 2.5 s, CLS < 0.1, INP < 200 ms); axe 0 serious/critical; 375 px no horizontal scroll; 44 px targets;
+      EN + AR RTL (prices LTR); light + dark; reduced motion.
+  16. SEO / AEO / ADSENSE: MCP seo_route_audit + site_adsense_readiness all green; trust pages 200; robots has
+      Mediapartners-Google; sitemap includes indexable sessions only; articles carry readiness ≥ 60 + sources.
+
+PERSONAS (§2b of PHASE_D_PROMPT): walk each core journey as each persona. Per screen write:
+  expects / sees / feels (confident · confused · anxious about money · distrust · delight) / does next.
+Use Laya to tag the feelings and triage the error log (Laya suggests, never decides). React like real people:
+double-tap, back, refresh mid-payment, lose signal, switch language, rotate.
+
+FINDINGS: where / observed / why / principle / severity P0–P3 / fix / how to verify / evidence (375 px screenshot,
+DB row, network trace). Every P0/P1 gets a failing test first; Phase B-style fix; live re-check.
+
+SCORING (put it at the top of the report):
+  - Lane % = passed checks ÷ (all checks − OWNER-only checks) × 100, per lane.
+  - Overall % = the sum of passed ÷ the sum of non-owner checks across all lanes.
+  - UX score: Senior Product Experience Auditor 0–100 (80+ is shippable).
+  - Error gate: admin_errors after vs before = 0 new groups.
+  - EXIT = overall 100% AND 0 open P0/P1 AND error gate 0 AND UX ≥ 80.
+Report format: DID / EVIDENCE / FAILED / BLOCKED / NOT DONE / NEXT / SKILLS TABLE / self-score.
+
+LAST SECTION, "WHAT TO RUN NEXT" (always present, so the owner never has to ask):
+  - If EXIT is met:
+      1) run specs/022-launch-exit-control-and-growth/HITPAY_FLIP_PROMPT.md (the HitPay live occasion);
+      2) start the article engine schedule (PROMPTS.md "Article engine");
+      3) apply for AdSense when 15–20 articles are live (owner);
+      4) Phase E weekly health: PROMPTS.md "Weekly health".
+  - If EXIT is not met: list each blocker with its fix task id, then "Run PROMPT B for lanes <x,y>, then PROMPT C,
+    then PROMPT D again (only the failed lanes + the regression set)".
+End with GO / NO-GO + rollback (republish the previous SHA; HITPAY_MODE stays sandbox).
+```
+
+---
+
+## Weekly health (Phase E, after launch; any cheap model)
+
+```
+Weekly health check for https://ilwirsports.app, read-only:
+  - MCP admin_errors diff vs last week;
+  - admin_live_pulse and admin_recent_signups;
+  - store_sales_report (7 days);
+  - admin_payments_health;
+  - seo_route_audit;
+  - site_adsense_readiness;
+  - article engine status (last 3 runs);
+  - the 10× route probes (/, /store, /sessions, /about: 200 and < 5 s).
+Report the deltas and the top 3 actions in caveman style. Never change anything without the owner's OK.
 ```
 
 ---

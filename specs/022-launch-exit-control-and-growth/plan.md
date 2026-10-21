@@ -52,7 +52,7 @@ Phase C applies them live: dry run first, re-read to prove, add a tracking row.
 | Lane | Owns (only these paths) |
 |---|---|
 | **S** store | `src/lib/orders.functions.ts`, `src/lib/admin.functions.ts` (store parts), `src/lib/store/*`, `src/routes/admin.store.*`, `src/routes/admin.orders*`, migration 091000, `src/test/022-s-*` |
-| **SE** sessions | `src/routes/sessions*`, `src/components/sessions/*`, `src/lib/payments-flow.functions.ts`, `src/test/022-se-*` |
+| **SE** sessions | `src/routes/sessions*`, `src/routes/sitemap-sessions[.]xml.ts`, `src/components/sessions/*`, `src/lib/payments-flow.functions.ts`, `scripts/qa/d5-paid-join.mjs`, `src/test/022-se-*` |
 | **LG** leagues | `src/lib/flex-leagues.functions.ts`, `leagues.functions.ts`, `league-sheet-confirm.functions.ts`, `honours-code.ts`, `src/components/leagues/*`, `src/routes/leagues*`, `flexmatch*`, `admin.flex-disputes*`, `admin.leagues*`, **`src/lib/i18n.tsx` (conduct keys only)**, migration 090000, `docs/journeys/*`, `src/test/022-lg-*` |
 | **SEC** security | migrations 092000, 095000, `src/lib/staff-surfaces.functions.ts` (checks only), `src/lib/mcp/tools/admin-select.ts`, `_mask.ts`, `src/test/022-sec-*` |
 | **MCP** tools | `src/lib/mcp/index.ts` (**only this lane edits it**), new `src/lib/mcp/tools/admin-*.ts` / `staff-*.ts` / `store-create-article.ts` / `store-delete-article.ts` / `seo-route-audit.ts` / `site-adsense-readiness.ts` / `admin-payments-health.ts`, `store-set-article-status.ts`, `_telemetry.ts`, migration 094000, `src/test/022-mcp-*` |
