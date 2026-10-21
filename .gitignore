@@ -63,3 +63,15 @@ vitest.config.ts.timestamp-*.mjs
 .t208-fixture-*/
 specs/*/evidence-tmp-test.md
 .session4-personas.json
+
+# Phase D saved sign-in states — never commit a session token
+qa-auth/
+*.storageState.json
+
+# Phase D secrets hygiene (2026-10-21): never commit credentials, session tokens or the agent output package
+outputs/
+**/storage_*.json
+qa-auth/
+*.storageState.json
+specs/**/phase-d/*.py
+specs/**/phase-d/screenshots/

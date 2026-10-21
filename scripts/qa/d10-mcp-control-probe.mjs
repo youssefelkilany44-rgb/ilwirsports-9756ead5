@@ -1,0 +1,16 @@
+import { chromium } from "playwright";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+const baseUrl = "https://ilwirsports.app";
+const SYSTEM_CHROME = "C:/Program Files/Google/Chrome/Application/chrome.exe";
+const launchOptions = { headless: true };
+if (existsSync(SYSTEM_CHROME)) launchOptions.executablePath = SYSTEM_CHROME;
+const browser = await chromium.launch(launchOptions);
+const context = await browser.newContext({ storageState: join("D:/qa-auth", "admin.json") });
+const page = await context.newPage();
+await page.goto(`${baseUrl}/admin/store/mcp-control`, { waitUntil: "domcontentloaded" });
+await page.waitForTimeout(10000);
+const text = (await page.evaluate(() => document.body?.innerText ?? "")).replace(/\n{2,}/g, "\n");
+const i = text.search(/MCP|mcp/);
+console.log(text.slice(i > 0 ? i : -1200, (i > 0 ? i : 0) + 1500));
+await browser.close();
