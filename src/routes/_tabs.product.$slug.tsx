@@ -135,7 +135,7 @@ export const Route = createFileRoute("/_tabs/product/$slug")({
       void qc?.prefetchQuery({
         queryKey: storefrontProductKey("live", params.slug),
         queryFn: () => fetchLiveStorefrontProduct(params.slug),
-        staleTime: 30_000,
+        staleTime: 0,
       });
     }
     try {
