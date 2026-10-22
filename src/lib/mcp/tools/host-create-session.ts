@@ -216,6 +216,21 @@ export default defineTool({
       return errorResult(`ILWIR refused this session: ${e instanceof Error ? e.message : String(e)}`, "create_refused");
     }
 
+    // createSessionCore returns the row committed by
+    // create_session_with_host_participant. A paid session must only be
+    // reported as ready to share when that database read-back confirms the
+    // exact verified QR the host supplied; echoing the request alone would
+    // turn a failed persistence into a buyer-facing payment dead end.
+    if (
+      feeCents > 0 &&
+      (row?.payment_qr_url !== payload.payment_qr_url || row?.payment_qr_verified !== true)
+    ) {
+      return errorResult(
+        `Session ${row?.id ?? "(unknown id)"} was created, but its saved payment QR could not be verified. Do not share it until an admin checks its payment setup.`,
+        "payment_qr_readback_failed",
+      );
+    }
+
     // Prove the roster: the host must be seated when they play.
     const { data: parts } = await sb.from("session_participants").select("user_id, status").eq("session_id", row.id);
     const hostSeated = (parts ?? []).some((p: any) => p.user_id === userId);

@@ -567,7 +567,7 @@ lane MCP.
   - Find the caches (react-query keys, `store-public-catalogue-eligibility.ts`, the feed builder) and add the
     invalidation.
   - **Test:** `022-sm-price-propagation.test.ts`.
-- [ ] T162 [US9] [SM] Sessions contract matrix (FR-080): `src/test/022-sm-session-mcp-matrix.test.ts`. Every host
+- [x] T162 [US9] [SM] Sessions contract matrix (FR-080): `src/test/022-sm-session-mcp-matrix.test.ts`. Every host
   tool action asserts the propagation targets. Fix the gaps.
 - [ ] T163 [US9] [SM] Raw DB errors never reach the caller: every tool maps Postgres codes to
   `[code] tool: message — hint` (extends the D9 contract).
