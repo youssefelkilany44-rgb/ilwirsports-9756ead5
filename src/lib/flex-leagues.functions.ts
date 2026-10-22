@@ -40,22 +40,19 @@ const DEFAULT_DIVISIONS: Array<{
   { code: "V", name: "Veterans", min_rating: null, max_rating: null, sort: 4 },
 ];
 
-const DIV_CODES = ["E", "A", "B", "C", "V"] as const;
-
 /**
  * Spec 017 FR-017-03 (D-042): division codes are per league and live in
  * `league_divisions.code` — tennis uses E/A/B/C/V, padel PREMIER/CHALLENGER,
- * badminton TIER1–3, pickleball OPEN/NOVICE. The old z.enum(DIV_CODES) refused
- * every non-tennis code before the DB lookup ran, so padel doubles was
- * unjoinable. Accept any well-formed code; the `league_divisions` lookup by
- * (league_id, code) right after is the real authority and fails closed with
- * division_not_found.
+ * badminton TIER1–3, pickleball OPEN/NOVICE. The old z.enum over a hardcoded
+ * list refused every non-tennis code before the DB lookup ran, so padel
+ * doubles was unjoinable. Accept any well-formed code; the `league_divisions`
+ * lookup by (league_id, code) right after is the real authority and fails
+ * closed with division_not_found.
  */
 const DIVISION_CODE_INPUT = z.union([
   z.literal("smart_placement"),
   z.string().trim().regex(/^[A-Za-z0-9_-]{1,24}$/, "invalid division code"),
 ]);
-export const KNOWN_TENNIS_DIV_CODES = DIV_CODES;
 
 /**
  * One set as reported by the match HUD. `sets` is a jsonb column, so the
@@ -441,7 +438,7 @@ export const listRepresentableClubs = createServerFn({ method: "POST" })
     return { clubs };
   });
 
-export const FLEX_HITPAY_USE_CHECKOUT_MESSAGE =
+const FLEX_HITPAY_USE_CHECKOUT_MESSAGE =
   "Card payment starts through the Flex checkout — this join does not charge cards.";
 
 export const joinFlexDivision = createServerFn({ method: "POST" })

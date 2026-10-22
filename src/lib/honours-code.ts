@@ -13,7 +13,7 @@
  * browser refused to persist a preference.
  */
 
-export const HONOURS_CODE_VERSION = "v1";
+const HONOURS_CODE_VERSION = "v1";
 export const HONOURS_CODE_LS_KEY = `ilwir:honours-code:${HONOURS_CODE_VERSION}`;
 
 /** One pillar of the code. The `title`/`body` here are the English source of
