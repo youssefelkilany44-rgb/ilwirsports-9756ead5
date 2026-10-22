@@ -17,6 +17,41 @@ const WINDOW_MS = 60_000;
 const MAX_CALLS = 60; // per user per window
 const buckets = new Map<string, number[]>();
 
+function canonicalize(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(canonicalize);
+  if (value && typeof value === "object") {
+    const source = value as Record<string, unknown>;
+    const canonical: Record<string, unknown> = {};
+    for (const key of Object.keys(source).sort()) {
+      if (source[key] !== undefined) canonical[key] = canonicalize(source[key]);
+    }
+    return canonical;
+  }
+  return value;
+}
+
+async function hashArgs(args: unknown): Promise<string | null> {
+  try {
+    const json = JSON.stringify(canonicalize(args)) ?? "null";
+    const digest = await globalThis.crypto.subtle.digest("SHA-256", new TextEncoder().encode(json));
+    return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+  } catch {
+    return null;
+  }
+}
+
+function telemetryReason(input: unknown): string | null {
+  if (!input || typeof input !== "object" || Array.isArray(input)) return null;
+  const raw = (input as Record<string, unknown>).reason;
+  if (typeof raw !== "string") return null;
+  const reason = raw
+    .replace(/\s+/g, " ")
+    .replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, "[email]")
+    .replace(/(?:\+?\d[\d\s().-]{7,}\d)/g, "[phone]")
+    .trim();
+  return reason.length >= 8 ? reason.slice(0, 500) : null;
+}
+
 function rateLimit(key: string): { limited: boolean; remaining: number } {
   const now = Date.now();
   const arr = (buckets.get(key) ?? []).filter((t) => now - t < WINDOW_MS);
@@ -44,6 +79,8 @@ async function logCall(row: {
   error_code?: string | null;
   error_message?: string | null;
   rate_limited?: boolean;
+  reason?: string | null;
+  args_hash?: string | null;
 }) {
   try {
     const sb = serviceRole();
@@ -124,6 +161,10 @@ export function wrapTool<T extends ToolDefinition<any, any>>(tool: T): T {
     const userId = ctx.isAuthenticated?.() ? (ctx.getUserId?.() ?? null) : null;
     const key = `${tool.name}:${userId ?? "anon"}`;
     const started = Date.now();
+    const auditFields = {
+      reason: telemetryReason(input),
+      args_hash: await hashArgs(input),
+    };
 
     const rl = rateLimit(key);
     if (rl.limited) {
@@ -135,6 +176,7 @@ export function wrapTool<T extends ToolDefinition<any, any>>(tool: T): T {
         error_code: "rate_limited",
         error_message: `Rate limit exceeded (${MAX_CALLS}/min)`,
         rate_limited: true,
+        ...auditFields,
       });
       return {
         content: [
@@ -165,6 +207,7 @@ export function wrapTool<T extends ToolDefinition<any, any>>(tool: T): T {
           ok: false,
           error_code: "empty_result",
           error_message: "handler returned no result",
+          ...auditFields,
         });
         return {
           content: [{ type: "text" as const, text: `[empty_result] ${tool.name} returned nothing. Retry once.` }],
@@ -187,6 +230,7 @@ export function wrapTool<T extends ToolDefinition<any, any>>(tool: T): T {
         ok: !isError,
         error_code: code,
         error_message: msg,
+        ...auditFields,
       });
       return normalized;
     } catch (e: any) {
@@ -199,6 +243,7 @@ export function wrapTool<T extends ToolDefinition<any, any>>(tool: T): T {
         ok: false,
         error_code: c.code,
         error_message: String(raw).slice(0, 500),
+        ...auditFields,
       });
       const text = `[${c.code}] ${tool.name}: ${c.message}${c.hint ? ` — ${c.hint}` : ""}`;
       return {
