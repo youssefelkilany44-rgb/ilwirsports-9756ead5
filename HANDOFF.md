@@ -1,7 +1,7 @@
 ## 2026-10-23 — SPEC 022 PHASE B AD lane checkpoint
 
 - **Worktree** `phase-b-ad`, branch `phase-e/ad`. T101 adds public `/cookies`, `/disclaimer`, and `/editorial-policy` pages, makes `/faq` indexable, and links these routes from the footer and sitemap. Policy text restates the existing privacy/terms claims; new editorial standards remain `[OWNER REVIEW]`.
-- **T101 evidence**: `022-ad-trust-pages` 9/9; incremental TypeScript check 0. Task checkbox is updated; commit checkpoint follows this note.
+- **T101 evidence**: `022-ad-trust-pages` 9/9; incremental TypeScript check 0. Task checkbox is updated in commit `c9db3e53b`.
 - **T102**: the Editorial policy link on `blog.$slug.tsx` passes `022-ad-author` 1/1. Founder identity and bio are absent from `docs/content/owner-notes.md`; no author claim was invented, so the task remains owner-blocked.
 - **T103**: server-backed city summaries and next-three-session display are in progress. `022-ad-city-data` 4/4 and root-owned summary helper test 4/4; TypeScript check 0. No production database or deployed-browser behavior was verified.
 - **NOT DONE**: T102 founder bio; remaining AD tasks T103–T105 and T109; final Spec 022 convergence. No push, deploy, production SQL, or Lovable-agent contact.

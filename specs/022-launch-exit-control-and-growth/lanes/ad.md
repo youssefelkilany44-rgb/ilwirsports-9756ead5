@@ -2,7 +2,7 @@
 
 status: in progress (4 of 10 closed)
 tasks: 4/10 (T100, T101, T106, T107)
-last_commit: pending T101 checkpoint
+last_commit: c9db3e53b
 focused_tests: PASS — 022-ad-robots 5/5, 022-ad-review-mode 4/4, 022-ad-trust-pages 9/9; TypeScript 0.
 
 ## Closed
@@ -10,7 +10,7 @@ focused_tests: PASS — 022-ad-robots 5/5, 022-ad-review-mode 4/4, 022-ad-trust-
 | Task | What changed | Commit |
 |---|---|---|
 | T100 | Mediapartners-Google now has its own group (it fell into the wildcard block, so AdSense could not verify a page for review); the four QA/SEO report JSON files are disallowed in **every** group — robots groups do not inherit. | `737022d8e` |
-| T101 | Added public cookie, disclaimer, editorial policy and indexable FAQ pages using existing privacy/terms claims; linked the pages in the footer and sitemap. Any new editorial standards remain marked `[OWNER REVIEW]`. | pending T101 checkpoint |
+| T101 | Added public cookie, disclaimer, editorial policy and indexable FAQ pages using existing privacy/terms claims; linked the pages in the footer and sitemap. Any new editorial standards remain marked `[OWNER REVIEW]`. | `c9db3e53b` |
 | T106 | `ADS_REVIEW_MODE` / `VITE_ADS_REVIEW_MODE` + `adsenseLoaderAllowed()`: the loader can be present site-wide while every unit stays off, so a reader never sees an empty ad box. `adsAllowedOnRoute` is unchanged when ads are genuinely on. | `737022d8e` |
 | T107 | `docs/content/RUN_ARTICLE_ENGINE.md` — one-line prompt, the 2-day 20:00 MYT schedule, pause via `cadence: paused`, the gate table. States that publish needs T058. | `737022d8e` |
 
