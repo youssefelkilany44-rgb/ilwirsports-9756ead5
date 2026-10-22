@@ -2,6 +2,8 @@
 -- Forward-only. Review identity and host are derived from auth.uid() and sessions.host_id.
 SET lock_timeout = '8s';
 
+ALTER TYPE public.xp_reason ADD VALUE IF NOT EXISTS 'review_submitted';
+
 CREATE TABLE public.session_reviews (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   session_id uuid NOT NULL REFERENCES public.sessions(id) ON DELETE CASCADE,
@@ -305,10 +307,36 @@ BEGIN
 END;
 $$;
 
+CREATE OR REPLACE FUNCTION public.xp_on_session_review_created()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+BEGIN
+  IF NEW.reviewer_id IS NOT NULL THEN
+    PERFORM public.award_xp(
+      NEW.reviewer_id,
+      10,
+      'review_submitted'::public.xp_reason,
+      'session_review',
+      NEW.session_id,
+      jsonb_build_object('session_id', NEW.session_id, 'rating_neutral', true)
+    );
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER session_review_award_xp
+AFTER INSERT ON public.session_reviews
+FOR EACH ROW EXECUTE FUNCTION public.xp_on_session_review_created();
+
 REVOKE ALL ON FUNCTION public.submit_session_review(uuid, integer, text[], text, boolean) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.report_session_review(uuid, text) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.reply_session_review(uuid, text) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.moderate_session_review(uuid, text, text) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.xp_on_session_review_created() FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.submit_session_review(uuid, integer, text[], text, boolean) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.report_session_review(uuid, text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.reply_session_review(uuid, text) TO authenticated;

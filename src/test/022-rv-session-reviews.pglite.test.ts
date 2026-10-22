@@ -15,6 +15,7 @@ const MIGRATION = "supabase/migrations/20261022097000_session_reviews.sql";
 const migrationPath = join(root, MIGRATION);
 const sql = existsSync(migrationPath) ? readFileSync(migrationPath, "utf8") : "";
 const roleSql = readFileSync(join(root, "supabase/migrations/20261022092000_rpc_exposure_d10.sql"), "utf8");
+const xpSql = readFileSync(join(root, "supabase/migrations/20260512084657_2b18b425-64d1-4dba-bef0-23168a40d0a9.sql"), "utf8");
 
 function extractFunction(source: string, name: string): string {
   const m = source.match(new RegExp(`CREATE OR REPLACE FUNCTION public\\.${name}\\b[\\s\\S]*?\\$\\$;`));
@@ -100,6 +101,7 @@ beforeAll(async () => {
     CREATE TABLE auth.users (id uuid PRIMARY KEY);
 
     CREATE TYPE public.app_role AS ENUM ('admin','super_admin','moderator','store_manager','tournament_manager','user');
+    CREATE TYPE public.xp_reason AS ENUM ('session_joined','session_attended','session_hosted','mvp','prayer','streak_bonus','manual');
     CREATE TABLE public.user_roles (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid NOT NULL, role public.app_role NOT NULL);
     CREATE TABLE public.sessions (id uuid PRIMARY KEY, host_id uuid NOT NULL, end_at timestamptz NOT NULL);
     CREATE TABLE public.session_participants (
@@ -111,15 +113,22 @@ beforeAll(async () => {
       resource_type text NOT NULL, resource_id text NOT NULL, metadata jsonb NOT NULL DEFAULT '{}'::jsonb,
       created_at timestamptz NOT NULL DEFAULT now()
     );
+    CREATE TABLE public.xp_events (
+      id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid NOT NULL, amount integer NOT NULL CHECK (amount <> 0),
+      reason public.xp_reason NOT NULL, ref_type text, ref_id uuid, metadata jsonb NOT NULL DEFAULT '{}'::jsonb,
+      created_at timestamptz NOT NULL DEFAULT now()
+    );
+    CREATE UNIQUE INDEX xp_events_dedupe_idx ON public.xp_events (user_id, reason, ref_type, ref_id) WHERE ref_id IS NOT NULL;
     GRANT SELECT ON public.admin_audit_log TO authenticated;
   `);
   await db.exec(extractFunction(roleSql, "has_role"));
+  await db.exec(extractFunction(xpSql, "award_xp"));
   await db.exec(sql);
 });
 
 beforeEach(async () => {
   await db.exec("RESET ROLE;");
-  await db.exec(`DELETE FROM public.admin_audit_log; DELETE FROM public.session_review_reports; DELETE FROM public.session_reviews; DELETE FROM public.session_participants; DELETE FROM public.sessions; DELETE FROM public.user_roles; DELETE FROM auth.users;`);
+  await db.exec(`DELETE FROM public.xp_events; DELETE FROM public.admin_audit_log; DELETE FROM public.session_review_reports; DELETE FROM public.session_reviews; DELETE FROM public.session_participants; DELETE FROM public.sessions; DELETE FROM public.user_roles; DELETE FROM auth.users;`);
   await db.exec(`
     INSERT INTO auth.users (id) VALUES ('${HOST}'), ('${REVIEWER}'), ('${OTHER}'), ('${MODERATOR}');
     INSERT INTO public.user_roles (user_id, role) VALUES
