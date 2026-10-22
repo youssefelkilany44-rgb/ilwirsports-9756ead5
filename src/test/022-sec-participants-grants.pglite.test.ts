@@ -350,11 +350,7 @@ describe("T041 session_participants_host view — the host-scoped door", () => {
 // Service-role clients hold ALL columns and are intentionally excluded.
 // ---------------------------------------------------------------------------
 
-/** The one caller that may still read a revoked column, and why. */
-const SE_OWNED_EXCEPTION = {
-  file: "src/lib/payments-flow.functions.ts",
-  column: "moderation_reason",
-} as const;
+/** Matches: `<client>.from("session_participants").select(...) — supporting multiline literals. */
 
 function walk(dir: string, out: string[] = []): string[] {
   for (const entry of readdirSync(dir)) {
@@ -404,26 +400,16 @@ describe("T041 client selects — no authenticated read asks for a revoked colum
       }
     }
 
-    // Exactly one caller may remain: the SE-owned payments console, which needs
-    // moderation_reason for its block/remove badges. Lane SEC cannot edit
-    // src/lib/payments-flow.functions.ts, so this is a REQUEST to lane SE,
-    // recorded in lanes/sec.md. The list is pinned, so a SECOND offender — or a
-    // different column at that site — fails here instead of shipping.
-    const allowed = offenders.filter(
-      (o) =>
-        o.file === SE_OWNED_EXCEPTION.file &&
-        o.column === SE_OWNED_EXCEPTION.column,
-    );
-    const unexpected = offenders.filter((o) => !allowed.includes(o));
+    // No caller may read a revoked column. There was one — the SE-owned
+    // payments console at src/lib/payments-flow.functions.ts:851 — pinned here
+    // as a documented exception while lane SE still owned the file. Lane SE has
+    // moved it to session_participants_host, so the list must now be EMPTY and
+    // the exception is gone. A second offender fails here instead of shipping.
+    const unexpected = offenders;
     expect(
       unexpected,
       unexpected.map((o) => `${o.file}:${o.line} (${o.client}) reads ${o.column}`).join("\n"),
     ).toEqual([]);
-    expect(
-      allowed.length,
-      `the pinned lane-SE exception at ${SE_OWNED_EXCEPTION.file} must still be present — ` +
-        "if lane SE has moved it to session_participants_host, delete the exception",
-    ).toBeGreaterThan(0);
   });
 
   it("flags a dynamic .select() on the table rather than skipping it silently", () => {
