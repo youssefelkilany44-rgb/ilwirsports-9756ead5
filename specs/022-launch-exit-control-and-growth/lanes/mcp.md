@@ -1,9 +1,9 @@
 # Lane MCP: status (only this lane writes here)
 
 status: in progress
-tasks: 2/19 (T050-T051 closed; T052-T068 open)
-last_commit: 91486ec5e
-focused_tests: T051 `022-mcp-admin-user-activity-timeline` 4/4; `admin-journey-access-audit-021` 6/6; `all-mcp-tools-registered` 5/5; `mcp-registry-count` 4/4 (19/19); incremental tsc exit 0; git diff --check clean
+tasks: 3/19 (T050-T052 closed; T053-T068 open)
+last_commit: e65d4a161
+focused_tests: T052 `022-mcp-admin-live-pulse` 5/5; `admin-pulse-error-integrity` 4/4; `all-mcp-tools-registered` 5/5; `mcp-registry-count` 4/4 (18/18). First incremental tsc found two direct-handler test inputs missing the Zod-defaulted `include_internal_test`; fixed those inputs and reran incremental tsc exit 0. `git diff --check` clean before the task commit.
 
 ## REQUESTS to other lanes
 - none
@@ -19,5 +19,12 @@ focused_tests: T051 `022-mcp-admin-user-activity-timeline` 4/4; `admin-journey-a
 ## TIER PERK IDEAS (owner approves in Phase C)
 - Proposal only: Pro-tier, read-only personal sports-activity recap through MCP, scoped to the signed-in member and excluding worship data; no implementation in this lane.
 
+## SKILLS TABLE
+| Skill | Invoked how | What it changed |
+|---|---|---|
+| `fable-5.1-intelligence-superpowers` | Read the installed skill instructions before implementation | Kept the change evidence-first and complete. |
+| `mcp-server-patterns` | Read the installed MCP-specific skill instructions | Applied the existing reason, request-context, audit-wrapper, and explicit-registry patterns. |
+| `frontend-patterns` | Read the installed task-adjacent skill instructions | Preserved bounded projections and accessible tool descriptions without changing UI surfaces. |
+
 ## Blockers
-- None for T052. T054 and T058 prerequisites are recorded above; obtain the T054 correction from root and the exact T058 helper changes before those tasks.
+- None for T052. Next: implement the accepted SM `_telemetry.ts` error-normalization and `_import-status.ts` SQLSTATE-safe helper requests before resuming the numbered MCP tasks. T054 and article/status T058 prerequisites remain recorded above.
