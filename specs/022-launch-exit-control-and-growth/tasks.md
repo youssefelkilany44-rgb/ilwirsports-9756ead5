@@ -277,7 +277,7 @@ Every new tool:
 - [ ] T065 [P] [US2] [MCP] `admin_payments_action` (FR-034): manual approve/reject, payout mark, webhook retry.
   Also `admin_payments_health` (FR-016): names only, never values.
 - [ ] T066 [P] [US2] [MCP] `admin_security_findings` (FR-035).
-- [ ] T067 [P] [US1] [MCP] Fix inconsistent MCP error hints (PD D9-F1): normalize the `[code] tool: message — hint`
+- [x] T067 [P] [US1] [MCP] Fix inconsistent MCP error hints (PD D9-F1): normalize the `[code] tool: message — hint`
   text across tools.
   - **Test:** extend `mcp-tool-error-contract-d9.test.ts`.
 - [ ] T068 [US2] [MCP] Lane self-audit. Update `src/lib/mcp/index.ts` server instructions so the assistant knows the
