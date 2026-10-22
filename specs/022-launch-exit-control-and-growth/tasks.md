@@ -85,7 +85,7 @@
 
 ## Lane SE — sessions (US1)
 
-- [ ] T020 [P] [US1] [SE] Fix `/sessions` INP p98 > 1 s (PD D11-F1b) — `src/routes/sessions.index.tsx` and its tab
+- [x] T020 [P] [US1] [SE] Fix `/sessions` INP p98 > 1 s (PD D11-F1b) — `src/routes/sessions.index.tsx` and its tab
   and filter handlers.
   - **Why:** find the long task with a Performance trace from `scripts/qa/d11-inp.mjs`. Likely a synchronous filter
     or sort over the full list, or a map re-render, on the click.
