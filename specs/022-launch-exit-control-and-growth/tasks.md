@@ -592,7 +592,7 @@ lane MCP.
 
 ## Lane RS — audience research (FR-082), docs only
 
-- [ ] T175 [RS] `docs/research/audience-2026-10.md`: cited deep research.
+- [x] T175 [RS] `docs/research/audience-2026-10.md`: cited deep research.
   - It covers motivations, trust, money anxiety, sisters' privacy, faith fit, WhatsApp-group pain points, review
     psychology, and the benchmarks (Kotam, DeuceLeague, Playtomic).
   - End with 10 concrete recommendations mapped to tasks. Any new one becomes a Phase R task.
