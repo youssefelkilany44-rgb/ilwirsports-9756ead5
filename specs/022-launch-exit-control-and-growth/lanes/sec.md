@@ -2,7 +2,7 @@
 
 status: converged — 6 of 6 closed
 tasks: 6/6 (T040, T041, T042, T043, T044, T045)
-last_commit: <T041 commit>
+last_commit: 5d1320b93
 focused_tests: PASS — 022-sec-participants-grants.pglite 14/14, 022-sec-rpc-exposure.pglite 8/8,
   022-sec-admin-select-privacy 10/10, 022-sec-staff-surfaces-authz 12/12,
   022-sec-bundle-comments 6/6, profiles-column-grants 1/1. `tsc --noEmit` clean.
@@ -16,7 +16,7 @@ focused_tests: PASS — 022-sec-participants-grants.pglite 14/14, 022-sec-rpc-ex
 | T043 | `admin_select` denies `prayer_logs`, `quran_cards` and anything matching `^(deen_|prayer_|salah_|quran_|mosque|worship|qibla)`, and masks email/phone + redacts bank columns on every table. | `(T043 commit)` |
 | T044 | Proved, per action, that `voidFlexMatch`, `forceConfirmFlexMatch`, `cancelStaffSession`, `featureStaffClub`, `suspendStaffClub` resolve `assertPermission` before any local write, and that the actor comes from the session. | `7f7eb6393` |
 | T045 | Self-audit: no TODO in the touched files; the 61 non-self `has_role` call sites enumerated and each traced to an `auth.uid()`-derived variable. | — |
-| T041 | `session_participants` loses `reference_id`, `last_payment_id`, `moderation_reason` and `moderated_by` to `authenticated`, via the `20260930103000` snapshot-and-allowlist pattern. The four stay reachable to the session host through the new `session_participants_host` view. Migration `20261022095000_session_participants_grants.sql`. | `<T041 commit>` |
+| T041 | `session_participants` loses `reference_id`, `last_payment_id`, `moderation_reason` and `moderated_by` to `authenticated`, via the `20260930103000` snapshot-and-allowlist pattern. The four stay reachable to the session host through the new `session_participants_host` view. Migration `20261022095000_session_participants_grants.sql`. | `5d1320b93` |
 
 ## T041 — closed. The earlier blocker analysis was WRONG; recorded so it is not repeated.
 
