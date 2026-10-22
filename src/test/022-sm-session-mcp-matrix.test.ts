@@ -304,12 +304,12 @@ describe("022 T162 session MCP contract matrix", () => {
     expect(h.tables.sessions[0].joins_locked).toBe(true);
     expect(h.tables.session_change_log.at(-1)).toMatchObject({ field: "joins_locked", new_value: "true" });
     expect(h.tables.session_chat_messages.at(-1).body).toContain("SQUAD LOCKED");
-    expect(h.notifications.at(-1).type).toBe("session_locked");
+    expect(h.notifications.at(-1)!.type).toBe("session_locked");
 
     const reopened = await setJoinLock.handler({ session_id: SESSION, locked: false, dry_run: false } as never, ctx);
     expect((reopened as any).structuredContent.locked).toBe(false);
     expect(h.tables.sessions[0].joins_locked).toBe(false);
-    expect(h.notifications.at(-1).type).toBe("session_reopened");
+    expect(h.notifications.at(-1)!.type).toBe("session_reopened");
   });
 
   it("posts a host note to history, session chat, and joined-player notices with a retry key", async () => {
@@ -352,7 +352,7 @@ describe("022 T162 session MCP contract matrix", () => {
     expect(h.tables.participant_payments[0].status).toBe("refund_requested");
     expect(h.tables.payment_refund_events).toHaveLength(1);
     expect(h.tables.attendance_audit_log.map((row) => row.action)).toContain("manual_refund_issued");
-    expect(h.notifications.at(-1).type).toBe("session_removed");
+    expect(h.notifications.at(-1)!.type).toBe("session_removed");
   });
 
   it("payment approval confirms the participant and records history, message, and notice", async () => {
@@ -370,7 +370,7 @@ describe("022 T162 session MCP contract matrix", () => {
     expect(h.tables.session_participants[1]).toMatchObject({ confirmed_at: expect.any(String), last_payment_id: "payment-2" });
     expect(h.tables.payment_audit_logs[0]).toMatchObject({ action: "approved", new_status: "approved" });
     expect(h.tables.payment_messages[0].body).toContain("verified");
-    expect(h.notifications.at(-1).dedupeKey).toBe("participant_payment:payment-2:approved");
+    expect(h.notifications.at(-1)!.dedupeKey).toBe("participant_payment:payment-2:approved");
   });
 
   it("returns the rotating check-in credential without claiming it verifies attendance", async () => {
@@ -396,8 +396,8 @@ describe("022 T162 session MCP contract matrix", () => {
     expect(h.tables.payment_refund_events).toHaveLength(1);
     expect(h.tables.payment_refund_events[0]).toMatchObject({ payment_id: "payment-3", action: "session_cancelled_refund" });
     expect(h.tables.session_chat_messages[0].body).toContain("SESSION CANCELLED");
-    expect(h.notifications.at(-1).type).toBe("session_cancelled");
-    expect(h.emails.at(-1).templateName).toBe("session-cancelled");
+    expect(h.notifications.at(-1)!.type).toBe("session_cancelled");
+    expect(h.emails.at(-1)!.templateName).toBe("session-cancelled");
   });
 
   it("seats the host through the join RPC and exposes only a public join URL", async () => {
