@@ -18,6 +18,24 @@ import { ClubAffiliationBadge } from "@/components/clubs/ClubAffiliationBadge";
 /** All / Team / Flex. "all" first so the page opens showing everything. */
 const LEAGUE_TIER_TABS = ["all", "team", "flex"] as const;
 
+/**
+ * D11-F1a — one reserved height, used by BOTH the skeleton and the card.
+ *
+ * Phase D measured CLS 0.222 here and named the cause: "five league cards shift
+ * as their badge/stat rows resolve after the first paint". The skeleton was
+ * `h-[88px]`, which was a guess — a real card is `p-4` (32) + the name (two
+ * clamped lines, 48) + the sport row (18.5) + the format badge (23.5) = 122 px.
+ * So every card GREW by up to 34 px when the data landed, five times over.
+ *
+ * The card's height is genuinely bounded: the name is clamped to two lines, the
+ * sport row is `truncate`, and the badge and status pill are single-line — so
+ * 122 px is the exact height, not an approximation. Reserving it means the
+ * rows that resolve late cannot move anything.
+ */
+const LEAGUE_CARD_MIN_H = "122px";
+/** Two clamped lines of `text-base` (1rem / 1.5rem): 2 × 24 px. */
+const LEAGUE_NAME_MIN_H = "48px";
+
 export const Route = createFileRoute("/leagues/")({
   head: () => ({ meta: [{ title: "Leagues — ILWIR" }] }),
   component: LeaguesIndex,
@@ -71,6 +89,25 @@ function LeaguesIndex() {
           which row was which -- a captain hunting for a team season had to open
           them one at a time. That is the real reason Team Leagues read as "not
           open yet": they were listed all along, just not legible. */}
+      {/* D11-F1a: the type tabs only rendered once the data had resolved, so
+          the whole list jumped down by the tab row's height on arrival.
+          Reserving the row with the same three pills means the switch from
+          placeholder to real control moves nothing. */}
+      {isLoading && (
+        <div
+          className="mt-4 flex gap-2 px-4"
+          data-testid="league-tab-placeholder"
+          aria-hidden="true"
+        >
+          {LEAGUE_TIER_TABS.map((tab) => (
+            <div
+              key={tab}
+              className="min-h-9 flex-1 rounded-full border border-white/5 bg-white/[0.02]"
+            />
+          ))}
+        </div>
+      )}
+
       {!isLoading && !isError && (data?.length ?? 0) > 0 && (
         <div className="mt-4 flex gap-2 px-4" role="tablist" aria-label="League type">
           {LEAGUE_TIER_TABS.map((tab) => {
@@ -105,7 +142,16 @@ function LeaguesIndex() {
         {isLoading && (
           <>
             {Array.from({ length: 4 }).map((_, i) => (
-              <PremiumSkeleton key={i} className="h-[88px]" />
+              // D11-F1a: the skeleton now renders with the card's FINAL
+              // dimensions. It used to be a fixed 88 px guess, 6-34 px short of
+              // every real card, so the list grew when the data arrived.
+              <div
+                key={i}
+                data-testid="league-skeleton"
+                style={{ minHeight: LEAGUE_CARD_MIN_H }}
+              >
+                <PremiumSkeleton className="h-full" />
+              </div>
             ))}
           </>
         )}
@@ -159,11 +205,17 @@ function LeaguesIndex() {
               to="/leagues/$leagueId"
               params={{ leagueId: l.id }}
               aria-label={t("leagues.openAria", { name: l.name })}
+              data-testid="league-card"
+              style={{ minHeight: LEAGUE_CARD_MIN_H }}
               className="block rounded-2xl border border-white/10 bg-gradient-to-br from-card to-background p-4 shadow-[0_4px_22px_rgba(0,0,0,0.35),inset_0_1px_0_rgba(255,255,255,0.03)] transition-all duration-200 hover:-translate-y-0.5 hover:border-emerald-500/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-background"
             >
               <div className="flex items-center justify-between gap-3">
                 <div className="min-w-0">
-                  <div className="line-clamp-2 font-display text-base font-bold text-pearl">
+                  <div
+                    className="line-clamp-2 font-display text-base font-bold text-pearl"
+                    data-testid="league-name"
+                    style={{ minHeight: LEAGUE_NAME_MIN_H }}
+                  >
                     {l.name}
                   </div>
                   <div className="mt-0.5 truncate text-[11px] text-mist">
@@ -171,7 +223,10 @@ function LeaguesIndex() {
                     {l.city ? ` · ${l.city}` : ""}
                     <span className="ml-1 text-mist">· {t("leagues.platform")}</span>
                   </div>
-                  <span className="mt-1.5 inline-flex rounded-full border border-gold/25 bg-gold/10 px-2 py-0.5 font-mono text-[9px] font-bold uppercase tracking-[0.18em] text-gold">
+                  <span
+                    className="mt-1.5 inline-flex rounded-full border border-gold/25 bg-gold/10 px-2 py-0.5 font-mono text-[9px] font-bold uppercase tracking-[0.18em] text-gold"
+                    data-testid="league-format-badge"
+                  >
                     {leagueFormatShort(l.format)}
                   </span>
                 </div>
@@ -183,6 +238,7 @@ function LeaguesIndex() {
                 />
                 <span
                   className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.18em] ${pillCls}`}
+                  data-testid="league-status-pill"
                 >
                   {l.status}
                 </span>
