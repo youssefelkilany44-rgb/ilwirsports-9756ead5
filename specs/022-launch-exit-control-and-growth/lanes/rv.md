@@ -12,7 +12,7 @@ focused_tests: PASS — combined PGlite suite `022-rv-session-reviews.pglite.tes
 - **from lane LG** — document `FLEX_WALKOVER_FORMAT` in the T145/T146 journey docs. **UNRESOLVED / OUT OF SCOPE** pending LG remap: those task IDs are not journey-doc tasks in the current Spec 022, and `docs/journeys/*` is LG-owned.
 
 ## TIER PERK IDEAS (owner approves in Phase C)
-- none; T141's +10 review XP is rating-neutral base behavior, not a tier perk.
+- **TIER PERK IDEA:** Same +10 base award for every tier; optional private contribution-history depth could vary by tier, owner approval only; no perk built.
 
 ## Closed
 
