@@ -1,3 +1,10 @@
+## 2026-10-23 — PHASE B DX T151 PRIVACY CORRECTION
+
+- **Branch** `codex/022-dx-t151-privacy`; corrective source/test commit `3c694e337` (`fix(022-dx): T151 redact PII from member error summary`). Not pushed.
+- **Correction:** `client_error_occurrences` remains the per-player source, but its persisted `source`, `message` and `route` are client-controlled. The server now returns only exact safe source/message labels and allowlisted static route roots; unknown values become generic labels, query strings/dynamic route segments are removed, and the filtered `userId` is not echoed. The tab uses generic query-error copy. Stack/context/user-agent fields remain unselected.
+- **Evidence:** the new regression failed before the correction with PII-bearing summary/UI values, then passed. Focused DX suites: diagnostics card 6/6, staff lens 11/11, user errors 21/21 (38/38 total). Fresh `tsc --noEmit --incremental --tsBuildInfoFile outputs/022-dx-tsc-retry.tsbuildinfo -p tsconfig.json`: exit 0.
+- **Status:** `SOURCE_READY` / `LOCAL_TESTED`; DX lane records 4/4 closed after the no-PII test and typecheck passed. **NOT DONE:** deployed browser/live database behavior; no push or production validation.
+
 ## 2026-10-19 (late) — PHASE C RED SUITES: R6 BADGE PIN, TEST CORRECTIONS, OPEN BLOCKERS
 
 - **Branch** `claude/phase-c-red-suites-5df8e9` (worktree of `3136d3d13`). Not pushed.

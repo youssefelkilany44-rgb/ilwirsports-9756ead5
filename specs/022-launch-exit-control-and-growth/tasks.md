@@ -541,9 +541,13 @@ Every new tool:
   - **Skill:** `better-interface`, `make-interfaces-feel-better`, `accessibility`.
 - [x] T151 [US8] [DX] Per-user error view on member profiles in the staff lens: "This member hit N errors today",
   readable causes from `client_errors` (no PII, no stack).
-  - **DONE `052ffc11c`** — reads `client_error_occurrences` (see the ledger for why `client_errors` is the wrong
-    table); groups by `source::message`; caps at 500 rows / 200 messages and prints "capped" instead of a
-    number that looks exact; stack, context and the UA hash are never selected. 19/19.
+  - **Corrected `3c694e337`** — the first candidate (`052ffc11c`) read `client_error_occurrences` correctly
+    but returned client-controlled `message`, `source` and `route` values, so it did not satisfy the no-PII
+    requirement. The staff-gated server function now applies exact source/message allowlists and a static
+    route-root allowlist before returning data; unknown values become generic labels, dynamic route segments
+    and query strings are removed, and `userId` is not echoed. Stack, context and user-agent fields remain
+    unselected. The new regression failed before the correction on PII-bearing summary/UI output, then passed.
+    Focused DX suites: 38/38; `tsc --noEmit`: exit 0.
   - It reuses the admin error functions; the server checks the staff role.
   - **Test:** `022-dx-user-errors.test.ts`.
 - [x] T152 [US8] [DX] Staff lens toggle redesign (FR-078): `StaffLensToggle.tsx`, `StaffLensBanner.tsx`,

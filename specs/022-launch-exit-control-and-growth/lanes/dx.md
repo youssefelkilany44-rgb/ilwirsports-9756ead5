@@ -2,9 +2,9 @@
 
 status: converged (4 of 4 closed)
 tasks: 4/4 (T150, T151, T152, T153)
-last_commit: 052ffc11c
-focused_tests: PASS — 022-dx-diagnostics-card 6/6, 022-dx-staff-lens 11/11, 022-dx-user-errors 19/19.
-tsc --noEmit: clean.
+last_commit: 3c694e337
+focused_tests: PASS — 022-dx-diagnostics-card 6/6, 022-dx-staff-lens 11/11, 022-dx-user-errors 21/21; 38/38 total.
+tsc --noEmit: PASS — exit 0 with a fresh isolated incremental cache.
 
 ## Closed
 
@@ -38,28 +38,39 @@ than no card — that part was right, and it is the reason the obvious fix (add 
 worse than nothing.
 
 `client_error_occurrences` is the append-only twin: one row per crash, `user_id = auth.uid()`, indexed by
-`ceo_user_idx`. That is the only honest per-player source, and it needs no migration, no reporter change and
-no privacy review — because nothing identifying is *read* (see below).
+`ceo_user_idx`. That is the only honest per-player source, and it needs no migration or reporter change.
+The first T151 implementation still needed a privacy correction: the reporter accepts arbitrary client text,
+so its stored `source`, `message` and `route` values were not safe to return even though stack, context and
+user-agent fields were not selected.
 
 **What the panel does**
 - Server fn `getPlayerErrorSummary` in `src/lib/admin-player-errors.functions.ts`, `requireSupabaseAuth` +
   `assertStaffRole(["admin","super_admin","moderator"])` before any data is touched.
 - Reads at most 500 occurrences since UTC midnight for the one requested `userId`, and the guard is
   behavioural: a non-staff caller throws before a query is built.
-- `groupErrorCauses` keys on `source::message` and takes the route from the **most recent** occurrence. Route
+- The query reads raw `source`, `message` and `route` only inside the staff-gated server function. Before
+  returning the summary, exact allowlists map known source/message values to code-owned labels; unknown
+  values become `client` and `Client error (details withheld)`. Routes retain only an allowlisted static root;
+  query strings and dynamic segments are discarded, and unknown roots become `Other route`. The target
+  `userId` is used only as a query filter and is not echoed in the result. The UI also replaces internal
+  query-error text with generic retry copy.
+- `groupErrorCauses` keys on the sanitized `source::message` and takes the route from the **most recent** occurrence. Route
   is deliberately *not* in the key: the same crash from `/sessions`, `/leagues` and `/` is one cause with
   volume 3, not three causes of 1 — splitting it is how a single bad deploy reads like three unrelated bugs.
-- Truncates messages to 200 chars and prints `capped` above the list. A count that looks exact when it is a
-  floor is the same lie in a different costume.
+- Prints `capped` above the list. A count that looks exact when it is a floor is the same lie in a different
+  costume.
 - The select carries no `stack`, `context`, `user_agent_summary` or `browser_instance_hash`, and a test scans
   every `.select(...)` in the module source to keep it that way. Row-level security on those tables is staff
   or self; this is defence in depth, not the access control.
+- The corrective regression proves that an email, phone, target ID, arbitrary source, private route segment,
+  query string and internal UI error message do not reach the summary or rendered tab. Before the allowlist
+  correction, the regression failed on raw message/source/route output and the target ID echo.
 - The empty state says the zero is **NOT proof** the player never hit an error: the reporter is best-effort,
   ad-blockers kill it, and a crash before the reporter loads leaves nothing.
 
 **What was deliberately not built**: no stack rendering anywhere (`.stack`, `<pre>`, `.context` are all
-banned by test), no PII of any kind, no cross-player comparison, no "trend since yesterday" — the occurrence
-table is not a time series yet and inventing a baseline from one day would be noise.
+banned by test), no PII in the returned summary or UI, no cross-player comparison, no "trend since yesterday"
+— the occurrence table is not a time series yet and inventing a baseline from one day would be noise.
 
 ## REQUESTS to other lanes
 
