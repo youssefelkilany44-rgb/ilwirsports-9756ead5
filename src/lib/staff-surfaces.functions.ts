@@ -509,7 +509,7 @@ export const previewCancelStaffSession = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: session } = await supabaseAdmin
       .from("sessions")
-      .select("id, title, status, starts_at")
+      .select("id, title, status, start_at")
       .eq("id", data.sessionId)
       .maybeSingle();
     if (!session) throw new Error("Session not found");

@@ -5670,3 +5670,6 @@ in isolated worktree `D:/app/ilwirsports2/_codex_work/release-accelerator-0922`.
 - Newer router-generator rejects cast route ids: removed `as never`/`as any` from createFileRoute in about, contact, faq, memberships, support, clubs_.$clubId.teams.new; routeTree regenerated.
 - Link `search/params={(current: never) => current}` replaced with `true` (same behavior: keep current) across 12 files for new router typings.
 - Evidence: tsgo clean; /, /about, /store, /sessions 200; Playwright home load with no page errors or 5xx. NOT DONE: production build not observed.
+
+## 2026-10-23 — Spec 022 Phase B resume
+Coordinator branch codex/022-b-coordinate, worktree phase-b-coordinate. See spec 022 PHASE_STATE history for verified task commits and isolated AD/MCP/SM branches. External WorkBuddy owns active SE/SEC work and LG; do not duplicate. ADM T070 has 4 focused + 9 contract tests, 39 disposable SQL assertions and full tsc exit 0; source awaiting task commit. No release actions. NOT DONE: all remaining unfinished lane tasks and cross-branch integration; Phase C/D untouched.

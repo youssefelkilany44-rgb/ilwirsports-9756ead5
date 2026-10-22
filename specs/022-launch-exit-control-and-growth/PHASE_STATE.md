@@ -7,8 +7,8 @@
 
 | Field | Value |
 |---|---|
-| phase | **B** — ready to start |
-| status | waiting for the lane sessions |
+| phase | **B** — implementation running |
+| status | isolated AD / MCP / SM executors active; root owns integration and ADM |
 | spec_dir | `specs/022-launch-exit-control-and-growth` |
 | branch | `fix/017-launch-blockers` (lanes: `phase-e/<lane>`) |
 | base_sha | see the history line "A done" (the commit pushed 2026-10-22) |
@@ -30,7 +30,7 @@
 | UX perf/a11y | Haiku 5.5 max | phase-e/ux | 1/5 | **in progress** — T083 closed; T080/T081 need Phase D measurement, T082 needs `axe-core` (dependency) | — |
 | MEM membership | Haiku 5.5 max | phase-e/mem | 2/2 | **converged** (`4cffc7e89`) | — |
 | AD AdSense/content | Haiku 5.5 max | phase-e/ad | 3/10 | **in progress** — T100, T106, T107 closed; T101/T102 need owner copy | 1 × MCP (T058) |
-| HP HitPay | Haiku 5.5 max | phase-e/hp | 4/5 | **in progress** — T110, T111, T112, T113 closed; T114 (official docs research) open | — |
+| HP HitPay | Haiku 5.5 max | phase-e/hp | 4/5 | **converged locally** — T114 `65efb89b1`; docs tests 15/15, tsc exit 0 | — |
 | REC reconciliation | Haiku 5.5 max | phase-e/rec | 1/3 | **in progress** — T121 closed with live proof; T120 inventory not attempted | — |
 | RV reviews/recap/journal | Haiku 5.5 max | phase-e/rv | 0/16 | not started (recap after SE T021; blog after AD T101/T102) | — |
 | DX diagnostics/staff lens | Haiku 5.5 max | phase-e/dx | 3/4 | **in progress** — T150, T152, T153 closed; T151 blocked on client_errors.user_id | 1 × SEC (client_errors user id) |
@@ -99,3 +99,9 @@ migrations" (Constitution VI).
   staff gate proven before every staff mutation; T045 audit). T041 BLOCKED: a column revoke on
   session_participants would break the block/remove UI that reads moderation_status — needs the SE view split
   (REQUEST filed). Branches stacked: phase-e/s → mem → sec → ux.
+
+- 2026-10-23 · B resumed by owner after usage reset. Coordinator worktree: workspace-move-recovery/phase-b-coordinate, branch codex/022-b-coordinate, HEAD 2a2b473df. GPT-6 Luna max executors: phase-b-ad (56a95b8ab), phase-b-mcp (73a3ebd7b), phase-b-sm (209e730a4). These are separate, not yet integrated branches. External WorkBuddy screenshot shows SE T020/T023 and SEC T041 active: reserve those lanes plus LG for that writer; do not redo them.
+- 2026-10-23 · Verified coordinator deltas: HP T114 65efb89b1 (15 docs tests + tsc exit 0); S T012 package-preservation half a733feac5 (6 authority + 6 schema tests, tsc exit 0; task still open pending SM); SM T161 cache prerequisite 1a9c52a34 (3 tests + tsc exit 0); RS T175 2a2b473df. ADM T070 source currently uncommitted: 4 focused + 9 session contract tests and 39 disposable SQL assertions green, full tsc session 89469 exit 0. No runtime/deployed proof.
+- 2026-10-23 · MCP T050 committed 0555f689f, lane checkpoint 73a3ebd7b; T051 19 focused tests green, own full tsc running. AD T101 c9db3e53b / checkpoint 56a95b8ab; T103 currency regression fixed, 9 focused tests green, own tsc queued. SM T162 commits provisional: own tsc failed test typing; fixes now focused 24/24, own tsc rerun queued. Never accept those as converged before their gates.
+- 2026-10-23 · Fetch succeeded using command-scoped credential helper override; origin/main 465bb9d44. Three newer bot commits are NOT merged: their previewAuthStorage diff removes the A-B-A guard. Review/retain that guard during Phase C. No push, production SQL, production build, live E2E, payment flip or Lovable invocation performed.
+

@@ -285,7 +285,7 @@ Every new tool:
 
 ## Lane ADM — admin UI gaps (US2)
 
-- [ ] T070 [P] [US2] [ADM] `/admin/sessions`: all-sessions list with search, filter by status/date/city, roster
+- [x] T070 [P] [US2] [ADM] `/admin/sessions`: all-sessions list with search, filter by status/date/city, roster
   drawer and cancel with a reason (uses `cancelStaffSession`). Add to the `admin.tsx` nav.
   - **Test:** `022-adm-sessions.test.tsx`.
   - **Skill:** `react-patterns`, `accessibility`.
@@ -672,3 +672,4 @@ lane MCP.
 | FR-087 | T184 |
 | FR-088 | spec rule + T143, T184 (real-traffic loop) |
 | FR-089 | T185 |
+

@@ -159,6 +159,7 @@ import { Route as AdminSeoHubQaRouteImport } from './routes/admin.seo-hub-qa'
 import { Route as AdminSeoInsightsRouteImport } from './routes/admin.seo-insights'
 import { Route as AdminSeoScanRouteImport } from './routes/admin.seo-scan'
 import { Route as AdminSessionEditEmailsRouteImport } from './routes/admin.session-edit-emails'
+import { Route as AdminSessionsRouteImport } from './routes/admin.sessions'
 import { Route as AdminShippingRouteImport } from './routes/admin.shipping'
 import { Route as AdminSplashRouteImport } from './routes/admin.splash'
 import { Route as AdminSponsorsRouteImport } from './routes/admin.sponsors'
@@ -1168,6 +1169,11 @@ const AdminSeoScanRoute = AdminSeoScanRouteImport.update({
 const AdminSessionEditEmailsRoute = AdminSessionEditEmailsRouteImport.update({
   id: '/session-edit-emails',
   path: '/session-edit-emails',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminSessionsRoute = AdminSessionsRouteImport.update({
+  id: '/sessions',
+  path: '/sessions',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminShippingRoute = AdminShippingRouteImport.update({
@@ -2651,6 +2657,7 @@ export interface FileRoutesByFullPath {
   '/admin/seo-insights': typeof AdminSeoInsightsRoute
   '/admin/seo-scan': typeof AdminSeoScanRoute
   '/admin/session-edit-emails': typeof AdminSessionEditEmailsRoute
+  '/admin/sessions': typeof AdminSessionsRoute
   '/admin/shipping': typeof AdminShippingRoute
   '/admin/splash': typeof AdminSplashRoute
   '/admin/sponsors': typeof AdminSponsorsRoute
@@ -3048,6 +3055,7 @@ export interface FileRoutesByTo {
   '/admin/seo-insights': typeof AdminSeoInsightsRoute
   '/admin/seo-scan': typeof AdminSeoScanRoute
   '/admin/session-edit-emails': typeof AdminSessionEditEmailsRoute
+  '/admin/sessions': typeof AdminSessionsRoute
   '/admin/shipping': typeof AdminShippingRoute
   '/admin/splash': typeof AdminSplashRoute
   '/admin/sponsors': typeof AdminSponsorsRoute
@@ -3449,6 +3457,7 @@ export interface FileRoutesById {
   '/admin/seo-insights': typeof AdminSeoInsightsRoute
   '/admin/seo-scan': typeof AdminSeoScanRoute
   '/admin/session-edit-emails': typeof AdminSessionEditEmailsRoute
+  '/admin/sessions': typeof AdminSessionsRoute
   '/admin/shipping': typeof AdminShippingRoute
   '/admin/splash': typeof AdminSplashRoute
   '/admin/sponsors': typeof AdminSponsorsRoute
@@ -3852,6 +3861,7 @@ export interface FileRouteTypes {
     | '/admin/seo-insights'
     | '/admin/seo-scan'
     | '/admin/session-edit-emails'
+    | '/admin/sessions'
     | '/admin/shipping'
     | '/admin/splash'
     | '/admin/sponsors'
@@ -4249,6 +4259,7 @@ export interface FileRouteTypes {
     | '/admin/seo-insights'
     | '/admin/seo-scan'
     | '/admin/session-edit-emails'
+    | '/admin/sessions'
     | '/admin/shipping'
     | '/admin/splash'
     | '/admin/sponsors'
@@ -4649,6 +4660,7 @@ export interface FileRouteTypes {
     | '/admin/seo-insights'
     | '/admin/seo-scan'
     | '/admin/session-edit-emails'
+    | '/admin/sessions'
     | '/admin/shipping'
     | '/admin/splash'
     | '/admin/sponsors'
@@ -6165,6 +6177,13 @@ declare module '@tanstack/react-router' {
       path: '/session-edit-emails'
       fullPath: '/admin/session-edit-emails'
       preLoaderRoute: typeof AdminSessionEditEmailsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/sessions': {
+      id: '/admin/sessions'
+      path: '/sessions'
+      fullPath: '/admin/sessions'
+      preLoaderRoute: typeof AdminSessionsRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/shipping': {
@@ -8250,6 +8269,7 @@ interface AdminRouteChildren {
   AdminSeoInsightsRoute: typeof AdminSeoInsightsRoute
   AdminSeoScanRoute: typeof AdminSeoScanRoute
   AdminSessionEditEmailsRoute: typeof AdminSessionEditEmailsRoute
+  AdminSessionsRoute: typeof AdminSessionsRoute
   AdminShippingRoute: typeof AdminShippingRoute
   AdminSplashRoute: typeof AdminSplashRoute
   AdminSponsorsRoute: typeof AdminSponsorsRoute
@@ -8337,6 +8357,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminSeoInsightsRoute: AdminSeoInsightsRoute,
   AdminSeoScanRoute: AdminSeoScanRoute,
   AdminSessionEditEmailsRoute: AdminSessionEditEmailsRoute,
+  AdminSessionsRoute: AdminSessionsRoute,
   AdminShippingRoute: AdminShippingRoute,
   AdminSplashRoute: AdminSplashRoute,
   AdminSponsorsRoute: AdminSponsorsRoute,

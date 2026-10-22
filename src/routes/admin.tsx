@@ -156,6 +156,7 @@ const NAV_SECTIONS: {
   {
     label: "Play",
     items: [
+      { to: "/admin/sessions", label: "Sessions", icon: Activity },
       { to: "/admin/leagues", label: "Leagues", icon: Star },
       { to: "/admin/organizers", label: "Organizers", icon: Users },
       { to: "/admin/competitions-queue", label: "Competitions Queue", icon: Star },
