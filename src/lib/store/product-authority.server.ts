@@ -403,6 +403,43 @@ const VARIANTS_TOOL = "store_set_variants" as const;
 
 type VariantsRequest = { productId: string; variants: VariantInput[]; clear: boolean };
 
+/**
+ * D3-F3 — an OMITTED `package_id` means "leave this variant where it is".
+ *
+ * The confirm RPC reads `nullif(item->>'package_id', '')::uuid`, and `->>` on a
+ * key that is not there yields NULL — indistinguishable from an explicit
+ * `null`. `normalizeVariantInput` folds `undefined` to `null` as well, so by
+ * the time the payload reaches SQL a caller who simply forgot the field has
+ * unlinked every variant in the set. Phase D caught a 30-row diff hiding
+ * exactly that.
+ *
+ * `confirmVariants` already holds `before` (it is read for the stale-preview
+ * check), so the omission can be resolved against the set the preview saw.
+ * "Unchanged" then travels as an explicit value, and only an explicit `null`
+ * can still unlink. Applied to the hash and to the payload alike, or confirm
+ * would compute a different diff hash than preview and refuse its own preview.
+ */
+export function resolveVariantPackageIds(
+  variants: VariantInput[],
+  before: Record<string, unknown>[],
+): VariantInput[] {
+  if (variants.length === 0) return variants;
+  const currentById = new Map<string, string | null>(
+    before.map((row) => [row.id as string, (row.package_id ?? null) as string | null]),
+  );
+  return variants.map((variant) => {
+    // Supplied, even as an explicit null — the caller meant it.
+    if (variant.package_id !== undefined) return variant;
+    // A variant with no id is new; there is nothing to preserve.
+    if (!variant.id) return variant;
+    const current = currentById.get(variant.id);
+    // An id the set does not contain: leave it for the RPC to refuse as
+    // not_owned rather than inventing a package for it.
+    if (current === undefined) return variant;
+    return { ...variant, package_id: current };
+  });
+}
+
 async function readVariantSet(productId: string, ctx: ProductAuthorityContext): Promise<Record<string, unknown>[]> {
   await assertStaff(ctx);
   const { data: product, error: productError } = await supabaseAdmin
@@ -421,16 +458,24 @@ async function readVariantSet(productId: string, ctx: ProductAuthorityContext): 
   return (data ?? []) as Record<string, unknown>[];
 }
 
-function variantSetHash(ctx: ProductAuthorityContext, request: VariantsRequest, before: unknown[]) {
+function variantSetHash(
+  ctx: ProductAuthorityContext,
+  request: VariantsRequest,
+  before: Record<string, unknown>[],
+) {
+  // D3-F3: hash the RESOLVED set, so an omitted package_id hashes the same as
+  // the explicit current value it resolves to. Preview and confirm both call
+  // this with the same `before`, so they agree.
   return createHash("sha256").update(canonicalJson({ actor: ctx.userId, product: request.productId,
-    tool: VARIANTS_TOOL, before, variants: normalizeVariantInput(request.variants), clear: request.clear })).digest("hex");
+    tool: VARIANTS_TOOL, before, variants: normalizeVariantInput(resolveVariantPackageIds(request.variants, before)),
+    clear: request.clear })).digest("hex");
 }
 
 export async function previewVariants(request: VariantsRequest, ctx: ProductAuthorityContext) {
   const before = await readVariantSet(request.productId, ctx);
   return {
     mode: "preview" as const,
-    diff: { variants: { before, after: normalizeVariantInput(request.variants) } } as Record<
+    diff: { variants: { before, after: normalizeVariantInput(resolveVariantPackageIds(request.variants, before)) } } as Record<
       string, { before: unknown; after: unknown }
     >,
     diffHash: variantSetHash(ctx, request, before),
@@ -456,7 +501,8 @@ export async function confirmVariants(request: VariantsRequest & { diffHash: str
   ) => PromiseLike<{ data: { changed: boolean; audit_id: string | null } | null; error: { message: string } | null }>;
   const { data, error } = await rpc("confirm_store_variant_set", {
     p_product_id: request.productId, p_actor: ctx.userId, p_tool: VARIANTS_TOOL, p_before: before,
-    p_variants: normalizeVariantInput(request.variants), p_clear: request.clear, p_key: key,
+    p_variants: normalizeVariantInput(resolveVariantPackageIds(request.variants, before)),
+    p_clear: request.clear, p_key: key,
   });
   if (error) throw new Error(error.message);
   if (!data) throw new Error("mutation_result_missing");
