@@ -26,16 +26,24 @@ STEP 1 — Proof Phase D is done
   and UX score. If EXIT is not met: STOP and print "NOT READY — run PROMPT D for: <failed lanes>".
 
 STEP 2 — Latest HitPay facts (official sources only, cite URLs and dates)
-  Re-check the official HitPay docs:
-    - live vs sandbox API hosts;
-    - payment-request and webhook payload/signature (HMAC) rules;
-    - the required webhook events;
-    - recurring billing for memberships;
+  Read docs/hitpay-latest.md first (written by T114, accessed 2026-10-22). Then re-check the official HitPay docs
+  for anything newer — if the two disagree, the docs win and you write the delta down:
+    - live vs sandbox API hosts (api.hit-pay.com / api.sandbox.hit-pay.com; checkout is a THIRD host,
+      securecheckout.hit-pay.com — never build it by substitution);
+    - payment-request and webhook payload/signature (HMAC-SHA256 of the RAW body, keyed by the endpoint's salt,
+      compared to the `Hitpay-Signature` header);
+    - the required webhook events (payment_request.completed is the one that marks an order paid);
+    - recurring billing for memberships (POST /v1/recurring-billing — NOT /v1/payment-requests);
     - refunds API;
     - account verification needed for live;
     - any CLI, MCP or agent-skill changes.
   Compare them with src/lib/hitpay-mode.ts and src/routes/api.public.webhooks.hitpay.ts. Any mismatch: STOP, write it
   as a P0 and fix it through PROMPT B/C first.
+  Known and already settled as of 2026-10-22 (do not re-litigate):
+    - the `webhook` parameter on the create call is DEPRECATED and is not sent (T190). Delivery is configured
+      ONLY in the dashboard;
+    - the repo resolves MULTIPLE per-endpoint salts, which is ahead of the single-salt model the docs describe.
+      Keep it.
 
 STEP 3 — Preflight (agent, read-only)
   - Runbook gates G1–G6:
@@ -61,19 +69,35 @@ STEP 4 — Owner steps (print them as a checklist; wait for "done" after each bl
      - Card + FPX + DuitNow QR enabled;
      - currency MYR;
      - Recurring Billing ON.
+     NOTE for A: none of card, FPX or DuitNow can be exercised in the sandbox on a Malaysian account (the
+     payment-methods table marks all three sandbox = No). They are verified in production, once, by the RM 1
+     test in step 5. Do not plan a sandbox card test — it does not exist for this market.
   B. Live webhook endpoint https://ilwirsports.app/api/public/webhooks/hitpay with the events listed in the runbook.
-     Copy that endpoint's salt.
+     Copy that endpoint's salt. Delivery is configured HERE and nowhere else — the create call sends no webhook
+     URL (deprecated, removed in T190).
+     Also: if a WAF or firewall fronts the app, whitelist the HitPay production IPs 3.1.13.32 and 52.77.254.34
+     (sandbox is 54.179.156.147). A "webhook status: failed" in the dashboard with nothing in the app log is
+     this, not a bug.
   C. Lovable → Project → Secrets: add HITPAY_LIVE_API_KEY, HITPAY_LIVE_SALT and HITPAY_LIVE_WEBHOOK_SALT.
      Keep every HITPAY_SANDBOX_* secret (for rollback). Do NOT overwrite the shared HITPAY_API_KEY / HITPAY_SALT
      with live values. HITPAY_DEBUG off.
   D. Refresh /admin/payments-health → "live credentials present: yes".
   E. Set HITPAY_MODE=live in Secrets → press Publish.
+  OPTIONAL, owner's own machine only (never a project dependency): the official HitPay CLI,
+  `npm install -g @hit-pay/cli`, gives `hitpay listen --forward-to http://localhost:3000/api/webhooks` (tunnel +
+  auto-register an endpoint) and `hitpay trigger payment_request.completed` (a SIGNED payload — this exercises
+  the HMAC check, which no unit test can do end to end). It defaults to SANDBOX and needs `--env production` to
+  touch real money. Beta, v0.1.0.
 
 STEP 5 — Verify (agent)
   - /version.json is unchanged (same SHA) or the expected one.
   - /admin/payments-health mode = live.
   - Start a checkout: it must land on the LIVE HitPay host with no "sandbox" in the URL. Stop at the payment page.
-  - The owner pays RM 1 on a real card/DuitNow for a cheap real product.
+  - The owner pays RM 1 on a real card/DuitNow for a cheap real product. This is the ONLY card test that exists
+    for this account — a Malaysian sandbox cannot run one. Run card first, then FPX, then DuitNow QR as three
+    separate RM 1 charges if the owner wants all three rails proven (they cannot be proven any other way).
+  - Rate limits: 400 req/min general, 70 req/min on payment creation. If anything polls, it is a webhook
+    fallback only.
   - Agent checks:
     - order paid ONLY after a verified webhook (hitpay_webhook_events row, valid HMAC);
     - one stock decrement;

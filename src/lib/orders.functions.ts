@@ -550,5 +550,5 @@ export const startHitpayCheckout = createServerFn({ method: "POST" })
       (await supabaseAdmin.auth.admin.getUserById(userId)).data.user?.email ?? "";
     const { startQuotedStorePayment } = await import("@/lib/commerce-payment.server");
     const origin = resolveAppOrigin();
-    return startQuotedStorePayment(order, email, `${origin}/checkout/success?order_id=${order.id}`, origin);
+    return startQuotedStorePayment(order, email, `${origin}/checkout/success?order_id=${order.id}`);
   });

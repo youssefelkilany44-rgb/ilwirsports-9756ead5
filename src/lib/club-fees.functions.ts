@@ -228,12 +228,15 @@ export const submitClubMembershipPayment = createServerFn({ method: "POST" })
             "X-BUSINESS-API-KEY": apiKey,
             "X-Requested-With": "XMLHttpRequest",
           },
+          // T190: no `webhook` parameter on the create call. HitPay deprecated
+          // it — delivery is configured only in the dashboard under
+          // Developers → Webhook Endpoints. The URL on that line used to read
+          // like the thing that delivers the event; nothing in this request does.
           body: new URLSearchParams({
             amount: (feeCents / 100).toFixed(2),
             currency,
             reference_number: ins!.id,
             redirect_url: `${origin}/clubs/${data.clubId}?clubFee=${ins!.id}`,
-            webhook: `${origin}/api/public/webhooks/hitpay`,
             name: `Club fee — ${(plan as any).name ?? "membership"}`,
             email: "",
             // FR-019-14: the page must not outlive the fee it was opened for.

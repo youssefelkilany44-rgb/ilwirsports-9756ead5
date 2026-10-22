@@ -390,7 +390,7 @@ Every new tool:
   - **Test:** `022-hp-health.test.tsx`.
 - [x] T113 [US3] [HP] Keep `specs/022-launch-exit-control-and-growth/HITPAY_FLIP_PROMPT.md` (the one-time occasion
   prompt, run only after Phase D = 100%) current with what T114 finds.
-- [ ] T114 [US3] [HP] Research the latest **official** HitPay material:
+- [x] T114 [US3] [HP] Research the latest **official** HitPay material:
   - docs and API changes;
   - the live vs sandbox hosts;
   - webhook events and signature;
@@ -400,6 +400,10 @@ Every new tool:
   - HitPay agent skills (and the repo `.claude/skills/hitpay`).
   - Write `docs/hitpay-latest.md` with source URLs and access dates.
   - Any change that affects `src/lib/hitpay-mode.ts` or `api.public.webhooks.hitpay.ts` becomes a NEW-TASK.
+  - **DONE** — `docs/hitpay-latest.md`, accessed 2026-10-22, ten sections with per-page "last modified"
+    dates. Nothing found that changes `hitpay-mode.ts` or the webhook route's verification (both are
+    already correct, and the salt resolution is ahead of the documented single-salt model). One NEW-TASK
+    raised: **T190**, the deprecated `webhook` parameter, appended under "Phase R — appended" and closed.
   - **Skill:** `hitpay`; agent `researcher`.
 
 ## Lane REC — reconciliation of older specs (US6)
@@ -606,6 +610,32 @@ lane MCP.
   `speckit-converge` over 021 and 022.
 
 ## Phase R — appended by reconciliation (T122)
+
+### T190 — raised by HP T114 (HitPay research), not by reconciliation
+
+- [x] T190 [US3] [HP] Stop sending the deprecated `webhook` parameter on payment-request creation.
+  - **Source:** <https://docs.hitpayapp.com/apis/guide/online-payments> FAQ — *"the `webhook` parameter in the
+    payment request API is **deprecated** and should not be used"*. Accessed 2026-10-22. Recorded in
+    `docs/hitpay-latest.md` §5.1.
+  - **Why it is not merely cosmetic:** delivery is now governed entirely by the dashboard endpoints
+    (Developers → Webhook Endpoints). An ignored parameter is ignored — but the line read like the thing that
+    delivers the event. Remove or rename the dashboard endpoint and the code looks correct while every
+    payment silently stops confirming.
+  - **Fix:** delete `webhook:` from the `URLSearchParams` body at all three create sites
+    (`commerce-payment.server.ts`, `entry-checkout.server.ts`, `club-fees.functions.ts`) and leave a comment
+    at each naming the dashboard path as the only place delivery is configured. Drop the now-dead 4th
+    `origin` parameter of `startQuotedStorePayment` (it existed only to build that URL) and its two call
+    sites, so nobody rebuilds the deprecated URL through it later.
+  - **Test:** `022-hp-deprecated-webhook-param.test.ts`.
+  - **Skill:** `hitpay`.
+  - **Negative control:** the RED was 7 failures — 3 × "deprecated webhook parameter still sent", 3 × "has no
+    pointer to where webhooks are now configured", 1 × "is not merely renamed". The three "still sends the
+    fields that actually create the request" assertions passed throughout, so the RED was about the
+    deprecated key and not about an unreadable file.
+  - **Also asserted:** the fix is not a rename (no other key carries the webhook URL as a value) and not a
+    gutted body (`amount`, `currency`, `reference_number`, `redirect_url` all survive).
+
+### Appended by T120/T122
 
 (empty until T120 runs)
 
