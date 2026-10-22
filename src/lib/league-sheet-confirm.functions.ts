@@ -166,7 +166,16 @@ export const submitMatchSheet = createServerFn({ method: "POST" })
     return { ok: true, sheetStatus: "pending_confirm" as LeagueSheetStatus };
   });
 
-/** Organizer: take a disputed or signed sheet back to draft so it can be edited. */
+/**
+ * Organizer: take a disputed or signed sheet back to draft so it can be edited.
+ *
+ * 022 / lane LG / T034 — FR-044. This is the resolution half of a dispute: a
+ * captain objects, the sheet goes to `disputed`, and the organizer reopens it so
+ * the score can be corrected and re-signed. It is audited because reopening
+ * clears two signatures and changes what the standings recompute sees — without
+ * a row in `admin_audit_log` there is no way to explain, after the fact, why a
+ * confirmed result became a draft.
+ */
 export const reopenMatchSheet = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({ fixture_id: z.string().uuid() }).parse(d))
@@ -187,6 +196,22 @@ export const reopenMatchSheet = createServerFn({ method: "POST" })
       })
       .eq("id", data.fixture_id);
     if (error) throw new Error(error.message);
+
+    // The audit row. Best-effort by design — a logging failure must never leave
+    // a disputed sheet stuck — but awaited, so the run that reopened the sheet is
+    // the run that is on record.
+    try {
+      const { writeAdminAudit } = await import("@/lib/admin-audit.server");
+      await writeAdminAudit({
+        actorUserId: userId,
+        action: "league.sheet_reopened",
+        targetTable: "league_fixtures",
+        targetId: data.fixture_id,
+        after: { league_id: fx.leagueId, sheet_status: "draft" },
+      });
+    } catch {
+      /* audit is best-effort; never block the resolution */
+    }
     return { ok: true, sheetStatus: "draft" as LeagueSheetStatus };
   });
 

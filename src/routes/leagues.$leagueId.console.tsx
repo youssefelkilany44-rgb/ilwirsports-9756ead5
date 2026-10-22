@@ -37,6 +37,10 @@ import {
   publishLeague,
 } from "@/lib/leagues.functions";
 import { organizerResolveDispute } from "@/lib/flex-leagues.functions";
+// 022 / LG / T034 — FR-044: the organizer's resolution for a disputed TEAM sheet.
+// The flex console already had its own dispute tab; team-league sheets had no
+// path at all.
+import { reopenMatchSheet } from "@/lib/league-sheet-confirm.functions";
 import {
   getSeasonCloseReadiness,
   recordSeasonCloseOverride,
@@ -484,6 +488,8 @@ function FixturesTab({ seasonId }: { seasonId: string }) {
   const generateFn = useServerFn(generateFixtures);
   const enterFn = useServerFn(enterResult);
   const scheduleFn = useServerFn(scheduleFixtureAsSession);
+  // 022 / LG / T034 — the one reopenMatchSheet, mounted for the organizer.
+  const reopenFn = useServerFn(reopenMatchSheet);
   const [sheetFor, setSheetFor] = useState<string | null>(null);
 
   const { data: fixtures, isLoading } = useQuery({
@@ -492,7 +498,7 @@ function FixturesTab({ seasonId }: { seasonId: string }) {
       const { data } = await supabase
         .from("league_fixtures")
         .select(
-          "id, round, status, home_score, away_score, session_id, scheduled_at, home_team_id, away_team_id, postpone_requested_at, postpone_reason, postpone_decision, home:home_team_id(name), away:away_team_id(name)",
+          "id, round, status, home_score, away_score, session_id, scheduled_at, home_team_id, away_team_id, sheet_status, sheet_submitted_at, postpone_requested_at, postpone_reason, postpone_decision, home:home_team_id(name), away:away_team_id(name)",
         )
         .eq("season_id", seasonId)
         .order("round", { ascending: true });
@@ -532,6 +538,24 @@ function FixturesTab({ seasonId }: { seasonId: string }) {
       await enterFn({ data: { fixture_id: fixtureId, home_score: hs, away_score: as } });
       toast.success("Result recorded");
       qc.invalidateQueries({ queryKey: ["league-fixtures", seasonId] });
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
+  }
+
+  // 022 / LG / T034 — FR-044. A captain objected to this sheet. The organizer's
+  // resolution is to reopen it: both signatures are cleared, the score becomes
+  // editable again, and the flip is written to admin_audit_log by the server fn.
+  async function reopenSheet(fixtureId: string) {
+    const ok = window.confirm(
+      "Reopen this disputed sheet? Both captains' signatures are cleared and the score becomes editable again.",
+    );
+    if (!ok) return;
+    try {
+      await reopenFn({ data: { fixture_id: fixtureId } });
+      toast.success("Sheet reopened — enter the corrected score, then re-sign");
+      qc.invalidateQueries({ queryKey: ["league-fixtures", seasonId] });
+      qc.invalidateQueries({ queryKey: ["league-standings", seasonId] });
     } catch (e) {
       toast.error((e as Error).message);
     }
@@ -620,6 +644,22 @@ function FixturesTab({ seasonId }: { seasonId: string }) {
               >
                 Enter result
               </button>
+            )}
+            {/* 022 / LG / T034 — FR-044. A captain objected to this sheet. The
+                organizer sees WHY (a captain disputed it, not just "no result"),
+                and gets the one action that resolves it. */}
+            {f.sheet_status === "disputed" && (
+              <>
+                <span className="inline-flex items-center gap-1 rounded-full border border-destructive/50 bg-destructive/10 px-2 py-0.5 text-[10px] uppercase tracking-wider text-destructive">
+                  <AlertTriangle className="size-3" /> Sheet disputed
+                </span>
+                <button
+                  onClick={() => reopenSheet(f.id)}
+                  className="rounded-full border border-destructive/50 bg-destructive/10 px-3 py-1.5 text-[11px] font-semibold text-destructive"
+                >
+                  Reopen sheet
+                </button>
+              </>
             )}
             {/* A fixture carried two integers and nothing else. The sheet is
                 where the scorers, assists and cards finally live. */}
