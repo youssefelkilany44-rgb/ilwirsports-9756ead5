@@ -2,10 +2,14 @@
 
 status: converged — 6 of 6 closed
 tasks: 6/6 (T040, T041, T042, T043, T044, T045)
-last_commit: 5d1320b93
+last_commit: efb6c9274 (follow-up closing lane SE's T041 REQUEST; the lane's own last commit was
+  5d1320b93)
 focused_tests: PASS — 022-sec-participants-grants.pglite 14/14, 022-sec-rpc-exposure.pglite 8/8,
   022-sec-admin-select-privacy 10/10, 022-sec-staff-surfaces-authz 12/12,
   022-sec-bundle-comments 6/6, profiles-column-grants 1/1. `tsc --noEmit` clean.
+  The `022-sec-participants-grants` client walk now asserts an EMPTY offender list (the pinned
+  lane-SE exception was deleted in `efb6c9274`), so a second caller asking for a revoked column
+  fails the walk instead of shipping.
 
 ## Closed
 
@@ -41,7 +45,7 @@ call sites (48 service-role, 89 user-scoped) found exactly four user-scoped read
 | `src/lib/attendance.functions.ts:319` (`runScan`) | `reference_id` | **dropped** — no consumer reads it, and the scanner may be a co-host, not the host |
 | `src/lib/attendance.functions.ts:918` (`listAttendance`) | `reference_id` | **dropped** — no consumer reads it |
 | `src/lib/attendance.functions.ts:961` (`exportAttendanceCsv`) | `reference_id` | **kept**, moved to the host view — it is the CSV's first column; the host reconciles attendance against payment references |
-| `src/lib/payments-flow.functions.ts:851` | `moderation_reason` | **still open** — lane SE owns that file. See the REQUEST below. |
+| `src/lib/payments-flow.functions.ts:851` | `moderation_reason` | **CLOSED** — `efb6c9274`, lane SE moved it to `session_participants_host`. |
 
 `reference_id` is real, unique and DB-generated (constraint `session_participants_reference_id_key`,
 backfilled by `20260514013134`), so it is not dead weight — it is genuinely host-only data.
@@ -74,23 +78,19 @@ a named exception, so a SECOND offender fails the suite instead of shipping.
 
 ## REQUESTS to other lanes
 
-- **REQUEST to lane SE** (owner of `src/lib/payments-flow.functions.ts`) — `:851` still selects
-  `moderation_reason` with the user-scoped client:
+- **REQUEST to lane SE** (owner of `src/lib/payments-flow.functions.ts`) — **DONE in `efb6c9274`.**
+  `:851` selected `moderation_reason` with the user-scoped client:
   ```ts
   const { data: parts } = await supabase
-    .from("session_participants")
+    .from("session_participants")            // was
     .select("user_id, moderation_status, moderation_reason, moderated_at")
     .eq("session_id", data.session_id);
   ```
   It is a host-only path and the host legitimately needs the reason for the block/remove badges, so
-  the fix is to read `session_participants_host` instead of dropping the column. When SE lands it,
-  delete the pinned exception in `022-sec-participants-grants.pglite.test.ts` (the test fails loudly
-  until then).
+  the fix was to read `session_participants_host` instead of dropping the column — column grants are
+  role-wide and cannot express "host only", which is why the view exists. Lane SE landed exactly that
+  and the pinned exception is deleted, so the client walk now asserts an EMPTY offender list.
 - **REQUEST to lane MCP** — none.
-
-## REQUESTS received (done?)
-
-- none
 
 ## REQUESTS received (done?)
 
@@ -104,7 +104,9 @@ a named exception, so a SECOND offender fails the suite instead of shipping.
 
 ## Blockers
 
-- none open in this lane. One REQUEST outstanding to lane SE (`payments-flow.functions.ts:851`).
+- none open in this lane. The one REQUEST to lane SE (`payments-flow.functions.ts:851`) is **DONE**
+  in `efb6c9274`: the read now goes through `session_participants_host` and the pinned exception in
+  `022-sec-participants-grants.pglite.test.ts` is deleted, so the client walk asserts an empty list.
 - Migrations `20261022092000_rpc_exposure_d10.sql` and `20261022095000_session_participants_grants.sql`
   are **NOT applied** (Phase B rule).
 - `git fetch origin main` unavailable in this shell → base SHA UNVERIFIED vs origin.

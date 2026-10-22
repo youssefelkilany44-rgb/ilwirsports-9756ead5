@@ -100,7 +100,7 @@
   - **Test:** `022-se-no-scaffold-copy.test.tsx` asserts the literals are absent for a player.
 - [x] T022 [P] [US1] [SE] Stop private hosts getting a dead `/join` link (PD D5-F1) — the share-link builder.
   - **Test:** `022-se-private-share-link.test.ts`.
-- [ ] T023 [P] [US1] [SE] Fix the "Account changed while loading sessions" race (PD D5-F3) — the sessions query key
+- [x] T023 [P] [US1] [SE] Fix the "Account changed while loading sessions" race (PD D5-F3) — the sessions query key
   must include the user id, and an aborted fetch is ignored.
   - **Test:** `022-se-account-race.test.tsx`.
 - [x] T024 [US1] [SE] Prepare the Phase D paid-join script: extend `scripts/qa/d5-*.mjs` into `d5-paid-join.mjs`
