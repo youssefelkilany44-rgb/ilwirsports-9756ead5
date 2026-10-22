@@ -10,7 +10,7 @@
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { SignInToContinue } from "@/components/auth/SignInToContinue";
 import { goBackOr } from "@/lib/safe-back";
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { ArrowLeft, Loader2, Trophy, Crown, Shield, Check, Search, X } from "lucide-react";
@@ -28,6 +28,11 @@ import { useMembership } from "@/hooks/use-membership";
 import { useI18n } from "@/lib/i18n";
 import { MemberFeeDiscount } from "@/components/membership/MemberFeeDiscount";
 import { CompetitiveHero } from "@/components/competitive/PremiumSurfaceKit";
+import {
+  CONDUCT_REQUIRED_CODE,
+  DEFAULT_CONDUCT_MARKDOWN,
+  expectedConductHash,
+} from "@/lib/league-conduct";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 import { rosterRule } from "@/lib/roster-rules";
 
@@ -36,12 +41,11 @@ export const Route = createFileRoute("/leagues/$leagueId/register/$seasonId")({
   component: RegisterSeason,
 });
 
-const DEFAULT_CONDUCT = `By registering you and your roster agree to:
-• Show up on time for every fixture or forfeit the match
-• Treat opponents, referees, and venue staff with respect
-• No abusive language, racism, or physical aggression — first offence = warning, second = removal
-• Honour scoring, attendance, and result submissions
-• Bring proper sports attire & equipment`;
+// FR-040 (T031): this used to be a second, private copy of the conduct text.
+// Two copies means the player reads one thing and the server hashes another, so
+// the default now lives in exactly one place — `src/lib/league-conduct.ts` —
+// shared with the migration's own copy.
+const DEFAULT_CONDUCT = DEFAULT_CONDUCT_MARKDOWN;
 
 function RegisterSeason() {
   const { t } = useI18n();
@@ -89,7 +93,6 @@ function RegisterSeason() {
   >([]);
   const [agreed, setAgreed] = useState(false);
   const [busy, setBusy] = useState(false);
-
   const { data: season } = useQuery({
     queryKey: ["league-season", seasonId],
     queryFn: async () => {
@@ -102,8 +105,24 @@ function RegisterSeason() {
     },
   });
 
+  // FR-040 (T031): the hash of the text this captain is reading, sent with the
+  // registration so the server can prove they accepted what they were shown.
+  const [conductHash, setConductHash] = useState<string>("");
+  useEffect(() => {
+    let live = true;
+    expectedConductHash(season?.code_of_conduct_md).then((h) => {
+      if (live) setConductHash(h);
+    });
+    return () => {
+      live = false;
+    };
+  }, [season?.code_of_conduct_md]);
+  const conduct = useMemo(
+    () => (season?.code_of_conduct_md?.trim() || DEFAULT_CONDUCT) as string,
+    [season?.code_of_conduct_md],
+  );
+
   const isFree = !season?.entry_fee_cents;
-  const conduct = (season?.code_of_conduct_md?.trim() || DEFAULT_CONDUCT) as string;
   const membershipKnown = isResolved && tier !== null;
   const isElite = membershipKnown && tier === "elite";
   const showUpsell = membershipKnown && (tier === "free" || tier === "plus");
@@ -138,6 +157,7 @@ function RegisterSeason() {
           player_ids: selectedPlayers.map((player) => player.id),
           roster_size: rosterCount,
           payment_method: isFree ? "free" : "hitpay",
+          conduct_version_hash: conductHash,
         },
       });
       // The paid HitPay rail promises a redirect. Keep that promise here — the
@@ -160,7 +180,17 @@ function RegisterSeason() {
       toast.success(msg);
       navigate({ to: "/leagues/$leagueId", params: { leagueId } });
     } catch (e) {
-      toast.error((e as Error).message);
+      const message = (e as Error).message ?? "";
+      // FR-040 (T031): the raw refusal is `[conduct_required] ...`, which reads
+      // like a bug to a captain. Same rule, said in words.
+      if (message.includes(CONDUCT_REQUIRED_CODE)) {
+        setStep(2);
+        toast.error("Accept the current Code of Conduct to register.", {
+          description: "The code was updated — re-read it and accept again.",
+        });
+      } else {
+        toast.error(message);
+      }
     } finally {
       setBusy(false);
     }

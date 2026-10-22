@@ -4,7 +4,7 @@
  * Paid seasons surface a HitPay CTA; the platform-flex HitPay order link is
  * provisioned in Batch 3b, so until then the CTA flags a clear pending state.
  */
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2, X, ShieldCheck, CreditCard, Check } from "lucide-react";
@@ -20,6 +20,11 @@ import { MemberFeeDiscount } from "@/components/membership/MemberFeeDiscount";
 import { CheckoutCommissionBreakdown } from "@/components/organizer/CheckoutCommissionBreakdown";
 import { useMembership } from "@/hooks/use-membership";
 import { applyLeagueMemberDiscount, leagueDiscountPct } from "@/lib/competition-pricing";
+import {
+  CONDUCT_REQUIRED_CODE,
+  DEFAULT_CONDUCT_MARKDOWN,
+  expectedConductHash,
+} from "@/lib/league-conduct";
 
 const DIV_BLURB: Record<string, string> = {
   E: "Elite — invite/seeded top division",
@@ -36,6 +41,9 @@ type Season = {
   entry_fee_cents: number | null;
   currency: string | null;
   status: string | null;
+  /** The organizer's own conduct text, when they wrote one. Null = the default
+   *  code in `src/lib/league-conduct.ts`, which is also what the server hashes. */
+  code_of_conduct_md?: string | null;
 };
 type Division = { id: string; code: string; name: string | null; sort: number };
 
@@ -79,6 +87,24 @@ export function FlexJoinSheet({
   });
   const [conductOk, setConductOk] = useState(false);
   const [busy, setBusy] = useState(false);
+  // FR-040 (T031): the hash of the text this player is looking at. Recomputed
+  // whenever the season's own text changes, so a stale tab cannot pass.
+  const [conductHash, setConductHash] = useState<string>("");
+  useEffect(() => {
+    let live = true;
+    expectedConductHash(season.code_of_conduct_md).then((h) => {
+      if (live) setConductHash(h);
+    });
+    return () => {
+      live = false;
+    };
+  }, [season.code_of_conduct_md]);
+  // What the sheet actually shows. Displayed text and hashed text are the same
+  // string — that is the whole point of the gate.
+  const conductText = useMemo(
+    () => (season.code_of_conduct_md?.trim() || DEFAULT_CONDUCT_MARKDOWN) as string,
+    [season.code_of_conduct_md],
+  );
   // Platform leagues: HitPay only. Non-platform: HitPay default, DuitNow optional.
   const [rail, setRail] = useState<"hitpay" | "duitnow_receipt">("hitpay");
   const [receiptRef, setReceiptRef] = useState("");
@@ -113,7 +139,11 @@ export function FlexJoinSheet({
       setBusy(true);
       try {
         const res = await startCheckout({
-          data: { season_id: season.id, division_code: divisionCode },
+          data: {
+            season_id: season.id,
+            division_code: divisionCode,
+            conduct_version_hash: conductHash,
+          },
         });
         // Drop-in / embedded: render HitPay's iframe checkout INSIDE the sheet.
         if (res?.url && res?.payment_request_id && res?.order_id) {
@@ -144,6 +174,7 @@ export function FlexJoinSheet({
           division_code: divisionCode,
           club_id: clubId,
           payment_method: method,
+          conduct_version_hash: conductHash,
           ...(method === "duitnow_receipt" ? { payment_ref: receiptRef.trim() } : {}),
         },
       });
@@ -160,6 +191,10 @@ export function FlexJoinSheet({
     } catch (e: any) {
       const msg = e?.message ?? "";
       if (msg.includes("already_joined")) toast.error("You're already in this season.");
+      else if (msg.includes(CONDUCT_REQUIRED_CODE))
+        toast.error("Accept the current Code of Conduct to join.", {
+          description: "The code was updated. Re-open the conduct step and accept it again.",
+        });
       else if (msg.includes("division_not_found")) toast.error("Pick a different division.");
       else if (msg.includes("payment_ref_required"))
         toast.error("Enter the DuitNow receipt reference.");
@@ -288,12 +323,15 @@ export function FlexJoinSheet({
               <p className="text-[11px] text-muted-foreground mt-1.5 leading-relaxed">
                 ILWIR is built on brotherhood and fair play. By joining you agree to:
               </p>
-              <ul className="text-[11px] text-muted-foreground mt-1.5 space-y-1 list-disc list-inside leading-relaxed">
-                <li>Show up on time or notify your opponent as early as possible.</li>
-                <li>Report scores honestly within 48 hours of play.</li>
-                <li>Respect officials, opponents, and venues — zero tolerance for abuse.</li>
-                <li>No score collusion or grinding — we cap repeat opponents.</li>
-              </ul>
+              {/* The season's own text when the organizer wrote one, else the
+                  default code. This is the exact string that gets hashed, so what
+                  a player reads is what they accept. */}
+              <div
+                className="text-[11px] text-muted-foreground mt-1.5 space-y-1 leading-relaxed whitespace-pre-line"
+                data-testid="flex-conduct-text"
+              >
+                {conductText}
+              </div>
             </div>
             <label className="flex items-start gap-2 text-[12px] text-pearl cursor-pointer select-none">
               <input

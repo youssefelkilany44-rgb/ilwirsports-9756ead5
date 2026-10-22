@@ -21,6 +21,11 @@ import { startEntryCheckout, entryTag, ENTRY_TAG_LEAGUE } from "@/lib/entry-chec
 import { sanitizeLeaguePlayFormat } from "@/lib/play-format";
 import { compareStandings, buildHeadToHeadIndex } from "@/lib/leagues/standings-order";
 import { validateRosterSize } from "@/lib/roster-rules";
+import {
+  conductHashMatches,
+  conductRequiredMessage,
+  expectedConductHash,
+} from "@/lib/league-conduct";
 
 /**
  * Why the manual receipt rail is closed on competition entry.
@@ -317,6 +322,10 @@ export const registerForLeagueSeason = createServerFn({ method: "POST" })
         sport_slug: z.string().optional(),
         payment_method: z.enum(["free", "hitpay", "duitnow_receipt"]).optional(),
         payment_ref: z.string().max(200).optional().nullable(),
+        // FR-040 (T031): sha256 of the conduct text the captain actually read.
+        // Optional in the schema so a missing hash reaches the handler and gets
+        // `[conduct_required]` instead of a raw zod parse error.
+        conduct_version_hash: z.string().trim().max(128).optional(),
       })
       .parse(d),
   )
@@ -324,11 +333,25 @@ export const registerForLeagueSeason = createServerFn({ method: "POST" })
     const { supabase, userId } = context;
     const { data: season, error: sErr } = await supabase
       .from("league_seasons")
-      .select("id, league_id, status, entry_fee_cents, max_teams, leagues:leagues(sport)")
+      .select(
+        "id, league_id, status, entry_fee_cents, max_teams, code_of_conduct_md, leagues:leagues(sport)",
+      )
       .eq("id", data.season_id)
       .single();
     if (sErr || !season) throw new Error("Season not found");
     if (season.status !== "open") throw new Error("Registration closed");
+
+    // FR-040 conduct gate (T031) â€” BEFORE anything is written, priced or paid.
+    // The server decides which text is in force; the captain only sends a hash.
+    const conductHash = await expectedConductHash(season.code_of_conduct_md);
+    if (!(await conductHashMatches(data.conduct_version_hash, season.code_of_conduct_md))) {
+      throw new Error(conductRequiredMessage());
+    }
+    const { error: conductErr } = await (supabase as any).rpc("accept_league_conduct", {
+      p_season_id: data.season_id,
+      p_version_hash: conductHash,
+    });
+    if (conductErr) throw new Error(conductErr.message);
 
     // Capacity is checked under the season lock by the registration RPC;
     // captain-scoped RLS cannot count the other teams accurately here.
@@ -1186,7 +1209,7 @@ export const closeLeagueSeason = createServerFn({ method: "POST" })
 
 /* --- getMyLeagueRegistration ------------------------------------------ */
 /**
- * Spec 015 T074 — the captain's own team row for a season (any status).
+ * Spec 015 T074 ï¿½ the captain's own team row for a season (any status).
  * Powers the resume-payment card: a pending_payment row younger than the
  * 60-minute sweep window can still pay; anything else explains itself.
  * Captain-reads-own via the caller's client; nothing leaks across captains.

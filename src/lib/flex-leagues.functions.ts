@@ -19,6 +19,11 @@ import {
 import { validateReportedWinner, type SetScore } from "@/lib/flex-set-score";
 import { resolveActiveMembershipTier } from "@/lib/membership.functions";
 import { applyLeagueMemberDiscount, leagueMemberDiscount } from "@/lib/competition-pricing";
+import {
+  conductHashMatches,
+  conductRequiredMessage,
+  expectedConductHash,
+} from "@/lib/league-conduct";
 
 // ─── Defaults ────────────────────────────────────────────────────────────────
 const DEFAULT_DIVISIONS: Array<{
@@ -326,6 +331,10 @@ export const joinFlexDivision = createServerFn({ method: "POST" })
         division_code: DIVISION_CODE_INPUT,
         payment_method: z.enum(["free", "hitpay", "duitnow_receipt"]).optional(),
         payment_ref: z.string().trim().min(1).max(500).optional(),
+        // FR-040 (T031): sha256 of the conduct text the player actually read.
+        // Optional on purpose — a missing hash must reach the handler so the
+        // player gets `[conduct_required]` and a link, not a zod parse error.
+        conduct_version_hash: z.string().trim().max(128).optional(),
         // Who the player represents. Omitted or null = Independent, which is
         // the normal case and not a missing answer.
         club_id: z.string().uuid().nullable().optional(),
@@ -337,7 +346,7 @@ export const joinFlexDivision = createServerFn({ method: "POST" })
 
     const { data: season, error: sErr } = await supabase
       .from("league_seasons")
-      .select("id, league_id, entry_fee_cents, status, max_teams")
+      .select("id, league_id, entry_fee_cents, status, max_teams, code_of_conduct_md")
       .eq("id", data.season_id)
       .maybeSingle();
     if (sErr || !season) throw new Error("season_not_found");
@@ -346,6 +355,22 @@ export const joinFlexDivision = createServerFn({ method: "POST" })
     if (season.status !== "open" && season.status !== "active") {
       throw new Error(`season_not_open: registration is ${season.status ?? "unknown"}`);
     }
+
+    // FR-040 conduct gate (T031). The SERVER decides which text is in force —
+    // the client only sends a hash of what it showed. A skipped modal, a stale
+    // tab left open across a text change, and a hand-made request all land here
+    // and get the same sentence.
+    const conductHash = await expectedConductHash(season.code_of_conduct_md);
+    if (!(await conductHashMatches(data.conduct_version_hash, season.code_of_conduct_md))) {
+      throw new Error(conductRequiredMessage());
+    }
+    // The ledger row. Idempotent inside the RPC, so a retried join (a flaky
+    // network, a double tap) never writes a second acceptance.
+    const { error: conductErr } = await (supabase as any).rpc("accept_league_conduct", {
+      p_season_id: data.season_id,
+      p_version_hash: conductHash,
+    });
+    if (conductErr) throw new Error(conductErr.message);
     // Capacity BEFORE any fee or row: reserve-then-pay starts with a slot.
     // The UNIQUE(season_id, user_id) index below is the race backstop — this
     // check turns a full season into a sentence instead of a raw exception,
@@ -563,6 +588,10 @@ export const startFlexEntryCheckout = createServerFn({ method: "POST" })
       .object({
         season_id: z.string().uuid(),
         division_code: DIVISION_CODE_INPUT,
+        // FR-040 (T031): the paid rail creates the reservation and the webhook
+        // later writes the flex_players row, so THIS is where the entry
+        // decision is made. Same gate, same sentence, as the free join.
+        conduct_version_hash: z.string().trim().max(128).optional(),
       })
       .parse(d),
   )
@@ -571,10 +600,19 @@ export const startFlexEntryCheckout = createServerFn({ method: "POST" })
 
     const { data: season } = await supabase
       .from("league_seasons")
-      .select("id, league_id, entry_fee_cents, currency, name, leagues:league_id(name)")
+      .select("id, league_id, entry_fee_cents, currency, name, code_of_conduct_md, leagues:league_id(name)")
       .eq("id", data.season_id)
       .maybeSingle();
     if (!season) throw new Error("season_not_found");
+    // FR-040 conduct gate (T031) — before the order exists, not after.
+    if (!(await conductHashMatches(data.conduct_version_hash, season.code_of_conduct_md))) {
+      throw new Error(conductRequiredMessage());
+    }
+    const { error: conductErr } = await (supabase as any).rpc("accept_league_conduct", {
+      p_season_id: data.season_id,
+      p_version_hash: await expectedConductHash(season.code_of_conduct_md),
+    });
+    if (conductErr) throw new Error(conductErr.message);
     const baseEntry = Number(season.entry_fee_cents ?? 0);
     if (baseEntry <= 0) throw new Error("season_is_free");
 

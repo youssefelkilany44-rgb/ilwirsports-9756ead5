@@ -91,7 +91,7 @@ export function FlexLeagueShell({
     queryFn: async () => {
       const { data } = await supabase
         .from("league_seasons")
-        .select("id, name, status, entry_fee_cents, currency, starts_at")
+        .select("id, name, status, entry_fee_cents, currency, starts_at, code_of_conduct_md")
         .eq("league_id", leagueId)
         .order("created_at", { ascending: false });
       return data ?? [];
