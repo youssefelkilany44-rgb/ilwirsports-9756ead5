@@ -193,7 +193,8 @@ console.log(" Export these env vars to run npm run verify:data-access:");
 console.log("────────────────────────────────────────────────");
 for (const a of Object.values(accounts)) {
   console.log(`export ${a.label}_EMAIL='${a.email}'`);
-  console.log(`export ${a.label}_PASSWORD='${a.password}'`);
+  // Password intentionally not printed (would leak into CI logs). Set it from your secret store.
+  console.log(`# ${a.label}_PASSWORD: set from your secret store (not printed)`);
 }
 
 console.log("\n────────────────────────────────────────────────");
