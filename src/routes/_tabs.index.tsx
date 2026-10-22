@@ -641,8 +641,16 @@ function HomePage() {
         </div>
       ) : null}
       {/* Hero greeting — cinematic aurora */}
-      <AboveFoldReveal>
-        <section className="relative px-5 pt-6 overflow-hidden">
+      {/*
+        T081 / D11-F2 — this section is deliberately OUTSIDE AboveFoldReveal.
+        The Phase D trace put 2364 ms of the 2666 ms LCP into load delay: the
+        hero <h1> is the LCP element, and it was gated behind an opacity-0
+        entrance animation, so it could not paint until React hydrated. An
+        element at opacity 0 is not a painted LCP candidate. Keep the hero
+        ungated; the staggered motion below is where the effect actually reads.
+        Do not "tidy" this back inside the wrapper.
+      */}
+      <section className="relative px-5 pt-6 overflow-hidden">
           {/* AURORA BACKDROP */}
           <div
             aria-hidden
@@ -731,6 +739,7 @@ function HomePage() {
           <HomeDiscoveryActions />
         </section>
 
+        <AboveFoldReveal>
         <LocationConfirmPrompt className="mx-5 mt-4" />
         <SmartRegionSuggestion className="mx-5 mt-4" />
         <LocationBenefitCard className="mx-5 mt-4" />
