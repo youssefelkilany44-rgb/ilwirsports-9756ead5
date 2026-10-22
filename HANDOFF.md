@@ -5662,3 +5662,10 @@ in isolated worktree `D:/app/ilwirsports2/_codex_work/release-accelerator-0922`.
 - The forward-only migration was not applied. Runtime cron state and deployed behavior remain unverified.
 - T102 remains owner-blocked because owner notes contain no founder identity/bio. Its editorial-policy link/test are separate uncommitted T102-only changes. T105 has only a red 3/3 source-text test baseline; its cron migration block is not implemented. T109 and T108 remain open.
 - NOT DONE: T105 cron-host implementation/runtime check, T109 AEO/GEO changes, T108 self-audit, T102 owner-authored bio, production SQL/apply, deployed runtime/browser proof.
+
+## 2026-10-23 — Spec 022 AD T105 checkpoint
+
+- T105 source committed as `e53e57a6d`: the assigned forward-only migration re-registers the named five-minute article-publish job against `https://ilwirsports.app/api/public/hooks/publish-scheduled`, removes prior jobs by name or matching hook target, and reads `cron_secret` from Vault after checking the required extensions and secret.
+- Evidence: `022-ad-publish-cron.test.ts` 3/3, `022-ad-product-article.test.ts` 7/7, `022-ad-public-article-metadata.test.ts` 2/2, `pending-migrations-safety.test.ts` 8/8 (20/20); incremental TypeScript EXIT=0; `git diff --check` clean.
+- T105 task checkbox is complete. AD lane is 7/10 closed. T102 remains owner-blocked because `docs/content/owner-notes.md` contains no founder identity/bio; its editorial-policy link/test remain separate uncommitted changes.
+- NOT DONE: no production migration apply or `cron.job` query; production cron runtime remains UNVERIFIED. T109 AEO/GEO, T108 self-audit, T102 owner-authored bio, deployed runtime/browser proof remain open.

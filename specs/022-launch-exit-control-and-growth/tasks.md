@@ -349,7 +349,7 @@ Every new tool:
 - [x] T104 [US5] [AD] Template product articles become noindex until enriched (`metadata.auto=true` and no
   `metadata.enriched`). Deleting a product unpublishes its article (PD D11-F9) — `publish-effects.server.ts`.
   - **Test:** `022-ad-product-article.test.ts`.
-- [ ] T105 [US5] [AD] Point the publish cron at the production host (FR-055) — migration
+- [x] T105 [US5] [AD] Point the publish cron at the production host (FR-055) — migration
   `20261022096000_publish_cron_host.sql`.
   - **Test:** a PGlite or SQL text test asserts no `lovable.app` host remains.
 - [x] T106 [US5] [AD] AdSense review-window loader flag (FR-057), `src/lib/ads-config.ts`: when
