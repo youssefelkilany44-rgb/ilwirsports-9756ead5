@@ -2,11 +2,11 @@
  * Player Command Sheet — Errors panel (022 / lane DX / T151, FR-077).
  *
  * "This member hit N errors today", with the readable causes. No PII, no
- * stack — and both of those are enforced server-side, not promised here:
- * `getPlayerErrorSummary` selects only `source, message, route,
- * occurred_at` from `client_error_occurrences`, a table that has no stack
- * column at all. See the header of that file for why occurrences and not
- * `client_errors`.
+ * stack — and the server function returns only allowlisted source labels,
+ * exact safe messages and static route roots. Unknown client text is replaced
+ * with generic labels before it reaches this component. `client_error_occurrences`
+ * has no stack column at all. See the server function for why it reads
+ * occurrences rather than `client_errors`.
  *
  * The count is a FLOOR, not a truth. The legacy `report_client_error`
  * fallback, the anonymous `/api/public/log-error` path, and
@@ -46,7 +46,7 @@ export function PccErrorsTab({ userId }: { userId: string }) {
   if (q.isError) {
     return (
       <div className="rounded border border-red-900/40 bg-red-950/30 p-3 text-xs text-red-200">
-        Could not load errors: {(q.error as any)?.message ?? "unknown error"}
+        Could not load errors. Please retry.
       </div>
     );
   }
@@ -140,8 +140,8 @@ export function PccErrorsTab({ userId }: { userId: string }) {
       </div>
 
       <div className="rounded-md border border-emerald-900/30 bg-emerald-950/20 p-2 text-[11px] text-emerald-200/60">
-        Source: <code>client_error_occurrences</code> filtered to this member, today (UTC). No stack
-        and no reporter context are read by this panel.
+        Source: <code>client_error_occurrences</code> filtered to this member, today (UTC). Only
+        allowlisted cause labels and static route roots reach this panel.
       </div>
     </div>
   );

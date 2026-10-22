@@ -29,8 +29,10 @@
  * `/api/public/log-error` path write no occurrence rows, so an empty panel
  * is NOT proof the player never hit an error.
  */
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
+import { createElement, type ReactNode } from "react";
+import { cleanup, render } from "@testing-library/react";
 
 // ---------------------------------------------------------------------------
 // Behavioural half — the server function.
@@ -45,6 +47,8 @@ const captured = vi.hoisted(() => ({
   rows: [] as any[],
   staffRoles: ["admin"] as string[],
   staffThrow: null as Error | null,
+  uiSummary: null as any,
+  uiError: null as Error | null,
 }));
 
 /** Chainable fake that records what the server function asked for. */
@@ -112,9 +116,25 @@ vi.mock("@tanstack/react-start", () => ({
     };
     return chain;
   },
+  useServerFn: (fn: unknown) => fn,
 }));
 
+vi.mock("@tanstack/react-query", () => ({
+  useQuery: () =>
+    captured.uiError
+      ? { data: undefined, isLoading: false, isError: true, error: captured.uiError }
+      : { data: captured.uiSummary, isLoading: false, isError: false, error: null },
+}));
+
+vi.mock("@tanstack/react-router", async () => {
+  const React = await import("react");
+  return {
+    Link: ({ children }: { children: ReactNode }) => React.createElement("a", null, children),
+  };
+});
+
 const { getPlayerErrorSummary } = await import("@/lib/admin-player-errors.functions");
+const { PccErrorsTab } = await import("@/components/admin/PccErrorsTab");
 
 beforeEach(() => {
   captured.select = null;
@@ -125,7 +145,11 @@ beforeEach(() => {
   captured.rows = [];
   captured.staffRoles = ["admin"];
   captured.staffThrow = null;
+  captured.uiSummary = null;
+  captured.uiError = null;
 });
+
+afterEach(() => cleanup());
 
 const TARGET = "11111111-1111-4111-8111-111111111111";
 const OTHER = "22222222-2222-4222-8222-222222222222";
@@ -211,6 +235,47 @@ describe("T151 no PII and no stack leave the server function", () => {
     expect(json).not.toContain("hash");
   });
 
+  it("withholds untrusted message, route, source, and target ID from the summary and rendered tab", async () => {
+    const email = "member.private@example.com";
+    const phone = "+60123456789";
+    const privateRouteSegment = "member-private-token-987654321";
+    captured.rows = [
+      occ({
+        source: `profile-${email}`,
+        message: `Unable to load ${email}; phone ${phone}; account ${TARGET}`,
+        route: `/sessions/${privateRouteSegment}?email=${encodeURIComponent(email)}`,
+      }),
+    ];
+
+    const summary = await call(TARGET);
+    const payload = JSON.stringify(summary);
+    for (const privateValue of [email, phone, privateRouteSegment, TARGET]) {
+      expect(payload).not.toContain(privateValue);
+    }
+    expect(summary).not.toHaveProperty("userId");
+    expect(summary.causes[0]).toMatchObject({
+      source: "client",
+      message: "Client error (details withheld)",
+      route: "/sessions",
+    });
+
+    captured.uiSummary = summary;
+    const { container } = render(createElement(PccErrorsTab, { userId: TARGET }));
+    const rendered = container.textContent ?? "";
+    expect(rendered).toContain("Client error (details withheld)");
+    expect(rendered).toContain("/sessions");
+    for (const privateValue of [email, phone, privateRouteSegment, TARGET]) {
+      expect(rendered).not.toContain(privateValue);
+    }
+  });
+
+  it("does not render internal query error messages", () => {
+    captured.uiError = new Error("query failed for member.private@example.com");
+    const { container } = render(createElement(PccErrorsTab, { userId: TARGET }));
+    expect(container.textContent).toContain("Could not load errors");
+    expect(container.textContent).not.toContain("member.private@example.com");
+  });
+
   it("the module source never mentions the banned columns", () => {
     const src = readFileSync("src/lib/admin-player-errors.functions.ts", "utf8");
     // A comment naming them is fine; a select() carrying them is not.
@@ -227,9 +292,9 @@ describe("T151 no PII and no stack leave the server function", () => {
 describe("T151 the summary is a readable count and readable causes", () => {
   it("counts every occurrence for today, not every distinct error", async () => {
     captured.rows = [
-      occ({ id: "a", dedupe_key: "k1", message: "Boom" }),
-      occ({ id: "b", dedupe_key: "k1", message: "Boom" }),
-      occ({ id: "c", dedupe_key: "k2", message: "Other" }),
+      occ({ id: "a", dedupe_key: "k1", message: "Failed to fetch" }),
+      occ({ id: "b", dedupe_key: "k1", message: "Failed to fetch" }),
+      occ({ id: "c", dedupe_key: "k2", message: "Token expired" }),
     ];
     const out = await call();
     expect(out.totalToday).toBe(3);
@@ -238,39 +303,39 @@ describe("T151 the summary is a readable count and readable causes", () => {
 
   it("groups by source + message and reports the count per cause", async () => {
     captured.rows = [
-      occ({ id: "a", source: "react", message: "Boom", route: "/sessions", occurred_at: "2026-10-22T01:00:00Z" }),
-      occ({ id: "b", source: "react", message: "Boom", route: "/leagues", occurred_at: "2026-10-22T05:00:00Z" }),
+      occ({ id: "a", source: "react", message: "Failed to fetch", route: "/sessions", occurred_at: "2026-10-22T01:00:00Z" }),
+      occ({ id: "b", source: "react", message: "Failed to fetch", route: "/leagues", occurred_at: "2026-10-22T05:00:00Z" }),
       occ({ id: "c", source: "fcm", message: "Token expired", route: null, occurred_at: "2026-10-22T03:00:00Z" }),
     ];
     const out = await call();
     expect(out.causes).toHaveLength(2);
-    const boom = out.causes.find((c: any) => c.message === "Boom")!;
-    expect(boom.count).toBe(2);
-    expect(boom.source).toBe("react");
+    const network = out.causes.find((c: any) => c.message === "Network request failed")!;
+    expect(network.count).toBe(2);
+    expect(network.source).toBe("react");
     // Most recently seen first.
-    expect(boom.last_seen_at).toBe("2026-10-22T05:00:00Z");
+    expect(network.last_seen_at).toBe("2026-10-22T05:00:00Z");
     // …and the route shown is the one from that most recent occurrence,
     // because that is the one staff would reproduce first.
-    expect(boom.route).toBe("/leagues");
+    expect(network.route).toBe("/leagues");
     const fcm = out.causes.find((c: any) => c.source === "fcm")!;
     expect(fcm.route).toBeNull();
   });
 
   it("does not split one cause across the routes it was reached from", async () => {
     captured.rows = [
-      occ({ message: "Same crash", route: "/sessions" }),
-      occ({ message: "Same crash", route: "/leagues" }),
-      occ({ message: "Same crash", route: "/store" }),
+      occ({ message: "Failed to fetch", route: "/sessions" }),
+      occ({ message: "Failed to fetch", route: "/leagues" }),
+      occ({ message: "Failed to fetch", route: "/store" }),
     ];
     const out = await call();
     expect(out.causes).toHaveLength(1);
     expect(out.causes[0].count).toBe(3);
   });
 
-  it("truncates a very long message so the card stays readable", async () => {
+  it("replaces an untrusted long message with the safe generic cause", async () => {
     captured.rows = [occ({ message: "x".repeat(4000) })];
     const out = await call();
-    expect(out.causes[0].message.length).toBeLessThanOrEqual(200);
+    expect(out.causes[0].message).toBe("Client error (details withheld)");
   });
 
   it("returns an empty summary, not a throw, when the player has no rows", async () => {
@@ -287,6 +352,7 @@ describe("T151 the summary is a readable count and readable causes", () => {
     const out = await call(TARGET);
     expect(out.totalToday).toBe(1);
     // …and no user id of any kind appears in the payload.
+    expect(JSON.stringify(out)).not.toContain(TARGET);
     expect(JSON.stringify(out)).not.toContain(OTHER);
   });
 });
