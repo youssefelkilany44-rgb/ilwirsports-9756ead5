@@ -346,7 +346,7 @@ Every new tool:
   FAQs in `$sportCity.tsx`, `SportLanding.tsx` and the static city routes with a server read (min/max session price,
   counts, the next 3 sessions). Keep noindex for empty pages.
   - **Test:** `022-ad-city-data.test.ts`.
-- [ ] T104 [US5] [AD] Template product articles become noindex until enriched (`metadata.auto=true` and no
+- [x] T104 [US5] [AD] Template product articles become noindex until enriched (`metadata.auto=true` and no
   `metadata.enriched`). Deleting a product unpublishes its article (PD D11-F9) — `publish-effects.server.ts`.
   - **Test:** `022-ad-product-article.test.ts`.
 - [ ] T105 [US5] [AD] Point the publish cron at the production host (FR-055) — migration

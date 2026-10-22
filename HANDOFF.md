@@ -5654,3 +5654,11 @@ in isolated worktree `D:/app/ilwirsports2/_codex_work/release-accelerator-0922`.
 - Evidence: `022-ad-city-summary` 5/5, `022-ad-city-data` 4/4, TypeScript `tsc --noEmit --incremental --tsBuildInfoFile outputs/022-ad-tsc.tsbuildinfo` EXIT=0, and `git diff --check` clean.
 - T103 task checkbox is complete. AD lane is 5/10 closed. T102 remains owner-blocked because `docs/content/owner-notes.md` contains no founder identity/bio; no author identity is invented.
 - NOT DONE: T104 article noindex/delete behavior, T105 cron host, T109 factual AEO/GEO, and T102 founder author page. No deployed/runtime proof is claimed.
+
+## 2026-10-23 — Spec 022 AD T104 checkpoint
+
+- T104 source committed as `198861156`: public product-template articles are noindex until explicitly enriched; the public article DTO omits raw metadata; an atomic product `BEFORE DELETE` trigger drafts linked auto articles only on actual deletion.
+- Evidence: `022-ad-product-article.test.ts` 7/7, `022-ad-public-article-metadata.test.ts` 2/2, `pending-migrations-safety.test.ts` 8/8, incremental TypeScript EXIT=0, and staged `git diff --check` clean.
+- The forward-only migration was not applied. Runtime cron state and deployed behavior remain unverified.
+- T102 remains owner-blocked because owner notes contain no founder identity/bio. Its editorial-policy link/test are separate uncommitted T102-only changes. T105 has only a red 3/3 source-text test baseline; its cron migration block is not implemented. T109 and T108 remain open.
+- NOT DONE: T105 cron-host implementation/runtime check, T109 AEO/GEO changes, T108 self-audit, T102 owner-authored bio, production SQL/apply, deployed runtime/browser proof.
