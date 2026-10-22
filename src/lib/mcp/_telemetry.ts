@@ -91,42 +91,137 @@ async function logCall(row: {
   }
 }
 
-/**
- * Phase C — turn a thrown error into a stable, actionable code for the AI
- * client. The transport already answers HTTP 200 with `isError` (mcp-js +
- * SDK 1.28), so the connector never drops; this makes the text useful: the
- * model gets a code it can branch on and a hint, not raw Postgres wording.
- * A tool that already threw `[some_code] message` keeps its own code.
- */
-export function classifyToolError(e: unknown): { code: string; message: string; hint: string | null } {
-  const raw = (e as { message?: unknown })?.message;
-  const message = typeof raw === "string" && raw ? raw : String(e);
-  const pgCode = String((e as { code?: unknown })?.code ?? "");
-  const own = /^\[([a-z0-9_]{2,64})\]\s*(.*)$/is.exec(message);
-  if (own) return { code: own[1], message: own[2] || message, hint: null };
-  if ((e as { name?: string })?.name === "ZodError" || pgCode === "22P02" || pgCode === "23502" || pgCode === "23514") {
-    return { code: "invalid_input", message, hint: "Check the tool's input schema and resend corrected arguments." };
-  }
-  if (pgCode === "42501" || /row-level security|permission denied/i.test(message)) {
-    return {
-      code: "not_permitted",
-      message: "This account is not allowed to do that.",
-      hint: "Use a tool that acts on the signed-in user's own data, or ask an admin.",
-    };
-  }
-  if (pgCode === "PGRST116" || /not found/i.test(message)) {
-    return { code: "not_found", message, hint: "Look the id up with a list/find tool first; never guess ids." };
-  }
-  if (pgCode === "23505") {
-    return { code: "conflict", message: "That record already exists.", hint: "Fetch the existing record instead of creating it again." };
-  }
-  if (/timeout|timed out|aborted/i.test(message)) {
-    return { code: "timeout", message, hint: "Retry once; if it repeats, narrow the request." };
-  }
-  return { code: "uncaught", message, hint: "Retry once. If it repeats, report this tool name and code." };
+export type SafeToolError = { code: string; message: string; hint: string };
+
+const GENERIC_HINT = "Retry once. If it repeats, report this tool name and code.";
+const SAFE_MESSAGES: Record<string, string> = {
+  unauthenticated: "Sign in again to use this tool.",
+  not_permitted: "This account is not allowed to do that.",
+  forbidden: "This action is not allowed.",
+  not_found: "The requested record was not found.",
+  invalid_input: "The input could not be accepted.",
+  conflict: "The request conflicts with existing data.",
+  backend_unavailable: "The data service could not complete the request.",
+  timeout: "The request timed out.",
+};
+const SAFE_HINTS: Record<string, string> = {
+  unauthenticated: "Sign in again, then retry the tool.",
+  not_permitted: "Use an allowed tool or ask an administrator.",
+  forbidden: "Use a tool that is allowed for your role.",
+  not_found: "Use a list or find tool to locate the record; do not guess ids.",
+  invalid_input: "Check the tool's input schema and resend corrected arguments.",
+  conflict: "Fetch the existing record or request a fresh preview before retrying.",
+  backend_unavailable: GENERIC_HINT,
+  timeout: "Retry once; if it repeats, narrow the request.",
+};
+
+const DATABASE_ERROR_POLICIES: Record<string, SafeToolError> = {
+  "42501": {
+    code: "not_permitted",
+    message: SAFE_MESSAGES.not_permitted,
+    hint: SAFE_HINTS.not_permitted,
+  },
+  "22P02": {
+    code: "invalid_input",
+    message: SAFE_MESSAGES.invalid_input,
+    hint: SAFE_HINTS.invalid_input,
+  },
+  "22003": {
+    code: "invalid_input",
+    message: SAFE_MESSAGES.invalid_input,
+    hint: SAFE_HINTS.invalid_input,
+  },
+  "23502": {
+    code: "invalid_input",
+    message: SAFE_MESSAGES.invalid_input,
+    hint: SAFE_HINTS.invalid_input,
+  },
+  "23514": {
+    code: "invalid_input",
+    message: SAFE_MESSAGES.invalid_input,
+    hint: SAFE_HINTS.invalid_input,
+  },
+  "PGRST116": {
+    code: "not_found",
+    message: SAFE_MESSAGES.not_found,
+    hint: SAFE_HINTS.not_found,
+  },
+  "PGRST202": {
+    code: "backend_unavailable",
+    message: SAFE_MESSAGES.backend_unavailable,
+    hint: SAFE_HINTS.backend_unavailable,
+  },
+  "23505": {
+    code: "conflict",
+    message: SAFE_MESSAGES.conflict,
+    hint: SAFE_HINTS.conflict,
+  },
+  "57014": {
+    code: "timeout",
+    message: SAFE_MESSAGES.timeout,
+    hint: SAFE_HINTS.timeout,
+  },
+};
+
+/** Classify database failures from the code alone; never forward a driver message. */
+export function safeDatabaseError(sqlstate: unknown, fallbackCode = "database_error"): SafeToolError {
+  const normalized = typeof sqlstate === "string" ? sqlstate.trim().toUpperCase() : "";
+  const known = DATABASE_ERROR_POLICIES[normalized];
+  if (known) return known;
+  const code = /^[a-z0-9_]{2,64}$/.test(fallbackCode) ? fallbackCode : "database_error";
+  return {
+    code,
+    message: "The database request could not be completed.",
+    hint: GENERIC_HINT,
+  };
 }
 
-const CODE_LINE = /^\[[a-z0-9_]{2,64}\] /;
+const INFRASTRUCTURE_CODE = /(?:^|_)(?:failed|error|unavailable|uncaught|unexpected)$/;
+const SAFE_FAILURE_REFUSAL_CODES = new Set(["catalog_truth_failed"]);
+const UNSAFE_MESSAGE = /(?:\b(?:sqlstate|postgres(?:ql)?|postgrest|supabase|database|relation|constraint|column|schema cache|row[- ]level security|permission denied|duplicate key|violates|syntax error|query failed)\b|\bpgrst\d+\b|\bservice[_ -]?role\b|\bapi[_ -]?key\b|\b(?:secret|password|bearer|authorization|access[_ -]?token|refresh[_ -]?token)\b|\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b|\b[0-9a-f]{8}-[0-9a-f-]{27,}\b|(?:\+?\d[\d\s().-]{7,}\d)|https?:\/\/|\b(?:stack|traceback)\b|\bat\s+[^\s]+:\d+:\d+)/i;
+
+function validCode(value: unknown): value is string {
+  return typeof value === "string" && /^[a-z0-9_]{2,64}$/i.test(value);
+}
+
+function normalizedHumanMessage(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const message = value.replace(/\s+/g, " ").trim();
+  if (!message || message.length > 500 || UNSAFE_MESSAGE.test(message)) return null;
+  return message;
+}
+
+function safeErrorForCode(codeValue: unknown, candidate: unknown): SafeToolError {
+  if (typeof codeValue === "string" && /^(?:[0-9A-Z]{5}|PGRST\d{3})$/i.test(codeValue)) {
+    return safeDatabaseError(codeValue, "tool_error");
+  }
+  const code = validCode(codeValue) ? codeValue.toLowerCase() : "tool_error";
+  const message = normalizedHumanMessage(candidate);
+  const safeDomainMessage =
+    (!INFRASTRUCTURE_CODE.test(code) || SAFE_FAILURE_REFUSAL_CODES.has(code)) && code !== "create_refused"
+      ? message
+      : null;
+  return {
+    code,
+    message: safeDomainMessage ?? SAFE_MESSAGES[code] ?? "The tool could not complete the request.",
+    hint: SAFE_HINTS[code] ?? GENERIC_HINT,
+  };
+}
+
+/** Turn thrown failures into stable, actionable errors without exposing driver text. */
+export function classifyToolError(e: unknown): SafeToolError {
+  const error = e && typeof e === "object" ? (e as { message?: unknown; code?: unknown; name?: unknown }) : {};
+  const rawMessage = typeof error.message === "string" ? error.message : "";
+  const sqlstate = typeof error.code === "string" ? error.code.trim().toUpperCase() : "";
+  if (/^(?:[0-9A-Z]{5}|PGRST\d{3})$/.test(sqlstate)) return safeDatabaseError(sqlstate, "uncaught");
+  if (error.name === "ZodError") return safeErrorForCode("invalid_input", SAFE_MESSAGES.invalid_input);
+  if (/row-level security|permission denied/i.test(rawMessage)) return safeDatabaseError("42501");
+  if (/timeout|timed out|aborted/i.test(rawMessage)) return safeErrorForCode("timeout", SAFE_MESSAGES.timeout);
+
+  const own = /^\[([a-z0-9_]{2,64})\]\s*(.*)$/is.exec(rawMessage);
+  if (own) return safeErrorForCode(own[1], own[2]);
+  return safeErrorForCode("uncaught", null);
+}
 
 /**
  * Contract (D9): every error result reads `[code] tool: message — hint`, so the model can branch on
@@ -140,19 +235,19 @@ export function normalizeIsErrorResult<R extends { isError?: boolean; content?: 
   if (!result || !result.isError) return result;
   const content = Array.isArray(result.content) ? (result.content as Array<{ type?: string; text?: unknown }>) : [];
   const text = content.find((c) => c?.type === "text" && typeof c.text === "string")?.text as string | undefined;
-  if (typeof text === "string" && CODE_LINE.test(text)) return result;
   const structured = (result.structuredContent as { error?: { code?: unknown; message?: unknown; hint?: unknown } } | undefined)
     ?.error;
-  const structuredCode = typeof structured?.code === "string" && /^[a-z0-9_]{2,64}$/.test(structured.code) ? structured.code : null;
-  const code = structuredCode ?? (text && /not authenticated|sign in|signed in/i.test(text) ? "unauthenticated" : "tool_error");
-  const message =
-    (typeof structured?.message === "string" && structured.message) ||
-    (text && text.trim()) ||
-    "The tool returned an error.";
-  const hint = typeof structured?.hint === "string" && structured.hint ? structured.hint : null;
-  const line = `[${code}] ${toolName}: ${message}${hint ? ` — ${hint}` : ""}`;
-  const rest = content.filter((c) => !(c?.type === "text" && c.text === text));
-  return { ...result, content: [{ type: "text", text: line }, ...rest] };
+  const prefixed = typeof text === "string" ? /^\[([a-z0-9_]{2,64})\]\s*(.*)$/is.exec(text.trim()) : null;
+  const inferredAuth = typeof text === "string" && /not authenticated|sign in|signed in/i.test(text);
+  const code = validCode(structured?.code) ? structured.code : prefixed?.[1] ?? (inferredAuth ? "unauthenticated" : "tool_error");
+  const candidate = prefixed?.[2] ?? text ?? structured?.message;
+  const safe = safeErrorForCode(code, candidate);
+  const line = `[${safe.code}] ${toolName}: ${safe.message} — ${safe.hint}`;
+  return {
+    ...result,
+    content: [{ type: "text", text: line }],
+    structuredContent: { error: { code: safe.code, message: safe.message, hint: safe.hint } },
+  } as R;
 }
 
 export function wrapTool<T extends ToolDefinition<any, any>>(tool: T): T {
@@ -178,23 +273,26 @@ export function wrapTool<T extends ToolDefinition<any, any>>(tool: T): T {
         rate_limited: true,
         ...auditFields,
       });
-      return {
-        content: [
-          {
-            type: "text" as const,
-            text: `[rate_limited] Too many calls to ${tool.name}. Try again shortly.`,
+      return normalizeIsErrorResult(
+        {
+          content: [
+            {
+              type: "text" as const,
+              text: `[rate_limited] Too many calls to ${tool.name}. Try again shortly.`,
+            },
+          ],
+          structuredContent: {
+            error: {
+              code: "rate_limited",
+              message: "Rate limit exceeded",
+              limit: MAX_CALLS,
+              window_ms: WINDOW_MS,
+            },
           },
-        ],
-        structuredContent: {
-          error: {
-            code: "rate_limited",
-            message: "Rate limit exceeded",
-            limit: MAX_CALLS,
-            window_ms: WINDOW_MS,
-          },
+          isError: true,
         },
-        isError: true,
-      };
+        tool.name,
+      );
     }
 
     try {
@@ -209,16 +307,19 @@ export function wrapTool<T extends ToolDefinition<any, any>>(tool: T): T {
           error_message: "handler returned no result",
           ...auditFields,
         });
-        return {
-          content: [{ type: "text" as const, text: `[empty_result] ${tool.name} returned nothing. Retry once.` }],
-          structuredContent: { error: { code: "empty_result", message: "handler returned no result" } },
-          isError: true,
-        };
+        return normalizeIsErrorResult(
+          {
+            content: [{ type: "text" as const, text: `[empty_result] ${tool.name} returned nothing. Retry once.` }],
+            structuredContent: { error: { code: "empty_result", message: "handler returned no result" } },
+            isError: true,
+          },
+          tool.name,
+        );
       }
       const normalized = normalizeIsErrorResult(result as any, tool.name);
       const isError = !!(normalized && (normalized as any).isError);
       const code = isError
-        ? ((result as any)?.structuredContent?.error?.code ?? "tool_error")
+        ? ((normalized as any)?.structuredContent?.error?.code ?? "tool_error")
         : null;
       const msg = isError
         ? ((normalized as any)?.structuredContent?.error?.message ?? "Tool returned isError")
@@ -234,7 +335,6 @@ export function wrapTool<T extends ToolDefinition<any, any>>(tool: T): T {
       });
       return normalized;
     } catch (e: any) {
-      const raw = e?.message ?? String(e);
       const c = classifyToolError(e);
       void logCall({
         user_id: userId,
@@ -242,7 +342,7 @@ export function wrapTool<T extends ToolDefinition<any, any>>(tool: T): T {
         duration_ms: Date.now() - started,
         ok: false,
         error_code: c.code,
-        error_message: String(raw).slice(0, 500),
+        error_message: c.message,
         ...auditFields,
       });
       const text = `[${c.code}] ${tool.name}: ${c.message}${c.hint ? ` — ${c.hint}` : ""}`;

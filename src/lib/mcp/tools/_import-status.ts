@@ -7,6 +7,7 @@
  */
 import type { RecoveryAction } from "@/lib/product-source-types";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { safeDatabaseError } from "../_telemetry";
 
 export type ImportStatus = {
   found: boolean;
@@ -21,7 +22,7 @@ export type ImportStatus = {
 
 export type ImportStatusResult =
   | { ok: true; value: ImportStatus }
-  | { ok: false; error: { code: "read_failed"; message: string } };
+  | { ok: false; error: { code: string; message: string; sqlstate: string | null } };
 
 export async function importStatusFor(
   supabaseAdmin: SupabaseClient,
@@ -33,11 +34,17 @@ export async function importStatusFor(
     .eq("id", requestId)
     .maybeSingle();
   if (error) {
+    const sqlstate =
+      typeof error.code === "string" && /^(?:[0-9A-Z]{5}|PGRST\d{3})$/.test(error.code.trim().toUpperCase())
+        ? error.code.trim().toUpperCase()
+        : null;
+    const classified = safeDatabaseError(sqlstate, "read_failed");
     return {
       ok: false,
       error: {
-        code: "read_failed",
-        message: error.message || "Could not read import status.",
+        code: classified.code,
+        message: classified.message,
+        sqlstate,
       },
     };
   }

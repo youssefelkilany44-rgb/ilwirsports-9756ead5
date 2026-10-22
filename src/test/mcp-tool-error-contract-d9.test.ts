@@ -9,9 +9,9 @@
  *     error instead of a tool result (the in-memory SDK test below).
  *  2. The handler itself, through `wrapTool` (src/lib/mcp/_telemetry.ts).
  *
- * The SDK path mirrors `adaptToolToSdkCallback` in
- * node_modules/@lovable.dev/mcp-js/dist/chunk-WW7NRRCJ.js (mcp-js 0.20.0).
- * The test pins that version so drift in the library fails loudly.
+ * The SDK path mirrors `adaptToolToSdkCallback` in the installed mcp-js package.
+ * The control test checks the installed package against package-lock.json so
+ * drift from the lock fails loudly.
  *
  * Network is stubbed: the contract is about the answer shape, not about data.
  */
@@ -27,7 +27,7 @@ import { wrapTool } from "@/lib/mcp/_telemetry";
 import { rewriteValidationMessage } from "@/lib/mcp/_protocol-errors";
 
 const BAD_INPUT = { __bad_input: 42 };
-const CODE_PREFIX = /^\[[a-z0-9_]+\] /;
+const TOOL_ERROR_LINE = /^\[[a-z0-9_]+\] [a-z0-9_]+: .+ — .+$/;
 
 const unauthenticatedCtx = {
   isAuthenticated: () => false,
@@ -58,12 +58,15 @@ describe("D9 MCP tool error contract", () => {
     vi.unstubAllGlobals();
   });
 
-  it("control: the registry is the real 110-tool list and mcp-js is pinned", () => {
-    expect(tools.length).toBe(110);
+  it("control: the registry is the real 113-tool list and mcp-js matches the lockfile", () => {
+    expect(tools.length).toBe(113);
     const pkg = JSON.parse(readFileSync("node_modules/@lovable.dev/mcp-js/package.json", "utf8")) as {
       version: string;
     };
-    expect(pkg.version).toBe("0.20.0");
+    const lock = JSON.parse(readFileSync("package-lock.json", "utf8")) as {
+      packages?: Record<string, { version?: string }>;
+    };
+    expect(pkg.version).toBe(lock.packages?.["node_modules/@lovable.dev/mcp-js"]?.version);
   });
 
   it("handler path: every wrapped tool returns isError with a [code] prefix for inputs the SDK lets through", async () => {
@@ -82,7 +85,7 @@ describe("D9 MCP tool error contract", () => {
         continue;
       }
       const text = result?.content?.[0]?.text ?? "";
-      if (result?.isError !== true || !CODE_PREFIX.test(text)) {
+      if (result?.isError !== true || !TOOL_ERROR_LINE.test(text)) {
         failures.push(`${tool.name}: isError=${String(result?.isError)} text=${JSON.stringify(text.slice(0, 120))}`);
       }
     }
@@ -136,7 +139,7 @@ describe("D9 MCP tool error contract", () => {
           | null;
         const res = rewritten ? rewritten.result : raw;
         const text = res.content?.[0]?.text ?? "";
-        if (res.isError !== true || !CODE_PREFIX.test(text)) {
+        if (res.isError !== true || !TOOL_ERROR_LINE.test(text)) {
           failures.push(`${tool.name}: isError=${String(res.isError)} text=${JSON.stringify(text.slice(0, 120))}`);
         }
       } catch (e) {

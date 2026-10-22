@@ -97,9 +97,12 @@ describe("MCP import status read contract", () => {
     });
   });
 
-  it("store_get_import_status exposes Supabase read failure as read_failed", async () => {
+  it("store_get_import_status exposes a classified, safe Supabase read failure", async () => {
     adminMocks.supabaseServiceRole.mockReturnValue(
-      fakeSupabase({ data: null, error: { message: "products read unavailable" } }),
+      fakeSupabase({
+        data: null,
+        error: { code: "42501", message: "permission denied for relation products; secret=do-not-return" },
+      }),
     );
     const tool = (await import("@/lib/mcp/tools/store-get-import-status")).default;
 
@@ -107,9 +110,33 @@ describe("MCP import status read contract", () => {
 
     expect(response.isError).toBe(true);
     expect(response.structuredContent?.error).toEqual({
-      code: "read_failed",
-      message: "products read unavailable",
+      code: "not_permitted",
+      message: expect.any(String),
     });
+    expect(response.structuredContent?.error.message).not.toContain("do-not-return");
+    expect(JSON.stringify(response)).not.toMatch(/permission denied|relation products/i);
+  });
+
+  it.each([
+    ["42501", "not_permitted"],
+    ["22003", "invalid_input"],
+    ["PGRST202", "backend_unavailable"],
+    ["23505", "conflict"],
+  ])("retains and safely classifies SQLSTATE %s", async (sqlstate, expectedCode) => {
+    const result = await importStatusFor(
+      fakeSupabase({
+        data: null,
+        error: { code: sqlstate, message: `${sqlstate}: raw database detail; secret=do-not-return` },
+      }),
+      requestId,
+    );
+
+    expect(result.ok).toBe(false);
+    if (result.ok) throw new Error("Expected an import-status read failure.");
+    expect(result.error.code).toBe(expectedCode);
+    expect(result.error.sqlstate).toBe(sqlstate);
+    expect(result.error.message).not.toContain("do-not-return");
+    expect(result.error.message).not.toMatch(/raw database detail|SQLSTATE|secret=/i);
   });
 
   it("marketplace import stops before extraction and persistence on a status read error", async () => {
@@ -129,6 +156,7 @@ describe("MCP import status read contract", () => {
 
     expect(response.isError).toBe(true);
     expect(response.structuredContent?.error?.code).toBe("read_failed");
+    expect(JSON.stringify(response)).not.toContain("status query failed");
     expect(previewMocks.extractProductImportPreview).not.toHaveBeenCalled();
     expect(persistMocks.persistImportDraft).not.toHaveBeenCalled();
   });
@@ -151,6 +179,7 @@ describe("MCP import status read contract", () => {
 
     expect(response.isError).toBe(true);
     expect(response.structuredContent?.error?.code).toBe("read_failed");
+    expect(JSON.stringify(response)).not.toContain("original status query failed");
     expect(previewMocks.extractProductImportPreview).not.toHaveBeenCalled();
     expect(persistMocks.persistImportDraft).not.toHaveBeenCalled();
   });
