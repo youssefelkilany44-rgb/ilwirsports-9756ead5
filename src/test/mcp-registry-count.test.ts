@@ -17,12 +17,12 @@ import { readFileSync, readdirSync } from "node:fs";
  *    stay owner-gated; this file pins the code-side consequences.
  */
 // 021 G2 registers store_delete_product (T039): 107 -> 108. T043 adds store_create_digital_upload and T044 adds
-// store_manage_product_packages: 108 -> 110 (T045).
-describe("005/015: MCP registry is 110 tools, helpers unregistered", () => {
-  it("exactly 110 tool modules imported, none underscore-prefixed", () => {
+// store_manage_product_packages: 108 -> 110 (T045). Spec 022 T051 adds admin_user_activity_timeline: 111.
+describe("005/015: MCP registry is 111 tools, helpers unregistered", () => {
+  it("exactly 111 tool modules imported, none underscore-prefixed", () => {
     const src = readFileSync("src/lib/mcp/index.ts", "utf8");
     const imports = [...src.matchAll(/from "\.\/tools\/([^"]+)"/g)].map((m) => m[1]);
-    expect(imports).toHaveLength(110);
+    expect(imports).toHaveLength(111);
     expect(imports.filter((n) => n.startsWith("_"))).toEqual([]);
   });
 

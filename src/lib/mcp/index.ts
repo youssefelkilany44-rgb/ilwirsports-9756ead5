@@ -103,6 +103,7 @@ import hostSessionOptionsTool from "./tools/host-session-options";
 import hostSeatMyselfTool from "./tools/host-seat-myself";
 import storeManageMarketingTool from "./tools/store-manage-marketing";
 import adminUserContactDirectoryTool from "./tools/admin-user-contact-directory";
+import adminUserActivityTimelineTool from "./tools/admin-user-activity-timeline";
 // 2026-10-08 full control: host roster/session lifecycle + Shopify-style orders
 import hostRemovePlayerTool from "./tools/host-remove-player";
 import hostDeleteSessionTool from "./tools/host-delete-session";
@@ -251,6 +252,7 @@ export default defineMcp({
     hostSeatMyselfTool,
     storeManageMarketingTool,
     adminUserContactDirectoryTool,
+    adminUserActivityTimelineTool,
     hostRemovePlayerTool,
     hostDeleteSessionTool,
     hostMarkRefundTool,
