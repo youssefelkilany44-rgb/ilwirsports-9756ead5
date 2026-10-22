@@ -3,7 +3,7 @@
  * must be registered in src/lib/mcp/index.ts.
  *
  * Modelled on src/test/all-routes-mounted.test.ts including its controls.
- * Registering the seven _-prefixed helpers would introduce a bug / security hole.
+ * Registering an _-prefixed helper would introduce a bug / security hole.
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -36,18 +36,19 @@ describe("MCP tool registration guard (Spec 005 Reconciliation)", () => {
   });
 
   it("control: helper modules exist and are explicitly isolated", () => {
-    // 8 internal helpers with _ prefix must exist (015 T042 added _store-publish-confirm)
-    expect(helperFiles.length).toBe(8);
+    // 9 internal helpers with _ prefix include the pulse projection helper and must remain isolated.
+    expect(helperFiles.length).toBe(9);
     expect(helperFiles).toContain("_admin.ts");
+    expect(helperFiles).toContain("_admin-pulse.ts");
     expect(helperFiles).toContain("_staff.ts");
   });
 
-  // 021 T039/G2: store_delete_product is a tool file and is now registered, then T043/T044 add store_create_digital_upload + store_manage_product_packages: 110. Spec 022 T051 adds admin_user_activity_timeline: 111.
-  it("file count minus _-prefixed helpers strictly equals the registered tools count (111)", () => {
+  // 021 T039/G2: store_delete_product is a tool file and is now registered, then T043/T044 add store_create_digital_upload + store_manage_product_packages: 110. Spec 022 T051 adds admin_user_activity_timeline and T052 adds admin_live_pulse + admin_recent_signups: 113.
+  it("file count minus _-prefixed helpers strictly equals the registered tools count (113)", () => {
     const netToolCount = allEntries.length - helperFiles.length;
-    expect(toolFiles.length).toBe(111);
-    expect(netToolCount).toBe(111);
-    expect(registeredIdentifiers.length).toBe(111);
+    expect(toolFiles.length).toBe(113);
+    expect(netToolCount).toBe(113);
+    expect(registeredIdentifiers.length).toBe(113);
   });
 
   it("every non-helper tool file is imported and registered in src/lib/mcp/index.ts", () => {

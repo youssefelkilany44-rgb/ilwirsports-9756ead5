@@ -241,7 +241,7 @@ Every new tool:
 - [x] T051 [US2] [MCP] `admin_user_activity_timeline` (FR-020) wraps `listUserJourney`
   (`src/lib/admin-user-journey.functions.ts:410`) and `getPlayerActivity`.
   - **Keep:** no worship events; masked contact details.
-- [ ] T052 [P] [US2] [MCP] `admin_live_pulse` and `admin_recent_signups` (FR-021) wrap `getLivePlayerPulse`
+- [x] T052 [P] [US2] [MCP] `admin_live_pulse` and `admin_recent_signups` (FR-021) wrap `getLivePlayerPulse`
   (`admin-pulse.functions.ts:75`) plus a profiles `created_at` window. Masked.
 - [ ] T053 [P] [US2] [MCP] `admin_errors` (FR-022): client_errors for all routes (grouped), `getErrorOccurrences`
   (`admin-truth.functions.ts:368`), SW errors, RPC errors, and `diff_against_baseline` using

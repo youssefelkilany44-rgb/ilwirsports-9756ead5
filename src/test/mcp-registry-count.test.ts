@@ -5,9 +5,9 @@ import { readFileSync, readdirSync } from "node:fs";
  * 005 capability matrix — registration + super_admin answers (code side).
  *
  *  - Registration is 103 tools (65 at 005; 015 T042 added five `store-*` tools and
- *    T073 added `competition-staff-action`; 016 added 8 `host-*` + 3 `store-*`); the eight underscore-prefixed helper
- *    modules (`_admin`, `_admin-audit`, `_mask`, `_prayer-context`, `_staff`,
- *    `_store-catalog-guard`, `_store-publish-confirm`) must NEVER be registered as
+ *    T073 added `competition-staff-action`; 016 added 8 `host-*` + 3 `store-*`); the nine underscore-prefixed helper
+ *    modules (`_admin`, `_admin-audit`, `_admin-pulse`, `_mask`, `_prayer-context`, `_staff`,
+ *    `_store-catalog-guard`, `_store-publish-confirm`, `_import-status`) must NEVER be registered as
  *    tools. Pinned here so adding/removing a tool is a conscious, reviewed act.
  *  - T032 (code half): `has_role` is EXACT match
  *    (`role = _role`, migration 20260510163628 lines 44-51), so
@@ -17,17 +17,17 @@ import { readFileSync, readdirSync } from "node:fs";
  *    stay owner-gated; this file pins the code-side consequences.
  */
 // 021 G2 registers store_delete_product (T039): 107 -> 108. T043 adds store_create_digital_upload and T044 adds
-// store_manage_product_packages: 108 -> 110 (T045). Spec 022 T051 adds admin_user_activity_timeline: 111.
-describe("005/015: MCP registry is 111 tools, helpers unregistered", () => {
-  it("exactly 111 tool modules imported, none underscore-prefixed", () => {
+// store_manage_product_packages: 108 -> 110 (T045). Spec 022 T051 adds admin_user_activity_timeline; T052 adds admin_live_pulse and admin_recent_signups: 113.
+describe("005/015: MCP registry is 113 tools, helpers unregistered", () => {
+  it("exactly 113 tool modules imported, none underscore-prefixed", () => {
     const src = readFileSync("src/lib/mcp/index.ts", "utf8");
     const imports = [...src.matchAll(/from "\.\/tools\/([^"]+)"/g)].map((m) => m[1]);
-    expect(imports).toHaveLength(111);
+    expect(imports).toHaveLength(113);
     expect(imports.filter((n) => n.startsWith("_"))).toEqual([]);
   });
 
-  it("the eight helper modules exist and stay out of the registry", () => {
-    const helpers = ["_admin", "_admin-audit", "_mask", "_prayer-context", "_import-status", "_staff", "_store-catalog-guard", "_store-publish-confirm"];
+  it("the nine helper modules exist and stay out of the registry", () => {
+    const helpers = ["_admin", "_admin-audit", "_admin-pulse", "_mask", "_prayer-context", "_import-status", "_staff", "_store-catalog-guard", "_store-publish-confirm"];
     const onDisk = readdirSync("src/lib/mcp/tools");
     for (const h of helpers) {
       expect(onDisk).toContain(`${h}.ts`);
