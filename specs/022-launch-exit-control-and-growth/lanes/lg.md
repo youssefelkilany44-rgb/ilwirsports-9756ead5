@@ -1,8 +1,8 @@
 # Lane LG: status (only this lane writes here)
 
-status: in progress (8 of 10 closed)
-tasks: 8/10 (T031, T032, T033, T034, T035, T036, T037, T039)
-last_commit: 2ace46542
+status: in progress (9 of 10 closed)
+tasks: 9/10 (T030, T031, T032, T033, T034, T035, T036, T037, T039)
+last_commit: 470669005
 focused_tests: PASS — see Closed. T035 was written RED-first; the suite is being re-run after a
 node_modules repair (169 package dirs were emptied mid-session by something outside the repo).
 
@@ -10,6 +10,7 @@ node_modules repair (169 package dirs were emptied mid-session by something outs
 
 | Task | What changed | Commit |
 |---|---|---|
+| T030 | The task text said the empty-season readiness guard was already in `e74ec359d`. It is not — that commit fixed the *flex invisibility* in the MCP tool and nothing else. Verified, then closed: `computeSeasonCloseReadiness` computed `isReady = unplayedFixtures === 0 && unpaidTeams === 0 && endDatePassed`, so a season with no fixtures, no flex matches and no teams reported READY the moment its end date passed, and the same server-side readiness never read `flex_matches` at all — the D6 hole, still open on the surface the organiser's console renders. Both surfaces now refuse READY on a season with no matches, the server-side one counts flex unplayed and flex disputed, the override audit row names the flex counts, and the organiser's checklist renders three more rows so a refusal is visible rather than silent. `scripts/qa/d6-flex-flow.mjs` walks one flex season in the order the server allows: join, propose, accept, venue, the QR ceremony (the only thing that flips a match to `attended`), report, confirm — then a second match through the dispute branch, resolved by staff from `/admin/flex-disputes/$matchId`. It probes every refusal the server owes (scan gate, self-confirm, self-dispute, invalid code, the pair cap — which counts *settled* matches, so two are walkable and a third is refused) instead of assuming them, re-derives each declared winner from its own sets by an independent implementation of the set rules, and models the lifecycle it walks. Dry run by default; `--live` exits 2 even with the guard set; no HTTP client; `proposeFlexMatch` is the only fixture-creation path and there is no SQL in the file. | `470669005` |
 | T031 | Conduct acceptance is a server-side ledger (`league_conduct_acceptances` + `accept_league_conduct`), hash-gated on the *effective* text, on all three entry points (free join, paid checkout, team registration). The per-device localStorage flag is gone. Backfill writes `legacy` so nobody who already competed is locked out. | `bb4a09d95` |
 | T032 | The conduct code reads in all seven locales (`CONDUCT_ROWS` × 7 + `honoursPillars`/`conductCopy`). The owner's wording rules (under-18 with parent/guardian, never "Kotam") are pinned by tests. | `ffa6d0dad` |
 | T033 | One `autoConfirmStaleMatchSheets`, and it is the audited one: organizer OR admin OR super_admin, one documented 48 h window, no caller-supplied threshold, one audit row naming what flipped. | `616ac4a2e` |
@@ -24,7 +25,6 @@ node_modules repair (169 package dirs were emptied mid-session by something outs
 
 | Task | Why |
 |---|---|
-| T030 Flex flow reachability + `scripts/qa/d6-flex-flow.mjs` | Not started. |
 | T038 Lane self-audit | Partial: touched files carry no TODO; no dependency added. |
 
 ## OWNER QUESTIONS (T039 — rules conformance to 10-COMPETITION-SYSTEM.md §5–§6)
@@ -91,6 +91,20 @@ if any of them disappears from this file, so the gap cannot go quiet.
   used. Matches §6.
 - **Conduct gate** — `accept_league_conduct` is called in `joinFlexDivision`,
   `startFlexEntryCheckout` and the team registration path. Matches §6.
+
+## Cross-lane note (T030)
+
+`src/lib/mcp/tools/admin-season-close-readiness.ts` lives under lane MCP's
+`src/lib/mcp/tools/` tree, but no MCP task claims it and T030 names the
+readiness rule without restricting it to one surface, so the empty-season
+guard was applied to both surfaces rather than leaving one hole open. No MCP
+task (T050–T068) touches this file, so there is nothing to collide with.
+
+- **REQUEST to lane MCP** — please review that one six-line addition to
+  `admin-season-close-readiness.ts`. If you would rather own it, take the file
+  and re-apply the guard in your own commit; the test that pins it is
+  `src/test/022-lg-d6-flex-readiness.test.ts` (behavioural, with a PostgREST
+  double that throws on any table the tool should not be reading).
 
 ## REQUESTS to other lanes
 

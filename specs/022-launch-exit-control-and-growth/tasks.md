@@ -120,7 +120,7 @@
 
 ## Lane LG — flex league, team league, conduct (US1, US4)
 
-- [ ] T030 [US1] [LG] Make the flex flow reachable (PD D6-F1).
+- [x] T030 [US1] [LG] Make the flex flow reachable (PD D6-F1).
   - Readiness must refuse READY on an empty season; that fix is in `e74ec359d`, so verify it.
   - Write `scripts/qa/d6-flex-flow.mjs`: player A proposes → B accepts → venue → QR check-in → A reports → B
     confirms. A second match: dispute → staff resolves via `/admin/flex-disputes/$matchId`.
