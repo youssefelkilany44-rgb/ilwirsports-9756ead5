@@ -26,12 +26,12 @@
 | LG leagues | Haiku 5.5 max | phase-e/lg | 0/10 | not started | — |
 | SEC security | Haiku 5.5 max | phase-e/sec | 5/6 | **in progress** — T040, T042, T043, T044, T045 closed; T041 blocked (needs the SE view split) | 1 × SE (split session_participants reads) |
 | MCP tools | Haiku 5.5 max | phase-e/mcp | 0/19 | not started | — |
-| ADM admin UI | Haiku 5.5 max | phase-e/adm | 0/5 | starts after MCP T050 | — |
+| ADM admin UI | Haiku 5.5 max | phase-e/adm | 1/5 | **in progress** — T072 closed; T070/T071/T073 not reached | T063 unblocked (calls setFeatureFlags) |
 | UX perf/a11y | Haiku 5.5 max | phase-e/ux | 1/5 | **in progress** — T083 closed; T080/T081 need Phase D measurement, T082 needs `axe-core` (dependency) | — |
 | MEM membership | Haiku 5.5 max | phase-e/mem | 2/2 | **converged** (`4cffc7e89`) | — |
 | AD AdSense/content | Haiku 5.5 max | phase-e/ad | 3/10 | **in progress** — T100, T106, T107 closed; T101/T102 need owner copy | 1 × MCP (T058) |
 | HP HitPay | Haiku 5.5 max | phase-e/hp | 4/5 | **in progress** — T110, T111, T112, T113 closed; T114 (official docs research) open | — |
-| REC reconciliation | Haiku 5.5 max | phase-e/rec | 0/3 | not started | — |
+| REC reconciliation | Haiku 5.5 max | phase-e/rec | 1/3 | **in progress** — T121 closed with live proof; T120 inventory not attempted | — |
 | RV reviews/recap/journal | Haiku 5.5 max | phase-e/rv | 0/16 | not started (recap after SE T021; blog after AD T101/T102) | — |
 | DX diagnostics/staff lens | Haiku 5.5 max | phase-e/dx | 3/4 | **in progress** — T150, T152, T153 closed; T151 blocked on client_errors.user_id | 1 × SEC (client_errors user id) |
 | SM MCP store+sessions final | Haiku 5.5 max | phase-e/sm | 0/6 | not started | — |

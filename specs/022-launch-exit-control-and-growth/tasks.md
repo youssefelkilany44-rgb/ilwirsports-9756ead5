@@ -292,7 +292,7 @@ Every new tool:
 - [ ] T071 [P] [US2] [ADM] `/admin/promo-codes` and `/admin/signups`: list and act through the existing server
   functions.
   - **Test:** `022-adm-promo-signups.test.tsx`.
-- [ ] T072 [US2] [ADM] Move feature flags to a server function (FR-032): new `src/lib/feature-flags.functions.ts`
+- [x] T072 [US2] [ADM] Move feature flags to a server function (FR-032): new `src/lib/feature-flags.functions.ts`
   (admin check + audit). `admin.features.tsx` stops writing from the browser client.
   - **Test:** `022-adm-feature-flags.test.ts`.
 - [ ] T073 [P] [US2] [ADM] UI for `archiveCompetitionTestData` (owner-confirmed, dry-run first) on
