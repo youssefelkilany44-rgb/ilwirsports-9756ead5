@@ -5647,3 +5647,10 @@ in isolated worktree `D:/app/ilwirsports2/_codex_work/release-accelerator-0922`.
 - Newer router-generator rejects cast route ids: removed `as never`/`as any` from createFileRoute in about, contact, faq, memberships, support, clubs_.$clubId.teams.new; routeTree regenerated.
 - Link `search/params={(current: never) => current}` replaced with `true` (same behavior: keep current) across 12 files for new router typings.
 - Evidence: tsgo clean; /, /about, /store, /sessions 200; Playwright home load with no page errors or 5xx. NOT DONE: production build not observed.
+
+## 2026-10-23 — Spec 022 AD T103 checkpoint
+
+- T103 committed as `fb2168b5a`: public static, dynamic, and locale city/sport pages now derive counts, currency-safe fee ranges, and the next three sessions from public session reads. Missing or invalid currency keeps the count but omits the fee range; empty pages are noindex.
+- Evidence: `022-ad-city-summary` 5/5, `022-ad-city-data` 4/4, TypeScript `tsc --noEmit --incremental --tsBuildInfoFile outputs/022-ad-tsc.tsbuildinfo` EXIT=0, and `git diff --check` clean.
+- T103 task checkbox is complete. AD lane is 5/10 closed. T102 remains owner-blocked because `docs/content/owner-notes.md` contains no founder identity/bio; no author identity is invented.
+- NOT DONE: T104 article noindex/delete behavior, T105 cron host, T109 factual AEO/GEO, and T102 founder author page. No deployed/runtime proof is claimed.
