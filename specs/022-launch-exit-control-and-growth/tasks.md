@@ -409,7 +409,7 @@ Every new tool:
   `missing-ledger-dispositions.json` gaps) and work in batches of 25.
   - Each row: `source:line | text | disposition (CLOSED-PROVEN / STALE / OWNER / NEW-TASK) | evidence`.
   - The evidence must be a file:line, a test name or a live SELECT result. **Negative control** before any "absent".
-- [ ] T121 [US6] [REC] Close the known stale rows with proof (FR-061): the spec-021 migrations applied (SELECT
+- [x] T121 [US6] [REC] Close the known stale rows with proof (FR-061): the spec-021 migrations applied (SELECT
   `supabase_migrations.schema_migrations` 20261017090000..20261020090000 = 15); the ledger N1; HANDOFF "not applied"
   lines.
 - [ ] T122 [US6] [REC] For every NEW-TASK row, append a task to this file under "Phase R — appended" using the same
