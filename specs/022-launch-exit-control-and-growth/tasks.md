@@ -298,7 +298,7 @@ Every new tool:
 - [x] T073 [P] [US2] [ADM] UI for `archiveCompetitionTestData` (owner-confirmed, dry-run first) on
   `admin.leagues.index.tsx`.
   - **Test:** `022-adm-archive-test-data.test.tsx`.
-- [ ] T074 [US2] [ADM] Lane self-audit.
+- [x] T074 [US2] [ADM] Lane self-audit.
 
 ## Lane UX — performance and accessibility (US1)
 

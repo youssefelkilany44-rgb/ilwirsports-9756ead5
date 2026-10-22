@@ -5680,3 +5680,16 @@ Coordinator branch codex/022-b-coordinate, worktree phase-b-coordinate. See spec
 - The default Vite test runner hit EPERM writing temporary cache files under the shared `node_modules` junction. The same focused tests passed with the required elevated cache write.
 - External WorkBuddy reports SE 7/7, SEC 6/6, and LG 10/10 on `phase-e/lg` HEAD `f46b84e9f`; these changes are not integrated or locally retested here. LG T039 still carries four unresolved scoring-owner questions, so scoring conformance is not proven.
 - NOT DONE: ADM T073 checkpoint and T074 self-audit/convergence; MCP resumes at T052. No merge, push, production SQL, build, live E2E, payment flip, or Lovable action was performed.
+
+## 2026-10-23 — ADM T073 checkpoint
+- T073 committed as `991548123`. The route already had preview-first and explicit confirmation behavior; the new test verifies no mutation before preview, a cancelled confirmation, and the accepted `confirm: true` call. Focused tests: 2/2.
+- ADM is 4/5 closed. T074 self-audit/convergence remains; MCP resumes at T052 afterward.
+- Coordinator TypeScript passed incrementally with both ADM test files included. External SE/SEC/LG reports remain unintegrated and not locally rerun; LG T039 owner decisions remain open.
+- NOT DONE: T074 and all remaining Phase B tasks. No merge, push, production SQL, build, live E2E, payment flip, or Lovable action was performed.
+
+## 2026-10-23 — ADM T074 scoped audit
+- Audited ADM T070–T074 against FR-038 and the ADM feature-flag write obligation in FR-032; no actionable gap remained in ADM scope. The installed convergence workflow left `tasks.md` unchanged during assessment; T074 was checked separately afterward.
+- T074 is closed and ADM has 5/5 lane tasks complete. This is not a claim that Spec022 is globally converged or integrated. MCP T063 still owns MCP `admin_feature_flags` tool coverage.
+- Focused evidence remains T070 4/4, T071 4/4, T072 10/10, T073 2/2; coordinator incremental TypeScript exit 0. No archive action occurred and Phase D browser/device proof remains NOT DONE.
+- The `axe-core` dependency is installed per root verification; UX T082 implementation/testing is still pending. Coordinator verified `origin/main` at `465bb9d44` via command-scoped helper and left it unmerged; retain the A-B-A guard at Phase C review.
+- NOT DONE: whole-feature Spec022 convergence, cross-lane integration, Phase D UI/browser/device proof, and all remaining Phase B tasks. No production SQL, build, live E2E, payment flip, push, or Lovable action was performed.
