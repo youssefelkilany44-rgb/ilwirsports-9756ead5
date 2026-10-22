@@ -8,7 +8,7 @@
 | Field | Value |
 |---|---|
 | phase | **B** — implementation running |
-| status | isolated AD / MCP / SM executors active; root owns integration and ADM |
+| status | root coordinates integration/review; delegated AD, MCP, SM, and ADM executors active |
 | spec_dir | `specs/022-launch-exit-control-and-growth` |
 | branch | `fix/017-launch-blockers` (lanes: `phase-e/<lane>`) |
 | base_sha | see the history line "A done" (the commit pushed 2026-10-22) |
@@ -22,20 +22,20 @@
 | Lane | Model | Branch | Tasks | Status | Requests to other lanes |
 |---|---|---|---|---|---|
 | S store | Haiku 5.5 max | phase-e/s | 4/8 | **in progress** — T010, T011, T016, T017 closed; T012 blocked on SM; T013/T014/T015 not done (reasons in `lanes/s.md`) | 3 × SM (package slot code, unlink-on-missing, publish idempotency key) |
-| SE sessions | Haiku 5.5 max | phase-e/se | 5/7 | **in progress** — T021, T022, T024, T025, T026 closed; T020 needs a perf trace, T023 needs a cross-lane key change | 1 × SEC (session_participants view split) |
-| LG leagues | Haiku 5.5 max | phase-e/lg | 0/10 | not started | — |
-| SEC security | Haiku 5.5 max | phase-e/sec | 5/6 | **in progress** — T040, T042, T043, T044, T045 closed; T041 blocked (needs the SE view split) | 1 × SE (split session_participants reads) |
-| MCP tools | Haiku 5.5 max | phase-e/mcp | 0/19 | not started | — |
-| ADM admin UI | Haiku 5.5 max | phase-e/adm | 1/5 | **in progress** — T072 closed; T070/T071/T073 not reached | T063 unblocked (calls setFeatureFlags) |
+| SE sessions | external writer | phase-e/lg (stacked) | 7/7 | Reported converged on external HEAD `f46b84e9f`; T020 `07bae124e`, T023 `bb1144f28`; not integrated or rerun here | SEC T041 closed per report |
+| LG leagues | external writer | phase-e/lg | 10/10 | Reported complete on external HEAD `f46b84e9f`; T039 still has four unresolved scoring-owner questions, so scoring conformance is not proven; not integrated or rerun here | Owner answers needed for T039; leave integration to coordinator |
+| SEC security | external writer | phase-e/lg (stacked) | 6/6 | Reported complete on external HEAD `f46b84e9f`; not integrated or rerun here | — |
+| MCP tools | GPT-6 Luna max | phase-e/mcp | 2/19 | T050 0555f689f, T051 91486ec5e + own tsc exit 0; T052 17 focused tests green, tsc queued | SM safe-error helpers pending |
+| ADM admin UI | GPT-6 Luna max | codex/022-b-coordinate | 3/5 | T070 `68dbe6c0c`, T071 `39a0ad0eb`, T072 `27dbbd230`; T071 4/4, T073 2/2, coordinator incremental tsc exit 0 | T073 task checkpoint pending; T074 self-audit |
 | UX perf/a11y | Haiku 5.5 max | phase-e/ux | 1/5 | **in progress** — T083 closed; T080/T081 need Phase D measurement, T082 needs `axe-core` (dependency) | — |
 | MEM membership | Haiku 5.5 max | phase-e/mem | 2/2 | **converged** (`4cffc7e89`) | — |
-| AD AdSense/content | Haiku 5.5 max | phase-e/ad | 3/10 | **in progress** — T100, T106, T107 closed; T101/T102 need owner copy | 1 × MCP (T058) |
-| HP HitPay | Haiku 5.5 max | phase-e/hp | 4/5 | **converged locally** — T114 `65efb89b1`; docs tests 15/15, tsc exit 0 | — |
+| AD AdSense/content | GPT-6 Luna max | phase-e/ad | 5/10 | T101 c9db3e53b, T103 fb2168b5a; 9 focused tests + own tsc exit 0; T102 owner-bio blocker | MCP T058 pending; RV blog handoff after T104 |
+| HP HitPay | root | codex/022-b-coordinate | 5/5 | converged locally; T114 65efb89b1, 15 focused docs tests + tsc exit 0 | — |
 | REC reconciliation | Haiku 5.5 max | phase-e/rec | 1/3 | **in progress** — T121 closed with live proof; T120 inventory not attempted | — |
 | RV reviews/recap/journal | Haiku 5.5 max | phase-e/rv | 0/16 | not started (recap after SE T021; blog after AD T101/T102) | — |
 | DX diagnostics/staff lens | Haiku 5.5 max | phase-e/dx | 3/4 | **in progress** — T150, T152, T153 closed; T151 blocked on client_errors.user_id | 1 × SEC (client_errors user id) |
-| SM MCP store+sessions final | Haiku 5.5 max | phase-e/sm | 0/6 | not started | — |
-| RS audience research | Haiku 5.5 max | phase-e/rs | 0/1 | not started | — |
+| SM MCP store+sessions final | GPT-6 Luna max | phase-e/sm | 0/6 verified complete | T162 provisional; T160/161/163 focused green, own type gate pending | MCP normalization/import-status requests |
+| RS audience research | root | codex/022-b-coordinate | 1/1 | converged locally; T175 2a2b473df, eight primary sources and ten mapped recommendations | — |
 | RF refactor | Haiku 5.5 max | phase-e/rf | 0/1 | after all other lanes converge | — |
 
 ### Migrations (Phase C)
@@ -104,4 +104,4 @@ migrations" (Constitution VI).
 - 2026-10-23 · Verified coordinator deltas: HP T114 65efb89b1 (15 docs tests + tsc exit 0); S T012 package-preservation half a733feac5 (6 authority + 6 schema tests, tsc exit 0; task still open pending SM); SM T161 cache prerequisite 1a9c52a34 (3 tests + tsc exit 0); RS T175 2a2b473df. ADM T070 source currently uncommitted: 4 focused + 9 session contract tests and 39 disposable SQL assertions green, full tsc session 89469 exit 0. No runtime/deployed proof.
 - 2026-10-23 · MCP T050 committed 0555f689f, lane checkpoint 73a3ebd7b; T051 19 focused tests green, own full tsc running. AD T101 c9db3e53b / checkpoint 56a95b8ab; T103 currency regression fixed, 9 focused tests green, own tsc queued. SM T162 commits provisional: own tsc failed test typing; fixes now focused 24/24, own tsc rerun queued. Never accept those as converged before their gates.
 - 2026-10-23 · Fetch succeeded using command-scoped credential helper override; origin/main 465bb9d44. Three newer bot commits are NOT merged: their previewAuthStorage diff removes the A-B-A guard. Review/retain that guard during Phase C. No push, production SQL, production build, live E2E, payment flip or Lovable invocation performed.
-
+- 2026-10-23 · ADM T071 `39a0ad0eb`: new guarded signup and promo-code routes over existing server authorities; focused tests 4/4. T073 archive UI tests 2/2; coordinator incremental TypeScript exit 0 included both test files. T073 task checkpoint remains separate. ADM execution delegated to GPT-6 Luna max; root coordinates/reviews.

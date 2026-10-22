@@ -5673,3 +5673,10 @@ in isolated worktree `D:/app/ilwirsports2/_codex_work/release-accelerator-0922`.
 
 ## 2026-10-23 — Spec 022 Phase B resume
 Coordinator branch codex/022-b-coordinate, worktree phase-b-coordinate. See spec 022 PHASE_STATE history for verified task commits and isolated AD/MCP/SM branches. External WorkBuddy owns active SE/SEC work and LG; do not duplicate. ADM T070 has 4 focused + 9 contract tests, 39 disposable SQL assertions and full tsc exit 0; source awaiting task commit. No release actions. NOT DONE: all remaining unfinished lane tasks and cross-branch integration; Phase C/D untouched.
+
+## 2026-10-23 — ADM T071 checkpoint
+- T071 committed on `codex/022-b-coordinate` as `39a0ad0eb`; `/admin/signups` and `/admin/promo-codes` use existing server authorities. Focused tests: 4/4.
+- T073 archive UI already existed. Its focused preview-first/explicit-confirmation tests pass 2/2; the separate T073 task checkpoint remains pending. Coordinator incremental TypeScript gate passed exit 0 with both ADM test files present.
+- The default Vite test runner hit EPERM writing temporary cache files under the shared `node_modules` junction. The same focused tests passed with the required elevated cache write.
+- External WorkBuddy reports SE 7/7, SEC 6/6, and LG 10/10 on `phase-e/lg` HEAD `f46b84e9f`; these changes are not integrated or locally retested here. LG T039 still carries four unresolved scoring-owner questions, so scoring conformance is not proven.
+- NOT DONE: ADM T073 checkpoint and T074 self-audit/convergence; MCP resumes at T052. No merge, push, production SQL, build, live E2E, payment flip, or Lovable action was performed.
