@@ -1,10 +1,11 @@
 # Lane SEC: status (only this lane writes here)
 
-status: in progress (5 of 6 closed; T041 blocked on a lane decision)
-tasks: 5/6 (T040, T042, T043, T044, T045)
-last_commit: 7f7eb6393 (+ the T042 commit)
-focused_tests: PASS — 022-sec-rpc-exposure.pglite 8/8, 022-sec-admin-select-privacy 10/10,
-  022-sec-staff-surfaces-authz 12/12, 022-sec-bundle-comments 6/6.
+status: converged — 6 of 6 closed
+tasks: 6/6 (T040, T041, T042, T043, T044, T045)
+last_commit: <T041 commit>
+focused_tests: PASS — 022-sec-participants-grants.pglite 14/14, 022-sec-rpc-exposure.pglite 8/8,
+  022-sec-admin-select-privacy 10/10, 022-sec-staff-surfaces-authz 12/12,
+  022-sec-bundle-comments 6/6, profiles-column-grants 1/1. `tsc --noEmit` clean.
 
 ## Closed
 
@@ -15,32 +16,81 @@ focused_tests: PASS — 022-sec-rpc-exposure.pglite 8/8, 022-sec-admin-select-pr
 | T043 | `admin_select` denies `prayer_logs`, `quran_cards` and anything matching `^(deen_|prayer_|salah_|quran_|mosque|worship|qibla)`, and masks email/phone + redacts bank columns on every table. | `(T043 commit)` |
 | T044 | Proved, per action, that `voidFlexMatch`, `forceConfirmFlexMatch`, `cancelStaffSession`, `featureStaffClub`, `suspendStaffClub` resolve `assertPermission` before any local write, and that the actor comes from the session. | `7f7eb6393` |
 | T045 | Self-audit: no TODO in the touched files; the 61 non-self `has_role` call sites enumerated and each traced to an `auth.uid()`-derived variable. | — |
+| T041 | `session_participants` loses `reference_id`, `last_payment_id`, `moderation_reason` and `moderated_by` to `authenticated`, via the `20260930103000` snapshot-and-allowlist pattern. The four stay reachable to the session host through the new `session_participants_host` view. Migration `20261022095000_session_participants_grants.sql`. | `<T041 commit>` |
 
-## BLOCKED — T041 `session_participants` column grants
+## T041 — closed. The earlier blocker analysis was WRONG; recorded so it is not repeated.
 
-A blanket `REVOKE SELECT (reference_id, last_payment_id, moderation_status, moderated_by)` from
-`authenticated` **breaks the live sessions UI**:
+**Correction first.** The previous version of this file called T041 blocked on three live read sites.
+All three were misread, and the field list was wrong too:
 
-- `src/components/admin/PlayerCommandSheetTabs.tsx:164` renders `moderation_status`;
-- `src/components/sessions/MySessionAccessRequestsSection.tsx:154-165` reads it to drive the
-  block/remove state machine;
-- one call site selects `*` on the table, which a column grant would turn into an error.
+- `PlayerCommandSheetTabs.tsx:164` renders `moderation_status` from `getPlayerSessionsAndClubs`
+  (`src/lib/admin-player-command.functions.ts:79` and `:339`), which reads through
+  **`supabaseAdmin`**. Column grants never applied to it.
+- `MySessionAccessRequestsSection.tsx:154-165` reads `moderation_status` from a **`postgres_changes`
+  payload filtered to `user_id=eq.<self>`** — the participant's own row, not a select.
+- The one `select("*")` on the table (`staff-surfaces.functions.ts:623`) is also **`supabaseAdmin`**.
+- `moderation_status` is **not one of the four fields D10-F5 names**. The finding names
+  `reference_id`, `last_payment_id`, `moderation_reason`, `moderated_by`. Reading the finding instead
+  of the earlier summary removed the blocker on its own.
 
-The moderation fields are legitimately visible to the session **host**, so "hide from non-owners"
-needs an owner/host-scoped view (or a `SECURITY DEFINER` read), not a column revoke. That is a
-design change, not a grant edit, so it is not in this pass.
+**What the real blockers were.** A sweep of all 137 literal `.from("session_participants").select(...)`
+call sites (48 service-role, 89 user-scoped) found exactly four user-scoped reads of a revoked column:
 
-**REQUEST to lane SE** (owner of `src/routes/sessions*` + `src/components/sessions/*`):
-split the reads — host surfaces move to a `session_participants_host` view, participant surfaces to
-`session_participants_self`; then SEC can revoke the columns in one migration. Say when it lands and
-T041 finishes in the same file (`20261022095000_session_participants_grants.sql`).
+| Site | Column | Disposition |
+|---|---|---|
+| `src/lib/attendance.functions.ts:319` (`runScan`) | `reference_id` | **dropped** — no consumer reads it, and the scanner may be a co-host, not the host |
+| `src/lib/attendance.functions.ts:918` (`listAttendance`) | `reference_id` | **dropped** — no consumer reads it |
+| `src/lib/attendance.functions.ts:961` (`exportAttendanceCsv`) | `reference_id` | **kept**, moved to the host view — it is the CSV's first column; the host reconciles attendance against payment references |
+| `src/lib/payments-flow.functions.ts:851` | `moderation_reason` | **still open** — lane SE owns that file. See the REQUEST below. |
+
+`reference_id` is real, unique and DB-generated (constraint `session_participants_reference_id_key`,
+backfilled by `20260514013134`), so it is not dead weight — it is genuinely host-only data.
+
+**The design answer.** Column grants are role-wide and cannot say "host only", so the four fields are
+not simply revoked into the void. Migration `20261022095000_session_participants_grants.sql`:
+
+1. narrows `authenticated` to a snapshot allowlist minus the four, following the
+   `20260930103000_session_core_privacy_waitlist.sql` pattern verbatim (preflight, snapshot before
+   revoke, fail closed on an unexpected table grant, postflight asserts);
+2. re-asserts `GRANT ALL` to `service_role` — the admin/staff readers (`admin-player-command`,
+   `admin-pulse`, `admin-live-globe`, `staff-surfaces`) keep every column;
+3. adds `public.session_participants_host`, owner-evaluated (`security_invoker = false`,
+   `security_barrier = true`) so it can surface the four revoked columns, bounded by the SAME
+   predicate `"participants read relevant"` already trusts — `is_session_host(...) OR has_role(admin)`.
+
+`moderation_status` stays granted **on purpose**: it drives the participant's own realtime
+"your access was revoked" toast, and it is not one of the four named fields. `moderated_at` stays too
+— `moderation_status` already discloses that moderation happened, so the timestamp adds nothing.
+
+**Cross-lane edits made here** (no lane owns these files; both are recorded for the owning lanes):
+- `src/lib/attendance.functions.ts` — 3 selects changed (above).
+- `src/integrations/supabase/types.ts` — added the `session_participants_host` view entry so
+  `.from("session_participants_host")` typechecks. Generated file; regenerate at Phase C.
+
+**Ordering hazard, recorded not hidden:** the migration is NOT applied in Phase B. If it were applied
+before the lane-SE change lands, the host payment console loses `moderation_reason` and the merge
+throws `permission denied for table session_participants`. The client-walk test pins that one site as
+a named exception, so a SECOND offender fails the suite instead of shipping.
 
 ## REQUESTS to other lanes
 
-- **REQUEST to lane SE** — see T041 above: `src/components/sessions/MySessionAccessRequestsSection.tsx:154`
-  and `src/components/admin/PlayerCommandSheetTabs.tsx:164` read `moderation_status` directly; move them
-  behind a host-scoped view so the column can be revoked.
+- **REQUEST to lane SE** (owner of `src/lib/payments-flow.functions.ts`) — `:851` still selects
+  `moderation_reason` with the user-scoped client:
+  ```ts
+  const { data: parts } = await supabase
+    .from("session_participants")
+    .select("user_id, moderation_status, moderation_reason, moderated_at")
+    .eq("session_id", data.session_id);
+  ```
+  It is a host-only path and the host legitimately needs the reason for the block/remove badges, so
+  the fix is to read `session_participants_host` instead of dropping the column. When SE lands it,
+  delete the pinned exception in `022-sec-participants-grants.pglite.test.ts` (the test fails loudly
+  until then).
 - **REQUEST to lane MCP** — none.
+
+## REQUESTS received (done?)
+
+- none
 
 ## REQUESTS received (done?)
 
@@ -54,6 +104,7 @@ T041 finishes in the same file (`20261022095000_session_participants_grants.sql`
 
 ## Blockers
 
-- T041 as specified cannot ship without the SE view split (evidence above).
-- Migrations `20261022092000_rpc_exposure_d10.sql` is **NOT applied** (Phase B rule).
+- none open in this lane. One REQUEST outstanding to lane SE (`payments-flow.functions.ts:851`).
+- Migrations `20261022092000_rpc_exposure_d10.sql` and `20261022095000_session_participants_grants.sql`
+  are **NOT applied** (Phase B rule).
 - `git fetch origin main` unavailable in this shell → base SHA UNVERIFIED vs origin.

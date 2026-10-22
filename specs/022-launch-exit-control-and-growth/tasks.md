@@ -204,7 +204,7 @@
   - **Test:** PGlite `022-sec-rpc-exposure.pglite.test.ts` (anon refused; self ok; staff ok; the policies using
     has_role still pass).
   - **Skill:** `security-review`, `database-migrations`.
-- [ ] T041 [P] [US1] [SEC] Restrict `session_participants` columns (PD D10-F5) — migration
+- [x] T041 [P] [US1] [SEC] Restrict `session_participants` columns (PD D10-F5) — migration
   `20261022095000_session_participants_grants.sql`.
   - **Test:** `022-sec-participants-grants.pglite.test.ts`; also run `profiles-column-grants.test.ts`.
 - [x] T042 [P] [US1] [SEC] Remove security comments from the client bundle (PD D10-F4).

@@ -314,9 +314,13 @@ async function runScan(
     };
   }
 
+  // reference_id deliberately NOT selected (T041 / D10-F5): the column is
+  // revoked from authenticated, and no consumer of this result reads it. The
+  // scanner here may be a co-host, not the session host, so this read stays on
+  // the base table rather than the host-scoped view.
   const { data: rawPart } = await supabase
     .from("session_participants")
-    .select("id, user_id, status, attended_at, reference_id")
+    .select("id, user_id, status, attended_at")
     .eq("id", participantId)
     .eq("session_id", sessionId)
     .maybeSingle();
@@ -913,9 +917,11 @@ export const listAttendance = createServerFn({ method: "POST" })
     const sess = await readSessionForAuthz(data.session_id, "host_id, capacity");
     if (!sess || sess.host_id !== userId) throw new Error("Not the host");
 
+    // reference_id deliberately NOT selected (T041 / D10-F5): revoked from
+    // authenticated and no consumer of this list reads it.
     const { data: parts } = await supabase
       .from("session_participants")
-      .select("id, user_id, status, attended_at, reference_id, joined_at")
+      .select("id, user_id, status, attended_at, joined_at")
       .eq("session_id", data.session_id);
 
     const list = parts ?? [];
@@ -956,8 +962,12 @@ export const exportAttendanceCsv = createServerFn({ method: "POST" })
     const sess = await readSessionForAuthz(data.session_id, "host_id, title, start_at");
     if (!sess || sess.host_id !== userId) throw new Error("Not the host");
 
+    // The booking reference is the FIRST CSV column — the host reconciles
+    // attendance against payment references. It is revoked from authenticated
+    // on the base table, so this host-only export reads it through the
+    // host-scoped view (T041 / D10-F5).
     const { data: parts } = await supabase
-      .from("session_participants")
+      .from("session_participants_host")
       .select("user_id, status, attended_at, reference_id, joined_at")
       .eq("session_id", data.session_id)
       .eq("status", "attended");
