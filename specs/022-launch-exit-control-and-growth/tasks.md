@@ -126,7 +126,7 @@
     confirms. A second match: dispute → staff resolves via `/admin/flex-disputes/$matchId`.
   - Uses saved states; it is a Phase D runner, so here it is a dry run only.
   - **Keep:** a fixture is created only through `proposeFlexMatch`; never seed via SQL.
-- [ ] T031 [US4] [LG] **Server-side conduct acceptance** (FR-040) — migration
+- [x] T031 [US4] [LG] **Server-side conduct acceptance** (FR-040) — migration
   `20261022090000_league_conduct_acceptances.sql`, `src/lib/flex-leagues.functions.ts` (`joinFlexDivision`),
   `src/lib/leagues.functions.ts` (`registerForLeagueSeason`), `FlexJoinSheet.tsx`,
   `leagues.$leagueId.register.$seasonId.tsx`, `HonoursCodeOfConductModal.tsx`.
@@ -140,17 +140,17 @@
   - **Wrong:** trusting a client boolean; blocking existing members.
   - **Test:** PGlite `022-lg-conduct-acceptance.pglite.test.ts` and `022-lg-conduct-gate.test.ts`.
   - **Skill:** `database-migrations`, `security-review`.
-- [ ] T032 [P] [US4] [LG] Localize the conduct and honours text (FR-041) in 7 languages — `src/lib/i18n.tsx`
+- [x] T032 [P] [US4] [LG] Localize the conduct and honours text (FR-041) in 7 languages — `src/lib/i18n.tsx`
   (conduct keys only), `src/lib/honours-code.ts`.
   - **Keep:** faith wording sincere; "under 18 with parent or guardian" kept.
   - **Wrong:** machine-translating without the existing i18n tone review.
   - **Test:** `022-lg-conduct-i18n.test.ts` (every key in all 7 locales).
   - **Skill:** `engineering-i18n-engineer`.
-- [ ] T033 [US1] [LG] Keep one `autoConfirmStaleMatchSheets` (FR-043) — keep the one in
+- [x] T033 [US1] [LG] Keep one `autoConfirmStaleMatchSheets` (FR-043) — keep the one in
   `league-sheet-confirm.functions.ts`. Point every caller at it, including `admin.leagues.$leagueId.tsx:17,349`, and
   delete the duplicate in `leagues.functions.ts:781`.
   - **Test:** `022-lg-single-auto-confirm.test.ts` (grep test: exactly one export).
-- [ ] T034 [US1] [LG] Make the organizer's team dispute resolution reachable in the console and audited (FR-044) —
+- [x] T034 [US1] [LG] Make the organizer's team dispute resolution reachable in the console and audited (FR-044) —
   `leagues.$leagueId.console.tsx`, `league-sheet-confirm.functions.ts` (`reopenMatchSheet`).
   - **Test:** `022-lg-organizer-dispute.test.tsx`.
 - [ ] T035 [US1] [LG] Missing flex steps (FR-042). **Owner Q3: build all now.**

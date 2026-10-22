@@ -78,6 +78,128 @@ function sortedPair(a: string, b: string): [string, string] {
   return a < b ? [a, b] : [b, a];
 }
 
+/**
+ * FR-042: how many times one flex match may be moved.
+ *
+ * A cap, not a warning. Without it a match can be rescheduled forever by two
+ * players who never quite meet, and the season's fixture list stops meaning
+ * anything. Two is enough to absorb weather, injury and a booking clash.
+ */
+export const FLEX_MAX_RESCHEDULES = 2;
+
+/** Result format marker for a walkover (no sets were played). */
+export const FLEX_WALKOVER_FORMAT = "walkover";
+
+/**
+ * FR-042: how long the absent side has to dispute a walkover.
+ *
+ * The walkover is reported by the side that WAS present, so it is a one-sided
+ * claim until the window closes. 48 h matches the ordinary confirm window
+ * (`runAutoConfirmStaleFlexResults`), so one clock governs both: an undisputed
+ * walkover settles on the same runner that settles an unconfirmed score.
+ */
+export const FLEX_WALKOVER_DISPUTE_WINDOW_MS = 48 * 60 * 60 * 1000;
+
+/** Audit actions for the reschedule ledger (see `readFlexRescheduleLedger`). */
+const RESCHEDULE_PROPOSED_ACTION = "league.flex_match_reschedule_proposed";
+const RESCHEDULE_APPLIED_ACTION = "league.flex_match_rescheduled";
+const RESCHEDULE_RESOURCE_TYPE = "flex_match";
+
+/**
+ * How deep the honours podium goes: 1st, 2nd and 3rd, per division.
+ *
+ * Three, not one. The old close celebrated `standings[0]` — the top player
+ * across EVERY division — so a season with two divisions produced one
+ * celebrated champion and two divisions of silent runners-up.
+ */
+export const FLEX_PODIUM_DEPTH = 3;
+
+/**
+ * Which side of a match a user is on, or null when they are not on it.
+ * Doubles partners count as their side: either partner may act for the side.
+ */
+function flexSideOf(match: any, userId: string): "a" | "b" | null {
+  if (userId === match.side_a?.user_id || userId === match.partner_a?.user_id) return "a";
+  if (userId === match.side_b?.user_id || userId === match.partner_b?.user_id) return "b";
+  return null;
+}
+
+/**
+ * FR-042: a completed season's standings are frozen.
+ *
+ * `closeFlexSeason` seeds the Finals draw from the standings and writes the
+ * honours podium. If a result could still be reported or confirmed afterwards,
+ * the standings trigger would re-tally a table the draw was already seeded
+ * from — the podium would name one set of winners and the division page would
+ * show another. The season state is the freeze, and it is checked on every
+ * result-lifecycle path, not only on the UI that hides the buttons.
+ */
+async function assertFlexSeasonOpen(supabase: any, seasonId: string): Promise<void> {
+  const { data, error } = await supabase
+    .from("league_seasons")
+    .select("status")
+    .eq("id", seasonId)
+    .maybeSingle();
+  if (error || !data) throw new Error("season_not_found");
+  if ((data as any).status === "completed") throw new Error("season_closed");
+}
+
+type FlexRescheduleLedgerRow = {
+  action: string;
+  actor_id: string;
+  metadata: Record<string, unknown> | null;
+};
+
+/**
+ * The reschedule history for one match, newest first.
+ *
+ * History lives in `admin_audit_log` because that is the one append-only,
+ * service-writable, indexed table this repo has (`target_table`/`target_id` +
+ * `created_at DESC`), and because the task demands the reschedule be audited
+ * anyway. Storing it there means an applied move keeps the previous time in
+ * `before` rather than overwriting it: the cap and the pending proposal are
+ * both derived from rows, so a double-tap or a lost response cannot invent a
+ * reschedule that never happened.
+ */
+async function readFlexRescheduleLedger(
+  supabaseAdmin: any,
+  matchId: string,
+): Promise<FlexRescheduleLedgerRow[]> {
+  const { data, error } = await supabaseAdmin
+    .from("admin_audit_log")
+    .select("action, actor_id, metadata")
+    .eq("resource_type", RESCHEDULE_RESOURCE_TYPE)
+    .eq("resource_id", matchId)
+    .in("action", [RESCHEDULE_PROPOSED_ACTION, RESCHEDULE_APPLIED_ACTION])
+    .order("created_at", { ascending: false })
+    .limit(25);
+  if (error) throw new Error(`reschedule_history_unavailable: ${error.message}`);
+  return (data ?? []) as FlexRescheduleLedgerRow[];
+}
+
+/** Applied count + the live pending proposal (if any) for one match. */
+function flexRescheduleState(rows: FlexRescheduleLedgerRow[]): {
+  applied: number;
+  pending: (FlexRescheduleLedgerRow & { proposedAt: number; index: number }) | null;
+} {
+  const applied = rows.filter((r) => r.action === RESCHEDULE_APPLIED_ACTION).length;
+  // The live proposal is the one whose index is the NEXT reschedule: anything
+  // older has either been applied or replaced by a counter-proposal.
+  const raw = rows.find((r) => {
+    if (r.action !== RESCHEDULE_PROPOSED_ACTION) return false;
+    return Number((r.metadata ?? {}).reschedule_index) === applied + 1;
+  });
+  if (!raw) return { applied, pending: null };
+  return {
+    applied,
+    pending: {
+      ...raw,
+      index: Number((raw.metadata ?? {}).reschedule_index),
+      proposedAt: new Date(String((raw.metadata ?? {}).proposed_scheduled_at ?? "")).getTime(),
+    },
+  };
+}
+
 async function notifySafe(args: {
   userIds: string[];
   category: "messages" | "sessions" | "general";
@@ -947,7 +1069,8 @@ async function loadMatchAndAssertOpponent(supabase: any, matchId: string, userId
   const { data: m, error } = await supabase
     .from("flex_matches")
     .select(
-      "id, status, side_a_player_id, side_b_player_id, partner_a_id, partner_b_id, season_id, " +
+      "id, status, season_id, scheduled_at, side_a_scanned_at, side_b_scanned_at, " +
+        "side_a_player_id, side_b_player_id, partner_a_id, partner_b_id, " +
         "side_a:flex_players!flex_matches_side_a_player_id_fkey(user_id), " +
         "side_b:flex_players!flex_matches_side_b_player_id_fkey(user_id), " +
         "partner_a:flex_players!flex_matches_partner_a_id_fkey(user_id), " +
@@ -1003,7 +1126,7 @@ export async function finalizeFlexMatchResult(
 
   const { data: result, error: resultErr } = await supabase
     .from("flex_match_results")
-    .select("id, status, winner_side, sets")
+    .select("id, status, winner_side, sets, match_format")
     .eq("match_id", matchId)
     .maybeSingle();
   if (resultErr) throw new Error(resultErr.message);
@@ -1024,10 +1147,19 @@ export async function finalizeFlexMatchResult(
   const winnerSide = (opts.winnerSide ?? (result as any).winner_side) as "a" | "b" | null;
   if (winnerSide !== "a" && winnerSide !== "b") throw new Error("result_winner_missing");
   const sets = (opts.sets ?? (result as any).sets ?? []) as SetScore[];
-  // The score drives standings directly, so it must be internally consistent —
-  // the same rule reportFlexResult enforces.
-  const setProblem = validateReportedWinner(sets, winnerSide);
-  if (setProblem) throw new Error(setProblem);
+  // FR-042: a walkover has no sets, and `validateReportedWinner` rejects an
+  // empty set list ("Add at least one set") — correct for a played match, wrong
+  // for one that was never played. The walkover format bypasses the set check
+  // and is additionally refused any sets at all, so this cannot become a hole
+  // through which an unscored match is confirmed as a played one.
+  if ((result as any).match_format === FLEX_WALKOVER_FORMAT) {
+    if (sets.length > 0) throw new Error("walkover_has_no_sets");
+  } else {
+    // The score drives standings directly, so it must be internally consistent —
+    // the same rule reportFlexResult enforces.
+    const setProblem = validateReportedWinner(sets, winnerSide);
+    if (setProblem) throw new Error(setProblem);
+  }
 
   // The status flip fires trg_flex_on_confirm_update → flex_apply_confirmed_result
   // (standings + Glicko-2) in the same transaction.
@@ -1128,6 +1260,135 @@ export const declineFlexMatch = createServerFn({ method: "POST" })
       });
     }
     return { ok: true };
+  });
+
+// ═══════════════════════════════════════════════════════════════════════════
+// 5b) rescheduleFlexMatch — FR-042
+// ═══════════════════════════════════════════════════════════════════════════
+/**
+ * Move a match both players agreed to move.
+ *
+ * "Both players agree" is enforced, not assumed: a reschedule takes TWO
+ * submissions of the same new instant. The first submission (from either side)
+ * records a pending proposal and tells the other side; the second — from the
+ * OTHER side, carrying the SAME time — applies it. A caller can never agree to
+ * their own proposal, and submitting a different time replaces the pending
+ * proposal (a counter-proposal) instead of overriding the opponent.
+ *
+ * The write goes through the service client on purpose. `guard_flex_match_update`
+ * lists `scheduled_at` among the protected fields, so a client UPDATE that
+ * changes it raises `flex_match_protected_fields` — the DB contract is that a
+ * match's time is immutable once created. This function is the ONE authority
+ * that may move it, and it has already established participant + lifecycle +
+ * window + cap before it writes; that is strictly stronger than the guard it
+ * bypasses, and it is the same documented service-role bypass the cron and
+ * staff-recovery paths use.
+ */
+export const rescheduleFlexMatch = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        match_id: z.string().uuid(),
+        scheduled_at: z.string().datetime(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as { supabase: any; userId: string };
+    const { match, aUser, bUser, paUser, pbUser } = await loadMatchAndAssertOpponent(
+      supabase,
+      data.match_id,
+      userId,
+    );
+    const participants = [aUser, bUser, paUser, pbUser].filter(Boolean) as string[];
+    if (!participants.includes(userId)) throw new Error("not_participant");
+    // Once a side has turned up, or a score exists, the time is history.
+    if (match.status !== "proposed" && match.status !== "accepted") {
+      throw new Error("match_locked");
+    }
+    const when = new Date(data.scheduled_at).getTime();
+    if (!Number.isFinite(when)) throw new Error("invalid_scheduled_at");
+    if (when <= Date.now()) throw new Error("scheduled_at_must_be_future");
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const ledger = await readFlexRescheduleLedger(supabaseAdmin, data.match_id);
+    const { applied, pending } = flexRescheduleState(ledger);
+    if (applied >= FLEX_MAX_RESCHEDULES) throw new Error("reschedule_cap_reached");
+
+    const leagueId = await leagueIdForSeason(supabase, match.season_id);
+    const others = participants.filter((u) => u !== userId);
+    const index = applied + 1;
+    const nextIso = new Date(when).toISOString();
+    const previousScheduledAt = (match as any).scheduled_at ?? null;
+
+    // The other side submitting the same instant IS the agreement.
+    if (pending && pending.actor_id !== userId && pending.proposedAt === when) {
+      const { error } = await supabaseAdmin
+        .from("flex_matches")
+        .update({ scheduled_at: nextIso })
+        .eq("id", data.match_id);
+      if (error) throw new Error(error.message);
+      try {
+        const { writeAdminAudit } = await import("@/lib/admin-audit.server");
+        await writeAdminAudit({
+          actorUserId: userId,
+          action: RESCHEDULE_APPLIED_ACTION,
+          targetTable: "flex_matches",
+          targetId: data.match_id,
+          before: { scheduled_at: previousScheduledAt },
+          after: {
+            scheduled_at: nextIso,
+            reschedule_index: index,
+            agreed_by: [pending.actor_id, userId],
+          },
+        });
+      } catch {
+        /* audit is best-effort; never block a move both players asked for */
+      }
+      await notifySafe({
+        userIds: others,
+        category: "sessions",
+        title: "Match moved",
+        body: `New time: ${new Date(when).toLocaleString()}.`,
+        url: flexMatchPath(leagueId, data.match_id),
+        event: "flex_match_rescheduled",
+        dedupeKey: `flex_match_rescheduled:${data.match_id}:${index}`,
+      });
+      return { ok: true, applied: true as const, scheduled_at: nextIso, reschedulesUsed: index };
+    }
+
+    // First submission (or a counter-proposal): nothing has moved yet.
+    try {
+      const { writeAdminAudit } = await import("@/lib/admin-audit.server");
+      await writeAdminAudit({
+        actorUserId: userId,
+        action: RESCHEDULE_PROPOSED_ACTION,
+        targetTable: "flex_matches",
+        targetId: data.match_id,
+        before: { scheduled_at: previousScheduledAt },
+        after: { proposed_scheduled_at: nextIso, reschedule_index: index },
+        metadata: {
+          state: "pending",
+          reschedule_index: index,
+          proposed_scheduled_at: nextIso,
+          proposed_by: userId,
+          replaces: pending ? pending.actor_id : null,
+        },
+      });
+    } catch {
+      /* audit is best-effort; never block a proposal */
+    }
+    await notifySafe({
+      userIds: others,
+      category: "sessions",
+      title: "Reschedule proposed",
+      body: "Your opponent wants to move this match. Open the match card and submit the same new time to confirm it.",
+      url: flexMatchPath(leagueId, data.match_id),
+      event: "flex_match_reschedule_proposed",
+      dedupeKey: `flex_match_reschedule_proposed:${data.match_id}:${index}`,
+    });
+    return { ok: true, applied: false as const, pending: true as const, reschedulesUsed: applied };
   });
 
 export const rotateFlexMatchQR = createServerFn({ method: "POST" })
@@ -1336,6 +1597,7 @@ export const reportFlexResult = createServerFn({ method: "POST" })
     );
     const participants = [aUser, bUser, paUser, pbUser].filter(Boolean) as string[];
     if (!participants.includes(userId)) throw new Error("not_participant");
+    await assertFlexSeasonOpen(supabase, match.season_id);
     if (match.status !== "attended") throw new Error("attendance_required");
     // Server-side scan gate: the UI promises "No scan — no score", so the
     // server must hold it too. Self-attested attendance rows alone (or an
@@ -1383,6 +1645,123 @@ export const reportFlexResult = createServerFn({ method: "POST" })
   });
 
 // ═══════════════════════════════════════════════════════════════════════════
+// 8b) reportFlexWalkover — FR-042
+// ═══════════════════════════════════════════════════════════════════════════
+/**
+ * Record a walkover (no-show).
+ *
+ * Before this existed a no-show had nowhere to go: the match stayed "accepted"
+ * forever, the player who turned up got nothing for it, and the only way to
+ * close the match was to invent a 0-0 score the set rules reject.
+ *
+ * The report is a ONE-SIDED claim, so it is bounded on both sides:
+ *
+ *  - Evidence. Only the side that has a scan may report. A scan is the one
+ *    thing a player cannot manufacture from their sofa — it is read off the
+ *    opponent's device in person — so "I was there, they were not" is at least
+ *    falsifiable. The absent side has no scan by definition.
+ *  - Direction. The winner of a walkover is the side that turned up, so the
+ *    reporter can only report their OWN side. A walkover cannot be reported
+ *    against yourself.
+ *  - Window. The result lands as `pending_confirm`; the absent side may dispute
+ *    it for 48 h (the same clock as an ordinary score), after which the
+ *    auto-confirm runner settles it and staff can confirm it at any time.
+ *
+ * Zero sets, deliberately: `sets: []` is the honest record of a match that was
+ * never played, and `flex_apply_confirmed_result` tallies an empty set list as
+ * zero sets for both sides while still awarding the win from `winner_side`.
+ */
+export const reportFlexWalkover = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        match_id: z.string().uuid(),
+        winner_side: z.enum(["a", "b"]),
+        note: z.string().trim().min(2).max(1000).optional(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as { supabase: any; userId: string };
+    const { match, aUser, bUser, paUser, pbUser } = await loadMatchAndAssertOpponent(
+      supabase,
+      data.match_id,
+      userId,
+    );
+    const participants = [aUser, bUser, paUser, pbUser].filter(Boolean) as string[];
+    if (!participants.includes(userId)) throw new Error("not_participant");
+    await assertFlexSeasonOpen(supabase, match.season_id);
+    // A walkover is reported on a match that was accepted and then not played,
+    // or one where both sides scanned and one side retired on the day.
+    if (match.status !== "accepted" && match.status !== "attended") {
+      throw new Error("match_locked");
+    }
+
+    const mySide = flexSideOf(match, userId);
+    if (!mySide) throw new Error("not_participant");
+    // The present side's own scan is the evidence. The absent side has none.
+    const myScan =
+      mySide === "a" ? (match as any).side_a_scanned_at : (match as any).side_b_scanned_at;
+    if (!myScan) throw new Error("walkover_scan_required");
+    if (data.winner_side !== mySide) {
+      throw new Error("walkover_winner_must_be_present_side");
+    }
+
+    const { error: insertError } = await supabase.from("flex_match_results").insert({
+      match_id: data.match_id,
+      winner_side: data.winner_side,
+      sets: [],
+      match_format: FLEX_WALKOVER_FORMAT,
+      reported_by: userId,
+      status: "pending_confirm",
+    });
+    if (insertError) throw new Error(insertError.message);
+
+    // `guard_flex_match_update` only allows attended -> reported. A walkover is
+    // by definition a match that never reached 'attended' (one side never
+    // scanned), so the lifecycle write goes through the service role — the same
+    // documented bypass the cron and staff-recovery paths use. The authority is
+    // this function's own participant + scan + season-state checks above.
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error: statusError } = await supabaseAdmin
+      .from("flex_matches")
+      .update({ status: "reported" })
+      .eq("id", data.match_id);
+    if (statusError) throw new Error(statusError.message);
+
+    try {
+      const { writeAdminAudit } = await import("@/lib/admin-audit.server");
+      await writeAdminAudit({
+        actorUserId: userId,
+        action: "league.flex_match_walkover_reported",
+        targetTable: "flex_matches",
+        targetId: data.match_id,
+        after: {
+          winner_side: data.winner_side,
+          reporter_side: mySide,
+          note: data.note ?? null,
+          dispute_window_hours: FLEX_WALKOVER_DISPUTE_WINDOW_MS / (60 * 60 * 1000),
+        },
+      });
+    } catch {
+      /* audit is best-effort; never block the report */
+    }
+
+    const leagueId = await leagueIdForSeason(supabase, match.season_id);
+    await notifySafe({
+      userIds: participants.filter((u) => u !== userId),
+      category: "sessions",
+      title: "Walkover reported — confirm or dispute",
+      body: "Your opponent reported a walkover. You have 48 hours to dispute it.",
+      url: flexMatchPath(leagueId, data.match_id),
+      event: "flex_match_walkover_reported",
+      dedupeKey: `flex_match_walkover_reported:${data.match_id}`,
+    });
+    return { ok: true, winnerSide: data.winner_side, disputeWindowHours: 48 };
+  });
+
+// ═══════════════════════════════════════════════════════════════════════════
 // 9) confirmFlexResult
 // ═══════════════════════════════════════════════════════════════════════════
 export const confirmFlexResult = createServerFn({ method: "POST" })
@@ -1397,6 +1776,7 @@ export const confirmFlexResult = createServerFn({ method: "POST" })
     );
     const participants = [aUser, bUser, paUser, pbUser].filter(Boolean) as string[];
     if (!participants.includes(userId)) throw new Error("not_participant");
+    await assertFlexSeasonOpen(supabase, match.season_id);
 
     const { data: result } = await supabase
       .from("flex_match_results")
@@ -1460,14 +1840,28 @@ export const disputeFlexResult = createServerFn({ method: "POST" })
     );
     const participants = [aUser, bUser, paUser, pbUser].filter(Boolean) as string[];
     if (!participants.includes(userId)) throw new Error("not_participant");
+    await assertFlexSeasonOpen(supabase, match.season_id);
     const { data: result } = await supabase
       .from("flex_match_results")
-      .select("id, reported_by, status")
+      .select("id, reported_by, status, match_format, reported_at")
       .eq("match_id", data.match_id)
       .maybeSingle();
     if (!result) throw new Error("result_not_found");
     if (result.reported_by === userId) throw new Error("self_dispute_forbidden");
     if (result.status !== "pending_confirm") throw new Error("not_disputable");
+    // FR-042: a walkover is a one-sided claim, so the right to dispute it
+    // expires. The 48 h clock is the same one the auto-confirm runner uses, so
+    // a dispute can never arrive after the result has already been settled —
+    // and an ordinary score keeps exactly the dispute rights it always had.
+    if ((result as any).match_format === FLEX_WALKOVER_FORMAT) {
+      const reportedAt = new Date((result as any).reported_at ?? 0).getTime();
+      if (!Number.isFinite(reportedAt) || reportedAt <= 0) {
+        throw new Error("walkover_reported_at_missing");
+      }
+      if (Date.now() - reportedAt > FLEX_WALKOVER_DISPUTE_WINDOW_MS) {
+        throw new Error("walkover_dispute_window_closed");
+      }
+    }
 
     // A counter-score is the disputer's version of the same match, so it obeys
     // the same rule: the winner it names must be the winner its sets produce.
@@ -1780,21 +2174,11 @@ export const closeFlexSeason = createServerFn({ method: "POST" })
     const rankValue = (row: any) =>
       flexQualifierRank(row, playerByUser.get(row.user_id) as any);
 
-    // Champion celebration — idempotent via unique (season_id, user_id, kind='champion')
-    const championRow = (standings ?? [])[0] as any;
-    if (championRow?.user_id) {
-      try {
-        await supabase.from("league_season_celebrations").insert({
-          season_id: data.season_id,
-          league_id: leagueRow.id ?? (season as any).league_id,
-          user_id: championRow.user_id,
-          kind: "champion",
-          payload: { league_name: leagueRow.name, season_name: (season as any).name } as any,
-        } as any);
-      } catch {
-        /* idempotent */
-      }
-    }
+    // Champion celebration — idempotent via unique (season_id, user_id, kind='champion').
+    // NOTE: the celebration itself is written further down, once the season has
+    // actually closed and the standings are frozen. Writing it here (as this
+    // did) meant a close that failed at the tournament insert still left a
+    // champion row for a season that never completed.
 
     const byDiv = new Map<string, any[]>();
     for (const row of standings ?? []) {
@@ -1803,11 +2187,22 @@ export const closeFlexSeason = createServerFn({ method: "POST" })
       byDiv.get(k)!.push(row);
     }
     const seeded: any[] = [];
-    for (const [, list] of byDiv) {
+    const podium: Array<{ user_id: string; division_id: string | null; rank: number; points: number }> =
+      [];
+    for (const [divisionId, list] of byDiv) {
       const ordered = [...list].sort((a, b) =>
         compareFlexQualifier(rankValue(a), rankValue(b)),
       );
-      for (const r of ordered.slice(0, topN)) seeded.push(r);
+      ordered.slice(0, topN).forEach((r) => seeded.push(r));
+      ordered.slice(0, FLEX_PODIUM_DEPTH).forEach((r, i) => {
+        if (!r?.user_id) return;
+        podium.push({
+          user_id: r.user_id as string,
+          division_id: divisionId === "_none" ? null : divisionId,
+          rank: i + 1,
+          points: Number(r.league_points ?? 0),
+        });
+      });
     }
 
     // Zero qualifiers: no tournament, season stays open, organizer is told.
@@ -1856,6 +2251,50 @@ export const closeFlexSeason = createServerFn({ method: "POST" })
     // The season closes only once the Finals exists, so a failed insert leaves
     // the season open and the close re-runnable.
     await supabase.from("league_seasons").update({ status: "completed" }).eq("id", data.season_id);
+
+    // ── Honours finalize ────────────────────────────────────────────────────
+    // The season is now completed, which is also the freeze: every result
+    // lifecycle path refuses a completed season, so nothing that happens from
+    // here can re-tally the standings this podium was computed from.
+    //
+    // Written through the service client on purpose. `league_season_celebrations`
+    // grants authenticated SELECT only and has no INSERT policy, so the client
+    // insert this used to attempt could never have landed — the champion
+    // celebration was silently failing and being swallowed by its own catch.
+    try {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const leagueId = leagueRow.id ?? (season as any).league_id;
+      const rows = podium.map((p) => ({
+        season_id: data.season_id,
+        league_id: leagueId,
+        user_id: p.user_id,
+        // Rank 1 is the champion; 2 and 3 carry their rank in the payload. The
+        // celebrations CHECK allows only season_complete / champion /
+        // promotion, so the podium depth lives in the payload rather than in a
+        // kind the table would refuse.
+        kind: p.rank === 1 ? "champion" : "season_complete",
+        payload: {
+          league_name: leagueRow.name,
+          season_name: (season as any).name,
+          division_id: p.division_id,
+          rank: p.rank,
+          points: p.points,
+        } as any,
+      }));
+      if (rows.length) {
+        const { error: honoursError } = await supabaseAdmin
+          .from("league_season_celebrations")
+          .upsert(rows as any, {
+            onConflict: "season_id,user_id,kind",
+            ignoreDuplicates: true,
+          });
+        if (honoursError) {
+          console.warn("[flex] honours podium write failed", honoursError.message);
+        }
+      }
+    } catch (e) {
+      console.warn("[flex] honours podium write threw", (e as Error).message);
+    }
 
     // One batched name lookup, not one per qualifier.
     const seededIds = seeded.map((p: any) => p.user_id).filter(Boolean);

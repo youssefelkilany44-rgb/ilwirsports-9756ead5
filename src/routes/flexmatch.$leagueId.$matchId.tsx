@@ -32,6 +32,8 @@ import {
   reportFlexResult,
   confirmFlexResult,
   disputeFlexResult,
+  rescheduleFlexMatch,
+  reportFlexWalkover,
 } from "@/lib/flex-leagues.functions";
 import { toast } from "sonner";
 import { StaffFlexMatchChip } from "@/components/staff/StaffFlexMatchChip";
@@ -288,6 +290,17 @@ function FlexMatchDetail() {
         />
       </div>
 
+      {/* FR-042: move a match both players agreed to move. Reachable while the
+          match is still proposed/accepted — the server refuses any other state
+          and refuses a move only one side asked for. */}
+      {isParticipant && (match.status === "proposed" || match.status === "accepted") && (
+        <FlexRescheduleCard
+          matchId={match.id}
+          currentScheduledAt={match.scheduled_at}
+          onDone={refresh}
+        />
+      )}
+
       {/* Attendance */}
       <SectionCard
         title="Attendance"
@@ -402,8 +415,13 @@ function FlexMatchDetail() {
           matchId={matchId}
           onDone={refresh}
         />
-      ) : isParticipant && attended && match.side_a_scanned_at && match.side_b_scanned_at ? (
-        <ReportScoreCard matchId={matchId} onDone={refresh} />
+      ) : isParticipant && (match.status === "accepted" || match.status === "attended") ? (
+        <>
+          <ReportScoreCard matchId={matchId} onDone={refresh} />
+          {/* FR-042: the no-show path. Without it a player who turned up and
+              found nobody there had no way to close the match at all. */}
+          <FlexWalkoverCard matchId={matchId} mySide={mySide} onDone={refresh} />
+        </>
       ) : isParticipant ? (
         <SectionCard title="Submit result">
           <div className="rounded-xl border border-amber-400/30 bg-amber-500/[0.06] p-3 text-[11px] text-amber-200/90 flex gap-2">
@@ -472,6 +490,161 @@ function FlexProposalActions({
           {busy === "accept" ? <Loader2 className="mx-auto size-4 animate-spin" /> : "Accept"}
         </button>
       </div>
+    </SectionCard>
+  );
+}
+
+function FlexRescheduleCard({
+  matchId,
+  currentScheduledAt,
+  onDone,
+}: {
+  matchId: string;
+  currentScheduledAt: string | null;
+  onDone: () => void;
+}) {
+  const fn = useServerFn(rescheduleFlexMatch);
+  const [busy, setBusy] = useState(false);
+  // Default the picker to the current time, or to tomorrow evening when the
+  // match has never been given one.
+  const fallback = useMemo(() => {
+    const base = currentScheduledAt ? new Date(currentScheduledAt) : new Date();
+    if (!currentScheduledAt) base.setDate(base.getDate() + 1);
+    base.setSeconds(0, 0);
+    const pad = (n: number) => String(n).padStart(2, "0");
+    return `${base.getFullYear()}-${pad(base.getMonth() + 1)}-${pad(base.getDate())}T${pad(base.getHours())}:${pad(base.getMinutes())}`;
+  }, [currentScheduledAt]);
+  const [when, setWhen] = useState(fallback);
+
+  const submit = async () => {
+    const ms = new Date(when).getTime();
+    if (!Number.isFinite(ms)) {
+      toast.error("Pick a date and time");
+      return;
+    }
+    setBusy(true);
+    try {
+      const res = await fn({
+        data: { match_id: matchId, scheduled_at: new Date(ms).toISOString() },
+      });
+      if ((res as any)?.applied) {
+        toast.success("Match moved", {
+          description: "Both sides agreed on the new time.",
+        });
+        onDone();
+      } else {
+        toast.success("Reschedule proposed", {
+          description:
+            "Your opponent must open this match and submit the same new time. Nothing moves until they do.",
+        });
+      }
+    } catch (e: any) {
+      const message = e?.message ?? "Could not reschedule";
+      toast.error(
+        message === "reschedule_cap_reached"
+          ? "This match has already been moved twice"
+          : message === "match_locked"
+            ? "This match can no longer be moved"
+            : message === "scheduled_at_must_be_future"
+              ? "Pick a time in the future"
+              : "Could not reschedule",
+        { description: message === "match_locked" ? undefined : message },
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <SectionCard
+      title="Reschedule"
+      subtitle="Both players must submit the same new time. A match can be moved twice."
+    >
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+        <label className="flex-1">
+          <span className="mb-1 block text-[10px] uppercase tracking-wider text-muted-foreground">
+            New time
+          </span>
+          <input
+            type="datetime-local"
+            value={when}
+            onChange={(e) => setWhen(e.target.value)}
+            data-testid="flex-reschedule"
+            className="min-h-11 w-full rounded-xl border border-border bg-card/40 px-3 text-sm"
+          />
+        </label>
+        <button
+          type="button"
+          onClick={submit}
+          disabled={busy}
+          className="min-h-11 rounded-xl border border-border px-4 text-sm font-semibold disabled:opacity-50"
+        >
+          {busy ? <Loader2 className="mx-auto size-4 animate-spin" /> : "Submit new time"}
+        </button>
+      </div>
+      <p className="mt-2 text-[11px] text-muted-foreground leading-relaxed">
+        Submitting a time only proposes it. The move happens when your opponent submits the same
+        time — one player cannot move a match on their own.
+      </p>
+    </SectionCard>
+  );
+}
+
+function FlexWalkoverCard({
+  matchId,
+  mySide,
+  onDone,
+}: {
+  matchId: string;
+  mySide: "a" | "b" | null;
+  onDone: () => void;
+}) {
+  const fn = useServerFn(reportFlexWalkover);
+  const [busy, setBusy] = useState(false);
+  const report = async () => {
+    if (!mySide) return;
+    if (!window.confirm("Report a walkover? Your opponent has 48 hours to dispute it.")) return;
+    setBusy(true);
+    try {
+      await fn({ data: { match_id: matchId, winner_side: mySide } });
+      toast.success("Walkover reported", {
+        description: "Your opponent has 48 hours to dispute it.",
+      });
+      onDone();
+    } catch (e: any) {
+      const message = e?.message ?? "Could not report the walkover";
+      toast.error(
+        message === "walkover_scan_required"
+          ? "Scan in first"
+          : message === "walkover_winner_must_be_present_side"
+            ? "Only the side that showed up can win a walkover"
+            : message === "match_locked"
+              ? "This match can no longer be reported"
+              : "Could not report the walkover",
+        { description: message },
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <SectionCard
+      title="Opponent didn't show?"
+      subtitle="Report a walkover. You must have scanned in — the QR scan is the evidence you were there."
+    >
+      <button
+        type="button"
+        onClick={report}
+        disabled={busy}
+        data-testid="flex-walkover"
+        className="min-h-11 w-full rounded-xl border border-amber-400/40 px-4 text-sm font-semibold text-amber-200 disabled:opacity-50"
+      >
+        {busy ? <Loader2 className="mx-auto size-4 animate-spin" /> : "Report walkover"}
+      </button>
+      <p className="mt-2 text-[11px] text-muted-foreground leading-relaxed">
+        The result is recorded with no sets and counts as a played match for both players. Your
+        opponent can dispute it for 48 hours, after which it stands.
+      </p>
     </SectionCard>
   );
 }

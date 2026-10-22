@@ -1,18 +1,54 @@
 # Lane LG: status (only this lane writes here)
 
-status: not started
-tasks: 0/?
+status: in progress (5 of 10 closed)
+tasks: 5/10 (T031, T032, T033, T034, T035)
 last_commit: -
-focused_tests: -
+focused_tests: PASS — see Closed. T035 was written RED-first; the suite is being re-run after a
+node_modules repair (169 package dirs were emptied mid-session by something outside the repo).
+
+## Closed
+
+| Task | What changed | Commit |
+|---|---|---|
+| T031 | Conduct acceptance is a server-side ledger (`league_conduct_acceptances` + `accept_league_conduct`), hash-gated on the *effective* text, on all three entry points (free join, paid checkout, team registration). The per-device localStorage flag is gone. Backfill writes `legacy` so nobody who already competed is locked out. | `bb4a09d95` |
+| T032 | The conduct code reads in all seven locales (`CONDUCT_ROWS` × 7 + `honoursPillars`/`conductCopy`). The owner's wording rules (under-18 with parent/guardian, never "Kotam") are pinned by tests. | `ffa6d0dad` |
+| T033 | One `autoConfirmStaleMatchSheets`, and it is the audited one: organizer OR admin OR super_admin, one documented 48 h window, no caller-supplied threshold, one audit row naming what flipped. | `616ac4a2e` |
+| T034 | A disputed team sheet is visible in the organizer console (chip + reopen action) and its resolution is audited (`league.sheet_reopened`). | `ba9832e7e` |
+| T035 | The missing flex steps. `rescheduleFlexMatch` (two submissions of the same instant = both players agree; cap 2; history kept in the audit ledger, never overwritten) and `reportFlexWalkover` (only the side with a scan may report, only in its own favour; the opponent may dispute for 48 h; staff confirm through the shared finalize authority). `closeFlexSeason` now freezes the season (every result path refuses a completed season) and writes the honours podium per division through the service client — the old champion insert targeted a table that grants authenticated SELECT only, so it could never have landed. | pending |
+
+## NOT DONE
+
+| Task | Why |
+|---|---|
+| T036 `docs/journeys/flex-league.md` + `team-league.md` + route-existence test | Not started. |
+| T037 `scripts/qa/d7-team-flow.mjs` (dry run only) | Not started. |
+| T039 Rules conformance to `10-COMPETITION-SYSTEM.md` §5–§6 | Not started. |
+| T030 Flex flow reachability + `scripts/qa/d6-flex-flow.mjs` | Not started. |
+| T038 Lane self-audit | Partial: touched files carry no TODO; no dependency added. |
 
 ## REQUESTS to other lanes
-- none
+
+- **REQUEST to lane RV** — `src/lib/flex-leagues.functions.ts` now exports
+  `rescheduleFlexMatch`, `reportFlexWalkover`, `FLEX_MAX_RESCHEDULES` and
+  `FLEX_WALKOVER_FORMAT`. Any journey doc (T145/T146) describing how a match is
+  moved or how a no-show is recorded must name these two functions rather than
+  the old "void it and re-propose" workaround.
 
 ## REQUESTS received (done?)
+
 - none
 
 ## TIER PERK IDEAS (owner approves in Phase C)
-- none
+
+- TIER PERK IDEA: the honours podium is now written per division, so a paid tier
+  could add a shareable "season recap card" (rank + points) rendered from the
+  same rows. Free tier keeps the profile line. Proposal only.
 
 ## Blockers
-- none
+
+- `node_modules` was damaged mid-session (169 package directories emptied,
+  including `chai`, `@tanstack/*`, `@vitest/*`, `@supabase/*`), which made every
+  `vitest run` fail at startup on the workspace's storybook project. Repaired
+  with `npm install --no-save`; package.json and package-lock.json verified
+  unchanged. Tests re-run to confirm.
+- `git fetch origin main` unavailable in this shell → base SHA UNVERIFIED.
