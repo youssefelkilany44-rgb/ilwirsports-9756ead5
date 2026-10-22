@@ -138,7 +138,13 @@ beforeAll(async () => {
       ('${STRING_AUTO_ARTICLE}','${AUTO_PRODUCT}','published','{"auto":"true"}');
   `);
   await db.exec(readFileSync(join(__dirname, "../../supabase/migrations/20261017092000_store_safe_delete_and_audit.sql"), "utf8"));
-  await db.exec(readFileSync(join(__dirname, "../../supabase/migrations/20261022096000_publish_cron_host.sql"), "utf8"));
+  const assignedMigration = readFileSync(
+    join(__dirname, "../../supabase/migrations/20261022096000_publish_cron_host.sql"),
+    "utf8",
+  );
+  const t105Start = assignedMigration.indexOf("-- Spec 022 AD T105");
+  if (t105Start < 0) throw new Error("The assigned publish migration is missing its T105 boundary marker.");
+  await db.exec(assignedMigration.slice(0, t105Start));
 });
 
 afterAll(async () => { await db?.close(); });
