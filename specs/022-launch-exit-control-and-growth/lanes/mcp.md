@@ -12,7 +12,7 @@ focused_tests: T051 `022-mcp-admin-user-activity-timeline` 4/4; `admin-journey-a
 - AD: T058 article create/delete/status tools unblock the article engine — pending.
 - ADM: T063 depends on feature-flags.functions.ts; ADM T072 is committed, so dependency is unblocked — pending.
 - SM: T058 requests a narrow `store-set-article-status.ts` sanitization using `classifyToolError` and a static SQLSTATE-only safe database error helper; preserve static audit error statuses — pending; coordinate exact diff before adopting.
-- ADM/root: T054 cancellation preview currently selects `starts_at` while the schema uses `start_at`; root has an uncommitted one-line correction — ask root before adopting — pending.
+- ADM/root: T054 cancellation preview fix is committed in `68dbe6c0c`; when T054 begins, transplant only the `starts_at` → `start_at` correction in `src/lib/staff-surfaces.functions.ts` (do not take unrelated coordinator changes) — pending.
 - SM/root: T067 central error normalization must produce `[code] tool: message — hint` without raw database text, while retaining expected domain refusal messages — pending.
 - SM/root: T058 `_import-status.ts#importStatusFor` currently drops SQLSTATE into `read_failed` and returns raw `error.message`; retain/classify SQLSTATE and return a safe static message — pending.
 
