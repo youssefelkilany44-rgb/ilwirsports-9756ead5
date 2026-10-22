@@ -342,7 +342,7 @@ Every new tool:
 - [ ] T102 [P] [US5] [AD] Founder author page in `authors.$slug.tsx`: bio from `docs/content/owner-notes.md`
   (owner-written), `Person` JSON-LD via `buildFounderPersonNode`, and an editorial-policy link on `blog.$slug.tsx`.
   - **Test:** `022-ad-author.test.tsx`.
-- [ ] T103 [US5] [AD] Data-driven city/sport pages (FR-053): replace the hard-coded "RM10–RM30" and the template
+- [x] T103 [US5] [AD] Data-driven city/sport pages (FR-053): replace the hard-coded "RM10–RM30" and the template
   FAQs in `$sportCity.tsx`, `SportLanding.tsx` and the static city routes with a server read (min/max session price,
   counts, the next 3 sessions). Keep noindex for empty pages.
   - **Test:** `022-ad-city-data.test.ts`.

@@ -71,6 +71,44 @@ const CityInput = z.object({
   citySlug: z.string().min(1).max(60),
 });
 
+export type CitySessionSummary = {
+  count: number;
+  priceRanges: Array<{ currency: string; count: number; minFeeCents: number; maxFeeCents: number }>;
+};
+
+/** Narrow, paged price reads keep the display limit from becoming an invented market-wide range. */
+async function readCitySessionSummary(sportId: string, city: string, nowIso: string): Promise<CitySessionSummary> {
+  const ranges = new Map<string, CitySessionSummary["priceRanges"][number]>();
+  let offset = 0;
+  let total: number | null = null;
+  do {
+    const { data: rows, count, error } = await supabaseAdmin.from("sessions")
+      .select("fee_cents,currency", { count: "exact" })
+      .eq("visibility", "public").eq("status", "scheduled").eq("sport_id", sportId)
+      .ilike("city", city).gte("start_at", nowIso).order("id", { ascending: true })
+      .range(offset, offset + 499);
+    if (error || count === null || !rows || (rows.length === 0 && offset < count)) {
+      throw new Error("City session summary unavailable");
+    }
+    // Refuse a changing page count instead of publishing a partial aggregate.
+    if (total !== null && total !== count) throw new Error("City session summary changed while reading");
+    total = count;
+    for (const row of rows) {
+      if (!Number.isSafeInteger(row.fee_cents) || row.fee_cents < 0) continue;
+      const currency = typeof row.currency === "string" ? row.currency.trim().toUpperCase() : "";
+      if (!/^[A-Z]{3}$/.test(currency)) continue;
+      const range = ranges.get(currency);
+      if (range) {
+        range.count += 1;
+        range.minFeeCents = Math.min(range.minFeeCents, row.fee_cents);
+        range.maxFeeCents = Math.max(range.maxFeeCents, row.fee_cents);
+      } else ranges.set(currency, { currency, count: 1, minFeeCents: row.fee_cents, maxFeeCents: row.fee_cents });
+    }
+    offset += rows.length;
+  } while (offset < (total ?? 0));
+  return { count: total ?? 0, priceRanges: [...ranges.values()].sort((a, b) => a.currency.localeCompare(b.currency)) };
+}
+
 export const getCitySeoData = createServerFn({ method: "GET" })
   .inputValidator((d: { sportSlug: string; citySlug: string }) => CityInput.parse(d))
   .handler(async ({ data }) => {
@@ -90,15 +128,17 @@ export const getCitySeoData = createServerFn({ method: "GET" })
       tournaments: [],
       profiles: [],
       trendingSports: [],
+      summary: { count: 0, priceRanges: [] } as CitySessionSummary,
     };
     try {
     // Lookup sport id
-    const { data: sportRow } = await supabaseAdmin
+    const { data: sportRow, error: sportError } = await supabaseAdmin
       .from("sports")
       .select("id, name")
       .ilike("name", sportHuman)
       .maybeSingle();
     const sportId = sportRow?.id ?? null;
+    if (sportError || !sportId) return degraded;
 
     // Public clubs in this city + sport
     const clubsQ = supabaseAdmin
@@ -122,7 +162,9 @@ export const getCitySeoData = createServerFn({ method: "GET" })
       .order("start_at", { ascending: true })
       .limit(10);
     if (sportId) sessionsQ.eq("sport_id", sportId);
-    const { data: sessionsRaw } = await sessionsQ;
+    const { data: sessionsRaw, error: sessionsError } = await sessionsQ;
+    if (sessionsError) throw new Error("City sessions unavailable");
+    const summary = await readCitySessionSummary(sportId, cityHuman, nowIso);
 
     // Public tournaments in this city (sport derives via club_id; we soft-match)
     const { data: tournamentsRaw } = await supabaseAdmin
@@ -176,6 +218,7 @@ export const getCitySeoData = createServerFn({ method: "GET" })
       city: cityHuman,
       sportSlug: data.sportSlug,
       citySlug: data.citySlug,
+      summary,
       clubs: (clubsRaw ?? []).map(
         (c): PublicClubLite => ({
           slug: c.slug,
