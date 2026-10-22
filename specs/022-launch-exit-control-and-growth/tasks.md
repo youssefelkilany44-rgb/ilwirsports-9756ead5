@@ -85,7 +85,7 @@
 
 ## Lane SE — sessions (US1)
 
-- [ ] T020 [P] [US1] [SE] Fix `/sessions` INP p98 > 1 s (PD D11-F1b) — `src/routes/sessions.index.tsx` and its tab
+- [x] T020 [P] [US1] [SE] Fix `/sessions` INP p98 > 1 s (PD D11-F1b) — `src/routes/sessions.index.tsx` and its tab
   and filter handlers.
   - **Why:** find the long task with a Performance trace from `scripts/qa/d11-inp.mjs`. Likely a synchronous filter
     or sort over the full list, or a map re-render, on the click.
@@ -100,7 +100,7 @@
   - **Test:** `022-se-no-scaffold-copy.test.tsx` asserts the literals are absent for a player.
 - [x] T022 [P] [US1] [SE] Stop private hosts getting a dead `/join` link (PD D5-F1) — the share-link builder.
   - **Test:** `022-se-private-share-link.test.ts`.
-- [ ] T023 [P] [US1] [SE] Fix the "Account changed while loading sessions" race (PD D5-F3) — the sessions query key
+- [x] T023 [P] [US1] [SE] Fix the "Account changed while loading sessions" race (PD D5-F3) — the sessions query key
   must include the user id, and an aborted fetch is ignored.
   - **Test:** `022-se-account-race.test.tsx`.
 - [x] T024 [US1] [SE] Prepare the Phase D paid-join script: extend `scripts/qa/d5-*.mjs` into `d5-paid-join.mjs`
@@ -120,7 +120,7 @@
 
 ## Lane LG — flex league, team league, conduct (US1, US4)
 
-- [ ] T030 [US1] [LG] Make the flex flow reachable (PD D6-F1).
+- [x] T030 [US1] [LG] Make the flex flow reachable (PD D6-F1).
   - Readiness must refuse READY on an empty season; that fix is in `e74ec359d`, so verify it.
   - Write `scripts/qa/d6-flex-flow.mjs`: player A proposes → B accepts → venue → QR check-in → A reports → B
     confirms. A second match: dispute → staff resolves via `/admin/flex-disputes/$matchId`.
@@ -188,7 +188,7 @@
     owner-approved references, 2026-06-18). Each concrete gap (clarity, steps, empty states) becomes a fix task here.
     **No redesign for sport.**
   - **Skill:** `postgres-patterns`; expert `wb-expert-user-experience-researcher`.
-- [ ] T038 [US1] [LG] Lane self-audit.
+- [x] T038 [US1] [LG] Lane self-audit.
 
 ## Lane SEC — security and privacy (US2, US1)
 
@@ -204,7 +204,7 @@
   - **Test:** PGlite `022-sec-rpc-exposure.pglite.test.ts` (anon refused; self ok; staff ok; the policies using
     has_role still pass).
   - **Skill:** `security-review`, `database-migrations`.
-- [ ] T041 [P] [US1] [SEC] Restrict `session_participants` columns (PD D10-F5) — migration
+- [x] T041 [P] [US1] [SEC] Restrict `session_participants` columns (PD D10-F5) — migration
   `20261022095000_session_participants_grants.sql`.
   - **Test:** `022-sec-participants-grants.pglite.test.ts`; also run `profiles-column-grants.test.ts`.
 - [x] T042 [P] [US1] [SEC] Remove security comments from the client bundle (PD D10-F4).

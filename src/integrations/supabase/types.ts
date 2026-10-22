@@ -13202,6 +13202,35 @@ export type Database = {
           },
         ]
       }
+      // T041 / D10-F5: the host-scoped door over session_participants. Owner-
+      // evaluated (security_invoker = false), so it can surface the four columns
+      // revoked from authenticated on the base table — but only for rows whose
+      // session the caller hosts (or where the caller is an admin). Read-only.
+      session_participants_host: {
+        Row: {
+          attended_at: string | null
+          confirmed_at: string | null
+          id: string
+          joined_at: string
+          last_payment_id: string | null
+          moderated_at: string | null
+          moderated_by: string | null
+          moderation_reason: string | null
+          moderation_status: string
+          position: string | null
+          reconfirmed_at: string | null
+          reference_id: string | null
+          rsvp_at: string | null
+          rsvp_eta_min: number | null
+          rsvp_status: string
+          session_id: string
+          status: Database["public"]["Enums"]["participant_status"]
+          user_id: string
+          venue_type_at_attended: string | null
+          weather_tone_at_attended: string | null
+        }
+        Relationships: []
+      }
       store_public_product_images: {
         Row: {
           alt: string | null

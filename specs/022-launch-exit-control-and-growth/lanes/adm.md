@@ -1,8 +1,9 @@
 # Lane ADM: status (only this lane writes here)
 
-status: lane tasks complete (5 of 5); ADM-scoped convergence clean; whole-feature convergence not claimed
+status: converged
+status_note: ADM tasks 5/5 and ADM-scoped convergence clean; whole-feature convergence is not claimed.
 tasks: 5/5 (T070, T071, T072, T073, T074)
-last_commit: 991548123
+last_commit: a452f2073
 focused_tests: PASS — T070 4/4; T071 4/4; T072 10/10; T073 2/2; session-core 9/9 + 39 disposable SQL assertions; coordinator incremental tsc exit 0.
 
 ## Closed

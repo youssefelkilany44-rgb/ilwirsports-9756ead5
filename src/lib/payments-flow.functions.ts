@@ -848,8 +848,11 @@ export const listSessionPayments = createServerFn({ method: "POST" })
     // within "ties" so the host sees actionable, identifiable rows first.
     // Merge per-user moderation_status from session_participants so the
     // console can render block / remove badges and disable QR actions.
+    // Read through the host-scoped view (T041 / D10-F5): moderation_reason is
+    // revoked from authenticated on the base table, and this console is a
+    // host-only surface — the reason is what the host acted on.
     const { data: parts } = await supabase
-      .from("session_participants")
+      .from("session_participants_host")
       .select("user_id, moderation_status, moderation_reason, moderated_at")
       .eq("session_id", data.session_id);
     const modByUser = new Map<string, any>((parts ?? []).map((p: any) => [p.user_id, p]));

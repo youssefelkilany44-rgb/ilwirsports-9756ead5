@@ -5,7 +5,7 @@ import { authBoot } from "@/lib/auth-boot";
 import { FeatureGate } from "@/components/feature/FeatureGate";
 import { useSportsCatalog } from "@/hooks/use-sports-catalog";
 import { formatSessionRange } from "@/lib/format-datetime";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useDeferredValue, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/lib/auth";
 import { useQuery, useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -33,7 +33,12 @@ import { supabase } from "@/integrations/supabase/client";
 import { safeSubscribe, safeRemoveChannel } from "@/integrations/supabase/safe-channel";
 import { currentUserId } from "@/lib/current-user";
 import { useUserId } from "@/hooks/use-user-id";
-import { readForSessionActor } from "@/lib/session-query-actor";
+import { isActorChangedError, readForSessionActor } from "@/lib/session-query-actor";
+import {
+  deriveMapMarkers,
+  deriveMineList,
+  deriveNearbyList,
+} from "@/lib/sessions-list-derive";
 import { SessionMapView } from "@/components/sessions/SessionMapView";
 import { useScrollFps } from "@/lib/perf";
 import { useIsAuthLapsed } from "@/lib/auth-lapse";
@@ -229,6 +234,29 @@ function SessionsPage() {
     ? ((["active", "hosting", "history"] as const).find((v) => v === search.sub) ?? "active")
     : (search.sub === "trending" ? "trending" : "nearby");
 
+  // T020 (PD D11-F1b) — the tab's VISIBLE state is `primaryTab` / `subTab`
+  // above. The pill's aria-selected, its layoutId and the mode tabs all read
+  // those directly, so a click still paints on the next frame exactly as it
+  // always did.
+  //
+  // Everything EXPENSIVE reads the deferred copy instead: re-filtering and
+  // re-sorting every page, rebuilding the map pins, and the AnimatePresence
+  // key that remounts the list. Those used to run inside the click's own
+  // render, so the paint waited for all of it — that is the 1 s INP.
+  //
+  // This is deliberately NOT a debounce. A debounce would delay the visible
+  // switch, which is the failure the task names as Wrong. Nothing about what
+  // the player SEES changes; only when the heavy work runs.
+  //
+  // A single primitive string, not an object: useDeferredValue compares with
+  // Object.is, so a fresh object literal every render would never settle.
+  const listMode = `${primaryTab}:${subTab}`;
+  const deferredListMode = useDeferredValue(listMode);
+  const deferredIsMineTab = deferredListMode.startsWith("mine:");
+  const deferredSubTab = deferredListMode.slice(
+    deferredListMode.indexOf(":") + 1,
+  ) as MineSub | NearbySub;
+
   const handleSelectMode = (mode: "nearby" | "trending" | "mine") => {
     if (mode === "mine") {
       void navigate({
@@ -364,7 +392,10 @@ function SessionsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filters.distanceUnit, filters.distancePrecision]);
 
-  const { skill, gender, visibility, radiusKm, sortMode, barakah, liveOnly } = filters;
+  // Only what the route itself reads. The list derivation takes `filters`
+  // wholesale, so a new field on the filter sheet reaches it without this
+  // line having to change.
+  const { gender, radiusKm, sortMode } = filters;
   // 021 FR-008 — "Show all distances" removes ONLY the distance filter. Every
   // other filter stays exactly as the visitor set it.
   const [ignoreRadius, setIgnoreRadius] = useState(false);
@@ -443,6 +474,13 @@ function SessionsPage() {
           }
           return { items: [], nextCursor: null };
         }
+        // D5-F3: a read that was in flight when the signed-in account changed
+        // is a discarded fetch, not a server fault. authBoot notifies
+        // synchronously while React still observes the previous viewerId's
+        // query key, so reporting it here showed the player a "server error"
+        // with a Retry button that cleared itself a moment later. The key
+        // carries viewerId, so the new account's own fetch is already running.
+        if (isActorChangedError(err)) return { items: [], nextCursor: null };
         // Structured logging for /sessions network failures so we can
         // diagnose console-load issues (endpoint, filters, cursor, payload).
         try {
@@ -494,6 +532,8 @@ function SessionsPage() {
           markAuthLapse();
           return null;
         }
+        // D5-F3 — see the nearby query above: a discarded read, not a fault.
+        if (isActorChangedError(err)) return null;
         throw err;
       }
     },
@@ -532,108 +572,39 @@ function SessionsPage() {
       if (channel) safeRemoveChannel(channel);
     };
   }, [isMineTab, qc, viewerId]);
-  useVenueBadgeFallbackHint((data?.pages ?? []).flatMap((p: any) => p?.items ?? []));
-  const list = useMemo<any[]>(() => {
-    const all = (data?.pages ?? []).flatMap((p: any) => p?.items ?? []);
-    const filtered = all.filter((s: any) => {
-      if (skill !== "any" && s.min_skill && s.min_skill !== skill) return false;
-      if (gender !== "any" && s.gender && s.gender !== "any" && s.gender !== gender) return false;
-      if (visibility !== "any" && s.visibility && s.visibility !== visibility) return false;
-      if (barakah && !s.prayer_break) return false;
-      if (liveOnly) {
-        if (s.joined_count == null) return false;
-        const cap = Math.max(1, s.capacity ?? 0);
-        const taken = Math.max(0, s.joined_count);
-        if (taken >= cap) return false;
-      }
-      return true;
-    });
-    let sorted = filtered;
-    if (sortMode === "nearest") {
-      sorted = [...filtered].sort((a, b) => {
-        const da = a.distance_km ?? Number.POSITIVE_INFINITY;
-        const db = b.distance_km ?? Number.POSITIVE_INFINITY;
-        return da - db;
-      });
-    }
-    // Trending sub-tab: sort by joined_count desc client-side.
-    if (!isMineTab && subTab === "trending") {
-      sorted = [...sorted].sort((a, b) => {
-        if (a.joined_count == null) return b.joined_count == null ? 0 : 1;
-        if (b.joined_count == null) return -1;
-        return b.joined_count - a.joined_count;
-      });
-    }
-    return sorted;
-  }, [data, skill, gender, visibility, barakah, liveOnly, sortMode, isMineTab, subTab]);
+  // T020 — every session row the nearby query has paged in, flattened once.
+  // Memoised because `useVenueBadgeFallbackHint` keys an effect on this
+  // array: an inline `.flatMap()` produced a NEW identity on every render,
+  // so that effect re-ran on every single render of a 1 680-line route.
+  const nearbyItems = useMemo(
+    () => (data?.pages ?? []).flatMap((p: any) => p?.items ?? []),
+    [data],
+  );
+  useVenueBadgeFallbackHint(nearbyItems);
+  const list = useMemo<any[]>(
+    () =>
+      deriveNearbyList(nearbyItems, filters, {
+        sortMode,
+        subTab: deferredSubTab,
+        isMineTab: deferredIsMineTab,
+      }),
+    [nearbyItems, filters, sortMode, deferredSubTab, deferredIsMineTab],
+  );
 
   const mineList = useMemo<any[]>(() => {
-    if (!isMineTab || !grouped) return [];
-    const dedupe = (...buckets: string[]) => {
-      const seen = new Set<string>();
-      const out: any[] = [];
-      for (const b of buckets) {
-        for (const s of (grouped[b] ?? []) as any[]) {
-          if (s?.id && !seen.has(s.id)) {
-            seen.add(s.id);
-            out.push(s);
-          }
-        }
-      }
-      return out;
-    };
-    if (subTab === "hosting") {
-      // Hosting only shows live + upcoming (past hosted moved to History
-      // by the server fn). Live first, then soonest upcoming.
-      // SSR-stable first pass: `mounted === false` skips the live-first
-      // partition (no Date.now()), so server and first client render agree.
-      const now = mounted ? Date.now() : null;
-      const rows = ((grouped.hosting ?? []) as any[]).map((s) => ({ ...s, is_host: true }));
-      const isLive = (s: any) => {
-        if (now === null) return false;
-        const start = new Date(s.start_at).getTime();
-        const end = s.end_at ? new Date(s.end_at).getTime() : start + 3 * 60 * 60 * 1000;
-        return now >= start && now <= end;
-      };
-      return [...rows].sort((a, b) => {
-        const la = isLive(a) ? 0 : 1;
-        const lb = isLive(b) ? 0 : 1;
-        if (la !== lb) return la - lb;
-        return new Date(a.start_at).getTime() - new Date(b.start_at).getTime();
-      });
-    }
-    if (subTab === "history") {
-      const merged = dedupe("completed", "archived");
-      // Cancelled sessions float to the top, then everything else by most
-      // recently ended first (falling back to start_at when end_at missing).
-      return merged.sort((a, b) => {
-        const ca = a.status === "cancelled" ? 0 : 1;
-        const cb = b.status === "cancelled" ? 0 : 1;
-        if (ca !== cb) return ca - cb;
-        const ta = new Date(a.end_at ?? a.start_at).getTime();
-        const tb = new Date(b.end_at ?? b.start_at).getTime();
-        return tb - ta;
-      });
-    }
-    // active: joined active + upcoming + invited
-    return dedupe("active", "upcoming", "invited");
-  }, [isMineTab, grouped, subTab, mounted]);
+    if (!deferredIsMineTab) return [];
+    // `now` is injected so the derivation stays pure. `mounted` is still the
+    // SSR-stable switch: null means "no live-first partition yet", which is
+    // what keeps the server render and the first client render identical.
+    return deriveMineList(grouped, {
+      subTab: deferredSubTab,
+      now: mounted ? Date.now() : null,
+    });
+  }, [deferredIsMineTab, grouped, deferredSubTab, mounted]);
 
-  const displayList = isMineTab ? mineList : list;
+  const displayList = deferredIsMineTab ? mineList : list;
 
-  const mapMarkers = useMemo(
-    () =>
-      list
-        .filter((s: any) => s.lat != null && s.lng != null)
-        .map((s: any) => ({
-          id: s.id,
-          lat: s.lat,
-          lng: s.lng,
-          title: s.title,
-          visibility: (s.visibility ?? "public") as string,
-        })),
-    [list],
-  );
+  const mapMarkers = useMemo(() => deriveMapMarkers(list), [list]);
   const listIdsRef = useRef<Set<string>>(new Set());
   useEffect(() => {
     listIdsRef.current = new Set(list.map((s: any) => s.id));
@@ -720,22 +691,25 @@ function SessionsPage() {
     return () => clearTimeout(t);
   }, [highlight, list.length]);
 
-  const mineCounts =
-    isMineTab && grouped
-      ? {
-          active: new Set(
-            [...(grouped.active ?? []), ...(grouped.upcoming ?? []), ...(grouped.invited ?? [])]
-              .filter((s: any) => s?.id)
-              .map((s: any) => s.id),
-          ).size,
-          hosting: (grouped.hosting ?? []).length,
-          history: new Set(
-            [...(grouped.completed ?? []), ...(grouped.archived ?? [])]
-              .filter((s: any) => s?.id)
-              .map((s: any) => s.id),
-          ).size,
-        }
-      : null;
+  // T020 — memoised. This rebuilt two `Set`s on every render and produced a
+  // fresh object, so the sub-tab badges re-rendered on every keystroke in
+  // the search box and nothing downstream could memoise on it.
+  const mineCounts = useMemo(() => {
+    if (!isMineTab || !grouped) return null;
+    return {
+      active: new Set(
+        [...(grouped.active ?? []), ...(grouped.upcoming ?? []), ...(grouped.invited ?? [])]
+          .filter((s: any) => s?.id)
+          .map((s: any) => s.id),
+      ).size,
+      hosting: (grouped.hosting ?? []).length,
+      history: new Set(
+        [...(grouped.completed ?? []), ...(grouped.archived ?? [])]
+          .filter((s: any) => s?.id)
+          .map((s: any) => s.id),
+      ).size,
+    };
+  }, [isMineTab, grouped]);
 
   return (
     <div className="pb-[var(--bottom-nav-h)]">
@@ -1000,7 +974,7 @@ function SessionsPage() {
 
       <AnimatePresence mode="wait" initial={false}>
         <motion.div
-          key={`${primaryTab}:${subTab}`}
+          key={deferredListMode}
           initial={{ opacity: 0, y: 6 }}
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -4 }}

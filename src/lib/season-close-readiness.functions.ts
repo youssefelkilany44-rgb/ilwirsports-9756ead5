@@ -21,6 +21,10 @@ import { listPublicLeagueTeams } from "@/lib/public-league-teams";
 export type SeasonCloseReadiness = {
   /** Fixtures in the season whose status is not 'played'. */
   unplayedFixtures: number;
+  /** Flex matches still proposed or accepted — a flex season has no fixtures. */
+  flexUnplayed: number;
+  /** Flex results a player has disputed and staff has not resolved. */
+  flexDisputed: number;
   /** Fixtures a captain has objected to, with their note. */
   disputedSheets: Array<{ fixture_id: string; round: number | null; note: string | null }>;
   /** Fixtures that were played but never signed off by both captains. */
@@ -29,6 +33,12 @@ export type SeasonCloseReadiness = {
   unpaidTeams: number;
   endsAt: string | null;
   endDatePassed: boolean;
+  /**
+   * False when the season holds no match of any kind. An empty season has
+   * zero of every blocker above, so without this the old formula called it
+   * READY and one mis-click froze an empty table.
+   */
+  hasMatches: boolean;
   isReady: boolean;
 };
 
@@ -71,6 +81,30 @@ async function computeSeasonCloseReadiness(seasonId: string): Promise<SeasonClos
 
   const unplayedFixtures = rows.filter((f) => f.status !== "played").length;
 
+  // A flex season keeps its matches in flex_matches (lifecycle proposed ->
+  // accepted -> confirmed; void is terminal) and has no league_fixtures rows
+  // at all. Without this read a flex season reported READY with fixture_count
+  // 0 — the exact hole the MCP tool was fixed for in e74ec359d, still open on
+  // the surface the organiser's console actually renders.
+  const { data: flexMatches, error: mErr } = await (sb.from("flex_matches") as any)
+    .select("id, status")
+    .eq("season_id", seasonId);
+  if (mErr) throw new Error(mErr.message);
+  const flexRows = (flexMatches ?? []) as Array<{ id: string; status: string | null }>;
+  const flexUnplayed = flexRows.filter(
+    (m) => m.status === "proposed" || m.status === "accepted",
+  ).length;
+
+  let flexDisputed = 0;
+  if (flexRows.length > 0) {
+    const { data: flexResults, error: rErr } = await (sb.from("flex_match_results") as any)
+      .select("match_id, status")
+      .in("match_id", flexRows.map((m) => m.id))
+      .eq("status", "disputed");
+    if (rErr) throw new Error(rErr.message);
+    flexDisputed = ((flexResults ?? []) as Array<{ match_id: string }>).length;
+  }
+
   // A disputed sheet is a captain's objection — the note is the objection.
   const disputedSheets = rows
     .filter((f) => f.sheet_status === "disputed")
@@ -85,15 +119,28 @@ async function computeSeasonCloseReadiness(seasonId: string): Promise<SeasonClos
   const teams = await listPublicLeagueTeams(sb, { _season_id: seasonId });
   const unpaidTeams = teams.filter((t) => t.status === "pending_payment").length;
 
-  const isReady = unplayedFixtures === 0 && unpaidTeams === 0 && endDatePassed;
+  const hasMatches = rows.length > 0 || flexRows.length > 0;
+
+  // hasMatches first, and for the reason the type comment gives: an empty
+  // season has zero of every other blocker, so it used to pass all three.
+  const isReady =
+    hasMatches &&
+    unplayedFixtures === 0 &&
+    flexUnplayed === 0 &&
+    flexDisputed === 0 &&
+    unpaidTeams === 0 &&
+    endDatePassed;
 
   return {
     unplayedFixtures,
+    flexUnplayed,
+    flexDisputed,
     disputedSheets,
     playedWithoutConfirmedSheet,
     unpaidTeams,
     endsAt,
     endDatePassed,
+    hasMatches,
     isReady,
   };
 }
@@ -139,6 +186,9 @@ export const recordSeasonCloseOverride = createServerFn({ method: "POST" })
         metadata: {
           override_reason: data.override_reason,
           unplayedFixtures: readiness.unplayedFixtures,
+          flexUnplayed: readiness.flexUnplayed,
+          flexDisputed: readiness.flexDisputed,
+          hasMatches: readiness.hasMatches,
           disputedSheets: readiness.disputedSheets.length,
           playedWithoutConfirmedSheet: readiness.playedWithoutConfirmedSheet,
           unpaidTeams: readiness.unpaidTeams,

@@ -13,7 +13,7 @@ import { requireAuthClient } from "@/lib/require-auth-client";
 import { listNearbySessions } from "@/lib/sessions.functions";
 import { useGeoStore } from "@/lib/geo";
 import { useAuth } from "@/lib/auth";
-import { readForSessionActor } from "@/lib/session-query-actor";
+import { isActorChangedError, readForSessionActor } from "@/lib/session-query-actor";
 import { useSportsCatalog } from "@/hooks/use-sports-catalog";
 import { transitions, dur, ease } from "@/lib/motion";
 import { haptic } from "@/lib/haptics";
@@ -120,20 +120,31 @@ function SessionsMapPage() {
         { sportId, when, query, radiusKm, lat: geo.lat, lng: geo.lng },
       ],
       initialPageParam: null as string | null,
-      queryFn: async ({ pageParam }) =>
-        (await readForSessionActor(user?.id ?? null, () => fetchNearby({
-          data: {
-            lat: geo.lat,
-            lng: geo.lng,
-            radius_km: radiusKm,
-            sport_id: sportId,
-            fee: "any",
-            when: backendWhen,
-            query: query || null,
-            limit: 30,
-            cursor: pageParam,
-          },
-        }))) as any,
+      // D5-F3: a read in flight when the signed-in account changed is a
+      // discarded fetch, not a fault. Reporting it showed "Couldn't load
+      // nearby sessions" over a map that was about to repopulate for the new
+      // account, because authBoot notifies before React re-renders with the
+      // new actor-scoped key.
+      queryFn: async ({ pageParam }) => {
+        try {
+          return (await readForSessionActor(user?.id ?? null, () => fetchNearby({
+            data: {
+              lat: geo.lat,
+              lng: geo.lng,
+              radius_km: radiusKm,
+              sport_id: sportId,
+              fee: "any",
+              when: backendWhen,
+              query: query || null,
+              limit: 30,
+              cursor: pageParam,
+            },
+          }))) as any;
+        } catch (err) {
+          if (isActorChangedError(err)) return { items: [], nextCursor: null };
+          throw err;
+        }
+      },
       getNextPageParam: (last: any) => last?.nextCursor ?? undefined,
       enabled: geoReady,
       placeholderData: (prev, previousQuery) => previousQuery?.queryKey[1] === (user?.id ?? null) ? prev : undefined,

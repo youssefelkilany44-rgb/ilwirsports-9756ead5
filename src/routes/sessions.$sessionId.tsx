@@ -45,7 +45,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { safeSubscribe, safeRemoveChannel } from "@/integrations/supabase/safe-channel";
 import { requireAuthClient } from "@/lib/require-auth-client";
 import { useAuth } from "@/lib/auth";
-import { readForSessionActor } from "@/lib/session-query-actor";
+import { isActorChangedError, readForSessionActor } from "@/lib/session-query-actor";
 import { APP_ORIGIN } from "@/lib/routes";
 import {
   cancelSession,
@@ -308,7 +308,22 @@ function SessionDetailPageInner() {
     refetch,
   } = useQuery({
     queryKey: ["session", sessionId, authUser?.id ?? null],
-    queryFn: () => readForSessionActor(authUser?.id ?? null, () => fetchDetail({ data: { id: sessionId } })),
+    // D5-F3: a read in flight when the signed-in account changed is a
+    // discarded fetch, not a fault. authBoot notifies before React re-renders
+    // with the new actor-scoped key, so the previous key's rejection was
+    // observed for one render and ejected the player into a recovery screen
+    // that then vanished. Returning no payload leaves the last-known-good
+    // snapshot (and the new account's own fetch) in charge.
+    queryFn: async () => {
+      try {
+        return await readForSessionActor(authUser?.id ?? null, () =>
+          fetchDetail({ data: { id: sessionId } }),
+        );
+      } catch (err) {
+        if (isActorChangedError(err)) return undefined;
+        throw err;
+      }
+    },
     // Resilience: a transient refetch (e.g. right after a lock/venue edit,
     // during a token refresh, or a momentary network blip) must NOT eject
     // the host from the sheet with "Session not found". Retry transient
