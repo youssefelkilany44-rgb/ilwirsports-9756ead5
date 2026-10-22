@@ -1,3 +1,10 @@
+## 2026-10-22 — Spec 022 RS T175 cited audience desk research
+
+- Source-linked research at `docs/research/audience-2026-10.md`; ten recommendations map to existing tasks. No spec rewrite or unasked feature.
+- Expert skill/persona rubrics applied by coordinator; no independent human study or WorkBuddy session claimed.
+- NOT DONE: interviews, signed-in competitor walks and measured ILWIR outcomes. Phase D tests hypotheses; this report is not runtime proof.
+- NEXT: finish remaining implementation lanes.
+
 ## 2026-10-22 — Spec 022 SM T161 requested catalogue freshness prerequisite
 
 - Coordinator implemented SM's cross-boundary request: product hook and route prefetch treat cached data as stale; feed responses must revalidate on every read and keep content-derived ETags.
