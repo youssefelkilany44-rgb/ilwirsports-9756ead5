@@ -39,15 +39,70 @@ import {
   Heart,
   ClipboardList,
   FileText,
+  AlertTriangle,
 } from "lucide-react";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 import { toast } from "sonner";
 import { StoreAdminSurfaceState } from "@/components/admin/StoreAdminSurfaceState";
+import {
+  AdminAccessDeniedNotice,
+  isAdminDenied,
+} from "@/components/admin/AdminAccessDeniedNotice";
 import { StoreTodayStrip } from "@/components/admin/StoreTodayStrip";
 import { PublicCatalogueHealthCard } from "@/components/admin/PublicCatalogueHealthCard";
 import { storeStagingLabel } from "@/lib/store-staging-state";
 
-export const Route = createFileRoute("/admin/store")({ component: StoreShell });
+export const Route = createFileRoute("/admin/store")({
+  component: StoreShell,
+  // D3-F5 / D4-F4 — a store_manager who opens a surface they may not read used
+  // to land on the /admin layout's "Admin unavailable" panel, which reads as a
+  // crash. The server still refuses (that is the real boundary); this only
+  // decides what the refusal looks like. It lives here rather than on the
+  // layout because `admin.store.*` is this lane's file and the layout is ADM's.
+  errorComponent: StoreSurfaceError,
+});
+
+/**
+ * A denial is a notice; anything else is still a failure. The two must not be
+ * dressed up as each other — a real outage reported as "you lack the role"
+ * sends an operator to ask for a grant that would not help.
+ */
+function StoreSurfaceError({ error: rawError, reset }: { error: unknown; reset?: () => void }) {
+  const error = rawError instanceof Error ? rawError : new Error(String(rawError ?? ""));
+
+  if (isAdminDenied(error)) {
+    return (
+      <div className="px-4 py-8 md:px-8">
+        <AdminAccessDeniedNotice surface="this store surface" error={error} />
+      </div>
+    );
+  }
+
+  return (
+    <div className="px-4 py-8 md:px-8">
+      <div
+        role="alert"
+        className="flex items-start gap-3 rounded-2xl border border-rose-500/40 bg-rose-500/10 p-5 text-sm text-rose-100"
+      >
+        <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-rose-300" />
+        <div className="min-w-0 flex-1">
+          <p className="font-semibold text-rose-200">Couldn't load this store surface</p>
+          <p className="mt-1 break-words text-xs text-rose-200/80">
+            {error.message || "The service is temporarily unavailable. Please try again."}
+          </p>
+          {reset && (
+            <button
+              onClick={reset}
+              className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-rose-400/40 bg-rose-500/20 px-3 py-1 text-xs font-semibold text-rose-100 hover:bg-rose-500/30"
+            >
+              Retry
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
 
 // Operating-console IA: an operator opening the shop asks, in order —
 // what happened today, what are we selling, what do customers wait on,
