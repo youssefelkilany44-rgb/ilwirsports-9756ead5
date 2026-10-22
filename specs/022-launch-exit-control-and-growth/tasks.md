@@ -167,7 +167,7 @@
   docs and asserts every route file exists.
 - [x] T037 [US1] [LG] Prepare the D7 runner `scripts/qa/d7-team-flow.mjs`: organizer generates fixtures → both
   captains sign → one disputes → organizer resolves → result → standings equal a recompute → close (dry run only).
-- [ ] T039 [US1] [LG] **Rules conformance to `10-COMPETITION-SYSTEM.md` §5–§6** (FR-046).
+- [x] T039 [US1] [LG] **Rules conformance to `10-COMPETITION-SYSTEM.md` §5–§6** (FR-046).
   - **Source:** `C:/Users/joo/Downloads/New folder/ILWIR-AUDIT/10-COMPETITION-SYSTEM.md`.
   - Write `022-lg-flex-rules.test.ts` with one case per rule:
     - divisions (V plays only V; B = C);

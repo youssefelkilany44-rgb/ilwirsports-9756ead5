@@ -40,6 +40,7 @@ import {
 } from "@/lib/public-league-teams";
 import { ClubAffiliationBadge } from "@/components/clubs/ClubAffiliationBadge";
 import { APP_ORIGIN } from "@/lib/routes";
+import { QuickGuideButton } from "@/components/leagues/LeagueQuickGuide";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -213,6 +214,9 @@ function LeagueDetail() {
         <div className="sticky top-0 z-30 flex items-center gap-2 border-b border-white/8 bg-background/90 px-4 py-3 backdrop-blur-md">
           <BackButton fallbackTo="/compete" />
           <h1 className="truncate font-display text-sm font-bold text-pearl">{league.name}</h1>
+          <div className="ml-auto">
+            <QuickGuideButton topic="report" variant="flex" label="How to report" />
+          </div>
         </div>
         <FlexLeagueShell
           league={{
@@ -239,6 +243,9 @@ function LeagueDetail() {
       <div className="sticky top-0 z-30 flex items-center gap-2 border-b border-white/8 bg-background/90 px-4 py-3 backdrop-blur-md">
         <BackButton fallbackTo="/compete" />
         <h1 className="font-display text-sm font-bold text-pearl truncate">{league.name}</h1>
+        <div className="ml-auto">
+          <QuickGuideButton topic="report" variant="team" label="How to report" />
+        </div>
       </div>
       <StaffLeagueChip leagueId={leagueId} />
 

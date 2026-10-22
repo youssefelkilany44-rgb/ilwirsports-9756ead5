@@ -38,6 +38,7 @@ import {
 import { toast } from "sonner";
 import { StaffFlexMatchChip } from "@/components/staff/StaffFlexMatchChip";
 import { BackButton } from "@/components/navigation/BackButton";
+import { QuickGuideButton } from "@/components/leagues/LeagueQuickGuide";
 import { PremiumCard } from "@/components/competitive/PremiumSurfaceKit";
 import { HonoursCodeOfConductModal } from "@/components/leagues/HonoursCodeOfConductModal";
 import { hasAcceptedHonoursCode } from "@/lib/honours-code";
@@ -195,6 +196,10 @@ function FlexMatchDetail() {
     match.status === "auto_confirmed";
   const opponentMain = opponents.find((p) => !p.isPartner) ?? opponents[0];
 
+  // Doubles is a property of the match, not of the league: a flex_doubles
+  // season still books the occasional singles match.
+  const isDoubles = !!(match.partner_a || match.partner_b);
+
   const refresh = () => {
     refetch();
     qc.invalidateQueries({ queryKey: ["flex-match-detail", matchId] });
@@ -205,6 +210,10 @@ function FlexMatchDetail() {
       <div className="sticky top-0 z-30 flex items-center gap-2 border-b border-white/8 bg-background/90 px-4 py-3 backdrop-blur-md">
         <BackButton fallbackTo={`/leagues/${leagueId}`} />
         <h1 className="font-display text-sm font-bold text-pearl">Match</h1>
+        <div className="ml-auto flex items-center gap-3">
+          <QuickGuideButton topic="report" isDoubles={isDoubles} label="How to report" />
+          <QuickGuideButton topic="scoring" isDoubles={isDoubles} label="Scoring" />
+        </div>
       </div>
       <StaffFlexMatchChip matchId={matchId} />
 

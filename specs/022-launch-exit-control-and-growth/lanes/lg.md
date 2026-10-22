@@ -27,6 +27,71 @@ node_modules repair (169 package dirs were emptied mid-session by something outs
 | T030 Flex flow reachability + `scripts/qa/d6-flex-flow.mjs` | Not started. |
 | T038 Lane self-audit | Partial: touched files carry no TODO; no dependency added. |
 
+## OWNER QUESTIONS (T039 — rules conformance to 10-COMPETITION-SYSTEM.md §5–§6)
+
+T039's instruction is "fix mismatches ... never silently change scoring". These four
+are scoring changes, so they are asked about rather than applied. Nothing below has
+been altered in the engine; the test in `src/test/022-lg-flex-rules.test.ts` fails
+if any of them disappears from this file, so the gap cannot go quiet.
+
+1. **OWNER QUESTION — Honours weighting.** §5 says "League points: Win = 5,
+   super-tiebreak-loss = 3, at least 3 games earned in a lost set = 1, loss = 0".
+   The engine (`flex_apply_confirmed_result`) reads `flex_sport_config.scoring.kotam`,
+   which seeds `win: 3, loss: 1, set_bonus: 1`, and awards `win + set_bonus × sets
+   won` to the winner and `loss + set_bonus × sets won` to the loser. There is no
+   super-tiebreak-loss tier and no games-earned tier anywhere in the engine. A
+   straight win in two sets is currently 5 Honours (3 + 1 + 1); a 1-1 match decided
+   by a super tie-break gives the loser 2 (1 + 1), not the 3 the spec names.
+   **Ask:** is the spec's 5/3/1/0 table the intended weighting, or is the seeded
+   3/1/per-set model the one that was actually decided? Changing the seed is a
+   forward-only migration on the lane's timestamp; it is not applied without a
+   named yes.
+
+2. **OWNER QUESTION — cross-division direction.** §5 says "beat a higher division =
+   points doubled (A beats E: Win = 10); beat a lower division = halved (A beats C:
+   Win = 2.5)". The engine does `IF m.cross_division THEN pts_a := pts_a/2.0;
+   pts_b := pts_b/2.0 END IF` — it halves BOTH sides whenever the flag is set,
+   regardless of who won. So a player who beats UP is penalised for it, which is
+   the opposite of the rule in one direction. Correcting it needs a division
+   *ranking* (which of the two divisions is higher), which the schema does not
+   currently carry. **Ask:** confirm the direction, and whether the ranking should
+   come from `league_divisions.sort`.
+
+3. **OWNER QUESTION — B and C are one level.** §5 says "B and C count as the same
+   level". `proposeFlexMatch` sets `cross_division = (a.division_id !== b.division_id)`,
+   so a B-v-C match is flagged cross-division and (per question 2) currently halved.
+   **Ask:** should B and C be one level for points only, or also for matchmaking
+   and standings? The first is a scoring rule; the second changes who plays whom.
+
+4. **OWNER QUESTION — Veterans play among themselves only.** §5 says "V — Veterans
+   (50+, play among themselves only)". `DEFAULT_DIVISIONS` seeds V with no rating
+   band and no age test, and nothing refuses a V-v-non-V pairing. **Ask:** is the
+   V-only rule a hard eligibility gate (refuse the match) or a placement hint (route
+   V players into V at join time)? The first needs a server check in
+   `proposeFlexMatch`; the second needs an age field the profile does not carry.
+
+### Conformance confirmed in T039 (no change needed)
+
+- **Match cap** — `trg_flex_matches_anti_grind` caps at 2 singles / 4 per pair in
+  doubles, counting every non-void match in both orders. Matches §5.
+- **QR gate** — `reportFlexResult` refuses a match that is not `attended` and then
+  refuses again unless both `side_a_scanned_at` and `side_b_scanned_at` are set;
+  `reportFlexWalkover` (T035) is gated the same way. Matches §5's hard rule.
+- **48 h window** — `autoConfirmStaleFlexResults` uses one fixed 48 h cutoff and
+  marks the outcome `auto_confirmed`; the registered cron is every 15 minutes,
+  finer than the spec's hourly. The team-sheet window (`SHEET_AUTO_CONFIRM_HOURS`)
+  matches. Matches §5.
+- **Dispute routing** — the counter-score is stored and validated, the organizer is
+  notified with a deep link to the disputes console, and the walkover dispute is
+  bounded by the same 48 h clock. Matches §5.
+- **Playoff seeding** — `closeFlexSeason` takes the top N per division
+  (`top_n_per_division`, default 8, bounded 2–64) and seeds the knockout with
+  `origin_type: "league_playoff"`. Matches §5.
+- **Copy** — no user-facing surface says "Kotam"; the Honours Board vocabulary is
+  used. Matches §6.
+- **Conduct gate** — `accept_league_conduct` is called in `joinFlexDivision`,
+  `startFlexEntryCheckout` and the team registration path. Matches §6.
+
 ## REQUESTS to other lanes
 
 - **REQUEST to lane RV** — `src/lib/flex-leagues.functions.ts` now exports

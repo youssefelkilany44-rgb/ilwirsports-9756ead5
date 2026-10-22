@@ -11,7 +11,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { existsSync, readFileSync } from "node:fs";
-import path from "node:path";
+import path, { basename } from "node:path";
 
 const DOCS = ["docs/journeys/flex-league.md", "docs/journeys/team-league.md"];
 
@@ -199,4 +199,57 @@ describe("T036 the server functions named in the docs are real exports", () => {
     // reader would otherwise assume is a 0-0 score.
     expect(text).toMatch(/zero sets/i);
   });
+});
+
+/**
+ * The lists above are hand-written, so they can only catch what I happened to
+ * think of. This one reads the docs and checks every camelCase identifier they
+ * name, so a doc that invents a function — or keeps naming one somebody
+ * deleted — fails on its own.
+ */
+describe("T036 every identifier the journey docs name resolves to something real", () => {
+  const MODULE_SRC: Record<string, string> = {
+    "flex-leagues.functions.ts": readFileSync("src/lib/flex-leagues.functions.ts", "utf8"),
+    "leagues.functions.ts": readFileSync("src/lib/leagues.functions.ts", "utf8"),
+    "league-sheet-confirm.functions.ts": readFileSync(
+      "src/lib/league-sheet-confirm.functions.ts",
+      "utf8",
+    ),
+    "season-close-readiness.functions.ts": readFileSync(
+      "src/lib/season-close-readiness.functions.ts",
+      "utf8",
+    ),
+    // Named by the journeys, but not league-lifecycle server functions.
+    "admin-leagues.functions.ts": readFileSync("src/lib/admin-leagues.functions.ts", "utf8"),
+    "flex-set-score.ts": readFileSync("src/lib/flex-set-score.ts", "utf8"),
+  };
+
+  /** State values and plain words, not callable identifiers. */
+  const NOT_A_FUNCTION = new Set([
+    "accepted", "active", "archived", "attended", "authenticated", "champion",
+    "code", "completed", "confirmed", "disputed", "draft", "open", "pending",
+    "played", "proposed", "rejected", "reported", "scheduled", "submitted",
+    "void",
+  ]);
+
+  const identifiersIn = (doc: string): string[] => [
+    ...new Set(doc.match(/`([a-z][a-zA-Z0-9]*)`/g)?.map((m) => m.slice(1, -1)) ?? []),
+  ].sort();
+
+  for (const doc of DOCS) {
+    it(`${basename(doc)} names no identifier that resolves to nothing`, () => {
+      const text = readFileSync(doc, "utf8");
+      const missing = identifiersIn(text).filter((name) => {
+        if (NOT_A_FUNCTION.has(name)) return false;
+        return !Object.values(MODULE_SRC).some((src) =>
+          new RegExp(`export (const|async function|function) ${name}\\b`).test(src),
+        );
+      });
+      expect(
+        missing,
+        `${basename(doc)} names identifiers that resolve to nothing — a doc that names a function ` +
+          `someone deleted is worse than no doc`,
+      ).toEqual([]);
+    });
+  }
 });
