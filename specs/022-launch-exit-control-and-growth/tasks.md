@@ -431,7 +431,7 @@ Every new tool:
     - an XP grant inside the client.
   - **Test:** PGlite `022-rv-session-reviews.pglite.test.ts` (each refusal path plus the happy path).
   - **Skill:** `database-migrations`, `security-review`.
-- [ ] T141 [US7] [RV] Rating-neutral review XP (FR-071) via the existing XP authority (find the award function the
+- [x] T141 [US7] [RV] Rating-neutral review XP (FR-071) via the existing XP authority (find the award function the
   QR check-in uses).
   - +10 once per (session, reviewer), whatever the stars.
   - **Test:** `022-rv-review-xp.pglite.test.ts`, which proves 1★ and 5★ get the same XP.
