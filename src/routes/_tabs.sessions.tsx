@@ -33,7 +33,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { safeSubscribe, safeRemoveChannel } from "@/integrations/supabase/safe-channel";
 import { currentUserId } from "@/lib/current-user";
 import { useUserId } from "@/hooks/use-user-id";
-import { readForSessionActor } from "@/lib/session-query-actor";
+import { isActorChangedError, readForSessionActor } from "@/lib/session-query-actor";
 import { SessionMapView } from "@/components/sessions/SessionMapView";
 import { useScrollFps } from "@/lib/perf";
 import { useIsAuthLapsed } from "@/lib/auth-lapse";
@@ -443,6 +443,13 @@ function SessionsPage() {
           }
           return { items: [], nextCursor: null };
         }
+        // D5-F3: a read that was in flight when the signed-in account changed
+        // is a discarded fetch, not a server fault. authBoot notifies
+        // synchronously while React still observes the previous viewerId's
+        // query key, so reporting it here showed the player a "server error"
+        // with a Retry button that cleared itself a moment later. The key
+        // carries viewerId, so the new account's own fetch is already running.
+        if (isActorChangedError(err)) return { items: [], nextCursor: null };
         // Structured logging for /sessions network failures so we can
         // diagnose console-load issues (endpoint, filters, cursor, payload).
         try {
@@ -494,6 +501,8 @@ function SessionsPage() {
           markAuthLapse();
           return null;
         }
+        // D5-F3 — see the nearby query above: a discarded read, not a fault.
+        if (isActorChangedError(err)) return null;
         throw err;
       }
     },
