@@ -234,7 +234,7 @@ Every new tool:
 
 **Skill:** `mcp-server-patterns`, `wb-expert-mcp-build-expert`.
 
-- [ ] T050 [US2] [MCP] Add `reason` and `args_hash` to `mcp_tool_calls` — migration
+- [x] T050 [US2] [MCP] Add `reason` and `args_hash` to `mcp_tool_calls` — migration
   `20261022094000_mcp_tool_calls_reason.sql`, `src/lib/mcp/_telemetry.ts`.
   - **Keep:** never store raw args.
   - **Test:** `022-mcp-telemetry-reason.test.ts`.
