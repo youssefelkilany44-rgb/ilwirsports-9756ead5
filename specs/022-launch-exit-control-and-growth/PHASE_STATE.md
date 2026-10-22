@@ -33,7 +33,7 @@
 | HP HitPay | Haiku 5.5 max | phase-e/hp | 4/5 | **in progress** — T110, T111, T112, T113 closed; T114 (official docs research) open | — |
 | REC reconciliation | Haiku 5.5 max | phase-e/rec | 0/3 | not started | — |
 | RV reviews/recap/journal | Haiku 5.5 max | phase-e/rv | 0/16 | not started (recap after SE T021; blog after AD T101/T102) | — |
-| DX diagnostics/staff lens | Haiku 5.5 max | phase-e/dx | 0/4 | not started | — |
+| DX diagnostics/staff lens | Haiku 5.5 max | phase-e/dx | 3/4 | **in progress** — T150, T152, T153 closed; T151 blocked on client_errors.user_id | 1 × SEC (client_errors user id) |
 | SM MCP store+sessions final | Haiku 5.5 max | phase-e/sm | 0/6 | not started | — |
 | RS audience research | Haiku 5.5 max | phase-e/rs | 0/1 | not started | — |
 | RF refactor | Haiku 5.5 max | phase-e/rf | 0/1 | after all other lanes converge | — |
