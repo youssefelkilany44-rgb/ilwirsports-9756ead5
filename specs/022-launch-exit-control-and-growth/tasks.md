@@ -51,21 +51,21 @@
   - **Wrong:** a read-then-write dedupe without a unique constraint or lock.
   - **Test:** `022-s-publish-idempotent.test.ts`.
   - **Skill:** `database-migrations`.
-- [ ] T012 [P] [US1] [S] Make package slot collision errors specific (PD D3-F2), and stop omitting `package_id` from
+- [x] T012 [P] [US1] [S] Make package slot collision errors specific (PD D3-F2), and stop omitting `package_id` from
   unlinking all variants (PD D3-F3) — `src/lib/store/*package*`, `src/lib/mcp/tools/store-set-variants.ts`
   (read-only reference; a fix there is requested from the MCP lane).
   - **Wrong:** treating a missing `package_id` as `null` = unlink. Missing must mean "unchanged".
   - **Test:** `022-s-packages.test.ts`.
-- [ ] T013 [P] [US1] [S] Show store_manager a denial notice, never the error boundary (PD D3-F5, D4-F4) —
+- [x] T013 [P] [US1] [S] Show store_manager a denial notice, never the error boundary (PD D3-F5, D4-F4) —
   `src/routes/admin.store.*` beforeLoad gates and `src/lib/admin-route-gate*`.
   - **Keep:** server-side authority.
   - **Wrong:** hiding the nav only.
   - **Test:** `022-s-store-manager-gating.test.tsx`.
   - **Skill:** `react-patterns`.
-- [ ] T014 [P] [US1] [S] Stop logging the preview-order empty state as an error (PD D3-F7) —
+- [x] T014 [P] [US1] [S] Stop logging the preview-order empty state as an error (PD D3-F7) —
   `src/routes/admin.store.preview.checkout.tsx`.
   - **Test:** `022-s-preview-empty.test.tsx`.
-- [ ] T015 [US1] [S] Stop paid orders being created without items (PD D3-F8) — a guard in the order creation path.
+- [x] T015 [US1] [S] Stop paid orders being created without items (PD D3-F8) — a guard in the order creation path.
   Write a **read-only** list of the 12 bad sandbox orders to the evidence folder. Data repair is OWNER.
   - **Wrong:** deleting orders.
   - **Test:** `022-s-no-itemless-paid.test.ts`.
