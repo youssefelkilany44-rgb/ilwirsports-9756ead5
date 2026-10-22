@@ -451,7 +451,8 @@ export function toTikTokCsv(items: FeedItem[]): string {
 }
 
 export const FEED_CACHE_HEADERS = {
-  "Cache-Control": "public, max-age=3600, s-maxage=3600",
+  // Merchant prices must be checked on every read; the content-derived ETag still saves unchanged bodies.
+  "Cache-Control": "public, max-age=0, s-maxage=0, must-revalidate",
 };
 
 /** Fast, dependency-free hash \u2014 enough to key ETag on catalog content. */

@@ -252,10 +252,9 @@ export function useStorefrontProduct(source: StorefrontSource, slug: string) {
       }
       return fetchLiveStorefrontProduct(slug, live as never);
     },
-    staleTime: 30_000,
-    // Spec 016 FR-016-10: owner edits must reach shoppers fast (Shopify-like).
-    // The app default is refetchOnMount:false; the storefront opts back in so a
-    // revisit or tab focus after staleTime picks up a saved change.
+    staleTime: 0,
+    // MCP edits happen outside this browser's QueryClient. Revalidate on the
+    // next product read/mount instead of treating an old price as fresh.
     refetchOnWindowFocus: true,
     refetchOnMount: true,
   });

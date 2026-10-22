@@ -1,3 +1,10 @@
+## 2026-10-22 — Spec 022 SM T161 requested catalogue freshness prerequisite
+
+- Coordinator implemented SM's cross-boundary request: product hook and route prefetch treat cached data as stale; feed responses must revalidate on every read and keep content-derived ETags.
+- EVIDENCE: actual product-hook query options + real QueryClient reproduced old price, and feed header reproduced one-hour staleness; `022-s-price-revalidation` now 3/3. TypeScript exit 0.
+- NOT DONE: an already-open page does not receive a new realtime mutation signal; deployed CDN/browser behavior and complete MCP propagation matrix remain SM/Phase D evidence.
+- NEXT: SM consumes this prerequisite and reruns its real handler/feed/quote/PDP regressions.
+
 ## 2026-10-22 — Spec 022 S T012 package authority prerequisite
 
 - Omitted `package_id` resolves from the current product-owned variant snapshot in preview, hash and confirm; explicit null still unlinks. A new variant cannot inherit another row's package.
