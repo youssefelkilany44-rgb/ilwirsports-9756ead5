@@ -641,8 +641,16 @@ function HomePage() {
         </div>
       ) : null}
       {/* Hero greeting — cinematic aurora */}
-      <AboveFoldReveal>
-        <section className="relative px-5 pt-6 overflow-hidden">
+      {/*
+        T081 / D11-F2 — this section is deliberately OUTSIDE AboveFoldReveal.
+        The Phase D trace put 2364 ms of the 2666 ms LCP into load delay: the
+        hero <h1> is the LCP element, and it was gated behind an opacity-0
+        entrance animation, so it could not paint until React hydrated. An
+        element at opacity 0 is not a painted LCP candidate. Keep the hero
+        ungated; the staggered motion below is where the effect actually reads.
+        Do not "tidy" this back inside the wrapper.
+      */}
+      <section className="relative px-5 pt-6 overflow-hidden">
           {/* AURORA BACKDROP */}
           <div
             aria-hidden
@@ -743,7 +751,11 @@ function HomePage() {
             </Link>
             <Link
               to="/discover"
-              aria-label={t("home.discover.aria")}
+              // D11-F5 (WCAG 2.5.3) — the name must contain the visible text.
+              // The link shows the translated label ("Discover ILWIR"); the
+              // description alone as the name left none of it in there, so the
+              // label leads and the description follows.
+              aria-label={`${t("home.discover.label")} — ${t("home.discover.aria")}`}
               className="inline-flex items-center gap-2 rounded-full border border-gold/30 bg-gold/5 px-4 py-2 text-[11px] font-bold uppercase tracking-[0.18em] text-gold backdrop-blur-md transition hover:bg-gold/10 hover:border-gold/50 active:scale-[0.97]"
             >
               <Radar className="h-3.5 w-3.5" />
@@ -752,6 +764,7 @@ function HomePage() {
           </div>
         </section>
 
+        <AboveFoldReveal>
         <LocationConfirmPrompt className="mx-5 mt-4" />
         <SmartRegionSuggestion className="mx-5 mt-4" />
         <LocationBenefitCard className="mx-5 mt-4" />
