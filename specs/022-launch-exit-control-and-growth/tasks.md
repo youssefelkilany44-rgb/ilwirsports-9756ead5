@@ -188,7 +188,7 @@
     owner-approved references, 2026-06-18). Each concrete gap (clarity, steps, empty states) becomes a fix task here.
     **No redesign for sport.**
   - **Skill:** `postgres-patterns`; expert `wb-expert-user-experience-researcher`.
-- [ ] T038 [US1] [LG] Lane self-audit.
+- [x] T038 [US1] [LG] Lane self-audit.
 
 ## Lane SEC — security and privacy (US2, US1)
 
