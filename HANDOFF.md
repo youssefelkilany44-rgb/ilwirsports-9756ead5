@@ -1,3 +1,11 @@
+## 2026-10-22 — Spec 022 S T012 package authority prerequisite
+
+- Omitted `package_id` resolves from the current product-owned variant snapshot in preview, hash and confirm; explicit null still unlinks. A new variant cannot inherit another row's package.
+- Package RPC errors retain machine-readable code/constraint for SM's safe collision response.
+- EVIDENCE: two red-first reproductions, final `022-s-packages` 6/6, existing variant schema 6/6, TypeScript exit 0.
+- NOT DONE: SM tool mapping, direct privileged SQL callers and live/browser proof; T012 remains unchecked until SM lands its half.
+- NEXT: SM incorporates this prerequisite and finishes its handler matrix.
+
 ## 2026-10-22 — Spec 022 HP T114 official-source research
 
 - Branch `codex/022-b-coordinate`, isolated checkout `workspace-move-recovery/phase-b-coordinate`.

@@ -421,16 +421,27 @@ async function readVariantSet(productId: string, ctx: ProductAuthorityContext): 
   return (data ?? []) as Record<string, unknown>[];
 }
 
-function variantSetHash(ctx: ProductAuthorityContext, request: VariantsRequest, before: unknown[]) {
+/** Resolve omitted package links from the verified snapshot; null alone means unlink. */
+function resolvedVariantInput(request: VariantsRequest, before: Record<string, unknown>[]) {
+  const existing = new Map(before.map((row) => [row.id, row.package_id ?? null]));
+  return normalizeVariantInput(request.variants).map((row, index) => ({
+    ...row,
+    package_id: request.variants[index].package_id === undefined && row.id
+      ? existing.get(row.id) ?? null
+      : row.package_id,
+  }));
+}
+
+function variantSetHash(ctx: ProductAuthorityContext, request: VariantsRequest, before: Record<string, unknown>[]) {
   return createHash("sha256").update(canonicalJson({ actor: ctx.userId, product: request.productId,
-    tool: VARIANTS_TOOL, before, variants: normalizeVariantInput(request.variants), clear: request.clear })).digest("hex");
+    tool: VARIANTS_TOOL, before, variants: resolvedVariantInput(request, before), clear: request.clear })).digest("hex");
 }
 
 export async function previewVariants(request: VariantsRequest, ctx: ProductAuthorityContext) {
   const before = await readVariantSet(request.productId, ctx);
   return {
     mode: "preview" as const,
-    diff: { variants: { before, after: normalizeVariantInput(request.variants) } } as Record<
+    diff: { variants: { before, after: resolvedVariantInput(request, before) } } as Record<
       string, { before: unknown; after: unknown }
     >,
     diffHash: variantSetHash(ctx, request, before),
@@ -456,7 +467,7 @@ export async function confirmVariants(request: VariantsRequest & { diffHash: str
   ) => PromiseLike<{ data: { changed: boolean; audit_id: string | null } | null; error: { message: string } | null }>;
   const { data, error } = await rpc("confirm_store_variant_set", {
     p_product_id: request.productId, p_actor: ctx.userId, p_tool: VARIANTS_TOOL, p_before: before,
-    p_variants: normalizeVariantInput(request.variants), p_clear: request.clear, p_key: key,
+    p_variants: resolvedVariantInput(request, before), p_clear: request.clear, p_key: key,
   });
   if (error) throw new Error(error.message);
   if (!data) throw new Error("mutation_result_missing");
@@ -1070,7 +1081,11 @@ export async function confirmVariantPackages(
     p_change: change,
     p_key: key,
   });
-  if (error) throw new Error(error.message);
+  if (error) {
+    // Keep machine-readable identity for a safe caller-specific refusal. Never return raw details to the user.
+    const failure = error as { message: string; code?: string; constraint?: string };
+    throw Object.assign(new Error(failure.message), { code: failure.code, constraint: failure.constraint });
+  }
   if (!data) throw new Error("mutation_result_missing");
   return { mode: "applied" as const, changed: data.changed, audit_id: data.audit_id };
 }

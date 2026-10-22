@@ -36,6 +36,19 @@ focused_tests: PASS — 022-s-member-discount-pct 6/6, 022-s-publish-idempotent 
 
 - none
 
+## T012 continuation — 2026-10-22 coordinator
+- The missing-package half is implemented in the S-owned product authority, using the current trusted variant snapshot. No change to the context-free schema or an already-applied SQL migration is needed.
+- Preview, hash and confirm RPC use the same resolved package value. Omission keeps an existing variant's package; explicit null clears; a new id inherits nothing; a changed snapshot rejects the old hash.
+- Package RPC errors now retain `code` and `constraint` for SM's safe `package_slot_taken` mapping. Raw details stay inside the server boundary.
+- EVIDENCE: named `022-s-packages.test.ts` red (omission cleared package), then 5/5 green; expanded test red (lost error identity), then 6/6 green. Existing variant schema 6/6; TypeScript exit 0.
+- REQUEST to lane SM: finish specific collision mapping in its owned tool and rerun T160. T012 remains unchecked until this second half is integrated.
+- NOT DONE: direct service-role RPC callers that bypass the authority are not changed; browser/live behavior is not proved. No SQL applied, build or push.
+
+| Skill | Invoked how | What it changed |
+|---|---|---|
+| fable-5.1-intelligence-superpowers | Read installed SKILL.md | Reproduced both bugs before editing; traced normalize/preview/hash/RPC consumers |
+| database-migrations | Read installed SKILL.md | Kept applied SQL immutable; fixed the owned server boundary instead |
+
 ## TIER PERK IDEAS (owner approves in Phase C)
 
 - TIER PERK IDEA: the refund ceiling is a money-safety invariant for every tier — never a perk.
