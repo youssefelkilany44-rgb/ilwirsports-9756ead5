@@ -2,13 +2,20 @@ import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import { requireStaff, guardStaffError, STORE_ROLES } from "./_staff";
 import { errorResult, jsonResult, supabaseServiceRole } from "./_admin";
-import { logAdminMutation } from "./_admin-audit";
+import { classifyToolError } from "../_telemetry";
 import {
   contractToProductFields,
   describeProductContract,
   formatProductContractErrors,
   parseProductCreateInput,
 } from "@/lib/store/product-contract";
+
+function safeDatabaseError(error: unknown) {
+  const postgresCode = String((error as { code?: unknown } | null)?.code ?? "");
+  const mapped = classifyToolError({ code: postgresCode, message: "Could not create the product draft." });
+  const hint = mapped.hint ?? "Retry once; if it repeats, ask a store admin to check this operation.";
+  return errorResult(`store_create_product_draft: ${mapped.message} — ${hint}`, mapped.code);
+}
 
 export default defineTool({
   name: "store_create_product_draft",
@@ -35,7 +42,7 @@ export default defineTool({
     const guard = await requireStaff(ctx, STORE_ROLES);
     if (!guard.ok) return guardStaffError(guard);
     const { createProductDraft } = await import("@/lib/store/product-authority.server");
-    const { trace_id, metadata, ...rest } = input as Record<string, unknown>;
+    const { metadata, ...rest } = input as Record<string, unknown>;
     // Parse with the T101 contract so every field is either persisted or
     // refused by name — nothing is silently dropped. `metadata.power_up` is the
     // persisted shape; the contract takes it as `power_up`. Undefined keys are
@@ -50,16 +57,9 @@ export default defineTool({
         supabase: supabaseServiceRole() as never,
         userId: guard.userId,
       })) as Record<string, unknown>;
-      await logAdminMutation(supabaseServiceRole(), guard.userId, "store.product_draft_create", {
-        tool: "store_create_product_draft",
-        table: "products",
-        traceId: (trace_id as string | null) ?? null,
-        rowCount: 1,
-        extra: { product_id: row?.id ?? null },
-      });
       return jsonResult({ product_id: row?.id ?? null, draft: row }, "product_draft");
     } catch (e) {
-      return errorResult(e instanceof Error ? e.message : "Draft creation failed", "draft_create_failed");
+      return safeDatabaseError(e);
     }
   },
 });

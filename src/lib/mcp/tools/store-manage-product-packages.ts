@@ -8,6 +8,7 @@ import {
   StaffAccessError,
   type VariantPackageAction,
 } from "@/lib/store/product-authority.server";
+import { classifyToolError } from "../_telemetry";
 
 /**
  * 021 T044 / FR-029 — link or unlink a package on named variants of one product. Owner decision 2026-10-19: this sets
@@ -21,6 +22,13 @@ const REFUSALS: Record<string, string> = {
   "not_found": "Product not found.",
   "no_variants": "Name at least one variant of this product.",
 };
+
+function safeDatabaseError(operation: string, error: unknown) {
+  const postgresCode = String((error as { code?: unknown } | null)?.code ?? "");
+  const mapped = classifyToolError({ code: postgresCode, message: `Could not ${operation}.` });
+  const hint = mapped.hint ?? "Retry once; if it repeats, ask a store admin to check this operation.";
+  return errorResult(`store_manage_product_packages: ${mapped.message} — ${hint}`, mapped.code);
+}
 
 export default defineTool({
   name: "store_manage_product_packages",
@@ -41,24 +49,27 @@ export default defineTool({
     if (!guard.ok) return guardStaffError(guard);
     const sb = supabaseServiceRole() as any;
 
-    const { data: product } = await sb
+    const { data: product, error: productError } = await sb
       .from("products")
       .select("id, title, requires_package")
       .eq("id", input.product_id)
       .maybeSingle();
+    if (productError) return safeDatabaseError("read the product", productError);
     if (!product) return errorResult("Product not found.", "not_found");
 
     if (input.action === "list") {
-      const { data: packages } = await sb
+      const { data: packages, error: packagesError } = await sb
         .from("product_packages")
         .select("id, code, title")
         .eq("product_id", input.product_id)
         .order("code", { ascending: true });
-      const { data: variants } = await sb
+      if (packagesError) return safeDatabaseError("read product packages", packagesError);
+      const { data: variants, error: variantsError } = await sb
         .from("product_variants")
         .select("id, package_id, size, color")
         .eq("product_id", input.product_id)
         .order("id", { ascending: true });
+      if (variantsError) return safeDatabaseError("read product variants", variantsError);
       return jsonResult(
         { product_id: input.product_id, requires_package: product.requires_package === true, packages: packages ?? [], variants: variants ?? [] },
         "product_packages",
@@ -103,8 +114,20 @@ export default defineTool({
     } catch (error) {
       if (error instanceof StaffAccessError) return errorResult("Staff access required for this product.", "forbidden");
       const message = error instanceof Error ? error.message : "";
-      if (message in REFUSALS) return errorResult(REFUSALS[message], message);
-      return errorResult("Package update failed", "packages_update_failed");
+      if (message in REFUSALS) {
+        return errorResult(`store_manage_product_packages: ${REFUSALS[message]} — Refresh the product and request a new preview if needed.`, message);
+      }
+      const databaseError = error as { code?: unknown; constraint?: unknown } | null;
+      if (
+        databaseError?.code === "23505" &&
+        databaseError.constraint === "product_variants_package_size_color_unique"
+      ) {
+        return errorResult(
+          "store_manage_product_packages: This package already has a variant with the same size and color. — Choose a different package, size or color.",
+          "package_slot_taken",
+        );
+      }
+      return safeDatabaseError("update package assignments", error);
     }
   },
 });

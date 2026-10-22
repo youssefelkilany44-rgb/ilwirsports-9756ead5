@@ -2,7 +2,6 @@ import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import { requireStaff, guardStaffError, STORE_ROLES } from "./_staff";
 import { errorResult, jsonResult, supabaseServiceRole } from "./_admin";
-import { logAdminMutation } from "./_admin-audit";
 import { evaluatePublishReadiness } from "@/lib/store-product-truth";
 import { ALLOWED_PATCH_FIELDS } from "./draft-edit-product-fields";
 import {
@@ -10,9 +9,17 @@ import {
   issuePublishConfirmToken,
   verifyPublishConfirmToken,
 } from "./_store-publish-confirm";
+import { classifyToolError } from "../_telemetry";
 
 const READINESS_SELECT =
   "id, title, slug, description, price_cents, currency, billing_model, product_kind, external_url, is_active, status, archived_at, draft_of, product_images(url, alt), product_variants(size, color, stock, price_cents), product_digital_assets(storage_path, is_current)";
+
+function safeDatabaseError(operation: string, error: unknown) {
+  const postgresCode = String((error as { code?: unknown } | null)?.code ?? "");
+  const mapped = classifyToolError({ code: postgresCode, message: `Could not ${operation}.` });
+  const hint = mapped.hint ?? "Retry once; if it repeats, ask a store admin to check this operation.";
+  return errorResult(`store_publish_product_with_confirmation: ${mapped.message} — ${hint}`, mapped.code);
+}
 
 async function readForReadiness(sb: ReturnType<typeof supabaseServiceRole>, productId: string) {
   const { data: product, error } = await sb
@@ -20,7 +27,7 @@ async function readForReadiness(sb: ReturnType<typeof supabaseServiceRole>, prod
     .select(READINESS_SELECT)
     .eq("id", productId)
     .maybeSingle();
-  if (error) throw new Error(error.message);
+  if (error) throw error;
   if (!product) return null;
   return product as Record<string, unknown>;
 }
@@ -70,11 +77,11 @@ export default defineTool({
       .map((d) => ({ draft_id: d.id, created_at: d.created_at }));
 
     if (!confirm_token) {
-      const product = await readForReadiness(sb, product_id).catch(
-        (e: Error) => ({ __read_error: e.message }) as Record<string, unknown>,
-      );
-      if ((product as Record<string, unknown>).__read_error) {
-        return errorResult((product as Record<string, unknown>).__read_error as string, "read_failed");
+      let product: Record<string, unknown> | null;
+      try {
+        product = await readForReadiness(sb, product_id);
+      } catch (e) {
+        return safeDatabaseError("read product publish readiness", e);
       }
       if (!product) return errorResult("Product not found", "not_found");
       const readiness = evaluatePublishReadiness(product as never);
@@ -96,7 +103,12 @@ export default defineTool({
     }
 
     // Confirm path: verify the token against FRESH state first.
-    const fresh = await readForReadiness(sb, product_id).catch(() => null);
+    let fresh: Record<string, unknown> | null;
+    try {
+      fresh = await readForReadiness(sb, product_id);
+    } catch (e) {
+      return safeDatabaseError("verify fresh product publish readiness", e);
+    }
     if (!fresh) return errorResult("Product not found", "not_found");
     const verified = verifyPublishConfirmToken({
       token: confirm_token,
@@ -123,32 +135,33 @@ export default defineTool({
           .select("id, product_id, snapshot")
           .eq("id", apply_draft_id)
           .maybeSingle();
-        if (draftError) throw new Error(draftError.message);
+        if (draftError) return safeDatabaseError("read the product field patch", draftError);
         const snap = (draft as { product_id?: string; snapshot?: { kind?: string; patch?: Record<string, unknown> } } | null)?.snapshot;
         if (!draft || (draft as { product_id?: string }).product_id !== product_id || snap?.kind !== "field_patch") {
-          throw new Error("Draft is not a field patch for this product.");
+          return errorResult(
+            "store_publish_product_with_confirmation: This draft is not a field patch for this product. — Choose a field patch belonging to this product.",
+            "invalid_draft",
+          );
         }
         const patch = snap?.patch ?? {};
         const allowed = new Set<string>(ALLOWED_PATCH_FIELDS as readonly string[]);
         const rejected = Object.keys(patch).filter((k) => !allowed.has(k));
-        if (rejected.length) throw new Error(`Patch touches non-patchable fields: ${rejected.join(", ")}`);
+        if (rejected.length) {
+          return errorResult(
+            "store_publish_product_with_confirmation: The draft contains fields this action cannot change. — Create a draft with only supported product fields.",
+            "unknown_field",
+          );
+        }
         await updateProductDraft({ id: product_id, ...patch }, ctxLike);
       }
       // Readiness re-runs inside publishProduct on post-patch state.
-      const row = (await publishProduct({ productId: product_id }, ctxLike)) as Record<string, unknown>;
-      await logAdminMutation(sb, guard.userId, "store.product_publish", {
-        tool: "store_publish_product_with_confirmation",
-        table: "products",
-        traceId: trace_id ?? null,
-        rowCount: 1,
-        extra: { product_id, apply_draft_id: apply_draft_id ?? null },
-      });
+      const row = (await publishProduct({ productId: product_id, idempotencyKey: confirm_token }, ctxLike)) as Record<string, unknown>;
       return jsonResult({ product_id, published: true, product: row }, "product_publish_result");
     } catch (e) {
       if (e instanceof PublishNotReadyError) {
         return errorResult(`Can't publish product: ${e.reasons.join(", ")}`, "PUBLISH_NOT_READY");
       }
-      return errorResult(e instanceof Error ? e.message : "Publish failed", "publish_failed");
+      return safeDatabaseError("publish the product", e);
     }
   },
 });
