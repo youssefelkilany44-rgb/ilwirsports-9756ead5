@@ -189,19 +189,28 @@ function GlobalProofTilesImpl({
         // 021 FR-004/FR-005 — a missing value is UNKNOWN, never a confident zero.
         const countState = countStateFor(s.raw, s.label === translate("home.proof.sessions") ? sessionsState : null);
         const displayValue = hasValue ? String(s.raw) : "—";
-        const ariaLabel = isPending
-          ? translate("home.proof.loading", { label: s.label, guide: s.guide })
-          : translate("home.proof.aria", {
-              value: displayValue,
-              label: s.label,
-              guide: s.guide,
-            });
 
+        /*
+          D11-F5 (Phase D) — WCAG 2.5.3, label in name.
+
+          There is deliberately no `aria-label` on this tile. There used to be
+          one ("{value} {label} — guide: {guide}"), and it failed the rule in
+          all seven locales: the visible text is spread over three block
+          children, and axe compares the *whole* visible subtree against the
+          accessible name, so any extra word between them — "guide:", the
+          value's own punctuation — broke containment.
+
+          The tile's own content is already the honest name: the value, the
+          label, the guide. Deriving the name from the content makes the rule
+          unbreakable in every locale and removes 14 translated strings that
+          existed only to restate what the tile already shows. The loading
+          state is announced by `aria-busy` below, which is the correct
+          mechanism, rather than by baking the word "loading" into the name.
+        */
         return (
           <motion.div key={s.label} variants={item} className="relative will-change-transform">
             <Link
               to={s.to}
-              aria-label={ariaLabel}
               aria-busy={isPending || undefined}
               data-testid={`stat-tile-${s.label.toLowerCase()}`}
               data-state={isPending ? "loading" : hasValue ? "ready" : "fallback"}

@@ -105,6 +105,19 @@ export function RegionPicker({ onChange }: { onChange?: (r: Region) => void }) {
   const badgeTone = manualOverride ? "text-emerald" : confidenceTone(region.confidence);
   const tooltip = `${manualOverride ? "Manual choice" : SOURCE_LABEL[region.source]} · ${region.confidence} confidence`;
 
+  /*
+    D11-F5 (Phase D) — WCAG 2.5.3, label in name.
+
+    axe's `label-content-name-mismatch` requires the *whole* visible text of a
+    labelled widget to be contained in its accessible name. The chip visibly
+    shows the flag (aria-hidden, but still visible text), the country code, and
+    a "Saved" badge when the region was a manual choice — so the name starts
+    with exactly that string, in the same order, and only then explains
+    itself. "Ecosystem region: …" used to come first, which meant the name
+    contained none of what the chip shows.
+  */
+  const visibleChip = manualOverride ? `${region.country} Saved` : region.country;
+
   return (
     <>
       <TooltipProvider delayDuration={200}>
@@ -115,7 +128,7 @@ export function RegionPicker({ onChange }: { onChange?: (r: Region) => void }) {
               whileTap={reduced ? undefined : { scale: 0.96 }}
               onClick={() => setOpen(true)}
               className="group inline-flex items-center gap-2 rounded-full border border-[var(--border-active-emerald)] bg-[var(--surface-glass)] px-3 py-1.5 text-[11px] font-semibold text-pearl shadow-depth-1 backdrop-blur-xl transition-all hover:bg-emerald/10 hover:shadow-[0_0_22px_-6px_color-mix(in_oklab,var(--emerald-glow)_60%,transparent)]"
-              aria-label={`Ecosystem region: ${region.countryName ?? region.country} (${tooltip}). Tap to change. Does not affect live nearby map.`}
+              aria-label={`${visibleChip} — Ecosystem region: ${region.countryName ?? region.country} (${tooltip}). Tap to change. Does not affect live nearby map.`}
               data-source={region.source}
               data-confidence={region.confidence}
             >

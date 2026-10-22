@@ -520,50 +520,52 @@ export function VenueMapPicker({
                           id={`venue-opt-${s.id}`}
                           role="option"
                           aria-selected={active}
+                          // The option IS the interactive element. It used to
+                          // wrap a <button>, which axe flags as
+                          // `nested-interactive` and which put a second tab
+                          // stop inside a combobox whose keyboard model is
+                          // "focus stays in the input, aria-activedescendant
+                          // points at the option, Enter picks it". Activation
+                          // therefore lives here, on the option itself.
+                          onClick={() => pick(s)}
+                          onMouseEnter={() => setHighlight(i)}
+                          // Keep focus in the combobox input when picking.
+                          onMouseDown={(e) => e.preventDefault()}
                           initial={{ opacity: 0, x: -4 }}
                           animate={{ opacity: 1, x: 0 }}
                           transition={{ delay: i * 0.025, duration: 0.18 }}
+                          className={
+                            "flex w-full cursor-pointer items-center gap-3 px-4 py-3 text-left transition " +
+                            (active
+                              ? "bg-gradient-to-r from-emerald-core/15 via-emerald-core/5 to-transparent"
+                              : "hover:bg-white/[0.03]")
+                          }
                         >
-                          <button
-                            type="button"
-                            onMouseEnter={() => setHighlight(i)}
-                            onMouseDown={(e) => e.preventDefault()}
-                            onClick={() => pick(s)}
-                            aria-label={`${s.name}, ${s.address}${s.distanceKm != null ? `, ${formatDistance(s.distanceKm)} away` : ""}`}
+                          <span
+                            aria-hidden="true"
                             className={
-                              "group flex w-full items-center gap-3 px-4 py-3 text-left transition " +
+                              "grid h-9 w-9 shrink-0 place-items-center rounded-xl border transition " +
                               (active
-                                ? "bg-gradient-to-r from-emerald-core/15 via-emerald-core/5 to-transparent"
-                                : "hover:bg-white/[0.03]")
+                                ? "border-emerald-core/60 bg-gradient-emerald text-primary-foreground shadow-emerald-soft"
+                                : "border-border bg-background/60 text-mist")
                             }
                           >
+                            <MapPin className="h-4 w-4" />
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-[13px] font-semibold text-pearl">
+                              {s.name}
+                            </p>
+                            <p className="truncate text-[11px] text-mist">{s.address}</p>
+                          </div>
+                          {s.distanceKm != null && (
                             <span
-                              aria-hidden="true"
-                              className={
-                                "grid h-9 w-9 shrink-0 place-items-center rounded-xl border transition " +
-                                (active
-                                  ? "border-emerald-core/60 bg-gradient-emerald text-primary-foreground shadow-emerald-soft"
-                                  : "border-border bg-background/60 text-mist")
-                              }
+                              className="ml-2 inline-flex shrink-0 items-center gap-1 rounded-full border border-emerald-core/30 bg-emerald-core/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.14em] text-emerald-glow"
                             >
-                              <MapPin className="h-4 w-4" />
+                              <Navigation className="h-3 w-3" aria-hidden="true" />
+                              {formatDistance(s.distanceKm)}
                             </span>
-                            <div className="min-w-0 flex-1">
-                              <p className="truncate text-[13px] font-semibold text-pearl">
-                                {s.name}
-                              </p>
-                              <p className="truncate text-[11px] text-mist">{s.address}</p>
-                            </div>
-                            {s.distanceKm != null && (
-                              <span
-                                aria-hidden="true"
-                                className="ml-2 inline-flex shrink-0 items-center gap-1 rounded-full border border-emerald-core/30 bg-emerald-core/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.14em] text-emerald-glow"
-                              >
-                                <Navigation className="h-3 w-3" />
-                                {formatDistance(s.distanceKm)}
-                              </span>
-                            )}
-                          </button>
+                          )}
                         </motion.li>
                       );
                     })}
