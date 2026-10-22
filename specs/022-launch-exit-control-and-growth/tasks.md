@@ -539,8 +539,11 @@ Every new tool:
     admin diagnostic panels to the card.
   - **Test:** `022-dx-diagnostics-card.test.tsx`.
   - **Skill:** `better-interface`, `make-interfaces-feel-better`, `accessibility`.
-- [ ] T151 [US8] [DX] Per-user error view on member profiles in the staff lens: "This member hit N errors today",
+- [x] T151 [US8] [DX] Per-user error view on member profiles in the staff lens: "This member hit N errors today",
   readable causes from `client_errors` (no PII, no stack).
+  - **DONE `052ffc11c`** — reads `client_error_occurrences` (see the ledger for why `client_errors` is the wrong
+    table); groups by `source::message`; caps at 500 rows / 200 messages and prints "capped" instead of a
+    number that looks exact; stack, context and the UA hash are never selected. 19/19.
   - It reuses the admin error functions; the server checks the staff role.
   - **Test:** `022-dx-user-errors.test.ts`.
 - [x] T152 [US8] [DX] Staff lens toggle redesign (FR-078): `StaffLensToggle.tsx`, `StaffLensBanner.tsx`,
