@@ -153,7 +153,7 @@
 - [x] T034 [US1] [LG] Make the organizer's team dispute resolution reachable in the console and audited (FR-044) —
   `leagues.$leagueId.console.tsx`, `league-sheet-confirm.functions.ts` (`reopenMatchSheet`).
   - **Test:** `022-lg-organizer-dispute.test.tsx`.
-- [ ] T035 [US1] [LG] Missing flex steps (FR-042). **Owner Q3: build all now.**
+- [x] T035 [US1] [LG] Missing flex steps (FR-042). **Owner Q3: build all now.**
   - `rescheduleFlexMatch` (both players agree; history kept; cap of 2 reschedules).
   - Walkover / no-show: `reportFlexWalkover`. Needs the QR evidence that the reporter was present; the opponent
     can dispute within 48 h; staff confirms.
@@ -162,7 +162,7 @@
   - Each is server-authorized and audited.
   - **Test:** `022-lg-flex-steps.test.ts` plus PGlite where SQL is involved.
   - **Skill:** `security-review`, `database-migrations`.
-- [ ] T036 [P] [US4] [LG] Write `docs/journeys/flex-league.md` and `docs/journeys/team-league.md`: each step's
+- [x] T036 [P] [US4] [LG] Write `docs/journeys/flex-league.md` and `docs/journeys/team-league.md`: each step's
   route, server function, states and the conduct step. Add `022-lg-journey-routes-exist.test.ts`, which parses the
   docs and asserts every route file exists.
 - [ ] T037 [US1] [LG] Prepare the D7 runner `scripts/qa/d7-team-flow.mjs`: organizer generates fixtures → both

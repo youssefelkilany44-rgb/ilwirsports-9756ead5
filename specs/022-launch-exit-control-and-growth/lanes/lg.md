@@ -1,7 +1,7 @@
 # Lane LG: status (only this lane writes here)
 
-status: in progress (5 of 10 closed)
-tasks: 5/10 (T031, T032, T033, T034, T035)
+status: in progress (6 of 10 closed)
+tasks: 6/10 (T031, T032, T033, T034, T035, T036)
 last_commit: -
 focused_tests: PASS — see Closed. T035 was written RED-first; the suite is being re-run after a
 node_modules repair (169 package dirs were emptied mid-session by something outside the repo).
@@ -14,13 +14,13 @@ node_modules repair (169 package dirs were emptied mid-session by something outs
 | T032 | The conduct code reads in all seven locales (`CONDUCT_ROWS` × 7 + `honoursPillars`/`conductCopy`). The owner's wording rules (under-18 with parent/guardian, never "Kotam") are pinned by tests. | `ffa6d0dad` |
 | T033 | One `autoConfirmStaleMatchSheets`, and it is the audited one: organizer OR admin OR super_admin, one documented 48 h window, no caller-supplied threshold, one audit row naming what flipped. | `616ac4a2e` |
 | T034 | A disputed team sheet is visible in the organizer console (chip + reopen action) and its resolution is audited (`league.sheet_reopened`). | `ba9832e7e` |
-| T035 | The missing flex steps. `rescheduleFlexMatch` (two submissions of the same instant = both players agree; cap 2; history kept in the audit ledger, never overwritten) and `reportFlexWalkover` (only the side with a scan may report, only in its own favour; the opponent may dispute for 48 h; staff confirm through the shared finalize authority). `closeFlexSeason` now freezes the season (every result path refuses a completed season) and writes the honours podium per division through the service client — the old champion insert targeted a table that grants authenticated SELECT only, so it could never have landed. | pending |
+| T035 | The missing flex steps. `rescheduleFlexMatch` (two submissions of the same instant = both players agree; cap 2; history kept in the audit ledger, never overwritten) and `reportFlexWalkover` (only the side with a scan may report, only in its own favour; the opponent may dispute for 48 h; staff confirm through the shared finalize authority). `closeFlexSeason` now freezes the season (every result path refuses a completed season) and writes the honours podium per division through the service client — the old champion insert targeted a table that grants authenticated SELECT only, so it could never have landed. | `3bfe67b60` |
+| T036 | Both journeys are written down: `docs/journeys/flex-league.md` and `docs/journeys/team-league.md` carry every step's route, server function and states, the conduct gate, the reschedule rule, the QR ceremony, the walkover window, the single audited auto-confirm, the reopen path and the close. `022-lg-journey-routes-exist.test.ts` parses the docs and refuses a route with no route file — it resolves the `.index.tsx` and pathless-layout (`leagues_.…`) conventions, and it fails on the first route the docs invent. | pending |
 
 ## NOT DONE
 
 | Task | Why |
 |---|---|
-| T036 `docs/journeys/flex-league.md` + `team-league.md` + route-existence test | Not started. |
 | T037 `scripts/qa/d7-team-flow.mjs` (dry run only) | Not started. |
 | T039 Rules conformance to `10-COMPETITION-SYSTEM.md` §5–§6 | Not started. |
 | T030 Flex flow reachability + `scripts/qa/d6-flex-flow.mjs` | Not started. |
