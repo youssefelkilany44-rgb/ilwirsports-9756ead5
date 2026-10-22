@@ -14,7 +14,10 @@ import {
   adminArchiveLeague,
 } from "@/lib/admin-leagues.functions";
 import { createFlexSeason, closeFlexSeason } from "@/lib/flex-leagues.functions";
-import { closeLeagueSeason, createSeason, autoConfirmStaleMatchSheets } from "@/lib/leagues.functions";
+import { closeLeagueSeason, createSeason } from "@/lib/leagues.functions";
+// 022 / LG / T033 — the one autoConfirmStaleMatchSheets lives with the sheet
+// functions; leagues.functions no longer carries a second copy.
+import { autoConfirmStaleMatchSheets } from "@/lib/league-sheet-confirm.functions";
 import {
   voidFixture,
   listPostponementRequests,

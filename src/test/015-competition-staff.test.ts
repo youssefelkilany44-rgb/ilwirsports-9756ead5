@@ -62,22 +62,19 @@ describe("T073 sign-off gate — unsigned sheets never reach the table", () => {
   });
 });
 
-describe("T073 auto-confirm stale sheets — staff recovery, disputed untouched", () => {
-  const fn = bodyOf(LEAGUES, "export const autoConfirmStaleMatchSheets", "export const scheduleFixtureAsSession");
-
-  it("is organizer-or-admin gated with a bounded threshold", () => {
-    expect(fn).toContain("organizerOfSeason");
-    expect(fn).toContain('has_role",');
-    expect(fn).toContain("older_than_hours");
-    expect(fn).toContain(".default(48)");
+// 022 / lane LG / T033 — FR-043: the duplicate autoConfirmStaleMatchSheets in
+// LEAGUES is gone; the ONE implementation lives in league-sheet-confirm.functions.
+// The guarantees this block was written for are re-asserted against the survivor
+// in `022-lg-single-auto-confirm.test.ts`; what is asserted here is that
+// leagues.functions no longer carries a second, differently-behaving copy.
+describe("T073 auto-confirm stale sheets — one implementation, not two", () => {
+  it("no longer defines its own copy of the staff recovery", () => {
+    expect(LEAGUES).not.toContain("export const autoConfirmStaleMatchSheets");
+    expect(LEAGUES).not.toContain("older_than_hours");
   });
 
-  it("flips only stale pending_confirm sheets, conditionally and audited", () => {
-    expect(fn).toContain('.eq("sheet_status", "pending_confirm")');
-    expect(fn).toContain("sheet_submitted_at");
-    expect(fn).not.toContain("disputed");
-    expect(fn).toContain(".eq(\"sheet_status\", \"pending_confirm\")\n");
-    expect(fn).toContain("league.sheets_auto_confirmed");
+  it("still exposes the organizer lookup its other controls rely on", () => {
+    expect(LEAGUES).toContain("organizerOfSeason");
   });
 });
 

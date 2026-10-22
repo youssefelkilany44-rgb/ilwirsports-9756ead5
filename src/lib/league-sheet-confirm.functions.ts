@@ -272,6 +272,19 @@ export const disputeMatchSheet = createServerFn({ method: "POST" })
  * Sheets nobody signed within the window go through, exactly as
  * autoConfirmStaleFlexResults does at 48 hours. Silence is not an objection
  * forever — a season cannot wait on a captain who has stopped answering.
+ *
+ * 022 / lane LG / T033 — FR-043. This is the ONE `autoConfirmStaleMatchSheets`.
+ * It used to exist twice: here (silent, fixed 48 h window, no audit) and in
+ * `leagues.functions.ts` (caller-supplied `older_than_hours`, super_admin reach,
+ * audit-logged). Two "silence is consent" timers meant nobody could say whether a
+ * season's standings had been audited, so the duplicate is gone and this one
+ * carries what it was trusted for:
+ *   - organizer OR admin OR super_admin, checked server-side;
+ *   - the ONE documented window, `SHEET_AUTO_CONFIRM_HOURS` (48 h), never a
+ *     caller-supplied number — a 1-hour "recovery" confirms sheets the opponent
+ *     never had a chance to see;
+ *   - one `admin_audit_log` row per run, because a flip that changes standings
+ *     without a record is not recoverable in a dispute.
  */
 export const autoConfirmStaleMatchSheets = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -289,7 +302,13 @@ export const autoConfirmStaleMatchSheets = createServerFn({ method: "POST" })
         _user_id: userId,
         _role: "admin",
       });
-      if (isAdmin !== true) throw new Error(SHEET_ORGANIZER_ONLY_MESSAGE);
+      if (isAdmin !== true) {
+        const { data: isSuper } = await supabase.rpc("has_role", {
+          _user_id: userId,
+          _role: "super_admin",
+        });
+        if (isSuper !== true) throw new Error(SHEET_ORGANIZER_ONLY_MESSAGE);
+      }
     }
 
     const cutoff = new Date(Date.now() - SHEET_AUTO_CONFIRM_HOURS * 60 * 60 * 1000).toISOString();
@@ -302,7 +321,25 @@ export const autoConfirmStaleMatchSheets = createServerFn({ method: "POST" })
       .lt("sheet_submitted_at", cutoff)
       .select("id");
     if (error) throw new Error(error.message);
-    return { ok: true, confirmed: (rows ?? []).length };
+    const flipped = (rows ?? []).map((r: any) => r.id as string);
+
+    // The audit row. Best-effort by design — a logging failure must never leave
+    // a season stuck — but it is awaited, not fired and forgotten, so the run
+    // that flipped standings is the run that is on record.
+    try {
+      const { writeAdminAudit } = await import("@/lib/admin-audit.server");
+      await writeAdminAudit({
+        actorUserId: userId,
+        action: "league.sheets_auto_confirmed",
+        targetTable: "league_fixtures",
+        targetId: data.season_id,
+        after: { flipped, window_hours: SHEET_AUTO_CONFIRM_HOURS },
+      });
+    } catch {
+      /* audit is best-effort; never block the recovery */
+    }
+
+    return { ok: true, confirmed: flipped.length, flipped };
   });
 
 // ─── League MVP ─────────────────────────────────────────────────────────────
