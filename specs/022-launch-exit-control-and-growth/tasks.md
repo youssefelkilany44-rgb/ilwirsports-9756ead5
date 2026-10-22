@@ -238,7 +238,7 @@ Every new tool:
   `20261022094000_mcp_tool_calls_reason.sql`, `src/lib/mcp/_telemetry.ts`.
   - **Keep:** never store raw args.
   - **Test:** `022-mcp-telemetry-reason.test.ts`.
-- [ ] T051 [US2] [MCP] `admin_user_activity_timeline` (FR-020) wraps `listUserJourney`
+- [x] T051 [US2] [MCP] `admin_user_activity_timeline` (FR-020) wraps `listUserJourney`
   (`src/lib/admin-user-journey.functions.ts:410`) and `getPlayerActivity`.
   - **Keep:** no worship events; masked contact details.
 - [ ] T052 [P] [US2] [MCP] `admin_live_pulse` and `admin_recent_signups` (FR-021) wrap `getLivePlayerPulse`
