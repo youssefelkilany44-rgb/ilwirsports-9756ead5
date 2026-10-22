@@ -72,6 +72,10 @@ export const STATIC_PAGE_ENTRIES: SitemapEntry[] = [
   { path: "/", changefreq: "weekly", priority: "1.0" },
   { path: "/about", changefreq: "monthly", priority: "0.6" },
   { path: "/contact", changefreq: "monthly", priority: "0.5" },
+  { path: "/cookies", changefreq: "monthly", priority: "0.4" },
+  { path: "/disclaimer", changefreq: "monthly", priority: "0.4" },
+  { path: "/editorial-policy", changefreq: "monthly", priority: "0.5" },
+  { path: "/faq", changefreq: "monthly", priority: "0.6" },
   { path: "/markets", changefreq: "weekly", priority: "0.9" },
   // Malaysia SEO landing pages.
   { path: "/sports-malaysia", changefreq: "weekly", priority: "0.95" },

@@ -333,7 +333,7 @@ Every new tool:
   `public/seo-findings.json`, `seo-audit-history.json` and `sport-hub-qa-*.json` out of `public/` (update their
   readers) or disallow them.
   - **Test:** `022-ad-robots.test.ts`.
-- [ ] T101 [P] [US5] [AD] New pages `/cookies`, `/disclaimer` and `/editorial-policy` in the same layout as `/privacy`
+- [x] T101 [P] [US5] [AD] New pages `/cookies`, `/disclaimer` and `/editorial-policy` in the same layout as `/privacy`
   (KILANY (M) SDN BHD). Add footer links. Make `/faq` indexable. Add them to the sitemap.
   - **Wrong:** invented legal claims. Restate what `privacy.tsx` and `terms.tsx` already say, and mark anything new
     "[OWNER REVIEW]".
