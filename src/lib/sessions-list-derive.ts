@@ -1,0 +1,187 @@
+/**
+ * The `/sessions` list derivation, as pure functions (022 / lane SE / T020).
+ *
+ * These used to live inline inside `SessionsPage` in
+ * `src/routes/_tabs.sessions.tsx`. That made three things impossible:
+ *
+ *   1. **Testing them.** "The filter is pure and memoised" is only a
+ *      provable claim if the pure part is exported. See
+ *      `src/test/022-se-sessions-filter-perf.test.tsx`.
+ *   2. **Injecting the clock.** The hosting sub-tab floats live sessions to
+ *      the top by comparing against "now". Called inline it had to read
+ *      `Date.now()` itself, which differs between the server render and
+ *      the first client render — hence the `mounted` hydration flag. With
+ *      `now` as a parameter the caller decides, and `null` means "not
+ *      mounted: skip the live-first partition", which is the same
+ *      SSR-stable behaviour without a flag the derivation has to know about.
+ *   3. **Deferring the work.** A tab click had to re-run the filter and the
+ *      sort synchronously in the same render that painted the tab's own
+ *      active state. Split out, the route can feed the derivation a
+ *      *deferred* sub-tab: the pill paints from the real `subTab` and the
+ *      list re-derives in an interruptible render.
+ *
+ * Everything here is pure: no clock, no I/O, no React, and no input is
+ * mutated. Callers own the memoisation.
+ */
+
+/** The subset of the filter sheet that the nearby derivation reads. */
+export interface SessionListFilter {
+  skill: string;
+  gender: string;
+  visibility: string;
+  barakah: boolean;
+  liveOnly: boolean;
+  sortMode: "soonest" | "nearest";
+}
+
+/** How to order the nearby list. `subTab` is the raw sub-tab, NOT a deferred copy. */
+export interface NearbyListSort {
+  sortMode: "soonest" | "nearest";
+  subTab: string;
+  isMineTab: boolean;
+}
+
+/** A map pin. Coordinates are already known to exist on the source row. */
+export interface SessionMapMarker {
+  id: unknown;
+  lat: number;
+  lng: number;
+  title: unknown;
+  visibility: string;
+}
+
+/** The grouped payload `listMySessionsGrouped` returns. */
+export type GroupedSessions = Record<string, any[]> | null | undefined;
+
+/**
+ * Filter, then sort, the nearby sessions.
+ *
+ * Filter first, always: the sort comparators are O(n log n) and running
+ * them over rows that are about to be dropped is wasted work.
+ *
+ * A filter field that is unset on the row (`null` / absent) does NOT
+ * exclude it — "unspecified" is not "does not match". That is what keeps a
+ * session with no `min_skill` visible under a beginner-only filter.
+ */
+export function deriveNearbyList<T = any>(
+  items: readonly T[] | null | undefined,
+  filters: SessionListFilter,
+  sort: NearbyListSort,
+): T[] {
+  const filtered = (items ?? []).filter((s: any) => {
+    if (filters.skill !== "any" && s.min_skill && s.min_skill !== filters.skill) return false;
+    if (filters.gender !== "any" && s.gender && s.gender !== "any" && s.gender !== filters.gender)
+      return false;
+    if (
+      filters.visibility !== "any" &&
+      s.visibility &&
+      s.visibility !== filters.visibility
+    )
+      return false;
+    if (filters.barakah && !s.prayer_break) return false;
+    if (filters.liveOnly) {
+      if (s.joined_count == null) return false;
+      const cap = Math.max(1, s.capacity ?? 0);
+      const taken = Math.max(0, s.joined_count);
+      if (taken >= cap) return false;
+    }
+    return true;
+  });
+
+  let sorted = filtered;
+  if (sort.sortMode === "nearest") {
+    sorted = [...filtered].sort((a: any, b: any) => {
+      const da = a.distance_km ?? Number.POSITIVE_INFINITY;
+      const db = b.distance_km ?? Number.POSITIVE_INFINITY;
+      return da - db;
+    });
+  }
+  // Trending is a re-sort of whatever survived, by joined_count desc. It is
+  // a DISCOVER tab only — Mine has its own ordering per sub-tab.
+  if (!sort.isMineTab && sort.subTab === "trending") {
+    sorted = [...sorted].sort((a: any, b: any) => {
+      if (a.joined_count == null) return b.joined_count == null ? 0 : 1;
+      if (b.joined_count == null) return -1;
+      return b.joined_count - a.joined_count;
+    });
+  }
+  return sorted;
+}
+
+/**
+ * Order the "My sessions" buckets for one sub-tab.
+ *
+ * `now` is injected. Pass `null` for the server render / first client
+ * render: the live-first partition is skipped entirely so the two agree
+ * (this is what the old `mounted` flag was protecting).
+ */
+export function deriveMineList<T = any>(
+  grouped: GroupedSessions,
+  opts: { subTab: string; now: number | null },
+): T[] {
+  if (!grouped) return [];
+
+  /** Union of buckets, first occurrence wins. */
+  const dedupe = (...buckets: string[]): T[] => {
+    const seen = new Set<unknown>();
+    const out: T[] = [];
+    for (const b of buckets) {
+      for (const s of (grouped[b] ?? []) as T[]) {
+        if ((s as any)?.id && !seen.has((s as any).id)) {
+          seen.add((s as any).id);
+          out.push(s);
+        }
+      }
+    }
+    return out;
+  };
+
+  if (opts.subTab === "hosting") {
+    // Live first, then soonest upcoming. Past hosted sessions are not in
+    // this bucket — the server fn moved them to History.
+    const now = opts.now;
+    const rows = ((grouped.hosting ?? []) as any[]).map((s) => ({ ...s, is_host: true }));
+    const isLive = (s: any) => {
+      if (now === null) return false;
+      const start = new Date(s.start_at).getTime();
+      const end = s.end_at ? new Date(s.end_at).getTime() : start + 3 * 60 * 60 * 1000;
+      return now >= start && now <= end;
+    };
+    return [...rows].sort((a: any, b: any) => {
+      const la = isLive(a) ? 0 : 1;
+      const lb = isLive(b) ? 0 : 1;
+      if (la !== lb) return la - lb;
+      return new Date(a.start_at).getTime() - new Date(b.start_at).getTime();
+    });
+  }
+
+  if (opts.subTab === "history") {
+    // Cancelled first (the player usually wants to see what did not happen),
+    // then most recently ended first, falling back to start_at.
+    const merged = dedupe("completed", "archived");
+    return [...merged].sort((a: any, b: any) => {
+      const ca = a.status === "cancelled" ? 0 : 1;
+      const cb = b.status === "cancelled" ? 0 : 1;
+      if (ca !== cb) return ca - cb;
+      const ta = new Date(a.end_at ?? a.start_at).getTime();
+      const tb = new Date(b.end_at ?? b.start_at).getTime();
+      return tb - ta;
+    });
+  }
+
+  // "active" (and the default): joined active + upcoming + invited.
+  return dedupe("active", "upcoming", "invited");
+}
+
+/** Map pins for the rows that actually carry coordinates. */
+export function deriveMapMarkers<T = any>(list: readonly T[] | null | undefined): SessionMapMarker[] {
+  return (list ?? [])
+    .filter((s: any) => s.lat != null && s.lng != null)
+    .map((s: any) => ({
+      id: s.id,
+      lat: s.lat,
+      lng: s.lng,
+      title: s.title,
+      visibility: (s.visibility ?? "public") as string,
+    }));
+}
