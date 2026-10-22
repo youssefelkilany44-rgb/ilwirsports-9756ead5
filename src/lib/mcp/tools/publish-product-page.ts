@@ -2,6 +2,14 @@ import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import { requireAdmin, guardError, errorResult, jsonResult } from "./_admin";
 import { CANONICAL_PILLAR_KEYS } from "@/lib/store-product-truth";
+import { classifyToolError } from "../_telemetry";
+
+function safeDatabaseError(operation: string, error: unknown) {
+  const postgresCode = String((error as { code?: unknown } | null)?.code ?? "");
+  const mapped = classifyToolError({ code: postgresCode, message: `Could not ${operation}.` });
+  const hint = mapped.hint ?? "Retry once; if it repeats, ask an admin to check this operation.";
+  return errorResult(`publish_product_page: ${mapped.message} — ${hint}`, mapped.code);
+}
 
 export default defineTool({
   name: "publish_product_page",
@@ -19,14 +27,14 @@ export default defineTool({
       .select("id")
       .eq("id", product_id)
       .maybeSingle();
-    if (productError) return errorResult(productError.message, "read_failed");
+    if (productError) return safeDatabaseError("read the product", productError);
     if (!product) return errorResult("Product not found", "not_found");
     const { data: draft, error: draftError } = await supabaseAdmin
       .from("product_seo_drafts")
       .select("*")
       .eq("product_id", product_id)
       .maybeSingle();
-    if (draftError) return errorResult(draftError.message, "read_failed");
+    if (draftError) return safeDatabaseError("read the product content draft", draftError);
     if (!draft) return errorResult("No draft to publish", "no_draft");
     const faq = Array.isArray((draft as any).faq) ? (draft as any).faq : null;
     const rawPillars = (draft as any).pillars;
@@ -57,7 +65,7 @@ export default defineTool({
       .eq("id", product_id)
       .select("id, faq, pillars")
       .single();
-    if (error) return errorResult(error.message);
+    if (error) return safeDatabaseError("publish the product content", error);
     await supabaseAdmin.from("product_seo_drafts").delete().eq("product_id", product_id);
     await supabaseAdmin.from("store_audit_log").insert({
       actor: guard.userId,

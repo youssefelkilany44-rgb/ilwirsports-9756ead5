@@ -2,6 +2,7 @@ import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import { requireStaff, guardStaffError, STORE_ROLES } from "./_staff";
 import { errorResult, jsonResult, supabaseServiceRole } from "./_admin";
+import { classifyToolError } from "../_telemetry";
 
 /**
  * Spec 016 FR-016-20 — take a product off the storefront. Unpublish, archive and restore all run through the product
@@ -17,8 +18,16 @@ const REFUSAL_MESSAGES: Record<string, string> = {
 
 function visibilityError(e: unknown) {
   const message = e instanceof Error ? e.message : "Visibility change failed";
-  if (message in REFUSAL_MESSAGES) return errorResult(REFUSAL_MESSAGES[message], message);
-  return errorResult(message, "update_failed");
+  if (message in REFUSAL_MESSAGES) {
+    return errorResult(
+      `store_set_product_active: ${REFUSAL_MESSAGES[message]} — Refresh the product and request a new preview if needed.`,
+      message,
+    );
+  }
+  const postgresCode = String((e as { code?: unknown } | null)?.code ?? "");
+  const mapped = classifyToolError({ code: postgresCode, message: "Could not change product visibility." });
+  const hint = mapped.hint ?? "Retry once; if it repeats, ask a store admin to check this operation.";
+  return errorResult(`store_set_product_active: ${mapped.message} — ${hint}`, mapped.code);
 }
 
 export default defineTool({
@@ -45,7 +54,7 @@ export default defineTool({
       .select("id, title, slug, is_active, status, catalog_visible")
       .eq("id", product_id)
       .maybeSingle();
-    if (readErr) return errorResult("Could not read the product", "read_failed");
+    if (readErr) return visibilityError(readErr);
     if (!before) return errorResult("Product not found", "not_found");
 
     // 021 G1: restore only ever acts on an archived product. Anything else is refused, never

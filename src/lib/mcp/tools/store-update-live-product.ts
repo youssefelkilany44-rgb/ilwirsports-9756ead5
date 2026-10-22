@@ -6,6 +6,7 @@ import { validateProductCatalogTruth } from "@/lib/store-product-truth";
 import { refuseKindChangeIfOrdered } from "@/lib/product-lifecycle";
 import { productKindSchema } from "@/lib/store-product-schema";
 import { brandedUrl } from "@/lib/routes";
+import { classifyToolError } from "../_telemetry";
 
 /**
  * Spec 016 FR-016-20 — edit a PUBLISHED product from the MCP connector with
@@ -16,19 +17,26 @@ import { brandedUrl } from "@/lib/routes";
  */
 const SEO_KEYS = ["seo_title", "seo_description", "seo_keywords"] as const;
 
+function safeDatabaseError(operation: string, error: unknown) {
+  const postgresCode = String((error as { code?: unknown } | null)?.code ?? "");
+  const mapped = classifyToolError({ code: postgresCode, message: `Could not ${operation}.` });
+  const hint = mapped.hint ?? "Retry once; if it repeats, ask a store admin to check this operation.";
+  return errorResult(`store_update_live_product: ${mapped.message} — ${hint}`, mapped.code);
+}
+
 async function countOrderLines(sb: any, productId: string): Promise<number> {
   const { data: variants, error: vErr } = await sb
     .from("product_variants")
     .select("id")
     .eq("product_id", productId);
-  if (vErr) throw new Error("Could not read product variants");
+  if (vErr) throw Object.assign(new Error("Could not read product variants."), { code: vErr.code });
   const ids = ((variants ?? []) as Array<{ id: string }>).map((v) => v.id);
   if (!ids.length) return 0;
   const { count, error } = await sb
     .from("order_items")
     .select("id", { count: "exact", head: true })
     .in("variant_id", ids);
-  if (error) throw new Error("Could not count orders for this product");
+  if (error) throw Object.assign(new Error("Could not count orders for this product."), { code: error.code });
   return count ?? 0;
 }
 
@@ -56,7 +64,7 @@ export default defineTool({
     trace_id: z.string().max(128).optional().nullable(),
   },
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-  handler: async ({ product_id, patch, dry_run, trace_id }, ctx) => {
+  handler: async ({ product_id, patch, dry_run }, ctx) => {
     const guard = await requireStaff(ctx, STORE_ROLES);
     if (!guard.ok) return guardStaffError(guard);
     const sb = supabaseServiceRole() as any;
@@ -66,7 +74,7 @@ export default defineTool({
       .select("*, product_images(url, alt), product_variants(size, color, stock, price_cents)")
       .eq("id", product_id)
       .maybeSingle();
-    if (readErr) return errorResult("Could not read the product", "read_failed");
+    if (readErr) return safeDatabaseError("read the product", readErr);
     if (!before) return errorResult("Product not found", "not_found");
 
     const columns: Record<string, unknown> = {};
@@ -99,7 +107,7 @@ export default defineTool({
       try {
         orderLineCount = await countOrderLines(sb, product_id);
       } catch (e) {
-        return errorResult(e instanceof Error ? e.message : "Order check failed", "read_failed");
+        return safeDatabaseError("check whether the product has orders", e);
       }
       const kindGate = refuseKindChangeIfOrdered({
         beforeKind: before.product_kind,
@@ -149,15 +157,8 @@ export default defineTool({
         userId: guard.userId,
       })) as Record<string, unknown>;
     } catch (e) {
-      return errorResult(e instanceof Error ? e.message : "Product update failed", "update_failed");
+      return safeDatabaseError("update the live product", e);
     }
-    await sb.from("store_audit_log").insert({
-      actor: guard.userId,
-      action: "mcp.store_update_live_product",
-      entity: "products",
-      entity_id: product_id,
-      after: { via: "mcp", changed: diff, is_live: isLive, trace_id: trace_id ?? null },
-    });
     return jsonResult(
       {
         product_id,

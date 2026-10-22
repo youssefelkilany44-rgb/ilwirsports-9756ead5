@@ -2,6 +2,7 @@ import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import { requireAdmin, guardError, supabaseServiceRole, jsonResult, errorResult } from "./_admin";
 import { requireStaff, guardStaffError, STORE_ROLES } from "./_staff";
+import { safeStoreToolError } from "./_safe-store-error";
 
 export function feedFilterReadFailed(feed: { error?: unknown | null }): boolean {
   return Boolean(feed.error);
@@ -35,7 +36,7 @@ export default defineTool({
       if (typeof input.active === "boolean") q = q.eq("is_active", input.active);
       if (input.search) q = q.ilike("title", `%${input.search}%`);
       const { data, error } = await q;
-      if (error) return errorResult("Could not list products", "list_failed");
+      if (error) return safeStoreToolError("admin_list_products", "list products", error);
       let rows = (data ?? []) as any[];
       if (typeof input.has_image === "boolean") {
         rows = rows.filter((r) => (r.product_images ?? []).length > 0 === input.has_image);
@@ -44,7 +45,7 @@ export default defineTool({
         const { loadFeedItems } = await import("@/lib/store-feed.server");
         const feed = await loadFeedItems();
         if (feedFilterReadFailed(feed))
-          return errorResult("Could not load product feed", "feed_failed");
+          return safeStoreToolError("admin_list_products", "load the product feed", feed.error);
         const skippedIds = new Set((feed.skipped ?? []).map((s: any) => s.id ?? s.productId));
         rows = rows.filter((r) => skippedIds.has(r.id));
       }
@@ -59,8 +60,8 @@ export default defineTool({
         image_count: (r.product_images ?? []).length,
       }));
       return jsonResult({ products: compact, count: compact.length });
-    } catch {
-      return errorResult("Could not list products", "list_failed");
+    } catch (error) {
+      return safeStoreToolError("admin_list_products", "list products", error);
     }
   },
 });

@@ -17,6 +17,14 @@ import {
   mediaSpinFramesSchema,
   mediaVideoInputSchema,
 } from "@/lib/store-media-input";
+import { classifyToolError } from "../_telemetry";
+
+function safeDatabaseError(operation: string, error: unknown) {
+  const postgresCode = String((error as { code?: unknown } | null)?.code ?? "");
+  const mapped = classifyToolError({ code: postgresCode, message: `Could not ${operation}.` });
+  const hint = mapped.hint ?? "Retry once; if it repeats, ask a store admin to check this operation.";
+  return errorResult(`store_manage_product_media: ${mapped.message} — ${hint}`, mapped.code);
+}
 
 /**
  * Spec 017 FR-017-31 — full photo control on ANY product (live or draft).
@@ -54,25 +62,34 @@ export default defineTool({
     if (!guard.ok) return guardStaffError(guard);
     const sb = supabaseServiceRole() as any;
 
-    const { data: product } = await sb
+    const { data: product, error: productError } = await sb
       .from("products")
       .select("id, title, slug, is_active")
       .eq("id", input.product_id)
       .maybeSingle();
+    if (productError) return safeDatabaseError("read the product", productError);
     if (!product) return errorResult("Product not found.", "not_found");
     const readImages = async () => {
-      const { data } = await sb
+      const { data, error } = await sb
         .from("product_images")
         .select("id, url, alt, position")
         .eq("product_id", input.product_id)
         .order("position", { ascending: true });
+      if (error) throw Object.assign(new Error("Could not read product images."), { code: error.code });
       return (data ?? []) as Array<{ id: string; url: string; alt: string | null; position: number }>;
     };
-    const done = async (extra: Record<string, unknown> = {}) =>
-      jsonResult(
-        { product: { id: product.id, title: product.title, live: product.is_active, url: `https://ilwirsports.app/product/${product.slug}` }, images: await readImages(), ...extra },
+    const done = async (extra: Record<string, unknown> = {}) => {
+      let images;
+      try {
+        images = await readImages();
+      } catch (error) {
+        return safeDatabaseError("verify the product media state", error);
+      }
+      return jsonResult(
+        { product: { id: product.id, title: product.title, live: product.is_active, url: `https://ilwirsports.app/product/${product.slug}` }, images, ...extra },
         "product_media",
       );
+    };
 
     switch (input.action) {
       case "set_video":
@@ -148,7 +165,7 @@ async function photoProtocol(
   input: PhotoInput,
   userId: string,
   ctx: Parameters<typeof supabaseForUser>[0],
-  done: (extra?: Record<string, unknown>) => Promise<ReturnType<typeof jsonResult>>,
+  done: (extra?: Record<string, unknown>) => Promise<ReturnType<typeof jsonResult> | ReturnType<typeof errorResult>>,
 ) {
   const planned = photoChangeFor(input);
   if (!planned.ok) return errorResult(planned.message, planned.code);
@@ -191,7 +208,7 @@ async function photoProtocol(
     if (error instanceof StaffAccessError) return errorResult("Staff access required for this product.", "forbidden");
     const message = error instanceof Error ? error.message : "";
     if (message in PHOTO_REFUSALS) return errorResult(PHOTO_REFUSALS[message], message);
-    return errorResult("Media update failed", "media_update_failed");
+    return safeDatabaseError("update product media", error);
   }
 }
 
@@ -220,7 +237,8 @@ async function mediaProtocol(
 
   if (input.action === "set_primary_media" && input.primary_media === "video") {
     // A video primary needs a video. This request does not set one, so the product must already have one.
-    const { data: product } = await sb.from("products").select("video_url").eq("id", input.product_id).maybeSingle();
+    const { data: product, error } = await sb.from("products").select("video_url").eq("id", input.product_id).maybeSingle();
+    if (error) return safeDatabaseError("read the product video", error);
     if (!product) return errorResult("Product not found.", "not_found");
     if (!product.video_url) {
       return errorResult("primary_media 'video' needs a video. Set one with action=set_video first.", "video_required");
@@ -259,6 +277,6 @@ async function mediaProtocol(
       return errorResult("The product changed after the preview. Preview again for a new diff_hash.", "stale_preview");
     }
     if (message.includes("protected_field")) return errorResult("A protected field cannot be changed here.", "unknown_field");
-    return errorResult("Media update failed", "media_update_failed");
+    return safeDatabaseError("update product media", error);
   }
 }

@@ -11,6 +11,14 @@ import { z } from "zod";
 import { requireStaff, guardStaffError, STORE_ROLES } from "./_staff";
 import { errorResult, jsonResult, supabaseServiceRole } from "./_admin";
 import { logAdminMutation } from "./_admin-audit";
+import { classifyToolError } from "../_telemetry";
+
+function safeDatabaseError(operation: string, error: unknown) {
+  const postgresCode = String((error as { code?: unknown } | null)?.code ?? "");
+  const mapped = classifyToolError({ code: postgresCode, message: `Could not ${operation}.` });
+  const hint = mapped.hint ?? "Retry once; if it repeats, ask a store admin to check this operation.";
+  return errorResult(`store_update_article: ${mapped.message} — ${hint}`, mapped.code);
+}
 
 function asObject(metadata: unknown): Record<string, unknown> {
   if (metadata && typeof metadata === "object" && !Array.isArray(metadata)) {
@@ -48,7 +56,7 @@ export default defineTool({
     let readQuery = sb.from("articles").select("id, slug, metadata");
     readQuery = id ? readQuery.eq("id", id) : readQuery.eq("slug", slug as string);
     const { data: existing, error: readErr } = await readQuery.maybeSingle();
-    if (readErr) return errorResult(readErr.message, "read_failed");
+    if (readErr) return safeDatabaseError("read the article", readErr);
     if (!existing) return errorResult("Article not found", "not_found");
 
     const patch: Record<string, unknown> = { ...fields, updated_at: new Date().toISOString() };
@@ -66,7 +74,7 @@ export default defineTool({
         "id, slug, title, excerpt, body_md, status, product_id, seo_title, meta_description, faq, metadata, published_at, updated_at",
       )
       .single();
-    if (error) return errorResult(error.message, "update_failed");
+    if (error) return safeDatabaseError("update the article", error);
 
     try {
       await logAdminMutation(sb, guard.userId, "mcp.store_update_article", {
@@ -77,9 +85,9 @@ export default defineTool({
         rowCount: 1,
         extra: { article_id: existing.id, slug: existing.slug, auto_locked: true },
       });
-    } catch (auditErr) {
+    } catch {
       return errorResult(
-        `Article updated but audit write failed: ${(auditErr as Error).message}`,
+        "store_update_article: The article changed, but the audit entry could not be verified. — Ask a store admin to check the audit log before retrying.",
         "audit_failed",
       );
     }

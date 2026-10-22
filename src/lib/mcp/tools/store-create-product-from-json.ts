@@ -4,12 +4,20 @@ import { requireStaff, guardStaffError, STORE_ROLES } from "./_staff";
 import { errorResult, jsonResult, supabaseServiceRole } from "./_admin";
 import { ALLOWED_STORE_CURRENCIES, productKindSchema } from "@/lib/store-product-schema";
 import { normalizeSku } from "@/lib/store-product-editor";
+import { classifyToolError } from "../_telemetry";
 import {
   contractToProductFields,
   describeProductContract,
   formatProductContractErrors,
   parseProductCreateInput,
 } from "@/lib/store/product-contract";
+
+function safeDatabaseError(operation: string, error: unknown) {
+  const postgresCode = String((error as { code?: unknown } | null)?.code ?? "");
+  const mapped = classifyToolError({ code: postgresCode, message: `Could not ${operation}.` });
+  const hint = mapped.hint ?? "Retry once; if it repeats, ask a store admin to check this operation.";
+  return errorResult(`store_create_product_from_json: ${mapped.message} — ${hint}`, mapped.code);
+}
 
 /**
  * Spec 016 FR-016-20 — create a product DRAFT from one JSON object. Never
@@ -115,7 +123,7 @@ export default defineTool({
       .from("products")
       .select("slug")
       .like("slug", `${wanted}%`);
-    if (slugErr) return errorResult("Could not check the product URL slug", "read_failed");
+    if (slugErr) return safeDatabaseError("check the product URL slug", slugErr);
     const takenSet = new Set(((taken ?? []) as Array<{ slug: string }>).map((r) => r.slug));
     let slug = wanted;
     for (let n = 2; takenSet.has(slug); n++) slug = `${wanted}-${n}`;
@@ -163,7 +171,8 @@ export default defineTool({
       return errorResult(`Duplicate SKU in this product: ${dupInBatch}. Each variant needs its own SKU (or leave it blank).`, "duplicate_sku");
     }
     if (skus.length) {
-      const { data: taken } = await sb.from("product_variants").select("sku").in("sku", skus).limit(5);
+      const { data: taken, error: skuReadError } = await sb.from("product_variants").select("sku").in("sku", skus).limit(5);
+      if (skuReadError) return safeDatabaseError("check variant SKU availability", skuReadError);
       if (taken && taken.length) {
         return errorResult(
           `SKU already used by another product: ${taken.map((t: any) => t.sku).join(", ")}. Change it or leave it blank.`,
@@ -191,7 +200,7 @@ export default defineTool({
         userId: guard.userId,
       })) as Record<string, any>;
     } catch (e) {
-      return errorResult(e instanceof Error ? e.message : "Draft creation failed", "draft_create_failed");
+      return safeDatabaseError("create the product draft", e);
     }
     const productId = row?.id as string;
     const warnings: string[] = [];
@@ -211,10 +220,7 @@ export default defineTool({
         // back (it is inactive and has no orders) and report the real error.
         await sb.from("product_images").delete().eq("product_id", productId);
         await sb.from("products").delete().eq("id", productId);
-        return errorResult(
-          `Variants could not be saved, so the draft was not created: ${e instanceof Error ? e.message : "unknown error"}`,
-          "variants_failed",
-        );
+        return safeDatabaseError("save product variants; the inactive draft was rolled back", e);
       }
     }
 

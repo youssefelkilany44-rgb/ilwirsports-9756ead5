@@ -4,6 +4,7 @@ import { z } from "zod";
 import { requireStaff, guardStaffError, STORE_ROLES } from "./_staff";
 import { errorResult, jsonResult, supabaseServiceRole } from "./_admin";
 import { logAdminMutation } from "./_admin-audit";
+import { safeStoreToolError } from "./_safe-store-error";
 import {
   DIGITAL_BUCKET,
   buildDigitalAssetPath,
@@ -53,7 +54,7 @@ export default defineTool({
       .select("id")
       .eq("id", product_id)
       .maybeSingle();
-    if (readErr) return errorResult("Could not read the product", "read_failed");
+    if (readErr) return safeStoreToolError(TOOL, "read the product", readErr);
     if (!product) return errorResult("Product not found", "not_found");
 
     // The hash binds who asked, for which product, and what file shape. The object path is minted at confirm.
@@ -95,15 +96,16 @@ export default defineTool({
         rowCount: 0,
         extra: { product_id, ext: extLower, bytes: bytes ?? null, path, expires_in_seconds: SIGNED_UPLOAD_TTL_SECONDS },
       });
-    } catch {
-      return errorResult("Could not record the grant, so no upload URL was issued.", "audit_failed");
+    } catch (error) {
+      return safeStoreToolError(TOOL, "record the upload grant; no upload URL was issued", error);
     }
 
     const { data: signed, error } = await sb.storage.from(DIGITAL_BUCKET).createSignedUploadUrl(path);
     if (error || !signed) {
-      return errorResult(
-        `The audit row was written but the upload URL could not be created: ${error?.message ?? "unknown error"}. Preview again before retrying.`,
-        "grant_failed",
+      return safeStoreToolError(
+        TOOL,
+        "create the signed upload URL after the audit row was written",
+        error ?? new Error("Storage returned no upload grant."),
       );
     }
     return jsonResult(

@@ -1,6 +1,7 @@
 import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import { requireAdmin, guardError, errorResult, jsonResult, supabaseServiceRole } from "./_admin";
+import { safeStoreToolError } from "./_safe-store-error";
 
 export default defineTool({
   name: "attach_product_media_with_confirmation",
@@ -34,7 +35,8 @@ export default defineTool({
       .select("id, title, is_active, status, draft_of")
       .eq("id", product_id)
       .maybeSingle();
-    if (error) return errorResult("Could not read the product draft", "read_failed");
+    if (error)
+      return safeStoreToolError("attach_product_media_with_confirmation", "read the product draft", error);
     if (!product) return errorResult("Product not found", "not_found");
     if (product.is_active === true || product.status === "active") {
       return errorResult(
@@ -83,7 +85,7 @@ export default defineTool({
         .eq("url", selectedUrl)
         .maybeSingle();
       if (duplicateReadError) {
-        return errorResult("Could not read existing product media", "read_failed");
+        return safeStoreToolError("attach_product_media_with_confirmation", "read existing product media", duplicateReadError);
       }
       if (duplicate) {
         return jsonResult(
@@ -105,7 +107,7 @@ export default defineTool({
         .limit(1)
         .maybeSingle();
       if (lastReadError) {
-        return errorResult("Could not read existing product media positions", "read_failed");
+        return safeStoreToolError("attach_product_media_with_confirmation", "read existing product media positions", lastReadError);
       }
       const position = Number.isFinite(Number(last?.position)) ? Number(last?.position) + 1 : 0;
       const { data: attached, error: insertError } = await sb
@@ -118,7 +120,8 @@ export default defineTool({
         })
         .select("id, url, alt, position")
         .single();
-      if (insertError) return errorResult("Could not attach the stored image", "attach_failed");
+      if (insertError)
+        return safeStoreToolError("attach_product_media_with_confirmation", "attach the stored image", insertError);
 
       const { error: auditError } = await sb.from("store_audit_log").insert({
         actor: guard.userId,
@@ -139,10 +142,7 @@ export default defineTool({
           Boolean(path),
         );
         if (storedPaths.length) await sb.storage.from("store-assets").remove(storedPaths);
-        return errorResult(
-          "The audit record failed, so the attachment was rolled back",
-          "audit_failed",
-        );
+        return safeStoreToolError("attach_product_media_with_confirmation", "record the media audit row; the attachment was rolled back", auditError);
       }
 
       return jsonResult(
@@ -156,9 +156,12 @@ export default defineTool({
         },
         "media_attachment",
       );
-    } catch {
+    } catch (error) {
+      if ((error as { code?: unknown } | null)?.code) {
+        return safeStoreToolError("attach_product_media_with_confirmation", "fetch, transform, or store the image", error);
+      }
       return errorResult(
-        "The image could not be safely fetched, transformed, or stored. Use a public direct image URL and retry.",
+        "attach_product_media_with_confirmation: The image could not be safely fetched, transformed, or stored. — Use a public direct image URL and retry.",
         "media_processing_failed",
       );
     }

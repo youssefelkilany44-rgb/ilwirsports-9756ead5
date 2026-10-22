@@ -5,6 +5,14 @@
 import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import { requireAdmin, guardError, errorResult, jsonResult, supabaseServiceRole } from "./_admin";
+import { classifyToolError } from "../_telemetry";
+
+function safeDatabaseError(operation: string, error: unknown) {
+  const postgresCode = String((error as { code?: unknown } | null)?.code ?? "");
+  const mapped = classifyToolError({ code: postgresCode, message: `Could not ${operation}.` });
+  const hint = mapped.hint ?? "Retry once; if it repeats, ask an admin to check this operation.";
+  return errorResult(`draft_edit_store_section: ${mapped.message} — ${hint}`, mapped.code);
+}
 
 const ALLOWED_FIELDS = ["title", "sort", "kind", "status", "payload", "publish_at"] as const;
 
@@ -32,7 +40,7 @@ export default defineTool({
       .select("id, title, sort, kind, status")
       .eq("id", section_id)
       .maybeSingle();
-    if (readErr) return errorResult(readErr.message, "read_failed");
+    if (readErr) return safeDatabaseError("read the store section", readErr);
     if (!section) return errorResult("Store section not found", "not_found");
     if (dry_run) {
       return jsonResult(
@@ -63,7 +71,7 @@ export default defineTool({
       })
       .select("id, created_at")
       .single();
-    if (error) return errorResult(error.message, "draft_write_failed");
+    if (error) return safeDatabaseError("save the store section draft", error);
     return jsonResult(
       { draft_id: data.id, created_at: data.created_at, section_id, patch },
       "draft",

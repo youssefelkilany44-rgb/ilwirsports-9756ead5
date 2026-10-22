@@ -8,6 +8,14 @@ import { z } from "zod";
 import { requireAdmin, guardError, errorResult, jsonResult, supabaseServiceRole } from "./_admin";
 import { requireStaff, guardStaffError, STORE_ROLES } from "./_staff";
 import { logAdminMutation } from "./_admin-audit";
+import { classifyToolError } from "../_telemetry";
+
+function safeDatabaseError(operation: string, error: unknown) {
+  const postgresCode = String((error as { code?: unknown } | null)?.code ?? "");
+  const mapped = classifyToolError({ code: postgresCode, message: `Could not ${operation}.` });
+  const hint = mapped.hint ?? "Retry once; if it repeats, ask an admin to check this operation.";
+  return errorResult(`draft_edit_product_fields: ${mapped.message} — ${hint}`, mapped.code);
+}
 
 export const ALLOWED_PATCH_FIELDS = [
   "title",
@@ -48,7 +56,7 @@ export default defineTool({
       .select("id, title")
       .eq("id", product_id)
       .maybeSingle();
-    if (readErr) return errorResult(readErr.message, "read_failed");
+    if (readErr) return safeDatabaseError("read the product", readErr);
     if (!existing) return errorResult("Product not found", "not_found");
     if (dry_run) {
       return jsonResult(
@@ -62,7 +70,7 @@ export default defineTool({
       .insert({ product_id, snapshot, note: note ?? null, created_by: g.userId })
       .select("id, created_at")
       .single();
-    if (error) return errorResult(error.message, "draft_write_failed");
+    if (error) return safeDatabaseError("save the product draft", error);
 
     // Wire audit logging (T022 / US5)
     try {
@@ -74,8 +82,8 @@ export default defineTool({
         rowCount: 1,
         extra: { draft_id: data.id, product_id },
       });
-    } catch (auditErr: any) {
-      return errorResult(`Audit write failed: ${auditErr.message}`, "audit_failed");
+    } catch (auditErr: unknown) {
+      return safeDatabaseError("write the product draft audit", auditErr);
     }
 
     return jsonResult(

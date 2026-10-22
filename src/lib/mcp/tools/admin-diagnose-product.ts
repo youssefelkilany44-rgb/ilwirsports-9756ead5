@@ -2,6 +2,7 @@ import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import { requireAdmin, guardError, supabaseServiceRole, jsonResult, errorResult } from "./_admin";
 import { requireStaff, guardStaffError, STORE_ROLES } from "./_staff";
+import { safeStoreToolError } from "./_safe-store-error";
 
 type Check = { key: string; status: "pass" | "warn" | "fail"; note?: string };
 
@@ -23,7 +24,7 @@ export default defineTool({
         .select("*, product_variants(stock), product_images(id)")
         .eq("id", product_id)
         .maybeSingle();
-      if (error) return errorResult("Could not load product", "read_failed");
+      if (error) return safeStoreToolError("admin_diagnose_product", "load the product", error);
       if (!p) return errorResult("Product not found", "not_found");
       const prod: any = p;
       const stock = (prod.product_variants ?? []).reduce(
@@ -72,7 +73,7 @@ export default defineTool({
       try {
         const { loadFeedItems } = await import("@/lib/store-feed.server");
         const feed = await loadFeedItems();
-        if (feed.error) return errorResult("Could not load product feed", "feed_failed");
+        if (feed.error) return safeStoreToolError("admin_diagnose_product", "load the product feed", feed.error);
         // Feed group ids are `<productId>:<packageCode>` for packaged products and
         // the bare product id otherwise, so compare the product part only.
         const productPart = (value: unknown) => String(value ?? "").split(":")[0];
@@ -93,8 +94,8 @@ export default defineTool({
         fail: checks.filter((c) => c.status === "fail").length,
       };
       return jsonResult({ product_id, checks, summary }, "diagnosis");
-    } catch {
-      return errorResult("Could not diagnose product", "diagnose_failed");
+    } catch (error) {
+      return safeStoreToolError("admin_diagnose_product", "diagnose the product", error);
     }
   },
 });

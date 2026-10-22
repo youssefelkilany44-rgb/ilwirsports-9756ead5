@@ -9,6 +9,14 @@ import {
 import { mapsUrl } from "@/lib/geocode.server";
 import { genderToDb, missingSteps, perPlayerCents } from "@/lib/session-create-guide";
 import { toMalaysiaIso } from "@/lib/format-datetime";
+import { classifyToolError } from "../_telemetry";
+
+function safeDatabaseError(operation: string, error: unknown) {
+  const postgresCode = String((error as { code?: unknown } | null)?.code ?? "");
+  const mapped = classifyToolError({ code: postgresCode, message: `Could not ${operation}.` });
+  const hint = mapped.hint ?? "Retry once; if it repeats, ask a session admin to check this operation.";
+  return errorResult(`host_create_session: ${mapped.message} — ${hint}`, mapped.code);
+}
 
 /**
  * Spec 017 FR-017-20/25 — guided session creation from chat.
@@ -83,7 +91,8 @@ export default defineTool({
     let sportId: string | null = null;
     let sportName: string | null = null;
     if (input.sport) {
-      const { data: sports } = await sb.from("sports").select("id, slug, name").order("name");
+      const { data: sports, error: sportReadError } = await sb.from("sports").select("id, slug, name").order("name");
+      if (sportReadError) return safeDatabaseError("read the sport list", sportReadError);
       const want = input.sport.toLowerCase().trim();
       const hit = (sports ?? []).find(
         (s: any) => String(s.slug).toLowerCase() === want || String(s.name).toLowerCase() === want,
@@ -213,7 +222,7 @@ export default defineTool({
       const { createSessionCore } = await import("@/lib/sessions.functions");
       row = await createSessionCore(sb, userId, payload as never);
     } catch (e) {
-      return errorResult(`ILWIR refused this session: ${e instanceof Error ? e.message : String(e)}`, "create_refused");
+      return safeDatabaseError("create the session", e);
     }
 
     // createSessionCore returns the row committed by
@@ -232,7 +241,16 @@ export default defineTool({
     }
 
     // Prove the roster: the host must be seated when they play.
-    const { data: parts } = await sb.from("session_participants").select("user_id, status").eq("session_id", row.id);
+    const { data: parts, error: rosterError } = await sb
+      .from("session_participants")
+      .select("user_id, status")
+      .eq("session_id", row.id);
+    if (rosterError) {
+      return errorResult(
+        `host_create_session: Session ${row.id} was created, but its roster could not be verified. — Ask a session admin to check its roster before sharing the link.`,
+        "roster_readback_failed",
+      );
+    }
     const hostSeated = (parts ?? []).some((p: any) => p.user_id === userId);
     const slug = row?.slug ?? null;
     return jsonResult(
