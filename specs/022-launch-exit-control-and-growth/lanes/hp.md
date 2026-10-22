@@ -1,7 +1,7 @@
 # Lane HP: status (only this lane writes here)
 
-status: in progress (4 of 5 closed; T114 is research)
-tasks: 4/5 (T110, T111, T112, T113)
+status: converged
+tasks: 5/5 (T110, T111, T112, T113, T114)
 last_commit: ca8a8f41a
 focused_tests: PASS — 022-hp-docs 15/15, 022-hp-health 5/5.
 
@@ -18,7 +18,7 @@ focused_tests: PASS — 022-hp-docs 15/15, 022-hp-health 5/5.
 
 | Task | Why |
 |---|---|
-| T114 HitPay research | Needs a live read of the official docs (hosts, webhook events/signature, test cards, CLI, MCP connector, agent skills) and a `docs/hitpay-latest.md` with source URLs and access dates. Nothing here can be written from memory — a wrong webhook event name is a silent money bug. Phase D's flip gate depends on it. |
+| Provider/runtime checks | Outside Phase B; dashboard configuration, enabled rails, deliveries and actual payments remain unproven. |
 
 ## REQUESTS to other lanes
 
@@ -36,6 +36,21 @@ focused_tests: PASS — 022-hp-docs 15/15, 022-hp-health 5/5.
 
 ## Blockers
 
-- T114 needs network access to the official HitPay docs; the flip itself is owner-only and stays gated on
-  Phase D = 100%.
+- No HP source blocker. The flip itself is owner-only and stays gated on Phase D = 100%.
 - `git fetch origin main` unavailable in this shell → base SHA UNVERIFIED.
+
+## CHECK-OUT 2026-10-22 — T114
+- DID: official sandbox, events, CLI, MCP, plugin and skills pages fetched; source-linked findings in `docs/hitpay-latest.md`. Refreshed occasion/checklist; corrected the mixed-case mode claim from actual resolver source.
+- EVIDENCE: `022-hp-docs.test.ts` 15/15; coordinator `tsc --noEmit -p tsconfig.json` exit 0. LOCAL_TESTED only.
+- FAILED: initial sandboxed Vite cache write EPERM; focused test passed after sandbox escalation.
+- BLOCKED: remote base UNVERIFIED; configured Git credential helper executable is missing.
+- NOT DONE: live flip, provider transactions, dashboard screenshots, rails and delivery/inbox proof. Later phases only.
+- NEXT: wait for remaining Phase B lanes.
+- Convergence: read skill and ran prerequisite checker for spec 022; assessed T110–T114, FR-015/016 and Q4 against source/current official docs. No new HP implementation finding; no empty convergence section appended.
+
+| Skill | Invoked how | What it changed |
+|---|---|---|
+| hitpay | Read installed and repo SKILL.md; fetched official sources | Distinguished endpoint signatures, production-only hosted MCP and sandbox developer tooling |
+| speckit-converge | Read SKILL.md; ran prerequisite checker; assessed HP artifacts/source | Preserved Phase D gates; avoided speculative payment-path changes |
+
+self-score: 8/10 (source/research complete; provider proof belongs to later phases).

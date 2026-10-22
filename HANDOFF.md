@@ -1,3 +1,12 @@
+## 2026-10-22 — Spec 022 HP T114 official-source research
+
+- Branch `codex/022-b-coordinate`, isolated checkout `workspace-move-recovery/phase-b-coordinate`.
+- Official HitPay material reviewed and linked in `docs/hitpay-latest.md`; hosted MCP is production-only, while CLI/plugin support sandbox. Nothing connected or installed.
+- Checklist/occasion reference refreshed; mode wording now matches case-normalizing resolver.
+- EVIDENCE: focused HP docs 15/15; TypeScript exit 0. Source/research only.
+- NOT DONE: provider/runtime tests, live flip, production SQL, push. No Phase D claim.
+- NEXT: finish the other Phase B lanes; LG remains owned by the other agent.
+
 ## 2026-10-19 (late) — PHASE C RED SUITES: R6 BADGE PIN, TEST CORRECTIONS, OPEN BLOCKERS
 
 - **Branch** `claude/phase-c-red-suites-5df8e9` (worktree of `3136d3d13`). Not pushed.

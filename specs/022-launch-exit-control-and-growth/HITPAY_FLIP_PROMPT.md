@@ -55,6 +55,11 @@ STEP 3 — Preflight (agent, read-only)
     owner already pasted them). Names only; NEVER print a value.
   Print a GO/NO-GO preflight table.
 
+Research checkpoint (T114, 2026-10-22): read `docs/hitpay-latest.md`. The hosted HitPay MCP is production-only;
+do not use it for sandbox QA. Its optional CLI uses `production`, while this app uses `HITPAY_MODE=live`.
+Dashboard event signatures cover the raw JSON with the endpoint salt; keep the separate legacy callback path.
+Re-check the official sources before the occasion. Documentation is not provider proof.
+
 STEP 4 — Owner steps (print them as a checklist; wait for "done" after each block)
   A. HitPay LIVE dashboard:
      - business verified;

@@ -390,7 +390,7 @@ Every new tool:
   - **Test:** `022-hp-health.test.tsx`.
 - [x] T113 [US3] [HP] Keep `specs/022-launch-exit-control-and-growth/HITPAY_FLIP_PROMPT.md` (the one-time occasion
   prompt, run only after Phase D = 100%) current with what T114 finds.
-- [ ] T114 [US3] [HP] Research the latest **official** HitPay material:
+- [x] T114 [US3] [HP] Research the latest **official** HitPay material:
   - docs and API changes;
   - the live vs sandbox hosts;
   - webhook events and signature;

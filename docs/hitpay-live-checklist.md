@@ -36,7 +36,7 @@ If any gate is red, stop. A live flip on top of an unproven sandbox is how money
 ## Part C — the flip
 
 6. [OWNER] Admin → `/admin/payments-health`: confirm it reports **sandbox** and which credentials are present (names, never values). This page is read-only by design; there is **no mode toggle button** and there must not be one.
-7. [OWNER] Set `HITPAY_MODE=live` — **lowercase**, exactly. Uppercase or `Live` will not match.
+7. [OWNER] Set `HITPAY_MODE=live` using the canonical **lowercase** spelling. The resolver trims and normalizes case; unrecognized values resolve to sandbox.
 8. [OWNER] Press **Publish** in Lovable. Then verify `https://ilwirsports.app/version.json` shows the new SHA before testing.
 9. [OWNER] **RM 1 real card test.** Expected: the order reaches a paid state, the receipt shows the provider reference, and `/admin/payments-health` shows a live-mode payment.
 10. [OWNER] **Refund that RM 1.** Expected: the order becomes refunded and the refund ledger records it. The ceiling guard (`assert_refund_allowed`) refuses anything above the captured amount — a refusal here means the guard worked, not that the refund failed.
@@ -53,4 +53,5 @@ If any gate is red, stop. A live flip on top of an unproven sandbox is how money
 
 - The exact dashboard labels above are written from the runbook, not from a screenshot taken today.
   If HitPay has renamed a menu item, follow the runbook's intent and record the new label here.
-- HitPay API/doc changes since 2026-10-06 are **UNVERIFIED** — task T114 (official docs re-read) is still open.
+- Official material was re-read on 2026-10-22 for T114: see [the source-linked findings](hitpay-latest.md).
+  Provider behavior, dashboard settings and installed CLI/connector functionality remain **UNVERIFIED**.
