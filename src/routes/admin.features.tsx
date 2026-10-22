@@ -1,11 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
 import { AdminSurfaceGuide } from "@/components/admin/AdminSurfaceGuide";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Home as HomeIcon, Calendar, MessageCircle, Shield, ShoppingBag, Trophy, Wrench, Loader2, Save, PowerOff, Power, History, CheckCircle2, XCircle, Pencil, Plus, PhoneCall } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { safeSubscribe, safeRemoveChannel } from "@/integrations/supabase/safe-channel";
-import { getClientUserId } from "@/lib/require-auth-client";
+import { setFeatureFlags } from "@/lib/feature-flags.functions";
 import { FEATURE_KEYS, type FeatureFlag, type FeatureKey } from "@/lib/feature-flags";
 import { Switch } from "@/components/ui/switch";
 import { Input } from "@/components/ui/input";
@@ -123,6 +124,22 @@ function AdminFeaturesPage() {
     };
   }, []);
 
+  const setFlags = useServerFn(setFeatureFlags);
+
+  /**
+   * 022 ADM T072: the ONE writer for a feature flag. The browser cannot change
+   * what every member sees — the server function re-checks the admin role,
+   * writes with the service role and audits the change.
+   */
+  async function writeFlags(flags: Array<Partial<FeatureFlag> & { key: FeatureKey }>): Promise<string | null> {
+    try {
+      await setFlags({ data: { flags } });
+      return null;
+    } catch (e) {
+      return e instanceof Error ? e.message : String(e);
+    }
+  }
+
   function update(k: FeatureKey, patch: Partial<FeatureFlag>) {
     setDraft((d) => (d ? { ...d, [k]: { ...d[k], ...patch } } : d));
   }
@@ -131,18 +148,12 @@ function AdminFeaturesPage() {
     if (!draft) return;
     const f = draft[k];
     setSavingKey(k);
-    const __uid = getClientUserId();
-    const { error } = await supabase.from("feature_flags").upsert({
-      key: k,
-      enabled: f.enabled,
-      status: f.status,
-      title: f.title,
-      message: f.message,
-      updated_by: __uid ?? null,
-    });
+    const failure = await writeFlags([
+      { key: k, enabled: f.enabled, status: f.status, title: f.title, message: f.message },
+    ]);
     setSavingKey(null);
-    if (error) {
-      toast.error(`Failed to save ${META[k].label}: ${error.message}`);
+    if (failure) {
+      toast.error(`Failed to save ${META[k].label}: ${failure}`);
     } else {
       toast.success(`${META[k].label} updated · live now`);
       markSaved(k);
@@ -152,17 +163,17 @@ function AdminFeaturesPage() {
   async function quickToggle(k: FeatureKey, enabled: boolean) {
     update(k, { enabled });
     setSavingKey(k);
-    const __uid = getClientUserId();
-    const { error } = await supabase.from("feature_flags").upsert({
-      key: k,
-      enabled,
-      status: draft?.[k].status ?? "coming_soon",
-      title: draft?.[k].title ?? null,
-      message: draft?.[k].message ?? null,
-      updated_by: __uid ?? null,
-    });
+    const failure = await writeFlags([
+      {
+        key: k,
+        enabled,
+        status: draft?.[k].status ?? "coming_soon",
+        title: draft?.[k].title ?? null,
+        message: draft?.[k].message ?? null,
+      },
+    ]);
     setSavingKey(null);
-    if (error) toast.error(error.message);
+    if (failure) toast.error(failure);
     else {
       toast.success(`${META[k].label} ${enabled ? "enabled" : "disabled"} · live now`);
       markSaved(k);
@@ -171,17 +182,15 @@ function AdminFeaturesPage() {
 
   async function bulkSet(enabled: boolean) {
     if (!draft) return;
-    const __uid = getClientUserId();
     const rows = FEATURE_KEYS.map((k) => ({
       key: k,
       enabled,
       status: draft[k].status,
       title: draft[k].title,
       message: draft[k].message,
-      updated_by: __uid ?? null,
     }));
-    const { error } = await supabase.from("feature_flags").upsert(rows);
-    if (error) toast.error(error.message);
+    const failure = await writeFlags(rows);
+    if (failure) toast.error(failure);
     else toast.success(enabled ? "All modules enabled" : "All modules disabled");
   }
 
