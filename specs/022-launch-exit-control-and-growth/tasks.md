@@ -417,7 +417,7 @@ Every new tool:
 
 ## Lane RV — reviews, recaps, article social, journal (US7)
 
-- [ ] T140 [US7] [RV] `session_reviews` schema + RPCs (FR-070) — migration `20261022097000_session_reviews.sql`.
+- [x] T140 [US7] [RV] `session_reviews` schema + RPCs (FR-070) — migration `20261022097000_session_reviews.sql`.
   - **Surface:**
     - the table plus RLS: the reviewer owns their row; public read only `status='visible' AND consent_public`;
       staff read all;
