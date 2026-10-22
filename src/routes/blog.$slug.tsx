@@ -68,8 +68,12 @@ export const Route = createFileRoute("/blog/$slug")({
     const title = `${loaderData.title} | ${APP_BRAND}`;
     const description = loaderData.excerpt ?? loaderData.title;
     const image = loaderData.hero_url ?? "/og-default.jpg?v=3";
+    const robots = loaderData.is_unenriched_product_article === true
+      ? [{ name: "robots", content: "noindex,follow" }]
+      : [];
     return {
       meta: [
+        ...robots,
         { title },
         { name: "description", content: description },
         { property: "og:title", content: loaderData.title },

@@ -965,26 +965,36 @@ export const getPublicArticle = createServerFn({ method: "GET" })
     const { data: row } = await supabaseAdmin
       .from("articles")
       .select(
-        "id, slug, title, excerpt, body_md, hero_url, author_name, sport_slug, country_code, city, published_at, updated_at, seo_title, meta_description, faq, featured",
+        "id, slug, title, excerpt, body_md, hero_url, author_name, sport_slug, country_code, city, published_at, updated_at, seo_title, meta_description, faq, featured, metadata",
       )
       .eq("slug", data.slug)
       .in("status", ["published", "scheduled"])
       .lte("published_at", nowIso)
       .maybeSingle();
 
+    if (!row) return null;
+
+    const { metadata: articleMetadata, ...publicRow } = row as typeof row & { metadata?: unknown };
+    const articleMeta =
+      articleMetadata && typeof articleMetadata === "object" && !Array.isArray(articleMetadata)
+        ? (articleMetadata as Record<string, unknown>)
+        : {};
+    const is_unenriched_product_article =
+      articleMeta.auto === true && articleMeta.enriched !== true;
+
     // Founder byline contract (SEO E-E-A-T): every public article carries an
     // explicit author identity. The founder byline links the Person JSON-LD
     // node back to Yusuf's credentials; editorial/other authors keep their own
     // name with the standard editor title.
     const FOUNDER_NAME = "Yusuf Kilany";
-    const authorName = String((row as any)?.author_name ?? "").trim();
+    const authorName = String((publicRow as any)?.author_name ?? "").trim();
     const isFounder = !authorName || authorName === FOUNDER_NAME;
     const author_byline = isFounder ? FOUNDER_NAME : authorName;
     const author_title = isFounder
       ? "Founder, ILWIR Sports"
       : "Editor, ILWIR Sports";
 
-    return row ? { ...row, author_byline, author_title } : null;
+    return { ...publicRow, author_byline, author_title, is_unenriched_product_article };
   });
 
 export const getRelatedArticles = createServerFn({ method: "GET" })
