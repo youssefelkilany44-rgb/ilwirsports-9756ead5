@@ -1,5 +1,8 @@
 # HITPAY PRODUCTION CUTOVER — real remaining actions only
 
+> **Not canonical.** The single source of truth for the live flip is
+> `specs/016-launch-money-and-growth/HITPAY_LIVE_FLIP_RUNBOOK.md`. This page is an entry point.
+
 Status: SANDBOX. Do not flip until the sandbox gate (§9 of the commerce
 directive) is proven with real sandbox keys and the owner authorizes live in
 writing. No real-money test without explicit owner authorization for that

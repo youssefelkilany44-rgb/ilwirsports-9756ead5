@@ -1,5 +1,8 @@
 # HitPay Go-Live Checklist (sandbox → live)
 
+> **Not canonical.** The single source of truth for the live flip is
+> `specs/016-launch-money-and-growth/HITPAY_LIVE_FLIP_RUNBOOK.md`. This page is an entry point.
+
 Status: **currently SANDBOX**. This is the exact, code-verified sequence to switch ILWIR
 store + membership + flex-league payments to real money. Nothing here is applied automatically —
 every step marked **[OWNER]** is a human action (secrets / prod DB / publish).

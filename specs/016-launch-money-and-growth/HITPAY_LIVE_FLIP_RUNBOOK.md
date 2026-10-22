@@ -6,6 +6,10 @@ Sources:
 - the `hitpay` skill
 - QA audit `qa-fcm-email-hitpay.md`
 
+**CANONICAL DOCUMENT.** This runbook is the single source of truth for the live flip.
+`docs/HITPAY_GO_LIVE.md`, `docs/ai/HITPAY_PRODUCTION_CUTOVER.md` and
+`docs/hitpay-live-checklist.md` are entry points that link here; if they disagree, this file wins.
+
 **Never paste a key or salt into chat, a commit, or a screenshot.** Names only below.
 
 ---
@@ -25,8 +29,8 @@ Sources:
 
 1. **Business verification complete.** The dashboard shows no "Complete verification" banner and payouts are enabled to your Malaysian bank account.
 2. **Payment methods.** Settings → Payment Methods: enable **Card**, **FPX** (MY online banking) and **DuitNow QR**. Grab/Touch 'n Go are optional. Currency **MYR**.
-   - Memberships charge card only (`membership-billing.functions.ts:503 payment_methods:["card"]`).
-   - Store and Flex entries let HitPay show every enabled method (`entry-checkout.server.ts:146`).
+   - Memberships charge card only (`membership-billing.functions.ts:704 payment_methods:["card"]`).
+   - Store and Flex entries pass NO `payment_methods[]` on purpose (`entry-checkout.server.ts:148`), so HitPay offers every method the merchant has enabled.
 3. **Recurring Billing ON.** Memberships call `/v1/recurring-billing`. If it's off, Plus/Pro/Elite checkout fails in live.
    - You do NOT need to create HitPay "plans". All tiers use amount+cycle; every `hitpay_plan_*_id` is NULL.
 4. **API key.** Settings → **API Keys** → copy the **API Key** and the **Salt**. Keep them in a password manager for the next step.
