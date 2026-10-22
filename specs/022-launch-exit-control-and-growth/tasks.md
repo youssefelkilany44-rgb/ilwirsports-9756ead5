@@ -374,10 +374,10 @@ Every new tool:
 
 ## Lane HP — HitPay live (US3, owner-gated)
 
-- [ ] T110 [P] [US3] [HP] Fix the stale docs (FR-015): the OWNER_REQUEST_LEDGER HitPay row must say `HITPAY_LIVE_*`;
+- [x] T110 [P] [US3] [HP] Fix the stale docs (FR-015): the OWNER_REQUEST_LEDGER HitPay row must say `HITPAY_LIVE_*`;
   correct the runbook's line citations; reconcile with `docs/HITPAY_GO_LIVE.md` and
   `docs/ai/HITPAY_PRODUCTION_CUTOVER.md` (one canonical doc; the others link to it).
-- [ ] T111 [US3] [HP] Write `docs/hitpay-live-checklist.md`: a numbered owner checklist with exact clicks and
+- [x] T111 [US3] [HP] Write `docs/hitpay-live-checklist.md`: a numbered owner checklist with exact clicks and
   expected screens.
   - Gates G1–G6 come from the runbook.
   - Then: business verified; Card, FPX and DuitNow on; Recurring on; live webhook URL plus 5 events; paste the 3
@@ -385,10 +385,10 @@ Every new tool:
   - Then: dry check on `/admin/payments-health`; set `HITPAY_MODE=live`; Publish; RM 1 test; refund; membership
     test.
   - Then: rollback.
-- [ ] T112 [US3] [HP] Make `/admin/payments-health` show live-credential presence (names only) and the current mode.
+- [x] T112 [US3] [HP] Make `/admin/payments-health` show live-credential presence (names only) and the current mode.
   Read-only.
   - **Test:** `022-hp-health.test.tsx`.
-- [ ] T113 [US3] [HP] Keep `specs/022-launch-exit-control-and-growth/HITPAY_FLIP_PROMPT.md` (the one-time occasion
+- [x] T113 [US3] [HP] Keep `specs/022-launch-exit-control-and-growth/HITPAY_FLIP_PROMPT.md` (the one-time occasion
   prompt, run only after Phase D = 100%) current with what T114 finds.
 - [ ] T114 [US3] [HP] Research the latest **official** HitPay material:
   - docs and API changes;
