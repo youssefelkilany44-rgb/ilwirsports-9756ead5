@@ -78,6 +78,7 @@ import {
   PccSupportTab,
 } from "@/components/admin/PlayerCommandSheetTabs";
 import { PccLifecycleTab } from "@/components/admin/PccLifecycleTab";
+import { PccErrorsTab } from "@/components/admin/PccErrorsTab";
 import { Activity, CalendarDays, CreditCard, Heart } from "lucide-react";
 
 import {
@@ -1039,19 +1040,7 @@ function PlayerCommandSheet({
               </TabsContent>
 
               <TabsContent value="errors" className="mt-4 space-y-3">
-                <div className="rounded-md border border-border bg-emerald-950/30 p-3 text-xs text-muted-foreground">
-                  Per-player error occurrences are queried from <code>client_errors</code> via the
-                  canonical <code>/admin/errors</code> workflow. Deep-linked below by user id —
-                  never inlined here to keep one source of truth for error triage.
-                </div>
-                <Link
-                  to={"/admin/errors" as any}
-                  search={{ userId } as any}
-                  className="inline-flex items-center gap-1 rounded border border-border bg-card px-3 py-2 text-sm text-foreground hover:bg-emerald-900/40"
-                >
-                  Open {displayName}’s errors in the canonical workflow{" "}
-                  <ExternalLink className="h-3 w-3" />
-                </Link>
+                <PccErrorsTab userId={userId!} />
               </TabsContent>
 
               <TabsContent value="safety" className="mt-4 space-y-3">
