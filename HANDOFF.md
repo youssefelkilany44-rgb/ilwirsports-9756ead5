@@ -1,3 +1,20 @@
+## 2026-10-22 — Spec 022 S T012 package authority prerequisite
+
+- Omitted `package_id` resolves from the current product-owned variant snapshot in preview, hash and confirm; explicit null still unlinks. A new variant cannot inherit another row's package.
+- Package RPC errors retain machine-readable code/constraint for SM's safe collision response.
+- EVIDENCE: two red-first reproductions, final `022-s-packages` 6/6, existing variant schema 6/6, TypeScript exit 0.
+- NOT DONE: SM tool mapping, direct privileged SQL callers and live/browser proof; T012 remains unchecked until SM lands its half.
+- NEXT: SM incorporates this prerequisite and finishes its handler matrix.
+
+## 2026-10-22 — Spec 022 HP T114 official-source research
+
+- Branch `codex/022-b-coordinate`, isolated checkout `workspace-move-recovery/phase-b-coordinate`.
+- Official HitPay material reviewed and linked in `docs/hitpay-latest.md`; hosted MCP is production-only, while CLI/plugin support sandbox. Nothing connected or installed.
+- Checklist/occasion reference refreshed; mode wording now matches case-normalizing resolver.
+- EVIDENCE: focused HP docs 15/15; TypeScript exit 0. Source/research only.
+- NOT DONE: provider/runtime tests, live flip, production SQL, push. No Phase D claim.
+- NEXT: finish the other Phase B lanes; LG remains owned by the other agent.
+
 ## 2026-10-19 (late) — PHASE C RED SUITES: R6 BADGE PIN, TEST CORRECTIONS, OPEN BLOCKERS
 
 - **Branch** `claude/phase-c-red-suites-5df8e9` (worktree of `3136d3d13`). Not pushed.
