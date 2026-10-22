@@ -1,8 +1,8 @@
 # Lane LG: status (only this lane writes here)
 
-status: in progress (7 of 10 closed)
-tasks: 7/10 (T031, T032, T033, T034, T035, T036, T037)
-last_commit: b093ba95a
+status: in progress (8 of 10 closed)
+tasks: 8/10 (T031, T032, T033, T034, T035, T036, T037, T039)
+last_commit: 2ace46542
 focused_tests: PASS — see Closed. T035 was written RED-first; the suite is being re-run after a
 node_modules repair (169 package dirs were emptied mid-session by something outside the repo).
 
@@ -18,12 +18,12 @@ node_modules repair (169 package dirs were emptied mid-session by something outs
 | T036 | Both journeys are written down: `docs/journeys/flex-league.md` and `docs/journeys/team-league.md` carry every step's route, server function and states, the conduct gate, the reschedule rule, the QR ceremony, the walkover window, the single audited auto-confirm, the reopen path and the close. `022-lg-journey-routes-exist.test.ts` parses the docs and refuses a route with no route file — it resolves the `.index.tsx` and pathless-layout (`leagues_.…`) conventions, and it fails on the first route the docs invent. | `9ad184147` |
 
 | T037 | `scripts/qa/d7-team-flow.mjs` walks one team-league season in the order the server allows it, and it corrects the task text on one point: the objection cannot land after both captains sign, because `dispute_league_match_sheet` refuses anything that is not `pending_confirm`. The objection is raised between the first and second signature, the organizer resolves it through `reopenMatchSheet` (which clears both signatures), and the runner then *probes* the refusal instead of assuming it. The table is derived twice by two routes that share no code — a fixture replay and an independent tally of the score table — and both are checked against the invariants any correct table must satisfy (goals for = goals against, points = 3×decisive + 2×drawn, played ≤ n−1). Dry run by default; `--live` exits 2 even with the guard set and only prints the call plan. No HTTP client in the file at all. | `b093ba95a` |
+| T039 | Eleven rules from `10-COMPETITION-SYSTEM.md` §5–§6 are now pinned against the source that has to honour them. Seven conform. Four do not, and all four are scoring changes, so they are recorded as OWNER QUESTIONS in the lane file rather than applied — and the test fails if any of them is removed from that file, so the gap cannot go quiet: the engine awards 3/1/per-set-won where the spec says 5/3/1/0 with no super-tiebreak-loss or games-earned tier; cross-division halves BOTH sides so beating up is penalised; B and C are not one level; nothing stops a Veterans player paired outside V. The Quick Guide is the one thing that was simply missing — "how scoring works" existed on the league page and the flex shell, "how to report a result" existed nowhere, and neither was on the match page. `LeagueQuickGuide.tsx` carries both, on the league page (flex and team branches) and the match page, with a `variant` because the two leagues confirm a result by different routes. The T036 journey test now parses every identifier out of the docs instead of trusting a hand-written list. | `2ace46542` |
 
 ## NOT DONE
 
 | Task | Why |
 |---|---|
-| T039 Rules conformance to `10-COMPETITION-SYSTEM.md` §5–§6 | Not started. |
 | T030 Flex flow reachability + `scripts/qa/d6-flex-flow.mjs` | Not started. |
 | T038 Lane self-audit | Partial: touched files carry no TODO; no dependency added. |
 
