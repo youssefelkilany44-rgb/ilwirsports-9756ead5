@@ -520,10 +520,13 @@ function SeasonCloseReadiness({
 }: {
   readiness: {
     unplayedFixtures: number;
+    flexUnplayed: number;
+    flexDisputed: number;
     disputedSheets: Array<{ fixture_id: string; round: number | null; note: string | null }>;
     playedWithoutConfirmedSheet: number;
     unpaidTeams: number;
     endDatePassed: boolean;
+    hasMatches: boolean;
     isReady: boolean;
   };
   seasonName: string;
@@ -539,6 +542,36 @@ function SeasonCloseReadiness({
             {readiness.unplayedFixtures} still to play
           </span>
         ),
+    },
+    {
+      // A flex season has no league_fixtures rows at all, so the row above
+      // reads zero for a flex season no matter how many matches are unplayed.
+      label: "Flex matches unplayed",
+      ok: readiness.flexUnplayed === 0,
+      hint:
+        readiness.flexUnplayed === 0 ? null : (
+          <span>{readiness.flexUnplayed} still proposed or accepted</span>
+        ),
+    },
+    {
+      label: "Disputed flex results",
+      ok: readiness.flexDisputed === 0,
+      hint:
+        readiness.flexDisputed === 0 ? null : (
+          <Link
+            to="/admin/flex-disputes"
+            className="underline decoration-dotted"
+          >
+            {readiness.flexDisputed} awaiting the organizer
+          </Link>
+        ),
+    },
+    {
+      // The empty-season guard. Every count above is zero for a season with
+      // no matches in it, which is why this row exists on its own.
+      label: "Season has matches",
+      ok: readiness.hasMatches,
+      hint: readiness.hasMatches ? null : <span>nothing drawn or proposed yet</span>,
     },
     {
       label: "Disputed score sheets",

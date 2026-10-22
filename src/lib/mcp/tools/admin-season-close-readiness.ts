@@ -97,6 +97,12 @@ export default defineTool({
     if (unconfirmed.length > 0) issues.push(`${unconfirmed.length} played fixtures have unconfirmed score sheets.`);
     if (disputed.length > 0) issues.push(`${disputed.length} match score disputes remain unresolved.`);
     if (flexDisputed.length > 0) issues.push(`${flexDisputed.length} flex match score disputes remain unresolved.`);
+    // An empty season has zero of every blocker above, so it used to pass all
+    // of them. Closing it would freeze an empty table and seed a knockout out
+    // of nothing, so the absence of matches is itself a blocker.
+    if (fixtureRows.length === 0 && flexRows.length === 0) {
+      issues.push("This season holds no matches — nothing to close.");
+    }
 
     const isReady = issues.length === 0;
 
