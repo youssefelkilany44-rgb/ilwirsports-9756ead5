@@ -143,6 +143,7 @@ import { Route as AdminPermissionsTestRouteImport } from './routes/admin.permiss
 import { Route as AdminPersonalMotivationErrorsRouteImport } from './routes/admin.personal-motivation-errors'
 import { Route as AdminPlayPageAuditRouteImport } from './routes/admin.play-page-audit'
 import { Route as AdminPrayerTzDebugRouteImport } from './routes/admin.prayer-tz-debug'
+import { Route as AdminPromoCodesRouteImport } from './routes/admin.promo-codes'
 import { Route as AdminPushDiagnosticsRouteImport } from './routes/admin.push-diagnostics'
 import { Route as AdminPwaRouteImport } from './routes/admin.pwa'
 import { Route as AdminQrRouteImport } from './routes/admin.qr'
@@ -161,6 +162,7 @@ import { Route as AdminSeoScanRouteImport } from './routes/admin.seo-scan'
 import { Route as AdminSessionEditEmailsRouteImport } from './routes/admin.session-edit-emails'
 import { Route as AdminSessionsRouteImport } from './routes/admin.sessions'
 import { Route as AdminShippingRouteImport } from './routes/admin.shipping'
+import { Route as AdminSignupsRouteImport } from './routes/admin.signups'
 import { Route as AdminSplashRouteImport } from './routes/admin.splash'
 import { Route as AdminSponsorsRouteImport } from './routes/admin.sponsors'
 import { Route as AdminStoreRouteImport } from './routes/admin.store'
@@ -1091,6 +1093,11 @@ const AdminPrayerTzDebugRoute = AdminPrayerTzDebugRouteImport.update({
   path: '/prayer-tz-debug',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminPromoCodesRoute = AdminPromoCodesRouteImport.update({
+  id: '/promo-codes',
+  path: '/promo-codes',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminPushDiagnosticsRoute = AdminPushDiagnosticsRouteImport.update({
   id: '/push-diagnostics',
   path: '/push-diagnostics',
@@ -1179,6 +1186,11 @@ const AdminSessionsRoute = AdminSessionsRouteImport.update({
 const AdminShippingRoute = AdminShippingRouteImport.update({
   id: '/shipping',
   path: '/shipping',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminSignupsRoute = AdminSignupsRouteImport.update({
+  id: '/signups',
+  path: '/signups',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminSplashRoute = AdminSplashRouteImport.update({
@@ -2641,6 +2653,7 @@ export interface FileRoutesByFullPath {
   '/admin/personal-motivation-errors': typeof AdminPersonalMotivationErrorsRoute
   '/admin/play-page-audit': typeof AdminPlayPageAuditRoute
   '/admin/prayer-tz-debug': typeof AdminPrayerTzDebugRoute
+  '/admin/promo-codes': typeof AdminPromoCodesRoute
   '/admin/push-diagnostics': typeof AdminPushDiagnosticsRoute
   '/admin/pwa': typeof AdminPwaRoute
   '/admin/qr': typeof AdminQrRoute
@@ -2659,6 +2672,7 @@ export interface FileRoutesByFullPath {
   '/admin/session-edit-emails': typeof AdminSessionEditEmailsRoute
   '/admin/sessions': typeof AdminSessionsRoute
   '/admin/shipping': typeof AdminShippingRoute
+  '/admin/signups': typeof AdminSignupsRoute
   '/admin/splash': typeof AdminSplashRoute
   '/admin/sponsors': typeof AdminSponsorsRoute
   '/admin/store': typeof AdminStoreRouteWithChildren
@@ -3039,6 +3053,7 @@ export interface FileRoutesByTo {
   '/admin/personal-motivation-errors': typeof AdminPersonalMotivationErrorsRoute
   '/admin/play-page-audit': typeof AdminPlayPageAuditRoute
   '/admin/prayer-tz-debug': typeof AdminPrayerTzDebugRoute
+  '/admin/promo-codes': typeof AdminPromoCodesRoute
   '/admin/push-diagnostics': typeof AdminPushDiagnosticsRoute
   '/admin/pwa': typeof AdminPwaRoute
   '/admin/qr': typeof AdminQrRoute
@@ -3057,6 +3072,7 @@ export interface FileRoutesByTo {
   '/admin/session-edit-emails': typeof AdminSessionEditEmailsRoute
   '/admin/sessions': typeof AdminSessionsRoute
   '/admin/shipping': typeof AdminShippingRoute
+  '/admin/signups': typeof AdminSignupsRoute
   '/admin/splash': typeof AdminSplashRoute
   '/admin/sponsors': typeof AdminSponsorsRoute
   '/admin/store': typeof AdminStoreRouteWithChildren
@@ -3441,6 +3457,7 @@ export interface FileRoutesById {
   '/admin/personal-motivation-errors': typeof AdminPersonalMotivationErrorsRoute
   '/admin/play-page-audit': typeof AdminPlayPageAuditRoute
   '/admin/prayer-tz-debug': typeof AdminPrayerTzDebugRoute
+  '/admin/promo-codes': typeof AdminPromoCodesRoute
   '/admin/push-diagnostics': typeof AdminPushDiagnosticsRoute
   '/admin/pwa': typeof AdminPwaRoute
   '/admin/qr': typeof AdminQrRoute
@@ -3459,6 +3476,7 @@ export interface FileRoutesById {
   '/admin/session-edit-emails': typeof AdminSessionEditEmailsRoute
   '/admin/sessions': typeof AdminSessionsRoute
   '/admin/shipping': typeof AdminShippingRoute
+  '/admin/signups': typeof AdminSignupsRoute
   '/admin/splash': typeof AdminSplashRoute
   '/admin/sponsors': typeof AdminSponsorsRoute
   '/admin/store': typeof AdminStoreRouteWithChildren
@@ -3845,6 +3863,7 @@ export interface FileRouteTypes {
     | '/admin/personal-motivation-errors'
     | '/admin/play-page-audit'
     | '/admin/prayer-tz-debug'
+    | '/admin/promo-codes'
     | '/admin/push-diagnostics'
     | '/admin/pwa'
     | '/admin/qr'
@@ -3863,6 +3882,7 @@ export interface FileRouteTypes {
     | '/admin/session-edit-emails'
     | '/admin/sessions'
     | '/admin/shipping'
+    | '/admin/signups'
     | '/admin/splash'
     | '/admin/sponsors'
     | '/admin/store'
@@ -4243,6 +4263,7 @@ export interface FileRouteTypes {
     | '/admin/personal-motivation-errors'
     | '/admin/play-page-audit'
     | '/admin/prayer-tz-debug'
+    | '/admin/promo-codes'
     | '/admin/push-diagnostics'
     | '/admin/pwa'
     | '/admin/qr'
@@ -4261,6 +4282,7 @@ export interface FileRouteTypes {
     | '/admin/session-edit-emails'
     | '/admin/sessions'
     | '/admin/shipping'
+    | '/admin/signups'
     | '/admin/splash'
     | '/admin/sponsors'
     | '/admin/store'
@@ -4644,6 +4666,7 @@ export interface FileRouteTypes {
     | '/admin/personal-motivation-errors'
     | '/admin/play-page-audit'
     | '/admin/prayer-tz-debug'
+    | '/admin/promo-codes'
     | '/admin/push-diagnostics'
     | '/admin/pwa'
     | '/admin/qr'
@@ -4662,6 +4685,7 @@ export interface FileRouteTypes {
     | '/admin/session-edit-emails'
     | '/admin/sessions'
     | '/admin/shipping'
+    | '/admin/signups'
     | '/admin/splash'
     | '/admin/sponsors'
     | '/admin/store'
@@ -6067,6 +6091,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminPrayerTzDebugRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/promo-codes': {
+      id: '/admin/promo-codes'
+      path: '/promo-codes'
+      fullPath: '/admin/promo-codes'
+      preLoaderRoute: typeof AdminPromoCodesRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/push-diagnostics': {
       id: '/admin/push-diagnostics'
       path: '/push-diagnostics'
@@ -6191,6 +6222,13 @@ declare module '@tanstack/react-router' {
       path: '/shipping'
       fullPath: '/admin/shipping'
       preLoaderRoute: typeof AdminShippingRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/signups': {
+      id: '/admin/signups'
+      path: '/signups'
+      fullPath: '/admin/signups'
+      preLoaderRoute: typeof AdminSignupsRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/splash': {
@@ -8253,6 +8291,7 @@ interface AdminRouteChildren {
   AdminPersonalMotivationErrorsRoute: typeof AdminPersonalMotivationErrorsRoute
   AdminPlayPageAuditRoute: typeof AdminPlayPageAuditRoute
   AdminPrayerTzDebugRoute: typeof AdminPrayerTzDebugRoute
+  AdminPromoCodesRoute: typeof AdminPromoCodesRoute
   AdminPushDiagnosticsRoute: typeof AdminPushDiagnosticsRoute
   AdminPwaRoute: typeof AdminPwaRoute
   AdminQrRoute: typeof AdminQrRoute
@@ -8271,6 +8310,7 @@ interface AdminRouteChildren {
   AdminSessionEditEmailsRoute: typeof AdminSessionEditEmailsRoute
   AdminSessionsRoute: typeof AdminSessionsRoute
   AdminShippingRoute: typeof AdminShippingRoute
+  AdminSignupsRoute: typeof AdminSignupsRoute
   AdminSplashRoute: typeof AdminSplashRoute
   AdminSponsorsRoute: typeof AdminSponsorsRoute
   AdminStoreRoute: typeof AdminStoreRouteWithChildren
@@ -8341,6 +8381,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminPersonalMotivationErrorsRoute: AdminPersonalMotivationErrorsRoute,
   AdminPlayPageAuditRoute: AdminPlayPageAuditRoute,
   AdminPrayerTzDebugRoute: AdminPrayerTzDebugRoute,
+  AdminPromoCodesRoute: AdminPromoCodesRoute,
   AdminPushDiagnosticsRoute: AdminPushDiagnosticsRoute,
   AdminPwaRoute: AdminPwaRoute,
   AdminQrRoute: AdminQrRoute,
@@ -8359,6 +8400,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminSessionEditEmailsRoute: AdminSessionEditEmailsRoute,
   AdminSessionsRoute: AdminSessionsRoute,
   AdminShippingRoute: AdminShippingRoute,
+  AdminSignupsRoute: AdminSignupsRoute,
   AdminSplashRoute: AdminSplashRoute,
   AdminSponsorsRoute: AdminSponsorsRoute,
   AdminStoreRoute: AdminStoreRouteWithChildren,

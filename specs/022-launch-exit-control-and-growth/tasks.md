@@ -289,7 +289,7 @@ Every new tool:
   drawer and cancel with a reason (uses `cancelStaffSession`). Add to the `admin.tsx` nav.
   - **Test:** `022-adm-sessions.test.tsx`.
   - **Skill:** `react-patterns`, `accessibility`.
-- [ ] T071 [P] [US2] [ADM] `/admin/promo-codes` and `/admin/signups`: list and act through the existing server
+- [x] T071 [P] [US2] [ADM] `/admin/promo-codes` and `/admin/signups`: list and act through the existing server
   functions.
   - **Test:** `022-adm-promo-signups.test.tsx`.
 - [x] T072 [US2] [ADM] Move feature flags to a server function (FR-032): new `src/lib/feature-flags.functions.ts`

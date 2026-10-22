@@ -148,6 +148,7 @@ const NAV_SECTIONS: {
     label: "People",
     items: [
       { to: "/admin/users", label: "Users", icon: Users },
+      { to: "/admin/signups", label: "Signups", icon: Users },
       { to: "/admin/roles", label: "Roles", icon: ShieldCheck },
       { to: "/admin/reports", label: "Reports", icon: Flag },
       { to: "/admin/support", label: "Support", icon: Bell },
@@ -173,6 +174,7 @@ const NAV_SECTIONS: {
     label: "Revenue",
     items: [
       { to: "/admin/store", label: "Store", icon: ShoppingBag },
+      { to: "/admin/promo-codes", label: "Promo codes", icon: Megaphone },
       { to: "/admin/store/products", label: "Products", icon: ShoppingBag },
       { to: "/admin/store/collections", label: "Collections", icon: ShoppingBag },
       { to: "/admin/store/homepage", label: "Store Homepage", icon: ShoppingBag },
