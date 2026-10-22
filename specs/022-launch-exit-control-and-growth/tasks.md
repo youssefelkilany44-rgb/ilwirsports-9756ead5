@@ -532,7 +532,7 @@ Every new tool:
 
 ## Lane DX — diagnostics and staff lens UX (US8)
 
-- [ ] T150 [US8] [DX] The `DiagnosticsCard` component (FR-077) in `src/components/staff/DiagnosticsCard.tsx`.
+- [x] T150 [US8] [DX] The `DiagnosticsCard` component (FR-077) in `src/components/staff/DiagnosticsCard.tsx`.
   - Plain-language names, a status chip, seconds with a threshold, counts, and on failure "What this means / What to
     do / Copy error".
   - Replace the Home feed diagnostics panel. Find it by the literal "Home feed diagnostics" and migrate the other
@@ -543,12 +543,12 @@ Every new tool:
   readable causes from `client_errors` (no PII, no stack).
   - It reuses the admin error functions; the server checks the staff role.
   - **Test:** `022-dx-user-errors.test.ts`.
-- [ ] T152 [US8] [DX] Staff lens toggle redesign (FR-078): `StaffLensToggle.tsx`, `StaffLensBanner.tsx`,
+- [x] T152 [US8] [DX] Staff lens toggle redesign (FR-078): `StaffLensToggle.tsx`, `StaffLensBanner.tsx`,
   `use-staff-lens.ts`.
   - The pill toggle, the first-use explainer, the "Back to member view" banner, the kill switch kept.
   - Diagnostics render only when the lens is ON and staff is server-confirmed.
   - **Test:** `022-dx-staff-lens.test.tsx`.
-- [ ] T153 [US8] [DX] Lane self-audit.
+- [x] T153 [US8] [DX] Lane self-audit.
 
 ## Lane SM — MCP store and sessions final stage (US9)
 
