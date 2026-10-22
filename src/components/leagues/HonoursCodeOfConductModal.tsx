@@ -9,7 +9,9 @@
  */
 import { ShieldCheck, Clock, Handshake, Users, HeartHandshake, Ban } from "lucide-react";
 import { PremiumSheet } from "@/components/ui/ilwir/PremiumSheet";
-import { HONOURS_PILLARS, acceptHonoursCode } from "@/lib/honours-code";
+import { acceptHonoursCode } from "@/lib/honours-code";
+import { conductCopy, honoursPillars } from "@/lib/honours-pillars";
+import { useI18n } from "@/lib/i18n";
 
 const PILLAR_ICONS: Record<string, React.ReactNode> = {
   punctuality: <Clock className="size-4" />,
@@ -30,6 +32,11 @@ export function HonoursCodeOfConductModal({
   /** Called when the player backs out — cancel the gated action. */
   onDecline: () => void;
 }) {
+  // 022 / LG / T032 — FR-041: the code reads in the player's language.
+  const { t } = useI18n();
+  const pillars = honoursPillars(t);
+  const copy = conductCopy(t);
+
   function agree() {
     acceptHonoursCode();
     onAgree();
@@ -43,7 +50,7 @@ export function HonoursCodeOfConductModal({
       dismissOnBackdrop={false}
       hideClose
       eyebrow="ILWIR Honours"
-      title="The Code of Conduct"
+      title={copy.title}
     >
       <div className="space-y-3">
         <p className="text-xs leading-relaxed text-mist">
@@ -51,7 +58,7 @@ export function HonoursCodeOfConductModal({
           to every league, division and match you play.
         </p>
 
-        {HONOURS_PILLARS.map((p) => (
+        {pillars.map((p) => (
           <div key={p.key} className="flex gap-3 rounded-xl border border-border bg-card/60 p-3">
             <div className="grid size-8 shrink-0 place-items-center rounded-lg bg-gradient-gold/15 text-gold">
               {PILLAR_ICONS[p.key]}
@@ -68,7 +75,7 @@ export function HonoursCodeOfConductModal({
           className="mt-1 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-[var(--border-active-gold)] bg-gradient-gold/10 py-3 text-sm font-semibold text-pearl glow-gold-md"
         >
           <ShieldCheck className="size-4" />
-          I Agree to ILWIR Honours
+          {copy.agree}
         </button>
         <button
           onClick={onDecline}

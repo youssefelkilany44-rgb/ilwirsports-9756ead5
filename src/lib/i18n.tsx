@@ -6428,8 +6428,6 @@ const STORE_ROWS: Record<string, readonly [string, string, string, string, strin
   "store.boost.active": ["Active", "Aktif", "نشط", "Aktif", "Aktif", "فعال", "Actif"],
   "store.boost.remaining": ["remaining", "berbaki", "متبقٍ", "tersisa", "kalan", "باقی", "restant"],
   "store.boost.ends": ["Ends {date}", "Tamat {date}", "ينتهي {date}", "Berakhir {date}", "Bitiş {date}", "اختتام {date}", "Se termine le {date}"],
-  "store.boost.unavailable": ["Boost status unavailable", "Status boost tidak tersedia", "حالة التعزيز غير متوفرة", "Status boost tidak tersedia", "Boost durumu kullanılamıyor", "بوسٹ کی صورتحال دستیاب نہیں", "Statut du bonus indisponible"],
-  "store.boost.retry": ["Try again", "Cuba lagi", "حاول مرة أخرى", "Coba lagi", "Tekrar dene", "دوبارہ کریں", "Réessayer"],
   "store.product.loading": ["Loading the drop…", "Memuatkan keluaran…", "جار تحميل الإصدار…", "Memuat koleksi…", "Seri yükleniyor…", "ڈراپ لوڈ ہو رہا ہے…", "Chargement de la sortie…"],
   "store.quickAdd.add": ["Quick add", "Tambah pantas", "إضافة سريعة", "Tambah cepat", "Hızlı ekle", "فوری شامل کریں", "Ajout rapide"],
   "store.quickAdd.adding": ["Adding…", "Menambah…", "جارٍ الإضافة…", "Menambahkan…", "Ekleniyor…", "شامل کیا جا رہا ہے…", "Ajout…"],
@@ -6989,6 +6987,161 @@ const RELEASE_021_ROWS: Record<string, readonly [string, string, string, string,
   "orders.myDownloads": ["My downloads", "Muat turun saya", "تنزيلاتي", "Unduhan saya", "İndirmelerim", "میری ڈاؤن لوڈز", "Mes téléchargements"],
   "orders.total": ["Total", "Jumlah", "الإجمالي", "Total", "Toplam", "کل", "Total"],
 };
+/**
+ * 022 / lane LG / T032 + T031 — FR-041 conduct and Honours text, all seven locales.
+ *
+ * Kept in one block so a new conduct key cannot ship in English-only form. The
+ * same block is the source the PGlite/gate tests hash against: the conduct text
+ * a player READS is the text they ACCEPT, and the server hashes it.
+ *
+ * Wording rules the owner set (kept, not translated away):
+ *  - "under 18 with a parent or guardian" survives in every language;
+ *  - faith wording stays sincere — no marketing superlatives.
+ */
+const CONDUCT_ROWS: Record<string, readonly [string, string, string, string, string, string, string]> = {
+  "conduct.title": [
+    "Code of Conduct",
+    "Kod Tingkah Laku",
+    "قواعد السلوك",
+    "Kode Etik",
+    "Davranış Kuralları",
+    "ضابطہٴِٔ اخلاق",
+    "Code de conduite",
+  ],
+  "conduct.intro": [
+    "ILWIR is built on brotherhood and fair play. By joining you agree to:",
+    "ILWIR dibina atas semangat persaudaraan dan permainan yang adil. Dengan menyertai, anda bersetuju:",
+    "ILWIR يقوم على الأخوة واللعب النظيف. بانضمامك أنت توافق على:",
+    "ILWIR dibangun atas persaudaraan dan permainan yang adil. Dengan bergabung, kamu setuju:",
+    "ILWIR kardeşlik ve adil oyun üzerine kuruludur. Katılarak şunları kabul edersin:",
+    "ILWIR بھائی چارے اور منصفانہ کھیل پر قائم ہے۔ شمولیت کرتے ہوئے آپ متفق ہوتے ہیں:",
+    "ILWIR repose sur la fraternité et le fair-play. En rejoignant, tu acceptes :",
+  ],
+  "conduct.agree": [
+    "I agree to the Code of Conduct and understand that violations can lead to suspension.",
+    "Saya bersetuju dengan Kod Tingkah Laku dan faham bahawa pelanggaran boleh menyebabkan penggantungan.",
+    "أوافق على قواعد السلوك وأفهم أن أي مخالفة قد تؤدي إلى الإيقاف.",
+    "Saya setuju pada Kode Etik dan paham bahwa pelanggaran dapat menyebabkan penangguhan.",
+    "Davranış Kurallarını kabul ediyor ve ihlallerin hesabın askıya alınmasıyla sonuçlanabileceğini biliyorum.",
+    "میں ضابطہٴِٔ اخلاق سے متفق ہوں اور سمجھتا ہوں کسی خلاف ورزی کے نتیجے میں معطل کیا جا سکتا ہے۔",
+    "J'accepte le Code de conduite et je comprends qu'une infraction peut entraîner une suspension.",
+  ],
+  "conduct.required": [
+    "Accept the current Code of Conduct before joining.",
+    "Terima Kod Tingkah Laku semasa sebelum menyertai.",
+    "اقبل قواعد السلوك الحالية قبل الانضمام.",
+    "Setujui Kode Etik yang berlaku sebelum bergabung.",
+    "Katılmadan önce geçerli Davranış Kurallarını kabul et.",
+    "شمولیت سے پہلے موجودہ ضابطہٴِٔ اخلاق قبول کریں۔",
+    "Accepte le Code de conduite en vigueur avant de rejoindre.",
+  ],
+  "conduct.updated": [
+    "The code was updated. Re-open the conduct step and accept it again.",
+    "Kod telah dikemas kini. Buka semula langkah tingkah laku dan terima sekali lagi.",
+    "تم تحديث القواعد. أعد فتح خطوة قواعد السلوك واقبلها من جديد.",
+    "Kode etik telah diperbarui. Buka lagi langkah kode etik dan setujui sekali lagi.",
+    "Kurallar güncellendi. Davranış adımını yeniden aç ve tekrar kabul et.",
+    "ضابطہٴِٔ اخلاق اپ ڈیٹ ہو گیا۔ اخلاقی مرحلہ دوبارہ کھولیں اور دوبارہ قبول کریں۔",
+    "Le code a été mis à jour. Rouvre l'étape du code et accepte-le à nouveau.",
+  ],
+  "conduct.pillar.punctuality.title": [
+    "Show up, on time",
+    "Hadir tepat pada masanya",
+    "حضر في الوقت",
+    "Datang tepat waktu",
+    "Zamanında gel",
+    "وقت پر پہنچیں",
+    "Présent, à l'heure",
+  ],
+  "conduct.pillar.punctuality.body": [
+    "Confirm only what you can honour. Late or no-show without notice costs your reliability score.",
+    "Sahkan hanya yang mampu anda hormati. Lewat atau tidak hadir tanpa beritahu menjejaskan skor kebolehpercayaan anda.",
+    "أكِّد فقط ما تستطيع الوفاء به. التأخير أو الغياب دون إشعار يكلّف نقاط موثوقيتك.",
+    "Konfirmasi hanya yang bisa kamu penuhi. Terlambat atau tidak datang tanpa kabar menurunkan skor reliabilitasmu.",
+    "Yalnızca yerine getirebileceğini onayla. Habersiz geç kalma veya gelmeme güvenilirlik puanını düşürür.",
+    "صرف وہی وعدہ کریں جسے آپ پورا کر سکیں۔ بغیر اطلاع کے تاخیر یا غیر حاضرگی آپ کے اعتماد کو متاثر کرتی ہے۔",
+    "Ne confirme que ce que tu peux honorer. Un retard ou une absence sans préavis coûte des points de fiabilité.",
+  ],
+  "conduct.pillar.sportsmanship.title": [
+    "Play it clean",
+    "Bersikap bersih",
+    "العب بنظافة",
+    "Bermain bersih",
+    "Temiz oyna",
+    "صاف کھیلیں",
+    "Un jeu propre",
+  ],
+  "conduct.pillar.sportsmanship.body": [
+    "No ball abuse, no racquet abuse, no calling lines in your own favour. Report the true score.",
+    "Tiada sebarang keganasan terhadap bola atau raket, tiada memanggil garisan untuk kepentingan sendiri. Laporkan skor sebenar.",
+    "لا إساءة للكرة ولا للمضرب، ولا تحتكم لصالحك في الخطوط. أبلغ النتيجة الحقيقية.",
+    "Tidak menyalahgunakan bola atau raket, tidak mengambil garis untuk kepentingan sendiri. Laporkan skor sebenarnya.",
+    "Topa ya da rakete kötü muamele yok, kendi lehine çağrı yapmak yok. Gerçek skoru bildir.",
+    "نہ گیند یا ریکٹ کی بدسلوکی، نہ اپنے مفاد میں لائن کی پکار۔ اصل اسکور رپورٹ کریں۔",
+    "Pas de violence envers la balle ou la raquette, pas d'appel des lignes en sa faveur. Annonce le score réel.",
+  ],
+  "conduct.pillar.respect.title": [
+    "Respect every player",
+    "Hormati setiap pemain",
+    "احترم كل لاعب",
+    "Hormati setiap pemain",
+    "Her oyuncuya saygı",
+    "ہر کھلاڑی کا احترام",
+    "Respecte chaque joueur",
+  ],
+  "conduct.pillar.respect.body": [
+    "Every background, every level, every language. Trash talk that targets a person is not banter.",
+    "Setiap latar belakang, setiap tahap, setiap bahasa. Cakap kasar yang menyasarkan seseorang bukan gurauan.",
+    "كل خلفية، كل مستوى، كل لغة. الكلام الجارح الذي يستهدف شخصًا ليس مزاحًا.",
+    "Setiap latar belakang, setiap level, setiap bahasa. Caci yang menargetkan seseorang bukan bercanda.",
+    "Her geçmiş, her seviye, her dil. Kişiye yönelik aşağılayıcı söz şaka değildir.",
+    "ہر پس منظر، ہر سطح، ہر زبان۔ کسی شخص کو نشانہ بنانے والی بیزاری مذاق نہیں۔",
+    "Chaque origine, chaque niveau, chaque langue. Une pique qui vise une personne n'est pas une blague.",
+  ],
+  "conduct.pillar.minors.title": [
+    "Protect the young",
+    "Lindungi yang muda",
+    "احمِ الصغار",
+    "Lindungi yang muda",
+    "Gençleri koru",
+    "نوجوانوں کی حفاظت",
+    "Protège les jeunes",
+  ],
+  "conduct.pillar.minors.body": [
+    "Players under 18 play with a parent or guardian monitoring. Adults never arrange private contact.",
+    "Pemain bawah 18 tahun bermain dengan ibu bapa atau penjaga memantau. Orang dewasa tidak pernah mengatur hubungan peribadi.",
+    "اللاعبون تحت 18 سنة يلعبون مع أحد الوالدين أو وصي يراقب. الكبار لا يرتبون تواصلًا خاصًا أبدًا.",
+    "Pemain di bawah 18 tahun bermain dengan orang tua atau wali yang mengawasi. Orang dewasa tidak pernah mengatur kontak pribadi.",
+    "18 yaş altı oyuncular bir ebeveyn ya da vasinin gözetiminde oynar. Yetişkinler asla özel iletişim kurmaz.",
+    "18 سال سے کم عمر کھلاڑی والدین یا سرپرست کی نگرانی میں کھیلتے ہیں۔ بالغ کبھی نجی رابطہ قائم نہیں کرتے۔",
+    "Les joueurs de moins de 18 ans jouent avec un parent ou un tuteur qui surveille. Les adultes n'organisent jamais de contact privé.",
+  ],
+  "conduct.pillar.harassment.title": [
+    "Zero tolerance",
+    "Sifar toleransi",
+    "عدم التسامح",
+    "Nol toleransi",
+    "Sıfır tolerans",
+    "صفر رواداری",
+    "Tolérance zéro",
+  ],
+  "conduct.pillar.harassment.body": [
+    "Harassment of any kind ends a season. Report it in-app — it is reviewed, not ignored.",
+    "Sebarang gangguan menamatkan satu musim. Laporkan dalam aplikasi — ia disemak, bukan diabaikan.",
+    "أي تحرّك مؤذٍ ينهي الموسم. أبلغ عنه داخل التطبيق — يُراجع ولا يُتجاهل.",
+    "Pelecehan apa pun mengakhiri satu musim. Laporkan di dalam aplikasi — ditinjau, bukan diabaikan.",
+    "Her türlü taciz sezonu bitirir. Uygulama içinden bildir — incelenir, yok sayılmaz.",
+    "ہر قسم کی ہراسنی موسم کو ختم کر دیتی ہے۔ ایپ میں رپورٹ کریں — اس کا جائزہ لیا جاتا ہے، نظرانداز نہیں۔",
+    "Tout harcèlement met fin à une saison. Signale-le dans l'app — c'est examiné, pas ignoré.",
+  ],
+};
+const CONDUCT_MESSAGES = Object.fromEntries(
+  LOCALES.map((locale, index) => [
+    locale,
+    Object.fromEntries(Object.entries(CONDUCT_ROWS).map(([key, values]) => [key, values[index]])),
+  ]),
+) as Record<Locale, Dict>;
+
 const RELEASE_021_MESSAGES = Object.fromEntries(LOCALES.map((locale, index) => [locale,
   Object.fromEntries(Object.entries(RELEASE_021_ROWS).map(([key, values]) => [key, values[index]])),
 ])) as Record<Locale, Dict>;
@@ -7008,7 +7161,12 @@ const BASE_DICTIONARIES: Record<Locale, Dict> = {
 };
 const DICTS = LOCALES.reduce<Record<Locale, Dict>>(
   (all, locale) => {
-    all[locale] = { ...BASE_DICTIONARIES[locale], ...DOMAIN_DICTIONARIES[locale], ...RELEASE_021_MESSAGES[locale] };
+    all[locale] = {
+      ...BASE_DICTIONARIES[locale],
+      ...DOMAIN_DICTIONARIES[locale],
+      ...CONDUCT_MESSAGES[locale],
+      ...RELEASE_021_MESSAGES[locale],
+    };
     return all;
   },
   {} as Record<Locale, Dict>,

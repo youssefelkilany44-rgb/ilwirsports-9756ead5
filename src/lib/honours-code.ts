@@ -16,9 +16,18 @@
 export const HONOURS_CODE_VERSION = "v1";
 export const HONOURS_CODE_LS_KEY = `ilwir:honours-code:${HONOURS_CODE_VERSION}`;
 
+/** One pillar of the code. The `title`/`body` here are the English source of
+ *  record; the translated copy lives in the i18n dictionary and is reached
+ *  through `@/lib/honours-pillars` (022 / LG / T032). */
+export type HonoursPillar = {
+  key: string;
+  title: string;
+  body: string;
+};
+
 /** The five pillars, in the order they are shown. Exported so tests and any
  *  future surface (settings, league registration) stay in lockstep. */
-export const HONOURS_PILLARS = [
+export const HONOURS_PILLARS: readonly HonoursPillar[] = [
   {
     key: "punctuality",
     title: "Show up, on time",
@@ -44,7 +53,7 @@ export const HONOURS_PILLARS = [
     title: "Zero tolerance",
     body: "Harassment of any kind ends a season. Report it in-app — it is reviewed, not ignored.",
   },
-] as const;
+];
 
 /** True when this device has already recorded acceptance of the current code. */
 export function hasAcceptedHonoursCode(): boolean {

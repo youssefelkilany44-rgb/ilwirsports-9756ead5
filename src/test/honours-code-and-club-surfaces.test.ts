@@ -86,7 +86,10 @@ describe("Honours gate is wired to the first result submission", () => {
   it("cannot be dismissed by the backdrop — agreeing is the only way through", () => {
     expect(modal).toContain("dismissOnBackdrop={false}");
     expect(modal).toContain("hideClose");
-    expect(modal).toContain("I Agree to ILWIR Honours");
+    // 022 / LG / T032: the button label is now the localized `conduct.agree`
+    // copy rather than a hard-coded English string, so the assertion is about
+    // the binding, not the words.
+    expect(modal).toContain("{copy.agree}");
   });
 
   it("never names the legacy competition", () => {
