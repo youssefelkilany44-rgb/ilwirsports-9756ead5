@@ -302,18 +302,18 @@ Every new tool:
 
 ## Lane UX — performance and accessibility (US1)
 
-- [ ] T080 [P] [US1] [UX] `/leagues` CLS 0.222 → < 0.1 (PD D11-F1a): reserve image and card dimensions, skeleton
+- [x] T080 [P] [US1] [UX] `/leagues` CLS 0.222 → < 0.1 (PD D11-F1a): reserve image and card dimensions, skeleton
   heights. **Skill:** `web-perf`.
-- [ ] T081 [P] [US1] [UX] `/` LCP 2.67 s → < 2.5 s (PD D11-F2): preload the hero, size the image, defer non-critical
+- [x] T081 [P] [US1] [UX] `/` LCP 2.67 s → < 2.5 s (PD D11-F2): preload the hero, size the image, defer non-critical
   scripts. **Skill:** `frontend-lighthouse`.
-- [ ] T082 [P] [US1] [UX] a11y (PD D11-F3..F6): `/sessions` aria-required-children, named map markers, 44 px
+- [x] T082 [P] [US1] [UX] a11y (PD D11-F3..F6): `/sessions` aria-required-children, named map markers, 44 px
   targets, label-content-name, heading order on `/`.
   - **Test:** `022-ux-a11y.test.tsx` with `axe-core` on the rendered components.
   - **Skill:** `accessibility`.
 - [x] T083 [P] [US1] [UX] Stop the consent-route `beforeLoad` console error (PD D9-F2b), and add `attempt` to
   `nearest_mosque_retry` (PD D8-F3).
   - **Test:** `022-ux-consent-and-mosque.test.ts`.
-- [ ] T084 [US1] [UX] Lane self-audit.
+- [x] T084 [US1] [UX] Lane self-audit.
 
 ## Lane MEM — membership truth (US1)
 
