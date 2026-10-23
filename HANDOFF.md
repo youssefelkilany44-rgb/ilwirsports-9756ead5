@@ -5811,3 +5811,12 @@ Coordinator branch codex/022-b-coordinate, worktree phase-b-coordinate. See spec
 - BLOCKED: AD awaits RV blog-route work and is fixing hub-content/data-error accuracy. SM awaits AD's final compiler slot and S/SE/MCP ownership actions. REC has 468 T120 source-class rows remaining.
 - NOT DONE: AD T108/T109, SM T160/T162/T163/T164/T165, REC T120/T122, and Phase B globally. No production or deployed runtime proof.
 - NEXT: Read the absolute canonical PHASE_STATE path before each lane task. REC starts checklist rows 76–100 after this checkpoint; AD reruns the final T109 suite and TSC; SM waits for AD then runs its own final gate.
+
+## 2026-10-23 — AD, SM, REC live close-lane checkpoint
+
+- DID: Refreshed the coordinator-owned PHASE_STATE and HANDOFF after current lane messages. AD is fixing factual AEO hub content and a legacy QA gate; SM expanded T160 and completed a T163/T164 ownership audit; REC advanced the T120 checklist class to rows 76–100.
+- EVIDENCE: SM reports T160 46/46 with six explicit expected failures, T161 6/6, T162 14/14 with one SE-owned expected failure. T163 static audit found 11 test cases across 7 handlers and scanned 55 owned tool paths; this is not full error-injection proof. T164 syntax and dry-run pass, but the runner cancels then guarded-deletes and there is no session-row archive API; --run was not executed. REC artifact f0676e5b6 has root-verified 25/25 exact source refs/text for checklist rows 76–100, all OWNER; T120 is 304/747. AD still has three expected RV-route failures and TSC evidence predates its pending changes.
+- FAILED: No new unexpected test failure reported. Expected T160/T162/T109 failures remain real open acceptance gaps.
+- BLOCKED: AD awaits its correction gates and RV blog-route behavior. SM awaits S ownership review for quote/variant projections and MCP/SE error/archive work. REC has 443 source rows left; preserve source-count discrepancies.
+- NOT DONE: AD T108/T109; SM T160/T162/T163/T164/T165; REC T120/T122; global Phase B. No push, production SQL, live E2E, deployment, payment flip, or Lovable action.
+- NEXT: Review REC batch 13 source match; monitor AD final focused tests and TSC; keep SM away from TSC until AD releases the slot; refresh and share canonical PHASE_STATE after verified lane commits.
