@@ -539,8 +539,15 @@ Every new tool:
     admin diagnostic panels to the card.
   - **Test:** `022-dx-diagnostics-card.test.tsx`.
   - **Skill:** `better-interface`, `make-interfaces-feel-better`, `accessibility`.
-- [ ] T151 [US8] [DX] Per-user error view on member profiles in the staff lens: "This member hit N errors today",
+- [x] T151 [US8] [DX] Per-user error view on member profiles in the staff lens: "This member hit N errors today",
   readable causes from `client_errors` (no PII, no stack).
+  - **Corrected `3c694e337`** — the first candidate (`052ffc11c`) read `client_error_occurrences` correctly
+    but returned client-controlled `message`, `source` and `route` values, so it did not satisfy the no-PII
+    requirement. The staff-gated server function now applies exact source/message allowlists and a static
+    route-root allowlist before returning data; unknown values become generic labels, dynamic route segments
+    and query strings are removed, and `userId` is not echoed. Stack, context and user-agent fields remain
+    unselected. The new regression failed before the correction on PII-bearing summary/UI output, then passed.
+    Focused DX suites: 38/38; `tsc --noEmit`: exit 0.
   - It reuses the admin error functions; the server checks the staff role.
   - **Test:** `022-dx-user-errors.test.ts`.
 - [x] T152 [US8] [DX] Staff lens toggle redesign (FR-078): `StaffLensToggle.tsx`, `StaffLensBanner.tsx`,
