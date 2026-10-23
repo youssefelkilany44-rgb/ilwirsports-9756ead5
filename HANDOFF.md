@@ -5837,3 +5837,12 @@ Coordinator branch codex/022-b-coordinate, worktree phase-b-coordinate. See spec
 - BLOCKED: AD's final gates and RV-owned blog-route acceptance; SM's six T160 contract gaps plus SE/MCP/S requests; REC's remaining 443 T120 rows and T122 gate.
 - NOT DONE: AD T108/T109 and convergence; SM T160/T162/T163/T164/T165 and convergence; REC T120/T122 and convergence; global Phase B. No live/deployed runtime proof.
 - NEXT: After AD finishes sport-hub QA and TSC, independently run SM's focused suite, then refresh this canonical state and share its commit SHA with all lane agents.
+
+## 2026-10-23 — REC checklist batch 14 verified
+
+- DID: Refreshed the coordinator record after REC completed checklist rows 101–125.
+- EVIDENCE: REC reports artifact commit 714918c9c42d58fc593ae798d9e9a2e5be478e4f. Root independently read the batch and compared 25 unique source refs and exact source text against coordinator source files: 25/25 matched. Dispositions are 11 CLOSED-PROVEN for wording specificity only and 14 OWNER. T120 advances to 329/747; 418 rows remain (15 checklist, 27 OWNER_REQUEST_LEDGER, 8 store-first, 368 missing-ledger).
+- FAILED: No test/TSC/runtime proof is applicable to this docs-only batch; do not treat wording-only CLOSED-PROVEN as implementation proof.
+- BLOCKED: T120 still has four unclosed source classes. Preserve the 113-vs-140 checklist, 8-vs-7 store-first header count, FR-060 open-ledger omission, and remaining literal mismatch.
+- NOT DONE: T120 completion, T122 append, REC convergence, and global Phase B.
+- NEXT: Continue the next T120 batch from its reconciled source order; do not start T122 until all 747 source items are dispositioned.
