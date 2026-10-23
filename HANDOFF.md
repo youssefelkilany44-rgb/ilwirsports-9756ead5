@@ -5639,3 +5639,13 @@ in isolated worktree `D:/app/ilwirsports2/_codex_work/release-accelerator-0922`.
 - Newer router-generator rejects cast route ids: removed `as never`/`as any` from createFileRoute in about, contact, faq, memberships, support, clubs_.$clubId.teams.new; routeTree regenerated.
 - Link `search/params={(current: never) => current}` replaced with `true` (same behavior: keep current) across 12 files for new router typings.
 - Evidence: tsgo clean; /, /about, /store, /sessions 200; Playwright home load with no page errors or 5xx. NOT DONE: production build not observed.
+
+## 2026-10-23 — Spec 022 UX T082 partial
+- DID: extracted the home discovery links into `src/components/root/HomeDiscoveryActions.tsx`, made their targets 44 px minimum, and included the visible “Discover ILWIR” label in its accessible name. Added rendered axe/role regression coverage in `src/test/022-ux-a11y.test.tsx`.
+- EVIDENCE: red-first test failed with `Unable to find an accessible element with the role "link" and name /Discover ILWIR/`; the rendered link's accessible name omitted its visible “Discover ILWIR” text. Focused T082 test passed 2/2 after. ESLint and Prettier pass on the new component/test; `_tabs.index.tsx` retains the committed baseline's 50 ESLint errors, 2 warnings, and Prettier failure. `node ./node_modules/typescript/bin/tsc --noEmit` exited 1 on stale UX base `07521319c`, with duplicate-key TS1117 diagnostics at `src/lib/i18n.tsx(6746,3)` and `(6747,3)`. Coordinator review found LG cleanup `ffa6d0dad` is missing from this branch and the coordinator's current file has one occurrence of each key; coordinator will rerun TSC after integration.
+- PATH MAPPING: the UX ownership table lists `src/routes/index.tsx`, which is absent here; `src/routes/_tabs.index.tsx` registers the homepage route and no other lane owns it. The only route change is extracting its discovery actions into the UX-owned root component.
+- BLOCKED: T082 stays open for SE-owned `/sessions` tablist semantics, 36 px Mine subtabs, and accessible names on `/sessions/map` markers; request recorded in `specs/022-launch-exit-control-and-growth/lanes/ux.md`.
+- NOT DONE: T082 is not ticked; SE requests remain and coordinator TSC rerun is pending integration. T080/T081 remain Phase D browser measurements.
+- NEXT: SE to handle the owned paths; coordinator to integrate the LG cleanup and rerun TSC on the current base.
+- SKILLS TABLE: `accessibility` was loaded from `C:\Users\joo\.codex\skills\accessibility\SKILL.md`; it informed the visible accessible-name and 44 px target checks.
+- self-score: 8/10 (UX-owned fix and focused evidence are complete; full T082 awaits SE-owned work and coordinator TSC).
