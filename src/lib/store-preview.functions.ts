@@ -444,6 +444,28 @@ export const getPreviewOrder = createServerFn({ method: "GET" })
 
 // ============ SIMULATED HITPAY TERMINAL ============
 
+/**
+ * D3-F8 — a sandbox order may only be settled as paid if it actually has
+ * lines. Phase D found 12 sandbox orders carrying a paid total and no items:
+ * the simulator was willing to settle an empty basket, and every sandbox
+ * report then counted it as a successful sale.
+ *
+ * Pure on purpose, so the rule can be asserted without a database. Returns the
+ * refusal message, or null when the settlement may proceed.
+ */
+export function previewSettlementRefusal(
+  status: string,
+  itemCount: number,
+  outcome: "success" | "failure",
+): string | null {
+  // A failure has nothing to misreport, and an already-settled order is a
+  // replay of the same click — neither is the defect.
+  if (outcome !== "success") return null;
+  if (status !== "pending") return null;
+  if (itemCount > 0) return null;
+  return "PREVIEW_ORDER_HAS_NO_ITEMS: a sandbox order with no lines cannot be marked paid.";
+}
+
 export const simulatePreviewPayment = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: any) =>
@@ -469,6 +491,17 @@ export const simulatePreviewPayment = createServerFn({ method: "POST" })
     if (order.status !== "pending") {
       return { ok: true, status: order.status };
     }
+
+    // D3-F8: count the lines before settling. A paid order with no items is
+    // indistinguishable from a real sale in every sandbox report, so the
+    // simulator refuses to produce one.
+    const { count: itemCount, error: countErr } = await supabaseAdmin
+      .from("preview_order_items")
+      .select("id", { count: "exact", head: true })
+      .eq("order_id", order.id);
+    if (countErr) throw new Error(countErr.message);
+    const refusal = previewSettlementRefusal(order.status, itemCount ?? 0, data.outcome);
+    if (refusal) throw new Error(refusal);
 
     const newStatus = data.outcome === "success" ? "paid" : "failed";
     const { data: updated, error: updErr } = await supabaseAdmin
