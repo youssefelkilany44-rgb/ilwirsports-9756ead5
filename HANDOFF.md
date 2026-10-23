@@ -1,3 +1,12 @@
+## 2026-10-23 — Spec 022 Phase B resumed from shared checkpoint
+
+- Coordinator resumed from clean `codex/022-b-coordinate` HEAD `1f839d761d623faafbaa1561fef86ce3338e2a48`; current state/HANDOFF changes are coordination records only. Spec and plan remain untouched.
+- Read-only MCP/RV gate audit verified T053 must remain incomplete because the only G5 artifact is store-only. The five T147 tool files are unregistered; `admin_article_comments_moderate` calls the absent T145 RPC. Keep both registry count/registration guards intact.
+- REC worker resumed T120 final-row/source-class verification from the canonical state. RV worker assigned only T145 migration/RPC PGlite coverage; the T145 blog-layout slice waits for AD T102 handoff. Phase lane audit is still read-only.
+- Current quota snapshot: ordinary use allowed; 64% of the five-hour window and 26% weekly used, no credits. Point-in-time only, not background monitoring.
+- NOT DONE: T053 baseline, REC T120/T122, RV T145 full task/T147 registration/T143 route handoff, and other open Phase B lane tasks. Preserve dirty AD/SM paths. No source integration, push, production SQL, Phase D/live E2E, payment flip, or Lovable action in this checkpoint.
+- NEXT: publish the updated canonical PHASE_STATE commit and its SHA to active workers; review REC/RV outputs before integration; then dispatch the next independent lane task only after an agent slot opens.
+
 ## 2026-10-23 — Spec 022 Phase B current orchestration checkpoint
 
 - Coordinator: workspace-move-recovery/phase-b-coordinate, branch codex/022-b-coordinate, integrated DX merge commit 87d32de08. Existing spec and plan remain untouched.
