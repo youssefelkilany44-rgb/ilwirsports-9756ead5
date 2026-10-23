@@ -13,6 +13,11 @@ import { PlayerPrayerCard } from "@/components/sessions/PlayerPrayerCard";
 import { PrayerAwareCallout } from "@/components/sessions/PrayerAwareCallout";
 import { GoldenHeroStrip } from "@/components/sessions/GoldenHeroStrip";
 import { ClubFixtureHeader } from "@/components/sessions/ClubFixtureHeader";
+import { SessionReviewSection } from "@/components/reviews/SessionReviewSection";
+import {
+  getSessionReviewState,
+  submitSessionReview,
+} from "@/lib/session-reviews.functions";
 
 import { RsvpAuditTrail } from "@/components/sessions/RsvpAuditTrail";
 
@@ -388,6 +393,61 @@ function SessionDetailPageInner() {
   // Aggregate truth is independent of roster visibility and truncation.
   const joinedCount: number | null = typeof sBase?.joined_count === "number" ? sBase.joined_count : null;
   const isHost = !!s && me?.id === s.host_id;
+  // T142/T143 — review state for this viewer. The page decides what to render
+  // from one server read, so the form, the prompt and the host's collect card
+  // can never disagree about who may review.
+  const reviewStateFn = useServerFn(getSessionReviewState);
+  const submitReviewFn = useServerFn(submitSessionReview);
+  const { data: reviewState } = useQuery({
+    queryKey: ["session-review-state", sessionId, authUser?.id ?? null],
+    enabled: !!authUser?.id && !!s,
+    queryFn: async () => {
+      try {
+        return await reviewStateFn({ data: { session_id: sessionId } });
+      } catch {
+        // A failed read must not show a form the database may refuse; the
+        // component renders nothing when it has no state.
+        return null;
+      }
+    },
+  });
+  const [reviewError, setReviewError] = useState<string | null>(null);
+  const submitReview = async (draft: {
+    sessionId: string;
+    stars: number;
+    tags: string[];
+    reviewText: string;
+    consentPublic: boolean;
+  }) => {
+    setReviewError(null);
+    try {
+      await submitReviewFn({
+        data: {
+          session_id: draft.sessionId,
+          stars: draft.stars,
+          tags: draft.tags,
+          review_text: draft.reviewText,
+          consent_public: draft.consentPublic,
+        },
+      });
+      qc.invalidateQueries({ queryKey: ["session-review-state", sessionId] });
+    } catch (e: any) {
+      const message = String(e?.message ?? "");
+      // The RPC raises with stable codes; show the sentence, not the SQL.
+      setReviewError(
+        /already_reviewed/.test(message)
+          ? "You already reviewed this session."
+          : /qr_verified_attendance_required/.test(message)
+            ? "Only players who checked in with the QR code can review this session."
+            : /review_window_closed/.test(message)
+              ? "Reviews close 14 days after the session ends."
+              : /host_cannot_review_own_session/.test(message)
+                ? "You hosted this session, so you cannot review it."
+                : "That review could not be saved. Please try again.",
+      );
+      throw e;
+    }
+  };
   // Active membership ONLY (conv-B): getSessionDetail returns every row
   // including left/kicked history. A bare user_id match would treat a `left`
   // row as membership after leave→reload — the CTA would stick on "Leave
@@ -1454,6 +1514,23 @@ function SessionDetailPageInner() {
           charging players with nothing to pay to, and no validator will ever
           run on them again. The host is the only one who can fix it, so tell
           the host, on the session, with the fix one tap away. */}
+      {/* T142/T143 — reviews. The component decides host-vs-player-vs-nothing
+          from one server read, so there is exactly one source of truth for who
+          may review this session. */}
+      <SessionReviewSection
+        sessionId={sessionId}
+        sessionTitle={s?.title ?? "this session"}
+        isHost={isHost}
+        canReview={!!reviewState?.canReview}
+        alreadyReviewed={!!reviewState?.alreadyReviewed}
+        onSubmit={submitReview}
+      />
+      {reviewError && (
+        <p role="alert" className="mt-2 px-5 text-xs text-rose-200">
+          {reviewError}
+        </p>
+      )}
+
       {isHost &&
         sessionPaymentGap({
           fee_cents: s.fee_cents,
