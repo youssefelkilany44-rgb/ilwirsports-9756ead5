@@ -5739,6 +5739,12 @@ Coordinator branch codex/022-b-coordinate, worktree phase-b-coordinate. See spec
 - S T013 has a free red-first test/TSC slot after its incoming-request scan; it is waiting for this shared state checkpoint.
 - NOT DONE: Phase B has open lane tasks and integration/review; T120 and T122 remain open; Phase C/D and production actions were not performed.
 
+## 2026-10-23 — REC batch 6 coordinator integration
+- Integrated the REC batch 6 artifact as coordinator commit `3835aad1d` and its lane-report checkpoint as `177ef7921`. The committed reconciliation file now includes T120 batches 1–6; batch 6 is 25/25 source-text matched and cumulative T120 is 150/202.
+- The artifact cherry-pick exposed that the coordinator reconciliation file still had the original T120 placeholder, despite earlier status wording. The exact lane-owned file was selected; no batch rows were rewritten. REC's append-only batch 4–6 handoff entries were preserved with the coordinator's newer records.
+- REC may resume batch 7 from `specs/009-admin-operating-surface/tasks.md:102` (T016) after reading the new canonical PHASE_STATE checkpoint. T120 and T122 remain open; preserve the checklist/store-first discrepancies.
+- NOT DONE: 52 T120 task rows, five source classes, T122, RV review/integration, remaining Phase B lane work, and Phase C/D. No production action occurred.
+
 ## 2026-10-23 — REC T120 checkpoint (batch 4)
 
 - DID: recorded batch 4, the next 25 unchecked task rows from specs/006-store-commerce-operations/tasks.md at lines 106, 107, 108, 148, 149, 151, 152, 194, 196, 242, 278, 280, 327, 331, 333, 334, 339, 340, 341, 345, 389, 427, 430, 431 and 432. Batch 4 has 18 NEW-TASK, 3 OWNER, 4 STALE and 0 CLOSED-PROVEN rows. T120 remains open; no T122 appends.
