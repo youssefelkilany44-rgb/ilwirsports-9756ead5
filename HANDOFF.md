@@ -5676,3 +5676,21 @@ in isolated worktree `D:/app/ilwirsports2/_codex_work/release-accelerator-0922`.
 - Red-first inventory control failed before the filter fix because `/llms.txt` included `/session/futsal-yesterday`; after aligning the inventory to the session route's future/public/QA-title contract, `vitest run src/test/022-ad-aeo.test.ts` passed 9/9. Three `it.fails` assertions intentionally keep the RV-owned dynamic blog contract visible: answer-first excerpt, visible complete FAQ pairs mirrored to FAQPage, and no FAQPage without complete visible pairs.
 - Final-diff `node .\node_modules\typescript\bin\tsc --noEmit --pretty false` EXIT=0 with no diagnostics. These are local source/test/typecheck results only; no production/runtime proof.
 - T109 remains unchecked until RV updates `src/routes/blog.$slug.tsx` for the three pinned contracts. T108 remains unchecked and lane status stays in progress pending that handoff; this checkpoint does not claim convergence.
+
+## 2026-10-23 — Spec 022 AD T108 audit and T109 factual-hub correction
+
+- DID: Consolidated the AD-owned T109 correction into `2dec55c1a` (`fix(022-ad): T109 ground hubs in facts and fail closed on reads`). The commit contains only `src/lib/sport-hub-content.ts`, `src/lib/sports-hub.functions.ts`, `src/routes/sports.$sport.tsx`, `src/test/022-ad-aeo-data.test.ts`, `src/test/022-ad-aeo.test.ts`, and the coordinator-authorized `src/test/sport-hub-qa.test.ts` exception.
+- EVIDENCE: The combined AD AEO/data/QA focused command exited 0 with 64/64; three assertions are explicit expected failures for unresolved RV-owned blog-route acceptance. The final-diff `node .\node_modules\typescript\bin\tsc --noEmit --pretty false` exited 0 with no diagnostics. `git diff --check` is clean. Red-first controls exposed unsupported sport-hub claims, old “verified hosts” route copy, partial-query errors collapsing to empty data, and QA floors that rejected factual minimal copy.
+- DID: Completed the scoped T108 convergence audit against 022 `spec.md`, `plan.md`, `tasks.md`, the AD diff and callers. Recorded F1 (unsupported hub claims) and F2 (ignored Supabase read errors) in `lanes/ad.md`; both were already within T109, so no duplicate task was appended. T108 is checked; T109 remains unchecked and the lane remains in progress.
+- FAILED: None in the AD-owned final focused suite or TypeScript gate; the three RV-route expected failures are open acceptance gaps, not green behavior.
+- BLOCKED: RV owns `src/routes/blog.$slug.tsx`. Its answer-first excerpt, visible complete FAQ/schema parity, and no-schema-without-visible-pairs contracts remain three explicit expected failures in `src/test/022-ad-aeo.test.ts`. The AD request is recorded in `lanes/ad.md`; the RV route was not edited.
+- NOT DONE: T109 closure, RV integration and post-integration focused tests/TSC, production/runtime/browser proof, production cron query/apply. No push, Phase D/live E2E, HitPay change, or Lovable action.
+- NEXT: RV resolves the recorded blog-route request; rerun the focused AD suite and TypeScript against the integrated route, then complete T109 review. No live agent sync is claimed.
+
+### SKILLS TABLE
+
+| Skill | Invoked how | What it changed |
+|---|---|---|
+| `fable-5.1-intelligence-superpowers` | Read its `SKILL.md` | Guided source inspection and evidence reporting. |
+| `speckit-converge` | Read its `SKILL.md` | Structured T108 audit; the prerequisite resolver pointed to spec 020, so the explicit canonical 022 artifacts were assessed. |
+- SELF-SCORE: 8/10

@@ -370,7 +370,7 @@ Every new tool:
   - **Test:** `022-ad-aeo.test.ts`.
   - **Skill:** `marketing-aeo-foundations`, `marketing-agentic-search-optimizer`, `marketing-ai-citation-strategist`;
     expert `wb-expert-brand-geo-visibility-analyst`.
-- [ ] T108 [US5] [AD] Lane self-audit.
+- [x] T108 [US5] [AD] Lane self-audit.
 
 ## Lane HP — HitPay live (US3, owner-gated)
 
