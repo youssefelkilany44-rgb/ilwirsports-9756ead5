@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ToolContext } from "@lovable.dev/mcp-js";
+import { z } from "zod";
 import { buildIcs } from "@/lib/ics";
 import createSession from "@/lib/mcp/tools/host-create-session";
 import editSession from "@/lib/mcp/tools/host-edit-session";
@@ -456,6 +457,17 @@ describe("022 T162 session MCP contract matrix", () => {
 
     // The recap route reads this same getSessionDetail projection for its title/session data.
     expect((detail as any).session.title).toBe(nextTitle);
+  });
+
+  it("accepts visibility as a host-edit patch field", () => {
+    const inputShape = (editSession as unknown as { inputSchema: Record<string, z.ZodTypeAny> }).inputSchema;
+    const parsed = z.object(inputShape).safeParse({
+      session_id: SESSION,
+      patch: { visibility: "private" },
+      dry_run: false,
+    });
+
+    expect(parsed.success).toBe(true);
   });
 
   it.fails("persists a host visibility edit through the session patch projection", async () => {
