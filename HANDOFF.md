@@ -5719,3 +5719,16 @@ Coordinator branch codex/022-b-coordinate, worktree phase-b-coordinate. See spec
 - NOT DONE: T145 article layout and comment-fragment `noindex` remain blocked on AD
   T102 handoff. MCP registry registration remains MCP-owned and waits for this RPC
   gate. T145 is not checked in `tasks.md`.
+
+## 2026-10-23 — RV T142 review UI
+- Added `src/components/reviews/SessionReviewForm.tsx` and its red-first focused
+  test `src/test/022-rv-review-ui.test.tsx` in commit `1bbbd7891`.
+- The component exposes a route-owned submit contract for `submit_session_review`,
+  with 1–5 accessible star controls, tags, optional text, public consent, the
+  honest-feedback XP disclosure, RTL-safe direction, and reduced-motion-safe
+  animation. Focused test: 5/5. Fresh TypeScript `--noEmit --incremental false`
+  exited 0. The first focused run was RED because the component was absent.
+- NOT DONE: SE must wire the component into `src/routes/sessions.$sessionId.tsx`
+  and preserve the `#leave-review` anchor; T143 route wiring, T145 AD handoff,
+  MCP registration, and all live/deployed proof remain outstanding. No route or
+  blog file was changed.
