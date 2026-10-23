@@ -19,6 +19,43 @@ export const Route = createFileRoute("/settings/account/connections")({
 
 type Identity = { id: string; provider: string; identity_data?: any; created_at?: string };
 
+const MCP_GUIDE_GROUPS = [
+  {
+    role: "Player",
+    tools: [
+      ["get_session_reviews", "Read reviews that their authors chose to make public."],
+      ["share_article", "Get a public, published article link and its share-card details."],
+    ],
+    prompt: "Show me the public reviews for this session and share a published ILWIR article.",
+  },
+  {
+    role: "Host",
+    tools: [
+      ["host_request_reviews", "Invite eligible attendees of a session you host to leave honest feedback."],
+    ],
+    note: "Only QR-attended players without a review are eligible. Notification preferences apply, with a maximum of two reminders per player.",
+    prompt: "Send one review reminder to eligible attendees of the session I hosted yesterday.",
+  },
+  {
+    role: "Staff",
+    tools: [
+      ["admin_reviews_moderate", "List, hide, or restore session reviews with a reason."],
+      ["admin_article_comments_moderate", "Hide or restore an article comment with a reason."],
+    ],
+    note: "These actions are available only when the server confirms staff access, and each change uses the audited moderation authority.",
+    prompt: "List the reports for this session and hide the review that breaks our conduct rules, recording why.",
+  },
+  {
+    role: "Admin",
+    tools: [
+      ["admin_reviews_moderate", "Use the staff review moderation actions when your account has an allowed staff role."],
+      ["admin_article_comments_moderate", "Use the staff comment moderation actions when your account has an allowed staff role."],
+    ],
+    note: "This guide adds no extra admin-only write access; the server checks your exact role for every action.",
+    prompt: "Hide this reported comment for spam and record the reason as a spam report.",
+  },
+] as const;
+
 function ConnectionsPage() {
   const { t } = useI18n();
   const [identities, setIdentities] = useState<Identity[] | null>(null);
@@ -170,6 +207,55 @@ function AssistantSection() {
         >
           {d.tone === "connected" ? "Manage assistant setup" : "Set up an assistant"}
         </Link>
+      </div>
+      <McpConnectorGuide />
+    </section>
+  );
+}
+
+function McpConnectorGuide() {
+  return (
+    <section aria-labelledby="ilwir-mcp-guide-title" className="mt-4 rounded-2xl border border-emerald-300/15 bg-card/40 p-4 sm:p-5">
+      <div className="max-w-2xl">
+        <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-emerald-200/75">
+          ILWIR connector
+        </p>
+        <h3 id="ilwir-mcp-guide-title" className="mt-1 font-display text-lg font-bold text-pearl">
+          ILWIR MCP guide
+        </h3>
+        <p className="mt-1 text-sm leading-relaxed text-mist">
+          MCP lets ChatGPT or Claude use ILWIR tools as your signed-in ILWIR account. The server checks
+          your access on every call; your assistant cannot grant itself extra permissions. The available
+          tool list can vary by connector version and account role.
+        </p>
+      </div>
+      <div className="mt-4 grid gap-3 sm:grid-cols-2">
+        {MCP_GUIDE_GROUPS.map((group) => {
+          const { role, tools, prompt } = group;
+          const note = "note" in group ? group.note : null;
+          return (
+            <article key={role} aria-labelledby={`mcp-guide-${role.toLowerCase()}-title`} className="min-w-0 rounded-xl border border-border/80 bg-background/40 p-4">
+              <h4 id={`mcp-guide-${role.toLowerCase()}-title`} className="font-semibold text-pearl">
+                {role}
+              </h4>
+              <ul className="mt-2 space-y-2 text-xs leading-relaxed text-mist">
+                {tools.map(([name, description]) => (
+                  <li key={name}>
+                    <code className="break-all text-emerald-100">{name}</code>
+                    <span className="block">{description}</span>
+                  </li>
+                ))}
+              </ul>
+              {note ? <p className="mt-3 text-xs leading-relaxed text-mist">{note}</p> : null}
+              <p className="mt-3 rounded-lg border border-white/5 bg-white/[0.03] p-3 text-xs leading-relaxed text-pearl/90">
+                <span className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-mist">
+                  Example prompt for {role}
+                </span>
+                “{prompt}”
+              </p>
+            </article>
+          );
+        })}
       </div>
     </section>
   );
