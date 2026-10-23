@@ -1,3 +1,21 @@
+## 2026-10-23 — Spec 022 Phase B: Gemini 4 Argon (Weekly Limit 26% left) — UX, S, and MCP lanes converged & merged on `codex/022-b-coordinate`
+
+- **Agent**: `Gemini 4 Argon` (`Weekly Limit: 26% left`).
+- **Branch**: `codex/022-b-coordinate` in `D:/app/ilwirsports2/_codex_work/workspace-move-recovery/phase-b-coordinate`.
+- **Lane `UX` (`5/5`: `T080–T084`) — CONVERGED & MERGED (`24b12d530`)**:
+  - Merged `integration/ux-s-v2` (`0b8925567`) + `04b4895af` (`LEAGUE_CARD_MIN_H` + 122px skeleton, hero `<h1>` outside `AboveFoldReveal`, `VenueMapPicker` listbox option + 48x48 named mosque marker, `/sessions` chip/tab/heading/label fixes, `nearest_mosque_retry`).
+  - `lanes/ux.md` marked `status: converged`; `T080–T084` checked in `tasks.md`; 5 suites / 37/37 tests + `tsc --noEmit` exit 0 (`LOCAL_TESTED`; live CLS/LCP numbers remain Phase D verification).
+- **Lane `S` (`8/8`: `T010–T017`) — CONVERGED & MERGED (`8ddaf8511` + `e3c689350`)**:
+  - Closed `T010–T017` (`T012` `package_slot_taken` mapping in `store-manage-product-packages.ts`, `T014` null-return on absent preview order, `T015` `previewSettlementRefusal` + read-only evidence `specs/022-launch-exit-control-and-growth/evidence/t015-itemless-paid-sandbox-orders.md`).
+  - Fulfilled `SM T160` archive auto-article projection request in `src/lib/store/product-authority.server.ts#confirmVisibilityChange` (`applyUnpublishEffects` now runs on `mode === "archive"` as well as `"unpublish"`, `022-s-publish-idempotent.test.ts` 4/4), and recorded ownership review in `lanes/s.md` for `src/lib/store-public.functions.ts` (`Number(null)===0` inherited variant SEO price) and `src/lib/commerce-quote.server.ts` (`external_link` quote admission).
+  - `lanes/s.md` marked `status: converged`; `T010–T017` checked in `tasks.md`; 8 suites / 43/43 tests + `tsc --noEmit` exit 0.
+- **Lane `MCP` (`19/19`: `T050–T068`) — CONVERGED & MERGED (`31a708083`, merged at `5ead78fed` + `e3c689350`)**:
+  - Implemented and tested all 18 new MCP tools (`T054–T066`), updated `ILWIR_MCP_INSTRUCTIONS` (`T068`), and registered all 18 MCP tools + 5 RV T147 tools (`get_session_reviews`, `host_request_reviews`, `admin_reviews_moderate`, `share_article`, `admin_article_comments_moderate`) in `src/lib/mcp/index.ts` (137 total tools).
+  - Fulfilled cross-lane requests from `AD`/`SM` (`T058` `store-set-article-status.ts`), `ADM` (`T063` `admin-feature-flags.ts`), `RV` (`T147` registry), and `SM T163` (`_admin.ts`/`_staff.ts` `role_check_failed` raw RPC `error.message` scrubbing). Preserved `T053` `baseline_diff.scope=store_only`.
+  - `lanes/mcp.md` marked `status: converged`; `T050–T068` checked in `tasks.md`; 17 suites / 72/72 tests + `tsc --noEmit` exit 0.
+- **NOT DONE**: Active external lanes (`AD`, `SM`, `REC`, `RV`, and `RF` last) remain in progress in their respective worktrees; no push, production SQL migration application, `vite build`, live E2E, HitPay flip, or Lovable invocation.
+- **NEXT**: Wait for `AD`, `SM`, `REC`, `RV` to converge and merge into `codex/022-b-coordinate`, then run `RF` (`T170`) and proceed to Phase C.
+
 ## 2026-10-23 — Spec 022 Phase B resumed from shared checkpoint
 
 - Coordinator resumed from clean `codex/022-b-coordinate` HEAD `1f839d761d623faafbaa1561fef86ce3338e2a48`; current state/HANDOFF changes are coordination records only. Spec and plan remain untouched.
