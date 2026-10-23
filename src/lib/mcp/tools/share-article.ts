@@ -1,7 +1,7 @@
 import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import { APP_ORIGIN } from "@/lib/routes";
-import { errorResult, jsonResult, supabaseServiceRole } from "./_admin";
+import { errorResult, jsonResult, supabaseForUser } from "./_admin";
 
 export default defineTool({
   name: "share_article",
@@ -10,8 +10,9 @@ export default defineTool({
     "Returns the public article URL, its Open Graph card details and share destinations. Instagram requires the user to copy the article URL into the app; it has no universal web share intent for an arbitrary link.",
   inputSchema: { slug: z.string().min(1).max(200) },
   annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-  handler: async ({ slug }, _ctx) => {
-    const sb = supabaseServiceRole();
+  handler: async ({ slug }, ctx) => {
+    // Public read under RLS as the calling user (Phase C: no service role for public data).
+    const sb = supabaseForUser(ctx);
     const { data: article, error } = await sb
       .from("articles")
       .select("id, slug, title, excerpt, status, published_at, hero_url")

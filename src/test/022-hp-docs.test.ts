@@ -32,9 +32,9 @@ describe("citations resolve to the code they claim", () => {
     expect(line("src/lib/membership-billing.functions.ts", 704)).toMatch(/payment_methods:\s*\["card"\]/);
   });
 
-  it("entry-checkout.server.ts:148 is the deliberate absence of payment_methods", () => {
-    expect(runbook).toContain("entry-checkout.server.ts:148");
-    expect(line("src/lib/entry-checkout.server.ts", 148)).toMatch(/Deliberately no .*payment_methods/);
+  it("entry-checkout.server.ts:151 is the deliberate absence of payment_methods", () => {
+    expect(runbook).toContain("entry-checkout.server.ts:151");
+    expect(line("src/lib/entry-checkout.server.ts", 151)).toMatch(/Deliberately no .*payment_methods/);
   });
 
   it("the old, wrong line numbers are gone", () => {
@@ -82,7 +82,7 @@ describe("the owner checklist is complete and honest", () => {
   });
 
   it("never contains a secret value, only names", () => {
-    expect(checklist).not.toMatch(/sk_live_|sk_test_|whsec_/);
+    expect(checklist).not.toMatch(/sk_(?:live|test)_|whsec_/);
     expect(checklist).toMatch(/HITPAY_LIVE_API_KEY/);
   });
 

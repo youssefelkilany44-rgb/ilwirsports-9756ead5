@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { createServerFn } from "@tanstack/react-start";
 import { getRequestIP } from "@tanstack/react-start/server";
 import { z } from "zod";
@@ -179,13 +178,7 @@ export const submitSessionReview = createServerFn({ method: "POST" })
     return { ok: true as const };
   });
 
-/**
- * T180 — SHA-256 hex digest of the normalized guest email.
- * Plain-text guest email never reaches the database or any SELECT response.
- */
-export function hashGuestEmail(email: string): string {
-  return createHash("sha256").update(email.trim().toLowerCase(), "utf8").digest("hex");
-}
+// T180: guest email / IP hashing lives in ./session-review-hash.server (server-only; node:crypto).
 
 const guestSubmitInput = z
   .object({
@@ -217,13 +210,14 @@ export const submitGuestSessionReview = createServerFn({ method: "POST" })
       throw new Error(turnstile.reason ?? "captcha_invalid");
     }
 
+    const { hashGuestEmail, hashIp } = await import("./session-review-hash.server");
     const guestEmailHash = hashGuestEmail(data.guest_email);
 
     let ipHash: string | null = null;
     try {
       const rawIp = getRequestIP({ xForwardedFor: true });
       if (rawIp && rawIp.trim()) {
-        ipHash = createHash("sha256").update(rawIp.trim(), "utf8").digest("hex");
+        ipHash = hashIp(rawIp);
       }
     } catch {
       ipHash = null;

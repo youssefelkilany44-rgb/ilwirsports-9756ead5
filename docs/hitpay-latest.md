@@ -72,7 +72,7 @@ verified in production.
 
 Source: <https://docs.hitpayapp.com/apis/guide/payment-methods-reference> (last modified 2026-07-29).
 
-**Repo check — no drift, and the choice is already correct.** `src/lib/entry-checkout.server.ts:148` and
+**Repo check — no drift, and the choice is already correct.** `src/lib/entry-checkout.server.ts:151` and
 `src/lib/flex-leagues.functions.ts:850` both deliberately omit `payment_methods[]`, with comments recording
 that forcing it caused 422s on sandbox accounts. The docs confirm the behaviour: "If you omit
 `payment_methods[]`, all payment methods enabled for your account will be shown." `membership-billing.functions.ts:704`

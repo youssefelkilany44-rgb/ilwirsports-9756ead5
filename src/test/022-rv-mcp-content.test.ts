@@ -84,12 +84,14 @@ const queryBuilder = (table: string) => {
 };
 
 h.userDb = {
+  // Phase C: public reads (reviews, articles) run under RLS as the calling user.
+  from: (table: string) => { h.calls.push({ kind: "from", table }); return queryBuilder(table); },
   rpc: async (name: string, args: Record<string, unknown>) => {
     h.calls.push({ kind: "rpc", name, args });
     return { data: null, error: null };
   },
 };
-h.adminDb = { from: (table: string) => { h.calls.push({ kind: "from", table }); return queryBuilder(table); } };
+h.adminDb = { from: (table: string) => { h.calls.push({ kind: "from", table }); h.calls.push({ kind: "service_role_from", table }); return queryBuilder(table); } };
 
 import getSessionReviews from "@/lib/mcp/tools/get-session-reviews";
 import hostRequestReviews from "@/lib/mcp/tools/host-request-reviews";
@@ -124,6 +126,12 @@ describe("T147 content MCP tools", () => {
     expect(result.structuredContent.reviews[0]).toMatchObject({ id: "review-public", stars: 5 });
     expect(result.structuredContent.reviews[0]).not.toHaveProperty("reviewer_id");
     expect(h.calls).toContainEqual({ kind: "from", table: "session_reviews" });
+  });
+
+  it("public reads (reviews, article share) never use the service role (Phase C review finding R5)", async () => {
+    await (getSessionReviews as any).handler({ session_id: sessionId, limit: 20 }, ctx);
+    await (shareArticle as any).handler({ slug: "real-match-report" }, ctx);
+    expect(h.calls).not.toContainEqual(expect.objectContaining({ kind: "service_role_from" }));
   });
 
   it("refuses unauthenticated review requests and delegates host-owned sends to the capped path", async () => {

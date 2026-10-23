@@ -28,7 +28,7 @@ If any gate is red, stop. A live flip on top of an unproven sandbox is how money
 1. [OWNER] **Business verification complete.** No "Complete verification" banner; payouts enabled to your Malaysian bank account.
 2. [OWNER] **Payment methods** → Settings → Payment Methods: enable **Card**, **FPX**, **DuitNow QR**. Currency **MYR**. (Grab / Touch 'n Go optional.)
    - Memberships charge **card only** (`membership-billing.functions.ts:704`).
-   - Store and Flex send **no** `payment_methods[]` on purpose (`entry-checkout.server.ts:148`), so HitPay offers everything you enabled.
+   - Store and Flex send **no** `payment_methods[]` on purpose (`entry-checkout.server.ts:151`), so HitPay offers everything you enabled.
 3. [OWNER] **Recurring Billing ON.** Memberships call `/v1/recurring-billing`; with it off, Plus/Pro/Elite checkout fails in live.
 4. [OWNER] **Webhook**: one live endpoint, the five events the runbook lists, signing secret saved to the vault.
 5. [OWNER] **Three live secrets** pasted into Lovable Cloud → Secrets: `HITPAY_LIVE_API_KEY`, `HITPAY_LIVE_SALT`, and the live webhook secret. Names only — never their values.

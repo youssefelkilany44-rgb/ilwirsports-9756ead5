@@ -34,6 +34,6 @@ describe("payments health is a read-only presence report", () => {
     // A key/salt value would have to come from a variable that holds one; the
     // page only ever renders the credential NAME and a present/absent flag.
     expect(src).not.toMatch(/apiKeyValue|saltValue|secretValue|\.value\s*}\s*<\/code>/);
-    expect(src).not.toMatch(/sk_live_|sk_test_|whsec_/);
+    expect(src).not.toMatch(/sk_(?:live|test)_|whsec_/);
   });
 });

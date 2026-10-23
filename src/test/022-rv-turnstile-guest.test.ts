@@ -62,7 +62,8 @@ vi.mock("@/integrations/supabase/client.server", () => ({
   },
 }));
 
-import { hashGuestEmail, submitGuestSessionReview } from "@/lib/session-reviews.functions";
+import { submitGuestSessionReview } from "@/lib/session-reviews.functions";
+import { hashGuestEmail } from "@/lib/session-review-hash.server";
 
 const SESSION_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 

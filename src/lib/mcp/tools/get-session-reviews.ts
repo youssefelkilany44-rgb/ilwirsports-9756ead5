@@ -1,6 +1,6 @@
 import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
-import { errorResult, jsonResult, supabaseServiceRole } from "./_admin";
+import { errorResult, jsonResult, supabaseForUser } from "./_admin";
 
 const REVIEW_COLUMNS = "id, session_id, stars, tags, review_text, host_reply, created_at";
 
@@ -14,8 +14,9 @@ export default defineTool({
     limit: z.number().int().min(1).max(100).default(20),
   },
   annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-  handler: async ({ session_id, limit }, _ctx) => {
-    const sb = supabaseServiceRole();
+  handler: async ({ session_id, limit }, ctx) => {
+    // Public read under RLS as the calling user (Phase C: no service role for public data).
+    const sb = supabaseForUser(ctx);
     const { data, error } = await sb
       .from("session_reviews")
       .select(REVIEW_COLUMNS)

@@ -12,7 +12,8 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { PGlite } from "@electric-sql/pglite";
-import { computeVerifiedAggregateRating, hashGuestEmail } from "@/lib/session-reviews.functions";
+import { computeVerifiedAggregateRating } from "@/lib/session-reviews.functions";
+import { hashGuestEmail } from "@/lib/session-review-hash.server";
 
 const root = join(__dirname, "..", "..");
 const REVIEWS_MIGRATION = "supabase/migrations/20261022097000_session_reviews.sql";

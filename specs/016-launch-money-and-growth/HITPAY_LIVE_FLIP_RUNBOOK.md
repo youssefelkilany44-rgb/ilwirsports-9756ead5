@@ -30,7 +30,7 @@ Sources:
 1. **Business verification complete.** The dashboard shows no "Complete verification" banner and payouts are enabled to your Malaysian bank account.
 2. **Payment methods.** Settings → Payment Methods: enable **Card**, **FPX** (MY online banking) and **DuitNow QR**. Grab/Touch 'n Go are optional. Currency **MYR**.
    - Memberships charge card only (`membership-billing.functions.ts:704 payment_methods:["card"]`).
-   - Store and Flex entries pass NO `payment_methods[]` on purpose (`entry-checkout.server.ts:148`), so HitPay offers every method the merchant has enabled.
+   - Store and Flex entries pass NO `payment_methods[]` on purpose (`entry-checkout.server.ts:151`), so HitPay offers every method the merchant has enabled.
 3. **Recurring Billing ON.** Memberships call `/v1/recurring-billing`. If it's off, Plus/Pro/Elite checkout fails in live.
    - You do NOT need to create HitPay "plans". All tiers use amount+cycle; every `hitpay_plan_*_id` is NULL.
 4. **API key.** Settings → **API Keys** → copy the **API Key** and the **Salt**. Keep them in a password manager for the next step.
