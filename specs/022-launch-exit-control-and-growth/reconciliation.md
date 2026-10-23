@@ -796,3 +796,14 @@ The denominator is the 27 keyed ledger rows whose status is not DONE or LIVE. Th
 | OWNER_REQUEST_LEDGER.md:212 (N1) | Finish Spec 021 Phase B: implement every open task, do not leave a box unticked | OWNER | The earlier T121 reconciliation already verifies the source’s T065/T066 remainder is complete and that only owner Publish remains (reconciliation.md:44; specs/021-trust-admin-mcp-closure/tasks.md:483–486). The “70 of 72” task count is stale; no push or Publish is claimed. |
 
 **Batch 16 counts:** 2 NEW-TASK / 20 OWNER / 2 STALE / 1 CLOSED-PROVEN (25 rows). The single closed item is the completed Spec Kit process request; no runtime behavior is implied. T120 remains open; T122 stays gated.
+
+## T120 OWNER_REQUEST_LEDGER source rows 26–27 of 27 — Batch 17
+
+The keyed denominator remains 27 ledger rows whose status is not DONE or LIVE. Rows 26–27 complete this source class; the dispositions do not establish a new live migration or Publish result.
+
+| Source | Source text | Disposition | Evidence |
+|---|---|---|---|
+| OWNER_REQUEST_LEDGER.md:216 (N5) | Apply the spec-021 migrations | STALE | The pending-action premise is superseded by T121’s existing recorded read-only SELECT: reconciliation.md:15–35 lists 15 tracked versions from 20261017090000 through 20261020090000, and line 36 records 15/15. FR-061 says the all-applied claim was proven via schema_migrations SELECT (spec.md:308–309). This batch did not query the database or apply migrations; the ledger note is historical, not current proof. |
+| OWNER_REQUEST_LEDGER.md:217 (N6) | Publish the build and run Phase D | OWNER | T001 explicitly assigns Publish to the owner (tasks.md:29–30); T131 requires lane checks on the published SHA and T132 runs TestSprite on the live URL (tasks.md:598–603). Those tasks remain unchecked. No push, Publish, live version probe, or Phase D run occurred in this batch. |
+
+**Batch 17 counts:** 1 STALE / 1 OWNER / 0 NEW-TASK / 0 CLOSED-PROVEN (2 rows). The owner-ledger class is now item-dispositioned 27/27; T120 remains open on the store-first and missing-ledger classes. T122 remains gated.
