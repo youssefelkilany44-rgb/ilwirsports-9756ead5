@@ -54,7 +54,7 @@ export default defineTool({
       .select("id")
       .eq("id", product_id)
       .maybeSingle();
-    if (readErr) return safeStoreToolError(TOOL, "read the product", readErr);
+    if (readErr) return safeStoreToolError(TOOL, "read the product", readErr, "read_failed");
     if (!product) return errorResult("Product not found", "not_found");
 
     // The hash binds who asked, for which product, and what file shape. The object path is minted at confirm.
@@ -97,15 +97,15 @@ export default defineTool({
         extra: { product_id, ext: extLower, bytes: bytes ?? null, path, expires_in_seconds: SIGNED_UPLOAD_TTL_SECONDS },
       });
     } catch (error) {
-      return safeStoreToolError(TOOL, "record the upload grant; no upload URL was issued", error);
+      return safeStoreToolError(TOOL, "record the upload grant; no upload URL was issued", error, "audit_failed");
     }
 
     const { data: signed, error } = await sb.storage.from(DIGITAL_BUCKET).createSignedUploadUrl(path);
     if (error || !signed) {
-      return safeStoreToolError(
-        TOOL,
-        "create the signed upload URL after the audit row was written",
-        error ?? new Error("Storage returned no upload grant."),
+      // The audit row already exists, so say so. Storage detail stays server-side.
+      return errorResult(
+        "The audit row was written but the upload URL could not be created. Preview again before retrying.",
+        "grant_failed",
       );
     }
     return jsonResult(

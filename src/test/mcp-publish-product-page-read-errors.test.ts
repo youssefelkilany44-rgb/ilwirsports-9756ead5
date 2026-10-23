@@ -73,7 +73,8 @@ describe("publish_product_page read-error boundaries", () => {
 
     expect(result.isError).toBe(true);
     expect(resultCode(result)).toBe("read_failed");
-    expect(result.structuredContent.error.message).toBe("products unavailable");
+    // T163 (3a5c4935d): driver/read text is not echoed to the caller; the code carries the failure.
+    expect(result.structuredContent.error.message).not.toContain("products unavailable");
     expect(state.db.calls).toEqual(["from:products"]);
   });
 
@@ -99,7 +100,7 @@ describe("publish_product_page read-error boundaries", () => {
 
     expect(result.isError).toBe(true);
     expect(resultCode(result)).toBe("read_failed");
-    expect(result.structuredContent.error.message).toBe("drafts unavailable");
+    expect(result.structuredContent.error.message).not.toContain("drafts unavailable");
     expect(state.db.calls).toEqual(["from:products", "from:product_seo_drafts"]);
   });
 

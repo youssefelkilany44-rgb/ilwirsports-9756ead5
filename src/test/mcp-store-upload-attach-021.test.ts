@@ -44,14 +44,16 @@ beforeEach(() => {
 });
 
 describe("021 T043 attach by storage_path requires the object to exist at the bound path", () => {
-  it("attaches the uploaded object with its real size and MIME, and audits the attach", async () => {
+  it("attaches the uploaded object with its real size and MIME, through the authority as the staff user", async () => {
     const r = await run({ storage_path: STORAGE_PATH, filename: "guide.pdf" });
     expect(r.isError).toBeUndefined();
     expect(h.attach).toHaveBeenCalledWith(
       expect.objectContaining({ productId: PRODUCT, storage_path: STORAGE_PATH, filename: "guide.pdf", bytes: 1024, mime: "application/pdf" }),
-      expect.anything(),
+      expect.objectContaining({ userId: "staff-1" }),
     );
-    expect(h.audit).toHaveBeenCalledTimes(1);
+    // The audit row is written by attachDigitalAsset itself. It is proven by behaviour in
+    // mcp-attach-digital-asset-authority-audit.test.ts, so the tool must not add a second row here.
+    expect(h.audit).not.toHaveBeenCalled();
   });
 
   it("refuses a storage_path that is not a digital asset path for this product, before any storage call", async () => {

@@ -36,7 +36,7 @@ export default defineTool({
       if (typeof input.active === "boolean") q = q.eq("is_active", input.active);
       if (input.search) q = q.ilike("title", `%${input.search}%`);
       const { data, error } = await q;
-      if (error) return safeStoreToolError("admin_list_products", "list products", error);
+      if (error) return safeStoreToolError("admin_list_products", "list products", error, "list_failed");
       let rows = (data ?? []) as any[];
       if (typeof input.has_image === "boolean") {
         rows = rows.filter((r) => (r.product_images ?? []).length > 0 === input.has_image);
@@ -45,7 +45,7 @@ export default defineTool({
         const { loadFeedItems } = await import("@/lib/store-feed.server");
         const feed = await loadFeedItems();
         if (feedFilterReadFailed(feed))
-          return safeStoreToolError("admin_list_products", "load the product feed", feed.error);
+          return safeStoreToolError("admin_list_products", "load the product feed", feed.error, "feed_failed");
         const skippedIds = new Set((feed.skipped ?? []).map((s: any) => s.id ?? s.productId));
         rows = rows.filter((r) => skippedIds.has(r.id));
       }
@@ -61,7 +61,7 @@ export default defineTool({
       }));
       return jsonResult({ products: compact, count: compact.length });
     } catch (error) {
-      return safeStoreToolError("admin_list_products", "list products", error);
+      return safeStoreToolError("admin_list_products", "list products", error, "list_failed");
     }
   },
 });

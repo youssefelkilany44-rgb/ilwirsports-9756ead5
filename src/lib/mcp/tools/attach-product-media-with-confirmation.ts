@@ -36,7 +36,7 @@ export default defineTool({
       .eq("id", product_id)
       .maybeSingle();
     if (error)
-      return safeStoreToolError("attach_product_media_with_confirmation", "read the product draft", error);
+      return safeStoreToolError("attach_product_media_with_confirmation", "read the product draft", error, "read_failed");
     if (!product) return errorResult("Product not found", "not_found");
     if (product.is_active === true || product.status === "active") {
       return errorResult(
@@ -85,7 +85,7 @@ export default defineTool({
         .eq("url", selectedUrl)
         .maybeSingle();
       if (duplicateReadError) {
-        return safeStoreToolError("attach_product_media_with_confirmation", "read existing product media", duplicateReadError);
+        return safeStoreToolError("attach_product_media_with_confirmation", "read existing product media", duplicateReadError, "read_failed");
       }
       if (duplicate) {
         return jsonResult(
@@ -107,7 +107,7 @@ export default defineTool({
         .limit(1)
         .maybeSingle();
       if (lastReadError) {
-        return safeStoreToolError("attach_product_media_with_confirmation", "read existing product media positions", lastReadError);
+        return safeStoreToolError("attach_product_media_with_confirmation", "read existing product media positions", lastReadError, "read_failed");
       }
       const position = Number.isFinite(Number(last?.position)) ? Number(last?.position) + 1 : 0;
       const { data: attached, error: insertError } = await sb
@@ -121,7 +121,7 @@ export default defineTool({
         .select("id, url, alt, position")
         .single();
       if (insertError)
-        return safeStoreToolError("attach_product_media_with_confirmation", "attach the stored image", insertError);
+        return safeStoreToolError("attach_product_media_with_confirmation", "attach the stored image", insertError, "attach_failed");
 
       const { error: auditError } = await sb.from("store_audit_log").insert({
         actor: guard.userId,
@@ -142,7 +142,7 @@ export default defineTool({
           Boolean(path),
         );
         if (storedPaths.length) await sb.storage.from("store-assets").remove(storedPaths);
-        return safeStoreToolError("attach_product_media_with_confirmation", "record the media audit row; the attachment was rolled back", auditError);
+        return safeStoreToolError("attach_product_media_with_confirmation", "record the media audit row; the attachment was rolled back", auditError, "audit_failed");
       }
 
       return jsonResult(

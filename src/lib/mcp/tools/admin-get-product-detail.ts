@@ -22,7 +22,7 @@ export default defineTool({
         .select("*, product_variants(*), product_images(*)")
         .eq("id", product_id)
         .maybeSingle();
-      if (error) return safeStoreToolError("admin_get_product_detail", "load the product", error);
+      if (error) return safeStoreToolError("admin_get_product_detail", "load the product", error, "read_failed");
       if (!prod) return errorResult("Product not found", "not_found");
       const p: any = prod;
       const stock = (p.product_variants ?? []).reduce((s: number, v: any) => s + (v.stock ?? 0), 0);
@@ -46,7 +46,7 @@ export default defineTool({
         "detail",
       );
     } catch (error) {
-      return safeStoreToolError("admin_get_product_detail", "load the product", error);
+      return safeStoreToolError("admin_get_product_detail", "load the product", error, "read_failed");
     }
   },
 });

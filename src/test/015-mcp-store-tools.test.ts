@@ -124,9 +124,13 @@ describe("T042 new tools — staff guard, authority delegation, audit", () => {
     expect(tool("store-set-variants")).toContain("confirmVariants(");
     expect(tool("store-set-variants")).not.toContain("logAdminMutation");
     expect(tool("store-attach-digital-asset")).toContain("attachDigitalAsset(");
-    expect(tool("store-attach-digital-asset")).toContain("store.product_asset_attach");
+    // T160: the attach audit row is written by attachDigitalAsset (store.product_asset_attach), proven by
+    // behaviour in mcp-attach-digital-asset-authority-audit.test.ts. The tool must not add a second row.
+    expect(tool("store-attach-digital-asset")).not.toContain("logAdminMutation");
     expect(tool("store-publish-product-with-confirmation")).toContain("publishProduct(");
-    expect(tool("store-publish-product-with-confirmation")).toContain("store.product_publish");
+    // T160: the publish audit row (store.product_publish) is written by publishProduct in the product authority.
+    // Its behaviour is proven in 022-s-publish-idempotent.test.ts (real authority, audit rows asserted).
+    expect(tool("store-publish-product-with-confirmation")).not.toContain("logAdminMutation");
   });
 
   it("descriptions never instruct inventing catalog truth", () => {
@@ -162,8 +166,9 @@ describe("T042 publish flow — two-step token, patch application, preview-first
   it("applies at most one explicit field patch, allow-listed, before re-checking readiness", () => {
     expect(publish).toContain("apply_draft_id");
     expect(publish).toContain("ALLOWED_PATCH_FIELDS");
-    expect(publish).toContain("non-patchable fields");
-    expect(publish).toContain("Draft is not a field patch for this product.");
+    // T160 wording: the refusal is pinned by behaviour in mcp-publish-patch-allowlist.test.ts (code unknown_field).
+    expect(publish).toContain("fields this action cannot change");
+    expect(publish).toContain("This draft is not a field patch for this product.");
     expect(publish).toContain("updateProductDraft(");
     // Readiness re-runs inside publishProduct on post-patch state.
     expect(publish).toContain("PUBLISH_NOT_READY");

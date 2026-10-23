@@ -150,6 +150,37 @@ makes it a test rather than a review habit.
 | `store_update_article` | `store-update-article.ts` | staff (store_roles); sets metadata.auto=false | service (RLS bypassed) — articles | write |
 | `store_set_article_status` | `store-set-article-status.ts` | staff (store_roles) | service (RLS bypassed) — articles | write |
 | `store_rerun_publish_effects` | `store-rerun-publish-effects.ts` | staff (store_roles) + publish authority | service (RLS bypassed) via `publish-effects.server.ts` | write |
+| `admin_article_comments_moderate` | `admin-article-comments-moderate.ts` | staff (staff_roles) | user (RLS applies), RPC `moderate_article_comment` | write |
+| `admin_campaign_action` | `admin-campaign-action.ts` | admin | service (RLS bypassed) | write (audited) |
+| `admin_errors` | `admin-errors.ts` | admin | service (RLS bypassed) | read |
+| `admin_feature_flags` | `admin-feature-flags.ts` | admin | service (RLS bypassed) | write (audited) |
+| `admin_live_pulse` | `admin-live-pulse.ts` | staff (`assertStaffRole` in `admin-pulse.functions.ts`) | service (RLS bypassed) inside server function | read |
+| `admin_membership_action` | `admin-membership-action.ts` | admin | service (RLS bypassed) | write (audited) |
+| `admin_payments_action` | `admin-payments-action.ts` | admin | service (RLS bypassed) | write (audited) |
+| `admin_payments_health` | `admin-payments-health.ts` | admin | none | read |
+| `admin_qa_data_cleanup` | `admin-qa-data-cleanup.ts` | admin | service (RLS bypassed) | write (audited) |
+| `admin_recent_signups` | `admin-recent-signups.ts` | staff (`assertStaffRole` in `admin-pulse.functions.ts`) | service (RLS bypassed) inside server function | read |
+| `admin_reviews_moderate` | `admin-reviews-moderate.ts` | staff (staff_roles) | service (RLS bypassed) for lookups; user (RLS applies) for RPC `moderate_session_review` | write |
+| `admin_security_findings` | `admin-security-findings.ts` | admin | service (RLS bypassed) | write (audited) |
+| `admin_session_action` | `admin-session-action.ts` | staff (staff_roles) | service (RLS bypassed) | write (audited) |
+| `admin_sessions` | `admin-sessions.ts` | staff (staff_roles) | service (RLS bypassed) | read |
+| `admin_user_action` | `admin-user-action.ts` | admin | service (RLS bypassed) | write (audited) |
+| `admin_user_activity_timeline` | `admin-user-activity-timeline.ts` | signed-in (`listUserJourney` asserts admin) | none (server functions) | read |
+| `get_session_review_link` | `get-session-review-link.ts` | staff (review_link_roles) | user (RLS applies) | read |
+| `get_session_reviews` | `get-session-reviews.ts` | signed-in | user (RLS applies) | read |
+| `host_request_reviews` | `host-request-reviews.ts` | session host only (nudge service checks `session_host_required`) | user (RLS applies); service inside `session-reviews.nudges.server.ts` | write (sends reminders) |
+| `seo_route_audit` | `seo-route-audit.ts` | staff (staff_roles) | service (RLS bypassed) | write (audit row only) |
+| `share_article` | `share-article.ts` | signed-in | user (RLS applies) | read |
+| `site_adsense_readiness` | `site-adsense-readiness.ts` | staff (staff_roles) | service (RLS bypassed) | write (audit row only) |
+| `staff_close_flex_season` | `staff-close-flex-season.ts` | staff (competition_roles) | service (RLS bypassed) | write (audited) |
+| `staff_club_action` | `staff-club-action.ts` | staff (staff_roles) | service (RLS bypassed) | write (audited) |
+| `staff_flex_match_action` | `staff-flex-match-action.ts` | staff (competition_roles) | service (RLS bypassed) | write (audited) |
+| `staff_team_league_action` | `staff-team-league-action.ts` | staff (competition_roles) | service (RLS bypassed); user (RLS applies) for fixture load | write (audited) |
+| `store_create_article` | `store-create-article.ts` | staff (store_roles) | service (RLS bypassed) — articles | write (audited) |
+| `store_create_digital_upload` | `store-create-digital-upload.ts` | staff (store_roles) | service (RLS bypassed) | write (audit row, then signed upload URL) |
+| `store_delete_article` | `store-delete-article.ts` | staff (store_roles) | service (RLS bypassed) — articles | write (audited) |
+| `store_delete_product` | `store-delete-product.ts` | staff (store_roles) | user (RLS applies) via product authority | write (via product authority) |
+| `store_manage_product_packages` | `store-manage-product-packages.ts` | staff (store_roles) | service (RLS bypassed) for reads; user (RLS applies) for authority writes | write (via product authority) |
 
 > **015 additions (T042/T073).** These six tools were added by Spec 015 and all
 > delegate to the single product authority / competition staff paths, enforce

@@ -10,11 +10,12 @@ import { requireStaff, guardStaffError, STORE_ROLES } from "./_staff";
 import { logAdminMutation } from "./_admin-audit";
 import { classifyToolError } from "../_telemetry";
 
-function safeDatabaseError(operation: string, error: unknown) {
+function safeDatabaseError(operation: string, error: unknown, failureCode?: string) {
   const postgresCode = String((error as { code?: unknown } | null)?.code ?? "");
   const mapped = classifyToolError({ code: postgresCode, message: `Could not ${operation}.` });
   const hint = mapped.hint ?? "Retry once; if it repeats, ask an admin to check this operation.";
-  return errorResult(`draft_edit_product_fields: ${mapped.message} — ${hint}`, mapped.code);
+  const code = failureCode !== undefined && !postgresCode && mapped.code === "uncaught" ? failureCode : mapped.code;
+  return errorResult(`draft_edit_product_fields: ${mapped.message} — ${hint}`, code);
 }
 
 export const ALLOWED_PATCH_FIELDS = [
@@ -56,7 +57,7 @@ export default defineTool({
       .select("id, title")
       .eq("id", product_id)
       .maybeSingle();
-    if (readErr) return safeDatabaseError("read the product", readErr);
+    if (readErr) return safeDatabaseError("read the product", readErr, "read_failed");
     if (!existing) return errorResult("Product not found", "not_found");
     if (dry_run) {
       return jsonResult(
@@ -70,7 +71,7 @@ export default defineTool({
       .insert({ product_id, snapshot, note: note ?? null, created_by: g.userId })
       .select("id, created_at")
       .single();
-    if (error) return safeDatabaseError("save the product draft", error);
+    if (error) return safeDatabaseError("save the product draft", error, "draft_write_failed");
 
     // Wire audit logging (T022 / US5)
     try {
@@ -83,7 +84,7 @@ export default defineTool({
         extra: { draft_id: data.id, product_id },
       });
     } catch (auditErr: unknown) {
-      return safeDatabaseError("write the product draft audit", auditErr);
+      return safeDatabaseError("write the product draft audit", auditErr, "audit_failed");
     }
 
     return jsonResult(

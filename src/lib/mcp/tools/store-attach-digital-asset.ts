@@ -12,11 +12,12 @@ import {
   validateDigitalAssetFile,
 } from "@/lib/store/digital-asset-upload";
 
-function safeDatabaseError(operation: string, error: unknown) {
+function safeDatabaseError(operation: string, error: unknown, failureCode?: string) {
   const postgresCode = String((error as { code?: unknown } | null)?.code ?? "");
   const mapped = classifyToolError({ code: postgresCode, message: `Could not ${operation}.` });
   const hint = mapped.hint ?? "Retry once; if it repeats, ask a store admin to check this operation.";
-  return errorResult(`store_attach_digital_asset: ${mapped.message} — ${hint}`, mapped.code);
+  const code = failureCode !== undefined && !postgresCode && mapped.code === "uncaught" ? failureCode : mapped.code;
+  return errorResult(`store_attach_digital_asset: ${mapped.message} — ${hint}`, code);
 }
 
 /**
@@ -84,7 +85,7 @@ export default defineTool({
     const { error: upErr } = await sb.storage
       .from(DIGITAL_BUCKET)
       .upload(path, bytes, { contentType: res.headers.get("content-type") || undefined, upsert: false });
-    if (upErr) return safeDatabaseError("upload the digital file", upErr);
+    if (upErr) return safeDatabaseError("upload the digital file", upErr, "upload_failed");
     const { attachDigitalAsset } = await import("@/lib/store/product-authority.server");
     try {
       const row = (await attachDigitalAsset(
@@ -97,7 +98,7 @@ export default defineTool({
       );
     } catch (e) {
       await sb.storage.from(DIGITAL_BUCKET).remove([path]);
-      return safeDatabaseError("attach the digital file to the product", e);
+      return safeDatabaseError("attach the digital file to the product", e, "attach_failed");
     }
   },
 });
@@ -119,7 +120,7 @@ async function attachUploaded(args: {
   const { data: listed, error: listErr } = await sb.storage
     .from(DIGITAL_BUCKET)
     .list(dir, { search: objectName, limit: 10 });
-  if (listErr) return safeDatabaseError("check the uploaded digital file", listErr);
+  if (listErr) return safeDatabaseError("check the uploaded digital file", listErr, "list_failed");
   const object = (listed ?? []).find((o: { name: string }) => o.name === objectName) as
     | { name: string; metadata?: { size?: number; mimetype?: string } }
     | undefined;
@@ -144,6 +145,6 @@ async function attachUploaded(args: {
     )) as Record<string, unknown>;
     return jsonResult({ product_id, version: row?.version ?? null, filename: name, bytes, storage_path }, "digital_asset");
   } catch (e) {
-    return safeDatabaseError("attach the uploaded digital file to the product", e);
+    return safeDatabaseError("attach the uploaded digital file to the product", e, "attach_failed");
   }
 }

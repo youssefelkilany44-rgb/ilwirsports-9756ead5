@@ -4,11 +4,12 @@ import { requireAdmin, guardError, errorResult, jsonResult } from "./_admin";
 import { CANONICAL_PILLAR_KEYS } from "@/lib/store-product-truth";
 import { classifyToolError } from "../_telemetry";
 
-function safeDatabaseError(operation: string, error: unknown) {
+function safeDatabaseError(operation: string, error: unknown, failureCode?: string) {
   const postgresCode = String((error as { code?: unknown } | null)?.code ?? "");
   const mapped = classifyToolError({ code: postgresCode, message: `Could not ${operation}.` });
   const hint = mapped.hint ?? "Retry once; if it repeats, ask an admin to check this operation.";
-  return errorResult(`publish_product_page: ${mapped.message} — ${hint}`, mapped.code);
+  const code = failureCode !== undefined && !postgresCode && mapped.code === "uncaught" ? failureCode : mapped.code;
+  return errorResult(`publish_product_page: ${mapped.message} — ${hint}`, code);
 }
 
 export default defineTool({
@@ -27,14 +28,14 @@ export default defineTool({
       .select("id")
       .eq("id", product_id)
       .maybeSingle();
-    if (productError) return safeDatabaseError("read the product", productError);
+    if (productError) return safeDatabaseError("read the product", productError, "read_failed");
     if (!product) return errorResult("Product not found", "not_found");
     const { data: draft, error: draftError } = await supabaseAdmin
       .from("product_seo_drafts")
       .select("*")
       .eq("product_id", product_id)
       .maybeSingle();
-    if (draftError) return safeDatabaseError("read the product content draft", draftError);
+    if (draftError) return safeDatabaseError("read the product content draft", draftError, "read_failed");
     if (!draft) return errorResult("No draft to publish", "no_draft");
     const faq = Array.isArray((draft as any).faq) ? (draft as any).faq : null;
     const rawPillars = (draft as any).pillars;

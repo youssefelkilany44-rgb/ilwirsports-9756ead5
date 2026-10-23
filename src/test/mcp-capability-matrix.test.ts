@@ -24,12 +24,13 @@ describe("T024 / T025 — MCP Capability Matrix & Service Role Invariant", () =>
       const code = fs.readFileSync(fullPath, "utf8");
 
       if (code.includes("supabaseServiceRole(")) {
-        const hasAdminGuard =
-          code.includes("requireAdmin(ctx)") &&
-          /if\s*\(!g\.ok\)\s*return|if\s*\(!guard\.ok\)\s*return/.test(code);
-        const hasStaffGuard =
-          code.includes("requireStaff(ctx") &&
-          /if\s*\(!g\.ok\)\s*return|if\s*\(!guard\.ok\)\s*return/.test(code);
+        // The failed-guard branch must return: `if (!g.ok) return ...`, a block whose first return sits inside
+        // `if (!guard.ok) { ... }` (admin-errors.ts), or `if ("error" in guard) return` (admin-session-action.ts;
+        // requireStaff failures carry `error`, successes do not). A bare check with no return does not match.
+        const earlyReturnOnGuardFailure =
+          /if\s*\(!g\.ok\)\s*(?:return|\{[^}]*?\breturn\b)|if\s*\(!guard\.ok\)\s*(?:return|\{[^}]*?\breturn\b)|if\s*\(\s*"error"\s+in\s+(?:g|guard)\s*\)\s*return/;
+        const hasAdminGuard = code.includes("requireAdmin(ctx)") && earlyReturnOnGuardFailure.test(code);
+        const hasStaffGuard = code.includes("requireStaff(ctx") && earlyReturnOnGuardFailure.test(code);
 
         expect(
           hasAdminGuard || hasStaffGuard,

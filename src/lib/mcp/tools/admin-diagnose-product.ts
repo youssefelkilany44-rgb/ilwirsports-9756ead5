@@ -24,7 +24,7 @@ export default defineTool({
         .select("*, product_variants(stock), product_images(id)")
         .eq("id", product_id)
         .maybeSingle();
-      if (error) return safeStoreToolError("admin_diagnose_product", "load the product", error);
+      if (error) return safeStoreToolError("admin_diagnose_product", "load the product", error, "read_failed");
       if (!p) return errorResult("Product not found", "not_found");
       const prod: any = p;
       const stock = (prod.product_variants ?? []).reduce(
@@ -73,7 +73,7 @@ export default defineTool({
       try {
         const { loadFeedItems } = await import("@/lib/store-feed.server");
         const feed = await loadFeedItems();
-        if (feed.error) return safeStoreToolError("admin_diagnose_product", "load the product feed", feed.error);
+        if (feed.error) return safeStoreToolError("admin_diagnose_product", "load the product feed", feed.error, "feed_failed");
         // Feed group ids are `<productId>:<packageCode>` for packaged products and
         // the bare product id otherwise, so compare the product part only.
         const productPart = (value: unknown) => String(value ?? "").split(":")[0];
@@ -95,7 +95,7 @@ export default defineTool({
       };
       return jsonResult({ product_id, checks, summary }, "diagnosis");
     } catch (error) {
-      return safeStoreToolError("admin_diagnose_product", "diagnose the product", error);
+      return safeStoreToolError("admin_diagnose_product", "diagnose the product", error, "diagnose_failed");
     }
   },
 });
