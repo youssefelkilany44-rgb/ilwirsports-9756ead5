@@ -5731,3 +5731,10 @@ Coordinator branch codex/022-b-coordinate, worktree phase-b-coordinate. See spec
 - Integrated UX commit 37b78dc6b into the coordinator. The home discovery link now includes its visible “Discover ILWIR” label in the accessible name, and both discovery targets have 44 px minimum height. UX kept T082 unchecked because SE-owned sessions tabs and map markers still need fixes.
 - UX focused test passed 2/2 in its isolated lane. Coordinator rerun and current-base TypeScript check are pending.
 - NOT DONE: T082 remains partial; T080/T081 need Phase D measurement. No production or Phase D action.
+
+## 2026-10-23 — Phase B continuation checkpoint refresh
+- Correction to the preceding UX note: coordinator reran `src/test/022-ux-a11y.test.tsx` and it passed 2/2; coordinator `tsc --noEmit` exited 0 after the UX integration.
+- REC T120 batch 6 artifact commit `09ac38914` is independently checked at 150/202 task rows (21 NEW-TASK, 2 OWNER, 2 STALE, 0 CLOSED-PROVEN); source references and text match 25/25. Its lane-report checkpoint is still pending.
+- RV T143/T147/T148 source and report commits are present in the RV worktree and under independent review; they are not yet coordinator-integrated. T143 still needs SE route wiring and MCP registration remains requested.
+- S T013 has a free red-first test/TSC slot after its incoming-request scan; it is waiting for this shared state checkpoint.
+- NOT DONE: Phase B has open lane tasks and integration/review; T120 and T122 remain open; Phase C/D and production actions were not performed.
