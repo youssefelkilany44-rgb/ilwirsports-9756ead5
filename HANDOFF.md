@@ -5666,3 +5666,12 @@ in isolated worktree `D:/app/ilwirsports2/_codex_work/release-accelerator-0922`.
 - BLOCKED: T120 remains partial with 127 declared task rows and five source classes outstanding. Expected totals remain 140 checklist, 27 owner-ledger, 7 store-first, 204 open-ledger, and 368 missing-ledger-disposition rows; preliminary checklist/store-first scans remain 113 unchecked and 8 headings. Source-boundary discrepancies are unresolved.
 - NOT DONE: T120 completion, 127 remaining task rows, five other source-class reconciliations, and T122 appends.
 - NEXT: batch 4 starts at specs/006-store-commerce-operations/tasks.md:106 (S-C02e); continue in batches of 25 and do not perform T122 before T120 is complete.
+
+## 2026-10-23 — REC T120 checkpoint (batch 4)
+
+- DID: recorded batch 4, the next 25 unchecked task rows from specs/006-store-commerce-operations/tasks.md at lines 106, 107, 108, 148, 149, 151, 152, 194, 196, 242, 278, 280, 327, 331, 333, 334, 339, 340, 341, 345, 389, 427, 430, 431 and 432. Batch 4 has 18 NEW-TASK, 3 OWNER, 4 STALE and 0 CLOSED-PROVEN rows. T120 remains open; no T122 appends.
+- EVIDENCE: artifact commit 5d5206b854ea12b5f2a2b4e54099b75c65a1c466; all 25 rows cite source file:line and evidence. The 202-row task scan and batch counts were verified; git diff --check passed. Four duplicate rows have explicit RECONCILED annotations, checked counterpart rows, and git-blame attribution to a809e5c74. No runtime, provider, admin-console, DB or payment action was performed.
+- FAILED: none in this batch. No .git internals were modified.
+- BLOCKED: T120 remains partial with 102 declared task rows and five source classes outstanding. Expected totals remain 140 checklist, 27 owner-ledger, 7 store-first, 204 open-ledger and 368 missing-ledger-disposition rows; preliminary checklist/store-first scans remain 113 unchecked and 8 headings. Source-boundary discrepancies are unresolved.
+- NOT DONE: T120 completion, 102 remaining task rows, five other source-class reconciliations, and T122 appends.
+- NEXT: batch 5 starts at specs/006-store-commerce-operations/tasks.md:444 (S-K06); continue in batches of 25 and do not perform T122 before T120 is complete.
