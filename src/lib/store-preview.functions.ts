@@ -438,6 +438,11 @@ export const getPreviewOrder = createServerFn({ method: "GET" })
       .eq("user_id", userId)
       .maybeSingle();
     if (error) throw new Error(error.message);
+    // D3-F7: a missing sandbox order is an ABSENCE, not a failure. Throwing
+    // here turned the route's own empty panel into an error boundary and logged
+    // "Order not found" as an application error three times per visit. The
+    // caller renders `isEmpty={!order}`; a real database error still throws
+    // above, so the two states stay distinguishable.
     if (!order) return null;
     return order;
   });

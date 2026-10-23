@@ -33,7 +33,7 @@ export function hitpayExpiryDate(reservationExpiresAt: string): string {
 }
 
 /** The caller verifies ownership/token before entering this shared Store path. */
-export async function startQuotedStorePayment(order: any, email: string, redirectUrl: string, origin: string) {
+export async function startQuotedStorePayment(order: any, email: string, redirectUrl: string) {
   const quote = await requirePayableQuote(order);
   if (!email.trim()) throw new Error("Email required to start payment");
   const mode = resolveHitpayMode();
@@ -59,13 +59,17 @@ export async function startQuotedStorePayment(order: any, email: string, redirec
   // Never retry an uncertain provider response automatically: a request may already exist.
   let response: Response;
   try {
+    // T190: no `webhook` parameter on the create call. HitPay deprecated it —
+    // delivery is configured only in the dashboard under Developers → Webhook
+    // Endpoints. The URL on that line used to read like the thing that delivers
+    // the event; nothing in this request does.
     response = await fetch(hitpayPaymentRequestsUrl(mode), {
       method: "POST", signal: AbortSignal.timeout(30000),
       headers: { "Content-Type": "application/x-www-form-urlencoded", "X-BUSINESS-API-KEY": apiKey, "X-Requested-With": "XMLHttpRequest" },
       body: new URLSearchParams({
         amount: (quote.grand_total_cents / 100).toFixed(2), currency: quote.currency,
         reference_number: order.id, redirect_url: redirectUrl,
-        webhook: `${origin}/api/public/webhooks/hitpay`, name: order.shipping_name || "ILWIR Order",
+        name: order.shipping_name || "ILWIR Order",
         email: email.trim().toLowerCase(), phone: order.shipping_phone || "",
         expiry_date: hitpayExpiryDate(order.reservation_expires_at),
       }),

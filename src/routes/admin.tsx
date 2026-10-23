@@ -39,7 +39,7 @@ import {
   CommandSeparator,
   CommandShortcut,
 } from "@/components/ui/command";
-import { LayoutDashboard, Flag, Users, Megaphone, Star, ShoppingBag, Receipt, CreditCard, Building2, QrCode, Truck, LineChart, ShieldCheck, ToggleRight, LogOut, Menu, Search, Bell, Command as CommandIcon, Plus, Activity, TrendingDown, Image as ImageIcon, Smartphone, BarChart3, Pin, PinOff, ChevronDown, ScrollText } from "lucide-react";
+import { LayoutDashboard, Flag, Users, Megaphone, Star, ShoppingBag, Receipt, CreditCard, Building2, QrCode, Truck, LineChart, ShieldCheck, ToggleRight, LogOut, Menu, Search, Bell, Command as CommandIcon, Plus, Activity, TrendingDown, Image as ImageIcon, Smartphone, BarChart3, Pin, PinOff, ChevronDown, ScrollText, CalendarDays, UserPlus } from "lucide-react";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 import { toast } from "sonner";
 import { reportClientError } from "@/lib/error-reporter";
@@ -94,6 +94,24 @@ export const Route = createFileRoute("/admin")({
   },
   component: AdminShellGated,
   errorComponent: ({ error: rawError }) => { const error = rawError instanceof Error ? rawError : new Error(String(rawError));
+    // D3-F5 / D4-F4 — a deliberate denial is not a crash. A store_manager IS
+    // staff, so beforeLoad lets them in; the read behind the page then refuses
+    // them, and this boundary used to render "Admin unavailable" for that —
+    // which sends an operator hunting a broken service instead of asking for a
+    // role. Anything that is not a denial keeps the panel below, so a real
+    // outage is never dressed up as a permission problem.
+    if (isAdminDenied(error)) {
+      return (
+        <div className="min-h-dvh flex items-center justify-center bg-background p-6">
+          <div className="w-full max-w-md">
+            <AdminAccessDeniedNotice surface="this admin surface" error={error} />
+            <Link to={"/admin/login" as any} className="tap-44 mt-4 inline-block text-sm text-emerald-300 underline">
+              Go to admin sign-in
+            </Link>
+          </div>
+        </div>
+      );
+    }
     const isLoop = /redirect loop/i.test(error.message);
     return (
       <div className="min-h-dvh flex items-center justify-center bg-background text-foreground p-6">
@@ -128,6 +146,10 @@ export const Route = createFileRoute("/admin")({
 });
 
 import { AdminBreadcrumb } from "@/components/admin/AdminBreadcrumb";
+import {
+  AdminAccessDeniedNotice,
+  isAdminDenied,
+} from "@/components/admin/AdminAccessDeniedNotice";
 
 const NAV_SECTIONS: {
   label: string;
@@ -148,7 +170,7 @@ const NAV_SECTIONS: {
     label: "People",
     items: [
       { to: "/admin/users", label: "Users", icon: Users },
-      { to: "/admin/signups", label: "Signups", icon: Users },
+      { to: "/admin/signups", label: "Signups", icon: UserPlus },
       { to: "/admin/roles", label: "Roles", icon: ShieldCheck },
       { to: "/admin/reports", label: "Reports", icon: Flag },
       { to: "/admin/support", label: "Support", icon: Bell },
@@ -157,8 +179,8 @@ const NAV_SECTIONS: {
   {
     label: "Play",
     items: [
-      { to: "/admin/sessions", label: "Sessions", icon: Activity },
       { to: "/admin/leagues", label: "Leagues", icon: Star },
+      { to: "/admin/sessions", label: "Sessions", icon: CalendarDays },
       { to: "/admin/organizers", label: "Organizers", icon: Users },
       { to: "/admin/competitions-queue", label: "Competitions Queue", icon: Star },
       { to: "/admin/venues", label: "Venues", icon: Building2 },
@@ -174,7 +196,6 @@ const NAV_SECTIONS: {
     label: "Revenue",
     items: [
       { to: "/admin/store", label: "Store", icon: ShoppingBag },
-      { to: "/admin/promo-codes", label: "Promo codes", icon: Megaphone },
       { to: "/admin/store/products", label: "Products", icon: ShoppingBag },
       { to: "/admin/store/collections", label: "Collections", icon: ShoppingBag },
       { to: "/admin/store/homepage", label: "Store Homepage", icon: ShoppingBag },

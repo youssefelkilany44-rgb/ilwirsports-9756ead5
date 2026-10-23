@@ -1,123 +1,356 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { createServerFn, useServerFn } from "@tanstack/react-start";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+/**
+ * T070 — `/admin/sessions`: the all-sessions index.
+ *
+ * Why this page exists: every other admin surface answers a question about one
+ * thing you already named (one order, one league, one product). Nothing
+ * answered "what is running, where, and which ones need cancelling" — so an
+ * operator had to arrive holding an id. This is the index, with search, status,
+ * city and date filters, a roster drawer, and cancel-with-reason.
+ *
+ * Cancel is deliberately a two-step: the reason is required by
+ * `cancelStaffSession` (min 3 chars, server-enforced) and the roster drawer
+ * shows `paidCount` first, because cancelling a session that already took money
+ * is a refund event, not a scheduling tidy-up.
+ */
 import { useState } from "react";
-import { z } from "zod";
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { requireAdminSession } from "@/lib/admin-guard";
-import { getStaffSessionDetail, previewCancelStaffSession, cancelStaffSession } from "@/lib/staff-surfaces.functions";
-import { Sheet, SheetContent, SheetTitle, SheetDescription } from "@/components/ui/sheet";
-
-const filters = z.object({
-  search: z.string().trim().max(120).optional(),
-  status: z.enum(["scheduled", "completed", "cancelled"]).optional(),
-  city: z.string().trim().max(100).optional(),
-  from: z.string().datetime().optional(), to: z.string().datetime().optional(),
-  limit: z.number().int().min(1).max(100).default(25), offset: z.number().int().min(0).default(0),
-}).refine((value) => !value.from || !value.to || value.from <= value.to, "The end date must follow the start date.");
-
-export const listAdminSessions = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((input: z.input<typeof filters>) => filters.parse(input))
-  .handler(async ({ context, data }) => {
-    const { assertAdmin } = await import("@/lib/require-admin.server");
-    await assertAdmin(context.userId);
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    let query = supabaseAdmin.from("sessions")
-      .select("id,title,status,city,start_at,end_at,capacity,fee_cents,currency", { count: "exact" })
-      .order("start_at", { ascending: false }).order("id", { ascending: true })
-      .range(data.offset, data.offset + data.limit - 1);
-    if (data.search) query = query.ilike("title", `%${data.search}%`);
-    if (data.status) query = query.eq("status", data.status);
-    if (data.city) query = query.ilike("city", `%${data.city}%`);
-    if (data.from) query = query.gte("start_at", data.from);
-    if (data.to) query = query.lte("start_at", data.to);
-    const { data: rows, error, count } = await query;
-    if (error || count === null) throw new Error("Session list unavailable. Please retry.");
-    return { rows: rows ?? [], total: count, limit: data.limit, offset: data.offset };
-  });
+import { createFileRoute } from "@tanstack/react-router";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { toast } from "sonner";
+import { CalendarX2, Search, Users } from "lucide-react";
+import {
+  listStaffSessions,
+  getStaffSessionRoster,
+  SESSION_STATUSES,
+  type SessionStatusFilter,
+} from "@/lib/admin-sessions-list.functions";
+import { cancelStaffSession } from "@/lib/staff-surfaces.functions";
+import { StoreAdminSurfaceState } from "@/components/admin/StoreAdminSurfaceState";
 
 export const Route = createFileRoute("/admin/sessions")({
-  beforeLoad: ({ location }) => requireAdminSession("admin-sessions", location.pathname),
-  head: () => ({ meta: [{ title: "Sessions · ILWIR SPORTS Admin" }, { name: "robots", content: "noindex,nofollow" }] }),
   component: AdminSessionsPage,
 });
 
-const fieldClass = "min-h-11 rounded-lg border border-white/15 bg-black/20 px-3 py-2 text-sm text-pearl";
-const buttonClass = "min-h-11 rounded-lg border border-white/20 px-4 py-2 text-sm disabled:opacity-40";
+type SessionRow = {
+  id: string;
+  title: string;
+  status: string;
+  city: string | null;
+  capacity: number | null;
+  fee_cents: number | null;
+  currency: string | null;
+  start_at: string | null;
+  end_at: string | null;
+  host_id: string;
+};
 
-export function AdminSessionsPage() {
-  const list = useServerFn(listAdminSessions);
-  const detail = useServerFn(getStaffSessionDetail);
-  const previewCancellation = useServerFn(previewCancelStaffSession);
-  const cancel = useServerFn(cancelStaffSession);
-  const client = useQueryClient();
+function statusTone(status: string): string {
+  switch (status) {
+    case "open":
+      return "border-emerald-500/30 bg-emerald-500/10 text-emerald-300";
+    case "full":
+      return "border-gold/30 bg-gold/10 text-gold";
+    case "cancelled":
+      return "border-rose-500/30 bg-rose-500/10 text-rose-300";
+    case "completed":
+      return "border-white/10 bg-white/[0.04] text-mist";
+    default:
+      return "border-sky-500/30 bg-sky-500/10 text-sky-300";
+  }
+}
+
+function formatWhen(iso: string | null): string {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "—";
+  return d.toLocaleString("en-MY", {
+    day: "2-digit",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+function AdminSessionsPage() {
+  const listFn = useServerFn(listStaffSessions);
+  const rosterFn = useServerFn(getStaffSessionRoster);
+  const cancelFn = useServerFn(cancelStaffSession);
+  const queryClient = useQueryClient();
+
   const [search, setSearch] = useState("");
-  const [status, setStatus] = useState<"" | "scheduled" | "completed" | "cancelled">("");
+  const [status, setStatus] = useState<SessionStatusFilter>("all");
   const [city, setCity] = useState("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
-  const [offset, setOffset] = useState(0);
-  const [selected, setSelected] = useState<string | null>(null);
+  const [openRoster, setOpenRoster] = useState<string | null>(null);
+  const [cancelTarget, setCancelTarget] = useState<SessionRow | null>(null);
   const [reason, setReason] = useState("");
-  const [preview, setPreview] = useState<Awaited<ReturnType<typeof previewCancelStaffSession>> | null>(null);
-  const [actionError, setActionError] = useState("");
-  const [actionBusy, setActionBusy] = useState(false);
-  const [notice, setNotice] = useState("");
-  const invalidDates = !!from && !!to && from > to;
-  const data = { search: search || undefined, status: status || undefined, city: city || undefined,
-    from: from ? `${from}T00:00:00.000Z` : undefined, to: to ? `${to}T23:59:59.999Z` : undefined, limit: 25, offset };
-  const query = useQuery({ queryKey: ["admin-sessions", data], queryFn: () => list({ data }), enabled: !invalidDates });
-  const roster = useQuery({ queryKey: ["admin-session-roster", selected], queryFn: () => detail({ data: { sessionId: selected! } }), enabled: selected !== null });
 
-  const resetAction = () => { setReason(""); setPreview(null); setActionError(""); };
-  async function previewCancel() {
-    if (!selected || reason.trim().length < 8 || actionBusy) return;
-    setActionBusy(true); setActionError("");
-    try { setPreview(await previewCancellation({ data: { sessionId: selected } })); }
-    catch { setActionError("Could not preview this cancellation. Retry before confirming."); }
-    finally { setActionBusy(false); }
-  }
-  async function confirmCancel() {
-    if (!selected || !preview || preview.sessionId !== selected || reason.trim().length < 8 || actionBusy) return;
-    setActionBusy(true); setActionError("");
-    try {
-      await cancel({ data: { sessionId: selected, reason: reason.trim() } });
-      setNotice("Session cancelled."); setPreview(null);
-      await Promise.all([client.invalidateQueries({ queryKey: ["admin-sessions"] }), client.invalidateQueries({ queryKey: ["admin-session-roster", selected] })]);
-    } catch { setActionError("Cancellation was not confirmed. Refresh the session before retrying."); setPreview(null); }
-    finally { setActionBusy(false); }
-  }
+  const filters = { search, status, city, from, to };
 
-  return <main className="mx-auto max-w-6xl space-y-5 p-4 text-pearl">
-    <div><h1 className="font-display text-2xl font-bold">Sessions</h1><p className="text-sm text-mist">Find a session, inspect its roster, or preview a cancellation.</p></div>
-    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-      <label className="grid gap-1 text-sm">Search sessions<input className={fieldClass} value={search} onChange={(event) => { setSearch(event.target.value); setOffset(0); }} /></label>
-      <label className="grid gap-1 text-sm">Session status<select className={fieldClass} value={status} onChange={(event) => { setStatus(event.target.value as typeof status); setOffset(0); }}><option value="">All statuses</option><option value="scheduled">Scheduled</option><option value="completed">Completed</option><option value="cancelled">Cancelled</option></select></label>
-      <label className="grid gap-1 text-sm">City<input className={fieldClass} value={city} onChange={(event) => { setCity(event.target.value); setOffset(0); }} /></label>
-      <label className="grid gap-1 text-sm">Starts from<input className={fieldClass} type="date" value={from} onChange={(event) => { setFrom(event.target.value); setOffset(0); }} /></label>
-      <label className="grid gap-1 text-sm">Starts through<input className={fieldClass} type="date" value={to} onChange={(event) => { setTo(event.target.value); setOffset(0); }} /></label>
+  const { data, isLoading, error, refetch } = useQuery({
+    queryKey: ["admin-sessions", filters],
+    queryFn: () => listFn({ data: filters }) as Promise<any>,
+  });
+
+  const roster = useQuery({
+    queryKey: ["admin-session-roster", openRoster],
+    enabled: !!openRoster,
+    queryFn: () => rosterFn({ data: { sessionId: openRoster! } }) as Promise<any>,
+  });
+
+  const cancel = useMutation({
+    mutationFn: async (input: { sessionId: string; reason: string }) =>
+      cancelFn({ data: input }) as Promise<any>,
+    onSuccess: () => {
+      toast.success("Session cancelled");
+      setCancelTarget(null);
+      setReason("");
+      queryClient.invalidateQueries({ queryKey: ["admin-sessions"] });
+      queryClient.invalidateQueries({ queryKey: ["admin-session-roster"] });
+    },
+    onError: (e: any) => toast.error(e?.message ?? "Cancel failed"),
+  });
+
+  const rows: SessionRow[] = data?.rows ?? [];
+  const cities: string[] = data?.cities ?? [];
+  const reasonTooShort = reason.trim().length < 3;
+
+  return (
+    <div className="px-4 pb-16 pt-8 md:px-8">
+      <div className="mx-auto max-w-5xl">
+        <h1 className="font-display text-2xl font-black text-foreground">Sessions</h1>
+        <p className="mt-1 text-xs text-muted-foreground">
+          Every session, newest first. Cancel requires a reason and is audited.
+        </p>
+
+        <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
+          <label className="relative sm:col-span-2">
+            <span className="sr-only">Search sessions by title</span>
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+            <input
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search title"
+              aria-label="Search sessions by title"
+              className="min-h-[44px] w-full rounded-xl border border-border bg-card pl-9 pr-3 text-sm"
+            />
+          </label>
+
+          <label>
+            <span className="sr-only">Filter by status</span>
+            <select
+              value={status}
+              onChange={(e) => setStatus(e.target.value as SessionStatusFilter)}
+              aria-label="Filter by status"
+              className="min-h-[44px] w-full rounded-xl border border-border bg-card px-3 text-sm"
+            >
+              <option value="all">All statuses</option>
+              {SESSION_STATUSES.map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label>
+            <span className="sr-only">Filter by city</span>
+            <select
+              value={city}
+              onChange={(e) => setCity(e.target.value)}
+              aria-label="Filter by city"
+              className="min-h-[44px] w-full rounded-xl border border-border bg-card px-3 text-sm"
+            >
+              <option value="">All cities</option>
+              {cities.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <div className="flex gap-2">
+            <label className="flex-1">
+              <span className="sr-only">From date</span>
+              <input
+                type="date"
+                value={from}
+                onChange={(e) => setFrom(e.target.value)}
+                aria-label="From date"
+                className="min-h-[44px] w-full rounded-xl border border-border bg-card px-2 text-xs"
+              />
+            </label>
+            <label className="flex-1">
+              <span className="sr-only">To date</span>
+              <input
+                type="date"
+                value={to}
+                onChange={(e) => setTo(e.target.value)}
+                aria-label="To date"
+                className="min-h-[44px] w-full rounded-xl border border-border bg-card px-2 text-xs"
+              />
+            </label>
+          </div>
+        </div>
+
+        <div className="mt-4">
+          <StoreAdminSurfaceState
+            surfaceId="admin-sessions"
+            surfaceName="sessions"
+            isLoading={isLoading}
+            error={error}
+            isEmpty={!isLoading && !error && rows.length === 0}
+            emptyTitle="No sessions match these filters"
+            emptyMessage="Widen the date range or clear the search. Every session ever created is listed here."
+            onRetry={() => refetch()}
+          >
+            <p className="mb-2 text-[11px] text-muted-foreground" data-testid="admin-sessions-count">
+              {data?.total ?? 0} session{(data?.total ?? 0) === 1 ? "" : "s"}
+            </p>
+            <ul className="space-y-2" role="list" aria-label="Sessions">
+              {rows.map((s) => (
+                <li key={s.id} data-testid="admin-session-row">
+                  <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-border bg-card p-3">
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-semibold text-foreground">{s.title}</p>
+                      <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
+                        {formatWhen(s.start_at)}
+                        {s.city ? ` · ${s.city}` : ""}
+                        {s.capacity ? ` · ${s.capacity} seats` : ""}
+                        {s.fee_cents ? ` · ${(s.fee_cents / 100).toFixed(2)} ${s.currency ?? ""}` : ""}
+                      </p>
+                    </div>
+                    <span
+                      data-testid="admin-session-status"
+                      className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.14em] ${statusTone(s.status)}`}
+                    >
+                      {s.status}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setOpenRoster(openRoster === s.id ? null : s.id)}
+                      aria-expanded={openRoster === s.id}
+                      className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-border px-3 text-xs"
+                    >
+                      <Users className="h-3.5 w-3.5" /> Roster
+                    </button>
+                    <button
+                      type="button"
+                      disabled={s.status === "cancelled" || s.status === "completed"}
+                      onClick={() => {
+                        setCancelTarget(s);
+                        setReason("");
+                      }}
+                      className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-rose-400/40 px-3 text-xs text-rose-200 hover:bg-rose-500/10 disabled:opacity-40"
+                    >
+                      <CalendarX2 className="h-3.5 w-3.5" /> Cancel
+                    </button>
+                  </div>
+
+                  {openRoster === s.id && (
+                    <div
+                      data-testid="admin-session-roster"
+                      className="mt-2 rounded-2xl border border-border/60 bg-card/40 p-3"
+                    >
+                      {roster.isLoading && (
+                        <p className="text-xs text-muted-foreground">Loading roster…</p>
+                      )}
+                      {roster.error && (
+                        <p role="alert" className="text-xs text-rose-200">
+                          Could not load the roster.
+                        </p>
+                      )}
+                      {roster.data && (
+                        <>
+                          <p className="text-[11px] text-muted-foreground">
+                            {roster.data.participants.length} participant
+                            {roster.data.participants.length === 1 ? "" : "s"}
+                            {roster.data.paidCount > 0
+                              ? ` · ${roster.data.paidCount} already paid — cancelling is a refund event`
+                              : ""}
+                          </p>
+                          <ul className="mt-2 space-y-1" role="list" aria-label="Participants">
+                            {roster.data.participants.map((p: any) => (
+                              <li
+                                key={p.user_id}
+                                data-testid="admin-session-participant"
+                                className="flex items-center justify-between gap-2 text-xs"
+                              >
+                                <span className="truncate">
+                                  {p.profile?.display_name ?? p.user_id.slice(0, 8)}
+                                </span>
+                                <span className="shrink-0 font-mono text-[10px] text-muted-foreground">
+                                  {p.status}
+                                </span>
+                              </li>
+                            ))}
+                          </ul>
+                        </>
+                      )}
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </StoreAdminSurfaceState>
+        </div>
+      </div>
+
+      {cancelTarget && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Cancel session"
+          className="fixed inset-0 z-50 grid place-items-center bg-black/70 p-4"
+        >
+          <div className="w-full max-w-md rounded-2xl border border-border bg-background p-5">
+            <h2 className="font-display text-lg font-bold text-foreground">Cancel session</h2>
+            <p className="mt-1 text-xs text-muted-foreground">
+              “{cancelTarget.title}”. Participants are notified and the reason is audited.
+            </p>
+            <label className="mt-3 block">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                Reason (required)
+              </span>
+              <textarea
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+                rows={3}
+                aria-label="Cancellation reason"
+                aria-invalid={reason.length > 0 && reasonTooShort}
+                className="mt-1 w-full rounded-xl border border-border bg-card p-2 text-sm"
+              />
+            </label>
+            {reason.length > 0 && reasonTooShort && (
+              <p className="mt-1 text-[11px] text-rose-300">
+                At least 3 characters — the reason is stored on the audit row.
+              </p>
+            )}
+            <div className="mt-4 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setCancelTarget(null)}
+                className="inline-flex min-h-[44px] items-center rounded-xl border border-border px-4 text-xs"
+              >
+                Keep session
+              </button>
+              <button
+                type="button"
+                disabled={reasonTooShort || cancel.isPending}
+                onClick={() =>
+                  cancel.mutate({ sessionId: cancelTarget.id, reason: reason.trim() })
+                }
+                className="inline-flex min-h-[44px] items-center rounded-xl border border-rose-400/50 bg-rose-500/20 px-4 text-xs font-semibold text-rose-100 disabled:opacity-40"
+              >
+                {cancel.isPending ? "Cancelling…" : "Cancel session"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
-    {invalidDates ? <p role="alert">Choose an end date on or after the start date.</p> : query.isPending ? <p role="status">Loading sessions…</p> : query.isError ? <div role="alert"><p>Could not load sessions. Your access may have changed.</p><button className={buttonClass} onClick={() => query.refetch()}>Retry sessions</button></div> : query.data.rows.length === 0 ? <p>No sessions match these filters.</p> : <>
-      <p className="text-sm text-mist">{query.data.total} matching sessions</p>
-      <ul className="space-y-2">{query.data.rows.map((session) => <li key={session.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-card p-4"><div><h2 className="font-semibold">{session.title}</h2><p className="text-sm text-mist">{session.city || "City not set"} · {new Date(session.start_at).toLocaleString()} · {session.status}</p></div><button className={buttonClass} aria-label={`Manage ${session.title}`} onClick={() => { resetAction(); setSelected(session.id); }}>Manage</button></li>)}</ul>
-      <nav aria-label="Session pages" className="flex items-center gap-3"><button className={buttonClass} disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - 25))}>Previous</button><span className="text-sm">Page {Math.floor(offset / 25) + 1}</span><button className={buttonClass} disabled={offset + 25 >= query.data.total} onClick={() => setOffset(offset + 25)}>Next</button></nav>
-    </>}
-    {notice && <p role="status">{notice}</p>}
-    <Sheet open={selected !== null} onOpenChange={(open) => { if (!open && !actionBusy) { setSelected(null); resetAction(); } }}>
-      <SheetContent className="overflow-y-auto"><SheetTitle>Session roster and actions</SheetTitle><SheetDescription>Cancellation uses the existing staff permission check and audit path.</SheetDescription>
-        {roster.isPending ? <p role="status">Loading roster…</p> : roster.isError || !roster.data ? <div role="alert"><p>Could not load this session, or access is no longer available.</p><button className={buttonClass} onClick={() => roster.refetch()}>Retry roster</button></div> : <div className="mt-5 space-y-4">
-          <h2 className="text-lg font-semibold">{roster.data.session.title}</h2><p>{roster.data.joinerCount} joined</p>
-          {roster.data.roster.length === 0 ? <p>No joined players.</p> : <ul>{roster.data.roster.map((player) => <li key={player.participantId} className="border-b border-white/10 py-2">{player.displayName} · {player.status}</li>)}</ul>}
-          {roster.data.joinerCount > roster.data.roster.length && <p className="text-sm text-mist">Showing {roster.data.roster.length} of {roster.data.joinerCount} joined players.</p>}
-          {roster.data.session.status !== "cancelled" && <>
-            <label className="grid gap-1 text-sm">Cancellation reason<textarea className={fieldClass} minLength={8} maxLength={500} value={reason} onChange={(event) => { setReason(event.target.value); setPreview(null); }} /></label>
-            <button className={buttonClass} disabled={reason.trim().length < 8 || actionBusy} onClick={previewCancel}>{actionBusy ? "Working…" : "Preview cancellation"}</button>
-            {preview && <div className="rounded-lg border border-amber-400/30 p-3"><p>{preview.affectedCount} joined players affected; {preview.notificationCount} notification targets.</p><p className="text-sm">Confirm cancellation of {preview.title}?</p><button className={buttonClass} disabled={actionBusy} onClick={confirmCancel}>Confirm cancellation</button></div>}
-          </>}
-        </div>}
-        {actionError && <p role="alert" className="mt-3">{actionError}</p>}
-      </SheetContent>
-    </Sheet>
-  </main>;
+  );
 }

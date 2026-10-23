@@ -133,12 +133,15 @@ export async function startEntryCheckout(
   // column default of 'sandbox'.
 
   const origin = appOrigin();
+  // T190: no `webhook` parameter on the create call. HitPay deprecated it —
+  // delivery is configured only in the dashboard under Developers → Webhook
+  // Endpoints. The URL on that line used to read like the thing that delivers
+  // the event; nothing in this request does.
   const body = new URLSearchParams({
     amount: (amount / 100).toFixed(2),
     currency,
     reference_number: order.id,
     redirect_url: `${origin}${input.redirectPath}`,
-    webhook: `${origin}/api/public/webhooks/hitpay`,
     name: input.name,
     email,
     // FR-019-14: the page must not outlive the entry it was opened for.

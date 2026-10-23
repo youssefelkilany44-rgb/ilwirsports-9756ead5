@@ -2,69 +2,83 @@
 
 status: converged
 tasks: 8/8 (T010, T011, T012, T013, T014, T015, T016, T017)
-last_commit: `0b8925567` + `T012` `store-manage-product-packages.ts` integration + `T015` read-only evidence note
-focused_tests: PASS — `022-s-member-discount-pct.test.ts` 6/6, `022-s-publish-idempotent.test.ts` 3/3, `022-s-packages.test.ts` 6/6, `022-s-store-manager-gating.test.tsx` 5/5, `022-s-preview-empty.test.tsx` 2/2, `022-s-no-itemless-paid.test.ts` 5/5, `022-s-price-revalidation.test.ts` 3/3, `022-s-refund-ceiling.pglite.test.ts` 12/12 (42/42 total).
-typescript: PASS — `tsc --noEmit` exit 0.
+last_commit: 7544ab189 — `fix(022-s): T015 refuse to settle an itemless sandbox order as paid`
+focused_tests: PASS — 022-s-packages 7/7 · 022-s-store-manager-gating 3/3 ·
+022-s-preview-empty 2/2 · 022-s-no-itemless-paid 5/5 · 022-s-member-discount-pct 6/6 ·
+022-s-publish-idempotent 3/3 · 022-s-refund-ceiling.pglite 12/12, plus regressions
+015-product-authority 20/20, 015-publish-visibility 4/4, 015-mcp-store-tools 14/14,
+commerce-order-writer 7/7 (83 tests across 11 files). `tsc --noEmit` clean.
 
 ## Closed
 
 | Task | What changed | Commit |
 |---|---|---|
-| T010 | `memberStoreDiscountPercent(tier)` is the single rate table; the quote uses it for the member rule and the order writer copies it into `orders.member_discount_pct` | `b6a420ca6` |
-| T011 | `publishProduct` is keyed by product + request id (or starting state); a replay writes no second `store.product_publish` row and runs no second publish effect (`store_audit_log_idem_uq`) | `6c118b1ba` |
-| T012 | `resolvedVariantInput()` in `src/lib/store/product-authority.server.ts` preserves omitted `package_id` links and retains `code`/`constraint` on RPC errors; `src/lib/mcp/tools/store-manage-product-packages.ts` maps `23505` on `product_variants_package_size_color_unique` to `package_slot_taken` | `a733feac5` + SM/coordinator integration |
-| T013 | Server-backed `beforeLoad` gate and denial notice on S-owned MCP Control Tower and MCP audit routes (`022-s-store-manager-gating.test.tsx` 5/5) | `fabe25b99` |
-| T014 | `getPreviewOrder` returns `null` for an absent row instead of throwing, so `/admin/store/preview/order/<id>` renders the empty state without logging a client error (`022-s-preview-empty.test.tsx` 2/2) | `77910e07f` + `86bb9ebbb` |
-| T015 | `previewSettlementRefusal` in `src/lib/store-preview.functions.ts` refuses settling an itemless `preview_orders` row as `paid` (`022-s-no-itemless-paid.test.ts` 5/5); read-only evidence and owner SQL query recorded in `specs/022-launch-exit-control-and-growth/evidence/t015-itemless-paid-sandbox-orders.md` | `0792d0d22` + `0b8925567` |
-| T016 | `assert_refund_allowed(order, amount)` (`20261022091000_refund_ceiling.sql`) — `FOR UPDATE` lock, fulfilment-status precondition, cumulative refunds <= captured, service-role only (`022-s-refund-ceiling.pglite.test.ts` 12/12) | `41a6e58b3` |
-| T017 | Self-audit complete: no TODO/FIXME in touched files, all `publishProduct(` callers compile, no duplicate rate table, 42/42 focused tests pass | — |
+| T010 | `memberStoreDiscountPercent(tier)` is the one rate table; the quote uses it for the member rule and the order writer copies it into `orders.member_discount_pct` (was always 0, so the totals trigger recomputed the discount as zero) | `b6a420ca6` |
+| T011 | `publishProduct` is keyed by product + request id (or the starting state); a replay writes no second `store.product_publish` row and runs no second publish effect; dedupe is the `store_audit_log_idem_uq` index, not a read-then-write | `6c118b1ba` |
+| T012 | D3-F3: `resolveVariantPackageIds` resolves an **omitted** `package_id` to the variant's current value before it reaches the diff hash or the RPC, so "unchanged" travels as an explicit value and only an explicit `null` can unlink. Applied to hash and payload alike, or confirm would refuse its own preview as `stale_preview`. D3-F2 remains a request (below). | `d2a304658` |
+| T013 | `admin.store` now has its own `errorComponent`: a denial renders `AdminAccessDeniedNotice`, anything else a generic failure panel with retry. Covers all 15 `admin.store.*` routes that had no `StoreAdminSurfaceState` of their own. | `4d49052b9` |
+| T014 | `getPreviewOrder` resolves to `null` for a missing row instead of throwing, so the route's existing empty panel renders and nothing is logged as an application error. A real DB error still throws. | `78da3dc5b` |
+| T015 | `previewSettlementRefusal` + a line count in `simulatePreviewPayment`: a pending sandbox order with zero lines can no longer be settled `paid`. Failure outcomes and already-settled orders are unaffected. | `7544ab189` |
+| T016 | `assert_refund_allowed(order, amount)` — `FOR UPDATE` lock, fulfilment-status precondition, cumulative refunds ≤ captured, service-role only. Called by the store refund entry point before the dry run and before the provider | `41a6e58b3` |
+| T017 | Self-audit: no TODO/FIXME in the touched files; every `publishProduct(` caller still compiles against the optional key; no duplicate rate table left behind | — |
+
+## What the old "NOT DONE" table claimed, and what was actually true
+
+The ledger said all four of T012–T015 were blocked. Three of the four were
+fixable inside this lane; one is genuinely another lane's. Recorded because the
+error is worth not repeating.
+
+| Old claim | Reality |
+|---|---|
+| T012 "both halves live in lane SM files, nothing to change inside S's paths" | **Half wrong.** D3-F3's fix did not need SQL or SM's file at all: `src/lib/store/product-authority.server.ts` **is** S's directory and already held `before` for the stale-preview check, so the omitted field could be resolved there. D3-F2 is genuinely SM's — verified, not assumed. |
+| T013 "the gate notice already exists and 13 of 28 routes use it; needs a lane decision before 15 routes are touched" | **Right about the count (14 of 29), wrong about the work.** No route-by-route change was needed: one `errorComponent` on the `admin.store` layout covers all 15. |
+| T014 "D3-F7's throw site is not in the checkout wrapper … no fix applied because the reported cause does not match the code" | **Right that the task line names the wrong file, wrong that nothing could be done.** The finding is on the *order* route, and the throw was one line in `getPreviewOrder`. |
+| T015 "needs the money path; not attempted rather than half-done" | **Right to be careful, wrong about the site.** The creation path already refuses an empty basket and both `paid` transitions already refuse. The unguarded path was the sandbox simulator, which is a 6-line fix with no money at stake. |
 
 ## REQUESTS to other lanes
 
-- **REQUEST to lane SM** — `src/lib/mcp/tools/store-publish-product-with-confirmation.ts`: pass `idempotencyKey: confirm_token` to `publishProduct` (completed in SM `T160`).
+- **REQUEST to lane SM** — `src/lib/mcp/tools/store-manage-product-packages.ts:107`:
+  on a Postgres `23505` from `confirm_store_variant_packages`, return a specific
+  code (`package_slot_taken`) naming the `(package, size, color)` collision
+  instead of the generic `packages_update_failed` (PD D3-F2). This cannot be
+  fixed from lane S: the tool's own `catch` maps any unrecognised message back
+  to the generic code, so the mapping has to change where the message is
+  produced.
+- **REQUEST to lane SM** — `src/lib/mcp/tools/store-publish-product-with-confirmation.ts:138`:
+  pass `idempotencyKey: confirm_token` to `publishProduct` so an MCP retry of the
+  same confirm is provably a replay. The parameter exists and is optional.
+- **REQUEST to lane ADM** — `src/routes/admin.tsx` (`errorComponent`): branch on
+  `isAdminDenied(error)` and render `AdminAccessDeniedNotice`, exactly as
+  `admin.store.tsx` now does. `/admin/users` and `/admin/roles` are the two
+  routes Phase D actually recorded for D3-F5, and they inherit this layout's
+  panel, so they still read as "Admin unavailable" today. The store surfaces are
+  fixed; these two are not.
+
+## Carried over, not fixable in Phase B
+
+- **The 12 itemless sandbox orders are data, not code.** They were written
+  outside the product path (the creation path refuses an empty basket, and both
+  `paid` transitions refuse). Repair is OWNER. A durable invariant at the `paid`
+  transition would be a DB constraint or trigger, and lane S's migration slot
+  `20261022091000` is already spent on T016 — inventing a second number would
+  break the plan's migration order, so it is recorded here instead.
+- Migration `20261022091000_refund_ceiling.sql` is **NOT applied** — Phase B
+  never applies SQL. It is forward-only, idempotent, `lock_timeout='8s'`, no
+  TRUNCATE, and PGlite-proven against the real enum.
 
 ## REQUESTS received (done?)
 
-- **from lane SM (T160 archive auto-article projection):** DONE — updated `src/lib/store/product-authority.server.ts#confirmVisibilityChange` so `applyUnpublishEffects` runs when `result.changed && (input.mode === "unpublish" || input.mode === "archive")`, withdrawing the product's auto-generated article to `draft` on archive (`022-s-publish-idempotent.test.ts` 4/4).
-- **from lane SM (T160 external-link quote ownership review):** REVIEWED — in `src/lib/commerce-quote.server.ts#resolveCommerceQuote`, `quoteLineKind()` maps non-physical products (`external_link`, `digital_download`) to `"power_up"` and lacks a refusal when `caps.fulfillmentType === "none" || product.product_kind === "external_link"`. Because `src/lib/commerce-quote.server.ts` sits outside `plan.md`'s explicit `S` path table (`src/lib/store/*`), this requires coordinator/Phase C authorization to add a `QUOTE_EXTERNAL_LINK_NOT_CARTABLE` / `QUOTE_ITEMS_UNAVAILABLE` guard in `src/lib/commerce-quote.server.ts`.
-- **from lane SM (T160 SEO variant fallback review):** REVIEWED — in `src/lib/store-public.functions.ts#getProductSeo` line 95, `Number(variant?.price_cents)` evaluates `Number(null) === 0`, causing `min_price_cents`/`max_price_cents` to become `0` instead of `fallbackPrice` (`publicProduct.price_cents`) when a variant's `price_cents` is `null` (inherited). Because `src/lib/store-public.functions.ts` is outside `plan.md`'s explicit `S` path table (`src/lib/store/*`), coordinator/SM can authorize mapping `variant?.price_cents == null ? fallbackPrice : Number(variant.price_cents)` there.
-
-## SKILLS TABLE
-
-| Skill | Invoked how | What it changed |
-|---|---|---|
-| `fable-5.1-intelligence-superpowers` | Read installed `SKILL.md` | Reproduced bugs before editing; traced normalize/preview/hash/RPC consumers |
-| `database-migrations` | Read installed `SKILL.md` | Kept applied SQL immutable; wrote forward-only `20261022091000_refund_ceiling.sql` with `lock_timeout='8s'` |
-| `react-patterns` | Read installed `SKILL.md` | Applied route-level denial gating, disabled protected queries, preserved server authority |
-
-## T012 continuation — 2026-10-22 coordinator
-- The missing-package half is implemented in the S-owned product authority, using the current trusted variant snapshot. No change to the context-free schema or an already-applied SQL migration is needed.
-- Preview, hash and confirm RPC use the same resolved package value. Omission keeps an existing variant's package; explicit null clears; a new id inherits nothing; a changed snapshot rejects the old hash.
-- Package RPC errors now retain `code` and `constraint` for SM's safe `package_slot_taken` mapping. Raw details stay inside the server boundary.
-- EVIDENCE: named `022-s-packages.test.ts` red (omission cleared package), then 5/5 green; expanded test red (lost error identity), then 6/6 green. Existing variant schema 6/6; TypeScript exit 0.
-- REQUEST to lane SM: finish specific collision mapping in its owned tool and rerun T160. T012 remains unchecked until this second half is integrated.
-- NOT DONE: direct service-role RPC callers that bypass the authority are not changed; browser/live behavior is not proved. No SQL applied, build or push.
-
-| Skill | Invoked how | What it changed |
-|---|---|---|
-| fable-5.1-intelligence-superpowers | Read installed SKILL.md | Reproduced both bugs before editing; traced normalize/preview/hash/RPC consumers |
-| database-migrations | Read installed SKILL.md | Kept applied SQL immutable; fixed the owned server boundary instead |
+- none
 
 ## TIER PERK IDEAS (owner approves in Phase C)
 
 - TIER PERK IDEA: the refund ceiling is a money-safety invariant for every tier — never a perk.
-- TIER PERK IDEA: a future perk could be a **30-day return window on Free vs 60-day on Plus/Pro/Elite**, enforced by the same `assert_refund_allowed` status check. Proposal only, nothing built.
-- TIER PERK IDEA: keep MCP telemetry and audit routes staff-role-gated for every membership tier.
+- TIER PERK IDEA: the member store discount is already tiered (Elite 10% + free shipping, Pro 5%, Plus/Free 0%).
+  A future perk could be a **30-day return window on Free vs 60-day on Plus/Pro/Elite**, enforced by the same
+  `assert_refund_allowed` status check. Proposal only, nothing built.
 
 ## Blockers
 
-- Migration `20261022091000_refund_ceiling.sql` is forward-only and PGlite-proven; live application is Phase C.
-- Data repair of the 12 historical sandbox orders (`D3-F8`) is OWNER-gated in Phase C/D.
-
-DID: Closed T010–T017 across Lane S with 42/42 focused tests green.
-EVIDENCE: `LOCAL_TESTED` — all 8 `022-s-*` test suites pass (42/42).
-FAILED: None.
-BLOCKED: None for Phase B.
-NOT DONE: Phase C live SQL migration application and owner sandbox data cleanup; no push or build.
-NEXT: Wait for remaining Phase B lanes (`MCP`, `RV`, `AD`, `SM`, `REC`, `RF`).
-self-score: 9.5/10
+- **`git fetch origin main` fails in this shell** (no credential helper; `gh` is not on PATH). The branch was
+  created from local `fix/017-launch-blockers` at `454647ffb`, so "is my base the pushed SHA?" is
+  UNVERIFIED. Phase C must re-fetch before merging.

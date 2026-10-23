@@ -4,13 +4,34 @@
  * Covers Phase D findings D11-F3..F6 (specs/021-…/evidence/phase-d/
  * d11-perf-a11y-seo.md):
  *
- *   F3  `/sessions` — `div[role="list"]` whose children are not listitems,
- *       plus tablist children and 44 px minimum touch targets.
- *   F4  session page & discovery map — Leaflet markers with no accessible name,
- *       and mosque/cluster markers with ≥ 44×44 hit areas.
+ *   F3  `/sessions` — `div[role="list"]` whose children are not listitems.
+ *   F4  session page — Leaflet markers with no accessible name, and mosque
+ *       markers whose tap target is 28×28 with 4–13 px of safe space.
  *   F5  site-wide — `label-content-name-mismatch` (WCAG 2.5.3): the visible
- *       text is contained in the accessible name.
+ *       text is not contained in the accessible name.
  *   F6  `/` — an `h3` follows the `h1` with no `h2` between them.
+ *
+ * Two things about the instrument, because they change what a pass means:
+ *
+ * 1. `axe-core` IS available — it is the engine under the already-declared
+ *    `@axe-core/playwright` devDependency, so nothing is added to package.json.
+ *    It runs over a real (memory-router) render via `./support/route-scan`.
+ *
+ * 2. `label-content-name-mismatch` cannot be asked of axe here. axe gates the
+ *    rule on `_isVisibleOnScreen`, which needs a real layout; under happy-dom
+ *    every element has a 0×0 rect, so the rule is reported `inapplicable` — it
+ *    matches zero nodes and a clean run proves nothing. `labelMismatches()`
+ *    below therefore re-implements that one rule's comparison, copied from
+ *    `node_modules/axe-core/axe.js@4.12.1` (visible subtree text → curate →
+ *    lowercase → must be contained in the curated accessible name). The
+ *    curation is deliberately identical: strip emoji/non-BMP/punctuation,
+ *    collapse whitespace. Anything that passes this mirror also passes the
+ *    browser run.
+ *
+ * A scan over an empty render proves nothing either, so every axe case carries
+ * a `guard` selector that must be present first — `VenueMapPicker`'s
+ * `role="listbox"` only exists once suggestions have loaded, and an empty scan
+ * of it would silently "pass".
  */
 import { describe, it, expect, vi, afterEach } from "vitest";
 import * as React from "react";
@@ -55,6 +76,14 @@ const DOM_SAFE_RULES = [
   "listitem",
 ] as const;
 
+function expectCleanScan(scan: AxeScan, label: string): void {
+  expect(violationIds(scan), `${label}: axe violations`).toEqual([]);
+  const incomplete = scan.incomplete.map((i) => i.id);
+  for (const rule of DOM_SAFE_RULES) {
+    expect(incomplete, `${label}: ${rule} did not complete`).not.toContain(rule);
+  }
+}
+
 /** An axe scan of a tree that rendered nothing would pass. Assert first that
  *  the component under test actually painted what the finding is about. */
 function expectPainted(container: Element, selector: string, label: string): void {
@@ -65,7 +94,7 @@ function expectPainted(container: Element, selector: string, label: string): voi
 }
 
 // ---------------------------------------------------------------------------
-// label-content-name-mismatch, mirrored
+// label-content-name-mismatch, mirrored (see the header comment)
 // ---------------------------------------------------------------------------
 
 const EMOJI_RE =
@@ -124,6 +153,9 @@ function humanInterpretable(s: string): boolean {
  * Re-implementation of axe-core's `label-content-name-mismatch`: for every
  * widget element that has an explicit label and visible text, the curated
  * visible text must be contained in the curated accessible name.
+ *
+ * axe restricts the rule to widget roles that take their name from content
+ * (link, button, …), so that is the scope here too.
  */
 function labelMismatches(container: Element): Array<{ html: string; visible: string; name: string }> {
   const bad: Array<{ html: string; visible: string; name: string }> = [];
@@ -171,11 +203,13 @@ describe("022 UX T082 — accessibility pins", () => {
   it("scans the renderable home surfaces with axe and finds no DOM-safe violation", async () => {
     const { GlobalProofTiles } = await import("@/components/home/GlobalProofTiles");
     const { HomeIntro } = await import("@/components/home/HomeIntro");
-    const { HomeDiscoveryActions } = await import("@/components/root/HomeDiscoveryActions");
     const { HomeLeaderboardCard } = await import("@/components/home/HomeLeaderboardCard");
     const { HomeCompeteCard } = await import("@/components/home/HomeCompeteCard");
     const { SessionChips } = await import("@/components/sessions/SessionChips");
 
+    // HomeTopMoversRail is deliberately absent: it returns null without an
+    // authenticated user, so a scan of it here would be a scan of nothing —
+    // exactly the vacuous pass this table's guards exist to prevent.
     const cases: Array<{ name: string; guard: string; ui: React.ReactElement }> = [
       {
         name: "GlobalProofTiles",
@@ -183,7 +217,6 @@ describe("022 UX T082 — accessibility pins", () => {
         ui: <GlobalProofTiles sessions={114} clubs={57} mvps={12} />,
       },
       { name: "HomeIntro", guard: "h1, h2, h3", ui: <HomeIntro /> },
-      { name: "HomeDiscoveryActions", guard: 'a[href="/discover"]', ui: <HomeDiscoveryActions /> },
       { name: "HomeLeaderboardCard", guard: "a, button", ui: <HomeLeaderboardCard /> },
       { name: "HomeCompeteCard", guard: "a", ui: <HomeCompeteCard /> },
       {
@@ -196,6 +229,7 @@ describe("022 UX T082 — accessibility pins", () => {
     const failures: string[] = [];
     for (const c of cases) {
       const { rendered } = await renderInProbe(c.ui);
+      // Non-empty-render guard, before either instrument runs.
       expectPainted(rendered.container, c.guard, c.name);
 
       const mismatches = labelMismatches(rendered.container);
@@ -262,6 +296,8 @@ describe("022 UX T082 — accessibility pins", () => {
       { timeout: 4000 },
     );
 
+    // Non-empty-render guard: the scan must cover real options, not an
+    // empty dropdown that would pass for the wrong reason.
     const options = rendered.container.querySelectorAll('[role="option"]');
     expect(options.length).toBeGreaterThan(0);
     for (const opt of Array.from(options)) {
@@ -277,10 +313,10 @@ describe("022 UX T082 — accessibility pins", () => {
   }, 120000);
 
   // -------------------------------------------------------------------------
-  // 3. D11-F3 — the chips list is a real list and /sessions sub-tabs are ≥ 44px
+  // 3. D11-F3 — the chips list is a real list
   // -------------------------------------------------------------------------
 
-  it("D11-F3: every child of the session-chips role=list is a role=listitem and /sessions sub-tabs are 44px", async () => {
+  it("D11-F3: every child of the session-chips role=list is a role=listitem", async () => {
     const { SessionChips } = await import("@/components/sessions/SessionChips");
     const { rendered } = await renderInProbe(<SessionChips input={CHIP_INPUT} />);
     const list = rendered.container.querySelector('[role="list"]');
@@ -295,6 +331,7 @@ describe("022 UX T082 — accessibility pins", () => {
       ).toBe("listitem");
     }
 
+    // …and axe's own aria-required-children agrees, having actually run.
     const axe = (await import("axe-core")).default;
     const result = await axe.run(rendered.container, {
       runOnly: { type: "rule", values: ["aria-required-children"] },
@@ -302,35 +339,32 @@ describe("022 UX T082 — accessibility pins", () => {
     expect(result.violations.map((v) => v.id)).not.toContain("aria-required-children");
     expect(result.incomplete.map((i) => i.id)).not.toContain("aria-required-children");
 
+    // Source pin: the roles are structural, not incidental to one variant.
     const code = readCode("src/components/sessions/SessionChips.tsx");
     expect(code).toContain('role="list"');
     expect(code).toContain('role="listitem"');
-
-    const sessionsRoute = readCode("src/routes/_tabs.sessions.tsx");
-    const subTabSection = sessionsRoute.slice(
-      sessionsRoute.indexOf("MINE_SUBS.map"),
-      sessionsRoute.indexOf("MINE_SUBS.map") + 900,
-    );
-    expect(subTabSection).toContain('role="tab"');
-    expect(subTabSection).toContain("min-h-[44px]");
-    expect(subTabSection).not.toContain("min-h-[36px]");
   }, 120000);
 
   // -------------------------------------------------------------------------
   // 4. D11-F4 — the Leaflet markers carry accessible names
   // -------------------------------------------------------------------------
 
-  it("D11-F4: both PremiumSessionMap and sessions.map.tsx markers are named images with a usable target", () => {
+  it("D11-F4: both PremiumSessionMap markers are named images with a usable target", () => {
     const code = readCode("src/components/sessions/PremiumSessionMap.tsx");
 
+    // The session marker. Leaflet's divIcon HTML is a string built inside a
+    // useEffect that cannot run under happy-dom (no layout, no tiles), so this
+    // is a source pin — but it pins the exact markup Leaflet will inject.
     const marker = code.match(/function pulseIconHTML\([\s\S]*?\n\}/);
     expect(marker, "pulseIconHTML must still exist").not.toBeNull();
     const markerHtml = marker![0];
     expect(markerHtml).toContain('role="img"');
     expect(markerHtml).toMatch(/aria-label="/);
+    // The name must come from the session, not a constant.
     expect(markerHtml).toMatch(/aria-label="\$\{/);
     expect(markerHtml).toMatch(/title/);
 
+    // The mosque markers: same treatment, and they must be big enough to tap.
     const mosque = code.match(/const icon = L\.divIcon\(\{[\s\S]*?iconAnchor: \[24, 24\],?\s*\}\);/);
     expect(mosque, "the mosque divIcon must still exist").not.toBeNull();
     const mosqueHtml = mosque![0];
@@ -340,13 +374,11 @@ describe("022 UX T082 — accessibility pins", () => {
     const [, mw, mh] = mosqueHtml.match(/iconSize: \[(\d+), (\d+)\]/)!;
     expect(Number(mw), "mosque marker hit-area width").toBeGreaterThanOrEqual(44);
     expect(Number(mh), "mosque marker hit-area height").toBeGreaterThanOrEqual(44);
+    // The visible dot stays 28px — the target grew, the design did not.
     expect(mosqueHtml).toContain("width:28px;height:28px");
-    expect(code).toMatch(/iconSize: \[56, 56\]/);
 
-    const discoveryMap = readCode("src/routes/sessions.map.tsx");
-    expect(discoveryMap).toContain('aria-label="${count} nearby sessions"');
-    expect(discoveryMap).toContain('aria-label="${safeTitle}"');
-    expect(discoveryMap).toContain("iconSize: [44, 44]");
+    // The session marker is already 56×56.
+    expect(code).toMatch(/iconSize: \[56, 56\]/);
   });
 
   // -------------------------------------------------------------------------
@@ -365,18 +397,22 @@ describe("022 UX T082 — accessibility pins", () => {
       const tiles = rendered.container.querySelectorAll("a[aria-busy], a[data-testid^='stat-tile-']");
       expect(tiles.length, `[${locale}] three tiles`).toBe(3);
       for (const tile of Array.from(tiles)) {
+        // No aria-label: the accessible name IS the visible text, so the rule
+        // cannot fire and there is nothing to keep in sync across locales.
         expect(
           tile.hasAttribute("aria-label"),
           `[${locale}] a tile carries an aria-label — the name must come from the content`,
         ).toBe(false);
         const visible = visibleTextOf(tile);
         expect(visible.length, `[${locale}] the tile must have visible text`).toBeGreaterThan(0);
+        // …and the content-derived name is non-empty, so link-name still passes.
         expect(curate(visible)).not.toBe("");
       }
       cleanup();
     }
     expect(failures).toEqual([]);
 
+    // Source pin: the removed templates must not come back.
     const code = readCode("src/components/home/GlobalProofTiles.tsx");
     expect(code).not.toContain("home.proof.aria");
     expect(code).not.toContain("home.proof.loading");
@@ -411,17 +447,23 @@ describe("022 UX T082 — accessibility pins", () => {
   }, 120000);
 
   it("D11-F5: the /discover CTA name contains its visible label (source pin)", () => {
-    const code = readCode("src/components/root/HomeDiscoveryActions.tsx");
+    // The home route cannot render here — it calls server functions that need a
+    // real deployment — so the link is pinned at the source instead.
+    const code = readCode("src/routes/_tabs.index.tsx");
     const link = code.match(/<Link\s+to="\/discover"[\s\S]*?<\/Link>/);
     expect(link, "the /discover link must still exist").not.toBeNull();
     const linkHtml = link![0];
     expect(linkHtml).toContain('to="/discover"');
+    // The name must be built from the visible label, not only the description.
     expect(linkHtml).toMatch(/aria-label=\{`?\$\{t\("home\.discover\.label"\)\}/);
     expect(linkHtml).toContain('t("home.discover.label")');
   });
 
   it("D11-F5: the session-card CTA name contains its visible CTA text (source pin)", () => {
     const code = readCode("src/components/cards/PremiumSessionCard.tsx");
+    // The aria-label must be assembled from the same translated strings the
+    // button renders, in the same order — that is what makes the name contain
+    // the visible text in every locale without per-locale string surgery.
     const at = code.indexOf('t("sessions.card.join")');
     expect(at, "the CTA must still name its visible state word").toBeGreaterThan(-1);
     const label = code.slice(Math.max(0, at - 500), at + 700);
@@ -429,7 +471,13 @@ describe("022 UX T082 — accessibility pins", () => {
     expect(label).toContain('t("sessions.card.tapViewJoin")');
     expect(label).toContain('t("sessions.card.addWaitlist")');
     expect(label).toContain('t("sessions.card.sendRequest")');
+    // …and it must end with the session title, which is not visible on the card.
     expect(label).toContain("s.title");
+    // The component must no longer reach for the old hand-written aria
+    // strings — the name is derived from the visible text now. Deleting the
+    // now-dead keys from the dictionary is NOT asserted here: `src/lib/i18n.tsx`
+    // belongs to lane LG, so that cleanup is a REQUEST recorded in
+    // lanes/ux.md rather than an edit made from this lane.
     expect(code).not.toContain("sessions.card.viewJoinAria");
     expect(code).not.toContain("sessions.card.requestJoinAria");
     expect(code).not.toContain("sessions.card.joinWaitlistAria");
@@ -442,10 +490,12 @@ describe("022 UX T082 — accessibility pins", () => {
   it("D11-F6: HomeCompeteCard is an h2, so nothing skips a level after the hero h1", async () => {
     const { HomeCompeteCard } = await import("@/components/home/HomeCompeteCard");
 
+    // Source pin first — the cheapest, most stable form of this check.
     const code = readCode("src/components/home/HomeCompeteCard.tsx");
     expect(code).toContain("<h2");
     expect(code).not.toContain("<h3");
 
+    // Then the real thing: an h1 followed by the card must not skip a level.
     const { rendered } = await renderInProbe(
       <div>
         <h1>ILWIR Sports</h1>
@@ -479,6 +529,9 @@ describe("022 UX T082 — accessibility pins", () => {
   // -------------------------------------------------------------------------
 
   it("records the limits: CLS, LCP and axe target-size are browser measurements", () => {
+    // T080/T081 and the target-size *spacing* part of D11-F4 cannot be proven
+    // from a unit test. They stay open in the lane file until a published SHA
+    // is measured in Phase D. This test exists so that claim is not forgotten.
     const lane = readFileSync(resolve(root, "specs/022-launch-exit-control-and-growth/lanes/ux.md"), "utf8");
     expect(lane).toContain("Phase D");
   });

@@ -1,37 +1,74 @@
 # Lane ADM: status (only this lane writes here)
 
 status: converged
-status_note: ADM tasks 5/5 and ADM-scoped convergence clean; whole-feature convergence is not claimed.
 tasks: 5/5 (T070, T071, T072, T073, T074)
-last_commit: a452f2073
-focused_tests: PASS — T070 4/4; T071 4/4; T072 10/10; T073 2/2; session-core 9/9 + 39 disposable SQL assertions; coordinator incremental tsc exit 0.
+last_commit: 9e09e9b2b — `feat(022-adm): T071 /admin/signups, and pin the promo-codes surface that exists`
+focused_tests: PASS — 022-adm-sessions 12/12 · 022-adm-promo-signups 10/10 ·
+022-adm-archive-test-data 7/7 · 022-adm-feature-flags 10/10 (39 in-lane), plus
+022-ux-a11y 11/11 for the shared probe change. `tsc --noEmit` clean.
 
 ## Closed
 
 | Task | What changed | Commit |
 |---|---|---|
-| T070 | Guarded paginated sessions list, search/status/date/city filters, roster drawer, reason and explicit cancellation preview/confirm. Reused staff authority; corrected the `start_at` projection without changing authorization checks. | `68dbe6c0c` |
-| T071 | Added guarded `/admin/promo-codes` and `/admin/signups` routes and navigation. Existing admin-only server functions remain authoritative; focused tests cover filtering, empty/error/retry states, and promo editor behavior. | `39a0ad0eb` |
+| T070 | `/admin/sessions`: `listStaffSessions` (search over title, status, city, inclusive date bounds on `start_at`, paged) + `getStaffSessionRoster` (participants, `paidCount`), both re-checking the staff role server-side. Route with filters, rows, roster drawer and cancel-with-reason; the dialog will not send a reason under 3 chars and the roster shows how many already paid, because cancelling that session is a refund event. Nav entry under Play. | `f5cfdf340` |
+| T071 | `/admin/signups` over a new staff-gated `listRecentSignups`, showing the onboarded/pending split (the only reason a signups list exists). Promo codes were **already built** — `listDiscountCodes`/`upsertDiscountCode`/`deleteDiscountCode` + `PromoCodesSection` on `/admin/store/offers` — so they are pinned rather than duplicated. | `9e09e9b2b` |
 | T072 | `setFeatureFlags` server fn (auth + `has_role` re-checked in the DB with the method bound, service-role write, `updated_by` from the session, bulk cap 50, one audit row per call). The page's three write paths (save, quickToggle, bulkSet) all go through one `writeFlags()` helper; zero client upserts remain. | `27dbbd230` |
-| T073 | Confirmed the existing `admin.leagues.index.tsx` archive UI previews first, keeps archive disabled until preview, and requires an explicit browser confirmation. Added a focused behavior test; no UI implementation was needed. | `991548123` |
-| T074 | Audited the ADM task scope against FR-038 and ADM's FR-032 write obligation, plan touch-points, and applicable constitution rules. No actionable ADM gap remained; no convergence task was appended. This is not whole-feature convergence. | lane audit checkpoint |
+| T073 | The archive-test-data tool was **already implemented** before this lane started. T073 was therefore proof, not construction: preview must pass `confirm: false`, the archive button is disabled until a preview exists, `window.confirm` precedes the write, and the handler contains no `.delete(` at all (it withdraws). | `c5e68317b` |
+| T074 | Self-audit — below. | — |
 
-## NOT DONE
+## T074 self-audit
 
-| Task | Why |
-|---|---|
-| Phase D UI/browser/device proof | Local tests and typecheck do not establish rendered/deployed behavior; no archive action was executed. |
-| MCP FR-032 tool coverage | MCP T063 remains owned by the MCP lane; ADM's feature-flag write authority is available to it. |
+- **Two of the four open tasks were already done before the lane started**
+  (T071's promo half, T073 in full). Recorded rather than claimed as new work:
+  T073's commit is `test(...)`, not `feat(...)`, precisely because the code was
+  not written here.
+- No `TODO`/`FIXME` in any file this lane touched. No stub, no disabled
+  assertion.
+- **Server-side authority, not nav hiding** — the lane's stated rule. Both new
+  read functions call `has_role` themselves; `/admin`'s `beforeLoad` is treated
+  as a presentation gate, never as the boundary.
+- One writer per concern: `writeFlags()` for flags, `listStaffSessions` for the
+  sessions index, `listRecentSignups` for signups. No page writes a table from
+  the browser client.
+- Every new list surface has loading / restricted / failed / empty / success
+  states via `StoreAdminSurfaceState`, which is the shared component, not a
+  fourth copy of the same five branches.
+
+## Closes a REQUEST that was raised against this lane
+
+- **Lane S's REQUEST to ADM** (`src/routes/admin.tsx` errorComponent): done in
+  `f5cfdf340`. The `/admin` layout now branches on `isAdminDenied` and renders
+  `AdminAccessDeniedNotice` instead of "Admin unavailable". That is PD D3-F5 for
+  `/admin/users` and `/admin/roles` — the two routes Phase D actually recorded —
+  and it was the last place a deliberate denial was dressed up as a crash.
+  Pinned by two assertions in `022-adm-sessions.test.tsx` (a denial shows the
+  notice; a real failure still shows the panel).
 
 ## REQUESTS to other lanes
 
-- **REQUEST to lane MCP** — T063 `admin_feature_flags` can now call `setFeatureFlags` from
-  `src/lib/feature-flags.functions.ts`. That was the blocker named in the plan ("MCP T063 runs after ADM
-  T072"); it is unblocked.
+- **REQUEST to lane MCP** — T063 `admin_feature_flags` can call `setFeatureFlags`
+  from `src/lib/feature-flags.functions.ts`. Unblocked since T072.
+- **REQUEST to lane SM** — if a store/session MCP tool ever needs a session
+  index, `listStaffSessions` in `src/lib/admin-sessions-list.functions.ts` is the
+  staff-gated reader. Read-only; do not widen its projection to include
+  `sessions.qr_token`, which is column-revoked.
 
 ## REQUESTS received (done?)
 
-- none
+| From | Request | Status |
+|---|---|---|
+| S | `admin.tsx` errorComponent must branch on a denial | **done** — `f5cfdf340` |
+
+## Not done, and why
+
+- **No `/admin/promo-codes` route.** Deliberate: the surface exists on
+  `/admin/store/offers` and duplicating it would create two things to keep in
+  sync. If the owner wants a dedicated URL, it should be a redirect or a nav
+  deep-link, not a second implementation.
+- **No actions on `/admin/signups`.** Acting on a signup means acting on a
+  person; `/admin/users` and `/admin/roles` already do that with their own
+  authority. A read-only list is the honest scope.
 
 ## TIER PERK IDEAS (owner approves in Phase C)
 
@@ -41,23 +78,4 @@ focused_tests: PASS — T070 4/4; T071 4/4; T072 10/10; T073 2/2; session-core 9
 
 ## Blockers
 
-- No remaining ADM task blocker. Coordinator verified `origin/main` at `465bb9d44` using a command-scoped credential-helper override and did not merge it; retain the A-B-A guard during Phase C review.
-
-## 2026-10-23 T070 evidence
-RED: missing admin route, then actual reused cancellation preview failed on nonexistent starts_at. GREEN: focused 4/4, session contract 9/9 + 39 disposable SQL assertions, tsc exit 0. UI browser/device proof remains Phase D. TIER PERK IDEA: staff controls stay role-gated; Free/Plus/Pro/Elite could receive different opt-in session-discovery filters, owner approval only, no perk implemented.
-REQUEST to lane MCP: T054 wrapper should adopt the start_at projection correction from the T070 task commit, preserving all SEC guards.
-
-## 2026-10-23 T071 evidence
-Focused `022-adm-promo-signups.test.tsx` 4/4. Coordinator incremental `tsc --noEmit` exit 0 after the T073 test file existed. Review confirmed route guards, existing server-function admin checks, no email/phone rendering, generic read-failure UI, and filter/pagination state. No server authority was modified. The first runner attempts hit EPERM on temporary Vite/Storybook cache files under the node_modules junction; the focused suite passed with the required elevated cache write.
-
-| Skill | Invoked how | What it changed |
-|---|---|---|
-| fable-5.1-intelligence-superpowers | Read installed `SKILL.md` before review | Kept the review source-first and required focused/type evidence |
-| frontend-patterns | `skill-find` and read installed `SKILL.md` | Matched existing React Query and route conventions; avoided speculative refactoring |
-| speckit-converge | Read installed `SKILL.md`, ran the prerequisite checker for Spec022, and assessed only the user-authorized ADM scope | Preserved append-only convergence; found no ADM gap, left `tasks.md` unchanged during assessment, and made no global convergence claim |
-
-## 2026-10-23 T073 evidence
-Focused `022-adm-archive-test-data.test.tsx` 2/2. The test mounts the real route component, verifies no archive call on mount, checks confirmation stays disabled until a `confirm: false` preview, then verifies a cancelled browser confirmation does not mutate and an accepted confirmation calls `confirm: true`. Coordinator incremental TypeScript exit 0 included this file. The existing page source was not changed.
-
-## 2026-10-23 T074 scoped convergence evidence
-Reviewed only ADM T070–T074, mapped FR-038, and the ADM feature-flag write obligation in FR-032 against `spec.md`, `plan.md`, `tasks.md`, the owned routes/server function/tests, and applicable constitution principles. Findings: 0 actionable gaps in the ADM scope. `tasks.md` was byte-for-byte unchanged during the convergence assessment; T074 was checked separately after the clean result. MCP's FR-032 `admin_feature_flags` read/tool implementation remains with MCP T063 and is not claimed complete here. Feature-wide convergence and integration remain coordinator work. No browser/device proof or archive execution occurred. `.specify/extensions.yml` is absent; no extension hooks were registered.
+- `git fetch origin main` unavailable in this shell → base SHA UNVERIFIED.

@@ -35,7 +35,6 @@ import { HomeFeedDiagnosticsPanel } from "@/components/home/HomeFeedDiagnosticsP
 import { isDebugSurfaceVisible } from "@/lib/debug-visibility";
 import { HomeCompeteCard } from "@/components/home/HomeCompeteCard";
 import { HomeIntro } from "@/components/home/HomeIntro";
-import { HomeDiscoveryActions } from "@/components/root/HomeDiscoveryActions";
 import { useI18n } from "@/lib/i18n";
 
 import { StackedDiscoveryRail } from "@/components/home/StackedDiscoveryRail";
@@ -66,6 +65,7 @@ import {
   ShoppingBag,
   AlertTriangle,
   Sliders,
+  Radar,
 } from "lucide-react";
 import { motion, type Variants } from "framer-motion";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
@@ -736,7 +736,32 @@ function HomePage() {
             aria-hidden
             className="relative mt-3 block h-px w-16 rounded-full bg-gradient-emerald"
           />
-          <HomeDiscoveryActions />
+          <div className="relative mt-4 flex flex-wrap items-center gap-2">
+            <Link
+              to="/sessions/map"
+              aria-label={t("home.discoveryMap")}
+              className="inline-flex items-center gap-2 rounded-full bg-gradient-to-br from-emerald-core to-emerald-glow px-4 py-2 text-[11px] font-bold uppercase tracking-[0.18em] text-onyx transition hover:scale-[1.03] active:scale-[0.97]"
+              style={{
+                boxShadow:
+                  "0 8px 32px -8px oklch(0.45 0.16 160 / 0.55), inset 0 0 0 1px oklch(0.55 0.18 160 / 0.3)",
+              }}
+            >
+              <Radar className="h-3.5 w-3.5 text-onyx" />
+              {t("home.discoveryMap")}
+            </Link>
+            <Link
+              to="/discover"
+              // D11-F5 (WCAG 2.5.3) — the name must contain the visible text.
+              // The link shows the translated label ("Discover ILWIR"); the
+              // description alone as the name left none of it in there, so the
+              // label leads and the description follows.
+              aria-label={`${t("home.discover.label")} — ${t("home.discover.aria")}`}
+              className="inline-flex items-center gap-2 rounded-full border border-gold/30 bg-gold/5 px-4 py-2 text-[11px] font-bold uppercase tracking-[0.18em] text-gold backdrop-blur-md transition hover:bg-gold/10 hover:border-gold/50 active:scale-[0.97]"
+            >
+              <Radar className="h-3.5 w-3.5" />
+              {t("home.discover.label")}
+            </Link>
+          </div>
         </section>
 
         <AboveFoldReveal>

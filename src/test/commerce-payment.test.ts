@@ -27,7 +27,7 @@ describe("Store payment boundary", () => {
     expect((await requirePayableQuote(await order())).grand_total_cents).toBe(21263);
   });
   it.each(["paid", "packed", "shipped", "delivered", "failed", "abandoned", "cancelled", "refunded"])("refuses %s before any external call", async (status) => {
-    await expect(startQuotedStorePayment({ ...await order(), status }, "qa@example.test", "https://example.test/done", "https://example.test")).rejects.toThrow("no longer be paid");
+    await expect(startQuotedStorePayment({ ...await order(), status }, "qa@example.test", "https://example.test/done")).rejects.toThrow("no longer be paid");
     expect(fake.rpc).not.toHaveBeenCalled(); expect(fake.fetch).not.toHaveBeenCalled();
   });
   it("rejects expiry, missing snapshot, row tampering and snapshot tampering", async () => {
@@ -42,30 +42,30 @@ describe("Store payment boundary", () => {
     fake.rpc.mockResolvedValue({ data: { claimed: false, state: "ready", payment_id: "ledger-1", provider_ref: "pay-1", url: "https://sandbox.hit-pay.com/pay/1" }, error: null });
     const query: any = { select: () => query, eq: () => query, single: async () => ({ data: saved, error: null }) };
     fake.from.mockReturnValue(query);
-    const result = await startQuotedStorePayment(saved, "qa@example.test", "https://example.test/done", "https://example.test");
+    const result = await startQuotedStorePayment(saved, "qa@example.test", "https://example.test/done");
     expect(result.id).toBe("pay-1"); expect(fake.fetch).not.toHaveBeenCalled();
   });
   it("rejects a ready attempt without a ledger or when the order expired during retry", async () => {
     const saved = await order();
     const data = { claimed: false, state: "ready", provider_ref: "pay-1", url: "https://sandbox.hit-pay.com/pay/1" };
     fake.rpc.mockResolvedValueOnce({ data, error: null });
-    await expect(startQuotedStorePayment(saved, "qa@example.test", "https://example.test/done", "https://example.test")).rejects.toThrow("reconciliation");
+    await expect(startQuotedStorePayment(saved, "qa@example.test", "https://example.test/done")).rejects.toThrow("reconciliation");
     fake.rpc.mockResolvedValueOnce({ data: { ...data, payment_id: "ledger-1" }, error: null });
     const query: any = { select: () => query, eq: () => query, single: async () => ({ data: { ...saved, status: "abandoned" }, error: null }) };
     fake.from.mockReturnValue(query);
-    await expect(startQuotedStorePayment(saved, "qa@example.test", "https://example.test/done", "https://example.test")).rejects.toThrow("no longer be paid");
+    await expect(startQuotedStorePayment(saved, "qa@example.test", "https://example.test/done")).rejects.toThrow("no longer be paid");
     expect(fake.fetch).not.toHaveBeenCalled();
   });
   it("blocks an in-flight or uncertain attempt without retrying the provider", async () => {
     fake.rpc.mockResolvedValue({ data: { claimed: false, state: "creating" }, error: null });
-    await expect(startQuotedStorePayment(await order(), "qa@example.test", "https://example.test/done", "https://example.test")).rejects.toThrow("reconciliation");
+    await expect(startQuotedStorePayment(await order(), "qa@example.test", "https://example.test/done")).rejects.toThrow("reconciliation");
     expect(fake.fetch).not.toHaveBeenCalled();
   });
   it("sends the saved cents and refuses to expose a URL when ledger completion fails", async () => {
     fake.rpc.mockResolvedValueOnce({ data: { claimed: true, attempt_token: "attempt-1" }, error: null })
       .mockResolvedValueOnce({ data: null, error: { message: "ledger down" } });
     fake.fetch.mockResolvedValue(new Response(JSON.stringify({ id: "pay-1", url: "https://sandbox.hit-pay.com/pay/1" }), { status: 200 }));
-    await expect(startQuotedStorePayment(await order(), "qa@example.test", "https://example.test/done", "https://example.test")).rejects.toThrow("reconciliation");
+    await expect(startQuotedStorePayment(await order(), "qa@example.test", "https://example.test/done")).rejects.toThrow("reconciliation");
     const payload = fake.fetch.mock.calls[0][1].body as URLSearchParams;
     expect(payload.get("amount")).toBe("212.63"); expect(payload.get("currency")).toBe("MYR");
     expect(fake.fetch).toHaveBeenCalledTimes(1);
@@ -75,7 +75,7 @@ describe("Store payment boundary", () => {
     fake.rpc.mockResolvedValueOnce({ data: { claimed: true, attempt_token: "attempt-1" }, error: null })
       .mockResolvedValueOnce({ data: null, error: { message: "ledger down" } });
     fake.fetch.mockResolvedValue(new Response(JSON.stringify({ id: "pay-1", url: "https://sandbox.hit-pay.com/pay/1" }), { status: 200 }));
-    await expect(startQuotedStorePayment(saved, "qa@example.test", "https://example.test/done", "https://example.test")).rejects.toThrow();
+    await expect(startQuotedStorePayment(saved, "qa@example.test", "https://example.test/done")).rejects.toThrow();
     const payload = fake.fetch.mock.calls[0][1].body as URLSearchParams;
     // 10:15:30Z -> 18:15:30 SGT, truncated (never later than the reservation).
     expect(payload.get("expiry_date")).toBe("2099-01-01 18:15:30");
@@ -87,7 +87,7 @@ describe("Store payment boundary", () => {
     fake.fetch.mockResolvedValue(new Response(JSON.stringify({ id: "pay-1", url: "https://sandbox.hit-pay.com/pay/1" }), { status: 200 }));
     const query: any = { select: () => query, eq: () => query, single: async () => ({ data: saved, error: null }) };
     fake.from.mockReturnValue(query);
-    expect((await startQuotedStorePayment(saved, "qa@example.test", "https://example.test/done", "https://example.test")).id).toBe("pay-1");
+    expect((await startQuotedStorePayment(saved, "qa@example.test", "https://example.test/done")).id).toBe("pay-1");
     expect(fake.rpc.mock.calls[1][0]).toBe("complete_store_payment_attempt");
   });
 });

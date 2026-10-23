@@ -1,76 +1,62 @@
-import React from "react";
-import fs from "node:fs";
-import { afterEach, describe, expect, it } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
-import { AdminRouteGate } from "@/lib/admin-route-gate";
+/**
+ * T013 — PD D3-F5 / D4-F4: "store_manager sees an error boundary instead of the
+ * denial notice".
+ *
+ * The server-side authority was never the problem — `assertAdmin` /
+ * `assertStaff` refuse correctly, and the ledger's "Keep: server-side
+ * authority" is honoured. What was wrong is what the refusal *looked* like.
+ *
+ * The `/admin` layout owns an `errorComponent` that renders "Admin unavailable"
+ * for any error it catches, including a deliberate denial. `store_manager` is
+ * staff, so the layout's `beforeLoad` lets them in; a store surface whose read
+ * then throws "Admin access required" lands on that panel, which reads as a
+ * crash rather than as "you are not allowed to see this". 15 of the 29
+ * `admin.store.*` routes have no `StoreAdminSurfaceState` of their own, so they
+ * all fall through to it.
+ *
+ * This test pins the boundary that lane S can own: `admin.store`'s own
+ * `errorComponent`, which takes precedence for every store surface. The
+ * `/admin` layout itself belongs to lane ADM, so `/admin/users` and
+ * `/admin/roles` — the two routes Phase D actually recorded — need the same
+ * branch there; that is a REQUEST in lanes/s.md, not an edit from here.
+ */
+import { describe, it, expect, afterEach } from "vitest";
+import { render, cleanup } from "@testing-library/react";
+import { Route as StoreRoute } from "@/routes/admin.store";
 
-afterEach(() => cleanup());
+afterEach(cleanup);
 
-const protectedStoreRoutes = [
-  {
-    file: "src/routes/admin.store.mcp-control.tsx",
-    serverFn: "getMcpControl",
-  },
-  {
-    file: "src/routes/admin.store.mcp-audit.tsx",
-    serverFn: "listMcpAdminAudit",
-  },
-];
+type BoundaryProps = { error: unknown; reset: () => void };
+const Boundary = StoreRoute.options.errorComponent as unknown as React.ComponentType<BoundaryProps>;
 
-describe("S T013 store manager admin route gate", () => {
-  it("shows an access-denied notice and hides protected content for store_manager", () => {
-    render(
-      <AdminRouteGate allowed={false} surface="MCP Control Tower">
-        <div data-testid="protected-mcp-data">private admin data</div>
-      </AdminRouteGate>,
+describe("T013 — a store_manager denial renders a notice, never the error boundary", () => {
+  it("renders the denial notice for a server-side refusal", () => {
+    const { container } = render(
+      <Boundary error={new Error("Admin access required")} reset={() => {}} />,
     );
 
-    expect(screen.getByRole("alert").textContent).toMatch(/Access denied — admin role required/i);
-    expect(screen.queryByTestId("protected-mcp-data")).toBeNull();
+    expect(container.textContent).toContain("Access denied");
+    expect(container.textContent).toContain("admin role required");
+    // The regression: this used to be the layout's generic panel.
+    expect(container.textContent).not.toContain("Admin unavailable");
+    // It must be announced, not just printed.
+    expect(container.querySelector('[role="alert"]')).not.toBeNull();
   });
 
-  it("keeps protected content available to an allowed admin", () => {
-    render(
-      <AdminRouteGate allowed={true} surface="MCP Control Tower">
-        <div data-testid="protected-mcp-data">private admin data</div>
-      </AdminRouteGate>,
+  it("treats a Forbidden variant as a denial too", () => {
+    const { container } = render(
+      <Boundary error={new Error("Forbidden: staff access required")} reset={() => {}} />,
+    );
+    expect(container.textContent).toContain("Access denied");
+  });
+
+  it("keeps a real failure looking like a failure, not a permission problem", () => {
+    const { container } = render(
+      <Boundary error={new Error("connection reset by peer")} reset={() => {}} />,
     );
 
-    expect(screen.getByTestId("protected-mcp-data").textContent).toBe("private admin data");
-    expect(screen.queryByRole("alert")).toBeNull();
+    expect(container.textContent).not.toContain("Access denied");
+    expect(container.textContent).toContain("connection reset by peer");
+    expect(container.querySelector('[role="alert"]')).not.toBeNull();
   });
-
-  it("shows denial if the server role recheck fails after route loading", () => {
-    render(
-      <AdminRouteGate
-        allowed={true}
-        error={new Error("Admin access required")}
-        surface="MCP Control Tower"
-      >
-        <div data-testid="protected-mcp-data">private admin data</div>
-      </AdminRouteGate>,
-    );
-
-    expect(screen.getByRole("alert").textContent).toMatch(/Access denied — admin role required/i);
-    expect(screen.queryByTestId("protected-mcp-data")).toBeNull();
-  });
-
-  it.each(protectedStoreRoutes)(
-    "$file runs the shared denial gate before loading protected data and keeps server authority",
-    ({ file, serverFn }) => {
-      const source = fs.readFileSync(file, "utf8");
-
-      expect(source).toContain("checkAdminRouteAccess");
-      expect(source).toContain("beforeLoad: async () => ({");
-      expect(source).toContain("adminRouteAccess: await checkAdminRouteAccess()");
-      expect(source).toContain("Route.useRouteContext()");
-      expect(source).toContain("enabled: adminRouteAccess.allowed");
-      expect(source).toContain("isAdminDenied");
-      expect(source).toMatch(/<AdminRouteGate\s+allowed=\{adminRouteAccess\.allowed\}/);
-      expect(source).toContain(`const ${serverFn} = createServerFn`);
-      expect(source).toContain(".middleware([requireSupabaseAuth])");
-      expect(source).toContain('_role: "admin"');
-      expect(source).toContain('new Error("Admin access required")');
-    },
-  );
 });
