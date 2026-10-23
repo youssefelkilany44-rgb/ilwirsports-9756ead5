@@ -1,7 +1,7 @@
 # Lane AD: status (only this lane writes here)
 
-status: in progress (3 of 10 closed)
-tasks: 3/10 (T100, T106, T107)
+status: in progress (4 of 10 closed)
+tasks: 4/10 (T100, T101, T106, T107)
 last_commit: 737022d8e
 focused_tests: PASS — 022-ad-robots 5/5, 022-ad-review-mode 4/4.
 
@@ -9,6 +9,7 @@ focused_tests: PASS — 022-ad-robots 5/5, 022-ad-review-mode 4/4.
 
 | Task | What changed | Commit |
 |---|---|---|
+| T101 | `/cookies`, `/disclaimer`, `/editorial-policy` in the `/privacy` layout. Both restating pages defer to the document that governs (Privacy Policy / Terms) and reproduce its load-bearing wording rather than paraphrasing it; every new claim is marked `[OWNER REVIEW]` (cookie names, ad tracking, physical risk, host responsibility, accuracy warranty, correction SLA, editorial firewall). Footer links added in `__root.tsx`, three sitemap entries added, `/faq` no longer `noindex` and its canonical points at the `/settings/support/faq` destination. | `0daa5a550` |
 | T100 | Mediapartners-Google now has its own group (it fell into the wildcard block, so AdSense could not verify a page for review); the four QA/SEO report JSON files are disallowed in **every** group — robots groups do not inherit. | `737022d8e` |
 | T106 | `ADS_REVIEW_MODE` / `VITE_ADS_REVIEW_MODE` + `adsenseLoaderAllowed()`: the loader can be present site-wide while every unit stays off, so a reader never sees an empty ad box. `adsAllowedOnRoute` is unchanged when ads are genuinely on. | `737022d8e` |
 | T107 | `docs/content/RUN_ARTICLE_ENGINE.md` — one-line prompt, the 2-day 20:00 MYT schedule, pause via `cadence: paused`, the gate table. States that publish needs T058. | `737022d8e` |
