@@ -980,8 +980,9 @@ export const exportAttendanceCsv = createServerFn({ method: "POST" })
 
     const esc = (v: any) => {
       if (v === null || v === undefined) return "";
-      const s = String(v);
-      return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+      let s = String(v);
+      if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+      return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
     };
     const header = [
       "reference_id",

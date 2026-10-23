@@ -176,6 +176,16 @@ export const placeConfirmCall = createServerFn({ method: "POST" })
     }
     if (!isHost && !isScorekeeper) throw new Error("Forbidden");
 
+    // Target must be on this session's roster.
+    const { data: rosterRow } = await supabase
+      .from("session_participants")
+      .select("user_id")
+      .eq("session_id", data.session_id)
+      .eq("user_id", data.user_id)
+      .in("status", ["joined", "waitlist", "attended"])
+      .maybeSingle();
+    if (!rosterRow) throw new Error("Player is not on this session");
+
     // Perk / trial gate.
     const hostTier = await tierFor(supabase, (session as any).host_id);
     if (!hasPerk(hostTier, "calls.aiConfirm")) {

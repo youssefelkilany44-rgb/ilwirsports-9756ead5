@@ -366,8 +366,9 @@ export const exportAttendanceCsv = createServerFn({ method: "POST" })
       : new Map<string, any>();
 
     const escape = (v: any) => {
-      const s = v == null ? "" : String(v);
-      return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+      let s = v == null ? "" : String(v);
+      if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+      return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
     };
     const sectionTitle = (t: string) => [`# ${t}`].join("");
 

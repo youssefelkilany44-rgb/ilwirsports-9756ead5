@@ -121,7 +121,18 @@ export const Route = createFileRoute("/api/public/push-track")({
         }
 
         // Per-campaign aggregate counter
-        if (campaignId) {
+        // Only count when the caller holds the signed token for a notification
+        // that actually belongs to this campaign.
+        let campaignVerified = false;
+        if (campaignId && notificationId && verifyPushTrackToken(notificationId, trackToken)) {
+          const { data: nh } = await supabaseAdmin
+            .from("notification_history")
+            .select("campaign_id")
+            .eq("id", notificationId)
+            .maybeSingle();
+          campaignVerified = (nh as { campaign_id: string | null } | null)?.campaign_id === campaignId;
+        }
+        if (campaignId && campaignVerified) {
           const col =
             type === "clicked"
               ? "clicked_count"
