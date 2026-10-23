@@ -2,7 +2,7 @@
 
 status: in progress (5 of 8 closed; T012 blocked on SM; T014/T015 open)
 tasks: 5/8 (T010, T011, T013, T016, T017)
-last_commit: T013 source `92b5ac0d7` (coordinator `fabe25b99`); T014 candidate remains uncommitted
+last_commit: T014 source/test `db7129042`; T013 source `92b5ac0d7` (coordinator `fabe25b99`)
 focused_tests: PASS — T014 `node ./node_modules/vitest/vitest.mjs run --configLoader runner --project unit src/test/022-s-preview-empty.test.tsx`, 2/2; prior coordinator gates remain: 022-s-store-manager-gating 5/5, 022-s-member-discount-pct 6/6, 022-s-publish-idempotent 3/3,
   022-s-refund-ceiling.pglite 12/12, plus regressions 015-product-authority 20/20,
   015-publish-visibility 4/4, 015-mcp-store-tools 14/14, commerce-order-writer 7/7,
