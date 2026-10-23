@@ -8,7 +8,7 @@
 - SM: T160 retry checkpoint commit `7cd203924`; coordinator reran the focused test 5/5 and worker incremental TSC session 64395 exited 0. Keep T160 partial while the FR-079 matrix remains open. The existing `tasks.md` correction and MCP-owned `store-set-article-status.ts` remain outside the commit.
 - Quota: latest observed limits allow work; 20% of the 5-hour window and 19% of the weekly window used, no credits. Point-in-time snapshot, not background monitoring.
 - NOT DONE: Phase B remains incomplete. MCP T053 checkpoint, REC T120, SM T160/T162-T165, AD T102/T108/T109, UX, S, RV and RF still have open work or blockers. No push, production SQL, Phase D live run, payment flip, or Lovable action occurred.
-- NEXT: review/integrate MCP and SM commits in the planned order; continue REC at T120 batch 3; monitor RV T143/T147/T148 and UX T082 workers. Every worker reads the coordinator PHASE_STATE at `phase-b-coordinate` first and checks requests in all lane reports before editing.
+- NEXT: review/integrate MCP and SM commits in the planned order; monitor active REC T120 batch 3, RV T143/T147/T148, and UX T082 workers. Every worker reads the coordinator PHASE_STATE at `phase-b-coordinate` first and checks requests in all lane reports before editing.
 
 ## 2026-10-23 — DX T151 privacy correction (isolated lane evidence)
 
