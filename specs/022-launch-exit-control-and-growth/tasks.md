@@ -586,7 +586,7 @@ lane MCP.
 
 ## Lane RF — refactor (FR-081), runs after the other lanes converge
 
-- [ ] T170 [RF] Dead and duplicate code sweep: the `knip`/`ts-prune` style listing via the `refactor-cleaner` agent.
+- [x] T170 [RF] Dead and duplicate code sweep: the `knip`/`ts-prune` style listing via the `refactor-cleaner` agent.
   Remove only provably unused code (0 importers, 0 route refs). Tests stay green; bundle size before and after.
   - **Skill:** `code-simplifier`.
 
