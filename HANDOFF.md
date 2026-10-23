@@ -5745,6 +5745,11 @@ Coordinator branch codex/022-b-coordinate, worktree phase-b-coordinate. See spec
 - REC may resume batch 7 from `specs/009-admin-operating-surface/tasks.md:102` (T016) after reading the new canonical PHASE_STATE checkpoint. T120 and T122 remain open; preserve the checklist/store-first discrepancies.
 - NOT DONE: 52 T120 task rows, five source classes, T122, RV review/integration, remaining Phase B lane work, and Phase C/D. No production action occurred.
 
+## 2026-10-23 — RV T143 independent review finding
+- FR-072 allows one player push plus the in-app prompt (at most two reminders). RV's current T143 helper can send two distinct push attempts in addition to that prompt, and its MCP handler is marked idempotent while a retry can advance to the second push.
+- Assigned RV a red-first focused regression and correction to use one stable push dedupe key and verify `notifyUsers` retry behavior. The 14-day reminder gate follows T140's explicit review eligibility window.
+- NOT DONE: T143 still needs this correction and SE-owned route wiring. T147 MCP registration and T145 article-comment RPC remain dependencies; no RV source has been coordinator-integrated from the new commits yet.
+
 ## 2026-10-23 — REC T120 checkpoint (batch 4)
 
 - DID: recorded batch 4, the next 25 unchecked task rows from specs/006-store-commerce-operations/tasks.md at lines 106, 107, 108, 148, 149, 151, 152, 194, 196, 242, 278, 280, 327, 331, 333, 334, 339, 340, 341, 345, 389, 427, 430, 431 and 432. Batch 4 has 18 NEW-TASK, 3 OWNER, 4 STALE and 0 CLOSED-PROVEN rows. T120 remains open; no T122 appends.
