@@ -138,7 +138,9 @@ vi.mock("@/integrations/supabase/client.server", () => {
 });
 
 import { BlogPost } from "@/components/seo/BlogPost";
+import { SportHubBody } from "@/components/seo/SportHubBody";
 import { Route as SportCityRoute } from "@/routes/sports.$sport.$city";
+import { Route as SportRoute } from "@/routes/sports.$sport";
 import { Route as LocaleCityRoute } from "@/routes/$locale.$sportCity";
 import { Route as BlogArticleRoute } from "@/routes/blog.$slug";
 import { Route as LlmsRoute } from "@/routes/llms[.]txt";
@@ -355,6 +357,108 @@ describe("Spec 022 AD T109 factual schema", () => {
         a: "1 public futsal club is currently shown in Kuala Lumpur.",
       },
     ]);
+  });
+
+  it("does not render unsupported service claims in sport or city hub copy", () => {
+    const payload = {
+      ...hubPayload,
+      recentSessions: [
+        { ...hubPayload.recentSessions[0], title: "Futsal this weekend", venue_name: "Court A" },
+        { ...hubPayload.recentSessions[1], title: "Futsal next week", venue_name: "Court B" },
+      ],
+      topClubs: [
+        { ...hubPayload.topClubs[0], name: "KL Futsal Club" },
+      ],
+      articles: [
+        {
+          slug: "futsal-guide",
+          title: "Futsal rules guide",
+          excerpt: "A published guide excerpt.",
+          published_at: "2026-10-23T00:00:00.000Z",
+          hero_url: null,
+        },
+      ],
+    } as any;
+    const cityPayload = {
+      ...payload,
+      city: { name: "Kuala Lumpur", slug: "kuala-lumpur" },
+      indexable: true,
+    };
+
+    for (const content of [buildSportHubContent(payload), buildSportCityHubContent(cityPayload)]) {
+      const { container, unmount } = render(React.createElement(SportHubBody, { content }));
+      const visible = container.textContent ?? "";
+
+      expect(visible).not.toMatch(
+        /verified hosts|identity-verified|refund policy|physically checked|attendance and on-court conduct|self-cleaning|predictable income|beginners-welcome|weekend mornings/i,
+      );
+      unmount();
+    }
+  });
+
+  it("renders actual sessions, venues, clubs and published article names in hub copy", () => {
+    const payload = {
+      ...hubPayload,
+      recentSessions: [
+        { ...hubPayload.recentSessions[0], title: "Futsal this weekend", venue_name: "Court A" },
+        { ...hubPayload.recentSessions[1], title: "Futsal next week", venue_name: "Court B" },
+      ],
+      topClubs: [{ ...hubPayload.topClubs[0], name: "KL Futsal Club" }],
+      articles: [
+        {
+          slug: "futsal-guide",
+          title: "Futsal rules guide",
+          excerpt: "A published guide excerpt.",
+          published_at: "2026-10-23T00:00:00.000Z",
+          hero_url: null,
+        },
+      ],
+    } as any;
+    const content = buildSportCityHubContent({
+      ...payload,
+      city: { name: "Kuala Lumpur", slug: "kuala-lumpur" },
+      indexable: true,
+    });
+    const { container } = render(React.createElement(SportHubBody, { content }));
+    const visible = container.textContent ?? "";
+
+    expect(visible).toContain("Futsal this weekend");
+    expect(visible).toContain("Court A");
+    expect(visible).toContain("KL Futsal Club");
+    expect(visible).toContain("Futsal rules guide");
+    expect(visible).toContain("Kuala Lumpur");
+  });
+
+  it("keeps the sport hub route summary payload-backed and emits no unsupported HowTo schema", () => {
+    const payload = {
+      ...hubPayload,
+      recentSessions: [
+        { ...hubPayload.recentSessions[0], title: "Futsal this weekend", venue_name: "Court A" },
+      ],
+      topClubs: [{ ...hubPayload.topClubs[0], name: "KL Futsal Club" }],
+    };
+    const content = buildSportHubContent(payload);
+    state.routeData = { ...payload, rails: null, content };
+
+    const head = SportRoute.options.head as unknown as (args: {
+      loaderData: typeof state.routeData;
+      params: { sport: string };
+    }) => { scripts?: Array<{ children?: string }> };
+    const graph = (head({
+      loaderData: state.routeData,
+      params: { sport: "futsal" },
+    }).scripts ?? []).flatMap((script) => {
+      const node = JSON.parse(script.children ?? "{}");
+      return node["@graph"] ?? [node];
+    });
+    const SportHub = SportRoute.options.component as React.ComponentType;
+    const { container } = render(React.createElement(SportHub));
+    const visible = container.textContent ?? "";
+
+    expect(visible).toContain("1 upcoming public futsal session");
+    expect(visible).toContain("1 public futsal club");
+    expect(visible).not.toMatch(/verified hosts|identity-verified|refund policy|physically checked/i);
+    expect(graph.some((node) => node["@type"] === "HowTo")).toBe(false);
   });
 
   it("keeps localized city FAQs visible and identical to FAQPage JSON-LD when indexed", () => {

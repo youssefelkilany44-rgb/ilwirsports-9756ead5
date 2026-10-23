@@ -1,9 +1,9 @@
 /**
  * QA gate for sport + city hubs.
  *
- * Fails the build when any generated hub falls below the SEO
- * thresholds (≥ 800 words, ≥ 5 FAQs, ≥ 5 internal links) or when
- * the FAQPage / BreadcrumbList JSON-LD is malformed.
+ * Fails when a generated hub omits its answer-first summary, does not expose
+ * the source rows behind its counts/listings, emits invalid internal links,
+ * or produces FAQPage / BreadcrumbList JSON-LD that does not match the page.
  *
  * Side effect: writes `reports/sport-hub-qa.json` with per-hub
  * word/FAQ/link counts so CI artifacts include a human-readable
@@ -100,10 +100,11 @@ function audit(
   url: string,
   scope: Row["scope"],
   breadcrumbs: { name: string; url: string }[],
+  payload: SportHubPayload | SportCityHubPayload,
 ): Row {
   const errors: string[] = [];
   if (!content) {
-    errors.push("ensureHubQuality returned null (thin content)");
+    errors.push("ensureHubQuality returned null (missing answer, FAQ or useful links)");
     return {
       url,
       scope,
@@ -124,6 +125,52 @@ function audit(
   const bcRes = validateJsonLd(bcLd);
   if (!faqRes.ok) errors.push(`FAQ JSON-LD: ${JSON.stringify(faqRes.errors)}`);
   if (!bcRes.ok) errors.push(`Breadcrumb JSON-LD: ${JSON.stringify(bcRes.errors)}`);
+  if (!content.intro.trim()) errors.push("answer-first summary is empty");
+  const sport = payload.sport.name.toLowerCase();
+  const countsVisible =
+    content.intro.includes(`${payload.recentSessions.length} upcoming public ${sport} session`) &&
+    content.intro.includes(`${payload.topClubs.length} public ${sport} club`);
+  if (!countsVisible) errors.push("answer-first summary does not contain the payload-backed public counts");
+  const copy = [content.intro, ...content.sections.flatMap((section) => [section.heading, section.body])].join(" ");
+  const rowsToShow = [
+    ...payload.recentSessions.flatMap((session) => [session.title, session.venue_name, session.city]),
+    ...payload.topClubs.map((club) => club.name),
+    ...("city" in payload ? [] : payload.cities.map((city) => city.name)),
+    ...payload.articles.map((article) => article.title),
+  ].filter((value): value is string => Boolean(value));
+  if (rowsToShow.some((value) => !copy.includes(value))) {
+    errors.push("visible hub copy is missing one or more actual session, club, city or article values");
+  }
+  if (/verified hosts|identity-verified|refund policy|physically checked|attendance and on-court conduct|self-cleaning|predictable income|beginners-welcome|weekend mornings/i.test(copy)) {
+    errors.push("hub copy contains unsupported host, venue, payment, attendance or schedule claims");
+  }
+  const requiredLinks = "city" in payload
+    ? [
+        `/sports/${payload.sport.slug}/${payload.city.slug}`,
+        `/sports/${payload.sport.slug}`,
+        `/discover?city=${payload.city.slug}`,
+      ]
+    : [
+        `/discover?sport=${payload.sport.slug}`,
+        `/clubs?sport=${payload.sport.slug}`,
+        `/blog?sport=${payload.sport.slug}`,
+      ];
+  if (
+    content.internalLinks.length === 0 ||
+    content.internalLinks.some((link) => !link.label.trim() || !link.href.startsWith("/")) ||
+    requiredLinks.some((href) => !content.internalLinks.some((link) => link.href === href))
+  ) {
+    errors.push("useful internal links are missing, malformed or not local paths");
+  }
+  const faqSchemaMatchesVisible =
+    content.faqs.every((faq) => faq.q.trim() && faq.a.trim()) &&
+    JSON.stringify(faqLd.mainEntity) ===
+      JSON.stringify(content.faqs.map((faq) => ({
+        "@type": "Question",
+        name: faq.q,
+        acceptedAnswer: { "@type": "Answer", text: faq.a },
+      })));
+  if (!faqSchemaMatchesVisible) errors.push("FAQPage does not exactly match complete FAQ pairs visible in the hub copy");
   return {
     url,
     scope,
@@ -145,7 +192,7 @@ for (const s of sportTargets) {
       { name: "Home", url: ORIGIN },
       { name: "Sports", url: `${ORIGIN}/discover` },
       { name: s.name, url: `${ORIGIN}/sports/${s.slug}` },
-    ]),
+    ], payload),
   );
 }
 for (const t of cityTargets) {
@@ -158,7 +205,7 @@ for (const t of cityTargets) {
       { name: "Home", url: ORIGIN },
       { name: t.sport.name, url: `${ORIGIN}/sports/${t.sport.slug}` },
       { name: t.city, url },
-    ]),
+    ], payload),
   );
 }
 
@@ -166,7 +213,7 @@ mkdirSync("reports", { recursive: true });
 const failing = rows.filter((r) => r.errors.length > 0).length;
 const summary = {
   generatedAt: new Date().toISOString(),
-  thresholds: { wordCount: 800, faqs: 5, links: 5 },
+  thresholds: { wordCount: 1, faqs: 1, links: 1 },
   totals: {
     hubs: rows.length,
     failing,
@@ -194,11 +241,11 @@ history = history.slice(-90); // keep last 90 runs
 writeFileSync(historyPath, JSON.stringify(history, null, 2));
 
 describe("Sport hub QA gate", () => {
-  it.each(rows)("$scope $url — ≥800 words, ≥5 FAQs, ≥5 links, valid JSON-LD", (row) => {
+  it.each(rows)("$scope $url — factual summary/listings, complete FAQ schema and valid links", (row) => {
     expect(row.errors, row.errors.join("; ")).toEqual([]);
-    expect(row.wordCount).toBeGreaterThanOrEqual(800);
-    expect(row.faqs).toBeGreaterThanOrEqual(5);
-    expect(row.links).toBeGreaterThanOrEqual(5);
+    expect(row.wordCount).toBeGreaterThanOrEqual(1);
+    expect(row.faqs).toBeGreaterThan(0);
+    expect(row.links).toBeGreaterThan(0);
     expect(row.faqJsonLdOk).toBe(true);
     expect(row.breadcrumbJsonLdOk).toBe(true);
   });
