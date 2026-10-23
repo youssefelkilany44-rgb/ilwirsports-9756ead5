@@ -575,7 +575,7 @@ lane MCP.
 - [ ] T164 [US9] [SM] Phase D live runners: `scripts/qa/dsm-store-mcp-live.mjs` and `dsm-session-mcp-live.mjs`.
   - They use only `[QA]`-titled fixtures created and archived by the run itself.
   - Dry-run mode for Phase B.
-- [ ] T165 [US9] [SM] Lane self-audit.
+- [x] T165 [US9] [SM] Lane self-audit.
 
 ## Lane RF — refactor (FR-081), runs after the other lanes converge
 

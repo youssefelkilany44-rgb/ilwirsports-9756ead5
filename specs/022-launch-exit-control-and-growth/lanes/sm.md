@@ -1,62 +1,66 @@
 # Lane SM: status (only this lane writes here)
 
-status: in progress (T161 complete; T160 partial; T162 blocked on SE visibility projection; T163 partial with MCP/SE requests; T164 dry-run validated, literal archive unsupported; T165 audit deferred until task dispositions)
-tasks: 1/6 fully verified (T161)
-last_commit: 22d1f2243 (T162 projection-test checkpoint; T160 tests remain pending)
-focused_tests: PASS — T160 store matrix 12/12 with one explicitly expected failure; T162 session matrix 14/14 with one explicitly expected visibility failure; T161 3 tests and T163 11 tests are from the user-confirmed 41/41 prior gate; T164 both syntax checks and dry-runs pass.
-  T160 red evidence: with a variant fixture whose `price_cents` is null and product base price is 12900,
-  `getProductSeo` returns min/max 0; this is an S-owned projection request, not accepted output. T162 red evidence:
-  visibility edit persists as `public` with `changed: 0`, not `private` with `changed: 1`. SM TSC session `8612`
-  exited 1 on two test-only TS2532 assertions; these were made type-safe and the focused T162 rerun passed. The
-  compiler slot is released to AD; SM awaits the next coordinated slot.
+status: in progress — T161 and T165 are complete; T160, T162, T163 and T164 remain open on explicit contract gaps. Do not mark converged.
+tasks: 2/6 fully verified (T161, T165)
+last_code_commit: d30a86ad4 (T162 wrapper schema + regression; T165 audit documentation follows below)
+focused_tests: T160 49/49 with two explicit expected-failure regressions; T161 6/6; T162 15/15 with one explicit SE visibility expected failure; T163 11/11. SM incremental TSC passed with exit 0. T164 syntax and dry-run checks passed; scripts explicitly reported NOT EXECUTED.
 
-## Implemented (task acceptance remains scoped below)
+## Current task disposition
 
-| Task | What changed | Commit |
+| Task | Current evidence | Disposition |
 |---|---|---|
-| T160 | Partial: the matrix covers all four canonical catalogue kinds for price edit; one edited physical product is read through grid/search, PDP/SEO, Meta/TikTok feeds, product sitemap and admin list/detail. Existing T161 tests cover Google feed/ETag, next-mount PDP cache, cart quote and JSON-LD. Auto-article publish/unpublish is checked through public read and article sitemap. The new null-variant-price test is an explicit expected failure: fixture base price 12900 plus variant `price_cents: null` yields SEO min/max 0. S owns `store-public.functions.ts#getProductSeo`; request filed below. FR-079 action × kind coverage, the noindex target and complete audit propagation matrix remain open. | `be2060ca3` + T160 projection tests pending |
-| T161 | Cache/feed prerequisite `209e730a4`; test `3116b1acd`. Exercises actual Google feed route body/ETag after price edit, next-mounted cached PDP read, cart quote resolution and JSON-LD regeneration. Local mocked state only; mounted-page realtime notification and deployed CDN behavior are not claimed. | `209e730a4`, `3116b1acd` |
-| T162 | 13 assertions pass for host edit history/chat/notices/email, page/detail, discovery/map, share preview, ICS, public SEO/sitemap and recap, alongside existing host-action matrix. The new visibility test is an explicit expected failure: `host_edit_session` omits `visibility`, and the shared SE helper also omits it from `HostEditPatch`, `buildChanges`, and `EDIT_DB_FIELDS`; test observes `changed: 0` and persisted `public`. Exact SE request filed below; no shared-helper edit. | `b7602feb9`, `6ba298f98` + projection test pending |
-| T163 | Existing 11-case suite covers seven actual handler paths with 42501 and direct SQLSTATE controls 23505, 22P02, XX000. Static review matched the 55 plan-mapped paths and found SM-owned store tools route DB failures through safe error mappers; unresolved raw-return paths are MCP/SE-owned and requested below. No 55-tool runtime injection matrix; task remains open. | `3a5c4935d` |
-| T164 | `396e7ec51` runners pass `node --check` and both `--dry-run` commands. Dry-run output explicitly says no network calls/writes and `NOT EXECUTED`. Repository search found no session archive tool/authority; session runner cancels then guarded-deletes, which does not satisfy literal archive. No `--run` or production action. | `396e7ec51` |
-| T165 | Audit deferred until T160/T162/T163/T164 dispositions are final; remains unchecked. | pending |
+| T160 | src/test/022-sm-store-mcp-matrix.test.ts covers the four canonical product_kind values across price edits, media actions, variant replacement, publish/unpublish/archive/restore/delete refusal, draft creation, and confirmed publish. Current run: 49/49. After S/MCP archive integration, the four archive-to-article projections pass; S's 022-s-publish-idempotent.test.ts independently passed 4/4. Two it.fails remain: an external_link product is admitted to the ILWIR quote; a null-priced active variant becomes SEO price 0 rather than inheriting the product base price. Full action × applicable target coverage and cache invalidation assertions for all relevant actions remain incomplete. | OPEN; no expected failure was reclassified. |
+| T161 | src/test/022-sm-price-propagation.test.ts: 6/6 across four canonical product kinds for next-read price propagation, feed response/ETag, quote, and JSON-LD. | COMPLETE. |
+| T162 | src/lib/mcp/tools/host-edit-session.ts accepts optional visibility: public or private. Session matrix 15/15; the explicit expected failure proves visibility: private still returns changed: 0 and leaves the persisted row public because the shared SE helper omits it from HostEditPatch, buildChanges, and EDIT_DB_FIELDS. | OPEN pending SE-owned persistence/projection change. |
+| T163 | Latest focused src/test/022-sm-error-mapping.test.ts: 11/11. Plan-owned tool filename globs enumerate 55 files. Static review of dynamic error-message uses found the SM-owned catches classify only known refusal tokens and otherwise return safe mapped errors. The one direct article-status forwarding path in this lane checkout is MCP-owned and remains unchanged here; canonical coordinator source at e3c689350 now classifies read/update SQLSTATEs and returns a fixed audit failure. MCP reports 72/72 focused tests and TSC 0. The SE-owned hostGetCheckinCode still returns caught e.message to hostToolResult; the focused suite does not inject raw-detail controls through every one of the 55 mapped files. | OPEN pending SE mapping and broader negative-control coverage. |
+| T164 | Both scripts/qa/dsm-store-mcp-live.mjs and dsm-session-mcp-live.mjs pass node --check and --dry-run. Dry-run output says no network calls or writes, NOT EXECUTED, and no pass is claimed. Neither --run path nor production was executed. The session runner creates a private free [QA] session, cancels it, then guarded-deletes it; no session-row archive authority/API was found. | OPEN: cancel + delete does not meet the task's literal archive contract. |
+| T165 | Scoped self-audit completed: branch and diff scope checked; task statuses reconciled with evidence; MCP-owned file diff is clean; no spec, plan, PHASE_STATE, other-lane file, live runner, production write, push, or secret change was made. | COMPLETE as an audit task only; lane remains in progress. |
 
-## REQUESTS to other lanes
-- **T160 SEO variant fallback — S:** In `src/lib/store-public.functions.ts#getProductSeo`, fixture has product `price_cents: 12900` and one active variant `price_cents: null`; current `Number(variant.price_cents)` yields SEO `min_price_cents: 0`, `max_price_cents: 0`. Expected inherited-price projection is 12900/12900, consistent with the public product base price. SM pins this with an explicit expected-failure test; please define/fix fallback behavior in S-owned code and return focused evidence. T160 stays open for this projection and the broader action × kind matrix.
-- **T162 visibility — SE:** In SM-owned `src/lib/mcp/tools/host-edit-session.ts`, expose the `visibility` patch field; in shared SE-owned `src/lib/session-host-ops.server.ts`, add it to `HostEditPatch`, `buildChanges`, and `EDIT_DB_FIELDS` so the requested `private` value persists. Current red evidence: test sends `{visibility:"private"}`, receives `changed: 0`, and row stays `public`. SM does not edit the shared helper; T162 stays open.
-- **T163 core normalization — MCP:** `src/lib/mcp/_telemetry.ts#normalizeIsErrorResult` returns already-prefixed `isError` results unchanged. Since `_admin.ts#errorResult` prefixes messages, raw DB detail from callers can bypass central scrubbing. Normalize structured/content messages even when already prefixed; preserve safe code/tool/hint. Existing coverage is seven handlers plus SQLSTATE controls, not all 55 mapped paths.
-- **T163 admin/staff guards — MCP:** `src/lib/mcp/tools/_admin.ts#requireAdmin` and `_staff.ts#requireStaff` interpolate `has_role` RPC `error.message` into `guardError` responses. Map SQLSTATE to a safe code/message/hint and add raw-detail negative controls for both role-check branches.
-- **T163 article status — MCP:** `src/lib/mcp/tools/store-set-article-status.ts` returns raw `readErr.message`, update `error.message`, and `auditErr.message` through prefixed `errorResult` results. This MCP-owned path is clean in the SM worktree (no diff, as user directed); sanitize in MCP and add actual-handler tests.
-- **T163 import status — MCP:** `_import-status.ts#importStatusFor` stores raw `error.message` while collapsing SQLSTATE to `read_failed`; current SM wrappers turn it into fixed text, so no caller leak was found there, but the safe code contract is lost. Preserve SQLSTATE without returning raw detail.
-- **T163 check-in error — SE:** `src/lib/session-host-ops.server.ts#hostGetCheckinCode` returns caught error text as `checkin_code_failed`; an injected database/API message reaches `hostToolResult`. Map to safe operation text and test a raw-detail control.
-- **T164 session archive — SE:** Spec T164 says create and archive its own `[QA]` session; the current script cancels then guarded-deletes. Repository search found no archive operation/authority (`archive_session`, `session_archive`, or session `archived_at` writer). Please resolve the contract/owner path; never describe cancel+delete as archive. No live `--run` performed.
+## Commits and verification
 
-## REQUESTS received (done?)
-- **from lane S — package-slot collision:** fulfilled in `be2060ca3`; only SQLSTATE `23505` plus the exact preserved package-slot constraint maps to `package_slot_taken`, with an unrelated-unique negative control.
-- **from lane S — omitted `package_id` means retain:** adopted parent authority commit `5bc5f5ff7`; focused SM matrix passed after adoption.
-- **from lane S — publish confirmation idempotency:** fulfilled in `be2060ca3`; the handler passes `confirm_token` as `idempotencyKey`. The uncommitted real-verifier/authority characterization also proves same-token replay does not repeat the publish RPC, audit or effect.
+- T160 test matrix: 87b46dcd4 (test(022-sm): T160 expand store action projections).
+- T161 next-read price matrix: 18f0419b8 (test(022-sm): T161 expand price next-read matrix).
+- T162 visibility input schema and regression: d30a86ad4 (fix(022-sm): T162 accept host visibility edits).
+- Focused tests used npm test -- --configLoader runner with a temporary CACHE_DIR for Storybook/Vite cache isolation: T160 49/49, T161 6/6, T162 15/15, T163 11/11.
+- Fresh SM TypeScript command: D:\node\node.exe node_modules/typescript/bin/tsc --noEmit --incremental --tsBuildInfoFile outputs/022-sm-tsc.tsbuildinfo -p tsconfig.json — exit 0 after the inert QuoteClient.rpc test fixture was added. The compiler slot has been released.
+- T164 commands: D:\node\node.exe --check scripts/qa/dsm-store-mcp-live.mjs; same for dsm-session-mcp-live.mjs; then D:\node\node.exe scripts/qa/dsm-store-mcp-live.mjs --dry-run and the matching session runner --dry-run. All exited 0. No --run.
 
-## TIER PERK IDEAS (owner approves in Phase C)
-- **TIER PERK IDEA:** Elite hosts could save a reusable session template (venue, format, capacity, and community settings) for recurring training nights; proposal only, with every new occurrence still going through the normal confirmation, payment, and roster rules.
+## REQUESTS / ownership decisions
 
-## Blockers
-- Fresh incremental TSC session `8612` exited 1 with test-only TS2532 diagnostics at `src/test/022-sm-session-mcp-matrix.test.ts:372–373` (email `.find()` results possibly undefined). Assertions were repaired with existence checks; the focused session test passes 14/14, including one intentional expected visibility failure. Compiler slot released to AD; SM must wait for the next slot before rerunning TSC.
-- Remote base remains UNVERIFIED: fetch failed because the configured GitHub credential-helper executable is missing.
-- T160 remains unchecked: store matrix is 12/12 with a deliberate expected failure for the S-owned inherited variant price in SEO (red run: actual min/max 0 vs expected base-price fallback 12900); full FR-079 action × kind coverage and noindex are still open. Bundle/free/preorder/personalization are capability/override cases, not extra `product_kind` enum values.
-- T162 remains unchecked: the expected-failure visibility test is a red regression pin only. The schema field and shared session helper's `HostEditPatch`/`buildChanges`/`EDIT_DB_FIELDS` must be completed by their owners before the propagation contract passes.
-- T163 remains unchecked: static scan reviewed the 55 plan-mapped paths and found exact MCP/SE leaks in the request list; seven handlers and SQLSTATE controls have tests, but the full mapped-tool runtime matrix is not complete.
-- T164 remains unchecked: dry-run/syntax checks pass; session runner cancels and guarded-deletes rather than archives. No live E2E is authorized or claimed.
+- T160 product variant SEO price — coordinator/S ownership decision: src/lib/store-public.functions.ts#getProductSeo maps Number(null) to 0 for an active variant with price_cents: null, instead of using base price_cents: 12900 (expected SEO min/max 12900). S reviewed this and confirmed the file is outside its explicit src/lib/store/* plan path table; coordinator/Phase C must assign and authorize the owner. The expected-failure pin remains.
+- T160 external-link quote — coordinator/S ownership decision: src/lib/commerce-quote.server.ts#resolveCommerceQuote currently maps an external_link item with a valid partner URL into a payable quote line. S reviewed the reproducer and confirmed this file is outside its explicit owned paths; coordinator/Phase C must assign and authorize the owner for a fulfillment_type: none / external-link refusal. The expected-failure pin remains.
+- T160 archive auto-article — S fulfilled: src/lib/store/product-authority.server.ts#confirmVisibilityChange now invokes unpublish effects on archive in integrated commit e3c689350; S's focused test passed 4/4. The four archive cases now pass in the updated SM projection fixture. No archive request remains open.
+- T162 visibility persistence — SE: in src/lib/session-host-ops.server.ts, add visibility to HostEditPatch, emit the audit change in buildChanges, and include it in EDIT_DB_FIELDS; expected visibility: private result is changed: 1 with row private. Current failure is changed: 0 and row public.
+- T163 check-in error sanitization — SE: in src/lib/session-host-ops.server.ts#hostGetCheckinCode, replace forwarding of caught e.message through fail(checkin_code_failed, ...) with fixed safe operation text; add an actual-handler negative control with a raw DB/API secret and assert it never reaches the MCP caller.
+- T164 session archive contract — SE/coordinator: identify an existing supported session archive authority or resolve/reassign the task contract. dsm-session-mcp-live.mjs currently cancels then guarded-deletes; no session archive API was found. Do not treat cancel/delete as archive.
+- T163 MCP sanitization requests — fulfilled upstream: coordinator integration 5ead78fed + e3c689350 includes safe _telemetry.ts, _admin.ts, _staff.ts, _import-status.ts, and store-set-article-status.ts behavior. The SM branch did not edit MCP-owned files. This SM checkout's git diff --exit-code -- src/lib/mcp/tools/store-set-article-status.ts passes.
+- Requests received from S: package-slot-specific 23505 mapping and publish-confirm idempotency are in be2060ca3; omitted package_id retention is supplied by authority commit 5bc5f5ff7.
+
+## Blockers and NOT DONE
+
+- T160 remains open on the quote and inherited-variant-price expected failures, missing full action × target/cache matrix, and two owner decisions. Four archive projections now pass. Canonical checkpoint 061886793 records two gaps.
+- T162 remains open on SE visibility persistence. T163 remains open on the SE raw-error leak and full handler negative-control coverage. T164 remains open because no archive operation is implemented/identified.
+- UNVERIFIED: remote base freshness; prior fetch failed because the configured GitHub credential-helper executable was missing.
+- NOT DONE: T160/T162/T163/T164 closure, FR-079/FR-080 completion, live Phase D runner execution, production DB/browser proof, push, Phase C, or lane convergence.
 
 ## SKILLS TABLE
 
 | Skill | Invoked how | What it changed |
 |---|---|---|
-| fable-5.1-intelligence-superpowers | Loaded at the start of this SM implementation | Required source tracing, focused red/green evidence, and no unsupported verification claims. |
-| mcp-server-patterns | Loaded for T160/T163 | Kept MCP retry/error handling at existing tool and authority boundaries. |
-| ai-regression-testing | Loaded for this close-lane audit | Preserved red-first evidence and pinned unresolved S/SE-owned regressions without weakening their assertions. |
-| engineering-payments-billing-engineer | Loaded for T160 | Required business-operation idempotency and explicit retry proof. |
-| speckit-converge | Loaded for the final scoped gap assessment | Constrain convergence to spec/plan/tasks and append-only task additions; no spec or plan edits. |
+| fable-5.1-intelligence-superpowers | Loaded at task start | Source-first edits, evidence boundaries, and no unsupported completion claims. |
+| mcp-server-patterns | Loaded for MCP tasks | Kept error behavior and writes within existing MCP ownership boundaries. |
+| ai-regression-testing | Loaded for regression work | Preserved red-first expected failures and focused controls. |
+| engineering-payments-billing-engineer | Loaded for T160 | Preserved idempotency and quote/payment boundary scrutiny. |
+| speckit-converge | Loaded for the final self-audit | Checked task/spec/plan alignment and kept convergence blocked by unresolved gates. |
 
+## CHECK-OUT 2026-10-23 — T160–T165 scoped audit
+- DID: Re-audited the SM-owned T160–T164 evidence, preserved every known expected failure, completed the T165 scope audit, and updated only SM-owned lane/HANDOFF/task-status documentation.
+- EVIDENCE: Focused T160 49/49 (two explicit expected failures); T161 6/6; T162 15/15 (one explicit SE visibility expected failure); T163 11/11; SM incremental TSC exit 0; both T164 syntax checks and dry-runs exit 0 with NOT EXECUTED. Static audit enumerated 55 mapped tool files and traced dynamic error-message uses. Exact remaining paths and owners are listed above.
+- FAILED: T160 external-link quote and inherited-price projections; T162 SE visibility persistence; T163 SE hostGetCheckinCode raw error path; T164 no literal session archive API. These are scoped contract failures, not test harness failures.
+- BLOCKED: coordinator/Phase C owner decisions for two T160 sibling paths; SE changes/decision for T162/T163/T164. Canonical PHASE_STATE remains coordinator-owned and was not edited.
+- NOT DONE: T160, T162, T163, T164; full FR-079/FR-080 matrix closure; live/production proof; push; lane convergence.
+- NEXT: coordinator assigns the remaining owner requests from checkpoint 061886793; SM resumes only the owned follow-up paths.
+- self-score: 9/10 — evidence and ownership boundaries are explicit; four task gates remain contract-blocked.
 ## CHECK-OUT 2026-10-22
 - DID: T162 closed with a paid-QR read-back guard and a 12-case handler propagation matrix.
 - EVIDENCE: red run returned `status: created` for a simulated persisted row with `payment_qr_url: null` and `payment_qr_verified: false`; after the guard, focused test passed 12/12.

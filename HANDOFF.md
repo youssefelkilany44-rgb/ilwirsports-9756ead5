@@ -5697,3 +5697,14 @@ in isolated worktree `D:/app/ilwirsports2/_codex_work/release-accelerator-0922`.
 - NEXT: after AD releases the compiler slot, run one fresh SM TypeScript gate; update this handoff and `lanes/sm.md` with its exact exit, then finish the task dispositions and self-audit.
 - SKILLS TABLE: `fable-5.1-intelligence-superpowers` (loaded at task start; source-first and evidence boundaries); `mcp-server-patterns` (loaded for MCP contracts); `ai-regression-testing` (loaded for red-first regressions); `engineering-payments-billing-engineer` (loaded for T160 retry/idempotency); `speckit-converge` (loaded for task audit scope).
 - self-score: 8/10 — projection evidence and ownership requests are explicit; TSC and cross-lane contract work remain open.
+
+## CHECK-OUT 2026-10-23 — SM T160–T165 scoped audit
+
+- DID: Re-audited SM-owned task evidence, closed T165 as a scoped self-audit, and refreshed the SM lane report. T160/T162/T163/T164 remain open.
+- EVIDENCE: Commits: T160 87b46dcd4, T161 18f0419b8, T162 d30a86ad4. Focused gates: T160 49/49 with two expected-failure contract pins; T161 6/6; T162 15/15 with one expected-failure SE visibility pin; T163 11/11. Incremental TSC exited 0. Both DSM scripts passed syntax and dry-run checks; output explicitly says no network/write and NOT EXECUTED. The mapped filename globs contain 55 tools; dynamic error uses were source-reviewed.
+- FAILED: external_link quote admission; null variant SEO price becomes zero; SE session visibility is not persisted; SE hostGetCheckinCode forwards raw error text; T164 runner has cancel+guarded-delete but no identified session archive authority.
+- BLOCKED: coordinator/Phase C owner decision for store-public.functions.ts#getProductSeo and commerce-quote.server.ts#resolveCommerceQuote; SE follow-up for visibility, check-in error sanitization, and archive contract.
+- NOT DONE: T160/T162/T163/T164 task closure, full FR-079/FR-080 matrix, live Phase D or production proof, push, lane convergence. MCP-owned store-set-article-status.ts was not modified; coordinator integration now sanitizes its DB errors.
+- NEXT: coordinator assigns the remaining owner requests from canonical checkpoint 061886793. No shared PHASE_STATE edit was made in this lane.
+- SKILLS TABLE: fable-5.1-intelligence-superpowers (source-first evidence); mcp-server-patterns (MCP error and ownership boundary); ai-regression-testing (expected-failure regressions); engineering-payments-billing-engineer (quote/idempotency boundary); speckit-converge (task disposition audit).
+- self-score: 9/10 — task evidence and unresolved ownership are explicit; four acceptance gates remain open.
