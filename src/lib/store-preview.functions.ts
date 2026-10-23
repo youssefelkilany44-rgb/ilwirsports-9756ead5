@@ -438,7 +438,7 @@ export const getPreviewOrder = createServerFn({ method: "GET" })
       .eq("user_id", userId)
       .maybeSingle();
     if (error) throw new Error(error.message);
-    if (!order) throw new Error("Order not found");
+    if (!order) return null;
     return order;
   });
 
