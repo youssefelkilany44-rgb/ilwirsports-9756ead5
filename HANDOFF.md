@@ -5887,3 +5887,17 @@ BLOCKED: AD waits for RV-owned blog excerpt/FAQ parity. SM has six remaining T16
 NOT DONE: AD T109 and convergence; SM T160/T162/T163/T164/T165 and convergence; REC T120/T122 and convergence; global Phase B and all deployed/runtime proof.
 
 NEXT: Finish SM's scoped T163/T164 checks and T165 audit; continue REC at owner-ledger rows 26–27, then store-first and missing-ledger batches; wait for RV's route acceptance before closing AD.
+
+## 2026-10-23 — AD/SM/REC continuation checkpoint
+
+DID: Refreshed Phase B coordination after REC batch 17 and SM's T163/T164 verification.
+
+EVIDENCE: REC OWNER_REQUEST_LEDGER rows 26–27 match source text 2/2; T120 is 371/747 with 376 remaining (8 store-first, 368 missing-ledger). SM T160 remains 49/49 with two expected contract failures; four archive projections pass against S/MCP e3c689350. T163 focused suite is 11/11 and TSC exits 0. T164 syntax/dry-runs pass, but the runner has no literal session archive operation. T162 still depends on SE visibility persistence. AD T109 remains open for RV-owned blog excerpt/FAQ parity. RV worktree has uncommitted blog/article changes; no acceptance test result is verified. Usage allows work at 95% five-hour / 46% weekly, no credits.
+
+FAILED: Two T160 contract cases remain open; the T164 dry-run contract is unmet. No lane convergence claimed.
+
+BLOCKED: AD waits for RV; SM waits on S/SE-owned behavior; REC has 376 rows before T120 closure and T122.
+
+NOT DONE: AD/SM/REC convergence, REC T120/T122, RF, global Phase B, and runtime/deployment proof.
+
+NEXT: REC handles store-first rows 1–8 then missing-ledger batches; SM finishes T165 self-audit with blockers preserved; recheck AD only after RV blog-route work is committed and its gate passes.
