@@ -241,6 +241,13 @@ function BlogArticle() {
           </ul>
         </section>
       )}
+      <p className="mt-8 border-t border-border/60 pt-4 text-sm text-muted-foreground">
+        Read our{" "}
+        <Link to="/editorial-policy" className="text-emerald-glow underline underline-offset-4">
+          Editorial policy
+        </Link>
+        .
+      </p>
       <DiscoveryRails rails={(a as any).rails} />
       </article>
     </div>

@@ -7,7 +7,13 @@ import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { APP_ORIGIN, APP_BRAND } from "@/lib/routes";
-import { jsonLdScript, buildBreadcrumbJsonLd } from "@/lib/seo-jsonld";
+import {
+  buildBreadcrumbJsonLd,
+  buildFounderPersonNode,
+  FOUNDER_NAME,
+  FOUNDER_TITLE,
+  jsonLdScript,
+} from "@/lib/seo-jsonld";
 import { getDiscoveryRails } from "@/lib/discovery-rails.functions";
 import { withDeadline, SSR_LOADER_DEADLINE_MS } from "@/lib/ssr-deadline";
 import { DiscoveryRails } from "@/components/seo/DiscoveryRails";
@@ -15,10 +21,11 @@ import { DiscoveryRails } from "@/components/seo/DiscoveryRails";
 type Author = {
   slug: string;
   name: string;
-  bio: string;
-  expertise: string[];
-  sports: string[];
+  bio?: string;
+  expertise?: string[];
+  sports?: string[];
   avatar?: string;
+  ownerReview?: boolean;
 };
 
 const AUTHORS: Record<string, Author> = {
@@ -38,6 +45,13 @@ const AUTHORS: Record<string, Author> = {
     ],
     sports: ["Futsal", "Football", "Badminton", "Padel", "Pickleball"],
     avatar: "/og-default.jpg?v=3",
+  },
+  "yusuf-kilany": {
+    slug: "yusuf-kilany",
+    name: FOUNDER_NAME,
+    // docs/content/owner-notes.md has article-experience prompts, not founder-profile facts.
+    // Keep the profile visibly pending until owner-approved details are supplied.
+    ownerReview: true,
   },
 };
 
@@ -80,24 +94,28 @@ export const Route = createFileRoute("/authors/$slug")({
     if (!loaderData) return {};
     const a = loaderData.author;
     const url = `${APP_ORIGIN}/authors/${params.slug}`;
-    const title = `${a.name} — Sports Writer | ${APP_BRAND}`;
-    const description = a.bio.slice(0, 155);
+    const title = a.ownerReview
+      ? `${FOUNDER_TITLE} | ${APP_BRAND}`
+      : `${a.name} — Sports Writer | ${APP_BRAND}`;
+    const description = a.bio?.slice(0, 155) ?? "Founder biography pending owner review.";
     const profileJsonLd = {
       "@context": "https://schema.org",
       "@type": "ProfilePage",
       "@id": `${url}#profile`,
       url,
       name: title,
-      mainEntity: {
-        "@type": "Person",
-        "@id": `${url}#person`,
-        name: a.name,
-        url,
-        description: a.bio,
-        image: a.avatar ? `${APP_ORIGIN}${a.avatar}` : undefined,
-        knowsAbout: [...a.expertise, ...a.sports],
-        worksFor: { "@type": "Organization", name: APP_BRAND, url: APP_ORIGIN },
-      },
+      mainEntity: a.ownerReview
+        ? buildFounderPersonNode()
+        : {
+            "@type": "Person",
+            "@id": `${url}#person`,
+            name: a.name,
+            url,
+            description: a.bio,
+            image: a.avatar ? `${APP_ORIGIN}${a.avatar}` : undefined,
+            knowsAbout: [...(a.expertise ?? []), ...(a.sports ?? [])],
+            worksFor: { "@type": "Organization", name: APP_BRAND, url: APP_ORIGIN },
+          },
     };
     const itemList = {
       "@context": "https://schema.org",
@@ -143,25 +161,42 @@ function AuthorPage() {
         <Link to="/">Home</Link> / Authors
       </nav>
       <h1 className="mt-4 font-display text-4xl font-bold">{author.name}</h1>
-      <p className="mt-4 text-lg text-muted-foreground">{author.bio}</p>
-      <section className="mt-8 grid gap-4 sm:grid-cols-2">
-        <div className="rounded-xl border border-border bg-card/40 p-4">
-          <h2 className="text-xs uppercase text-muted-foreground">Expertise</h2>
-          <ul className="mt-2 space-y-1 text-sm">
-            {author.expertise.map((e: string) => (
-              <li key={e}>· {e}</li>
-            ))}
-          </ul>
-        </div>
-        <div className="rounded-xl border border-border bg-card/40 p-4">
-          <h2 className="text-xs uppercase text-muted-foreground">Sports covered</h2>
-          <ul className="mt-2 space-y-1 text-sm">
-            {author.sports.map((s: string) => (
-              <li key={s}>· {s}</li>
-            ))}
-          </ul>
-        </div>
-      </section>
+      {author.ownerReview ? (
+        <section className="mt-4 rounded-xl border border-border bg-card/40 p-4" aria-label="Founder biography status">
+          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">[OWNER REVIEW]</p>
+          <p className="mt-2 text-lg text-muted-foreground">
+            Founder biography is pending owner review. Details will be added after review.
+          </p>
+        </section>
+      ) : (
+        <>
+          <p className="mt-4 text-lg text-muted-foreground">{author.bio}</p>
+          {((author.expertise?.length ?? 0) > 0 || (author.sports?.length ?? 0) > 0) && (
+            <section className="mt-8 grid gap-4 sm:grid-cols-2">
+              {author.expertise && author.expertise.length > 0 && (
+                <div className="rounded-xl border border-border bg-card/40 p-4">
+                  <h2 className="text-xs uppercase text-muted-foreground">Expertise</h2>
+                  <ul className="mt-2 space-y-1 text-sm">
+                    {author.expertise.map((e: string) => (
+                      <li key={e}>· {e}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              {author.sports && author.sports.length > 0 && (
+                <div className="rounded-xl border border-border bg-card/40 p-4">
+                  <h2 className="text-xs uppercase text-muted-foreground">Sports covered</h2>
+                  <ul className="mt-2 space-y-1 text-sm">
+                    {author.sports.map((s: string) => (
+                      <li key={s}>· {s}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </section>
+          )}
+        </>
+      )}
       <section className="mt-10">
         <h2 className="font-display text-xl font-semibold">
           Published articles ({articles.length})

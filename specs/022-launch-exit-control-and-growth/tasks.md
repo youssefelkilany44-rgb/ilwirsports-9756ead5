@@ -339,7 +339,7 @@ Every new tool:
     "[OWNER REVIEW]".
   - **Test:** `022-ad-trust-pages.test.tsx`.
   - **Skill:** `seo`.
-- [ ] T102 [P] [US5] [AD] Founder author page in `authors.$slug.tsx`: bio from `docs/content/owner-notes.md`
+- [x] T102 [P] [US5] [AD] Founder author page in `authors.$slug.tsx`: bio from `docs/content/owner-notes.md`
   (owner-written), `Person` JSON-LD via `buildFounderPersonNode`, and an editorial-policy link on `blog.$slug.tsx`.
   - **Test:** `022-ad-author.test.tsx`.
 - [x] T103 [US5] [AD] Data-driven city/sport pages (FR-053): replace the hard-coded "RM10–RM30" and the template
