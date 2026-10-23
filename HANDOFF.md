@@ -5873,3 +5873,17 @@ Coordinator branch codex/022-b-coordinate, worktree phase-b-coordinate. See spec
 - BLOCKED: REC must disposition three remaining source classes before T122. SM's T160 matrix needs reconciliation with S/MCP's integrated archive/article-withdrawal fix; T162 has a remaining SE helper propagation gap. RV route acceptance remains outside AD ownership.
 - NOT DONE: AD self-audit/convergence; SM focused re-verification, T163/T164/T165 and convergence; REC final 403 T120 rows and T122; global Phase B.
 - NEXT: REC starts OWNER_REQUEST_LEDGER after rereading canonical state. SM runs its focused tests after AD releases the slot, with no duplicate source fix. AD records an honest self-audit and RV request.
+
+## 2026-10-23 — AD/SM/REC checkpoint
+
+DID: Updated the shared Spec 022 Phase State from current AD, SM and REC evidence.
+
+EVIDENCE: AD T108 is closed; T109 branch commit 2dec55c1a passes 64/64 focused tests and TSC exit 0, with three RV-owned blog-route expectations still open. REC batch 16 artifact 7193d35da was independently matched against 25/25 exact source Request cells; T120 is 369/747. SM T160/T162 worker gates pass 49/49 and 15/15; root reran both together at 64/64 using a temporary cache, and SM's fresh TSC exits 0.
+
+FAILED: Root's first SM rerun hit EPERM writing the linked Storybook cache; the isolated-cache rerun passed. SM's first TSC exposed three test-fixture TS2345 errors; adding an inert rpc mock resolved them. No current focused-test or TSC failure is verified.
+
+BLOCKED: AD waits for RV-owned blog excerpt/FAQ parity. SM has six remaining T160 expected-failure contracts, the SE-owned visibility persistence gap, and T163/T164/T165 verification. REC has 378 T120 source rows left; T122 is gated.
+
+NOT DONE: AD T109 and convergence; SM T160/T162/T163/T164/T165 and convergence; REC T120/T122 and convergence; global Phase B and all deployed/runtime proof.
+
+NEXT: Finish SM's scoped T163/T164 checks and T165 audit; continue REC at owner-ledger rows 26–27, then store-first and missing-ledger batches; wait for RV's route acceptance before closing AD.
