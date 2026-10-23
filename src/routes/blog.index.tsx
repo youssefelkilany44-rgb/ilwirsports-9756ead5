@@ -283,7 +283,7 @@ function BlogIndex() {
   const overview = Route.useLoaderData();
   const liveArticles = overview?.articles ?? [];
   const counts: JournalCounts | null = overview ? groupJournalCounts(liveArticles) : null;
-  const recaps = overview?.recaps ?? [];
+  const recaps: JournalOverview["recaps"] = overview?.recaps ?? [];
   const catalogItems = buildJournalCatalog(overview);
 
   return (

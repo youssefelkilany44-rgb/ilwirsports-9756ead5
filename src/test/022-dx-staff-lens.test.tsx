@@ -12,6 +12,20 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen, fireEvent } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 
+// 022 W5: these components now read t() from useI18n. Pin the locale to English.
+vi.mock("@/lib/i18n", async (importOriginal) => {
+  const actual: any = await importOriginal();
+  return {
+    ...actual,
+    useI18n: () => ({
+      locale: "en",
+      dir: "ltr",
+      setLocale: () => {},
+      t: (key: string, values?: Record<string, string | number>) => actual.translate("en", key, values),
+    }),
+  };
+});
+
 const state = vi.hoisted(() => ({
   enabled: true,
   isStaff: true,

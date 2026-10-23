@@ -1,10 +1,20 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { LocaleStoreProvider } from "@/lib/i18n";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { SportSessionSummary } from "@/components/seo/SportSessionSummary";
 import { buildCitySeoFaqs, buildDataDrivenCityLandingHead } from "@/lib/city-seo-content";
+
+vi.mock("@tanstack/react-router", () => ({
+  Link: ({ children, to, params, ...rest }: any) => createElement("a", { href: String(to), "data-params": JSON.stringify(params ?? {}), ...rest }, children),
+}));
+
+// 022 W5: the summary reads t() for the zero-fee label, so it needs the locale provider.
+function wrapped(component: any, props: any) {
+  return createElement(LocaleStoreProvider as any, { initial: "en" as const }, createElement(component, props));
+}
 
 const citySummary = {
   count: 4,
@@ -21,7 +31,7 @@ const sessions = [
 describe("T103 city landing data", () => {
   it("shows server-provided counts and fee ranges with only the next three sessions", () => {
     const markup = renderToStaticMarkup(
-      createElement(SportSessionSummary, {
+      wrapped(SportSessionSummary, {
         city: "Kuala Lumpur",
         sport: "Futsal",
         summary: citySummary,
@@ -41,7 +51,7 @@ describe("T103 city landing data", () => {
 
   it("keeps an actual empty result clear and free of invented prices", () => {
     const markup = renderToStaticMarkup(
-      createElement(SportSessionSummary, {
+      wrapped(SportSessionSummary, {
         city: "Kuala Lumpur",
         sport: "Futsal",
         summary: { count: 0, priceRanges: [] },

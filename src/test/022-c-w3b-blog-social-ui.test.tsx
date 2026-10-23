@@ -13,6 +13,7 @@ import { cleanup, render, screen, fireEvent } from "@testing-library/react";
 const state = vi.hoisted(() => ({
   auth: { user: null as null | { id: string }, loading: false },
   social: {} as any,
+  loaderData: null as unknown,
 }));
 
 vi.mock("@tanstack/react-router", async () => {

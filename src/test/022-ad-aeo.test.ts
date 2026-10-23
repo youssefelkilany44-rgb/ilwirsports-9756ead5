@@ -148,6 +148,7 @@ import { buildOrganizationNode, ORG_SAME_AS } from "@/lib/seo-jsonld";
 import { buildCitySeoFaqs } from "@/lib/city-seo-content";
 import { parseLocale } from "@/lib/locales";
 import { buildSportCityHubContent, buildSportHubContent } from "@/lib/sport-hub-content";
+import { LocaleStoreProvider } from "@/lib/i18n";
 
 const blogArticleHead = (article: Record<string, unknown>) => {
   const head = BlogArticleRoute.options.head as unknown as (args: {
@@ -520,7 +521,8 @@ describe("Spec 022 AD T109 factual schema", () => {
     );
 
     const CityPage = LocaleCityRoute.options.component as React.ComponentType;
-    render(React.createElement(CityPage));
+    // 022 W5: SportSessionSummary reads t(), so the page needs the locale provider (as under __root).
+    render(React.createElement(LocaleStoreProvider as any, { initial: "en" }, React.createElement(CityPage)));
     const summaryRegion = screen.getByRole("region", { name: "Upcoming futsal in Kuala Lumpur" });
     const sessionsHeading = screen.getByRole("heading", {
       name: "Upcoming futsal sessions in Kuala Lumpur",

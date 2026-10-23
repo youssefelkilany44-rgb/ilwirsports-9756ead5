@@ -1,5 +1,7 @@
+import { Link } from "@tanstack/react-router";
 import type { PublicSessionLite } from "@/lib/seo-public.functions";
 import type { CitySessionSummary } from "@/lib/city-seo-content";
+import { useI18n } from "@/lib/i18n";
 
 interface SportSessionSummaryProps {
   city: string;
@@ -31,6 +33,11 @@ function formatStartAt(value: string) {
   });
 }
 
+/** 022 W5: a zero fee is a free session, not "MYR 0.00". */
+function formatFee(cents: number, currency: string, freeLabel: string) {
+  return cents === 0 ? freeLabel : formatPrice(cents, currency);
+}
+
 export function SportSessionSummary({
   city,
   sport,
@@ -38,7 +45,9 @@ export function SportSessionSummary({
   sessions,
   showSessions = true,
 }: SportSessionSummaryProps) {
+  const { t } = useI18n();
   const normalizedSport = sport.toLowerCase();
+  const freeLabel = t("sessions.fee.free");
 
   return (
     <section
@@ -63,10 +72,10 @@ export function SportSessionSummary({
             <ul aria-label="Current listed session fee ranges" className="mt-3 space-y-1">
               {summary.priceRanges.map((range) => (
                 <li key={range.currency} className="text-sm text-mist">
-                  Current listed fees ({range.currency}): {formatPrice(range.minFeeCents, range.currency)}
+                  Current listed fees ({range.currency}): {formatFee(range.minFeeCents, range.currency, freeLabel)}
                   {range.minFeeCents === range.maxFeeCents
                     ? ""
-                    : `–${formatPrice(range.maxFeeCents, range.currency)}`}
+                    : `–${formatFee(range.maxFeeCents, range.currency, freeLabel)}`}
                 </li>
               ))}
             </ul>
@@ -80,15 +89,16 @@ export function SportSessionSummary({
           <ul className="mt-2 divide-y divide-gold/10 rounded-xl border border-gold/15">
             {sessions.slice(0, 3).map((session) => (
               <li key={session.id} className="p-3">
-                <a
-                  href={session.slug ? `/session/${session.slug}` : `/sessions/${session.id}`}
+                <Link
+                  to={(session.slug ? "/session/$slug" : "/sessions/$sessionId") as never}
+                  params={(session.slug ? { slug: session.slug } : { sessionId: session.id }) as never}
                   className="flex items-baseline justify-between gap-3 text-sm"
                 >
                   <span className="truncate font-medium text-pearl">{session.title}</span>
                   <span className="shrink-0 text-[11px] text-gold">
-                    {formatStartAt(session.start_at)} · {formatPrice(session.fee_cents, session.currency)}
+                    {formatStartAt(session.start_at)} · {formatFee(session.fee_cents, session.currency, freeLabel)}
                   </span>
-                </a>
+                </Link>
                 {(session.venue_name || session.city) && (
                   <p className="mt-1 text-xs text-mist">
                     {[session.venue_name, session.city].filter(Boolean).join(" · ")}

@@ -937,8 +937,6 @@ const en: Dict = {
   "home.proof.clubsGuide": "active brotherhoods",
   "home.proof.mvps": "MVPs",
   "home.proof.mvpsGuide": "players honoured",
-  "home.proof.loading": "{label} — loading {guide}",
-  "home.proof.aria": "{value} {label} — guide: {guide}",
 
   "home.prefs.title": "Tune your feed",
   "home.prefs.description": "We use this to surface sessions that actually fit you — sport, skill, distance, time of day.",
@@ -2120,8 +2118,6 @@ const ms: Dict = {
   "home.proof.clubsGuide": "persaudaraan aktif",
   "home.proof.mvps": "MVP",
   "home.proof.mvpsGuide": "pemain dihormati",
-  "home.proof.loading": "{label} — sedang dimuatkan {guide}",
-  "home.proof.aria": "{label}: {value} — {guide}",
   "home.prefs.title": "Laraskan suapan anda",
   "home.prefs.description": "Kami menggunakannya untuk memaparkan sesi yang benar-benar sesuai — sukan, kemahiran, jarak dan waktu.",
   "home.prefs.favoriteSports": "Sukan kegemaran",
@@ -3135,8 +3131,6 @@ const ar: Dict = {
   "home.proof.clubsGuide": "أخوّة نشطة",
   "home.proof.mvps": "MVP",
   "home.proof.mvpsGuide": "لاعبون مُكرّمون",
-  "home.proof.loading": "{label} — جارٍ تحميل {guide}",
-  "home.proof.aria": "{label} ({value}) — {guide}",
   "home.prefs.title": "اضبط موجزك",
   "home.prefs.description": "نستخدم ذلك لعرض الجلسات المناسبة لك فعلاً — الرياضة والمهارة والمسافة ووقت اليوم.",
   "home.prefs.favoriteSports": "الرياضات المفضلة",
@@ -3911,8 +3905,6 @@ const id: Dict = {
   "home.proof.clubsGuide": "persaudaraan aktif",
   "home.proof.mvps": "MVP",
   "home.proof.mvpsGuide": "pemain yang dihormati",
-  "home.proof.loading": "{label} — memuat {guide}",
-  "home.proof.aria": "{label}: {value} — {guide}",
   "home.prefs.title": "Atur feed Anda",
   "home.prefs.description": "Kami menggunakannya untuk menampilkan sesi yang benar-benar sesuai — olahraga, skill, jarak, dan waktu.",
   "home.prefs.favoriteSports": "Olahraga favorit",
@@ -4686,8 +4678,6 @@ const tr: Dict = {
   "home.proof.clubsGuide": "aktif kardeşlikler",
   "home.proof.mvps": "MVP'ler",
   "home.proof.mvpsGuide": "onurlandırılan oyuncular",
-  "home.proof.loading": "{label} — {guide} yükleniyor",
-  "home.proof.aria": "{label}: {value} — {guide}",
   "home.prefs.title": "Akışınızı ayarlayın",
   "home.prefs.description": "Bunu gerçekten size uyan seansları göstermek için kullanıyoruz — spor, beceri, mesafe ve günün saati.",
   "home.prefs.favoriteSports": "Favori sporlar",
@@ -5461,8 +5451,6 @@ const ur: Dict = {
   "home.proof.clubsGuide": "فعال بھائی چارے",
   "home.proof.mvps": "MVP",
   "home.proof.mvpsGuide": "معزز کھلاڑی",
-  "home.proof.loading": "{label} — {guide} لوڈ ہو رہا ہے",
-  "home.proof.aria": "{label}: {value} — {guide}",
   "home.prefs.title": "اپنی فیڈ ترتیب دیں",
   "home.prefs.description": "ہم اسے واقعی آپ کے مطابق سیشنز دکھانے کے لیے استعمال کرتے ہیں — کھیل، مہارت، فاصلہ اور دن کا وقت۔",
   "home.prefs.favoriteSports": "پسندیدہ کھیل",
@@ -6238,8 +6226,6 @@ const fr: Dict = {
   "home.proof.clubsGuide": "fraternités actives",
   "home.proof.mvps": "MVP",
   "home.proof.mvpsGuide": "joueurs honorés",
-  "home.proof.loading": "{label} — chargement : {guide}",
-  "home.proof.aria": "{value} {label} — {guide}",
   "home.prefs.title": "Personnaliser votre fil",
   "home.prefs.description": "Nous l’utilisons pour afficher les sessions qui vous correspondent vraiment — sport, niveau, distance et moment de la journée.",
   "home.prefs.favoriteSports": "Sports favoris",
@@ -7159,6 +7145,50 @@ const BASE_DICTIONARIES: Record<Locale, Dict> = {
   ur: { ...ur, ...STORE_MESSAGES.ur, ...PROFILE_MESSAGES.ur },
   fr: { ...fr, ...STORE_MESSAGES.fr, ...PROFILE_MESSAGES.fr },
 };
+/**
+ * 022 / Phase C W5 — staff-only copy: Staff Lens banner, the diagnostics card and
+ * the Home feed diagnostics panel, plus the zero-fee label on city/sport session
+ * summaries. Order per row: en, ms, ar, id, tr, ur, fr.
+ */
+const STAFF_LENS_ROWS: Record<string, readonly [string, string, string, string, string, string, string]> = {
+  "staff.lens.label": ["STAFF LENS", "KANTA STAF", "عدسة الطاقم", "LENSA STAF", "PERSONEL MERCEKİ", "اسٹاف لینس", "OBJECTIF STAFF"],
+  "staff.lens.actions.one": ["{count} action today", "{count} tindakan hari ini", "إجراء واحد اليوم", "{count} tindakan hari ini", "Bugün {count} işlem", "آج {count} کارروائی", "{count} action aujourd’hui"],
+  "staff.lens.actions.other": ["{count} actions today", "{count} tindakan hari ini", "{count} إجراء اليوم", "{count} tindakan hari ini", "Bugün {count} işlem", "آج {count} کارروائیاں", "{count} actions aujourd’hui"],
+  "staff.lens.openAdmin": ["Open /admin", "Buka /admin", "افتح /admin", "Buka /admin", "/admin aç", "/admin کھولیں", "Ouvrir /admin"],
+  "staff.lens.explainer": ["Staff Lens is on for this browser. You will see staff controls and diagnostics on pages members see. Nobody else sees them.", "Staff Lens dihidupkan untuk pelayar ini. Anda akan melihat kawalan dan diagnostik staf pada halaman yang dilihat ahli. Tiada orang lain yang melihatnya.", "عدسة الطاقم مفعّلة في هذا المتصفح. سترى ضوابط الطاقم والتشخيصات في الصفحات التي يراها الأعضاء. لا يراها أحد غيرك.", "Staff Lens aktif untuk pelayar ini. Anda akan melihat kawalan dan diagnostik staf pada halaman yang dilihat ahli. Tiada orang lain yang melihatnya.", "Staff Lens bu tarayıcıda açık. Üyelerin gördüğü sayfalarda personel kontrollerini ve tanılamaları göreceksin. Başkası görmez.", "اس براؤزر کے لیے اسٹاف لینس آن ہے۔ جو صفحات ممبران دیکھتے ہیں ان پر آپ کو اسٹاف کنٹرولز اور تشخیص نظر آئیں گے۔ کسی اور کو نظر نہیں آتے۔", "Staff Lens est activé pour ce navigateur. Tu verras les contrôles et diagnostics staff sur les pages que voient les membres. Personne d’autre ne les voit."],
+  "staff.lens.gotIt": ["Got it", "Faham", "فهمت", "Mengerti", "Anladım", "سمجھ گیا", "Compris"],
+  "staff.lens.backToMember": ["Back to member view", "Kembali ke paparan ahli", "العودة إلى عرض الأعضاء", "Kembali ke tampilan anggota", "Üye görünümüne dön", "ممبر ویو پر واپس جائیں", "Retour à la vue membre"],
+  "staff.diag.status.ok": ["Working", "Berfungsi", "يعمل", "Berfungsi", "Çalışıyor", "کام کر رہا ہے", "Fonctionne"],
+  "staff.diag.status.warn": ["Slow", "Perlahan", "بطيء", "Lambat", "Yavaş", "سست", "Lent"],
+  "staff.diag.status.fail": ["Failing", "Gagal", "يفشل", "Gagal", "Başarısız", "ناکام", "En échec"],
+  "staff.diag.status.unknown": ["No data", "Tiada data", "لا توجد بيانات", "Tiada data", "Veri yok", "ڈیٹا نہیں", "Aucune donnée"],
+  "staff.diag.whatItMeans": ["What this means", "Maksud ini", "ما معنى هذا", "Arti ini", "Bu ne anlama geliyor", "اس کا کیا مطلب ہے", "Ce que cela signifie"],
+  "staff.diag.whatToDo": ["What to do", "Apa yang perlu dilakukan", "ما الذي يجب فعله", "Yang harus dilakukan", "Ne yapmalı", "کیا کرنا ہے", "Que faire"],
+  "staff.diag.copyError": ["Copy error", "Salin ralat", "نسخ الخطأ", "Salin error", "Hatayı kopyala", "خرابی کاپی کریں", "Copier l’erreur"],
+  "staff.diag.copied": ["Copied", "Disalin", "تم النسخ", "Disalin", "Kopyalandı", "کاپی ہو گیا", "Copié"],
+  "staff.diag.copyFailed": ["Copy failed", "Gagal menyalin", "فشل النسخ", "Gagal menyalin", "Kopyalama başarısız", "کاپی ناکام", "Échec de la copie"],
+  "staff.diag.goodIs": ["good is {threshold}", "baik ialah {threshold}", "الحد الجيد {threshold}", "baik ialah {threshold}", "iyi değer {threshold}", "اچھا یہ ہے {threshold}", "bon si {threshold}"],
+  "staff.diag.checked": ["Checked {time}", "Diperiksa {time}", "آخر فحص {time}", "Diperiksa {time}", "Kontrol edildi {time}", "{time} پر چیک کیا گیا", "Vérifié {time}"],
+  "staff.homeFeed.summary": ["Each home carousel is probed as you. A failing row means members see that carousel empty.", "Setiap karusel utama diperiksa sebagai anda. Baris gagal bermaksud ahli melihat karusel itu kosong.", "يُفحص كل شريط في الصفحة الرئيسية بصلاحياتك. الصف الفاشل يعني أن الأعضاء يرون ذلك الشريط فارغًا.", "Setiap karusel beranda diperiksa sebagai Anda. Baris gagal berarti anggota melihat karusel itu kosong.", "Her ana şerit sizin adınıza kontrol edilir. Hatalı satır, üyelerin o şeridi boş gördüğü anlamına gelir.", "ہوم کا ہر کیروسل آپ کے طور پر چیک ہوتا ہے۔ ناکام قطار کا مطلب ہے کہ ممبران وہ کیروسل خالی دیکھتے ہیں۔", "Chaque carrousel de l’accueil est testé en tant que vous. Une ligne en échec signifie que les membres voient ce carrousel vide."],
+  "staff.homeFeed.clubs": ["Clubs carousel", "Karusel kelab", "شريط النوادي", "Karusel klub", "Kulüp şeridi", "کلبز کیروسل", "Carrousel des clubs"],
+  "staff.homeFeed.sessions": ["Sessions carousel", "Karusel sesi", "شريط الجلسات", "Karusel sesi", "Seans şeridi", "سیشنز کیروسل", "Carrousel des sessions"],
+  "staff.homeFeed.tournaments": ["Tournaments carousel", "Karusel kejohanan", "شريط البطولات", "Karusel turnamen", "Turnuva şeridi", "ٹورنامنٹس کیروسل", "Carrousel des tournois"],
+  "staff.homeFeed.sponsors": ["Sponsors carousel", "Karusel penaja", "شريط الرعاة", "Karusel sponsor", "Sponsor şeridi", "اسپانسرز کیروسل", "Carrousel des sponsors"],
+  "staff.homeFeed.whatsapp_groups": ["WhatsApp groups carousel", "Karusel kumpulan WhatsApp", "شريط مجموعات واتساب", "Karusel grup WhatsApp", "WhatsApp grupları şeridi", "واٹس ایپ گروپس کیروسل", "Carrousel des groupes WhatsApp"],
+  "staff.homeFeed.rows.one": ["{count} row", "{count} baris", "{count} صف", "{count} baris", "{count} satır", "{count} قطار", "{count} ligne"],
+  "staff.homeFeed.rows.other": ["{count} rows", "{count} baris", "{count} صف", "{count} baris", "{count} satır", "{count} قطار", "{count} lignes"],
+  "staff.homeFeed.latency": ["{seconds} s", "{seconds} s", "{seconds} s", "{seconds} s", "{seconds} s", "{seconds} s", "{seconds} s"],
+  "staff.homeFeed.under": ["under {seconds} s", "di bawah {seconds} s", "أقل من {seconds} s", "di bawah {seconds} s", "{seconds} s altında", "{seconds} s سے کم", "moins de {seconds} s"],
+  "staff.homeFeed.failMeans": ["This carousel could not read its data, so members see it empty.", "Karusel ini tidak dapat membaca datanya, jadi ahli melihatnya kosong.", "لم يتمكن هذا الشريط من قراءة بياناته، لذلك يراه الأعضاء فارغًا.", "Karusel ini tidak dapat membaca datanya, sehingga anggota melihatnya kosong.", "Bu şerit verilerini okuyamadı, bu yüzden üyeler boş görüyor.", "یہ کیروسل اپنا ڈیٹا نہیں پڑھ سکا، اس لیے ممبران اسے خالی دیکھتے ہیں۔", "Ce carrousel n’a pas pu lire ses données : les membres le voient vide."],
+  "staff.homeFeed.failTodo": ["Check the permissions and policies on this table, then refresh.", "Semak kebenaran dan dasar pada jadual ini, kemudian segarkan.", "تحقق من الصلاحيات والسياسات في هذا الجدول، ثم حدّث.", "Periksa izin dan kebijakan pada tabel ini, lalu segarkan.", "Bu tablodaki izinleri ve politikaları kontrol et, sonra yenile.", "اس ٹیبل کی اجازتیں اور پالیسیاں چیک کریں، پھر ریفریش کریں۔", "Vérifie les droits et politiques de cette table, puis actualise."],
+  "staff.homeFeed.slowMeans": ["Members wait longer than they should for this carousel.", "Ahli menunggu lebih lama daripada sepatutnya untuk karusel ini.", "ينتظر الأعضاء أطول مما ينبغي لهذا الشريط.", "Anggota menunggu lebih lama dari seharusnya untuk karusel ini.", "Üyeler bu şerit için olması gerekenden uzun bekliyor.", "ممبران اس کیروسل کے لیے مقررہ وقت سے زیادہ انتظار کرتے ہیں۔", "Les membres attendent plus longtemps que prévu pour ce carrousel."],
+  "sessions.fee.free": ["Free", "Percuma", "مجاني", "Gratis", "Ücretsiz", "مفت", "Gratuit"],
+  "staff.homeFeed.slowTodo":["Refresh once. If it stays slow, check the query indexes for this table.", "Segarkan sekali. Jika kekal perlahan, semak indeks pertanyaan jadual ini.", "حدّث مرة. إن بقي بطيئًا، فتحقق من فهارس الاستعلام لهذا الجدول.", "Segarkan sekali. Jika tetap lambat, periksa indeks kueri tabel ini.", "Bir kez yenile. Hâlâ yavaşsa bu tablonun sorgu indekslerini kontrol et.", "ایک بار ریفریش کریں۔ اگر یہ سست رہے تو اس ٹیبل کے کوئری انڈیکس چیک کریں۔", "Actualise une fois. Si c’est toujours lent, vérifie les index de requête de cette table."],
+};
+const STAFF_LENS_MESSAGES = Object.fromEntries(
+  LOCALES.map((locale, index) => [locale, Object.fromEntries(Object.entries(STAFF_LENS_ROWS).map(([key, values]) => [key, values[index]]))]),
+) as Record<Locale, Dict>;
+
 const DICTS = LOCALES.reduce<Record<Locale, Dict>>(
   (all, locale) => {
     all[locale] = {
@@ -7166,6 +7196,7 @@ const DICTS = LOCALES.reduce<Record<Locale, Dict>>(
       ...DOMAIN_DICTIONARIES[locale],
       ...CONDUCT_MESSAGES[locale],
       ...RELEASE_021_MESSAGES[locale],
+      ...STAFF_LENS_MESSAGES[locale],
     };
     return all;
   },

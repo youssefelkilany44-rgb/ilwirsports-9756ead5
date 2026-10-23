@@ -50,6 +50,20 @@ import { StaffLensBanner } from "@/components/staff/StaffLensBanner";
 import { StaffLensToggle } from "@/components/staff/StaffLensToggle";
 import { StaffLensKillSwitchCard } from "@/components/staff/StaffLensKillSwitchCard";
 
+// 022 W5: these components now read t() from useI18n. Pin the locale to English.
+vi.mock("@/lib/i18n", async (importOriginal) => {
+  const actual: any = await importOriginal();
+  return {
+    ...actual,
+    useI18n: () => ({
+      locale: "en",
+      dir: "ltr",
+      setLocale: () => {},
+      t: (key: string, values?: Record<string, string | number>) => actual.translate("en", key, values),
+    }),
+  };
+});
+
 function reset() {
   Object.assign(lensState, {
     isStaff: false,
@@ -97,7 +111,7 @@ describe("Staff Lens surfaces — visibility gates", () => {
     lensState.enabled = true;
     lensState.actionsToday = 3;
     render(<StaffLensBanner />);
-    expect(screen.queryByText(/STAFF LENS/i)).not.toBeNull();
+    expect(screen.queryAllByText(/STAFF LENS/i).length).toBeGreaterThan(0);
     expect(screen.queryByText(/3 actions today/i)).not.toBeNull();
   });
 

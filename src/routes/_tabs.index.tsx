@@ -32,10 +32,10 @@ import { HomeLeaderboardCard } from "@/components/home/HomeLeaderboardCard";
 import { GlobalProofTiles } from "@/components/home/GlobalProofTiles";
 import { HomeTopMoversRail } from "@/components/home/HomeTopMoversRail";
 import { HomeFeedDiagnosticsPanel } from "@/components/home/HomeFeedDiagnosticsPanel";
-import { isDebugSurfaceVisible } from "@/lib/debug-visibility";
 import { HomeCompeteCard } from "@/components/home/HomeCompeteCard";
 import { HomeIntro } from "@/components/home/HomeIntro";
 import { useI18n } from "@/lib/i18n";
+import { isDebugSurfaceVisible } from "@/lib/debug-visibility";
 
 import { StackedDiscoveryRail } from "@/components/home/StackedDiscoveryRail";
 import { MembershipHomeSpotlight } from "@/components/membership/MembershipEntry";
@@ -644,7 +644,7 @@ function HomePage() {
       {/*
         T081 / D11-F2 — this section is deliberately OUTSIDE AboveFoldReveal.
         The Phase D trace put 2364 ms of the 2666 ms LCP into load delay: the
-        hero <h1> is the LCP element, and it was gated behind an opacity-0
+        hero heading (the page's h1) is the LCP element, and it was gated behind an opacity-0
         entrance animation, so it could not paint until React hydrated. An
         element at opacity 0 is not a painted LCP candidate. Keep the hero
         ungated; the staggered motion below is where the effect actually reads.
@@ -740,7 +740,7 @@ function HomePage() {
             <Link
               to="/sessions/map"
               aria-label={t("home.discoveryMap")}
-              className="inline-flex items-center gap-2 rounded-full bg-gradient-to-br from-emerald-core to-emerald-glow px-4 py-2 text-[11px] font-bold uppercase tracking-[0.18em] text-onyx transition hover:scale-[1.03] active:scale-[0.97]"
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-gradient-to-br from-emerald-core to-emerald-glow px-4 py-2 text-[11px] font-bold uppercase tracking-[0.18em] text-onyx transition hover:scale-[1.03] active:scale-[0.97]"
               style={{
                 boxShadow:
                   "0 8px 32px -8px oklch(0.45 0.16 160 / 0.55), inset 0 0 0 1px oklch(0.55 0.18 160 / 0.3)",
@@ -756,7 +756,7 @@ function HomePage() {
               // description alone as the name left none of it in there, so the
               // label leads and the description follows.
               aria-label={`${t("home.discover.label")} — ${t("home.discover.aria")}`}
-              className="inline-flex items-center gap-2 rounded-full border border-gold/30 bg-gold/5 px-4 py-2 text-[11px] font-bold uppercase tracking-[0.18em] text-gold backdrop-blur-md transition hover:bg-gold/10 hover:border-gold/50 active:scale-[0.97]"
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-gold/30 bg-gold/5 px-4 py-2 text-[11px] font-bold uppercase tracking-[0.18em] text-gold backdrop-blur-md transition hover:bg-gold/10 hover:border-gold/50 active:scale-[0.97]"
             >
               <Radar className="h-3.5 w-3.5" />
               {t("home.discover.label")}
@@ -791,7 +791,8 @@ function HomePage() {
         <HomeTopMoversRail />
       </AboveFoldReveal>
 
-      {isDebugSurfaceVisible() ? <HomeFeedDiagnosticsPanel /> : null}
+      {/* 022 W5 — the panel renders only when the staff lens is ON and the server confirms admin. */}
+      <HomeFeedDiagnosticsPanel />
 
       {/* Smart Discovery rails */}
       <DiscoveryFeed />

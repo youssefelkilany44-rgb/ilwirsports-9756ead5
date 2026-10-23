@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { Shield } from "lucide-react";
 import { useStaffLens } from "@/hooks/use-staff-lens";
+import { useI18n } from "@/lib/i18n";
 
 const SEEN_KEY = "ilwir.staff_lens_explained";
 
@@ -22,8 +23,13 @@ const SEEN_KEY = "ilwir.staff_lens_explained";
  *  - The strip offered no way back. Turning the lens off meant finding the small
  *    toggle again, on whatever page you were on. "Back to member view" is now
  *    in the strip itself.
+ *
+ * 022 Phase C W5: every label goes through t() (all seven locales, RTL-safe), and
+ * every tap target is at least 44px. The admin link's accessible name is its
+ * visible text, so there is no separate aria-label to drift from it.
  */
 export function StaffLensBanner() {
+  const { t } = useI18n();
   const { enabled, actionsToday, setEnabled } = useStaffLens();
   const [explained, setExplained] = useState(true);
 
@@ -51,19 +57,18 @@ export function StaffLensBanner() {
     <>
       <Link
         to="/admin"
-        aria-label="Open Mission Control"
         data-staff-lens-banner
         data-testid="staff-lens-banner"
-        className="relative z-[60] flex min-h-9 w-full flex-wrap items-center justify-center gap-x-2 gap-y-0.5 bg-gradient-to-r from-black via-[oklch(0.20_0.04_82)] to-black px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.22em] text-gold ring-1 ring-gold/40 sm:h-7 sm:min-h-7 sm:flex-nowrap sm:py-0 sm:tracking-[0.28em]"
+        className="relative z-[60] flex min-h-11 w-full flex-wrap items-center justify-center gap-x-2 gap-y-0.5 bg-gradient-to-r from-black via-[oklch(0.20_0.04_82)] to-black px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.22em] text-gold ring-1 ring-gold/40 sm:flex-nowrap sm:py-2 sm:tracking-[0.28em]"
       >
         <Shield className="h-3 w-3 shrink-0" aria-hidden />
-        <span className="whitespace-nowrap">STAFF LENS</span>
-        <span className="hidden text-gold sm:inline">·</span>
+        <span className="whitespace-nowrap">{t("staff.lens.label")}</span>
+        <span className="hidden text-gold sm:inline" aria-hidden>·</span>
         <span className="hidden whitespace-nowrap sm:inline">
-          {actionsToday} action{actionsToday === 1 ? "" : "s"} today
+          {t("staff.lens.actions", { count: actionsToday })}
         </span>
-        <span className="text-gold">·</span>
-        <span className="whitespace-nowrap underline-offset-2 hover:underline">open /admin</span>
+        <span className="text-gold" aria-hidden>·</span>
+        <span className="whitespace-nowrap underline-offset-2 hover:underline">{t("staff.lens.openAdmin")}</span>
       </Link>
 
       {!explained ? (
@@ -73,15 +78,14 @@ export function StaffLensBanner() {
           className="relative z-[59] flex flex-wrap items-center justify-center gap-2 border-b border-gold/30 bg-black px-3 py-2 text-[11px] font-medium text-gold"
         >
           <span className="max-w-[42ch] text-center normal-case tracking-normal">
-            Staff Lens is on for this browser. You will see staff controls and diagnostics on pages
-            members see. Nobody else sees them.
+            {t("staff.lens.explainer")}
           </span>
           <button
             type="button"
             onClick={dismissExplainer}
-            className="rounded-full border border-gold/50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.16em]"
+            className="inline-flex min-h-11 items-center rounded-full border border-gold/50 px-3 text-[10px] font-semibold uppercase tracking-[0.16em]"
           >
-            Got it
+            {t("staff.lens.gotIt")}
           </button>
         </div>
       ) : null}
@@ -91,9 +95,9 @@ export function StaffLensBanner() {
           type="button"
           onClick={() => setEnabled(false)}
           data-testid="staff-lens-back"
-          className="rounded-full border border-gold/40 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-gold"
+          className="inline-flex min-h-11 items-center rounded-full border border-gold/40 px-3 text-[10px] font-semibold uppercase tracking-[0.16em] text-gold"
         >
-          Back to member view
+          {t("staff.lens.backToMember")}
         </button>
       </div>
     </>

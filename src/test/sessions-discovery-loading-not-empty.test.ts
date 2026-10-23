@@ -21,7 +21,8 @@ describe("/sessions: unresolved auth is loading, never 'no sessions'", () => {
   });
   it("the list and the empty-state branch are fed by the helper", () => {
     const src = readFileSync("src/routes/_tabs.sessions.tsx", "utf8");
-    expect(src).toMatch(/isLoading=\{isDiscoveryLoading\(isMineTab \? groupedLoading : isLoading, viewerId\)\}/);
+    // 022 W5: the list reads the deferred tab, the same one that feeds displayList.
+    expect(src).toMatch(/isLoading=\{isDiscoveryLoading\(deferredIsMineTab \? groupedLoading : isLoading, viewerId\)\}/);
     expect(src).toMatch(/!isMineTab && !discoveryLoading && displayList\.length > 0/);
   });
 });

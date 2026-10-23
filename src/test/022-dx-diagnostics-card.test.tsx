@@ -8,6 +8,20 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen, fireEvent } from "@testing-library/react";
 import { DiagnosticsCard, type DiagnosticCheck } from "@/components/staff/DiagnosticsCard";
 
+// 022 W5: these components now read t() from useI18n. Pin the locale to English.
+vi.mock("@/lib/i18n", async (importOriginal) => {
+  const actual: any = await importOriginal();
+  return {
+    ...actual,
+    useI18n: () => ({
+      locale: "en",
+      dir: "ltr",
+      setLocale: () => {},
+      t: (key: string, values?: Record<string, string | number>) => actual.translate("en", key, values),
+    }),
+  };
+});
+
 // This suite does not rely on the global testing-library auto-cleanup: each test
 // renders the same card, so a leaked DOM would make every query ambiguous.
 afterEach(cleanup);

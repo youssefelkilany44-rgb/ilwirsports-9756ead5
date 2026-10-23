@@ -980,58 +980,65 @@ function SessionsPage() {
           exit={{ opacity: 0, y: -4 }}
           transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
         >
-          {isMineTab && subTab === "history" && (grouped as any)?.historyTruncated && (
+          {deferredIsMineTab && deferredSubTab === "history" && (grouped as any)?.historyTruncated && (
             <HistoryTruncatedBanner days={(grouped as any).historyDays ?? 30} />
           )}
+          {/*
+            022 W5 — every prop below reads the SAME deferred tab as `displayList`.
+            Mixing the visible tab (`isMineTab`) into these props produced a one-frame
+            mismatch: the new list rendered with the old tab's loading, empty and
+            pagination state. The visible pill still reads the raw `subTab` above.
+          */}
           <SessionsList
             list={displayList}
             rawCount={
-              isMineTab
+              deferredIsMineTab
                 ? displayList.length
                 : (data?.pages ?? []).reduce((n: number, p: any) => n + (p?.items?.length ?? 0), 0)
             }
-            genderFilter={isMineTab ? "any" : gender}
+            genderFilter={deferredIsMineTab ? "any" : gender}
             onClearGender={() => setGender("any")}
             onResetFilters={() => {
               setFilters(DEFAULT_FILTERS);
               setIgnoreRadius(false);
             }}
-            radiusKm={isMineTab ? undefined : radiusKm}
+            radiusKm={deferredIsMineTab ? undefined : radiusKm}
             radiusRecovery={
-              isMineTab ? null : ((data?.pages?.[0] as any)?.radiusRecovery ?? null)
+              deferredIsMineTab ? null : ((data?.pages?.[0] as any)?.radiusRecovery ?? null)
             }
             onWidenRadius={
-              isMineTab
+              deferredIsMineTab
                 ? undefined
                 : () => setFilters((f) => ({ ...f, radiusKm: nextRadius(f.radiusKm) }))
             }
-            onShowAllDistances={isMineTab ? undefined : () => setIgnoreRadius(true)}
-            activeAdvanced={isMineTab ? 0 : activeAdvanced}
-            isLoading={isDiscoveryLoading(isMineTab ? groupedLoading : isLoading, viewerId)}
+            // Only rendered when radiusKm is set, which the mine tab never is.
+            onShowAllDistances={() => setIgnoreRadius(true)}
+            activeAdvanced={deferredIsMineTab ? 0 : activeAdvanced}
+            isLoading={isDiscoveryLoading(deferredIsMineTab ? groupedLoading : isLoading, viewerId)}
             highlight={highlight ?? null}
             highlightRef={highlightRef}
             sentinelRef={sentinelRef}
-            isFetchingNextPage={isMineTab ? false : isFetchingNextPage}
-            hasNextPage={isMineTab ? false : !!hasNextPage}
+            isFetchingNextPage={deferredIsMineTab ? false : isFetchingNextPage}
+            hasNextPage={deferredIsMineTab ? false : !!hasNextPage}
             serverFailed={
-              !isMineTab &&
+              !deferredIsMineTab &&
               ((data?.pages ?? []).some((p: any) => p?.fallback === true) || nearbyIsError)
             }
             serverError={
-              !isMineTab && nearbyIsError
+              !deferredIsMineTab && nearbyIsError
                 ? nearbyError instanceof Error
                   ? nearbyError.message
                   : String(nearbyError ?? "")
                 : null
             }
             onRetry={
-              !isMineTab
+              !deferredIsMineTab
                 ? () => {
                     void refetchNearby();
                   }
                 : undefined
             }
-            emptyTab={isMineTab ? subTab : undefined}
+            emptyTab={deferredIsMineTab ? deferredSubTab : undefined}
           />
         </motion.div>
       </AnimatePresence>

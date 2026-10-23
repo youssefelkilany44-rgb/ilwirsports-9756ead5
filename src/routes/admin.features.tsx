@@ -13,6 +13,16 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 type HistoryRow = {
   id: string;
@@ -161,6 +171,9 @@ function AdminFeaturesPage() {
   }
 
   async function quickToggle(k: FeatureKey, enabled: boolean) {
+    // 022 W5: the switch moves at once, but the server is the authority. If it
+    // refuses, the switch goes back to the value the server still holds.
+    const previous = draft?.[k].enabled ?? !enabled;
     update(k, { enabled });
     setSavingKey(k);
     const failure = await writeFlags([
@@ -173,8 +186,10 @@ function AdminFeaturesPage() {
       },
     ]);
     setSavingKey(null);
-    if (failure) toast.error(failure);
-    else {
+    if (failure) {
+      update(k, { enabled: previous });
+      toast.error(failure);
+    } else {
       toast.success(`${META[k].label} ${enabled ? "enabled" : "disabled"} · live now`);
       markSaved(k);
     }
@@ -193,6 +208,10 @@ function AdminFeaturesPage() {
     if (failure) toast.error(failure);
     else toast.success(enabled ? "All modules enabled" : "All modules disabled");
   }
+
+  // 022 W5: a bulk switch changes what every member sees, so it asks first.
+  // `null` = no dialog; true/false = the pending enable/disable.
+  const [bulkConfirm, setBulkConfirm] = useState<boolean | null>(null);
 
   const PAGE_SIZE = 20;
   const [history, setHistory] = useState<HistoryRow[]>([]);
@@ -261,19 +280,46 @@ function AdminFeaturesPage() {
             {enabledCount} of {FEATURE_KEYS.length} modules live
           </div>
           <button
-            onClick={() => bulkSet(true)}
+            onClick={() => setBulkConfirm(true)}
             className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground hover:bg-emerald-500/20"
           >
             <Power className="h-3 w-3" /> Enable all
           </button>
           <button
-            onClick={() => bulkSet(false)}
+            onClick={() => setBulkConfirm(false)}
             className="inline-flex items-center gap-1.5 rounded-full border border-rose-500/40 bg-rose-500/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-rose-200 hover:bg-rose-500/20"
           >
             <PowerOff className="h-3 w-3" /> Disable all
           </button>
         </div>
       </header>
+
+      <AlertDialog open={bulkConfirm !== null} onOpenChange={(open) => !open && setBulkConfirm(null)}>
+        <AlertDialogContent className="border-border bg-card text-foreground">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="font-display">
+              {bulkConfirm ? "Enable all modules?" : "Disable all modules?"}
+            </AlertDialogTitle>
+            <AlertDialogDescription className="text-muted-foreground">
+              {bulkConfirm
+                ? "Every module goes live for members straight away."
+                : "Every module is hidden from members straight away. Backend data is kept."}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                const next = bulkConfirm;
+                setBulkConfirm(null);
+                if (next !== null) void bulkSet(next);
+              }}
+            >
+              {bulkConfirm ? "Enable all" : "Disable all"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <div className="grid gap-4 sm:grid-cols-2">
         {FEATURE_KEYS.map((k) => {
