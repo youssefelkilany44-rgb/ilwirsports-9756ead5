@@ -5864,3 +5864,12 @@ Coordinator branch codex/022-b-coordinate, worktree phase-b-coordinate. See spec
 - BLOCKED: T120 still has four unclosed source classes. Preserve the 113-vs-140 checklist, 8-vs-7 store-first header count, FR-060 open-ledger omission, and remaining literal mismatch.
 - NOT DONE: T120 completion, T122 append, REC convergence, and global Phase B.
 - NEXT: Continue the next T120 batch from its reconciled source order; do not start T122 until all 747 source items are dispositioned.
+
+## 2026-10-23 — REC checklist completion and AD final gates
+
+- DID: Refreshed the shared coordinator record with REC batch 15, AD's final T109 gate, and current S/MCP integration context.
+- EVIDENCE: REC artifact 9c2db08a6075d59af21377aba472320ca543e752 covers checklist rows 126–140. Root independently compared all 15 unique source refs to coordinator source lines and matched 15/15 exactly. The batch has 13 wording-only CLOSED-PROVEN and 2 OWNER. All 140 checklist and 204 open-ledger items are dispositioned; cumulative T120 344/747, 403 remain (27 OWNER_REQUEST_LEDGER, 8 store-first, 368 missing-ledger). AD reports its focused T109/query-error/sport-hub QA suite 64/64 and final TypeScript check exit 0.
+- FAILED: AD still has three RV-owned dynamic blog excerpt/FAQ contract gaps represented as expected failures. They are not claimed as working.
+- BLOCKED: REC must disposition three remaining source classes before T122. SM's T160 matrix needs reconciliation with S/MCP's integrated archive/article-withdrawal fix; T162 has a remaining SE helper propagation gap. RV route acceptance remains outside AD ownership.
+- NOT DONE: AD self-audit/convergence; SM focused re-verification, T163/T164/T165 and convergence; REC final 403 T120 rows and T122; global Phase B.
+- NEXT: REC starts OWNER_REQUEST_LEDGER after rereading canonical state. SM runs its focused tests after AD releases the slot, with no duplicate source fix. AD records an honest self-audit and RV request.
