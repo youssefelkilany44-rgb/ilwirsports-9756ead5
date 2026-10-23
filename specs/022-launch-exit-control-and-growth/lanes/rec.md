@@ -1,9 +1,9 @@
 # Lane REC: status (only this lane writes here)
 
 status: in progress (1 of 3 closed; T120 partial, not complete)
-tasks: 1/3 closed (T121); T120 task rows 202/202 and source-class rows 50/747 (checklist batches 10–11 complete); T120 partial, T122 not started
-last_commit: df73fce08 — feat(022-rec): T120 checklist batch 11
-focused_tests: batch 11 source comparison matched 25/25 literal unchecked rows; focused local suite passed 5 files / 38 tests; git diff --check passed. Batch 11 dispositions: 2 CLOSED-PROVEN / 8 STALE / 14 OWNER / 1 NEW-TASK. Source classes 50/747 disposed, 697 remain; checklist 50/140; 202 task rows across 19 task files; open ledger 204; missing-ledger 368 across 7 docs. No live DB, deployed-browser, provider, or device proof was used.
+tasks: 1/3 closed (T121); T120 task rows 202/202 and source-class rows 75/747 (checklist batches 10–12 complete); T120 partial, T122 not started
+last_commit: 4602b2211 — feat(022-rec): T120 checklist batch 12
+focused_tests: batch 12 source comparison matched 25/25 literal unchecked rows; focused local realtime suite passed 2 files / 13 tests; git diff --check passed. Batch 12 dispositions: 2 CLOSED-PROVEN / 0 STALE / 23 OWNER / 0 NEW-TASK. Source classes 75/747 disposed, 672 remain; checklist 75/140; 202 task rows across 19 task files; open ledger 204; missing-ledger 368 across 7 docs. No live DB, deployed-browser, provider, device, or production proof was used.
 failed: `& '.\node_modules\.bin\tsc.cmd' --noEmit --incremental false` exited 1 with TS1117 duplicate object properties at `src/lib/i18n.tsx:6746,3` and `:6747,3`. `git diff --quiet -- src/lib/i18n.tsx` exited 0, confirming the file is unchanged in REC. The batch-9 whole-file Prettier exit 1 was historical and was not rerun for batch 10.
 
 ## SKILLS TABLE
@@ -98,12 +98,35 @@ BLOCKED: T120 still has 697 source-class rows without item-level dispositions. S
 
 NOT DONE: T120 completion and all T122 appends. The NEW-TASK checklist candidate is not appended until all 747 source-class items are dispositioned.
 
-NEXT: checklist rows 51–75 of 140, beginning at `specs/012-final-release-convergence/checklists/release-readiness.md:64`; then continue in batches of 25, source class by source class. Re-read the canonical coordinator PHASE_STATE before the next batch.
+NEXT: checklist rows 76–100 of 140, beginning at `specs/014-final-public-release-closure/checklists/requirements.md:115`; reread canonical coordinator PHASE_STATE before the next batch.
 
 SKILLS TABLE:
 
 | Skill | Invoked how | What it changed |
 |---|---|---|
 | fable-5.1-intelligence-superpowers | Loaded before edits from `C:\Users\joo\.claude\skills\fable-5.1-intelligence-superpowers\SKILL.md`. | Kept source-text comparison literal, distinguished local tests from runtime proof, and preserved open scope discrepancies. |
+
+self-score: 8/10
+## 2026-10-23 — REC T120 checklist batch 12
+
+DID: appended checklist rows 51–75 of 140 to reconciliation.md; T120 remains partial and T122 remains unstarted.
+
+EVIDENCE: artifact commit `4602b2211` changes only reconciliation.md. The source comparator matched 25/25 literal unchecked rows against the eight-file checklist census (140 total). Batch 12 dispositions are 2 CLOSED-PROVEN / 0 STALE / 23 OWNER / 0 NEW-TASK; cumulative source-class progress is 75/747, checklist 75/140, with 672 remaining: 65 checklist, 27 owner-ledger, 8 store-first, 204 open-ledger, and 368 missing-ledger rows across 7 documents. Current task census evidence covers 202 rows across 19 task files; older T-014-001 status/evidence still says NOT_STARTED and records a 200-row snapshot, noted in the artifact without editing those historical files.
+
+Focused command `.\node_modules\.bin\vitest.cmd run src/test/user-realtime-hub.test.ts src/test/use-unread-notifications-strictmode.test.tsx` passed 2 files / 13 tests, exit 0.
+
+FAILED: no batch-12 source comparison, focused test, or whitespace check failed. TSC was not rerun for this documentation batch; the recorded baseline remains `tsc.cmd --noEmit --incremental false` exit 1 with TS1117 at unchanged LG-owned `src/lib/i18n.tsx:6746–6747`, with the clean-file negative control already recorded above. No full unit, build, runtime, provider, device, browser, or production checks were run.
+
+BLOCKED: 23 rows in this batch still need owner/runtime evidence. FR-060's 7 store-first count remains inconsistent with 8 current task contracts, and T120's 204 open-ledger class remains absent from the FR-060 list. The fifth suspected source-text delta is still UNVERIFIED / unmatched; four literal cell corrections and four wrapped continuation matches remain recorded in reconciliation.md. No spec or source task file was changed.
+
+NOT DONE: 672 of 747 source-class rows remain undispositioned; T120 is open. T122 has not started and must wait for all 747 item-level dispositions.
+
+NEXT: checklist rows 76–100 of 140, beginning at `specs/014-final-public-release-closure/checklists/requirements.md:115`; reread canonical coordinator PHASE_STATE first.
+
+SKILLS TABLE:
+
+| Skill | Invoked how | What it changed |
+|---|---|---|
+| fable-5.1-intelligence-superpowers | Loaded at the start of this continued REC T120 assignment from `C:/Users/joo/.claude/skills/fable-5.1-intelligence-superpowers/SKILL.md`; T120 names no additional domain skill. | Kept item-level evidence source-first, with runtime claims separate from local test results. |
 
 self-score: 8/10
