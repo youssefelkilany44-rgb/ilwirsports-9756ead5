@@ -3,12 +3,76 @@
 > Each phase reads this first and updates the **Current** block last. History is append-only. No secrets.
 > Contract: `docs/agentic/PHASE_WORKFLOW.md`.
 
+## CROSS-CLONE HANDOFF — read before assigning S T014 or UX T080/T081
+
+A second clone has been running Phase B in parallel and is **not visible from this
+worktree's history**: `D:/app/ilwirsports2/_codex_work/phase-c-0929`, branch
+`phase-e/lg`, HEAD `fd62e875b`. Same origin
+(`youssefelkilango44-rgb/ilwirsports-9756ead5`), separate clone, so nothing here
+inherits its commits.
+
+Its commits are now available **in this clone** as branch `handoff/phase-c-0929`
+(fetched by local path; no network, no credentials):
+
+```
+git log --oneline HEAD..handoff/phase-c-0929
+```
+
+### Do not re-assign these — already implemented there, and still MISSING here
+
+Verified by reading this working tree, not by trusting a report:
+
+| Task | Evidence it is missing here | Commit to take |
+|---|---|---|
+| **UX T080** `/leagues` CLS 0.222 | `grep LEAGUE_CARD_MIN_H src/routes/leagues.index.tsx` → **0**. The card still has no height reservation and the skeleton is still the `h-[88px]` guess against a 122 px card. | `30660390c` |
+| **UX T081** `/` LCP 2666 ms | `grep "deliberately OUTSIDE AboveFoldReveal" src/routes/_tabs.index.tsx` → **0**. The LCP `<h1>` is still inside the `opacity: 0` reveal, which is why 2364 ms of the LCP sat in load delay. | `78119fb1f` |
+| **S T012** D3-F3 | Fixed in `src/lib/store/product-authority.server.ts` (this lane's own directory) by resolving an omitted `package_id` to the current value before the hash and the RPC. **No SM change and no migration needed** — the "blocked on SM" row is wrong for D3-F3. D3-F2 is genuinely SM's. | `d2a304658` |
+| **S T014** D3-F7 | `getPreviewOrder` returns `null` for a missing row instead of throwing. The finding is on `/admin/store/preview/order/<id>`, not the checkout wrapper the task line names. | `78da3dc5b` |
+| **S T015** D3-F8 | The creation path already refused an empty basket; the unguarded path was `simulatePreviewPayment`, which settled an itemless sandbox order `paid`. | `7544ab189` |
+
+The T014 source and test exist on the cross-clone branch but are still missing
+from the coordinator branch. A local S-lane T014 candidate was started before
+this overlap was noticed; keep one implementation for integration and preserve
+the red/green evidence. Do not start a second T014 implementation.
+
+### Already duplicated here — ignore, keep this tree's version
+
+`ADM T070/T071/T073` (this tree has `admin.sessions.tsx` + `admin.signups.tsx`,
+its own data layer), `AD T101` (this tree has `cookies.tsx`, `disclaimer.tsx`,
+`editorial-policy.tsx`), `RS T175`, `S T013`. The other clone's versions are
+equivalent or narrower; taking both would conflict for no gain.
+
+### One overlap that needs a human decision, not a cherry-pick
+
+**UX T082.** This tree has `ac5222bd6` (the home fix, partial). The other clone
+has `04b4895af`, which additionally fixes D11-F3..F6 on `/sessions` chips, map
+marker names, 48 px mosque targets, `RegionPicker` and `PremiumSessionCard`
+label-content-name, `HomeCompeteCard` h3→h2, **and** a `nested-interactive`
+defect in `VenueMapPicker` (a `<button>` inside `li[role="option"]`). Take it as
+a review, not a blind cherry-pick.
+
+### Correction to this file's UX row
+
+The UX row says T080/T081 "need Phase D measurement". The **numbers** do, and
+this lane does not claim them. The **causes** do not: both are readable in this
+tree right now and both are fixed by the two commits above. Leaving them as
+"blocked on measurement" ships a 0.222 CLS and a 2666 ms LCP that are already
+diagnosed.
+
+### Integration note
+
+Cherry-pick the six **code+test** commits only. The other clone's two
+`chore(...)` ledger commits (`2807bc90c`, `16fe80dc0`) rewrite `tasks.md` and
+`lanes/*.md` and will conflict with this tree's own ledgers — tick the
+checkboxes here instead of taking those.
+
+
 ## Current
 
 | Field | Value |
 |---|---|
 | phase | **B** - implementation running |
-| status | Phase B implementation running. Coordinator resumed from clean HEAD `1f839d761d623faafbaa1561fef86ce3338e2a48`; integrated MCP T050–T052/T067, RV T140/T141/T143/T147/T148, and REC T120 batch 8 remain as previously verified. MCP/RV gate audit confirms the T053 G5 reference is store-only and the five T147 tools are not registered; article-comment moderation also awaits T145's absent RPC. T053 stays incomplete, T120 is 200/202 plus five source classes, and RV route/registry handoffs remain open. REC is resuming final-row/source-class review; an RV worker is assigned only the independent T145 migration/RPC test slice (no AD blog layout before T102 handoff). Current quota snapshot allows work (64% five-hour, 26% weekly used; no credits); point-in-time only. |
+| status | Phase B implementation running. Coordinator branch `codex/022-b-coordinate` is at `3b9fd8f09`; AD T101 is integrated. Cross-clone implementations for S T014/T015 and UX T080/T081 are available but not integrated; use the canonical coordinator state and do not duplicate them. REC batch 9 is committed on `phase-e/rec` and awaits root review: the worker reports 202/202 task rows classified, but T120 remains open because the five source classes and their denominators are unresolved. RV T145 migration/PGlite work is committed on `phase-e/rv` (worker reports 9/9 and TSC exit 0) but not integrated or checked; blog layout still waits for AD T102. Active workers: S T014 then T015 and RV T142; UX T080 is blocked because its required `web-perf` skill stops without Chrome DevTools MCP, so T081 remains queued. MCP T053 remains store-only/incomplete; RV T143 route wiring and T147 registry remain open. Latest quota snapshot allows work (76% five-hour and 28% weekly used; no credits); point-in-time only. |
 | spec_dir | `specs/022-launch-exit-control-and-growth` |
 | branch | coordinator `codex/022-b-coordinate`; lane branches `phase-e/<lane>` |
 | base_sha | see the history line "A done" (the commit pushed 2026-10-22) |
@@ -21,18 +85,18 @@
 
 | Lane | Model | Branch | Tasks | Status | Requests to other lanes |
 |---|---|---|---|---|---|
-| S store | GPT-6 Luna max | phase-e/s | 5/8 | T010, T011, T013, T016, T017 closed. T013 source `92b5ac0d7` is integrated as `fabe25b99`; report/task checkpoint `a989c08fe` is integrated as `a18c8d59d`. Coordinator focused suite passed 5/5 and full `tsc --noEmit --incremental false` exited 0. T012 blocked on SM; T014/T015 open | Three SM requests remain (package-slot code, omitted package behavior, publish idempotency key); stale LG request withdrawn |
-| SE sessions | external writer | phase-e/lg (stacked) | 7/7 | Reported converged on pinned `f46b84e9f`, now integrated; requested T020/T023 suites pass locally (33/33); coordinator full `tsc --noEmit` exited 0 after UX integration | T020 deployed INP measurement remains a Phase D gate; SEC T041 host-view request closed in this integration |
-| LG leagues | external writer | phase-e/lg | 10/10 | Reported complete on pinned `f46b84e9f`, now integrated; requested T030/T038 suites pass locally (25/25); coordinator full `tsc --noEmit` exited 0 after UX integration | T039 has four unresolved scoring-owner questions; scoring conformance is not proven |
+| S store | GPT-6 Luna max | phase-e/s | 5/8 | T010, T011, T013, T016, T017 closed. T012 awaits SM. T014 local candidate red/green 2/2; TSC is blocked on stale LG-owned duplicate keys in this lane snapshot. T015 still open. | Three SM requests remain (package-slot code, omitted package behavior, publish idempotency key); stale LG request withdrawn |
+| SE sessions | external writer | phase-e/lg (stacked) | 7/7 | Reported converged; coordinator requested T020/T023 suites pass 33/33. Incoming requests remain for RV T143/T142 route integration and UX T082 tabs/map accessibility. | T020 deployed INP is a Phase D gate; SEC T041 request is closed |
+| LG leagues | external writer | phase-e/lg | 10/10 | Reported complete; coordinator requested T030/T038 suites pass 25/25. The independent LG checkout has an older PHASE_STATE; coordinator remains authoritative. | Four T039 scoring-owner questions unresolved; RV's journey-doc request is invalid/out of LG scope until remapped |
 | SEC security | external writer | phase-e/lg (stacked) | 6/6 | Reported complete on pinned `f46b84e9f`, now integrated; requested T041 PGlite suite passes locally (14/14); coordinator full `tsc --noEmit` exited 0 after UX integration | Migration `20261022095000` is not applied to production |
 | MCP tools | GPT-6 Luna max | phase-e/mcp | 4/19 | T050–T052/T067 are integrated and checked. T053 source is integrated as `a90105e20`; coordinator ran the 11 focused MCP suites, 50/52 passed, with only the registry guard failing on five unregistered RV tools. Full coordinator TypeScript exited 0. T053 remains unchecked: baseline evidence is store-only; preserve `scope=store_only`, `complete=false`, `new_group_count=null`. T054 is next after T053 review; T058/T063 and remaining tasks stay open. | AD/SM T058 sanitizer requests; ADM T063 request; RV T147 registry request (article-comment RPC depends on T145) |
 | ADM admin UI | GPT-6 Luna max | codex/022-b-coordinate | 5/5 | T070 `68dbe6c0c`, T071 `39a0ad0eb`, T072 `27dbbd230`, T073 `991548123`, T074 scoped audit clean; focused tests 4/4, 4/4, 10/10, 2/2; coordinator incremental tsc exit 0 | No ADM tasks remain; Phase D browser/device proof and whole-feature integration remain separate |
-| UX perf/a11y | GPT-6 Luna max | phase-e/ux | 1/5 | T083 closed. UX T082 home fix integrated (`ac5222bd6`); coordinator focused suite 2/2 and full `tsc --noEmit` exit 0. T082 remains partial pending SE-owned `/sessions` tabs and map-marker names. T080/T081 need Phase D measurement. | SE: tablist semantics, 44 px Mine subtabs, named map markers/cluster |
+| UX perf/a11y | GPT-6 Luna max | phase-e/ux | 1/5 | T083 closed. UX T082 home fix integrated (`ac5222bd6`); focused suite 2/2. T080 is blocked by its required `web-perf` skill, which instructs stopping without Chrome DevTools MCP; worker reports no edits and T081 remains queued by task order. Cross-clone T080/T081 code+test commits `30660390c` / `78119fb1f` await review; live CLS/LCP metrics remain Phase D proof. | SE: tablist semantics, 44 px Mine subtabs, named map markers/cluster |
 | MEM membership | Haiku 5.5 max | phase-e/mem | 2/2 | **converged** (`4cffc7e89`) | — |
-| AD AdSense/content | GPT-6 Luna max | phase-e/ad | 7/10 | T104 `198861156`, checkpoint `e9a7d32e8`; T105 `e53e57a6d`, checkpoint `db8d6435e`. T105 focused gates 20/20 and full TSC session 88491 exited 0. T102 worktree is dirty (`src/routes/blog.$slug.tsx`, its test, and `tasks.md`); founder bio remains owner-blocked. T108/T109 remain open. | MCP T058 pending; RV blog handoff after AD T101/T102 |
+| AD AdSense/content | GPT-6 Luna max | phase-e/ad | 7/10 | T101 is integrated as coordinator commit `3b9fd8f09`. T103/T104/T105 source commits remain lane-only; T104 overlaps dirty T102 `blog.$slug.tsx`, so preserve and wait for AD handoff before integrating it. T102 founder bio is owner-blocked; T108/T109 open. | MCP T058 pending; RV blog handoff after AD T102 |
 | HP HitPay | root | codex/022-b-coordinate | 5/5 | converged locally; T114 65efb89b1, 15 focused docs tests + tsc exit 0 | — |
-| REC reconciliation | GPT-6 Luna max | phase-e/rec | 1/3 | T121 closed. T120 batches 1–8 are integrated; batch 8 artifact/report are `9dcb05292` / `50ec78ec3`. Root independently matched its 25 source rows exactly (23 NEW-TASK, 2 OWNER); cumulative T120 is 200/202 (155/29/16/0). REC worker is verifying the final T035/T036 rows and the five source classes; no new rows or task checkboxes are integrated yet. Whole-file Prettier baseline failure is confirmed; isolated batch sections pass. Checklist/store-first counts remain 113 vs 140 and 8 vs 7. T122 waits for T120. | None |
-| RV reviews/recap/journal | GPT-6 Luna max | phase-e/rv | 4/16 | T140/T141/T143/T147/T148 sources and reports are integrated (latest RV integration `2d26101d6`). Root reran the five RV suites 36/36 and full coordinator TypeScript exited 0 after all current source integrations. T143 remains open for SE route wiring. T145 migration/RPC and PGlite coverage are assigned on RV; its blog layout stays blocked on AD T102 handoff. T147's five tool files remain unregistered until the T145 RPC exists; registry guard stays intact. | SE: wire T143 host/player nudges and coordinate T142 `#leave-review`; MCP: register RV tools after T145 RPC exists |
+| REC reconciliation | GPT-6 Luna max | phase-e/rec | 1/3 | T121 closed. T120 batch 9 artifact/report commits `c31ce7d2a` / `127f0168e` are on `phase-e/rec`, not integrated. Worker reports 202/202 task rows classified (156 NEW-TASK / 30 OWNER / 16 STALE / 0 CLOSED-PROVEN); T120 stays open because the 5 source classes are unresolved, including 7-vs-8 store-first and 204/368 frozen-ledger dispositions. T122 waits for T120. | None |
+| RV reviews/recap/journal | GPT-6 Luna max | phase-e/rv | 4/16 | T140/T141/T143/T147/T148 source is integrated; T145 migration/RPC commit `5db6cf44e` and lane checkpoint `0e0816cab` await review/integration; worker reports 9/9 PGlite and TSC exit 0. T142 is active. T143 waits for SE route wiring; T147 registry remains MCP-owned and depends on T145. Blog layout waits for AD T102. | SE: wire T143 and coordinate T142 `#leave-review`; MCP: register T147 after T145 integration |
 | DX diagnostics/staff lens | GPT-6 Luna max | codex/022-dx-t151-privacy | 4/4 | T151 converged and merged in coordinator commit 87d32de08. Coordinator reran diagnostics/staff-lens/user-errors suites 38/38; isolated incremental TSC exited 0. Coordinator full `tsc --noEmit` exited 0 after UX integration. | No open requests; prior SEC/UX requests resolved |
 | SM MCP store+sessions final | GPT-6 Luna max | phase-e/sm | 1/6 fully verified (T161) | T160 remains partial; T162–T165 remain open. The SM worktree has uncommitted changes to `tasks.md` and MCP-owned `store-set-article-status.ts`; preserve them and avoid overlapping edits until the writer/checkpoint is verified. | S package behavior/idempotency requests; T164 session-archive wording needs SE resolution; MCP T058 status sanitizer |
 | RS audience research | root | codex/022-b-coordinate | 1/1 | converged locally; T175 2a2b473df, eight primary sources and ten mapped recommendations | — |
@@ -79,12 +143,15 @@ migrations" (Constitution VI).
 | RV MCP registry | MCP + RV | Five T147 files are present but unregistered; one calls the T145 `moderate_article_comment` RPC. RV is implementing the migration/RPC slice first; MCP registers tools and updates exact counts only after its tests pass. Never weaken the registry guard |
 
 **NEXT:**
-- Canonical coordination file is this `PHASE_STATE.md` on `codex/022-b-coordinate`; lane branches must read the coordinator version if their checkout is stale.
-- REC: continue T120 from 200/202; verify the final two task rows and all five remaining source classes. Do not append T122 until T120 is complete and its counts reconcile.
-- MCP: T053 remains open on store-only baseline evidence. Preserve incomplete/null fields; no complete all-route/SW/RPC baseline was found. Do not edit the registry guard to mask the five unregistered RV tools. Register T147 after RV T145's RPC/migration tests pass.
-- RV: T145 migration/RPC tests are in progress on RV-owned paths only; blog layout waits for AD T102 handoff. T143 still needs SE-owned route wiring; T142 shares the `#leave-review` route coordination. MCP registers T147 tools after the RPC exists.
-- Preserve dirty AD/SM worktrees until their writers' status is verified. Do not redo the pinned SE/LG/SEC work. RF stays last. No Phase C/D action.
-- Latest quota snapshot: ordinary usage allowed; 64% of the 5-hour window and 26% of the weekly window used, no credits. Point-in-time only; no background monitoring claimed.
+- Canonical coordination file is this `PHASE_STATE.md` on `codex/022-b-coordinate`; use it when a lane checkout is stale. The independent `phase-c-0929` PHASE_STATE is an older snapshot.
+- S: finish the existing T014 red-first candidate, then T015 in order. Keep S changes in S-owned paths; T012 still awaits SM's package collision mapping.
+- UX: T080 is blocked by the task-required `web-perf` instruction because Chrome DevTools MCP is unavailable; preserve that stop and queue T081. Cross-clone code+test commits remain review candidates, and live CLS/LCP metrics remain Phase D measurements. SE-owned T082 fixes remain requested.
+- REC: review batch 9 commits `c31ce7d2a` / `127f0168e`; T120 remains open while its five source classes and counts are unresolved. Do not append T122 until T120 is fully reconciled.
+- RV: T142 component work is active; T143 needs SE route wiring and the shared `#leave-review` anchor. T145 commit `5db6cf44e` awaits coordinator review/integration; T147 registration remains MCP-owned and depends on T145.
+- AD: preserve dirty T102 blog files; do not integrate overlapping T104 until AD reports the handoff. T102 founder bio remains owner-blocked; T108/T109 remain.
+- MCP: preserve T053's store-only/incomplete/null fields and keep the registry guard intact. Honor ADM T054, AD/SM T058, ADM T063 and RV T147 requests only within MCP-owned files.
+- Preserve dirty SM paths until its writer is verified; do not repeat converged lane work. RF remains last. No push, production SQL, Phase D/live E2E, HitPay flip, or Lovable action.
+- Latest quota snapshot: ordinary usage allowed; 76% of the 5-hour window and 28% of the weekly window used, no credits. Point-in-time only; no background monitoring claimed.
 ## History (append-only)
 
 - 2026-10-23 - S T013 tracker/report checkpoint `a989c08fe` integrated as `a18c8d59d`; coordinator evidence is focused test 5/5 and full `tsc --noEmit --incremental false` exit 0. T013 is checked and S is 5/8. REC batch 8 is active on global rows 176–200 across actual source specs 012/018/019/020. RV's legacy-key regression failed red as expected, then the root reran the corrected focused suite 8/8; worker fresh TSC exited 0. RV correction/report commits `679fd7a06`/`d7885fb85` are pending integration. Quota snapshot allows work (54% short-window, 24% weekly used; no credits). No production or Phase D action.
@@ -153,3 +220,5 @@ migrations" (Constitution VI).
 - 2026-10-23 - Coordinator checkpoint: MCP T050/T051/T052/T067 commits integrated in order; T053 source/report integrated as `a90105e20` but task remains unchecked because only a store-scoped G5 baseline is proven. MCP focused suite is 50/52: two assertions in the registry guard fail because the five integrated RV T147 tools are not yet registered. Full coordinator `tsc --noEmit --incremental false` exited 0. REC batch 8/report `9dcb05292`/`50ec78ec3` integrated; root matched its 25 rows to source exactly (23 NEW-TASK, 2 OWNER), cumulative 200/202. RV work through `2d26101d6` is integrated; five focused RV suites pass 36/36. T143 route wiring and T147 registry handoff remain open. Quota snapshot: usage allowed, 57% short-window / 25% weekly; no production or Phase D action.
 
 - 2026-10-23 - Coordinator resumed from clean `codex/022-b-coordinate` HEAD `1f839d761d623faafbaa1561fef86ce3338e2a48`. Read-only MCP/RV gate audit confirms T053 cannot close on the store-only G5 snapshot, and the registry failures are the five unregistered T147 files plus the missing T145 article-moderation RPC; registry tests remain unchanged. REC resumed to verify the final two rows and five source classes. RV implementation assigned the migration/RPC and PGlite slice only; no AD-owned blog file changes before T102 handoff. Quota snapshot: ordinary use allowed, 64% short-window / 26% weekly, no credits. No production or Phase D action.
+- 2026-10-23 - Coordinator checkpoint at `3b9fd8f09` after the resume audit: AD T101 is integrated. Cross-clone candidates for S T014/T015 and UX T080/T081 remain unintegrated here; the S local T014 candidate is worker-reported red 1/1 plus DB-error control pass, then green 2/2, with lane TSC blocked by stale LG-owned TS1117. REC batch 9/report commits `c31ce7d2a` / `127f0168e` report 202/202 task rows classified, but T120 remains open because the five source classes and denominators remain unresolved. RV T145 commit `5db6cf44e` and checkpoint `0e0816cab` report PGlite 9/9 and TSC exit 0, pending coordinator review; AD T102 remains dirty and owner-blocked on founder bio. Active workers: S T014/T015, UX T080/T081, RV T142. Usage allowed at 73% five-hour / 27% weekly; no credits. This checkpoint records coordination only; no production SQL, push, live E2E, payment flip, or Lovable action.
+- 2026-10-23 - UX T080 checkpoint: the task-required `web-perf` skill instructed stopping when Chrome DevTools MCP was unavailable; worker reports no edits, and T081 remains queued. Quota snapshot: 76% five-hour / 28% weekly used, no credits. This canonical coordinator state records the blocker for all lanes.
