@@ -5732,3 +5732,16 @@ Coordinator branch codex/022-b-coordinate, worktree phase-b-coordinate. See spec
   and preserve the `#leave-review` anchor; T143 route wiring, T145 AD handoff,
   MCP registration, and all live/deployed proof remain outstanding. No route or
   blog file was changed.
+
+## 2026-10-23 — RV T145 moderation metadata privacy correction
+- Corrected `supabase/migrations/20261022098000_article_comments_reactions.sql`
+  in commit `7af474a8b`: browser roles now receive column-level SELECT only for
+  public comment fields; `moderated_by`, `moderation_reason`, and `moderated_at`
+  remain available through the existing service-role grant.
+- Red-first regression was a visible comment with populated moderation metadata;
+  before the fix anon could select all three hidden columns. Final focused
+  `022-rv-comments.pglite.test.ts` passed 10/10 for public reads, metadata
+  denial to anon/authenticated, and service-role access. Fresh TypeScript
+  `--noEmit --incremental false` exited 0.
+- NOT DONE: T145 remains open pending AD T102 blog handoff; MCP registration,
+  route integration, production SQL, and deployed proof remain outstanding.
