@@ -5802,3 +5802,12 @@ Coordinator branch codex/022-b-coordinate, worktree phase-b-coordinate. See spec
 - BLOCKED: AD T109 awaits RV-owned dynamic blog summary/FAQ rendering. SM T160 has the inherited variant price request to S and the external_link quote ownership review; T162/T163/T164 have SE/MCP requests. REC T120 still has all remaining source classes and discrepancy reconciliation open.
 - NOT DONE: AD T108 audit/convergence, SM T160/T162/T163/T164/T165, REC completion of T120/T122, and global Phase B completion. No production/runtime proof, push, Phase D live E2E, deployment, migration application, payment flip, or Lovable action.
 - NEXT: AD runs the T108 self-audit without falsely converging; route work must be completed by RV. SM reruns only the latest focused matrices, then takes the compiler slot and records exact evidence. REC validates and commits the 204-row crosswalk, advances checklist rows 76–100, and continues remaining source classes without beginning T122 early.
+
+## 2026-10-23 — canonical state refresh after lane evidence
+
+- DID: Updated PHASE_STATE with the committed REC open-ledger crosswalk and added the absolute coordinator path because embedded lane copies lag. AD and SM updates remain in their isolated branches.
+- EVIDENCE: REC commits e120b4a1d/e988195d/6bce1b95; root read the REC artifacts and independently counted 204 unique ledger keys, 148 NEW-TASK / 39 OWNER / 17 STALE / 0 CLOSED-PROVEN, and 204/204 exact source-line matches. SM reports latest focused T160 19/19 and T161 6/6; two intentional expected failures remain, with no TSC yet. AD T108 audit found unsupported pre-existing hub copy and a hub-query failure mode; the final TSC result predates the pending T109 correctness changes.
+- FAILED: No new unexpected test failure was reported. Expected failures remain unresolved gaps.
+- BLOCKED: AD awaits RV blog-route work and is fixing hub-content/data-error accuracy. SM awaits AD's final compiler slot and S/SE/MCP ownership actions. REC has 468 T120 source-class rows remaining.
+- NOT DONE: AD T108/T109, SM T160/T162/T163/T164/T165, REC T120/T122, and Phase B globally. No production or deployed runtime proof.
+- NEXT: Read the absolute canonical PHASE_STATE path before each lane task. REC starts checklist rows 76–100 after this checkpoint; AD reruns the final T109 suite and TSC; SM waits for AD then runs its own final gate.
