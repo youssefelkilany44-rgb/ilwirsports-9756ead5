@@ -5692,3 +5692,12 @@ in isolated worktree `D:/app/ilwirsports2/_codex_work/release-accelerator-0922`.
 - BLOCKED: T120 remains partial with 52 declared task rows and five requested source classes outstanding. Expected totals remain 140 checklist, 27 owner-ledger, 7 store-first, 204 open-ledger and 368 missing-ledger-disposition rows; preliminary scans still return 113 unchecked checklist rows and 8 store-first headings. Preserve the 113-vs-140 and 8-vs-7 discrepancies until independently reconciled.
 - NOT DONE: T120 completion, the remaining 52 task rows, five other source-class reconciliations and T122 appends.
 - NEXT: pause for coordinator reconciliation and the next canonical PHASE_STATE checkpoint. Batch 7 begins at specs/009-admin-operating-surface/tasks.md:102 (T016); continue in batches of 25, with T120 and T122 open.
+
+## 2026-10-23 — REC T120 checklist batch 11
+
+- DID: recorded checklist rows 26–50 of 140; T120 remains partial, T122 unstarted.
+- EVIDENCE: reconciliation artifact `df73fce08`; REC lane report `ae109120e`. The new 25 rows match the unchecked source text 25/25 and classify as 2 CLOSED-PROVEN / 8 STALE / 14 OWNER / 1 NEW-TASK. Cumulative source-class disposition is 50/747; checklist 50/140; 697 remain. The exact task census is 202 rows across 19 task files. Four confirmed table-cell formatting deltas are corrected, four wrapped continuation comparisons are exact after whitespace normalization, and the fifth suspected cell delta remains UNVERIFIED / unmatched. Focused local tests passed 38/38 across five files; `git diff --check` passed.
+- FAILED: no batch-11 focused test or source comparison failed. TSC was not rerun; prior TS1117 at unchanged LG-owned `src/lib/i18n.tsx:6746–6747` remains the baseline.
+- BLOCKED: FR-060 declares 7 store-first rows, while current task sources enumerate 8 with no exclusion. T120 tasks.md:407–411 includes 204 open-ledger rows; FR-060 spec.md:304–306 omits that class. The spec was not changed.
+- NOT DONE: T120 completion, 697 source-class item dispositions, T122 appends, and all provider/device/live-runtime proof.
+- NEXT: read the latest canonical coordinator PHASE_STATE, then continue checklist rows 51–75. Do not start T122 until all 747 source-class rows have item-level dispositions.
