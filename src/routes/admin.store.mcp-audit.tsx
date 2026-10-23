@@ -12,6 +12,8 @@ import { useQuery } from "@tanstack/react-query";
 import { z } from "zod";
 import { useState } from "react";
 import { Loader2 } from "lucide-react";
+import { AdminRouteGate, checkAdminRouteAccess } from "@/lib/admin-route-gate";
+import { isAdminDenied } from "@/components/admin/AdminAccessDeniedNotice";
 
 type AuditPayload = {
   trace_id?: string | null;
@@ -63,18 +65,33 @@ const listMcpAdminAudit = createServerFn({ method: "GET" })
   });
 
 export const Route = createFileRoute("/admin/store/mcp-audit")({
+  beforeLoad: async () => ({
+    adminRouteAccess: await checkAdminRouteAccess(),
+  }),
   component: McpAuditPage,
 });
 
 function McpAuditPage() {
+  const { adminRouteAccess } = Route.useRouteContext();
   const load = useServerFn(listMcpAdminAudit);
   const [tool, setTool] = useState("");
   const [traceId, setTraceId] = useState("");
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, error } = useQuery({
     queryKey: ["admin-mcp-audit", tool, traceId],
     queryFn: () => load({ data: { tool: tool || null, trace_id: traceId || null, limit: 200 } }),
+    enabled: adminRouteAccess.allowed,
   });
   const rows = data ?? [];
+
+  if (!adminRouteAccess.allowed || isAdminDenied(error)) {
+    return (
+      <AdminRouteGate
+        allowed={adminRouteAccess.allowed}
+        error={error}
+        surface="MCP admin tool audit"
+      />
+    );
+  }
 
   return (
     <div className="mx-auto max-w-6xl p-4 sm:p-6">
