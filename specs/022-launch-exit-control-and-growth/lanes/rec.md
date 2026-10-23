@@ -1,10 +1,10 @@
 # Lane REC: status (only this lane writes here)
 
 status: in progress (1 of 3 closed; T120 partial, not complete)
-tasks: 1/3 closed (T121); T120 batches 1–8: 200/202 task rows
-last_commit: 355187cb940819a387f0ce537bdfa389c7bfbd78 — feat(022-rec): T120 checkpoint batch 8
-focused_tests: `git diff --check` passed; a scoped scan found 202 unchecked rows across 20 task files, and batch-8 global rows 176–200 matched exact unchecked source text and order 25/25 (23 NEW-TASK, 2 OWNER, 0 STALE, 0 CLOSED-PROVEN); cumulative dispositions are 155/29/16/0 across 200 rows. The isolated LF-normalized batch-8 section passes `prettier.cmd --check --parser markdown` (exit 0). No code tests or live DB reads were used.
-failed: `D:\app\ilwirsports2\_codex_work\workspace-move-recovery\phase-b-coordinate\node_modules\.bin\prettier.cmd --check specs/022-launch-exit-control-and-growth/reconciliation.md` exited 1 (`[warn] Code style issues found in the above file. Run Prettier --write to fix.`). The same whole-file check exits 1 on a normalized pre-batch-4 artifact at d4c08eb01, so this is a pre-existing file-wide baseline failure; the isolated batch-8 section passes and no broad reformat was applied.
+tasks: 1/3 closed (T121); T120 task rows 202/202, source-class dispositions pending; T122 not started
+last_commit: c31ce7d2a — feat(022-rec): T120 final task rows and source census
+focused_tests: git diff --check passed; unchecked-task census: 202 rows across 20 task files; final task rows T035/T036 matched source text 2/2; cumulative task-row dispositions 156 NEW-TASK / 30 OWNER / 16 STALE / 0 CLOSED-PROVEN. JSON counts: open ledger 204; missing-ledger 368 across 7 source docs, all rows unresolved RUNTIME_GAP. Isolated LF-normalized batch-9/source-census section passed prettier.cmd --check --parser markdown (exit 0). No code tests or live DB reads were used.
+failed: D:\app\ilwirsports2\_codex_work\workspace-move-recovery\phase-b-coordinate\node_modules\.bin\prettier.cmd --check C:\Users\joo\.codex\worktrees\phase-b-rec\workspace-move-recovery\specs\022-launch-exit-control-and-growth\reconciliation.md exited 1 ([warn] Code style issues found in the above file). The same whole-file check exits 1 on normalized pre-batch-4 artifact d4c08eb01, so the baseline predates batch 9. Only the new section was formatted; no broad reformat was applied.
 
 ## SKILLS TABLE
 
@@ -22,7 +22,7 @@ failed: `D:\app\ilwirsports2\_codex_work\workspace-move-recovery\phase-b-coordin
 
 | Task | Why |
 |---|---|
-| T120 inventory | Batches 1–8 cover the first 200 of 202 declared open task rows across specs 001–020: 155 NEW-TASK, 29 OWNER, 16 STALE, 0 CLOSED-PROVEN. Batch 8 covers global rows 176–200, from specs/012-final-release-convergence/tasks.md:413 through specs/020-release-journey-closure/tasks.md:58 (including specs 018 and 019). The remaining task rows are specs/020-release-journey-closure/tasks.md:59 (T035) and :62 (T036); five other source classes (checklist, OWNER_REQUEST_LEDGER, store-first, open-ledger.json, missing-ledger-dispositions.json) remain. Expected totals remain 140 checklist, 27 owner-ledger, 7 store-first, 204 open-ledger and 368 missing-ledger-disposition rows; preliminary scans return 113 unchecked checklist rows and 8 store-first headings. Do not force these discrepancies. T120 remains open; no T122 appends. |
+| T120 inventory | All 202 task rows are now inventoried (156 NEW-TASK, 30 OWNER, 16 STALE, 0 CLOSED-PROVEN). Source-class counts are recorded in reconciliation.md: 140 open-check candidates (113 without current spec-021 release-quality plus 27 there), 27 non-DONE/LIVE owner-ledger rows, 8 store-first task contracts versus FR-060 expected 7, 204 frozen-ledger rows and 368 missing-ledger rows across 7 docs. The existing 204/368 registers remain RUNTIME_GAP and unassessed; per-row T120 dispositions are not complete. The seven-row store-first boundary has no local definition. T120 remains open; T122 is untouched. |
 | T122 appended tasks | Depends on T120. |
 
 ## REQUESTS to other lanes
@@ -39,5 +39,27 @@ failed: `D:\app\ilwirsports2\_codex_work\workspace-move-recovery\phase-b-coordin
 
 ## Blockers
 
-- T120 remains open: two declared task rows (specs/020-release-journey-closure/tasks.md:59 and :62) and five other requested source classes remain. Preliminary checklist/store-first scans still return 113 unchecked rows and 8 headings versus expected totals of 140 and 7; preserve these discrepancies until independently reconciled.
+- T120 remains partial: FR-060 declares 7 store-first rows, while both specs/014 store-first task sources enumerate 8; the repository does not define the excluded row. The 204 frozen-ledger and 368 missing-ledger entries remain unassessed RUNTIME_GAP candidates, so do not map them wholesale to NEW-TASK. The source classes still need item-level T120 dispositions.
 - git fetch origin main unavailable in this shell → base SHA UNVERIFIED.
+
+## 2026-10-23 — REC T120 checkpoint (batch 9 and source census)
+
+DID: added final task rows 201–202 (T035 OWNER; T036 NEW-TASK) and a source-count checkpoint to reconciliation.md. T120 remains partial; T122 was not started.
+
+EVIDENCE: artifact commit c31ce7d2a changes only reconciliation.md. A fresh census confirms 202 open task rows across 20 task files; T035/T036 match their source text 2/2. Cumulative task-row classes are 156 NEW-TASK, 30 OWNER, 16 STALE and 0 CLOSED-PROVEN. Source counts and citations appear in reconciliation.md: checklist candidate scope 140 unchecked rows, owner ledger 27 non-DONE/LIVE rows, store-first 8 task contracts against 7 declared, frozen ledger 204, and missing-ledger 368 across 7 documents. The full 204 and 368 registers remain unresolved RUNTIME_GAP rows. git diff --check passed. The isolated new section passes prettier.cmd --check --parser markdown.
+
+FAILED: the whole-file Prettier check remains a reproducible pre-existing baseline failure; see the exact command above. No broad reformat was applied.
+
+BLOCKED: FR-060 does not identify its seven store-first rows. Local candidates include 8 unchecked task contracts, 3 open store-first checklist rows, and 17 REQ-STR entries; no source says which item to exclude. T120 also requires per-row dispositions for the unassessed 204 and 368 ledger candidates.
+
+NOT DONE: T120 completion, source-class row dispositions, T122 appends, owner/private Phase D journeys, and all live proof.
+
+NEXT: await coordinator guidance on the store-first denominator and the per-row assessment boundary; do not start T122.
+
+SKILLS TABLE:
+
+| Skill | Invoked how | What it changed |
+|---|---|---|
+| fable-5.1-intelligence-superpowers | Loaded from C:\Users\joo\.claude\skills\fable-5.1-intelligence-superpowers\SKILL.md for this continuation. | Kept source counting exact, scoped the edit, and reported unresolved evidence without closing T120. |
+
+self-score: 8/10
