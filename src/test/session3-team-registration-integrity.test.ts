@@ -33,6 +33,7 @@ vi.mock("@/lib/membership-perks", async () => {
 });
 
 import { registerForLeagueSeason, startLeagueTeamCheckout } from "@/lib/leagues.functions";
+import { expectedConductHash } from "@/lib/league-conduct";
 
 const seasonId = "00000000-0000-0000-0000-000000000001";
 const userId = "11111111-1111-1111-1111-111111111111";
@@ -98,7 +99,12 @@ describe("Session 3 team registration integrity", () => {
     const { supabase } = registrationClient(0);
     await expect(
       (registerForLeagueSeason as any)({
-        data: { season_id: seasonId, team_name: "No Roster", payment_method: "free" },
+        data: {
+          season_id: seasonId,
+          team_name: "No Roster",
+          payment_method: "free",
+          conduct_version_hash: await expectedConductHash(null),
+        },
         context: { supabase, userId },
       }),
     ).rejects.toThrow(/roster_required/);
@@ -113,6 +119,7 @@ describe("Session 3 team registration integrity", () => {
         payment_method: "hitpay",
         player_ids: players,
         roster_size: 11,
+        conduct_version_hash: await expectedConductHash(null),
       },
       context: { supabase, userId },
     });

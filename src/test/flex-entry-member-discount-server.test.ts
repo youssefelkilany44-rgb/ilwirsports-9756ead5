@@ -9,6 +9,7 @@
  * captured amount, so all four must agree.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { expectedConductHash } from "@/lib/league-conduct";
 
 const tierMock = vi.fn();
 const inserts: Record<string, any[]> = {};
@@ -60,6 +61,8 @@ const USER = "22222222-2222-4222-8222-222222222222";
 
 function userClient(entryFee: number) {
   return {
+    // FR-040 conduct gate (T031, bb4a09d95): the handler records acceptance via this RPC.
+    rpc: async () => ({ data: null, error: null }),
     from(table: string) {
       const q: any = {
         select: () => q,
@@ -104,7 +107,11 @@ afterEach(() => vi.unstubAllGlobals());
 async function run(entryFee: number) {
   const mod = await import("@/lib/flex-leagues.functions");
   return (mod.startFlexEntryCheckout as any)({
-    data: { season_id: SEASON, division_code: "B" },
+    data: {
+      season_id: SEASON,
+      division_code: "B",
+      conduct_version_hash: await expectedConductHash(null),
+    },
     context: { supabase: userClient(entryFee), userId: USER, claims: { email: "p@x.test" } },
   });
 }

@@ -1,5 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 
+// Registration writes through the service client's `register_league_team` RPC
+// (leagues.functions, since a809e5c74). Stub it so the compliant-roster case
+// reaches the success path instead of the real admin client's env check.
+const registerRpc = vi.hoisted(() =>
+  vi.fn(async () => ({ data: { id: "team-123", status: "confirmed", featured: false }, error: null })),
+);
+vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: { rpc: registerRpc } }));
+
 vi.mock("@/integrations/supabase/auth-middleware", () => ({
   requireSupabaseAuth: { _types: undefined, server: () => ({}) },
 }));
@@ -15,6 +23,7 @@ vi.mock("@tanstack/react-start", () => {
 
 import { registerForLeagueSeason } from "@/lib/leagues.functions";
 import { validateRosterSize } from "@/lib/roster-rules";
+import { expectedConductHash } from "@/lib/league-conduct";
 
 
 describe("T208 / T209 — Server-side roster enforcement (FR-050)", () => {
@@ -79,6 +88,7 @@ describe("T208 / T209 — Server-side roster enforcement (FR-050)", () => {
         data: {
           season_id: mockSeasonId,
           team_name: "Illegal Mega Squad",
+          conduct_version_hash: await expectedConductHash(null),
           player_ids: illegalPlayerIds,
         },
         context: {
@@ -129,6 +139,7 @@ describe("T208 / T209 — Server-side roster enforcement (FR-050)", () => {
         data: {
           season_id: mockSeasonId,
           team_name: "Too Small Squad",
+          conduct_version_hash: await expectedConductHash(null),
           player_ids: underMinPlayerIds,
         },
         context: {
@@ -199,6 +210,7 @@ describe("T208 / T209 — Server-side roster enforcement (FR-050)", () => {
       data: {
         season_id: mockSeasonId,
         team_name: "Compliant Squad",
+        conduct_version_hash: await expectedConductHash(null),
         player_ids: validPlayerIds,
       },
       context: {

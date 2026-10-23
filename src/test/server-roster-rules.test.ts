@@ -14,6 +14,7 @@ vi.mock("@tanstack/react-start", () => {
 });
 
 import { registerForLeagueSeason } from "@/lib/leagues.functions";
+import { expectedConductHash } from "@/lib/league-conduct";
 
 describe("T209 — Server-side roster rules enforcement (FR-050 / US13)", () => {
   it("rejects an illegal roster of 25 football players without client involvement", async () => {
@@ -56,6 +57,7 @@ describe("T209 — Server-side roster rules enforcement (FR-050 / US13)", () => 
         data: {
           season_id: "11111111-1111-1111-1111-111111111111",
           team_name: "Illegal Squad FC",
+          conduct_version_hash: await expectedConductHash(null),
           player_ids: illegalPlayerIds,
           payment_method: "free",
         },
@@ -106,6 +108,7 @@ describe("T209 — Server-side roster rules enforcement (FR-050 / US13)", () => 
         data: {
           season_id: "11111111-1111-1111-1111-111111111111",
           team_name: "Too Small FC",
+          conduct_version_hash: await expectedConductHash(null),
           player_ids: insufficientPlayerIds,
           payment_method: "free",
         },

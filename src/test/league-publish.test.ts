@@ -119,7 +119,7 @@ describe("the organizer console shows the state and offers the control", () => {
 
   it("lets a legacy league organizer through the gate", () => {
     expect(console_).toContain(
-      'league.organizer_id !== uid && (league as any).organizer_user_id !== uid',
+      '(league.organizer_id === uid || (league as any).organizer_user_id === uid)',
     );
   });
 });
