@@ -5657,3 +5657,12 @@ in isolated worktree `D:/app/ilwirsports2/_codex_work/release-accelerator-0922`.
 - BLOCKED: T120 remains partial, with 152 declared task rows and five other source classes outstanding. Expected totals remain 140 checklist, 27 owner-ledger, 7 store-first, 204 open-ledger, and 368 missing-ledger-disposition rows; preliminary checklist/store-first scans remain 113 unchecked and 8 headings. Those source-boundary discrepancies are unresolved.
 - NOT DONE: T120 completion, five remaining source-class reconciliations, and T122 appends.
 - NEXT: continue batch 3 at `specs/004-ilwir-experience-expansion/tasks.md:793` (S-Y04), then continue 25-row batches. Do not perform T122 before T120 is complete.
+
+## 2026-10-23 — REC T120 checkpoint (batch 3)
+
+- DID: recorded batch 3, the next 25 unchecked task rows: specs/004-ilwir-experience-expansion/tasks.md lines 793, 831, 848, 885, 887, 925, 958, 1014, 1015, 1035–1038 and 1075; specs/005-mcp-staff-operations/tasks.md lines 203, 206 and 208; specs/006-store-commerce-operations/tasks.md lines 80, 93 and 100–105. Batch 3 has 21 NEW-TASK, 3 OWNER, 1 STALE and 0 CLOSED-PROVEN rows. T120 remains open; no T122 appends.
+- EVIDENCE: artifact commit d4c08eb01d34d89baab039aeb9b9d3d7341cc57a; all 25 rows cite source file:line and evidence. The 202-row unchecked-task scan and batch row/classification counts were verified; git diff --check passed. S-Z01 is superseded by the recorded owner decision at tasks.md:962–970; no live database, deployed-browser, payment, runtime or code-test evidence was claimed.
+- FAILED: none in this batch. Scoped status and file operations succeeded on the existing REC worktree; no .git internals were modified.
+- BLOCKED: T120 remains partial with 127 declared task rows and five source classes outstanding. Expected totals remain 140 checklist, 27 owner-ledger, 7 store-first, 204 open-ledger, and 368 missing-ledger-disposition rows; preliminary checklist/store-first scans remain 113 unchecked and 8 headings. Source-boundary discrepancies are unresolved.
+- NOT DONE: T120 completion, 127 remaining task rows, five other source-class reconciliations, and T122 appends.
+- NEXT: batch 4 starts at specs/006-store-commerce-operations/tasks.md:106 (S-C02e); continue in batches of 25 and do not perform T122 before T120 is complete.
