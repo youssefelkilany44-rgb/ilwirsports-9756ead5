@@ -12,6 +12,13 @@ const state = vi.hoisted(() => ({
   adminRevokeMembership: vi.fn(),
   adminResetTestMembership: vi.fn(),
   auditRows: [] as Array<{ table: string; row: Record<string, unknown> }>,
+  usedNonces: new Set<string>(),
+  auditFails: false,
+  contextMatches: true,
+}));
+
+vi.mock("@/lib/mcp/tools/_admin-pulse", () => ({
+  requestMatchesStaffContext: () => state.contextMatches,
 }));
 
 vi.mock("@/lib/membership-admin.functions", () => ({
@@ -52,10 +59,16 @@ function ctx(userId = "admin-user-1"): ToolContext {
 
 const TARGET_USER_ID = "44444444-4444-4444-8444-444444444444";
 
+const invokeMembershipTool = (input: Record<string, unknown>, context: ToolContext = ctx()) =>
+  (adminMembershipActionTool.handler as any)(input, context);
+
 describe("T061 MCP admin_membership_action", () => {
   beforeEach(() => {
     process.env.SUPABASE_SERVICE_ROLE_KEY = "test-service-role-secret-key";
     state.auditRows = [];
+    state.usedNonces = new Set();
+    state.auditFails = false;
+    state.contextMatches = true;
 
     state.requireAdmin.mockReset().mockResolvedValue({
       ok: true,
@@ -65,6 +78,17 @@ describe("T061 MCP admin_membership_action", () => {
     state.supabaseServiceRole.mockReset().mockImplementation(() => ({
       from: (table: string) => ({
         insert: (row: Record<string, unknown>) => {
+          if (table === "mcp_confirm_token_uses") {
+            const nonce = String(row.nonce);
+            if (state.usedNonces.has(nonce)) {
+              return Promise.resolve({ data: null, error: { code: "23505", message: "duplicate key" } });
+            }
+            state.usedNonces.add(nonce);
+            return Promise.resolve({ data: null, error: null });
+          }
+          if (table === "store_audit_log" && state.auditFails) {
+            return Promise.resolve({ data: null, error: { code: "XX000", message: "audit down" } });
+          }
           state.auditRows.push({ table, row });
           return Promise.resolve({ data: null, error: null });
         },
@@ -241,5 +265,65 @@ describe("T061 MCP admin_membership_action", () => {
       "membership.revoke",
       "membership.reset_test",
     ]);
+  });
+
+  it("refuses a replayed confirm_token and keeps the grant to a single execution", async () => {
+    const reason = "Grant plus membership for community pilot";
+    const preview = await invokeMembershipTool({ action: "grant", user_id: TARGET_USER_ID, tier: "plus", reason });
+    const input = {
+      action: "grant",
+      user_id: TARGET_USER_ID,
+      tier: "plus",
+      reason,
+      confirm_token: (preview.structuredContent as any).confirm_token,
+    };
+    expect(((await invokeMembershipTool(input)).structuredContent as any).ok).toBe(true);
+
+    const replay = await invokeMembershipTool(input);
+    expect((replay.structuredContent as any).error.code).toBe("confirm_token_used");
+    expect(state.adminGrantMembership).toHaveBeenCalledTimes(1);
+  });
+
+  it("refuses a confirm_token minted for another admin", async () => {
+    const reason = "Grant plus membership for community pilot";
+    const preview = await invokeMembershipTool({ action: "grant", user_id: TARGET_USER_ID, tier: "plus", reason });
+    state.requireAdmin.mockResolvedValueOnce({ ok: true, userId: "admin-user-2" });
+    const res = await invokeMembershipTool(
+      { action: "grant", user_id: TARGET_USER_ID, tier: "plus", reason, confirm_token: (preview.structuredContent as any).confirm_token },
+      ctx("admin-user-2"),
+    );
+    expect((res.structuredContent as any).error.code).toBe("confirm_token_invalid");
+    expect(state.adminGrantMembership).not.toHaveBeenCalled();
+  });
+
+  it("reports ok with audit_failed:true when the audit write fails after the grant succeeded", async () => {
+    state.auditFails = true;
+    const reason = "Grant plus membership for community pilot";
+    const preview = await invokeMembershipTool({ action: "grant", user_id: TARGET_USER_ID, tier: "plus", reason });
+    const res = await invokeMembershipTool({
+      action: "grant",
+      user_id: TARGET_USER_ID,
+      tier: "plus",
+      reason,
+      confirm_token: (preview.structuredContent as any).confirm_token,
+    });
+    expect(res.isError).toBeFalsy();
+    expect((res.structuredContent as any).ok).toBe(true);
+    expect((res.structuredContent as any).audit_failed).toBe(true);
+    expect(state.adminGrantMembership).toHaveBeenCalledTimes(1);
+  });
+
+  it("refuses when the MCP identity does not match the active request", async () => {
+    state.contextMatches = false;
+    const res = await invokeMembershipTool({ action: "view", reason: "Check membership KPIs for weekly review" });
+    expect((res.structuredContent as any).error.code).toBe("auth_context_mismatch");
+    expect(state.adminListMemberships).not.toHaveBeenCalled();
+  });
+
+  it("throws when the service signing secret is missing", async () => {
+    delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+    await expect(
+      invokeMembershipTool({ action: "grant", user_id: TARGET_USER_ID, tier: "plus", reason: "Grant plus membership for community pilot" }),
+    ).rejects.toThrow(/service key not configured/);
   });
 });

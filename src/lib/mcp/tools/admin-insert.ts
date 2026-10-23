@@ -9,6 +9,8 @@ import { z } from "zod";
 import { errorResult, guardError, jsonResult, requireAdmin, supabaseServiceRole } from "./_admin";
 import { logAdminMutation } from "./_admin-audit";
 import {
+  GENERIC_WRITE_REFUSED_MESSAGE,
+  isGenericWritableTable,
   isProtectedSessionTable,
   isProtectedStoreTable,
   SESSION_GUARD_MESSAGE,
@@ -21,7 +23,7 @@ export default defineTool({
   name: "admin_insert",
   title: "Admin: insert rows",
   description:
-    "Admin-only. Insert up to 500 rows into non-catalog public tables (RLS bypassed). Store catalog/publication tables and session/roster/attendance/payment tables require their dedicated guarded tools (host_create_session etc.). Pass `dry_run: true` to validate without writing. Every call is audited.",
+    "Admin-only. Insert up to 500 rows (RLS bypassed) into an allowlisted set of tables only; every other table (including store catalog, session, roster, payment, membership, role and audit tables) is refused and needs its dedicated guarded tool (host_create_session etc.). Requires `reason` (>= 8 characters). Pass `dry_run: true` to validate without writing. Every call is audited.",
   inputSchema: {
     table: z
       .string()
@@ -31,6 +33,7 @@ export default defineTool({
     rows: z.array(z.record(z.string(), z.any())).min(1).max(MAX_ROWS),
     returning: z.string().default("*"),
     dry_run: z.boolean().default(false),
+    reason: z.string().trim().min(8, "reason must be at least 8 characters").max(500),
     trace_id: z.string().max(128).optional().nullable(),
   },
   annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
@@ -43,6 +46,13 @@ export default defineTool({
     if (isProtectedSessionTable(input.table)) {
       return errorResult(SESSION_GUARD_MESSAGE, "session_guard_required");
     }
+    if (!isGenericWritableTable(input.table)) {
+      return errorResult(GENERIC_WRITE_REFUSED_MESSAGE, "table_not_writable");
+    }
+    const reason = (input.reason ?? "").trim();
+    if (reason.length < 8) {
+      return errorResult("reason must be at least 8 characters", "reason_required");
+    }
     try {
       const sb = supabaseServiceRole();
       if (input.dry_run) {
@@ -53,6 +63,7 @@ export default defineTool({
           dryRun: true,
           rows: input.rows,
           rowCount: input.rows.length,
+          extra: { reason },
         });
         return jsonResult(
           {
@@ -73,6 +84,7 @@ export default defineTool({
           traceId: input.trace_id,
           rows: input.rows,
           rowCount: data?.length ?? 0,
+          extra: { reason },
         });
       } catch (auditError: unknown) {
         return errorResult(

@@ -73,7 +73,11 @@ export default defineTool({
       };
     }
     const flexRows = (flexMatches || []) as Array<{ id: string; status: string }>;
-    const flexUnplayed = flexRows.filter((m) => m.status === "proposed" || m.status === "accepted");
+    // Phase C: same rule as season-close-readiness.functions.ts — a flex match is unplayed unless it is
+    // confirmed or void, and a match whose result is still pending_confirm counts too (once, as a set).
+    const flexUnplayed = new Set(
+      flexRows.filter((m) => m.status !== "confirmed" && m.status !== "void").map((m) => m.id),
+    );
     const flexIds = flexRows.map((m) => m.id);
     let flexDisputed: Array<{ match_id: string; status: string }> = [];
     if (flexIds.length > 0) {
@@ -81,19 +85,21 @@ export default defineTool({
         .from("flex_match_results")
         .select("match_id, status")
         .in("match_id", flexIds)
-        .eq("status", "disputed");
+        .in("status", ["disputed", "pending_confirm"]);
       if (rErr) {
         return {
           content: [{ type: "text", text: `[query_failed] ${rErr.message}` }],
           isError: true,
         };
       }
-      flexDisputed = (flexResults || []) as Array<{ match_id: string; status: string }>;
+      const results = (flexResults || []) as Array<{ match_id: string; status: string }>;
+      flexDisputed = results.filter((r) => r.status === "disputed");
+      for (const r of results) if (r.status === "pending_confirm") flexUnplayed.add(r.match_id);
     }
 
     const issues: string[] = [];
     if (unplayed.length > 0) issues.push(`${unplayed.length} fixtures remain unplayed.`);
-    if (flexUnplayed.length > 0) issues.push(`${flexUnplayed.length} flex matches remain unplayed.`);
+    if (flexUnplayed.size > 0) issues.push(`${flexUnplayed.size} flex matches remain unplayed.`);
     if (unconfirmed.length > 0) issues.push(`${unconfirmed.length} played fixtures have unconfirmed score sheets.`);
     if (disputed.length > 0) issues.push(`${disputed.length} match score disputes remain unresolved.`);
     if (flexDisputed.length > 0) issues.push(`${flexDisputed.length} flex match score disputes remain unresolved.`);

@@ -37,10 +37,11 @@ vi.mock("@/lib/mcp/tools/_admin", () => ({
   requireAdmin: vi.fn(async () => ({ ok: false, code: "forbidden", error: "not an admin" })),
 }));
 
-vi.mock("@/lib/mcp/tools/_store-publish-confirm", () => ({
-  fingerprintPublishState: vi.fn(() => "stable-session-fingerprint"),
-  issuePublishConfirmToken: vi.fn(() => "session-confirm-token"),
-  verifyPublishConfirmToken: vi.fn(() => ({ ok: true })),
+vi.mock("@/lib/mcp/tools/_confirm-token", () => ({
+  fingerprintConfirmState: vi.fn(() => "stable-session-fingerprint"),
+  issueConfirmToken: vi.fn(() => "session-confirm-token"),
+  verifyConfirmToken: vi.fn(() => ({ ok: true })),
+  redeemConfirmTokens: vi.fn(async () => ({ ok: true })),
 }));
 
 vi.mock("@/lib/sessions.functions", () => ({ createSessionCore: h.createSessionCore }));

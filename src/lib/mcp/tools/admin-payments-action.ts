@@ -1,4 +1,5 @@
 import { defineTool } from "@lovable.dev/mcp-js";
+import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import {
   approveManualPayment,
@@ -17,17 +18,109 @@ import {
   supabaseServiceRole,
 } from "./_admin";
 import { logAdminMutation } from "./_admin-audit";
+import { requestMatchesStaffContext } from "./_admin-pulse";
 import {
-  fingerprintPublishState,
-  issuePublishConfirmToken,
-  verifyPublishConfirmToken,
-} from "./_store-publish-confirm";
+  fingerprintConfirmState,
+  issueConfirmToken,
+  redeemConfirmTokens,
+} from "./_confirm-token";
+
+const TOOL_NAME = "admin_payments_action";
+
+type Sb = ReturnType<typeof supabaseServiceRole>;
+
+/** Payer shown as first letter + bullets; never a full name, email or phone. */
+async function maskedPayer(sb: Sb, userId: string | null): Promise<string | null> {
+  if (!userId) return null;
+  const { data } = await sb.from("profiles").select("display_name").eq("id", userId).maybeSingle();
+  const name = typeof (data as { display_name?: unknown } | null)?.display_name === "string"
+    ? ((data as { display_name: string }).display_name).trim()
+    : "";
+  return name ? `${name.charAt(0)}•••` : "•••";
+}
+
+/** Loads the record the admin is about to act on, so the preview shows what will change. */
+async function loadPreviewRecord(
+  sb: Sb,
+  input: { action: string; payment_id?: string; payout_id?: string; order_id?: string },
+): Promise<{ ok: true; record: Record<string, unknown> } | { ok: false; message: string }> {
+  if (input.action === "approve_manual" || input.action === "reject_manual") {
+    const { data, error } = await sb
+      .from("payments")
+      .select("id, order_id, amount_cents, currency, status, user_id")
+      .eq("id", input.payment_id!)
+      .maybeSingle();
+    if (error) return { ok: false, message: "Could not load payment." };
+    if (!data) return { ok: false, message: "Payment not found." };
+    const row = data as Record<string, unknown>;
+    return {
+      ok: true,
+      record: {
+        payment_id: row.id,
+        order_id: row.order_id ?? null,
+        amount_cents: row.amount_cents,
+        currency: row.currency,
+        state: row.status,
+        payer: await maskedPayer(sb, (row.user_id as string | null) ?? null),
+      },
+    };
+  }
+  if (input.action === "mark_payout") {
+    const { data, error } = await sb
+      .from("organizer_payouts")
+      .select("id, status, gross_cents, commission_cents, net_cents, order_count, organizer_user_id")
+      .eq("id", input.payout_id!)
+      .maybeSingle();
+    if (error) return { ok: false, message: "Could not load payout." };
+    if (!data) return { ok: false, message: "Payout not found." };
+    const row = data as Record<string, unknown>;
+    return {
+      ok: true,
+      record: {
+        payout_id: row.id,
+        state: row.status,
+        gross_cents: row.gross_cents,
+        commission_cents: row.commission_cents,
+        net_cents: row.net_cents,
+        order_count: row.order_count,
+        payer: await maskedPayer(sb, (row.organizer_user_id as string | null) ?? null),
+      },
+    };
+  }
+  const { data, error } = await sb
+    .from("orders")
+    .select("id, status, total_cents, currency, user_id")
+    .eq("id", input.order_id!)
+    .maybeSingle();
+  if (error) return { ok: false, message: "Could not load order." };
+  if (!data) return { ok: false, message: "Order not found." };
+  const row = data as Record<string, unknown>;
+  return {
+    ok: true,
+    record: {
+      order_id: row.id,
+      state: row.status,
+      total_cents: row.total_cents,
+      currency: row.currency,
+      payer: await maskedPayer(sb, (row.user_id as string | null) ?? null),
+    },
+  };
+}
+
+/** Whitelisted result fields only: server payloads may carry provider bodies or bank data. */
+function safePaymentResult(action: string, result: unknown): Record<string, unknown> {
+  const r = (result ?? {}) as Record<string, unknown>;
+  if (action === "retry_webhook") {
+    return { ok: r.ok === true, http_status: typeof r.http_status === "number" ? r.http_status : null };
+  }
+  return { ok: r.ok !== false };
+}
 
 export default defineTool({
-  name: "admin_payments_action",
+  name: TOOL_NAME,
   title: "ILWIR Admin: payment & payout actions (preview & confirm)",
   description:
-    "Admin-only payment action tool supporting approve_manual, reject_manual, mark_payout, and retry_webhook. Requires reason (>=8 chars) and a two-step preview -> confirm_token handshake, then logs to store_audit_log.",
+    "Admin-only payment action tool supporting approve_manual, reject_manual, mark_payout, and retry_webhook. Requires reason (>=8 chars) and a two-step preview -> confirm_token handshake. The preview shows the record (amount, state, masked payer). Tokens are bound to the calling admin, expire after 15 minutes and are single-use. Writes are logged to store_audit_log.",
   inputSchema: {
     action: z
       .enum(["approve_manual", "reject_manual", "mark_payout", "retry_webhook"])
@@ -71,18 +164,6 @@ export default defineTool({
       .uuid()
       .optional()
       .describe("Target order UUID for retry_webhook."),
-    payment_request_id: z
-      .string()
-      .min(3)
-      .max(128)
-      .optional()
-      .describe("Optional HitPay payment_request_id for retry_webhook."),
-    amount: z
-      .string()
-      .regex(/^\d+(\.\d{1,2})?$/)
-      .optional()
-      .describe("Optional decimal amount string for retry_webhook."),
-    currency: z.string().length(3).optional(),
     webhook_status: z
       .enum(["completed", "failed"])
       .optional()
@@ -102,6 +183,12 @@ export default defineTool({
     openWorldHint: false,
   },
   handler: async (input, ctx) => {
+    if (!requestMatchesStaffContext(ctx)) {
+      return errorResult(
+        "The authenticated MCP identity does not match the active request.",
+        "auth_context_mismatch",
+      );
+    }
     const guard = await requireAdmin(ctx);
     if (!guard.ok) return guardError(guard);
 
@@ -146,19 +233,23 @@ export default defineTool({
       payout_reference: input.payout_reference ?? null,
       failure_reason: input.failure_reason ?? null,
       order_id: input.order_id ?? null,
-      payment_request_id: input.payment_request_id ?? null,
-      amount: input.amount ?? null,
-      currency: input.currency ?? null,
       webhook_status: input.webhook_status ?? null,
       notes: input.notes ?? null,
       reason: input.reason,
     };
 
-    const fingerprint = fingerprintPublishState(previewPayload);
+    const fingerprint = fingerprintConfirmState(previewPayload);
+    const sb = supabaseServiceRole();
 
     if (!input.confirm_token) {
-      const confirm_token = issuePublishConfirmToken({
-        productId: targetId,
+      const loaded = await loadPreviewRecord(sb, input);
+      if (!loaded.ok) {
+        return errorResult(loaded.message, /not found/i.test(loaded.message) ? "not_found" : "invalid_input");
+      }
+      const confirm_token = issueConfirmToken({
+        actorId: guard.userId,
+        tool: TOOL_NAME,
+        target: targetId,
         fingerprint,
       });
       return jsonResult({
@@ -167,25 +258,26 @@ export default defineTool({
         action: input.action,
         target_id: targetId,
         reason: input.reason,
-        preview: previewPayload,
+        preview: { ...previewPayload, record: loaded.record },
         confirm_token,
         next_action:
           "Re-call admin_payments_action with the exact same parameters and confirm_token to execute.",
       });
     }
 
-    const verified = verifyPublishConfirmToken({
-      token: input.confirm_token,
-      productId: targetId,
-      fingerprint,
+    const redeemed = await redeemConfirmTokens(sb, {
+      actorId: guard.userId,
+      tool: TOOL_NAME,
+      entries: [{ token: input.confirm_token, target: targetId, fingerprint }],
     });
-    if (!verified.ok) {
+    if (!redeemed.ok) {
       return errorResult(
-        `Payment action refused (${verified.code}). Request a fresh preview before confirming.`,
-        verified.code,
+        `Payment action refused (${redeemed.code}). Request a fresh preview before confirming.`,
+        redeemed.code,
       );
     }
 
+    const traceId = input.trace_id ?? randomUUID();
     try {
       let result: unknown;
       let tableName = "payments";
@@ -233,18 +325,24 @@ export default defineTool({
         });
       }
 
-      const sb = supabaseServiceRole();
-      await logAdminMutation(sb, guard.userId, `payments.${input.action}`, {
-        tool: "admin_payments_action",
-        table: tableName,
-        traceId: input.trace_id ?? null,
-        rowCount: 1,
-        patch: previewPayload,
-        extra: {
-          reason: input.reason,
-          target_id: targetId,
-        },
-      });
+      // The money action has run from here on; an audit failure must not be reported as failure.
+      let auditFailed = false;
+      try {
+        await logAdminMutation(sb, guard.userId, `payments.${input.action}`, {
+          tool: TOOL_NAME,
+          table: tableName,
+          traceId,
+          rowCount: 1,
+          patch: previewPayload,
+          extra: {
+            reason: input.reason,
+            target_id: targetId,
+          },
+        });
+      } catch {
+        auditFailed = true;
+        console.error(`[${TOOL_NAME}] audit write failed after ${input.action} (trace ${traceId})`);
+      }
 
       return jsonResult({
         ok: true,
@@ -252,7 +350,9 @@ export default defineTool({
         action: input.action,
         target_id: targetId,
         reason: input.reason,
-        result,
+        trace_id: traceId,
+        audit_failed: auditFailed,
+        result: safePaymentResult(input.action, result),
       });
     } catch (err: any) {
       return errorResult(

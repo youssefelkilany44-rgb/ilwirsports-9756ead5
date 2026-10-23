@@ -5,7 +5,10 @@ import { maskPulseText } from "./_admin-pulse";
 import { maskEmail, maskPhone } from "./_mask";
 import { guardStaffError, requireStaff, STAFF_ROLES } from "./_staff";
 import { resolveSessionSportId } from "./find-sessions";
-import * as staffSurfaces from "@/lib/staff-surfaces.functions";
+import { listStaffSessions } from "@/lib/admin-sessions-list.functions";
+
+/** Roles that may see non-public sessions through the fallback reader. */
+const ADMIN_ROLES = new Set(["admin", "super_admin"]);
 
 function sanitizeSessionRow(row: Record<string, any>) {
   return {
@@ -56,19 +59,11 @@ export default defineTool({
     if ("error" in guard) return guardStaffError(guard);
 
     const limit = Math.min(Math.max(input.limit ?? 25, 1), 100);
-    let listFn: ((args: { data: Record<string, unknown> }) => Promise<any>) | undefined;
-    try {
-      const candidate = (staffSurfaces as Record<string, unknown>).listStaffSessions;
-      if (typeof candidate === "function") {
-        listFn = candidate as (args: { data: Record<string, unknown> }) => Promise<any>;
-      }
-    } catch {
-      listFn = undefined;
-    }
+    const listFn = listStaffSessions as unknown as (args: { data: Record<string, unknown> }) => Promise<any>;
 
     if (typeof listFn === "function") {
       try {
-        const result = await (listFn as (args: { data: Record<string, unknown> }) => Promise<any>)({
+        const result = await listFn({
           data: {
             status: input.status,
             city: input.city,
@@ -80,9 +75,11 @@ export default defineTool({
         });
         const rawRows = Array.isArray(result)
           ? result
-          : Array.isArray(result?.sessions)
-            ? result.sessions
-            : [];
+          : Array.isArray(result?.rows)
+            ? result.rows
+            : Array.isArray(result?.sessions)
+              ? result.sessions
+              : [];
         const sessions = rawRows.map((row: Record<string, any>) => sanitizeSessionRow(row));
         return jsonResult({
           sessions,
@@ -102,6 +99,10 @@ export default defineTool({
       )
       .order("start_at", { ascending: false })
       .limit(limit);
+    // Fallback reader: only public sessions unless the caller is an admin.
+    if (!ADMIN_ROLES.has(guard.role)) {
+      query = query.eq("visibility", "public");
+    }
 
     if (input.status && input.status !== "all") {
       query = query.eq("status", input.status);

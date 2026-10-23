@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHmac } from "node:crypto";
 import type { ToolContext } from "@lovable.dev/mcp-js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { wrapTool } from "@/lib/mcp/_telemetry";
@@ -24,9 +24,10 @@ function context(userId: string): ToolContext {
   } as unknown as ToolContext;
 }
 
+/** m6: args_hash is an HMAC-SHA256 under the server key, not a plain SHA-256 that can be guessed. */
 function hashCanonicalArgs(args: Record<string, unknown>): string {
   const canonical = Object.fromEntries(Object.entries(args).sort(([left], [right]) => left.localeCompare(right)));
-  return createHash("sha256").update(JSON.stringify(canonical)).digest("hex");
+  return createHmac("sha256", process.env.SUPABASE_SERVICE_ROLE_KEY ?? "").update(JSON.stringify(canonical)).digest("hex");
 }
 
 describe("T050 MCP telemetry reason and args hash", () => {

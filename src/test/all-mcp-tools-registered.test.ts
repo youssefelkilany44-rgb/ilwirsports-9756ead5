@@ -36,8 +36,8 @@ describe("MCP tool registration guard (Spec 005 Reconciliation)", () => {
   });
 
   it("control: helper modules exist and are explicitly isolated", () => {
-    // 10 internal helpers with _ prefix include the pulse and safe-store-error helpers and must remain isolated.
-    expect(helperFiles.length).toBe(10);
+    // 11 internal helpers with _ prefix (Phase C added _confirm-token.ts) and must remain isolated.
+    expect(helperFiles.length).toBe(11);
     expect(helperFiles).toContain("_admin.ts");
     expect(helperFiles).toContain("_admin-pulse.ts");
     expect(helperFiles).toContain("_safe-store-error.ts");

@@ -15,7 +15,11 @@ const state = vi.hoisted(() => ({
   createBroadcast: vi.fn(),
   cancelBroadcast: vi.fn(),
   auditRows: [] as Array<{ table: string; row: Record<string, unknown> }>,
-  updatedAnnouncements: [] as Array<{ id: string; patch: Record<string, unknown> }>,
+  updatedAnnouncements: [] as Array<{ id: string; patch: Record<string, unknown>; status: string }>,
+  announcementIsDraft: true,
+  usedNonces: new Set<string>(),
+  auditFails: false,
+  contextMatches: true,
 }));
 
 vi.mock("@/lib/campaigns.functions", () => ({
@@ -59,6 +63,10 @@ vi.mock("@/lib/mcp/tools/_admin", () => ({
   }),
 }));
 
+vi.mock("@/lib/mcp/tools/_admin-pulse", () => ({
+  requestMatchesStaffContext: () => state.contextMatches,
+}));
+
 function ctx(userId = "admin-user-1"): ToolContext {
   return {
     isAuthenticated: () => true,
@@ -77,6 +85,10 @@ describe("T062 MCP admin_campaign_action", () => {
     process.env.SUPABASE_SERVICE_ROLE_KEY = "test-service-role-secret-key";
     state.auditRows = [];
     state.updatedAnnouncements = [];
+    state.announcementIsDraft = true;
+    state.usedNonces = new Set();
+    state.auditFails = false;
+    state.contextMatches = true;
 
     state.requireAdmin.mockReset().mockResolvedValue({
       ok: true,
@@ -86,19 +98,33 @@ describe("T062 MCP admin_campaign_action", () => {
     state.supabaseServiceRole.mockReset().mockImplementation(() => ({
       from: (table: string) => ({
         insert: (row: Record<string, unknown>) => {
+          if (table === "mcp_confirm_token_uses") {
+            const nonce = String(row.nonce);
+            if (state.usedNonces.has(nonce)) {
+              return Promise.resolve({ data: null, error: { code: "23505", message: "duplicate key" } });
+            }
+            state.usedNonces.add(nonce);
+            return Promise.resolve({ data: null, error: null });
+          }
+          if (table === "store_audit_log" && state.auditFails) {
+            return Promise.resolve({ data: null, error: { code: "XX000", message: "audit down" } });
+          }
           state.auditRows.push({ table, row });
           return Promise.resolve({ data: null, error: null });
         },
         update: (patch: Record<string, unknown>) => ({
           eq: (_col: string, id: string) => ({
-            select: () => ({
-              maybeSingle: () => {
-                state.updatedAnnouncements.push({ id, patch });
-                return Promise.resolve({
-                  data: { id, ...patch },
-                  error: null,
-                });
-              },
+            eq: (_statusCol: string, status: string) => ({
+              select: () => ({
+                maybeSingle: () => {
+                  state.updatedAnnouncements.push({ id, patch, status });
+                  if (!state.announcementIsDraft) return Promise.resolve({ data: null, error: null });
+                  return Promise.resolve({
+                    data: { id, ...patch },
+                    error: null,
+                  });
+                },
+              }),
             }),
           }),
         }),
@@ -300,5 +326,69 @@ describe("T062 MCP admin_campaign_action", () => {
     expect((updAnnConfirm.structuredContent as any).ok).toBe(true);
     expect(state.updatedAnnouncements).toHaveLength(1);
     expect(state.auditRows).toHaveLength(3);
+  });
+
+  it("only edits draft announcements (status filter) and refuses a non-draft row", async () => {
+    state.announcementIsDraft = false;
+    const input = { action: "update_announcement", announcement_id: "22222222-2222-4222-8222-222222222222", title: "Locked notice", reason: "Try to edit a sent announcement" };
+    const preview = await invokeCampaignTool(input, ctx());
+    const res = await invokeCampaignTool({ ...input, confirm_token: (preview.structuredContent as any).confirm_token }, ctx());
+    expect(res.isError).toBe(true);
+    expect((res.structuredContent as any).error.code).toBe("campaign_action_failed");
+    expect(state.updatedAnnouncements[0]?.status).toBe("draft");
+  });
+
+  it("refuses a javascript: or protocol-relative announcement link and accepts https:// and internal paths", async () => {
+    const base = { action: "update_announcement", announcement_id: "22222222-2222-4222-8222-222222222222", reason: "Fix the announcement call-to-action link" };
+    const bad = await invokeCampaignTool({ ...base, url: "javascript:alert(1)" }, ctx());
+    expect((bad.structuredContent as any).error.code).toBe("invalid_input");
+    const protoRel = await invokeCampaignTool({ ...base, url: "//evil.example/path" }, ctx());
+    expect((protoRel.structuredContent as any).error.code).toBe("invalid_input");
+    const https = await invokeCampaignTool({ ...base, url: "https://ilwirsports.app/store" }, ctx());
+    expect(https.isError).toBeFalsy();
+    const internal = await invokeCampaignTool({ ...base, url: "/sessions" }, ctx());
+    expect(internal.isError).toBeFalsy();
+  });
+
+  it("refuses a blank broadcast audience and an everyone audience without confirm_mass_send", async () => {
+    const base = { action: "update_announcement", announcement_id: "22222222-2222-4222-8222-222222222222", reason: "Retarget the announcement audience" };
+    const blank = await invokeCampaignTool({ ...base, broadcast_audience: {} }, ctx());
+    expect((blank.structuredContent as any).error.code).toBe("invalid_input");
+    const everyone = await invokeCampaignTool({ ...base, broadcast_audience: { everyone: true } }, ctx());
+    expect((everyone.structuredContent as any).error.code).toBe("invalid_input");
+    const confirmed = await invokeCampaignTool({ ...base, broadcast_audience: { everyone: true }, confirm_mass_send: true }, ctx());
+    expect(confirmed.isError).toBeFalsy();
+  });
+
+  it("refuses a replayed confirm_token for an announcement update", async () => {
+    const input = { action: "update_announcement", announcement_id: "22222222-2222-4222-8222-222222222222", title: "Updated Maintenance Notice", reason: "Clarify maintenance window end time" };
+    const preview = await invokeCampaignTool(input, ctx());
+    const confirmed = { ...input, confirm_token: (preview.structuredContent as any).confirm_token };
+    expect(((await invokeCampaignTool(confirmed, ctx())).structuredContent as any).ok).toBe(true);
+    const replay = await invokeCampaignTool(confirmed, ctx());
+    expect((replay.structuredContent as any).error.code).toBe("confirm_token_used");
+    expect(state.updatedAnnouncements).toHaveLength(1);
+  });
+
+  it("reports ok with audit_failed:true when the audit write fails after the announcement update", async () => {
+    state.auditFails = true;
+    const input = { action: "update_announcement", announcement_id: "22222222-2222-4222-8222-222222222222", title: "Updated Maintenance Notice", reason: "Clarify maintenance window end time" };
+    const preview = await invokeCampaignTool(input, ctx());
+    const res = await invokeCampaignTool({ ...input, confirm_token: (preview.structuredContent as any).confirm_token }, ctx());
+    expect(res.isError).toBeFalsy();
+    expect((res.structuredContent as any).audit_failed).toBe(true);
+  });
+
+  it("refuses when the MCP identity does not match the active request", async () => {
+    state.contextMatches = false;
+    const res = await invokeCampaignTool({ action: "list", reason: "Review campaign monitoring for the week" }, ctx());
+    expect((res.structuredContent as any).error.code).toBe("auth_context_mismatch");
+  });
+
+  it("throws when the service signing secret is missing", async () => {
+    delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+    await expect(
+      invokeCampaignTool({ action: "cancel", campaign_id: "11111111-1111-4111-8111-111111111111", reason: "Cancel the duplicate campaign" }, ctx()),
+    ).rejects.toThrow(/service key not configured/);
   });
 });

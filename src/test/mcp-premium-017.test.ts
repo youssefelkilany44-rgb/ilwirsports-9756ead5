@@ -130,11 +130,11 @@ describe("FR-017-20 guided session creation", () => {
   it("refuses a paid session without a verified QR and uses a confirm token", () => {
     expect(read("src/lib/session-create-guide.ts")).toContain('field: "payment_qr_url"');
     expect(src).toContain('"payment_qr_unverified"');
-    expect(src).toContain("issuePublishConfirmToken");
-    expect(src).toContain("verifyPublishConfirmToken");
+    expect(src).toContain("issueConfirmToken");
+    expect(src).toContain("redeemConfirmTokens");
   });
   it("binds the token to the caller and the exact fields", () => {
-    expect(src).toContain('fingerprintPublishState({ actor: userId, action: "host_create_session", payload })');
+    expect(src).toContain('fingerprintConfirmState({ actor: userId, action: "host_create_session", payload })');
   });
   it("creates through the SAME core as the app wizard, with the user's own client", () => {
     expect(src).toContain("createSessionCore(sb, userId, payload");

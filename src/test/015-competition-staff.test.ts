@@ -118,8 +118,8 @@ describe("T073 MCP competition-staff-action — two-step, guarded, audited", () 
 
   it("previews without mutating and binds confirm tokens to fresh state", () => {
     expect(MCP).toContain("competition_staff_preview");
-    expect(MCP).toContain("issuePublishConfirmToken");
-    expect(MCP).toContain("verifyPublishConfirmToken");
+    expect(MCP).toContain("issueConfirmToken");
+    expect(MCP).toContain("redeemConfirmTokens");
     // Confirm paths recompute their target set — fixtures confirmed since
     // the preview are not re-touched.
     expect(MCP).toContain("Recompute the stale set at confirm time");

@@ -458,7 +458,14 @@ describe("016 store tools", () => {
   });
 
   it("update_live_product applies a valid edit, keeps visibility, returns the public URL", async () => {
-    const res = await call("store-update-live-product", { product_id: LIVE_PRODUCT, patch: { price_cents: 13900, seo_title: "Pro Jersey" }, dry_run: false }, STAFF);
+    // m10: a live price change needs a reason and the confirm_token from its preview.
+    const liveEdit = { product_id: LIVE_PRODUCT, patch: { price_cents: 13900, seo_title: "Pro Jersey" }, dry_run: false };
+    const preview = await call("store-update-live-product", { ...liveEdit, reason: "Owner approved the Pro Jersey price" }, STAFF);
+    const res = await call(
+      "store-update-live-product",
+      { ...liveEdit, reason: "Owner approved the Pro Jersey price", confirm_token: preview.structuredContent.live_product_edit.confirm_token },
+      STAFF,
+    );
     expect(res.isError, JSON.stringify(res)).toBeUndefined();
     expect(res.structuredContent.live_product_edit.public_url).toBe("https://ilwirsports.app/product/ilwir-pro-jersey");
     const upd = db.writes.find((w) => w.table === "products" && w.op === "update");

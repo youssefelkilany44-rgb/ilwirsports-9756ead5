@@ -5,11 +5,13 @@ import { errorResult, jsonResult, supabaseServiceRole } from "./_admin";
 import { evaluatePublishReadiness } from "@/lib/store-product-truth";
 import { ALLOWED_PATCH_FIELDS } from "./draft-edit-product-fields";
 import {
-  fingerprintPublishState,
-  issuePublishConfirmToken,
-  verifyPublishConfirmToken,
-} from "./_store-publish-confirm";
+  fingerprintConfirmState,
+  issueConfirmToken,
+  redeemConfirmTokens,
+} from "./_confirm-token";
 import { classifyToolError } from "../_telemetry";
+
+const TOOL_NAME = "store_publish_product_with_confirmation";
 
 const READINESS_SELECT =
   "id, title, slug, description, price_cents, currency, billing_model, product_kind, external_url, is_active, status, archived_at, draft_of, product_images(url, alt), product_variants(size, color, stock, price_cents), product_digital_assets(storage_path, is_current)";
@@ -34,7 +36,7 @@ async function readForReadiness(sb: ReturnType<typeof supabaseServiceRole>, prod
 
 function fingerprintOf(product: Record<string, unknown>): string {
   const readiness = evaluatePublishReadiness(product as never);
-  return fingerprintPublishState({
+  return fingerprintConfirmState({
     product_id: product.id,
     reasons: readiness.reasons,
     title: product.title,
@@ -93,7 +95,12 @@ export default defineTool({
         pending_field_patches: patches,
         ...(readiness.ok
           ? {
-              confirm_token: issuePublishConfirmToken({ productId: product_id, fingerprint: fingerprintOf(product) }),
+              confirm_token: issueConfirmToken({
+                actorId: guard.userId,
+                tool: TOOL_NAME,
+                target: product_id,
+                fingerprint: fingerprintOf(product),
+              }),
               next_action:
                 "Show this preview to the admin. Publish only after they explicitly approve, by calling again with confirm_token (and optionally apply_draft_id).",
             }
@@ -110,19 +117,22 @@ export default defineTool({
       return safeDatabaseError("verify fresh product publish readiness", e);
     }
     if (!fresh) return errorResult("Product not found", "not_found");
-    const verified = verifyPublishConfirmToken({
-      token: confirm_token,
-      productId: product_id,
-      fingerprint: fingerprintOf(fresh),
+    // Verify (actor, tool, target, fresh fingerprint) and spend the nonce before any write.
+    const redeemed = await redeemConfirmTokens(sb, {
+      actorId: guard.userId,
+      tool: TOOL_NAME,
+      entries: [{ token: confirm_token, target: product_id, fingerprint: fingerprintOf(fresh) }],
     });
-    if (!verified.ok) {
+    if (!redeemed.ok) {
       const advice =
-        verified.code === "confirm_token_expired"
+        redeemed.code === "confirm_token_expired"
           ? "Request a fresh preview."
-          : verified.code === "confirm_token_stale"
+          : redeemed.code === "confirm_token_stale"
             ? "The product changed since the preview — request a fresh preview."
-            : "Echo the confirm_token from the preview unchanged.";
-      return errorResult(`Publish refused (${verified.code}). ${advice}`, verified.code);
+            : redeemed.code === "confirm_token_used"
+              ? "This confirm_token was already used. Request a fresh preview."
+              : "Echo the confirm_token from the preview unchanged.";
+      return errorResult(`Publish refused (${redeemed.code}). ${advice}`, redeemed.code);
     }
 
     const { publishProduct, updateProductDraft, PublishNotReadyError } = await import(

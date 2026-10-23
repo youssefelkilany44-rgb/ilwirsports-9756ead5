@@ -1,18 +1,22 @@
 import { defineTool } from "@lovable.dev/mcp-js";
+import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { errorResult, jsonResult, supabaseServiceRole } from "./_admin";
 import { logAdminMutation } from "./_admin-audit";
 import { guardStaffError, requireStaff, STAFF_ROLES } from "./_staff";
+import { requestMatchesStaffContext } from "./_admin-pulse";
 import {
-  fingerprintPublishState,
-  issuePublishConfirmToken,
-  verifyPublishConfirmToken,
-} from "./_store-publish-confirm";
+  fingerprintConfirmState,
+  issueConfirmToken,
+  redeemConfirmTokens,
+} from "./_confirm-token";
 import * as staffSurfaces from "@/lib/staff-surfaces.functions";
 import { updateClubListingKind } from "@/lib/admin.functions";
 
+const TOOL_NAME = "staff_club_action";
+
 export default defineTool({
-  name: "staff_club_action",
+  name: TOOL_NAME,
   title: "ILWIR Staff: club action (preview & confirm)",
   description:
     "Two-step preview and confirm staff moderation on clubs: feature, suspend, or listing_kind. Requires staff role, an audit reason (>=8 chars), and a confirm_token on execution.",
@@ -30,9 +34,9 @@ export default defineTool({
       .optional()
       .describe("Required when action is 'suspend': whether the club is suspended."),
     listing_kind: z
-      .enum(["community", "venue_info", "verified_partner"])
+      .enum(["community", "directory"])
       .optional()
-      .describe("Required when action is 'listing_kind': new listing classification."),
+      .describe("Required when action is 'listing_kind': 'community' or 'directory', the values updateClubListingKind accepts."),
     reason: z
       .string()
       .trim()
@@ -52,6 +56,12 @@ export default defineTool({
     openWorldHint: false,
   },
   handler: async (input, ctx) => {
+    if (!requestMatchesStaffContext(ctx)) {
+      return errorResult(
+        "The authenticated MCP identity does not match the active request.",
+        "auth_context_mismatch",
+      );
+    }
     const guard = await requireStaff(ctx, STAFF_ROLES);
     if ("error" in guard) return guardStaffError(guard);
 
@@ -63,7 +73,7 @@ export default defineTool({
     }
     if (input.action === "listing_kind" && !input.listing_kind) {
       return errorResult(
-        "listing_kind ('community' | 'venue_info' | 'verified_partner') is required when action is 'listing_kind'.",
+        "listing_kind ('community' | 'directory') is required when action is 'listing_kind'.",
         "invalid_input",
       );
     }
@@ -76,11 +86,13 @@ export default defineTool({
       listing_kind: input.action === "listing_kind" ? input.listing_kind! : null,
       reason: input.reason,
     };
-    const fingerprint = fingerprintPublishState(previewState);
+    const fingerprint = fingerprintConfirmState(previewState);
 
     if (!input.confirm_token) {
-      const confirm_token = issuePublishConfirmToken({
-        productId: input.club_id,
+      const confirm_token = issueConfirmToken({
+        actorId: guard.userId,
+        tool: TOOL_NAME,
+        target: input.club_id,
         fingerprint,
       });
       return jsonResult({
@@ -92,18 +104,20 @@ export default defineTool({
       });
     }
 
-    const verified = verifyPublishConfirmToken({
-      token: input.confirm_token,
-      productId: input.club_id,
-      fingerprint,
+    const sb = supabaseServiceRole();
+    const redeemed = await redeemConfirmTokens(sb, {
+      actorId: guard.userId,
+      tool: TOOL_NAME,
+      entries: [{ token: input.confirm_token, target: input.club_id, fingerprint }],
     });
-    if (!verified.ok) {
+    if (!redeemed.ok) {
       return errorResult(
-        `Club action refused (${verified.code}). Request a fresh preview before confirming.`,
-        verified.code,
+        `Club action refused (${redeemed.code}). Request a fresh preview before confirming.`,
+        redeemed.code,
       );
     }
 
+    const traceId = randomUUID();
     try {
       let result: unknown;
       if (input.action === "feature") {
@@ -152,18 +166,26 @@ export default defineTool({
         }
       }
 
-      const sb = supabaseServiceRole();
-      await logAdminMutation(sb, guard.userId, `club.${input.action}`, {
-        tool: "staff_club_action",
+      // The write has succeeded from here on; an audit failure must not be reported as failure.
+      let auditFailed = false;
+      try {
+        await logAdminMutation(sb, guard.userId, `club.${input.action}`, {
+          tool: TOOL_NAME,
+          traceId,
         table: "clubs",
         rowCount: 1,
         extra: {
           ...previewState,
         },
-      });
+        });
+      } catch {
+        auditFailed = true;
+      }
 
       return jsonResult({
         ok: true,
+        trace_id: traceId,
+        audit_failed: auditFailed,
         mode: "confirmed",
         ...previewState,
         result,

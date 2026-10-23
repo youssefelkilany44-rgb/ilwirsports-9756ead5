@@ -1,0 +1,132 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { ToolContext } from "@lovable.dev/mcp-js";
+import createSession from "@/lib/mcp/tools/host-create-session";
+
+// 022 Phase C M3: host_create_session runs the real _confirm-token helper (no mock here).
+const h = vi.hoisted(() => ({
+  actorId: "00000000-0000-4000-8000-000000000050",
+  usedNonces: new Set<string>(),
+  createSessionCore: vi.fn(),
+}));
+
+vi.mock("@/lib/sessions.functions", () => ({ createSessionCore: h.createSessionCore }));
+
+vi.mock("@/lib/mcp/tools/_admin", () => {
+  const query = (table: string) => {
+    const result = () => {
+      if (table === "sports") return { data: [{ id: "sport-futsal", slug: "futsal", name: "Futsal" }], error: null };
+      if (table === "session_participants") return { data: [], error: null };
+      return { data: null, error: null };
+    };
+    const chain: Record<string, unknown> = {
+      select: () => chain,
+      order: () => chain,
+      eq: () => chain,
+      then: (resolve: (value: unknown) => unknown, reject: (reason: unknown) => unknown) =>
+        Promise.resolve(result()).then(resolve, reject),
+    };
+    return chain;
+  };
+  return {
+    errorResult: (message: string, code: string) => ({ isError: true, structuredContent: { error: { code, message } } }),
+    jsonResult: (value: unknown) => ({ structuredContent: value }),
+    supabaseForUser: () => ({ from: query }),
+    supabaseServiceRole: () => ({
+      from: (table: string) => {
+        if (table !== "mcp_confirm_token_uses") return query(table);
+        return {
+          insert: async (row: { nonce: string }) => {
+            if (h.usedNonces.has(row.nonce)) return { data: null, error: { code: "23505", message: "duplicate key" } };
+            h.usedNonces.add(row.nonce);
+            return { data: null, error: null };
+          },
+        };
+      },
+    }),
+  };
+});
+
+function ctx(): ToolContext {
+  return {
+    isAuthenticated: () => true,
+    getUserId: () => h.actorId,
+    getToken: () => "host-token",
+  } as unknown as ToolContext;
+}
+
+function freeAnswers() {
+  const start = new Date(Date.now() + 3 * 86_400_000).toISOString();
+  const end = new Date(Date.parse(start) + 60 * 60_000).toISOString();
+  return {
+    title: "Friday Futsal",
+    sport: "Futsal",
+    start_at: start,
+    end_at: end,
+    venue_name: "ILWIR QA Court",
+    venue_address: "Kuala Lumpur",
+    venue_confirmed: true,
+    venue_type: "indoor" as const,
+    lat: 3.139,
+    lng: 101.6869,
+    capacity: 12,
+    host_plays: true,
+    fee_mode: "free" as const,
+    play_format: "5v5",
+    game_template: "casual" as const,
+    gender: "mixed" as const,
+    min_skill: "any" as const,
+    visibility: "public" as const,
+  };
+}
+
+const handler = (createSession as unknown as { handler: (input: unknown, c: ToolContext) => Promise<any> }).handler;
+
+async function previewToken(answers = freeAnswers()): Promise<string> {
+  const res = await handler(answers, ctx());
+  const token = res.structuredContent?.confirm_token;
+  if (typeof token !== "string") throw new Error("host_create_session preview did not return a confirm_token");
+  return token;
+}
+
+beforeEach(() => {
+  vi.stubEnv("SUPABASE_URL", "https://example.supabase.co");
+  vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "host-test-" + "service-" + "key");
+  h.actorId = "00000000-0000-4000-8000-000000000050";
+  h.usedNonces = new Set();
+  h.createSessionCore.mockReset().mockResolvedValue({
+    id: "00000000-0000-4000-8000-000000000060",
+    slug: "friday-futsal",
+    start_at: null,
+    end_at: null,
+  });
+});
+
+describe("022 M3 host_create_session confirm token", () => {
+  it("creates once on confirm and refuses a replay with confirm_token_used", async () => {
+    const answers = freeAnswers();
+    const token = await previewToken(answers);
+    expect(token.split(".")).toHaveLength(6);
+
+    const first: any = await handler({ ...answers, confirm_token: token }, ctx());
+    expect(first.isError).toBeFalsy();
+    expect(first.structuredContent.status).toBe("created");
+    expect(h.createSessionCore).toHaveBeenCalledTimes(1);
+
+    const replay: any = await handler({ ...answers, confirm_token: token }, ctx());
+    expect(replay.isError).toBe(true);
+    expect(replay.structuredContent.error.code).toBe("confirm_token_used");
+    expect(h.createSessionCore).toHaveBeenCalledTimes(1);
+  });
+
+  it("refuses a token minted for another host before any session is created", async () => {
+    const answers = freeAnswers();
+    const token = await previewToken(answers);
+    h.actorId = "00000000-0000-4000-8000-000000000051";
+
+    const res: any = await handler({ ...answers, confirm_token: token }, ctx());
+
+    expect(res.isError).toBe(true);
+    expect(res.structuredContent.error.code).toBe("confirm_token_invalid");
+    expect(h.createSessionCore).not.toHaveBeenCalled();
+  });
+});

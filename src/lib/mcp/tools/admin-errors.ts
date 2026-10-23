@@ -5,7 +5,8 @@ import { listAdminRpcErrors } from "@/lib/admin/rpc-errors.functions";
 import { listSwErrors } from "@/lib/admin/sw-errors.functions";
 import { errorResult, requireAdmin, supabaseServiceRole } from "./_admin";
 import { requestMatchesStaffContext } from "./_admin-pulse";
-import errorBaselineRaw from "../../../../specs/021-trust-admin-mcp-closure/evidence/phase-d/errors-baseline.json?raw";
+// m11: a copy of the 021 phase-d baseline, so the specs/ tree is not bundled into the MCP worker.
+import errorBaselineRaw from "../data/errors-baseline.json?raw";
 
 type BaselineRow = { source?: unknown; route?: unknown; message?: unknown; occurrences?: unknown };
 type ErrorBaseline = {

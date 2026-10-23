@@ -1,4 +1,5 @@
 import { defineTool } from "@lovable.dev/mcp-js";
+import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import {
   AudienceSchema,
@@ -14,6 +15,7 @@ import {
   listBroadcasts,
   type BroadcastAudience,
 } from "@/lib/broadcasts.functions";
+import { validateBroadcastAudience } from "@/lib/broadcast-lifecycle";
 import {
   errorResult,
   guardError,
@@ -22,11 +24,20 @@ import {
   supabaseServiceRole,
 } from "./_admin";
 import { logAdminMutation } from "./_admin-audit";
+import { requestMatchesStaffContext } from "./_admin-pulse";
 import {
-  fingerprintPublishState,
-  issuePublishConfirmToken,
-  verifyPublishConfirmToken,
-} from "./_store-publish-confirm";
+  fingerprintConfirmState,
+  issueConfirmToken,
+  redeemConfirmTokens,
+} from "./_confirm-token";
+
+const TOOL_NAME = "admin_campaign_action";
+
+/** Announcement links: absolute https:// URLs or internal paths starting with a single "/". */
+function isSafeAnnouncementLink(url: string): boolean {
+  if (/^https:\/\//i.test(url)) return true;
+  return url.startsWith("/") && !url.startsWith("//") && !url.includes("\\");
+}
 
 const BroadcastAudienceInput = z.object({
   everyone: z.boolean().optional(),
@@ -36,10 +47,10 @@ const BroadcastAudienceInput = z.object({
 });
 
 export default defineTool({
-  name: "admin_campaign_action",
+  name: TOOL_NAME,
   title: "ILWIR Admin: campaign and announcement actions (preview & confirm)",
   description:
-    "Admin-only campaign and announcement management wrapping campaigns.functions.ts (list, create, update, cancel, schedule) and broadcasts.functions.ts (create_announcement, update_announcement). Mutating actions require a two-step preview -> confirm_token handshake and write an audit log entry.",
+    "Admin-only campaign and announcement management wrapping campaigns.functions.ts (list, create, update, cancel, schedule) and broadcasts.functions.ts (create_announcement, update_announcement). update_announcement only edits announcements still in status 'draft', re-applies the broadcast audience rules (a blank audience is refused; everyone needs confirm_mass_send) and accepts only https:// or internal '/' links. Mutating actions require a two-step preview -> confirm_token handshake (tokens bound to the calling admin, 15-minute expiry, single-use) and write an audit log entry.",
   inputSchema: {
     action: z
       .enum([
@@ -97,6 +108,12 @@ export default defineTool({
     openWorldHint: false,
   },
   handler: async (input, ctx) => {
+    if (!requestMatchesStaffContext(ctx)) {
+      return errorResult(
+        "The authenticated MCP identity does not match the active request.",
+        "auth_context_mismatch",
+      );
+    }
     const guard = await requireAdmin(ctx);
     if (!guard.ok) return guardError(guard);
 
@@ -160,6 +177,34 @@ export default defineTool({
           "invalid_input",
         );
       }
+      const editsAnything =
+        input.title !== undefined ||
+        input.body !== undefined ||
+        input.url !== undefined ||
+        input.priority !== undefined ||
+        input.scheduled_at !== undefined ||
+        input.broadcast_audience !== undefined ||
+        input.status === "cancelled";
+      if (!editsAnything) {
+        return errorResult("update_announcement requires at least one field to change.", "invalid_input");
+      }
+      if (input.broadcast_audience !== undefined) {
+        const audienceCheck = validateBroadcastAudience(input.broadcast_audience);
+        if (!audienceCheck.ok) return errorResult(audienceCheck.reason, "invalid_input");
+        if (input.broadcast_audience.everyone === true && input.confirm_mass_send !== true) {
+          return errorResult(
+            "An everyone audience targets every profile; set confirm_mass_send=true after reviewing the preview.",
+            "invalid_input",
+          );
+        }
+      }
+    }
+    if (
+      (input.action === "create_announcement" || input.action === "update_announcement") &&
+      input.url !== undefined &&
+      !isSafeAnnouncementLink(input.url)
+    ) {
+      return errorResult("Announcement link must be https:// or an internal path starting with '/'.", "invalid_input");
     }
 
     const targetId =
@@ -186,11 +231,13 @@ export default defineTool({
       reason: input.reason,
     };
 
-    const fingerprint = fingerprintPublishState(previewPayload);
+    const fingerprint = fingerprintConfirmState(previewPayload);
 
     if (!input.confirm_token) {
-      const confirm_token = issuePublishConfirmToken({
-        productId: targetId,
+      const confirm_token = issueConfirmToken({
+        actorId: guard.userId,
+        tool: TOOL_NAME,
+        target: targetId,
         fingerprint,
       });
       return jsonResult({
@@ -206,18 +253,20 @@ export default defineTool({
       });
     }
 
-    const verified = verifyPublishConfirmToken({
-      token: input.confirm_token,
-      productId: targetId,
-      fingerprint,
+    const sb = supabaseServiceRole();
+    const redeemed = await redeemConfirmTokens(sb, {
+      actorId: guard.userId,
+      tool: TOOL_NAME,
+      entries: [{ token: input.confirm_token, target: targetId, fingerprint }],
     });
-    if (!verified.ok) {
+    if (!redeemed.ok) {
       return errorResult(
-        `Campaign action refused (${verified.code}). Request a fresh preview before confirming.`,
-        verified.code,
+        `Campaign action refused (${redeemed.code}). Request a fresh preview before confirming.`,
+        redeemed.code,
       );
     }
 
+    const traceId = input.trace_id ?? randomUUID();
     try {
       let result: unknown;
       const isAnnouncement =
@@ -282,7 +331,6 @@ export default defineTool({
             data: { id: input.announcement_id! },
           });
         } else {
-          const sb = supabaseServiceRole();
           const patch: Record<string, unknown> = {};
           if (input.title !== undefined) patch.title = input.title;
           if (input.body !== undefined) patch.body = input.body;
@@ -292,29 +340,39 @@ export default defineTool({
           if (input.broadcast_audience !== undefined) {
             patch.audience = input.broadcast_audience;
           }
+          // Draft-only: a queued, sending or finished announcement must never be rewritten.
           const { data: updated, error: updateErr } = await sb
             .from("notification_campaigns")
             .update(patch)
             .eq("id", input.announcement_id!)
+            .eq("status", "draft")
             .select()
             .maybeSingle();
           if (updateErr) throw new Error(updateErr.message);
+          if (!updated) {
+            throw new Error("Announcement not found or not a draft; only draft announcements can be edited.");
+          }
           result = updated;
         }
       }
 
-      const sb = supabaseServiceRole();
-      await logAdminMutation(sb, guard.userId, `campaign.${input.action}`, {
-        tool: "admin_campaign_action",
-        table: isAnnouncement ? "notification_campaigns" : "push_campaigns",
-        traceId: input.trace_id ?? null,
-        rowCount: 1,
-        patch: previewPayload,
-        extra: {
-          reason: input.reason,
-          target_id: targetId,
-        },
-      });
+      // The change has succeeded from here on; an audit failure must not be reported as failure.
+      let auditFailed = false;
+      try {
+        await logAdminMutation(sb, guard.userId, `campaign.${input.action}`, {
+          tool: TOOL_NAME,
+          table: isAnnouncement ? "notification_campaigns" : "push_campaigns",
+          traceId,
+          rowCount: 1,
+          patch: previewPayload,
+          extra: {
+            reason: input.reason,
+            target_id: targetId,
+          },
+        });
+      } catch {
+        auditFailed = true;
+      }
 
       return jsonResult({
         ok: true,
@@ -322,6 +380,8 @@ export default defineTool({
         action: input.action,
         target_id: targetId,
         reason: input.reason,
+        trace_id: traceId,
+        audit_failed: auditFailed,
         result,
       });
     } catch (err: any) {

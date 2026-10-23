@@ -3,6 +3,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import adminFeatureFlagsTool from "@/lib/mcp/tools/admin-feature-flags";
 
 const state = vi.hoisted(() => ({
+  usedNonces: new Set<string>(),
+  auditFails: false,
+  contextMatches: true,
   requireAdmin: vi.fn(),
   supabaseServiceRole: vi.fn(),
   setFeatureFlags: vi.fn(),
@@ -31,6 +34,10 @@ vi.mock("@/lib/mcp/tools/_admin", () => ({
     content: [{ type: "text", text: JSON.stringify(payload) }],
     structuredContent: payload,
   }),
+}));
+
+vi.mock("@/lib/mcp/tools/_admin-pulse", () => ({
+  requestMatchesStaffContext: () => state.contextMatches,
 }));
 
 function ctx(userId = "admin-user-1"): ToolContext {
@@ -67,6 +74,9 @@ describe("T063 MCP admin_feature_flags", () => {
       },
     ];
 
+    state.usedNonces = new Set();
+    state.auditFails = false;
+    state.contextMatches = true;
     state.requireAdmin.mockReset().mockResolvedValue({
       ok: true,
       userId: "admin-user-1",
@@ -78,6 +88,17 @@ describe("T063 MCP admin_feature_flags", () => {
           order: () => Promise.resolve({ data: state.flagRows, error: null }),
         }),
         insert: (row: Record<string, unknown>) => {
+          if (table === "mcp_confirm_token_uses") {
+            const nonce = String(row.nonce);
+            if (state.usedNonces.has(nonce)) {
+              return Promise.resolve({ data: null, error: { code: "23505", message: "duplicate key" } });
+            }
+            state.usedNonces.add(nonce);
+            return Promise.resolve({ data: null, error: null });
+          }
+          if (table === "store_audit_log" && state.auditFails) {
+            return Promise.resolve({ data: null, error: { code: "XX000", message: "audit down" } });
+          }
           state.auditRows.push({ table, row });
           return Promise.resolve({ data: null, error: null });
         },
@@ -176,5 +197,60 @@ describe("T063 MCP admin_feature_flags", () => {
       actor: "admin-user-1",
       action: "feature_flags.set",
     });
+  });
+
+  it("allows a dotted flag key (store.checkout) to round-trip through preview -> confirm", async () => {
+    const input = { action: "set", key: "store.checkout", enabled: false, reason: "Pause checkout while payment provider is reviewed" };
+    const preview = await invokeFeatureFlagsTool(input);
+    expect(preview.isError).toBeFalsy();
+    const res = await invokeFeatureFlagsTool({ ...input, confirm_token: (preview.structuredContent as any).confirm_token });
+    expect(res.isError).toBeFalsy();
+    expect((res.structuredContent as any).ok).toBe(true);
+    expect(state.setFeatureFlags).toHaveBeenCalledTimes(1);
+  });
+
+  it("refuses a replayed confirm_token for a feature flag write", async () => {
+    const input = { action: "set", key: "tournaments", enabled: true, reason: "Enable tournaments for the spring league" };
+    const preview = await invokeFeatureFlagsTool(input);
+    const confirmed = { ...input, confirm_token: (preview.structuredContent as any).confirm_token };
+    expect(((await invokeFeatureFlagsTool(confirmed)).structuredContent as any).ok).toBe(true);
+    const replay = await invokeFeatureFlagsTool(confirmed);
+    expect((replay.structuredContent as any).error.code).toBe("confirm_token_used");
+    expect(state.setFeatureFlags).toHaveBeenCalledTimes(1);
+  });
+
+  it("refuses a token whose flag payload changed after preview", async () => {
+    const input = { action: "set", key: "tournaments", enabled: true, reason: "Enable tournaments for the spring league" };
+    const preview = await invokeFeatureFlagsTool(input);
+    const res = await invokeFeatureFlagsTool({
+      ...input,
+      enabled: false,
+      confirm_token: (preview.structuredContent as any).confirm_token,
+    });
+    expect((res.structuredContent as any).error.code).toBe("confirm_token_stale");
+    expect(state.setFeatureFlags).not.toHaveBeenCalled();
+  });
+
+  it("reports ok with audit_failed:true when the audit write fails after the flag write", async () => {
+    state.auditFails = true;
+    const input = { action: "set", key: "tournaments", enabled: true, reason: "Enable tournaments for the spring league" };
+    const preview = await invokeFeatureFlagsTool(input);
+    const res = await invokeFeatureFlagsTool({ ...input, confirm_token: (preview.structuredContent as any).confirm_token });
+    expect(res.isError).toBeFalsy();
+    expect((res.structuredContent as any).audit_failed).toBe(true);
+    expect(state.setFeatureFlags).toHaveBeenCalledTimes(1);
+  });
+
+  it("refuses when the MCP identity does not match the active request", async () => {
+    state.contextMatches = false;
+    const res = await invokeFeatureFlagsTool({ action: "list", reason: "Review flag state before release" });
+    expect((res.structuredContent as any).error.code).toBe("auth_context_mismatch");
+  });
+
+  it("throws when the service signing secret is missing", async () => {
+    delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+    await expect(
+      invokeFeatureFlagsTool({ action: "set", key: "tournaments", enabled: true, reason: "Enable tournaments for the spring league" }),
+    ).rejects.toThrow(/service key not configured/);
   });
 });

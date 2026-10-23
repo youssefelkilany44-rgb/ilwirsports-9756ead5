@@ -14,12 +14,21 @@ import { classifyToolError, safeDatabaseError } from "../_telemetry";
 import { errorResult, jsonResult, supabaseServiceRole } from "./_admin";
 import { logAdminMutation } from "./_admin-audit";
 import { guardStaffError, requireStaff, STORE_ROLES } from "./_staff";
+import { fingerprintConfirmState, issueConfirmToken, redeemConfirmTokens } from "./_confirm-token";
+
+const TOOL_NAME = "store_create_article";
 
 export const ARTICLE_CONFIRM_TTL_MS = 15 * 60 * 1000;
 
+/**
+ * Legacy article token helpers. The store_create_article handler no longer uses them
+ * (it uses _confirm-token); store_delete_article still imports them, so they stay until
+ * that tool is migrated. Same server secret. No fallback: a missing secret refuses the tool.
+ */
 function signingKey(): string {
   const key = (process.env.SUPABASE_SERVICE_ROLE_KEY ?? "").trim();
-  return key || "ilwir-mcp-article-confirm-key";
+  if (!key) throw new Error("article confirm unavailable: service key not configured");
+  return key;
 }
 
 export function fingerprintArticleAction(payload: unknown): string {
@@ -189,11 +198,17 @@ export default defineTool({
     };
 
     if (!input.confirm_token) {
-      const confirmToken = issueConfirmationToken({
-        action: "store_create_article",
-        actorId: guard.userId,
-        payload: tokenPayload,
-      });
+      let confirmToken: string;
+      try {
+        confirmToken = issueConfirmToken({
+          actorId: guard.userId,
+          tool: TOOL_NAME,
+          target: input.slug,
+          fingerprint: fingerprintConfirmState(tokenPayload),
+        });
+      } catch {
+        return errorResult("Article preview unavailable: confirm signing is not configured.", "confirm_unavailable");
+      }
       return jsonResult(
         {
           mode: "preview",
@@ -221,20 +236,24 @@ export default defineTool({
       );
     }
 
-    const verified = consumeConfirmationToken({
-      token: input.confirm_token,
-      action: "store_create_article",
-      actorId: guard.userId,
-      payload: tokenPayload,
-    });
-    if (!verified.ok) {
+    const sb = supabaseServiceRole();
+    let redeemed: Awaited<ReturnType<typeof redeemConfirmTokens>>;
+    try {
+      redeemed = await redeemConfirmTokens(sb, {
+        actorId: guard.userId,
+        tool: TOOL_NAME,
+        entries: [{ token: input.confirm_token, target: input.slug, fingerprint: fingerprintConfirmState(tokenPayload) }],
+      });
+    } catch {
+      return errorResult("Article confirm unavailable: confirm signing is not configured.", "confirm_unavailable");
+    }
+    if (!redeemed.ok) {
       return errorResult(
-        `Article creation refused (${verified.code}). Request a fresh preview first.`,
-        verified.code,
+        `Article creation refused (${redeemed.code}). Request a fresh preview first.`,
+        redeemed.code,
       );
     }
 
-    const sb = supabaseServiceRole();
     const nowIso = new Date().toISOString();
     const rowPayload: Record<string, unknown> = {
       slug: input.slug,

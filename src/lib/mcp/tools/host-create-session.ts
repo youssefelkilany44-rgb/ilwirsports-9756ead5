@@ -1,11 +1,13 @@
 import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
-import { errorResult, jsonResult, supabaseForUser } from "./_admin";
+import { errorResult, jsonResult, supabaseForUser, supabaseServiceRole } from "./_admin";
 import {
-  fingerprintPublishState,
-  issuePublishConfirmToken,
-  verifyPublishConfirmToken,
-} from "./_store-publish-confirm";
+  fingerprintConfirmState,
+  issueConfirmToken,
+  redeemConfirmTokens,
+} from "./_confirm-token";
+
+const TOOL_NAME = "host_create_session";
 import { mapsUrl } from "@/lib/geocode.server";
 import { genderToDb, missingSteps, perPlayerCents } from "@/lib/session-create-guide";
 import { toMalaysiaIso } from "@/lib/format-datetime";
@@ -173,7 +175,7 @@ export default defineTool({
       include_host: input.host_plays!,
       photographer: false,
     };
-    const fingerprint = fingerprintPublishState({ actor: userId, action: "host_create_session", payload });
+    const fingerprint = fingerprintConfirmState({ actor: userId, action: "host_create_session", payload });
     const subject = `create:${userId}`;
 
     if (!input.confirm_token) {
@@ -198,7 +200,7 @@ export default defineTool({
             style: payload.game_template,
             visibility: payload.visibility,
           },
-          confirm_token: issuePublishConfirmToken({ productId: subject, fingerprint }),
+          confirm_token: issueConfirmToken({ actorId: userId, tool: TOOL_NAME, target: subject, fingerprint }),
           next_step:
             "Show this summary neatly and ask 'Shall I create it?'. If yes, call host_create_session again with the SAME answers plus confirm_token (valid 15 min). If anything changes, call without a token to get a new summary.",
         },
@@ -206,7 +208,12 @@ export default defineTool({
       );
     }
 
-    const v = verifyPublishConfirmToken({ token: input.confirm_token, productId: subject, fingerprint });
+    // Verify and spend the token (single use) before the session is created.
+    const v = await redeemConfirmTokens(supabaseServiceRole(), {
+      actorId: userId,
+      tool: TOOL_NAME,
+      entries: [{ token: input.confirm_token, target: subject, fingerprint }],
+    });
     if (!v.ok) {
       const why =
         v.code === "confirm_token_stale"

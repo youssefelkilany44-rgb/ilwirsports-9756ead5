@@ -2,6 +2,17 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ToolContext } from "@lovable.dev/mcp-js";
 import createDraft from "@/lib/mcp/tools/store-create-product-draft";
 import updateLive from "@/lib/mcp/tools/store-update-live-product";
+
+/** m10: a live price change needs a reason and the confirm_token from its preview. */
+async function confirmedPriceEdit(input: any, ctx: unknown) {
+  const reason = "Owner approved the test price change";
+  const preview: any = await (updateLive as any).handler({ ...input, reason }, ctx);
+  // Some test doubles of jsonResult do not nest the payload under its key; accept both shapes.
+  const payload = preview?.structuredContent?.live_product_edit ?? preview?.structuredContent;
+  if (!payload?.confirmation_required) return preview;
+  return (updateLive as any).handler({ ...input, reason, confirm_token: payload.confirm_token }, ctx);
+}
+
 import publishWithConfirmation from "@/lib/mcp/tools/store-publish-product-with-confirmation";
 import managePackages from "@/lib/mcp/tools/store-manage-product-packages";
 import attachDigitalAsset from "@/lib/mcp/tools/store-attach-digital-asset";
@@ -109,10 +120,11 @@ vi.mock("@/lib/store/product-authority.server", () => ({
   },
 }));
 
-vi.mock("@/lib/mcp/tools/_store-publish-confirm", () => ({
-  fingerprintPublishState: vi.fn(() => "stable-fingerprint"),
-  issuePublishConfirmToken: vi.fn(() => "confirmed-token-1"),
-  verifyPublishConfirmToken: vi.fn(() => ({ ok: true })),
+vi.mock("@/lib/mcp/tools/_confirm-token", () => ({
+  fingerprintConfirmState: vi.fn(() => "stable-fingerprint"),
+  issueConfirmToken: vi.fn(() => "confirmed-token-1"),
+  verifyConfirmToken: vi.fn(() => ({ ok: true })),
+  redeemConfirmTokens: vi.fn(async () => ({ ok: true })),
 }));
 
 vi.mock("@/lib/store-public-client.server", () => ({
@@ -165,6 +177,10 @@ vi.mock("@/lib/membership.functions", () => ({
   resolveActiveMembershipTier: vi.fn(async () => ({ ok: true, tier: "free" })),
 }));
 vi.mock("@tanstack/react-start", () => ({
+  createMiddleware: () => {
+    const builder: any = new Proxy({}, { get: () => () => builder });
+    return builder;
+  },
   createServerFn: () => {
     const builder: any = {
       inputValidator: () => builder,
@@ -397,7 +413,7 @@ describe("022 T160 store handler propagation matrix", () => {
     "price edit for supported product kind %s has one durable audit and is reflected by public projections",
     async (kind) => {
       h.product = product(kind);
-      const result = await updateLive.handler(
+      const result = await confirmedPriceEdit(
         { product_id: PRODUCT, patch: { price_cents: 14900 }, dry_run: false, trace_id: "qa-price-edit" } as never,
         ctx,
       );
@@ -444,12 +460,14 @@ describe("022 T160 store handler propagation matrix", () => {
     "projects a %s price edit to grid/search, PDP/SEO, merchant feeds, sitemap, and admin views",
     async (kind) => {
     h.product = product(kind);
-    const result = await updateLive.handler(
+    const result = await confirmedPriceEdit(
       { product_id: PRODUCT, patch: { price_cents: 14900 }, dry_run: false, trace_id: "qa-all-projections" } as never,
       ctx,
     );
     expect((result as any).isError).toBeUndefined();
-    expect(h.auditRows.filter((row) => row.source === "authority" || row.source === "tool-helper")).toHaveLength(1);
+    // The product mutation is audited once by the authority; the live price change also records its reason (m10).
+    expect(h.auditRows.filter((row) => row.source === "authority")).toHaveLength(1);
+    expect(h.auditRows.filter((row) => row.action === "store.live_price_change")).toHaveLength(1);
 
     const { listProducts, getProduct } = await import("@/lib/store.functions");
     const { getProductSeo } = await import("@/lib/store-public.functions");
@@ -511,7 +529,7 @@ describe("022 T160 store handler propagation matrix", () => {
 
   it("does not admit an external_link product into the ILWIR cart quote", async () => {
     h.product = product("external_link");
-    const updated = await updateLive.handler(
+    const updated = await confirmedPriceEdit(
       { product_id: PRODUCT, patch: { price_cents: 14900 }, dry_run: false, trace_id: "qa-link-price" } as never,
       ctx,
     );

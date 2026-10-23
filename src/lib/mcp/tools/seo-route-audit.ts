@@ -15,6 +15,27 @@ import { guardStaffError, requireStaff, STAFF_ROLES } from "./_staff";
 
 export const ALLOWED_ORIGIN = "https://ilwirsports.app";
 
+/** m5: per-fetch timeout and body cap so one slow or huge route cannot stall or flood the tool. */
+export const FETCH_TIMEOUT_MS = 8000;
+export const MAX_BODY_BYTES = 1_500_000;
+
+/** Reads at most MAX_BODY_BYTES of the body and stops; the audit only needs the head of the HTML. */
+export async function readCappedText(res: Response, maxBytes = MAX_BODY_BYTES): Promise<string> {
+  if (!res.body) return "";
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let received = 0;
+  let text = "";
+  while (received < maxBytes) {
+    const { done, value } = await reader.read();
+    if (done || !value) break;
+    received += value.byteLength;
+    text += decoder.decode(value, { stream: true });
+  }
+  await reader.cancel().catch(() => undefined);
+  return text.slice(0, maxBytes);
+}
+
 export const DEFAULT_AUDIT_URLS = [
   "https://ilwirsports.app/",
   "https://ilwirsports.app/sessions",
@@ -197,12 +218,13 @@ export default defineTool({
         const res = await globalThis.fetch(targetUrl, {
           method: "GET",
           redirect: "manual",
+          signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
           headers: {
             accept: "text/html,application/xhtml+xml",
             "user-agent": "ILWIR-MCP-SeoAudit/1.0",
           },
         });
-        const html = await res.text();
+        const html = await readCappedText(res);
         results.push(parseHtmlSeoAudit(targetUrl, res.status, html));
       } catch {
         results.push({

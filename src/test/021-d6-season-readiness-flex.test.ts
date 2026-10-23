@@ -91,6 +91,32 @@ describe("season close readiness sees flex matches (D6)", () => {
     expect((await run(SEASON)).isReady).toBe(true);
   });
 
+  // Phase C: the MCP copy follows season-close-readiness.functions.ts — anything not confirmed/void
+  // is unplayed, and a pending_confirm result keeps its match unplayed (counted once).
+  it("BLOCKS when a flex match is reported or attended but not confirmed", async () => {
+    tables.flex_matches = [
+      { id: "m1", season_id: SEASON, status: "reported" },
+      { id: "m2", season_id: SEASON, status: "attended" },
+    ];
+    const r = await run(SEASON);
+    expect(r.isReady).toBe(false);
+    expect(r.text).toMatch(/2 flex matches remain unplayed/);
+  });
+
+  it("BLOCKS on a pending_confirm result and counts its match once", async () => {
+    tables.flex_matches = [
+      { id: "m1", season_id: SEASON, status: "reported" },
+      { id: "m2", season_id: SEASON, status: "confirmed" },
+    ];
+    tables.flex_match_results = [
+      { match_id: "m1", status: "pending_confirm" },
+      { match_id: "m2", status: "pending_confirm" },
+    ];
+    const r = await run(SEASON);
+    expect(r.isReady).toBe(false);
+    expect(r.text).toMatch(/2 flex matches remain unplayed/);
+  });
+
   it("team league behaviour is unchanged: a scheduled league fixture still blocks", async () => {
     tables.league_fixtures = [{ id: "f1", season_id: SEASON, status: "scheduled", sheet_status: "draft" }];
     const r = await run(SEASON);

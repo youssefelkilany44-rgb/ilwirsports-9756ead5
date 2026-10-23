@@ -1,13 +1,15 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { ToolContext } from "@lovable.dev/mcp-js";
 import publishWithConfirmation from "@/lib/mcp/tools/store-publish-product-with-confirmation";
-import { PUBLISH_CONFIRM_TTL_MS } from "@/lib/mcp/tools/_store-publish-confirm";
+import { CONFIRM_TOKEN_TTL_MS as PUBLISH_CONFIRM_TTL_MS } from "@/lib/mcp/tools/_confirm-token";
 
 const state = vi.hoisted(() => ({
   products: new Map<string, Record<string, unknown>>(),
   auditRows: [] as Array<Record<string, unknown>>,
   db: { from: vi.fn(), rpc: vi.fn() },
   publishEffects: vi.fn(),
+  actorId: "staff-1",
+  usedNonces: new Set<string>(),
   mcpStaffAllowed: true,
   authorityStaffAllowed: true,
   fromCalls: 0,
@@ -29,7 +31,7 @@ vi.mock("@/lib/mcp/tools/_staff", () => ({
   STORE_ROLES: ["admin", "super_admin", "store_manager"],
   requireStaff: async () =>
     state.mcpStaffAllowed
-      ? { ok: true, userId: "staff-1", role: "admin" }
+      ? { ok: true, userId: state.actorId, role: "admin" }
       : { ok: false, code: "forbidden", error: "Staff access required." },
   guardStaffError: (guard: { code: string; error: string }) => ({
     isError: true,
@@ -112,6 +114,12 @@ function makeQuery(table: string) {
     maybeSingle: async () => result(),
     single: async () => result(),
     insert: async (row: Record<string, unknown>) => {
+      if (table === "mcp_confirm_token_uses") {
+        const nonce = String(row.nonce);
+        if (state.usedNonces.has(nonce)) return { data: null, error: { code: "23505", message: "duplicate key" } };
+        state.usedNonces.add(nonce);
+        return { data: null, error: null };
+      }
       if (table === "store_audit_log") {
         const key = row.idempotency_key;
         if (state.auditRows.some((existing) => existing.idempotency_key === key)) {
@@ -169,6 +177,8 @@ beforeEach(() => {
   state.products.set(PRODUCT_ID, product(PRODUCT_ID));
   state.products.set(OTHER_PRODUCT_ID, product(OTHER_PRODUCT_ID));
   state.auditRows = [];
+  state.actorId = "staff-1";
+  state.usedNonces = new Set();
   state.mcpStaffAllowed = true;
   state.authorityStaffAllowed = true;
   state.fromCalls = 0;
@@ -198,7 +208,7 @@ afterEach(() => {
 
 it("replays a signed confirm token through the real publish authority exactly once", async () => {
   const token = await previewToken();
-  expect(token.split(".")).toHaveLength(4);
+  expect(token.split(".")).toHaveLength(6);
 
   const first = await handlePublish({ product_id: PRODUCT_ID, confirm_token: token }, ctx);
   expect(errorCode(first)).toBeUndefined();
@@ -207,12 +217,24 @@ it("replays a signed confirm token through the real publish authority exactly on
   expect(state.auditRows.filter((row) => row.action === "store.product_publish")).toHaveLength(1);
   expect(state.publishEffects).toHaveBeenCalledTimes(1);
 
+  // 022 Phase C M3: a confirm token is single use. The replay is refused before the authority.
   const replay = await handlePublish({ product_id: PRODUCT_ID, confirm_token: token }, ctx);
-  expect(errorCode(replay)).toBeUndefined();
-  expect(structured(replay)).toMatchObject({ published: true, product: { status: "published" } });
+  expect(errorCode(replay)).toBe("confirm_token_used");
   expect(state.publishRpcCalls).toBe(1);
   expect(state.auditRows.filter((row) => row.action === "store.product_publish")).toHaveLength(1);
   expect(state.publishEffects).toHaveBeenCalledTimes(1);
+});
+
+it("refuses a token minted for another staff member before the publish authority", async () => {
+  const token = await previewToken();
+  state.actorId = "staff-2";
+
+  const result = await handlePublish({ product_id: PRODUCT_ID, confirm_token: token }, ctx);
+
+  expect(errorCode(result)).toBe("confirm_token_invalid");
+  expect(state.publishRpcCalls).toBe(0);
+  expect(state.auditRows).toHaveLength(0);
+  expect(state.products.get(PRODUCT_ID)).toMatchObject({ status: "draft", is_active: false });
 });
 
 it("rejects a changed product snapshot before the publish authority", async () => {

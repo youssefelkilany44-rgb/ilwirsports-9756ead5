@@ -4,6 +4,23 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import React from "react";
 import type { ToolContext } from "@lovable.dev/mcp-js";
 import updateLive from "@/lib/mcp/tools/store-update-live-product";
+
+// m10/M2: the confirm signer refuses without a service key, so the test supplies one.
+process.env.SUPABASE_SERVICE_ROLE_KEY ??= "test-service-role-key";
+
+/** m10: a live price change needs a reason and the confirm_token from its preview. */
+async function confirmedPriceEdit(input: any, ctx: unknown) {
+  const reason = "Owner approved the test price change";
+  const preview: any = await (updateLive as any).handler({ ...input, reason }, ctx);
+  // Some test doubles of jsonResult do not nest the payload under its key; accept both shapes.
+  if (preview?.isError) throw new Error("price preview failed: " + JSON.stringify(preview));
+  const payload = preview?.structuredContent?.live_product_edit ?? preview?.structuredContent;
+  if (!payload?.confirmation_required) return preview;
+  const confirmed: any = await (updateLive as any).handler({ ...input, reason, confirm_token: payload.confirm_token }, ctx);
+  if (confirmed?.isError) throw new Error("price confirm failed: " + JSON.stringify(confirmed));
+  return confirmed;
+}
+
 import { resolveCommerceQuote } from "@/lib/commerce-quote.server";
 import { buildProductJsonLd } from "@/lib/store/product-jsonld";
 import { Route as GoogleRoute } from "@/routes/api.public.store-feed.google[.]xml";
@@ -11,6 +28,8 @@ import { storefrontProductKey, useStorefrontProduct } from "@/components/store/u
 
 const h = vi.hoisted(() => ({
   product: {} as Record<string, any>,
+  actorId: "staff-1",
+  usedNonces: new Set<string>(),
   publicFrom: vi.fn(),
   updateProductDraft: vi.fn(),
   getProduct: vi.fn(),
@@ -18,7 +37,7 @@ const h = vi.hoisted(() => ({
 
 vi.mock("@/lib/mcp/tools/_staff", () => ({
   STORE_ROLES: ["admin", "super_admin", "store_manager"],
-  requireStaff: vi.fn(async () => ({ ok: true, userId: "staff-1" })),
+  requireStaff: vi.fn(async () => ({ ok: true, userId: h.actorId })),
   guardStaffError: vi.fn(() => ({ isError: true })),
 }));
 
@@ -27,6 +46,18 @@ vi.mock("@/lib/mcp/tools/_admin", () => ({
   jsonResult: (value: unknown) => ({ structuredContent: value }),
   supabaseServiceRole: () => ({
     from: (table: string) => {
+      // m10: the live price change writes its reason row to the audit log.
+      if (table === "store_audit_log") return { insert: async () => ({ error: null }) };
+      // M3: the price-change token is spent once in mcp_confirm_token_uses (service role).
+      if (table === "mcp_confirm_token_uses") {
+        return {
+          insert: async (row: { nonce: string }) => {
+            if (h.usedNonces.has(row.nonce)) return { error: { code: "23505", message: "duplicate key" } };
+            h.usedNonces.add(row.nonce);
+            return { error: null };
+          },
+        };
+      }
       const query: any = {
         select: () => query,
         eq: () => query,
@@ -165,7 +196,7 @@ function quoteClient() {
 }
 
 async function editPrice() {
-  const result = await updateLive.handler(
+  const result = await confirmedPriceEdit(
     { product_id: PRODUCT, patch: { price_cents: 14900 }, dry_run: false, trace_id: "qa-price-edit" } as never,
     ctx,
   );
@@ -180,6 +211,8 @@ function PdpPrice() {
 
 beforeEach(() => {
   h.product = product();
+  h.actorId = "staff-1";
+  h.usedNonces = new Set();
   h.publicFrom.mockImplementation((table: string) => publicQuery(table));
   h.updateProductDraft.mockReset().mockImplementation(async (input: Record<string, unknown>) => {
     h.product = { ...h.product, ...input };
@@ -258,5 +291,30 @@ describe("022 T161 next-read price propagation", () => {
       null,
     );
     expect(quote.lines[0].unit_price_cents).toBe(14900);
+  });
+
+  it("refuses a price-change token minted for another staff member, then refuses its replay", async () => {
+    const input = { product_id: PRODUCT, patch: { price_cents: 14900 }, dry_run: false, reason: "Owner approved the test price change" };
+    const preview: any = await (updateLive as any).handler(input, ctx);
+    const token = (preview.structuredContent.live_product_edit ?? preview.structuredContent).confirm_token;
+    expect(typeof token).toBe("string");
+
+    h.actorId = "staff-2";
+    const otherActor: any = await (updateLive as any).handler({ ...input, confirm_token: token }, ctx);
+    expect(otherActor.isError).toBe(true);
+    expect(otherActor.structuredContent.error.code).toBe("confirm_token_invalid");
+    expect(h.product.price_cents).toBe(12900);
+
+    h.actorId = "staff-1";
+    const first: any = await (updateLive as any).handler({ ...input, confirm_token: token }, ctx);
+    expect(first.isError).toBeFalsy();
+    expect(h.product.price_cents).toBe(14900);
+
+    // Put the previewed state back so the same fingerprint is checked again; only the spent nonce refuses it.
+    h.product = { ...h.product, price_cents: 12900 };
+    const replay: any = await (updateLive as any).handler({ ...input, confirm_token: token }, ctx);
+    expect(replay.isError).toBe(true);
+    expect(replay.structuredContent.error.code).toBe("confirm_token_used");
+    expect(h.product.price_cents).toBe(12900);
   });
 });

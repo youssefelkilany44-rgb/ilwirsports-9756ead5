@@ -2,6 +2,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
 const state = vi.hoisted(() => ({
+  usedNonces: new Set<string>(),
+  auditFails: false,
+  contextMatches: true,
   roles: ["tournament_manager"] as string[],
   auditInserts: [] as Array<Record<string, unknown>>,
   telemetryInserts: [] as Array<Record<string, unknown>>,
@@ -26,6 +29,11 @@ vi.mock("@/lib/staff-surfaces.functions", () => ({
   forceConfirmFlexMatch: (...args: unknown[]) => state.forceConfirmFlexMatchMock(...args),
 }));
 
+vi.mock("@/lib/mcp/tools/_admin-pulse", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/mcp/tools/_admin-pulse")>()),
+  requestMatchesStaffContext: () => state.contextMatches,
+}));
+
 vi.mock("@supabase/supabase-js", () => ({
   createClient: () => ({
     rpc: (fn: string, params: { _role?: string }) => {
@@ -38,9 +46,22 @@ vi.mock("@supabase/supabase-js", () => ({
       throw new Error(`Unexpected rpc: ${fn}`);
     },
     from: (table: string) => {
+      if (table === "mcp_confirm_token_uses") {
+        return {
+          insert: (row: Record<string, unknown>) => {
+            const nonce = String(row.nonce);
+            if (state.usedNonces.has(nonce)) {
+              return Promise.resolve({ data: null, error: { code: "23505", message: "duplicate key" } });
+            }
+            state.usedNonces.add(nonce);
+            return Promise.resolve({ data: null, error: null });
+          },
+        };
+      }
       if (table === "store_audit_log") {
         return {
           insert: (row: Record<string, unknown>) => {
+            if (state.auditFails) return Promise.resolve({ data: null, error: { code: "XX000", message: "audit down" } });
             state.auditInserts.push(row);
             return Promise.resolve({ data: null, error: null });
           },
@@ -76,6 +97,9 @@ function makeCtx(authenticated = true, userId = "comp-tm-022") {
 
 describe("022 MCP T055 — staff_flex_match_action & staff_close_flex_season", () => {
   beforeEach(() => {
+    state.usedNonces = new Set();
+    state.auditFails = false;
+    state.contextMatches = true;
     vi.stubEnv("SUPABASE_URL", "https://example.supabase.co");
     vi.stubEnv("SUPABASE_PUBLISHABLE_KEY", "anon-key-022");
     vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "service-role-secret-key-022");
@@ -287,5 +311,69 @@ describe("022 MCP T055 — staff_flex_match_action & staff_close_flex_season", (
     expect(state.auditInserts).toHaveLength(1);
     expect(state.auditInserts[0].action).toBe("flex_season.close");
     expect(state.telemetryInserts.some((r) => r.tool === "staff_close_flex_season")).toBe(true);
+  });
+
+  it("refuses a replayed confirm_token for staff_flex_match_action void_match", async () => {
+    const input = { action: "void_match", match_id: "12121212-1212-4121-8121-121212121212", reason: "Void match after duplicate score entry" };
+    const wrapped = wrapTool(staffFlexMatchActionTool as any);
+    const preview: any = await wrapped.handler(input, makeCtx());
+    const confirmed = { ...input, confirm_token: JSON.parse(preview.content[0].text).confirm_token };
+    expect(JSON.parse((await wrapped.handler(confirmed, makeCtx())).content[0].text).ok).toBe(true);
+    const replay: any = await wrapped.handler(confirmed, makeCtx());
+    expect(replay.content[0].text).toContain("[confirm_token_used]");
+    
+  });
+
+  it("reports ok with audit_failed:true when the audit write fails after staff_flex_match_action void_match", async () => {
+    state.auditFails = true;
+    const input = { action: "void_match", match_id: "12121212-1212-4121-8121-121212121212", reason: "Void match after duplicate score entry" };
+    const wrapped = wrapTool(staffFlexMatchActionTool as any);
+    const preview: any = await wrapped.handler(input, makeCtx());
+    const res: any = await wrapped.handler({ ...input, confirm_token: JSON.parse(preview.content[0].text).confirm_token }, makeCtx());
+    expect(res.isError).toBeUndefined();
+    expect(JSON.parse(res.content[0].text).audit_failed).toBe(true);
+  });
+
+  it("refuses when the MCP identity does not match the active request for staff_flex_match_action void_match", async () => {
+    state.contextMatches = false;
+    const res: any = await wrapTool(staffFlexMatchActionTool as any).handler({ action: "void_match", match_id: "12121212-1212-4121-8121-121212121212", reason: "Void match after duplicate score entry" }, makeCtx());
+    expect(res.content[0].text).toContain("[auth_context_mismatch]");
+  });
+
+  it("throws when the service signing secret is missing for staff_flex_match_action void_match", async () => {
+    vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "");
+    await expect(staffFlexMatchActionTool.handler({ action: "void_match", match_id: "12121212-1212-4121-8121-121212121212", reason: "Void match after duplicate score entry" } as any, makeCtx() as any)).rejects.toThrow(/service key not configured/);
+  });
+
+  it("refuses a replayed confirm_token for staff_close_flex_season", async () => {
+    const input = { season_id: "13131313-1313-4131-8131-131313131313", reason: "Close the spring flex season for promotion" };
+    const wrapped = wrapTool(staffCloseFlexSeasonTool as any);
+    const preview: any = await wrapped.handler(input, makeCtx());
+    const confirmed = { ...input, confirm_token: JSON.parse(preview.content[0].text).confirm_token };
+    expect(JSON.parse((await wrapped.handler(confirmed, makeCtx())).content[0].text).ok).toBe(true);
+    const replay: any = await wrapped.handler(confirmed, makeCtx());
+    expect(replay.content[0].text).toContain("[confirm_token_used]");
+    
+  });
+
+  it("reports ok with audit_failed:true when the audit write fails after staff_close_flex_season", async () => {
+    state.auditFails = true;
+    const input = { season_id: "13131313-1313-4131-8131-131313131313", reason: "Close the spring flex season for promotion" };
+    const wrapped = wrapTool(staffCloseFlexSeasonTool as any);
+    const preview: any = await wrapped.handler(input, makeCtx());
+    const res: any = await wrapped.handler({ ...input, confirm_token: JSON.parse(preview.content[0].text).confirm_token }, makeCtx());
+    expect(res.isError).toBeUndefined();
+    expect(JSON.parse(res.content[0].text).audit_failed).toBe(true);
+  });
+
+  it("refuses when the MCP identity does not match the active request for staff_close_flex_season", async () => {
+    state.contextMatches = false;
+    const res: any = await wrapTool(staffCloseFlexSeasonTool as any).handler({ season_id: "13131313-1313-4131-8131-131313131313", reason: "Close the spring flex season for promotion" }, makeCtx());
+    expect(res.content[0].text).toContain("[auth_context_mismatch]");
+  });
+
+  it("throws when the service signing secret is missing for staff_close_flex_season", async () => {
+    vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "");
+    await expect(staffCloseFlexSeasonTool.handler({ season_id: "13131313-1313-4131-8131-131313131313", reason: "Close the spring flex season for promotion" } as any, makeCtx() as any)).rejects.toThrow(/service key not configured/);
   });
 });

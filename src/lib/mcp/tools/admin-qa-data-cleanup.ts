@@ -1,24 +1,30 @@
 /**
  * Spec 022 T059 (FR-028) — admin-only QA / test / probe data cleanup.
  *
- * Dry-run (`confirm_token` omitted): queries `products`, `articles`, `sessions`,
- * `clubs`, `leagues`, and `tournaments` for QA/test/probe rows matching name
- * patterns (`[QA]`, `qa-`, `test`, `probe`, `klklkk`, `KLlll`, case-insensitive)
- * plus rows owned by `account_classifications` `test` or `internal` accounts.
- * Returns the exact matched batch and issues a single-use `confirm_token` bound
- * to those exact row IDs.
+ * Dry-run (`confirm_token` omitted): queries `products`, `articles`, `clubs`,
+ * `leagues`, and `tournaments` for QA/test/probe rows matching anchored name
+ * patterns (`[QA]`, `qa-`, `probe`, `klklkk`, `KLl+`, case-insensitive) plus
+ * rows owned by `account_classifications` `test` accounts. Returns the exact
+ * matched batch and issues a single-use `confirm_token` bound to those row IDs.
  *
- * Apply (`confirm_token` provided): verifies `consumeConfirmationToken` against
- * the freshly matched batch and soft-archives every row in the batch (`is_active: false`
- * / `status: "archived"` / `status: "cancelled"`). NEVER hard-DELETEs any row.
+ * Sessions are never part of a batch: a session is cancelled through the host
+ * cancel flow, so it is reported as skipped ("use host cancel flow").
+ *
+ * Apply (`confirm_token` provided): verifies the token (actor, tool, batch fingerprint)
+ * against the freshly matched batch, spends it via `redeemConfirmTokens`, and soft-archives
+ * every row in the batch (`is_active: false` / `status: "archived"`). One UPDATE statement
+ * per table; a failing table is reported without stopping the others. NEVER hard-DELETEs any row.
  * Records a durable audit entry via `logAdminMutation`.
  */
-import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import { classifyToolError, safeDatabaseError } from "../_telemetry";
 import { errorResult, guardError, jsonResult, requireAdmin, supabaseServiceRole } from "./_admin";
 import { logAdminMutation } from "./_admin-audit";
+import { fingerprintConfirmState, issueConfirmToken, redeemConfirmTokens } from "./_confirm-token";
+
+const TOOL_NAME = "admin_qa_data_cleanup";
+const QA_BATCH_TARGET = "qa_cleanup_batch";
 
 export const QA_CLEANUP_TABLES = [
   "products",
@@ -43,14 +49,13 @@ export type QaMatchedRow = {
 
 export type QaBatchByTable = Record<QaCleanupTable, QaMatchedRow[]>;
 
-const QA_NAME_PATTERN = /(\[qa\]|qa-|\bqa\b|test|probe|klklkk|kllll)/i;
-const CONFIRM_TTL_MS = 15 * 60 * 1000;
-const consumedTokens = new Set<string>();
+/** Anchored on purpose: "Latest", "Contest" and "Fastest" must not match. */
+const QA_NAME_PATTERN = /^\[qa\]|\bqa-|\bprobe\b|^klklkk$|^KLl+$/i;
 
-function signingKey(): string {
-  const key = (process.env.SUPABASE_SERVICE_ROLE_KEY ?? "").trim();
-  return key || "ilwir-mcp-qa-cleanup-confirm-key";
-}
+/** Tables a batch never touches, with the reason shown to the admin. */
+const SKIPPED_TABLE_REASONS: Partial<Record<QaCleanupTable, string>> = {
+  sessions: "use host cancel flow",
+};
 
 export function matchesQaPattern(value: unknown): boolean {
   if (typeof value !== "string") return false;
@@ -68,62 +73,9 @@ export function canonicalBatchIds(batch: QaBatchByTable): Record<QaCleanupTable,
   };
 }
 
-export function fingerprintQaBatch(actorId: string, batch: QaBatchByTable): string {
-  const canonical = canonicalBatchIds(batch);
-  return createHash("sha256")
-    .update(JSON.stringify({ actorId, batch: canonical }))
-    .digest("hex");
-}
-
-export function issueConfirmationToken(args: {
-  actorId: string;
-  batch: QaBatchByTable;
-  nowMs?: number;
-}): string {
-  const fp = fingerprintQaBatch(args.actorId, args.batch);
-  const exp = (args.nowMs ?? Date.now()) + CONFIRM_TTL_MS;
-  const body = `qa_cleanup.${fp}.${exp}`;
-  const sig = createHmac("sha256", signingKey()).update(body).digest("hex");
-  return `${body}.${sig}`;
-}
-
-export function consumeConfirmationToken(args: {
-  token: string;
-  actorId: string;
-  batch: QaBatchByTable;
-  nowMs?: number;
-}): { ok: true } | { ok: false; code: string } {
-  const parts = args.token.split(".");
-  if (parts.length !== 4) return { ok: false, code: "confirm_token_invalid" };
-  const [prefix, fp, expRaw, sig] = parts;
-  if (prefix !== "qa_cleanup") return { ok: false, code: "confirm_token_invalid" };
-
-  const expectedSig = createHmac("sha256", signingKey())
-    .update(`${prefix}.${fp}.${expRaw}`)
-    .digest("hex");
-  try {
-    if (!timingSafeEqual(Buffer.from(sig, "hex"), Buffer.from(expectedSig, "hex"))) {
-      return { ok: false, code: "confirm_token_invalid" };
-    }
-  } catch {
-    return { ok: false, code: "confirm_token_invalid" };
-  }
-
-  const exp = Number(expRaw);
-  if (!Number.isFinite(exp) || exp <= (args.nowMs ?? Date.now())) {
-    return { ok: false, code: "confirm_token_expired" };
-  }
-
-  const expectedFp = fingerprintQaBatch(args.actorId, args.batch);
-  if (fp !== expectedFp) {
-    return { ok: false, code: "confirm_token_stale" };
-  }
-
-  if (consumedTokens.has(sig)) {
-    return { ok: false, code: "confirm_token_replayed" };
-  }
-  consumedTokens.add(sig);
-  return { ok: true };
+/** Fingerprint of the exact matched batch (row ids per table). Recomputed at apply time. */
+export function fingerprintQaBatch(batch: QaBatchByTable): string {
+  return fingerprintConfirmState(canonicalBatchIds(batch));
 }
 
 function classifyDbError(err: unknown, fallbackCode: string) {
@@ -159,7 +111,7 @@ async function scanQaBatch(
   const { data: classifications, error: classErr } = await sb
     .from("account_classifications")
     .select("user_id, classification")
-    .in("classification", ["test", "internal"]);
+    .in("classification", ["test"]);
 
   if (classErr) {
     const safe = classifyDbError(classErr, "read_failed");
@@ -191,6 +143,7 @@ async function scanQaBatch(
   };
 
   for (const table of selectedTables) {
+    if (SKIPPED_TABLE_REASONS[table]) continue;
     const { data: rows, error } = await sb
       .from(table)
       .select(selectMap[table])
@@ -232,7 +185,7 @@ export default defineTool({
   name: "admin_qa_data_cleanup",
   title: "Admin: QA / test / probe data cleanup (dry-run -> confirm_token)",
   description:
-    "Admin-only. Lists QA, test, and probe rows across products, articles, sessions, clubs, leagues, and tournaments matching [QA], qa-, test, probe, klklkk, KLlll or owned by test/internal accounts. First call returns the matched batch and a confirm_token. Second call with confirm_token soft-archives the exact batch (never hard-deletes) and writes an audit row.",
+    "Admin-only. Lists QA and probe rows across products, articles, clubs, leagues, and tournaments matching [QA] at the start, qa- , probe, klklkk, KLl+ (anchored) or owned by test accounts. Sessions are skipped (use the host cancel flow). First call returns the matched batch and a confirm_token. Second call with confirm_token soft-archives the exact batch (never hard-deletes), reports per-table results and writes an audit row. Requires reason (>= 8 characters).",
   inputSchema: {
     reason: z.string().trim().min(8).max(500),
     confirm_token: z.string().max(512).optional(),
@@ -278,12 +231,22 @@ export default defineTool({
       QA_CLEANUP_TABLES.map((t) => [t, batch[t].length]),
     ) as Record<QaCleanupTable, number>;
     const totalMatched = Object.values(countsByTable).reduce((acc, n) => acc + n, 0);
+    const skippedTables = Object.fromEntries(
+      selectedTables.filter((t) => SKIPPED_TABLE_REASONS[t]).map((t) => [t, SKIPPED_TABLE_REASONS[t]]),
+    );
 
     if (!confirm_token || dry_run === true) {
-      const token = issueConfirmationToken({
-        actorId: guard.userId,
-        batch,
-      });
+      let token: string;
+      try {
+        token = issueConfirmToken({
+          actorId: guard.userId,
+          tool: TOOL_NAME,
+          target: QA_BATCH_TARGET,
+          fingerprint: fingerprintQaBatch(batch),
+        });
+      } catch {
+        return errorResult("QA cleanup preview unavailable: confirm signing is not configured.", "confirm_unavailable");
+      }
       return jsonResult(
         {
           mode: "dry_run",
@@ -292,6 +255,7 @@ export default defineTool({
           confirm_token: token,
           total_matched: totalMatched,
           counts_by_table: countsByTable,
+          skipped_tables: skippedTables,
           test_owner_count: testOwnerIds.length,
           batch,
           next_action:
@@ -301,15 +265,20 @@ export default defineTool({
       );
     }
 
-    const verified = consumeConfirmationToken({
-      token: confirm_token,
-      actorId: guard.userId,
-      batch,
-    });
-    if (!verified.ok) {
+    let redeemed: Awaited<ReturnType<typeof redeemConfirmTokens>>;
+    try {
+      redeemed = await redeemConfirmTokens(sb, {
+        actorId: guard.userId,
+        tool: TOOL_NAME,
+        entries: [{ token: confirm_token, target: QA_BATCH_TARGET, fingerprint: fingerprintQaBatch(batch) }],
+      });
+    } catch {
+      return errorResult("QA cleanup apply unavailable: confirm signing is not configured.", "confirm_unavailable");
+    }
+    if (!redeemed.ok) {
       return errorResult(
-        `QA cleanup refused (${verified.code}). Run a fresh dry-run preview first.`,
-        verified.code,
+        `QA cleanup refused (${redeemed.code}). Run a fresh dry-run preview first.`,
+        redeemed.code,
       );
     }
 
@@ -330,7 +299,8 @@ export default defineTool({
         case "articles":
           return { status: "archived", updated_at: nowIso };
         case "sessions":
-          return { status: "cancelled", updated_at: nowIso };
+          // Unreachable: sessions are never in a batch. Session status changes go through the host cancel flow.
+          throw new Error("sessions are cancelled through the host cancel flow, not this tool");
         case "clubs":
           return { is_active: false, status: "archived", updated_at: nowIso };
         case "leagues":
@@ -340,22 +310,32 @@ export default defineTool({
       }
     };
 
+    // One UPDATE statement per table. A failing table is recorded and the
+    // loop continues, so the admin sees exactly which tables archived.
+    const resultByTable: Record<string, { status: "archived" | "failed" | "empty"; count: number; code?: string }> = {};
     for (const table of selectedTables) {
       const ids = batch[table].map((r) => r.id);
-      if (ids.length === 0) continue;
-      const patch = patchForTable(table);
+      if (ids.length === 0) {
+        resultByTable[table] = { status: "empty", count: 0 };
+        continue;
+      }
       const { error: updErr } = await sb
         .from(table)
-        .update(patch as never)
+        .update(patchForTable(table) as never)
         .in("id", ids);
       if (updErr) {
         const safe = classifyDbError(updErr, "archive_failed");
-        return errorResult(safe.message, safe.code);
+        resultByTable[table] = { status: "failed", count: 0, code: safe.code };
+        continue;
       }
       archivedIdsByTable[table] = ids;
+      resultByTable[table] = { status: "archived", count: ids.length };
     }
 
     const totalArchived = Object.values(archivedIdsByTable).reduce((s, arr) => s + arr.length, 0);
+    const failedTables = Object.entries(resultByTable)
+      .filter(([, r]) => r.status === "failed")
+      .map(([t]) => t);
 
     try {
       await logAdminMutation(sb, guard.userId, "mcp.admin_qa_data_cleanup", {
@@ -368,6 +348,8 @@ export default defineTool({
         extra: {
           reason: normalizedReason,
           counts_by_table: countsByTable,
+          results_by_table: resultByTable,
+          skipped_tables: skippedTables,
           hard_deleted: 0,
         },
       });
@@ -380,11 +362,14 @@ export default defineTool({
 
     return jsonResult(
       {
-        mode: "applied",
-        ok: true,
+        mode: failedTables.length === 0 ? "applied" : "partial",
+        ok: failedTables.length === 0,
         total_archived: totalArchived,
         hard_deleted: 0,
         archived_by_table: archivedIdsByTable,
+        results_by_table: resultByTable,
+        failed_tables: failedTables,
+        skipped_tables: skippedTables,
       },
       "qa_cleanup_result",
     );

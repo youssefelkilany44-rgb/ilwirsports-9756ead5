@@ -2,6 +2,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
 const state = vi.hoisted(() => ({
+  usedNonces: new Set<string>(),
+  auditFails: false,
+  contextMatches: true,
   roles: ["moderator"] as string[],
   auditInserts: [] as Array<Record<string, unknown>>,
   telemetryInserts: [] as Array<Record<string, unknown>>,
@@ -21,6 +24,11 @@ vi.mock("@/lib/admin.functions", () => ({
   updateClubListingKind: (...args: unknown[]) => state.updateListingKindMock(...args),
 }));
 
+vi.mock("@/lib/mcp/tools/_admin-pulse", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/mcp/tools/_admin-pulse")>()),
+  requestMatchesStaffContext: () => state.contextMatches,
+}));
+
 vi.mock("@supabase/supabase-js", () => ({
   createClient: () => ({
     rpc: (fn: string, params: { _role?: string }) => {
@@ -33,9 +41,22 @@ vi.mock("@supabase/supabase-js", () => ({
       throw new Error(`Unexpected rpc: ${fn}`);
     },
     from: (table: string) => {
+      if (table === "mcp_confirm_token_uses") {
+        return {
+          insert: (row: Record<string, unknown>) => {
+            const nonce = String(row.nonce);
+            if (state.usedNonces.has(nonce)) {
+              return Promise.resolve({ data: null, error: { code: "23505", message: "duplicate key" } });
+            }
+            state.usedNonces.add(nonce);
+            return Promise.resolve({ data: null, error: null });
+          },
+        };
+      }
       if (table === "store_audit_log") {
         return {
           insert: (row: Record<string, unknown>) => {
+            if (state.auditFails) return Promise.resolve({ data: null, error: { code: "XX000", message: "audit down" } });
             state.auditInserts.push(row);
             return Promise.resolve({ data: null, error: null });
           },
@@ -69,6 +90,9 @@ function makeCtx(authenticated = true, userId = "staff-mod-022") {
 
 describe("022 MCP T057 — staff_club_action", () => {
   beforeEach(() => {
+    state.usedNonces = new Set();
+    state.auditFails = false;
+    state.contextMatches = true;
     vi.stubEnv("SUPABASE_URL", "https://example.supabase.co");
     vi.stubEnv("SUPABASE_PUBLISHABLE_KEY", "anon-key-022");
     vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "service-role-secret-key-022");
@@ -85,11 +109,11 @@ describe("022 MCP T057 — staff_club_action", () => {
     state.setListingKindMock.mockResolvedValue({
       ok: true,
       clubId: CLUB_ID,
-      listingKind: "verified_partner",
+      listingKind: "directory",
     });
     state.updateListingKindMock.mockResolvedValue({
       ok: true,
-      club: { id: CLUB_ID, listing_kind: "verified_partner" },
+      club: { id: CLUB_ID, listing_kind: "directory" },
     });
   });
 
@@ -97,6 +121,14 @@ describe("022 MCP T057 — staff_club_action", () => {
     const reasonSchema = z.object(staffClubActionTool.inputSchema!).shape.reason;
     expect(reasonSchema.safeParse("short").success).toBe(false);
     expect(reasonSchema.safeParse("Promoting partner club for community showcase").success).toBe(true);
+  });
+
+  it("accepts only the listing kinds updateClubListingKind supports (community, directory)", () => {
+    const kindSchema = z.object(staffClubActionTool.inputSchema!).shape.listing_kind;
+    expect(kindSchema.safeParse("community").success).toBe(true);
+    expect(kindSchema.safeParse("directory").success).toBe(true);
+    expect(kindSchema.safeParse("venue_info").success).toBe(false);
+    expect(kindSchema.safeParse("verified_partner").success).toBe(false);
   });
 
   it("denies non-staff users with D9 structured error", async () => {
@@ -193,7 +225,7 @@ describe("022 MCP T057 — staff_club_action", () => {
       {
         action: "listing_kind",
         club_id: CLUB_ID,
-        listing_kind: "verified_partner",
+        listing_kind: "directory",
         reason: "Signed official partner MOU with venue operator",
       },
       makeCtx(),
@@ -203,7 +235,7 @@ describe("022 MCP T057 — staff_club_action", () => {
       {
         action: "listing_kind",
         club_id: CLUB_ID,
-        listing_kind: "verified_partner",
+        listing_kind: "directory",
         reason: "Signed official partner MOU with venue operator",
         confirm_token: kindToken,
       },
@@ -212,7 +244,7 @@ describe("022 MCP T057 — staff_club_action", () => {
     expect(state.setListingKindMock).toHaveBeenCalledWith({
       data: {
         clubId: CLUB_ID,
-        listingKind: "verified_partner",
+        listingKind: "directory",
         reason: "Signed official partner MOU with venue operator",
       },
     });
@@ -223,5 +255,37 @@ describe("022 MCP T057 — staff_club_action", () => {
       "club.listing_kind",
     ]);
     expect(state.telemetryInserts.some((r) => r.tool === "staff_club_action")).toBe(true);
+  });
+
+  it("refuses a replayed confirm_token for staff_club_action feature", async () => {
+    const input = { action: "feature", club_id: CLUB_ID, featured: true, reason: "Feature the partner club for the showcase" };
+    const wrapped = wrapTool(staffClubActionTool as any);
+    const preview: any = await wrapped.handler(input, makeCtx());
+    const confirmed = { ...input, confirm_token: JSON.parse(preview.content[0].text).confirm_token };
+    expect(JSON.parse((await wrapped.handler(confirmed, makeCtx())).content[0].text).ok).toBe(true);
+    const replay: any = await wrapped.handler(confirmed, makeCtx());
+    expect(replay.content[0].text).toContain("[confirm_token_used]");
+    
+  });
+
+  it("reports ok with audit_failed:true when the audit write fails after staff_club_action feature", async () => {
+    state.auditFails = true;
+    const input = { action: "feature", club_id: CLUB_ID, featured: true, reason: "Feature the partner club for the showcase" };
+    const wrapped = wrapTool(staffClubActionTool as any);
+    const preview: any = await wrapped.handler(input, makeCtx());
+    const res: any = await wrapped.handler({ ...input, confirm_token: JSON.parse(preview.content[0].text).confirm_token }, makeCtx());
+    expect(res.isError).toBeUndefined();
+    expect(JSON.parse(res.content[0].text).audit_failed).toBe(true);
+  });
+
+  it("refuses when the MCP identity does not match the active request for staff_club_action feature", async () => {
+    state.contextMatches = false;
+    const res: any = await wrapTool(staffClubActionTool as any).handler({ action: "feature", club_id: CLUB_ID, featured: true, reason: "Feature the partner club for the showcase" }, makeCtx());
+    expect(res.content[0].text).toContain("[auth_context_mismatch]");
+  });
+
+  it("throws when the service signing secret is missing for staff_club_action feature", async () => {
+    vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "");
+    await expect(staffClubActionTool.handler({ action: "feature", club_id: CLUB_ID, featured: true, reason: "Feature the partner club for the showcase" } as any, makeCtx() as any)).rejects.toThrow(/service key not configured/);
   });
 });

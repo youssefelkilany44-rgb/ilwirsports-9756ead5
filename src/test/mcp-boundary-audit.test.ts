@@ -22,7 +22,7 @@ describe("MCP Boundary Audit — Spec 006 S-M01…S-M05", () => {
   it("S-M01: 110 tools are registered in index.ts with strict helper isolation", () => {
     const allFiles = readdirSync("src/lib/mcp/tools");
     const nonHelpers = allFiles.filter((f) => !f.startsWith("_") && f.endsWith(".ts"));
-    expect(nonHelpers.length).toBe(110);
+    expect(nonHelpers.length).toBe(138); // Phase C: canonical count, see all-mcp-tools-registered.test.ts
 
     for (const file of nonHelpers) {
       const stem = file.replace(/\.ts$/, "");
@@ -131,11 +131,11 @@ describe("MCP Boundary Audit — Spec 006 S-M01…S-M05", () => {
     expect(publishSrc).toContain("if (!confirm_token) {");
     expect(publishSrc).toContain("product_publish_preview");
     // The token is verified against fresh state before anything mutates.
-    expect(publishSrc).toContain("verifyPublishConfirmToken(");
-    expect(publishSrc).toContain("if (!verified.ok) {");
+    expect(publishSrc).toContain("redeemConfirmTokens(");
+    expect(publishSrc).toContain("if (!redeemed.ok) {");
     // Publish (the only mutation) happens after both gates.
     const previewIdx = publishSrc.indexOf("if (!confirm_token) {");
-    const verifyIdx = publishSrc.indexOf("if (!verified.ok) {");
+    const verifyIdx = publishSrc.indexOf("if (!redeemed.ok) {");
     const publishIdx = publishSrc.indexOf("await publishProduct(");
     expect(verifyIdx).toBeGreaterThan(previewIdx);
     expect(publishIdx).toBeGreaterThan(verifyIdx);

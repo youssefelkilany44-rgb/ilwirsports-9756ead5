@@ -3,13 +3,14 @@ import { z } from "zod";
 import { requireStaff, guardStaffError, COMPETITION_ROLES } from "./_staff";
 import { errorResult, jsonResult, supabaseServiceRole } from "./_admin";
 import { logAdminMutation } from "./_admin-audit";
-// Shared two-step token helper (generic HMAC-bound preview tokens; the module
-// name is store-scoped for history, the functions are not).
+// Shared two-step token helper: actor- and tool-bound, single-use confirm tokens.
 import {
-  fingerprintPublishState,
-  issuePublishConfirmToken,
-  verifyPublishConfirmToken,
-} from "./_store-publish-confirm";
+  fingerprintConfirmState,
+  issueConfirmToken,
+  redeemConfirmTokens,
+} from "./_confirm-token";
+
+const TOOL_NAME = "competition_staff_action";
 
 const ACTION = z.enum(["void_fixture", "auto_confirm_stale_sheets", "notify_captains"]);
 
@@ -86,18 +87,19 @@ export default defineTool({
         away: (fx as any).away?.name ?? null,
         will_happen: ["Set status void, clear both scores", "Notify both captains with the reason"],
       };
+      const voidTarget = `void_fixture:${input.fixture_id}`;
       if (!input.confirm_token)
         return jsonResult(
-          { ...preview, confirm_token: issuePublishConfirmToken({ productId: input.fixture_id, fingerprint: fingerprintPublishState(preview) }), next_action: "Show this preview to the admin. Run only after they explicitly approve, by calling again with confirm_token and reason." },
+          { ...preview, confirm_token: issueConfirmToken({ actorId: guard.userId, tool: TOOL_NAME, target: voidTarget, fingerprint: fingerprintConfirmState(preview) }), next_action: "Show this preview to the admin. Run only after they explicitly approve, by calling again with confirm_token and reason." },
           "competition_staff_preview",
         );
       if (!input.reason) return errorResult("A reason is required (shown to both captains).", "invalid_input");
-      const verified = verifyPublishConfirmToken({
-        token: input.confirm_token,
-        productId: input.fixture_id,
-        fingerprint: fingerprintPublishState(preview),
+      const redeemed = await redeemConfirmTokens(sb, {
+        actorId: guard.userId,
+        tool: TOOL_NAME,
+        entries: [{ token: input.confirm_token, target: voidTarget, fingerprint: fingerprintConfirmState(preview) }],
       });
-      if (!verified.ok) return errorResult(`Refused (${verified.code}). Request a fresh preview.`, verified.code);
+      if (!redeemed.ok) return errorResult(`Refused (${redeemed.code}). Request a fresh preview.`, redeemed.code);
       const { error } = await (sb as any)
         .from("league_fixtures")
         .update({ status: "void", void_reason: input.reason, home_score: null, away_score: null })
@@ -134,17 +136,18 @@ export default defineTool({
         will_confirm: ids,
         will_happen: [`Confirm ${ids.length} stale sheet(s) as-is (disputed sheets untouched)`],
       };
+      const sheetsTarget = `auto_confirm_stale_sheets:${input.season_id}`;
       if (!input.confirm_token)
         return jsonResult(
-          { ...preview, confirm_token: issuePublishConfirmToken({ productId: input.season_id, fingerprint: fingerprintPublishState(preview) }), next_action: "Show this preview to the admin. Run only after they explicitly approve, by calling again with confirm_token." },
+          { ...preview, confirm_token: issueConfirmToken({ actorId: guard.userId, tool: TOOL_NAME, target: sheetsTarget, fingerprint: fingerprintConfirmState(preview) }), next_action: "Show this preview to the admin. Run only after they explicitly approve, by calling again with confirm_token." },
           "competition_staff_preview",
         );
-      const verified = verifyPublishConfirmToken({
-        token: input.confirm_token,
-        productId: input.season_id,
-        fingerprint: fingerprintPublishState(preview),
+      const redeemed = await redeemConfirmTokens(sb, {
+        actorId: guard.userId,
+        tool: TOOL_NAME,
+        entries: [{ token: input.confirm_token, target: sheetsTarget, fingerprint: fingerprintConfirmState(preview) }],
       });
-      if (!verified.ok) return errorResult(`Refused (${verified.code}). Request a fresh preview.`, verified.code);
+      if (!redeemed.ok) return errorResult(`Refused (${redeemed.code}). Request a fresh preview.`, redeemed.code);
       // Recompute the stale set at confirm time — fixtures confirmed since the
       // preview are not re-touched.
       const { data: fresh } = await sb
@@ -182,18 +185,19 @@ export default defineTool({
       recipients: captains.length,
       will_happen: [`Send a notice to ${captains.length} confirmed squad captain(s)`],
     };
+    const notifyTarget = `notify_captains:${input.season_id}`;
     if (!input.confirm_token)
       return jsonResult(
-        { ...preview, confirm_token: issuePublishConfirmToken({ productId: input.season_id, fingerprint: fingerprintPublishState(preview) }), next_action: "Show this preview to the admin. Run only after they explicitly approve, by calling again with confirm_token and message." },
+        { ...preview, confirm_token: issueConfirmToken({ actorId: guard.userId, tool: TOOL_NAME, target: notifyTarget, fingerprint: fingerprintConfirmState(preview) }), next_action: "Show this preview to the admin. Run only after they explicitly approve, by calling again with confirm_token and message." },
         "competition_staff_preview",
       );
     if (!input.message) return errorResult("A message is required.", "invalid_input");
-    const verified = verifyPublishConfirmToken({
-      token: input.confirm_token,
-      productId: input.season_id,
-      fingerprint: fingerprintPublishState(preview),
+    const redeemed = await redeemConfirmTokens(sb, {
+      actorId: guard.userId,
+      tool: TOOL_NAME,
+      entries: [{ token: input.confirm_token, target: notifyTarget, fingerprint: fingerprintConfirmState(preview) }],
     });
-    if (!verified.ok) return errorResult(`Refused (${verified.code}). Request a fresh preview.`, verified.code);
+    if (!redeemed.ok) return errorResult(`Refused (${redeemed.code}). Request a fresh preview.`, redeemed.code);
     await notifyCaptains(sb, captains, "League notice", input.message, "/leagues", "league_staff_notice", `league_staff_notice:${input.season_id}:${Date.now()}`);
     await audit("league.season_notified", "league_seasons", input.season_id, { recipients: captains.length });
     return jsonResult({ season_id: input.season_id, recipients: captains.length }, "competition_staff_result");

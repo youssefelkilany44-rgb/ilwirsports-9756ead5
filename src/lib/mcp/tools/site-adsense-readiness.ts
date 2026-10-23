@@ -16,7 +16,7 @@ import { classifyToolError, safeDatabaseError } from "../_telemetry";
 import { errorResult, jsonResult, supabaseServiceRole } from "./_admin";
 import { logAdminMutation } from "./_admin-audit";
 import { guardStaffError, requireStaff, STAFF_ROLES } from "./_staff";
-import { ALLOWED_ORIGIN } from "./seo-route-audit";
+import { ALLOWED_ORIGIN, FETCH_TIMEOUT_MS, readCappedText } from "./seo-route-audit";
 
 export const TRUST_PAGE_PATHS = [
   "/about",
@@ -29,6 +29,8 @@ export const TRUST_PAGE_PATHS = [
 ] as const;
 
 export const MIN_PUBLISHED_ARTICLES = 15;
+/** m5: bound the article read; the readiness count only needs a sample far above the threshold. */
+const ARTICLE_QUERY_LIMIT = 200;
 export const MIN_ARTICLE_READINESS_SCORE = 60;
 
 function hasMediapartnersAllow(robotsText: string): boolean {
@@ -82,9 +84,10 @@ export default defineTool({
       const res = await globalThis.fetch(`${ALLOWED_ORIGIN}/ads.txt`, {
         method: "GET",
         redirect: "manual",
+        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
       });
       adsTxtStatus = res.status;
-      adsTxtBody = await res.text();
+      adsTxtBody = await readCappedText(res);
     } catch {
       adsTxtStatus = 0;
     }
@@ -101,9 +104,10 @@ export default defineTool({
       const res = await globalThis.fetch(`${ALLOWED_ORIGIN}/robots.txt`, {
         method: "GET",
         redirect: "manual",
+        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
       });
       robotsStatus = res.status;
-      robotsBody = await res.text();
+      robotsBody = await readCappedText(res);
     } catch {
       robotsStatus = 0;
     }
@@ -116,8 +120,9 @@ export default defineTool({
         const res = await globalThis.fetch(`${ALLOWED_ORIGIN}${path}`, {
           method: "GET",
           redirect: "manual",
+          signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
         });
-        const html = await res.text();
+        const html = await readCappedText(res);
         const noindex = /<meta[^>]+name=["']robots["'][^>]+content=["'][^"']*noindex/i.test(html);
         trustPages.push({
           path,
@@ -137,8 +142,9 @@ export default defineTool({
       const res = await globalThis.fetch(`${ALLOWED_ORIGIN}/`, {
         method: "GET",
         redirect: "manual",
+        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
       });
-      homeHtml = await res.text();
+      homeHtml = await readCappedText(res);
     } catch {
       homeHtml = "";
     }
@@ -153,7 +159,8 @@ export default defineTool({
       .select(
         "id, slug, title, body_md, hero_url, author_name, faq, sport_slug, country_code, city, status, published_at, metadata",
       )
-      .eq("status", "published");
+      .eq("status", "published")
+      .limit(ARTICLE_QUERY_LIMIT);
 
     if (artErr) {
       const classified = classifyToolError(artErr);

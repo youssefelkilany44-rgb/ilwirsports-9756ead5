@@ -1,12 +1,11 @@
 import type { ToolContext } from "@lovable.dev/mcp-js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as adminModule from "@/lib/mcp/tools/_admin";
-import adminQaDataCleanup, {
-  consumeConfirmationToken,
-  issueConfirmationToken,
-} from "@/lib/mcp/tools/admin-qa-data-cleanup";
+import adminQaDataCleanup, { fingerprintQaBatch } from "@/lib/mcp/tools/admin-qa-data-cleanup";
+import { issueConfirmToken, verifyConfirmToken } from "@/lib/mcp/tools/_confirm-token";
 
 const state = vi.hoisted(() => ({
+  usedNonces: new Set<string>(),
   isAdmin: true,
   deleteSpy: vi.fn(() => {
     throw new Error("Hard DELETE is forbidden in admin_qa_data_cleanup");
@@ -41,6 +40,16 @@ function installMocks() {
         return {
           insert: async (row: Record<string, unknown>) => {
             state.auditRows.push(row);
+            return { error: null };
+          },
+        };
+      }
+      if (table === "mcp_confirm_token_uses") {
+        return {
+          insert: async (row: Record<string, unknown>) => {
+            const nonce = String(row.nonce);
+            if (state.usedNonces.has(nonce)) return { error: { code: "23505", message: "duplicate key" } };
+            state.usedNonces.add(nonce);
             return { error: null };
           },
         };
@@ -81,6 +90,7 @@ function installMocks() {
 describe("Spec 022 T059 (FR-028): admin_qa_data_cleanup", () => {
   beforeEach(() => {
     vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "test-service-role-key");
+    state.usedNonces = new Set();
     state.isAdmin = true;
     state.deleteSpy.mockClear();
     state.updates = [];
@@ -142,13 +152,16 @@ describe("Spec 022 T059 (FR-028): admin_qa_data_cleanup", () => {
     expect(res.isError).toBeFalsy();
     const preview = res.structuredContent.qa_cleanup_preview;
     expect(preview.mode).toBe("dry_run");
-    expect(preview.total_matched).toBe(6);
+    // 022 Phase C M4: sessions are skipped (host cancel flow); the 'internal' owner sweep and the
+    // unanchored 'KLlll Cup' name no longer match, so the batch is 4 rows, not 6.
+    expect(preview.total_matched).toBe(4);
+    expect(preview.skipped_tables).toEqual({ sessions: "use host cancel flow" });
     expect(preview.batch.products.map((r: any) => r.id)).toEqual(["prod-qa-1"]);
     expect(preview.batch.articles.map((r: any) => r.id)).toEqual(["art-probe-1"]);
-    expect(preview.batch.sessions.map((r: any) => r.id)).toEqual(["sess-owner-1"]);
+    expect(preview.batch.sessions).toEqual([]);
     expect(preview.batch.clubs.map((r: any) => r.id)).toEqual(["club-qa-1"]);
     expect(preview.batch.leagues.map((r: any) => r.id)).toEqual(["league-klklkk"]);
-    expect(preview.batch.tournaments.map((r: any) => r.id)).toEqual(["tourn-kllll"]);
+    expect(preview.batch.tournaments).toEqual([]);
     expect(preview.confirm_token).toBeTruthy();
     expect(state.updates).toHaveLength(0);
     expect(state.deleteSpy).not.toHaveBeenCalled();
@@ -193,10 +206,10 @@ describe("Spec 022 T059 (FR-028): admin_qa_data_cleanup", () => {
     expect(applyRes.isError).toBeFalsy();
     const result = applyRes.structuredContent.qa_cleanup_result;
     expect(result.mode).toBe("applied");
-    expect(result.total_archived).toBe(6);
+    expect(result.total_archived).toBe(4);
     expect(result.hard_deleted).toBe(0);
     expect(state.deleteSpy).not.toHaveBeenCalled();
-    expect(state.updates).toHaveLength(6);
+    expect(state.updates).toHaveLength(4);
 
     // Real rows remain untouched
     const realProduct = state.tables.products.find((p) => p.id === "prod-real-1");
@@ -211,16 +224,18 @@ describe("Spec 022 T059 (FR-028): admin_qa_data_cleanup", () => {
       entity: "qa_cleanup_batch",
     });
 
-    // Replaying the same token is refused
-    const replayCheck = consumeConfirmationToken({
-      token,
-      actorId: "admin-1",
-      batch: previewRes.structuredContent.qa_cleanup_preview.batch,
-    });
-    expect(replayCheck.ok).toBe(false);
+    // Replaying the same token is refused. The archived rows no longer match the batch
+    // that was previewed, so the fingerprint check refuses it first.
+    const replay: any = await (adminQaDataCleanup as any).handler(
+      { reason: "Archive confirmed QA batch after owner review", confirm_token: token },
+      makeCtx(true, "admin-1"),
+    );
+    expect(replay.isError).toBe(true);
+    expect(replay.structuredContent.error.code).toBe("confirm_token_stale");
+    expect(state.updates).toHaveLength(4);
   });
 
-  it("unit-tests issueConfirmationToken and consumeConfirmationToken batch binding", () => {
+  it("binds the qa batch fingerprint into the confirm token (stale batch refused)", () => {
     const emptyBatch = {
       products: [{ id: "p1", table: "products" as const, label: "[QA] P1", slug: "qa-p1", status: "draft", owner_id: null, match_reason: "name_pattern" as const }],
       articles: [],
@@ -229,10 +244,39 @@ describe("Spec 022 T059 (FR-028): admin_qa_data_cleanup", () => {
       leagues: [],
       tournaments: [],
     };
-    const token = issueConfirmationToken({ actorId: "admin-1", batch: emptyBatch });
+    const token = issueConfirmToken({
+      actorId: "admin-1",
+      tool: "admin_qa_data_cleanup",
+      target: "qa_cleanup_batch",
+      fingerprint: fingerprintQaBatch(emptyBatch),
+    });
     const staleBatch = { ...emptyBatch, products: [] };
     expect(
-      consumeConfirmationToken({ token, actorId: "admin-1", batch: staleBatch }),
+      verifyConfirmToken({
+        token,
+        actorId: "admin-1",
+        tool: "admin_qa_data_cleanup",
+        target: "qa_cleanup_batch",
+        fingerprint: fingerprintQaBatch(staleBatch),
+      }),
     ).toEqual({ ok: false, code: "confirm_token_stale" });
+  });
+
+  it("refuses a token minted for another admin before any row is archived", async () => {
+    const previewRes: any = await (adminQaDataCleanup as any).handler(
+      { reason: "Preview QA rows before soft-archiving" },
+      makeCtx(true, "admin-1"),
+    );
+    const token = previewRes.structuredContent.qa_cleanup_preview.confirm_token;
+
+    const res: any = await (adminQaDataCleanup as any).handler(
+      { reason: "Archive confirmed QA batch after owner review", confirm_token: token },
+      makeCtx(true, "admin-2"),
+    );
+
+    expect(res.isError).toBe(true);
+    expect(res.structuredContent.error.code).toBe("confirm_token_invalid");
+    expect(state.updates).toHaveLength(0);
+    expect(state.auditRows).toHaveLength(0);
   });
 });

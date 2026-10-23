@@ -16,6 +16,7 @@ const state = vi.hoisted(() => ({
   dbReadError: null as null | { code?: string; message: string },
   dbWriteError: null as null | { code?: string; message: string },
   staffRole: "store_manager" as string | null,
+  usedNonces: new Set<string>(),
 }));
 
 vi.mock("@/lib/admin-articles.functions", () => ({
@@ -127,6 +128,16 @@ function installMocks() {
           },
         };
       }
+      if (table === "mcp_confirm_token_uses") {
+        return {
+          insert: async (row: Record<string, unknown>) => {
+            const nonce = String(row.nonce);
+            if (state.usedNonces.has(nonce)) return { error: { code: "23505", message: "duplicate key" } };
+            state.usedNonces.add(nonce);
+            return { error: null };
+          },
+        };
+      }
       return {};
     },
   };
@@ -143,6 +154,7 @@ describe("Spec 022 T058 (FR-027): store article MCP tools", () => {
     state.auditRows = [];
     state.telemetryRows = [];
     state.articles.clear();
+    state.usedNonces = new Set();
     state.dbReadError = null;
     state.dbWriteError = null;
     state.buildReadinessReport.mockReset().mockImplementation(async () => ({
@@ -262,6 +274,41 @@ describe("Spec 022 T058 (FR-027): store article MCP tools", () => {
       action: "mcp.store_create_article",
       entity: "articles",
     });
+  });
+
+  it("store_create_article refuses a token minted for another staff member, then refuses a replay", async () => {
+    const input = {
+      slug: "kl-padel-guide",
+      title: "KL Padel Guide",
+      body_md: "Comprehensive guide to KL padel courts and sessions.",
+      reason: "Create verified KL padel guide draft",
+    };
+    const previewRes: any = await (storeCreateArticle as any).handler(input, makeCtx(true, "staff-1"));
+    const token = previewRes.structuredContent.article_create_preview.confirm_token;
+
+    const otherActor: any = await (storeCreateArticle as any).handler(
+      { ...input, confirm_token: token },
+      makeCtx(true, "staff-2"),
+    );
+    expect(otherActor.isError).toBe(true);
+    expect(otherActor.structuredContent.error.code).toBe("confirm_token_invalid");
+    expect(state.articles.size).toBe(0);
+    expect(state.auditRows).toHaveLength(0);
+
+    const first: any = await (storeCreateArticle as any).handler(
+      { ...input, confirm_token: token },
+      makeCtx(true, "staff-1"),
+    );
+    expect(first.isError).toBeFalsy();
+    expect(state.auditRows).toHaveLength(1);
+
+    const replay: any = await (storeCreateArticle as any).handler(
+      { ...input, confirm_token: token },
+      makeCtx(true, "staff-1"),
+    );
+    expect(replay.isError).toBe(true);
+    expect(replay.structuredContent.error.code).toBe("confirm_token_used");
+    expect(state.auditRows).toHaveLength(1);
   });
 
   it("store_delete_article requires preview -> confirm_token and writes an audit row", async () => {

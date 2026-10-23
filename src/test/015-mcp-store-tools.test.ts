@@ -153,7 +153,7 @@ describe("T042 publish flow — two-step token, patch application, preview-first
 
   it("previews without a token and refuses stale/expired tokens", () => {
     expect(publish).toContain("confirm_token");
-    expect(publish).toContain("verifyPublishConfirmToken");
+    expect(publish).toContain("redeemConfirmTokens");
     expect(publish).toContain("confirm_token_expired");
     expect(publish).toContain("confirm_token_stale");
     expect(publish).toContain("pending_field_patches");

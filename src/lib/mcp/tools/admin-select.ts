@@ -7,7 +7,7 @@
 import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import { errorResult, guardError, jsonResult, requireAdmin, supabaseServiceRole } from "./_admin";
-import { maskEmail, maskPhone } from "./_mask";
+import { isMaskedColumn, maskCellValue } from "./_mask";
 
 const MAX_ROWS = 1000;
 
@@ -23,41 +23,42 @@ const DENIED_TABLES = new Set([
   "membership_provider_subscriptions",
   "hitpay_webhook_events",
   "profiles_private",
-  // 022 SEC T043 — worship tables. Faith practice is never admin-inspectable
-  // through a generic row reader: a religious-practice signal is not a support
-  // datum, and the spec forbids worship analytics outright.
-  "prayer_logs",
-  "quran_cards",
 ]);
 
-/** New worship tables must not become inspectable by forgetting to add them above. */
-const WORSHIP_TABLE = /^(deen_|prayer_|salah_|quran_|mosque|worship|qibla)/;
+/**
+ * 022 SEC T043 / Phase C M1 — worship tables. Faith practice is never
+ * admin-inspectable through a generic row reader. Matched by SUBSTRING, not by
+ * an anchored prefix, so `user_deen_settings` or `duas` cannot slip through
+ * by not starting with the word.
+ */
+const WORSHIP_TABLE_TOKENS = ["deen", "dua", "mosque", "prayer", "quran", "salah", "qibla", "worship"];
 
-/** Columns never returned raw by the generic reader, whatever the table. */
-const MASK_EMAIL_COLUMNS = new Set(["email", "guest_email", "contact_email"]);
-const MASK_PHONE_COLUMNS = new Set(["phone", "shipping_phone", "contact_phone", "whatsapp"]);
-const REDACT_COLUMNS = new Set([
-  "bank_name",
-  "bank_account",
-  "bank_account_name",
-  "bank_holder",
-  "bank_account_number",
-  "iban",
-  "swift",
-  "tax_id",
-  "nric",
-  "ic_number",
-  "passport_no",
-]);
+/** JSON/JSONB columns are masked unless listed here after a privacy review. */
+const JSON_COLUMN_ALLOWLIST = new Set<string>();
+
+function isWorshipTable(table: string): boolean {
+  const t = table.toLowerCase();
+  return WORSHIP_TABLE_TOKENS.some((token) => t.includes(token));
+}
+
+/** A plain object, or an array holding objects, is a JSON document, not a scalar or a text[]. */
+function isJsonDocument(value: unknown): boolean {
+  if (value === null || typeof value !== "object" || value instanceof Date) return false;
+  if (Array.isArray(value)) return value.some((item) => item !== null && typeof item === "object");
+  return true;
+}
+
+function maskCell(column: string, value: unknown): unknown {
+  if (isMaskedColumn(column)) return maskCellValue(column, value);
+  if (isJsonDocument(value) && !JSON_COLUMN_ALLOWLIST.has(column.toLowerCase())) return "[json redacted]";
+  return value;
+}
 
 function maskRow(row: unknown): unknown {
   if (!row || typeof row !== "object") return row;
-  const out: Record<string, unknown> = { ...(row as Record<string, unknown>) };
-  for (const key of Object.keys(out)) {
-    const k = key.toLowerCase();
-    if (MASK_EMAIL_COLUMNS.has(k)) out[key] = maskEmail(out[key] as string | null);
-    else if (MASK_PHONE_COLUMNS.has(k)) out[key] = maskPhone(out[key] as string | null);
-    else if (REDACT_COLUMNS.has(k) && out[key] != null) out[key] = "[redacted]";
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(row as Record<string, unknown>)) {
+    out[key] = maskCell(key, value);
   }
   return out;
 }
@@ -66,7 +67,7 @@ export default defineTool({
   name: "admin_select",
   title: "Admin: select rows",
   description:
-    "Admin-only. Select rows from ANY public table using service-role access (RLS bypassed). Supports column projection, filters, order, limit (max 1000).",
+    "Admin-only. Select rows from ANY public table using service-role access (RLS bypassed). Supports column projection, filters, order, limit (max 1000). Contact, bank, token, secret and address columns and JSON documents come back masked; filters and order on those columns are refused.",
   inputSchema: {
     table: z
       .string()
@@ -96,8 +97,18 @@ export default defineTool({
   handler: async (input, ctx) => {
     const g = await requireAdmin(ctx);
     if (!g.ok) return guardError(g);
-    if (DENIED_TABLES.has(input.table.toLowerCase()) || WORSHIP_TABLE.test(input.table.toLowerCase())) {
+    const table = input.table.toLowerCase();
+    if (DENIED_TABLES.has(table) || isWorshipTable(table)) {
       return errorResult("table not available for generic inspection", "forbidden_table");
+    }
+    if (input.filters.some((f) => isMaskedColumn(f.column))) {
+      return errorResult(
+        "filters on masked columns (contact, bank, token, secret, address, password, hash) are not allowed",
+        "masked_column_filter",
+      );
+    }
+    if (input.order && isMaskedColumn(input.order.column)) {
+      return errorResult("ordering by a masked column is not allowed", "masked_column_order");
     }
     try {
       let q = supabaseServiceRole().from(input.table).select(input.columns);

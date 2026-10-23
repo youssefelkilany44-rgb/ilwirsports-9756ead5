@@ -1,4 +1,5 @@
 import { defineTool } from "@lovable.dev/mcp-js";
+import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import {
   setFeatureFlags,
@@ -12,11 +13,14 @@ import {
   supabaseServiceRole,
 } from "./_admin";
 import { logAdminMutation } from "./_admin-audit";
+import { requestMatchesStaffContext } from "./_admin-pulse";
 import {
-  fingerprintPublishState,
-  issuePublishConfirmToken,
-  verifyPublishConfirmToken,
-} from "./_store-publish-confirm";
+  fingerprintConfirmState,
+  issueConfirmToken,
+  redeemConfirmTokens,
+} from "./_confirm-token";
+
+const TOOL_NAME = "admin_feature_flags";
 
 const FlagRowSchema = z.object({
   key: z.string().trim().min(1).max(64),
@@ -27,10 +31,10 @@ const FlagRowSchema = z.object({
 });
 
 export default defineTool({
-  name: "admin_feature_flags",
+  name: TOOL_NAME,
   title: "ILWIR Admin: feature flags (list & preview/confirm set)",
   description:
-    "Admin-only feature flag tool. 'list' reads current feature_flags rows; 'set' uses a two-step preview -> confirm_token handshake, delegates writes to setFeatureFlags in feature-flags.functions.ts, and records an audit entry.",
+    "Admin-only feature flag tool. 'list' reads current feature_flags rows; 'set' uses a two-step preview -> confirm_token handshake (tokens bound to the calling admin, 15-minute expiry, single-use), delegates writes to setFeatureFlags in feature-flags.functions.ts, and records an audit entry.",
   inputSchema: {
     action: z
       .enum(["list", "set"])
@@ -72,6 +76,12 @@ export default defineTool({
     openWorldHint: false,
   },
   handler: async (input, ctx) => {
+    if (!requestMatchesStaffContext(ctx)) {
+      return errorResult(
+        "The authenticated MCP identity does not match the active request.",
+        "auth_context_mismatch",
+      );
+    }
     const guard = await requireAdmin(ctx);
     if (!guard.ok) return guardError(guard);
 
@@ -130,11 +140,13 @@ export default defineTool({
       flags,
       reason: input.reason,
     };
-    const fingerprint = fingerprintPublishState(previewPayload);
+    const fingerprint = fingerprintConfirmState(previewPayload);
 
     if (!input.confirm_token) {
-      const confirm_token = issuePublishConfirmToken({
-        productId: targetId,
+      const confirm_token = issueConfirmToken({
+        actorId: guard.userId,
+        tool: TOOL_NAME,
+        target: targetId,
         fingerprint,
       });
       return jsonResult({
@@ -150,35 +162,42 @@ export default defineTool({
       });
     }
 
-    const verified = verifyPublishConfirmToken({
-      token: input.confirm_token,
-      productId: targetId,
-      fingerprint,
+    const sb = supabaseServiceRole();
+    const redeemed = await redeemConfirmTokens(sb, {
+      actorId: guard.userId,
+      tool: TOOL_NAME,
+      entries: [{ token: input.confirm_token, target: targetId, fingerprint }],
     });
-    if (!verified.ok) {
+    if (!redeemed.ok) {
       return errorResult(
-        `Feature flag update refused (${verified.code}). Request a fresh preview before confirming.`,
-        verified.code,
+        `Feature flag update refused (${redeemed.code}). Request a fresh preview before confirming.`,
+        redeemed.code,
       );
     }
 
+    const traceId = input.trace_id ?? randomUUID();
     try {
       const result = await setFeatureFlags({
         data: { flags },
       });
 
-      const sb = supabaseServiceRole();
-      await logAdminMutation(sb, guard.userId, "feature_flags.set", {
-        tool: "admin_feature_flags",
-        table: "feature_flags",
-        traceId: input.trace_id ?? null,
-        rowCount: flags.length,
-        patch: { flags },
-        extra: {
-          reason: input.reason,
-          keys: flags.map((f) => f.key),
-        },
-      });
+      // The write has succeeded from here on; an audit failure must not be reported as failure.
+      let auditFailed = false;
+      try {
+        await logAdminMutation(sb, guard.userId, "feature_flags.set", {
+          tool: TOOL_NAME,
+          table: "feature_flags",
+          traceId,
+          rowCount: flags.length,
+          patch: { flags },
+          extra: {
+            reason: input.reason,
+            keys: flags.map((f) => f.key),
+          },
+        });
+      } catch {
+        auditFailed = true;
+      }
 
       return jsonResult({
         ok: true,
@@ -186,6 +205,8 @@ export default defineTool({
         action: "set",
         flags,
         reason: input.reason,
+        trace_id: traceId,
+        audit_failed: auditFailed,
         result,
       });
     } catch (err: any) {

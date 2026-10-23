@@ -23,13 +23,25 @@ const state = vi.hoisted(() => ({
   auditInserts: [] as Array<Record<string, unknown>>,
   telemetryInserts: [] as Array<Record<string, unknown>>,
   sessionQueries: [] as Array<{ op: string; args: unknown[] }>,
-  previewCancelMock: vi.fn(),
-  cancelSessionMock: vi.fn(),
+  participantRows: [] as Array<Record<string, unknown>>,
+  paymentRows: [] as Array<Record<string, unknown>>,
+  refundEventRows: [] as Array<Record<string, unknown>>,
+  usedNonces: new Set<string>(),
+  auditFails: false,
+  contextMatches: true,
+  hostCancelSession: vi.fn(),
 }));
 
-vi.mock("@/lib/staff-surfaces.functions", () => ({
-  previewCancelStaffSession: (...args: unknown[]) => state.previewCancelMock(...args),
-  cancelStaffSession: (...args: unknown[]) => state.cancelSessionMock(...args),
+// m3: the list function lives in admin-sessions-list; the fallback reader is what this file exercises.
+vi.mock("@/lib/admin-sessions-list.functions", () => ({ listStaffSessions: undefined }));
+
+vi.mock("@/lib/session-host-ops.server", () => ({
+  hostCancelSession: (...args: unknown[]) => state.hostCancelSession(...args),
+}));
+
+vi.mock("@/lib/mcp/tools/_admin-pulse", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/mcp/tools/_admin-pulse")>()),
+  requestMatchesStaffContext: () => state.contextMatches,
 }));
 
 vi.mock("@supabase/supabase-js", () => ({
@@ -61,8 +73,36 @@ vi.mock("@supabase/supabase-js", () => ({
           }),
         };
       }
+      if (table === "session_participants" || table === "participant_payments" || table === "payment_refund_events") {
+        const rows =
+          table === "session_participants"
+            ? state.participantRows
+            : table === "participant_payments"
+              ? state.paymentRows
+              : state.refundEventRows;
+        const chain: any = {
+          select: () => chain,
+          eq: () => chain,
+          in: () => chain,
+          then: (resolve: (val: unknown) => void) => resolve({ data: rows, error: null }),
+        };
+        return chain;
+      }
+      if (table === "mcp_confirm_token_uses") {
+        return {
+          insert: (row: Record<string, unknown>) => {
+            const nonce = String(row.nonce);
+            if (state.usedNonces.has(nonce)) {
+              return Promise.resolve({ data: null, error: { code: "23505", message: "duplicate key" } });
+            }
+            state.usedNonces.add(nonce);
+            return Promise.resolve({ data: null, error: null });
+          },
+        };
+      }
       if (table === "sessions") {
         const chain: any = {
+          maybeSingle: () => Promise.resolve({ data: state.sessionRows[0] ?? null, error: null }),
           select: (...args: unknown[]) => {
             state.sessionQueries.push({ op: "select", args });
             return chain;
@@ -91,6 +131,7 @@ vi.mock("@supabase/supabase-js", () => ({
       if (table === "store_audit_log") {
         return {
           insert: (row: Record<string, unknown>) => {
+            if (state.auditFails) return Promise.resolve({ data: null, error: { code: "XX000", message: "audit down" } });
             state.auditInserts.push(row);
             return Promise.resolve({ data: null, error: null });
           },
@@ -135,21 +176,24 @@ describe("022 MCP T054 — admin_sessions, admin_session_action & sessions table
     state.auditInserts = [];
     state.telemetryInserts = [];
     state.sessionQueries = [];
-    state.previewCancelMock.mockReset();
-    state.cancelSessionMock.mockReset();
-    state.previewCancelMock.mockResolvedValue({
-      sessionId: SESSION_ID,
-      title: "Evening Futsal",
-      status: "published",
-      confirmedBookings: 6,
-      paidBookings: 4,
-      estimatedRefundCents: 4800,
-    });
-    state.cancelSessionMock.mockResolvedValue({
-      sessionId: SESSION_ID,
-      alreadyCancelled: false,
-      cancelledBookings: 6,
-      refundedCount: 4,
+    state.usedNonces = new Set();
+    state.auditFails = false;
+    state.contextMatches = true;
+    state.participantRows = [
+      { id: "p1", status: "joined" },
+      { id: "p2", status: "joined" },
+      { id: "p3", status: "joined" },
+      { id: "p4", status: "left" },
+    ];
+    state.paymentRows = [
+      { id: "pay-1", amount_cents: 1200 },
+      { id: "pay-2", amount_cents: 1200 },
+    ];
+    state.refundEventRows = [];
+    state.hostCancelSession.mockReset();
+    state.hostCancelSession.mockResolvedValue({
+      ok: true,
+      data: { session_id: SESSION_ID, cancelled: true, reason: "other" },
     });
   });
 
@@ -185,7 +229,7 @@ describe("022 MCP T054 — admin_sessions, admin_session_action & sessions table
     );
     expect(actionRes.isError).toBe(true);
     expect(actionRes.content[0].text).toContain("[forbidden] admin_session_action:");
-    expect(state.cancelSessionMock).not.toHaveBeenCalled();
+    expect(state.hostCancelSession).not.toHaveBeenCalled();
   });
 
   it("lists filtered sessions for staff, masks contact PII in text, and records telemetry", async () => {
@@ -233,8 +277,10 @@ describe("022 MCP T054 — admin_sessions, admin_session_action & sessions table
     const previewPayload = JSON.parse(previewRes.content[0].text);
     expect(previewPayload.mode).toBe("preview");
     expect(previewPayload.confirm_token).toEqual(expect.any(String));
-    expect(previewPayload.preview.confirmedBookings).toBe(6);
-    expect(state.cancelSessionMock).not.toHaveBeenCalled();
+    expect(previewPayload.preview.joined_count).toBe(3);
+    expect(previewPayload.preview.paid_count).toBe(2);
+    expect(previewPayload.preview.refund_total_cents).toBe(2400);
+    expect(state.hostCancelSession).not.toHaveBeenCalled();
     expect(state.auditInserts).toHaveLength(0);
 
     // Step 2: Tampered reason with the preview token must fail with confirm_token_stale
@@ -249,9 +295,9 @@ describe("022 MCP T054 — admin_sessions, admin_session_action & sessions table
     );
     expect(staleRes.isError).toBe(true);
     expect(staleRes.content[0].text).toContain("[confirm_token_stale] admin_session_action:");
-    expect(state.cancelSessionMock).not.toHaveBeenCalled();
+    expect(state.hostCancelSession).not.toHaveBeenCalled();
 
-    // Step 3: Valid confirm_token executes cancelStaffSession and logs audit
+    // Step 3: Valid confirm_token runs the host cancel path and logs audit
     const confirmRes: any = await wrappedAction.handler(
       {
         action: "cancel",
@@ -265,11 +311,11 @@ describe("022 MCP T054 — admin_sessions, admin_session_action & sessions table
     const confirmPayload = JSON.parse(confirmRes.content[0].text);
     expect(confirmPayload.ok).toBe(true);
     expect(confirmPayload.mode).toBe("confirmed");
-    expect(state.cancelSessionMock).toHaveBeenCalledWith({
-      data: {
-        sessionId: SESSION_ID,
-        reason,
-      },
+    expect(state.hostCancelSession).toHaveBeenCalledWith(expect.anything(), {
+      session_id: SESSION_ID,
+      reason: "other",
+      note: reason,
+      confirm: true,
     });
     expect(state.auditInserts).toHaveLength(1);
     expect(state.auditInserts[0].action).toBe("session.cancel");
@@ -311,5 +357,70 @@ describe("022 MCP T054 — admin_sessions, admin_session_action & sessions table
     );
     expect(deleteRes.isError).toBe(true);
     expect(deleteRes.content[0].text).toContain("[session_guard_required] admin_delete:");
+  });
+
+  it("excludes payments already recorded as refunded from the preview refund total", async () => {
+    state.refundEventRows = [{ payment_id: "pay-1" }];
+    const preview: any = await wrapTool(adminSessionActionTool as any).handler(
+      { action: "cancel", session_id: SESSION_ID, reason: "Venue closed for resurfacing works" },
+      makeCtx(),
+    );
+    const body = JSON.parse(preview.content[0].text);
+    expect(body.preview.paid_count).toBe(1);
+    expect(body.preview.refund_total_cents).toBe(1200);
+  });
+
+  it("refuses a replayed confirm_token and does not cancel twice", async () => {
+    const wrapped = wrapTool(adminSessionActionTool as any);
+    const reason = "Severe lightning warning at Kallang Cage";
+    const preview: any = await wrapped.handler({ action: "cancel", session_id: SESSION_ID, reason }, makeCtx());
+    const token = JSON.parse(preview.content[0].text).confirm_token;
+    const input = { action: "cancel", session_id: SESSION_ID, reason, confirm_token: token };
+    expect((await wrapped.handler(input, makeCtx())).isError).toBeUndefined();
+    const replay: any = await wrapped.handler(input, makeCtx());
+    expect(replay.content[0].text).toContain("[confirm_token_used] admin_session_action:");
+    expect(state.hostCancelSession).toHaveBeenCalledTimes(1);
+  });
+
+  it("surfaces a host cancel refusal instead of reporting success", async () => {
+    state.hostCancelSession.mockResolvedValueOnce({ ok: false, code: "session_cancelled", message: "This session has already been cancelled." });
+    const wrapped = wrapTool(adminSessionActionTool as any);
+    const reason = "Severe lightning warning at Kallang Cage";
+    const preview: any = await wrapped.handler({ action: "cancel", session_id: SESSION_ID, reason }, makeCtx());
+    const token = JSON.parse(preview.content[0].text).confirm_token;
+    const res: any = await wrapped.handler({ action: "cancel", session_id: SESSION_ID, reason, confirm_token: token }, makeCtx());
+    expect(res.isError).toBe(true);
+    expect(res.content[0].text).toContain("[session_cancelled]");
+  });
+
+  it("reports success with audit_failed:true when the audit write fails after the cancel", async () => {
+    state.auditFails = true;
+    const wrapped = wrapTool(adminSessionActionTool as any);
+    const reason = "Severe lightning warning at Kallang Cage";
+    const preview: any = await wrapped.handler({ action: "cancel", session_id: SESSION_ID, reason }, makeCtx());
+    const token = JSON.parse(preview.content[0].text).confirm_token;
+    const res: any = await wrapped.handler({ action: "cancel", session_id: SESSION_ID, reason, confirm_token: token }, makeCtx());
+    expect(res.isError).toBeUndefined();
+    expect(JSON.parse(res.content[0].text).audit_failed).toBe(true);
+  });
+
+  it("refuses when the MCP identity does not match the active request", async () => {
+    state.contextMatches = false;
+    const res: any = await wrapTool(adminSessionActionTool as any).handler(
+      { action: "cancel", session_id: SESSION_ID, reason: "Severe lightning warning at Kallang Cage" },
+      makeCtx(),
+    );
+    expect(res.content[0].text).toContain("[auth_context_mismatch]");
+    expect(state.hostCancelSession).not.toHaveBeenCalled();
+  });
+
+  it("throws when the service signing secret is missing", async () => {
+    vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "");
+    await expect(
+      adminSessionActionTool.handler(
+        { action: "cancel", session_id: SESSION_ID, reason: "Severe lightning warning at Kallang Cage" } as any,
+        makeCtx() as any,
+      ),
+    ).rejects.toThrow(/service key not configured/);
   });
 });

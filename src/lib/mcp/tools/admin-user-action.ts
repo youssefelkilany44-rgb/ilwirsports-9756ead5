@@ -1,4 +1,5 @@
 import { defineTool } from "@lovable.dev/mcp-js";
+import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import {
   liftSuspension,
@@ -14,11 +15,15 @@ import {
   supabaseServiceRole,
 } from "./_admin";
 import { logAdminMutation } from "./_admin-audit";
+import { requestMatchesStaffContext } from "./_admin-pulse";
 import {
-  fingerprintPublishState,
-  issuePublishConfirmToken,
-  verifyPublishConfirmToken,
-} from "./_store-publish-confirm";
+  fingerprintConfirmState,
+  issueConfirmToken,
+  redeemConfirmTokens,
+  verifyConfirmToken,
+} from "./_confirm-token";
+
+const TOOL_NAME = "admin_user_action";
 
 const AccountKindEnum = z.enum([
   "real",
@@ -37,10 +42,10 @@ const RoleEnum = z.enum([
 ]);
 
 export default defineTool({
-  name: "admin_user_action",
+  name: TOOL_NAME,
   title: "ILWIR Admin: user moderation, classification & role actions",
   description:
-    "Admin user action tool supporting suspend, unsuspend, classify, grant_role, and revoke_role. All actions require reason (>=8 chars) and preview -> confirm_token. grant_role and revoke_role are restricted to super_admin and require a second confirmation step (second_confirm_token).",
+    "Admin user action tool supporting suspend, unsuspend, classify, grant_role, and revoke_role. All actions require reason (>=8 chars) and preview -> confirm_token. grant_role and revoke_role are restricted to super_admin and require a second confirmation step (second_confirm_token). Both confirmation tokens are returned to the calling agent, so the second stage is a re-confirmation in the same conversation, not an out-of-band approval. Tokens are bound to the calling admin, expire after 15 minutes and are single-use.",
   inputSchema: {
     action: z
       .enum(["suspend", "unsuspend", "classify", "grant_role", "revoke_role"])
@@ -88,6 +93,12 @@ export default defineTool({
     openWorldHint: false,
   },
   handler: async (input, ctx) => {
+    if (!requestMatchesStaffContext(ctx)) {
+      return errorResult(
+        "The authenticated MCP identity does not match the active request.",
+        "auth_context_mismatch",
+      );
+    }
     const guard = await requireAdmin(ctx);
     if (!guard.ok) return guardError(guard);
 
@@ -142,11 +153,13 @@ export default defineTool({
       role: input.role ?? null,
       reason: input.reason,
     };
-    const fingerprint = fingerprintPublishState(previewPayload);
+    const fingerprint = fingerprintConfirmState(previewPayload);
 
     if (!input.confirm_token) {
-      const confirm_token = issuePublishConfirmToken({
-        productId: targetId,
+      const confirm_token = issueConfirmToken({
+        actorId: guard.userId,
+        tool: TOOL_NAME,
+        target: targetId,
         fingerprint,
       });
       return jsonResult({
@@ -165,28 +178,33 @@ export default defineTool({
       });
     }
 
-    const verifiedStage1 = verifyPublishConfirmToken({
+    const stage1Target = targetId;
+    const stage1 = verifyConfirmToken({
       token: input.confirm_token,
-      productId: targetId,
+      actorId: guard.userId,
+      tool: TOOL_NAME,
+      target: stage1Target,
       fingerprint,
     });
-    if (!verifiedStage1.ok) {
+    if (!stage1.ok) {
       return errorResult(
-        `User action refused (${verifiedStage1.code}). Request a fresh preview before confirming.`,
-        verifiedStage1.code,
+        `User action refused (${stage1.code}). Request a fresh preview before confirming.`,
+        stage1.code,
       );
     }
 
-    if (isRoleAction) {
-      const stage2ProductId = `${targetId}:stage2`;
-      const stage2Fingerprint = fingerprintPublishState({
-        ...previewPayload,
-        stage: 2,
-      });
+    const stage2ProductId = `${targetId}:stage2`;
+    const stage2Fingerprint = fingerprintConfirmState({
+      ...previewPayload,
+      stage: 2,
+    });
 
+    if (isRoleAction) {
       if (!input.second_confirm_token) {
-        const second_confirm_token = issuePublishConfirmToken({
-          productId: stage2ProductId,
+        const second_confirm_token = issueConfirmToken({
+          actorId: guard.userId,
+          tool: TOOL_NAME,
+          target: stage2ProductId,
           fingerprint: stage2Fingerprint,
         });
         return jsonResult({
@@ -205,21 +223,49 @@ export default defineTool({
         });
       }
 
-      const verifiedStage2 = verifyPublishConfirmToken({
+      const stage2 = verifyConfirmToken({
         token: input.second_confirm_token,
-        productId: stage2ProductId,
+        actorId: guard.userId,
+        tool: TOOL_NAME,
+        target: stage2ProductId,
         fingerprint: stage2Fingerprint,
       });
-      if (!verifiedStage2.ok) {
+      if (!stage2.ok) {
         return errorResult(
-          `Second confirmation refused (${verifiedStage2.code}). Complete both confirmation steps before changing roles.`,
-          verifiedStage2.code,
+          `Second confirmation refused (${stage2.code}). Complete both confirmation steps before changing roles.`,
+          stage2.code,
         );
       }
     }
 
+    // Single-use: both stages are spent here, before the write.
+    const entries = [
+      { token: input.confirm_token, target: stage1Target, fingerprint },
+      ...(isRoleAction
+        ? [
+            {
+              token: input.second_confirm_token!,
+              target: stage2ProductId,
+              fingerprint: stage2Fingerprint,
+            },
+          ]
+        : []),
+    ];
+    const redeemed = await redeemConfirmTokens(sb, {
+      actorId: guard.userId,
+      tool: TOOL_NAME,
+      entries,
+    });
+    if (!redeemed.ok) {
+      return errorResult(
+        `User action refused (${redeemed.code}). Request a fresh preview before confirming.`,
+        redeemed.code,
+      );
+    }
+
+    const traceId = input.trace_id ?? randomUUID();
+    let result: unknown;
     try {
-      let result: unknown;
       let tableName = "profiles";
 
       if (input.action === "suspend") {
@@ -266,18 +312,27 @@ export default defineTool({
         });
       }
 
-      await logAdminMutation(sb, guard.userId, `user.${input.action}`, {
-        tool: "admin_user_action",
-        table: tableName,
-        traceId: input.trace_id ?? null,
-        rowCount: 1,
-        patch: previewPayload,
-        extra: {
-          reason: input.reason,
-          target_user_id: targetUserId,
-          second_confirmed: isRoleAction,
-        },
-      });
+      // The mutation has succeeded from here on; audit failures must not be reported as failure.
+      let auditFailed = false;
+      try {
+        await logAdminMutation(sb, guard.userId, `user.${input.action}`, {
+          tool: TOOL_NAME,
+          table: tableName,
+          traceId,
+          rowCount: 1,
+          patch: previewPayload,
+          extra: {
+            reason: input.reason,
+            target_user_id: targetUserId,
+            second_confirmed: isRoleAction,
+          },
+        });
+      } catch {
+        auditFailed = true;
+        if (isRoleAction) {
+          console.error(`[${TOOL_NAME}] audit write failed after role change (trace ${traceId})`);
+        }
+      }
 
       return jsonResult({
         ok: true,
@@ -285,6 +340,8 @@ export default defineTool({
         action: input.action,
         user_id: targetUserId,
         reason: input.reason,
+        trace_id: traceId,
+        audit_failed: auditFailed,
         result,
       });
     } catch (err: any) {

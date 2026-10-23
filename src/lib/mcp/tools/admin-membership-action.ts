@@ -1,4 +1,5 @@
 import { defineTool } from "@lovable.dev/mcp-js";
+import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import {
   adminGrantMembership,
@@ -16,11 +17,14 @@ import {
   supabaseServiceRole,
 } from "./_admin";
 import { logAdminMutation } from "./_admin-audit";
+import { requestMatchesStaffContext } from "./_admin-pulse";
 import {
-  fingerprintPublishState,
-  issuePublishConfirmToken,
-  verifyPublishConfirmToken,
-} from "./_store-publish-confirm";
+  fingerprintConfirmState,
+  issueConfirmToken,
+  redeemConfirmTokens,
+} from "./_confirm-token";
+
+const TOOL_NAME = "admin_membership_action";
 
 const PaidTierEnum = z.enum(["plus", "pro", "elite"]);
 const AllTierEnum = z.enum(["free", "plus", "pro", "elite"]);
@@ -28,10 +32,10 @@ const StatusEnum = z.enum(["active", "past_due", "cancelled", "expired"]);
 const CycleEnum = z.enum(["monthly", "yearly"]);
 
 export default defineTool({
-  name: "admin_membership_action",
+  name: TOOL_NAME,
   title: "ILWIR Admin: membership view, grant, revoke & test reset",
   description:
-    "Admin-only membership management tool wrapping membership-admin.functions.ts. Supports view (list memberships, KPIs, and pending manual billing intents) and mutating actions (grant, revoke, reset_test). All calls require reason (>=8 chars); mutations require a preview -> confirm_token handshake and write an audit row.",
+    "Admin-only membership management tool wrapping membership-admin.functions.ts. Supports view (list memberships, KPIs, and pending manual billing intents) and mutating actions (grant, revoke, reset_test). All calls require reason (>=8 chars); mutations require a preview -> confirm_token handshake, tokens are bound to the calling admin, expire after 15 minutes and are single-use, and mutations write an audit row.",
   inputSchema: {
     action: z
       .enum(["view", "grant", "revoke", "reset_test"])
@@ -97,6 +101,12 @@ export default defineTool({
     openWorldHint: false,
   },
   handler: async (input, ctx) => {
+    if (!requestMatchesStaffContext(ctx)) {
+      return errorResult(
+        "The authenticated MCP identity does not match the active request.",
+        "auth_context_mismatch",
+      );
+    }
     const guard = await requireAdmin(ctx);
     if (!guard.ok) return guardError(guard);
 
@@ -174,11 +184,13 @@ export default defineTool({
       reason: input.reason,
     };
 
-    const fingerprint = fingerprintPublishState(previewPayload);
+    const fingerprint = fingerprintConfirmState(previewPayload);
 
     if (!input.confirm_token) {
-      const confirm_token = issuePublishConfirmToken({
-        productId: targetId,
+      const confirm_token = issueConfirmToken({
+        actorId: guard.userId,
+        tool: TOOL_NAME,
+        target: targetId,
         fingerprint,
       });
       return jsonResult({
@@ -195,20 +207,22 @@ export default defineTool({
       });
     }
 
-    const verified = verifyPublishConfirmToken({
-      token: input.confirm_token,
-      productId: targetId,
-      fingerprint,
+    const sb = supabaseServiceRole();
+    const redeemed = await redeemConfirmTokens(sb, {
+      actorId: guard.userId,
+      tool: TOOL_NAME,
+      entries: [{ token: input.confirm_token, target: targetId, fingerprint }],
     });
-    if (!verified.ok) {
+    if (!redeemed.ok) {
       return errorResult(
-        `Membership action refused (${verified.code}). Request a fresh preview before confirming.`,
-        verified.code,
+        `Membership action refused (${redeemed.code}). Request a fresh preview before confirming.`,
+        redeemed.code,
       );
     }
 
+    const traceId = input.trace_id ?? randomUUID();
+    let result: unknown;
     try {
-      let result: unknown;
 
       if (input.action === "grant") {
         result = await adminGrantMembership({
@@ -237,19 +251,24 @@ export default defineTool({
         });
       }
 
-      const sb = supabaseServiceRole();
-      await logAdminMutation(sb, guard.userId, `membership.${input.action}`, {
-        tool: "admin_membership_action",
-        table: "memberships",
-        traceId: input.trace_id ?? null,
-        rowCount: 1,
-        patch: previewPayload,
-        extra: {
-          reason: input.reason,
-          user_id: input.user_id,
-          tier: paidTier ?? null,
-        },
-      });
+      // The mutation has succeeded from here on; an audit failure must not be reported as failure.
+      let auditFailed = false;
+      try {
+        await logAdminMutation(sb, guard.userId, `membership.${input.action}`, {
+          tool: TOOL_NAME,
+          table: "memberships",
+          traceId,
+          rowCount: 1,
+          patch: previewPayload,
+          extra: {
+            reason: input.reason,
+            user_id: input.user_id,
+            tier: paidTier ?? null,
+          },
+        });
+      } catch {
+        auditFailed = true;
+      }
 
       return jsonResult({
         ok: true,
@@ -258,6 +277,8 @@ export default defineTool({
         user_id: input.user_id,
         tier: paidTier ?? null,
         reason: input.reason,
+        trace_id: traceId,
+        audit_failed: auditFailed,
         result,
       });
     } catch (err: any) {

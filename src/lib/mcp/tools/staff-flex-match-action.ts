@@ -1,13 +1,15 @@
 import { defineTool } from "@lovable.dev/mcp-js";
+import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { errorResult, jsonResult, supabaseServiceRole } from "./_admin";
 import { logAdminMutation } from "./_admin-audit";
 import { COMPETITION_ROLES, guardStaffError, requireStaff } from "./_staff";
+import { requestMatchesStaffContext } from "./_admin-pulse";
 import {
-  fingerprintPublishState,
-  issuePublishConfirmToken,
-  verifyPublishConfirmToken,
-} from "./_store-publish-confirm";
+  fingerprintConfirmState,
+  issueConfirmToken,
+  redeemConfirmTokens,
+} from "./_confirm-token";
 import * as flexLeagues from "@/lib/flex-leagues.functions";
 import { adminResolveFlexDispute as hubResolveFlexDispute } from "@/lib/admin-competitions-hub.functions";
 import { forceConfirmFlexMatch, voidFlexMatch } from "@/lib/staff-surfaces.functions";
@@ -17,8 +19,10 @@ const setScoreSchema = z.object({
   b: z.number().int().min(0).max(99),
 });
 
+const TOOL_NAME = "staff_flex_match_action";
+
 export default defineTool({
-  name: "staff_flex_match_action",
+  name: TOOL_NAME,
   title: "ILWIR Staff: flex match action (preview & confirm)",
   description:
     "Two-step preview and confirm staff intervention on a flex league match: resolve_dispute, void_match, or force_confirm. Requires competition staff role, an audit reason (>=8 chars), and a confirm_token on execution.",
@@ -50,6 +54,12 @@ export default defineTool({
     openWorldHint: false,
   },
   handler: async (input, ctx) => {
+    if (!requestMatchesStaffContext(ctx)) {
+      return errorResult(
+        "The authenticated MCP identity does not match the active request.",
+        "auth_context_mismatch",
+      );
+    }
     const guard = await requireStaff(ctx, COMPETITION_ROLES);
     if ("error" in guard) return guardStaffError(guard);
 
@@ -67,11 +77,13 @@ export default defineTool({
       sets: input.action === "resolve_dispute" ? input.sets ?? null : null,
       reason: input.reason,
     };
-    const fingerprint = fingerprintPublishState(previewState);
+    const fingerprint = fingerprintConfirmState(previewState);
 
     if (!input.confirm_token) {
-      const confirm_token = issuePublishConfirmToken({
-        productId: input.match_id,
+      const confirm_token = issueConfirmToken({
+        actorId: guard.userId,
+        tool: TOOL_NAME,
+        target: input.match_id,
         fingerprint,
       });
       return jsonResult({
@@ -83,18 +95,20 @@ export default defineTool({
       });
     }
 
-    const verified = verifyPublishConfirmToken({
-      token: input.confirm_token,
-      productId: input.match_id,
-      fingerprint,
+    const sb = supabaseServiceRole();
+    const redeemed = await redeemConfirmTokens(sb, {
+      actorId: guard.userId,
+      tool: TOOL_NAME,
+      entries: [{ token: input.confirm_token, target: input.match_id, fingerprint }],
     });
-    if (!verified.ok) {
+    if (!redeemed.ok) {
       return errorResult(
-        `Flex match action refused (${verified.code}). Request a fresh preview before confirming.`,
-        verified.code,
+        `Flex match action refused (${redeemed.code}). Request a fresh preview before confirming.`,
+        redeemed.code,
       );
     }
 
+    const traceId = randomUUID();
     try {
       let result: unknown;
       if (input.action === "resolve_dispute") {
@@ -137,9 +151,12 @@ export default defineTool({
         });
       }
 
-      const sb = supabaseServiceRole();
-      await logAdminMutation(sb, guard.userId, `flex_match.${input.action}`, {
-        tool: "staff_flex_match_action",
+      // The write has succeeded from here on; an audit failure must not be reported as failure.
+      let auditFailed = false;
+      try {
+        await logAdminMutation(sb, guard.userId, `flex_match.${input.action}`, {
+          tool: TOOL_NAME,
+          traceId,
         table: "flex_matches",
         rowCount: 1,
         extra: {
@@ -148,10 +165,15 @@ export default defineTool({
           winner_side: input.winner_side ?? null,
           reason: input.reason,
         },
-      });
+        });
+      } catch {
+        auditFailed = true;
+      }
 
       return jsonResult({
         ok: true,
+        trace_id: traceId,
+        audit_failed: auditFailed,
         mode: "confirmed",
         action: input.action,
         match_id: input.match_id,

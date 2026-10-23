@@ -1,13 +1,15 @@
 import { defineTool } from "@lovable.dev/mcp-js";
+import { randomUUID } from "node:crypto";
 import { z } from "zod";
-import { errorResult, jsonResult, supabaseServiceRole } from "./_admin";
+import { errorResult, jsonResult, supabaseForUser, supabaseServiceRole } from "./_admin";
 import { logAdminMutation } from "./_admin-audit";
 import { COMPETITION_ROLES, guardStaffError, requireStaff } from "./_staff";
+import { requestMatchesStaffContext } from "./_admin-pulse";
 import {
-  fingerprintPublishState,
-  issuePublishConfirmToken,
-  verifyPublishConfirmToken,
-} from "./_store-publish-confirm";
+  fingerprintConfirmState,
+  issueConfirmToken,
+  redeemConfirmTokens,
+} from "./_confirm-token";
 import {
   approveRegistration,
   enterResult,
@@ -16,11 +18,28 @@ import {
 } from "@/lib/leagues.functions";
 import { reopenMatchSheet } from "@/lib/league-sheet-confirm.functions";
 
+const TOOL_NAME = "staff_team_league_action";
+
+const FIXTURE_PREVIEW_LIMIT = 200;
+
+/** Regenerating fixtures deletes every fixture in the season; list them so the preview shows what goes. */
+async function loadFixturesToReplace(sb: ReturnType<typeof supabaseForUser>, seasonId: string) {
+  const { data, error, count } = await sb
+    .from("league_fixtures")
+    .select("id, round, status, home_team_id, away_team_id, home_score, away_score", { count: "exact" })
+    .eq("season_id", seasonId)
+    .order("round", { ascending: true })
+    .limit(FIXTURE_PREVIEW_LIMIT);
+  if (error) throw new Error("Could not load the fixtures that would be replaced.");
+  const fixtures = (data ?? []) as Array<Record<string, unknown>>;
+  return { total: count ?? fixtures.length, listed: fixtures.length, fixtures };
+}
+
 export default defineTool({
-  name: "staff_team_league_action",
+  name: TOOL_NAME,
   title: "ILWIR Staff: team league action (preview & confirm)",
   description:
-    "Two-step preview and confirm staff action on team leagues: generate_fixtures, approve_registration, reject_registration, enter_result, or reopen_sheet. Requires competition staff role, an audit reason (>=8 chars), and a confirm_token on execution.",
+    "Two-step preview and confirm staff action on team leagues: generate_fixtures, approve_registration, reject_registration, enter_result, or reopen_sheet. replace_played=true regenerates every fixture in the season, so its preview lists the fixtures that will be replaced. Acts only on leagues the caller organizes (the league server functions enforce organizer ownership). Requires competition staff role, an audit reason (>=8 chars), and a confirm_token on execution.",
   inputSchema: {
     action: z
       .enum([
@@ -83,6 +102,12 @@ export default defineTool({
     openWorldHint: false,
   },
   handler: async (input, ctx) => {
+    if (!requestMatchesStaffContext(ctx)) {
+      return errorResult(
+        "The authenticated MCP identity does not match the active request.",
+        "auth_context_mismatch",
+      );
+    }
     const guard = await requireStaff(ctx, COMPETITION_ROLES);
     if ("error" in guard) return guardStaffError(guard);
 
@@ -122,21 +147,34 @@ export default defineTool({
       return errorResult("Missing target identifier for team league action.", "invalid_input");
     }
 
+    let fixturesToReplace: Awaited<ReturnType<typeof loadFixturesToReplace>> | null = null;
+    if (input.action === "generate_fixtures" && input.replace_played === true) {
+      try {
+        fixturesToReplace = await loadFixturesToReplace(supabaseForUser(ctx), input.season_id!);
+      } catch (err: any) {
+        return errorResult(err?.message || "Could not load the fixtures that would be replaced.", "fixtures_read_failed");
+      }
+    }
+
+    // The fixture list is part of the fingerprint: if the season changes after preview, the token is stale.
     const previewState = {
       action: input.action,
       season_id: input.season_id ?? null,
       replace_played: input.replace_played ?? false,
+      fixtures_to_replace: fixturesToReplace,
       team_id: input.team_id ?? null,
       fixture_id: input.fixture_id ?? null,
       home_score: input.home_score ?? null,
       away_score: input.away_score ?? null,
       reason: input.reason,
     };
-    const fingerprint = fingerprintPublishState(previewState);
+    const fingerprint = fingerprintConfirmState(previewState);
 
     if (!input.confirm_token) {
-      const confirm_token = issuePublishConfirmToken({
-        productId: targetId,
+      const confirm_token = issueConfirmToken({
+        actorId: guard.userId,
+        tool: TOOL_NAME,
+        target: targetId,
         fingerprint,
       });
       return jsonResult({
@@ -148,18 +186,20 @@ export default defineTool({
       });
     }
 
-    const verified = verifyPublishConfirmToken({
-      token: input.confirm_token,
-      productId: targetId,
-      fingerprint,
+    const sb = supabaseServiceRole();
+    const redeemed = await redeemConfirmTokens(sb, {
+      actorId: guard.userId,
+      tool: TOOL_NAME,
+      entries: [{ token: input.confirm_token, target: targetId, fingerprint }],
     });
-    if (!verified.ok) {
+    if (!redeemed.ok) {
       return errorResult(
-        `Team league action refused (${verified.code}). Request a fresh preview before confirming.`,
-        verified.code,
+        `Team league action refused (${redeemed.code}). Request a fresh preview before confirming.`,
+        redeemed.code,
       );
     }
 
+    const traceId = randomUUID();
     try {
       let result: unknown;
       if (input.action === "generate_fixtures") {
@@ -198,18 +238,26 @@ export default defineTool({
         });
       }
 
-      const sb = supabaseServiceRole();
-      await logAdminMutation(sb, guard.userId, `team_league.${input.action}`, {
-        tool: "staff_team_league_action",
+      // The write has succeeded from here on; an audit failure must not be reported as failure.
+      let auditFailed = false;
+      try {
+        await logAdminMutation(sb, guard.userId, `team_league.${input.action}`, {
+          tool: TOOL_NAME,
+          traceId,
         table: targetTable,
         rowCount: 1,
         extra: {
           ...previewState,
         },
-      });
+        });
+      } catch {
+        auditFailed = true;
+      }
 
       return jsonResult({
         ok: true,
+        trace_id: traceId,
+        audit_failed: auditFailed,
         mode: "confirmed",
         ...previewState,
         result,

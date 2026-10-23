@@ -3,6 +3,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import adminSecurityFindingsTool from "@/lib/mcp/tools/admin-security-findings";
 
 const state = vi.hoisted(() => ({
+  usedNonces: new Set<string>(),
+  auditFails: false,
+  contextMatches: true,
   requireAdmin: vi.fn(),
   supabaseServiceRole: vi.fn(),
   listSecurityFindings: vi.fn(),
@@ -34,6 +37,10 @@ vi.mock("@/lib/mcp/tools/_admin", () => ({
   }),
 }));
 
+vi.mock("@/lib/mcp/tools/_admin-pulse", () => ({
+  requestMatchesStaffContext: () => state.contextMatches,
+}));
+
 function ctx(userId = "admin-user-1"): ToolContext {
   return {
     isAuthenticated: () => true,
@@ -54,6 +61,9 @@ describe("T066 MCP admin_security_findings", () => {
     process.env.SUPABASE_SERVICE_ROLE_KEY = "test-service-role-secret-key";
     state.auditRows = [];
 
+    state.usedNonces = new Set();
+    state.auditFails = false;
+    state.contextMatches = true;
     state.requireAdmin.mockReset().mockResolvedValue({
       ok: true,
       userId: "admin-user-1",
@@ -62,6 +72,17 @@ describe("T066 MCP admin_security_findings", () => {
     state.supabaseServiceRole.mockReset().mockImplementation(() => ({
       from: (table: string) => ({
         insert: (row: Record<string, unknown>) => {
+          if (table === "mcp_confirm_token_uses") {
+            const nonce = String(row.nonce);
+            if (state.usedNonces.has(nonce)) {
+              return Promise.resolve({ data: null, error: { code: "23505", message: "duplicate key" } });
+            }
+            state.usedNonces.add(nonce);
+            return Promise.resolve({ data: null, error: null });
+          }
+          if (table === "store_audit_log" && state.auditFails) {
+            return Promise.resolve({ data: null, error: { code: "XX000", message: "audit down" } });
+          }
           state.auditRows.push({ table, row });
           return Promise.resolve({ data: null, error: null });
         },
@@ -177,5 +198,51 @@ describe("T066 MCP admin_security_findings", () => {
       actor: "admin-user-1",
       action: "security_findings.update",
     });
+  });
+
+  it("refuses a replayed confirm_token (single-use) for the same action", async () => {
+    const input = {"action":"update","id":"77777777-7777-4777-8777-777777777777","status":"ignored","reason":"Ignore finding after review of the log"};
+    const preview = await invokeSecurityFindingsTool(input);
+    const confirmed = { ...input, confirm_token: (preview.structuredContent as any).confirm_token };
+    expect(((await invokeSecurityFindingsTool(confirmed)).structuredContent as any).ok).toBe(true);
+    const replay = await invokeSecurityFindingsTool(confirmed);
+    expect((replay.structuredContent as any).error.code).toBe("confirm_token_used");
+  });
+
+  it("refuses a confirm_token whose parameters changed after preview", async () => {
+    const input = {"action":"update","id":"77777777-7777-4777-8777-777777777777","status":"ignored","reason":"Ignore finding after review of the log"};
+    const preview = await invokeSecurityFindingsTool(input);
+    const res = await invokeSecurityFindingsTool({ ...input, ...{"status":"fixed_in_app"}, confirm_token: (preview.structuredContent as any).confirm_token });
+    expect(res.isError).toBe(true);
+    expect((res.structuredContent as any).error.code).toMatch(/^confirm_token_/);
+  });
+
+  it("refuses a confirm_token minted for another admin", async () => {
+    const input = {"action":"update","id":"77777777-7777-4777-8777-777777777777","status":"ignored","reason":"Ignore finding after review of the log"};
+    const preview = await invokeSecurityFindingsTool(input, ctx("admin-user-1"));
+    state.requireAdmin.mockResolvedValueOnce({ ok: true, userId: "admin-user-2" });
+    const res = await invokeSecurityFindingsTool({ ...input, confirm_token: (preview.structuredContent as any).confirm_token }, ctx("admin-user-2"));
+    expect((res.structuredContent as any).error.code).toBe("confirm_token_invalid");
+  });
+
+  it("reports ok with audit_failed:true when the audit write fails after the mutation succeeded", async () => {
+    state.auditFails = true;
+    const input = {"action":"update","id":"77777777-7777-4777-8777-777777777777","status":"ignored","reason":"Ignore finding after review of the log"};
+    const preview = await invokeSecurityFindingsTool(input);
+    const res = await invokeSecurityFindingsTool({ ...input, confirm_token: (preview.structuredContent as any).confirm_token });
+    expect(res.isError).toBeFalsy();
+    expect((res.structuredContent as any).ok).toBe(true);
+    expect((res.structuredContent as any).audit_failed).toBe(true);
+  });
+
+  it("refuses when the MCP identity does not match the active request", async () => {
+    state.contextMatches = false;
+    const res = await invokeSecurityFindingsTool({"action":"list","reason":"List findings for weekly security review"});
+    expect((res.structuredContent as any).error.code).toBe("auth_context_mismatch");
+  });
+
+  it("throws when the service signing secret is missing", async () => {
+    delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+    await expect(invokeSecurityFindingsTool({"action":"update","id":"77777777-7777-4777-8777-777777777777","status":"ignored","reason":"Ignore finding after review of the log"})).rejects.toThrow(/service key not configured/);
   });
 });

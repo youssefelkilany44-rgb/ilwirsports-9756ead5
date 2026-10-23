@@ -1,17 +1,21 @@
 import { defineTool } from "@lovable.dev/mcp-js";
+import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { errorResult, jsonResult, supabaseServiceRole } from "./_admin";
 import { logAdminMutation } from "./_admin-audit";
 import { COMPETITION_ROLES, guardStaffError, requireStaff } from "./_staff";
+import { requestMatchesStaffContext } from "./_admin-pulse";
 import {
-  fingerprintPublishState,
-  issuePublishConfirmToken,
-  verifyPublishConfirmToken,
-} from "./_store-publish-confirm";
+  fingerprintConfirmState,
+  issueConfirmToken,
+  redeemConfirmTokens,
+} from "./_confirm-token";
 import { closeFlexSeason } from "@/lib/flex-leagues.functions";
 
+const TOOL_NAME = "staff_close_flex_season";
+
 export default defineTool({
-  name: "staff_close_flex_season",
+  name: TOOL_NAME,
   title: "ILWIR Staff: close flex season (preview & confirm)",
   description:
     "Two-step preview and confirm closure of a flex league season. Computes promotion/relegation movements via closeFlexSeason, requires competition staff role and an audit reason (>=8 chars).",
@@ -38,6 +42,12 @@ export default defineTool({
     openWorldHint: false,
   },
   handler: async (input, ctx) => {
+    if (!requestMatchesStaffContext(ctx)) {
+      return errorResult(
+        "The authenticated MCP identity does not match the active request.",
+        "auth_context_mismatch",
+      );
+    }
     const guard = await requireStaff(ctx, COMPETITION_ROLES);
     if ("error" in guard) return guardStaffError(guard);
 
@@ -48,11 +58,13 @@ export default defineTool({
       top_n_per_division: topN,
       reason: input.reason,
     };
-    const fingerprint = fingerprintPublishState(previewState);
+    const fingerprint = fingerprintConfirmState(previewState);
 
     if (!input.confirm_token) {
-      const confirm_token = issuePublishConfirmToken({
-        productId: input.season_id,
+      const confirm_token = issueConfirmToken({
+        actorId: guard.userId,
+        tool: TOOL_NAME,
+        target: input.season_id,
         fingerprint,
       });
       return jsonResult({
@@ -64,18 +76,20 @@ export default defineTool({
       });
     }
 
-    const verified = verifyPublishConfirmToken({
-      token: input.confirm_token,
-      productId: input.season_id,
-      fingerprint,
+    const sb = supabaseServiceRole();
+    const redeemed = await redeemConfirmTokens(sb, {
+      actorId: guard.userId,
+      tool: TOOL_NAME,
+      entries: [{ token: input.confirm_token, target: input.season_id, fingerprint }],
     });
-    if (!verified.ok) {
+    if (!redeemed.ok) {
       return errorResult(
-        `Flex season close refused (${verified.code}). Request a fresh preview before confirming.`,
-        verified.code,
+        `Flex season close refused (${redeemed.code}). Request a fresh preview before confirming.`,
+        redeemed.code,
       );
     }
 
+    const traceId = randomUUID();
     try {
       const result = await closeFlexSeason({
         data: {
@@ -84,9 +98,12 @@ export default defineTool({
         },
       });
 
-      const sb = supabaseServiceRole();
-      await logAdminMutation(sb, guard.userId, "flex_season.close", {
-        tool: "staff_close_flex_season",
+      // The write has succeeded from here on; an audit failure must not be reported as failure.
+      let auditFailed = false;
+      try {
+        await logAdminMutation(sb, guard.userId, "flex_season.close", {
+          tool: TOOL_NAME,
+          traceId,
         table: "flex_seasons",
         rowCount: 1,
         extra: {
@@ -97,10 +114,15 @@ export default defineTool({
             ? (result as any).movements.length
             : 0,
         },
-      });
+        });
+      } catch {
+        auditFailed = true;
+      }
 
       return jsonResult({
         ok: true,
+        trace_id: traceId,
+        audit_failed: auditFailed,
         mode: "confirmed",
         season_id: input.season_id,
         top_n_per_division: topN,

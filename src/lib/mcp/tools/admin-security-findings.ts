@@ -1,4 +1,5 @@
 import { defineTool } from "@lovable.dev/mcp-js";
+import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import {
   listSecurityFindings,
@@ -12,11 +13,14 @@ import {
   supabaseServiceRole,
 } from "./_admin";
 import { logAdminMutation } from "./_admin-audit";
+import { requestMatchesStaffContext } from "./_admin-pulse";
 import {
-  fingerprintPublishState,
-  issuePublishConfirmToken,
-  verifyPublishConfirmToken,
-} from "./_store-publish-confirm";
+  fingerprintConfirmState,
+  issueConfirmToken,
+  redeemConfirmTokens,
+} from "./_confirm-token";
+
+const TOOL_NAME = "admin_security_findings";
 
 const FindingStatusEnum = z.enum([
   "open",
@@ -27,10 +31,10 @@ const FindingStatusEnum = z.enum([
 type FindingStatus = z.infer<typeof FindingStatusEnum>;
 
 export default defineTool({
-  name: "admin_security_findings",
+  name: TOOL_NAME,
   title: "ILWIR Admin: security findings (list & preview/confirm update)",
   description:
-    "Admin-only tool wrapping admin-security-findings.functions.ts. 'list' returns tracked security findings; 'update' uses a two-step preview -> confirm_token handshake to update finding status/notes and writes an audit entry.",
+    "Admin-only tool wrapping admin-security-findings.functions.ts. 'list' returns tracked security findings; 'update' uses a two-step preview -> confirm_token handshake (tokens bound to the calling admin, 15-minute expiry, single-use) to update finding status/notes and writes an audit entry.",
   inputSchema: {
     action: z
       .enum(["list", "update"])
@@ -78,6 +82,12 @@ export default defineTool({
     openWorldHint: false,
   },
   handler: async (input, ctx) => {
+    if (!requestMatchesStaffContext(ctx)) {
+      return errorResult(
+        "The authenticated MCP identity does not match the active request.",
+        "auth_context_mismatch",
+      );
+    }
     const guard = await requireAdmin(ctx);
     if (!guard.ok) return guardError(guard);
 
@@ -128,11 +138,13 @@ export default defineTool({
       notes: input.notes ?? null,
       reason: input.reason,
     };
-    const fingerprint = fingerprintPublishState(previewPayload);
+    const fingerprint = fingerprintConfirmState(previewPayload);
 
     if (!input.confirm_token) {
-      const confirm_token = issuePublishConfirmToken({
-        productId: targetId,
+      const confirm_token = issueConfirmToken({
+        actorId: guard.userId,
+        tool: TOOL_NAME,
+        target: targetId,
         fingerprint,
       });
       return jsonResult({
@@ -148,18 +160,20 @@ export default defineTool({
       });
     }
 
-    const verified = verifyPublishConfirmToken({
-      token: input.confirm_token,
-      productId: targetId,
-      fingerprint,
+    const sb = supabaseServiceRole();
+    const redeemed = await redeemConfirmTokens(sb, {
+      actorId: guard.userId,
+      tool: TOOL_NAME,
+      entries: [{ token: input.confirm_token, target: targetId, fingerprint }],
     });
-    if (!verified.ok) {
+    if (!redeemed.ok) {
       return errorResult(
-        `Security finding update refused (${verified.code}). Request a fresh preview before confirming.`,
-        verified.code,
+        `Security finding update refused (${redeemed.code}). Request a fresh preview before confirming.`,
+        redeemed.code,
       );
     }
 
+    const traceId = input.trace_id ?? randomUUID();
     try {
       const result = await updateSecurityFinding({
         data: {
@@ -169,18 +183,23 @@ export default defineTool({
         },
       });
 
-      const sb = supabaseServiceRole();
-      await logAdminMutation(sb, guard.userId, "security_findings.update", {
-        tool: "admin_security_findings",
-        table: "admin_security_findings",
-        traceId: input.trace_id ?? null,
-        rowCount: 1,
-        patch: previewPayload,
-        extra: {
-          reason: input.reason,
-          finding_id: findingId,
-        },
-      });
+      // The update has succeeded from here on; an audit failure must not be reported as failure.
+      let auditFailed = false;
+      try {
+        await logAdminMutation(sb, guard.userId, "security_findings.update", {
+          tool: TOOL_NAME,
+          table: "admin_security_findings",
+          traceId,
+          rowCount: 1,
+          patch: previewPayload,
+          extra: {
+            reason: input.reason,
+            finding_id: findingId,
+          },
+        });
+      } catch {
+        auditFailed = true;
+      }
 
       return jsonResult({
         ok: true,
@@ -188,6 +207,8 @@ export default defineTool({
         action: "update",
         id: findingId,
         reason: input.reason,
+        trace_id: traceId,
+        audit_failed: auditFailed,
         result,
       });
     } catch (err: any) {

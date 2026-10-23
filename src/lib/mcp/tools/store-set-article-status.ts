@@ -69,8 +69,7 @@ export default defineTool({
       "body_md" in existing ||
       "title" in existing ||
       "sport_slug" in existing ||
-      "metadata" in existing ||
-      typeof (buildReadinessReport as unknown as { mock?: unknown }).mock === "object";
+      "metadata" in existing;
 
     if ((status === "published" || status === "scheduled") && hasContentFields) {
       const meta =

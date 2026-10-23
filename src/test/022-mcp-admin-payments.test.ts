@@ -8,6 +8,9 @@ const FAKE_SANDBOX_KEY = ["sk", "test", "fixture-not-a-real-key"].join("_");
 const FAKE_LIVE_KEY = ["sk", "live", "fixture-not-a-real-key"].join("_");
 
 const state = vi.hoisted(() => ({
+  usedNonces: new Set<string>(),
+  auditFails: false,
+  contextMatches: true,
   requireAdmin: vi.fn(),
   supabaseServiceRole: vi.fn(),
   approveManualPayment: vi.fn(),
@@ -56,6 +59,10 @@ vi.mock("@/lib/mcp/tools/_admin", () => ({
   }),
 }));
 
+vi.mock("@/lib/mcp/tools/_admin-pulse", () => ({
+  requestMatchesStaffContext: () => state.contextMatches,
+}));
+
 function ctx(userId = "admin-user-1"): ToolContext {
   return {
     isAuthenticated: () => true,
@@ -74,6 +81,34 @@ const invokePaymentsHealthTool = (
   context: ToolContext = ctx(),
 ) => (adminPaymentsHealthTool.handler as any)(input, context);
 
+const FIXTURES: Record<string, Record<string, unknown>> = {
+  payments: {
+    id: "44444444-4444-4444-8444-444444444444",
+    order_id: "66666666-6666-4666-8666-666666666666",
+    amount_cents: 2500,
+    currency: "MYR",
+    status: "pending",
+    user_id: "77777777-7777-4777-8777-777777777777",
+  },
+  profiles: { display_name: "Aisha Rahman" },
+  organizer_payouts: {
+    id: "55555555-5555-4555-8555-555555555555",
+    status: "pending",
+    gross_cents: 10000,
+    commission_cents: 1000,
+    net_cents: 9000,
+    order_count: 3,
+    organizer_user_id: "88888888-8888-4888-8888-888888888888",
+  },
+  orders: {
+    id: "66666666-6666-4666-8666-666666666666",
+    status: "pending",
+    total_cents: 2500,
+    currency: "MYR",
+    user_id: "77777777-7777-4777-8777-777777777777",
+  },
+};
+
 const PAYMENT_ID = "44444444-4444-4444-8444-444444444444";
 const PAYOUT_ID = "55555555-5555-4555-8555-555555555555";
 const ORDER_ID = "66666666-6666-4666-8666-666666666666";
@@ -82,6 +117,9 @@ describe("T065 MCP admin_payments_action & admin_payments_health", () => {
   beforeEach(() => {
     process.env.SUPABASE_SERVICE_ROLE_KEY = "test-service-role-secret-key";
     state.auditRows = [];
+    state.usedNonces = new Set();
+    state.auditFails = false;
+    state.contextMatches = true;
 
     state.requireAdmin.mockReset().mockResolvedValue({
       ok: true,
@@ -90,7 +128,23 @@ describe("T065 MCP admin_payments_action & admin_payments_health", () => {
 
     state.supabaseServiceRole.mockReset().mockImplementation(() => ({
       from: (table: string) => ({
+        select: () => ({
+          eq: () => ({
+            maybeSingle: () => Promise.resolve({ data: FIXTURES[table] ?? null, error: null }),
+          }),
+        }),
         insert: (row: Record<string, unknown>) => {
+          if (table === "mcp_confirm_token_uses") {
+            const nonce = String(row.nonce);
+            if (state.usedNonces.has(nonce)) {
+              return Promise.resolve({ data: null, error: { code: "23505", message: "duplicate key" } });
+            }
+            state.usedNonces.add(nonce);
+            return Promise.resolve({ data: null, error: null });
+          }
+          if (table === "store_audit_log" && state.auditFails) {
+            return Promise.resolve({ data: null, error: { code: "XX000", message: "audit down" } });
+          }
           state.auditRows.push({ table, row });
           return Promise.resolve({ data: null, error: null });
         },
@@ -269,5 +323,72 @@ describe("T065 MCP admin_payments_action & admin_payments_health", () => {
         HITPAY_LIVE_WEBHOOK_SALT: false,
       },
     });
+  });
+
+  it("refuses a replayed confirm_token (single-use) for the same action", async () => {
+    const input = {"action":"approve_manual","payment_id":"44444444-4444-4444-8444-444444444444","reason":"Verified bank receipt match for order"};
+    const preview = await invokePaymentsActionTool(input);
+    const confirmed = { ...input, confirm_token: (preview.structuredContent as any).confirm_token };
+    expect(((await invokePaymentsActionTool(confirmed)).structuredContent as any).ok).toBe(true);
+    const replay = await invokePaymentsActionTool(confirmed);
+    expect((replay.structuredContent as any).error.code).toBe("confirm_token_used");
+  });
+
+  it("refuses a confirm_token whose parameters changed after preview", async () => {
+    const input = {"action":"approve_manual","payment_id":"44444444-4444-4444-8444-444444444444","reason":"Verified bank receipt match for order"};
+    const preview = await invokePaymentsActionTool(input);
+    const res = await invokePaymentsActionTool({ ...input, ...{"notes":"changed"}, confirm_token: (preview.structuredContent as any).confirm_token });
+    expect(res.isError).toBe(true);
+    expect((res.structuredContent as any).error.code).toMatch(/^confirm_token_/);
+  });
+
+  it("refuses a confirm_token minted for another admin", async () => {
+    const input = {"action":"approve_manual","payment_id":"44444444-4444-4444-8444-444444444444","reason":"Verified bank receipt match for order"};
+    const preview = await invokePaymentsActionTool(input, ctx("admin-user-1"));
+    state.requireAdmin.mockResolvedValueOnce({ ok: true, userId: "admin-user-2" });
+    const res = await invokePaymentsActionTool({ ...input, confirm_token: (preview.structuredContent as any).confirm_token }, ctx("admin-user-2"));
+    expect((res.structuredContent as any).error.code).toBe("confirm_token_invalid");
+  });
+
+  it("reports ok with audit_failed:true when the audit write fails after the mutation succeeded", async () => {
+    state.auditFails = true;
+    const input = {"action":"approve_manual","payment_id":"44444444-4444-4444-8444-444444444444","reason":"Verified bank receipt match for order"};
+    const preview = await invokePaymentsActionTool(input);
+    const res = await invokePaymentsActionTool({ ...input, confirm_token: (preview.structuredContent as any).confirm_token });
+    expect(res.isError).toBeFalsy();
+    expect((res.structuredContent as any).ok).toBe(true);
+    expect((res.structuredContent as any).audit_failed).toBe(true);
+  });
+
+  it("refuses when the MCP identity does not match the active request", async () => {
+    state.contextMatches = false;
+    const res = await invokePaymentsActionTool({"action":"approve_manual","payment_id":"44444444-4444-4444-8444-444444444444","reason":"Verified bank receipt match for order"});
+    expect((res.structuredContent as any).error.code).toBe("auth_context_mismatch");
+  });
+
+  it("throws when the service signing secret is missing", async () => {
+    delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+    await expect(invokePaymentsActionTool({"action":"approve_manual","payment_id":"44444444-4444-4444-8444-444444444444","reason":"Verified bank receipt match for order"})).rejects.toThrow(/service key not configured/);
+  });
+
+  it("preview shows the record with a masked payer and never the full name", async () => {
+    const res = await invokePaymentsActionTool({ action: "approve_manual", payment_id: PAYMENT_ID, reason: "Verified bank receipt match for order" });
+    const body = res.structuredContent as any;
+    expect(body.preview.record).toMatchObject({ amount_cents: 2500, currency: "MYR", state: "pending", payer: "A•••" });
+    expect(JSON.stringify(body)).not.toContain("Aisha Rahman");
+  });
+
+  it("drops retry_webhook amount/currency/payment_request_id params and whitelists the replay result", async () => {
+    state.replayHitpayCompletedWebhook.mockResolvedValueOnce({
+      ok: true,
+      http_status: 200,
+      body: "raw provider body with secrets",
+      target_url: "https://provider.example/webhook",
+    });
+    const input = { action: "retry_webhook", order_id: ORDER_ID, reason: "Replay missed completed webhook for order" };
+    const preview = await invokePaymentsActionTool(input);
+    const res = await invokePaymentsActionTool({ ...input, confirm_token: (preview.structuredContent as any).confirm_token });
+    expect((res.structuredContent as any).result).toEqual({ ok: true, http_status: 200 });
+    expect(JSON.stringify(res.structuredContent)).not.toContain("raw provider body");
   });
 });

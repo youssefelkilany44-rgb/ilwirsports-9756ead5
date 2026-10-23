@@ -30,11 +30,25 @@ function canonicalize(value: unknown): unknown {
   return value;
 }
 
+/**
+ * m6: args_hash is an HMAC-SHA256 under a server key (the same service secret the
+ * confirm tokens use). A plain SHA-256 of small argument sets can be reversed by
+ * guessing (ids, short reasons), so the key must be secret. No key, no hash.
+ */
 async function hashArgs(args: unknown): Promise<string | null> {
+  const secret = process.env.SUPABASE_SERVICE_ROLE_KEY ?? "";
+  if (!secret) return null;
   try {
     const json = JSON.stringify(canonicalize(args)) ?? "null";
-    const digest = await globalThis.crypto.subtle.digest("SHA-256", new TextEncoder().encode(json));
-    return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+    const key = await globalThis.crypto.subtle.importKey(
+      "raw",
+      new TextEncoder().encode(secret),
+      { name: "HMAC", hash: "SHA-256" },
+      false,
+      ["sign"],
+    );
+    const sig = await globalThis.crypto.subtle.sign("HMAC", key, new TextEncoder().encode(json));
+    return Array.from(new Uint8Array(sig), (byte) => byte.toString(16).padStart(2, "0")).join("");
   } catch {
     return null;
   }
@@ -89,6 +103,25 @@ async function logCall(row: {
   } catch {
     /* never let telemetry break a request */
   }
+}
+
+/**
+ * m6: persist the audit row before the response resolves when the runtime gives
+ * no waitUntil; otherwise hand it to waitUntil so the reply is not delayed.
+ * logCall never throws, so awaiting it cannot break a tool call.
+ */
+async function persistCall(ctx: ToolContext | undefined, row: Parameters<typeof logCall>[0]): Promise<void> {
+  const pending = logCall(row);
+  const waitUntil = (ctx as unknown as { waitUntil?: (p: Promise<unknown>) => void } | undefined)?.waitUntil;
+  if (typeof waitUntil === "function") {
+    try {
+      waitUntil.call(ctx, pending);
+      return;
+    } catch {
+      /* fall through to awaiting */
+    }
+  }
+  await pending;
 }
 
 export type SafeToolError = { code: string; message: string; hint: string };
@@ -263,7 +296,7 @@ export function wrapTool<T extends ToolDefinition<any, any>>(tool: T): T {
 
     const rl = rateLimit(key);
     if (rl.limited) {
-      void logCall({
+      await persistCall(ctx, {
         user_id: userId,
         tool: tool.name,
         duration_ms: 0,
@@ -298,7 +331,7 @@ export function wrapTool<T extends ToolDefinition<any, any>>(tool: T): T {
     try {
       const result = await original(input, ctx);
       if (result == null) {
-        void logCall({
+        await persistCall(ctx, {
           user_id: userId,
           tool: tool.name,
           duration_ms: Date.now() - started,
@@ -324,7 +357,7 @@ export function wrapTool<T extends ToolDefinition<any, any>>(tool: T): T {
       const msg = isError
         ? ((normalized as any)?.structuredContent?.error?.message ?? "Tool returned isError")
         : null;
-      void logCall({
+      await persistCall(ctx, {
         user_id: userId,
         tool: tool.name,
         duration_ms: Date.now() - started,
@@ -336,7 +369,7 @@ export function wrapTool<T extends ToolDefinition<any, any>>(tool: T): T {
       return normalized;
     } catch (e: any) {
       const c = classifyToolError(e);
-      void logCall({
+      await persistCall(ctx, {
         user_id: userId,
         tool: tool.name,
         duration_ms: Date.now() - started,

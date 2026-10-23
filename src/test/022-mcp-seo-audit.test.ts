@@ -42,9 +42,11 @@ function installMocks() {
       if (table === "articles") {
         return {
           select: () => ({
-            eq: async () => ({
-              data: state.publishedArticles,
-              error: null,
+            eq: () => ({
+              limit: async () => ({
+                data: state.publishedArticles,
+                error: null,
+              }),
             }),
           }),
         };

@@ -7,6 +7,15 @@ import { refuseKindChangeIfOrdered } from "@/lib/product-lifecycle";
 import { productKindSchema } from "@/lib/store-product-schema";
 import { brandedUrl } from "@/lib/routes";
 import { classifyToolError } from "../_telemetry";
+import { logAdminMutation } from "./_admin-audit";
+import {
+  fingerprintConfirmState,
+  issueConfirmToken,
+  redeemConfirmTokens,
+  verifyConfirmToken,
+} from "./_confirm-token";
+
+const TOOL_NAME = "store_update_live_product";
 
 /**
  * Spec 016 FR-016-20 — edit a PUBLISHED product from the MCP connector with
@@ -61,10 +70,13 @@ export default defineTool({
       .strict()
       .refine((p) => Object.keys(p).length > 0, "patch must not be empty"),
     dry_run: z.boolean().default(false),
+    // m10: a price change on a live product needs a reason and a confirm_token from the preview.
+    reason: z.string().trim().min(8, "reason must be at least 8 characters").max(500).optional(),
+    confirm_token: z.string().max(512).optional(),
     trace_id: z.string().max(128).optional().nullable(),
   },
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-  handler: async ({ product_id, patch, dry_run }, ctx) => {
+  handler: async ({ product_id, patch, dry_run, reason, confirm_token, trace_id }, ctx) => {
     const guard = await requireStaff(ctx, STORE_ROLES);
     if (!guard.ok) return guardStaffError(guard);
     const sb = supabaseServiceRole() as any;
@@ -142,11 +154,82 @@ export default defineTool({
     const diff = Object.fromEntries(
       Object.keys(columns).map((k) => [k, { from: (before as any)[k] ?? null, to: columns[k] }]),
     );
+
+    const priceChanged = isLive && patch.price_cents !== undefined && patch.price_cents !== before.price_cents;
+    const priceFingerprint = priceChanged
+      ? fingerprintConfirmState({
+          op: "live_price_change",
+          product_id,
+          from: before.price_cents,
+          to: patch.price_cents,
+        })
+      : "";
+    if (priceChanged) {
+      if (!confirm_token) {
+        if (!reason || reason.trim().length < 8) {
+          return errorResult("A reason of at least 8 characters is required to change the price of a live product.", "reason_required");
+        }
+        let token: string;
+        try {
+          token = issueConfirmToken({
+            actorId: guard.userId,
+            tool: TOOL_NAME,
+            target: product_id,
+            fingerprint: priceFingerprint,
+          });
+        } catch {
+          return errorResult("Price change preview unavailable: confirm signing is not configured.", "confirm_unavailable");
+        }
+        return jsonResult(
+          {
+            confirmation_required: true,
+            confirm_token: token,
+            product_id,
+            is_live: true,
+            would_change: diff,
+            public_url: publicUrl,
+            next_action: "Show the old and new price to the owner. Call again with the same patch, reason and confirm_token to apply.",
+          },
+          "live_product_edit",
+        );
+      }
+      if (!reason || reason.trim().length < 8) {
+        return errorResult("A reason of at least 8 characters is required to change the price of a live product.", "reason_required");
+      }
+      let verified: ReturnType<typeof verifyConfirmToken>;
+      try {
+        verified = verifyConfirmToken({
+          token: confirm_token,
+          actorId: guard.userId,
+          tool: TOOL_NAME,
+          target: product_id,
+          fingerprint: priceFingerprint,
+        });
+      } catch {
+        return errorResult("Price change confirm unavailable: confirm signing is not configured.", "confirm_unavailable");
+      }
+      if (!verified.ok) {
+        return errorResult(`Price change refused (${verified.code}). Request a fresh preview first.`, verified.code);
+      }
+    }
+
     if (dry_run) {
       return jsonResult(
         { dry_run: true, product_id, is_live: isLive, would_change: diff, public_url: publicUrl },
         "live_product_edit",
       );
+    }
+
+    // Spend the price-change token (single use) immediately before the write.
+    if (priceChanged && confirm_token) {
+      const redeemed = await redeemConfirmTokens(sb, {
+        actorId: guard.userId,
+        tool: TOOL_NAME,
+        entries: [{ token: confirm_token, target: product_id, fingerprint: priceFingerprint }],
+      });
+      if (!redeemed.ok) {
+        return errorResult(`Price change refused (${redeemed.code}). Request a fresh preview first.`, redeemed.code);
+      }
     }
 
     const { updateProductDraft } = await import("@/lib/store/product-authority.server");
@@ -158,6 +241,23 @@ export default defineTool({
       })) as Record<string, unknown>;
     } catch (e) {
       return safeDatabaseError("update the live product", e);
+    }
+    if (priceChanged) {
+      try {
+        await logAdminMutation(sb, guard.userId, "store.live_price_change", {
+          tool: "store_update_live_product",
+          table: "products",
+          traceId: trace_id ?? null,
+          rows: [{ id: product_id }],
+          rowCount: 1,
+          extra: { reason: reason?.trim(), from_price_cents: before.price_cents, to_price_cents: patch.price_cents },
+        });
+      } catch {
+        return errorResult(
+          "Live price changed, but the required audit record failed. Do not retry blindly.",
+          "audit_failed_after_write",
+        );
+      }
     }
     return jsonResult(
       {

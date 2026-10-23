@@ -11,6 +11,13 @@ const state = vi.hoisted(() => ({
   classifyAccount: vi.fn(),
   isSuperAdmin: true,
   auditRows: [] as Array<{ table: string; row: Record<string, unknown> }>,
+  usedNonces: new Set<string>(),
+  auditFails: false,
+  contextMatches: true,
+}));
+
+vi.mock("@/lib/mcp/tools/_admin-pulse", () => ({
+  requestMatchesStaffContext: () => state.contextMatches,
 }));
 
 vi.mock("@/lib/admin.functions", () => ({
@@ -61,6 +68,9 @@ describe("T064 MCP admin_user_action", () => {
   beforeEach(() => {
     process.env.SUPABASE_SERVICE_ROLE_KEY = "test-service-role-secret-key";
     state.auditRows = [];
+    state.usedNonces = new Set();
+    state.auditFails = false;
+    state.contextMatches = true;
     state.isSuperAdmin = true;
 
     state.requireAdmin.mockReset().mockResolvedValue({
@@ -77,6 +87,17 @@ describe("T064 MCP admin_user_action", () => {
       }),
       from: (table: string) => ({
         insert: (row: Record<string, unknown>) => {
+          if (table === "mcp_confirm_token_uses") {
+            const nonce = String(row.nonce);
+            if (state.usedNonces.has(nonce)) {
+              return Promise.resolve({ data: null, error: { code: "23505", message: "duplicate key" } });
+            }
+            state.usedNonces.add(nonce);
+            return Promise.resolve({ data: null, error: null });
+          }
+          if (table === "store_audit_log" && state.auditFails) {
+            return Promise.resolve({ data: null, error: { code: "XX000", message: "audit down" } });
+          }
           state.auditRows.push({ table, row });
           return Promise.resolve({ data: null, error: null });
         },
@@ -253,5 +274,119 @@ describe("T064 MCP admin_user_action", () => {
       actor: "admin-user-1",
       action: "user.grant_role",
     });
+  });
+
+  it("refuses a replayed confirm_token after the user action already ran", async () => {
+    const preview = await invokeUserActionTool(
+      { action: "suspend", user_id: TARGET_USER_ID, reason: "Repeated no-show abuse after warnings" },
+      ctx(),
+    );
+    const token = (preview.structuredContent as any).confirm_token;
+    const input = {
+      action: "suspend",
+      user_id: TARGET_USER_ID,
+      reason: "Repeated no-show abuse after warnings",
+      confirm_token: token,
+    };
+
+    const first = await invokeUserActionTool(input, ctx());
+    expect((first.structuredContent as any).ok).toBe(true);
+
+    const replay = await invokeUserActionTool(input, ctx());
+    expect(replay.isError).toBe(true);
+    expect((replay.structuredContent as any).error.code).toBe("confirm_token_used");
+    expect(state.suspendUser).toHaveBeenCalledTimes(1);
+  });
+
+  it("refuses a confirm_token minted for a different admin", async () => {
+    const preview = await invokeUserActionTool(
+      { action: "suspend", user_id: TARGET_USER_ID, reason: "Repeated no-show abuse after warnings" },
+      ctx("admin-user-1"),
+    );
+    state.requireAdmin.mockResolvedValueOnce({ ok: true, userId: "admin-user-2" });
+    const res = await invokeUserActionTool(
+      {
+        action: "suspend",
+        user_id: TARGET_USER_ID,
+        reason: "Repeated no-show abuse after warnings",
+        confirm_token: (preview.structuredContent as any).confirm_token,
+      },
+      ctx("admin-user-2"),
+    );
+    expect(res.isError).toBe(true);
+    expect((res.structuredContent as any).error.code).toBe("confirm_token_invalid");
+    expect(state.suspendUser).not.toHaveBeenCalled();
+  });
+
+  it("refuses a replayed second_confirm_token on a role change", async () => {
+    const s1 = await invokeUserActionTool(
+      { action: "grant_role", user_id: TARGET_USER_ID, role: "moderator", reason: "Grant moderator role to community lead" },
+      ctx("super-admin-1"),
+    );
+    const s2 = await invokeUserActionTool(
+      {
+        action: "grant_role",
+        user_id: TARGET_USER_ID,
+        role: "moderator",
+        reason: "Grant moderator role to community lead",
+        confirm_token: (s1.structuredContent as any).confirm_token,
+      },
+      ctx("super-admin-1"),
+    );
+    const finalInput = {
+      action: "grant_role",
+      user_id: TARGET_USER_ID,
+      role: "moderator",
+      reason: "Grant moderator role to community lead",
+      confirm_token: (s1.structuredContent as any).confirm_token,
+      second_confirm_token: (s2.structuredContent as any).second_confirm_token,
+    };
+    expect(((await invokeUserActionTool(finalInput, ctx("super-admin-1"))).structuredContent as any).ok).toBe(true);
+
+    const replay = await invokeUserActionTool(finalInput, ctx("super-admin-1"));
+    expect(replay.isError).toBe(true);
+    expect((replay.structuredContent as any).error.code).toBe("confirm_token_used");
+    expect(state.setUserRole).toHaveBeenCalledTimes(1);
+  });
+
+  it("reports ok with audit_failed:true when the audit write fails after the mutation succeeded", async () => {
+    state.auditFails = true;
+    const preview = await invokeUserActionTool(
+      { action: "suspend", user_id: TARGET_USER_ID, reason: "Repeated no-show abuse after warnings" },
+      ctx(),
+    );
+    const res = await invokeUserActionTool(
+      {
+        action: "suspend",
+        user_id: TARGET_USER_ID,
+        reason: "Repeated no-show abuse after warnings",
+        confirm_token: (preview.structuredContent as any).confirm_token,
+      },
+      ctx(),
+    );
+    expect(res.isError).toBeFalsy();
+    expect((res.structuredContent as any).ok).toBe(true);
+    expect((res.structuredContent as any).audit_failed).toBe(true);
+    expect(state.suspendUser).toHaveBeenCalledTimes(1);
+  });
+
+  it("refuses when the MCP identity does not match the active request", async () => {
+    state.contextMatches = false;
+    const res = await invokeUserActionTool(
+      { action: "suspend", user_id: TARGET_USER_ID, reason: "Repeated no-show abuse after warnings" },
+      ctx(),
+    );
+    expect((res.structuredContent as any).error.code).toBe("auth_context_mismatch");
+    expect(state.suspendUser).not.toHaveBeenCalled();
+  });
+
+  it("throws when the service signing secret is missing", async () => {
+    delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+    await expect(
+      invokeUserActionTool(
+        { action: "suspend", user_id: TARGET_USER_ID, reason: "Repeated no-show abuse after warnings" },
+        ctx(),
+      ),
+    ).rejects.toThrow(/service key not configured/);
   });
 });
