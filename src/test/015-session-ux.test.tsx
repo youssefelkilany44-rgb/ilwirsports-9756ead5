@@ -10,10 +10,12 @@
  *  4. Exactly one empty state when there are no sessions.
  */
 import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
-import { render, screen, cleanup, act, within } from "@testing-library/react";
+import { screen, cleanup, act, within } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
 import React from "react";
 import { readFileSync } from "node:fs";
+import { LocaleStoreProvider } from "@/lib/i18n";
+import { renderInLocale } from "./support/locale-provider";
 
 /* ── Mutable test state (hoisted so the vi.mock factories can read it) ─── */
 const h = vi.hoisted(() => ({
@@ -96,6 +98,7 @@ import { GoldenWeekTeaser } from "@/components/sessions/GoldenWeekTeaser";
 import { __resetSessionCapacityHubForTests } from "@/integrations/supabase/session-capacity-hub";
 import { buildSessionUrl } from "@/lib/share-poster";
 import { shareUrl } from "@/lib/routes";
+import { deriveMineList } from "@/lib/sessions-list-derive";
 
 const flush = async () => {
   await act(async () => {
@@ -132,7 +135,7 @@ afterEach(() => {
 describe("T064 › defect 1 — guests never see 0/0", () => {
   it("guest card with no capacity shows 'Spots open', never 0/0", () => {
     h.viewerId = null;
-    render(<PremiumSessionCard s={makeSession({ capacity: 0, joined_count: 0 })} />);
+    renderInLocale(<PremiumSessionCard s={makeSession({ capacity: 0, joined_count: 0 })} />, "en");
     const card = screen.getByTestId("premium-session-card");
     expect(within(card).getAllByText("Spots open").length).toBeGreaterThan(0);
     expect(within(card).queryByText("0/0")).toBeNull();
@@ -144,7 +147,7 @@ describe("T064 › defect 1 — guests never see 0/0", () => {
   it("guest card with an unknown count shows 'Spots open', not a bogus number", () => {
     h.viewerId = null;
     // Before the occupancy read resolves, the count is unknown.
-    render(<PremiumSessionCard s={makeSession({ joined_count: null })} />);
+    renderInLocale(<PremiumSessionCard s={makeSession({ joined_count: null })} />, "en");
     const card = screen.getByTestId("premium-session-card");
     expect(within(card).getAllByText("Spots open").length).toBeGreaterThan(0);
     expect(within(card).queryByText("0/8")).toBeNull();
@@ -153,7 +156,7 @@ describe("T064 › defect 1 — guests never see 0/0", () => {
   it("signed-in viewer with a known count keeps the real taken/total readout", async () => {
     h.viewerId = "user-ux-1";
     h.nextCount = 2;
-    render(<PremiumSessionCard s={makeSession({ capacity: 8, joined_count: 2 })} />);
+    renderInLocale(<PremiumSessionCard s={makeSession({ capacity: 8, joined_count: 2 })} />, "en");
     await flush();
     const card = screen.getByTestId("premium-session-card");
     expect(within(card).getByLabelText("2 of 8 joined")).toBeTruthy();
@@ -192,12 +195,12 @@ describe("T064 › defect 2 — share link (slug) stability", () => {
 
 describe("T064 › defect 3 — /sessions hydration (#418)", () => {
   it("GoldenWeekTeaser renders SSR-stable markup before mount; shimmer only after", async () => {
-    const ssr = renderToString(<GoldenWeekTeaser sessions={[]} />);
+    const ssr = renderToString(<LocaleStoreProvider initial="en"><GoldenWeekTeaser sessions={[]} /></LocaleStoreProvider>);
     // No motion-preference-dependent output server-side (the #418 source).
     expect(ssr).not.toContain("ilwir-shimmer-sweep");
     expect(ssr).toContain("Golden Week");
 
-    const { container } = render(<GoldenWeekTeaser sessions={[]} />);
+    const { container } = renderInLocale(<GoldenWeekTeaser sessions={[]} />, "en");
     // First client render (pre-effect) is gated the same way…
     await flush();
     // …and the shimmer appears only after mount, when motion is allowed.
@@ -210,16 +213,33 @@ describe("T064 › defect 3 — /sessions hydration (#418)", () => {
 
   it("the /sessions hosting sort no longer reads Date.now() during render", () => {
     const src = readFileSync("src/routes/_tabs.sessions.tsx", "utf8");
-    // Gated behind the mounted flag…
-    expect(src).toContain("const now = mounted ? Date.now() : null;");
+    // Disposition (022 SE T020): the sort moved to the pure `deriveMineList`
+    // in src/lib/sessions-list-derive.ts, which takes an injected `now`. The
+    // route passes it gated behind the mounted flag…
+    expect(src).toContain("now: mounted ? Date.now() : null,");
     // …so there is no bare `const now = Date.now()` in the render body.
     expect(src).not.toContain("const now = Date.now();");
+  });
+
+  it("the hosting sort floats live sessions first only once mounted (null = SSR-stable order)", () => {
+    const now = Date.now();
+    const live = { id: "live", start_at: new Date(now - 60_000).toISOString(), end_at: null };
+    const soon = { id: "soon", start_at: new Date(now + 3_600_000).toISOString(), end_at: null };
+    const grouped = { hosting: [soon, live] } as any;
+    // SSR / first client render: no clock, so start_at order only.
+    expect(deriveMineList(grouped, { subTab: "hosting", now: null }).map((s: any) => s.id)).toEqual(["live", "soon"]);
+    // Mounted: a live session is floated first even when it starts later.
+    const lateLive = { id: "late-live", start_at: new Date(now - 30_000).toISOString(), end_at: null };
+    const early = { id: "early", start_at: new Date(now - 7_200_000).toISOString(), end_at: new Date(now - 3_600_000).toISOString() };
+    const mixed = { hosting: [early, soon, lateLive] } as any;
+    expect(deriveMineList(mixed, { subTab: "hosting", now: null }).map((s: any) => s.id)).toEqual(["early", "late-live", "soon"]);
+    expect(deriveMineList(mixed, { subTab: "hosting", now }).map((s: any) => s.id)).toEqual(["late-live", "early", "soon"]);
   });
 });
 
 describe("T064 › defect 4 — exactly one empty state", () => {
   it("GoldenWeekTeaser carries its own empty block (the duplicate to suppress)", () => {
-    const { container } = render(<GoldenWeekTeaser sessions={[]} />);
+    const { container } = renderInLocale(<GoldenWeekTeaser sessions={[]} />, "en");
     expect(container.textContent).toMatch(/check back/i);
   });
 

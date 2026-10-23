@@ -836,7 +836,8 @@ export async function confirmVisibilityChange(
     ctx,
   );
   // Publish effects run once, on the first real change. A replay returns changed:false and must not repeat them.
-  if (result.changed && input.mode === "unpublish") {
+  // Archiving takes the product off sale, so it withdraws the auto-article/feed/sitemap entries like an unpublish.
+  if (result.changed && (input.mode === "unpublish" || input.mode === "archive")) {
     await applyUnpublishEffects(input.productId, ctx.userId ?? null);
   }
   const { data: row, error } = await supabaseAdmin

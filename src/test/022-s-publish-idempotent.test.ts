@@ -172,3 +172,19 @@ it("withdraws the product auto-article via unpublish effects when archiving a pr
   expect(state.unpublished).toHaveBeenCalledTimes(1);
   expect(state.unpublished).toHaveBeenCalledWith(PRODUCT.id, { userId: "admin-1" });
 });
+
+it("negative control: an archive replay (changed:false) does not repeat the unpublish effects", async () => {
+  const { previewVisibilityChange, confirmVisibilityChange } = await import("@/lib/store/product-authority.server");
+  const ctx = { userId: "admin-1", supabase: state as never };
+  state.rpc.mockResolvedValue({ data: { changed: false }, error: null });
+  const preview = await previewVisibilityChange({ productId: PRODUCT.id, mode: "archive" }, ctx);
+  await confirmVisibilityChange({ productId: PRODUCT.id, mode: "archive", diffHash: preview.diffHash }, ctx);
+  expect(state.unpublished).not.toHaveBeenCalled();
+});
+
+it("negative control: a plain draft save runs no unpublish or publish effects", async () => {
+  const { createProductDraft } = await import("@/lib/store/product-authority.server");
+  await createProductDraft({ title: "Draft kit", slug: "draft-kit", price_cents: 19900 }, { userId: "admin-1", supabase: state as never });
+  expect(state.unpublished).not.toHaveBeenCalled();
+  expect(state.published).not.toHaveBeenCalled();
+});

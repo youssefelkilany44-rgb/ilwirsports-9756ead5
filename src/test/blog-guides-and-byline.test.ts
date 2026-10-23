@@ -2,6 +2,8 @@ import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { buildSeoArticleHead } from "@/lib/seo-article-meta";
+import { projectInboxRecords } from "@/lib/chat-inbox-projection";
+import type { ChatInboxRecord } from "@/lib/chat-inbox-pages";
 
 /**
  * Guards for the 8 new AdSense guides + the author byline (E-E-A-T).
@@ -110,9 +112,28 @@ describe("match-day countdown pill (chats)", () => {
   const src = read("src/routes/_tabs.chats.tsx");
 
   it("derives the pill from the already-fetched start_at, not a new field", () => {
-    // start_at is selected in sessionCols; it must reach the row as startAtMs.
-    expect(src).toContain("start_at");
-    expect(src).toContain("startAtMs: start ? start.getTime() : null");
+    // Disposition (022 chat inbox move): the row is now built by
+    // projectInboxRecords in src/lib/chat-inbox-projection.ts; the chats route
+    // only reads row.startAtMs. start_at must reach the row as startAtMs.
+    const projection = read("src/lib/chat-inbox-projection.ts");
+    expect(src).toContain("row.startAtMs");
+    expect(projection).toContain("startAtMs: start ? start.getTime() : null");
+  });
+
+  it("the projected row carries kickoff epoch ms from start_at, and null without one", () => {
+    const kickoff = new Date(Date.now() + 2 * 3600 * 1000).toISOString();
+    const session = (start_at: string | null) =>
+      ({
+        kind: "session",
+        ref_id: "fixture-cd",
+        is_host: false,
+        session: { id: "fixture-cd", title: "Countdown", host_id: "other", status: "scheduled", start_at },
+      }) as unknown as ChatInboxRecord;
+    const [withStart] = projectInboxRecords([session(kickoff)], "actor");
+    expect(withStart).toMatchObject({ kind: "session", lifecycle: "upcoming", startAtMs: Date.parse(kickoff) });
+    // Negative control: no start_at means no pill input at all.
+    const [noStart] = projectInboxRecords([session(null)], "actor");
+    expect(noStart.startAtMs).toBeNull();
   });
 
   it("only shows on upcoming sessions and disappears at kickoff", () => {
