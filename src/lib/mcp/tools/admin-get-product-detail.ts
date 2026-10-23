@@ -2,6 +2,7 @@ import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import { requireAdmin, guardError, supabaseServiceRole, jsonResult, errorResult } from "./_admin";
 import { requireStaff, guardStaffError, STORE_ROLES } from "./_staff";
+import { safeStoreToolError } from "./_safe-store-error";
 
 export default defineTool({
   name: "admin_get_product_detail",
@@ -21,7 +22,7 @@ export default defineTool({
         .select("*, product_variants(*), product_images(*)")
         .eq("id", product_id)
         .maybeSingle();
-      if (error) return errorResult("Could not load product", "read_failed");
+      if (error) return safeStoreToolError("admin_get_product_detail", "load the product", error);
       if (!prod) return errorResult("Product not found", "not_found");
       const p: any = prod;
       const stock = (p.product_variants ?? []).reduce((s: number, v: any) => s + (v.stock ?? 0), 0);
@@ -44,8 +45,8 @@ export default defineTool({
         },
         "detail",
       );
-    } catch {
-      return errorResult("Could not load product", "read_failed");
+    } catch (error) {
+      return safeStoreToolError("admin_get_product_detail", "load the product", error);
     }
   },
 });

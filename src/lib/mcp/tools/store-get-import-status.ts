@@ -19,7 +19,12 @@ export default defineTool({
     const guard = await requireAdmin(ctx);
     if (!guard.ok) return guardError(guard);
     const result = await importStatusFor(supabaseServiceRole(), request_id);
-    if (!result.ok) return errorResult(result.error.message, result.error.code);
+    if (!result.ok) {
+      return errorResult(
+        "store_get_import_status: Could not read the import status. — Retry once; if it repeats, ask an admin to check database access.",
+        result.error.code,
+      );
+    }
     return jsonResult(result.value);
   },
 });

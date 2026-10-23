@@ -12,6 +12,14 @@ import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import { errorResult, guardError, jsonResult, requireAdmin, supabaseServiceRole } from "./_admin";
 import { importStatusFor, recoveryLabels } from "./_import-status";
+import { classifyToolError } from "../_telemetry";
+
+function safeDatabaseError(operation: string, error: unknown) {
+  const postgresCode = String((error as { code?: unknown } | null)?.code ?? "");
+  const mapped = classifyToolError({ code: postgresCode, message: `Could not ${operation}.` });
+  const hint = mapped.hint ?? "Retry once; if it repeats, ask an admin to check database access.";
+  return errorResult(`store_import_marketplace_product: ${mapped.message} — ${hint}`, mapped.code);
+}
 
 export default defineTool({
   name: "store_import_marketplace_product",
@@ -39,7 +47,12 @@ export default defineTool({
 
     // Same request id twice = same draft. Never a second product.
     const existing = await importStatusFor(supabaseAdmin, request_id);
-    if (!existing.ok) return errorResult(existing.error.message, existing.error.code);
+    if (!existing.ok) {
+      return errorResult(
+        "store_import_marketplace_product: Could not check whether this import already exists. — Retry once; if it repeats, ask an admin to check database access.",
+        existing.error.code,
+      );
+    }
     if (existing.value.found) return jsonResult({ ...existing.value, idempotent_replay: true });
 
     const { extractProductImportPreview } = await import("@/lib/product-import.functions");
@@ -51,9 +64,9 @@ export default defineTool({
       preview = await extractProductImportPreview(url, {
         preferredExtractor: preferred_extractor ?? null,
       });
-    } catch (e: unknown) {
+    } catch {
       return errorResult(
-        `The listing could not be read safely: ${String(e instanceof Error ? e.message : e).slice(0, 200)}`,
+        "store_import_marketplace_product: The listing could not be read safely. — Check that the listing is publicly reachable and retry with a supported extractor.",
         "source_unavailable",
       );
     }
@@ -110,10 +123,7 @@ export default defineTool({
     try {
       draft = await persistImportDraft(supabaseAdmin, guard.userId, request_id, normalized);
     } catch (e: unknown) {
-      return errorResult(
-        String(e instanceof Error ? e.message : "Draft could not be saved."),
-        "draft_write_failed",
-      );
+      return safeDatabaseError("save the imported product draft", e);
     }
 
     return jsonResult({

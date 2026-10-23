@@ -37,7 +37,12 @@ export default defineTool({
 
     if (original_request_id) {
       const prior = await importStatusFor(supabaseServiceRole(), original_request_id);
-      if (!prior.ok) return errorResult(prior.error.message, prior.error.code);
+      if (!prior.ok) {
+        return errorResult(
+          "store_retry_import: Could not check the original import. — Retry once; if it repeats, ask an admin to check database access.",
+          prior.error.code,
+        );
+      }
       if (prior.value.found)
         return jsonResult({ ...prior.value, retried: false, reason: "draft_already_exists" });
     }

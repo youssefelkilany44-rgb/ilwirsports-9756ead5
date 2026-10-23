@@ -11,6 +11,14 @@ import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import { requireStaff, guardStaffError, STORE_ROLES } from "./_staff";
 import { errorResult, jsonResult, supabaseServiceRole } from "./_admin";
+import { classifyToolError } from "../_telemetry";
+
+function safeDatabaseError(operation: string, error: unknown) {
+  const postgresCode = String((error as { code?: unknown } | null)?.code ?? "");
+  const mapped = classifyToolError({ code: postgresCode, message: `Could not ${operation}.` });
+  const hint = mapped.hint ?? "Retry once; if it repeats, ask a store admin to check this operation.";
+  return errorResult(`store_list_articles: ${mapped.message} — ${hint}`, mapped.code);
+}
 
 function autoFlag(metadata: unknown): boolean | null {
   if (metadata && typeof metadata === "object" && !Array.isArray(metadata)) {
@@ -48,7 +56,7 @@ export default defineTool({
     if (sport_slug) query = query.eq("sport_slug", sport_slug);
 
     const { data, error } = await query;
-    if (error) return errorResult(error.message, "read_failed");
+    if (error) return safeDatabaseError("list articles", error);
 
     const articles = (data ?? []).map((a) => ({
       id: a.id,

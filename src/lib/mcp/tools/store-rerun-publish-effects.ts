@@ -12,6 +12,14 @@ import { z } from "zod";
 import { requireStaff, guardStaffError, STORE_ROLES } from "./_staff";
 import { errorResult, jsonResult, supabaseServiceRole } from "./_admin";
 import { logAdminMutation } from "./_admin-audit";
+import { classifyToolError } from "../_telemetry";
+
+function safeDatabaseError(operation: string, error: unknown) {
+  const postgresCode = String((error as { code?: unknown } | null)?.code ?? "");
+  const mapped = classifyToolError({ code: postgresCode, message: `Could not ${operation}.` });
+  const hint = mapped.hint ?? "Retry once; if it repeats, ask a store admin to check this operation.";
+  return errorResult(`store_rerun_publish_effects: ${mapped.message} — ${hint}`, mapped.code);
+}
 
 export default defineTool({
   name: "store_rerun_publish_effects",
@@ -33,7 +41,7 @@ export default defineTool({
       .select("id, title, slug, status, is_active")
       .eq("id", product_id)
       .maybeSingle();
-    if (readErr) return errorResult(readErr.message, "read_failed");
+    if (readErr) return safeDatabaseError("read the product", readErr);
     if (!product) return errorResult("Product not found", "not_found");
     if (product.is_active !== true && product.status !== "published") {
       return errorResult(
@@ -47,7 +55,7 @@ export default defineTool({
       const { onProductPublished } = await import("@/lib/store/publish-effects.server");
       effects = await onProductPublished(product_id, { userId: guard.userId });
     } catch (e) {
-      return errorResult(e instanceof Error ? e.message : "Publish effects failed", "effects_failed");
+      return safeDatabaseError("run the product publish effects", e);
     }
 
     try {
@@ -63,9 +71,9 @@ export default defineTool({
           steps: effects.steps,
         },
       });
-    } catch (auditErr) {
+    } catch {
       return errorResult(
-        `Effects ran but audit write failed: ${(auditErr as Error).message}`,
+        "store_rerun_publish_effects: Publish effects ran, but the audit entry could not be verified. — Ask a store admin to check the audit log before retrying.",
         "audit_failed",
       );
     }

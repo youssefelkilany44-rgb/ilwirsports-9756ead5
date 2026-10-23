@@ -1,6 +1,14 @@
 import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import { errorResult, jsonResult, supabaseForUser } from "./_admin";
+import { classifyToolError } from "../_telemetry";
+
+function safeDatabaseError(operation: string, error: unknown) {
+  const postgresCode = String((error as { code?: unknown } | null)?.code ?? "");
+  const mapped = classifyToolError({ code: postgresCode, message: `Could not ${operation}.` });
+  const hint = mapped.hint ?? "Retry once; if it repeats, ask a session admin to check the operation.";
+  return errorResult(`host_seat_myself: ${mapped.message} — ${hint}`, mapped.code);
+}
 
 /**
  * Spec 017 FR-017-24 — the host takes their own playing spot.
@@ -19,21 +27,28 @@ export default defineTool({
     if (!ctx.isAuthenticated()) return errorResult("Sign in to ILWIR first.", "unauthenticated");
     const userId = ctx.getUserId() as string;
     const sb = supabaseForUser(ctx) as any;
-    const { data: s } = await sb.from("sessions").select("id, host_id, title, slug").eq("id", session_id).maybeSingle();
+    const { data: s, error: sessionError } = await sb
+      .from("sessions")
+      .select("id, host_id, title, slug")
+      .eq("id", session_id)
+      .maybeSingle();
+    if (sessionError) return safeDatabaseError("read the session", sessionError);
     if (!s) return errorResult("Session not found.", "not_found");
     if (s.host_id !== userId) return errorResult("Only the host can use this. Players join with join_session_with_confirmation.", "forbidden");
-    const { data: mine } = await sb
+    const { data: mine, error: participantError } = await sb
       .from("session_participants")
       .select("status")
       .eq("session_id", session_id)
       .eq("user_id", userId)
       .maybeSingle();
+    if (participantError) return safeDatabaseError("read your roster status", participantError);
     if (mine && ["joined", "attended"].includes(mine.status)) {
       return jsonResult({ ok: true, already_on_roster: true, status: mine.status }, "host_seat");
     }
     const { data: status, error } = await sb.rpc("join_session", { _session_id: session_id });
-    if (error) return errorResult(`Couldn't add you: ${error.message}`, "join_failed");
-    await sb.from("sessions").update({ include_host: true }).eq("id", session_id).eq("host_id", userId);
+    if (error) return safeDatabaseError("add you to the roster", error);
+    const { error: updateError } = await sb.from("sessions").update({ include_host: true }).eq("id", session_id).eq("host_id", userId);
+    if (updateError) return safeDatabaseError("update the host roster flag", updateError);
     return jsonResult(
       {
         ok: true,

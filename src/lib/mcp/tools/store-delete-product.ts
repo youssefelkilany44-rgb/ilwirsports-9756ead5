@@ -3,6 +3,14 @@ import { z } from "zod";
 import { requireStaff, guardStaffError, STORE_ROLES } from "./_staff";
 import { errorResult, jsonResult, supabaseForUser } from "./_admin";
 import { previewDelete, confirmDelete } from "@/lib/store/product-authority.server";
+import { classifyToolError } from "../_telemetry";
+
+function safeDatabaseError(error: unknown) {
+  const postgresCode = String((error as { code?: unknown } | null)?.code ?? "");
+  const mapped = classifyToolError({ code: postgresCode, message: "Could not delete the product." });
+  const hint = mapped.hint ?? "Retry once; if it repeats, ask a store admin to check this operation.";
+  return errorResult(`store_delete_product: ${mapped.message} — ${hint}`, mapped.code);
+}
 
 /**
  * 021 G2 — permanently delete a product, but only when it has no order history, on the shared
@@ -82,7 +90,7 @@ export default defineTool({
         );
       }
       if (message === "not_found") return errorResult("Product not found", "not_found");
-      return errorResult("Could not delete the product", "delete_failed");
+      return safeDatabaseError(error);
     }
   },
 });

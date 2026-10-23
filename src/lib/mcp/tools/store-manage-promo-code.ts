@@ -2,6 +2,14 @@ import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import { requireStaff, guardStaffError, STORE_ROLES } from "./_staff";
 import { errorResult, jsonResult, supabaseServiceRole } from "./_admin";
+import { classifyToolError } from "../_telemetry";
+
+function safeDatabaseError(operation: string, error: unknown) {
+  const postgresCode = String((error as { code?: unknown } | null)?.code ?? "");
+  const mapped = classifyToolError({ code: postgresCode, message: `Could not ${operation}.` });
+  const hint = mapped.hint ?? "Retry once; if it repeats, ask a store admin to check this operation.";
+  return errorResult(`store_manage_promo_code: ${mapped.message} — ${hint}`, mapped.code);
+}
 
 /**
  * Spec 017 FR-017-30 — promo codes from chat (SELLVIA marketing parity).
@@ -41,7 +49,7 @@ export default defineTool({
         .select("id, code, kind, value, status, starts_at, ends_at, max_uses, used_count, min_subtotal_cents")
         .order("created_at", { ascending: false })
         .limit(100);
-      if (error) return errorResult(error.message, "read_failed");
+      if (error) return safeDatabaseError("list promo codes", error);
       return jsonResult({ codes: data ?? [] }, "promo_codes");
     }
 
@@ -50,7 +58,7 @@ export default defineTool({
       let q = sb.from("discount_codes").update({ status: "draft" });
       q = input.id ? q.eq("id", input.id) : q.eq("code", input.code!.toUpperCase());
       const { data, error } = await q.select("id, code, status").maybeSingle();
-      if (error) return errorResult(error.message, "write_failed");
+      if (error) return safeDatabaseError("pause the promo code", error);
       if (!data) return errorResult("Code not found.", "not_found");
       await sb.from("store_audit_log").insert({ actor: guard.userId, action: "mcp.store_manage_promo_code.pause", entity: "discount_codes", entity_id: data.id, after: data });
       return jsonResult({ paused: true, code: data }, "promo_code");
@@ -78,8 +86,13 @@ export default defineTool({
     };
     const { data, error } = await sb.from("discount_codes").upsert(row, { onConflict: "id" }).select().single();
     if (error) {
-      if (/duplicate|unique/i.test(error.message)) return errorResult(`The code ${row.code} already exists. Edit it by id instead.`, "duplicate_code");
-      return errorResult(error.message, "write_failed");
+      if (String((error as { code?: unknown }).code ?? "") === "23505" || /duplicate|unique/i.test(error.message)) {
+        return errorResult(
+          "store_manage_promo_code: That code already exists. Edit it by id instead. — Choose a different code or update the existing row.",
+          "duplicate_code",
+        );
+      }
+      return safeDatabaseError("save the promo code", error);
     }
     await sb.from("store_audit_log").insert({ actor: guard.userId, action: "mcp.store_manage_promo_code.upsert", entity: "discount_codes", entity_id: data.id, after: data });
     return jsonResult(

@@ -6,6 +6,14 @@
 import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import { requireAdmin, guardError, errorResult, jsonResult, supabaseServiceRole } from "./_admin";
+import { classifyToolError } from "../_telemetry";
+
+function safeDatabaseError(operation: string, error: unknown) {
+  const postgresCode = String((error as { code?: unknown } | null)?.code ?? "");
+  const mapped = classifyToolError({ code: postgresCode, message: `Could not ${operation}.` });
+  const hint = mapped.hint ?? "Retry once; if it repeats, ask an admin to check this operation.";
+  return errorResult(`draft_edit_session: ${mapped.message} — ${hint}`, mapped.code);
+}
 
 const ALLOWED_FIELDS = [
   "title",
@@ -44,7 +52,7 @@ export default defineTool({
       .select("id, title, start_at, end_at")
       .eq("id", session_id)
       .maybeSingle();
-    if (readErr) return errorResult(readErr.message, "read_failed");
+    if (readErr) return safeDatabaseError("read the session", readErr);
     if (!sess) return errorResult("Session not found", "not_found");
     if (dry_run) {
       return jsonResult(
@@ -75,7 +83,7 @@ export default defineTool({
       })
       .select("id, created_at")
       .single();
-    if (error) return errorResult(error.message, "draft_write_failed");
+    if (error) return safeDatabaseError("save the session draft", error);
     return jsonResult(
       { draft_id: data.id, created_at: data.created_at, session_id, patch },
       "draft",

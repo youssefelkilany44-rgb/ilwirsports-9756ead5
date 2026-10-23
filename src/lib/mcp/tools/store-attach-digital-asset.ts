@@ -2,7 +2,7 @@ import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import { requireStaff, guardStaffError, STORE_ROLES } from "./_staff";
 import { errorResult, jsonResult, supabaseServiceRole } from "./_admin";
-import { logAdminMutation } from "./_admin-audit";
+import { classifyToolError } from "../_telemetry";
 import {
   DIGITAL_BUCKET,
   MAX_DIGITAL_ASSET_BYTES,
@@ -11,6 +11,13 @@ import {
   isDigitalAssetPathFor,
   validateDigitalAssetFile,
 } from "@/lib/store/digital-asset-upload";
+
+function safeDatabaseError(operation: string, error: unknown) {
+  const postgresCode = String((error as { code?: unknown } | null)?.code ?? "");
+  const mapped = classifyToolError({ code: postgresCode, message: `Could not ${operation}.` });
+  const hint = mapped.hint ?? "Retry once; if it repeats, ask a store admin to check this operation.";
+  return errorResult(`store_attach_digital_asset: ${mapped.message} — ${hint}`, mapped.code);
+}
 
 /**
  * Two ways in, one attach authority:
@@ -33,7 +40,7 @@ export default defineTool({
     trace_id: z.string().max(128).optional().nullable(),
   },
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
-  handler: async ({ product_id, file_url, storage_path, filename, trace_id }, ctx) => {
+  handler: async ({ product_id, file_url, storage_path, filename }, ctx) => {
     const guard = await requireStaff(ctx, STORE_ROLES);
     if (!guard.ok) return guardStaffError(guard);
     const sb = supabaseServiceRole();
@@ -41,7 +48,7 @@ export default defineTool({
       return errorResult("Give either file_url or storage_path, not both.", "ambiguous_source");
     }
     if (storage_path) {
-      return attachUploaded({ sb, userId: guard.userId, product_id, storage_path, filename, trace_id });
+      return attachUploaded({ sb, userId: guard.userId, product_id, storage_path, filename });
     }
     if (!file_url) {
       return errorResult("Give a file_url to fetch, or the storage_path of an upload you already made.", "missing_source");
@@ -50,16 +57,13 @@ export default defineTool({
       const { assertSafeUrl } = await import("@/lib/ssrf-guard.server");
       await assertSafeUrl(file_url);
     } catch (e) {
-      return errorResult(
-        `URL blocked by SSRF security guard: ${e instanceof Error ? e.message : "untrusted address"}`,
-        "url_blocked",
-      );
+      return errorResult("store_attach_digital_asset: This URL cannot be fetched safely. — Provide a public HTTPS URL from a trusted host.", "url_blocked");
     }
     let res: Response;
     try {
       res = await fetch(file_url, { signal: AbortSignal.timeout(60_000) });
     } catch (e) {
-      return errorResult(`Fetch failed: ${e instanceof Error ? e.message : "unknown error"}`, "fetch_failed");
+      return errorResult("store_attach_digital_asset: The file could not be fetched. — Check that the public HTTPS URL is reachable and retry once.", "fetch_failed");
     }
     if (!res.ok) return errorResult(`File not reachable (HTTP ${res.status}).`, "fetch_failed");
     const length = Number(res.headers.get("content-length") ?? "0");
@@ -80,27 +84,20 @@ export default defineTool({
     const { error: upErr } = await sb.storage
       .from(DIGITAL_BUCKET)
       .upload(path, bytes, { contentType: res.headers.get("content-type") || undefined, upsert: false });
-    if (upErr) return errorResult(`Bucket upload failed: ${upErr.message}`, "upload_failed");
+    if (upErr) return safeDatabaseError("upload the digital file", upErr);
     const { attachDigitalAsset } = await import("@/lib/store/product-authority.server");
     try {
       const row = (await attachDigitalAsset(
         { productId: product_id, storage_path: path, filename: name, mime: res.headers.get("content-type"), bytes: bytes.byteLength },
         { supabase: sb as never, userId: guard.userId },
       )) as Record<string, unknown>;
-      await logAdminMutation(sb, guard.userId, "store.product_asset_attach", {
-        tool: "store_attach_digital_asset",
-        table: "product_digital_assets",
-        traceId: trace_id ?? null,
-        rowCount: 1,
-        extra: { product_id, version: row?.version ?? null },
-      });
       return jsonResult(
         { product_id, version: row?.version ?? null, filename: name, bytes: bytes.byteLength },
         "digital_asset",
       );
     } catch (e) {
       await sb.storage.from(DIGITAL_BUCKET).remove([path]);
-      return errorResult(e instanceof Error ? e.message : "Attach failed", "attach_failed");
+      return safeDatabaseError("attach the digital file to the product", e);
     }
   },
 });
@@ -111,9 +108,8 @@ async function attachUploaded(args: {
   product_id: string;
   storage_path: string;
   filename?: string;
-  trace_id?: string | null;
 }) {
-  const { sb, userId, product_id, storage_path, filename, trace_id } = args;
+  const { sb, userId, product_id, storage_path, filename } = args;
   if (!isDigitalAssetPathFor(storage_path, product_id)) {
     return errorResult("storage_path is not a digital asset path for this product.", "path_not_for_product");
   }
@@ -123,7 +119,7 @@ async function attachUploaded(args: {
   const { data: listed, error: listErr } = await sb.storage
     .from(DIGITAL_BUCKET)
     .list(dir, { search: objectName, limit: 10 });
-  if (listErr) return errorResult(`Could not check the upload: ${listErr.message}`, "list_failed");
+  if (listErr) return safeDatabaseError("check the uploaded digital file", listErr);
   const object = (listed ?? []).find((o: { name: string }) => o.name === objectName) as
     | { name: string; metadata?: { size?: number; mimetype?: string } }
     | undefined;
@@ -146,15 +142,8 @@ async function attachUploaded(args: {
       { productId: product_id, storage_path, filename: name, mime, bytes },
       { supabase: sb as never, userId },
     )) as Record<string, unknown>;
-    await logAdminMutation(sb, userId, "store.product_asset_attach", {
-      tool: "store_attach_digital_asset",
-      table: "product_digital_assets",
-      traceId: trace_id ?? null,
-      rowCount: 1,
-      extra: { product_id, version: row?.version ?? null, source: "storage_path" },
-    });
     return jsonResult({ product_id, version: row?.version ?? null, filename: name, bytes, storage_path }, "digital_asset");
   } catch (e) {
-    return errorResult(e instanceof Error ? e.message : "Attach failed", "attach_failed");
+    return safeDatabaseError("attach the uploaded digital file to the product", e);
   }
 }

@@ -2,6 +2,14 @@ import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import { requireStaff, guardStaffError, STORE_ROLES } from "./_staff";
 import { errorResult, jsonResult, supabaseServiceRole } from "./_admin";
+import { classifyToolError } from "../_telemetry";
+
+function safeDatabaseError(operation: string, error: unknown) {
+  const postgresCode = String((error as { code?: unknown } | null)?.code ?? "");
+  const mapped = classifyToolError({ code: postgresCode, message: `Could not ${operation}.` });
+  const hint = mapped.hint ?? "Retry once; if it repeats, ask a store admin to check this operation.";
+  return errorResult(`store_manage_marketing: ${mapped.message} — ${hint}`, mapped.code);
+}
 
 /**
  * Spec 017 FR-017-32 — store marketing from chat (SELLVIA parity):
@@ -71,6 +79,8 @@ export default defineTool({
         sb.from("store_gwp_offers").select("id, title, active, reward_type, threshold_cents").limit(20),
         sb.from("orders").select("total_cents, payment_mode").eq("status", "paid").gte("created_at", since),
       ]);
+      const failedRead = [codes, banners, bundles, tiers, gwp, paid].find((result: any) => result.error);
+      if (failedRead) return safeDatabaseError("load the marketing overview", failedRead.error);
       const live = (paid.data ?? []).filter((o: any) => o.payment_mode === "live");
       return jsonResult(
         {
@@ -109,7 +119,7 @@ export default defineTool({
         created_by: guard.userId,
       };
       const { data, error } = await sb.from("store_promo_banners").upsert(row, { onConflict: "id" }).select().single();
-      if (error) return errorResult(error.message, "write_failed");
+      if (error) return safeDatabaseError("save the promotion banner", error);
       await audit("upsert_banner", "store_promo_banners", data.id, data);
       return jsonResult({ banner: data, live: data.active, note: b.active && !input.confirm ? "Saved inactive — repeat with confirm=true after the owner says go live." : null }, "banner");
     }
@@ -117,14 +127,18 @@ export default defineTool({
     if (input.action === "upsert_bundle") {
       if (!input.bundle) return errorResult("bundle is required.", "missing_bundle");
       const b = input.bundle;
-      const { data: prods } = await sb.from("products").select("id, title, is_active").in("id", b.product_ids);
+      const { data: prods, error: productReadError } = await sb
+        .from("products")
+        .select("id, title, is_active")
+        .in("id", b.product_ids);
+      if (productReadError) return safeDatabaseError("read the bundle products", productReadError);
       if ((prods ?? []).length !== b.product_ids.length) return errorResult("One or more product ids don't exist.", "unknown_product");
       const row = { name: b.name, product_ids: b.product_ids, discount_pct: b.discount_pct, active: wantLive(b.active) };
       const q = b.id
         ? sb.from("product_bundles").update(row).eq("id", b.id).select().single()
         : sb.from("product_bundles").insert(row).select().single();
       const { data, error } = await q;
-      if (error) return errorResult(error.message, "write_failed");
+      if (error) return safeDatabaseError("save the product bundle", error);
       await audit("upsert_bundle", "product_bundles", data.id, data);
       return jsonResult({ bundle: data, products: prods, live: data.active }, "bundle");
     }
@@ -134,7 +148,7 @@ export default defineTool({
       const t = input.tier;
       const row = { ...(t.id ? { id: t.id } : {}), product_id: t.product_id ?? null, min_qty: t.min_qty, discount_pct: t.discount_pct, active: wantLive(t.active) };
       const { data, error } = await sb.from("store_volume_tiers").upsert(row, { onConflict: "id" }).select().single();
-      if (error) return errorResult(error.message, "write_failed");
+      if (error) return safeDatabaseError("save the volume discount", error);
       await audit("upsert_tier", "store_volume_tiers", data.id, data);
       return jsonResult({ tier: data, live: data.active }, "volume_tier");
     }
@@ -144,7 +158,7 @@ export default defineTool({
     const table = { banner: "store_promo_banners", bundle: "product_bundles", tier: "store_volume_tiers", promo_code: "discount_codes", gwp: "store_gwp_offers" }[input.kind];
     const patch = input.kind === "promo_code" ? { status: "draft" } : { active: false };
     const { data, error } = await sb.from(table).update(patch).eq("id", input.id).select("id").maybeSingle();
-    if (error) return errorResult(error.message, "write_failed");
+    if (error) return safeDatabaseError("deactivate the marketing item", error);
     if (!data) return errorResult("Not found.", "not_found");
     await audit("deactivate", table, input.id, patch);
     return jsonResult({ deactivated: true, kind: input.kind, id: input.id }, "deactivated");

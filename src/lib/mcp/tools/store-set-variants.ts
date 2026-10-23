@@ -8,6 +8,14 @@ import {
   previewVariants,
   StaffAccessError,
 } from "@/lib/store/product-authority.server";
+import { classifyToolError } from "../_telemetry";
+
+function safeDatabaseError(error: unknown) {
+  const postgresCode = String((error as { code?: unknown } | null)?.code ?? "");
+  const mapped = classifyToolError({ code: postgresCode, message: "Could not update product variants." });
+  const hint = mapped.hint ?? "Retry once; if it repeats, ask a store admin to check this operation.";
+  return errorResult(`store_set_variants: ${mapped.message} — ${hint}`, mapped.code);
+}
 
 /**
  * 021 G7 / FR-026 — replace a product's owned variant set on the preview/confirm protocol.
@@ -87,7 +95,7 @@ export default defineTool({
       if (message.includes("product_variants_sku_key") || message.includes("duplicate key")) {
         return errorResult("Two variants share a SKU. Make each SKU unique, or leave it blank.", "sku_conflict");
       }
-      return errorResult("Variant update failed", "variants_failed");
+      return safeDatabaseError(error);
     }
   },
 });

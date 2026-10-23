@@ -10,11 +10,19 @@ import {
   PublishNotReadyError,
   StaffAccessError,
 } from "@/lib/store/product-authority.server";
+import { classifyToolError } from "../_telemetry";
 
 const TOOL = "store_update_product_draft" as const;
 
 /** Failure tokens the authority and database can raise; anything else is a generic draft failure. */
 const KNOWN_FAILURES = ["protected_field", "not_found", "stale_preview", "kind_locked", "unknown_tool", "idempotency_conflict", "capability_conflict"];
+
+function safeDatabaseError(error: unknown) {
+  const postgresCode = String((error as { code?: unknown } | null)?.code ?? "");
+  const mapped = classifyToolError({ code: postgresCode, message: "Could not update the product draft." });
+  const hint = mapped.hint ?? "Retry once; if it repeats, ask a store admin to check this operation.";
+  return errorResult(`${TOOL}: ${mapped.message} — ${hint}`, mapped.code);
+}
 
 /**
  * 021 G3/G4/G5/G9 — update a product's draft content on the shared preview/confirm protocol.
@@ -94,7 +102,8 @@ export default defineTool({
           "capability_conflict",
         );
       }
-      return errorResult(code ? `Draft update refused: ${code}` : "Draft update failed", code ?? "draft_update_failed");
+      if (code) return errorResult(`Draft update refused: ${code}`, code);
+      return safeDatabaseError(error);
     }
   },
 });
