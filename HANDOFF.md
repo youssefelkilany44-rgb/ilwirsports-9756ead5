@@ -5746,3 +5746,12 @@ BLOCKED: the 25 rows still require owner/provider/device/deployed-browser or ind
 NOT DONE: 443 source-class rows remain without dispositions. T120 is open, T122 is unstarted, and no lane convergence is claimed.
 
 NEXT: reread the canonical coordinator PHASE_STATE, then continue checklist rows 101–125. Do not start T122 until all 747 source rows have item-level dispositions.
+
+## 2026-10-23 — REC T120 checklist batch 14
+
+- DID: appended source rows 101–125 of the 140-row checklist census to specs/022-launch-exit-control-and-growth/reconciliation.md. T120 remains open; T122 remains gated.
+- EVIDENCE: artifact commit 714918c9c42d58fc593ae798d9e9a2e5be478e4f; lane report commit ba9d924472e5f501f1079361ac488882fdf8265f. The literal comparator matched 25/25 unchecked source lines and 25 unique refs. Batch counts: 11 CLOSED-PROVEN for requirement-text specificity only, 14 OWNER, 0 STALE, 0 NEW-TASK. Cumulative T120 is 329/747: checklist 125/140, open ledger 204/204; 418 remain (15 checklist, 27 owner-ledger, 8 store-first, 368 missing-ledger across 7 docs). Cumulative dispositions: 150 NEW-TASK / 129 OWNER / 31 STALE / 19 CLOSED-PROVEN. The 202 task rows span 19 task files. git diff --check passed.
+- FAILED: no source comparator or whitespace failure. This docs-only batch ran no unit test or TSC. The recorded unchanged LG-owned TS1117 baseline remains separate from row dispositions. No production, device, runtime, provider, or deployed-browser proof was performed.
+- BLOCKED: preserve the 113-vs-140 checklist scope difference, 8-vs-7 store-first count, and FR-060 omission of the 204 open-ledger class. Four literal cell deltas and four multiline-prefix cases are verified; the fifth suspected source-text delta remains UNVERIFIED / unmatched. Owner/runtime evidence remains outstanding for 14 rows. No spec, plan, or source checklist was edited. Requests to/from REC: none.
+- NOT DONE: 418 source-class items remain; T120 is not complete, T122 has not started, and REC has not converged.
+- NEXT: reread canonical coordinator PHASE_STATE and continue checklist rows 126–140. Do not start T122 before all 747 T120 source items have item-level evidence.
