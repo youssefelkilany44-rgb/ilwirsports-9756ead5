@@ -51,7 +51,7 @@
   - **Wrong:** a read-then-write dedupe without a unique constraint or lock.
   - **Test:** `022-s-publish-idempotent.test.ts`.
   - **Skill:** `database-migrations`.
-- [ ] T012 [P] [US1] [S] Make package slot collision errors specific (PD D3-F2), and stop omitting `package_id` from
+- [x] T012 [P] [US1] [S] Make package slot collision errors specific (PD D3-F2), and stop omitting `package_id` from
   unlinking all variants (PD D3-F3) — `src/lib/store/*package*`, `src/lib/mcp/tools/store-set-variants.ts`
   (read-only reference; a fix there is requested from the MCP lane).
   - **Wrong:** treating a missing `package_id` as `null` = unlink. Missing must mean "unchanged".
@@ -62,10 +62,10 @@
   - **Wrong:** hiding the nav only.
   - **Test:** `022-s-store-manager-gating.test.tsx`.
   - **Skill:** `react-patterns`.
-- [ ] T014 [P] [US1] [S] Stop logging the preview-order empty state as an error (PD D3-F7) —
+- [x] T014 [P] [US1] [S] Stop logging the preview-order empty state as an error (PD D3-F7) —
   `src/routes/admin.store.preview.checkout.tsx`.
   - **Test:** `022-s-preview-empty.test.tsx`.
-- [ ] T015 [US1] [S] Stop paid orders being created without items (PD D3-F8) — a guard in the order creation path.
+- [x] T015 [US1] [S] Stop paid orders being created without items (PD D3-F8) — a guard in the order creation path.
   Write a **read-only** list of the 12 bad sandbox orders to the evidence folder. Data repair is OWNER.
   - **Wrong:** deleting orders.
   - **Test:** `022-s-no-itemless-paid.test.ts`.
@@ -302,18 +302,18 @@ Every new tool:
 
 ## Lane UX — performance and accessibility (US1)
 
-- [ ] T080 [P] [US1] [UX] `/leagues` CLS 0.222 → < 0.1 (PD D11-F1a): reserve image and card dimensions, skeleton
+- [x] T080 [P] [US1] [UX] `/leagues` CLS 0.222 → < 0.1 (PD D11-F1a): reserve image and card dimensions, skeleton
   heights. **Skill:** `web-perf`.
-- [ ] T081 [P] [US1] [UX] `/` LCP 2.67 s → < 2.5 s (PD D11-F2): preload the hero, size the image, defer non-critical
+- [x] T081 [P] [US1] [UX] `/` LCP 2.67 s → < 2.5 s (PD D11-F2): preload the hero, size the image, defer non-critical
   scripts. **Skill:** `frontend-lighthouse`.
-- [ ] T082 [P] [US1] [UX] a11y (PD D11-F3..F6): `/sessions` aria-required-children, named map markers, 44 px
+- [x] T082 [P] [US1] [UX] a11y (PD D11-F3..F6): `/sessions` aria-required-children, named map markers, 44 px
   targets, label-content-name, heading order on `/`.
   - **Test:** `022-ux-a11y.test.tsx` with `axe-core` on the rendered components.
   - **Skill:** `accessibility`.
 - [x] T083 [P] [US1] [UX] Stop the consent-route `beforeLoad` console error (PD D9-F2b), and add `attempt` to
   `nearest_mosque_retry` (PD D8-F3).
   - **Test:** `022-ux-consent-and-mosque.test.ts`.
-- [ ] T084 [US1] [UX] Lane self-audit.
+- [x] T084 [US1] [UX] Lane self-audit.
 
 ## Lane MEM — membership truth (US1)
 
