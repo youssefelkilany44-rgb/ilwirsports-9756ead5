@@ -1,56 +1,36 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { SportLanding } from "@/components/seo/SportLanding";
-import { buildSeoLandingHead } from "@/lib/seo-landing-meta";
+import { LiveSportCityLanding } from "@/components/seo/LiveSportCityLanding";
+import { buildDataDrivenCityLandingHead } from "@/lib/city-seo-content";
+import { getCitySeoData } from "@/lib/seo-public.functions";
 
 const PATH = "/football-johor";
-const FAQS = [
-  {
-    q: "Where can I play football in Johor?",
-    a: "ILWIR lists pitches and pickup football across Johor Bahru and nearby towns. Browse the discover map for what's on this week.",
-  },
-  {
-    q: "How much does a football session cost in Johor?",
-    a: "Most Johor football sessions on ILWIR run RM15–RM35 per player. Hosts set the fee — you only pay what's listed.",
-  },
-  {
-    q: "Can I host a football game in Johor?",
-    a: "Yes. Pick a pitch, set kick-off, fee and capacity, and ILWIR handles RSVPs, check-ins and QR payments.",
-  },
-  {
-    q: "Are prayer times respected?",
-    a: "Yes — sessions never collide with maghrib or jumu'ah windows by default.",
-  },
-];
+const SPORT = "Football";
+const CITY = "Johor";
 
-export const Route = createFileRoute("/football-johor")({
-  head: () =>
-    buildSeoLandingHead({
+export const Route = createFileRoute(PATH)({
+  loader: () => getCitySeoData({ data: { sportSlug: "football", citySlug: "johor" } }),
+  head: ({ loaderData }) =>
+    buildDataDrivenCityLandingHead({
       path: PATH,
-      title: "Football Johor — Pickup Games & Pitches | ILWIR",
-      description:
-        "Find football sessions and pitches across Johor — Johor Bahru and beyond. Join open games or host your own with ILWIR.",
-      sport: "Football",
-      region: "Johor",
-      faqs: FAQS,
+      title: "Football in Johor | ILWIR SPORTS",
+      description: "Browse current public football listings and fees in Johor.",
+      sport: SPORT,
+      city: CITY,
+      data: loaderData,
     }),
-  component: () => (
-    <SportLanding
-      sport="Football"
-      region="Johor"
-      hero={{
-        eyebrow: "FOOTBALL · JOHOR",
-        title: "Football across Johor, in two taps.",
-        subtitle:
-          "Open pickup football across Johor Bahru and beyond. Join sessions or host your own.",
-      }}
-      highlights={[
-        { title: "Pitches across Johor", body: "JB and surrounding towns — all on one map." },
-        { title: "Verified hosts", body: "Real organisers with attendance history and ratings." },
-        { title: "Prayer-aware", body: "No clashes with maghrib or jumu'ah by default." },
-        { title: "Pay via QR", body: "Hosts collect fees through ILWIR's checkout — no chasing." },
-      ]}
-      cities={["Johor Bahru"]}
-      faqs={FAQS}
-    />
-  ),
+  component: FootballJohorPage,
 });
+
+function FootballJohorPage() {
+  const data = Route.useLoaderData();
+  return (
+    <LiveSportCityLanding
+      sport={SPORT}
+      city={CITY}
+      eyebrow="FOOTBALL · JOHOR"
+      title="Football in Johor"
+      summary={data.summary}
+      sessions={data.sessions}
+    />
+  );
+}

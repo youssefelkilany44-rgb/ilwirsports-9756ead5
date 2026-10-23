@@ -28,27 +28,7 @@ import {
   slugToSportName,
 } from "@/lib/seo-public.functions";
 import { withDeadline, SSR_LOADER_DEADLINE_MS } from "@/lib/ssr-deadline";
-
-function buildFaqs(sport: string, city: string) {
-  return [
-    {
-      q: `Where can I play ${sport.toLowerCase()} in ${city}?`,
-      a: `ILWIR lists ${sport.toLowerCase()} courts, sessions and clubs across ${city}. Open the discover map to see what's on this week.`,
-    },
-    {
-      q: `How much does a ${sport.toLowerCase()} session cost in ${city}?`,
-      a: `Most public ${sport.toLowerCase()} sessions on ILWIR run RM10–RM30 per player. Hosts set the fee — you pay only what's listed.`,
-    },
-    {
-      q: `Can I host a ${sport.toLowerCase()} game in ${city}?`,
-      a: `Yes. Pick your court, set time, fee and capacity, and ILWIR handles RSVPs, check-ins and QR payments.`,
-    },
-    {
-      q: "Are prayer times respected?",
-      a: "Yes — sessions never collide with maghrib or jumu'ah windows by default.",
-    },
-  ];
-}
+import { buildCitySeoFaqs, hasCitySeoContent, noindexEmptyCityPage } from "@/lib/city-seo-content";
 
 export const Route = createFileRoute("/$sportCity")({
   loader: async ({ params }) => {
@@ -61,6 +41,7 @@ export const Route = createFileRoute("/$sportCity")({
       ...parsed,
       clubs: [],
       sessions: [],
+      summary: { count: 0, priceRanges: [] },
       tournaments: [],
       profiles: [],
       trendingSports: [],
@@ -77,25 +58,14 @@ export const Route = createFileRoute("/$sportCity")({
     if (!parsed) return { meta: [{ title: "Not found" }] };
     const sport = loaderData?.sport ?? slugToSportName(parsed.sportSlug);
     const city = loaderData?.city ?? slugToCityName(parsed.citySlug);
+    const summary = loaderData?.summary ?? { count: 0, priceRanges: [] };
     const head = buildCitySeoHead({
       sport,
       city,
       path: `/${params.sportCity}`,
-      faqs: buildFaqs(sport, city),
+      faqs: buildCitySeoFaqs(sport, city, summary),
     });
-    const hasRealContent = Boolean(
-      loaderData &&
-      (loaderData.sessions.length > 0 ||
-        loaderData.clubs.length > 0 ||
-        loaderData.tournaments.length > 0 ||
-        loaderData.profiles.length > 0),
-    );
-    return hasRealContent
-      ? head
-      : {
-          ...head,
-          meta: [...(head.meta ?? []), { name: "robots", content: "noindex, follow" }],
-        };
+    return noindexEmptyCityPage(head, hasCitySeoContent(loaderData));
   },
   notFoundComponent: () => (
     <div className="grid min-h-dvh place-items-center bg-background px-6 text-center">
@@ -141,7 +111,8 @@ function CityRoute() {
       tournaments={d.tournaments}
       profiles={d.profiles}
       trendingSports={d.trendingSports}
-      faqs={buildFaqs(d.sport, d.city)}
+      summary={d.summary}
+      faqs={buildCitySeoFaqs(d.sport, d.city, d.summary)}
     />
   );
 }

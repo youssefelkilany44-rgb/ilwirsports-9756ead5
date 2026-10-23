@@ -8,6 +8,9 @@
  */
 
 import { APP_BRAND } from "@/lib/routes";
+import type { PublicSessionLite } from "@/lib/seo-public.functions";
+import type { CitySessionSummary } from "@/lib/city-seo-content";
+import { SportSessionSummary } from "@/components/seo/SportSessionSummary";
 import {
   InternalLinkGraph,
   buildGraphHubs,
@@ -32,6 +35,7 @@ export interface SportLandingProps {
   highlights: { title: string; body: string }[];
   faqs: { q: string; a: string }[];
   cities: string[];
+  cityData?: { summary: CitySessionSummary; sessions: PublicSessionLite[] };
   primaryCta?: { label: string; to: string };
   secondaryCta?: { label: string; to: string };
 }
@@ -44,6 +48,7 @@ export function SportLanding(props: SportLandingProps) {
     highlights,
     faqs,
     cities,
+    cityData,
     primaryCta = { label: "Find a session", to: "/discover" },
     secondaryCta = { label: "Host one", to: "/host" },
   } = props;
@@ -81,7 +86,16 @@ export function SportLanding(props: SportLandingProps) {
           </a>
         </div>
 
-        <section className="mt-14">
+        {cityData && (
+          <SportSessionSummary
+            city={region}
+            sport={sport}
+            summary={cityData.summary}
+            sessions={cityData.sessions}
+          />
+        )}
+
+        {highlights.length > 0 && <section className="mt-14">
           <h2 className="font-display text-2xl font-bold">
             {sport} in {region}, made simple
           </h2>
@@ -96,9 +110,9 @@ export function SportLanding(props: SportLandingProps) {
               </div>
             ))}
           </div>
-        </section>
+        </section>}
 
-        <section className="mt-14">
+        {cities.length > 0 && <section className="mt-14">
           <h2 className="font-display text-2xl font-bold">
             Play {sport.toLowerCase()} across {region}
           </h2>
@@ -115,9 +129,9 @@ export function SportLanding(props: SportLandingProps) {
               </li>
             ))}
           </ul>
-        </section>
+        </section>}
 
-        <section className="mt-14">
+        {faqs.length > 0 && <section className="mt-14">
           <h2 className="font-display text-2xl font-bold">Questions</h2>
           <div className="mt-5 space-y-3">
             {faqs.map((f) => (
@@ -130,7 +144,7 @@ export function SportLanding(props: SportLandingProps) {
               </details>
             ))}
           </div>
-        </section>
+        </section>}
 
         <InternalLinkGraph
           title={`Explore ${sport.toLowerCase()} across the network`}
@@ -170,7 +184,7 @@ export function SportLanding(props: SportLandingProps) {
             Ready to play {sport.toLowerCase()} this week?
           </h2>
           <p className="mt-2 text-sm text-mist">
-            Join {APP_BRAND} — premium, prayer-aware, no ego.
+            Find a {sport.toLowerCase()} session or host one with {APP_BRAND}.
           </p>
           <div className="mt-5 flex flex-wrap justify-center gap-3">
             <a

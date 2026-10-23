@@ -68,8 +68,12 @@ export const Route = createFileRoute("/blog/$slug")({
     const title = `${loaderData.title} | ${APP_BRAND}`;
     const description = loaderData.excerpt ?? loaderData.title;
     const image = loaderData.hero_url ?? "/og-default.jpg?v=3";
+    const robots = loaderData.is_unenriched_product_article === true
+      ? [{ name: "robots", content: "noindex,follow" }]
+      : [];
     return {
       meta: [
+        ...robots,
         { title },
         { name: "description", content: description },
         { property: "og:title", content: loaderData.title },
@@ -237,6 +241,13 @@ function BlogArticle() {
           </ul>
         </section>
       )}
+      <p className="mt-8 border-t border-border/60 pt-4 text-sm text-muted-foreground">
+        Read our{" "}
+        <Link to="/editorial-policy" className="text-emerald-glow underline underline-offset-4">
+          Editorial policy
+        </Link>
+        .
+      </p>
       <DiscoveryRails rails={(a as any).rails} />
       </article>
     </div>

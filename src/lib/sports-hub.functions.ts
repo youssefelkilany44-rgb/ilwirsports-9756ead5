@@ -11,6 +11,8 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { getSport, citySlug } from "@/lib/seo-taxonomy";
 import { isCityHubIndexable } from "@/lib/sport-hub-indexable";
 
+const HUB_READ_ERROR = "Unable to load sport hub data. Please try again.";
+
 export interface SportHubPayload {
   sport: { slug: string; name: string };
   cities: Array<{ name: string; slug: string; sessions: number; clubs: number }>;
@@ -45,11 +47,13 @@ export const getSportHub = createServerFn({ method: "GET" })
     const sport = getSport(data.sport);
     if (!sport) return null;
 
-    const { data: sportRow } = await supabaseAdmin
+    const sportRes = await supabaseAdmin
       .from("sports")
       .select("id, name")
       .ilike("name", sport.name)
       .maybeSingle();
+    if (sportRes.error) throw new Error(HUB_READ_ERROR);
+    const sportRow = sportRes.data;
     const sportId = (sportRow?.id as string | undefined) ?? null;
 
     const [sessionsRes, clubsRes, articlesRes] = await Promise.all([
@@ -63,7 +67,7 @@ export const getSportHub = createServerFn({ method: "GET" })
             .gte("start_at", new Date().toISOString())
             .order("start_at", { ascending: true })
             .limit(20)
-        : Promise.resolve({ data: [] as any[] }),
+        : Promise.resolve({ data: [] as any[], error: null }),
       sportId
         ? supabaseAdmin
             .from("clubs")
@@ -72,7 +76,7 @@ export const getSportHub = createServerFn({ method: "GET" })
             .eq("sport_id", sportId)
             .order("member_count", { ascending: false, nullsFirst: false })
             .limit(20)
-        : Promise.resolve({ data: [] as any[] }),
+        : Promise.resolve({ data: [] as any[], error: null }),
       supabaseAdmin
         .from("articles")
         .select("slug, title, excerpt, published_at, hero_url, city")
@@ -81,6 +85,10 @@ export const getSportHub = createServerFn({ method: "GET" })
         .order("published_at", { ascending: false, nullsFirst: false })
         .limit(12),
     ]);
+
+    if (sessionsRes.error || clubsRes.error || articlesRes.error) {
+      throw new Error(HUB_READ_ERROR);
+    }
 
     const sessions = sessionsRes.data ?? [];
     const clubs = clubsRes.data ?? [];
@@ -158,11 +166,13 @@ export const getSportCityHub = createServerFn({ method: "GET" })
     const wantedCitySlug = citySlug(data.city);
     if (!wantedCitySlug) return null;
 
-    const { data: sportRow } = await supabaseAdmin
+    const sportRes = await supabaseAdmin
       .from("sports")
       .select("id, name")
       .ilike("name", sport.name)
       .maybeSingle();
+    if (sportRes.error) throw new Error(HUB_READ_ERROR);
+    const sportRow = sportRes.data;
     const sportId = (sportRow?.id as string | undefined) ?? null;
     if (!sportId) return null;
 
@@ -193,6 +203,10 @@ export const getSportCityHub = createServerFn({ method: "GET" })
         .order("published_at", { ascending: false, nullsFirst: false })
         .limit(50),
     ]);
+
+    if (sessAll.error || clubAll.error || articlesRes.error) {
+      throw new Error(HUB_READ_ERROR);
+    }
 
     const matchCity = (s: string | null) => !!s && citySlug(s) === wantedCitySlug;
     const recentSessions = (sessAll.data ?? []).filter((s) => matchCity(s.city)).slice(0, 20);
@@ -253,7 +267,7 @@ export const listSportHubCoverage = createServerFn({ method: "GET" }).handler(
   async (): Promise<
     Array<{ sport: string; city: string | null; cityName: string | null; lastmod: string }>
   > => {
-    const [{ data: sessions }, { data: clubs }, { data: articles }] = await Promise.all([
+    const [sessionsRes, clubsRes, articlesRes] = await Promise.all([
       supabaseAdmin
         .from("sessions")
         .select("city, updated_at, sport_id, sports!inner(name)")
@@ -272,6 +286,12 @@ export const listSportHubCoverage = createServerFn({ method: "GET" }).handler(
         .eq("status", "published")
         .limit(2000),
     ]);
+    if (sessionsRes.error || clubsRes.error || articlesRes.error) {
+      throw new Error(HUB_READ_ERROR);
+    }
+    const sessions = sessionsRes.data;
+    const clubs = clubsRes.data;
+    const articles = articlesRes.data;
     const map = new Map<string, { lastmod: string; cityName: string | null }>();
     const add = (sportSlug: string | null, city: string | null, updated_at: string) => {
       if (!sportSlug) return;

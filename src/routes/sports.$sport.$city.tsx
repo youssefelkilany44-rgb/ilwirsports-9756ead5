@@ -133,6 +133,18 @@ function SportCityHub() {
         {d.sport.name} in {d.city.name}
       </h1>
 
+      {(d as any).content?.intro && (
+        <section
+          aria-label="Quick answer"
+          className="mt-6 max-w-3xl rounded-xl border border-border/60 bg-card/30 p-4"
+        >
+          <h2 className="text-xs font-bold uppercase tracking-[0.2em] text-gold">Quick answer</h2>
+          <p className="mt-2 text-base leading-relaxed text-muted-foreground">
+            {(d as any).content.intro}
+          </p>
+        </section>
+      )}
+
       {d.recentSessions.length > 0 && (
         <section className="mt-10">
           <h2 className="font-display text-xl font-semibold">Upcoming sessions</h2>
@@ -196,7 +208,7 @@ function SportCityHub() {
         </section>
       )}
 
-      {(d as any).content && <SportHubBody content={(d as any).content} />}
+      {(d as any).content && <SportHubBody content={(d as any).content} showIntro={false} />}
 
       <DiscoveryRails rails={d.rails} />
     </div>

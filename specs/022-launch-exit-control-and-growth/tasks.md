@@ -339,17 +339,17 @@ Every new tool:
     "[OWNER REVIEW]".
   - **Test:** `022-ad-trust-pages.test.tsx`.
   - **Skill:** `seo`.
-- [ ] T102 [P] [US5] [AD] Founder author page in `authors.$slug.tsx`: bio from `docs/content/owner-notes.md`
+- [x] T102 [P] [US5] [AD] Founder author page in `authors.$slug.tsx`: bio from `docs/content/owner-notes.md`
   (owner-written), `Person` JSON-LD via `buildFounderPersonNode`, and an editorial-policy link on `blog.$slug.tsx`.
   - **Test:** `022-ad-author.test.tsx`.
-- [ ] T103 [US5] [AD] Data-driven city/sport pages (FR-053): replace the hard-coded "RM10–RM30" and the template
+- [x] T103 [US5] [AD] Data-driven city/sport pages (FR-053): replace the hard-coded "RM10–RM30" and the template
   FAQs in `$sportCity.tsx`, `SportLanding.tsx` and the static city routes with a server read (min/max session price,
   counts, the next 3 sessions). Keep noindex for empty pages.
   - **Test:** `022-ad-city-data.test.ts`.
-- [ ] T104 [US5] [AD] Template product articles become noindex until enriched (`metadata.auto=true` and no
+- [x] T104 [US5] [AD] Template product articles become noindex until enriched (`metadata.auto=true` and no
   `metadata.enriched`). Deleting a product unpublishes its article (PD D11-F9) — `publish-effects.server.ts`.
   - **Test:** `022-ad-product-article.test.ts`.
-- [ ] T105 [US5] [AD] Point the publish cron at the production host (FR-055) — migration
+- [x] T105 [US5] [AD] Point the publish cron at the production host (FR-055) — migration
   `20261022096000_publish_cron_host.sql`.
   - **Test:** a PGlite or SQL text test asserts no `lovable.app` host remains.
 - [x] T106 [US5] [AD] AdSense review-window loader flag (FR-057), `src/lib/ads-config.ts`: when
@@ -370,7 +370,7 @@ Every new tool:
   - **Test:** `022-ad-aeo.test.ts`.
   - **Skill:** `marketing-aeo-foundations`, `marketing-agentic-search-optimizer`, `marketing-ai-citation-strategist`;
     expert `wb-expert-brand-geo-visibility-analyst`.
-- [ ] T108 [US5] [AD] Lane self-audit.
+- [x] T108 [US5] [AD] Lane self-audit.
 
 ## Lane HP — HitPay live (US3, owner-gated)
 

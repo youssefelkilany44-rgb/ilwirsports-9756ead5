@@ -26,6 +26,8 @@ import type {
   PublicTournamentLite,
   PublicProfileLite,
 } from "@/lib/seo-public.functions";
+import type { CitySessionSummary } from "@/lib/city-seo-content";
+import { SportSessionSummary } from "@/components/seo/SportSessionSummary";
 
 interface Props {
   sport: string;
@@ -37,6 +39,7 @@ interface Props {
   tournaments: PublicTournamentLite[];
   profiles: PublicProfileLite[];
   trendingSports: { name: string; slug: string; count: number }[];
+  summary: CitySessionSummary;
   faqs: { q: string; a: string }[];
 }
 
@@ -64,9 +67,9 @@ export function PublicCityPage(props: Props) {
     tournaments,
     profiles,
     trendingSports,
+    summary,
     faqs,
   } = props;
-  const hasData = clubs.length + sessions.length + tournaments.length + profiles.length > 0;
   const nearMe = useNearMe();
 
   const sessionsView = useMemo(() => {
@@ -102,8 +105,7 @@ export function PublicCityPage(props: Props) {
           {sport} in {city}.
         </h1>
         <p className="mt-4 max-w-xl text-sm text-mist md:text-base">
-          Open {sport.toLowerCase()} sessions, founder-led clubs, tournaments and hosts across{" "}
-          {city}. Built for the {city} player — prayer-aware, no group-chat chaos.
+          Browse the {sport.toLowerCase()} session, club, and tournament sections for {city}.
         </p>
 
         <div className="mt-7 flex flex-wrap gap-3">
@@ -123,6 +125,14 @@ export function PublicCityPage(props: Props) {
 
         <NearMeControl state={nearMe.state} setState={nearMe.setState} mounted={nearMe.mounted} />
 
+        <SportSessionSummary
+          city={city}
+          sport={sport}
+          summary={summary}
+          sessions={sessions}
+          showSessions={false}
+        />
+
         {/* Upcoming sessions */}
         <Section title={`Upcoming ${sport.toLowerCase()} sessions in ${city}`}>
           {sessionsView.length === 0 ? (
@@ -135,7 +145,7 @@ export function PublicCityPage(props: Props) {
             />
           ) : (
             <ul className="divide-y divide-gold/10 rounded-2xl border border-gold/20 bg-card/40 backdrop-blur-md">
-              {sessionsView.map(({ s, km }) => (
+              {sessionsView.slice(0, 3).map(({ s, km }) => (
                 <li key={s.id} className="p-4">
                   <a
                     href={s.slug ? `/session/${s.slug}` : `/sessions/${s.id}`}
@@ -330,12 +340,10 @@ export function PublicCityPage(props: Props) {
 
         <section className="mt-14 rounded-3xl border border-gold/30 bg-card/40 p-6 text-center backdrop-blur-md">
           <h2 className="font-display text-2xl font-bold">
-            {hasData
-              ? `Play ${sport.toLowerCase()} in ${city} this week.`
-              : `Be the founder of ${sport.toLowerCase()} in ${city}.`}
+            Find {sport.toLowerCase()} in {city}.
           </h2>
           <p className="mt-2 text-sm text-mist">
-            Join {APP_BRAND} — premium, prayer-aware, no ego.
+            Find a public {sport.toLowerCase()} session or host one with {APP_BRAND}.
           </p>
           <div className="mt-5 flex flex-wrap justify-center gap-3">
             <a

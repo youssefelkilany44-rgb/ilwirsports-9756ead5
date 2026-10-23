@@ -42,6 +42,9 @@ export const Route = createFileRoute("/llms.txt")({
         const { reportServerError, toReport } = await import("@/lib/error-reporter.server");
         try {
           const client = getPublicStoreClient();
+          const { listSportHubCoverage } = await import("@/lib/sports-hub.functions");
+          const { getSport } = await import("@/lib/seo-taxonomy");
+          const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
           const { data: products, error: pErr } = await client
             .from("store_public_products")
@@ -62,6 +65,53 @@ export const Route = createFileRoute("/llms.txt")({
             .order("published_at", { ascending: false })
             .limit(2000);
           if (aErr) throw aErr;
+
+          const sessionAfter = new Date().toISOString();
+          const { data: sessions, error: sErr } = await supabaseAdmin
+            .from("sessions")
+            .select("slug, title, start_at")
+            .eq("visibility", "public")
+            .not("slug", "is", null)
+            .gt("start_at", sessionAfter)
+            .order("start_at", { ascending: true })
+            .limit(5000);
+          if (sErr) throw sErr;
+
+          const seenHubPaths = new Set<string>();
+          const hubLines = (await listSportHubCoverage()).flatMap((coverage) => {
+            const sport = getSport(coverage.sport);
+            if (!sport) return [];
+            // Keep this inventory aligned with sitemap-sports.xml: only the
+            // same content-backed, canonical sport and sport-city paths.
+            const path = coverage.city
+              ? `/sports/${sport.slug}/${coverage.city}`
+              : `/sports/${sport.slug}`;
+            if (seenHubPaths.has(path)) return [];
+            seenHubPaths.add(path);
+            const label = coverage.city
+              ? `${sport.name} in ${coverage.cityName ?? coverage.city}`
+              : sport.name;
+            return [`- [${label}](${path})`];
+          });
+
+          const sessionLines = (sessions ?? []).flatMap((session) => {
+            if (!session.slug) return [];
+            const title = typeof session.title === "string" ? session.title : String(session.slug);
+            const startAt = typeof session.start_at === "string" ? Date.parse(session.start_at) : Number.NaN;
+            // Keep /llms.txt aligned with /session/$slug's public + future +
+            // non-QA indexing rule, including a local future check and the
+            // route's exact QA/test title prefixes.
+            if (
+              !Number.isFinite(startAt) ||
+              startAt <= Date.now() ||
+              /^\s*(\[qa\]|qa[-_ ]|test[-_ ])/i.test(title)
+            ) {
+              return [];
+            }
+            return [
+              `- [${title.replace(/\s+/g, " ").trim()}](/session/${encodeURIComponent(session.slug)})`,
+            ];
+          });
 
           const productLines = eligibleProducts.flatMap((p) => {
             const row = p as unknown as Record<string, unknown>;
@@ -92,6 +142,14 @@ export const Route = createFileRoute("/llms.txt")({
             "## Published articles",
             "",
             articleLines.length ? articleLines.join("\n") : "- (none published yet)",
+            "",
+            "## Public sport hubs",
+            "",
+            hubLines.length ? hubLines.join("\n") : "- (none currently indexable)",
+            "",
+            "## Indexable public sessions",
+            "",
+            sessionLines.length ? sessionLines.join("\n") : "- (none currently indexable)",
             "",
           ];
 

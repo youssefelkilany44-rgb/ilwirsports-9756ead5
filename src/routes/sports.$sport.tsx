@@ -113,8 +113,7 @@ function SportHubPage() {
       </nav>
       <h1 className="mt-4 font-display text-4xl font-bold">{d.sport.name}</h1>
       <p className="mt-2 max-w-2xl text-muted-foreground">
-        Open {d.sport.name.toLowerCase()} sessions, verified hosts, clubs and city guides — all on
-        ILWIR.
+        Current listings show {d.recentSessions.length} upcoming public {d.sport.name.toLowerCase()} session{d.recentSessions.length === 1 ? "" : "s"} and {d.topClubs.length} public club{d.topClubs.length === 1 ? "" : "s"}.
       </p>
 
       {d.cities.length > 0 && (

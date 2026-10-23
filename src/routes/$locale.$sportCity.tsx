@@ -25,23 +25,11 @@ import {
   buildHreflangAlternates,
 } from "@/lib/seo-i18n";
 import { APP_ORIGIN, APP_BRAND } from "@/lib/routes";
-
-function buildLocalizedFaqs(locale: Locale, sport: string, city: string, country: string) {
-  return [
-    {
-      q: t(locale.lang, "faqWhere", { sport, city, country, currency: locale.currency }),
-      a: t(locale.lang, "faqWhereA", { sport, city, country, currency: locale.currency }),
-    },
-    {
-      q: t(locale.lang, "faqCost", { sport, city, country, currency: locale.currency }),
-      a: t(locale.lang, "faqCostA", { sport, city, country, currency: locale.currency }),
-    },
-    {
-      q: t(locale.lang, "faqHost", { sport, city, country, currency: locale.currency }),
-      a: t(locale.lang, "faqHostA", { sport, city, country, currency: locale.currency }),
-    },
-  ];
-}
+import {
+  buildCitySeoFaqs,
+  hasCitySeoContent,
+  noindexEmptyCityPage,
+} from "@/lib/city-seo-content";
 
 function buildLocalizedHead(opts: {
   locale: Locale;
@@ -49,8 +37,9 @@ function buildLocalizedHead(opts: {
   city: string;
   sportSlug: string;
   citySlug: string;
+  faqs: { q: string; a: string }[];
 }) {
-  const { locale, sport, city, sportSlug, citySlug } = opts;
+  const { locale, sport, city, sportSlug, citySlug, faqs } = opts;
   const country = countryDisplayName(locale.country, locale.lang);
   const path = localizedPath.sportCity(locale, sportSlug, citySlug);
   const url = `${APP_ORIGIN}${path}`;
@@ -65,8 +54,6 @@ function buildLocalizedHead(opts: {
   // hreflang alternates — the full reciprocal set (7 locales + one x-default
   // pointing at the un-prefixed canonical) shared with the root injector.
   const alternates = buildHreflangAlternates(`/${sportSlug}-${citySlug}`);
-
-  const faqs = buildLocalizedFaqs(locale, sport, city, country);
 
   return {
     meta: [
@@ -116,15 +103,19 @@ function buildLocalizedHead(opts: {
                 { "@type": "ListItem", position: 3, name: city, item: url },
               ],
             },
-            {
-              "@type": "FAQPage",
-              inLanguage: locale.code,
-              mainEntity: faqs.map((f) => ({
-                "@type": "Question",
-                name: f.q,
-                acceptedAnswer: { "@type": "Answer", text: f.a },
-              })),
-            },
+            ...(faqs.length > 0
+              ? [
+                  {
+                    "@type": "FAQPage",
+                    inLanguage: locale.code,
+                    mainEntity: faqs.map((f) => ({
+                      "@type": "Question",
+                      name: f.q,
+                      acceptedAnswer: { "@type": "Answer", text: f.a },
+                    })),
+                  },
+                ]
+              : []),
           ],
         }),
       },
@@ -149,6 +140,7 @@ export const Route = createFileRoute("/$locale/$sportCity")({
       ...parsed,
       clubs: [],
       sessions: [],
+      summary: { count: 0, priceRanges: [] },
       tournaments: [],
       profiles: [],
       trendingSports: [],
@@ -178,17 +170,13 @@ export const Route = createFileRoute("/$locale/$sportCity")({
       city: city || slugToCityName(parsed.citySlug),
       sportSlug: parsed.sportSlug,
       citySlug: parsed.citySlug,
-    });
-    const hasRealLocalContent = Boolean(
-      loaderData &&
-      [loaderData.sessions, loaderData.clubs, loaderData.tournaments, loaderData.profiles].some(
-        (items) => Array.isArray(items) && items.length > 0,
+      faqs: buildCitySeoFaqs(
+        sport,
+        city || slugToCityName(parsed.citySlug),
+        loaderData?.summary ?? { count: 0, priceRanges: [] },
       ),
-    );
-    if (!hasRealLocalContent) {
-      head.meta.push({ name: "robots", content: "noindex, follow" });
-    }
-    return head;
+    });
+    return noindexEmptyCityPage(head, hasCitySeoContent(loaderData));
   },
   notFoundComponent: () => (
     <div className="grid min-h-dvh place-items-center bg-background px-6 text-center">
@@ -224,7 +212,11 @@ function LocaleCityRoute() {
   const sportLocalized = localizedSportName(parsed.sportSlug, locale.lang);
   const cityLocalized = localizedCityName(parsed.citySlug, locale.lang) || d.city;
   const country = countryDisplayName(locale.country, locale.lang);
-  const faqs = buildLocalizedFaqs(locale, sportLocalized, cityLocalized, country);
+  const faqs = buildCitySeoFaqs(
+    sportLocalized,
+    cityLocalized,
+    d.summary ?? { count: 0, priceRanges: [] },
+  );
   return (
     <PublicCityPage
       sport={sportLocalized}
@@ -236,6 +228,7 @@ function LocaleCityRoute() {
       tournaments={d.tournaments}
       profiles={d.profiles}
       trendingSports={d.trendingSports}
+      summary={d.summary}
       faqs={faqs}
     />
   );
