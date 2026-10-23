@@ -5775,3 +5775,12 @@ Coordinator branch codex/022-b-coordinate, worktree phase-b-coordinate. See spec
 - BLOCKED: T120 remains partial with 52 declared task rows and five requested source classes outstanding. Expected totals remain 140 checklist, 27 owner-ledger, 7 store-first, 204 open-ledger and 368 missing-ledger-disposition rows; preliminary scans still return 113 unchecked checklist rows and 8 store-first headings. Preserve the 113-vs-140 and 8-vs-7 discrepancies until independently reconciled.
 - NOT DONE: T120 completion, the remaining 52 task rows, five other source-class reconciliations and T122 appends.
 - NEXT: pause for coordinator reconciliation and the next canonical PHASE_STATE checkpoint. Batch 7 begins at specs/009-admin-operating-surface/tasks.md:102 (T016); continue in batches of 25, with T120 and T122 open.
+
+## 2026-10-23 — coordinator checkpoint after MCP, REC, and RV integration
+
+- DID: Integrated MCP T050–T052/T067, MCP T053 source/report, and REC T120 batch 8 into `codex/022-b-coordinate`. The RV T140/T141/T143/T147/T148 integrations are also present. Spec and plan were not edited.
+- EVIDENCE: REC batch 8 source audit matched 25/25 rows (23 NEW-TASK, 2 OWNER), bringing T120 to 200/202. Eleven MCP-focused suites: 50/52; five RV-focused suites: 36/36. Full coordinator `tsc --noEmit --incremental false` exited 0.
+- FAILED: Two assertions in `all-mcp-tools-registered.test.ts` fail because five RV T147 tool files are not registered in MCP `index.ts`. The article-comment moderation tool calls `moderate_article_comment`, which is part of open RV T145. Do not weaken the registry guard.
+- BLOCKED: MCP T053 all-route baseline remains unproven; the preserved G5 baseline is store-only. AD and SM lane worktrees contain uncommitted changes; preserve them and avoid conflicting edits until their checkpoint is verified.
+- NOT DONE: REC T120's last two task rows and five source classes; T122; MCP T053/T054+; RV route/registry handoffs and later tasks; S T012/T014/T015; AD, UX, SM and RF remaining work; Phase C/D. No production SQL, push, live E2E, payment flip, or Lovable action.
+- NEXT: Continue REC T120; investigate T053 baseline availability and resolve RV/MCP registration order. Read `PHASE_STATE.md` on `codex/022-b-coordinate` before acting when a lane checkout is stale.
