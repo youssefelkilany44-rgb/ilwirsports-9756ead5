@@ -4,6 +4,12 @@ SET lock_timeout = '8s';
 
 ALTER TYPE public.xp_reason ADD VALUE IF NOT EXISTS 'review_submitted';
 
+-- T144 — the host's recap write-up. It lives on the session because it is a
+-- property of the session, not of any one review. The index/noindex rule for a
+-- recap counts its words, so it has to be stored somewhere real rather than
+-- assembled from review text at read time.
+ALTER TABLE public.sessions ADD COLUMN IF NOT EXISTS recap_text text;
+
 CREATE TABLE public.session_reviews (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   session_id uuid NOT NULL REFERENCES public.sessions(id) ON DELETE CASCADE,
