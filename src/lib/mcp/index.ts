@@ -147,6 +147,7 @@ import hostRequestReviewsTool from "./tools/host-request-reviews";
 import adminReviewsModerateTool from "./tools/admin-reviews-moderate";
 import shareArticleTool from "./tools/share-article";
 import adminArticleCommentsModerateTool from "./tools/admin-article-comments-moderate";
+import getSessionReviewLinkTool from "./tools/get-session-review-link";
 
 // Use the direct Supabase issuer, not the .lovable.cloud proxy — mcp-js rejects
 // a proxy issuer under RFC 8414. VITE_SUPABASE_PROJECT_ID is inlined by Vite at
@@ -321,6 +322,7 @@ export default defineMcp({
     adminReviewsModerateTool,
     shareArticleTool,
     adminArticleCommentsModerateTool,
+    getSessionReviewLinkTool,
   ]),
 });
 

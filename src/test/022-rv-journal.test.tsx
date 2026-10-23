@@ -43,8 +43,8 @@ describe("T146 journal counts are grouped from live rows", () => {
 
   it("does not invent a category for an article that has none", () => {
     const { sports, cities } = groupJournalCounts(articles);
-    expect(sports.some((s) => s.slug === null || s.slug === "")).toBe(false);
-    expect(cities.some((c) => c.name === null || c.name === "")).toBe(false);
+    expect(sports.some((s: { slug: string; count: number }) => s.slug === null || s.slug === "")).toBe(false);
+    expect(cities.some((c: { name: string; count: number }) => c.name === null || c.name === "")).toBe(false);
   });
 
   it("returns empty groups for an empty catalogue", () => {

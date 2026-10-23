@@ -1,6 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
 import { APP_ORIGIN, APP_BRAND } from "@/lib/routes";
 import { BackButton } from "@/components/navigation/BackButton";
+import { getJournalOverview, groupJournalCounts } from "@/lib/journal.functions";
 
 const POSTS = [
   {
@@ -214,43 +217,169 @@ export const Route = createFileRoute("/blog/")({
 });
 
 function BlogIndex() {
+  const fetchJournalOverview = useServerFn(getJournalOverview);
+  const overviewQ = useQuery({
+    queryKey: ["journal-overview"],
+    queryFn: () => fetchJournalOverview(),
+  });
+
+  const liveArticles = overviewQ.data?.articles ?? [];
+  const counts = groupJournalCounts(liveArticles);
+  const recaps = overviewQ.data?.recaps ?? [];
+
+  const catalogItems =
+    liveArticles.length > 0
+      ? liveArticles.map((a) => ({
+          slug: a.slug,
+          title: a.title,
+          excerpt: a.excerpt ?? "",
+          date: (a.published_at ?? a.updated_at ?? "2026-08-24").slice(0, 10),
+          sportSlug: a.sport_slug,
+          city: a.city,
+        }))
+      : POSTS.map((p) => ({
+          ...p,
+          sportSlug: null as string | null,
+          city: null as string | null,
+        }));
+
   return (
     <div className="relative min-h-dvh overflow-hidden bg-background text-pearl">
       {/* Readers land here straight from search, with no in-app history to go
           back through — the bar is the only route into the app. */}
-      <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-gold/15 bg-background/85 px-4 py-3 backdrop-blur-md">
-        <BackButton fallbackTo="/" label="Home" />
-        <p className="font-display text-base font-bold text-pearl">Blog</p>
+      <header className="sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-gold/15 bg-background/85 px-4 py-3 backdrop-blur-md">
+        <div className="flex items-center gap-3">
+          <BackButton fallbackTo="/" label="Home" />
+          <p className="font-display text-base font-bold text-pearl">ILWIR Journal</p>
+        </div>
+        <span className="rounded-full border border-emerald-core/40 bg-emerald-core/10 px-3 py-1 font-mono text-xs text-emerald-glow">
+          {counts.total} {counts.total === 1 ? "published guide" : "published guides"}
+        </span>
       </header>
 
-      <main className="relative z-10 mx-auto max-w-2xl px-6 pb-24 pt-10">
-        <p className="text-[10px] font-bold uppercase tracking-[0.4em] text-gold">ILWIR · BLOG</p>
+      <main className="relative z-10 mx-auto max-w-3xl px-6 pb-24 pt-10">
+        <p className="text-[10px] font-bold uppercase tracking-[0.4em] text-gold">
+          ILWIR · JOURNAL DIRECTORY
+        </p>
         <h1 className="mt-3 font-display text-4xl font-bold leading-tight md:text-5xl">
           Sports in Malaysia, played better.
         </h1>
-        <p className="mt-4 text-base text-mist">
-          Court reviews, host playbooks, and how-to guides for futsal, badminton, padel and
-          pickleball.
+        <p className="mt-4 max-w-[65ch] text-base leading-relaxed text-mist">
+          Court reviews, host playbooks, and tactical guides for futsal, badminton, padel, and
+          pickleball. Every count below reflects live published entries in the ILWIR Journal.
         </p>
 
-        <ul className="mt-12 space-y-4">
-          {POSTS.map((p) => (
+        {/* T146 — Live sport & city directory counts */}
+        {(counts.sports.length > 0 || counts.cities.length > 0) && (
+          <section
+            aria-label="Journal directory by sport and city"
+            className="mt-8 grid gap-4 rounded-2xl border border-border/60 bg-card/40 p-5 sm:grid-cols-2"
+          >
+            {counts.sports.length > 0 && (
+              <div>
+                <h2 className="text-[10px] font-bold uppercase tracking-[0.28em] text-emerald-glow">
+                  By sport
+                </h2>
+                <ul className="mt-3 flex flex-wrap gap-2">
+                  {counts.sports.map((sport) => (
+                    <li key={sport.slug}>
+                      <Link
+                        to="/sports/$sport"
+                        params={{ sport: sport.slug }}
+                        className="inline-flex items-center gap-2 rounded-full border border-emerald-core/35 bg-onyx/60 px-3 py-1 text-xs font-medium text-pearl transition hover:border-emerald-glow"
+                      >
+                        <span className="capitalize">{sport.slug}</span>
+                        <span className="font-mono text-[11px] text-emerald-glow">
+                          {sport.count}
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {counts.cities.length > 0 && (
+              <div>
+                <h2 className="text-[10px] font-bold uppercase tracking-[0.28em] text-gold">
+                  By city
+                </h2>
+                <ul className="mt-3 flex flex-wrap gap-2">
+                  {counts.cities.map((city) => (
+                    <li key={city.name}>
+                      <span className="inline-flex items-center gap-2 rounded-full border border-gold/30 bg-onyx/60 px-3 py-1 text-xs font-medium text-pearl">
+                        <span>{city.name}</span>
+                        <span className="font-mono text-[11px] text-gold">{city.count}</span>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* T184 — Internal links to recent qualifying session recaps */}
+        {recaps.length > 0 && (
+          <section
+            aria-label="Recent verified session recaps"
+            className="mt-8 rounded-2xl border border-emerald-core/30 bg-card/40 p-5"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-xs font-bold uppercase tracking-[0.28em] text-emerald-glow">
+                Verified session recaps
+              </h2>
+              <span className="font-mono text-xs text-mist">{recaps.length} live</span>
+            </div>
+            <ul className="mt-3 grid gap-2 sm:grid-cols-2">
+              {recaps.map((recap) => (
+                <li key={recap.sessionId}>
+                  <Link
+                    to="/sessions/$sessionId/recap"
+                    params={{ sessionId: recap.sessionId }}
+                    className="flex items-center justify-between gap-2 rounded-xl border border-border/60 bg-onyx/50 px-3.5 py-2.5 text-sm font-medium text-pearl transition hover:border-emerald-core/50"
+                  >
+                    <span className="truncate">{recap.title}</span>
+                    {recap.city && (
+                      <span className="shrink-0 text-xs text-mist">{recap.city}</span>
+                    )}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        <ul className="mt-10 space-y-4">
+          {catalogItems.map((p) => (
             <li key={p.slug}>
               <Link
                 to={`/blog/${p.slug}` as never}
                 preload="intent"
                 className="block rounded-2xl border border-gold/20 bg-card/40 p-5 backdrop-blur-md transition hover:bg-card/60"
               >
-                <time
-                  dateTime={p.date}
-                  className="text-[10px] uppercase tracking-[0.3em] text-gold"
-                >
-                  {new Date(p.date).toLocaleDateString("en-MY", {
-                    year: "numeric",
-                    month: "short",
-                    day: "numeric",
-                  })}
-                </time>
+                <div className="flex flex-wrap items-center gap-2">
+                  <time
+                    dateTime={p.date}
+                    className="text-[10px] uppercase tracking-[0.3em] text-gold"
+                  >
+                    {new Date(p.date).toLocaleDateString("en-MY", {
+                      year: "numeric",
+                      month: "short",
+                      day: "numeric",
+                    })}
+                  </time>
+                  {p.sportSlug && (
+                    <span className="rounded-full border border-emerald-core/30 bg-emerald-core/10 px-2 py-0.5 text-[10px] uppercase tracking-[0.18em] text-emerald-glow">
+                      {p.sportSlug}
+                    </span>
+                  )}
+                  {p.city && (
+                    <span className="rounded-full border border-border px-2 py-0.5 text-[10px] uppercase tracking-[0.18em] text-mist">
+                      {p.city}
+                    </span>
+                  )}
+                </div>
                 <h2 className="mt-2 font-display text-xl font-bold text-pearl">{p.title}</h2>
                 <p className="mt-2 text-sm text-mist">{p.excerpt}</p>
               </Link>

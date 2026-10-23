@@ -455,7 +455,7 @@ Every new tool:
   - The premium article layout in `blog.$slug.tsx`. Lane AD owns that file and finishes T102 first; RV takes over
     after.
   - **Test:** PGlite `022-rv-comments.pglite.test.ts` + `022-rv-article-layout.test.tsx`.
-- [ ] T146 [US7] [RV] `/journal` hub (FR-075): upgrade `blog.index.tsx` (AD hands it over after T101) into the
+- [x] T146 [US7] [RV] `/journal` hub (FR-075): upgrade `blog.index.tsx` (AD hands it over after T101) into the
   premium hub with live counts only.
   - **Test:** `022-rv-journal.test.tsx`.
   - **Skill:** `awwwards-ui`, `high-end-visual-design`, `design-taste-frontend`.
@@ -466,7 +466,7 @@ Every new tool:
 - [x] T148 [US7] [RV] Connector guide page (FR-076) at `src/routes/settings.account.connections.tsx`: what the ILWIR
   MCP does, tools by role, example prompts.
   - **Test:** `022-rv-connector-guide.test.tsx`.
-- [ ] T180 [US7] [RV] Guest and signed-in reviews (FR-084) — extend T140's migration and RPCs before they are
+- [x] T180 [US7] [RV] Guest and signed-in reviews (FR-084) — extend T140's migration and RPCs before they are
   applied (one file, `20261022097000`).
   - **Surface:**
     - `reviewer_kind` (`verified` / `member` / `guest`) and `verified_attendance boolean`, set **server-side** from
@@ -480,7 +480,7 @@ Every new tool:
     `aggregateRating`.
   - **Test:** PGlite `022-rv-guest-reviews.pglite.test.ts` and `022-rv-turnstile-guest.test.ts`.
   - **Skill:** `security-review`, `database-migrations`.
-- [ ] T181 [US7] [RV] Blue tick, unverified tip and sign-in nudge in the review UI.
+- [x] T181 [US7] [RV] Blue tick, unverified tip and sign-in nudge in the review UI.
   - Reuse the VerifiedTick visual.
   - The plain-text tip for joined-but-unscanned reviewers (the spec FR-084 wording).
   - The calm sign-in nudge, with the draft kept through sign-in (sessionStorage) and a return to the form.
@@ -490,17 +490,17 @@ Every new tool:
   - **Test:** `022-rv-review-ui-kinds.test.tsx`.
   - **Skill:** `better-writing` (microcopy), `accessibility`, `product-behavioral-nudge-engine` (ethical nudges
     only).
-- [ ] T182 [US7] [RV] Review photos go to the Gallery (FR-085): up to 4 photos via `src/lib/gallery.ts`, in a
+- [x] T182 [US7] [RV] Review photos go to the Gallery (FR-085): up to 4 photos via `src/lib/gallery.ts`, in a
   session-linked album (album type `session`).
   - The "Saved to your Memories… Profile → Gallery" line.
   - The recap shows only consented photos; staff can hide.
   - **Test:** `022-rv-review-photos-gallery.test.ts`.
-- [ ] T183 [US7] [RV] Review deep link and MCP tool (FR-086): route `src/routes/sessions.$sessionId.review.tsx`
+- [x] T183 [US7] [RV] Review deep link and MCP tool (FR-086): route `src/routes/sessions.$sessionId.review.tsx`
   (opens the sheet; signed-out lands on the guest form) and the tool file
   `src/lib/mcp/tools/get-session-review-link.ts` (REQUEST to MCP to register it).
   - It returns the link, the WhatsApp text and the OG image.
   - **Test:** `022-rv-review-link.test.ts`.
-- [ ] T184 [US7] [RV] Auto recap on session end (FR-087).
+- [x] T184 [US7] [RV] Auto recap on session end (FR-087).
   - Hook into the existing session-completion path: find where status becomes completed/ended (a cron or trigger)
     and build the recap data there.
   - A new `src/routes/sitemap-recaps[.]xml.ts` lists qualifying recaps only.
@@ -509,7 +509,7 @@ Every new tool:
   - **Wrong:** indexing every recap; making uniqueness depend on the title.
   - **Test:** `022-rv-auto-recap.test.ts` and `022-rv-recap-sitemap.test.ts`.
   - **Skill:** `seo`; expert `wb-expert-seo-expert`.
-- [ ] T185 [US7] [RV] Inline review moderation in the staff lens (FR-089).
+- [x] T185 [US7] [RV] Inline review moderation in the staff lens (FR-089).
   - **Surface:**
     - a `ReviewStaffChip` (hide / restore / delete) on every review render site (session, recap, host profile,
       article comments), shown only when `useStaffLens()` is ON **and** `getMyStaffStatus` confirms a role;
@@ -528,7 +528,7 @@ Every new tool:
     delete refused / admin delete ok / aggregate updated / audit row) and `022-rv-staff-chip.test.tsx` (hidden when
     the lens is off or the role is missing).
   - **Skill:** `security-review`, `react-patterns`.
-- [ ] T149 [US7] [RV] Lane self-audit + TIER PERK IDEAS in `lanes/rv.md`.
+- [x] T149 [US7] [RV] Lane self-audit + TIER PERK IDEAS in `lanes/rv.md`.
 
 ## Lane DX — diagnostics and staff lens UX (US8)
 

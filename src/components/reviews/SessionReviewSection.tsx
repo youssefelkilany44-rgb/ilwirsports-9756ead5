@@ -1,8 +1,16 @@
-import { SessionReviewForm, type SessionReviewDraft } from "./SessionReviewForm";
+import {
+  SessionReviewForm,
+  VerifiedReviewBadge,
+  type ReviewerKind,
+  type SessionReviewDraft,
+} from "./SessionReviewForm";
 import { HostReviewNudges, SessionReviewPrompt } from "./SessionReviewNudges";
+import type { SupportedReviewLocale } from "@/lib/review-i18n";
+
+export { VerifiedReviewBadge };
 
 /**
- * T142 / T143 — the review block on the session page.
+ * T142 / T143 / T181 — the review block on the session page.
  *
  * Extracted from the route rather than inlined because the route is ~1,800
  * lines and renders a dozen unrelated panels; a review surface buried in there
@@ -17,8 +25,8 @@ import { HostReviewNudges, SessionReviewPrompt } from "./SessionReviewNudges";
  * 2. **Already reviewed** — a thank-you, not a second form. The unique
  *    constraint is `(session_id, reviewer_id)`, so a second submit would fail
  *    at the database; refusing it in the UI is the honest version.
- * 3. **Eligible** — the prompt (which anchors to `#leave-review`) plus the
- *    form itself, inside the anchor target.
+ * 3. **Eligible (or explicit guest/member review kind)** — the prompt (which
+ *    anchors to `#leave-review`) plus the form itself, inside the anchor target.
  * 4. **Not eligible** — nothing at all. An empty section with a heading would
  *    read as a broken feature.
  *
@@ -36,6 +44,11 @@ export type SessionReviewSectionProps = {
   alreadyReviewed: boolean;
   onSubmit: (draft: SessionReviewDraft) => Promise<void> | void;
   xpAmount?: number;
+  reviewerKind?: ReviewerKind;
+  locale?: SupportedReviewLocale;
+  onSignInClick?: () => void;
+  photoFiles?: File[];
+  onPhotosChange?: (files: File[]) => void;
 };
 
 export function SessionReviewSection({
@@ -46,6 +59,11 @@ export function SessionReviewSection({
   alreadyReviewed,
   onSubmit,
   xpAmount,
+  reviewerKind,
+  locale,
+  onSignInClick,
+  photoFiles,
+  onPhotosChange,
 }: SessionReviewSectionProps) {
   if (isHost) {
     return (
@@ -69,12 +87,21 @@ export function SessionReviewSection({
     );
   }
 
-  if (!canReview) return null;
+  if (!canReview && reviewerKind !== "guest" && reviewerKind !== "member") return null;
 
   return (
     <section id="leave-review" className="mt-6 space-y-4 px-5 scroll-mt-24" aria-label="Reviews">
       <SessionReviewPrompt sessionId={sessionId} />
-      <SessionReviewForm sessionId={sessionId} onSubmit={onSubmit} xpAmount={xpAmount} />
+      <SessionReviewForm
+        sessionId={sessionId}
+        onSubmit={onSubmit}
+        xpAmount={xpAmount}
+        reviewerKind={reviewerKind}
+        locale={locale}
+        onSignInClick={onSignInClick}
+        photoFiles={photoFiles}
+        onPhotosChange={onPhotosChange}
+      />
     </section>
   );
 }

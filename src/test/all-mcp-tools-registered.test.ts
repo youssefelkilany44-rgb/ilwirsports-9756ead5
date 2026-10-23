@@ -36,19 +36,20 @@ describe("MCP tool registration guard (Spec 005 Reconciliation)", () => {
   });
 
   it("control: helper modules exist and are explicitly isolated", () => {
-    // 9 internal helpers with _ prefix include the pulse projection helper and must remain isolated.
-    expect(helperFiles.length).toBe(9);
+    // 10 internal helpers with _ prefix include the pulse and safe-store-error helpers and must remain isolated.
+    expect(helperFiles.length).toBe(10);
     expect(helperFiles).toContain("_admin.ts");
     expect(helperFiles).toContain("_admin-pulse.ts");
+    expect(helperFiles).toContain("_safe-store-error.ts");
     expect(helperFiles).toContain("_staff.ts");
   });
 
-  // 021 T039/G2: store_delete_product is a tool file and is now registered, then T043/T044 add store_create_digital_upload + store_manage_product_packages: 110. Spec 022 T051-T066 adds 22 admin/staff/store/SEO tools and T147 adds 5 review/article tools: 137.
-  it("file count minus _-prefixed helpers strictly equals the registered tools count (137)", () => {
+  // 021 T039/G2: store_delete_product is a tool file and is now registered, then T043/T044 add store_create_digital_upload + store_manage_product_packages: 110. Spec 022 T051-T066 adds 22 admin/staff/store/SEO tools and T147/T183 adds 6 review/article tools: 138.
+  it("file count minus _-prefixed helpers strictly equals the registered tools count (138)", () => {
     const netToolCount = allEntries.length - helperFiles.length;
-    expect(toolFiles.length).toBe(137);
-    expect(netToolCount).toBe(137);
-    expect(registeredIdentifiers.length).toBe(137);
+    expect(toolFiles.length).toBe(138);
+    expect(netToolCount).toBe(138);
+    expect(registeredIdentifiers.length).toBe(138);
   });
 
   it("every non-helper tool file is imported and registered in src/lib/mcp/index.ts", () => {

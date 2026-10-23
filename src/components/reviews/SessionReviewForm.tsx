@@ -1,8 +1,20 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { Star } from "lucide-react";
+import { VerifiedTick } from "@/components/identity/VerifiedTick";
+import { TurnstileWidget } from "@/components/auth/turnstile-widget";
+import {
+  clearReviewDraftFromSessionStorage,
+  getReviewLocaleCopy,
+  loadReviewDraftFromSessionStorage,
+  saveReviewDraftToSessionStorage,
+  type SupportedReviewLocale,
+} from "@/lib/review-i18n";
+import { MAX_REVIEW_PHOTOS } from "@/lib/review-photos";
 
 const REVIEW_TAGS = ["Organised", "Fair play", "Good level", "Welcoming", "Great venue"] as const;
+
+export type ReviewerKind = "verified" | "member" | "guest";
 
 export type SessionReviewDraft = {
   sessionId: string;
@@ -10,6 +22,11 @@ export type SessionReviewDraft = {
   tags: string[];
   reviewText: string;
   consentPublic: boolean;
+  reviewerKind?: ReviewerKind;
+  guestName?: string;
+  guestEmail?: string;
+  turnstileToken?: string;
+  photoFiles?: File[];
 };
 
 export type SessionReviewFormProps = {
@@ -17,23 +34,73 @@ export type SessionReviewFormProps = {
   onSubmit: (draft: SessionReviewDraft) => Promise<void> | void;
   xpAmount?: number;
   disabled?: boolean;
+  reviewerKind?: ReviewerKind;
+  locale?: SupportedReviewLocale;
+  onSignInClick?: () => void;
+  photoFiles?: File[];
+  onPhotosChange?: (files: File[]) => void;
 };
+
+export function VerifiedReviewBadge({ locale = "en" }: { locale?: SupportedReviewLocale }) {
+  const copy = getReviewLocaleCopy(locale);
+  return (
+    <span
+      data-testid="verified-review-badge"
+      className="inline-flex items-center gap-1.5 rounded-full border border-sky-400/30 bg-sky-400/10 px-2.5 py-1 text-xs font-semibold text-sky-200"
+    >
+      <VerifiedTick variant="blue" size="sm" title={copy.verifiedBadge} />
+      <span>{copy.verifiedBadge}</span>
+    </span>
+  );
+}
 
 export function SessionReviewForm({
   sessionId,
   onSubmit,
   xpAmount = 10,
   disabled = false,
+  reviewerKind,
+  locale = "en",
+  onSignInClick,
+  photoFiles,
+  onPhotosChange,
 }: SessionReviewFormProps) {
   const reduceMotion = useReducedMotion();
-  const [stars, setStars] = useState(0);
-  const [tags, setTags] = useState<string[]>([]);
-  const [reviewText, setReviewText] = useState("");
-  const [consentPublic, setConsentPublic] = useState(false);
-  const [status, setStatus] = useState("No rating selected");
+  const copy = getReviewLocaleCopy(locale);
+  const initialDraft = loadReviewDraftFromSessionStorage(sessionId);
+
+  const [stars, setStars] = useState<number>(() => initialDraft?.stars ?? 0);
+  const [tags, setTags] = useState<string[]>(() => initialDraft?.tags ?? []);
+  const [reviewText, setReviewText] = useState<string>(() => initialDraft?.reviewText ?? "");
+  const [consentPublic, setConsentPublic] = useState<boolean>(() => initialDraft?.consentPublic ?? false);
+  const [guestName, setGuestName] = useState<string>(() => initialDraft?.guestName ?? "");
+  const [guestEmail, setGuestEmail] = useState<string>(() => initialDraft?.guestEmail ?? "");
+  const [turnstileToken, setTurnstileToken] = useState<string>("");
+  const [internalPhotos, setInternalPhotos] = useState<File[]>([]);
+  const [status, setStatus] = useState<string>(() =>
+    initialDraft?.stars ? `${initialDraft.stars} out of 5 stars` : "No rating selected",
+  );
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+
+  const activePhotos = photoFiles ?? internalPhotos;
+
+  useEffect(() => {
+    if (reviewerKind !== "guest") return;
+    if (stars === 0 && tags.length === 0 && !reviewText && !consentPublic && !guestName && !guestEmail) {
+      return;
+    }
+    saveReviewDraftToSessionStorage(sessionId, {
+      sessionId,
+      stars,
+      tags,
+      reviewText,
+      consentPublic,
+      guestName,
+      guestEmail,
+    });
+  }, [reviewerKind, sessionId, stars, tags, reviewText, consentPublic, guestName, guestEmail]);
 
   const selectStars = (nextStars: number) => {
     setStars(nextStars);
@@ -45,6 +112,33 @@ export function SessionReviewForm({
     setTags((current) => (current.includes(tag) ? current.filter((item) => item !== tag) : [...current, tag]));
   };
 
+  const handleSignInClick = () => {
+    saveReviewDraftToSessionStorage(sessionId, {
+      sessionId,
+      stars,
+      tags,
+      reviewText,
+      consentPublic,
+      guestName,
+      guestEmail,
+    });
+    onSignInClick?.();
+  };
+
+  const handlePhotoInputChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const selected = Array.from(event.target.files ?? []);
+    if (selected.length > MAX_REVIEW_PHOTOS) {
+      setError(`You can attach up to ${MAX_REVIEW_PHOTOS} photos per review.`);
+      const capped = selected.slice(0, MAX_REVIEW_PHOTOS);
+      setInternalPhotos(capped);
+      onPhotosChange?.(capped);
+      return;
+    }
+    setError("");
+    setInternalPhotos(selected);
+    onPhotosChange?.(selected);
+  };
+
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy || submitted) return;
@@ -53,18 +147,53 @@ export function SessionReviewForm({
       return;
     }
 
+    if (reviewerKind === "guest") {
+      if (!guestName.trim()) {
+        setError("Enter your name before sending your guest review.");
+        return;
+      }
+      if (!guestEmail.trim() || !guestEmail.includes("@")) {
+        setError("Enter a valid email address for guest verification.");
+        return;
+      }
+      if (!turnstileToken.trim()) {
+        setError("Complete the Turnstile security check before sending your review.");
+        return;
+      }
+    }
+
+    if (activePhotos.length > MAX_REVIEW_PHOTOS) {
+      setError(`You can attach up to ${MAX_REVIEW_PHOTOS} photos per review.`);
+      return;
+    }
+
     setBusy(true);
     setError("");
     try {
-      await onSubmit({
+      const payload: SessionReviewDraft = {
         sessionId,
         stars,
         tags,
         reviewText: reviewText.trim(),
         consentPublic,
-      });
+        ...(reviewerKind === "guest"
+          ? {
+              reviewerKind: "guest" as const,
+              guestName: guestName.trim(),
+              guestEmail: guestEmail.trim(),
+              turnstileToken: turnstileToken.trim(),
+            }
+          : {}),
+        ...(activePhotos.length > 0 ? { photoFiles: activePhotos } : {}),
+      };
+      await onSubmit(payload);
+      clearReviewDraftFromSessionStorage(sessionId);
       setSubmitted(true);
-      setStatus(`Review saved. You earned ${xpAmount} XP for honest feedback.`);
+      if (reviewerKind === "guest") {
+        setStatus("Guest review submitted and queued for verification.");
+      } else {
+        setStatus(`Review saved. You earned ${xpAmount} XP for honest feedback.`);
+      }
     } catch {
       setError("We couldn't save your review. Please try again.");
     } finally {
@@ -88,12 +217,49 @@ export function SessionReviewForm({
       >
         <header>
           <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-gold/80">After the session</p>
-          <h2 id="session-review-title" className="mt-1 text-xl font-bold text-pearl">
-            Share your session review
-          </h2>
+          <div className="mt-1 flex flex-wrap items-center gap-2">
+            <h2 id="session-review-title" className="text-xl font-bold text-pearl">
+              Share your session review
+            </h2>
+            {reviewerKind === "verified" ? <VerifiedReviewBadge locale={locale} /> : null}
+            {reviewerKind === "guest" ? (
+              <span
+                data-testid="guest-review-badge"
+                className="inline-flex items-center rounded-full border border-border/60 bg-background/60 px-2.5 py-0.5 text-xs font-semibold text-mist"
+              >
+                {copy.guestForm.guestBadge}
+              </span>
+            ) : null}
+          </div>
           <p className="mt-1 text-sm leading-relaxed text-mist">
             Tell players what the session was like. Honest feedback earns {xpAmount} XP, whatever your rating.
           </p>
+
+          {reviewerKind === "member" ? (
+            <p
+              data-testid="unverified-review-tip"
+              className="mt-3 rounded-xl border border-amber-300/25 bg-amber-300/10 p-3 text-xs leading-relaxed text-amber-100"
+            >
+              {copy.unverifiedTip}
+            </p>
+          ) : null}
+
+          {reviewerKind === "guest" ? (
+            <div
+              data-testid="guest-signin-nudge"
+              className="mt-3 flex flex-col gap-2 rounded-xl border border-emerald-300/25 bg-emerald-300/10 p-3 sm:flex-row sm:items-center sm:justify-between"
+            >
+              <p className="text-xs leading-relaxed text-emerald-100">{copy.signInNudge}</p>
+              <button
+                type="button"
+                onClick={handleSignInClick}
+                disabled={disabled || busy || submitted}
+                className="inline-flex min-h-9 shrink-0 items-center justify-center rounded-lg border border-emerald-200/40 bg-emerald-300/20 px-3 py-1.5 text-xs font-semibold text-emerald-100 transition-colors hover:bg-emerald-300/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-200"
+              >
+                {copy.signInCta}
+              </button>
+            </div>
+          ) : null}
         </header>
 
         <fieldset>
@@ -163,6 +329,78 @@ export function SessionReviewForm({
           />
           <p className="mt-1 text-end text-xs text-mist">{reviewText.length}/500</p>
         </div>
+
+        {reviewerKind === "guest" ? (
+          <div className="space-y-3 rounded-xl border border-border/60 bg-background/40 p-3.5">
+            <div>
+              <label htmlFor="session-review-guest-name" className="block text-xs font-semibold text-pearl">
+                {copy.guestForm.guestName}
+              </label>
+              <input
+                id="session-review-guest-name"
+                name="guestName"
+                type="text"
+                dir="auto"
+                value={guestName}
+                onChange={(event) => setGuestName(event.target.value)}
+                disabled={disabled || busy || submitted}
+                className="mt-1 min-h-10 w-full rounded-lg border border-border/60 bg-background/70 px-3 text-sm text-pearl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-200"
+              />
+            </div>
+            <div>
+              <label htmlFor="session-review-guest-email" className="block text-xs font-semibold text-pearl">
+                {copy.guestForm.guestEmail}
+              </label>
+              <input
+                id="session-review-guest-email"
+                name="guestEmail"
+                type="email"
+                value={guestEmail}
+                onChange={(event) => setGuestEmail(event.target.value)}
+                disabled={disabled || busy || submitted}
+                className="mt-1 min-h-10 w-full rounded-lg border border-border/60 bg-background/70 px-3 text-sm text-pearl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-200"
+              />
+            </div>
+            <div>
+              <label htmlFor="session-review-turnstile" className="block text-xs font-semibold text-pearl">
+                {copy.guestForm.turnstileLabel}
+              </label>
+              <input
+                id="session-review-turnstile"
+                name="turnstileToken"
+                type="text"
+                value={turnstileToken}
+                onChange={(event) => setTurnstileToken(event.target.value)}
+                disabled={disabled || busy || submitted}
+                placeholder="Turnstile verification token"
+                className="mt-1 min-h-10 w-full rounded-lg border border-border/60 bg-background/70 px-3 text-sm text-pearl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-200"
+              />
+              <TurnstileWidget
+                onToken={(token) => setTurnstileToken(token)}
+                onExpire={() => setTurnstileToken("")}
+                action="guest_session_review"
+              />
+            </div>
+          </div>
+        ) : (
+          <div>
+            <label htmlFor="session-review-photos" className="block text-sm font-semibold text-pearl">
+              Add session photos <span className="font-normal text-mist">(optional, up to {MAX_REVIEW_PHOTOS})</span>
+            </label>
+            <input
+              id="session-review-photos"
+              type="file"
+              accept="image/*"
+              multiple
+              onChange={handlePhotoInputChange}
+              disabled={disabled || busy || submitted}
+              className="mt-2 block w-full text-xs text-mist file:me-3 file:rounded-lg file:border-0 file:bg-emerald-300/15 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-emerald-100"
+            />
+            <p data-testid="review-memories-disclosure" className="mt-1.5 text-xs text-mist">
+              {copy.memoriesSaved}
+            </p>
+          </div>
+        )}
 
         <label className="flex min-h-11 items-start gap-3 text-sm text-mist">
           <input

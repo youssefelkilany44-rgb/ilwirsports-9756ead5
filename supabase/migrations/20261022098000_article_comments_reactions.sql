@@ -8,7 +8,8 @@ CREATE TABLE IF NOT EXISTS public.article_comments (
   article_id uuid NOT NULL REFERENCES public.articles(id) ON DELETE CASCADE,
   user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
   body text NOT NULL CHECK (char_length(btrim(body)) BETWEEN 1 AND 1000),
-  status text NOT NULL DEFAULT 'visible' CHECK (status IN ('visible', 'hidden', 'flagged')),
+  status text NOT NULL DEFAULT 'visible' CHECK (status IN ('visible', 'hidden', 'flagged', 'deleted')),
+  deleted_at timestamptz,
   created_at timestamptz NOT NULL DEFAULT now(),
   moderated_by uuid REFERENCES auth.users(id) ON DELETE SET NULL,
   moderation_reason text,
@@ -257,55 +258,139 @@ CREATE OR REPLACE FUNCTION public.moderate_article_comment(
   _status text,
   _reason text
 )
-RETURNS void
+RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
 AS $$
 DECLARE
   v_actor uuid := auth.uid();
+  v_is_admin boolean := false;
+  v_is_mod boolean := false;
+  v_is_other_staff boolean := false;
   v_before text;
+  v_after text;
+  v_deleted_at timestamptz;
+  v_article_id uuid;
+  v_visible_count integer := 0;
   v_reason text := btrim(COALESCE(_reason, ''));
 BEGIN
   IF v_actor IS NULL THEN
     RAISE EXCEPTION 'authentication_required' USING ERRCODE = '28000';
   END IF;
-  IF NOT (
+
+  v_is_admin :=
     public.has_role(v_actor, 'admin'::public.app_role)
-    OR public.has_role(v_actor, 'super_admin'::public.app_role)
-    OR public.has_role(v_actor, 'moderator'::public.app_role)
-    OR public.has_role(v_actor, 'store_manager'::public.app_role)
-    OR public.has_role(v_actor, 'tournament_manager'::public.app_role)
-  ) THEN
+    OR public.has_role(v_actor, 'super_admin'::public.app_role);
+  v_is_mod := public.has_role(v_actor, 'moderator'::public.app_role);
+  v_is_other_staff :=
+    public.has_role(v_actor, 'store_manager'::public.app_role)
+    OR public.has_role(v_actor, 'tournament_manager'::public.app_role);
+
+  IF NOT (v_is_admin OR v_is_mod OR v_is_other_staff) THEN
     RAISE EXCEPTION 'staff_only' USING ERRCODE = '42501';
   END IF;
-  IF _status NOT IN ('visible', 'hidden', 'flagged') THEN
+
+  IF _status NOT IN ('visible', 'hidden', 'flagged', 'hide', 'restore', 'soft_delete', 'purge') THEN
     RAISE EXCEPTION 'invalid_comment_status' USING ERRCODE = '22023';
   END IF;
+
+  IF _status IN ('soft_delete', 'purge') AND NOT v_is_admin THEN
+    RAISE EXCEPTION 'admin_only' USING ERRCODE = '42501';
+  END IF;
+
+  IF _status IN ('hide', 'restore') AND NOT (v_is_admin OR v_is_mod) THEN
+    RAISE EXCEPTION 'staff_only' USING ERRCODE = '42501';
+  END IF;
+
   IF char_length(v_reason) NOT BETWEEN 1 AND 500 THEN
     RAISE EXCEPTION 'moderation_reason_required' USING ERRCODE = '22023';
   END IF;
 
-  SELECT c.status INTO v_before
+  IF _status IN ('hide', 'restore', 'soft_delete', 'purge') AND char_length(v_reason) < 8 THEN
+    RAISE EXCEPTION 'moderation_reason_too_short' USING ERRCODE = '22023';
+  END IF;
+
+  SELECT c.status, c.deleted_at, c.article_id
+    INTO v_before, v_deleted_at, v_article_id
     FROM public.article_comments AS c
    WHERE c.id = _comment_id
    FOR UPDATE;
   IF NOT FOUND THEN
     RAISE EXCEPTION 'comment_not_found' USING ERRCODE = 'P0002';
   END IF;
-  UPDATE public.article_comments
-     SET status = _status,
-         moderated_by = v_actor,
-         moderation_reason = v_reason,
-         moderated_at = now()
-   WHERE id = _comment_id;
+
+  IF _status IN ('hide', 'hidden') THEN
+    v_after := 'hidden';
+    UPDATE public.article_comments
+       SET status = 'hidden',
+           moderated_by = v_actor,
+           moderation_reason = v_reason,
+           moderated_at = now()
+     WHERE id = _comment_id;
+  ELSIF _status = 'flagged' THEN
+    v_after := 'flagged';
+    UPDATE public.article_comments
+       SET status = 'flagged',
+           moderated_by = v_actor,
+           moderation_reason = v_reason,
+           moderated_at = now()
+     WHERE id = _comment_id;
+  ELSIF _status IN ('restore', 'visible') THEN
+    IF v_deleted_at IS NOT NULL AND v_deleted_at < now() - interval '30 days' THEN
+      RAISE EXCEPTION 'restore_window_expired' USING ERRCODE = '22023';
+    END IF;
+    v_after := 'visible';
+    UPDATE public.article_comments
+       SET status = 'visible',
+           deleted_at = NULL,
+           moderated_by = v_actor,
+           moderation_reason = v_reason,
+           moderated_at = now()
+     WHERE id = _comment_id;
+  ELSIF _status = 'soft_delete' THEN
+    v_after := 'deleted';
+    UPDATE public.article_comments
+       SET status = 'deleted',
+           deleted_at = now(),
+           moderated_by = v_actor,
+           moderation_reason = v_reason,
+           moderated_at = now()
+     WHERE id = _comment_id;
+  ELSIF _status = 'purge' THEN
+    IF v_before <> 'deleted' THEN
+      RAISE EXCEPTION 'soft_delete_required_before_purge' USING ERRCODE = '22023';
+    END IF;
+    v_after := 'purged';
+    DELETE FROM public.article_comments
+     WHERE id = _comment_id;
+  END IF;
+
   INSERT INTO public.admin_audit_log (actor_id, action, resource_type, resource_id, metadata)
   VALUES (
     v_actor,
     'article_comment.moderated',
     'article_comment',
     _comment_id::text,
-    jsonb_build_object('status_before', v_before, 'status_after', _status, 'reason', v_reason)
+    jsonb_build_object(
+      'action', _status,
+      'status_before', v_before,
+      'status_after', v_after,
+      'reason', v_reason
+    )
+  );
+
+  SELECT count(*)::integer
+    INTO v_visible_count
+    FROM public.article_comments AS c
+   WHERE c.article_id = v_article_id
+     AND c.status = 'visible';
+
+  RETURN jsonb_build_object(
+    'article_id', v_article_id,
+    'status_before', v_before,
+    'status_after', v_after,
+    'visible_comment_count', COALESCE(v_visible_count, 0)
   );
 END;
 $$;
