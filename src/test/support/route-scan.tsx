@@ -31,6 +31,29 @@ import axe, { type AxeResults } from "axe-core";
 
 const ProbeCtx = React.createContext<React.ReactNode>(null);
 
+/**
+ * Link targets the probed components use.
+ *
+ * TanStack's `<Link>` throws "Element type is invalid ... got: undefined" when
+ * `to` names a route the router cannot resolve — and the failure surfaces in
+ * whichever component holds the link, not at the link. The probe router
+ * therefore registers every path a probed component links to as a dummy route.
+ * None of them render: only the subtree handed to `renderInProbe` does, so
+ * adding a path cannot change a scan.
+ */
+const PROBE_LINK_TARGETS = [
+  "/admin/login",
+  "/become-organizer",
+  "/compete",
+  "/discover",
+  "/leagues",
+  "/leagues/$leagueId",
+  "/leagues/new",
+  "/sessions",
+  "/sessions/$sessionId",
+  "/store",
+];
+
 const rootRoute = createRootRoute({
   component: () => (
     <>
@@ -39,7 +62,10 @@ const rootRoute = createRootRoute({
     </>
   ),
 });
-const routeTree = rootRoute.addChildren([createRoute({ getParentRoute: () => rootRoute, path: "$" })]);
+const routeTree = rootRoute.addChildren([
+  createRoute({ getParentRoute: () => rootRoute, path: "$" }),
+  ...PROBE_LINK_TARGETS.map((path) => createRoute({ getParentRoute: () => rootRoute, path })),
+]);
 
 export const AXE_TAGS = ["wcag2a", "wcag21a", "wcag2aa", "wcag21aa", "best-practice"] as const;
 
