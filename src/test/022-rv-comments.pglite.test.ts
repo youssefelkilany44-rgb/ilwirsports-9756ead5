@@ -151,11 +151,56 @@ describe("article comment submission", () => {
     await expect(comment(ARTICLE, "   ")).rejects.toThrow();
   });
 
-  it("enforces the per-user hourly rate limit", async () => {
+  it("enforces the per-user hourly rate limit with the friendly error, not a check violation", async () => {
     await addArticle();
     await asActor(AUTHOR);
     for (let i = 0; i < 5; i += 1) await comment();
-    await expect(comment()).rejects.toThrow();
+    await expect(comment()).rejects.toThrow(/comment_rate_limited/);
+    await expect(comment()).rejects.not.toThrow(/check constraint/);
+
+    // The refused sixth call rolls back its own bucket increment: still 5 stored.
+    await db.exec("RESET ROLE;");
+    const { rows } = await db.query<{ comment_count: number }>(
+      `SELECT comment_count FROM public.article_comment_rate_limits WHERE user_id = $1::uuid`,
+      [AUTHOR],
+    );
+    expect(rows).toEqual([{ comment_count: 5 }]);
+  });
+
+  it("accepts an ordinary date in a comment", async () => {
+    await addArticle();
+    await asActor(AUTHOR);
+    await expect(comment(ARTICLE, "Played on 22/10/2026, a great guide.")).resolves.toBeDefined();
+  });
+
+  it("refuses a run of nine or more digits, including when split by single spaces or dashes", async () => {
+    await addArticle();
+    await asActor(AUTHOR);
+    for (const body of ["Call 0123456789 now", "Ring 0123 4567 89 later"]) {
+      await expect(comment(ARTICLE, body)).rejects.toThrow();
+    }
+  });
+
+  it("keeps the rate-limit counter in the range 0 and up, with no upper bound at the table", async () => {
+    await db.exec("RESET ROLE;");
+    await db.query(
+      `INSERT INTO public.article_comment_rate_limits (user_id, window_start, comment_count) VALUES ($1::uuid, now(), 6)`,
+      [AUTHOR],
+    );
+    await expect(
+      db.query(
+        `INSERT INTO public.article_comment_rate_limits (user_id, window_start, comment_count) VALUES ($1::uuid, now() - interval '1 hour', -1)`,
+        [AUTHOR],
+      ),
+    ).rejects.toThrow(/check constraint/);
+  });
+
+  it("indexes article_comments by user_id", async () => {
+    await db.exec("RESET ROLE;");
+    const { rows } = await db.query<{ indexname: string }>(
+      `SELECT indexname FROM pg_indexes WHERE schemaname = 'public' AND tablename = 'article_comments'`,
+    );
+    expect(rows.map((row) => row.indexname)).toContain("article_comments_user_idx");
   });
 });
 

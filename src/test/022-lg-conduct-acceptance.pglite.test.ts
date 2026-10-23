@@ -49,6 +49,9 @@ const PLAYER = "11111111-1111-4111-8111-111111111111";
 const OTHER = "22222222-2222-4222-8222-222222222222";
 const SEASON_A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1";
 const SEASON_B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2";
+const TEAM = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+/** A well-formed 64-hex hash (the only hash shape the RPC accepts). */
+const SHAPE_OK_HASH = "a".repeat(64);
 
 let db: PGlite;
 
@@ -92,6 +95,11 @@ beforeAll(async () => {
       season_id uuid NOT NULL,
       captain_user_id uuid
     );
+    CREATE TABLE public.league_team_players (
+      id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+      team_id uuid NOT NULL,
+      user_id uuid NOT NULL
+    );
   `);
 
   // The table + its constraints, straight out of the shipped DDL. It must exist
@@ -113,7 +121,7 @@ beforeAll(async () => {
 
 beforeEach(async () => {
   await db.exec(`DELETE FROM public.league_conduct_acceptances;`);
-  await db.exec(`DELETE FROM public.flex_players; DELETE FROM public.league_teams;`);
+  await db.exec(`DELETE FROM public.flex_players; DELETE FROM public.league_team_players; DELETE FROM public.league_teams;`);
   await db.query(`DELETE FROM public.league_seasons`, []);
   await db.query(
     `INSERT INTO public.league_seasons (id, code_of_conduct_md) VALUES ($1, NULL), ($2, 'Organizer text: be excellent.')`,
@@ -168,13 +176,23 @@ describe("accept_league_conduct", () => {
   it("refuses an anonymous caller with [conduct_required]", async () => {
     await asUser(null);
     await expect(
-      db.query(`SELECT public.accept_league_conduct($1::uuid, $2::text)`, [SEASON_A, "abc123"]),
+      db.query(`SELECT public.accept_league_conduct($1::uuid, $2::text)`, [SEASON_A, SHAPE_OK_HASH]),
     ).rejects.toThrow(/conduct_required/);
   });
 
-  it("refuses a missing, blank or non-hex hash with [conduct_required]", async () => {
+  it("accepts a well-formed 64-hex hash (positive control for the shape rule)", async () => {
     await asUser(PLAYER);
-    for (const bad of [null, "", "   ", "not-a-hash", "ZZZZ"]) {
+    const { rows } = await db.query<{ version_hash: string }>(
+      `SELECT version_hash FROM public.accept_league_conduct($1::uuid, $2::text)`,
+      [SEASON_A, SHAPE_OK_HASH],
+    );
+    expect(rows[0].version_hash).toBe(SHAPE_OK_HASH);
+  });
+
+  it("refuses a missing, blank, non-hex, short, long or reserved-looking hash with [conduct_required]", async () => {
+    await asUser(PLAYER);
+    // "abc123" was accepted by the old 6-128 range; the rule is now exactly 64 hex.
+    for (const bad of [null, "", "   ", "not-a-hash", "ZZZZ", "abc123", "a".repeat(63), "a".repeat(65), "legacy"]) {
       await expect(
         db.query(`SELECT public.accept_league_conduct($1::uuid, $2::text)`, [SEASON_A, bad]),
       ).rejects.toThrow(/conduct_required/);
@@ -190,7 +208,7 @@ describe("accept_league_conduct", () => {
     await expect(
       db.query(`SELECT public.accept_league_conduct($1::uuid, $2::text)`, [
         "99999999-9999-4999-8999-999999999999",
-        "abc123",
+        SHAPE_OK_HASH,
       ]),
     ).rejects.toThrow(/season_not_found/);
   });
@@ -240,7 +258,17 @@ describe("accept_league_conduct", () => {
     expect(sql).toMatch(
       /CREATE POLICY "conduct_staff_select"[\s\S]*?has_role\(auth\.uid\(\), 'moderator'\)/,
     );
-    expect(sql).toMatch(/CREATE POLICY "conduct_own_insert"[\s\S]*?WITH CHECK \(auth\.uid\(\) = user_id\)/);
+  });
+
+  it("writes acceptances through the RPC alone: no client INSERT policy or grant", () => {
+    // Replaces the earlier assertion that shipped a direct own-row INSERT policy.
+    // A client insert let a caller write any version_hash without the server
+    // deciding which text is in force, so the policy and the grant are removed.
+    const code = codeOnly();
+    expect(code).not.toMatch(/CREATE POLICY "conduct_own_insert"/);
+    expect(code).toMatch(/DROP POLICY IF EXISTS "conduct_own_insert"/);
+    expect(code).toMatch(/REVOKE INSERT ON public\.league_conduct_acceptances FROM authenticated/);
+    expect(code).not.toMatch(/GRANT INSERT ON public\.league_conduct_acceptances TO authenticated/);
   });
 });
 
@@ -265,6 +293,22 @@ describe("the backfill runs and never blocks an existing player", () => {
     expect(rows).toHaveLength(1);
     expect(rows[0].user_id).toBe(PLAYER);
     expect(rows[0].version_hash).toBe("legacy");
+  });
+
+  it("writes legacy for a squad member of a team who is not the captain", async () => {
+    await db.exec(`
+      INSERT INTO public.league_teams (id, season_id, captain_user_id) VALUES ('${TEAM}', '${SEASON_A}', NULL);
+      INSERT INTO public.league_team_players (team_id, user_id) VALUES ('${TEAM}', '${PLAYER}');
+    `);
+    const backfill = sql.match(
+      /INSERT INTO public\.league_conduct_acceptances \(user_id, season_id, version_hash\)\nSELECT[\s\S]*?DO NOTHING;/g,
+    );
+    if (!backfill || backfill.length < 3) throw new Error("team-player backfill statement not found");
+    for (const stmt of backfill) await db.exec(stmt);
+    const { rows } = await db.query<{ user_id: string; season_id: string; version_hash: string }>(
+      `SELECT user_id, season_id, version_hash FROM public.league_conduct_acceptances`,
+    );
+    expect(rows).toEqual([{ user_id: PLAYER, season_id: SEASON_A, version_hash: "legacy" }]);
   });
 
   it("is a no-op the second time it runs", async () => {
@@ -329,6 +373,19 @@ describe("the shipped guard rails", () => {
     expect(sql).toMatch(/INSERT INTO public\.league_conduct_acceptances \(user_id, season_id, version_hash\)\nSELECT[\s\S]*?'legacy'/);
     // 'legacy' is not hex, so it must be named explicitly in the CHECK —
     // otherwise the backfill itself would abort the migration.
-    expect(sql).toMatch(/version_hash = 'legacy' OR version_hash ~ '\^\[0-9a-f\]\{6,128\}\$'/);
+    expect(sql).toMatch(/version_hash = 'legacy' OR version_hash ~ '\^\[0-9a-f\]\{64\}\$'/);
+    expect(sql).not.toMatch(/\{6,128\}/);
+  });
+
+  it("keeps the helper functions off PUBLIC and anon, executable by authenticated and service_role only", () => {
+    const code = codeOnly();
+    for (const fn of [
+      "league_conduct_default_markdown()",
+      "league_conduct_effective_markdown(uuid)",
+      "league_conduct_expected_hash(uuid)",
+    ]) {
+      expect(code).toContain(`REVOKE ALL ON FUNCTION public.${fn} FROM PUBLIC, anon;`);
+      expect(code).toContain(`GRANT EXECUTE ON FUNCTION public.${fn} TO authenticated, service_role;`);
+    }
   });
 });

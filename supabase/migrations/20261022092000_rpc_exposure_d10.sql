@@ -12,7 +12,10 @@
 --    user could probe whether another account is an admin — a role oracle, and
 --    the input a targeted escalation needs. It now answers for someone else only
 --    when the caller themselves holds a staff role; a caller may always ask
---    about themselves, and service_role (auth.uid() is null) is trusted.
+--    about themselves. The check is skipped whenever auth.uid() IS NULL, which
+--    is service_role AND any anon caller (no JWT): the function then answers for
+--    any user id. That is a known gap, recorded as an open finding for the owner
+--    (Phase C review); this header describes the code as it is, not as intended.
 --
 -- Caller inventory (grep `has_role(`, migrations + src, 2026-10-22): 625 policy
 -- uses and 234 TypeScript uses. 61 migration call sites pass an id other than
@@ -53,6 +56,15 @@ AS $$
 DECLARE
   _caller uuid := auth.uid();
 BEGIN
+  -- Phase C (owner-approved): an anonymous caller (no JWT, role anon) never learns anyone's
+  -- roles. has_role(auth.uid(), …) for anon is has_role(NULL, …) and stays false either way.
+  -- Read the PostgREST role claim directly (what auth.role() reads) so this needs no extension.
+  IF _caller IS NULL AND coalesce(
+       nullif(current_setting('request.jwt.claim.role', true), ''),
+       nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'role',
+       '') = 'anon' THEN
+    RETURN false;
+  END IF;
   -- A caller may ask about themselves; service_role may ask about anyone.
   IF _caller IS NOT NULL AND _user_id IS DISTINCT FROM _caller THEN
     IF NOT EXISTS (

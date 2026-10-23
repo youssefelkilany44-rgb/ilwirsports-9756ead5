@@ -42,7 +42,7 @@ beforeAll(async () => {
   db = new PGlite();
   await db.exec(`
     CREATE TYPE public.order_status AS ENUM
-      ('pending','paid','shipped','delivered','cancelled','refunded','packed','pending_review','failed','abandoned');
+      ('pending','paid','shipped','delivered','cancelled','refunded','packed','pending_review','failed','abandoned','refund_requested');
     CREATE TYPE public.payment_status AS ENUM ('pending','succeeded','failed','refunded','partially_refunded');
 
     CREATE TABLE public.orders (
@@ -131,6 +131,22 @@ describe("refund ceiling", () => {
       const { rows } = await refund(ORDER, 1000);
       expect(rows[0].result.order_status).toBe(status);
     }
+  });
+
+  it("allows a customer-requested refund (refund_requested) and reports the ceiling", async () => {
+    await seedOrder("refund_requested", 10000, 10000);
+    const { rows } = await refund(ORDER, 2500);
+    expect(rows[0].result).toMatchObject({ order_status: "refund_requested", requested_cents: 2500, remaining_cents: 10000 });
+  });
+
+  it("still refuses pending_review, which is not a fulfilment or refund-request state", async () => {
+    await seedOrder("pending_review", 10000, 10000);
+    await expectRefusal(() => refund(ORDER, 1000), /refund_status_not_allowed/);
+  });
+
+  it("is documented as an advisory pre-check, with guard_refund_claim as the authoritative ceiling", () => {
+    expect(sql).toMatch(/early advisory pre-check/i);
+    expect(sql).toMatch(/guard_refund_claim trigger \(20260926102000\)/);
   });
 
   it("caps the cumulative refund at the captured amount", async () => {

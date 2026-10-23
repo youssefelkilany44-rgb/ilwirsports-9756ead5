@@ -49,6 +49,7 @@ beforeAll(async () => {
       period_end timestamptz,
       provider public.membership_provider NOT NULL DEFAULT 'manual',
       provider_ref text,
+      recurring_billing_id text,
       created_at timestamptz NOT NULL DEFAULT now(),
       updated_at timestamptz NOT NULL DEFAULT now()
     );
@@ -166,6 +167,65 @@ describe("membership reconciliation", () => {
     await reconcile();
     expect(await statusOf(USER, "pro")).toBe("expired");
     expect(await statusOf(USER2, "pro")).toBe("active");
+  });
+
+  it("keeps a lapsed row inside the 3-day owner grace window", async () => {
+    await addMembership(USER, "pro", "active", new Date(Date.now() - 1 * 86400000).toISOString());
+    const result = await reconcile();
+    expect(result).toMatchObject({ expired: 0, superseded: 0 });
+    expect(await statusOf(USER, "pro")).toBe("active");
+  });
+
+  it("expires a row once the 3-day grace has passed", async () => {
+    await addMembership(USER, "pro", "active", new Date(Date.now() - 4 * 86400000).toISOString());
+    const result = await reconcile();
+    expect(result).toMatchObject({ expired: 1 });
+    expect(await statusOf(USER, "pro")).toBe("expired");
+  });
+
+  it("never expires a row with live recurring billing; a lapsed one-off row with only a provider reference does expire (owner 2026-10-24)", async () => {
+    await db.query(
+      `INSERT INTO public.memberships (user_id, tier, status, period_end, recurring_billing_id)
+       VALUES ($1, 'pro', 'active', '2026-01-01T00:00:00Z', 'sub_live_1')`,
+      [USER],
+    );
+    await db.query(
+      `INSERT INTO public.memberships (user_id, tier, status, period_end, provider_ref)
+       VALUES ($1, 'plus', 'active', '2026-01-01T00:00:00Z', 'hp_ref_9')`,
+      [USER2],
+    );
+    const result = await reconcile();
+    expect(result).toMatchObject({ expired: 1 });
+    expect(await statusOf(USER, "pro")).toBe("active");
+    expect(await statusOf(USER2, "plus")).toBe("expired");
+  });
+
+  it("never supersedes a lower row that carries live recurring billing", async () => {
+    await addMembership(USER, "elite", "active", "2030-01-01T00:00:00Z");
+    await db.query(
+      `INSERT INTO public.memberships (user_id, tier, status, period_end, recurring_billing_id)
+       VALUES ($1, 'pro', 'active', '2030-01-01T00:00:00Z', 'sub_pro_1')`,
+      [USER],
+    );
+    const result = await reconcile();
+    expect(result).toMatchObject({ superseded: 0 });
+    expect(await statusOf(USER, "pro")).toBe("active");
+    expect(await statusOf(USER, "elite")).toBe("active");
+  });
+
+  it("supersedes lower rows without recurring billing even when the top tier is recurring", async () => {
+    await db.query(
+      `INSERT INTO public.memberships (user_id, tier, status, period_end, recurring_billing_id)
+       VALUES ($1, 'elite', 'active', '2030-01-01T00:00:00Z', 'sub_elite_1')`,
+      [USER],
+    );
+    await addMembership(USER, "pro", "active", "2030-01-01T00:00:00Z");
+    await addMembership(USER, "plus", "active", "2030-01-01T00:00:00Z");
+    const result = await reconcile();
+    expect(result).toMatchObject({ superseded: 2 });
+    expect(await statusOf(USER, "elite")).toBe("active");
+    expect(await statusOf(USER, "pro")).toBe("expired");
+    expect(await statusOf(USER, "plus")).toBe("expired");
   });
 
   it("is service-role only and takes an advisory lock", () => {

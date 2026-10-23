@@ -7,7 +7,9 @@
 -- qa-member held elite(cancelled) + pro(active) + plus(active) at once.
 --
 -- Two rules, one job:
---   1. EXPIRY — a row whose paid period ended is no longer active.
+--   1. EXPIRY — a row whose paid period ended more than 3 days ago (owner
+--      decision: 3-day grace) is no longer active. Rows with a
+--      recurring_billing_id (a live HitPay recurring plan) are never expired or superseded here (owner 2026-10-24).
 --   2. SUPERSEDE — a user holds at most ONE active membership: the highest
 --      unexpired tier wins and the lower unexpired rows are ended.
 --
@@ -43,27 +45,33 @@ BEGIN
     RETURN jsonb_build_object('skipped', true, 'reason', 'already_running');
   END IF;
 
-  -- 1. EXPIRY: the paid period ended.
+  -- 1. EXPIRY: the paid period ended more than the owner grace window ago
+  --    (3 days). A row with live recurring billing or a provider reference is
+  --    never expired here: its status belongs to the payment provider's webhook.
   WITH stale AS (
     SELECT id FROM public.memberships
      WHERE status IN ('active', 'past_due')
        AND period_end IS NOT NULL
-       AND period_end <= now()
-     ORDER BY period_end
+       AND period_end < now() - interval '3 days'
+       AND recurring_billing_id IS NULL
+     ORDER BY period_end, id
      LIMIT GREATEST(1, p_limit)
      FOR UPDATE SKIP LOCKED
   )
   UPDATE public.memberships m
      SET status = 'expired', updated_at = now()
     FROM stale s
-   WHERE m.id = s.id;
+   WHERE m.id = s.id
+     AND m.status IN ('active', 'past_due');
   GET DIAGNOSTICS _expired = ROW_COUNT;
 
   -- 2. SUPERSEDE: one active membership per user — the highest unexpired tier.
+  --    Only a lower row WITHOUT recurring billing or a provider reference is
+  --    ended; a lower row that is still being billed keeps running.
   FOR _row IN
     SELECT id, user_id, tier
       FROM (
-        SELECT id, user_id, tier, period_end,
+        SELECT id, user_id, tier, period_end, recurring_billing_id, provider_ref,
                row_number() OVER (
                  PARTITION BY user_id
                  ORDER BY CASE tier
@@ -79,11 +87,18 @@ BEGIN
            AND (period_end IS NULL OR period_end > now())
       ) ranked
      WHERE rank > 1
+       AND recurring_billing_id IS NULL
+     ORDER BY user_id, id
      LIMIT GREATEST(1, p_limit)
   LOOP
     UPDATE public.memberships
        SET status = 'expired', updated_at = now()
-     WHERE id = _row.id;
+     WHERE id = _row.id
+       AND status = 'active';
+    -- Another writer changed the row since the snapshot: leave it alone.
+    IF NOT FOUND THEN
+      CONTINUE;
+    END IF;
 
     BEGIN
       INSERT INTO public.membership_billing_events (provider, event_id, event_type, user_id, payload)

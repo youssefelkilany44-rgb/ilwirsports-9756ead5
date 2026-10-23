@@ -319,3 +319,74 @@ describe("T185 (FR-089) — Review & comment moderation RBAC, 30d recovery, aggr
     expect(check.rows).toHaveLength(0);
   });
 });
+
+describe("Phase C hardening — status normalisation and the soft-delete restore gate", () => {
+  async function submitReview(actor: string): Promise<string> {
+    await asActor(actor);
+    const { rows } = await db.query<{ id: string }>(
+      `SELECT public.submit_session_review($1::uuid, 4, ARRAY[]::text[], 'Good session.', true) AS id`,
+      [SESSION],
+    );
+    return rows[0].id;
+  }
+
+  it("applies the 8-character reason rule to the alias 'hidden' (normalised to hide)", async () => {
+    const reviewId = await submitReview(PLAYER_1);
+    await asActor(MODERATOR);
+    await expect(
+      db.query(`SELECT public.moderate_session_review($1::uuid, 'hidden', 'short')`, [reviewId]),
+    ).rejects.toThrow(/moderation_reason_too_short/);
+  });
+
+  it("applies the 8-character reason rule to the alias 'visible' (normalised to restore)", async () => {
+    const reviewId = await submitReview(PLAYER_1);
+    await asActor(MODERATOR);
+    await db.query(`SELECT public.moderate_session_review($1::uuid, 'hide', 'Off-topic remark')`, [reviewId]);
+    await expect(
+      db.query(`SELECT public.moderate_session_review($1::uuid, 'visible', 'short')`, [reviewId]),
+    ).rejects.toThrow(/moderation_reason_too_short/);
+  });
+
+  it("refuses a NULL moderation status outright", async () => {
+    const reviewId = await submitReview(PLAYER_1);
+    await asActor(MODERATOR);
+    await expect(
+      db.query(`SELECT public.moderate_session_review($1::uuid, NULL::text, 'A long enough reason')`, [reviewId]),
+    ).rejects.toThrow(/invalid_review_status/);
+  });
+
+  it("refuses a moderator a restore of a soft-deleted review, by either spelling (admin only)", async () => {
+    const reviewId = await submitReview(PLAYER_1);
+    await asActor(ADMIN);
+    await db.query(`SELECT public.moderate_session_review($1::uuid, 'soft_delete', 'Duplicate spam review')`, [reviewId]);
+    await asActor(MODERATOR);
+    await expect(
+      db.query(`SELECT public.moderate_session_review($1::uuid, 'restore', 'Moderator restoring deleted review')`, [reviewId]),
+    ).rejects.toThrow(/admin_only/i);
+    await expect(
+      db.query(`SELECT public.moderate_session_review($1::uuid, 'visible', 'Moderator restoring via alias')`, [reviewId]),
+    ).rejects.toThrow(/admin_only/i);
+  });
+
+  it("applies the same normalisation and soft-delete restore gate to article comments", async () => {
+    await asActor(PLAYER_1);
+    const { rows } = await db.query<{ id: string }>(
+      `SELECT public.submit_article_comment($1::uuid, 'A useful comment.') AS id`,
+      [ARTICLE],
+    );
+    const commentId = rows[0].id;
+    await asActor(MODERATOR);
+    await expect(
+      db.query(`SELECT public.moderate_article_comment($1::uuid, 'hidden', 'short')`, [commentId]),
+    ).rejects.toThrow(/moderation_reason_too_short/);
+    await expect(
+      db.query(`SELECT public.moderate_article_comment($1::uuid, NULL::text, 'A long enough reason')`, [commentId]),
+    ).rejects.toThrow(/invalid_comment_status/);
+    await asActor(ADMIN);
+    await db.query(`SELECT public.moderate_article_comment($1::uuid, 'soft_delete', 'Admin removes the comment')`, [commentId]);
+    await asActor(MODERATOR);
+    await expect(
+      db.query(`SELECT public.moderate_article_comment($1::uuid, 'visible', 'Moderator restoring via alias')`, [commentId]),
+    ).rejects.toThrow(/admin_only/i);
+  });
+});

@@ -20,7 +20,15 @@ describe("Spec 022 AD T105 scheduled article cron host", () => {
     );
     expect(t105Migration).toMatch(/cron\.unschedule/i);
     expect(t105Migration).toMatch(/jobname\s*=\s*'ilwir-publish-scheduled-articles'/i);
-    expect(t105Migration).toMatch(/command\s+LIKE\s+'%hooks\/publish-scheduled%'/i);
+    // Exact job name only. The earlier `command LIKE '%hooks/publish-scheduled%'`
+    // also matched any other job pointing at that hook path and removed it.
+    expect(t105Migration).not.toMatch(/command\s+LIKE/i);
+  });
+
+  it("unschedules and reschedules inside ONE DO block, so a failure cannot leave zero jobs", () => {
+    expect(t105Migration).toMatch(
+      /DO \$\$[\s\S]*?cron\.unschedule[\s\S]*?PERFORM cron\.schedule\(\s*'ilwir-publish-scheduled-articles'[\s\S]*?END\s*\$\$;/,
+    );
   });
 
   it("reads the cron bearer from Vault rather than embedding a secret", () => {

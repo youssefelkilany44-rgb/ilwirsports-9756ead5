@@ -40,12 +40,20 @@ CREATE TABLE IF NOT EXISTS public.league_conduct_acceptances (
   season_id uuid NOT NULL REFERENCES public.league_seasons(id) ON DELETE CASCADE,
   version_hash text NOT NULL,
   accepted_at timestamptz NOT NULL DEFAULT now(),
-  -- The hash path writes 64 hex chars. 'legacy' is the one reserved non-hex
-  -- literal the backfill writes for players who already competed, and it can
-  -- never collide with a real sha256.
+  -- The hash path writes exactly 64 hex chars (sha256). 'legacy' is the one
+  -- reserved non-hex literal the backfill writes for players who already
+  -- competed, and it can never collide with a real sha256.
   CONSTRAINT league_conduct_acceptances_hash_shape
-    CHECK (version_hash = 'legacy' OR version_hash ~ '^[0-9a-f]{6,128}$')
+    CHECK (version_hash = 'legacy' OR version_hash ~ '^[0-9a-f]{64}$')
 );
+
+-- Re-run safety: an earlier apply may have created the table with the wider
+-- 6-128 check, and CREATE TABLE IF NOT EXISTS would not replace it.
+ALTER TABLE public.league_conduct_acceptances
+  DROP CONSTRAINT IF EXISTS league_conduct_acceptances_hash_shape;
+ALTER TABLE public.league_conduct_acceptances
+  ADD CONSTRAINT league_conduct_acceptances_hash_shape
+  CHECK (version_hash = 'legacy' OR version_hash ~ '^[0-9a-f]{64}$');
 
 COMMENT ON TABLE public.league_conduct_acceptances IS
   '022/T031 FR-040: who accepted which conduct text, per season. Own rows only; staff read.';
@@ -58,12 +66,10 @@ CREATE INDEX IF NOT EXISTS league_conduct_acceptances_season_idx
 
 ALTER TABLE public.league_conduct_acceptances ENABLE ROW LEVEL SECURITY;
 
+-- Writes are RPC-only. There is deliberately NO client INSERT policy: a direct
+-- insert would let a caller record any version_hash without the server deciding
+-- which text is in force. An earlier draft created this policy; drop it on re-run.
 DROP POLICY IF EXISTS "conduct_own_insert" ON public.league_conduct_acceptances;
-CREATE POLICY "conduct_own_insert"
-  ON public.league_conduct_acceptances
-  FOR INSERT
-  TO authenticated
-  WITH CHECK (auth.uid() = user_id);
 
 DROP POLICY IF EXISTS "conduct_own_select" ON public.league_conduct_acceptances;
 CREATE POLICY "conduct_own_select"
@@ -153,7 +159,7 @@ BEGIN
       USING ERRCODE = '28000';
   END IF;
 
-  IF p_version_hash IS NULL OR p_version_hash !~ '^[0-9a-f]{6,128}$' THEN
+  IF p_version_hash IS NULL OR p_version_hash !~ '^[0-9a-f]{64}$' THEN
     RAISE EXCEPTION '[conduct_required] a conduct version hash is required'
       USING ERRCODE = '22023';
   END IF;
@@ -199,11 +205,34 @@ WHERE lt.captain_user_id IS NOT NULL
   )
 ON CONFLICT (user_id, season_id, version_hash) DO NOTHING;
 
+-- Squad members (league_team_players) who are not the captain and not a flex
+-- player also already competed in the season.
+INSERT INTO public.league_conduct_acceptances (user_id, season_id, version_hash)
+SELECT DISTINCT tp.user_id, lt.season_id, 'legacy'
+  FROM public.league_team_players tp
+  JOIN public.league_teams lt ON lt.id = tp.team_id
+WHERE NOT EXISTS (
+  SELECT 1 FROM public.league_conduct_acceptances a
+   WHERE a.user_id = tp.user_id AND a.season_id = lt.season_id
+)
+ON CONFLICT (user_id, season_id, version_hash) DO NOTHING;
+
 REVOKE ALL ON FUNCTION public.accept_league_conduct(uuid, text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.accept_league_conduct(uuid, text) FROM anon;
 GRANT EXECUTE ON FUNCTION public.accept_league_conduct(uuid, text) TO authenticated;
 
+-- Table: own-row SELECT only for signed-in players (staff read via policy).
+-- INSERT is revoked: acceptances are written by accept_league_conduct alone.
+REVOKE ALL ON public.league_conduct_acceptances FROM PUBLIC, anon;
+REVOKE INSERT ON public.league_conduct_acceptances FROM authenticated;
 GRANT SELECT ON public.league_conduct_acceptances TO authenticated;
-GRANT INSERT ON public.league_conduct_acceptances TO authenticated;
-GRANT EXECUTE ON FUNCTION public.league_conduct_expected_hash(uuid) TO authenticated;
-GRANT EXECUTE ON FUNCTION public.league_conduct_effective_markdown(uuid) TO authenticated;
+
+-- Helper functions: the caller never picks the text in force, so anon never
+-- needs to ask for it. Authenticated (the gate) and service_role (server
+-- functions) may call them.
+REVOKE ALL ON FUNCTION public.league_conduct_default_markdown() FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.league_conduct_effective_markdown(uuid) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.league_conduct_expected_hash(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.league_conduct_default_markdown() TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.league_conduct_effective_markdown(uuid) TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.league_conduct_expected_hash(uuid) TO authenticated, service_role;

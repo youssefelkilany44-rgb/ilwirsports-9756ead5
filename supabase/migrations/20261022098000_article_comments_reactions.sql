@@ -42,14 +42,26 @@ CREATE TABLE IF NOT EXISTS public.article_comment_reports (
 CREATE INDEX IF NOT EXISTS article_comment_reports_comment_idx
   ON public.article_comment_reports (comment_id, created_at DESC);
 
+CREATE INDEX IF NOT EXISTS article_comments_user_idx
+  ON public.article_comments (user_id);
+
 -- One hourly bucket per signed-in author. The row is changed only by the
--- submit RPC and is never exposed to browser roles.
+-- submit RPC and is never exposed to browser roles. The counter has no upper
+-- bound here: the 6th comment in a window must reach the RPC's own check and
+-- raise comment_rate_limited (42900). A table CHECK would raise a check_violation
+-- first, which the client cannot tell apart from a server fault.
 CREATE TABLE IF NOT EXISTS public.article_comment_rate_limits (
   user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
   window_start timestamptz NOT NULL,
-  comment_count integer NOT NULL DEFAULT 0 CHECK (comment_count BETWEEN 0 AND 5),
+  comment_count integer NOT NULL DEFAULT 0 CHECK (comment_count >= 0),
   PRIMARY KEY (user_id, window_start)
 );
+
+-- Re-run safety: an earlier apply created the table with the 0-5 bound.
+ALTER TABLE public.article_comment_rate_limits
+  DROP CONSTRAINT IF EXISTS article_comment_rate_limits_comment_count_check;
+ALTER TABLE public.article_comment_rate_limits
+  ADD CONSTRAINT article_comment_rate_limits_comment_count_check CHECK (comment_count >= 0);
 
 ALTER TABLE public.article_comments ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.article_reactions ENABLE ROW LEVEL SECURITY;
@@ -120,9 +132,11 @@ LANGUAGE sql
 IMMUTABLE
 SET search_path = ''
 AS $$
+  -- Phone-like: a run of 9 or more digits, where the run may contain single spaces
+  -- or dashes between digits. Ordinary dates such as 22/10/2026 pass.
   SELECT char_length(COALESCE(_text, '')) BETWEEN 1 AND 1000
     AND COALESCE(_text, '') !~* '[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}'
-    AND char_length(regexp_replace(COALESCE(_text, ''), '[^0-9]', '', 'g')) < 8
+    AND COALESCE(_text, '') !~ '[0-9]([ -]?[0-9]){8,}'
     AND COALESCE(_text, '') !~* '\m(fuck|shit|bitch|asshole|damn|crap)\M';
 $$;
 
@@ -272,6 +286,7 @@ DECLARE
   v_after text;
   v_deleted_at timestamptz;
   v_article_id uuid;
+  v_action text;
   v_visible_count integer := 0;
   v_reason text := btrim(COALESCE(_reason, ''));
 BEGIN
@@ -291,15 +306,25 @@ BEGIN
     RAISE EXCEPTION 'staff_only' USING ERRCODE = '42501';
   END IF;
 
-  IF _status NOT IN ('visible', 'hidden', 'flagged', 'hide', 'restore', 'soft_delete', 'purge') THEN
+  -- Normalise FIRST: every gate below reads v_action, so an alias cannot skip a
+  -- check that its canonical form would have passed. NULL is refused outright.
+  IF _status IS NULL THEN
+    RAISE EXCEPTION 'invalid_comment_status' USING ERRCODE = '22023';
+  END IF;
+  v_action := CASE _status
+                WHEN 'hidden' THEN 'hide'
+                WHEN 'visible' THEN 'restore'
+                ELSE _status
+              END;
+  IF v_action NOT IN ('hide', 'flagged', 'restore', 'soft_delete', 'purge') THEN
     RAISE EXCEPTION 'invalid_comment_status' USING ERRCODE = '22023';
   END IF;
 
-  IF _status IN ('soft_delete', 'purge') AND NOT v_is_admin THEN
+  IF v_action IN ('soft_delete', 'purge') AND NOT v_is_admin THEN
     RAISE EXCEPTION 'admin_only' USING ERRCODE = '42501';
   END IF;
 
-  IF _status IN ('hide', 'restore') AND NOT (v_is_admin OR v_is_mod) THEN
+  IF v_action IN ('hide', 'restore') AND NOT (v_is_admin OR v_is_mod) THEN
     RAISE EXCEPTION 'staff_only' USING ERRCODE = '42501';
   END IF;
 
@@ -307,7 +332,7 @@ BEGIN
     RAISE EXCEPTION 'moderation_reason_required' USING ERRCODE = '22023';
   END IF;
 
-  IF _status IN ('hide', 'restore', 'soft_delete', 'purge') AND char_length(v_reason) < 8 THEN
+  IF v_action IN ('hide', 'restore', 'soft_delete', 'purge') AND char_length(v_reason) < 8 THEN
     RAISE EXCEPTION 'moderation_reason_too_short' USING ERRCODE = '22023';
   END IF;
 
@@ -320,7 +345,12 @@ BEGIN
     RAISE EXCEPTION 'comment_not_found' USING ERRCODE = 'P0002';
   END IF;
 
-  IF _status IN ('hide', 'hidden') THEN
+  -- Bringing a soft-deleted comment back is an admin decision.
+  IF v_action = 'restore' AND v_before = 'deleted' AND NOT v_is_admin THEN
+    RAISE EXCEPTION 'admin_only' USING ERRCODE = '42501';
+  END IF;
+
+  IF v_action = 'hide' THEN
     v_after := 'hidden';
     UPDATE public.article_comments
        SET status = 'hidden',
@@ -328,7 +358,7 @@ BEGIN
            moderation_reason = v_reason,
            moderated_at = now()
      WHERE id = _comment_id;
-  ELSIF _status = 'flagged' THEN
+  ELSIF v_action = 'flagged' THEN
     v_after := 'flagged';
     UPDATE public.article_comments
        SET status = 'flagged',
@@ -336,7 +366,7 @@ BEGIN
            moderation_reason = v_reason,
            moderated_at = now()
      WHERE id = _comment_id;
-  ELSIF _status IN ('restore', 'visible') THEN
+  ELSIF v_action = 'restore' THEN
     IF v_deleted_at IS NOT NULL AND v_deleted_at < now() - interval '30 days' THEN
       RAISE EXCEPTION 'restore_window_expired' USING ERRCODE = '22023';
     END IF;
@@ -348,7 +378,7 @@ BEGIN
            moderation_reason = v_reason,
            moderated_at = now()
      WHERE id = _comment_id;
-  ELSIF _status = 'soft_delete' THEN
+  ELSIF v_action = 'soft_delete' THEN
     v_after := 'deleted';
     UPDATE public.article_comments
        SET status = 'deleted',
@@ -357,7 +387,7 @@ BEGIN
            moderation_reason = v_reason,
            moderated_at = now()
      WHERE id = _comment_id;
-  ELSIF _status = 'purge' THEN
+  ELSIF v_action = 'purge' THEN
     IF v_before <> 'deleted' THEN
       RAISE EXCEPTION 'soft_delete_required_before_purge' USING ERRCODE = '22023';
     END IF;
@@ -373,7 +403,7 @@ BEGIN
     'article_comment',
     _comment_id::text,
     jsonb_build_object(
-      'action', _status,
+      'action', v_action,
       'status_before', v_before,
       'status_after', v_after,
       'reason', v_reason

@@ -162,7 +162,8 @@ describe("T180 (FR-084) — QR-verified, unverified member, and guest session re
       reviewer_id: MEMBER_USER,
       reviewer_kind: "member",
       verified_attendance: false,
-      status: "visible",
+      // Was "visible". An unverified member review now waits for staff: 'pending'.
+      status: "pending",
     });
 
     const xp = await db.query<{ count: number }>(
@@ -173,7 +174,7 @@ describe("T180 (FR-084) — QR-verified, unverified member, and guest session re
   });
 
   it("stores guest reviews as status='pending', reviewer_kind='guest', verified_attendance=false with SHA-256 guest_email_hash and rejects plain-text email", async () => {
-    await asActor(null, "anon");
+    await asActor(null, "service_role");
     const emailHash = hashGuestEmail("Guest.Player@Example.com ");
 
     // Plain-text email is rejected by the RPC
@@ -215,7 +216,7 @@ describe("T180 (FR-084) — QR-verified, unverified member, and guest session re
   });
 
   it("rate-limits guest reviews per (session_id, guest_email_hash) and per ip_hash (max 3 per hour)", async () => {
-    await asActor(null, "anon");
+    await asActor(null, "service_role");
     const ipHash = sha256("198.51.100.42");
     const email1 = sha256("guest1@example.com");
 
@@ -262,10 +263,10 @@ describe("T180 (FR-084) — QR-verified, unverified member, and guest session re
       [SESSION_1],
     );
 
-    await asActor(null, "anon");
+    await asActor(null, "service_role");
     const { rows: guestRows } = await db.query<{ id: string }>(
-      `SELECT public.submit_guest_session_review($1::uuid, 1, ARRAY[]::text[], 'Guest 1 star', true, 'Guest', $2::text, NULL) AS id`,
-      [SESSION_1, sha256("guest@example.com")],
+      `SELECT public.submit_guest_session_review($1::uuid, 1, ARRAY[]::text[], 'Guest 1 star', true, 'Guest', $2::text, $3::text) AS id`,
+      [SESSION_1, sha256("guest@example.com"), sha256("192.0.2.77")],
     );
 
     // Even if a moderator approves/restores the guest review to 'visible', it STILL must not count in aggregateRating
@@ -295,10 +296,56 @@ describe("T180 (FR-084) — QR-verified, unverified member, and guest session re
         WHERE session_id = $1::uuid AND status = 'visible'`,
       [SESSION_1],
     );
-    expect(allVisible).toHaveLength(3);
+    // Two visible rows: the verified 5-star review and the restored guest row.
+    // The unverified member review is 'pending' now, so it is not visible.
+    expect(allVisible).toHaveLength(2);
     expect(computeVerifiedAggregateRating(allVisible)).toEqual({
       reviewCount: 1,
       ratingValue: 5,
     });
+  });
+});
+
+describe("Phase C hardening — guest and member submission gates", () => {
+  it("refuses anon and authenticated any direct call to the guest submission RPC (service_role only)", async () => {
+    for (const role of ["anon", "authenticated"]) {
+      await asActor(null, role);
+      await expect(
+        db.query(
+          `SELECT public.submit_guest_session_review($1::uuid, 4, ARRAY[]::text[], 'Hi.', true, 'Guest', $2::text, $3::text)`,
+          [SESSION_1, sha256("probe@example.com"), sha256("192.0.2.1")],
+        ),
+      ).rejects.toThrow(/permission denied for function/i);
+    }
+  });
+
+  it.each([null, "not-a-hash", "203.0.113.5"])(
+    "refuses a guest review whose IP hash is %s, because the per-IP limit would be void",
+    async (ipHash) => {
+      await asActor(null, "service_role");
+      await expect(
+        db.query(
+          `SELECT public.submit_guest_session_review($1::uuid, 4, ARRAY[]::text[], 'No ip.', true, 'Guest', $2::text, $3::text)`,
+          [SESSION_1, sha256("noip@example.com"), ipHash],
+        ),
+      ).rejects.toThrow(/invalid_guest_ip_hash/);
+    },
+  );
+
+  it("refuses a guest tag over 40 characters", async () => {
+    await asActor(null, "service_role");
+    await expect(
+      db.query(
+        `SELECT public.submit_guest_session_review($1::uuid, 4, ARRAY[$4]::text[], 'Long tag.', true, 'Guest', $2::text, $3::text)`,
+        [SESSION_1, sha256("longtag@example.com"), sha256("192.0.2.9"), "y".repeat(41)],
+      ),
+    ).rejects.toThrow(/review_tag_not_allowed/);
+  });
+
+  it("refuses a member review from a signed-in user with no session_participants row", async () => {
+    await asActor(MODERATOR);
+    await expect(
+      db.query(`SELECT public.submit_member_session_review($1::uuid, 4, ARRAY[]::text[], 'Never joined.', true)`, [SESSION_1]),
+    ).rejects.toThrow(/session_participant_required/);
   });
 });

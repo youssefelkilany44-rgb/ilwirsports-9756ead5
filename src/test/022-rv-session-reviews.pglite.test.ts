@@ -81,8 +81,8 @@ async function seedReview({
   consent?: boolean;
 } = {}) {
   const { rows } = await db.query<{ id: string }>(
-    `INSERT INTO public.session_reviews (id, session_id, reviewer_id, host_id, stars, tags, review_text, consent_public, status)
-     VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, 4, ARRAY['fair'], 'Good session.', $5, $6)
+    `INSERT INTO public.session_reviews (id, session_id, reviewer_id, host_id, stars, tags, review_text, consent_public, status, verified_attendance)
+     VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, 4, ARRAY['fair'], 'Good session.', $5, $6, true)
      RETURNING id`,
     [id, sessionId, reviewerId, hostId, consent, status],
   );
@@ -143,12 +143,14 @@ describe("submit_session_review", () => {
     await asActor(REVIEWER);
 
     const { rows } = await submit();
+    await db.exec("RESET ROLE;");
     const saved = await db.query<{ reviewer_id: string; host_id: string; stars: number; consent_public: boolean }>(
       `SELECT reviewer_id, host_id, stars, consent_public FROM public.session_reviews WHERE id = $1::uuid`,
       [rows[0].review_id],
     );
 
     expect(saved.rows[0]).toMatchObject({ reviewer_id: REVIEWER, host_id: HOST, stars: 5, consent_public: true });
+    // host_id is not in the authenticated column allowlist, so this read runs as the owner.
   });
 
   it("rejects unauthenticated callers", async () => {
@@ -212,16 +214,28 @@ describe("submit_session_review", () => {
 });
 
 describe("session review access and moderation", () => {
-  it("lets public readers see only visible reviews with public consent", async () => {
+  it("refuses anon any read of session_reviews, because anon holds no grant on the table", async () => {
+    // Replaces the earlier test that let anon read visible+consented rows
+    // through a table-wide GRANT SELECT TO anon, authenticated.
+    await addSession();
+    await seedReview();
+    await asActor(null, "anon");
+
+    await expect(db.query(`SELECT id FROM public.session_reviews`)).rejects.toThrow(/permission denied/i);
+  });
+
+  it("lets a signed-in non-owner read only visible reviews with public consent", async () => {
     await addSession();
     await addSession(SESSION_2);
     const visible = await seedReview();
     await seedReview({ id: "dddddddd-dddd-4ddd-8ddd-dddddddddddd", sessionId: SESSION_2, consent: false });
-    await seedReview({ id: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee", sessionId: SESSION_2, reviewerId: OTHER, status: "hidden" });
-    await asActor(null, "anon");
+    const ownHidden = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
+    await seedReview({ id: ownHidden, sessionId: SESSION_2, reviewerId: OTHER, status: "hidden" });
+    await asActor(OTHER);
 
     const { rows } = await db.query<{ id: string }>(`SELECT id FROM public.session_reviews ORDER BY id`);
-    expect(rows.map((row) => row.id)).toEqual([visible]);
+    // OTHER sees the public visible row, and their own hidden row; nothing else.
+    expect(rows.map((row) => row.id)).toEqual([visible, ownHidden]);
   });
 
   it("allows the reviewer to read their own non-public review", async () => {
@@ -332,5 +346,150 @@ describe("session review access and moderation", () => {
     await expect(
       db.query(`SELECT public.submit_session_review($1::uuid, 5, ARRAY[]::text[], '', false)`, [SESSION]),
     ).rejects.toThrow();
+  });
+});
+
+describe("session review column privileges", () => {
+  it("lets authenticated read the allowlisted columns of a visible review", async () => {
+    await addSession();
+    await seedReview();
+    await asActor(OTHER);
+    const { rows } = await db.query(
+      `SELECT id, session_id, stars, tags, review_text, reviewer_kind, verified_attendance, guest_name,
+              host_reply, host_replied_at, created_at, status, consent_public, reviewer_id
+         FROM public.session_reviews`,
+    );
+    expect(rows).toHaveLength(1);
+  });
+
+  it.each(["guest_email_hash", "ip_hash", "moderated_by", "moderation_reason"])(
+    "refuses authenticated a direct read of the private column %s, even for staff",
+    async (column) => {
+      await addSession();
+      await seedReview();
+      await asActor(MODERATOR);
+      await expect(db.query(`SELECT ${column} FROM public.session_reviews`)).rejects.toThrow(/permission denied/i);
+    },
+  );
+
+  it("holds no table-wide SELECT for anon or authenticated", async () => {
+    await db.exec("RESET ROLE;");
+    const { rows } = await db.query<{ anon: boolean; auth: boolean }>(
+      `SELECT has_table_privilege('anon', 'public.session_reviews', 'SELECT') AS anon,
+              has_table_privilege('authenticated', 'public.session_reviews', 'SELECT') AS auth`,
+    );
+    expect(rows[0]).toEqual({ anon: false, auth: false });
+  });
+});
+
+describe("session review submission rules", () => {
+  it("refuses the six-argument overload to authenticated, because it accepted non-attendees", async () => {
+    await addSession();
+    await asActor(OTHER);
+    await expect(
+      db.query(`SELECT public.submit_session_review($1::uuid, 5, ARRAY[]::text[], 'Hello.', true, true)`, [SESSION]),
+    ).rejects.toThrow(/permission denied for function/i);
+  });
+
+  it("refuses a member review from a signed-in user with no session_participants row", async () => {
+    await addSession();
+    await asActor(OTHER);
+    await expect(
+      db.query(`SELECT public.submit_member_session_review($1::uuid, 4, ARRAY[]::text[], 'Never joined.', true)`, [SESSION]),
+    ).rejects.toThrow(/session_participant_required/);
+  });
+
+  it("stores a member review from a joined participant as pending, never visible", async () => {
+    await addSession();
+    await db.exec("RESET ROLE;");
+    await db.query(
+      `INSERT INTO public.session_participants (session_id, user_id, status, attended_at) VALUES ($1::uuid, $2::uuid, 'joined', NULL)`,
+      [SESSION, OTHER],
+    );
+    await asActor(OTHER);
+    const { rows } = await db.query<{ id: string }>(
+      `SELECT public.submit_member_session_review($1::uuid, 3, ARRAY[]::text[], 'Joined, not checked in.', true) AS id`,
+      [SESSION],
+    );
+    await db.exec("RESET ROLE;");
+    const saved = await db.query<{ status: string; reviewer_kind: string; verified_attendance: boolean }>(
+      `SELECT status, reviewer_kind, verified_attendance FROM public.session_reviews WHERE id = $1::uuid`,
+      [rows[0].id],
+    );
+    expect(saved.rows[0]).toEqual({ status: "pending", reviewer_kind: "member", verified_attendance: false });
+  });
+
+  it("refuses a tag over 40 characters or a tag that carries contact details", async () => {
+    await addSession();
+    await addAttendance();
+    await asActor(REVIEWER);
+    await expect(
+      db.query(`SELECT public.submit_session_review($1::uuid, 5, ARRAY[$2]::text[], 'Good.', true)`, [SESSION, "x".repeat(41)]),
+    ).rejects.toThrow(/review_tag_not_allowed/);
+    await expect(
+      db.query(`SELECT public.submit_session_review($1::uuid, 5, ARRAY[$2]::text[], 'Good.', true)`, [SESSION, "ask@example.com"]),
+    ).rejects.toThrow(/review_tag_not_allowed/);
+  });
+
+  it("accepts a tag of exactly 40 characters", async () => {
+    await addSession();
+    await addAttendance();
+    await asActor(REVIEWER);
+    await expect(
+      db.query(`SELECT public.submit_session_review($1::uuid, 5, ARRAY[$2]::text[], 'Good.', true)`, [SESSION, "x".repeat(40)]),
+    ).resolves.toBeDefined();
+  });
+
+  it("accepts an ordinary date in review text", async () => {
+    await addSession();
+    await addAttendance();
+    await asActor(REVIEWER);
+    await expect(submit(SESSION, 5, "Played on 22/10/2026 at 8.30pm, great court.")).resolves.toBeDefined();
+  });
+
+  it("refuses a run of nine or more digits, including when split by single spaces or dashes", async () => {
+    await addSession();
+    await addAttendance();
+    await asActor(REVIEWER);
+    for (const text of ["Call 0123456789 now", "Ring 0123 4567 89 later", "Ref 1234-5678-9 done"]) {
+      await expect(submit(SESSION, 5, text)).rejects.toThrow(/review_text_not_allowed/);
+    }
+  });
+});
+
+describe("session review table constraints and indexes", () => {
+  it("refuses a verified review row without verified attendance, even via a direct superuser insert", async () => {
+    await db.exec("RESET ROLE;");
+    await addSession();
+    await expect(
+      db.query(
+        `INSERT INTO public.session_reviews (session_id, reviewer_id, host_id, stars, consent_public, reviewer_kind, verified_attendance)
+         VALUES ($1::uuid, $2::uuid, $3::uuid, 5, true, 'verified', false)`,
+        [SESSION, REVIEWER, HOST],
+      ),
+    ).rejects.toThrow(/session_reviews_verified_requires_attendance/);
+  });
+
+  it("indexes the reviewer, host and moderator foreign keys", async () => {
+    await db.exec("RESET ROLE;");
+    const { rows } = await db.query<{ indexname: string }>(
+      `SELECT indexname FROM pg_indexes WHERE schemaname = 'public' AND tablename = 'session_reviews'`,
+    );
+    expect(rows.map((row) => row.indexname)).toEqual(
+      expect.arrayContaining([
+        "session_reviews_reviewer_idx",
+        "session_reviews_host_idx",
+        "session_reviews_moderated_by_idx",
+      ]),
+    );
+  });
+
+  it("re-applies cleanly against a database that already holds reviews, and keeps them", async () => {
+    await db.exec("RESET ROLE;");
+    await addSession();
+    const id = await seedReview();
+    await expect(db.exec(sql)).resolves.toBeDefined();
+    const { rows } = await db.query<{ id: string }>(`SELECT id FROM public.session_reviews WHERE id = $1::uuid`, [id]);
+    expect(rows).toHaveLength(1);
   });
 });

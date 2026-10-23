@@ -284,6 +284,33 @@ describe("T041 session_participants column grants — PGlite", () => {
   });
 });
 
+describe("T041 migration re-run safety", () => {
+  const grantsSource = readFileSync(join(root, GRANTS_MIGRATION), "utf8");
+
+  it("re-applies cleanly once the narrowing is already in place, and keeps the private fields refused", async () => {
+    await expect(db.exec(grantsSource)).resolves.toBeDefined();
+    const refusal = await refused("authenticated", OTHER, `SELECT moderation_reason FROM public.session_participants`);
+    expect(refusal).toMatch(/permission denied/i);
+  });
+
+  it("fails closed when a private column is readable but the table-wide narrowing is already gone", async () => {
+    await db.exec(`GRANT SELECT (reference_id) ON public.session_participants TO authenticated;`);
+    try {
+      await expect(db.exec(grantsSource)).rejects.toThrow(/private participant column is still readable/);
+    } finally {
+      await db.exec("ROLLBACK;").catch(() => undefined);
+      await db.exec(`REVOKE SELECT (reference_id) ON public.session_participants FROM authenticated;`);
+    }
+    expect(await refused("authenticated", OTHER, `SELECT reference_id FROM public.session_participants`)).toMatch(
+      /permission denied/i,
+    );
+  });
+
+  it("carries the REALTIME CHECK REQUIRED marker for Phase D", () => {
+    expect(grantsSource).toMatch(/REALTIME CHECK REQUIRED in Phase D/);
+  });
+});
+
 describe("T041 session_participants_host view — the host-scoped door", () => {
   it("gives the host the four private fields for their own session", async () => {
     const { rows } = await asRole(

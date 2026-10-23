@@ -16,6 +16,16 @@ SET LOCAL lock_timeout = '8s';
 -- roster is public, a column ACL is the only boundary left, so this narrows the
 -- grant the way 20260930103000 narrowed `sessions`.
 --
+-- REALTIME CHECK REQUIRED in Phase D: column-level SELECT can affect
+-- postgres_changes subscribers. Realtime filters change events by the
+-- subscriber's column privileges, so a client subscribed to session_participants
+-- may stop receiving the four narrowed columns. Prove on the live project
+-- before relying on the realtime path. Not verified by this file.
+--
+-- Re-runnable: if the table-wide grant is already gone (an earlier apply
+-- narrowed it), the narrowing is skipped. If a private column is still readable
+-- in that state, the apply stops rather than guess.
+--
 -- The four fields are NOT simply dead weight: the host of the session needs them
 -- (attendance CSV reconciliation, the payment console's block/remove badges).
 -- Column grants are role-wide, so they cannot say "host only". Hence the paired
@@ -52,9 +62,7 @@ DO $allowlist$
 DECLARE
   auth_cols text;
 BEGIN
-  IF NOT has_table_privilege('authenticated', 'public.session_participants', 'SELECT') THEN
-    RAISE EXCEPTION 'participant grants preflight: expected a table-wide authenticated SELECT to narrow';
-  END IF;
+  IF has_table_privilege('authenticated', 'public.session_participants', 'SELECT') THEN
   -- pg_attribute (not information_schema): auth.session_participants shares the
   -- table name, and has_column_privilege(..., 'public.session_participants',
   -- <auth column>) raises 42703. Read only this relation's live columns.
@@ -72,6 +80,16 @@ BEGIN
   REVOKE SELECT (reference_id, last_payment_id, moderation_reason, moderated_by)
     ON public.session_participants FROM PUBLIC, anon, authenticated;
   EXECUTE format('GRANT SELECT (%s) ON public.session_participants TO authenticated', auth_cols);
+  ELSIF EXISTS (
+    SELECT 1
+      FROM unnest(ARRAY['reference_id', 'last_payment_id', 'moderation_reason', 'moderated_by']) AS c(name)
+     WHERE has_column_privilege('authenticated', 'public.session_participants', c.name, 'SELECT')
+  ) THEN
+    RAISE EXCEPTION 'participant grants preflight: a private participant column is still readable and the table-wide grant is already gone; refusing to guess';
+  ELSE
+    -- Re-run: an earlier apply already narrowed the grant. Nothing to change.
+    RAISE NOTICE 'participant grants: column narrowing already applied, skipping';
+  END IF;
   -- The service role is the admin/staff reader (admin-player-command,
   -- admin-pulse, admin-live-globe, staff-surfaces). It must keep every column.
   GRANT ALL ON public.session_participants TO service_role;

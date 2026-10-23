@@ -52,6 +52,10 @@ BEGIN
 END
 $guard$;
 
+-- One DO block: the unschedule and the reschedule commit together. If the
+-- schedule step fails, the unschedule rolls back too, so the publisher is never
+-- left with zero jobs. Only the exact job name is removed; a LIKE on the command
+-- would also remove unrelated jobs that point at the same hook path.
 DO $$
 DECLARE
   _job record;
@@ -60,17 +64,14 @@ BEGIN
     SELECT jobid
       FROM cron.job
      WHERE jobname = 'ilwir-publish-scheduled-articles'
-        OR command LIKE '%hooks/publish-scheduled%'
   LOOP
     PERFORM cron.unschedule(_job.jobid);
   END LOOP;
-END
-$$;
 
-SELECT cron.schedule(
-  'ilwir-publish-scheduled-articles',
-  '*/5 * * * *',
-  $cmd$
+  PERFORM cron.schedule(
+    'ilwir-publish-scheduled-articles',
+    '*/5 * * * *',
+    $cmd$
     SELECT net.http_post(
       url := 'https://ilwirsports.app/api/public/hooks/publish-scheduled',
       headers := jsonb_build_object(
@@ -79,5 +80,7 @@ SELECT cron.schedule(
       ),
       body := '{}'::jsonb
     ) AS request_id;
-  $cmd$
-);
+    $cmd$
+  );
+END
+$$;
