@@ -56,7 +56,7 @@
   (read-only reference; a fix there is requested from the MCP lane).
   - **Wrong:** treating a missing `package_id` as `null` = unlink. Missing must mean "unchanged".
   - **Test:** `022-s-packages.test.ts`.
-- [ ] T013 [P] [US1] [S] Show store_manager a denial notice, never the error boundary (PD D3-F5, D4-F4) —
+- [x] T013 [P] [US1] [S] Show store_manager a denial notice, never the error boundary (PD D3-F5, D4-F4) —
   `src/routes/admin.store.*` beforeLoad gates and `src/lib/admin-route-gate*`.
   - **Keep:** server-side authority.
   - **Wrong:** hiding the nav only.
