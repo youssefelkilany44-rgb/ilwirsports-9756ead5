@@ -33,7 +33,7 @@ export function HostReviewNudges({
       const result = await requestNudges({ data: { session_id: sessionId } });
       if (result.capReached) {
         setCapReached(true);
-        setStatus("The two review reminders have already been sent.");
+        setStatus("The push reminder has already been sent. The in-app prompt remains available.");
       } else if (!result.ok && result.notified === 0) {
         setStatus("We couldn't send the reminder. Please try again.");
       } else if (!result.ok) {
@@ -72,7 +72,7 @@ export function HostReviewNudges({
               Collect reviews
             </h2>
             <p className="mt-1 text-sm leading-relaxed text-mist">
-              Thank your players and invite honest feedback. Each attendee can receive at most two reminders.
+              Thank your players and invite honest feedback. Each eligible attendee gets one push; the session page also has an in-app prompt.
             </p>
           </div>
         </div>
@@ -92,7 +92,7 @@ export function HostReviewNudges({
             disabled={busy || capReached}
             className="inline-flex min-h-11 items-center justify-center rounded-xl bg-emerald-300 px-4 py-2.5 text-sm font-bold text-emerald-950 transition-colors hover:bg-emerald-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-100 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            {busy ? "Sending…" : capReached ? "Reminder limit reached" : "Send review reminder"}
+            {busy ? "Sending…" : capReached ? "Push reminder already sent" : "Send review reminder"}
           </button>
         </div>
       </div>

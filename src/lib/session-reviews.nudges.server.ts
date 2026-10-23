@@ -4,6 +4,7 @@ type HostNudgeInput = {
   supabase: any;
 };
 
+// Keep aligned with T140's submit_session_review 14-day eligibility window.
 const REVIEW_WINDOW_MS = 14 * 24 * 60 * 60 * 1000;
 
 /**
@@ -36,7 +37,7 @@ export async function requestSessionReviewNudgesForHost({
   // The generated Database type predates the review migration; keep this one
   // new relation isolated behind a typed row projection until types regenerate.
   const reviewDb = supabaseAdmin as any;
-  const nudgeKeys = [1, 2].map((attempt) => `session_review_nudge:${session.id}:${attempt}`);
+  const nudgeKey = `session_review_nudge:${session.id}`;
   const [participantsResult, reviewsResult, historyResult] = await Promise.all([
     supabaseAdmin
       .from("session_participants")
@@ -49,7 +50,7 @@ export async function requestSessionReviewNudgesForHost({
     supabaseAdmin
       .from("notification_history")
       .select("user_id,dedupe_key")
-      .in("dedupe_key", nudgeKeys),
+      .eq("dedupe_key", nudgeKey),
   ]);
 
   for (const result of [participantsResult, reviewsResult, historyResult]) {
@@ -66,38 +67,28 @@ export async function requestSessionReviewNudgesForHost({
       .map((row: { user_id: string }) => row.user_id),
   )).filter((playerId) => !reviewed.has(playerId));
 
-  const attemptsByPlayer = new Map<string, Set<string>>();
+  const alreadyNudged = new Set<string>();
   for (const row of (historyResult.data ?? []) as Array<{ user_id: string; dedupe_key: string | null }>) {
-    if (!row.user_id || !row.dedupe_key) continue;
-    const attempts = attemptsByPlayer.get(row.user_id) ?? new Set<string>();
-    attempts.add(row.dedupe_key);
-    attemptsByPlayer.set(row.user_id, attempts);
+    if (row.user_id) alreadyNudged.add(row.user_id);
   }
 
-  const recipientsByAttempt = new Map<number, string[]>([[1, []], [2, []]]);
-  for (const playerId of eligible) {
-    const sentKeys = attemptsByPlayer.get(playerId) ?? new Set<string>();
-    const nextAttempt = nudgeKeys.findIndex((key) => !sentKeys.has(key));
-    if (nextAttempt >= 0) recipientsByAttempt.get(nextAttempt + 1)!.push(playerId);
-  }
+  const recipients = eligible.filter((playerId) => !alreadyNudged.has(playerId));
 
   const { notifyUsers } = await import("@/lib/notify.server");
-  const notificationResults = await Promise.all(
-    Array.from(recipientsByAttempt, ([attempt, userIds]) => ({ attempt, userIds }))
-      .filter(({ userIds }) => userIds.length > 0)
-      .map(({ attempt, userIds }) => notifyUsers({
-        userIds,
+  const notificationResult = recipients.length > 0
+    ? await notifyUsers({
+        userIds: recipients,
         category: "sessions",
         title: "How was your session?",
         body: `Share honest feedback about ${session.title || "your session"}. Any rating is welcome.`,
         url: `/sessions/${session.id}`,
-        dedupeKey: nudgeKeys[attempt - 1],
+        dedupeKey: nudgeKey,
         source: "requestSessionReviewNudges",
-      })),
-  );
-  const notified = notificationResults.reduce((count, result) => count + (result.history ?? 0), 0);
-  const capReached = eligible.length > 0 && notificationResults.length === 0;
-  const ok = notificationResults.every((result) => result.ok);
+      })
+    : null;
+  const notified = notificationResult?.history ?? 0;
+  const capReached = eligible.length > 0 && recipients.length === 0;
+  const ok = notificationResult?.ok ?? true;
 
   return { ok, notified, capReached };
 }
