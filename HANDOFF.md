@@ -5705,3 +5705,17 @@ Coordinator branch codex/022-b-coordinate, worktree phase-b-coordinate. See spec
 - T143 source `4f120ab5d` and report checkpoint `1287f68e6`; its focused suite passed 6/6 and the task remains open pending SE session-route wiring. T147 source `442c1f65e` and checkpoint `bf8328768`; its suite passed 6/6 and the request to MCP to register five tools in `src/lib/mcp/index.ts` is recorded. T148 source `49ea45be6` and checkpoint `3b7baaf67`; its guide test passed 1/1. Fresh `node node_modules/typescript/bin/tsc --noEmit` exited 0 for the final tree.
 - RV lane is 4/16 closed (T140, T141, T147, T148); T143 is not checked. Article-comment moderation still depends on the audited T145 `moderate_article_comment` RPC. LG's T145/T146 journey-doc request remains out of scope pending remap; no journey/blog files were changed.
 - NOT DONE: SE route wiring for T143, MCP registration, T145 RPC and T145/T146 handoffs, remaining RV tasks, integration, and Phase D proof. No production SQL, build, live E2E, push, payment flip, or Lovable action was performed.
+
+## 2026-10-23 — RV T145 database/API slice
+- Added `supabase/migrations/20261022098000_article_comments_reactions.sql` and
+  `src/test/022-rv-comments.pglite.test.ts` in commit `5db6cf44e`.
+- The migration adds RPC-only article comments and reactions, report rows, a private
+  five-comments-per-user-hour bucket, published-article checks, conservative
+  profanity/PII filtering, RLS, and staff moderation with one audit row.
+- Evidence: focused `022-rv-comments.pglite.test.ts` 9/9 and fresh TypeScript
+  `--noEmit --incremental false` exit 0. The first focused run was RED because the
+  T145 tables were absent. No live migration, production SQL, build, push, or
+  deployed proof was performed.
+- NOT DONE: T145 article layout and comment-fragment `noindex` remain blocked on AD
+  T102 handoff. MCP registry registration remains MCP-owned and waits for this RPC
+  gate. T145 is not checked in `tasks.md`.
