@@ -58,8 +58,8 @@ describe("D9 MCP tool error contract", () => {
     vi.unstubAllGlobals();
   });
 
-  it("control: the registry is the real 113-tool list and mcp-js matches the lockfile", () => {
-    expect(tools.length).toBe(114);
+  it("control: the registry is the real 137-tool list and mcp-js matches the lockfile", () => {
+    expect(tools.length).toBe(137);
     const pkg = JSON.parse(readFileSync("node_modules/@lovable.dev/mcp-js/package.json", "utf8")) as {
       version: string;
     };

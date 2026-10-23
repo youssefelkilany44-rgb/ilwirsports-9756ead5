@@ -123,6 +123,30 @@ import storeGetArticleTool from "./tools/store-get-article";
 import storeUpdateArticleTool from "./tools/store-update-article";
 import storeSetArticleStatusTool from "./tools/store-set-article-status";
 import storeRerunPublishEffectsTool from "./tools/store-rerun-publish-effects";
+// Spec 022 T054-T066 — full staff & admin MCP control plane + T147 review/article social tools
+import adminSessionsTool from "./tools/admin-sessions";
+import adminSessionActionTool from "./tools/admin-session-action";
+import staffFlexMatchActionTool from "./tools/staff-flex-match-action";
+import staffCloseFlexSeasonTool from "./tools/staff-close-flex-season";
+import staffTeamLeagueActionTool from "./tools/staff-team-league-action";
+import staffClubActionTool from "./tools/staff-club-action";
+import storeCreateArticleTool from "./tools/store-create-article";
+import storeDeleteArticleTool from "./tools/store-delete-article";
+import adminQaDataCleanupTool from "./tools/admin-qa-data-cleanup";
+import seoRouteAuditTool from "./tools/seo-route-audit";
+import siteAdsenseReadinessTool from "./tools/site-adsense-readiness";
+import adminMembershipActionTool from "./tools/admin-membership-action";
+import adminCampaignActionTool from "./tools/admin-campaign-action";
+import adminFeatureFlagsTool from "./tools/admin-feature-flags";
+import adminUserActionTool from "./tools/admin-user-action";
+import adminPaymentsActionTool from "./tools/admin-payments-action";
+import adminPaymentsHealthTool from "./tools/admin-payments-health";
+import adminSecurityFindingsTool from "./tools/admin-security-findings";
+import getSessionReviewsTool from "./tools/get-session-reviews";
+import hostRequestReviewsTool from "./tools/host-request-reviews";
+import adminReviewsModerateTool from "./tools/admin-reviews-moderate";
+import shareArticleTool from "./tools/share-article";
+import adminArticleCommentsModerateTool from "./tools/admin-article-comments-moderate";
 
 // Use the direct Supabase issuer, not the .lovable.cloud proxy — mcp-js rejects
 // a proxy issuer under RFC 8414. VITE_SUPABASE_PROJECT_ID is inlined by Vite at
@@ -143,7 +167,8 @@ const ILWIR_MCP_INSTRUCTIONS = [
   "CONFIRM: show the summary from host_create_session as a neat card and ask 'Shall I create it?'. Only on yes, call again with the same answers + confirm_token. Then give the share link (rich WhatsApp/IG preview), the session link and the host check-in link.",
   "HOSTS: roster → host_get_roster (shows whether the host is on the roster; if they play but aren't, offer host_seat_myself). Check-in code → host_get_checkin_code. Edit → host_edit_session. Fee/QR → host_set_payment_qr. Payments → host_list_payments / host_decide_payment. Cancel → host_cancel_session. Lock joins → host_set_join_lock. Message players → host_message_players. Share links → host_get_share_links. Remove a player → host_remove_player (paid player: ask whether a refund is owed). Refund owed to a player → host_mark_refund (records it; never moves money). Delete → host_delete_session only for a never-used future session; otherwise cancel with host_cancel_session.",
   "PLAYERS: find_sessions to discover, join_session_with_confirmation ONLY when the user wants to join (preview first, then confirm). After joining give the session link: their own rotating check-in QR + backup code appear there 30 minutes before kickoff; paid sessions need the receipt approved first.",
-  "STORE (staff): products → store_create_product_from_json / import_product_url_as_draft (drafts), store_update_live_product (precise edits), store_manage_product_media (photos: add/remove/reorder/alt/primary), publish via store_publish_product_with_confirmation, unpublish via store_set_product_active; promo codes → store_manage_promo_code; banners / bundles / buy-more-save-more / marketing overview → store_manage_marketing (live only after the owner confirms); bulk price/tags/publish → store_bulk_update_products. ORDERS: store_list_orders / store_get_order; fulfil (pack, ship + tracking, deliver, cancel) → store_update_order_status; refunds → store_refund_order (read the amount back, confirm first; UNVERIFIED means not confirmed); sales → store_sales_report (paid orders only). ARTICLES (auto-generated from products): store_list_articles / store_get_article to review, store_update_article to edit (any edit locks the copy with metadata.auto=false so the pipeline never overwrites it), store_set_article_status to draft/publish/schedule, store_rerun_publish_effects to retry SEO + article + launch for a published product. Never invent prices, stock, reviews, sales or claims.",
+  "STORE (staff): products → store_create_product_from_json / import_product_url_as_draft (drafts), store_update_live_product (precise edits), store_manage_product_media (photos: add/remove/reorder/alt/primary), publish via store_publish_product_with_confirmation, unpublish via store_set_product_active; promo codes → store_manage_promo_code; banners / bundles / buy-more-save-more / marketing overview → store_manage_marketing (live only after the owner confirms); bulk price/tags/publish → store_bulk_update_products. ORDERS: store_list_orders / store_get_order; fulfil (pack, ship + tracking, deliver, cancel) → store_update_order_status; refunds → store_refund_order (read the amount back, confirm first; UNVERIFIED means not confirmed); sales → store_sales_report (paid orders only). ARTICLES: store_list_articles / store_get_article to review, store_create_article to create a draft or schedule (requires readiness >= 60), store_update_article to edit (any edit locks the copy with metadata.auto=false so the pipeline never overwrites it), store_set_article_status to draft/publish/schedule (readiness >= 60 required), store_delete_article to archive with confirmation, store_rerun_publish_effects to retry SEO + article + launch for a published product, share_article to get OG share links. Never invent prices, stock, reviews, sales or claims.",
+  "STAFF & ADMIN CONTROL PLANE (every admin/staff tool requires reason >= 8 chars; all mutations use preview -> confirm_token): SESSIONS → admin_sessions (list/search), admin_session_action (cancel with refund/notification preview). COMPETITIONS → staff_flex_match_action (resolve_dispute, void_match, force_confirm), staff_close_flex_season, staff_team_league_action (generate_fixtures, approve_registration, reject_registration, enter_result, reopen_sheet). CLUBS → staff_club_action (feature, suspend, listing_kind). REVIEWS & COMMENTS → get_session_reviews (public), host_request_reviews (host nudge), admin_reviews_moderate, admin_article_comments_moderate. GROWTH, SEO & QA → seo_route_audit (allow-listed https://ilwirsports.app/* only), site_adsense_readiness, admin_qa_data_cleanup (dry-run batch -> confirm_token soft-archive, never hard-delete). ADMIN OPS → admin_live_pulse, admin_recent_signups, admin_user_activity_timeline, admin_errors, admin_membership_action (view/grant/revoke/reset_test), admin_campaign_action, admin_feature_flags, admin_user_action (suspend/unsuspend/classify; grant_role/revoke_role require super_admin + two confirmations), admin_payments_action, admin_payments_health (secret names only, never values), admin_security_findings.",
   "ADMINS: to contact members (e.g. WhatsApp) use admin_user_contact_directory — full numbers + wa.me links, admin-only and audited; always state the purpose. Members missing a number: has_phone=false.",
   "SAFETY: never expose phone numbers to non-admins, nor emails, payment or worship data. A host alone never marks attendance. If a tool refuses, explain the reason in plain words and offer the next step.",
 ].join("\n\n");
@@ -273,6 +298,29 @@ export default defineMcp({
     storeUpdateArticleTool,
     storeSetArticleStatusTool,
     storeRerunPublishEffectsTool,
+    adminSessionsTool,
+    adminSessionActionTool,
+    staffFlexMatchActionTool,
+    staffCloseFlexSeasonTool,
+    staffTeamLeagueActionTool,
+    staffClubActionTool,
+    storeCreateArticleTool,
+    storeDeleteArticleTool,
+    adminQaDataCleanupTool,
+    seoRouteAuditTool,
+    siteAdsenseReadinessTool,
+    adminMembershipActionTool,
+    adminCampaignActionTool,
+    adminFeatureFlagsTool,
+    adminUserActionTool,
+    adminPaymentsActionTool,
+    adminPaymentsHealthTool,
+    adminSecurityFindingsTool,
+    getSessionReviewsTool,
+    hostRequestReviewsTool,
+    adminReviewsModerateTool,
+    shareArticleTool,
+    adminArticleCommentsModerateTool,
   ]),
 });
 

@@ -243,44 +243,44 @@ Every new tool:
   - **Keep:** no worship events; masked contact details.
 - [x] T052 [P] [US2] [MCP] `admin_live_pulse` and `admin_recent_signups` (FR-021) wrap `getLivePlayerPulse`
   (`admin-pulse.functions.ts:75`) plus a profiles `created_at` window. Masked.
-- [ ] T053 [P] [US2] [MCP] `admin_errors` (FR-022): client_errors for all routes (grouped), `getErrorOccurrences`
+- [x] T053 [P] [US2] [MCP] `admin_errors` (FR-022): client_errors for all routes (grouped), `getErrorOccurrences`
   (`admin-truth.functions.ts:368`), SW errors, RPC errors, and `diff_against_baseline` using
   `evidence/phase-d/errors-baseline.json`.
-- [ ] T054 [US2] [MCP] `admin_sessions` (list / search) and `admin_session_action` (cancel with a reason via
+- [x] T054 [US2] [MCP] `admin_sessions` (list / search) and `admin_session_action` (cancel with a reason via
   `cancelStaffSession`) (FR-023). Also confirm the generic `admin_insert`/`admin_update`/`admin_delete` refuse
   `sessions`; add the block if it is missing.
-- [ ] T055 [US2] [MCP] `staff_flex_match_action` (resolve / void / force_confirm) and `staff_close_flex_season`
+- [x] T055 [US2] [MCP] `staff_flex_match_action` (resolve / void / force_confirm) and `staff_close_flex_season`
   (FR-024), using `COMPETITION_ROLES`.
-- [ ] T056 [US2] [MCP] `staff_team_league_action` (FR-025): generate_fixtures, approve_registration,
+- [x] T056 [US2] [MCP] `staff_team_league_action` (FR-025): generate_fixtures, approve_registration,
   reject_registration, enter_result, reopen_sheet.
-- [ ] T057 [P] [US2] [MCP] `staff_club_action` (FR-026): feature, suspend, listing_kind.
-- [ ] T058 [US2] [MCP] `store_create_article` and `store_delete_article`; gate `store_set_article_status` (FR-027).
+- [x] T057 [P] [US2] [MCP] `staff_club_action` (FR-026): feature, suspend, listing_kind.
+- [x] T058 [US2] [MCP] `store_create_article` and `store_delete_article`; gate `store_set_article_status` (FR-027).
   - **Surface:**
     - create = draft → `buildReadinessReport` → optional `schedule_at`;
     - set-status `scheduled` requires `published_at`;
     - publish requires score ≥ 60.
   - **Wrong:** bypassing the gate for MCP.
-- [ ] T059 [US2] [MCP] `admin_qa_data_cleanup` (FR-028).
+- [x] T059 [US2] [MCP] `admin_qa_data_cleanup` (FR-028).
   - The dry run lists QA / test / probe rows: name patterns `[QA]`, `qa-`, `test`, `probe`, `klklkk`, `KLlll…`,
     plus the `account_classifications` test/internal owners.
   - Apply archives (never hard-deletes) one batch per confirm token.
   - **Wrong:** pattern-deleting real rows. Always list first.
-- [ ] T060 [P] [US2] [MCP] `seo_route_audit` and `site_adsense_readiness` (FR-029). Server fetches its own public
+- [x] T060 [P] [US2] [MCP] `seo_route_audit` and `site_adsense_readiness` (FR-029). Server fetches its own public
   URLs only (allow-list `https://ilwirsports.app/*`, to prevent SSRF).
-- [ ] T061 [P] [US2] [MCP] `admin_membership_action` (FR-030) wraps `membership-admin.functions.ts`.
-- [ ] T062 [P] [US2] [MCP] `admin_campaign_action` (FR-031) wraps `campaigns.functions.ts` (create / update /
+- [x] T061 [P] [US2] [MCP] `admin_membership_action` (FR-030) wraps `membership-admin.functions.ts`.
+- [x] T062 [P] [US2] [MCP] `admin_campaign_action` (FR-031) wraps `campaigns.functions.ts` (create / update /
   cancel / schedule) and `announcements`.
-- [ ] T063 [P] [US2] [MCP] `admin_feature_flags` (FR-032). Calls the ADM lane's new `feature-flags.functions.ts`, so
+- [x] T063 [P] [US2] [MCP] `admin_feature_flags` (FR-032). Calls the ADM lane's new `feature-flags.functions.ts`, so
   it runs after T072.
-- [ ] T064 [US2] [MCP] `admin_user_action` (FR-033): suspend and classify; grant_role and revoke_role are
+- [x] T064 [US2] [MCP] `admin_user_action` (FR-033): suspend and classify; grant_role and revoke_role are
   super_admin only and need a second confirm.
-- [ ] T065 [P] [US2] [MCP] `admin_payments_action` (FR-034): manual approve/reject, payout mark, webhook retry.
+- [x] T065 [P] [US2] [MCP] `admin_payments_action` (FR-034): manual approve/reject, payout mark, webhook retry.
   Also `admin_payments_health` (FR-016): names only, never values.
-- [ ] T066 [P] [US2] [MCP] `admin_security_findings` (FR-035).
+- [x] T066 [P] [US2] [MCP] `admin_security_findings` (FR-035).
 - [x] T067 [P] [US1] [MCP] Fix inconsistent MCP error hints (PD D9-F1): normalize the `[code] tool: message — hint`
   text across tools.
   - **Test:** extend `mcp-tool-error-contract-d9.test.ts`.
-- [ ] T068 [US2] [MCP] Lane self-audit. Update `src/lib/mcp/index.ts` server instructions so the assistant knows the
+- [x] T068 [US2] [MCP] Lane self-audit. Update `src/lib/mcp/index.ts` server instructions so the assistant knows the
   new tools and the reason/confirm rules.
 
 ## Lane ADM — admin UI gaps (US2)

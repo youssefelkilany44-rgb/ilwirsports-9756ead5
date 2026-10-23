@@ -69,10 +69,11 @@ export async function requireStaff(
   };
 }
 
-export function guardStaffError(g: Extract<StaffGuard, { ok: false }>) {
+export function guardStaffError(g: StaffGuard) {
+  const err = g as Extract<StaffGuard, { ok: false }>;
   return {
-    content: [{ type: "text" as const, text: `[${g.code}] ${g.error}` }],
-    structuredContent: { error: { code: g.code, message: g.error } },
+    content: [{ type: "text" as const, text: `[${err.code}] ${err.error}` }],
+    structuredContent: { error: { code: err.code, message: err.error } },
     isError: true,
   };
 }

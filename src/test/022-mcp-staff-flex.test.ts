@@ -1,0 +1,291 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { z } from "zod";
+
+const state = vi.hoisted(() => ({
+  roles: ["tournament_manager"] as string[],
+  auditInserts: [] as Array<Record<string, unknown>>,
+  telemetryInserts: [] as Array<Record<string, unknown>>,
+  resolveDisputeMock: vi.fn(),
+  voidFlexMatchMock: vi.fn(),
+  forceConfirmFlexMatchMock: vi.fn(),
+  closeFlexSeasonMock: vi.fn(),
+}));
+
+vi.mock("@/lib/flex-leagues.functions", () => ({
+  adminResolveFlexDispute: (...args: unknown[]) => state.resolveDisputeMock(...args),
+  organizerResolveDispute: (...args: unknown[]) => state.resolveDisputeMock(...args),
+  closeFlexSeason: (...args: unknown[]) => state.closeFlexSeasonMock(...args),
+}));
+
+vi.mock("@/lib/admin-competitions-hub.functions", () => ({
+  adminResolveFlexDispute: (...args: unknown[]) => state.resolveDisputeMock(...args),
+}));
+
+vi.mock("@/lib/staff-surfaces.functions", () => ({
+  voidFlexMatch: (...args: unknown[]) => state.voidFlexMatchMock(...args),
+  forceConfirmFlexMatch: (...args: unknown[]) => state.forceConfirmFlexMatchMock(...args),
+}));
+
+vi.mock("@supabase/supabase-js", () => ({
+  createClient: () => ({
+    rpc: (fn: string, params: { _role?: string }) => {
+      if (fn === "has_role") {
+        return Promise.resolve({
+          data: Boolean(params?._role && state.roles.includes(params._role)),
+          error: null,
+        });
+      }
+      throw new Error(`Unexpected rpc: ${fn}`);
+    },
+    from: (table: string) => {
+      if (table === "store_audit_log") {
+        return {
+          insert: (row: Record<string, unknown>) => {
+            state.auditInserts.push(row);
+            return Promise.resolve({ data: null, error: null });
+          },
+        };
+      }
+      if (table === "mcp_tool_calls") {
+        return {
+          insert: (row: Record<string, unknown>) => {
+            state.telemetryInserts.push(row);
+            return Promise.resolve({ data: null, error: null });
+          },
+        };
+      }
+      throw new Error(`Unexpected table: ${table}`);
+    },
+  }),
+}));
+
+import { wrapTool } from "@/lib/mcp/_telemetry";
+import staffFlexMatchActionTool from "@/lib/mcp/tools/staff-flex-match-action";
+import staffCloseFlexSeasonTool from "@/lib/mcp/tools/staff-close-flex-season";
+
+const MATCH_ID = "44444444-4444-4444-8444-444444444444";
+const SEASON_ID = "55555555-5555-4555-8555-555555555555";
+
+function makeCtx(authenticated = true, userId = "comp-tm-022") {
+  return {
+    isAuthenticated: () => authenticated,
+    getUserId: () => (authenticated ? userId : null),
+    getToken: () => (authenticated ? "token-022" : null),
+  } as any;
+}
+
+describe("022 MCP T055 — staff_flex_match_action & staff_close_flex_season", () => {
+  beforeEach(() => {
+    vi.stubEnv("SUPABASE_URL", "https://example.supabase.co");
+    vi.stubEnv("SUPABASE_PUBLISHABLE_KEY", "anon-key-022");
+    vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "service-role-secret-key-022");
+    state.roles = ["tournament_manager"];
+    state.auditInserts = [];
+    state.telemetryInserts = [];
+    state.resolveDisputeMock.mockReset();
+    state.voidFlexMatchMock.mockReset();
+    state.forceConfirmFlexMatchMock.mockReset();
+    state.closeFlexSeasonMock.mockReset();
+
+    state.resolveDisputeMock.mockResolvedValue({ ok: true, match_id: MATCH_ID, winner_side: "a" });
+    state.voidFlexMatchMock.mockResolvedValue({ ok: true, matchId: MATCH_ID, status: "void" });
+    state.forceConfirmFlexMatchMock.mockResolvedValue({ ok: true, matchId: MATCH_ID, status: "confirmed" });
+    state.closeFlexSeasonMock.mockResolvedValue({
+      ok: true,
+      movements: [{ user_id: "u1", from_division: 2, to_division: 1, outcome: "promoted" }],
+    });
+  });
+
+  it("enforces >=8 char reason schema on both flex tools", () => {
+    const matchReason = z.object(staffFlexMatchActionTool.inputSchema!).shape.reason;
+    const closeReason = z.object(staffCloseFlexSeasonTool.inputSchema!).shape.reason;
+
+    expect(matchReason.safeParse("1234567").success).toBe(false);
+    expect(closeReason.safeParse("short").success).toBe(false);
+    expect(matchReason.safeParse("Verified scorecard photo from both players").success).toBe(true);
+    expect(closeReason.safeParse("End of Q4 flex league cycle").success).toBe(true);
+  });
+
+  it("denies non-competition role (store_manager) with D9 structured error", async () => {
+    state.roles = ["store_manager"];
+    const matchRes: any = await wrapTool(staffFlexMatchActionTool as any).handler(
+      {
+        action: "void_match",
+        match_id: MATCH_ID,
+        reason: "Store manager attempting competition action",
+      },
+      makeCtx(true, "store-user"),
+    );
+    expect(matchRes.isError).toBe(true);
+    expect(matchRes.content[0].text).toContain("[forbidden] staff_flex_match_action:");
+
+    const closeRes: any = await wrapTool(staffCloseFlexSeasonTool as any).handler(
+      {
+        season_id: SEASON_ID,
+        reason: "Store manager attempting to close season",
+      },
+      makeCtx(true, "store-user"),
+    );
+    expect(closeRes.isError).toBe(true);
+    expect(closeRes.content[0].text).toContain("[forbidden] staff_close_flex_season:");
+  });
+
+  it("supports resolve_dispute, void_match, and force_confirm via preview -> confirm_token", async () => {
+    const wrapped = wrapTool(staffFlexMatchActionTool as any);
+
+    // 1. resolve_dispute requires winner_side
+    const missingWinner: any = await wrapped.handler(
+      {
+        action: "resolve_dispute",
+        match_id: MATCH_ID,
+        reason: "Missing winner side check",
+      },
+      makeCtx(),
+    );
+    expect(missingWinner.isError).toBe(true);
+    expect(missingWinner.content[0].text).toContain("[invalid_input] staff_flex_match_action:");
+
+    // 2. resolve_dispute preview -> confirm
+    const disputePreview: any = await wrapped.handler(
+      {
+        action: "resolve_dispute",
+        match_id: MATCH_ID,
+        winner_side: "a",
+        sets: [
+          { a: 6, b: 4 },
+          { a: 6, b: 3 },
+        ],
+        reason: "Referee confirmed side A won in straight sets",
+      },
+      makeCtx(),
+    );
+    const disputeToken = JSON.parse(disputePreview.content[0].text).confirm_token;
+    expect(state.resolveDisputeMock).not.toHaveBeenCalled();
+
+    const disputeConfirm: any = await wrapped.handler(
+      {
+        action: "resolve_dispute",
+        match_id: MATCH_ID,
+        winner_side: "a",
+        sets: [
+          { a: 6, b: 4 },
+          { a: 6, b: 3 },
+        ],
+        reason: "Referee confirmed side A won in straight sets",
+        confirm_token: disputeToken,
+      },
+      makeCtx(),
+    );
+    expect(disputeConfirm.isError).toBeUndefined();
+    expect(state.resolveDisputeMock).toHaveBeenCalledTimes(1);
+
+    // 3. void_match preview -> confirm
+    const voidPreview: any = await wrapped.handler(
+      {
+        action: "void_match",
+        match_id: MATCH_ID,
+        reason: "Both players agreed match was rained out",
+      },
+      makeCtx(),
+    );
+    const voidToken = JSON.parse(voidPreview.content[0].text).confirm_token;
+    const voidConfirm: any = await wrapped.handler(
+      {
+        action: "void_match",
+        match_id: MATCH_ID,
+        reason: "Both players agreed match was rained out",
+        confirm_token: voidToken,
+      },
+      makeCtx(),
+    );
+    expect(voidConfirm.isError).toBeUndefined();
+    expect(state.voidFlexMatchMock).toHaveBeenCalledWith({
+      data: {
+        matchId: MATCH_ID,
+        reason: "Both players agreed match was rained out",
+      },
+    });
+
+    // 4. force_confirm preview -> confirm
+    const forcePreview: any = await wrapped.handler(
+      {
+        action: "force_confirm",
+        match_id: MATCH_ID,
+        reason: "Opponent unresponsive for 72h after score submission",
+      },
+      makeCtx(),
+    );
+    const forceToken = JSON.parse(forcePreview.content[0].text).confirm_token;
+    const forceConfirm: any = await wrapped.handler(
+      {
+        action: "force_confirm",
+        match_id: MATCH_ID,
+        reason: "Opponent unresponsive for 72h after score submission",
+        confirm_token: forceToken,
+      },
+      makeCtx(),
+    );
+    expect(forceConfirm.isError).toBeUndefined();
+    expect(state.forceConfirmFlexMatchMock).toHaveBeenCalledWith({
+      data: {
+        matchId: MATCH_ID,
+        reason: "Opponent unresponsive for 72h after score submission",
+      },
+    });
+    expect(state.auditInserts.map((r) => r.action)).toEqual([
+      "flex_match.resolve_dispute",
+      "flex_match.void_match",
+      "flex_match.force_confirm",
+    ]);
+  });
+
+  it("closes flex season via preview -> confirm_token and records audit + telemetry", async () => {
+    const wrapped = wrapTool(staffCloseFlexSeasonTool as any);
+    const reason = "Closing Season 4 after all division matches completed";
+
+    const previewRes: any = await wrapped.handler(
+      {
+        season_id: SEASON_ID,
+        top_n_per_division: 2,
+        reason,
+      },
+      makeCtx(),
+    );
+    const previewBody = JSON.parse(previewRes.content[0].text);
+    expect(previewBody.mode).toBe("preview");
+    expect(state.closeFlexSeasonMock).not.toHaveBeenCalled();
+
+    // Tampered top_n_per_division is rejected
+    const staleRes: any = await wrapped.handler(
+      {
+        season_id: SEASON_ID,
+        top_n_per_division: 3,
+        reason,
+        confirm_token: previewBody.confirm_token,
+      },
+      makeCtx(),
+    );
+    expect(staleRes.isError).toBe(true);
+    expect(staleRes.content[0].text).toContain("[confirm_token_stale] staff_close_flex_season:");
+
+    const confirmRes: any = await wrapped.handler(
+      {
+        season_id: SEASON_ID,
+        top_n_per_division: 2,
+        reason,
+        confirm_token: previewBody.confirm_token,
+      },
+      makeCtx(),
+    );
+    expect(confirmRes.isError).toBeUndefined();
+    expect(state.closeFlexSeasonMock).toHaveBeenCalledWith({
+      data: {
+        season_id: SEASON_ID,
+        top_n_per_division: 2,
+      },
+    });
+    expect(state.auditInserts).toHaveLength(1);
+    expect(state.auditInserts[0].action).toBe("flex_season.close");
+    expect(state.telemetryInserts.some((r) => r.tool === "staff_close_flex_season")).toBe(true);
+  });
+});
