@@ -12,7 +12,6 @@ import {
   buildAutoRecapOnSessionEnd,
   type AutoRecapSessionInput,
 } from "@/lib/recap-auto.server";
-import { recapIndexDecision } from "@/lib/recap-seo";
 
 export type RecapSitemapSessionRow = AutoRecapSessionInput & {
   updated_at?: string | null;
@@ -90,7 +89,9 @@ export const Route = createFileRoute("/sitemap-recaps.xml" as any)({
               .select("session_id, stars, review_text")
               .in("session_id", sessionIds)
               .eq("status", "visible")
-              .eq("consent_public", true),
+              .eq("consent_public", true)
+              .eq("verified_attendance", true) // Phase C: verified reviews only (guest/member never count)
+              .eq("reviewer_kind", "verified"),
             (supabaseAdmin as any)
               .from("gallery_photos")
               .select("session_id")
@@ -116,14 +117,8 @@ export const Route = createFileRoute("/sitemap-recaps.xml" as any)({
           const enriched: RecapSitemapSessionRow[] = rows.map((r) => {
             const reviews = reviewsBySession.get(r.id) ?? [];
             const photos = photosBySession.get(r.id) ?? 0;
+            // Word counting and the index decision happen once, in buildAutoRecapOnSessionEnd.
             const writeUp = String(r.recap_text ?? "");
-            const writeUpWords = writeUp.trim() ? writeUp.trim().split(/\s+/).length : 0;
-            // Pre-evaluate recapIndexDecision for clarity & auditability
-            void recapIndexDecision({
-              verifiedReviews: reviews.length,
-              writeUpWords,
-              photos,
-            });
             return {
               id: r.id,
               title: r.title ?? "Session",
@@ -135,7 +130,8 @@ export const Route = createFileRoute("/sitemap-recaps.xml" as any)({
               status: r.status ?? null,
               visibility: r.visibility ?? "public",
               write_up: writeUp,
-              verified_reviews: reviews,
+              // Rows are already filtered to verified attendance at the query (Phase C).
+              verified_reviews: reviews.map((r: any) => ({ ...r, reviewerKind: "verified" as const })),
               photo_count: photos,
             };
           });

@@ -28,7 +28,7 @@ describe("T184 auto recap on session end — URL uniqueness and eligibility", ()
       end_at: ENDED_AT,
       status: "completed",
       visibility: "public",
-      verified_reviews: [{ stars: 5 }, { stars: 5 }, { stars: 4 }],
+      verified_reviews: [{ stars: 5, reviewerKind: "verified" as const }, { stars: 5, reviewerKind: "verified" as const }, { stars: 4, reviewerKind: "verified" as const }],
       now: NOW_MS,
     });
 
@@ -39,7 +39,7 @@ describe("T184 auto recap on session end — URL uniqueness and eligibility", ()
       end_at: ENDED_AT,
       status: "completed",
       visibility: "public",
-      verified_reviews: [{ stars: 5 }, { stars: 4 }, { stars: 5 }],
+      verified_reviews: [{ stars: 5, reviewerKind: "verified" as const }, { stars: 4, reviewerKind: "verified" as const }, { stars: 5, reviewerKind: "verified" as const }],
       now: NOW_MS,
     });
 
@@ -55,7 +55,7 @@ describe("T184 auto recap on session end — URL uniqueness and eligibility", ()
   });
 
   it("refuses non-ended, cancelled, private, and [QA] sessions even if reviews exist", () => {
-    const richReviews = [{ stars: 5 }, { stars: 5 }, { stars: 5 }, { stars: 5 }];
+    const richReviews = [{ stars: 5, reviewerKind: "verified" as const }, { stars: 5, reviewerKind: "verified" as const }, { stars: 5, reviewerKind: "verified" as const }, { stars: 5, reviewerKind: "verified" as const }];
 
     const notEnded = buildAutoRecapOnSessionEnd({
       id: "aaaaaaaa-1111-4111-8111-111111111111",
@@ -117,7 +117,7 @@ describe("T184 auto recap on session end — URL uniqueness and eligibility", ()
       end_at: ENDED_AT,
       status: "completed",
       visibility: "public",
-      verified_reviews: [{ stars: 5 }, { stars: 4 }],
+      verified_reviews: [{ stars: 5, reviewerKind: "verified" as const }, { stars: 4, reviewerKind: "verified" as const }],
       write_up: "Short recap.",
       photo_count: 0,
       now: NOW_MS,
@@ -132,7 +132,7 @@ describe("T184 auto recap on session end — URL uniqueness and eligibility", ()
       end_at: ENDED_AT,
       status: "completed",
       visibility: "public",
-      verified_reviews: Array.from({ length: RECAP_MIN_VERIFIED_REVIEWS }, () => ({ stars: 5 })),
+      verified_reviews: Array.from({ length: RECAP_MIN_VERIFIED_REVIEWS }, () => ({ stars: 5, reviewerKind: "verified" as const })),
       now: NOW_MS,
     });
     expect(byReviews.qualifiesForIndex).toBe(true);

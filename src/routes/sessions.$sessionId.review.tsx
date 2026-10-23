@@ -10,11 +10,17 @@ import { useAuth } from "@/lib/auth";
 import { getSessionDetail } from "@/lib/sessions.functions";
 import {
   getSessionReviewState,
+  reviewRefusalMessage,
+  submitGuestSessionReview,
   submitSessionReview,
 } from "@/lib/session-reviews.functions";
 import { uploadReviewPhotosToGallery } from "@/lib/review-photos";
-import type { SupportedReviewLocale } from "@/lib/review-i18n";
-import type { ReviewerKind, SessionReviewDraft } from "@/components/reviews/SessionReviewForm";
+import { getReviewLocaleCopy, type SupportedReviewLocale } from "@/lib/review-i18n";
+import type {
+  ReviewerKind,
+  SessionReviewDraft,
+  SessionReviewSubmitResult,
+} from "@/components/reviews/SessionReviewForm";
 
 export const Route = createFileRoute("/sessions/$sessionId/review" as any)({
   head: () => ({
@@ -25,6 +31,122 @@ export const Route = createFileRoute("/sessions/$sessionId/review" as any)({
   }),
   component: SessionReviewRouteComponent,
 });
+
+const GUEST_CAPTCHA_COPY = "The security check did not pass. Please complete it again and retry.";
+const GUEST_DETAILS_COPY = "Enter your name, a valid email and complete the security check first.";
+
+/**
+ * Turns a server failure into one sentence for the form. The raw message is never
+ * shown: it may carry a Postgres or framework string. Stable codes map to copy.
+ */
+export function friendlyReviewError(err: unknown, fallback: string): Error {
+  const raw = err instanceof Error ? err.message : String(err ?? "");
+  const knownCodes = [
+    "host_cannot_review_own_session",
+    "session_not_ended",
+    "review_window_closed",
+    "qr_verified_attendance_required",
+    "already_reviewed",
+    "review_text_not_allowed",
+  ];
+  const code = knownCodes.find((candidate) => raw.includes(candidate));
+  let message: string;
+  if (code) message = reviewRefusalMessage(code);
+  else if (/captcha|turnstile/i.test(raw)) message = GUEST_CAPTCHA_COPY;
+  else message = fallback;
+  return Object.assign(new Error(message), { friendlyMessage: message });
+}
+
+type SubmitReviewFn = (args: { data: Record<string, unknown> }) => Promise<unknown>;
+
+export type SubmitRouteReviewInput = {
+  signedIn: boolean;
+  sessionId: string;
+  sessionTitle: string;
+  sport?: string | null;
+  draft: SessionReviewDraft;
+};
+
+export type SubmitRouteReviewDeps = {
+  submitReview: SubmitReviewFn;
+  submitGuestReview: SubmitReviewFn;
+  uploadPhotos: typeof uploadReviewPhotosToGallery;
+  photoWarningCopy?: string;
+};
+
+/**
+ * Submits a review from the review route.
+ *
+ * - Signed in: the review is saved first. Photos upload afterwards, and a photo failure
+ *   becomes a non-blocking `warning`; the review is never reported as unsaved, and the
+ *   insert is never retried.
+ * - Guest: name, email and the Turnstile token go to `submitGuestSessionReview`. The
+ *   promise resolves only on a server OK, which is what lets the form say "queued".
+ */
+export async function submitRouteReview(
+  input: SubmitRouteReviewInput,
+  deps: SubmitRouteReviewDeps,
+): Promise<SessionReviewSubmitResult> {
+  const { draft } = input;
+
+  if (!input.signedIn) {
+    const guestName = draft.guestName?.trim() ?? "";
+    const guestEmail = draft.guestEmail?.trim() ?? "";
+    const turnstileToken = draft.turnstileToken?.trim() ?? "";
+    if (!guestName || !guestEmail.includes("@") || turnstileToken.length < 10) {
+      throw friendlyReviewError(new Error("guest_details_missing"), GUEST_DETAILS_COPY);
+    }
+    try {
+      await deps.submitGuestReview({
+        data: {
+          session_id: draft.sessionId,
+          stars: draft.stars,
+          tags: draft.tags,
+          review_text: draft.reviewText,
+          consent_public: draft.consentPublic,
+          guest_name: guestName,
+          guest_email: guestEmail,
+          turnstile_token: turnstileToken,
+        },
+      });
+    } catch (err: unknown) {
+      throw friendlyReviewError(err, "That review could not be saved. Please try again.");
+    }
+    return { warning: null };
+  }
+
+  try {
+    await deps.submitReview({
+      data: {
+        session_id: draft.sessionId,
+        stars: draft.stars,
+        tags: draft.tags,
+        review_text: draft.reviewText,
+        consent_public: draft.consentPublic,
+      },
+    });
+  } catch (err: unknown) {
+    throw friendlyReviewError(err, "That review could not be saved. Please try again.");
+  }
+
+  // The review is saved. From here on, nothing may say it failed.
+  if (!draft.photoFiles || draft.photoFiles.length === 0) return { warning: null };
+  try {
+    await deps.uploadPhotos({
+      sessionId: draft.sessionId,
+      sessionTitle: input.sessionTitle,
+      files: draft.photoFiles,
+      consentPublic: draft.consentPublic,
+      sport: input.sport ?? null,
+    });
+    return { warning: null };
+  } catch {
+    return {
+      warning:
+        deps.photoWarningCopy ?? getReviewLocaleCopy("en").photoUploadWarning,
+    };
+  }
+}
 
 export type SessionReviewDeepLinkSheetProps = {
   sessionId: string;
@@ -108,61 +230,114 @@ export function SessionReviewDeepLinkSheet({
   );
 }
 
+function ReviewRouteFrame({ sessionId, children }: { sessionId: string; children: React.ReactNode }) {
+  return (
+    <div className="min-h-screen bg-background pb-16">
+      <header className="flex items-center gap-3 border-b border-border bg-background/85 px-5 py-3 backdrop-blur">
+        <BackButton fallbackTo={`/sessions/${sessionId}`} />
+        <p className="text-[10px] font-bold uppercase tracking-[0.26em] text-gold">Session review</p>
+      </header>
+      <main className="mx-auto max-w-xl px-5 py-6">{children}</main>
+    </div>
+  );
+}
+
+function ReviewRouteSkeleton() {
+  return (
+    <div role="status" aria-label="Loading review" className="space-y-4 animate-pulse">
+      <div className="h-6 w-2/3 rounded bg-card/70" />
+      <div className="h-11 w-full rounded-xl bg-card/70" />
+      <div className="h-32 w-full rounded-2xl bg-card/70" />
+    </div>
+  );
+}
+
+function ReviewRouteError({ message, onRetry }: { message: string; onRetry: () => void }) {
+  return (
+    <div role="alert" className="space-y-3 rounded-2xl border border-rose-400/30 bg-rose-400/5 p-4">
+      <p className="text-sm text-rose-200">{message}</p>
+      <button
+        type="button"
+        onClick={onRetry}
+        className="min-h-11 rounded-xl border border-border px-4 text-sm font-semibold text-pearl"
+      >
+        Try again
+      </button>
+    </div>
+  );
+}
+
 function SessionReviewRouteComponent() {
   const { sessionId } = Route.useParams();
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const fetchDetail = useServerFn(getSessionDetail);
   const fetchReviewState = useServerFn(getSessionReviewState);
   const submitReview = useServerFn(submitSessionReview);
+  const submitGuestReview = useServerFn(submitGuestSessionReview);
 
   const detailQ = useQuery({
     queryKey: ["session-review-deeplink-detail", sessionId],
     queryFn: () => fetchDetail({ data: { id: sessionId } }),
   });
 
+  const signedIn = Boolean(user?.id);
+
   const reviewStateQ = useQuery({
     queryKey: ["session-review-deeplink-state", sessionId, user?.id ?? "guest"],
-    enabled: Boolean(user?.id),
+    enabled: signedIn,
     queryFn: () => fetchReviewState({ data: { session_id: sessionId } }),
   });
 
   const session = (detailQ.data as any)?.session;
   const sessionTitle = String(session?.title ?? "Session");
-  const signedIn = Boolean(user?.id);
   const reviewState = reviewStateQ.data;
 
-  async function handleRouteSubmit(draft: SessionReviewDraft) {
-    if (signedIn) {
-      await submitReview({
-        data: {
-          session_id: draft.sessionId,
-          stars: draft.stars,
-          tags: draft.tags,
-          review_text: draft.reviewText,
-          consent_public: draft.consentPublic,
-        },
-      });
-      if (draft.photoFiles && draft.photoFiles.length > 0) {
-        await uploadReviewPhotosToGallery({
-          sessionId: draft.sessionId,
-          sessionTitle,
-          files: draft.photoFiles,
-          consentPublic: draft.consentPublic,
-          sport: session?.sports?.name ?? null,
-        });
-      }
-    }
-  }
+  // Never show the member form before the viewer's state is known: wait for auth,
+  // the session, and (for a signed-in viewer) the review state.
+  const stateKnown = !authLoading && (!signedIn || reviewStateQ.isSuccess);
 
   return (
-    <SessionReviewDeepLinkSheet
-      sessionId={sessionId}
-      sessionTitle={sessionTitle}
-      signedIn={signedIn}
-      isHost={Boolean(reviewState?.isHost)}
-      canReview={Boolean(reviewState?.canReview)}
-      alreadyReviewed={Boolean(reviewState?.alreadyReviewed)}
-      onSubmit={handleRouteSubmit}
-    />
+    <ReviewRouteFrame sessionId={sessionId}>
+      {detailQ.isPending ? (
+        <ReviewRouteSkeleton />
+      ) : detailQ.isError ? (
+        <ReviewRouteError
+          message="We couldn't load this session. Check your connection and try again."
+          onRetry={() => void detailQ.refetch()}
+        />
+      ) : !stateKnown && signedIn && reviewStateQ.isError ? (
+        <ReviewRouteError
+          message="We couldn't check your review eligibility. Try again."
+          onRetry={() => void reviewStateQ.refetch()}
+        />
+      ) : !stateKnown ? (
+        <ReviewRouteSkeleton />
+      ) : (
+        <SessionReviewDeepLinkSheet
+          sessionId={sessionId}
+          sessionTitle={sessionTitle}
+          signedIn={signedIn}
+          isHost={Boolean(reviewState?.isHost)}
+          canReview={Boolean(reviewState?.canReview)}
+          alreadyReviewed={Boolean(reviewState?.alreadyReviewed)}
+          onSubmit={(draft) =>
+            submitRouteReview(
+              {
+                signedIn,
+                sessionId: draft.sessionId,
+                sessionTitle,
+                sport: session?.sports?.name ?? null,
+                draft,
+              },
+              {
+                submitReview: submitReview as SubmitReviewFn,
+                submitGuestReview: submitGuestReview as SubmitReviewFn,
+                uploadPhotos: uploadReviewPhotosToGallery,
+              },
+            )
+          }
+        />
+      )}
+    </ReviewRouteFrame>
   );
 }

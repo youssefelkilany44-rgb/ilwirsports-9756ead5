@@ -1,10 +1,9 @@
-import { createFileRoute, Link, redirect } from "@tanstack/react-router";
+import { createFileRoute, Link, redirect, useRouter } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { motion } from "framer-motion";
-import { ArrowLeft, Crown, Shield, Flame, HandHeart, TrendingUp, Users, Loader2, Calendar, ArrowRight } from "lucide-react";
+import { ArrowLeft, Crown, Shield, Flame, HandHeart, TrendingUp, Users, Calendar, ArrowRight } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { getSessionDetail } from "@/lib/sessions.functions";
 import { getSessionMvpAwards, type MvpCategory } from "@/lib/mvp.functions";
 import { formatSessionRangeLong } from "@/lib/format-datetime";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
@@ -23,9 +22,11 @@ import {
 import {
   recapIndexDecision,
   recapAggregateRating,
+  recapStructuredRating,
   recapSportsEventJsonLd,
   recapRobots,
 } from "@/lib/recap-seo";
+import { RecapReviewsBlock } from "@/components/reviews/RecapReviewsBlock";
 import { toast } from "sonner";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -93,13 +94,20 @@ export const Route = createFileRoute("/sessions_/$sessionId/recap")({
     if (!data) return null;
     // Every review in this table is an authenticated, QR-verified attendee
     // until T180 adds reviewer kinds; then the same call narrows to verified.
-    const decision = recapIndexDecision({
+    // Phase C review (Major): index only an eligible session (public, ended, not cancelled,
+    // not QA) that also clears the content threshold; otherwise noindex and no rating.
+    const threshold = recapIndexDecision({
       verifiedReviews: data.reviews.length,
       writeUpWords: data.writeUpWords,
       photos: data.photoCount,
     });
-    const rating = recapAggregateRating(data.reviews.map((r) => ({ stars: r.stars })));
-    return { ...data, decision, rating };
+    const decision = data.indexEligible ? threshold : { ...threshold, indexable: false };
+    const verifiedForRecap = data.reviews.map((r) => ({ stars: r.stars, reviewerKind: "verified" as const }));
+    // The page shows the verified rating next to the reviews it is computed from.
+    const pageRating = recapAggregateRating(verifiedForRecap);
+    // Structured data carries the rating only when the recap is indexable.
+    const structuredRating = recapStructuredRating(decision, verifiedForRecap);
+    return { ...data, decision, pageRating, structuredRating };
   },
   head: ({ loaderData, params }) => {
     const url = `${APP_ORIGIN}/sessions/${params.sessionId}/recap`;
@@ -122,8 +130,8 @@ export const Route = createFileRoute("/sessions_/$sessionId/recap")({
       url,
       venueName: loaderData.session.venue_name,
       city: loaderData.session.city,
-      reviewCount: loaderData.rating?.reviewCount ?? 0,
-      ratingValue: loaderData.rating?.ratingValue ?? 0,
+      reviewCount: loaderData.structuredRating?.reviewCount ?? 0,
+      ratingValue: loaderData.structuredRating?.ratingValue ?? 0,
     });
     return {
       meta: [
@@ -143,12 +151,33 @@ export const Route = createFileRoute("/sessions_/$sessionId/recap")({
   component: RecapPage,
 });
 
+/** No public recap for this id (private, unknown, or not found). Nothing here is indexable. */
+function RecapNotAvailable({ sessionId }: { sessionId: string }) {
+  return (
+    <div className="min-h-screen bg-background px-5 py-10 text-pearl">
+      <p role="status" className="text-sm text-mist">
+        This recap is not available.
+      </p>
+      <Link
+        to="/sessions/$sessionId"
+        params={{ sessionId }}
+        className="mt-4 inline-flex min-h-11 items-center rounded-xl border border-border px-4 text-sm font-semibold"
+      >
+        Back to session
+      </Link>
+    </div>
+  );
+}
+
 function RecapPage() {
   const { sessionId } = Route.useParams();
   const { reduced } = useMotionPreference();
 
-  const fetchDetail = useServerFn(getSessionDetail);
   const fetchAwards = useServerFn(getSessionMvpAwards);
+  const router = useRouter();
+  // The recap body renders from the loader, so the server HTML carries the write-up,
+  // the verified reviews and the rating, not a spinner.
+  const loaderData = Route.useLoaderData();
 
   // T144 — "Turn into article" creates a DRAFT through the article engine.
   // Admin-only, because the engine is admin-only; the button is hidden for
@@ -168,10 +197,6 @@ function RecapPage() {
     }
   };
 
-  const detailQ = useQuery({
-    queryKey: ["session", sessionId],
-    queryFn: () => fetchDetail({ data: { id: sessionId } }),
-  });
   // T144 — awards and XP stay behind sign-in. The recap itself is public;
   // who won MVP is not.
   const { user: authUser } = useAuth();
@@ -181,15 +206,12 @@ function RecapPage() {
     queryFn: () => fetchAwards({ data: { session_id: sessionId } }),
   });
 
-  if (detailQ.isLoading || (!!authUser?.id && awardsQ.isLoading)) {
-    return (
-      <div className="grid min-h-screen place-items-center bg-background text-mist">
-        <Loader2 className="h-6 w-6 animate-spin" />
-      </div>
-    );
+  if (!loaderData) {
+    return <RecapNotAvailable sessionId={sessionId} />;
   }
 
-  const s = (detailQ.data as any)?.session;
+  const s = loaderData.session;
+  const awardsLoading = !!authUser?.id && awardsQ.isLoading;
   const awards = ((awardsQ.data as any)?.awards ?? []) as Array<any>;
   const mvpAwards = awards.filter((a) => a.category === "mvp");
   const rest = awards.filter((a) => a.category !== "mvp");
@@ -245,7 +267,9 @@ function RecapPage() {
               )}
             </div>
 
-            {mvpAwards.length === 0 ? (
+            {awardsLoading ? (
+              <p className="mt-4 text-sm text-mist">Loading awards…</p>
+            ) : mvpAwards.length === 0 ? (
               <p className="mt-4 text-sm text-mist">
                 No MVP selected yet. The host can still award one for 24 hours after the session.
               </p>
@@ -328,7 +352,9 @@ function RecapPage() {
               </div>
             </div>
 
-            {awards.length === 0 ? (
+            {awardsLoading ? (
+              <p className="mt-4 text-sm text-mist">Loading awards…</p>
+            ) : awards.length === 0 ? (
               <p className="mt-4 text-sm text-mist">No awards yet for this session.</p>
             ) : (
               <ul className="mt-4 space-y-2">
@@ -429,6 +455,27 @@ function RecapPage() {
               {s.venue_name && <p className="mt-1 truncate text-sm text-pearl">{s.venue_name}</p>}
             </motion.section>
           )}
+
+          {/* Write-up and verified reviews: rendered from the loader (SSR body). */}
+          {loaderData.writeUp ? (
+            <section
+              aria-labelledby="recap-writeup-heading"
+              className="rounded-3xl border border-border bg-card/60 p-5"
+            >
+              <h2 id="recap-writeup-heading" className="font-display text-lg font-bold text-pearl">
+                The recap
+              </h2>
+              <p dir="auto" className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-pearl/95">
+                {loaderData.writeUp}
+              </p>
+            </section>
+          ) : null}
+
+          <RecapReviewsBlock
+            reviews={loaderData.reviews}
+            rating={loaderData.pageRating}
+            onModerated={() => void router.invalidate()}
+          />
 
           {/* CTA */}
           <div className="flex flex-col gap-2 sm:flex-row">

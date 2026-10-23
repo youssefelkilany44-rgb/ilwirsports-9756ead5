@@ -14,6 +14,10 @@ import { PrayerAwareCallout } from "@/components/sessions/PrayerAwareCallout";
 import { GoldenHeroStrip } from "@/components/sessions/GoldenHeroStrip";
 import { ClubFixtureHeader } from "@/components/sessions/ClubFixtureHeader";
 import { SessionReviewSection } from "@/components/reviews/SessionReviewSection";
+import { SessionReviewList } from "@/components/reviews/SessionReviewList";
+import type { SessionReviewSubmitResult } from "@/components/reviews/SessionReviewForm";
+import { uploadReviewPhotosToGallery } from "@/lib/review-photos";
+import { getReviewLocaleCopy } from "@/lib/review-i18n";
 import {
   getSessionReviewState,
   submitSessionReview,
@@ -418,7 +422,8 @@ function SessionDetailPageInner() {
     tags: string[];
     reviewText: string;
     consentPublic: boolean;
-  }) => {
+    photoFiles?: File[];
+  }): Promise<SessionReviewSubmitResult> => {
     setReviewError(null);
     try {
       await submitReviewFn({
@@ -431,6 +436,7 @@ function SessionDetailPageInner() {
         },
       });
       qc.invalidateQueries({ queryKey: ["session-review-state", sessionId] });
+      qc.invalidateQueries({ queryKey: ["session-public-reviews", sessionId] });
     } catch (e: any) {
       const message = String(e?.message ?? "");
       // The RPC raises with stable codes; show the sentence, not the SQL.
@@ -446,6 +452,21 @@ function SessionDetailPageInner() {
                 : "That review could not be saved. Please try again.",
       );
       throw e;
+    }
+    // The review is saved. Photos are a separate step: a failure here is a warning on the
+    // form, never a save failure, and the review insert is not retried.
+    if (!draft.photoFiles || draft.photoFiles.length === 0) return { warning: null };
+    try {
+      await uploadReviewPhotosToGallery({
+        sessionId: draft.sessionId,
+        sessionTitle: String(s?.title ?? "Session"),
+        files: draft.photoFiles,
+        consentPublic: draft.consentPublic,
+        sport: s?.sports?.name ?? null,
+      });
+      return { warning: null };
+    } catch {
+      return { warning: getReviewLocaleCopy("en").photoUploadWarning };
     }
   };
   // Active membership ONLY (conv-B): getSessionDetail returns every row
@@ -1525,6 +1546,7 @@ function SessionDetailPageInner() {
         alreadyReviewed={!!reviewState?.alreadyReviewed}
         onSubmit={submitReview}
       />
+      <SessionReviewList sessionId={sessionId} />
       {reviewError && (
         <p role="alert" className="mt-2 px-5 text-xs text-rose-200">
           {reviewError}

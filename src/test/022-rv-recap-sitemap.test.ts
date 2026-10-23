@@ -26,7 +26,7 @@ describe("T184 sitemap-recaps.xml lists only qualifying recaps", () => {
       updated_at: "2026-10-21T08:00:00.000Z",
       status: "completed",
       visibility: "public",
-      verified_reviews: Array.from({ length: RECAP_MIN_VERIFIED_REVIEWS }, () => ({ stars: 5 })),
+      verified_reviews: Array.from({ length: RECAP_MIN_VERIFIED_REVIEWS }, () => ({ stars: 5, reviewerKind: "verified" as const })),
     },
     {
       // Identical title, distinct session id — qualifies via write-up + photo
@@ -48,7 +48,7 @@ describe("T184 sitemap-recaps.xml lists only qualifying recaps", () => {
       end_at: ENDED_AT,
       status: "completed",
       visibility: "public",
-      verified_reviews: [{ stars: 5 }],
+      verified_reviews: [{ stars: 5, reviewerKind: "verified" }],
       recap_text: "Good game.",
       photo_count: 0,
     },
@@ -59,7 +59,7 @@ describe("T184 sitemap-recaps.xml lists only qualifying recaps", () => {
       end_at: ENDED_AT,
       status: "completed",
       visibility: "private",
-      verified_reviews: Array.from({ length: 5 }, () => ({ stars: 5 })),
+      verified_reviews: Array.from({ length: 5 }, () => ({ stars: 5, reviewerKind: "verified" as const })),
     },
     {
       // Cancelled session -> MUST BE EXCLUDED
@@ -68,7 +68,7 @@ describe("T184 sitemap-recaps.xml lists only qualifying recaps", () => {
       end_at: ENDED_AT,
       status: "cancelled",
       visibility: "public",
-      verified_reviews: Array.from({ length: 5 }, () => ({ stars: 5 })),
+      verified_reviews: Array.from({ length: 5 }, () => ({ stars: 5, reviewerKind: "verified" as const })),
     },
     {
       // [QA] session -> MUST BE EXCLUDED
@@ -77,7 +77,7 @@ describe("T184 sitemap-recaps.xml lists only qualifying recaps", () => {
       end_at: ENDED_AT,
       status: "completed",
       visibility: "public",
-      verified_reviews: Array.from({ length: 5 }, () => ({ stars: 5 })),
+      verified_reviews: Array.from({ length: 5 }, () => ({ stars: 5, reviewerKind: "verified" as const })),
     },
     {
       // Future / non-ended session -> MUST BE EXCLUDED
@@ -86,7 +86,7 @@ describe("T184 sitemap-recaps.xml lists only qualifying recaps", () => {
       end_at: FUTURE_END_AT,
       status: "scheduled",
       visibility: "public",
-      verified_reviews: Array.from({ length: 5 }, () => ({ stars: 5 })),
+      verified_reviews: Array.from({ length: 5 }, () => ({ stars: 5, reviewerKind: "verified" as const })),
     },
   ];
 
@@ -119,13 +119,13 @@ describe("T184 sitemap-recaps.xml lists only qualifying recaps", () => {
     expect(xml).not.toContain("77777777-7777-4777-8777-777777777777");
   });
 
-  it("wires the /sitemap-recaps.xml route handler to recapIndexDecision and renderUrlset", () => {
+  it("wires the /sitemap-recaps.xml route handler to buildAutoRecapOnSessionEnd and renderUrlset, with no dead decision call", () => {
     const source = readFileSync(
       resolvePath(process.cwd(), "src/routes/sitemap-recaps[.]xml.ts"),
       "utf8",
     );
-    expect(source).toContain('createFileRoute("/sitemap-recaps.xml")');
-    expect(source).toContain("recapIndexDecision");
+    expect(source).toMatch(/createFileRoute\("\/sitemap-recaps\.xml"/);
+    expect(source).not.toContain("void recapIndexDecision");
     expect(source).toContain("buildAutoRecapOnSessionEnd");
     expect(source).toContain("renderUrlset");
   });

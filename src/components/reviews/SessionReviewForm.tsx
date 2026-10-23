@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { Star } from "lucide-react";
 import { VerifiedTick } from "@/components/identity/VerifiedTick";
@@ -7,6 +7,7 @@ import {
   clearReviewDraftFromSessionStorage,
   getReviewLocaleCopy,
   loadReviewDraftFromSessionStorage,
+  REVIEW_XP_AMOUNT,
   saveReviewDraftToSessionStorage,
   type SupportedReviewLocale,
 } from "@/lib/review-i18n";
@@ -29,9 +30,17 @@ export type SessionReviewDraft = {
   photoFiles?: File[];
 };
 
+/**
+ * What a successful submit may report back. The review is already saved when this
+ * is returned; `warning` is a non-blocking note (for example, photos that did not upload).
+ */
+export type SessionReviewSubmitResult = { warning?: string | null };
+
 export type SessionReviewFormProps = {
   sessionId: string;
-  onSubmit: (draft: SessionReviewDraft) => Promise<void> | void;
+  onSubmit: (
+    draft: SessionReviewDraft,
+  ) => Promise<SessionReviewSubmitResult | void> | SessionReviewSubmitResult | void;
   xpAmount?: number;
   disabled?: boolean;
   reviewerKind?: ReviewerKind;
@@ -54,10 +63,12 @@ export function VerifiedReviewBadge({ locale = "en" }: { locale?: SupportedRevie
   );
 }
 
+const SAVE_FAILED_COPY = "We couldn't save your review. Please try again.";
+
 export function SessionReviewForm({
   sessionId,
   onSubmit,
-  xpAmount = 10,
+  xpAmount = REVIEW_XP_AMOUNT,
   disabled = false,
   reviewerKind,
   locale = "en",
@@ -67,26 +78,45 @@ export function SessionReviewForm({
 }: SessionReviewFormProps) {
   const reduceMotion = useReducedMotion();
   const copy = getReviewLocaleCopy(locale);
-  const initialDraft = loadReviewDraftFromSessionStorage(sessionId);
 
-  const [stars, setStars] = useState<number>(() => initialDraft?.stars ?? 0);
-  const [tags, setTags] = useState<string[]>(() => initialDraft?.tags ?? []);
-  const [reviewText, setReviewText] = useState<string>(() => initialDraft?.reviewText ?? "");
-  const [consentPublic, setConsentPublic] = useState<boolean>(() => initialDraft?.consentPublic ?? false);
-  const [guestName, setGuestName] = useState<string>(() => initialDraft?.guestName ?? "");
-  const [guestEmail, setGuestEmail] = useState<string>(() => initialDraft?.guestEmail ?? "");
+  // Defaults only. The stored draft is read in an effect, after mount, so the server
+  // render and the first client render agree (no hydration mismatch).
+  const [stars, setStars] = useState<number>(0);
+  const [tags, setTags] = useState<string[]>([]);
+  const [reviewText, setReviewText] = useState<string>("");
+  const [consentPublic, setConsentPublic] = useState<boolean>(false);
+  const [guestName, setGuestName] = useState<string>("");
+  const [guestEmail, setGuestEmail] = useState<string>("");
+  // The Turnstile widget is the only source of the token. The server verifies it.
   const [turnstileToken, setTurnstileToken] = useState<string>("");
+  const [turnstileKey, setTurnstileKey] = useState<number>(0);
   const [internalPhotos, setInternalPhotos] = useState<File[]>([]);
-  const [status, setStatus] = useState<string>(() =>
-    initialDraft?.stars ? `${initialDraft.stars} out of 5 stars` : "No rating selected",
-  );
+  const [status, setStatus] = useState<string>("No rating selected");
   const [error, setError] = useState("");
+  const [warning, setWarning] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const draftLoadedRef = useRef(false);
 
   const activePhotos = photoFiles ?? internalPhotos;
 
+  // Load the saved draft once, after mount.
   useEffect(() => {
+    if (draftLoadedRef.current) return;
+    draftLoadedRef.current = true;
+    const draft = loadReviewDraftFromSessionStorage(sessionId);
+    if (!draft) return;
+    setStars(draft.stars);
+    setTags(draft.tags);
+    setReviewText(draft.reviewText);
+    setConsentPublic(draft.consentPublic);
+    setGuestName(draft.guestName ?? "");
+    setGuestEmail(draft.guestEmail ?? "");
+    if (draft.stars) setStatus(`${draft.stars} out of 5 stars`);
+  }, [sessionId]);
+
+  useEffect(() => {
+    if (!draftLoadedRef.current) return;
     if (reviewerKind !== "guest") return;
     if (stars === 0 && tags.length === 0 && !reviewText && !consentPublic && !guestName && !guestEmail) {
       return;
@@ -169,6 +199,7 @@ export function SessionReviewForm({
 
     setBusy(true);
     setError("");
+    setWarning(null);
     try {
       const payload: SessionReviewDraft = {
         sessionId,
@@ -186,16 +217,23 @@ export function SessionReviewForm({
           : {}),
         ...(activePhotos.length > 0 ? { photoFiles: activePhotos } : {}),
       };
-      await onSubmit(payload);
+      const result = await onSubmit(payload);
       clearReviewDraftFromSessionStorage(sessionId);
       setSubmitted(true);
+      if (result?.warning) setWarning(result.warning);
       if (reviewerKind === "guest") {
         setStatus("Guest review submitted and queued for verification.");
       } else {
         setStatus(`Review saved. You earned ${xpAmount} XP for honest feedback.`);
       }
-    } catch {
-      setError("We couldn't save your review. Please try again.");
+    } catch (err: unknown) {
+      const friendly = (err as { friendlyMessage?: unknown } | null)?.friendlyMessage;
+      setError(typeof friendly === "string" && friendly ? friendly : SAVE_FAILED_COPY);
+      if (reviewerKind === "guest") {
+        // A Turnstile token is single-use. Remount the widget so the next try gets a fresh one.
+        setTurnstileToken("");
+        setTurnstileKey((key) => key + 1);
+      }
     } finally {
       setBusy(false);
     }
@@ -362,20 +400,9 @@ export function SessionReviewForm({
               />
             </div>
             <div>
-              <label htmlFor="session-review-turnstile" className="block text-xs font-semibold text-pearl">
-                {copy.guestForm.turnstileLabel}
-              </label>
-              <input
-                id="session-review-turnstile"
-                name="turnstileToken"
-                type="text"
-                value={turnstileToken}
-                onChange={(event) => setTurnstileToken(event.target.value)}
-                disabled={disabled || busy || submitted}
-                placeholder="Turnstile verification token"
-                className="mt-1 min-h-10 w-full rounded-lg border border-border/60 bg-background/70 px-3 text-sm text-pearl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-200"
-              />
+              <p className="block text-xs font-semibold text-pearl">{copy.guestForm.turnstileLabel}</p>
               <TurnstileWidget
+                key={turnstileKey}
                 onToken={(token) => setTurnstileToken(token)}
                 onExpire={() => setTurnstileToken("")}
                 action="guest_session_review"
@@ -427,6 +454,11 @@ export function SessionReviewForm({
         <p role="status" aria-live="polite" className="min-h-5 text-sm text-emerald-100">
           {status}
         </p>
+        {warning ? (
+          <p data-testid="review-photo-warning" role="status" className="text-sm text-amber-100">
+            {warning}
+          </p>
+        ) : null}
         {error ? (
           <p role="alert" className="text-sm text-red-200">
             {error}

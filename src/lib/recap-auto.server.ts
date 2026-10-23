@@ -15,6 +15,7 @@
 
 import { APP_ORIGIN } from "@/lib/routes";
 import {
+  countRecapWords,
   recapAggregateRating,
   recapIndexDecision,
   recapRobots,
@@ -22,9 +23,12 @@ import {
   type RecapIndexDecision,
 } from "@/lib/recap-seo";
 
+export { countRecapWords };
+
 export const INDEXNOW_KEY = "ilwirsports-indexnow-2026-key";
 export const INDEXNOW_KEY_LOCATION = `${APP_ORIGIN}/ilwir-indexnow-key.txt`;
 export const INDEXNOW_ENDPOINT = "https://api.indexnow.org/indexnow";
+export const INDEXNOW_TIMEOUT_MS = 5000;
 
 export type AutoRecapSessionInput = {
   id: string;
@@ -80,12 +84,6 @@ export type AutoRecapResult = {
   };
 };
 
-export function countRecapWords(text?: string | null): number {
-  const trimmed = String(text ?? "").trim();
-  if (!trimmed) return 0;
-  return trimmed.split(/\s+/).length;
-}
-
 export function isQaSessionTitle(title?: string | null): boolean {
   if (!title) return false;
   return /\[qa\]/i.test(title);
@@ -98,7 +96,7 @@ export function buildAutoRecapOnSessionEnd(session: AutoRecapSessionInput): Auto
 
   const rawReviews = session.verified_reviews ?? [];
   const verifiedOnly: RatingReview[] = rawReviews
-    .filter((r) => (r.reviewerKind ?? "verified") === "verified")
+    .filter((r) => r.reviewerKind === "verified") // fail closed: unknown kind is not verified
     .map((r) => ({ stars: r.stars, reviewerKind: "verified" as const }));
 
   const writeUpWords = countRecapWords(session.write_up);
@@ -126,7 +124,7 @@ export function buildAutoRecapOnSessionEnd(session: AutoRecapSessionInput): Auto
     ["cancelled", "canceled"].includes(session.status.toLowerCase())
   ) {
     refusalReason = "session_cancelled";
-  } else if (session.visibility && session.visibility.toLowerCase() !== "public") {
+  } else if ((session.visibility ?? "").toLowerCase() !== "public") { // fail closed
     refusalReason = "session_private";
   } else if (Number.isNaN(endMs) || endMs > nowMs) {
     refusalReason = "session_not_ended";
@@ -203,6 +201,8 @@ export async function pingIndexNowForRecap(
         keyLocation: INDEXNOW_KEY_LOCATION,
         urlList: [recap.url],
       }),
+      // A slow IndexNow must never hold up the review submit that triggered the ping.
+      signal: AbortSignal.timeout(INDEXNOW_TIMEOUT_MS),
     });
 
     if (!response.ok) {

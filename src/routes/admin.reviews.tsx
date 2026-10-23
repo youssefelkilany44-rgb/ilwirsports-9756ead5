@@ -10,6 +10,17 @@ import {
   moderateSessionReview,
   type AdminReviewQueueItem,
 } from "@/lib/session-reviews.functions";
+import { ReviewStaffChip } from "@/components/reviews/ReviewStaffChip";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 export const Route = createFileRoute("/admin/reviews" as any)({
   beforeLoad: async ({ location }) => requireAdminSession("admin-reviews", location.pathname),
@@ -18,6 +29,31 @@ export const Route = createFileRoute("/admin/reviews" as any)({
 
 export type ReviewModerationFilter = "pending" | "hidden" | "deleted";
 const FILTERS: readonly ReviewModerationFilter[] = ["pending", "hidden", "deleted"];
+
+export type AdminModerationAction = "hide" | "restore" | "soft_delete" | "purge";
+
+/** The server enforces the same floor (`reason` trimmed, min 8). The UI never sends less. */
+export const MIN_MODERATION_REASON_LENGTH = 8;
+
+const ACTION_DONE_COPY: Record<AdminModerationAction, string> = {
+  hide: "hidden",
+  restore: "restored",
+  soft_delete: "deleted",
+  purge: "purged",
+};
+
+/** "Review hidden" or "Comment purged": the noun follows the item, not a fixed word. */
+export function moderationToastText(
+  targetType: AdminReviewQueueItem["targetType"],
+  action: AdminModerationAction,
+): string {
+  const noun = targetType === "article_comment" ? "Comment" : "Review";
+  return `${noun} ${ACTION_DONE_COPY[action]}`;
+}
+
+export function isModerationReasonValid(reason: string): boolean {
+  return reason.trim().length >= MIN_MODERATION_REASON_LENGTH;
+}
 
 export function AdminReviewsModerationPage() {
   const listFn = useServerFn(listModeratedReviews);
@@ -28,6 +64,10 @@ export function AdminReviewsModerationPage() {
   const [filter, setFilter] = useState<ReviewModerationFilter>("pending");
   const [reasonById, setReasonById] = useState<Record<string, string>>({});
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState<{
+    item: AdminReviewQueueItem;
+    action: "soft_delete" | "purge";
+  } | null>(null);
 
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ["admin-reviews-queue", filter],
@@ -37,35 +77,39 @@ export function AdminReviewsModerationPage() {
   const items: AdminReviewQueueItem[] = data?.items ?? [];
   const isAdmin = Boolean(data?.isAdmin);
 
-  async function handleAction(
-    item: AdminReviewQueueItem,
-    action: "hide" | "restore" | "soft_delete" | "purge",
-  ) {
-    const rawReason = (reasonById[item.id] ?? "").trim();
-    const effectiveReason =
-      rawReason.length >= 8
-        ? rawReason
-        : `Staff moderation (${action}) via /admin/reviews`;
+  async function handleAction(item: AdminReviewQueueItem, action: AdminModerationAction) {
+    // No silent boilerplate: a reason the moderator typed is the only reason we send.
+    const reason = (reasonById[item.id] ?? "").trim();
+    if (!isModerationReasonValid(reason)) {
+      toast.error(`Write a moderation reason of at least ${MIN_MODERATION_REASON_LENGTH} characters.`);
+      return;
+    }
 
     setBusyId(item.id);
     try {
       if (item.targetType === "article_comment") {
-        await modCommentFn({
-          data: { comment_id: item.id, action, reason: effectiveReason },
-        });
+        await modCommentFn({ data: { comment_id: item.id, action, reason } });
       } else {
-        await modReviewFn({
-          data: { review_id: item.id, action, reason: effectiveReason },
-        });
+        await modReviewFn({ data: { review_id: item.id, action, reason } });
       }
-      toast.success(`Review ${action === "restore" ? "restored" : action}`);
+      toast.success(moderationToastText(item.targetType, action));
       void qc.invalidateQueries({ queryKey: ["admin-reviews-queue"] });
-    } catch (err: any) {
-      toast.error(err?.message ?? "Moderation failed");
+    } catch (err: unknown) {
+      toast.error(err instanceof Error && err.message ? err.message : "Moderation failed");
     } finally {
       setBusyId(null);
     }
   }
+
+  function requestAction(item: AdminReviewQueueItem, action: AdminModerationAction) {
+    if (action === "soft_delete" || action === "purge") {
+      setConfirming({ item, action });
+      return;
+    }
+    void handleAction(item, action);
+  }
+
+  const reasonOk = (item: AdminReviewQueueItem) => isModerationReasonValid(reasonById[item.id] ?? "");
 
   return (
     <div className="p-6 text-foreground">
@@ -105,17 +149,27 @@ export function AdminReviewsModerationPage() {
       </div>
 
       {isLoading && <p className="mt-4 text-sm text-muted-foreground">Loading moderation queue…</p>}
-      {error && (
-        <p role="alert" className="mt-4 text-sm text-rose-400">
-          {(error as Error).message || "Failed to load moderation queue."}
-        </p>
-      )}
 
-      {!isLoading && items.length === 0 ? (
+      {error ? (
+        <div role="alert" className="mt-4 flex flex-wrap items-center gap-3 text-sm text-rose-400">
+          <span>{(error as Error).message || "Failed to load moderation queue."}</span>
+          <button
+            type="button"
+            onClick={() => void refetch()}
+            className="rounded-md border border-border px-3 py-1 text-xs font-medium text-foreground hover:border-primary"
+          >
+            Try again
+          </button>
+        </div>
+      ) : null}
+
+      {!isLoading && !error && items.length === 0 ? (
         <div className="mt-8 rounded-xl border border-border bg-card/40 p-8 text-center text-sm text-muted-foreground">
           No <span className="capitalize text-foreground">{filter}</span> reviews or comments.
         </div>
-      ) : (
+      ) : null}
+
+      {!error && items.length > 0 && (
         <div className="mt-6 space-y-3">
           {items.map((item) => (
             <article
@@ -170,8 +224,9 @@ export function AdminReviewsModerationPage() {
                   onChange={(e) =>
                     setReasonById((prev) => ({ ...prev, [item.id]: e.target.value }))
                   }
-                  placeholder="Moderation reason (min 8 chars)…"
+                  placeholder={`Moderation reason (min ${MIN_MODERATION_REASON_LENGTH} chars)…`}
                   aria-label={`Moderation reason for ${item.id}`}
+                  aria-invalid={!reasonOk(item)}
                   className="min-w-[200px] flex-1 rounded-md border border-border bg-background/60 px-2.5 py-1 text-xs"
                 />
                 {(item.status === "hidden" ||
@@ -179,8 +234,8 @@ export function AdminReviewsModerationPage() {
                   (item.status === "deleted" && item.isRecoverable)) && (
                   <button
                     type="button"
-                    disabled={busyId === item.id}
-                    onClick={() => void handleAction(item, "restore")}
+                    disabled={busyId === item.id || !reasonOk(item)}
+                    onClick={() => requestAction(item, "restore")}
                     className="rounded-md border border-emerald-500/40 bg-emerald-500/15 px-3 py-1 text-xs font-medium text-emerald-200 hover:bg-emerald-500/25 disabled:opacity-50"
                   >
                     {item.status === "pending" ? "Approve / Restore" : "Restore"}
@@ -189,8 +244,8 @@ export function AdminReviewsModerationPage() {
                 {item.status !== "hidden" && (
                   <button
                     type="button"
-                    disabled={busyId === item.id}
-                    onClick={() => void handleAction(item, "hide")}
+                    disabled={busyId === item.id || !reasonOk(item)}
+                    onClick={() => requestAction(item, "hide")}
                     className="rounded-md border border-amber-500/40 bg-amber-500/15 px-3 py-1 text-xs font-medium text-amber-200 hover:bg-amber-500/25 disabled:opacity-50"
                   >
                     Hide
@@ -199,8 +254,8 @@ export function AdminReviewsModerationPage() {
                 {isAdmin && item.status !== "deleted" && (
                   <button
                     type="button"
-                    disabled={busyId === item.id}
-                    onClick={() => void handleAction(item, "soft_delete")}
+                    disabled={busyId === item.id || !reasonOk(item)}
+                    onClick={() => requestAction(item, "soft_delete")}
                     className="rounded-md border border-rose-500/40 bg-rose-500/15 px-3 py-1 text-xs font-medium text-rose-200 hover:bg-rose-500/25 disabled:opacity-50"
                   >
                     Delete (30d)
@@ -209,18 +264,65 @@ export function AdminReviewsModerationPage() {
                 {isAdmin && item.status === "deleted" && (
                   <button
                     type="button"
-                    disabled={busyId === item.id}
-                    onClick={() => void handleAction(item, "purge")}
+                    disabled={busyId === item.id || !reasonOk(item)}
+                    onClick={() => requestAction(item, "purge")}
                     className="rounded-md border border-rose-600/60 bg-rose-600/20 px-3 py-1 text-xs font-medium text-rose-100 hover:bg-rose-600/30 disabled:opacity-50"
                   >
                     Hard Purge
                   </button>
                 )}
               </div>
+              {!reasonOk(item) && (
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Write a reason of at least {MIN_MODERATION_REASON_LENGTH} characters to act on this item.
+                </p>
+              )}
+
+              {item.targetType === "session_review" && (
+                <ReviewStaffChip
+                  targetId={item.id}
+                  currentStatus={item.status}
+                  onModerated={() => {
+                    void qc.invalidateQueries({ queryKey: ["admin-reviews-queue"] });
+                  }}
+                />
+              )}
             </article>
           ))}
         </div>
       )}
+
+      <AlertDialog
+        open={confirming !== null}
+        onOpenChange={(open) => {
+          if (!open) setConfirming(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {confirming?.action === "purge" ? "Hard purge this item?" : "Delete this item for 30 days?"}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {confirming?.action === "purge"
+                ? "This permanently removes the item. It cannot be recovered."
+                : "It moves to the deleted queue and can be restored within 30 days."}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                const pending = confirming;
+                setConfirming(null);
+                if (pending) void handleAction(pending.item, pending.action);
+              }}
+            >
+              {confirming?.action === "purge" ? "Hard purge" : "Delete"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

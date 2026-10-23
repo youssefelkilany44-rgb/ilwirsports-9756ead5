@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const h = vi.hoisted(() => ({
   authenticated: true,
   userId: "host-183",
+  roles: [] as string[],
   session: {
     id: "11111111-1111-4111-8111-111111111183",
     title: "Sunday Night Padel",
@@ -36,22 +37,25 @@ vi.mock("@/components/navigation/BackButton", () => ({
 vi.mock("@/lib/mcp/tools/_admin", () => {
   const makeDb = () => ({
     from: (table: string) => {
-      let filters: Array<[string, unknown]> = [];
+      const filters: Array<(row: Record<string, unknown>) => boolean> = [];
       const q: any = {
         select: () => q,
         eq: (col: string, val: unknown) => {
-          filters.push([col, val]);
+          filters.push((row) => row[col] === val);
+          return q;
+        },
+        in: (col: string, vals: unknown[]) => {
+          filters.push((row) => vals.includes(row[col]));
           return q;
         },
         maybeSingle: async () => {
           if (table === "sessions") {
             const match =
-              h.session && filters.every(([k, v]) => h.session?.[k] === v) ? h.session : null;
+              h.session && filters.every((f) => f(h.session as Record<string, unknown>)) ? h.session : null;
             return { data: match, error: null };
           }
           if (table === "session_participants") {
-            const match =
-              h.participants.find((row) => filters.every(([k, v]) => row[k] === v)) ?? null;
+            const match = h.participants.find((row) => filters.every((f) => f(row))) ?? null;
             return { data: match, error: null };
           }
           return { data: null, error: null };
@@ -59,7 +63,10 @@ vi.mock("@/lib/mcp/tools/_admin", () => {
       };
       return q;
     },
-    rpc: async () => ({ data: false, error: null }),
+    rpc: async (_fn: string, args: { _role?: string }) => ({
+      data: h.roles.includes(String(args?._role)),
+      error: null,
+    }),
   });
 
   return {
@@ -90,6 +97,10 @@ const ctx = {
 beforeEach(() => {
   h.authenticated = true;
   h.userId = "host-183";
+  h.roles = [];
+  h.participants = [
+    { session_id: "11111111-1111-4111-8111-111111111183", user_id: "player-183", status: "attended" },
+  ];
   h.session = {
     id: sessionId,
     title: "Sunday Night Padel",
@@ -131,6 +142,47 @@ describe("T183 get_session_review_link MCP tool and /sessions/$sessionId/review 
     expect(playerResult.structuredContent.review_url).toBe(
       `https://ilwirsports.app/sessions/${sessionId}/review`,
     );
+  });
+
+  it("M8: a waitlisted participant may get the link, a cancelled one may not", async () => {
+    h.participants = [
+      { session_id: sessionId, user_id: "wait-183", status: "waitlist" },
+      { session_id: sessionId, user_id: "gone-183", status: "cancelled" },
+    ];
+    h.userId = "wait-183";
+    const waitlisted: any = await (getSessionReviewLink as any).handler({ session_id: sessionId }, ctx);
+    expect(waitlisted.isError).toBeUndefined();
+
+    h.userId = "gone-183";
+    const cancelled: any = await (getSessionReviewLink as any).handler({ session_id: sessionId }, ctx);
+    expect(cancelled.isError).toBe(true);
+    expect(cancelled.structuredContent.error.code).toBe("session_not_found");
+  });
+
+  it("M8: a stranger gets the same error as a missing session", async () => {
+    h.userId = "stranger-183";
+    const stranger: any = await (getSessionReviewLink as any).handler({ session_id: sessionId }, ctx);
+    h.session = null;
+    const missing: any = await (getSessionReviewLink as any).handler({ session_id: sessionId }, ctx);
+    expect(stranger.isError).toBe(true);
+    expect(stranger.structuredContent.error).toEqual(missing.structuredContent.error);
+    expect(stranger.structuredContent.error.code).toBe("session_not_found");
+  });
+
+  it("M8: staff (moderator) may get the link for a session they neither host nor joined", async () => {
+    h.userId = "mod-183";
+    h.roles = ["moderator"];
+    const res: any = await (getSessionReviewLink as any).handler({ session_id: sessionId }, ctx);
+    expect(res.isError).toBeUndefined();
+    expect(res.structuredContent.review_url).toBe(`https://ilwirsports.app/sessions/${sessionId}/review`);
+  });
+
+  it("M8: a store_manager who is not a session staff role is refused", async () => {
+    h.userId = "store-183";
+    h.roles = ["store_manager"];
+    const res: any = await (getSessionReviewLink as any).handler({ session_id: sessionId }, ctx);
+    expect(res.isError).toBe(true);
+    expect(res.structuredContent.error.code).toBe("session_not_found");
   });
 
   it("refuses unauthenticated callers and non-existent sessions", async () => {

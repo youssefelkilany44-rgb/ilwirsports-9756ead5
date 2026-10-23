@@ -2,7 +2,7 @@ import {
   SessionReviewForm,
   VerifiedReviewBadge,
   type ReviewerKind,
-  type SessionReviewDraft,
+  type SessionReviewFormProps,
 } from "./SessionReviewForm";
 import { HostReviewNudges, SessionReviewPrompt } from "./SessionReviewNudges";
 import type { SupportedReviewLocale } from "@/lib/review-i18n";
@@ -42,7 +42,7 @@ export type SessionReviewSectionProps = {
   canReview: boolean;
   /** Viewer already has a review on this session. */
   alreadyReviewed: boolean;
-  onSubmit: (draft: SessionReviewDraft) => Promise<void> | void;
+  onSubmit: SessionReviewFormProps["onSubmit"];
   xpAmount?: number;
   reviewerKind?: ReviewerKind;
   locale?: SupportedReviewLocale;

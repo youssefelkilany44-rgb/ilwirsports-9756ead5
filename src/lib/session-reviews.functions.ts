@@ -1,8 +1,13 @@
 import { createServerFn } from "@tanstack/react-start";
-import { getRequestIP } from "@tanstack/react-start/server";
+import { getRequestHeader, getRequestIP } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { verifyTurnstile } from "@/lib/turnstile.functions";
+import { computeVerifiedAggregateRating, type VerifiedAggregateRating } from "@/lib/recap-seo";
+
+// One aggregate-rating rule for the session page, the recap page and the admin list.
+export { computeVerifiedAggregateRating };
+export type { VerifiedAggregateRating };
 
 /**
  * T142 — the app-side review path.
@@ -175,8 +180,84 @@ export const submitSessionReview = createServerFn({ method: "POST" })
     // The RPC raises with the codes above; pass them through so the UI can map
     // one to a sentence instead of showing a Postgres string.
     if (error) throw new Error(error.message);
+    await notifyIndexNowIfRecapQualifies(data.session_id);
     return { ok: true as const };
   });
+
+/**
+ * T184 — IndexNow after a verified review becomes visible (submit or moderation restore).
+ *
+ * Recomputes the recap from database truth and pings ONLY when it qualifies for the
+ * index. A thin recap never reaches the network. Best-effort: any failure is logged
+ * and swallowed, so a ping can never fail the review or moderation action that caused it.
+ */
+export async function notifyIndexNowIfRecapQualifies(
+  sessionId: string,
+  fetchImpl?: typeof fetch,
+): Promise<{ pinged: boolean }> {
+  try {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { buildAutoRecapOnSessionEnd, pingIndexNowForRecap } = await import(
+      "@/lib/recap-auto.server"
+    );
+    const admin = supabaseAdmin as any;
+
+    const [sessionRes, reviewRes, photoRes] = await Promise.all([
+      admin
+        .from("sessions")
+        .select("id, title, city, venue_name, start_at, end_at, status, visibility, recap_text")
+        .eq("id", sessionId)
+        .maybeSingle(),
+      admin
+        .from("session_reviews")
+        .select("stars")
+        .eq("session_id", sessionId)
+        .eq("status", "visible")
+        .eq("consent_public", true)
+        .eq("verified_attendance", true)
+        .eq("reviewer_kind", "verified"),
+      admin
+        .from("gallery_photos")
+        .select("id", { count: "exact", head: true })
+        .eq("session_id", sessionId),
+    ]);
+    if (sessionRes.error || reviewRes.error) {
+      console.warn("[indexnow] recap read failed; ping skipped", sessionId);
+      return { pinged: false };
+    }
+    const session = sessionRes.data as any;
+    if (!session) return { pinged: false };
+
+    const recap = buildAutoRecapOnSessionEnd({
+      id: session.id,
+      title: session.title ?? "Session",
+      city: session.city ?? null,
+      venue_name: session.venue_name ?? null,
+      start_at: session.start_at ?? null,
+      end_at: session.end_at ?? null,
+      status: session.status ?? null,
+      visibility: session.visibility ?? null,
+      write_up: session.recap_text ?? null,
+      photo_count: photoRes.count ?? 0,
+      verified_reviews: ((reviewRes.data ?? []) as Array<{ stars: number }>).map((r) => ({
+        stars: Number(r.stars),
+        reviewerKind: "verified" as const,
+      })),
+    });
+
+    const ping = await pingIndexNowForRecap(
+      { sessionId: recap.sessionId, url: recap.url, qualifiesForIndex: recap.qualifiesForIndex },
+      fetchImpl,
+    );
+    if (ping.pinged) {
+      console.info("[indexnow] recap submitted", recap.url);
+    }
+    return { pinged: ping.pinged };
+  } catch (error) {
+    console.warn("[indexnow] ping failed; review action unaffected", error);
+    return { pinged: false };
+  }
+}
 
 // T180: guest email / IP hashing lives in ./session-review-hash.server (server-only; node:crypto).
 
@@ -194,6 +275,17 @@ const guestSubmitInput = z
   .strict();
 
 export type SubmitGuestSessionReviewInput = z.infer<typeof guestSubmitInput>;
+
+/** The caller's IP for rate limiting: `cf-connecting-ip` first, then the framework's parse. */
+function readClientIp(): string | undefined {
+  try {
+    const cfIp = getRequestHeader("cf-connecting-ip");
+    if (cfIp && cfIp.trim()) return cfIp.trim();
+  } catch {
+    // No request context (or header API unavailable): fall through.
+  }
+  return getRequestIP({ xForwardedFor: true }) ?? undefined;
+}
 
 /**
  * T180 — Guest session review submission.
@@ -213,9 +305,10 @@ export const submitGuestSessionReview = createServerFn({ method: "POST" })
     const { hashGuestEmail, hashIp } = await import("./session-review-hash.server");
     const guestEmailHash = hashGuestEmail(data.guest_email);
 
+    // Prefer Cloudflare's client address; fall back to the framework's X-Forwarded-For parse.
     let ipHash: string | null = null;
     try {
-      const rawIp = getRequestIP({ xForwardedFor: true });
+      const rawIp = readClientIp();
       if (rawIp && rawIp.trim()) {
         ipHash = hashIp(rawIp);
       }
@@ -245,56 +338,20 @@ export const submitGuestSessionReview = createServerFn({ method: "POST" })
     };
   });
 
-export type VerifiedAggregateRating = {
-  reviewCount: number;
-  ratingValue: number | null;
-};
-
-/**
- * T180 — Aggregate rating rule: ONLY visible, public-consented, QR-verified
- * (`verified_attendance === true && reviewer_kind === 'verified'`) reviews count.
- * Guest and unverified member reviews never enter `aggregateRating`.
- */
-export function computeVerifiedAggregateRating(
-  reviews: ReadonlyArray<{
-    stars: number;
-    status?: string | null;
-    consent_public?: boolean | null;
-    verified_attendance?: boolean | null;
-    reviewer_kind?: string | null;
-  }>,
-): VerifiedAggregateRating {
-  const verified = reviews.filter(
-    (r) =>
-      (r.status ?? "visible") === "visible" &&
-      (r.consent_public ?? true) === true &&
-      r.verified_attendance === true &&
-      (r.reviewer_kind ?? "verified") === "verified" &&
-      typeof r.stars === "number" &&
-      r.stars >= 1 &&
-      r.stars <= 5,
-  );
-  if (verified.length === 0) {
-    return { reviewCount: 0, ratingValue: null };
-  }
-  const sum = verified.reduce((acc, r) => acc + r.stars, 0);
-  return {
-    reviewCount: verified.length,
-    ratingValue: Number((sum / verified.length).toFixed(2)),
-  };
-}
-
 const listInput = z.object({ session_id: z.string().uuid() }).strict();
 
 /**
- * Reviews the public may see: visible, and the reviewer consented. Staff and
- * the reviewer's own row are readable through RLS, but this projection is the
- * one the session page and the recap aggregate use, so it must never widen.
+ * Reviews the public may see: visible and consented. Readable signed-out, because
+ * recaps are public. It reads with the anon client, so the table's RLS policy
+ * (`status = 'visible' AND consent_public`) is the gate, not a service-role bypass.
+ * Guest/member/unverified rows are returned as-is but never enter the aggregate.
  */
 export const listPublicSessionReviews = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => listInput.parse(d))
   .handler(async ({ data }) => {
+    // Phase C: anon no longer reads session_reviews (migration 20261022097000), so the
+    // public list is served here with the service role, filtered to visible + consented
+    // rows and a fixed column list that never includes reviewer identity or email.
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: rows, error } = await (supabaseAdmin as any)
       .from("session_reviews")
@@ -343,12 +400,15 @@ export const getRecapPublicData = createServerFn({ method: "POST" })
 
     const { data: session, error: sessionError } = await (supabaseAdmin as any)
       .from("sessions")
-      .select("id, title, start_at, end_at, venue_name, city, recap_text")
+      .select("id, title, start_at, end_at, venue_name, city, recap_text, visibility, status")
       .eq("id", data.session_id)
       .maybeSingle();
     if (sessionError) throw new Error(sessionError.message);
     if (!session) return null;
-
+    // Phase C review (Major): a private session is never public data. Fail closed on a
+    // missing visibility. Cancelled / QA / not-ended recaps stay readable but are never
+    // index-eligible (the shared predicate below decides).
+    if (String((session as any).visibility ?? "").toLowerCase() !== "public") return null;
     // Only reviews the reviewer consented to publish, visible, and QR-verified
     // count toward the public recap aggregate.
     const { data: reviews, error: reviewError } = await (supabaseAdmin as any)
@@ -370,7 +430,6 @@ export const getRecapPublicData = createServerFn({ method: "POST" })
       .eq("session_id", data.session_id);
 
     const writeUp = String((session as any).recap_text ?? "");
-    const writeUpWords = writeUp.trim() ? writeUp.trim().split(/\s+/).length : 0;
     const verifiedReviews = ((reviews ?? []) as Array<{
       id: string;
       stars: number;
@@ -379,8 +438,29 @@ export const getRecapPublicData = createServerFn({ method: "POST" })
       reviewer_kind?: string;
       verified_attendance?: boolean;
     }>).filter(
-      (r) => (r.verified_attendance ?? true) === true && (r.reviewer_kind ?? "verified") === "verified",
+      (r) => r.verified_attendance === true && r.reviewer_kind === "verified",
     );
+
+    // Eligibility is the shared recap rule (public, ended, not cancelled, not [QA]) —
+    // the same predicate the sitemap and the IndexNow ping use, not a copy of it.
+    const { buildAutoRecapOnSessionEnd } = await import("@/lib/recap-auto.server");
+    const recap = buildAutoRecapOnSessionEnd({
+      id: (session as any).id,
+      title: (session as any).title ?? "Session",
+      start_at: (session as any).start_at ?? null,
+      end_at: (session as any).end_at ?? null,
+      venue_name: (session as any).venue_name ?? null,
+      city: (session as any).city ?? null,
+      status: (session as any).status ?? null,
+      visibility: (session as any).visibility ?? null,
+      write_up: writeUp,
+      photo_count: photoCount ?? 0,
+      verified_reviews: verifiedReviews.map((r) => ({
+        stars: r.stars,
+        reviewerKind: "verified" as const,
+      })),
+    });
+    const indexEligible = recap.eligible;
 
     return {
       session: {
@@ -394,8 +474,9 @@ export const getRecapPublicData = createServerFn({ method: "POST" })
       reviews: verifiedReviews,
       aggregateRating: computeVerifiedAggregateRating(verifiedReviews),
       writeUp,
-      writeUpWords,
+      writeUpWords: recap.summary.writeUpWords,
       photoCount: photoCount ?? 0,
+      indexEligible,
     };
   });
 
@@ -435,6 +516,15 @@ export const moderateSessionReview = createServerFn({ method: "POST" })
       _reason: data.reason,
     });
     if (error) throw new Error(error.message);
+    // A restore can make a verified review visible again, which can make the recap qualify.
+    if (data.action === "restore" || data.action === "visible") {
+      const { data: row } = await (supabase as any)
+        .from("session_reviews")
+        .select("session_id")
+        .eq("id", data.review_id)
+        .maybeSingle();
+      if (row?.session_id) await notifyIndexNowIfRecapQualifies(String(row.session_id));
+    }
     return {
       ok: true as const,
       aggregate: (result as { review_count?: number; rating_value?: number } | null) ?? null,

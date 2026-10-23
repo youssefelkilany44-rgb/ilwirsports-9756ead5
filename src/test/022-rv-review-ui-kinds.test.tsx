@@ -3,9 +3,17 @@ import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/components/auth/turnstile-widget", () => ({
-  TurnstileWidget: () => null,
-}));
+vi.mock("@/components/auth/turnstile-widget", async () => {
+  const { createElement } = await import("react");
+  return {
+    TurnstileWidget: (props: { onToken: (token: string) => void }) =>
+      createElement(
+        "button",
+        { type: "button", onClick: () => props.onToken("cf-turnstile-token-ok") },
+        "Complete mock Turnstile",
+      ),
+  };
+});
 
 import {
   SessionReviewForm,
@@ -130,14 +138,16 @@ describe("T181 review reviewer kinds, i18n, and ethical sign-in nudge", () => {
     expect(screen.getByTestId("guest-review-badge")).toHaveTextContent("Guest");
     const nameInput = screen.getByLabelText(REVIEW_I18N.en.guestForm.guestName);
     const emailInput = screen.getByLabelText(REVIEW_I18N.en.guestForm.guestEmail);
-    const turnstileInput = screen.getByLabelText(REVIEW_I18N.en.guestForm.turnstileLabel);
+    expect(screen.getByText(REVIEW_I18N.en.guestForm.turnstileLabel)).toBeTruthy();
+    // M5: no free-text token field. The token comes only from the widget.
+    expect(screen.queryByPlaceholderText("Turnstile verification token")).toBeNull();
 
     expect(REVIEW_I18N.en.guestForm.guestEmail).toMatch(/hashed.*never shown publicly/i);
 
     await user.click(screen.getByRole("button", { name: "Rate 5 stars" }));
     await user.type(nameInput, "Tariq Guest");
     await user.type(emailInput, "tariq@example.com");
-    await user.type(turnstileInput, "cf-turnstile-token-ok");
+    await user.click(screen.getByRole("button", { name: "Complete mock Turnstile" }));
     await user.type(screen.getByLabelText(/your review/i), "Solid run with the brothers.");
     await user.click(screen.getByRole("button", { name: /send review/i }));
 

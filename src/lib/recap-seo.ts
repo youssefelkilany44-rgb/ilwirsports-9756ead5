@@ -41,6 +41,13 @@ export function recapIndexDecision(input: RecapIndexInput): RecapIndexDecision {
   return { indexable: false, reason: "too_thin" };
 }
 
+/** One word-count rule for every recap write-up (sitemap, page, server payload). */
+export function countRecapWords(text?: string | null): number {
+  const trimmed = String(text ?? "").trim();
+  if (!trimmed) return 0;
+  return trimmed.split(/\s+/).length;
+}
+
 export type ReviewerKind = "verified" | "member" | "guest";
 
 export type RatingReview = {
@@ -49,8 +56,50 @@ export type RatingReview = {
   reviewerKind?: ReviewerKind | null;
 };
 
+export type VerifiedAggregateRating = {
+  reviewCount: number;
+  ratingValue: number | null;
+};
+
 /**
- * The aggregate rating, from verified reviews only.
+ * T180 — Aggregate rating rule: ONLY visible, public-consented, QR-verified
+ * (`verified_attendance === true && reviewer_kind === 'verified'`) reviews count.
+ * Guest and unverified member reviews never enter `aggregateRating`.
+ *
+ * This is the single aggregate-rating implementation. `session-reviews.functions`
+ * re-exports it and `recapAggregateRating` delegates to it.
+ */
+export function computeVerifiedAggregateRating(
+  reviews: ReadonlyArray<{
+    stars: number;
+    status?: string | null;
+    consent_public?: boolean | null;
+    verified_attendance?: boolean | null;
+    reviewer_kind?: string | null;
+  }>,
+): VerifiedAggregateRating {
+  const verified = reviews.filter(
+    (r) =>
+      (r.status ?? "visible") === "visible" &&
+      (r.consent_public ?? true) === true &&
+      r.verified_attendance === true &&
+      (r.reviewer_kind ?? "verified") === "verified" &&
+      typeof r.stars === "number" &&
+      r.stars >= 1 &&
+      r.stars <= 5,
+  );
+  if (verified.length === 0) {
+    return { reviewCount: 0, ratingValue: null };
+  }
+  const sum = verified.reduce((acc, r) => acc + r.stars, 0);
+  return {
+    reviewCount: verified.length,
+    ratingValue: Number((sum / verified.length).toFixed(2)),
+  };
+}
+
+/**
+ * The recap's aggregate rating in schema.org shape, from verified reviews only.
  *
  * Returns null when there is no verified review. schema.org forbids an
  * aggregateRating with no reviews, and a rating built from guests or members
@@ -60,16 +109,38 @@ export type RatingReview = {
 export function recapAggregateRating(
   reviews: RatingReview[],
 ): { reviewCount: number; ratingValue: number; bestRating: number; worstRating: number } | null {
-  const verified = reviews.filter((r) => (r.reviewerKind ?? "verified") === "verified");
-  if (verified.length === 0) return null;
-
-  const total = verified.reduce((sum, r) => sum + r.stars, 0);
+  const aggregate = computeVerifiedAggregateRating(
+    reviews.map((r) => {
+      const kind = r.reviewerKind ?? "verified";
+      return {
+        stars: r.stars,
+        status: "visible",
+        consent_public: true,
+        verified_attendance: kind === "verified",
+        reviewer_kind: kind,
+      };
+    }),
+  );
+  if (aggregate.reviewCount === 0 || aggregate.ratingValue === null) return null;
   return {
-    reviewCount: verified.length,
-    ratingValue: Math.round((total / verified.length) * 100) / 100,
+    reviewCount: aggregate.reviewCount,
+    ratingValue: aggregate.ratingValue,
     bestRating: 5,
     worstRating: 1,
   };
+}
+
+/**
+ * The aggregateRating a recap may EMIT in structured data, and the one the page
+ * shows next to its reviews. Only when the decision is indexable: a noindex
+ * recap never carries a rating rich result.
+ */
+export function recapStructuredRating(
+  decision: RecapIndexDecision,
+  reviews: RatingReview[],
+): ReturnType<typeof recapAggregateRating> {
+  if (!decision.indexable) return null;
+  return recapAggregateRating(reviews);
 }
 
 export type RecapEventInput = {
