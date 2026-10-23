@@ -6,7 +6,7 @@
 ## CROSS-CLONE CANDIDATES — not integrated or independently verified
 
 A second clone ran Phase B at `_codex_work/phase-c-0929`, branch `phase-e/lg`.
-This coordinator is at `4449f6830`. Local candidate `integration/ux-s-v2`
+At the time this candidate inventory was recorded, the coordinator was at `4449f6830`. Local candidate `integration/ux-s-v2`
 points to `0b8925567`, but it is **not** an ancestor of the coordinator HEAD;
 the candidate has not been integrated here. A reviewer hit the usage limit
 before returning a complete review. The reported 38/38 tests and TypeScript
