@@ -24,7 +24,10 @@ import { Route as CheckoutRouteImport } from './routes/checkout'
 import { Route as CompeteRouteImport } from './routes/compete'
 import { Route as ConnectRouteImport } from './routes/connect'
 import { Route as ContactRouteImport } from './routes/contact'
+import { Route as CookiesRouteImport } from './routes/cookies'
+import { Route as DisclaimerRouteImport } from './routes/disclaimer'
 import { Route as DiscoverRouteImport } from './routes/discover'
+import { Route as EditorialPolicyRouteImport } from './routes/editorial-policy'
 import { Route as EliteRouteImport } from './routes/elite'
 import { Route as FaqRouteImport } from './routes/faq'
 import { Route as FindSportsPartnerMalaysiaRouteImport } from './routes/find-sports-partner-malaysia'
@@ -485,9 +488,24 @@ const ContactRoute = ContactRouteImport.update({
   path: '/contact',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CookiesRoute = CookiesRouteImport.update({
+  id: '/cookies',
+  path: '/cookies',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DisclaimerRoute = DisclaimerRouteImport.update({
+  id: '/disclaimer',
+  path: '/disclaimer',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DiscoverRoute = DiscoverRouteImport.update({
   id: '/discover',
   path: '/discover',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EditorialPolicyRoute = EditorialPolicyRouteImport.update({
+  id: '/editorial-policy',
+  path: '/editorial-policy',
   getParentRoute: () => rootRouteImport,
 } as any)
 const EliteRoute = EliteRouteImport.update({
@@ -2531,7 +2549,10 @@ export interface FileRoutesByFullPath {
   '/compete': typeof CompeteRoute
   '/connect': typeof ConnectRoute
   '/contact': typeof ContactRoute
+  '/cookies': typeof CookiesRoute
+  '/disclaimer': typeof DisclaimerRoute
   '/discover': typeof DiscoverRoute
+  '/editorial-policy': typeof EditorialPolicyRoute
   '/elite': typeof EliteRoute
   '/faq': typeof FaqRoute
   '/find-sports-partner-malaysia': typeof FindSportsPartnerMalaysiaRoute
@@ -2931,7 +2952,10 @@ export interface FileRoutesByTo {
   '/compete': typeof CompeteRoute
   '/connect': typeof ConnectRoute
   '/contact': typeof ContactRoute
+  '/cookies': typeof CookiesRoute
+  '/disclaimer': typeof DisclaimerRoute
   '/discover': typeof DiscoverRoute
+  '/editorial-policy': typeof EditorialPolicyRoute
   '/elite': typeof EliteRoute
   '/faq': typeof FaqRoute
   '/find-sports-partner-malaysia': typeof FindSportsPartnerMalaysiaRoute
@@ -3333,7 +3357,10 @@ export interface FileRoutesById {
   '/compete': typeof CompeteRoute
   '/connect': typeof ConnectRoute
   '/contact': typeof ContactRoute
+  '/cookies': typeof CookiesRoute
+  '/disclaimer': typeof DisclaimerRoute
   '/discover': typeof DiscoverRoute
+  '/editorial-policy': typeof EditorialPolicyRoute
   '/elite': typeof EliteRoute
   '/faq': typeof FaqRoute
   '/find-sports-partner-malaysia': typeof FindSportsPartnerMalaysiaRoute
@@ -3738,7 +3765,10 @@ export interface FileRouteTypes {
     | '/compete'
     | '/connect'
     | '/contact'
+    | '/cookies'
+    | '/disclaimer'
     | '/discover'
+    | '/editorial-policy'
     | '/elite'
     | '/faq'
     | '/find-sports-partner-malaysia'
@@ -4138,7 +4168,10 @@ export interface FileRouteTypes {
     | '/compete'
     | '/connect'
     | '/contact'
+    | '/cookies'
+    | '/disclaimer'
     | '/discover'
+    | '/editorial-policy'
     | '/elite'
     | '/faq'
     | '/find-sports-partner-malaysia'
@@ -4539,7 +4572,10 @@ export interface FileRouteTypes {
     | '/compete'
     | '/connect'
     | '/contact'
+    | '/cookies'
+    | '/disclaimer'
     | '/discover'
+    | '/editorial-policy'
     | '/elite'
     | '/faq'
     | '/find-sports-partner-malaysia'
@@ -4944,7 +4980,10 @@ export interface RootRouteChildren {
   CompeteRoute: typeof CompeteRoute
   ConnectRoute: typeof ConnectRoute
   ContactRoute: typeof ContactRoute
+  CookiesRoute: typeof CookiesRoute
+  DisclaimerRoute: typeof DisclaimerRoute
   DiscoverRoute: typeof DiscoverRoute
+  EditorialPolicyRoute: typeof EditorialPolicyRoute
   EliteRoute: typeof EliteRoute
   FaqRoute: typeof FaqRoute
   FindSportsPartnerMalaysiaRoute: typeof FindSportsPartnerMalaysiaRoute
@@ -5246,11 +5285,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ContactRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/cookies': {
+      id: '/cookies'
+      path: '/cookies'
+      fullPath: '/cookies'
+      preLoaderRoute: typeof CookiesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/disclaimer': {
+      id: '/disclaimer'
+      path: '/disclaimer'
+      fullPath: '/disclaimer'
+      preLoaderRoute: typeof DisclaimerRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/discover': {
       id: '/discover'
       path: '/discover'
       fullPath: '/discover'
       preLoaderRoute: typeof DiscoverRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/editorial-policy': {
+      id: '/editorial-policy'
+      path: '/editorial-policy'
+      fullPath: '/editorial-policy'
+      preLoaderRoute: typeof EditorialPolicyRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/elite': {
@@ -8653,7 +8713,10 @@ const rootRouteChildren: RootRouteChildren = {
   CompeteRoute: CompeteRoute,
   ConnectRoute: ConnectRoute,
   ContactRoute: ContactRoute,
+  CookiesRoute: CookiesRoute,
+  DisclaimerRoute: DisclaimerRoute,
   DiscoverRoute: DiscoverRoute,
+  EditorialPolicyRoute: EditorialPolicyRoute,
   EliteRoute: EliteRoute,
   FaqRoute: FaqRoute,
   FindSportsPartnerMalaysiaRoute: FindSportsPartnerMalaysiaRoute,
