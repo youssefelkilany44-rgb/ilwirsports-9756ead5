@@ -1,9 +1,9 @@
 # Lane REC: status (only this lane writes here)
 
 status: in progress (1 of 3 closed; T120 partial, not complete)
-tasks: 1/3 closed (T121); T120 task rows 202/202 and source-class rows 344/747 (checklist 140/140; open ledger 204/204); T120 partial, T122 not started
-last_commit: 9c2db08a6 — feat(022-rec): T120 checklist batch 15
-focused_tests: Batch 15 literal source comparator matched 15/15 rows and 15 unique refs: 13 CLOSED-PROVEN for requirement-text specificity only, 2 OWNER. Checklist class now has item-level dispositions for 140/140 rows. Cumulative source-class dispositions: 150 NEW-TASK / 131 OWNER / 31 STALE / 32 CLOSED-PROVEN (344/747); 403 remain unclassified. git diff --check passed. Documentation-only; no unit test, TSC, runtime/provider/device/production proof.
+tasks: 1/3 closed (T121); T120 task rows 202/202 and source-class rows 369/747 (checklist 140/140; open ledger 204/204; owner ledger 25/27); T120 partial, T122 not started
+last_commit: 7193d35da — feat(022-rec): T120 owner-ledger batch 16
+focused_tests: Batch 16 literal source comparator matched 25/25 owner-ledger Request cells and 25 unique refs; denominator independently verified as 27 non-DONE/LIVE rows. Batch 16: 2 NEW-TASK / 20 OWNER / 2 STALE / 1 CLOSED-PROVEN. Cumulative source-class dispositions: 152 NEW / 151 OWNER / 33 STALE / 33 CLOSED (369/747); 378 remain. git diff --check passed. Documentation-only; no unit test, TSC, runtime/provider/device/production proof.
 failed: `& '.\node_modules\.bin\tsc.cmd' --noEmit --incremental false` exited 1 with TS1117 duplicate object properties at `src/lib/i18n.tsx:6746,3` and `:6747,3`. `git diff --quiet -- src/lib/i18n.tsx` exited 0, confirming the file is unchanged in REC. The batch-9 whole-file Prettier exit 1 was historical and was not rerun for batch 10.
 
 ## SKILLS TABLE
@@ -22,7 +22,7 @@ failed: `& '.\node_modules\.bin\tsc.cmd' --noEmit --incremental false` exited 1 
 
 | Task | Why |
 |---|---|
-| T120 inventory | All 202 task rows are classified across 19 task files; source classes total 747. Item-level dispositions cover 140/140 checklist rows and all 204 open-ledger rows. Checklist dispositions are 2 NEW-TASK / 92 OWNER / 14 STALE / 32 CLOSED-PROVEN; open-ledger dispositions are 148 NEW-TASK / 39 OWNER / 17 STALE / 0 CLOSED-PROVEN. Cumulative source dispositions are 150 NEW-TASK / 131 OWNER / 31 STALE / 32 CLOSED-PROVEN (344/747). The 27 owner-ledger, 8 store-first, and 368 missing-ledger rows remain unclassified (403 total). T120 remains open; T122 untouched. |
+| T120 inventory | Task rows: 202/202 across 19 task files. Source classes: 369/747 dispositioned—checklist 140/140, open ledger 204/204, owner ledger 25/27. Cumulative 152 NEW / 151 OWNER / 33 STALE / 33 CLOSED-PROVEN. Remaining 378: 2 owner-ledger, 8 store-first, 368 missing-ledger across 7 docs. T120 remains open; T122 untouched. |
 | T122 appended tasks | Depends on T120. |
 
 ## REQUESTS to other lanes
@@ -39,7 +39,7 @@ failed: `& '.\node_modules\.bin\tsc.cmd' --noEmit --incremental false` exited 1 
 
 ## Blockers
 
-- T120 remains partial: 403/747 source-class items still lack item-level dispositions (27 owner-ledger, 8 store-first, 368 missing-ledger across 7 docs). Checklist 140/140 and open-ledger 204/204 are dispositioned; 92 checklist OWNER rows and 39 open-ledger OWNER rows remain explicitly open for required evidence. The task-row census is 202 across 19 files, correcting the historical 20-file statement. Preserve the checklist 113-vs-140 scope difference, 8 store-first task contracts vs FR-060 header 7, and FR-060 omission of the open-ledger class. Four literal cell deltas and four multiline-prefix cases are verified; the fifth suspected text delta remains UNVERIFIED / unmatched. Two final checklist rows remain OWNER: explicit polite announcement semantics and unmatched-SHA BLOCKED-vs-FAIL status.
+- T120 remains partial: 378/747 source-class rows still lack item-level dispositions (2 owner-ledger, 8 store-first, 368 missing-ledger across 7 docs). Checklist 140/140 and open-ledger 204/204 are dispositioned; owner-ledger is 25/27. Preserve the 113-vs-140 checklist scope difference, 8 store-first task contracts vs FR-060 header 7, and FR-060 omission of the open-ledger class. Four literal cell deltas and four multiline-prefix cases are verified; the fifth suspected text delta remains UNVERIFIED / unmatched. The task-row census is 202 across 19 files, correcting the historical 20-file statement. No runtime-dependent item is marked CLOSED-PROVEN.
 - git fetch origin main unavailable in this shell → base SHA UNVERIFIED.
 
 ## 2026-10-23 — REC T120 checkpoint (batch 9 and source census)
@@ -211,5 +211,27 @@ SKILLS TABLE:
 | Skill | Invoked how | What it changed |
 |---|---|---|
 | fable-5.1-intelligence-superpowers | Previously loaded for this continued REC T120 assignment from C:/Users/joo/.claude/skills/fable-5.1-intelligence-superpowers/SKILL.md. | Kept the last source batch item-level and preserved gaps in wording without claiming runtime proof. |
+
+self-score: 8/10
+
+## 2026-10-23 — REC T120 OWNER_REQUEST_LEDGER batch 16
+
+DID: appended owner-ledger rows 1–25 of 27 to reconciliation.md. T120 remains partial; T122 remains gated.
+
+EVIDENCE: artifact commit 7193d35dab60bd4c1e99c60e1586e24fc1b6c796 changes only reconciliation.md. The focused comparator validated 25 unique source refs and exact literal Request-cell matches for 25/25 rows; source census confirms 27 keyed rows whose status is not DONE or LIVE. Batch 16: 2 NEW-TASK / 20 OWNER / 2 STALE / 1 CLOSED-PROVEN. Cumulative source-class progress is 369/747; checklist 140/140, open ledger 204/204, owner ledger 25/27; 378 remain (2 owner-ledger, 8 store-first, 368 missing-ledger across 7 docs). Cumulative dispositions are 152 NEW / 151 OWNER / 33 STALE / 33 CLOSED-PROVEN. The task census is 202 rows across 19 task files. git diff --check passed.
+
+FAILED: no comparator or whitespace check failed. This documentation-only batch ran no unit test or TSC. The recorded TypeScript baseline remains TS1117 at unchanged LG-owned src/lib/i18n.tsx:6746–6747; it is separate from row dispositions. No runtime, provider, device, deployed-browser, production, Publish, or payment proof was performed.
+
+BLOCKED: preserve the evidence-only 8-vs-7 store-first mismatch, 113-vs-140 checklist scope difference, and FR-060 omission of the 204-row open-ledger class. Four literal source-cell corrections and four multiline-prefix cases are verified; the fifth suspected source-text delta remains UNVERIFIED / unmatched. No source spec, plan, or historical source ledger was edited. Requests to/from REC: none.
+
+NOT DONE: 378 T120 source-class rows remain undispositioned. T120 is open; T122 has not started and no lane convergence is claimed.
+
+NEXT: OWNER_REQUEST_LEDGER rows 26–27 of 27, then store-first rows 1–8, then missing-ledger rows in source-checked batches of 25. Reread canonical coordinator PHASE_STATE before the next batch. Do not start T122 until all 747 T120 items have evidence-backed dispositions.
+
+SKILLS TABLE:
+
+| Skill | Invoked how | What it changed |
+|---|---|---|
+| fable-5.1-intelligence-superpowers | Previously loaded for this continued REC T120 assignment from C:/Users/joo/.claude/skills/fable-5.1-intelligence-superpowers/SKILL.md. | Kept source mappings item-level and separated source text evidence from runtime and owner proof. |
 
 self-score: 8/10
