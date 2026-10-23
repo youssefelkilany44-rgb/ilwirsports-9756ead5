@@ -14,6 +14,7 @@ const h = vi.hoisted(() => ({
   reviews: [] as Array<Record<string, unknown>>,
   history: [] as Array<Record<string, unknown>>,
   notifications: [] as Array<Record<string, unknown>>,
+  pushAttempts: [] as string[],
   notificationHistoryOverride: null as number | null,
 }));
 
@@ -69,10 +70,24 @@ vi.mock("@/integrations/supabase/client.server", () => ({
 vi.mock("@/lib/notify.server", () => ({
   notifyUsers: async (args: Record<string, unknown>) => {
     h.notifications.push(args);
+    const dedupeKey = String(args.dedupeKey ?? "");
+    const userIds = args.userIds as string[];
+    const alreadySent = new Set(
+      h.history
+        .filter((row) => row.dedupe_key === dedupeKey)
+        .map((row) => row.user_id as string),
+    );
+    const newlyInserted = userIds.filter((userId) => !alreadySent.has(userId));
+    if (h.notificationHistoryOverride !== 0) {
+      for (const userId of newlyInserted) {
+        h.history.push({ user_id: userId, dedupe_key: dedupeKey });
+        h.pushAttempts.push(userId);
+      }
+    }
     return {
       ok: true,
-      attempted: (args.userIds as string[]).length,
-      history: h.notificationHistoryOverride ?? (args.userIds as string[]).length,
+      attempted: userIds.length,
+      history: h.notificationHistoryOverride ?? newlyInserted.length,
     };
   },
 }));
@@ -100,36 +115,44 @@ beforeEach(() => {
     { session_id: sessionId, user_id: "player-no-show", status: "joined", attended_at: null },
   ];
   h.reviews = [{ reviewer_id: "player-2" }];
-  h.history = [
-    { user_id: "player-1", dedupe_key: `session_review_nudge:${sessionId}:1` },
-    { user_id: "player-1", dedupe_key: `session_review_nudge:${sessionId}:2` },
-    { user_id: "player-3", dedupe_key: `session_review_nudge:${sessionId}:1` },
-  ];
+  h.history = [];
   h.notifications = [];
+  h.pushAttempts = [];
   h.notificationHistoryOverride = null;
 });
 
 describe("T143 session review nudges", () => {
-  it("notifies only QR-attended players without a review and caps each at two nudges", async () => {
+  it("issues at most one push per eligible player across repeated host requests", async () => {
+    h.history = [];
+
+    await (requestSessionReviewNudges as any)({ data: { session_id: sessionId } });
+    await (requestSessionReviewNudges as any)({ data: { session_id: sessionId } });
+
+    expect(h.pushAttempts).toHaveLength(2);
+    expect(new Set(h.pushAttempts)).toEqual(new Set(["player-1", "player-3"]));
+    expect(h.notifications.map((notification) => notification.dedupeKey))
+      .toEqual([`session_review_nudge:${sessionId}`]);
+  });
+
+  it("notifies only QR-attended players without a review with one stable push key", async () => {
     const result = await (requestSessionReviewNudges as any)({ data: { session_id: sessionId } });
 
     expect(result).toMatchObject({ ok: true });
     expect(h.notifications).toHaveLength(1);
     expect(h.notifications[0]).toMatchObject({
-      userIds: ["player-3"],
+      userIds: ["player-1", "player-3"],
       category: "sessions",
-      dedupeKey: `session_review_nudge:${sessionId}:2`,
+      dedupeKey: `session_review_nudge:${sessionId}`,
       url: `/sessions/${sessionId}`,
     });
+    expect(h.pushAttempts).toEqual(["player-1", "player-3"]);
     expect(h.notifications[0].body).toContain("Saturday football");
   });
 
-  it("does not notify again after both reminders were recorded", async () => {
+  it("does not push again after each eligible player already received one reminder", async () => {
     h.history = [
-      { user_id: "player-1", dedupe_key: `session_review_nudge:${sessionId}:1` },
-      { user_id: "player-1", dedupe_key: `session_review_nudge:${sessionId}:2` },
-      { user_id: "player-3", dedupe_key: `session_review_nudge:${sessionId}:1` },
-      { user_id: "player-3", dedupe_key: `session_review_nudge:${sessionId}:2` },
+      { user_id: "player-1", dedupe_key: `session_review_nudge:${sessionId}` },
+      { user_id: "player-3", dedupe_key: `session_review_nudge:${sessionId}` },
     ];
 
     const result = await (requestSessionReviewNudges as any)({ data: { session_id: sessionId } });
@@ -158,6 +181,7 @@ describe("T143 session review nudges", () => {
     expect(screen.getByText(/how was your session/i)).toBeTruthy();
     expect(screen.getByRole("link", { name: /leave an honest review/i }).getAttribute("href"))
       .toBe(`/sessions/${sessionId}#leave-review`);
+    expect(screen.getByText(/one push.*in-app prompt/i)).toBeTruthy();
   });
 
   it("lets the host send an in-app nudge from the collect-reviews card", async () => {
