@@ -61,7 +61,7 @@ const SLUG = "ilwir-match-jersey";
 const IMAGE = "https://cdn.ilwirsports.app/jersey.webp";
 const ctx = { isAuthenticated: () => true, getToken: () => "t", getUserId: () => "staff-1" } as unknown as ToolContext;
 
-function product() {
+function product(kind = "physical") {
   return {
     id: PRODUCT,
     slug: SLUG,
@@ -70,13 +70,13 @@ function product() {
     price_cents: 12900,
     compare_at_price_cents: null,
     currency: "MYR",
-    product_kind: "physical",
+    product_kind: kind,
     billing_model: "one_time",
     fulfillment_type: "physical",
     inventory_policy: "finite",
     delivery_method: "shipping",
     payment_policy: "external_provider",
-    external_url: null,
+    external_url: kind === "external_link" ? "https://partner.example/product" : null,
     requires_package: false,
     free_claim_limit: null,
     download_limit: null,
@@ -226,25 +226,29 @@ describe("022 T161 next-read price propagation", () => {
     expect(offers.lowPrice ?? offers.price).toBe("149.00");
   });
 
-  it("refetches a cached PDP price when it is mounted after the edit", async () => {
-    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    queryClient.setQueryData(storefrontProductKey("live", SLUG), {
-      product: {
-        ...h.product,
-        price_cents: 12900,
-      },
-      reviews: [],
-      related: [],
-    });
-    await editPrice();
+  it.each(["physical", "power_up", "digital_download", "external_link"])(
+    "refetches a cached %s PDP price when it is mounted after the edit",
+    async (kind) => {
+      h.product = product(kind);
+      const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      queryClient.setQueryData(storefrontProductKey("live", SLUG), {
+        product: {
+          ...h.product,
+          price_cents: 12900,
+        },
+        reviews: [],
+        related: [],
+      });
+      await editPrice();
 
-    const view = render(
-      React.createElement(QueryClientProvider, { client: queryClient }, React.createElement(PdpPrice)),
-    );
-    await waitFor(() => expect(view.getByTestId("pdp-price").textContent).toBe("14900"));
-    expect(h.getProduct).toHaveBeenCalledWith({ data: { slug: SLUG } });
-    queryClient.clear();
-  });
+      const view = render(
+        React.createElement(QueryClientProvider, { client: queryClient }, React.createElement(PdpPrice)),
+      );
+      await waitFor(() => expect(view.getByTestId("pdp-price").textContent).toBe("14900"));
+      expect(h.getProduct).toHaveBeenCalledWith({ data: { slug: SLUG } });
+      queryClient.clear();
+    },
+  );
 
   it("prices the cart quote from the edited product row on its next resolution", async () => {
     await editPrice();
