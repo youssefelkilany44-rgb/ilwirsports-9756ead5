@@ -39,7 +39,7 @@ import {
   CommandSeparator,
   CommandShortcut,
 } from "@/components/ui/command";
-import { LayoutDashboard, Flag, Users, Megaphone, Star, ShoppingBag, Receipt, CreditCard, Building2, QrCode, Truck, LineChart, ShieldCheck, ToggleRight, LogOut, Menu, Search, Bell, Command as CommandIcon, Plus, Activity, TrendingDown, Image as ImageIcon, Smartphone, BarChart3, Pin, PinOff, ChevronDown, ScrollText, CalendarDays } from "lucide-react";
+import { LayoutDashboard, Flag, Users, Megaphone, Star, ShoppingBag, Receipt, CreditCard, Building2, QrCode, Truck, LineChart, ShieldCheck, ToggleRight, LogOut, Menu, Search, Bell, Command as CommandIcon, Plus, Activity, TrendingDown, Image as ImageIcon, Smartphone, BarChart3, Pin, PinOff, ChevronDown, ScrollText, CalendarDays, UserPlus } from "lucide-react";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 import { toast } from "sonner";
 import { reportClientError } from "@/lib/error-reporter";
@@ -170,6 +170,7 @@ const NAV_SECTIONS: {
     label: "People",
     items: [
       { to: "/admin/users", label: "Users", icon: Users },
+      { to: "/admin/signups", label: "Signups", icon: UserPlus },
       { to: "/admin/roles", label: "Roles", icon: ShieldCheck },
       { to: "/admin/reports", label: "Reports", icon: Flag },
       { to: "/admin/support", label: "Support", icon: Bell },

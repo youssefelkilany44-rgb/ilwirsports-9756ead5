@@ -161,6 +161,7 @@ import { Route as AdminSeoScanRouteImport } from './routes/admin.seo-scan'
 import { Route as AdminSessionEditEmailsRouteImport } from './routes/admin.session-edit-emails'
 import { Route as AdminSessionsRouteImport } from './routes/admin.sessions'
 import { Route as AdminShippingRouteImport } from './routes/admin.shipping'
+import { Route as AdminSignupsRouteImport } from './routes/admin.signups'
 import { Route as AdminSplashRouteImport } from './routes/admin.splash'
 import { Route as AdminSponsorsRouteImport } from './routes/admin.sponsors'
 import { Route as AdminStoreRouteImport } from './routes/admin.store'
@@ -1179,6 +1180,11 @@ const AdminSessionsRoute = AdminSessionsRouteImport.update({
 const AdminShippingRoute = AdminShippingRouteImport.update({
   id: '/shipping',
   path: '/shipping',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminSignupsRoute = AdminSignupsRouteImport.update({
+  id: '/signups',
+  path: '/signups',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminSplashRoute = AdminSplashRouteImport.update({
@@ -2659,6 +2665,7 @@ export interface FileRoutesByFullPath {
   '/admin/session-edit-emails': typeof AdminSessionEditEmailsRoute
   '/admin/sessions': typeof AdminSessionsRoute
   '/admin/shipping': typeof AdminShippingRoute
+  '/admin/signups': typeof AdminSignupsRoute
   '/admin/splash': typeof AdminSplashRoute
   '/admin/sponsors': typeof AdminSponsorsRoute
   '/admin/store': typeof AdminStoreRouteWithChildren
@@ -3057,6 +3064,7 @@ export interface FileRoutesByTo {
   '/admin/session-edit-emails': typeof AdminSessionEditEmailsRoute
   '/admin/sessions': typeof AdminSessionsRoute
   '/admin/shipping': typeof AdminShippingRoute
+  '/admin/signups': typeof AdminSignupsRoute
   '/admin/splash': typeof AdminSplashRoute
   '/admin/sponsors': typeof AdminSponsorsRoute
   '/admin/store': typeof AdminStoreRouteWithChildren
@@ -3459,6 +3467,7 @@ export interface FileRoutesById {
   '/admin/session-edit-emails': typeof AdminSessionEditEmailsRoute
   '/admin/sessions': typeof AdminSessionsRoute
   '/admin/shipping': typeof AdminShippingRoute
+  '/admin/signups': typeof AdminSignupsRoute
   '/admin/splash': typeof AdminSplashRoute
   '/admin/sponsors': typeof AdminSponsorsRoute
   '/admin/store': typeof AdminStoreRouteWithChildren
@@ -3863,6 +3872,7 @@ export interface FileRouteTypes {
     | '/admin/session-edit-emails'
     | '/admin/sessions'
     | '/admin/shipping'
+    | '/admin/signups'
     | '/admin/splash'
     | '/admin/sponsors'
     | '/admin/store'
@@ -4261,6 +4271,7 @@ export interface FileRouteTypes {
     | '/admin/session-edit-emails'
     | '/admin/sessions'
     | '/admin/shipping'
+    | '/admin/signups'
     | '/admin/splash'
     | '/admin/sponsors'
     | '/admin/store'
@@ -4662,6 +4673,7 @@ export interface FileRouteTypes {
     | '/admin/session-edit-emails'
     | '/admin/sessions'
     | '/admin/shipping'
+    | '/admin/signups'
     | '/admin/splash'
     | '/admin/sponsors'
     | '/admin/store'
@@ -6191,6 +6203,13 @@ declare module '@tanstack/react-router' {
       path: '/shipping'
       fullPath: '/admin/shipping'
       preLoaderRoute: typeof AdminShippingRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/signups': {
+      id: '/admin/signups'
+      path: '/signups'
+      fullPath: '/admin/signups'
+      preLoaderRoute: typeof AdminSignupsRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/splash': {
@@ -8271,6 +8290,7 @@ interface AdminRouteChildren {
   AdminSessionEditEmailsRoute: typeof AdminSessionEditEmailsRoute
   AdminSessionsRoute: typeof AdminSessionsRoute
   AdminShippingRoute: typeof AdminShippingRoute
+  AdminSignupsRoute: typeof AdminSignupsRoute
   AdminSplashRoute: typeof AdminSplashRoute
   AdminSponsorsRoute: typeof AdminSponsorsRoute
   AdminStoreRoute: typeof AdminStoreRouteWithChildren
@@ -8359,6 +8379,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminSessionEditEmailsRoute: AdminSessionEditEmailsRoute,
   AdminSessionsRoute: AdminSessionsRoute,
   AdminShippingRoute: AdminShippingRoute,
+  AdminSignupsRoute: AdminSignupsRoute,
   AdminSplashRoute: AdminSplashRoute,
   AdminSponsorsRoute: AdminSponsorsRoute,
   AdminStoreRoute: AdminStoreRouteWithChildren,
