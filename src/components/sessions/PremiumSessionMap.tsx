@@ -377,9 +377,27 @@ function qiblaGuidance(deltaDeg: number): string {
   }
 }
 
-function pulseIconHTML() {
+/** Escape a string for use inside a double-quoted HTML attribute. Both marker
+ *  builders below interpolate live data (session title, mosque name) into
+ *  Leaflet divIcon HTML, which is injected as raw markup. */
+function escapeAttr(s: string): string {
+  return String(s ?? "")
+    .replace(/[<>&"]/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;" })[c] as string);
+}
+
+/**
+ * The session marker's Leaflet divIcon HTML.
+ *
+ * D11-F4 (Phase D): axe reported `aria-command-name` — the marker
+ * `div[role="button"]` had no accessible name. Leaflet injects this string as
+ * raw HTML inside the marker element, so the name has to be carried in the
+ * markup itself, exactly as `SessionMapView`'s `ilwir-pin` and
+ * `VenueMapPicker`'s `ilwir-venue-pin` already do. A pulsing dot on a map is
+ * an image to assistive tech: `role="img"` plus the session title.
+ */
+function pulseIconHTML(title: string) {
   return `
-  <div class="psm-marker">
+  <div class="psm-marker" role="img" aria-label="${escapeAttr(title)}">
     <span class="psm-pulse psm-pulse-1"></span>
     <span class="psm-pulse psm-pulse-2"></span>
     <span class="psm-core"></span>
@@ -504,7 +522,7 @@ export function PremiumSessionMap(props: Props) {
 
         const icon = L.divIcon({
           className: "psm-divicon",
-          html: pulseIconHTML(),
+          html: pulseIconHTML(title),
           iconSize: [56, 56],
           iconAnchor: [28, 28],
         });
@@ -692,19 +710,28 @@ export function PremiumSessionMap(props: Props) {
       if (!hasVenueCoords || !showMosques || !mosques.length) return;
       const group = L.layerGroup().addTo(mapRef.current);
       for (const m of mosques) {
+        const distanceLabel =
+          m.km < 1 ? `${Math.round(m.km * 1000)} m away` : `${m.km.toFixed(1)} km away`;
+        // D11-F4: the mosque markers were 28×28 with 4–13 px of safe space
+        // (WCAG 2.5.8 wants 24×24 including spacing, the lane task asks for
+        // 44×44). The visible dot stays 28 px — the *hit area* grows to 48×48
+        // by making the divIcon box larger and centring the dot inside it, so
+        // neighbouring markers keep 10 px of clearance on every side. The
+        // inter-marker spacing itself still needs a browser measurement.
         const icon = L.divIcon({
           className: "psm-mosque-divicon",
           html:
+            `<div style="width:48px;height:48px;display:grid;place-items:center;" role="img" aria-label="${escapeAttr(
+              `${m.name}, ${distanceLabel}`,
+            )}">` +
             `<div style="width:28px;height:28px;border-radius:50%;` +
             `background:radial-gradient(circle at 30% 30%, rgba(212,175,55,0.95), rgba(120,90,20,0.9));` +
             `border:2px solid rgba(255,255,255,0.85);box-shadow:0 2px 6px rgba(0,0,0,0.5);` +
             `display:grid;place-items:center;color:#0b0b0b;font-size:14px;font-weight:900;` +
-            `cursor:pointer;touch-action:manipulation;">☪</div>`,
-          iconSize: [28, 28],
-          iconAnchor: [14, 14],
+            `cursor:pointer;touch-action:manipulation;">☪</div></div>`,
+          iconSize: [48, 48],
+          iconAnchor: [24, 24],
         });
-        const distanceLabel =
-          m.km < 1 ? `${Math.round(m.km * 1000)} m away` : `${m.km.toFixed(1)} km away`;
         const dirUrl =
           buildVenueDirectionsUrl({
             latitude: m.lat,
