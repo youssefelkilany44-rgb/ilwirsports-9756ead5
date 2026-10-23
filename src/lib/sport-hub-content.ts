@@ -206,40 +206,16 @@ export function buildSportHubContent(d: SportHubPayload): SportHubContent {
     },
   ];
 
-  const intro = `${sport} sessions, clubs and city guides on ILWIR — the global sports network where players host, join and rank real games. ${sessionN} upcoming public ${sportLower} session${sessionN === 1 ? "" : "s"}, ${clubN} active club${clubN === 1 ? "" : "s"}, ${cityN} cit${cityN === 1 ? "y" : "ies"}.`;
+  const intro = `The current ${sport} lists show ${sessionN} upcoming public ${sportLower} session${sessionN === 1 ? "" : "s"} and ${clubN} public ${sportLower} club${clubN === 1 ? "" : "s"}.`;
 
   const faqs: { q: string; a: string }[] = [
     {
-      q: `How do I find ${sportLower} sessions near me?`,
-      a: `Open ${sport} on ILWIR, allow location access, and the discover feed will surface sessions, clubs and venues closest to you — sorted by distance, host reputation and how full the session is.`,
+      q: `How many upcoming public ${sportLower} sessions are shown here?`,
+      a: `${sessionN} upcoming public ${sportLower} session${sessionN === 1 ? "" : "s"} ${sessionN === 1 ? "is" : "are"} shown in the current list.`,
     },
     {
-      q: `Do I need to be experienced to join a ${sportLower} session?`,
-      a: `No. Every ILWIR session lists a skill level — beginners-welcome, intermediate or competitive — set by the host. Filter to your level and you'll only see games that fit.`,
-    },
-    {
-      q: `How much does a ${sportLower} session cost?`,
-      a: `Hosts set their own fee to cover the venue and equipment. Most public ${sportLower} sessions on ILWIR run in the local equivalent of $3–$15 per player. You see the exact amount before joining — no hidden charges.`,
-    },
-    {
-      q: `Can I host my own ${sportLower} game?`,
-      a: `Yes. Tap create session, choose your sport and venue, set capacity, fee and skill level, then publish. ILWIR handles RSVPs, payments, check-in QR codes and reminders.`,
-    },
-    {
-      q: `What if a ${sportLower} session is full?`,
-      a: `Join the waitlist with one tap. If a player drops, you're promoted automatically and notified. ILWIR also recommends the next-best sessions near your time and location.`,
-    },
-    {
-      q: `How are ${sportLower} hosts verified?`,
-      a: `Hosts complete identity verification before their listings go public. After each session, players rate the host on punctuality, communication and on-court conduct — the rating is visible on every future listing.`,
-    },
-    {
-      q: `What do I need to bring?`,
-      a: `For ${sportLower}: ${m.gear} Hosts list anything specific in the session description — read it before you turn up.`,
-    },
-    {
-      q: `Does ILWIR support clubs and tournaments?`,
-      a: `Yes. Any ${sportLower} community on ILWIR can spin up a club page, run recurring sessions, manage members, host internal rankings and organise tournaments — all from inside the app.`,
+      q: `How many public ${sportLower} clubs are shown here?`,
+      a: `${clubN} public ${sportLower} club${clubN === 1 ? "" : "s"} ${clubN === 1 ? "is" : "are"} shown in the current list.`,
     },
   ];
 
@@ -317,39 +293,16 @@ export function buildSportCityHubContent(d: SportCityHubPayload): SportHubConten
     },
   ];
 
-  const intro = `${sport} in ${city} on ILWIR — ${sessionN} upcoming session${sessionN === 1 ? "" : "s"} and ${clubN} active club${clubN === 1 ? "" : "s"}. Real venues, verified hosts, players you'll see again.`;
+  const intro = `The current ${sport} lists in ${city} show ${sessionN} upcoming public ${sportLower} session${sessionN === 1 ? "" : "s"} and ${clubN} public ${sportLower} club${clubN === 1 ? "" : "s"}.`;
 
   const faqs = [
     {
-      q: `Where can I play ${sportLower} in ${city}?`,
-      a: `Open the ${sport} in ${city} hub on ILWIR to see every upcoming session, club and venue. ${venueNames.length ? `Active venues include ${listEnglish(venueNames)}.` : "Hosts add new venues as they publish sessions."}`,
+      q: `How many upcoming public ${sportLower} sessions are listed in ${city}?`,
+      a: `${sessionN} upcoming public ${sportLower} session${sessionN === 1 ? "" : "s"} ${sessionN === 1 ? "is" : "are"} currently shown in ${city}.`,
     },
     {
-      q: `How much does a ${sportLower} session cost in ${city}?`,
-      a: `Hosts in ${city} set their own fee to cover the venue and equipment. Most ${sportLower} sessions fall within the local market rate for an hour of court or pitch time. The exact price is shown before you join.`,
-    },
-    {
-      q: `Are there ${sportLower} clubs in ${city}?`,
-      a:
-        clubN > 0
-          ? `Yes — ${clubN} ${sportLower} club${clubN === 1 ? "" : "s"} are active in ${city}, including ${listEnglish(clubNames)}.`
-          : `Not yet — be the first host to set one up. ILWIR clubs include recurring sessions, member management and internal rankings.`,
-    },
-    {
-      q: `Can I host a ${sportLower} game in ${city}?`,
-      a: `Yes. Tap create session, pick a ${city} venue, set the date, capacity and fee, then publish. Your listing appears in this hub and in nearby players' feeds within minutes.`,
-    },
-    {
-      q: `Do I need to be experienced?`,
-      a: `No. Hosts in ${city} set a skill level on every listing — beginners-welcome, intermediate or competitive. Filter to your level and you'll only see appropriate games.`,
-    },
-    {
-      q: `How do I get directions to the venue?`,
-      a: `Every session in ${city} includes the venue address with one-tap navigation. Most hosts also share parking notes and meet-up points in the session description.`,
-    },
-    {
-      q: `What if the session is full?`,
-      a: `Join the waitlist. If a player drops, you're promoted automatically and notified, and ILWIR will recommend the next-best ${sportLower} session in ${city} that fits your schedule.`,
+      q: `How many public ${sportLower} clubs are listed in ${city}?`,
+      a: `${clubN} public ${sportLower} club${clubN === 1 ? "" : "s"} ${clubN === 1 ? "is" : "are"} currently shown in ${city}.`,
     },
   ];
 
@@ -373,7 +326,7 @@ export function buildSportCityHubContent(d: SportCityHubPayload): SportHubConten
 /** Quality gate — returns null if the content is too thin to publish. */
 export function ensureHubQuality(c: SportHubContent): SportHubContent | null {
   if (c.wordCount < 800) return null;
-  if (c.faqs.length < 5) return null;
+  if (c.faqs.length < 2) return null;
   if (c.internalLinks.length < 5) return null;
   return c;
 }

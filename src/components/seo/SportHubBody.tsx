@@ -5,10 +5,21 @@
  */
 import type { SportHubContent } from "@/lib/sport-hub-content";
 
-export function SportHubBody({ content }: { content: SportHubContent }) {
+export function SportHubBody({
+  content,
+  showIntro = true,
+}: {
+  content: SportHubContent;
+  showIntro?: boolean;
+}) {
   return (
     <div className="mt-10">
-      <p className="max-w-3xl text-base text-muted-foreground">{content.intro}</p>
+      {showIntro && (
+        <section aria-label="Quick answer" className="max-w-3xl rounded-xl border border-border/60 bg-card/30 p-4">
+          <h2 className="text-xs font-bold uppercase tracking-[0.2em] text-gold">Quick answer</h2>
+          <p className="mt-2 text-base text-muted-foreground">{content.intro}</p>
+        </section>
+      )}
 
       <article className="mt-10 space-y-8">
         {content.sections.map((s) => (
@@ -19,7 +30,7 @@ export function SportHubBody({ content }: { content: SportHubContent }) {
         ))}
       </article>
 
-      <section className="mt-14">
+      {content.faqs.length > 0 && <section className="mt-14">
         <div className="text-[10px] font-bold uppercase tracking-[0.35em] text-gold">FAQ</div>
         <h2 className="mt-2 font-display text-2xl font-semibold">Frequently asked</h2>
         <dl className="mt-6 divide-y divide-border/60 rounded-2xl border border-border/60 bg-card/30">
@@ -30,7 +41,7 @@ export function SportHubBody({ content }: { content: SportHubContent }) {
             </div>
           ))}
         </dl>
-      </section>
+      </section>}
 
       {content.internalLinks.length > 0 && (
         <section className="mt-14">

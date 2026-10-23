@@ -15,6 +15,7 @@ import { AdSlot, isWorshipSurface } from "@/components/ads/AdSlot";
 import { ConsentBanner } from "@/components/ads/ConsentBanner";
 import { adsEnabled, adsAllowedOnRoute } from "@/lib/ads-config";
 import { isArenaRoute } from "@/lib/arena-routes";
+import { ORG_LEGAL_NAME, ORG_NAME, ORG_SAME_AS } from "@/lib/seo-jsonld";
 
 import { reportClientError } from "@/lib/error-reporter";
 import { useTabSwitchTti } from "@/lib/perf";
@@ -448,14 +449,14 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
           "@context": "https://schema.org",
           "@type": ["Organization", "SportsOrganization"],
           "@id": "https://ilwirsports.app#organization",
-          name: "ILWIR SPORTS",
+          name: ORG_NAME,
           alternateName: ["ILWIR", "ILWIR Sports Malaysia"],
           url: "https://ilwirsports.app",
           logo: "https://ilwirsports.app/icon-512.png",
           description:
             "Malaysia's premium faith-first sports community app. Find futsal, badminton, padel and pickleball sessions. Prayer-aware scheduling, clubs, tournaments.",
           foundingLocation: "Kuala Lumpur, Malaysia",
-          legalName: "KILANY (M) SDN BHD",
+          legalName: ORG_LEGAL_NAME,
           slogan: "No Ego. Just ILWIR.",
           areaServed: [
             { "@type": "Country", name: "Malaysia" },
@@ -463,13 +464,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
             { "@type": "Country", name: "United Kingdom" },
             { "@type": "Country", name: "United Arab Emirates" },
           ],
-          sameAs: [
-            "https://www.instagram.com/ilwirsports",
-            "https://www.facebook.com/ilwirsports",
-            "https://tiktok.com/@ilwirsports",
-            "https://youtube.com/@ilwirsports",
-            "https://x.com/ilwirsports",
-          ],
+          sameAs: ORG_SAME_AS,
           sport: ["Futsal", "Badminton", "Padel", "Pickleball", "Basketball", "Football"],
         }),
       },

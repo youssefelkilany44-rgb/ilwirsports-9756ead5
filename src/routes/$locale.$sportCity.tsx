@@ -25,7 +25,11 @@ import {
   buildHreflangAlternates,
 } from "@/lib/seo-i18n";
 import { APP_ORIGIN, APP_BRAND } from "@/lib/routes";
-import { hasCitySeoContent, noindexEmptyCityPage } from "@/lib/city-seo-content";
+import {
+  buildCitySeoFaqs,
+  hasCitySeoContent,
+  noindexEmptyCityPage,
+} from "@/lib/city-seo-content";
 
 function buildLocalizedHead(opts: {
   locale: Locale;
@@ -166,7 +170,11 @@ export const Route = createFileRoute("/$locale/$sportCity")({
       city: city || slugToCityName(parsed.citySlug),
       sportSlug: parsed.sportSlug,
       citySlug: parsed.citySlug,
-      faqs: [],
+      faqs: buildCitySeoFaqs(
+        sport,
+        city || slugToCityName(parsed.citySlug),
+        loaderData?.summary ?? { count: 0, priceRanges: [] },
+      ),
     });
     return noindexEmptyCityPage(head, hasCitySeoContent(loaderData));
   },
@@ -204,6 +212,11 @@ function LocaleCityRoute() {
   const sportLocalized = localizedSportName(parsed.sportSlug, locale.lang);
   const cityLocalized = localizedCityName(parsed.citySlug, locale.lang) || d.city;
   const country = countryDisplayName(locale.country, locale.lang);
+  const faqs = buildCitySeoFaqs(
+    sportLocalized,
+    cityLocalized,
+    d.summary ?? { count: 0, priceRanges: [] },
+  );
   return (
     <PublicCityPage
       sport={sportLocalized}
@@ -216,7 +229,7 @@ function LocaleCityRoute() {
       profiles={d.profiles}
       trendingSports={d.trendingSports}
       summary={d.summary}
-      faqs={[]}
+      faqs={faqs}
     />
   );
 }

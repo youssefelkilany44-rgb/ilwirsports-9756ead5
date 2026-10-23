@@ -74,7 +74,13 @@ export function BlogPost({
           </div>
         )}
 
-        <p className="mt-5 text-base leading-relaxed text-mist">{intro}</p>
+        <section
+          aria-label="Quick answer"
+          className="mt-6 rounded-xl border border-border/60 bg-card/30 p-4"
+        >
+          <h2 className="text-xs font-bold uppercase tracking-[0.2em] text-gold">Quick answer</h2>
+          <p className="mt-2 text-base leading-relaxed text-mist">{intro}</p>
+        </section>
 
         <article className="mt-12 space-y-10">
           {sections.map((s) => (

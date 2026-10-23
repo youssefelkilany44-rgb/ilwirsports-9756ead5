@@ -5,7 +5,12 @@
  * appended at request time by src/routes/llms[.]txt.ts.
  */
 export const LLMS_CURATED = `
-# ILWIR Sports
+# ILWIR SPORTS
+
+## Organization
+
+- Name: ILWIR SPORTS
+- Legal name: KILANY (M) SDN BHD
 
 > Premium global sports super-app: sessions, clubs, tournaments, deen, brotherhood, and commerce — built in Kuala Lumpur and serving Malaysia, Indonesia, the United Kingdom and the UAE. No Ego. Just ILWIR.
 

@@ -8,6 +8,17 @@
  */
 import { APP_ORIGIN, APP_BRAND } from "@/lib/routes";
 
+export const ORG_NAME = "ILWIR SPORTS";
+export const ORG_LEGAL_NAME = "KILANY (M) SDN BHD";
+export const ORG_SAME_AS = [
+  "https://www.instagram.com/ilwirsports",
+  "https://www.facebook.com/ilwirsports",
+  "https://tiktok.com/@ilwirsports",
+  "https://youtube.com/@ilwirsports",
+  "https://x.com/ilwirsports",
+  "https://chat.whatsapp.com/IL1j66IBFOi6Sxp8GW3tf3",
+] as const;
+
 const ABS = (path: string) =>
   path.startsWith("http") ? path : `${APP_ORIGIN}${path.startsWith("/") ? path : `/${path}`}`;
 
@@ -58,19 +69,14 @@ export function buildOrganizationNode() {
   return {
     "@type": "Organization",
     "@id": ORG_ID,
-    name: APP_BRAND,
+    name: ORG_NAME,
+    legalName: ORG_LEGAL_NAME,
     alternateName: ["ILWIR", "ILWIR Sports Malaysia"],
     url: APP_ORIGIN,
     logo: { "@type": "ImageObject", url: `${APP_ORIGIN}/og-default.jpg?v=3` },
     description:
       "Malaysia's faith-first sports community app for real sessions, QR attendance, clubs, competitions, and earned player progress.",
-    sameAs: [
-      "https://www.instagram.com/ilwirsports",
-      "https://www.facebook.com/ilwirsports",
-      "https://tiktok.com/@ilwirsports",
-      "https://youtube.com/@ilwirsports",
-      "https://x.com/ilwirsports",
-    ],
+    sameAs: [...ORG_SAME_AS],
   };
 }
 
