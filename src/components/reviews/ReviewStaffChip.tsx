@@ -62,15 +62,15 @@ export function ReviewStaffChip({
     try {
       let payload: Record<string, unknown> | null = null;
       if (targetType === "article_comment") {
-        const res = await moderateArticleComment({
+        const res = (await moderateArticleComment({
           data: { comment_id: targetId, action, reason: effectiveReason },
-        });
-        payload = res.result;
+        })) as any;
+        payload = res?.result ?? null;
       } else {
-        const res = await moderateSessionReview({
+        const res = (await moderateSessionReview({
           data: { review_id: targetId, action, reason: effectiveReason },
-        });
-        payload = res.aggregate;
+        })) as any;
+        payload = res?.aggregate ?? null;
       }
       await onModerated?.(action, effectiveReason, payload);
       setStatusNote(

@@ -441,7 +441,10 @@ export const moderateSessionReview = createServerFn({ method: "POST" })
       _reason: data.reason,
     });
     if (error) throw new Error(error.message);
-    return { ok: true as const, aggregate: (result as Record<string, unknown>) ?? null };
+    return {
+      ok: true as const,
+      aggregate: (result as { review_count?: number; rating_value?: number } | null) ?? null,
+    };
   });
 
 const moderateCommentInput = z
@@ -468,7 +471,10 @@ export const moderateArticleComment = createServerFn({ method: "POST" })
       _reason: data.reason,
     });
     if (error) throw new Error(error.message);
-    return { ok: true as const, result: (result as Record<string, unknown>) ?? null };
+    return {
+      ok: true as const,
+      result: (result as { status?: string; comment_id?: string } | null) ?? null,
+    };
   });
 
 const adminReviewsFilterInput = z

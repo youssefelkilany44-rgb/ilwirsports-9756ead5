@@ -16,7 +16,7 @@ import { uploadReviewPhotosToGallery } from "@/lib/review-photos";
 import type { SupportedReviewLocale } from "@/lib/review-i18n";
 import type { ReviewerKind, SessionReviewDraft } from "@/components/reviews/SessionReviewForm";
 
-export const Route = createFileRoute("/sessions/$sessionId/review")({
+export const Route = createFileRoute("/sessions/$sessionId/review" as any)({
   head: () => ({
     meta: [
       { title: "Leave a Session Review — ILWIR SPORTS" },
