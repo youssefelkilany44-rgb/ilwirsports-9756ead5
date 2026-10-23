@@ -138,3 +138,18 @@ it("keys the operation by product and request, so a different request is a new p
   expect(new Set(keys).size).toBe(2);
   expect(keys[1]).not.toBe(firstKey);
 });
+
+it("withdraws the product auto-article via unpublish effects when archiving a product", async () => {
+  const { previewVisibilityChange, confirmVisibilityChange } = await import("@/lib/store/product-authority.server");
+  state.rpc.mockResolvedValue({ data: { changed: true }, error: null });
+  const preview = await previewVisibilityChange(
+    { productId: PRODUCT.id, mode: "archive" },
+    { userId: "admin-1", supabase: state as never },
+  );
+  await confirmVisibilityChange(
+    { productId: PRODUCT.id, mode: "archive", diffHash: preview.diffHash },
+    { userId: "admin-1", supabase: state as never },
+  );
+  expect(state.unpublished).toHaveBeenCalledTimes(1);
+  expect(state.unpublished).toHaveBeenCalledWith(PRODUCT.id, { userId: "admin-1" });
+});

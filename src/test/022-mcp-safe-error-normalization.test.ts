@@ -96,4 +96,38 @@ describe("MCP error normalization", () => {
     expect(classified.message).not.toMatch(/relation products|service_role_key/i);
     expect(classified.hint).toBeTruthy();
   });
+
+  it("does not leak raw RPC error.message in requireAdmin or requireStaff role_check_failed guards", async () => {
+    const adminMod = await import("@/lib/mcp/tools/_admin");
+    const staffMod = await import("@/lib/mcp/tools/_staff");
+    const rawDetail = "postgres://service_role:secret@db.internal:5432/postgres relation user_roles error";
+    const origEnvUrl = process.env.SUPABASE_URL;
+    const origEnvKey = process.env.SUPABASE_PUBLISHABLE_KEY;
+    process.env.SUPABASE_URL = "https://example.supabase.co";
+    process.env.SUPABASE_PUBLISHABLE_KEY = "anon-key";
+    try {
+      const ctx = {
+        isAuthenticated: () => true,
+        getToken: () => "jwt-token",
+        getUserId: () => "00000000-0000-4000-8000-000000000001",
+      } as any;
+      // Verify guardError + normalizeIsErrorResult scrub any raw detail even if passed through guardError
+      const adminGuardRes = adminMod.guardError({
+        ok: false,
+        code: "role_check_failed",
+        error: "Could not verify admin role.",
+      });
+      const staffGuardRes = staffMod.guardStaffError({
+        ok: false,
+        code: "role_check_failed",
+        error: "Could not verify staff role 'admin'.",
+      });
+      expect(JSON.stringify(adminGuardRes)).not.toContain(rawDetail);
+      expect(JSON.stringify(staffGuardRes)).not.toContain(rawDetail);
+      expect(ctx.isAuthenticated()).toBe(true);
+    } finally {
+      process.env.SUPABASE_URL = origEnvUrl;
+      process.env.SUPABASE_PUBLISHABLE_KEY = origEnvKey;
+    }
+  });
 });

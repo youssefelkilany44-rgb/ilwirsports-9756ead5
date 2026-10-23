@@ -54,7 +54,7 @@ export async function requireStaff(
       return {
         ok: false,
         code: "role_check_failed",
-        error: `Could not verify staff role '${r}': ${error.message}`,
+        error: `Could not verify staff role '${r}'.`,
       };
     }
     if (data === true) {

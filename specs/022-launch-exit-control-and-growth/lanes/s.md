@@ -25,7 +25,9 @@ typescript: PASS — `tsc --noEmit` exit 0.
 
 ## REQUESTS received (done?)
 
-- none
+- **from lane SM (T160 archive auto-article projection):** DONE — updated `src/lib/store/product-authority.server.ts#confirmVisibilityChange` so `applyUnpublishEffects` runs when `result.changed && (input.mode === "unpublish" || input.mode === "archive")`, withdrawing the product's auto-generated article to `draft` on archive (`022-s-publish-idempotent.test.ts` 4/4).
+- **from lane SM (T160 external-link quote ownership review):** REVIEWED — in `src/lib/commerce-quote.server.ts#resolveCommerceQuote`, `quoteLineKind()` maps non-physical products (`external_link`, `digital_download`) to `"power_up"` and lacks a refusal when `caps.fulfillmentType === "none" || product.product_kind === "external_link"`. Because `src/lib/commerce-quote.server.ts` sits outside `plan.md`'s explicit `S` path table (`src/lib/store/*`), this requires coordinator/Phase C authorization to add a `QUOTE_EXTERNAL_LINK_NOT_CARTABLE` / `QUOTE_ITEMS_UNAVAILABLE` guard in `src/lib/commerce-quote.server.ts`.
+- **from lane SM (T160 SEO variant fallback review):** REVIEWED — in `src/lib/store-public.functions.ts#getProductSeo` line 95, `Number(variant?.price_cents)` evaluates `Number(null) === 0`, causing `min_price_cents`/`max_price_cents` to become `0` instead of `fallbackPrice` (`publicProduct.price_cents`) when a variant's `price_cents` is `null` (inherited). Because `src/lib/store-public.functions.ts` is outside `plan.md`'s explicit `S` path table (`src/lib/store/*`), coordinator/SM can authorize mapping `variant?.price_cents == null ? fallbackPrice : Number(variant.price_cents)` there.
 
 ## SKILLS TABLE
 

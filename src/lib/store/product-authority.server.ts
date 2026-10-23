@@ -805,7 +805,7 @@ export async function confirmVisibilityChange(
     ctx,
   );
   // Publish effects run once, on the first real change. A replay returns changed:false and must not repeat them.
-  if (result.changed && input.mode === "unpublish") {
+  if (result.changed && (input.mode === "unpublish" || input.mode === "archive")) {
     await applyUnpublishEffects(input.productId, ctx.userId ?? null);
   }
   const { data: row, error } = await supabaseAdmin

@@ -12,6 +12,7 @@ focused_tests: 17 test files / 71 tests passed (`022-mcp-admin-errors` 6, `022-m
 - AD: T058 article create/delete/status tools unblock the article engine — DONE (`store-create-article.ts`, `store-delete-article.ts`, `store-set-article-status.ts`).
 - ADM: T063 depends on `feature-flags.functions.ts` — DONE (`admin-feature-flags.ts`).
 - SM: T058 requests a narrow `store-set-article-status.ts` sanitization using `classifyToolError` / `safeDatabaseError` — DONE (`store-set-article-status.ts` + `022-mcp-store-articles.test.ts`).
+- SM: T163 requests `requireAdmin` (`_admin.ts`) and `requireStaff` (`_staff.ts`) not interpolate raw `has_role` RPC `error.message` into `role_check_failed` responses — DONE (`_admin.ts`, `_staff.ts`, `022-mcp-safe-error-normalization.test.ts`, `mcp-staff-guard.test.ts`).
 - ADM/root: T054 cancellation preview fix (`starts_at` -> `start_at`) — DONE (`admin-sessions.ts`, `admin-session-action.ts`).
 - SM/root: T067 central error normalization `[code] tool: message — hint` — DONE (`046e40713`).
 - RV: register `get_session_reviews`, `host_request_reviews`, `admin_reviews_moderate`, `share_article`, and `admin_article_comments_moderate` in `src/lib/mcp/index.ts` — DONE (all 5 registered in `wrapTools([...])`, total 137 tools).

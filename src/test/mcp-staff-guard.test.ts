@@ -99,6 +99,7 @@ describe("MCP Staff Guard (_staff.ts)", () => {
     if (!res.ok) {
       expect(res.code).toBe("role_check_failed");
       expect(res.error).toContain("Could not verify staff role");
+      expect(res.error).not.toContain("database connection timeout");
     }
   });
 

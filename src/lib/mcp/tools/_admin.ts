@@ -46,7 +46,7 @@ export async function requireAdmin(ctx: ToolContext): Promise<AdminGuard> {
     return {
       ok: false,
       code: "role_check_failed",
-      error: `Could not verify admin role: ${error.message}`,
+      error: "Could not verify admin role.",
     };
   }
   if (!data) {
@@ -58,7 +58,7 @@ export async function requireAdmin(ctx: ToolContext): Promise<AdminGuard> {
       return {
         ok: false,
         code: "role_check_failed",
-        error: `Could not verify admin role: ${superErr.message}`,
+        error: "Could not verify admin role.",
       };
     }
     if (!isSuper) {
