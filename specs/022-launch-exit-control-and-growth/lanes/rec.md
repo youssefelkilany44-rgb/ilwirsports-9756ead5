@@ -1,10 +1,10 @@
 # Lane REC: status (only this lane writes here)
 
 status: in progress (1 of 3 closed; T120 partial, not complete)
-tasks: 1/3 closed (T121); T120 batches 1–5: 125/202 task rows
-last_commit: 38de157dc10c8d1c290b85bf27106027241b419f — feat(022-rec): T120 checkpoint batch 5
-focused_tests: git diff --check passed after batch 5 formatting; isolated LF-normalized batch 4 and batch 5 sections pass prettier.cmd --check; no code tests or live DB reads were used.
-failed: Whole-file .\node_modules\.bin\prettier.cmd --check specs/022-launch-exit-control-and-growth/reconciliation.md exited 1. The same check on an LF-normalized copy of the pre-batch-4 artifact at d4c08eb01 also exited 1, confirming a pre-existing file-wide baseline failure. No broad reformat was applied.
+tasks: 1/3 closed (T121); T120 batches 1–6: 150/202 task rows
+last_commit: 09ac38914deb4ca6a834e11aa77744d4bd7a4417 — feat(022-rec): T120 checkpoint batch 6
+focused_tests: git diff --check passed; isolated LF-normalized batch 6 section passes prettier.cmd --check with a trailing LF; no code tests or live DB reads were used.
+failed: Whole-file .\node_modules\.bin\prettier.cmd --check specs/022-launch-exit-control-and-growth/reconciliation.md exited 1. The same check on an LF-normalized copy of the pre-batch-4 artifact at d4c08eb01 also exited 1, confirming a pre-existing file-wide baseline failure. The isolated batch 6 section passes; no broad reformat was applied.
 
 ## Closed
 
@@ -16,7 +16,7 @@ failed: Whole-file .\node_modules\.bin\prettier.cmd --check specs/022-launch-exi
 
 | Task | Why |
 |---|---|
-| T120 inventory | Batches 1–5 cover 125 of 202 open task rows from specs 001–007: 94 NEW-TASK, 20 OWNER, 11 STALE, 0 CLOSED-PROVEN. The remaining 77 declared task rows and five other source classes (checklist, owner-ledger, store-first, open-ledger, missing-ledger-dispositions) are not complete. Expected totals remain 140 checklist, 27 owner-ledger, 7 store-first, 204 open-ledger, and 368 missing-ledger-disposition rows; preliminary scans return 113 unchecked checklist rows and 8 store-first headings. Do not force those discrepancies. T120 remains open; no T122 appends. |
+| T120 inventory | Batches 1–6 cover 150 of 202 open task rows from specs 001–009: 115 NEW-TASK, 22 OWNER, 13 STALE, 0 CLOSED-PROVEN. The remaining 52 declared task rows and five other source classes (checklist, owner-ledger, store-first, open-ledger, missing-ledger-dispositions) are not complete. Expected totals remain 140 checklist, 27 owner-ledger, 7 store-first, 204 open-ledger, and 368 missing-ledger-disposition rows; preliminary scans return 113 unchecked checklist rows and 8 store-first headings. Do not force those discrepancies. T120 remains open; no T122 appends. |
 | T122 appended tasks | Depends on T120. |
 
 ## REQUESTS to other lanes
@@ -33,5 +33,5 @@ failed: Whole-file .\node_modules\.bin\prettier.cmd --check specs/022-launch-exi
 
 ## Blockers
 
-- T120 remains open: 77 declared task rows and five other requested source classes remain. Preliminary checklist/store-first scans returned 113 unchecked and 8 headings versus expected totals of 140 and 7; reconcile source boundaries before disposition.
+- T120 remains open: 52 declared task rows and five other requested source classes remain. Preliminary checklist/store-first scans remain 113 unchecked and 8 headings versus expected totals of 140 and 7; preserve these source-boundary discrepancies until independently reconciled.
 - git fetch origin main unavailable in this shell → base SHA UNVERIFIED.
