@@ -459,7 +459,7 @@ Every new tool:
   premium hub with live counts only.
   - **Test:** `022-rv-journal.test.tsx`.
   - **Skill:** `awwwards-ui`, `high-end-visual-design`, `design-taste-frontend`.
-- [ ] T147 [US7] [RV] MCP content tool files (FR-076): `src/lib/mcp/tools/get-session-reviews.ts`,
+- [x] T147 [US7] [RV] MCP content tool files (FR-076): `src/lib/mcp/tools/get-session-reviews.ts`,
   `host-request-reviews.ts`, `admin-reviews-moderate.ts`, `share-article.ts`, `admin-article-comments-moderate.ts`.
   - Write a REQUEST to lane MCP to register them in `index.ts`.
   - **Test:** `022-rv-mcp-content.test.ts` (allowed / refused / audited).
