@@ -141,6 +141,30 @@ async function assertFlexSeasonOpen(supabase: any, seasonId: string): Promise<vo
   if ((data as any).status === "completed") throw new Error("season_closed");
 }
 
+/**
+ * The subset of `matchIds` whose season is completed, read in two batched queries. The same rule as
+ * assertFlexSeasonOpen, applied to a batch: used by the auto-confirm runner, which must not settle a
+ * frozen season's results.
+ */
+async function completedSeasonMatchIds(supabaseAdmin: any, matchIds: string[]): Promise<Set<string>> {
+  const ids = [...new Set(matchIds.filter(Boolean))];
+  if (ids.length === 0) return new Set();
+  const { data: matches, error: matchErr } = await supabaseAdmin
+    .from("flex_matches")
+    .select("id, season_id")
+    .in("id", ids);
+  if (matchErr) throw new Error(matchErr.message);
+  const seasonIds = [...new Set(((matches ?? []) as any[]).map((m) => m.season_id as string))];
+  if (seasonIds.length === 0) return new Set();
+  const { data: seasons, error: seasonErr } = await supabaseAdmin
+    .from("league_seasons")
+    .select("id, status")
+    .in("id", seasonIds);
+  if (seasonErr) throw new Error(seasonErr.message);
+  const closed = new Set(((seasons ?? []) as any[]).filter((s) => s.status === "completed").map((s) => s.id as string));
+  return new Set(((matches ?? []) as any[]).filter((m) => closed.has(m.season_id)).map((m) => m.id as string));
+}
+
 type FlexRescheduleLedgerRow = {
   action: string;
   actor_id: string;
@@ -174,12 +198,69 @@ async function readFlexRescheduleLedger(
   return (data ?? []) as FlexRescheduleLedgerRow[];
 }
 
-/** Applied count + the live pending proposal (if any) for one match. */
-function flexRescheduleState(rows: FlexRescheduleLedgerRow[]): {
+/**
+ * The applied-reschedule count for one match, counted over EVERY applied row.
+ *
+ * W4: the cap is not read from the 25-row proposal window above. Proposals are cheap to submit, so a
+ * player who spammed proposals could push the applied rows out of that window and move a match again
+ * without limit. The applied count is its own unbounded head count.
+ */
+async function countAppliedReschedules(supabaseAdmin: any, matchId: string): Promise<number> {
+  const { count, error } = await supabaseAdmin
+    .from("admin_audit_log")
+    .select("id", { count: "exact", head: true })
+    .eq("resource_type", RESCHEDULE_RESOURCE_TYPE)
+    .eq("resource_id", matchId)
+    .eq("action", RESCHEDULE_APPLIED_ACTION);
+  if (error) throw new Error(`reschedule_history_unavailable: ${error.message}`);
+  return count ?? 0;
+}
+
+/**
+ * Writes one reschedule ledger row and REPORTS whether it landed.
+ *
+ * `writeAdminAudit` swallows insert errors. A move that landed with no row would never be counted against
+ * the cap, so the caller must know. A caller that gets `ok: false` undoes its schedule write and refuses.
+ * The resource_type is RESCHEDULE_RESOURCE_TYPE, the value the reader filters on. (writeAdminAudit's
+ * `targetTable` value, "flex_matches", never matched that reader, so the cap never counted anything.)
+ */
+async function insertRescheduleAudit(
+  supabaseAdmin: any,
+  row: {
+    matchId: string;
+    actorId: string;
+    action: string;
+    before: unknown;
+    after: unknown;
+    metadata?: Record<string, unknown>;
+  },
+): Promise<boolean> {
+  try {
+    const { error } = await supabaseAdmin.from("admin_audit_log").insert({
+      actor_id: row.actorId,
+      actor_email: null,
+      action: row.action,
+      resource_type: RESCHEDULE_RESOURCE_TYPE,
+      resource_id: row.matchId,
+      target_table: "flex_matches",
+      target_id: row.matchId,
+      before: row.before,
+      after: row.after,
+      metadata: row.metadata ?? {},
+    });
+    if (error) console.warn("[flex] reschedule audit insert failed", error.message);
+    return !error;
+  } catch (e) {
+    console.warn("[flex] reschedule audit insert threw", e);
+    return false;
+  }
+}
+
+/** The live pending proposal (if any) for one match. `applied` is the unbounded count, not the window. */
+function flexRescheduleState(rows: FlexRescheduleLedgerRow[], applied: number): {
   applied: number;
   pending: (FlexRescheduleLedgerRow & { proposedAt: number; index: number }) | null;
 } {
-  const applied = rows.filter((r) => r.action === RESCHEDULE_APPLIED_ACTION).length;
   // The live proposal is the one whose index is the NEXT reschedule: anything
   // older has either been applied or replaced by a counter-proposal.
   const raw = rows.find((r) => {
@@ -1120,6 +1201,9 @@ export async function finalizeFlexMatchResult(
     matchId,
     actorUserId,
   );
+  // W4: the same freeze as every other result path. A completed season's standings are already the
+  // podium's source, so no result is finalised into it, not even a re-confirm.
+  await assertFlexSeasonOpen(supabase, match.season_id);
 
   const { data: result, error: resultErr } = await supabase
     .from("flex_match_results")
@@ -1309,9 +1393,11 @@ export const rescheduleFlexMatch = createServerFn({ method: "POST" })
     if (when <= Date.now()) throw new Error("scheduled_at_must_be_future");
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const ledger = await readFlexRescheduleLedger(supabaseAdmin, data.match_id);
-    const { applied, pending } = flexRescheduleState(ledger);
+    // The cap counts applied ledger rows, and a move only counts when its row was written (see below).
+    const applied = await countAppliedReschedules(supabaseAdmin, data.match_id);
     if (applied >= FLEX_MAX_RESCHEDULES) throw new Error("reschedule_cap_reached");
+    const ledger = await readFlexRescheduleLedger(supabaseAdmin, data.match_id);
+    const { pending } = flexRescheduleState(ledger, applied);
 
     const leagueId = await leagueIdForSeason(supabase, match.season_id);
     const others = participants.filter((u) => u !== userId);
@@ -1321,27 +1407,41 @@ export const rescheduleFlexMatch = createServerFn({ method: "POST" })
 
     // The other side submitting the same instant IS the agreement.
     if (pending && pending.actor_id !== userId && pending.proposedAt === when) {
-      const { error } = await supabaseAdmin
+      // Compare-and-set: the move applies only if the row still has the status and time this
+      // call read. Two agreements racing on the same proposal cannot both apply.
+      let move = supabaseAdmin
         .from("flex_matches")
         .update({ scheduled_at: nextIso })
-        .eq("id", data.match_id);
+        .eq("id", data.match_id)
+        .eq("status", match.status);
+      move = previousScheduledAt === null
+        ? move.is("scheduled_at", null)
+        : move.eq("scheduled_at", previousScheduledAt);
+      const { data: moved, error } = await move.select("id");
       if (error) throw new Error(error.message);
-      try {
-        const { writeAdminAudit } = await import("@/lib/admin-audit.server");
-        await writeAdminAudit({
-          actorUserId: userId,
-          action: RESCHEDULE_APPLIED_ACTION,
-          targetTable: "flex_matches",
-          targetId: data.match_id,
-          before: { scheduled_at: previousScheduledAt },
-          after: {
-            scheduled_at: nextIso,
-            reschedule_index: index,
-            agreed_by: [pending.actor_id, userId],
-          },
-        });
-      } catch {
-        /* audit is best-effort; never block a move both players asked for */
+      if (!moved?.length) throw new Error("match_changed_retry");
+
+      const recorded = await insertRescheduleAudit(supabaseAdmin, {
+        matchId: data.match_id,
+        actorId: userId,
+        action: RESCHEDULE_APPLIED_ACTION,
+        before: { scheduled_at: previousScheduledAt },
+        after: {
+          scheduled_at: nextIso,
+          reschedule_index: index,
+          agreed_by: [pending.actor_id, userId],
+        },
+        metadata: { reschedule_index: index, agreed_by: [pending.actor_id, userId] },
+      });
+      if (!recorded) {
+        // No ledger row means no counted move. Put the previous time back and refuse.
+        const { error: restoreError } = await supabaseAdmin
+          .from("flex_matches")
+          .update({ scheduled_at: previousScheduledAt })
+          .eq("id", data.match_id)
+          .eq("scheduled_at", nextIso);
+        if (restoreError) console.warn("[flex] reschedule restore failed", restoreError.message);
+        throw new Error("reschedule_not_recorded");
       }
       await notifySafe({
         userIds: others,
@@ -1355,27 +1455,23 @@ export const rescheduleFlexMatch = createServerFn({ method: "POST" })
       return { ok: true, applied: true as const, scheduled_at: nextIso, reschedulesUsed: index };
     }
 
-    // First submission (or a counter-proposal): nothing has moved yet.
-    try {
-      const { writeAdminAudit } = await import("@/lib/admin-audit.server");
-      await writeAdminAudit({
-        actorUserId: userId,
-        action: RESCHEDULE_PROPOSED_ACTION,
-        targetTable: "flex_matches",
-        targetId: data.match_id,
-        before: { scheduled_at: previousScheduledAt },
-        after: { proposed_scheduled_at: nextIso, reschedule_index: index },
-        metadata: {
-          state: "pending",
-          reschedule_index: index,
-          proposed_scheduled_at: nextIso,
-          proposed_by: userId,
-          replaces: pending ? pending.actor_id : null,
-        },
-      });
-    } catch {
-      /* audit is best-effort; never block a proposal */
-    }
+    // First submission (or a counter-proposal): nothing has moved yet. The proposal row IS the
+    // second side's only way to agree, so a proposal that was not recorded is refused, not dropped.
+    const proposed = await insertRescheduleAudit(supabaseAdmin, {
+      matchId: data.match_id,
+      actorId: userId,
+      action: RESCHEDULE_PROPOSED_ACTION,
+      before: { scheduled_at: previousScheduledAt },
+      after: { proposed_scheduled_at: nextIso, reschedule_index: index },
+      metadata: {
+        state: "pending",
+        reschedule_index: index,
+        proposed_scheduled_at: nextIso,
+        proposed_by: userId,
+        replaces: pending ? pending.actor_id : null,
+      },
+    });
+    if (!proposed) throw new Error("reschedule_not_recorded");
     await notifySafe({
       userIds: others,
       category: "sessions",
@@ -1705,15 +1801,19 @@ export const reportFlexWalkover = createServerFn({ method: "POST" })
       throw new Error("walkover_winner_must_be_present_side");
     }
 
-    const { error: insertError } = await supabase.from("flex_match_results").insert({
-      match_id: data.match_id,
-      winner_side: data.winner_side,
-      sets: [],
-      match_format: FLEX_WALKOVER_FORMAT,
-      reported_by: userId,
-      status: "pending_confirm",
-    });
-    if (insertError) throw new Error(insertError.message);
+    const { data: inserted, error: insertError } = await supabase
+      .from("flex_match_results")
+      .insert({
+        match_id: data.match_id,
+        winner_side: data.winner_side,
+        sets: [],
+        match_format: FLEX_WALKOVER_FORMAT,
+        reported_by: userId,
+        status: "pending_confirm",
+      })
+      .select("id")
+      .maybeSingle();
+    if (insertError || !inserted) throw new Error(insertError?.message ?? "walkover_insert_failed");
 
     // `guard_flex_match_update` only allows attended -> reported. A walkover is
     // by definition a match that never reached 'attended' (one side never
@@ -1725,7 +1825,18 @@ export const reportFlexWalkover = createServerFn({ method: "POST" })
       .from("flex_matches")
       .update({ status: "reported" })
       .eq("id", data.match_id);
-    if (statusError) throw new Error(statusError.message);
+    if (statusError) {
+      // W4 compensation: a result row without the matching 'reported' lifecycle would sit as a
+      // pending walkover nobody can see as reported. Remove the row this call just inserted.
+      const { error: undoError } = await supabaseAdmin
+        .from("flex_match_results")
+        .delete()
+        .eq("id", (inserted as { id: string }).id);
+      if (undoError) console.warn("[flex] walkover compensation failed", undoError.message);
+      throw new Error(
+        "We could not record the walkover just now. Nothing was changed. Please try again in a moment.",
+      );
+    }
 
     try {
       const { writeAdminAudit } = await import("@/lib/admin-audit.server");
@@ -1976,8 +2087,15 @@ export async function runAutoConfirmStaleFlexResults(): Promise<{ flipped: numbe
     .select("id, match_id")
     .eq("status", "pending_confirm")
     .lt("reported_at", cutoff);
+  // W4: a result in a completed season is frozen (see assertFlexSeasonOpen). The runner skips it, so it
+  // cannot settle into standings that the season's podium was computed from.
+  const closedSeasonMatches = await completedSeasonMatchIds(
+    supabaseAdmin,
+    (stale ?? []).map((r) => (r as any).match_id as string),
+  );
   let flipped = 0;
   for (const r of stale ?? []) {
+    if (closedSeasonMatches.has((r as any).match_id)) continue;
     const { error } = await supabaseAdmin
       .from("flex_match_results")
       .update({ status: "auto_confirmed", confirmed_at: new Date().toISOString() })
@@ -2139,7 +2257,7 @@ export const closeFlexSeason = createServerFn({ method: "POST" })
       .eq("league_season_id", data.season_id)
       .maybeSingle();
     if (existingFinal?.id) {
-      return { tournamentId: existingFinal.id as string, seeded: 0, alreadyClosed: true };
+      return { tournamentId: existingFinal.id as string, seeded: 0, alreadyClosed: true, honoursWarning: null };
     }
 
     // Spec 015 T072 — qualifier rules (qualifier_rules row, default top 8)
@@ -2247,7 +2365,16 @@ export const closeFlexSeason = createServerFn({ method: "POST" })
 
     // The season closes only once the Finals exists, so a failed insert leaves
     // the season open and the close re-runnable.
-    await supabase.from("league_seasons").update({ status: "completed" }).eq("id", data.season_id);
+    const { error: completeError } = await supabase
+      .from("league_seasons")
+      .update({ status: "completed" })
+      .eq("id", data.season_id);
+    if (completeError) {
+      // W4: the podium is written only after the season is completed. If the completion did not land,
+      // the podium is not written either, so nothing is published from a season that stayed open.
+      console.warn("[flex] season completion failed", completeError.message);
+      throw new Error("The season could not be closed just now. Nothing was published. Please try again.");
+    }
 
     // ── Honours finalize ────────────────────────────────────────────────────
     // The season is now completed, which is also the freeze: every result
@@ -2258,6 +2385,12 @@ export const closeFlexSeason = createServerFn({ method: "POST" })
     // grants authenticated SELECT only and has no INSERT policy, so the client
     // insert this used to attempt could never have landed — the champion
     // celebration was silently failing and being swallowed by its own catch.
+    //
+    // W4: a podium failure is returned as `honoursWarning`, not only logged. The season is closed either
+    // way, so the organizer has to be told the podium is missing.
+    const PODIUM_WARNING =
+      "The season is closed, but the honours podium was not saved. Check the honours before you share results.";
+    let honoursWarning: string | null = null;
     try {
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       const leagueId = leagueRow.id ?? (season as any).league_id;
@@ -2287,10 +2420,12 @@ export const closeFlexSeason = createServerFn({ method: "POST" })
           });
         if (honoursError) {
           console.warn("[flex] honours podium write failed", honoursError.message);
+          honoursWarning = PODIUM_WARNING;
         }
       }
     } catch (e) {
       console.warn("[flex] honours podium write threw", (e as Error).message);
+      honoursWarning = PODIUM_WARNING;
     }
 
     // One batched name lookup, not one per qualifier.
@@ -2345,7 +2480,7 @@ export const closeFlexSeason = createServerFn({ method: "POST" })
       });
     }
 
-    return { tournamentId: tournament.id as string, seeded: seeded.length };
+    return { tournamentId: tournament.id as string, seeded: seeded.length, honoursWarning };
   });
 
 // ═══════════════════════════════════════════════════════════════════════════

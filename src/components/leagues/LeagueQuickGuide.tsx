@@ -18,9 +18,9 @@
  * and stays silent about the per-win weighting rather than guessing at it.
  */
 import { useState } from "react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   Info,
-  X,
   HelpCircle,
   QrCode,
   ScrollText,
@@ -61,38 +61,29 @@ function SheetShell({
   onClose: () => void;
   children: React.ReactNode;
 }) {
+  // W4: the Radix dialog supplies aria-modal, Escape, the focus trap and focus return to the trigger.
+  // The hand-rolled overlay had none of those.
   return (
-    <div
-      className="fixed inset-0 z-[110] bg-black/70 grid place-items-end sm:place-items-center p-4"
-      onClick={onClose}
-    >
-      <div
-        className="w-full max-w-md rounded-3xl border border-border bg-card p-5 space-y-4 max-h-[85vh] overflow-y-auto"
-        onClick={(e) => e.stopPropagation()}
-        role="dialog"
-        aria-label={title}
+    <Dialog open onOpenChange={(next) => { if (!next) onClose(); }}>
+      <DialogContent
+        aria-modal="true"
+        className="max-h-[85vh] overflow-y-auto rounded-3xl border border-border bg-card p-5 space-y-4 sm:max-w-md"
       >
-        <div className="flex items-center justify-between">
-          <h3 className="font-semibold inline-flex items-center gap-2">
+        <DialogHeader>
+          <DialogTitle className="font-semibold inline-flex items-center gap-2">
             {icon} {title}
-          </h3>
-          <button
-            onClick={onClose}
-            aria-label={`Close ${title}`}
-            className="p-1 -mr-1 text-muted-foreground"
-          >
-            <X className="size-4" aria-hidden />
-          </button>
-        </div>
+          </DialogTitle>
+        </DialogHeader>
         {children}
         <button
+          type="button"
           onClick={onClose}
-          className="w-full rounded-full bg-primary text-primary-foreground py-2.5 text-sm font-medium"
+          className="w-full min-h-11 rounded-full bg-primary text-primary-foreground py-2.5 text-sm font-medium"
         >
           Got it
         </button>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -403,7 +394,7 @@ export function QuickGuideButton({
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className={`inline-flex items-center gap-1 text-[11px] text-primary ${className}`}
+        className={`inline-flex min-h-11 items-center gap-1 text-[11px] text-primary ${className}`}
       >
         <HelpCircle className="size-3" aria-hidden /> {label}
       </button>

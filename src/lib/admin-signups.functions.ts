@@ -14,19 +14,24 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { STAFF_ROLES } from "@/lib/mcp/tools/_staff";
+import { assertStaffRole } from "@/lib/staff-guard.server";
+import { sanitizeLikeValue } from "@/lib/postgrest-like";
 
 const PROFILE_COLUMNS = "id, display_name, username, city, created_at, onboarded, onboarded_at";
 
 const LIST_LIMIT = 100;
 
+/**
+ * W4: member PII. Admin, super_admin and moderator only. Store and tournament roles do not see signups.
+ * assertStaffRole does the role check; its own error text is replaced with the denial wording
+ * `isAdminDenied` recognises, so the route boundary shows a denial notice.
+ */
+const SIGNUP_READ_ROLES = ["admin", "super_admin", "moderator"] as const;
+
 async function requireStaff(supabase: any, userId: string) {
-  const results = await Promise.all(
-    STAFF_ROLES.map((role) => supabase.rpc("has_role", { _user_id: userId, _role: role })),
-  );
-  if (!results.some((r: any) => !r?.error && r?.data === true)) {
-    // The wording `isAdminDenied` recognises, so the route boundary shows a
-    // denial notice rather than a crash panel.
+  try {
+    await assertStaffRole(supabase, userId, SIGNUP_READ_ROLES);
+  } catch {
     throw new Error("Admin access required");
   }
 }
@@ -54,7 +59,9 @@ export function applySignupFilters<T extends Record<string, any>>(
   now: number = Date.now(),
 ): T {
   let q: any = query;
-  const search = input.search?.trim();
+  // W4: `*` is a PostgREST wildcard and , ( ) are clause delimiters, so they are neutralised before the term
+  // reaches .or(...). % _ \ are escaped so they match literally.
+  const search = sanitizeLikeValue((input.search ?? "").replace(/\*/g, " "));
   if (search) q = q.or(`display_name.ilike.%${search}%,username.ilike.%${search}%`);
   if (input.onboarding === "complete") q = q.eq("onboarded", true);
   if (input.onboarding === "pending") q = q.eq("onboarded", false);

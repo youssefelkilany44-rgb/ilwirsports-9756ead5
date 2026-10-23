@@ -36,6 +36,16 @@ import {
   reportFlexWalkover,
 } from "@/lib/flex-leagues.functions";
 import { toast } from "sonner";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { StaffFlexMatchChip } from "@/components/staff/StaffFlexMatchChip";
 import { BackButton } from "@/components/navigation/BackButton";
 import { QuickGuideButton } from "@/components/leagues/LeagueQuickGuide";
@@ -426,7 +436,11 @@ function FlexMatchDetail() {
         />
       ) : isParticipant && (match.status === "accepted" || match.status === "attended") ? (
         <>
-          <ReportScoreCard matchId={matchId} onDone={refresh} />
+          {/* W4: the score form only opens once both sides have scanned in, the same gate the server
+              enforces (attendance_required). Until then the walkover card is the only result action. */}
+          {match.side_a_scanned_at && match.side_b_scanned_at ? (
+            <ReportScoreCard matchId={matchId} onDone={refresh} />
+          ) : null}
           {/* FR-042: the no-show path. Without it a player who turned up and
               found nobody there had no way to close the match at all. */}
           <FlexWalkoverCard matchId={matchId} mySide={mySide} onDone={refresh} />
@@ -503,6 +517,38 @@ function FlexProposalActions({
   );
 }
 
+/**
+ * The picker default: the current time, or tomorrow evening when the match has never been given one.
+ * Pure, so it can run in an effect (and never in render).
+ */
+function defaultRescheduleInput(currentScheduledAt: string | null, now: number): string {
+  const base = currentScheduledAt ? new Date(currentScheduledAt) : new Date(now);
+  if (!currentScheduledAt) base.setDate(base.getDate() + 1);
+  base.setSeconds(0, 0);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${base.getFullYear()}-${pad(base.getMonth() + 1)}-${pad(base.getDate())}T${pad(base.getHours())}:${pad(base.getMinutes())}`;
+}
+
+const RESCHEDULE_ERROR_TEXT: Record<string, string> = {
+  reschedule_cap_reached: "This match has already been moved twice",
+  match_locked: "This match can no longer be moved",
+  scheduled_at_must_be_future: "Pick a time in the future",
+  reschedule_not_recorded: "The change could not be saved, so nothing moved. Please try again.",
+  match_changed_retry: "The match changed while you were submitting. Refresh and try again.",
+};
+
+const WALKOVER_ERROR_TEXT: Record<string, string> = {
+  walkover_scan_required: "Scan in first",
+  walkover_winner_must_be_present_side: "Only the side that showed up can win a walkover",
+  match_locked: "This match can no longer be reported",
+};
+
+/** The message for a known server code, else the fallback. Raw codes never reach a toast. */
+function friendlyMessage(e: unknown, table: Record<string, string>, fallback: string): string {
+  const code = e instanceof Error ? e.message : "";
+  return table[code] ?? fallback;
+}
+
 function FlexRescheduleCard({
   matchId,
   currentScheduledAt,
@@ -514,16 +560,11 @@ function FlexRescheduleCard({
 }) {
   const fn = useServerFn(rescheduleFlexMatch);
   const [busy, setBusy] = useState(false);
-  // Default the picker to the current time, or to tomorrow evening when the
-  // match has never been given one.
-  const fallback = useMemo(() => {
-    const base = currentScheduledAt ? new Date(currentScheduledAt) : new Date();
-    if (!currentScheduledAt) base.setDate(base.getDate() + 1);
-    base.setSeconds(0, 0);
-    const pad = (n: number) => String(n).padStart(2, "0");
-    return `${base.getFullYear()}-${pad(base.getMonth() + 1)}-${pad(base.getDate())}T${pad(base.getHours())}:${pad(base.getMinutes())}`;
+  // W4: the picker's default is computed in an effect, never in render. Empty until the effect runs.
+  const [when, setWhen] = useState("");
+  useEffect(() => {
+    setWhen(defaultRescheduleInput(currentScheduledAt, Date.now()));
   }, [currentScheduledAt]);
-  const [when, setWhen] = useState(fallback);
 
   const submit = async () => {
     const ms = new Date(when).getTime();
@@ -547,18 +588,9 @@ function FlexRescheduleCard({
             "Your opponent must open this match and submit the same new time. Nothing moves until they do.",
         });
       }
-    } catch (e: any) {
-      const message = e?.message ?? "Could not reschedule";
-      toast.error(
-        message === "reschedule_cap_reached"
-          ? "This match has already been moved twice"
-          : message === "match_locked"
-            ? "This match can no longer be moved"
-            : message === "scheduled_at_must_be_future"
-              ? "Pick a time in the future"
-              : "Could not reschedule",
-        { description: message === "match_locked" ? undefined : message },
-      );
+    } catch (e: unknown) {
+      // W4: a known code maps to plain words. An unknown code never reaches the screen.
+      toast.error(friendlyMessage(e, RESCHEDULE_ERROR_TEXT, "Could not reschedule. Please try again."));
     } finally {
       setBusy(false);
     }
@@ -610,9 +642,10 @@ function FlexWalkoverCard({
 }) {
   const fn = useServerFn(reportFlexWalkover);
   const [busy, setBusy] = useState(false);
+  // W4: the in-app confirm replaces window.confirm. The report runs only from its action button.
+  const [confirmOpen, setConfirmOpen] = useState(false);
   const report = async () => {
     if (!mySide) return;
-    if (!window.confirm("Report a walkover? Your opponent has 48 hours to dispute it.")) return;
     setBusy(true);
     try {
       await fn({ data: { match_id: matchId, winner_side: mySide } });
@@ -620,18 +653,8 @@ function FlexWalkoverCard({
         description: "Your opponent has 48 hours to dispute it.",
       });
       onDone();
-    } catch (e: any) {
-      const message = e?.message ?? "Could not report the walkover";
-      toast.error(
-        message === "walkover_scan_required"
-          ? "Scan in first"
-          : message === "walkover_winner_must_be_present_side"
-            ? "Only the side that showed up can win a walkover"
-            : message === "match_locked"
-              ? "This match can no longer be reported"
-              : "Could not report the walkover",
-        { description: message },
-      );
+    } catch (e: unknown) {
+      toast.error(friendlyMessage(e, WALKOVER_ERROR_TEXT, "Could not report the walkover. Please try again."));
     } finally {
       setBusy(false);
     }
@@ -643,13 +666,29 @@ function FlexWalkoverCard({
     >
       <button
         type="button"
-        onClick={report}
+        onClick={() => setConfirmOpen(true)}
         disabled={busy}
         data-testid="flex-walkover"
         className="min-h-11 w-full rounded-xl border border-amber-400/40 px-4 text-sm font-semibold text-amber-200 disabled:opacity-50"
       >
         {busy ? <Loader2 className="mx-auto size-4 animate-spin" /> : "Report walkover"}
       </button>
+      <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Report a walkover?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Your opponent has 48 hours to dispute it.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="min-h-11">Not now</AlertDialogCancel>
+            <AlertDialogAction className="min-h-11" onClick={report}>
+              Report walkover
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       <p className="mt-2 text-[11px] text-muted-foreground leading-relaxed">
         The result is recorded with no sets and counts as a played match for both players. Your
         opponent can dispute it for 48 hours, after which it stands.

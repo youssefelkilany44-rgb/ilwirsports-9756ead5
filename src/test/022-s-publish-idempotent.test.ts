@@ -124,6 +124,25 @@ it("treats a replayed publish as a no-op: no second audit row, no second effect 
   expect(state.published).not.toHaveBeenCalled();
 });
 
+it("without a caller key, publish → unpublish → publish publishes again (no early return on a prior audit row)", async () => {
+  const { publishProduct, unpublishProduct } = await import("@/lib/store/product-authority.server");
+  const ctx = { userId: "admin-1", supabase: state as never };
+  await publishProduct({ productId: PRODUCT.id }, ctx);
+  // The stored audit row is what the old code matched on: same actor, action and product.
+  state.priorRow = { id: "audit-1", actor: "admin-1", action: "store.product_publish", entity_id: PRODUCT.id };
+  state.existingKey = state.audits.find((row) => row.action === "store.product_publish")?.idempotency_key ?? state.existingKey;
+  await unpublishProduct({ productId: PRODUCT.id }, ctx);
+  state.productReads = 0; // readiness reads the draft shape again
+  await publishProduct({ productId: PRODUCT.id }, ctx);
+
+  // Negative control: the old code derived a key from the starting state, found the first
+  // publish's audit row, and returned early, so the RPC ran once instead of twice.
+  const publishRpcCalls = state.rpc.mock.calls.filter(([name]) => name === "publish_product_atomic");
+  expect(publishRpcCalls).toHaveLength(2);
+  expect(state.published).toHaveBeenCalledTimes(2);
+  expect(state.audits.filter((row) => row.action === "store.product_publish")).toHaveLength(2);
+});
+
 it("keys the operation by product and request, so a different request is a new publish", async () => {
   const { publishProduct } = await import("@/lib/store/product-authority.server");
   await publishProduct({ productId: PRODUCT.id, idempotencyKey: "req-abc" }, { userId: "admin-1", supabase: state as never });

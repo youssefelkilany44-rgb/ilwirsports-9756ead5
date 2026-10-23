@@ -91,19 +91,27 @@ async function computeSeasonCloseReadiness(seasonId: string): Promise<SeasonClos
     .eq("season_id", seasonId);
   if (mErr) throw new Error(mErr.message);
   const flexRows = (flexMatches ?? []) as Array<{ id: string; status: string | null }>;
-  const flexUnplayed = flexRows.filter(
-    (m) => m.status === "proposed" || m.status === "accepted",
-  ).length;
 
   let flexDisputed = 0;
+  // W4: a flex match is unplayed unless it is confirmed or void, so 'reported', 'attended' and 'disputed'
+  // count too. A match whose result is still pending_confirm counts as well. Matches are counted once
+  // (a set), so one match is never double-counted.
+  const unfinishedFlexIds = new Set(
+    flexRows.filter((m) => m.status !== "confirmed" && m.status !== "void").map((m) => m.id),
+  );
   if (flexRows.length > 0) {
     const { data: flexResults, error: rErr } = await (sb.from("flex_match_results") as any)
       .select("match_id, status")
       .in("match_id", flexRows.map((m) => m.id))
-      .eq("status", "disputed");
+      .in("status", ["disputed", "pending_confirm"]);
     if (rErr) throw new Error(rErr.message);
-    flexDisputed = ((flexResults ?? []) as Array<{ match_id: string }>).length;
+    const results = (flexResults ?? []) as Array<{ match_id: string; status: string }>;
+    flexDisputed = results.filter((r) => r.status === "disputed").length;
+    for (const r of results) {
+      if (r.status === "pending_confirm") unfinishedFlexIds.add(r.match_id);
+    }
   }
+  const flexUnplayed = unfinishedFlexIds.size;
 
   // A disputed sheet is a captain's objection — the note is the objection.
   const disputedSheets = rows

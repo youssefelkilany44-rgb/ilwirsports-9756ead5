@@ -103,7 +103,8 @@ describe("T035 rescheduleFlexMatch — both players agree, history kept, capped"
     expect(body).toContain("RESCHEDULE_APPLIED_ACTION");
     expect(body).toMatch(/before:\s*\{[^}]*scheduled_at/);
     expect(body).toMatch(/after:\s*\{[^}]*scheduled_at/);
-    expect(body).toMatch(/writeAdminAudit/);
+    // W4: the ledger row is written by a CHECKED insert (writeAdminAudit swallows failures).
+    expect(body).toMatch(/insertRescheduleAudit/);
     // The action name itself, so a rename cannot silently orphan the history.
     expect(flex).toMatch(/RESCHEDULE_APPLIED_ACTION = "league\.flex_match_rescheduled"/);
   });

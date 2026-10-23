@@ -1141,7 +1141,7 @@ export const closeLeagueSeason = createServerFn({ method: "POST" })
 
 /* --- getMyLeagueRegistration ------------------------------------------ */
 /**
- * Spec 015 T074 � the captain's own team row for a season (any status).
+ * Spec 015 T074 — the captain's own team row for a season (any status).
  * Powers the resume-payment card: a pending_payment row younger than the
  * 60-minute sweep window can still pay; anything else explains itself.
  * Captain-reads-own via the caller's client; nothing leaks across captains.

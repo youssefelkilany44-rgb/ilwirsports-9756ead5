@@ -513,7 +513,8 @@ export function FlexJoinSheet({
                   <SecondaryBtn onClick={() => setStep(2)}>Back</SecondaryBtn>
                   <PrimaryBtn
                     onClick={() => doJoin(isPlatformLeague ? "hitpay" : rail)}
-                    disabled={busy}
+                    // W4: no submit until the conduct hash the server checks is computed.
+                    disabled={busy || !conductHash}
                     icon={
                       busy ? (
                         <Loader2 className="size-4 animate-spin" />
@@ -535,7 +536,7 @@ export function FlexJoinSheet({
                 </div>
                 <FooterRow>
                   <SecondaryBtn onClick={() => setStep(2)}>Back</SecondaryBtn>
-                  <PrimaryBtn onClick={() => doJoin("free")} disabled={busy}>
+                  <PrimaryBtn onClick={() => doJoin("free")} disabled={busy || !conductHash}>
                     {busy ? (
                       <Loader2 className="size-4 animate-spin" />
                     ) : (

@@ -147,7 +147,10 @@ describe("T022 D-236: staff force-confirm goes through the shared authority", ()
                   ? { id: "m1", season_id: "s1", side_a: { user_id: "a" }, side_b: { user_id: "b" } }
                   : table === "flex_match_results"
                     ? { id: "r1", status: "confirmed", winner_side: "a", sets: [{ a: 6, b: 4 }] }
-                    : null,
+                    : table === "league_seasons"
+                      // W4: finalize refuses a completed season, so the fixture season is open.
+                      ? { id: "s1", status: "active" }
+                      : null,
               error: null,
             }),
           update: (patch: any) => {

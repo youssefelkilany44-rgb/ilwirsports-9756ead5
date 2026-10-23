@@ -635,33 +635,28 @@ export async function publishProduct(
   const readiness = evaluatePublishReadiness(product);
   if (!readiness.ok) throw new PublishNotReadyError(readiness.reasons);
 
-  // 022 T011 — one audit row per operation. A retried publish (MCP retry, double
-  // click, timeout retry) must not write a second `store.product_publish` row and
-  // must not re-run the article/SEO/announcement effects. The key is the caller's
-  // request id when it has one; otherwise the state the publish starts from, which
-  // is what makes a bare retry of the same click reuse the same key.
-  const startingState = product as unknown as Record<string, unknown>;
-  const key = mutationKey(
-    PUBLISH_AUDIT_ACTION,
-    input.productId,
-    input.idempotencyKey ?? canonicalJson({
-      status: startingState.status ?? null,
-      is_active: startingState.is_active ?? null,
-      catalog_visible: startingState.catalog_visible ?? null,
-    }),
-  );
-  const { data: prior, error: priorError } = await supabaseAdmin
-    .from("store_audit_log")
-    .select("id,actor,action,entity_id")
-    .eq("idempotency_key" as never, key)
-    .maybeSingle();
-  if (priorError) throw new Error(priorError.message);
-  if (prior && prior.actor === ctx.userId && prior.entity_id === input.productId
-      && prior.action === PUBLISH_AUDIT_ACTION) {
-    const { data: already, error: alreadyError } = await supabaseAdmin
-      .from("products").select("*").eq("id", input.productId).single();
-    if (alreadyError) throw new Error(alreadyError.message);
-    return already;
+  // 022 T011 — one audit row per operation. Dedupe ONLY on a caller-supplied key (the MCP
+  // passes its confirm_token). A retried call with that key returns the first result; a call
+  // with no key is a new publish every time, so publish → unpublish → publish publishes again.
+  // The state-derived key the first draft used matched the prior publish's audit row and
+  // silently skipped the second publish.
+  const key = input.idempotencyKey
+    ? mutationKey(PUBLISH_AUDIT_ACTION, input.productId, input.idempotencyKey)
+    : null;
+  if (key) {
+    const { data: prior, error: priorError } = await supabaseAdmin
+      .from("store_audit_log")
+      .select("id,actor,action,entity_id")
+      .eq("idempotency_key" as never, key)
+      .maybeSingle();
+    if (priorError) throw new Error(priorError.message);
+    if (prior && prior.actor === ctx.userId && prior.entity_id === input.productId
+        && prior.action === PUBLISH_AUDIT_ACTION) {
+      const { data: already, error: alreadyError } = await supabaseAdmin
+        .from("products").select("*").eq("id", input.productId).single();
+      if (alreadyError) throw new Error(alreadyError.message);
+      return already;
+    }
   }
 
   const { data: rpcResult, error: rpcError } = await supabaseAdmin.rpc(
@@ -680,9 +675,10 @@ export async function publishProduct(
     .eq("id", input.productId)
     .single();
   if (error) throw new Error(error.message);
-  // Claim the operation. The unique index on `idempotency_key` is the dedupe: a
-  // concurrent identical publish loses the insert and returns here without
-  // running the effects a second time.
+  // Claim the operation when a key was supplied. The partial unique index on `idempotency_key`
+  // is the dedupe: a concurrent identical keyed publish loses the insert and returns here
+  // without running the effects a second time. A keyless publish writes a NULL key, which the
+  // partial index ignores, so it never collides with an earlier publish.
   const { error: auditError } = await supabaseAdmin.from("store_audit_log").insert({
     actor: ctx.userId,
     action: PUBLISH_AUDIT_ACTION,
@@ -692,7 +688,7 @@ export async function publishProduct(
     after: row,
     idempotency_key: key,
   } as never);
-  if (auditError && isUniqueViolation(auditError)) return row;
+  if (auditError && key && isUniqueViolation(auditError)) return row;
   if (auditError) {
     // Audit must never block a mutation that already committed.
     console.warn("[product-authority] publish audit failed", auditError.message);

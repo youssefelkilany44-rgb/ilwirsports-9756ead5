@@ -296,6 +296,23 @@ export function refundIdempotencyKey(orderId: string, amount?: number) {
   return `mcp:${orderId}:${amount ?? "full"}`;
 }
 
+/** Ledger statuses that mean this idempotency key has moved, or is moving, money. `failed` is not one: it may retry. */
+const APPLIED_REFUND_STATUSES = ["refunded", "processing", "UNVERIFIED"] as const;
+
+async function findAppliedRefund(
+  sb: any,
+  key: string,
+): Promise<{ row: Record<string, any> | null; error: string | null }> {
+  const { data, error } = await sb
+    .from("refund_requests")
+    .select("status, amount_cents, provider_ref, rail_id")
+    .eq("idempotency_key", key)
+    .in("status", [...APPLIED_REFUND_STATUSES])
+    .maybeSingle();
+  if (error) return { row: null, error: error.message ?? "ledger read failed" };
+  return { row: data ?? null, error: null };
+}
+
 export async function storeRefundOrder(
   ctx: ToolContext,
   input: { order_id: string; amount?: number; reason: string; restock?: boolean; dry_run?: boolean; confirm?: boolean },
@@ -341,10 +358,40 @@ export async function storeRefundOrder(
     restock: input.restock === true,
     idempotency_key: key,
   };
+  // 022 W4 — a replay of a refund this key already recorded returns that recorded result. It runs BEFORE the
+  // ceiling pre-check: the order is already refunded, so the pre-check would refuse the very refund that
+  // succeeded. No provider call and no new claim happen on this path.
+  const applied = await findAppliedRefund(sb, key);
+  if (applied.error) return fail("read_failed", "Could not read the refund ledger. No refund was made.");
+  if (applied.row) {
+    const row = applied.row;
+    if (input.confirm === true && input.dry_run !== true) {
+      await audit(sb, userId, "store_refund_order", "order", input.order_id, {
+        status: row.status,
+        amount_cents: row.amount_cents,
+        idempotency_key: key,
+        already_applied: true,
+      });
+    }
+    return ok({
+      order_id: input.order_id,
+      status: row.status,
+      amount_cents: row.amount_cents,
+      provider_ref: row.provider_ref,
+      rail: row.rail_id,
+      already_applied: true,
+      note:
+        row.status === "refunded"
+          ? null
+          : "The refund is NOT confirmed. Check the provider dashboard / reconciliation before telling the customer it is done.",
+    });
+  }
   if (!pay) return fail("no_captured_payment", "This order has no captured payment to refund.");
-  // 022 T016 / FR-012 — the ceiling is the database's decision, under a FOR UPDATE
-  // lock on the order row. The reads above are only a preview: two concurrent
-  // refunds would both see "0 refunded so far" and both pass a client-side check.
+  // 022 T016 / FR-012 — the pre-check is ADVISORY. assert_refund_allowed locks the order row only inside its own
+  // call, so on its own it cannot stop two concurrent refunds that both read "0 refunded so far". The AUTHORITY is
+  // the guard_refund_claim trigger on the refund_requests claim that executeRefundOrder writes: it locks the order,
+  // refuses an amount over the captured payment and refuses a refund while another is processing or UNVERIFIED.
+  // This call gives the operator an early, readable refusal before any claim is attempted.
   const requestedCents = input.amount ?? pay.amount_cents ?? 0;
   const { data: ceiling, error: ceilingError } = await sb.rpc("assert_refund_allowed" as never, {
     p_order_id: input.order_id,

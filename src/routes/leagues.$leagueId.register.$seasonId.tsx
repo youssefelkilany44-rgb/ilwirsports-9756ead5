@@ -504,7 +504,8 @@ function RegisterSeason() {
 
           <button
             onClick={handleSubmit}
-            disabled={busy}
+            // W4: no submit until conductHash is computed, so the registration never goes out with an empty hash.
+            disabled={busy || !conductHash}
             className="w-full rounded-xl bg-primary text-primary-foreground py-3 font-semibold inline-flex items-center justify-center gap-2 disabled:opacity-50"
           >
             {busy ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}

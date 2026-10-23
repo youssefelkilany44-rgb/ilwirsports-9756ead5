@@ -20,7 +20,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { STAFF_ROLES } from "@/lib/mcp/tools/_staff";
+import { assertStaffRole } from "@/lib/staff-guard.server";
+import { sanitizeLikeValue } from "@/lib/postgrest-like";
 
 /** Explicit projection: `sessions.qr_token` is revoked and must never be selected. */
 const SESSION_COLUMNS =
@@ -38,15 +39,16 @@ export const SESSION_STATUSES = [
 
 export type SessionStatusFilter = (typeof SESSION_STATUSES)[number] | "all";
 
-async function hasStaffRole(supabase: any, userId: string): Promise<boolean> {
-  const results = await Promise.all(
-    STAFF_ROLES.map((role) => supabase.rpc("has_role", { _user_id: userId, _role: role })),
-  );
-  return results.some((r: any) => !r?.error && r?.data === true);
-}
+/**
+ * W4: session rosters carry member names and paid status. Admin, super_admin and moderator only.
+ * The denial wording is the one `isAdminDenied` recognises.
+ */
+const SESSION_READ_ROLES = ["admin", "super_admin", "moderator"] as const;
 
 async function requireStaff(supabase: any, userId: string) {
-  if (!(await hasStaffRole(supabase, userId))) {
+  try {
+    await assertStaffRole(supabase, userId, SESSION_READ_ROLES);
+  } catch {
     // Deliberately the same wording `isAdminDenied` recognises, so the route's
     // error boundary renders a denial notice instead of a crash panel.
     throw new Error("Admin access required");
@@ -82,7 +84,8 @@ export function applySessionFilters<T extends Record<string, any>>(
   input: ListStaffSessionsInput,
 ): T {
   let q: any = query;
-  const search = input.search?.trim();
+  // W4: same neutralisation as the signups search: * is a wildcard, , ( ) are delimiters, % _ \ are escaped.
+  const search = sanitizeLikeValue((input.search ?? "").replace(/\*/g, " "));
   if (search) q = q.ilike("title", `%${search}%`);
   if (input.status && input.status !== "all") q = q.eq("status", input.status);
   const city = input.city?.trim();
