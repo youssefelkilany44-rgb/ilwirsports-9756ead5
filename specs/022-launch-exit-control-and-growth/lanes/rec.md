@@ -1,21 +1,22 @@
 # Lane REC: status (only this lane writes here)
 
-status: in progress (1 of 3 closed)
-tasks: 1/3 (T121)
-last_commit: T121 commit (phase-e/rec)
-focused_tests: n/a — this lane writes one file and closes rows against live reads.
+status: in progress (1 of 3 closed; T120 partial, not complete)
+tasks: 1/3 closed (T121); T120 batches 1–5: 125/202 task rows
+last_commit: 38de157dc10c8d1c290b85bf27106027241b419f — feat(022-rec): T120 checkpoint batch 5
+focused_tests: git diff --check passed after batch 5 formatting; isolated LF-normalized batch 4 and batch 5 sections pass prettier.cmd --check; no code tests or live DB reads were used.
+failed: Whole-file .\node_modules\.bin\prettier.cmd --check specs/022-launch-exit-control-and-growth/reconciliation.md exited 1. The same check on an LF-normalized copy of the pre-batch-4 artifact at d4c08eb01 also exited 1, confirming a pre-existing file-wide baseline failure. No broad reformat was applied.
 
 ## Closed
 
 | Task | Evidence |
 |---|---|
-| T121 | `SELECT version, name FROM supabase_migrations.schema_migrations WHERE version >= '20261017'` → **15 rows**, the complete spec-021 set. Recorded in `reconciliation.md` §1. This contradicts `HANDOFF.md:15` (receipt OCR "not applied" — `20261019140000` is tracked), `HANDOFF.md:41` (atomic payment decision "NOT APPLIED" — `20261019170000` is tracked), and half of ledger N1. |
+| T121 | SELECT version, name FROM supabase_migrations.schema_migrations WHERE version >= '20261017' → **15 rows**, the complete spec-021 set. Recorded in reconciliation.md §1. This contradicts HANDOFF.md:15 (receipt OCR "not applied" — 20261019140000 is tracked), HANDOFF.md:41 (atomic payment decision "NOT APPLIED" — 20261019170000 is tracked), and half of ledger N1. |
 
 ## NOT DONE
 
 | Task | Why |
 |---|---|
-| T120 inventory | 202 rows across specs 001–020 plus 140 checklist items, 27 ledger rows, 7 store-first rows, 204 `open-ledger.json` and 368 `missing-ledger-dispositions.json`. Each row needs a file:line or SELECT and a negative control. Batching it badly would mark live gaps as CLOSED-PROVEN, which is the one failure mode this lane exists to prevent. Not attempted rather than half-done. |
+| T120 inventory | Batches 1–5 cover 125 of 202 open task rows from specs 001–007: 94 NEW-TASK, 20 OWNER, 11 STALE, 0 CLOSED-PROVEN. The remaining 77 declared task rows and five other source classes (checklist, owner-ledger, store-first, open-ledger, missing-ledger-dispositions) are not complete. Expected totals remain 140 checklist, 27 owner-ledger, 7 store-first, 204 open-ledger, and 368 missing-ledger-disposition rows; preliminary scans return 113 unchecked checklist rows and 8 store-first headings. Do not force those discrepancies. T120 remains open; no T122 appends. |
 | T122 appended tasks | Depends on T120. |
 
 ## REQUESTS to other lanes
@@ -32,5 +33,5 @@ focused_tests: n/a — this lane writes one file and closes rows against live re
 
 ## Blockers
 
-- T120 needs a long, focused session of its own (batches of 25 with a proof per row).
-- `git fetch origin main` unavailable in this shell → base SHA UNVERIFIED.
+- T120 remains open: 77 declared task rows and five other requested source classes remain. Preliminary checklist/store-first scans returned 113 unchecked and 8 headings versus expected totals of 140 and 7; reconcile source boundaries before disposition.
+- git fetch origin main unavailable in this shell → base SHA UNVERIFIED.
