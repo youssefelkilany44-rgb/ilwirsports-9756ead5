@@ -1080,6 +1080,17 @@ function PremiumSessionCardImpl({
                 );
               }
               return (
+                // D11-F5 (Phase D) — WCAG 2.5.3, label in name.
+                //
+                // The name has to contain everything the button visibly shows,
+                // which here is two lines: the state word ("JOIN"/"Gabung"/…)
+                // and the sub-line under it. Building the label from those same
+                // two translated strings guarantees containment in every locale
+                // — a hand-written "View and join {title}" could never contain
+                // them, because it shares no words with either line. The
+                // session title is appended last: it is the one thing a
+                // screen-reader user needs that the card does not show next to
+                // the button.
                 <motion.button
                   type="button"
                   onClick={open}
@@ -1088,10 +1099,10 @@ function PremiumSessionCardImpl({
                   transition={transitions.spring}
                   aria-label={
                     full
-                      ? t("sessions.card.joinWaitlistAria", { title: s.title })
+                      ? `${t("sessions.card.waitlist")} · ${t("sessions.card.addWaitlist")} — ${s.title}`
                       : isPrivateOrClub
-                        ? t("sessions.card.requestJoinAria", { title: s.title })
-                        : t("sessions.card.viewJoinAria", { title: s.title })
+                        ? `${t("sessions.card.request")} · ${t("sessions.card.sendRequest")} — ${s.title}`
+                        : `${t("sessions.card.join")} · ${t("sessions.card.tapViewJoin")} — ${s.title}`
                   }
                   aria-describedby={`cta-hint-${s.id}`}
                   className="group/cta relative mt-3 flex w-full items-center justify-between gap-3 overflow-hidden rounded-2xl px-3 py-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--card-glow)] focus-visible:ring-offset-2 focus-visible:ring-offset-background"

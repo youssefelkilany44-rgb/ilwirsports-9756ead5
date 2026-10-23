@@ -668,16 +668,17 @@ function DarkLeafletMap({
         iconCreateFunction: (c: any) => {
           const count = c.getChildCount();
           const size = count >= 50 ? 52 : count >= 10 ? 44 : 36;
+          const hitSize = Math.max(44, size);
           return L.divIcon({
-            html: `<div style="
+            html: `<div role="img" aria-label="${count} nearby sessions" style="display:grid;place-items:center;width:${hitSize}px;height:${hitSize}px;"><div style="
               display:grid;place-items:center;
               width:${size}px;height:${size}px;border-radius:9999px;
               background:radial-gradient(circle at 35% 30%, oklch(0.82 0.15 156 / 0.95), oklch(0.55 0.16 156 / 0.85));
               color:#0a0a0a;font-weight:800;font-size:${size >= 44 ? 13 : 12}px;
               box-shadow:0 0 0 2px oklch(0.95 0.04 156 / 0.85), 0 6px 16px -4px oklch(0.55 0.16 156 / 0.6);
-              ">${count}</div>`,
+              ">${count}</div></div>`,
             className: "ilwir-cluster",
-            iconSize: [size, size],
+            iconSize: [hitSize, hitSize],
           });
         },
       });
@@ -690,14 +691,25 @@ function DarkLeafletMap({
         last: { fill: "oklch(0.70 0.18 18)", ring: "oklch(0.95 0.04 18)" },
         mine: { fill: "oklch(0.74 0.13 220)", ring: "oklch(0.95 0.04 220)" },
       };
+      const escapeAttr = (value: string) =>
+        value
+          .replace(/&/g, "&amp;")
+          .replace(/"/g, "&quot;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;");
       markers.forEach((m) => {
         const tone = TONE[m.tone ?? "open"] ?? TONE.open;
-        const mk = L.circleMarker([m.lat, m.lng], {
-          radius: m.featured ? 12 : 10,
-          color: tone.ring,
-          weight: 2.5,
-          fillColor: tone.fill,
-          fillOpacity: 0.92,
+        const dotSize = m.featured ? 24 : 20;
+        const safeTitle = escapeAttr(m.title || "Session");
+        const mk = L.marker([m.lat, m.lng], {
+          title: m.title || "Session",
+          alt: m.title || "Session",
+          icon: L.divIcon({
+            className: "ilwir-session-marker",
+            iconSize: [44, 44],
+            iconAnchor: [22, 22],
+            html: `<div role="img" aria-label="${safeTitle}" style="display:grid;place-items:center;width:44px;height:44px;"><span aria-hidden="true" style="display:block;width:${dotSize}px;height:${dotSize}px;border-radius:9999px;background:${tone.fill};border:2.5px solid ${tone.ring};opacity:0.92;"></span></div>`,
+          }),
         });
         mk.on("click", () => onSelect(m.id));
         mk.bindTooltip(m.title, { direction: "top", offset: [0, -8] });

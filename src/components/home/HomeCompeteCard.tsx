@@ -47,9 +47,15 @@ export function HomeCompeteCard() {
           <span aria-hidden>⚡</span> {t("home.compete.label")}
         </p>
 
-        <h3 className="mt-1.5 font-display text-[22px] font-black leading-[1.05] text-pearl">
+        {/*
+          D11-F6 (Phase D): this used to be an <h3>, which made it the second
+          heading on `/` — right after the hero <h1>, with no <h2> between
+          them, so axe's heading-order flagged a skipped level. Every peer card
+          on this feed is an <h2>; keep it that way.
+        */}
+        <h2 className="mt-1.5 font-display text-[22px] font-black leading-[1.05] text-pearl">
           {t("home.compete.title")}
-        </h3>
+        </h2>
         <p className="mt-1 text-[12px] text-mist/80 leading-relaxed">
           {t("home.compete.description")}
         </p>

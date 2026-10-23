@@ -904,7 +904,7 @@ function SessionsPage() {
                     onClick={() => setSubTab(o.value)}
                     type="button"
                     className={cn(
-                      "relative shrink-0 min-h-[36px] inline-flex items-center justify-center overflow-hidden rounded-full px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow",
+                      "relative shrink-0 min-h-[44px] inline-flex items-center justify-center overflow-hidden rounded-full px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow",
                       active ? "text-onyx" : "text-mist hover:text-pearl bg-card/40 border border-border/30",
                     )}
                   >
