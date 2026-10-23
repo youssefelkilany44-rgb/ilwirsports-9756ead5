@@ -2,8 +2,8 @@
 
 status: in progress (8 of 10 closed)
 tasks: 8/10 (T100, T101, T102, T103, T104, T105, T106, T107)
-last_commit: 207c0150e
-focused_tests: T103 checkpoint — 022-ad-robots 5/5, 022-ad-review-mode 4/4, 022-ad-trust-pages 9/9, 022-ad-city-summary 5/5, 022-ad-city-data 4/4; TypeScript EXIT=0 at T103 checkpoint. T104 committed `198861156` — 022-ad-product-article 7/7, 022-ad-public-article-metadata 2/2, pending-migrations-safety 8/8, incremental TypeScript EXIT=0, `git diff --cached --check` clean. T105 committed `e53e57a6d` — 022-ad-publish-cron 3/3, 022-ad-product-article 7/7, 022-ad-public-article-metadata 2/2, pending-migrations-safety 8/8 (20/20 total); incremental TypeScript EXIT=0; `git diff --check` clean. T102 author test 2/2 (initial slug-not-found red, then green); `tsc --noEmit --pretty false` EXIT=0. Founder bio remains visibly `[OWNER REVIEW]` because `docs/content/owner-notes.md` supplies no founder-profile facts. Cron runtime state remains UNVERIFIED; no production query/apply.
+last_commit: 61ca11b11
+focused_tests: T103 checkpoint — 022-ad-robots 5/5, 022-ad-review-mode 4/4, 022-ad-trust-pages 9/9, 022-ad-city-summary 5/5, 022-ad-city-data 4/4; TypeScript EXIT=0 at T103 checkpoint. T104 committed `198861156` — 022-ad-product-article 7/7, 022-ad-public-article-metadata 2/2, pending-migrations-safety 8/8, incremental TypeScript EXIT=0, `git diff --cached --check` clean. T105 committed `e53e57a6d` — 022-ad-publish-cron 3/3, 022-ad-product-article 7/7, 022-ad-public-article-metadata 2/2, pending-migrations-safety 8/8 (20/20 total); incremental TypeScript EXIT=0; `git diff --check` clean. T102 author test 2/2 (initial slug-not-found red, then green); `tsc --noEmit --pretty false` EXIT=0. Founder bio remains visibly `[OWNER REVIEW]` because `docs/content/owner-notes.md` supplies no founder-profile facts. T109 red-first control proved `/llms.txt` exposed `/session/futsal-yesterday` (focused suite 5/6 before the indexability fix); final `.\node_modules\.bin\vitest.cmd run src/test/022-ad-aeo.test.ts` EXIT=0, 9/9 including three explicit `it.fails` for unresolved RV-owned dynamic blog route contracts (visible answer-first excerpt, complete visible FAQ/schema parity, and no FAQPage without complete visible pairs). Final-diff `node .\node_modules\typescript\bin\tsc --noEmit --pretty false` EXIT=0, no diagnostics. T109 remains open on the RV handoff; no production/runtime proof. Cron runtime state remains UNVERIFIED; no production query/apply.
 
 ## Closed
 
@@ -22,13 +22,15 @@ focused_tests: T103 checkpoint — 022-ad-robots 5/5, 022-ad-review-mode 4/4, 02
 
 | Task | Why |
 |---|---|
-| T109 AEO/GEO | Read-only audit found `/llms.txt` omits hubs/sessions and sport-hub FAQ/content includes unsupported price, verification, refund and venue claims. Implementation/testing remains open; only sitemap-indexable hubs and public scheduled session rows may be listed. |
-| T108 lane self-audit | Not started; wait until bounded AD implementation tasks and handoffs are resolved. |
+| T109 AEO/GEO | AD-owned guide/hub summaries, factual hub FAQ parity, Organization names/`sameAs`, and dynamic `/llms.txt` inventory are implemented. The focused suite is 9/9 and the final-diff TypeScript run exited 0. Three explicit expected-failure tests pin the RV-owned dynamic blog route requirements: answer-first excerpt, only complete visible FAQ pairs mirrored to FAQPage, and no FAQPage when no complete pair remains. T109 stays open until RV resolves this acceptance request. |
+| T108 lane self-audit | Not started; T109 still has an unresolved RV-owned acceptance request, so no convergence claim is made. |
 
 ## REQUESTS to other lanes
 
 - **REQUEST to lane MCP** — T058 `store_create_article` is the publish half of T107. Until it ships the
   engine drafts and a human publishes.
+- **REQUEST to lane RV** — Please implement the T109 acceptance work in RV-owned
+  `src/routes/blog.$slug.tsx`: add an answer-first summary for the public article excerpt and render each complete FAQ pair visibly, using the same filtered pairs for `FAQPage` JSON-LD. Omit incomplete/empty pairs and emit no FAQPage when no visible pairs remain. The test contract is in `src/test/022-ad-aeo.test.ts`. AD has removed its uncommitted route hunk after confirming RV ownership; T109 remains open until the request is resolved.
 - T101's additional editorial standards remain visibly `[OWNER REVIEW]` until owner wording exists; this is a recorded owner-review state, not an open AD implementation request.
 
 ## REQUESTS received (done?)

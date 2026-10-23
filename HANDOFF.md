@@ -5669,3 +5669,10 @@ in isolated worktree `D:/app/ilwirsports2/_codex_work/release-accelerator-0922`.
 - Evidence: `022-ad-publish-cron.test.ts` 3/3, `022-ad-product-article.test.ts` 7/7, `022-ad-public-article-metadata.test.ts` 2/2, `pending-migrations-safety.test.ts` 8/8 (20/20); incremental TypeScript EXIT=0; `git diff --check` clean.
 - T105 task checkbox is complete. AD lane is 7/10 closed. T102 remains owner-blocked because `docs/content/owner-notes.md` contains no founder identity/bio; its editorial-policy link/test remain separate uncommitted changes.
 - NOT DONE: no production migration apply or `cron.job` query; production cron runtime remains UNVERIFIED. T109 AEO/GEO, T108 self-audit, T102 owner-authored bio, deployed runtime/browser proof remain open.
+
+## 2026-10-23 — Spec 022 AD T109 partial checkpoint (RV route contract remains open)
+
+- AD-owned T109 source/test slice committed as `61ca11b11` (`feat(022-ad): T109 add answer-first AEO and indexable inventory`). It covers guide/city summaries, factual FAQ parity, Organization `sameAs`, and `/llms.txt` hubs plus route-indexable public sessions; the locale city route is included through its route-local wrapper.
+- Red-first inventory control failed before the filter fix because `/llms.txt` included `/session/futsal-yesterday`; after aligning the inventory to the session route's future/public/QA-title contract, `vitest run src/test/022-ad-aeo.test.ts` passed 9/9. Three `it.fails` assertions intentionally keep the RV-owned dynamic blog contract visible: answer-first excerpt, visible complete FAQ pairs mirrored to FAQPage, and no FAQPage without complete visible pairs.
+- Final-diff `node .\node_modules\typescript\bin\tsc --noEmit --pretty false` EXIT=0 with no diagnostics. These are local source/test/typecheck results only; no production/runtime proof.
+- T109 remains unchecked until RV updates `src/routes/blog.$slug.tsx` for the three pinned contracts. T108 remains unchecked and lane status stays in progress pending that handoff; this checkpoint does not claim convergence.
