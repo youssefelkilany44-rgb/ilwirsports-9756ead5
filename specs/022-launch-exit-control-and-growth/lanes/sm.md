@@ -2,7 +2,7 @@
 
 status: in progress (T161 complete; T160 partial; T162 blocked on SE visibility projection; T163 partial with MCP/SE requests; T164 dry-run validated, literal archive unsupported; T165 audit deferred until task dispositions)
 tasks: 1/6 fully verified (T161)
-last_commit: 7cd203924 (T160/T162 evidence and lane checkpoint pending)
+last_commit: 22d1f2243 (T162 projection-test checkpoint; T160 tests remain pending)
 focused_tests: PASS — T160 store matrix 12/12 with one explicitly expected failure; T162 session matrix 14/14 with one explicitly expected visibility failure; T161 3 tests and T163 11 tests are from the user-confirmed 41/41 prior gate; T164 both syntax checks and dry-runs pass.
   T160 red evidence: with a variant fixture whose `price_cents` is null and product base price is 12900,
   `getProductSeo` returns min/max 0; this is an S-owned projection request, not accepted output. T162 red evidence:
