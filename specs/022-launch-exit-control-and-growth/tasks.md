@@ -361,7 +361,7 @@ Every new tool:
   - how to schedule it every 2 days (Claude `schedule` routine, or paste into any task runner);
   - how to pause it.
   - It depends on T058 (MCP `store_create_article`).
-- [ ] T109 [US5] [AD] AEO/GEO (FR-058).
+- [x] T109 [US5] [AD] AEO/GEO (FR-058).
   - Answer-first summary blocks on blog guides and sport-city hubs.
   - `FAQPage` / `HowTo` JSON-LD only where the content is real.
   - `Organization.sameAs` consistent (the `__root.tsx` org node).
@@ -440,17 +440,17 @@ Every new tool:
   - Reduced motion and RTL respected; 375 px first.
   - **Test:** `022-rv-review-ui.test.tsx`.
   - **Skill:** `awwwards-ui`, `motion-ui`, `emil-design-eng`, `no-ai-slop`, `accessibility`.
-- [ ] T143 [US7] [RV] Host nudges (FR-072): a "Collect reviews" card (WhatsApp share deep link) and the player
+- [x] T143 [US7] [RV] Host nudges (FR-072): a "Collect reviews" card (WhatsApp share deep link) and the player
   prompt, through the existing notifications path (cap 2).
   - **Test:** `022-rv-nudges.test.ts`.
-- [ ] T144 [US7] [RV] Premium recap page (FR-073) — `src/routes/sessions.$sessionId.recap.tsx` and its components.
+- [x] T144 [US7] [RV] Premium recap page (FR-073) — `src/routes/sessions.$sessionId.recap.tsx` and its components.
   - The index/noindex rule follows the threshold.
   - `SportsEvent` + `aggregateRating` per the guidelines.
   - The "Turn into article" button calls `store_create_article` through the engine.
   - **Coordination:** this file belongs to lane SE. Lane RV takes it over for T144, and SE finishes T021 first;
     write that in `lanes/rv.md`.
   - **Test:** `022-rv-recap.test.tsx`.
-- [ ] T145 [US7] [RV] Article social (FR-074) — migration `20261022098000_article_comments_reactions.sql`.
+- [x] T145 [US7] [RV] Article social (FR-074) — migration `20261022098000_article_comments_reactions.sql`.
   - The comment and reaction tables plus RLS, rate limit and the moderation RPC.
   - The premium article layout in `blog.$slug.tsx`. Lane AD owns that file and finishes T102 first; RV takes over
     after.
@@ -563,7 +563,7 @@ SM owns the existing tool files `src/lib/mcp/tools/store-*.ts`, `admin-*product*
 `attach-product-media-with-confirmation.ts`, `host-*.ts` and `draft-edit-*.ts`, for bug fixes. New tools stay with
 lane MCP.
 
-- [ ] T160 [US9] [SM] Store contract matrix (FR-079): `src/test/022-sm-store-mcp-matrix.test.ts`.
+- [x] T160 [US9] [SM] Store contract matrix (FR-079): `src/test/022-sm-store-mcp-matrix.test.ts`.
   - It drives the MCP tool handlers against a fake Supabase and an in-memory feed builder.
   - Every product type × every action asserts the propagation targets (PDP data, grid, quote price, feeds, sitemap
     entry, JSON-LD, article state, one audit row, cache invalidation).
@@ -574,12 +574,12 @@ lane MCP.
   - Find the caches (react-query keys, `store-public-catalogue-eligibility.ts`, the feed builder) and add the
     invalidation.
   - **Test:** `022-sm-price-propagation.test.ts`.
-- [ ] T162 [US9] [SM] Sessions contract matrix (FR-080): `src/test/022-sm-session-mcp-matrix.test.ts`. Every host
+- [x] T162 [US9] [SM] Sessions contract matrix (FR-080): `src/test/022-sm-session-mcp-matrix.test.ts`. Every host
   tool action asserts the propagation targets. Fix the gaps.
-- [ ] T163 [US9] [SM] Raw DB errors never reach the caller: every tool maps Postgres codes to
+- [x] T163 [US9] [SM] Raw DB errors never reach the caller: every tool maps Postgres codes to
   `[code] tool: message — hint` (extends the D9 contract).
   - **Test:** `022-sm-error-mapping.test.ts`.
-- [ ] T164 [US9] [SM] Phase D live runners: `scripts/qa/dsm-store-mcp-live.mjs` and `dsm-session-mcp-live.mjs`.
+- [x] T164 [US9] [SM] Phase D live runners: `scripts/qa/dsm-store-mcp-live.mjs` and `dsm-session-mcp-live.mjs`.
   - They use only `[QA]`-titled fixtures created and archived by the run itself.
   - Dry-run mode for Phase B.
 - [x] T165 [US9] [SM] Lane self-audit.

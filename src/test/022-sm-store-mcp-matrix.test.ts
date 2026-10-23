@@ -509,7 +509,7 @@ describe("022 T160 store handler propagation matrix", () => {
     },
   );
 
-  it.fails("does not admit an external_link product into the ILWIR cart quote", async () => {
+  it("does not admit an external_link product into the ILWIR cart quote", async () => {
     h.product = product("external_link");
     const updated = await updateLive.handler(
       { product_id: PRODUCT, patch: { price_cents: 14900 }, dry_run: false, trace_id: "qa-link-price" } as never,
@@ -523,7 +523,7 @@ describe("022 T160 store handler propagation matrix", () => {
     )).rejects.toThrow("QUOTE_ITEMS_UNAVAILABLE");
   });
 
-  it.fails("does not price an inherited variant as zero in the public SEO projection", async () => {
+  it("does not price an inherited variant as zero in the public SEO projection", async () => {
     const { getProductSeo } = await import("@/lib/store-public.functions");
     const seo = await (getProductSeo as any).__handler({ data: { slug: h.product.slug } });
     expect(seo).toMatchObject({ min_price_cents: 12900, max_price_cents: 12900 });

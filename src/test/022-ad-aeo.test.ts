@@ -189,7 +189,7 @@ describe("Spec 022 AD T109 answer-first content", () => {
     );
   });
 
-  it.fails("renders the dynamic article excerpt as a visible answer-first summary", () => {
+  it("renders the dynamic article excerpt as a visible answer-first summary", () => {
     state.routeData = {
       title: "A grounded futsal guide",
       excerpt: "A concise answer grounded in this public article.",
@@ -206,7 +206,7 @@ describe("Spec 022 AD T109 answer-first content", () => {
     );
   });
 
-  it.fails("renders complete dynamic article FAQ pairs that exactly match FAQPage JSON-LD", () => {
+  it("renders complete dynamic article FAQ pairs that exactly match FAQPage JSON-LD", () => {
     const article = {
       title: "A grounded futsal guide",
       excerpt: "A concise answer grounded in this public article.",
@@ -241,7 +241,7 @@ describe("Spec 022 AD T109 answer-first content", () => {
     ]);
   });
 
-  it.fails("omits FAQPage when no complete visible dynamic article FAQ pair exists", () => {
+  it("omits FAQPage when no complete visible dynamic article FAQ pair exists", () => {
     const article = {
       title: "A grounded futsal guide",
       excerpt: "A concise answer grounded in this public article.",

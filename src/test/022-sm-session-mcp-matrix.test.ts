@@ -470,7 +470,7 @@ describe("022 T162 session MCP contract matrix", () => {
     expect(parsed.success).toBe(true);
   });
 
-  it.fails("persists a host visibility edit through the session patch projection", async () => {
+  it("persists a host visibility edit through the session patch projection", async () => {
     const result = await editSession.handler({
       session_id: SESSION,
       patch: { visibility: "private" },
@@ -566,6 +566,16 @@ describe("022 T162 session MCP contract matrix", () => {
     });
     expect((result as any).structuredContent.note).toMatch(/does not by itself verify attendance/i);
     expect(h.tables.attendance_audit_log).toHaveLength(0);
+  });
+
+  it("scrubs raw check-in RPC error details when host_get_checkin_code fails", async () => {
+    h.checkinCode.mockRejectedValueOnce(new Error("permission denied for function get_session_checkin_code; secret_detail"));
+    const result = await getCheckinCode.handler({ session_id: SESSION } as never, ctx);
+
+    expect((result as any).isError).toBe(true);
+    expect((result as any).structuredContent.error.code).toBe("checkin_code_failed");
+    expect((result as any).structuredContent.error.message).toBe("Could not get the check-in code.");
+    expect((result as any).structuredContent.error.message).not.toContain("secret_detail");
   });
 
   it("cancels and freezes a paid session, records approved payments owed, and alerts participants", async () => {

@@ -24,10 +24,20 @@ import {
   toggleArticleReaction,
   articleCommentRefusalMessage,
 } from "@/lib/article-social.functions";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { toast } from "sonner";
+
+function normalizeArticleFaqs(raw: unknown): Array<{ question: string; answer: string }> {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .map((f: any) => ({
+      question: typeof f?.question === "string" ? f.question.trim() : "",
+      answer: typeof f?.answer === "string" ? f.answer.trim() : "",
+    }))
+    .filter((f) => f.question.length > 0 && f.answer.length > 0);
+}
 
 export const Route = createFileRoute("/blog/$slug")({
   loader: async ({ params }) => {
@@ -127,9 +137,10 @@ export const Route = createFileRoute("/blog/$slug")({
               { name: "Blog", url: `${APP_ORIGIN}/blog` },
               { name: loaderData.title, url },
             ],
-            faq: Array.isArray((loaderData as any).faq)
-              ? ((loaderData as any).faq as any[]).filter((f) => f?.question && f?.answer)
-              : undefined,
+            faq: (() => {
+              const faqs = normalizeArticleFaqs((loaderData as any).faq);
+              return faqs.length > 0 ? faqs : undefined;
+            })(),
           }),
         ),
       ],
@@ -170,40 +181,39 @@ function renderMd(md: string): string {
     .join("\n");
 }
 
-function BlogArticle() {
-  // T145 — reactions and comments for this article.
+function ArticleSocialBlock({ articleId }: { articleId: string }) {
   const socialFn = useServerFn(getArticleSocial);
   const toggleReactionFn = useServerFn(toggleArticleReaction);
   const submitCommentFn = useServerFn(submitArticleComment);
-  const qc = useQueryClient();
   const [commentError, setCommentError] = useState<string | null>(null);
   const [commentBusy, setCommentBusy] = useState(false);
+  const [reactionOverride, setReactionOverride] = useState<{
+    reacted: boolean;
+    count: number;
+  } | null>(null);
 
   const socialQ = useQuery({
-    queryKey: ["article-social", a?.id],
-    enabled: !!a?.id,
-    queryFn: () => socialFn({ data: { article_id: a.id } }) as Promise<any>,
+    queryKey: ["article-social", articleId],
+    enabled: !!articleId,
+    queryFn: () => socialFn({ data: { article_id: articleId } }) as Promise<any>,
   });
 
-  const onToggleReaction = async (articleId: string) => {
+  const onToggleReaction = async (targetArticleId: string) => {
     try {
-      const res = await toggleReactionFn({ data: { article_id: articleId } });
-      qc.setQueryData(["article-social", a?.id], (old: any) => ({
-        ...(old ?? {}),
-        reacted: res.reacted,
-        count: res.count,
-      }));
+      const res = await toggleReactionFn({ data: { article_id: targetArticleId } });
+      setReactionOverride({ reacted: res.reacted, count: res.count });
+      await socialQ.refetch?.();
     } catch (e: any) {
       toast.error(e?.message ?? "That reaction could not be saved.");
     }
   };
 
-  const onSubmitComment = async (articleId: string, body: string) => {
+  const onSubmitComment = async (targetArticleId: string, body: string) => {
     setCommentBusy(true);
     setCommentError(null);
     try {
-      await submitCommentFn({ data: { article_id: articleId, body } });
-      qc.invalidateQueries({ queryKey: ["article-social", articleId] });
+      await submitCommentFn({ data: { article_id: targetArticleId, body } });
+      await socialQ.refetch?.();
     } catch (e: any) {
       // The RPC raises stable codes; the reader gets a sentence, not SQL.
       const code = String(e?.message ?? "");
@@ -214,7 +224,29 @@ function BlogArticle() {
     }
   };
 
+  return (
+    <>
+      <ArticleReactions
+        articleId={articleId}
+        count={reactionOverride?.count ?? socialQ.data?.count ?? 0}
+        reacted={reactionOverride?.reacted ?? !!socialQ.data?.reacted}
+        onToggle={onToggleReaction}
+      />
+      <ArticleComments
+        articleId={articleId}
+        comments={socialQ.data?.comments ?? []}
+        onSubmit={onSubmitComment}
+        submitting={commentBusy}
+        error={commentError}
+      />
+    </>
+  );
+}
+
+function BlogArticle() {
   const a = Route.useLoaderData();
+  const visibleFaqs = normalizeArticleFaqs((a as any).faq);
+
   const sport = a.sport_slug ? getSport(a.sport_slug) : null;
   return (
     <div className="min-h-dvh bg-background text-foreground">
@@ -236,7 +268,14 @@ function BlogArticle() {
 
       <article className="mx-auto max-w-3xl px-4 pb-10 pt-6 text-foreground">
       <h1 className="font-display text-4xl font-bold">{a.title}</h1>
-      {a.excerpt && <p className="mt-3 text-lg text-muted-foreground">{a.excerpt}</p>}
+      {a.excerpt && (
+        <section
+          aria-label="Quick answer"
+          className="mt-3 rounded-xl border border-border/60 bg-card/40 p-4"
+        >
+          <p className="text-lg text-muted-foreground">{a.excerpt}</p>
+        </section>
+      )}
       {a.hero_url && (
         <img src={a.hero_url} alt="" className="mt-6 w-full rounded-xl" loading="lazy" />
       )}
@@ -247,25 +286,24 @@ function BlogArticle() {
         className="prose prose-invert mt-8 max-w-none"
         dangerouslySetInnerHTML={{ __html: renderMd(a.body_md ?? "") }}
       />
-
-      {a.id && (
-        <ArticleReactions
-          articleId={a.id}
-          count={socialQ.data?.count ?? 0}
-          reacted={!!socialQ.data?.reacted}
-          onToggle={onToggleReaction}
-        />
+      {visibleFaqs.length > 0 && (
+        <section aria-label="Frequently asked questions" className="mt-8 space-y-4">
+          <h2 className="font-display text-xl font-semibold">Frequently asked questions</h2>
+          <dl className="space-y-3">
+            {visibleFaqs.map((faq) => (
+              <div
+                key={faq.question}
+                className="rounded-xl border border-border/60 bg-card/40 p-4"
+              >
+                <dt className="font-medium text-foreground">{faq.question}</dt>
+                <dd className="mt-1 text-sm text-muted-foreground">{faq.answer}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
       )}
 
-      {a.id && (
-        <ArticleComments
-          articleId={a.id}
-          comments={socialQ.data?.comments ?? []}
-          onSubmit={onSubmitComment}
-          submitting={commentBusy}
-          error={commentError}
-        />
-      )}
+      {a.id && <ArticleSocialBlock articleId={a.id} />}
       {sport && (
         <div className="mt-10 rounded-xl border border-border bg-card/40 p-4 text-sm">
           More on{" "}

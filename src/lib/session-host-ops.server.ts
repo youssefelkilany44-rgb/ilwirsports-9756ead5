@@ -359,6 +359,7 @@ export type HostEditPatch = {
   venue_address?: string | null;
   capacity?: number;
   fee_cents?: number;
+  visibility?: "public" | "private" | "club_only";
   /** Spec 017 FR-017-70: rename the share link; old link stays as an alias. */
   slug?: string;
 };
@@ -462,6 +463,15 @@ function buildChanges(current: HostSession, p: HostEditPatch): Change[] {
       priority: "medium",
     });
   }
+  if (p.visibility !== undefined && p.visibility !== (current.visibility ?? "public")) {
+    changes.push({
+      field: "visibility",
+      prev: current.visibility ?? "public",
+      next: p.visibility,
+      summary: `Session visibility updated to ${p.visibility}.`,
+      priority: "low",
+    });
+  }
   return changes;
 }
 
@@ -474,6 +484,7 @@ const EDIT_DB_FIELDS = [
   "venue_address",
   "capacity",
   "fee_cents",
+  "visibility",
 ] as const;
 
 export async function hostEditSession(
@@ -982,8 +993,8 @@ export async function hostGetCheckinCode(ctx: ToolContext, input: { session_id: 
       host_scan_page_url: brandedUrl(`/sessions/${input.session_id}/scan`),
       note: "The code rotates every 15 seconds (the previous code is still accepted briefly). Players enter it on their check-in screen; it does not by itself verify attendance.",
     });
-  } catch (e) {
-    return fail("checkin_code_failed", e instanceof Error ? e.message : "Could not get the check-in code.");
+  } catch {
+    return fail("checkin_code_failed", "Could not get the check-in code.");
   }
 }
 

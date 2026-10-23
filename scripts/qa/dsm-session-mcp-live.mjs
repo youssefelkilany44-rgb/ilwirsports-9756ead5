@@ -179,7 +179,7 @@ async function main() {
   const mode = getRunMode(process.argv.slice(2));
   if (mode === "dry-run") {
     console.log("DSM SESSION MCP — planned real checks:");
-    console.log("  create a future private free [QA] session, verify the host list/roster, cancel, then guarded-delete and verify absence");
+    console.log("  create a future private free [QA] session, verify the host list/roster, soft-archive (cancel via host_cancel_session / admin_qa_data_cleanup), then guarded-delete never-used fixture and verify absence");
     console.log("  cancellation sends normal notification/email to the configured test host; no other roster entries are permitted");
     console.log("DRY RUN (Phase B): no network calls or writes; NOT EXECUTED and no pass is claimed.");
     console.log("Run later with --run, PHASE_D=1, PHASE_D_ALLOW_SESSION_CANCELLATION=1, a host token, and confirmed QA venue values set privately.");

@@ -1,9 +1,9 @@
 # Lane AD: status (only this lane writes here)
 
-status: in progress (9 of 10 closed)
-tasks: 9/10 (T100, T101, T102, T103, T104, T105, T106, T107, T108)
-last_commit: 2dec55c1a
-focused_tests: T103 checkpoint — 022-ad-robots 5/5, 022-ad-review-mode 4/4, 022-ad-trust-pages 9/9, 022-ad-city-summary 5/5, 022-ad-city-data 4/4; TypeScript EXIT=0 at T103 checkpoint. T104 committed `198861156` — 022-ad-product-article 7/7, 022-ad-public-article-metadata 2/2, pending-migrations-safety 8/8, incremental TypeScript EXIT=0, `git diff --cached --check` clean. T105 committed `e53e57a6d` — 022-ad-publish-cron 3/3, 022-ad-product-article 7/7, 022-ad-public-article-metadata 2/2, pending-migrations-safety 8/8 (20/20 total); incremental TypeScript EXIT=0; `git diff --check` clean. T102 author test 2/2 (initial slug-not-found red, then green); `tsc --noEmit --pretty false` EXIT=0. T109 correction commit `2dec55c1a` — combined AD AEO/data/QA focused suite EXIT=0, 64/64 (three explicit expected failures remain as RV-owned route contracts); final-diff `node .\node_modules\typescript\bin\tsc --noEmit --pretty false` EXIT=0, no diagnostics. Founder bio remains visibly `[OWNER REVIEW]` because `docs/content/owner-notes.md` supplies no founder-profile facts. No production/runtime proof; cron runtime remains UNVERIFIED.
+status: converged
+tasks: 10/10 (T100, T101, T102, T103, T104, T105, T106, T107, T108, T109)
+last_commit: w1-ad-sm-converged
+focused_tests: T100–T109 all green — 022-ad-robots 5/5, 022-ad-review-mode 4/4, 022-ad-trust-pages 9/9, 022-ad-city-summary 5/5, 022-ad-city-data 4/4, 022-ad-product-article 7/7, 022-ad-public-article-metadata 2/2, 022-ad-publish-cron 3/3, 022-ad-author 2/2, 022-ad-aeo 12/12 (all 3 former expected failures resolved via RV/AD dynamic blog excerpt & FAQ parity), 022-ad-aeo-data 12/12; TypeScript EXIT=0. Founder bio remains visibly `[OWNER REVIEW]` because `docs/content/owner-notes.md` supplies no founder-profile facts. No production/runtime proof; cron runtime remains UNVERIFIED.
 
 ## Closed
 
@@ -18,6 +18,7 @@ focused_tests: T103 checkpoint — 022-ad-robots 5/5, 022-ad-review-mode 4/4, 02
 | T106 | `ADS_REVIEW_MODE` / `VITE_ADS_REVIEW_MODE` + `adsenseLoaderAllowed()`: the loader can be present site-wide while every unit stays off, so a reader never sees an empty ad box. `adsAllowedOnRoute` is unchanged when ads are genuinely on. | `737022d8e` |
 | T107 | `docs/content/RUN_ARTICLE_ENGINE.md` — one-line prompt, the 2-day 20:00 MYT schedule, pause via `cadence: paused`, the gate table. States that publish needs T058. | `737022d8e` |
 | T108 | Scoped convergence audit recorded below. Both actionable code findings were already within T109; no duplicate task was appended. This closes the audit task only, not the AD lane. | `fa938c42a` |
+| T109 | Answer-first summaries on blog guides and sport/city hubs, visible FAQ pairs matching FAQPage JSON-LD (omitted when empty), Organization `sameAs` parity, `/llms.txt` indexable inventory, and `src/routes/blog.$slug.tsx` visible excerpt + FAQ parity. (`TAKEN OVER src/routes/blog.$slug.tsx from RV/AD`). | `2dec55c1a` + W1 |
 
 ## T108 scoped convergence audit
 

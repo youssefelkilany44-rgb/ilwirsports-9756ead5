@@ -145,6 +145,7 @@ export async function resolveCommerceQuote(
     // non-preorder is stock-gated).
     const caps = resolveProductCapabilities(product);
     if (!product || product.archived_at || product.status === "archived" ||
+        product.product_kind === "external_link" || caps.fulfillmentType === "none" ||
         (!previewCatalogue && (!product.is_active || product.status !== "published" || product.draft_of ||
         (!product.catalog_visible && !caps.catalogBypass)))) throw new Error("QUOTE_ITEMS_UNAVAILABLE");
     // FR-A06: the package requirement is product configuration, not a slug check.

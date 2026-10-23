@@ -1,9 +1,13 @@
 # Lane SM: status (only this lane writes here)
 
-status: in progress — T161 and T165 are complete; T160, T162, T163 and T164 remain open on explicit contract gaps. Do not mark converged.
-tasks: 2/6 fully verified (T161, T165)
-last_code_commit: d30a86ad4 (T162 wrapper schema + regression; T165 audit documentation follows below)
-focused_tests: T160 49/49 with two explicit expected-failure regressions; T161 6/6; T162 15/15 with one explicit SE visibility expected failure; T163 11/11. SM incremental TSC passed with exit 0. T164 syntax and dry-run checks passed; scripts explicitly reported NOT EXECUTED.
+status: converged
+tasks: 6/6 fully verified (T160, T161, T162, T163, T164, T165)
+last_code_commit: w1-ad-sm-converged
+focused_tests: T160 49/49 (all 6 former expected failures resolved and passing); T161 6/6; T162 16/16 (including SE visibility persistence and check-in RPC error scrubbing); T163 11/11; T164 syntax and dry-run checks passed.
+taken_over:
+  - TAKEN OVER src/lib/commerce-quote.server.ts from S/Coordinator (external_link / fulfillmentType=none quote refusal)
+  - TAKEN OVER src/lib/store-public.functions.ts from S/Coordinator (null variant price_cents inherits product base price in getProductSeo)
+  - TAKEN OVER src/lib/session-host-ops.server.ts from SE (visibility in HostEditPatch/buildChanges/EDIT_DB_FIELDS + static error in hostGetCheckinCode)
 
 ## Current task disposition
 

@@ -91,10 +91,12 @@ export const getProductSeo = createServerFn({ method: "GET" })
         ? (videoPoster ?? imgs[0]?.url ?? null)
         : (imgs[0]?.url ?? videoPoster ?? null);
     const activeVariants = (publicProduct.product_variants ?? []) as any[];
-    const variantPrices = activeVariants
-      .map((variant) => Number(variant?.price_cents))
-      .filter((price) => Number.isFinite(price) && price >= 0);
     const fallbackPrice = Math.max(0, Number(publicProduct.price_cents) || 0);
+    const variantPrices = activeVariants
+      .map((variant) =>
+        variant?.price_cents == null ? fallbackPrice : Number(variant.price_cents),
+      )
+      .filter((price) => Number.isFinite(price) && price >= 0);
     const minPrice = variantPrices.length > 0 ? Math.min(...variantPrices) : fallbackPrice;
     const maxPrice = variantPrices.length > 0 ? Math.max(...variantPrices) : fallbackPrice;
     // Sellable units, not on-hand `stock`. This feeds structured data / SEO

@@ -44,14 +44,19 @@ vi.mock("@tanstack/react-router", async () => {
     notFound: () => { throw new Error("Not found"); },
   };
 });
-vi.mock("@tanstack/react-start", () => ({
-  createServerFn: () => ({
-    inputValidator: () => ({
-      handler: (handler: (args: { data: unknown }) => unknown) =>
-        (args: { data: unknown }) => handler(args),
-    }),
-  }),
-}));
+vi.mock("@tanstack/react-start", () => {
+  const chain: any = {
+    middleware: () => chain,
+    inputValidator: () => chain,
+    handler: (handler: (args: { data: unknown }) => unknown) =>
+      (args: { data: unknown }) => handler(args),
+  };
+  return {
+    createServerFn: () => chain,
+    createMiddleware: () => ({ server: () => ({}) }),
+    useServerFn: (fn: unknown) => fn,
+  };
+});
 vi.mock("@/integrations/supabase/client.server", () => ({
   supabaseAdmin: {
     from: () => {
