@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { createElement } from "react";
+import { readFileSync } from "node:fs";
+// Aliased: the mock above binds its own `resolve` inside a closure.
+import { resolve as resolvePath } from "node:path";
 
 const h = vi.hoisted(() => ({
   userId: "host-1",
@@ -214,5 +217,50 @@ describe("T143 session review nudges", () => {
 
     await waitFor(() => expect(screen.getByRole("status").textContent).toMatch(/reminders disabled/i));
     expect(screen.getByRole("status").textContent).not.toMatch(/no eligible attendees/i);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// T143 wiring — the nudges are only a feature if the session page reaches
+// them. The route is ~1,800 lines of panels, so this is a source pin rather
+// than a render: the component's own behaviour is covered in
+// 022-rv-review-ui.test.tsx, and what needs proving here is that the page
+// actually mounts it.
+// ---------------------------------------------------------------------------
+
+describe("T143 the session page mounts the review surfaces", () => {
+  const route = readFileSync(
+    resolvePath(process.cwd(), "src/routes/sessions.$sessionId.tsx"),
+    "utf8",
+  );
+
+  it("renders the review section on the session page", () => {
+    expect(route).toContain("<SessionReviewSection");
+    expect(route).toContain('from "@/components/reviews/SessionReviewSection"');
+  });
+
+  it("passes the host flag and the review state through", () => {
+    expect(route).toContain("isHost={isHost}");
+    expect(route).toContain("canReview={!!reviewState?.canReview}");
+    expect(route).toContain("alreadyReviewed={!!reviewState?.alreadyReviewed}");
+  });
+
+  it("reads the review state from the server rather than guessing locally", () => {
+    expect(route).toContain("getSessionReviewState");
+    expect(route).toContain("submitSessionReview");
+    // The eligibility decision must not be re-derived from the page's own
+    // participant list — that is what the RPC exists to settle.
+    expect(route).not.toMatch(/participantStatus === "attended"/);
+  });
+
+  it("the section composes the host card, the player prompt and the anchor", () => {
+    const section = readFileSync(
+      resolvePath(process.cwd(), "src/components/reviews/SessionReviewSection.tsx"),
+      "utf8",
+    );
+    expect(section).toContain("HostReviewNudges");
+    expect(section).toContain("SessionReviewPrompt");
+    expect(section).toContain("SessionReviewForm");
+    expect(section).toContain('id="leave-review"');
   });
 });

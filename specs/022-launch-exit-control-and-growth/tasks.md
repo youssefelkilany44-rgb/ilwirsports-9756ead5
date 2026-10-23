@@ -435,7 +435,7 @@ Every new tool:
   QR check-in uses).
   - +10 once per (session, reviewer), whatever the stars.
   - **Test:** `022-rv-review-xp.pglite.test.ts`, which proves 1★ and 5★ get the same XP.
-- [ ] T142 [US7] [RV] Review UI: an animated star picker + tags + text on the session page after the session ends,
+- [x] T142 [US7] [RV] Review UI: an animated star picker + tags + text on the session page after the session ends,
   with the XP disclosure line.
   - Reduced motion and RTL respected; 375 px first.
   - **Test:** `022-rv-review-ui.test.tsx`.

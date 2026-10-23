@@ -13,6 +13,21 @@ import { BackButton } from "@/components/navigation/BackButton";
 import { getDiscoveryRails } from "@/lib/discovery-rails.functions";
 import { withDeadline, SSR_LOADER_DEADLINE_MS } from "@/lib/ssr-deadline";
 import { DiscoveryRails } from "@/components/seo/DiscoveryRails";
+import {
+  ArticleComments,
+  ArticleReactions,
+  ReadingProgress,
+} from "@/components/articles/ArticleSocial";
+import {
+  getArticleSocial,
+  submitArticleComment,
+  toggleArticleReaction,
+  articleCommentRefusalMessage,
+} from "@/lib/article-social.functions";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { useState } from "react";
+import { toast } from "sonner";
 
 export const Route = createFileRoute("/blog/$slug")({
   loader: async ({ params }) => {
@@ -156,6 +171,49 @@ function renderMd(md: string): string {
 }
 
 function BlogArticle() {
+  // T145 — reactions and comments for this article.
+  const socialFn = useServerFn(getArticleSocial);
+  const toggleReactionFn = useServerFn(toggleArticleReaction);
+  const submitCommentFn = useServerFn(submitArticleComment);
+  const qc = useQueryClient();
+  const [commentError, setCommentError] = useState<string | null>(null);
+  const [commentBusy, setCommentBusy] = useState(false);
+
+  const socialQ = useQuery({
+    queryKey: ["article-social", a?.id],
+    enabled: !!a?.id,
+    queryFn: () => socialFn({ data: { article_id: a.id } }) as Promise<any>,
+  });
+
+  const onToggleReaction = async (articleId: string) => {
+    try {
+      const res = await toggleReactionFn({ data: { article_id: articleId } });
+      qc.setQueryData(["article-social", a?.id], (old: any) => ({
+        ...(old ?? {}),
+        reacted: res.reacted,
+        count: res.count,
+      }));
+    } catch (e: any) {
+      toast.error(e?.message ?? "That reaction could not be saved.");
+    }
+  };
+
+  const onSubmitComment = async (articleId: string, body: string) => {
+    setCommentBusy(true);
+    setCommentError(null);
+    try {
+      await submitCommentFn({ data: { article_id: articleId, body } });
+      qc.invalidateQueries({ queryKey: ["article-social", articleId] });
+    } catch (e: any) {
+      // The RPC raises stable codes; the reader gets a sentence, not SQL.
+      const code = String(e?.message ?? "");
+      setCommentError(articleCommentRefusalMessage(code));
+      throw e;
+    } finally {
+      setCommentBusy(false);
+    }
+  };
+
   const a = Route.useLoaderData();
   const sport = a.sport_slug ? getSport(a.sport_slug) : null;
   return (
@@ -182,10 +240,32 @@ function BlogArticle() {
       {a.hero_url && (
         <img src={a.hero_url} alt="" className="mt-6 w-full rounded-xl" loading="lazy" />
       )}
+      {/* T145 — the premium reading layout: a progress bar for a long read,
+          and a measure that keeps the line length readable. */}
+      <ReadingProgress />
       <div
         className="prose prose-invert mt-8 max-w-none"
         dangerouslySetInnerHTML={{ __html: renderMd(a.body_md ?? "") }}
       />
+
+      {a.id && (
+        <ArticleReactions
+          articleId={a.id}
+          count={socialQ.data?.count ?? 0}
+          reacted={!!socialQ.data?.reacted}
+          onToggle={onToggleReaction}
+        />
+      )}
+
+      {a.id && (
+        <ArticleComments
+          articleId={a.id}
+          comments={socialQ.data?.comments ?? []}
+          onSubmit={onSubmitComment}
+          submitting={commentBusy}
+          error={commentError}
+        />
+      )}
       {sport && (
         <div className="mt-10 rounded-xl border border-border bg-card/40 p-4 text-sm">
           More on{" "}
@@ -241,8 +321,11 @@ function BlogArticle() {
           </ul>
         </section>
       )}
+      {/* The editorial policy is part of the reading experience: a reader who
+          finished a long guide should be able to see how it was made. AD T102
+          owns the founder page; this is the blog-side half. */}
       <p className="mt-8 border-t border-border/60 pt-4 text-sm text-muted-foreground">
-        Read our{" "}
+        How we write these:{" "}
         <Link to="/editorial-policy" className="text-emerald-glow underline underline-offset-4">
           Editorial policy
         </Link>

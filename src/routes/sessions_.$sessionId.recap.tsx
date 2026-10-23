@@ -4,7 +4,6 @@ import { useServerFn } from "@tanstack/react-start";
 import { motion } from "framer-motion";
 import { ArrowLeft, Crown, Shield, Flame, HandHeart, TrendingUp, Users, Loader2, Calendar, ArrowRight } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { requireAuthClient } from "@/lib/require-auth-client";
 import { getSessionDetail } from "@/lib/sessions.functions";
 import { getSessionMvpAwards, type MvpCategory } from "@/lib/mvp.functions";
 import { formatSessionRangeLong } from "@/lib/format-datetime";
@@ -12,6 +11,22 @@ import { useMotionPreference } from "@/hooks/use-motion-preference";
 import { BackButton } from "@/components/navigation/BackButton";
 import { HostSurfaceGuideSlot } from "@/components/host/HostSurfaceGuideSlot";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
+import { useState } from "react";
+import { useAuth } from "@/lib/auth";
+import { useIsAdmin } from "@/lib/use-is-admin";
+import { APP_ORIGIN } from "@/lib/routes";
+import { jsonLdScript } from "@/lib/seo-jsonld";
+import {
+  getRecapPublicData,
+  createRecapArticle,
+} from "@/lib/session-reviews.functions";
+import {
+  recapIndexDecision,
+  recapAggregateRating,
+  recapSportsEventJsonLd,
+  recapRobots,
+} from "@/lib/recap-seo";
+import { toast } from "sonner";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -68,9 +83,63 @@ export const Route = createFileRoute("/sessions_/$sessionId/recap")({
     if (!UUID_RE.test(params.sessionId)) {
       throw redirect({ to: "/sessions" });
     }
-    await requireAuthClient();
+    // T144 — the recap is publicly readable, because a page only a signed-in
+    // player can open can never be indexed, and the whole point of the
+    // index/noindex threshold is that an earned recap reaches search. What was
+    // behind sign-in — MVP awards and XP — stays behind sign-in on the page.
   },
-  head: () => ({ meta: [{ title: "Session Recap — ILWIR" }] }),
+  loader: async ({ params }) => {
+    const data = await getRecapPublicData({ data: { session_id: params.sessionId } });
+    if (!data) return null;
+    // Every review in this table is an authenticated, QR-verified attendee
+    // until T180 adds reviewer kinds; then the same call narrows to verified.
+    const decision = recapIndexDecision({
+      verifiedReviews: data.reviews.length,
+      writeUpWords: data.writeUpWords,
+      photos: data.photoCount,
+    });
+    const rating = recapAggregateRating(data.reviews.map((r) => ({ stars: r.stars })));
+    return { ...data, decision, rating };
+  },
+  head: ({ loaderData, params }) => {
+    const url = `${APP_ORIGIN}/sessions/${params.sessionId}/recap`;
+    if (!loaderData) {
+      return {
+        meta: [
+          { title: "Session Recap — ILWIR" },
+          { name: "robots", content: "noindex,nofollow" },
+        ],
+      };
+    }
+    const title = `${loaderData.session.title} — recap | ILWIR`;
+    const description = loaderData.writeUp
+      ? loaderData.writeUp.slice(0, 160)
+      : `What players said about ${loaderData.session.title}.`;
+    const ld = recapSportsEventJsonLd({
+      name: loaderData.session.title,
+      startDate: loaderData.session.start_at,
+      endDate: loaderData.session.end_at,
+      url,
+      venueName: loaderData.session.venue_name,
+      city: loaderData.session.city,
+      reviewCount: loaderData.rating?.reviewCount ?? 0,
+      ratingValue: loaderData.rating?.ratingValue ?? 0,
+    });
+    return {
+      meta: [
+        { title },
+        { name: "description", content: description },
+        // The robots value comes from the decision, never a constant: a hard
+        // -coded noindex would make the threshold meaningless, and a hard-coded
+        // index would publish every thin recap.
+        { name: "robots", content: recapRobots(loaderData.decision) },
+        { property: "og:title", content: title },
+        { property: "og:url", content: url },
+      ],
+      links: [{ rel: "canonical", href: url }],
+      scripts: [jsonLdScript(ld)],
+    };
+  },
   component: RecapPage,
 });
 
@@ -81,16 +150,38 @@ function RecapPage() {
   const fetchDetail = useServerFn(getSessionDetail);
   const fetchAwards = useServerFn(getSessionMvpAwards);
 
+  // T144 — "Turn into article" creates a DRAFT through the article engine.
+  // Admin-only, because the engine is admin-only; the button is hidden for
+  // everyone else rather than shown and then refused.
+  const isAdmin = useIsAdmin();
+  const turnIntoArticle = useServerFn(createRecapArticle);
+  const [articleBusy, setArticleBusy] = useState(false);
+  const handleTurnIntoArticle = async () => {
+    setArticleBusy(true);
+    try {
+      const res = await turnIntoArticle({ data: { session_id: sessionId } });
+      toast.success(`Draft created at /blog/${res.slug}`);
+    } catch (e: any) {
+      toast.error(e?.message ?? "Could not create the article draft.");
+    } finally {
+      setArticleBusy(false);
+    }
+  };
+
   const detailQ = useQuery({
     queryKey: ["session", sessionId],
     queryFn: () => fetchDetail({ data: { id: sessionId } }),
   });
+  // T144 — awards and XP stay behind sign-in. The recap itself is public;
+  // who won MVP is not.
+  const { user: authUser } = useAuth();
   const awardsQ = useQuery({
     queryKey: ["mvp-awards", sessionId],
+    enabled: !!authUser?.id,
     queryFn: () => fetchAwards({ data: { session_id: sessionId } }),
   });
 
-  if (detailQ.isLoading || awardsQ.isLoading) {
+  if (detailQ.isLoading || (!!authUser?.id && awardsQ.isLoading)) {
     return (
       <div className="grid min-h-screen place-items-center bg-background text-mist">
         <Loader2 className="h-6 w-6 animate-spin" />
@@ -355,6 +446,16 @@ function RecapPage() {
               Find next session
               <ArrowRight className="h-4 w-4" />
             </Link>
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={handleTurnIntoArticle}
+                disabled={articleBusy}
+                className="inline-flex flex-1 items-center justify-center gap-2 rounded-2xl border border-gold/40 bg-gold/10 px-5 py-3 text-sm font-bold uppercase tracking-[0.2em] text-gold disabled:opacity-50"
+              >
+                {articleBusy ? "Creating draft…" : "Turn into article"}
+              </button>
+            )}
           </div>
         </main>
       </div>
