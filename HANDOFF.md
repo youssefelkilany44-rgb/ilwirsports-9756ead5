@@ -5901,3 +5901,13 @@ BLOCKED: AD waits for RV; SM waits on S/SE-owned behavior; REC has 376 rows befo
 NOT DONE: AD/SM/REC convergence, REC T120/T122, RF, global Phase B, and runtime/deployment proof.
 
 NEXT: REC handles store-first rows 1–8 then missing-ledger batches; SM finishes T165 self-audit with blockers preserved; recheck AD only after RV blog-route work is committed and its gate passes.
+
+## 2026-10-23 — Final low-usage checkpoint
+
+DID: Recorded REC batch 18, SM T165, and the latest RV route commit before handing off.
+
+EVIDENCE: REC T120 is 379/747; root checked the eight cited store-first source headings (8/8), with 368 missing-ledger rows remaining and T122 gated. SM T165 is complete at commit 1e62deb93; T160/T162/T163/T164 remain open as documented in the SM lane report. RV commit af2f055b1 adds article-social/layout work but does not establish AD T109 visible excerpt/FAQ acceptance. Usage account snapshot was 95% five-hour / 46% weekly; user reports 1% model usage remains.
+
+NOT DONE: AD, SM, REC convergence; REC T120/T122; RF; global Phase B; production/runtime proof.
+
+NEXT: Read the canonical PHASE_STATE.md before resuming. Continue REC's missing-ledger batches from 379/747; resolve SM's S/SE requests; wait for RV T109 acceptance before closing AD.
