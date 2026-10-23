@@ -1,3 +1,24 @@
+## 2026-10-23 — Spec 022 SM resumed checkpoint (not converged)
+
+- HEAD `396e7ec51`; T160 `be2060ca3`, T161 `209e730a4` + `3116b1acd`, T162 `b7602feb9` + `6ba298f98`, T163 `3a5c4935d`, T164 `396e7ec51`.
+- EVIDENCE: focused SM suite 6 files / 41 tests; final full TypeScript command exited 0 in session `58811` for HEAD `396e7ec51`, before the new retry test. The real confirm verifier and actual `publishProduct` authority replayed the same token with one publish RPC, audit row and effect; stale/expired/wrong-product/denied-staff negative controls passed. Three runner files pass `node --check`; both dry-runs say `NOT EXECUTED`; both run modes fail before endpoint/token access with `PHASE_D` absent.
+- T160 and T162 remain partial against FR-079/FR-080's full projection matrices. T163 local handlers are safe but MCP core normalization and import-status SQLSTATE retention remain open. T164's session runner cancels and only uses the guarded delete for its own fresh-verified never-used fixture; the literal archive requirement has no implemented authority action. T165 self-audit remains.
+- NOT DONE: remaining T160/T162 matrices and fresh TSC for the uncommitted retry test; T163 MCP requests; T164 literal archive and live Phase D run; T165 audit/convergence. No live MCP, production DB/browser, migration, build, push, or deploy proof. MCP-owned `store-set-article-status.ts` remains excluded. Remote base remains UNVERIFIED because the configured GitHub credential-helper executable was missing.
+- NEXT: obtain the next root-approved SM typecheck slot, commit the T160 retry characterization after the gate, then finish the scoped convergence audit without rewriting the spec or plan.
+
+## 2026-10-23 — T160 focused retry rerun (compiler still queued)
+
+- EVIDENCE: `npm test -- --configLoader runner src/test/022-sm-publish-confirm-retry.test.ts` passed 5/5 with `CACHE_DIR` set under `$env:TEMP`. The default bundled-config run and a runner attempt without `CACHE_DIR` hit `EPERM` writing through the `phase-b-sm/node_modules` junction to `phase-c-0929`; the final run kept Storybook cache writes in the allowed temporary directory.
+- BLOCKED: the fresh SM TSC remains queued until root explicitly releases the compiler slot after MCP.
+- NOT DONE: the FR-079 matrix remains open; T160 is partial and no T160 commit has been made. No changes to MCP-owned `store-set-article-status.ts`.
+- NEXT: after explicit release, rerun the focused retry test, run the prescribed incremental TSC, then commit only explicit SM-owned paths.
+
+## 2026-10-23 — T160 retry checkpoint gates passed (partial, commit pending)
+
+- EVIDENCE: fresh retry characterization passed 5/5; the prescribed incremental TypeScript command exited 0 in exec session `64395`; `git diff --check` exited 0.
+- NOT DONE: T160 remains partial against the full FR-079 matrix. No T160 task checkbox was closed, and no live API/database/browser, production build, migration, push, or deploy proof was performed.
+- NEXT: commit the retry test and SM checkpoint records with explicit SM-owned paths only.
+
 ## 2026-10-22 — Spec 022 SM T161 requested catalogue freshness prerequisite
 
 - Coordinator implemented SM's cross-boundary request: product hook and route prefetch treat cached data as stale; feed responses must revalidate on every read and keep content-derived ETags.

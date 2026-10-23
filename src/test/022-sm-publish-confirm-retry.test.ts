@@ -1,0 +1,266 @@
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import type { ToolContext } from "@lovable.dev/mcp-js";
+import publishWithConfirmation from "@/lib/mcp/tools/store-publish-product-with-confirmation";
+import { PUBLISH_CONFIRM_TTL_MS } from "@/lib/mcp/tools/_store-publish-confirm";
+
+const state = vi.hoisted(() => ({
+  products: new Map<string, Record<string, unknown>>(),
+  auditRows: [] as Array<Record<string, unknown>>,
+  db: { from: vi.fn(), rpc: vi.fn() },
+  publishEffects: vi.fn(),
+  mcpStaffAllowed: true,
+  authorityStaffAllowed: true,
+  fromCalls: 0,
+  publishRpcCalls: 0,
+}));
+
+vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: state.db }));
+
+vi.mock("@/lib/mcp/tools/_admin", () => ({
+  errorResult: (message: string, code: string) => ({
+    isError: true,
+    structuredContent: { error: { code, message } },
+  }),
+  jsonResult: (value: unknown) => ({ structuredContent: value }),
+  supabaseServiceRole: () => state.db,
+}));
+
+vi.mock("@/lib/mcp/tools/_staff", () => ({
+  STORE_ROLES: ["admin", "super_admin", "store_manager"],
+  requireStaff: async () =>
+    state.mcpStaffAllowed
+      ? { ok: true, userId: "staff-1", role: "admin" }
+      : { ok: false, code: "forbidden", error: "Staff access required." },
+  guardStaffError: (guard: { code: string; error: string }) => ({
+    isError: true,
+    structuredContent: { error: { code: guard.code, message: guard.error } },
+  }),
+}));
+
+vi.mock("@/lib/staff-guard.server", () => {
+  class StaffAccessError extends Error {}
+  return {
+    STORE_WRITE_ROLES: ["admin", "store_manager"],
+    StaffAccessError,
+    assertStaff: async (userId: string) => {
+      if (!state.authorityStaffAllowed || userId !== "staff-1") throw new StaffAccessError();
+      return ["admin"];
+    },
+  };
+});
+
+vi.mock("@/lib/mcp/tools/_admin-audit", () => ({
+  logAdminMutation: vi.fn(async () => undefined),
+}));
+
+vi.mock("@/lib/store/publish-effects.server", () => ({
+  onProductPublished: state.publishEffects,
+  onProductUnpublished: vi.fn(),
+}));
+
+const PRODUCT_ID = "11111111-1111-4111-8111-111111111111";
+const OTHER_PRODUCT_ID = "22222222-2222-4222-8222-222222222222";
+
+type PublishInput = {
+  product_id: string;
+  confirm_token?: string;
+  apply_draft_id?: string;
+  trace_id?: string | null;
+};
+
+type PublishHandler = (input: PublishInput, ctx: ToolContext) => Promise<unknown>;
+const handlePublish = publishWithConfirmation.handler as unknown as PublishHandler;
+const ctx = {
+  isAuthenticated: () => true,
+  getToken: () => "test-token",
+  getUserId: () => "staff-1",
+} as unknown as ToolContext;
+
+function product(id: string): Record<string, unknown> {
+  return {
+    id,
+    title: "ILWIR Training Jersey",
+    slug: id === PRODUCT_ID ? "ilwir-training-jersey" : "ilwir-away-jersey",
+    description: "A verified product description with its actual catalog details.",
+    price_cents: 12900,
+    currency: "MYR",
+    product_kind: "physical",
+    billing_model: "one_time",
+    inventory_policy: "track",
+    external_url: null,
+    is_active: false,
+    status: "draft",
+    catalog_visible: false,
+    archived_at: null,
+    draft_of: null,
+    product_images: [{ url: "https://cdn.example.test/jersey.webp", alt: "Training jersey" }],
+    product_variants: [{ size: "M", color: "Black", stock: 4, price_cents: 12900 }],
+    product_digital_assets: [],
+  };
+}
+
+function makeQuery(table: string) {
+  const filters = new Map<string, unknown>();
+  const query = {
+    select: () => query,
+    eq: (column: string, value: unknown) => {
+      filters.set(column, value);
+      return query;
+    },
+    order: () => query,
+    limit: async () => result(),
+    maybeSingle: async () => result(),
+    single: async () => result(),
+    insert: async (row: Record<string, unknown>) => {
+      if (table === "store_audit_log") {
+        const key = row.idempotency_key;
+        if (state.auditRows.some((existing) => existing.idempotency_key === key)) {
+          return { data: null, error: { code: "23505", message: "duplicate idempotency key" } };
+        }
+        state.auditRows.push({ id: `audit-${state.auditRows.length + 1}`, ...row });
+      }
+      return { data: null, error: null };
+    },
+    then: (resolve: (value: unknown) => unknown, reject: (reason: unknown) => unknown) =>
+      Promise.resolve(result()).then(resolve, reject),
+  };
+
+  function result() {
+    if (table === "products") {
+      return { data: state.products.get(String(filters.get("id"))) ?? null, error: null };
+    }
+    if (table === "store_audit_log") {
+      const row = state.auditRows.find((entry) => entry.idempotency_key === filters.get("idempotency_key"));
+      return {
+        data: row
+          ? { id: row.id, actor: row.actor, action: row.action, entity_id: row.entity_id }
+          : null,
+        error: null,
+      };
+    }
+    if (table === "product_ai_drafts") return { data: [], error: null };
+    return { data: null, error: null };
+  }
+
+  return query;
+}
+
+function structured(result: unknown): Record<string, unknown> {
+  const value = (result as { structuredContent?: unknown }).structuredContent;
+  return value && typeof value === "object" ? (value as Record<string, unknown>) : {};
+}
+
+function errorCode(result: unknown): unknown {
+  const content = structured(result);
+  const error = content.error;
+  return error && typeof error === "object" ? (error as Record<string, unknown>).code : undefined;
+}
+
+async function previewToken(productId = PRODUCT_ID): Promise<string> {
+  const result = await handlePublish({ product_id: productId }, ctx);
+  const token = structured(result).confirm_token;
+  if (typeof token !== "string") throw new Error("publish preview did not return a confirmation token");
+  return token;
+}
+
+beforeEach(() => {
+  vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "022-sm-test-only-signing-key");
+  state.products.clear();
+  state.products.set(PRODUCT_ID, product(PRODUCT_ID));
+  state.products.set(OTHER_PRODUCT_ID, product(OTHER_PRODUCT_ID));
+  state.auditRows = [];
+  state.mcpStaffAllowed = true;
+  state.authorityStaffAllowed = true;
+  state.fromCalls = 0;
+  state.publishRpcCalls = 0;
+  state.publishEffects.mockReset().mockResolvedValue(undefined);
+  state.db.from.mockImplementation((table: string) => {
+    state.fromCalls += 1;
+    return makeQuery(table);
+  });
+  state.db.rpc.mockImplementation(async (name: string, args: Record<string, unknown>) => {
+    if (name !== "publish_product_atomic") {
+      return { data: null, error: { code: "42883", message: "unexpected RPC" } };
+    }
+    state.publishRpcCalls += 1;
+    const id = String(args._product_id);
+    const current = state.products.get(id);
+    if (!current) return { data: { ok: false, reasons: ["product_not_found"] }, error: null };
+    state.products.set(id, { ...current, is_active: true, status: "published", catalog_visible: true });
+    return { data: { ok: true }, error: null };
+  });
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllEnvs();
+});
+
+it("replays a signed confirm token through the real publish authority exactly once", async () => {
+  const token = await previewToken();
+  expect(token.split(".")).toHaveLength(4);
+
+  const first = await handlePublish({ product_id: PRODUCT_ID, confirm_token: token }, ctx);
+  expect(errorCode(first)).toBeUndefined();
+  expect(state.products.get(PRODUCT_ID)).toMatchObject({ status: "published", is_active: true, catalog_visible: true });
+  expect(state.publishRpcCalls).toBe(1);
+  expect(state.auditRows.filter((row) => row.action === "store.product_publish")).toHaveLength(1);
+  expect(state.publishEffects).toHaveBeenCalledTimes(1);
+
+  const replay = await handlePublish({ product_id: PRODUCT_ID, confirm_token: token }, ctx);
+  expect(errorCode(replay)).toBeUndefined();
+  expect(structured(replay)).toMatchObject({ published: true, product: { status: "published" } });
+  expect(state.publishRpcCalls).toBe(1);
+  expect(state.auditRows.filter((row) => row.action === "store.product_publish")).toHaveLength(1);
+  expect(state.publishEffects).toHaveBeenCalledTimes(1);
+});
+
+it("rejects a changed product snapshot before the publish authority", async () => {
+  const token = await previewToken();
+  const current = state.products.get(PRODUCT_ID);
+  if (!current) throw new Error("fixture product missing");
+  state.products.set(PRODUCT_ID, { ...current, price_cents: 15900 });
+
+  const result = await handlePublish({ product_id: PRODUCT_ID, confirm_token: token }, ctx);
+
+  expect(errorCode(result)).toBe("confirm_token_stale");
+  expect(state.publishRpcCalls).toBe(0);
+  expect(state.auditRows).toHaveLength(0);
+  expect(state.publishEffects).not.toHaveBeenCalled();
+});
+
+it("rejects an expired signed token before the publish authority", async () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date("2026-10-23T00:00:00.000Z"));
+  const token = await previewToken();
+  vi.setSystemTime(new Date(Date.now() + PUBLISH_CONFIRM_TTL_MS + 1));
+
+  const result = await handlePublish({ product_id: PRODUCT_ID, confirm_token: token }, ctx);
+
+  expect(errorCode(result)).toBe("confirm_token_expired");
+  expect(state.publishRpcCalls).toBe(0);
+  expect(state.auditRows).toHaveLength(0);
+});
+
+it("rejects a token presented for a different product identity", async () => {
+  const token = await previewToken();
+
+  const result = await handlePublish({ product_id: OTHER_PRODUCT_ID, confirm_token: token }, ctx);
+
+  expect(errorCode(result)).toBe("confirm_token_invalid");
+  expect(state.publishRpcCalls).toBe(0);
+  expect(state.auditRows).toHaveLength(0);
+  expect(state.products.get(OTHER_PRODUCT_ID)).toMatchObject({ status: "draft", is_active: false });
+});
+
+it("refuses a denied staff caller before any store read or authority write", async () => {
+  state.mcpStaffAllowed = false;
+  const readsBefore = state.fromCalls;
+
+  const result = await handlePublish({ product_id: PRODUCT_ID, confirm_token: "untrusted" }, ctx);
+
+  expect(errorCode(result)).toBe("forbidden");
+  expect(state.fromCalls).toBe(readsBefore);
+  expect(state.publishRpcCalls).toBe(0);
+  expect(state.auditRows).toHaveLength(0);
+});
