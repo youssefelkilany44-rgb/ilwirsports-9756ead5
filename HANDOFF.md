@@ -1,3 +1,15 @@
+## 2026-10-23 — Spec 022 Phase B Waves W0 + W1: Gemini 4 Argon — AD (`10/10`) and SM (`6/6`) converged & merged (`17b977523`), RV `8/16` (`T140–T145, T147, T148`) merged
+
+- **Agent**: `Gemini 4 Argon` (took over all remaining lanes after Codex + WorkBuddy hit quota limits).
+- **Branch**: `codex/022-b-coordinate` (`17b977523`) in `D:/app/ilwirsports2/_codex_work/workspace-move-recovery/phase-b-coordinate`.
+- **Wave W0 (Branch Integration)**:
+  - Merged `phase-e/ad` (`f24acf322`), `phase-e/sm` (`1e62deb93`), `phase-e/rv` (`a597e774d`, including `T142–T145`), and `phase-e/rec` (`2a9ea6e7a`, batch 18 at `379/747`) into `codex/022-b-coordinate`.
+- **Wave W1 (`AD` `10/10` + `SM` `6/6` Converged — `17b977523`)**:
+  - **AD T109**: Wired answer-first `a.excerpt` summary (`aria-label="Quick answer"`) and filtered visible FAQ pairs + `FAQPage` JSON-LD parity (omitted when empty) into `src/routes/blog.$slug.tsx`; flipped all 3 expected failures in `src/test/022-ad-aeo.test.ts` (`12/12` pass); `src/test/022-ad-author.test.tsx` `2/2` pass; `lanes/ad.md` marked `status: converged`.
+  - **SM T160/T162/T163/T164**: Refused `external_link` / `fulfillmentType: "none"` in `src/lib/commerce-quote.server.ts`; inherited product base price when `variant.price_cents == null` in `src/lib/store-public.functions.ts#getProductSeo`; added `visibility` to `HostEditPatch`/`buildChanges`/`EDIT_DB_FIELDS` and scrubbed raw `e.message` in `hostGetCheckinCode` in `src/lib/session-host-ops.server.ts`; updated `scripts/qa/dsm-session-mcp-live.mjs`. Flipped all remaining expected failures in `022-sm-store-mcp-matrix.test.ts` (`49/49` pass) and `022-sm-session-mcp-matrix.test.ts` (`16/16` pass). `lanes/sm.md` marked `status: converged`.
+- **NOT DONE**: `RV` (`T146`, `T180–T185`, `T149`), `REC` (`T120` remaining 368 missing-ledger rows + `T122`), and `RF` (`T170`). No push, production SQL, `vite build`, live E2E, or Lovable contact.
+- **NEXT**: Execute Wave W2 (`RV` `T146`, `T180–T185`, `T149`) and Wave W3 (`REC` `T120`/`T122`) in parallel subagents, then Wave W4/W5 (`RF` `T170` + final convergence).
+
 ## 2026-10-23 — Spec 022 Phase B: Gemini 4 Argon (Weekly Limit 26% left) — UX, S, and MCP lanes converged & merged on `codex/022-b-coordinate`
 
 - **Agent**: `Gemini 4 Argon` (`Weekly Limit: 26% left`).
