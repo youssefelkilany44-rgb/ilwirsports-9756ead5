@@ -108,7 +108,7 @@ describe("Spec 022 AD T102 author policy link", () => {
 });
 
 describe("Spec 022 AD T102 founder author profile", () => {
-  it("shows an owner-review placeholder and uses the shared founder Person node", async () => {
+  it("keeps the pending founder profile out of public output and the index", async () => {
     const ownerNotes = readFileSync(
       resolve(process.cwd(), "docs", "content", "owner-notes.md"),
       "utf8",
@@ -138,19 +138,24 @@ describe("Spec 022 AD T102 founder author profile", () => {
 
     state.routeData = data;
     const FounderPage = AuthorRoute.options.component as React.ComponentType;
-    render(<FounderPage />);
-    expect(screen.getByText("[OWNER REVIEW]")).toBeInTheDocument();
-    expect(screen.getByText(/founder biography is pending owner review/i)).toBeInTheDocument();
+    const { container } = render(<FounderPage />);
+    // Negative control: no placeholder text reaches the public page.
+    expect(container.textContent).not.toMatch(/OWNER REVIEW/);
+    expect(container.textContent).not.toMatch(/pending owner review/i);
+    expect(container.textContent).not.toMatch(/Founder biography/i);
     expect(screen.queryByText("Expertise")).not.toBeInTheDocument();
     expect(screen.queryByText("Sports covered")).not.toBeInTheDocument();
 
     const buildHead = AuthorRoute.options.head as unknown as (args: {
       loaderData: typeof data;
       params: { slug: string };
-    }) => { scripts?: string[] };
+    }) => { scripts?: string[]; meta?: Array<Record<string, string>> };
     const head = buildHead({ loaderData: data, params: { slug: "yusuf-kilany" } });
-    expect(buildFounderPersonNode).toHaveBeenCalled();
-    const profile = head.scripts?.map((value) => JSON.parse(value)).find((value) => value["@type"] === "ProfilePage");
-    expect(profile?.mainEntity).toEqual(state.founderNode);
+    // While under review the page is kept out of the index.
+    expect(head.meta).toContainEqual({ name: "robots", content: "noindex,nofollow" });
+    // No Person / ProfilePage JSON-LD for an unapproved biography.
+    const types = head.scripts?.map((value) => JSON.parse(value)["@type"]) ?? [];
+    expect(types).not.toContain("ProfilePage");
+    expect(buildFounderPersonNode).not.toHaveBeenCalled();
   });
 });

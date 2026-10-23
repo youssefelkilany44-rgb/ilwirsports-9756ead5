@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { resolve as resolvePath } from "node:path";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import {
@@ -56,19 +56,10 @@ describe("T145 comment refusals are said in sentences", () => {
   });
 });
 
-describe("T145 the comments fragment is a view, not a page", () => {
-  const fragment = readFileSync(
-    resolvePath(process.cwd(), "src/routes/blog.$slug.comments.tsx"),
-    "utf8",
-  );
-
-  it("exists and refuses indexing", () => {
-    expect(fragment).toMatch(/name:\s*"robots"/);
-    expect(fragment).toMatch(/noindex/);
-  });
-
-  it("renders the comments for one article only", () => {
-    expect(fragment).toContain("ArticleComments");
+describe("T145 the comments fragment route is removed (W3b)", () => {
+  it("has no separate /blog/$slug/comments route file", () => {
+    // The fragment always threw; comments now live on the article page only.
+    expect(existsSync(resolvePath(process.cwd(), "src/routes/blog.$slug.comments.tsx"))).toBe(false);
   });
 });
 

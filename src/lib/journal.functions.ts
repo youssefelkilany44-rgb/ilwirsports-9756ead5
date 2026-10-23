@@ -69,12 +69,47 @@ export function groupJournalCounts(articles: JournalCountRow[]): JournalCounts {
   };
 }
 
+/** PostgREST returns at most this many rows per request by default. */
+const PAGE_SIZE = 1000;
+
+export type VerifiedReviewRow = { session_id: string; stars: number };
+
+/**
+ * Every verified, public review for the given sessions. The read is paged so
+ * the PostgREST default cap cannot undercount a busy session. Only verified
+ * attendance from a verified reviewer counts (Phase C).
+ */
+export async function fetchVerifiedReviewRows(
+  db: any,
+  sessionIds: string[],
+): Promise<VerifiedReviewRow[]> {
+  const rows: VerifiedReviewRow[] = [];
+  for (let from = 0; ; from += PAGE_SIZE) {
+    const { data, error } = await db
+      .from("session_reviews")
+      .select("id, session_id, stars")
+      .in("session_id", sessionIds)
+      .eq("status", "visible")
+      .eq("consent_public", true)
+      .eq("verified_attendance", true)
+      .eq("reviewer_kind", "verified")
+      .order("id", { ascending: true })
+      .range(from, from + PAGE_SIZE - 1);
+    if (error) throw new Error(error.message);
+    const page = (data ?? []) as VerifiedReviewRow[];
+    rows.push(...page);
+    if (page.length < PAGE_SIZE) return rows;
+  }
+}
+
+export type JournalOverview = {
+  articles: JournalArticleSummary[];
+  counts: JournalCounts;
+  recaps: RecapInternalLink[];
+};
+
 export const getJournalOverview = createServerFn({ method: "GET" }).handler(
-  async (): Promise<{
-    articles: JournalArticleSummary[];
-    counts: JournalCounts;
-    recaps: RecapInternalLink[];
-  }> => {
+  async (): Promise<JournalOverview> => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
     const { data: articleRows, error: articleError } = await (supabaseAdmin as any)
@@ -122,13 +157,9 @@ export const getJournalOverview = createServerFn({ method: "GET" }).handler(
       const sessions = (sessionRows ?? []) as Array<any>;
       if (sessions.length > 0) {
         const sessionIds = sessions.map((s) => s.id).filter(Boolean);
-        const [{ data: reviewRows }, { data: photoRows }] = await Promise.all([
-          (supabaseAdmin as any)
-            .from("session_reviews")
-            .select("session_id, stars")
-            .in("session_id", sessionIds)
-            .eq("status", "visible")
-            .eq("consent_public", true),
+        const [reviewRows, { data: photoRows }] = await Promise.all([
+          // Phase C: verified reviews only (guest/member never count), paged.
+          fetchVerifiedReviewRows(supabaseAdmin as any, sessionIds),
           (supabaseAdmin as any)
             .from("gallery_photos")
             .select("session_id")
@@ -136,7 +167,7 @@ export const getJournalOverview = createServerFn({ method: "GET" }).handler(
         ]);
 
         const reviewsBySession = new Map<string, Array<{ stars: number }>>();
-        for (const rev of (reviewRows ?? []) as Array<any>) {
+        for (const rev of reviewRows) {
           const sid = String(rev.session_id ?? "");
           if (!sid) continue;
           const list = reviewsBySession.get(sid) ?? [];
@@ -161,7 +192,8 @@ export const getJournalOverview = createServerFn({ method: "GET" }).handler(
             status: s.status ?? null,
             visibility: s.visibility ?? "public",
             write_up: s.recap_text ?? null,
-            verified_reviews: reviewsBySession.get(s.id) ?? [],
+            // Rows are already filtered to verified attendance at the query (Phase C).
+            verified_reviews: (reviewsBySession.get(s.id) ?? []).map((r: any) => ({ ...r, reviewerKind: "verified" as const })),
             photo_count: photosBySession.get(s.id) ?? 0,
           });
           return {

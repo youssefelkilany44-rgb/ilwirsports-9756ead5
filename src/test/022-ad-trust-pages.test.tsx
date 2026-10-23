@@ -97,25 +97,29 @@ describe("T101 — the three trust pages exist and are indexable", () => {
 describe("T101 — the pages restate rather than invent", () => {
   it("the cookies page defers to the Privacy Policy", () => {
     const code = readCode("src/routes/cookies.tsx");
-    expect(code).toContain("/privacy#cookies");
+    // W3b: internal links are <Link>, so the target is a route plus a hash.
+    expect(code).toMatch(/to="\/privacy"/);
+    expect(code).toMatch(/hash="cookies"/);
     // The deferral is explicit, not implied.
     expect(code.toLowerCase()).toMatch(/governs|does not replace/);
   });
 
   it("the disclaimer defers to the Terms", () => {
     const code = readCode("src/routes/disclaimer.tsx");
-    expect(code).toContain("/terms#liability");
+    expect(code).toMatch(/to="\/terms"/);
+    expect(code).toMatch(/hash="liability"/);
     expect(code.toLowerCase()).toMatch(/governs|does not replace/);
   });
 
-  it("marks new language [OWNER REVIEW] instead of asserting it", () => {
+  it("flags new language with an OWNER REVIEW code comment, not visible text", () => {
     for (const rel of [
       "src/routes/cookies.tsx",
       "src/routes/disclaimer.tsx",
       "src/routes/editorial-policy.tsx",
     ]) {
-      const code = readCode(rel);
-      expect(code, `${rel} introduces new claims and must flag them`).toContain("[OWNER REVIEW]");
+      // Raw source: the marker lives in a {/* OWNER REVIEW: ... */} comment.
+      const raw = readFileSync(path.resolve(process.cwd(), rel), "utf8");
+      expect(raw, `${rel} introduces new claims and must flag them`).toMatch(/\{\/\* OWNER REVIEW:/);
     }
   });
 
@@ -139,6 +143,28 @@ describe("T101 — the pages render", () => {
       expect(text.length).toBeGreaterThan(200);
       // The company name is the one fact every trust page must carry.
       expect(text).toContain("KILANY (M) SDN BHD");
+      // Negative controls: no owner-review marker and no unevaluated template literal reaches the reader.
+      expect(text).not.toContain("OWNER REVIEW");
+      expect(text).not.toContain("${");
+    });
+  }
+});
+
+describe("W3b — trust pages link internally with <Link> and canonical via brandedUrl", () => {
+  for (const rel of [
+    "src/routes/cookies.tsx",
+    "src/routes/disclaimer.tsx",
+    "src/routes/editorial-policy.tsx",
+  ]) {
+    it(`${rel} has no raw internal <a href="/..."> anchors`, () => {
+      const code = readCode(rel);
+      expect(code).not.toMatch(/<a\s+[^>]*href="\//);
+    });
+
+    it(`${rel} builds its canonical with brandedUrl`, () => {
+      const code = readCode(rel);
+      expect(code).toContain("brandedUrl(");
+      expect(code).not.toMatch(/href: "https:\/\/ilwirsports\.app/);
     });
   }
 });

@@ -60,7 +60,8 @@ describe("T146 the hub reads live rows", () => {
 
   it("reads the articles from the server", () => {
     expect(route).toContain("getJournalOverview");
-    expect(route).toContain("useQuery");
+    // W3b: the live list is read in the route loader so SSR matches the client.
+    expect(route).toMatch(/loader:\s*async/);
   });
 
   it("does not present a hard-coded list as the catalogue", () => {

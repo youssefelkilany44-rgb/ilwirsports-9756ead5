@@ -320,7 +320,6 @@ import { Route as ApiPublicSeoDispatchRouteImport } from './routes/api/public/se
 import { Route as ApiPublicSeoJsonldCheckRouteImport } from './routes/api/public/seo-jsonld-check'
 import { Route as ApiPublicSignedActionRouteImport } from './routes/api.public.signed-action'
 import { Route as ApiPublicSwErrorRouteImport } from './routes/api.public.sw-error'
-import { Route as BlogSlugCommentsRouteImport } from './routes/blog.$slug.comments'
 import { Route as ClubsClubIdChatRouteImport } from './routes/clubs_.$clubId.chat'
 import { Route as ClubsClubIdManageRouteImport } from './routes/clubs_.$clubId.manage'
 import { Route as ClubsClubIdRoomRouteImport } from './routes/clubs_.$clubId.room'
@@ -2010,11 +2009,6 @@ const ApiPublicSwErrorRoute = ApiPublicSwErrorRouteImport.update({
   path: '/api/public/sw-error',
   getParentRoute: () => rootRouteImport,
 } as any)
-const BlogSlugCommentsRoute = BlogSlugCommentsRouteImport.update({
-  id: '/comments',
-  path: '/comments',
-  getParentRoute: () => BlogSlugRoute,
-} as any)
 const ClubsClubIdChatRoute = ClubsClubIdChatRouteImport.update({
   id: '/clubs_/$clubId/chat',
   path: '/clubs/$clubId/chat',
@@ -2716,7 +2710,7 @@ export interface FileRoutesByFullPath {
   '/ask-ilwir/connect': typeof AskIlwirConnectRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/authors/$slug': typeof AuthorsSlugRoute
-  '/blog/$slug': typeof BlogSlugRouteWithChildren
+  '/blog/$slug': typeof BlogSlugRoute
   '/blog/badminton-petaling-jaya-courts': typeof BlogBadmintonPetalingJayaCourtsRoute
   '/blog/bangsar-running-routes': typeof BlogBangsarRunningRoutesRoute
   '/blog/best-futsal-courts-kuala-lumpur': typeof BlogBestFutsalCourtsKualaLumpurRoute
@@ -2854,7 +2848,6 @@ export interface FileRoutesByFullPath {
   '/api/public/seo-jsonld-check': typeof ApiPublicSeoJsonldCheckRoute
   '/api/public/signed-action': typeof ApiPublicSignedActionRoute
   '/api/public/sw-error': typeof ApiPublicSwErrorRoute
-  '/blog/$slug/comments': typeof BlogSlugCommentsRoute
   '/clubs/$clubId/chat': typeof ClubsClubIdChatRoute
   '/clubs/$clubId/manage': typeof ClubsClubIdManageRoute
   '/clubs/$clubId/room': typeof ClubsClubIdRoomRoute
@@ -3120,7 +3113,7 @@ export interface FileRoutesByTo {
   '/ask-ilwir/connect': typeof AskIlwirConnectRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/authors/$slug': typeof AuthorsSlugRoute
-  '/blog/$slug': typeof BlogSlugRouteWithChildren
+  '/blog/$slug': typeof BlogSlugRoute
   '/blog/badminton-petaling-jaya-courts': typeof BlogBadmintonPetalingJayaCourtsRoute
   '/blog/bangsar-running-routes': typeof BlogBangsarRunningRoutesRoute
   '/blog/best-futsal-courts-kuala-lumpur': typeof BlogBestFutsalCourtsKualaLumpurRoute
@@ -3257,7 +3250,6 @@ export interface FileRoutesByTo {
   '/api/public/seo-jsonld-check': typeof ApiPublicSeoJsonldCheckRoute
   '/api/public/signed-action': typeof ApiPublicSignedActionRoute
   '/api/public/sw-error': typeof ApiPublicSwErrorRoute
-  '/blog/$slug/comments': typeof BlogSlugCommentsRoute
   '/clubs/$clubId/chat': typeof ClubsClubIdChatRoute
   '/clubs/$clubId/manage': typeof ClubsClubIdManageRoute
   '/clubs/$clubId/room': typeof ClubsClubIdRoomRoute
@@ -3528,7 +3520,7 @@ export interface FileRoutesById {
   '/ask-ilwir/connect': typeof AskIlwirConnectRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/authors/$slug': typeof AuthorsSlugRoute
-  '/blog/$slug': typeof BlogSlugRouteWithChildren
+  '/blog/$slug': typeof BlogSlugRoute
   '/blog/badminton-petaling-jaya-courts': typeof BlogBadmintonPetalingJayaCourtsRoute
   '/blog/bangsar-running-routes': typeof BlogBangsarRunningRoutesRoute
   '/blog/best-futsal-courts-kuala-lumpur': typeof BlogBestFutsalCourtsKualaLumpurRoute
@@ -3667,7 +3659,6 @@ export interface FileRoutesById {
   '/api/public/seo-jsonld-check': typeof ApiPublicSeoJsonldCheckRoute
   '/api/public/signed-action': typeof ApiPublicSignedActionRoute
   '/api/public/sw-error': typeof ApiPublicSwErrorRoute
-  '/blog/$slug/comments': typeof BlogSlugCommentsRoute
   '/clubs_/$clubId/chat': typeof ClubsClubIdChatRoute
   '/clubs_/$clubId/manage': typeof ClubsClubIdManageRoute
   '/clubs_/$clubId/room': typeof ClubsClubIdRoomRoute
@@ -4076,7 +4067,6 @@ export interface FileRouteTypes {
     | '/api/public/seo-jsonld-check'
     | '/api/public/signed-action'
     | '/api/public/sw-error'
-    | '/blog/$slug/comments'
     | '/clubs/$clubId/chat'
     | '/clubs/$clubId/manage'
     | '/clubs/$clubId/room'
@@ -4479,7 +4469,6 @@ export interface FileRouteTypes {
     | '/api/public/seo-jsonld-check'
     | '/api/public/signed-action'
     | '/api/public/sw-error'
-    | '/blog/$slug/comments'
     | '/clubs/$clubId/chat'
     | '/clubs/$clubId/manage'
     | '/clubs/$clubId/room'
@@ -4888,7 +4877,6 @@ export interface FileRouteTypes {
     | '/api/public/seo-jsonld-check'
     | '/api/public/signed-action'
     | '/api/public/sw-error'
-    | '/blog/$slug/comments'
     | '/clubs_/$clubId/chat'
     | '/clubs_/$clubId/manage'
     | '/clubs_/$clubId/room'
@@ -5068,7 +5056,7 @@ export interface RootRouteChildren {
   ApiCrawlerHealthRoute: typeof ApiCrawlerHealthRoute
   AuthCallbackRoute: typeof AuthCallbackRoute
   AuthorsSlugRoute: typeof AuthorsSlugRoute
-  BlogSlugRoute: typeof BlogSlugRouteWithChildren
+  BlogSlugRoute: typeof BlogSlugRoute
   BlogBadmintonPetalingJayaCourtsRoute: typeof BlogBadmintonPetalingJayaCourtsRoute
   BlogBangsarRunningRoutesRoute: typeof BlogBangsarRunningRoutesRoute
   BlogBestFutsalCourtsKualaLumpurRoute: typeof BlogBestFutsalCourtsKualaLumpurRoute
@@ -7381,13 +7369,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicSwErrorRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/blog/$slug/comments': {
-      id: '/blog/$slug/comments'
-      path: '/comments'
-      fullPath: '/blog/$slug/comments'
-      preLoaderRoute: typeof BlogSlugCommentsRouteImport
-      parentRoute: typeof BlogSlugRoute
-    }
     '/clubs_/$clubId/chat': {
       id: '/clubs_/$clubId/chat'
       path: '/clubs/$clubId/chat'
@@ -8671,18 +8652,6 @@ const SettingsRouteWithChildren = SettingsRoute._addFileChildren(
   SettingsRouteChildren,
 )
 
-interface BlogSlugRouteChildren {
-  BlogSlugCommentsRoute: typeof BlogSlugCommentsRoute
-}
-
-const BlogSlugRouteChildren: BlogSlugRouteChildren = {
-  BlogSlugCommentsRoute: BlogSlugCommentsRoute,
-}
-
-const BlogSlugRouteWithChildren = BlogSlugRoute._addFileChildren(
-  BlogSlugRouteChildren,
-)
-
 interface LeaguesLeagueIdRouteChildren {
   LeaguesLeagueIdConsoleRoute: typeof LeaguesLeagueIdConsoleRoute
   LeaguesLeagueIdRegisterSeasonIdRoute: typeof LeaguesLeagueIdRegisterSeasonIdRoute
@@ -8831,7 +8800,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiCrawlerHealthRoute: ApiCrawlerHealthRoute,
   AuthCallbackRoute: AuthCallbackRoute,
   AuthorsSlugRoute: AuthorsSlugRoute,
-  BlogSlugRoute: BlogSlugRouteWithChildren,
+  BlogSlugRoute: BlogSlugRoute,
   BlogBadmintonPetalingJayaCourtsRoute: BlogBadmintonPetalingJayaCourtsRoute,
   BlogBangsarRunningRoutesRoute: BlogBangsarRunningRoutesRoute,
   BlogBestFutsalCourtsKualaLumpurRoute: BlogBestFutsalCourtsKualaLumpurRoute,

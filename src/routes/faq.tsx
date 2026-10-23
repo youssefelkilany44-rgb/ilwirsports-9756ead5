@@ -1,6 +1,7 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { COMPANY } from "@/lib/legal-versions";
 import { brandedUrl } from "@/lib/routes";
+import { jsonLdScript } from "@/lib/seo-jsonld";
 
 export const Route = createFileRoute("/faq")({
   head: () => ({
@@ -16,6 +17,20 @@ export const Route = createFileRoute("/faq")({
       { property: "og:url", content: brandedUrl("/faq") },
     ],
     links: [{ rel: "canonical", href: brandedUrl("/faq") }],
+    // FAQPage is built from the same FAQS the page renders, so the structured
+    // data and the visible answers cannot drift apart.
+    scripts: [
+      jsonLdScript({
+        "@context": "https://schema.org",
+        "@type": "FAQPage",
+        "@id": `${brandedUrl("/faq")}#faq`,
+        mainEntity: FAQS.map(({ question, answer }) => ({
+          "@type": "Question",
+          name: question,
+          acceptedAnswer: { "@type": "Answer", text: answer },
+        })),
+      }),
+    ],
   }),
   component: PublicFaqPage,
 });
@@ -73,12 +88,12 @@ function PublicFaqPage() {
         </div>
 
         <nav aria-label="Related policies" className="mt-8 flex flex-wrap gap-5 text-sm">
-          <a className="text-emerald-glow underline underline-offset-4" href="/privacy">
+          <Link className="text-emerald-glow underline underline-offset-4" to="/privacy">
             Privacy Policy
-          </a>
-          <a className="text-emerald-glow underline underline-offset-4" href="/terms">
+          </Link>
+          <Link className="text-emerald-glow underline underline-offset-4" to="/terms">
             Terms of Service
-          </a>
+          </Link>
           <a
             className="text-emerald-glow underline underline-offset-4"
             href={`mailto:${COMPANY.emails.support}`}

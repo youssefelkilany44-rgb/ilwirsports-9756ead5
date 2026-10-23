@@ -26,8 +26,10 @@ import {
 } from "@/lib/article-social.functions";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
+import { useAuth } from "@/lib/auth";
+import { useSignInSearch } from "@/components/auth/SignInToContinue";
 
 function normalizeArticleFaqs(raw: unknown): Array<{ question: string; answer: string }> {
   if (!Array.isArray(raw)) return [];
@@ -182,6 +184,9 @@ function renderMd(md: string): string {
 }
 
 function ArticleSocialBlock({ articleId }: { articleId: string }) {
+  const { user, loading: authLoading } = useAuth();
+  const signInSearch = useSignInSearch();
+  const signedIn = !!user;
   const socialFn = useServerFn(getArticleSocial);
   const toggleReactionFn = useServerFn(toggleArticleReaction);
   const submitCommentFn = useServerFn(submitArticleComment);
@@ -192,8 +197,9 @@ function ArticleSocialBlock({ articleId }: { articleId: string }) {
     count: number;
   } | null>(null);
 
+  // The key carries the viewer, so the "reacted" flag refreshes after sign-in.
   const socialQ = useQuery({
-    queryKey: ["article-social", articleId],
+    queryKey: ["article-social", articleId, user?.id ?? "anon"],
     enabled: !!articleId,
     queryFn: () => socialFn({ data: { article_id: articleId } }) as Promise<any>,
   });
@@ -224,21 +230,71 @@ function ArticleSocialBlock({ articleId }: { articleId: string }) {
     }
   };
 
-  return (
-    <>
-      <ArticleReactions
-        articleId={articleId}
-        count={reactionOverride?.count ?? socialQ.data?.count ?? 0}
-        reacted={reactionOverride?.reacted ?? !!socialQ.data?.reacted}
-        onToggle={onToggleReaction}
-      />
+  // Nothing is offered while auth is still resolving: a signed-in reader must
+  // never see the sign-in prompt flash first.
+  const actionsReady = !authLoading;
+
+  let commentsSection: ReactNode;
+  if (!actionsReady || socialQ.isPending) {
+    commentsSection = (
+      <section aria-label="Comments" className="mt-12">
+        <p role="status" className="text-sm text-muted-foreground">
+          Loading comments…
+        </p>
+      </section>
+    );
+  } else if (socialQ.isError) {
+    commentsSection = (
+      <section aria-label="Comments" className="mt-12">
+        <h2 className="font-display text-xl font-semibold">Comments</h2>
+        <p role="alert" className="mt-3 text-sm text-muted-foreground">
+          The comments could not load right now.
+        </p>
+        <button
+          type="button"
+          onClick={() => socialQ.refetch?.()}
+          className="mt-3 inline-flex min-h-[44px] items-center rounded-full border border-border px-4 text-sm font-semibold"
+        >
+          Try again
+        </button>
+      </section>
+    );
+  } else {
+    commentsSection = (
       <ArticleComments
         articleId={articleId}
         comments={socialQ.data?.comments ?? []}
         onSubmit={onSubmitComment}
         submitting={commentBusy}
         error={commentError}
+        signedIn={signedIn}
       />
+    );
+  }
+
+  return (
+    <>
+      {actionsReady &&
+        (signedIn ? (
+          <ArticleReactions
+            articleId={articleId}
+            count={reactionOverride?.count ?? socialQ.data?.count ?? 0}
+            reacted={reactionOverride?.reacted ?? !!socialQ.data?.reacted}
+            onToggle={onToggleReaction}
+          />
+        ) : (
+          <p className="mt-8 text-sm text-muted-foreground">
+            <Link
+              to="/login"
+              search={signInSearch}
+              className="text-emerald-glow underline underline-offset-4"
+            >
+              Sign in
+            </Link>{" "}
+            to like this article.
+          </p>
+        ))}
+      {commentsSection}
     </>
   );
 }

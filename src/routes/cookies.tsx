@@ -1,6 +1,7 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { LegalReader, type LegalSection } from "@/components/legal/LegalReader";
 import { COMPANY, CURRENT_PRIVACY_VERSION } from "@/lib/legal-versions";
+import { brandedUrl } from "@/lib/routes";
 
 /**
  * T101 — `/cookies`.
@@ -23,9 +24,9 @@ export const Route = createFileRoute("/cookies")({
         content: `How ${COMPANY.legalName} uses cookies and local storage on ILWIR SPORTS.`,
       },
       { property: "og:title", content: "Cookies — ILWIR SPORTS" },
-      { property: "og:url", content: "https://ilwirsports.app/cookies" },
+      { property: "og:url", content: brandedUrl("/cookies") },
     ],
-    links: [{ rel: "canonical", href: "https://ilwirsports.app/cookies" }],
+    links: [{ rel: "canonical", href: brandedUrl("/cookies") }],
   }),
   component: CookiesPage,
 });
@@ -40,9 +41,9 @@ function CookiesPage() {
           We use essential cookies to keep you signed in, and limited analytics to understand how the
           Service is used. You can control non-essential tracking from your device settings. This is
           the same position stated in the{" "}
-          <a href="/privacy#cookies" className="text-emerald-glow underline">
+          <Link to="/privacy" hash="cookies" className="text-emerald-glow underline">
             Privacy Policy
-          </a>
+          </Link>
           , and that document governs if the two ever differ.
         </p>
       ),
@@ -56,11 +57,9 @@ function CookiesPage() {
             These are required for the Service to work and cannot be turned off without breaking
             sign-in. They hold your session and the preferences needed to render the app correctly.
           </p>
-          <p>
-            <strong>[OWNER REVIEW]</strong> — the exact cookie names and lifetimes are not published
-            here. If the owner wants them listed, they must be read from the running deployment
-            rather than written from memory.
-          </p>
+          <p>The exact cookie names and lifetimes are not listed on this page.</p>
+          {/* OWNER REVIEW: if the owner wants the cookie names and lifetimes listed,
+              they must be read from the running deployment, not written from memory. */}
         </>
       ),
     },
@@ -82,16 +81,14 @@ function CookiesPage() {
           <p>
             We do not store full card numbers. Payment details are handled by the payment provider.
             See “Information We Collect” in the{" "}
-            <a href="/privacy#collect" className="text-emerald-glow underline">
+            <Link to="/privacy" hash="collect" className="text-emerald-glow underline">
               Privacy Policy
-            </a>
+            </Link>
             .
           </p>
-          <p>
-            <strong>[OWNER REVIEW]</strong> — whether any third-party advertising or cross-site
-            tracking cookie is set is a decision for the owner and must match what
-            `/ads-config` actually injects in the live build. This page does not assert either way.
-          </p>
+          {/* OWNER REVIEW: whether any third-party advertising or cross-site tracking
+              cookie is set is the owner's decision and must match what /ads-config
+              actually injects in the live build. This page does not assert either way. */}
         </>
       ),
     },
@@ -128,7 +125,7 @@ function CookiesPage() {
       version={CURRENT_PRIVACY_VERSION}
       updated="May 2026"
       docKey="cookies"
-      intro={<p>How ${COMPANY.legalName} uses cookies and local storage. This page restates the Privacy Policy; it does not replace it.</p>}
+      intro={<p>How {COMPANY.legalName} uses cookies and local storage. This page restates the Privacy Policy; it does not replace it.</p>}
       sections={sections}
     />
   );

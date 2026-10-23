@@ -6,10 +6,9 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { APP_ORIGIN, APP_BRAND } from "@/lib/routes";
+import { APP_ORIGIN, APP_BRAND, brandedUrl } from "@/lib/routes";
 import {
   buildBreadcrumbJsonLd,
-  buildFounderPersonNode,
   FOUNDER_NAME,
   FOUNDER_TITLE,
   jsonLdScript,
@@ -93,20 +92,23 @@ export const Route = createFileRoute("/authors/$slug")({
   head: ({ loaderData, params }) => {
     if (!loaderData) return {};
     const a = loaderData.author;
-    const url = `${APP_ORIGIN}/authors/${params.slug}`;
+    const url = brandedUrl(`/authors/${params.slug}`);
     const title = a.ownerReview
       ? `${FOUNDER_TITLE} | ${APP_BRAND}`
       : `${a.name} — Sports Writer | ${APP_BRAND}`;
-    const description = a.bio?.slice(0, 155) ?? "Founder biography pending owner review.";
-    const profileJsonLd = {
-      "@context": "https://schema.org",
-      "@type": "ProfilePage",
-      "@id": `${url}#profile`,
-      url,
-      name: title,
-      mainEntity: a.ownerReview
-        ? buildFounderPersonNode()
-        : {
+    // While the founder biography is under owner review the page is kept out
+    // of the index, carries no description, and emits no Person/ProfilePage.
+    const description = a.ownerReview ? undefined : a.bio?.slice(0, 155);
+    const robots = a.ownerReview ? [{ name: "robots", content: "noindex,nofollow" }] : [];
+    const profileJsonLd = a.ownerReview
+      ? null
+      : {
+          "@context": "https://schema.org",
+          "@type": "ProfilePage",
+          "@id": `${url}#profile`,
+          url,
+          name: title,
+          mainEntity: {
             "@type": "Person",
             "@id": `${url}#person`,
             name: a.name,
@@ -116,7 +118,7 @@ export const Route = createFileRoute("/authors/$slug")({
             knowsAbout: [...(a.expertise ?? []), ...(a.sports ?? [])],
             worksFor: { "@type": "Organization", name: APP_BRAND, url: APP_ORIGIN },
           },
-    };
+        };
     const itemList = {
       "@context": "https://schema.org",
       "@type": "ItemList",
@@ -129,16 +131,17 @@ export const Route = createFileRoute("/authors/$slug")({
     };
     return {
       meta: [
+        ...robots,
         { title },
-        { name: "description", content: description },
+        ...(description ? [{ name: "description", content: description }] : []),
         { property: "og:title", content: a.name },
-        { property: "og:description", content: description },
+        ...(description ? [{ property: "og:description", content: description }] : []),
         { property: "og:type", content: "profile" },
         { property: "og:url", content: url },
       ],
       links: [{ rel: "canonical", href: url }],
       scripts: [
-        jsonLdScript(profileJsonLd),
+        ...(profileJsonLd ? [jsonLdScript(profileJsonLd)] : []),
         jsonLdScript(
           buildBreadcrumbJsonLd([
             { name: "Home", url: APP_ORIGIN },
@@ -161,14 +164,10 @@ function AuthorPage() {
         <Link to="/">Home</Link> / Authors
       </nav>
       <h1 className="mt-4 font-display text-4xl font-bold">{author.name}</h1>
-      {author.ownerReview ? (
-        <section className="mt-4 rounded-xl border border-border bg-card/40 p-4" aria-label="Founder biography status">
-          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">[OWNER REVIEW]</p>
-          <p className="mt-2 text-lg text-muted-foreground">
-            Founder biography is pending owner review. Details will be added after review.
-          </p>
-        </section>
-      ) : (
+      {/* OWNER REVIEW: the founder biography is pending owner-approved facts
+          (see docs/content/owner-notes.md). Until then nothing about it is
+          rendered publicly; the page shows the name and published articles only. */}
+      {author.ownerReview ? null : (
         <>
           <p className="mt-4 text-lg text-muted-foreground">{author.bio}</p>
           {((author.expertise?.length ?? 0) > 0 || (author.sports?.length ?? 0) > 0) && (

@@ -1,4 +1,6 @@
-import { createServerFn } from "@tanstack/react-start";
+import { createServerFn, createMiddleware } from "@tanstack/react-start";
+import { getRequest } from "@tanstack/react-start/server";
+import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
@@ -10,9 +12,14 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
  * per-hour rate limit and the text safety check. This module is the app-side
  * path to them, plus the copy that turns their refusal codes into sentences.
  *
- * The tables live in a migration that has not been applied, so they are read
- * through an untyped client — the same thing the MCP tools do.
+ * Reads are public: a signed-out reader sees the reaction count and the
+ * visible comments. Writes need a signed-in user. The tables live in
+ * `20261022098000_article_comments_reactions.sql`; they are read through an
+ * untyped client because the generated types do not describe them yet.
  */
+
+/** The database bound on a comment body (`article_comments.body`). */
+export const ARTICLE_COMMENT_MAX_LENGTH = 1000;
 
 /** The RPC's own codes, in sentences. */
 export function articleCommentRefusalMessage(code: string): string {
@@ -41,47 +48,100 @@ export function articleReactionLabel(count: number): string {
 const articleInput = z.object({ article_id: z.string().uuid() }).strict();
 
 /**
+ * Optional sign-in. A missing or invalid bearer token is not an error here:
+ * the viewer is simply treated as signed out. The token, when valid, is used
+ * only to read the viewer's own reaction, so RLS decides what they can see.
+ */
+const optionalSupabaseAuth = createMiddleware({ type: "function" }).server(async ({ next }) => {
+  const url = process.env.SUPABASE_URL;
+  const key = process.env.SUPABASE_PUBLISHABLE_KEY;
+  const token = readBearerToken();
+  if (!url || !key || !token) {
+    return next({ context: { supabase: null as any, userId: null as string | null } });
+  }
+
+  const supabase = createClient(url, key, {
+    global: { headers: { Authorization: `Bearer ${token}` } },
+    auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
+  });
+  const { data, error } = await supabase.auth.getClaims(token);
+  const sub = !error && data?.claims?.sub ? String(data.claims.sub) : null;
+  return next({
+    context: { supabase: sub ? supabase : (null as any), userId: sub },
+  });
+});
+
+function readBearerToken(): string | null {
+  try {
+    const header = getRequest()?.headers?.get("authorization") ?? "";
+    if (!header.startsWith("Bearer ")) return null;
+    return header.slice("Bearer ".length).trim() || null;
+  } catch {
+    return null;
+  }
+}
+
+/** Anonymous client: RLS limits it to visible comments on published articles. */
+function publicSupabase(): any {
+  const url = process.env.SUPABASE_URL;
+  const key = process.env.SUPABASE_PUBLISHABLE_KEY;
+  if (!url || !key) throw new Error("Supabase is not configured.");
+  return createClient(url, key, {
+    auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
+  });
+}
+
+export type ArticleCommentView = {
+  id: string;
+  body: string;
+  created_at: string;
+  user_id: string;
+};
+
+/**
  * The public social state for an article: the reaction count, whether the
- * viewer has reacted, and the visible comments.
+ * viewer has reacted, and the visible comments. A failed read throws, so the
+ * reader sees a retry state rather than an empty thread.
  */
 export const getArticleSocial = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([optionalSupabaseAuth])
   .inputValidator((d: unknown) => articleInput.parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
     const [reactions, comments, mine] = await Promise.all([
+      // Counting needs the service role: article_reactions is readable only by
+      // its owner and staff. Only the number leaves this function.
       (supabaseAdmin as any)
         .from("article_reactions")
-        .select("user_id", { count: "exact" })
+        .select("user_id", { count: "exact", head: true })
         .eq("article_id", data.article_id),
-      (supabaseAdmin as any)
+      publicSupabase()
         .from("article_comments")
-        .select("id, body, created_at, author_id")
+        .select("id, body, created_at, user_id")
         .eq("article_id", data.article_id)
         .eq("status", "visible")
         .order("created_at", { ascending: false })
         .limit(50),
       userId
-        ? (supabaseAdmin as any)
+        ? supabase
             .from("article_reactions")
             .select("user_id")
             .eq("article_id", data.article_id)
             .eq("user_id", userId)
             .maybeSingle()
-        : Promise.resolve({ data: null }),
+        : Promise.resolve({ data: null, error: null }),
     ]);
+
+    if (reactions.error || comments.error || mine.error) {
+      throw new Error("article_social_unavailable");
+    }
 
     return {
       count: reactions.count ?? 0,
-      reacted: Boolean(mine?.data),
-      comments: (comments.data ?? []) as Array<{
-        id: string;
-        body: string;
-        created_at: string;
-        author_id: string;
-      }>,
+      reacted: Boolean(mine.data),
+      comments: (comments.data ?? []) as ArticleCommentView[],
     };
   });
 
@@ -103,20 +163,24 @@ export const toggleArticleReaction = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { count } = await (supabaseAdmin as any)
       .from("article_reactions")
-      .select("user_id", { count: "exact" })
+      .select("user_id", { count: "exact", head: true })
       .eq("article_id", data.article_id);
 
     return { reacted: mine !== false, count: count ?? 0 };
   });
 
-const commentInput = z
-  .object({ article_id: z.string().uuid(), body: z.string().min(1).max(2000) })
+/** The comment body is trimmed first, then bounded, as the RPC checks it. */
+export const articleCommentInput = z
+  .object({
+    article_id: z.string().uuid(),
+    body: z.string().trim().min(1).max(ARTICLE_COMMENT_MAX_LENGTH),
+  })
   .strict();
 
 /** Post a comment. The rate limit and the text check live in the RPC. */
 export const submitArticleComment = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => commentInput.parse(d))
+  .inputValidator((d: unknown) => articleCommentInput.parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
     if (!userId) throw new Error("authentication_required");

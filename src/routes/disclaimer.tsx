@@ -1,6 +1,7 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { LegalReader, type LegalSection } from "@/components/legal/LegalReader";
 import { COMPANY, CURRENT_TERMS_VERSION } from "@/lib/legal-versions";
+import { brandedUrl } from "@/lib/routes";
 
 /**
  * T101 — `/disclaimer`.
@@ -24,9 +25,9 @@ export const Route = createFileRoute("/disclaimer")({
         content: `Disclaimers for ${COMPANY.legalName}: the Service is provided as is, and participation in sport carries risk.`,
       },
       { property: "og:title", content: "Disclaimer — ILWIR SPORTS" },
-      { property: "og:url", content: "https://ilwirsports.app/disclaimer" },
+      { property: "og:url", content: brandedUrl("/disclaimer") },
     ],
-    links: [{ rel: "canonical", href: "https://ilwirsports.app/disclaimer" }],
+    links: [{ rel: "canonical", href: brandedUrl("/disclaimer") }],
   }),
   component: DisclaimerPage,
 });
@@ -41,9 +42,9 @@ function DisclaimerPage() {
           The Service is provided “as is”. To the fullest extent permitted by law,{" "}
           {COMPANY.legalName} is not liable for indirect or consequential damages arising from your
           use of the Service. These are the words of the{" "}
-          <a href="/terms#liability" className="text-emerald-glow underline">
+          <Link to="/terms" hash="liability" className="text-emerald-glow underline">
             Terms of Service
-          </a>
+          </Link>
           , which govern.
         </p>
       ),
@@ -54,11 +55,12 @@ function DisclaimerPage() {
       body: (
         <>
           <p>
-            <strong>[OWNER REVIEW]</strong> — ILWIR organises and lists sessions; it does not
-            supervise play, inspect venues, or provide medical cover. You play at your own risk and
-            are responsible for your own fitness to take part. This paragraph is new language and
-            must be reviewed by the owner before it is relied upon.
+            ILWIR organises and lists sessions; it does not supervise play, inspect venues, or
+            provide medical cover. You play at your own risk and are responsible for your own
+            fitness to take part.
           </p>
+          {/* OWNER REVIEW: this paragraph is new language, not restated Terms language,
+              and must be reviewed by the owner before it is relied upon. */}
         </>
       ),
     },
@@ -71,15 +73,13 @@ function DisclaimerPage() {
             Many sessions are created by independent hosts and clubs, not by ILWIR. Their sessions
             are listed on the Service; the host is responsible for running them. The review that
             community competitions pass through before appearing is described in the{" "}
-            <a href="/editorial-policy" className="text-emerald-glow underline">
+            <Link to="/editorial-policy" className="text-emerald-glow underline">
               Editorial Policy
-            </a>
+            </Link>
             .
           </p>
-          <p>
-            <strong>[OWNER REVIEW]</strong> — the precise allocation of responsibility between ILWIR
-            and a host is a contractual question that this page does not settle.
-          </p>
+          {/* OWNER REVIEW: the precise allocation of responsibility between ILWIR and a
+              host is a contractual question that this page does not settle. */}
         </>
       ),
     },
@@ -93,10 +93,8 @@ function DisclaimerPage() {
             The price shown at checkout is the price charged; if a price changes between your order
             summary and payment, the order is refused rather than charged differently.
           </p>
-          <p>
-            <strong>[OWNER REVIEW]</strong> — no warranty of accuracy for third-party content is
-            asserted here. If the owner wants one disclaimed explicitly, the wording must be theirs.
-          </p>
+          {/* OWNER REVIEW: no warranty of accuracy for third-party content is asserted
+              here. If the owner wants one disclaimed explicitly, the wording must be theirs. */}
         </>
       ),
     },
@@ -106,9 +104,9 @@ function DisclaimerPage() {
       body: (
         <p>
           Editorial content is produced as described in the{" "}
-          <a href="/editorial-policy" className="text-emerald-glow underline">
+          <Link to="/editorial-policy" className="text-emerald-glow underline">
             Editorial Policy
-          </a>
+          </Link>
           . It is general information about sport and community, not medical, legal or financial
           advice.
         </p>
@@ -136,7 +134,7 @@ function DisclaimerPage() {
       version={CURRENT_TERMS_VERSION}
       updated="May 2026"
       docKey="disclaimer"
-      intro={<p>Disclaimers for ${COMPANY.legalName}. This page restates the Terms of Service; it does not replace them.</p>}
+      intro={<p>Disclaimers for {COMPANY.legalName}. This page restates the Terms of Service; it does not replace them.</p>}
       sections={sections}
     />
   );

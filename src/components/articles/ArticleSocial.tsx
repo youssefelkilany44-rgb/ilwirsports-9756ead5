@@ -55,7 +55,7 @@ export type ArticleComment = {
   id: string;
   body: string;
   created_at: string;
-  author_id: string;
+  user_id: string;
 };
 
 export function ArticleComments({
@@ -112,7 +112,7 @@ export function ArticleComments({
               value={body}
               onChange={(e) => setBody(e.target.value)}
               rows={3}
-              maxLength={2000}
+              maxLength={1000}
               aria-label="Add a comment"
               className="w-full rounded-xl border border-border bg-card p-3 text-sm"
             />

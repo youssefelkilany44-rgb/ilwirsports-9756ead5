@@ -48,11 +48,13 @@ const MCP_GUIDE_GROUPS = [
   {
     role: "Admin",
     tools: [
-      ["admin_reviews_moderate", "Use the staff review moderation actions when your account has an allowed staff role."],
-      ["admin_article_comments_moderate", "Use the staff comment moderation actions when your account has an allowed staff role."],
+      ["admin_user_action", "Suspend, unsuspend, or classify a member. Granting or revoking roles needs super admin."],
+      ["admin_membership_action", "View, grant, revoke, or reset a test membership."],
+      ["admin_payments_action", "Payment actions. Each change is previewed and confirmed before it applies."],
+      ["admin_feature_flags", "Read and change feature flags."],
     ],
-    note: "This guide adds no extra admin-only write access; the server checks your exact role for every action.",
-    prompt: "Hide this reported comment for spam and record the reason as a spam report.",
+    note: "These tools check for the admin role on every call. Staff-only roles cannot run them, and the server confirms your exact role each time.",
+    prompt: "Check payment health, then list the feature flags that are on before I change anything.",
   },
 ] as const;
 

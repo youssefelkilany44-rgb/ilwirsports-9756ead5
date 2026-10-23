@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import React from "react";
 
 const h = vi.hoisted(() => ({
@@ -60,5 +60,35 @@ describe("T148 assistant connector guide", () => {
 
     expect(screen.getByText(/two reminders/i)).toBeTruthy();
     expect(screen.getByText(/only when the server confirms staff access/i)).toBeTruthy();
+  });
+});
+
+describe("W3b staff and admin tool lists are distinct and accurate per role", () => {
+  it("the Admin card lists only admin-role tools, not the shared staff moderation tools", async () => {
+    const Page = Route.options.component as React.ComponentType;
+    render(<Page />);
+    await waitFor(() => expect(screen.getByRole("heading", { name: "AI assistants" })).toBeTruthy());
+
+    const staffCard = screen.getByRole("article", { name: "Staff" });
+    const adminCard = screen.getByRole("article", { name: "Admin" });
+
+    // Negative control: the staff moderation tools do not appear on the Admin card.
+    expect(within(adminCard).queryByText("admin_reviews_moderate")).toBeNull();
+    expect(within(adminCard).queryByText("admin_article_comments_moderate")).toBeNull();
+    // Positive control: the Admin card names its own admin-role tools.
+    expect(within(adminCard).getByText("admin_user_action")).toBeTruthy();
+    expect(within(staffCard).getByText("admin_reviews_moderate")).toBeTruthy();
+  });
+
+  it("no tool name appears in more than one role card", async () => {
+    const Page = Route.options.component as React.ComponentType;
+    render(<Page />);
+    await waitFor(() => expect(screen.getByRole("heading", { name: "AI assistants" })).toBeTruthy());
+
+    const names = ["Player", "Host", "Staff", "Admin"].flatMap((role) => {
+      const card = screen.getByRole("article", { name: role });
+      return Array.from(card.querySelectorAll("code")).map((c) => c.textContent ?? "");
+    });
+    expect(names.length).toBe(new Set(names).size);
   });
 });

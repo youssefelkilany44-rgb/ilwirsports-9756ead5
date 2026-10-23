@@ -1,9 +1,14 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
-import { useServerFn } from "@tanstack/react-start";
 import { APP_ORIGIN, APP_BRAND } from "@/lib/routes";
 import { BackButton } from "@/components/navigation/BackButton";
-import { getJournalOverview, groupJournalCounts } from "@/lib/journal.functions";
+import {
+  getJournalOverview,
+  groupJournalCounts,
+  type JournalArticleSummary,
+  type JournalCounts,
+  type JournalOverview,
+} from "@/lib/journal.functions";
+import { withDeadline, SSR_LOADER_DEADLINE_MS } from "@/lib/ssr-deadline";
 
 const POSTS = [
   {
@@ -120,128 +125,166 @@ const POSTS = [
   },
 ];
 
+type JournalCatalogItem = {
+  slug: string;
+  title: string;
+  excerpt: string;
+  /** YYYY-MM-DD, or null when the entry has no publish date. Never invented. */
+  date: string | null;
+  sportSlug: string | null;
+  city: string | null;
+};
+
+/**
+ * The guides the hub lists: live published articles first (newest first, as
+ * the query orders them), then the static guides that have their own routes
+ * and are not already in the live list. Static guides keep their real route
+ * dates; a live article without a date is listed without one.
+ */
+export function buildJournalCatalog(
+  overview: { articles: JournalArticleSummary[] } | null | undefined,
+): JournalCatalogItem[] {
+  const live: JournalCatalogItem[] = (overview?.articles ?? []).map((a) => ({
+    slug: a.slug,
+    title: a.title,
+    excerpt: a.excerpt ?? "",
+    date: a.published_at ? a.published_at.slice(0, 10) : null,
+    sportSlug: a.sport_slug,
+    city: a.city,
+  }));
+  const liveSlugs = new Set(live.map((item) => item.slug));
+  const staticGuides: JournalCatalogItem[] = POSTS.filter((p) => !liveSlugs.has(p.slug)).map(
+    (p) => ({
+      slug: p.slug,
+      title: p.title,
+      excerpt: p.excerpt,
+      date: p.date,
+      sportSlug: null,
+      city: null,
+    }),
+  );
+  return [...live, ...staticGuides];
+}
+
 const BLOG_TITLE = "Blog — Sports in Malaysia | ILWIR";
 const BLOG_DESC =
   "Court-selection guides and host playbooks for futsal, badminton, padel and pickleball across Malaysia.";
 const BLOG_OG_IMAGE = `${APP_ORIGIN}/og-default.jpg?v=3`;
 
 export const Route = createFileRoute("/blog/")({
-  head: () => ({
-    meta: [
-      { title: BLOG_TITLE },
-      { name: "description", content: BLOG_DESC },
-      // OpenGraph
-      { property: "og:title", content: BLOG_TITLE },
-      { property: "og:description", content: BLOG_DESC },
-      { property: "og:url", content: `${APP_ORIGIN}/blog` },
-      { property: "og:type", content: "website" },
-      { property: "og:site_name", content: APP_BRAND },
-      { property: "og:locale", content: "en_MY" },
-      { property: "og:image", content: BLOG_OG_IMAGE },
-      { property: "og:image:secure_url", content: BLOG_OG_IMAGE },
-      { property: "og:image:width", content: "1200" },
-      { property: "og:image:height", content: "630" },
-      { property: "og:image:alt", content: BLOG_TITLE },
-      // Twitter
-      { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:title", content: BLOG_TITLE },
-      { name: "twitter:description", content: BLOG_DESC },
-      { name: "twitter:image", content: BLOG_OG_IMAGE },
-    ],
-    links: [{ rel: "canonical", href: `${APP_ORIGIN}/blog` }],
-    scripts: [
-      {
-        type: "application/ld+json",
-        children: JSON.stringify({
-          "@context": "https://schema.org",
-          "@graph": [
-            {
-              "@type": "Blog",
-              "@id": `${APP_ORIGIN}/blog#blog`,
-              name: `${APP_BRAND} Blog`,
-              url: `${APP_ORIGIN}/blog`,
-              description: BLOG_DESC,
-              inLanguage: "en-MY",
-              publisher: {
-                "@type": "Organization",
-                name: APP_BRAND,
-                url: APP_ORIGIN,
-                logo: {
-                  "@type": "ImageObject",
-                  url: BLOG_OG_IMAGE,
-                },
-              },
-              blogPost: POSTS.map((p) => ({
-                "@type": "BlogPosting",
-                "@id": `${APP_ORIGIN}/blog/${p.slug}#article`,
-                headline: p.title,
-                description: p.excerpt,
-                datePublished: p.date,
-                dateModified: p.date,
-                image: [BLOG_OG_IMAGE],
+  // The live list and counts are read here, so SSR and the client render the
+  // same hub. A failed read yields null: no count badge, static guides only.
+  loader: async (): Promise<JournalOverview | null> => {
+    try {
+      return await withDeadline(
+        getJournalOverview(),
+        SSR_LOADER_DEADLINE_MS,
+        null,
+        "blog.index journal",
+      );
+    } catch (err) {
+      console.error("[blog.index] journal overview failed", err);
+      return null;
+    }
+  },
+  head: ({ loaderData }) => {
+    const catalog = buildJournalCatalog(loaderData);
+    return {
+      meta: [
+        { title: BLOG_TITLE },
+        { name: "description", content: BLOG_DESC },
+        // OpenGraph
+        { property: "og:title", content: BLOG_TITLE },
+        { property: "og:description", content: BLOG_DESC },
+        { property: "og:url", content: `${APP_ORIGIN}/blog` },
+        { property: "og:type", content: "website" },
+        { property: "og:site_name", content: APP_BRAND },
+        { property: "og:locale", content: "en_MY" },
+        { property: "og:image", content: BLOG_OG_IMAGE },
+        { property: "og:image:secure_url", content: BLOG_OG_IMAGE },
+        { property: "og:image:width", content: "1200" },
+        { property: "og:image:height", content: "630" },
+        { property: "og:image:alt", content: BLOG_TITLE },
+        // Twitter
+        { name: "twitter:card", content: "summary_large_image" },
+        { name: "twitter:title", content: BLOG_TITLE },
+        { name: "twitter:description", content: BLOG_DESC },
+        { name: "twitter:image", content: BLOG_OG_IMAGE },
+      ],
+      links: [{ rel: "canonical", href: `${APP_ORIGIN}/blog` }],
+      scripts: [
+        {
+          type: "application/ld+json",
+          children: JSON.stringify({
+            "@context": "https://schema.org",
+            "@graph": [
+              {
+                "@type": "Blog",
+                "@id": `${APP_ORIGIN}/blog#blog`,
+                name: `${APP_BRAND} Blog`,
+                url: `${APP_ORIGIN}/blog`,
+                description: BLOG_DESC,
                 inLanguage: "en-MY",
-                author: { "@type": "Organization", name: APP_BRAND, url: APP_ORIGIN },
-                publisher: { "@type": "Organization", name: APP_BRAND, url: APP_ORIGIN },
-                url: `${APP_ORIGIN}/blog/${p.slug}`,
-                mainEntityOfPage: `${APP_ORIGIN}/blog/${p.slug}`,
-              })),
-            },
-            {
-              // ItemList mirrors blogPost order — stays consistent if the
-              // index is ever paginated (each page emits its slice plus
-              // rel=prev/next links below).
-              "@type": "ItemList",
-              "@id": `${APP_ORIGIN}/blog#itemlist`,
-              itemListOrder: "https://schema.org/ItemListOrderDescending",
-              numberOfItems: POSTS.length,
-              itemListElement: POSTS.map((p, i) => ({
-                "@type": "ListItem",
-                position: i + 1,
-                url: `${APP_ORIGIN}/blog/${p.slug}`,
-                name: p.title,
-              })),
-            },
-            {
-              "@type": "BreadcrumbList",
-              itemListElement: [
-                { "@type": "ListItem", position: 1, name: "Home", item: APP_ORIGIN },
-                { "@type": "ListItem", position: 2, name: "Blog", item: `${APP_ORIGIN}/blog` },
-              ],
-            },
-          ],
-        }),
-      },
-    ],
-  }),
+                publisher: {
+                  "@type": "Organization",
+                  name: APP_BRAND,
+                  url: APP_ORIGIN,
+                  logo: {
+                    "@type": "ImageObject",
+                    url: BLOG_OG_IMAGE,
+                  },
+                },
+                blogPost: catalog.map((p) => ({
+                  "@type": "BlogPosting",
+                  "@id": `${APP_ORIGIN}/blog/${p.slug}#article`,
+                  headline: p.title,
+                  description: p.excerpt,
+                  ...(p.date ? { datePublished: p.date, dateModified: p.date } : {}),
+                  image: [BLOG_OG_IMAGE],
+                  inLanguage: "en-MY",
+                  author: { "@type": "Organization", name: APP_BRAND, url: APP_ORIGIN },
+                  publisher: { "@type": "Organization", name: APP_BRAND, url: APP_ORIGIN },
+                  url: `${APP_ORIGIN}/blog/${p.slug}`,
+                  mainEntityOfPage: `${APP_ORIGIN}/blog/${p.slug}`,
+                })),
+              },
+              {
+                // ItemList mirrors blogPost order — stays consistent if the
+                // index is ever paginated (each page emits its slice plus
+                // rel=prev/next links below).
+                "@type": "ItemList",
+                "@id": `${APP_ORIGIN}/blog#itemlist`,
+                itemListOrder: "https://schema.org/ItemListOrderDescending",
+                numberOfItems: catalog.length,
+                itemListElement: catalog.map((p, i) => ({
+                  "@type": "ListItem",
+                  position: i + 1,
+                  url: `${APP_ORIGIN}/blog/${p.slug}`,
+                  name: p.title,
+                })),
+              },
+              {
+                "@type": "BreadcrumbList",
+                itemListElement: [
+                  { "@type": "ListItem", position: 1, name: "Home", item: APP_ORIGIN },
+                  { "@type": "ListItem", position: 2, name: "Blog", item: `${APP_ORIGIN}/blog` },
+                ],
+              },
+            ],
+          }),
+        },
+      ],
+    };
+  },
   component: BlogIndex,
 });
 
 function BlogIndex() {
-  const fetchJournalOverview = useServerFn(getJournalOverview);
-  const overviewQ = useQuery({
-    queryKey: ["journal-overview"],
-    queryFn: () => fetchJournalOverview(),
-  });
-
-  const liveArticles = overviewQ.data?.articles ?? [];
-  const counts = groupJournalCounts(liveArticles);
-  const recaps = overviewQ.data?.recaps ?? [];
-
-  const catalogItems =
-    liveArticles.length > 0
-      ? liveArticles.map((a) => ({
-          slug: a.slug,
-          title: a.title,
-          excerpt: a.excerpt ?? "",
-          date: (a.published_at ?? a.updated_at ?? "2026-08-24").slice(0, 10),
-          sportSlug: a.sport_slug,
-          city: a.city,
-        }))
-      : POSTS.map((p) => ({
-          ...p,
-          sportSlug: null as string | null,
-          city: null as string | null,
-        }));
+  const overview = Route.useLoaderData();
+  const liveArticles = overview?.articles ?? [];
+  const counts: JournalCounts | null = overview ? groupJournalCounts(liveArticles) : null;
+  const recaps = overview?.recaps ?? [];
+  const catalogItems = buildJournalCatalog(overview);
 
   return (
     <div className="relative min-h-dvh overflow-hidden bg-background text-pearl">
@@ -252,9 +295,11 @@ function BlogIndex() {
           <BackButton fallbackTo="/" label="Home" />
           <p className="font-display text-base font-bold text-pearl">ILWIR Journal</p>
         </div>
-        <span className="rounded-full border border-emerald-core/40 bg-emerald-core/10 px-3 py-1 font-mono text-xs text-emerald-glow">
-          {counts.total} {counts.total === 1 ? "published guide" : "published guides"}
-        </span>
+        {counts && counts.total > 0 && (
+          <span className="rounded-full border border-emerald-core/40 bg-emerald-core/10 px-3 py-1 font-mono text-xs text-emerald-glow">
+            {counts.total} {counts.total === 1 ? "published guide" : "published guides"}
+          </span>
+        )}
       </header>
 
       <main className="relative z-10 mx-auto max-w-3xl px-6 pb-24 pt-10">
@@ -270,7 +315,7 @@ function BlogIndex() {
         </p>
 
         {/* T146 — Live sport & city directory counts */}
-        {(counts.sports.length > 0 || counts.cities.length > 0) && (
+        {counts && (counts.sports.length > 0 || counts.cities.length > 0) && (
           <section
             aria-label="Journal directory by sport and city"
             className="mt-8 grid gap-4 rounded-2xl border border-border/60 bg-card/40 p-5 sm:grid-cols-2"
@@ -359,16 +404,18 @@ function BlogIndex() {
                 className="block rounded-2xl border border-gold/20 bg-card/40 p-5 backdrop-blur-md transition hover:bg-card/60"
               >
                 <div className="flex flex-wrap items-center gap-2">
-                  <time
-                    dateTime={p.date}
-                    className="text-[10px] uppercase tracking-[0.3em] text-gold"
-                  >
-                    {new Date(p.date).toLocaleDateString("en-MY", {
-                      year: "numeric",
-                      month: "short",
-                      day: "numeric",
-                    })}
-                  </time>
+                  {p.date && (
+                    <time
+                      dateTime={p.date}
+                      className="text-[10px] uppercase tracking-[0.3em] text-gold"
+                    >
+                      {new Date(p.date).toLocaleDateString("en-MY", {
+                        year: "numeric",
+                        month: "short",
+                        day: "numeric",
+                      })}
+                    </time>
+                  )}
                   {p.sportSlug && (
                     <span className="rounded-full border border-emerald-core/30 bg-emerald-core/10 px-2 py-0.5 text-[10px] uppercase tracking-[0.18em] text-emerald-glow">
                       {p.sportSlug}

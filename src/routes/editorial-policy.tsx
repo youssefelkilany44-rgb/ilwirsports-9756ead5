@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { LegalReader, type LegalSection } from "@/components/legal/LegalReader";
 import { COMPANY, CURRENT_TERMS_VERSION } from "@/lib/legal-versions";
+import { brandedUrl } from "@/lib/routes";
 
 /**
  * T101 — `/editorial-policy`.
@@ -27,9 +28,9 @@ export const Route = createFileRoute("/editorial-policy")({
         content: `How ${COMPANY.legalName} produces, reviews and publishes articles on ILWIR SPORTS.`,
       },
       { property: "og:title", content: "Editorial Policy — ILWIR SPORTS" },
-      { property: "og:url", content: "https://ilwirsports.app/editorial-policy" },
+      { property: "og:url", content: brandedUrl("/editorial-policy") },
     ],
-    links: [{ rel: "canonical", href: "https://ilwirsports.app/editorial-policy" }],
+    links: [{ rel: "canonical", href: brandedUrl("/editorial-policy") }],
   }),
   component: EditorialPolicyPage,
 });
@@ -97,11 +98,9 @@ function EditorialPolicyPage() {
             We aim to describe sessions, venues and results as they are. Prices and schedules shown
             in the product come from the live data, not from article copy.
           </p>
-          <p>
-            <strong>[OWNER REVIEW]</strong> — a correction SLA, a right-of-reply window, and a
-            published retraction practice are commitments this page does not make. If the owner wants
-            them stated, the wording and the turnaround must be theirs.
-          </p>
+          {/* OWNER REVIEW: a correction SLA, a right-of-reply window, and a published
+              retraction practice are commitments this page does not make. If the owner
+              wants them stated, the wording and the turnaround must be theirs. */}
         </>
       ),
     },
@@ -114,11 +113,10 @@ function EditorialPolicyPage() {
             Sponsored placements, where they exist, are labelled as such. Sponsors of ILWIR are
             listed publicly in the site footer.
           </p>
-          <p>
-            <strong>[OWNER REVIEW]</strong> — whether editorial coverage may ever be influenced by a
-            commercial relationship, and how that firewall is enforced, is a policy decision for the
-            owner. This page does not assert a firewall that has not been agreed.
-          </p>
+          {/* OWNER REVIEW: whether editorial coverage may ever be influenced by a
+              commercial relationship, and how that firewall is enforced, is a policy
+              decision for the owner. This page does not assert a firewall that has not
+              been agreed. */}
         </>
       ),
     },
@@ -155,7 +153,7 @@ function EditorialPolicyPage() {
       version={CURRENT_TERMS_VERSION}
       updated="May 2026"
       docKey="editorial-policy"
-      intro={<p>How ${COMPANY.legalName} produces and publishes editorial content on ILWIR SPORTS.</p>}
+      intro={<p>How {COMPANY.legalName} produces and publishes editorial content on ILWIR SPORTS.</p>}
       sections={sections}
     />
   );
