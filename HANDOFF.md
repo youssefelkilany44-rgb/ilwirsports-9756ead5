@@ -5714,3 +5714,21 @@ BLOCKED: runtime/provider/deployed-browser/device/production evidence remains un
 NOT DONE: T120 has 672 of 747 source-class rows without dispositions. T122 has not started. No lane convergence is claimed.
 
 NEXT: after reading the next canonical coordinator PHASE_STATE, continue checklist rows 76–100, starting at `specs/014-final-public-release-closure/checklists/requirements.md:115`. Do not start T122 before all 747 rows have item-level dispositions.
+## 2026-10-23 — REC T120 open-ledger crosswalk
+
+DID: appended 204 item-level open-ledger dispositions to specs/022-launch-exit-control-and-growth/reconciliation.md. T120 remains open; T122 remains unstarted.
+
+EVIDENCE: artifact commit e120b4a1d; REC lane report checkpoint e988195d7. The open-ledger source comparator matched all 204 stored original strings exactly to their source file:line text. L001–L191 map uniquely to existing T120 rows and classify 148 NEW-TASK / 27 OWNER / 16 STALE. L192–L204 classify 12 OWNER / 1 STALE with item-level refs and evidence; totals are 148 NEW-TASK / 39 OWNER / 17 STALE / 0 CLOSED-PROVEN. Cumulative T120 source-class progress is 279/747; 468 remain. Focused validation: crosswalk validator 204/204 rows, unique keys, zero malformed or mapping mismatches; git diff --check passed. Documentation-only; no unit test or TSC was run. The recorded TS1117 remains a separate unchanged LG-owned baseline and was not re-run.
+
+BLOCKED: FR-060 still declares 7 store-first rows while current source defines 8; it also omits the 204-row open-ledger class. No spec edit or runtime/Publish proof was made. T131/T132 are still unchecked Phase D gates, not completion evidence.
+
+NOT DONE: 468 T120 source-class rows remain. T120 is open; T122 waits for every T120 row. No lane convergence is claimed.
+
+NEXT: after rereading canonical coordinator PHASE_STATE, continue checklist rows 76–100 of 140 beginning at specs/014-final-public-release-closure/checklists/requirements.md:115.
+
+SKILLS TABLE:
+| Skill | Invoked how | What it changed |
+|---|---|---|
+| fable-5.1-intelligence-superpowers | Previously loaded for the continued REC T120 assignment from C:/Users/joo/.claude/skills/fable-5.1-intelligence-superpowers/SKILL.md. | Kept source evidence literal, item-level, and separate from runtime/owner completion claims. |
+
+self-score: 8/10
