@@ -2,7 +2,7 @@
 
 status: converged (3 of 3 closed: T120, T121, T122)
 tasks: 3/3 closed (T120, T121, T122); T120 task rows 202/202 and source-class rows 747/747 (checklist 140/140; open ledger 204/204; owner ledger 27/27; store-first 8/8; missing ledger 368/368); T122 Phase R block (T200–T361, 162 unique NEW-TASK items) appended to tasks.md
-last_commit: pending coordinator commit — feat(022-rec): T120 T122 complete 747/747 reconciliation and append Phase R tasks
+last_commit: 23a9fdc97 — feat(022-rec): T120 T122 complete 747/747 reconciliation and append Phase R tasks
 focused_tests: Missing-ledger comparator matched 368/368 rows to exact source refs and texts in missing-ledger-dispositions.json (2 NEW-TASK / 260 OWNER / 92 STALE / 14 CLOSED-PROVEN). Cumulative T120 source-class rows: 747/747 (154 NEW-TASK / 420 OWNER / 126 STALE / 47 CLOSED-PROVEN) plus 202/202 open task rows (156 NEW-TASK / 30 OWNER / 16 STALE / 0 CLOSED-PROVEN). Session Vitest runs across 24 domain test files passed 317/322 tests (Run 1: 11 files, 131/131 passed; Run 2: 10 files, 101/102 passed; Run 3 OI-5 probe: 5 files, 85/89 passed, proving hitpay-preflight-certification 18/18 and notify-admins-on-sale 10/10 now pass). git diff --check passed.
 failed: `& '.\node_modules\.bin\tsc.cmd' --noEmit --incremental false` exited 1 with TS1117 duplicate object properties at `src/lib/i18n.tsx:6746,3` and `:6747,3` (unchanged LG-owned file). In the session Vitest probes, 5 static-string assertions failed in unchanged test files outside REC scope: `src/test/commerce-reservation-cas.test.ts:18` (1), `src/test/store-e2e-comprehensive.test.ts` (2), `src/test/league-publish.test.ts` (1), and `src/test/release-payment-boundaries.test.ts` (1); all 5 are captured in T205 (OI-5).
 

@@ -1,3 +1,31 @@
+## 2026-10-23 — Spec 022 Phase B COMPLETE (Waves W0–W5 Converged): Gemini 4 Argon — 16/16 Lanes Converged, 0 Open Phase B Tasks (`23a9fdc97`)
+
+- **Agent**: `Gemini 4 Argon` (took over all remaining lanes after Codex + WorkBuddy hit quota limits).
+- **Branch**: `codex/022-b-coordinate` in `D:/app/ilwirsports2/_codex_work/workspace-move-recovery/phase-b-coordinate`.
+- **Waves Executed (W0 → W5)**:
+  - **Wave W0 (`94c3fbd2b`)**: Merged `phase-e/ad` (`f24acf322`), `phase-e/sm` (`1e62deb93`), `phase-e/rv` (`a597e774d`), and `phase-e/rec` (`2a9ea6e7a`) into `codex/022-b-coordinate`.
+  - **Wave W1 (`17b977523`) — `AD` (`10/10`) & `SM` (`6/6`) Converged**:
+    - `AD T109`: Wired answer-first `a.excerpt` summary (`aria-label="Quick answer"`) and `normalizeArticleFaqs` visible FAQ pairs + `FAQPage` JSON-LD parity (omitted when empty) into `src/routes/blog.$slug.tsx`; extracted `ArticleSocialBlock`; `022-ad-aeo.test.ts` `12/12` pass, `022-ad-author.test.tsx` `2/2` pass.
+    - `SM T160/T162/T163/T164`: Refused `external_link` / `fulfillmentType === "none"` in `src/lib/commerce-quote.server.ts`; inherited product base price when `variant.price_cents == null` in `src/lib/store-public.functions.ts#getProductSeo`; added `visibility` to `HostEditPatch`/`buildChanges`/`EDIT_DB_FIELDS` and scrubbed raw `e.message` in `hostGetCheckinCode` in `src/lib/session-host-ops.server.ts`; updated `scripts/qa/dsm-session-mcp-live.mjs`. `022-sm-store-mcp-matrix.test.ts` `49/49`, `022-sm-session-mcp-matrix.test.ts` `16/16`, `022-sm-error-mapping.test.ts` `11/11`, `022-sm-price-propagation.test.ts` `6/6`.
+  - **Wave W2 (`24d24eda8` + `0a12d3d3c`) — `RV` (`16/16`) Converged**:
+    - `T180`: Extended `supabase/migrations/20261022097000_session_reviews.sql` & `src/lib/session-reviews.functions.ts` with `reviewer_kind` (`verified`/`member`/`guest`), server-derived `verified_attendance`, `guest_name`, SHA-256 `guest_email_hash`, `submit_guest_session_review`, `submitGuestSessionReview` with server-side `verifyTurnstile`, and verified-only `aggregateRating` (`022-rv-guest-reviews.pglite.test.ts` 5/5, `022-rv-turnstile-guest.test.ts` 2/2).
+    - `T181`: Added 7-locale `src/lib/review-i18n.ts`, `VerifiedReviewBadge`, unverified member tip, calm ethical sign-in nudge with `sessionStorage` draft persistence, and guest form (`022-rv-review-ui-kinds.test.tsx` 5/5).
+    - `T182`: Added `src/lib/review-photos.ts` wrapping `src/lib/gallery.ts` (`album_type: "session"`, max 4 photos, `"Saved to your Memories — view anytime in Profile → Gallery."`, `filterRecapReviewPhotos`) (`022-rv-review-photos-gallery.test.ts` 4/4).
+    - `T183`: Added `src/routes/sessions.$sessionId.review.tsx` + `src/lib/mcp/tools/get-session-review-link.ts` and registered `get_session_review_link` in `src/lib/mcp/index.ts` (`138` MCP tools total; `022-rv-review-link.test.ts` 3/3, `mcp-registry-count.test.ts` 4/4, `all-mcp-tools-registered.test.ts` 5/5).
+    - `T146` & `T184`: Added `src/lib/journal.functions.ts` + upgraded `src/routes/blog.index.tsx` (`022-rv-journal.test.tsx` 8/8); added `public/ilwir-indexnow-key.txt`, `src/lib/recap-auto.server.ts`, and `src/routes/sitemap-recaps[.]xml.ts` (`022-rv-auto-recap.test.ts` 8/8, `022-rv-recap-sitemap.test.ts` 3/3).
+    - `T185`: Added `src/components/reviews/ReviewStaffChip.tsx`, `src/routes/admin.reviews.tsx` (30-day recovery), and `hide`/`restore`/`soft_delete`/`purge` moderation actions with immediate aggregate recomputation and `admin_audit_log` (`022-rv-review-moderation.pglite.test.ts` 4/4, `022-rv-staff-chip.test.tsx` 3/3).
+    - All 19 RV focused test suites (`149/149` tests) + `pending-migrations-safety.test.ts` (`8/8`) passed.
+  - **Wave W3 (`23a9fdc97`) — `REC` (`3/3`) Converged**:
+    - Completed Batches 19–33 (`368/368` missing-ledger rows, reaching `747/747` five-class source rows and `202/202` open task rows in `reconciliation.md`), preserved all 3 source-count discrepancies (`113 vs 140` checklist, `8 vs 7` store-first, `747` total), and appended `162` `Phase R` tasks (`T200–T361`) to `tasks.md` (`T122`).
+  - **Wave W4 (`1fc798c0c`) — `RF` (`1/1`) Converged**:
+    - Removed provably dead `src/hooks/use-once-mutation.ts` (`0` importers, `0` route refs, `0` symbol references across repo; non-test `src/` footprint reduced by `2,702` B / `80` LOC).
+  - **Wave W5 (Final Convergence Gate)**:
+    - `16/16` lanes in `specs/022-launch-exit-control-and-growth/lanes/*.md` are `status: converged`.
+    - `0` open Phase B tasks remain in `specs/022-launch-exit-control-and-growth/tasks.md` (`109/109` Phase B tasks checked `[x]`).
+    - `node node_modules/typescript/bin/tsc --noEmit` exited `0` (`TSC_EXIT=0`).
+- **NOT DONE**: Phase C (`T130`: code/security review, live SQL migrations `20261022090000..098000`, `pre-push-main-guard.cjs`, Owner Publish `T001`), Phase D (`T131`/`T132` live SHA verification & TestSprite), and Phase R appended backlog (`T200–T361`). No push, production SQL, `vite build`, live E2E, HitPay flip, or Lovable contact.
+- **NEXT**: Proceed to Phase C (`T130`) when owner authorizes review, migration apply, push, and Publish.
+
 ## 2026-10-23 — Spec 022 Phase B Waves W0 + W1: Gemini 4 Argon — AD (`10/10`) and SM (`6/6`) converged & merged (`17b977523`), RV `8/16` (`T140–T145, T147, T148`) merged
 
 - **Agent**: `Gemini 4 Argon` (took over all remaining lanes after Codex + WorkBuddy hit quota limits).
