@@ -5701,3 +5701,16 @@ in isolated worktree `D:/app/ilwirsports2/_codex_work/release-accelerator-0922`.
 - BLOCKED: FR-060 declares 7 store-first rows, while current task sources enumerate 8 with no exclusion. T120 tasks.md:407–411 includes 204 open-ledger rows; FR-060 spec.md:304–306 omits that class. The spec was not changed.
 - NOT DONE: T120 completion, 697 source-class item dispositions, T122 appends, and all provider/device/live-runtime proof.
 - NEXT: read the latest canonical coordinator PHASE_STATE, then continue checklist rows 51–75. Do not start T122 until all 747 source-class rows have item-level dispositions.
+## 2026-10-23 — REC T120 checklist batch 12 checkpoint
+
+DID: appended checklist rows 51–75 of 140 to `specs/022-launch-exit-control-and-growth/reconciliation.md`; T120 remains partial and T122 remains gated.
+
+EVIDENCE: artifact commit `4602b2211`; REC lane report commit `39619bf9b`. The source comparator matched 25/25 literal unchecked rows and confirmed the eight-file checklist census remains 140. Batch 12: 2 CLOSED-PROVEN / 0 STALE / 23 OWNER / 0 NEW-TASK. Cumulative T120 source-class progress is 75/747 (checklist 75/140), leaving 672: 65 checklist, 27 owner-ledger, 8 store-first, 204 open-ledger, and 368 missing-ledger rows across seven documents. Focused local command `.\node_modules\.bin\vitest.cmd run src/test/user-realtime-hub.test.ts src/test/use-unread-notifications-strictmode.test.tsx` passed 2 files / 13 tests, exit 0; `git diff --check` passed. Current T120 task census is 202 rows across 19 task files.
+
+FAILED: no batch-12 source comparison, focused test, or whitespace check failed. TSC was not rerun for this documentation-only batch; the unchanged REC baseline remains TS1117 at `src/lib/i18n.tsx:6746–6747` from `tsc.cmd --noEmit --incremental false`, with its clean-file negative control already recorded in `lanes/rec.md`. No build or full-suite run was performed.
+
+BLOCKED: runtime/provider/deployed-browser/device/production evidence remains unverified. FR-060 says 7 store-first rows while task sources enumerate 8, and FR-060 omits T120's 204 open-ledger class. The fifth suspected source-text delta is UNVERIFIED / unmatched; four literal cell deltas and four multiline continuation cases are recorded in reconciliation.md. The T-014-001 checklist entry is closed against the current 202-row T120 census; its historical task file still says NOT_STARTED and dated census says 200, and neither historical file was edited.
+
+NOT DONE: T120 has 672 of 747 source-class rows without dispositions. T122 has not started. No lane convergence is claimed.
+
+NEXT: after reading the next canonical coordinator PHASE_STATE, continue checklist rows 76–100, starting at `specs/014-final-public-release-closure/checklists/requirements.md:115`. Do not start T122 before all 747 rows have item-level dispositions.
