@@ -17,7 +17,7 @@ focused_tests: T103 checkpoint — 022-ad-robots 5/5, 022-ad-review-mode 4/4, 02
 | T105 | The assigned forward-only migration re-registers the existing five-minute publish job on `https://ilwirsports.app/api/public/hooks/publish-scheduled`, removes prior jobs by name or target, and reads `cron_secret` from Vault. Local source tests and TypeScript pass; production cron state is not queried or applied. | `e53e57a6d` |
 | T106 | `ADS_REVIEW_MODE` / `VITE_ADS_REVIEW_MODE` + `adsenseLoaderAllowed()`: the loader can be present site-wide while every unit stays off, so a reader never sees an empty ad box. `adsAllowedOnRoute` is unchanged when ads are genuinely on. | `737022d8e` |
 | T107 | `docs/content/RUN_ARTICLE_ENGINE.md` — one-line prompt, the 2-day 20:00 MYT schedule, pause via `cadence: paused`, the gate table. States that publish needs T058. | `737022d8e` |
-| T108 | Scoped convergence audit recorded below. Both actionable code findings were already within T109; no duplicate task was appended. This closes the audit task only, not the AD lane. | audit-only checkpoint |
+| T108 | Scoped convergence audit recorded below. Both actionable code findings were already within T109; no duplicate task was appended. This closes the audit task only, not the AD lane. | `fa938c42a` |
 
 ## T108 scoped convergence audit
 
