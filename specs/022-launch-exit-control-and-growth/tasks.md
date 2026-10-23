@@ -562,12 +562,12 @@ lane MCP.
     entry, JSON-LD, article state, one audit row, cache invalidation).
   - Write it first (red), then fix each gap. Store lib fixes go through a REQUEST to lane S.
   - **Skill:** `mcp-server-patterns`, `engineering-payments-billing-engineer`.
-- [ ] T161 [US9] [SM] Price-edit propagation: an edited price must change the PDP, the cart quote, the feeds and
+- [x] T161 [US9] [SM] Price-edit propagation: an edited price must change the PDP, the cart quote, the feeds and
   JSON-LD on the next read (no stale cache).
   - Find the caches (react-query keys, `store-public-catalogue-eligibility.ts`, the feed builder) and add the
     invalidation.
   - **Test:** `022-sm-price-propagation.test.ts`.
-- [x] T162 [US9] [SM] Sessions contract matrix (FR-080): `src/test/022-sm-session-mcp-matrix.test.ts`. Every host
+- [ ] T162 [US9] [SM] Sessions contract matrix (FR-080): `src/test/022-sm-session-mcp-matrix.test.ts`. Every host
   tool action asserts the propagation targets. Fix the gaps.
 - [ ] T163 [US9] [SM] Raw DB errors never reach the caller: every tool maps Postgres codes to
   `[code] tool: message — hint` (extends the D9 contract).

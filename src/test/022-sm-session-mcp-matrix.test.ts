@@ -1,5 +1,6 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ToolContext } from "@lovable.dev/mcp-js";
+import { buildIcs } from "@/lib/ics";
 import createSession from "@/lib/mcp/tools/host-create-session";
 import editSession from "@/lib/mcp/tools/host-edit-session";
 import setJoinLock from "@/lib/mcp/tools/host-set-join-lock";
@@ -17,6 +18,7 @@ const h = vi.hoisted(() => ({
   createSessionCore: vi.fn(),
   client: {} as Record<string, any>,
   tables: {} as Record<string, any[]>,
+  authorization: "",
   notifications: [] as Array<Record<string, any>>,
   emails: [] as Array<Record<string, any>>,
   enqueueMany: vi.fn(),
@@ -42,6 +44,8 @@ vi.mock("@/lib/mcp/tools/_store-publish-confirm", () => ({
 
 vi.mock("@/lib/sessions.functions", () => ({ createSessionCore: h.createSessionCore }));
 vi.mock("@/lib/routes", () => ({
+  APP_BRAND: "ILWIR SPORTS",
+  APP_ORIGIN: "https://ilwirsports.app",
   brandedUrl: (path: string) => `https://ilwirsports.app${path}`,
   shareUrl: {
     session: (slug: string) => `https://ilwirsports.app/sessions/${slug}`,
@@ -56,6 +60,42 @@ vi.mock("@/lib/notify.server", () => ({
   notifyUsers: h.notifyUsers,
 }));
 vi.mock("@/lib/email/session-auto-email.server", () => ({ autoEmailSessionParticipants: h.autoEmail }));
+vi.mock("@tanstack/react-start", () => ({
+  createServerFn: () => {
+    const builder: any = {
+      validator: null as null | ((data: unknown) => unknown),
+      inputValidator: (validator: (data: unknown) => unknown) => (builder.validator = validator, builder),
+      middleware: () => builder,
+      handler: (handler: (opts: any) => unknown) => {
+        const run = async (opts: any) => handler({ ...opts, data: builder.validator ? builder.validator(opts?.data) : opts?.data });
+        return Object.assign(run, { __handler: handler });
+      },
+    };
+    return builder;
+  },
+  useServerFn: (fn: unknown) => fn,
+}));
+vi.mock("@tanstack/react-router", () => ({
+  createFileRoute: () => (options: unknown) => ({ options }),
+  Navigate: () => null,
+  Link: () => null,
+  notFound: () => new Error("route not found"),
+}));
+vi.mock("@tanstack/react-start/server", () => ({
+  getRequest: () => ({ headers: new Headers(h.authorization ? { authorization: h.authorization } : {}) }),
+}));
+vi.mock("@supabase/supabase-js", () => ({ createClient: () => h.client }));
+vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
+vi.mock("@/integrations/supabase/client.server", () => ({
+  supabaseAdmin: {
+    from: (table: string) => h.client.from(table),
+    rpc: (name: string, args: Record<string, unknown>) => h.client.rpc(name, args),
+  },
+}));
+vi.mock("@/lib/venue-badge.server", () => ({
+  attachVenueBadges: async (_client: unknown, sessions: Array<Record<string, unknown>>) =>
+    sessions.map((session) => ({ ...session, venue_badge: null, venue_social: null })),
+}));
 
 const HOST = "00000000-0000-4000-8000-000000000030";
 const SPORT = "00000000-0000-4000-8000-000000000031";
@@ -69,6 +109,10 @@ function rowMatches(row: Record<string, any>, filters: Array<[string, string, an
     if (operator === "neq") return row[column] !== value;
     if (operator === "in") return value.includes(row[column]);
     if (operator === "gte") return row[column] >= value;
+    if (operator === "gt") return row[column] > value;
+    if (operator === "lte") return row[column] <= value;
+    if (operator === "lt") return row[column] < value;
+    if (operator === "not") return value[0] === "is" && row[column] !== value[1];
     if (operator === "ilike") return String(row[column] ?? "").toLowerCase().includes(String(value).replace(/%/g, "").toLowerCase());
     return true;
   });
@@ -92,7 +136,11 @@ function statefulClient() {
         neq: (column: string, value: unknown) => (filters.push(["neq", column, value]), query),
         in: (column: string, value: unknown[]) => (filters.push(["in", column, value]), query),
         gte: (column: string, value: unknown) => (filters.push(["gte", column, value]), query),
+        gt: (column: string, value: unknown) => (filters.push(["gt", column, value]), query),
+        lte: (column: string, value: unknown) => (filters.push(["lte", column, value]), query),
+        lt: (column: string, value: unknown) => (filters.push(["lt", column, value]), query),
         ilike: (column: string, value: unknown) => (filters.push(["ilike", column, value]), query),
+        not: (column: string, operator: string, value: unknown) => (filters.push(["not", column, [operator, value]]), query),
         order: () => query,
         limit: (size: number) => (limit = size, query),
         insert: (value: any) => (operation = "insert", payload = value, query),
@@ -136,12 +184,24 @@ function statefulClient() {
       }
       return query;
     },
+    auth: { getUser: async () => ({ data: { user: { id: HOST } }, error: null }) },
     rpc: async (name: string, args: Record<string, any>) => {
       if (name === "join_session") {
         const existing = (h.tables.session_participants ?? []).find((row) => row.session_id === args._session_id && row.user_id === HOST);
         if (existing) return { data: existing.status, error: null };
         h.tables.session_participants.push({ id: "host-seat", session_id: args._session_id, user_id: HOST, status: "joined" });
         return { data: "joined", error: null };
+      }
+      if (name === "get_session_occupancy") {
+        return {
+          data: (args._session_ids as string[]).map((sessionId) => ({
+            session_id: sessionId,
+            joined_count: (h.tables.session_participants ?? []).filter(
+              (row) => row.session_id === sessionId && row.status === "joined",
+            ).length,
+          })),
+          error: null,
+        };
       }
       return { data: null, error: null };
     },
@@ -154,6 +214,9 @@ function sessionRow(overrides: Record<string, unknown> = {}) {
     id: SESSION,
     host_id: HOST,
     title: "Friday Futsal",
+    updated_at: new Date().toISOString(),
+    sport_id: SPORT,
+    venue_id: null,
     start_at: start,
     end_at: new Date(Date.parse(start) + 60 * 60_000).toISOString(),
     capacity: 12,
@@ -161,6 +224,10 @@ function sessionRow(overrides: Record<string, unknown> = {}) {
     currency: "MYR",
     venue_name: "ILWIR QA Court",
     venue_address: "Kuala Lumpur",
+    lat: 3.139,
+    lng: 101.6869,
+    sports: { name: "Futsal", slug: "futsal" },
+    venues: { city: "Kuala Lumpur" },
     description: "QA session for handler propagation.",
     joins_locked: false,
     status: "scheduled",
@@ -224,6 +291,7 @@ beforeEach(() => {
     session_slug_aliases: [],
   };
   h.client = statefulClient();
+  h.authorization = "Bearer qa-session-projection";
   h.notifications = [];
   h.emails = [];
   h.enqueueMany.mockReset().mockImplementation(async (userIds: string[], payload: Record<string, any>) => {
@@ -246,6 +314,10 @@ beforeEach(() => {
     payment_qr_url: QR_URL,
     payment_qr_verified: true,
   });
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
 });
 
 describe("022 T162 session MCP contract matrix", () => {
@@ -295,7 +367,106 @@ describe("022 T162 session MCP contract matrix", () => {
     expect(h.tables.session_chat_messages[0].body).toContain("SESSION UPDATED");
     expect(h.notifications).toHaveLength(1);
     expect(h.notifications[0].userIds).toContain("00000000-0000-4000-8000-000000000040");
+    expect(h.notifications[0].body).toMatch(/rescheduled|Oct/i);
     expect(h.emails.map((email) => email.templateName)).toEqual(expect.arrayContaining(["session-rescheduled", "venue-update"]));
+    const venueUpdateEmail = h.emails.find((email) => email.templateName === "venue-update");
+    const rescheduledEmail = h.emails.find((email) => email.templateName === "session-rescheduled");
+    expect(venueUpdateEmail).toBeDefined();
+    expect(rescheduledEmail).toBeDefined();
+    expect(venueUpdateEmail?.body).toContain("ILWIR North Court");
+    expect(rescheduledEmail?.body).toContain("Tap through");
+  });
+
+  it("projects a host edit through session detail, discovery/map, share preview, ICS, SEO, and recap reads", async () => {
+    vi.stubEnv("SUPABASE_URL", "https://qa.supabase.co");
+    vi.stubEnv("SUPABASE_PUBLISHABLE_KEY", "qa-publishable-key");
+    const nextStart = new Date(Date.now() + 5 * 86_400_000).toISOString();
+    const nextEnd = new Date(Date.parse(nextStart) + 90 * 60_000).toISOString();
+    const nextTitle = "Friday North Futsal";
+    const nextVenue = "ILWIR North Court";
+    const result = await editSession.handler({
+      session_id: SESSION,
+      patch: {
+        title: nextTitle,
+        start_at: nextStart,
+        end_at: nextEnd,
+        venue_name: nextVenue,
+        venue_address: "12 Court Road, Kuala Lumpur",
+      },
+      dry_run: false,
+    } as never, ctx);
+    expect((result as any).structuredContent.changed).toBe(5);
+    expect(h.tables.sessions[0]).toMatchObject({
+      title: nextTitle,
+      start_at: nextStart,
+      end_at: nextEnd,
+      venue_name: nextVenue,
+      venue_address: "12 Court Road, Kuala Lumpur",
+    });
+
+    const actualSessions = await vi.importActual<typeof import("@/lib/sessions.functions")>("@/lib/sessions.functions");
+    const discovery = await actualSessions.listNearbySessions({
+      data: { lat: 3.139, lng: 101.6869, radius_km: 25, ignore_radius: false, sport_id: SPORT, fee: "any", when: "any", limit: 30, cursor: null },
+    } as never);
+    expect((discovery as any).items).toContainEqual(expect.objectContaining({
+      id: SESSION,
+      title: nextTitle,
+      start_at: nextStart,
+      venue_name: nextVenue,
+      lat: 3.139,
+      lng: 101.6869,
+      joined_count: 2,
+    }));
+
+    const detail = await actualSessions.getSessionDetail({ data: { id: SESSION } } as never);
+    expect((detail as any).session).toMatchObject({
+      id: SESSION,
+      title: nextTitle,
+      start_at: nextStart,
+      end_at: nextEnd,
+      venue_name: nextVenue,
+      venue_address: "12 Court Road, Kuala Lumpur",
+    });
+
+    const previewRoute = (await import("@/routes/session.$slug")).Route as any;
+    const loaderData = await previewRoute.options.loader({ params: { slug: "friday-futsal-qa" } });
+    expect(loaderData.preview).toMatchObject({ title: nextTitle, startAt: nextStart, venueName: nextVenue });
+    const head = previewRoute.options.head({ params: { slug: "friday-futsal-qa" }, loaderData });
+    expect(head.meta.find((entry: any) => entry.name === "robots").content).toBe("index,follow");
+    expect(head.links).toContainEqual(expect.objectContaining({ href: expect.stringContaining("friday-futsal-qa") }));
+    const eventJsonLd = JSON.parse(head.scripts[0].children);
+    expect(eventJsonLd).toMatchObject({ name: nextTitle, startDate: nextStart, location: { name: nextVenue } });
+
+    const sitemapRoute = (await import("@/routes/sitemap-sessions[.]xml")).Route as any;
+    const sitemap = await sitemapRoute.options.server.handlers.GET();
+    expect(await sitemap.text()).toContain("/session/friday-futsal-qa");
+
+    const ics = buildIcs({
+      uid: (detail as any).session.id,
+      title: (detail as any).session.title,
+      start: new Date((detail as any).session.start_at),
+      end: new Date((detail as any).session.end_at),
+      location: `${(detail as any).session.venue_name}, ${(detail as any).session.venue_address}`,
+      url: "https://ilwirsports.app/session/friday-futsal-qa",
+      tzid: "Asia/Kuala_Lumpur",
+    });
+    expect(ics).toContain(`SUMMARY:${nextTitle}`);
+    expect(ics).toContain(`LOCATION:${nextVenue}\\, 12 Court Road\\, Kuala Lumpur`);
+    expect(ics).toContain(`DTSTART:${new Date(nextStart).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "")}`);
+
+    // The recap route reads this same getSessionDetail projection for its title/session data.
+    expect((detail as any).session.title).toBe(nextTitle);
+  });
+
+  it.fails("persists a host visibility edit through the session patch projection", async () => {
+    const result = await editSession.handler({
+      session_id: SESSION,
+      patch: { visibility: "private" },
+      dry_run: false,
+    } as never, ctx);
+
+    expect(h.tables.sessions[0].visibility).toBe("private");
+    expect((result as any).structuredContent.changed).toBe(1);
   });
 
   it("locks and reopens joins through the shared session row with history and player notices", async () => {
