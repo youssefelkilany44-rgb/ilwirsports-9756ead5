@@ -5726,3 +5726,8 @@ Coordinator branch codex/022-b-coordinate, worktree phase-b-coordinate. See spec
 - Coordinator TypeScript is still pending. Root reserved its next single full check until MCP T052 and AD T104 pass and the coordinator's next verified pinned commits are bundled. No production migration was applied.
 - LG's T039 lane report still contains four unresolved scoring-owner questions; scoring conformance is not proven. SE T020 browser INP remains a Phase D published-SHA measurement. The merged six-line guard in MCP-owned `admin-season-close-readiness.ts` was reviewed and accepted: empty seasons with no fixture or flex match cannot report ready.
 - NOT DONE: coordinator full typecheck, Phase D browser proof, production application of migration 095000, whole-feature convergence, and remaining integration. No production SQL, build, push, live E2E, payment flip, or Lovable action was performed.
+
+## 2026-10-23 — Spec 022 UX T082 coordinator integration
+- Integrated UX commit 37b78dc6b into the coordinator. The home discovery link now includes its visible “Discover ILWIR” label in the accessible name, and both discovery targets have 44 px minimum height. UX kept T082 unchecked because SE-owned sessions tabs and map markers still need fixes.
+- UX focused test passed 2/2 in its isolated lane. Coordinator rerun and current-base TypeScript check are pending.
+- NOT DONE: T082 remains partial; T080/T081 need Phase D measurement. No production or Phase D action.
