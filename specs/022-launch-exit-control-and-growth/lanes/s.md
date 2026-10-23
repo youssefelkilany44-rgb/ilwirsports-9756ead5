@@ -2,12 +2,12 @@
 
 status: in progress (5 of 8 closed; T012 blocked on SM; T014/T015 open)
 tasks: 5/8 (T010, T011, T013, T016, T017)
-last_commit: T013 source `92b5ac0d7` (coordinator `fabe25b99`); report `9fa34bc2e` (coordinator `530aee0c6`)
-focused_tests: PASS — coordinator ran `node ./node_modules/vitest/vitest.mjs run --configLoader runner --project unit src/test/022-s-store-manager-gating.test.tsx`, 5/5; plus 022-s-member-discount-pct 6/6, 022-s-publish-idempotent 3/3,
+last_commit: T013 source `92b5ac0d7` (coordinator `fabe25b99`); T014 candidate remains uncommitted
+focused_tests: PASS — T014 `node ./node_modules/vitest/vitest.mjs run --configLoader runner --project unit src/test/022-s-preview-empty.test.tsx`, 2/2; prior coordinator gates remain: 022-s-store-manager-gating 5/5, 022-s-member-discount-pct 6/6, 022-s-publish-idempotent 3/3,
   022-s-refund-ceiling.pglite 12/12, plus regressions 015-product-authority 20/20,
   015-publish-visibility 4/4, 015-mcp-store-tools 14/14, commerce-order-writer 7/7,
   mcp-full-control-1008 22/22.
-typescript: PASS — coordinator ran `node ./node_modules/typescript/bin/tsc --noEmit --incremental false`; exit 0.
+typescript: BLOCKED — `node ./node_modules/typescript/bin/tsc --noEmit -p tsconfig.json` exits 1 on known LG-owned duplicate keys in `src/lib/i18n.tsx:6746-6747` (`TS1117`); no T014 diagnostics.
 
 ## Closed
 
@@ -24,7 +24,7 @@ typescript: PASS — coordinator ran `node ./node_modules/typescript/bin/tsc --n
 | Task | Why |
 |---|---|
 | T012 | Both halves live in lane **SM** files (`src/lib/mcp/tools/store-manage-product-packages.ts:107` returns the generic `packages_update_failed` for a 23505; `store-variant-input.ts` + `confirm_store_variant_set` treat a missing `package_id` as unlink). Nothing to change inside S's paths. REQUEST written below. |
-| T014 | D3-F7's throw site is not in `admin.store.preview.checkout.tsx` (a 10-line wrapper around `<Checkout source="preview">`). The only "empty state thrown as an error" candidate in `store-preview.functions.ts` is `getPreviewOrder`'s `throw new Error("Order not found")`, which is the receipt path, not the empty cart. No fix applied because the reported cause does not match the code. |
+| T014 | The existing candidate changes `getPreviewOrder` to return `null` for an absent row and passes the focused regression 2/2. T014 stays unchecked because the required lane TSC gate exits on LG-owned duplicate keys at `src/lib/i18n.tsx:6746-6747` (`TS1117`). The implementation is behaviorally equivalent to handoff commit `78da3dc5b`; this lane test uses the existing server-function harness because `src/test/support/route-scan` is absent here. |
 | T015 | Needs the payment-confirmation path (where an order becomes `paid`): `updatePaymentStatusCore` in `admin.functions.ts` plus the HitPay webhook. A guard there is a money-path change and was not attempted rather than half-done. The read-only list of the 12 itemless paid sandbox orders was **not** produced (needs a live SELECT; deferred out of Phase B). |
 
 ## REQUESTS to other lanes
@@ -32,6 +32,7 @@ typescript: PASS — coordinator ran `node ./node_modules/typescript/bin/tsc --n
 - **REQUEST to lane SM** — `src/lib/mcp/tools/store-manage-product-packages.ts:107`: on a Postgres `23505` from `confirm_store_variant_packages`, return a specific code (`package_slot_taken`) naming the `(package, size, color)` collision instead of the generic `packages_update_failed` (PD D3-F2).
 - **REQUEST to lane SM** — `src/lib/mcp/tools/store-variant-input.ts` + the `confirm_store_variant_set` SQL: an omitted `package_id` must mean "unchanged", never "unlink all" (PD D3-F3). Today a 30-row diff hides a mass unlink.
 - **REQUEST to lane SM** — `src/lib/mcp/tools/store-publish-product-with-confirmation.ts:138`: pass `idempotencyKey: confirm_token` to `publishProduct` so an MCP retry of the same confirm is provably a replay. The parameter exists now and is optional.
+- **REQUEST to lane LG** — `src/lib/i18n.tsx:6746-6747`: remove or reconcile the duplicate `store.boost.unavailable` and `store.boost.retry` object keys causing `TS1117` in the S lane; rerun the lane TypeScript gate and report the exact result. S will not edit this LG-owned file.
 
 ## REQUESTS received (done?)
 
