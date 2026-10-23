@@ -103,7 +103,11 @@ REVOKE ALL ON TABLE public.article_comments FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON TABLE public.article_reactions FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON TABLE public.article_comment_reports FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON TABLE public.article_comment_rate_limits FROM PUBLIC, anon, authenticated;
-GRANT SELECT ON TABLE public.article_comments TO anon, authenticated;
+-- Keep moderation metadata server-side. Column privileges are separate from
+-- RLS: a visible row can be read by browser roles, but the moderation actor,
+-- reason, and timestamp must stay available only to service-role callers.
+GRANT SELECT (id, article_id, user_id, body, status, created_at)
+  ON TABLE public.article_comments TO anon, authenticated;
 GRANT SELECT ON TABLE public.article_reactions TO authenticated;
 GRANT SELECT ON TABLE public.article_comment_reports TO authenticated;
 GRANT ALL ON TABLE public.article_comments, public.article_reactions,

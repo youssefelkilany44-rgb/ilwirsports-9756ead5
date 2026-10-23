@@ -49,17 +49,24 @@ async function seedComment({
   userId = AUTHOR,
   body = "A visible comment.",
   status = "visible",
+  moderatedBy,
+  moderationReason,
+  moderatedAt,
 }: {
   id?: string;
   articleId?: string;
   userId?: string;
   body?: string;
   status?: string;
+  moderatedBy?: string;
+  moderationReason?: string;
+  moderatedAt?: string;
 } = {}) {
   await db.query(
-    `INSERT INTO public.article_comments (id, article_id, user_id, body, status)
-     VALUES ($1::uuid, $2::uuid, $3::uuid, $4, $5)`,
-    [id, articleId, userId, body, status],
+    `INSERT INTO public.article_comments
+      (id, article_id, user_id, body, status, moderated_by, moderation_reason, moderated_at)
+     VALUES ($1::uuid, $2::uuid, $3::uuid, $4, $5, $6::uuid, $7, $8::timestamptz)`,
+    [id, articleId, userId, body, status, moderatedBy ?? null, moderationReason ?? null, moderatedAt ?? null],
   );
   return id;
 }
@@ -69,7 +76,7 @@ beforeAll(async () => {
   await db.exec(`
     CREATE ROLE anon;
     CREATE ROLE authenticated;
-    CREATE ROLE service_role;
+    CREATE ROLE service_role BYPASSRLS;
     CREATE SCHEMA auth;
     CREATE OR REPLACE FUNCTION auth.uid() RETURNS uuid
       LANGUAGE sql STABLE AS $$ SELECT NULLIF(current_setting('test.uid', true), '')::uuid $$;
@@ -174,6 +181,42 @@ describe("article comment and reaction RLS", () => {
     await asActor(MODERATOR);
     const staffRows = await db.query<{ id: string }>(`SELECT id FROM public.article_comments ORDER BY id`);
     expect(staffRows.rows.map((row) => row.id)).toEqual([own, other].sort());
+  });
+
+  it("keeps moderation metadata out of anon and ordinary authenticated reads", async () => {
+    await addArticle();
+    const visible = await seedComment({
+      moderatedBy: MODERATOR,
+      moderationReason: "Reviewed by staff",
+      moderatedAt: "2026-10-23T06:00:00Z",
+    });
+
+    await asActor(null, "anon");
+    const anonPublic = await db.query<{ id: string; body: string; status: string }>(
+      `SELECT id, body, status FROM public.article_comments WHERE id = $1::uuid`,
+      [visible],
+    );
+    expect(anonPublic.rows[0]).toMatchObject({ id: visible, body: "A visible comment.", status: "visible" });
+    await expect(
+      db.query(`SELECT moderated_by, moderation_reason, moderated_at FROM public.article_comments WHERE id = $1::uuid`, [visible]),
+    ).rejects.toThrow();
+
+    await asActor(OTHER);
+    const authenticatedPublic = await db.query<{ id: string; body: string; status: string }>(
+      `SELECT id, body, status FROM public.article_comments WHERE id = $1::uuid`,
+      [visible],
+    );
+    expect(authenticatedPublic.rows[0]).toMatchObject({ id: visible, body: "A visible comment.", status: "visible" });
+    await expect(
+      db.query(`SELECT moderated_by, moderation_reason, moderated_at FROM public.article_comments WHERE id = $1::uuid`, [visible]),
+    ).rejects.toThrow();
+
+    await asActor(null, "service_role");
+    const serviceRows = await db.query<{ moderated_by: string; moderation_reason: string; moderated_at: string }>(
+      `SELECT moderated_by, moderation_reason, moderated_at FROM public.article_comments WHERE id = $1::uuid`,
+      [visible],
+    );
+    expect(serviceRows.rows[0]).toMatchObject({ moderated_by: MODERATOR, moderation_reason: "Reviewed by staff" });
   });
 
   it("stores one reaction per authenticated user and blocks anonymous reactions", async () => {
