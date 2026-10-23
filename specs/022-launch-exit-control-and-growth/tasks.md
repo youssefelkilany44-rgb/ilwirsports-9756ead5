@@ -285,20 +285,20 @@ Every new tool:
 
 ## Lane ADM — admin UI gaps (US2)
 
-- [ ] T070 [P] [US2] [ADM] `/admin/sessions`: all-sessions list with search, filter by status/date/city, roster
+- [x] T070 [P] [US2] [ADM] `/admin/sessions`: all-sessions list with search, filter by status/date/city, roster
   drawer and cancel with a reason (uses `cancelStaffSession`). Add to the `admin.tsx` nav.
   - **Test:** `022-adm-sessions.test.tsx`.
   - **Skill:** `react-patterns`, `accessibility`.
-- [ ] T071 [P] [US2] [ADM] `/admin/promo-codes` and `/admin/signups`: list and act through the existing server
+- [x] T071 [P] [US2] [ADM] `/admin/promo-codes` and `/admin/signups`: list and act through the existing server
   functions.
   - **Test:** `022-adm-promo-signups.test.tsx`.
 - [x] T072 [US2] [ADM] Move feature flags to a server function (FR-032): new `src/lib/feature-flags.functions.ts`
   (admin check + audit). `admin.features.tsx` stops writing from the browser client.
   - **Test:** `022-adm-feature-flags.test.ts`.
-- [ ] T073 [P] [US2] [ADM] UI for `archiveCompetitionTestData` (owner-confirmed, dry-run first) on
+- [x] T073 [P] [US2] [ADM] UI for `archiveCompetitionTestData` (owner-confirmed, dry-run first) on
   `admin.leagues.index.tsx`.
   - **Test:** `022-adm-archive-test-data.test.tsx`.
-- [ ] T074 [US2] [ADM] Lane self-audit.
+- [x] T074 [US2] [ADM] Lane self-audit.
 
 ## Lane UX — performance and accessibility (US1)
 
