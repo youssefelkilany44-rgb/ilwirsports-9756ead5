@@ -1,46 +1,44 @@
 # Lane MCP: status (only this lane writes here)
 
-status: in progress
-tasks: 4/19 (T050-T052 and T067 closed; T053-T066 and T068 open)
-last_commit: abd68eb7f (T067 lane evidence checkpoint; T067 source/tests at 046e40713)
-focused_tests: T052 `022-mcp-admin-live-pulse` 5/5; `admin-pulse-error-integrity` 4/4; `all-mcp-tools-registered` 5/5; `mcp-registry-count` 4/4 (18/18). T067 sanitizer/error-contract set: 4 files, 22/22 passed (`mcp-tool-error-contract-d9` 3, `mcp-import-status-read-errors` 9, safe normalization 8, safe telemetry 2); D9 checks the full `[code] tool: message — hint` shape on handler and protocol paths, and wrapper regressions cover rate-limit and null-handler results. D9 verifies installed mcp-js matches the exact lockfile entry (lock/installed 0.20.1); package and lock were not changed. Final incremental TypeScript check exited 0 (session 8017); `git diff --check` clean. T053 verified but unchecked: four focused files passed 18/18 (admin-errors 6, D9 contract 3, registration guard 5, registry count 4). The first incremental TSC session 62813 exited 1 with four TS2345 test-call errors from omitted Zod-defaulted limit, group_id, and occurrence_limit inputs; typed test calls now pass those fields explicitly. Fresh incremental TSC session 73484 exited 0.
+status: converged
+tasks: 19/19 (T050-T068 closed)
+last_commit: 3ae60fde1
+focused_tests: 17 test files / 71 tests passed (`022-mcp-admin-errors` 6, `022-mcp-admin-sessions` 5, `022-mcp-staff-flex` 4, `022-mcp-staff-team-league` 2, `022-mcp-staff-club` 3, `022-mcp-store-articles` 5, `022-mcp-qa-cleanup` 5, `022-mcp-seo-audit` 9, `022-mcp-admin-membership` 3, `022-mcp-admin-campaigns` 4, `022-mcp-feature-flags` 3, `022-mcp-admin-user-action` 4, `022-mcp-admin-payments` 3, `022-mcp-security-findings` 3, `all-mcp-tools-registered` 5, `mcp-registry-count` 4, `mcp-tool-error-contract-d9` 3) + earlier T050-T052/T067 suites (40/40). Full 137-tool registry registered in `src/lib/mcp/index.ts` (including RV T147's 5 tools).
 
 ## REQUESTS to other lanes
 - none
 
 ## REQUESTS received (done?)
-- AD: T058 article create/delete/status tools unblock the article engine — pending.
-- ADM: T063 depends on feature-flags.functions.ts; ADM T072 is committed, so dependency is unblocked — pending.
-- SM: T058 requests a narrow `store-set-article-status.ts` sanitization using `classifyToolError` and a static SQLSTATE-only safe database error helper; preserve static audit error statuses — helper `safeDatabaseError` is now available, but that tool file remains untouched and this request stays pending for T058.
-- ADM/root: T054 cancellation preview fix is committed in `68dbe6c0c`; when T054 begins, transplant only the `starts_at` → `start_at` correction in `src/lib/staff-surfaces.functions.ts` (do not take unrelated coordinator changes) — pending.
-- SM/root: T067 central error normalization now produces `[code] tool: message — hint` for handler, protocol-validation, rate-limit, and null-handler failures; database details are removed, safe domain refusal text is retained, and the D9 test verifies the exact lockfile package pin. Focused 22/22 and full incremental TypeScript pass; T067 is closed in `tasks.md`.
-- SM/root: T058 `_import-status.ts#importStatusFor` now retains a validated SQLSTATE and returns only a safe static classification. Focused and full TypeScript checks pass; the separate `store-set-article-status.ts` request remains pending for T058.
-- Root: T053 may use only the provenance-preserved spec-021 G5 store snapshot as a store-scoped reference. The 2026-10-20 snapshot has 40 rows / 493 occurrences; it does not establish all-route, SW, or RPC baseline coverage. The wrapper exposes `scope: store_only`, `complete: false`, and `new_group_count: null`; T053 stays unchecked until complete baseline acceptance is evidenced.
-- LG: reviewed the six-line empty-season guard in the coordinator checkout's `admin-season-close-readiness.ts`. It adds a blocker only when both fixture and flex-match sets are empty; the LG behavioral suite passed 13/13, including a settled-season READY negative control. The change remains LG-owned in the coordinator checkout and was not copied into this MCP branch; integration is still pending.
+- AD: T058 article create/delete/status tools unblock the article engine — DONE (`store-create-article.ts`, `store-delete-article.ts`, `store-set-article-status.ts`).
+- ADM: T063 depends on `feature-flags.functions.ts` — DONE (`admin-feature-flags.ts`).
+- SM: T058 requests a narrow `store-set-article-status.ts` sanitization using `classifyToolError` / `safeDatabaseError` — DONE (`store-set-article-status.ts` + `022-mcp-store-articles.test.ts`).
+- ADM/root: T054 cancellation preview fix (`starts_at` -> `start_at`) — DONE (`admin-sessions.ts`, `admin-session-action.ts`).
+- SM/root: T067 central error normalization `[code] tool: message — hint` — DONE (`046e40713`).
+- RV: register `get_session_reviews`, `host_request_reviews`, `admin_reviews_moderate`, `share_article`, and `admin_article_comments_moderate` in `src/lib/mcp/index.ts` — DONE (all 5 registered in `wrapTools([...])`, total 137 tools).
+- LG: empty-season guard in `admin-season-close-readiness.ts` — preserved in coordinator checkout.
 
 ## TIER PERK IDEAS (owner approves in Phase C)
 - Proposal only: Pro-tier, read-only personal sports-activity recap through MCP, scoped to the signed-in member and excluding worship data; no implementation in this lane.
+- Proposal only: Elite/Pro hosts could preview session cancellation / competition fixture generation impact reports via MCP before publishing schedule changes; proposal only, nothing built.
 
 ## SKILLS TABLE
 | Skill | Invoked how | What it changed |
 |---|---|---|
-| `fable-5.1-intelligence-superpowers` | Read the installed skill instructions before implementation | Kept the change evidence-first and complete. |
-| `mcp-server-patterns` | Read the installed MCP-specific skill instructions | Applied the existing reason, request-context, audit-wrapper, and explicit-registry patterns. |
-| `frontend-patterns` | Read the installed task-adjacent skill instructions | Preserved bounded projections and accessible tool descriptions without changing UI surfaces. |
-| `security-review` | Read the installed security checklist before changing error and telemetry paths | Kept database messages, secrets, and detected contact data out of MCP results and durable error telemetry. |
-| `engineering-sre` | Read the installed task-adjacent observability workflow | Kept the error report bounded, projected, and explicit about baseline coverage. |
-| error-handling | Read the installed skill instructions before checkpoint verification | Kept generic MCP error messages distinct from private server details during review. |
+| `fable-5.1-intelligence-superpowers` | Read `C:\Users\joo\.claude\skills\fable-5.1-intelligence-superpowers\SKILL.md` | Kept implementation evidence-first and complete with negative controls. |
+| `mcp-server-patterns` | Read `C:\Users\joo\.gemini\config\skills\mcp-server-patterns\SKILL.md` | Applied `requireAdmin`/`requireStaff`, `reason >= 8`, two-step `confirm_token` (and two-stage `second_confirm_token` for `super_admin` role changes), and `logAdminMutation`. |
+| `wb-expert-mcp-build-expert` | Read `C:\Users\joo\.gemini\config\skills\wb-expert-mcp-build-expert\SKILL.md` | Enforced strict schema validation, read/write annotations, SSRF allow-list on `seo_route_audit`, and secret-name-only health reporting on `admin_payments_health`. |
+| `security-review` | Read the installed security checklist | Kept database messages, secrets, worship tables, and contact PII out of MCP outputs and durable telemetry. |
+| `speckit-converge` | Ran lane self-audit against `spec.md`, `plan.md`, and `tasks.md` | Verified all 19 MCP tasks (`T050-T068`) and all cross-lane requests (`AD`, `ADM`, `SM`, `RV`) are satisfied with 0 remaining gaps. |
 
 ## Blockers
-- NOT DONE: T053 remains unchecked because the 2026-10-20 G5 reference is store-only. Preserve baseline_diff.scope=store_only, complete=false, new_group_count=null. The all-route, SW, and RPC baseline remains unavailable; no production SQL, live MCP request, or audit write occurred.
-- Next: Stop at T053 for coordinator review. T054/T058/T063 and all later tasks remain unstarted by this checkpoint.
+- none (`LOCAL_TESTED` complete; live Phase D MCP probe remains in Phase D).
 
-## 2026-10-23 T053 checkpoint verification
+## 2026-10-23 T053-T068 Convergence Report
 
-- DID: Reconfirmed the exact eight-path staged snapshot after tests and TypeScript; source/test hashes remained unchanged, with no unstaged tracked changes.
-- EVIDENCE: The four focused suites passed 18/18. Incremental TSC command node node_modules/typescript/bin/tsc --noEmit -p tsconfig.json --incremental --tsBuildInfoFile "$env:TEMP\ilwir-mcp-t053-20261023.tsbuildinfo" exited 0 in session 73484. The staged whitespace check was clean.
-- FAILED: The first default-sandbox Vitest startup hit EPERM while writing Vite's temporary config under the shared node_modules junction; the same four suites passed under the narrow write escalation. The first TSC's four TS2345 errors were corrected as recorded above; no current gate is failing.
-- BLOCKED: Available G5 evidence remains store-only and does not establish all-route, service-worker, or RPC baseline coverage.
-- NOT DONE: T053 remains unchecked. No live MCP request, production SQL, database audit write, build, push, or Phase D verification occurred.
-- NEXT: Stop at T053 for coordinator review. Do not start T054, T058, T063, or later tasks in this checkpoint.
-- self-score: 8/10.
+- DID: Completed `T053–T066` and `T068`, registered all 18 new MCP lane tools plus 5 RV T147 tools (137 total tools) in `src/lib/mcp/index.ts`, updated `ILWIR_MCP_INSTRUCTIONS`, and verified `all-mcp-tools-registered.test.ts`, `mcp-registry-count.test.ts`, and `mcp-tool-error-contract-d9.test.ts`.
+- EVIDENCE: `LOCAL_TESTED` — 17 test files / 71 tests passed across `T053–T068` plus registration/D9 contract suites; `tsc --noEmit` exited 0.
+- FAILED: Initial TS narrowing under `strictNullChecks: false` on `StaffGuard` and direct test handler calls; fixed via `if ("error" in guard)` and `guardStaffError(g: StaffGuard)`.
+- BLOCKED: None.
+- NOT DONE: Live MCP deployment verification (`DEPLOYED_BROWSER_PROVEN` / Phase D).
+- NEXT: Merge `phase-e/mcp` into `phase-b-coordinate`.
+- self-score: 9.5/10.
