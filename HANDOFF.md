@@ -5820,3 +5820,20 @@ Coordinator branch codex/022-b-coordinate, worktree phase-b-coordinate. See spec
 - BLOCKED: AD awaits its correction gates and RV blog-route behavior. SM awaits S ownership review for quote/variant projections and MCP/SE error/archive work. REC has 443 source rows left; preserve source-count discrepancies.
 - NOT DONE: AD T108/T109; SM T160/T162/T163/T164/T165; REC T120/T122; global Phase B. No push, production SQL, live E2E, deployment, payment flip, or Lovable action.
 - NEXT: Review REC batch 13 source match; monitor AD final focused tests and TSC; keep SM away from TSC until AD releases the slot; refresh and share canonical PHASE_STATE after verified lane commits.
+
+## 2026-10-23 — SM T160 expanded-matrix red diagnostic
+
+- DID: Updated the canonical checkpoint after SM expanded its T160 projection matrix and AD reported new T109 red-first tests.
+- EVIDENCE: SM reports T160 49 cases with five unexpected failures and six explicit expected-failure regressions; T161 6/6; T162 14/14 with the SE visibility gap. AD reports its unsupported-claim control fails on pre-existing public hub copy and nine query-error assertions fail red while successful-empty control passes. REC has begun checklist rows 101–125 after canonical state 092ed78c6.
+- FAILED: T160 latest matrix has five unexpected failures: four fake-store getProduct misses throw and external-link JSON-LD exposes the base display price. They remain diagnostic failures, not reclassified expected results.
+- BLOCKED: AD code fixes/TSC and RV-owned route contract; SM T160 diagnosis plus S/SE/MCP dependencies; REC T120/T122.
+- NOT DONE: AD T108/T109; SM T160/T162/T163/T164/T165; REC T120/T122; global Phase B.
+- NEXT: Preserve the compiler slot for AD; require SM to compare each projection with FR-079 and fix fake-store setup or owned behavior without weakening assertions; continue REC batch 14.
+## 2026-10-23 — SM assertion correction and AD focused gates
+
+- DID: Corrected the current coordinator checkpoint to record SM's latest T160 report and AD's current focused-suite progress; kept T160/T162 and all three lanes open.
+- EVIDENCE: SM reports T160 49/49 after source-backed fake-store and external-link price assertion corrections; six explicit expected-failure contract gaps remain. Root rerun is pending AD releasing the Vitest slot. T161 is 6/6 and T162 14/14 with one SE-owned expected failure. AD reports 022-ad-aeo 12/12 and 022-ad-aeo-data 10/10; sport-hub QA and final TSC are pending. REC's latest independently verified checkpoint remains 304/747.
+- FAILED: The earlier expanded SM run had five unexpected test failures; SM reports those assertions corrected, but root has not yet independently rerun the suite. No current unexpected failure is independently verified.
+- BLOCKED: AD's final gates and RV-owned blog-route acceptance; SM's six T160 contract gaps plus SE/MCP/S requests; REC's remaining 443 T120 rows and T122 gate.
+- NOT DONE: AD T108/T109 and convergence; SM T160/T162/T163/T164/T165 and convergence; REC T120/T122 and convergence; global Phase B. No live/deployed runtime proof.
+- NEXT: After AD finishes sport-hub QA and TSC, independently run SM's focused suite, then refresh this canonical state and share its commit SHA with all lane agents.
