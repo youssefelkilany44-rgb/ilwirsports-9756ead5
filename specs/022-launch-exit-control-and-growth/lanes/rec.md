@@ -1,9 +1,9 @@
 # Lane REC: status (only this lane writes here)
 
-status: in progress (1 of 3 closed)
-tasks: 1/3 (T121)
-last_commit: T121 commit (phase-e/rec)
-focused_tests: n/a — this lane writes one file and closes rows against live reads.
+status: in progress (1 of 3 closed; T120 partial, not complete)
+tasks: 1/3 closed (T121); T120 batches 1–2: 50/202 task rows
+last_commit: 8e6c8a420110af1128f40d7d711325b9547d6447 — feat(022-rec): T120 checkpoint batch 2
+focused_tests: git diff --check passed for batches 1–2; Prettier --check failed for batch 1 artifact and committed baseline; no code tests or live DB reads used.
 
 ## Closed
 
@@ -15,7 +15,7 @@ focused_tests: n/a — this lane writes one file and closes rows against live re
 
 | Task | Why |
 |---|---|
-| T120 inventory | 202 rows across specs 001–020 plus 140 checklist items, 27 ledger rows, 7 store-first rows, 204 `open-ledger.json` and 368 `missing-ledger-dispositions.json`. Each row needs a file:line or SELECT and a negative control. Batching it badly would mark live gaps as CLOSED-PROVEN, which is the one failure mode this lane exists to prevent. Not attempted rather than half-done. |
+| T120 inventory | Batches 1–2 cover 50 of 202 open task rows from specs 001–004: 35 NEW-TASK, 11 OWNER, 4 STALE, 0 CLOSED-PROVEN. The remaining 152 declared task rows and five other source classes (checklist, owner-ledger, store-first, open-ledger, missing-ledger-dispositions) are not complete. Expected totals remain 140 checklist, 27 owner-ledger, 7 store-first, 204 open-ledger, and 368 missing-ledger-disposition rows; preliminary scans return 113 unchecked checklist rows and 8 store-first headings. Do not force those discrepancies. T120 remains open; no T122 appends. |
 | T122 appended tasks | Depends on T120. |
 
 ## REQUESTS to other lanes
@@ -32,5 +32,5 @@ focused_tests: n/a — this lane writes one file and closes rows against live re
 
 ## Blockers
 
-- T120 needs a long, focused session of its own (batches of 25 with a proof per row).
+- T120 remains open: 152 declared task rows and five other requested source classes remain. Preliminary checklist/store-first scans returned 113 unchecked rows and 8 headings versus expected totals of 140 and 7; reconcile source boundaries before disposition.
 - `git fetch origin main` unavailable in this shell → base SHA UNVERIFIED.

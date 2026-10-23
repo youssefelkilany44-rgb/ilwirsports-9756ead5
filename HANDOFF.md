@@ -5639,3 +5639,21 @@ in isolated worktree `D:/app/ilwirsports2/_codex_work/release-accelerator-0922`.
 - Newer router-generator rejects cast route ids: removed `as never`/`as any` from createFileRoute in about, contact, faq, memberships, support, clubs_.$clubId.teams.new; routeTree regenerated.
 - Link `search/params={(current: never) => current}` replaced with `true` (same behavior: keep current) across 12 files for new router typings.
 - Evidence: tsgo clean; /, /about, /store, /sessions 200; Playwright home load with no page errors or 5xx. NOT DONE: production build not observed.
+
+## 2026-10-23 — REC T120 checkpoint (batch 1)
+
+- DID: recorded 25 of 202 open task rows from specs 001–004 in reconciliation.md; 8 are OWNER and 17 NEW-TASK. T120 remains open and the checkbox remains unchecked.
+- EVIDENCE: artifact commit 634c8f84015c88bd028fbf06d5b226c133f279f7; all 25 rows carry source file:line and evidence file:line pointers; git diff --check passed.
+- FAILED: Prettier --check exited 1 for both the current artifact and committed baseline; no repository Markdown-specific check was found.
+- BLOCKED: 177 task rows plus five requested source classes remain. Preliminary checklist/store-first scans returned 113 unchecked rows and 8 headings against requested totals of 140 and 7; source boundaries remain unresolved.
+- NOT DONE: T120 completion, remaining inventory, and T122 task appends.
+- NEXT: reconcile the checklist/store-first source boundaries, then continue in batches of 25. Do not perform T122 before T120 is complete.
+
+## 2026-10-23 — REC T120 checkpoint (batch 2)
+
+- DID: recorded batch 2, the next 25 unchecked task rows (source lines 238, 239, 240, 241, 273, 276–280, 365, 370, 406, 407, 409, 452, 453, 473, 552, 752, 753, 758, 759, 790 and 792) in the reconciliation inventory. Batch 2 has 18 NEW-TASK, 3 OWNER, 4 STALE, and 0 CLOSED-PROVEN rows. T120 remains open; no T122 appends.
+- EVIDENCE: artifact commit 8e6c8a420110af1128f40d7d711325b9547d6447; all 25 rows cite source file:line and evidence; source scan counted 202 unchecked task rows; git diff --check passed. STALE rows have source reconciliation annotations attributed by git blame to a809e5c74; no current code behavior was claimed.
+- FAILED: the initial ordinary git status returned `fatal: this operation must be run in a work tree`; scoped elevated status and file operations on this exact worktree succeeded. No `.git` internals were modified.
+- BLOCKED: T120 remains partial, with 152 declared task rows and five other source classes outstanding. Expected totals remain 140 checklist, 27 owner-ledger, 7 store-first, 204 open-ledger, and 368 missing-ledger-disposition rows; preliminary checklist/store-first scans remain 113 unchecked and 8 headings. Those source-boundary discrepancies are unresolved.
+- NOT DONE: T120 completion, five remaining source-class reconciliations, and T122 appends.
+- NEXT: continue batch 3 at `specs/004-ilwir-experience-expansion/tasks.md:793` (S-Y04), then continue 25-row batches. Do not perform T122 before T120 is complete.
