@@ -1,9 +1,9 @@
 # Lane RV: status (only this lane writes here)
 
-status: in progress (3 of 16 closed; not converged)
-tasks: 3/16 (T140, T141, T147); T143 implementation committed but remains open pending SE route wiring
-last_commit: 442c1f65e
-focused_tests: PASS — combined PGlite suite `022-rv-session-reviews.pglite.test.ts` + `022-rv-review-xp.pglite.test.ts`: 21/21 (T140 18/18, T141 3/3). T140 initial RED 14/14 failed because `public.session_reviews` was absent. T141 initial RED 3/3 failed because XP enum/event path was absent. T141 test applies the actual migration inside BEGIN/COMMIT, then invokes the real submit RPC after COMMIT to fire the trigger; 1★ and 5★ each receive +10, and duplicate retry leaves count=1,total=10. PGlite reports PostgreSQL 18.3; the repo's last stored DB apply record names Postgres 17.6. LOCAL_TESTED only; no live DB migration run. T143 `022-rv-nudges.test.ts` passed 6/6 after an initial missing-module RED; fresh post-polish `node node_modules/typescript/bin/tsc --noEmit` exited 0; `022-rv-mcp-content.test.ts` passed 6/6 after its initial missing-module RED.
+status: in progress (4 of 16 closed; not converged)
+tasks: 4/16 (T140, T141, T147, T148); T143 implementation committed but remains open pending SE route wiring
+last_commit: 49ea45be6
+focused_tests: PASS — combined PGlite suite `022-rv-session-reviews.pglite.test.ts` + `022-rv-review-xp.pglite.test.ts`: 21/21 (T140 18/18, T141 3/3). T140 initial RED 14/14 failed because `public.session_reviews` was absent. T141 initial RED 3/3 failed because XP enum/event path was absent. T141 test applies the actual migration inside BEGIN/COMMIT, then invokes the real submit RPC after COMMIT to fire the trigger; 1★ and 5★ each receive +10, and duplicate retry leaves count=1,total=10. PGlite reports PostgreSQL 18.3; the repo's last stored DB apply record names Postgres 17.6. LOCAL_TESTED only; no live DB migration run. T143 `022-rv-nudges.test.ts` passed 6/6 after an initial missing-module RED; fresh post-polish `node node_modules/typescript/bin/tsc --noEmit` exited 0; `022-rv-mcp-content.test.ts` passed 6/6 after its initial missing-module RED. T148 `022-rv-connector-guide.test.tsx` passed 1/1 after an initial missing-heading RED; the same fresh TSC exit 0 includes T148.
 
 ## REQUESTS to other lanes
 - **REQUEST to lane MCP** — register `get_session_reviews`, `host_request_reviews`, `admin_reviews_moderate`, `share_article`, and `admin_article_comments_moderate` in MCP-owned `src/lib/mcp/index.ts`, using the existing `wrapTools` telemetry path. RV has not edited the registry. `admin_article_comments_moderate` depends on RV T145 supplying the audited `moderate_article_comment(_comment_id, _status, _reason)` RPC.
@@ -30,10 +30,11 @@ focused_tests: PASS — combined PGlite suite `022-rv-session-reviews.pglite.tes
 | T140 | QR-attendance-gated review submit, single host reply, private reporting, staff hide/restore with audit, public-consent RLS, and basic email/phone/profanity filtering. | `a4439fcda` |
 | T141 | Added a rating-neutral +10 XP trigger through the existing `award_xp` authority; duplicate review retries cannot award twice. | `624a5de59` |
 | T147 | Added role-guarded review and article MCP tools with privacy filtering, audited moderation calls, and published-article checks. Focused suite 6/6; initial RED failed because the tool modules did not exist. | `442c1f65e` |
+| T148 | Added the accessible MCP connector guide with role-based tool descriptions and example prompts. Focused suite 1/1; initial RED failed because the guide heading was absent. | `49ea45be6` |
 
 ## NOT DONE
 
-- T142, T143, T144, T145, T146, T148, T149, T180, T181, T182, T183, T184, T185 remain open. T143 source is committed, but its route integration is not done.
+- T142, T143, T144, T145, T146, T149, T180, T181, T182, T183, T184, T185 remain open. T143 source is committed, but its route integration is not done.
 - T145/T146 blog files remain untouched pending AD T102 handover; AD's lane report still lists T102 owner-blocked.
 
 ## Blockers

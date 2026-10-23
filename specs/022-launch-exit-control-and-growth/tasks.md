@@ -463,7 +463,7 @@ Every new tool:
   `host-request-reviews.ts`, `admin-reviews-moderate.ts`, `share-article.ts`, `admin-article-comments-moderate.ts`.
   - Write a REQUEST to lane MCP to register them in `index.ts`.
   - **Test:** `022-rv-mcp-content.test.ts` (allowed / refused / audited).
-- [ ] T148 [US7] [RV] Connector guide page (FR-076) at `src/routes/settings.account.connections.tsx`: what the ILWIR
+- [x] T148 [US7] [RV] Connector guide page (FR-076) at `src/routes/settings.account.connections.tsx`: what the ILWIR
   MCP does, tools by role, example prompts.
   - **Test:** `022-rv-connector-guide.test.tsx`.
 - [ ] T180 [US7] [RV] Guest and signed-in reviews (FR-084) — extend T140's migration and RPCs before they are
