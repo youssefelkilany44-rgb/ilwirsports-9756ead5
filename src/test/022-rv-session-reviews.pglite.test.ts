@@ -356,13 +356,15 @@ describe("session review column privileges", () => {
     await asActor(OTHER);
     const { rows } = await db.query(
       `SELECT id, session_id, stars, tags, review_text, reviewer_kind, verified_attendance, guest_name,
-              host_reply, host_replied_at, created_at, status, consent_public, reviewer_id
+              host_reply, host_replied_at, created_at, status, consent_public
          FROM public.session_reviews`,
     );
     expect(rows).toHaveLength(1);
   });
 
-  it.each(["guest_email_hash", "ip_hash", "moderated_by", "moderation_reason"])(
+  // Phase C re-review: reviewer_id joins the private set — any member could otherwise map
+  // public reviews to reviewer user ids. Server paths read it with the service role.
+  it.each(["guest_email_hash", "ip_hash", "moderated_by", "moderation_reason", "reviewer_id"])(
     "refuses authenticated a direct read of the private column %s, even for staff",
     async (column) => {
       await addSession();

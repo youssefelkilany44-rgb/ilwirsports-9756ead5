@@ -205,8 +205,16 @@ function AdminFeaturesPage() {
       message: draft[k].message,
     }));
     const failure = await writeFlags(rows);
-    if (failure) toast.error(failure);
-    else toast.success(enabled ? "All modules enabled" : "All modules disabled");
+    if (failure) {
+      toast.error(failure);
+      return;
+    }
+    // The switches show the saved state without waiting for the realtime echo.
+    for (const k of FEATURE_KEYS) {
+      update(k, { enabled });
+      markSaved(k);
+    }
+    toast.success(enabled ? "All modules enabled" : "All modules disabled");
   }
 
   // 022 W5: a bulk switch changes what every member sees, so it asks first.

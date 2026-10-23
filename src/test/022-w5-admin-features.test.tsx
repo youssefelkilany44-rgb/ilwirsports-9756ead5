@@ -114,5 +114,22 @@ describe("bulk enable / disable", () => {
     await waitFor(() => expect(h.setFlags).toHaveBeenCalledTimes(1));
     const payload = h.setFlags.mock.calls[0][0];
     expect(payload.data.flags.every((f: { enabled: boolean }) => f.enabled === true)).toBe(true);
+    // Phase C re-review: the switches show the saved state without waiting for realtime.
+    await waitFor(() =>
+      expect(screen.getAllByRole("switch").every((s) => s.getAttribute("aria-checked") === "true")).toBe(true),
+    );
+  });
+
+  it("a refused bulk write leaves every switch where it was", async () => {
+    h.setFlags.mockRejectedValue(new Error("Admin access required"));
+    const { switches } = await renderPage();
+    const before = switches.map((s) => s.getAttribute("aria-checked"));
+
+    fireEvent.click(screen.getByRole("button", { name: /Disable all/ }));
+    const dialog = await screen.findByRole("alertdialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Disable all" }));
+
+    await waitFor(() => expect(h.setFlags).toHaveBeenCalledTimes(1));
+    expect(screen.getAllByRole("switch").map((s) => s.getAttribute("aria-checked"))).toEqual(before);
   });
 });

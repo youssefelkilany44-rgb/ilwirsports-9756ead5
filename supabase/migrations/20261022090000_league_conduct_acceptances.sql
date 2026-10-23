@@ -223,7 +223,8 @@ GRANT EXECUTE ON FUNCTION public.accept_league_conduct(uuid, text) TO authentica
 
 -- Table: own-row SELECT only for signed-in players (staff read via policy).
 -- INSERT is revoked: acceptances are written by accept_league_conduct alone.
-REVOKE ALL ON public.league_conduct_acceptances FROM PUBLIC, anon;
+-- Phase C re-review: revoke everything (UPDATE/DELETE/TRUNCATE included) and grant back SELECT only.
+REVOKE ALL ON public.league_conduct_acceptances FROM PUBLIC, anon, authenticated;
 REVOKE INSERT ON public.league_conduct_acceptances FROM authenticated;
 GRANT SELECT ON public.league_conduct_acceptances TO authenticated;
 

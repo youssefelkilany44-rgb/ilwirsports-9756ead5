@@ -24,3 +24,4 @@ ALTER TABLE public.mcp_confirm_token_uses ENABLE ROW LEVEL SECURITY;
 
 REVOKE ALL ON TABLE public.mcp_confirm_token_uses FROM PUBLIC, anon, authenticated;
 GRANT ALL ON TABLE public.mcp_confirm_token_uses TO service_role;
+

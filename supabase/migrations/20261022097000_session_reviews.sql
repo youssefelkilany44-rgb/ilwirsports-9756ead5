@@ -126,8 +126,11 @@ CREATE POLICY session_reviews_select_own_public_staff
 REVOKE ALL ON TABLE public.session_reviews FROM PUBLIC, anon, authenticated;
 GRANT SELECT (
   id, session_id, stars, tags, review_text, reviewer_kind, verified_attendance,
-  guest_name, host_reply, host_replied_at, created_at, status, consent_public, reviewer_id, host_id
+  guest_name, host_reply, host_replied_at, created_at, status, consent_public, host_id
 ) ON TABLE public.session_reviews TO authenticated;
+-- Phase C re-review: reviewer_id is NOT granted. Every visible+consented row is readable by any
+-- signed-in member, so granting it would map public reviews to reviewer user ids. The
+-- "already reviewed" and nudge checks read it server-side with the service role.
 GRANT ALL ON TABLE public.session_reviews TO service_role;
 
 -- A conservative server-side filter for common profanity and direct contact details.

@@ -2235,7 +2235,7 @@ export const closeFlexSeason = createServerFn({ method: "POST" })
     const { supabase, userId } = context as { supabase: any; userId: string };
     const { data: season } = await supabase
       .from("league_seasons")
-      .select("id, league_id, name, leagues!inner(organizer_id, name, sport, club_id)")
+      .select("id, league_id, name, status, leagues!inner(organizer_id, name, sport, club_id)")
       .eq("id", data.season_id)
       .maybeSingle();
     if (!season) throw new Error("season_not_found");
@@ -2256,7 +2256,12 @@ export const closeFlexSeason = createServerFn({ method: "POST" })
       .select("id")
       .eq("league_season_id", data.season_id)
       .maybeSingle();
-    if (existingFinal?.id) {
+    // Phase C: a Finals row with the season still open means an earlier close created the
+    // tournament and then failed to complete the season. Resume that close (complete, podium,
+    // seed) on the existing Finals instead of returning early, or the season is stranded open.
+    const resumeTournamentId =
+      existingFinal?.id && (season as any).status !== "completed" ? (existingFinal.id as string) : null;
+    if (existingFinal?.id && !resumeTournamentId) {
       return { tournamentId: existingFinal.id as string, seeded: 0, alreadyClosed: true, honoursWarning: null };
     }
 
@@ -2338,8 +2343,10 @@ export const closeFlexSeason = createServerFn({ method: "POST" })
       return { tournamentId: null, seeded: 0, noQualifiers: true as const };
     }
 
-    // Create tournament shell linked to season
-    const { data: tournament, error: tErr } = await supabase
+    // Create tournament shell linked to season (reused when resuming a stranded close)
+    const { data: tournament, error: tErr } = resumeTournamentId
+      ? { data: { id: resumeTournamentId }, error: null }
+      : await supabase
       .from("tournaments")
       .insert({
         name: `${leagueRow.name} — ${(season as any).name} Finals`,
@@ -2439,9 +2446,22 @@ export const closeFlexSeason = createServerFn({ method: "POST" })
       for (const pr of profs ?? []) nameById.set((pr as any).id, (pr as any).display_name ?? "");
     }
 
-    // Seed top players as tournament_teams (singles model: 1 player = 1 team)
+    // Seed top players as tournament_teams (singles model: 1 player = 1 team).
+    // On a resumed close, players already seeded on the existing Finals are skipped.
+    const alreadySeeded = new Set<string>();
+    if (resumeTournamentId) {
+      const { data: existingTeams } = await supabase
+        .from("tournament_teams")
+        .select("captain_id")
+        .eq("tournament_id", resumeTournamentId);
+      for (const t of existingTeams ?? []) if ((t as any).captain_id) alreadySeeded.add((t as any).captain_id);
+    }
     let seed = 1;
     for (const p of seeded) {
+      if (alreadySeeded.has((p as any).user_id)) {
+        seed += 1;
+        continue;
+      }
       const name = nameById.get((p as any).user_id) || "Player";
       const { data: team } = await supabase
         .from("tournament_teams")

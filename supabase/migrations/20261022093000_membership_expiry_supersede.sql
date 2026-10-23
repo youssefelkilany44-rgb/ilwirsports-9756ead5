@@ -46,8 +46,9 @@ BEGIN
   END IF;
 
   -- 1. EXPIRY: the paid period ended more than the owner grace window ago
-  --    (3 days). A row with live recurring billing or a provider reference is
-  --    never expired here: its status belongs to the payment provider's webhook.
+  --    (3 days). A row with live recurring billing (recurring_billing_id) is never
+  --    expired here: its status belongs to the payment provider's webhook. A one-off
+  --    payment row (provider_ref only) has no renewal, so it expires (owner 2026-10-24).
   WITH stale AS (
     SELECT id FROM public.memberships
      WHERE status IN ('active', 'past_due')
@@ -66,8 +67,8 @@ BEGIN
   GET DIAGNOSTICS _expired = ROW_COUNT;
 
   -- 2. SUPERSEDE: one active membership per user — the highest unexpired tier.
-  --    Only a lower row WITHOUT recurring billing or a provider reference is
-  --    ended; a lower row that is still being billed keeps running.
+  --    Only a lower row WITHOUT recurring billing is ended; a lower row that is
+  --    still being billed keeps running.
   FOR _row IN
     SELECT id, user_id, tier
       FROM (

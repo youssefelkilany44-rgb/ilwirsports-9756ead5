@@ -341,18 +341,28 @@ export const submitGuestSessionReview = createServerFn({ method: "POST" })
 const listInput = z.object({ session_id: z.string().uuid() }).strict();
 
 /**
- * Reviews the public may see: visible and consented. Readable signed-out, because
- * recaps are public. It reads with the anon client, so the table's RLS policy
- * (`status = 'visible' AND consent_public`) is the gate, not a service-role bypass.
+ * Reviews the public may see: visible and consented, on a PUBLIC session only.
+ * Readable signed-out, because recaps are public. anon has no grant on
+ * session_reviews (migration 20261022097000), so this reads with the service role
+ * and is itself the gate: public session, visible + consented rows, and a fixed
+ * column list that never includes reviewer identity, email or IP hashes.
  * Guest/member/unverified rows are returned as-is but never enter the aggregate.
  */
 export const listPublicSessionReviews = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => listInput.parse(d))
   .handler(async ({ data }) => {
-    // Phase C: anon no longer reads session_reviews (migration 20261022097000), so the
-    // public list is served here with the service role, filtered to visible + consented
-    // rows and a fixed column list that never includes reviewer identity or email.
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    // Same fail-closed rule as getRecapPublicData: a private (or unknown) session's
+    // reviews are never listed, even to someone who has its id.
+    const { data: session, error: sessionError } = await (supabaseAdmin as any)
+      .from("sessions")
+      .select("visibility")
+      .eq("id", data.session_id)
+      .maybeSingle();
+    if (sessionError) throw new Error(sessionError.message);
+    if (String(session?.visibility ?? "").toLowerCase() !== "public") {
+      return { reviews: [], aggregateRating: computeVerifiedAggregateRating([]) };
+    }
     const { data: rows, error } = await (supabaseAdmin as any)
       .from("session_reviews")
       .select(
