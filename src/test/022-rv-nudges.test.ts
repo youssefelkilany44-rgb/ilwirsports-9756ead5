@@ -161,6 +161,19 @@ describe("T143 session review nudges", () => {
     expect(h.notifications).toHaveLength(0);
   });
 
+  it("recognizes legacy attempt keys before sending a stable-key push", async () => {
+    h.history = [
+      { user_id: "player-1", dedupe_key: `session_review_nudge:${sessionId}:1` },
+      { user_id: "player-3", dedupe_key: `session_review_nudge:${sessionId}:2` },
+    ];
+
+    const result = await (requestSessionReviewNudges as any)({ data: { session_id: sessionId } });
+
+    expect(result).toMatchObject({ ok: true, capReached: true, notified: 0 });
+    expect(h.notifications).toHaveLength(0);
+    expect(h.pushAttempts).toHaveLength(0);
+  });
+
   it("refuses a non-host before sending a notification", async () => {
     h.userId = "player-1";
 

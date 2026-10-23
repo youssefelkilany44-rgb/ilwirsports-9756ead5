@@ -8,8 +8,8 @@ type HostNudgeInput = {
 const REVIEW_WINDOW_MS = 14 * 24 * 60 * 60 * 1000;
 
 /**
- * Ask QR-attended players for an honest review. Each attendee can receive at
- * most two nudge events; notifyUsers' per-user dedupe key makes retries safe.
+ * Ask QR-attended players for an honest review. Each attendee receives at most
+ * one push; legacy attempt keys remain recognized so upgrades preserve the cap.
  */
 export async function requestSessionReviewNudgesForHost({
   sessionId,
@@ -38,6 +38,7 @@ export async function requestSessionReviewNudgesForHost({
   // new relation isolated behind a typed row projection until types regenerate.
   const reviewDb = supabaseAdmin as any;
   const nudgeKey = `session_review_nudge:${session.id}`;
+  const recognizedNudgeKeys = [nudgeKey, `${nudgeKey}:1`, `${nudgeKey}:2`];
   const [participantsResult, reviewsResult, historyResult] = await Promise.all([
     supabaseAdmin
       .from("session_participants")
@@ -50,7 +51,7 @@ export async function requestSessionReviewNudgesForHost({
     supabaseAdmin
       .from("notification_history")
       .select("user_id,dedupe_key")
-      .eq("dedupe_key", nudgeKey),
+      .in("dedupe_key", recognizedNudgeKeys),
   ]);
 
   for (const result of [participantsResult, reviewsResult, historyResult]) {
