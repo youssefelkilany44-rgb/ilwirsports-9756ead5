@@ -5732,3 +5732,17 @@ SKILLS TABLE:
 | fable-5.1-intelligence-superpowers | Previously loaded for the continued REC T120 assignment from C:/Users/joo/.claude/skills/fable-5.1-intelligence-superpowers/SKILL.md. | Kept source evidence literal, item-level, and separate from runtime/owner completion claims. |
 
 self-score: 8/10
+
+## 2026-10-23 — REC T120 checklist batch 13 checkpoint
+
+DID: appended checklist rows 76–100 of 140 to the REC reconciliation artifact. T120 remains open; T122 remains gated.
+
+EVIDENCE: artifact commit f0676e5b6; REC lane report commit 4289cf162. A focused source comparator matched 25/25 source text cells and found 25 unique source refs; all dispositions are OWNER (0 NEW-TASK / 0 STALE / 0 CLOSED-PROVEN). Cumulative T120 source-class progress is 304/747, including checklist 100/140 and open-ledger 204/204; 443 remain (40 checklist, 27 owner-ledger, 8 store-first, 368 missing-ledger across 7 docs). Cumulative disposition counts are 150 NEW-TASK / 115 OWNER / 31 STALE / 8 CLOSED-PROVEN. The source task census remains 202 rows across 19 task files; the historical 20-file count is corrected. git diff --check passed.
+
+FAILED: no source comparator or whitespace check failed. No unit test or TSC was run for this documentation-only batch. Recorded TS1117 at unchanged LG-owned src/lib/i18n.tsx:6746–6747 remains separate. No provider, device, runtime, deployed-browser, or production proof was performed.
+
+BLOCKED: the 25 rows still require owner/provider/device/deployed-browser or independent review evidence. Preserve the 113-vs-140 checklist discrepancy, 8-vs-7 store-first mismatch, and FR-060 omission of the 204-row open-ledger class. Four literal cell deltas and four multiline-prefix cases are verified; the fifth suspected text delta remains UNVERIFIED / unmatched. No spec or historical checklist was edited.
+
+NOT DONE: 443 source-class rows remain without dispositions. T120 is open, T122 is unstarted, and no lane convergence is claimed.
+
+NEXT: reread the canonical coordinator PHASE_STATE, then continue checklist rows 101–125. Do not start T122 until all 747 source rows have item-level dispositions.
