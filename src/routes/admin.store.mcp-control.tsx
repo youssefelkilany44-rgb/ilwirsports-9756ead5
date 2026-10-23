@@ -11,6 +11,8 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { useQuery } from "@tanstack/react-query";
 import { z } from "zod";
 import { Loader2 } from "lucide-react";
+import { AdminRouteGate, checkAdminRouteAccess } from "@/lib/admin-route-gate";
+import { isAdminDenied } from "@/components/admin/AdminAccessDeniedNotice";
 
 type Row = {
   id: string;
@@ -78,6 +80,9 @@ const getMcpControl = createServerFn({ method: "GET" })
   });
 
 export const Route = createFileRoute("/admin/store/mcp-control")({
+  beforeLoad: async () => ({
+    adminRouteAccess: await checkAdminRouteAccess(),
+  }),
   component: McpControl,
   head: () => ({
     meta: [{ title: "MCP Control Tower — ILWIR Admin" }, { name: "robots", content: "noindex" }],
@@ -85,12 +90,24 @@ export const Route = createFileRoute("/admin/store/mcp-control")({
 });
 
 function McpControl() {
+  const { adminRouteAccess } = Route.useRouteContext();
   const fetchFn = useServerFn(getMcpControl);
   const q = useQuery({
     queryKey: ["mcp-control", 24],
     queryFn: () => fetchFn({ data: { hours: 24, limit: 300 } }),
+    enabled: adminRouteAccess.allowed,
     refetchInterval: 15_000,
   });
+
+  if (!adminRouteAccess.allowed || isAdminDenied(q.error)) {
+    return (
+      <AdminRouteGate
+        allowed={adminRouteAccess.allowed}
+        error={q.error}
+        surface="MCP Control Tower"
+      />
+    );
+  }
 
   if (q.isLoading) {
     return (
