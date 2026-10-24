@@ -2,6 +2,7 @@ import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import { requireStaff, guardStaffError, STORE_ROLES } from "./_staff";
 import { errorResult, jsonResult, supabaseForUser } from "./_admin";
+import { withAuditOutcome } from "./_safe-store-error";
 import { variantsInputSchema } from "@/lib/store-variant-input";
 import {
   confirmVariants,
@@ -68,7 +69,7 @@ export default defineTool({
 
       const applied = await confirmVariants({ ...request, diffHash: diff_hash }, authority);
       return jsonResult(
-        { product_id, changed: applied.changed, audit_id: applied.audit_id },
+        withAuditOutcome(applied, { product_id, changed: applied.changed, audit_id: applied.audit_id }),
         "variants",
       );
     } catch (error) {

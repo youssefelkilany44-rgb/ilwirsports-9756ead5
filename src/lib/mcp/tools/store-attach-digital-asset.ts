@@ -2,6 +2,7 @@ import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import { requireStaff, guardStaffError, STORE_ROLES } from "./_staff";
 import { errorResult, jsonResult, supabaseServiceRole } from "./_admin";
+import { withAuditOutcome } from "./_safe-store-error";
 import { classifyToolError } from "../_telemetry";
 import {
   DIGITAL_BUCKET,
@@ -93,7 +94,7 @@ export default defineTool({
         { supabase: sb as never, userId: guard.userId },
       )) as Record<string, unknown>;
       return jsonResult(
-        { product_id, version: row?.version ?? null, filename: name, bytes: bytes.byteLength },
+        withAuditOutcome(row, { product_id, version: row?.version ?? null, filename: name, bytes: bytes.byteLength }),
         "digital_asset",
       );
     } catch (e) {
@@ -143,7 +144,7 @@ async function attachUploaded(args: {
       { productId: product_id, storage_path, filename: name, mime, bytes },
       { supabase: sb as never, userId },
     )) as Record<string, unknown>;
-    return jsonResult({ product_id, version: row?.version ?? null, filename: name, bytes, storage_path }, "digital_asset");
+    return jsonResult(withAuditOutcome(row, { product_id, version: row?.version ?? null, filename: name, bytes, storage_path }), "digital_asset");
   } catch (e) {
     return safeDatabaseError("attach the uploaded digital file to the product", e, "attach_failed");
   }

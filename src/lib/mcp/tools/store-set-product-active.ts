@@ -2,6 +2,7 @@ import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import { requireStaff, guardStaffError, STORE_ROLES } from "./_staff";
 import { errorResult, jsonResult, supabaseServiceRole } from "./_admin";
+import { withAuditOutcome } from "./_safe-store-error";
 import { classifyToolError } from "../_telemetry";
 
 /**
@@ -112,7 +113,7 @@ export default defineTool({
     }
     const row = confirmed.row as Record<string, any> | null;
     return jsonResult(
-      {
+      withAuditOutcome(confirmed, {
         product_id,
         mode,
         is_active: row?.is_active ?? false,
@@ -120,7 +121,7 @@ export default defineTool({
         catalog_visible: row?.catalog_visible ?? false,
         // Set only when a restore had to suffix a colliding slug. Reported, never silent.
         ...(confirmed.slugSuffixed ? { slug_suffixed: confirmed.slugSuffixed } : {}),
-      },
+      }),
       "product_visibility",
     );
   },

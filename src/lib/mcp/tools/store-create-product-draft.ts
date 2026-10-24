@@ -2,6 +2,7 @@ import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import { requireStaff, guardStaffError, STORE_ROLES } from "./_staff";
 import { errorResult, jsonResult, supabaseServiceRole } from "./_admin";
+import { withAuditOutcome } from "./_safe-store-error";
 import { classifyToolError } from "../_telemetry";
 import {
   contractToProductFields,
@@ -57,7 +58,7 @@ export default defineTool({
         supabase: supabaseServiceRole() as never,
         userId: guard.userId,
       })) as Record<string, unknown>;
-      return jsonResult({ product_id: row?.id ?? null, draft: row }, "product_draft");
+      return jsonResult(withAuditOutcome(row, { product_id: row?.id ?? null, draft: row }), "product_draft");
     } catch (e) {
       return safeDatabaseError(e);
     }

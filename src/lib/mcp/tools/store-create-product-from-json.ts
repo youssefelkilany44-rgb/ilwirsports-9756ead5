@@ -2,6 +2,7 @@ import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import { requireStaff, guardStaffError, STORE_ROLES } from "./_staff";
 import { errorResult, jsonResult, supabaseServiceRole } from "./_admin";
+import { withAuditOutcome } from "./_safe-store-error";
 import { ALLOWED_STORE_CURRENCIES, productKindSchema } from "@/lib/store-product-schema";
 import { normalizeSku } from "@/lib/store-product-editor";
 import { classifyToolError } from "../_telemetry";
@@ -241,7 +242,7 @@ export default defineTool({
     });
 
     return jsonResult(
-      {
+      withAuditOutcome(row, {
         product_id: productId,
         slug: row?.slug ?? slug,
         is_active: false,
@@ -254,7 +255,7 @@ export default defineTool({
         next_step: pendingMedia.length
           ? "Attach each pending_media image with attach_product_media_with_confirmation (rights + rehost), review the draft, then publish with store_publish_product_with_confirmation."
           : "Review the draft, then publish with store_publish_product_with_confirmation.",
-      },
+      }),
       "product_draft",
     );
   },

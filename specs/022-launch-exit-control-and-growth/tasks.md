@@ -851,6 +851,21 @@ lane MCP.
 
 ## Phase C.2 (2026-10-24)
 
+- [x] C2-06 remainder — `audit_failed` surfaced at top level in every audited store MCP write wrapper,
+  plus the store scenario walk-through.
+  - `withAuditOutcome` in `src/lib/mcp/tools/_safe-store-error.ts`; applied to `store-set-variants`,
+    `store-update-product-draft`, `store-create-product-draft`, `store-create-product-from-json`,
+    `store-attach-digital-asset`, `store-set-product-active`. The authority already returned
+    `{ audit_failed, trace_id }` and the tools were dropping it while building a curated payload, so a
+    failed audit row looked like a clean success.
+  - `specs/022-launch-exit-control-and-growth/evidence/phase-c2/store-scenarios.md` — 12 scenarios,
+    SOURCE_READY / LOCAL_TESTED only, with rows 8–10 and 12 explicitly marked as source readings and
+    row 11 (downloads/library/tracking) not walked.
+  - Tests: `022-c2-06-audit-failed-surfacing` 13/13.
+  - **BLOCKER FOUND, not fixed:** `commerce-order-writer` is 3 failed / 4 passed in the money path
+    (a spy expected untouched was called once). No HEAD baseline run, so regression vs pre-existing is
+    UNVERIFIED. Recorded in the evidence file; changing the order writer on a guess would be worse.
+
 - [x] C3-E1 Season auto-close scheduler rebuilt on the canonical paths.
   - `src/routes/api/public/hooks/season-close-scheduler.ts`: reads `league_seasons.ends_at` (not the
     phantom `end_date`), picks up both live statuses (`active`, `open`), and delegates each candidate to

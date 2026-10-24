@@ -21,3 +21,29 @@ export function safeStoreToolError(_tool: string, operation: string, error: unkn
   const useFailureCode = failureCode !== undefined && !code && mapped.code === "uncaught";
   return errorResult(mapped.message, useFailureCode ? failureCode : mapped.code);
 }
+
+/**
+ * C2-06 — carry a failed audit to the top level of the MCP response.
+ *
+ * `auditProductMutation` never blocks a mutation: the write already happened and
+ * refusing it afterwards would be a lie about the state of the store. It is also
+ * never silent — it returns `{ audit_failed: true, trace_id }`.
+ *
+ * The server functions spread that outcome into their return value, but the MCP
+ * tools build a curated response and were dropping it, so an operator whose
+ * audit row failed to write saw a clean success. This hoists it: the curated
+ * payload stays exactly as it was, and the failure rides alongside it at the top
+ * level where a caller can branch on it.
+ */
+export function withAuditOutcome<T extends Record<string, unknown>>(
+  source: unknown,
+  payload: T,
+): T & { audit_failed?: true; trace_id?: string } {
+  const audit = source as { audit_failed?: unknown; trace_id?: unknown } | null | undefined;
+  if (!audit || audit.audit_failed !== true) return payload;
+  return {
+    ...payload,
+    audit_failed: true,
+    ...(typeof audit.trace_id === "string" ? { trace_id: audit.trace_id } : {}),
+  };
+}
