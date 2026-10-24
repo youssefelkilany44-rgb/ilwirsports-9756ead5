@@ -23,6 +23,17 @@ ALTER TABLE public.league_seasons
 ALTER TABLE public.order_entitlements
   ADD COLUMN IF NOT EXISTS competition_league_id uuid,
   ADD COLUMN IF NOT EXISTS competition_season_id uuid;
+-- Live has trg_guard_order_entitlement, which freezes every UPDATE except pending -> fulfilled,
+-- so the one-time snapshot backfill below would be refused (ORDER_ENTITLEMENT_BAD_TRANSITION).
+-- It is switched off only around the backfill and switched back on in the same transaction:
+-- if anything fails, the rollback restores the trigger too.
+DO $bf$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid = 'public.order_entitlements'::regclass
+              AND tgname = 'trg_guard_order_entitlement') THEN
+    EXECUTE 'ALTER TABLE public.order_entitlements DISABLE TRIGGER trg_guard_order_entitlement';
+  END IF;
+END $bf$;
 UPDATE public.order_entitlements e
    SET competition_season_id = s.id,
        competition_league_id = s.league_id
@@ -36,6 +47,13 @@ UPDATE public.order_entitlements e
   FROM public.league_seasons s
  WHERE e.kind = 'flex_entry' AND e.target_id = s.id
    AND (e.competition_league_id IS NULL OR e.competition_season_id IS NULL);
+DO $bf$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid = 'public.order_entitlements'::regclass
+              AND tgname = 'trg_guard_order_entitlement') THEN
+    EXECUTE 'ALTER TABLE public.order_entitlements ENABLE TRIGGER trg_guard_order_entitlement';
+  END IF;
+END $bf$;
 CREATE INDEX IF NOT EXISTS order_entitlements_competition_idx
   ON public.order_entitlements(competition_league_id, competition_season_id);
 

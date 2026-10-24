@@ -72,16 +72,8 @@ const PRICE_ENT_PAID = "0f0f0f0f-0f0f-40f0-80f0-0f0f0f0f0f0f";
 const PRICE_ENT_PENDING = "1a1a1a1a-1a1a-41a1-81a1-1a1a1a1a1a1a";
 const PRICE_PAYMENT = "1b1b1b1b-1b1b-41b1-81b1-1b1b1b1b1b1b";
 
-let db: PGlite;
-
-async function scalar(sql: string, params: unknown[] = []): Promise<unknown> {
-  const res = await db.query(sql, params);
-  return Object.values((res.rows[0] ?? {}) as Record<string, unknown>)[0];
-}
-
-beforeAll(async () => {
-  db = new PGlite();
-  await db.exec(`
+// Shared fixture schema (mirrors the live tables these migrations touch).
+const BASE_SCHEMA = `
     DO $$ BEGIN CREATE ROLE anon NOLOGIN; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
     DO $$ BEGIN CREATE ROLE authenticated NOLOGIN; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
     DO $$ BEGIN CREATE ROLE service_role NOLOGIN BYPASSRLS; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
@@ -196,7 +188,18 @@ beforeAll(async () => {
       season_id uuid NOT NULL REFERENCES public.league_seasons(id) ON DELETE CASCADE,
       version_hash text NOT NULL, accepted_at timestamptz NOT NULL DEFAULT now()
     );
-  `);
+`;
+
+let db: PGlite;
+
+async function scalar(sql: string, params: unknown[] = []): Promise<unknown> {
+  const res = await db.query(sql, params);
+  return Object.values((res.rows[0] ?? {}) as Record<string, unknown>)[0];
+}
+
+beforeAll(async () => {
+  db = new PGlite();
+  await db.exec(BASE_SCHEMA);
   await db.exec(STATUS_MIGRATION);
   await db.exec(LIFECYCLE_MIGRATION);
   await db.exec(CORRECTION_MIGRATION);
@@ -901,5 +904,89 @@ describe("public Flex projections", () => {
       `SELECT season_id FROM public.list_public_flex_rating_history($1::uuid,200)`, [PROJECTION_USER],
     );
     expect(history.rows.map((row) => row.season_id)).toEqual([visibleSeason]);
+  });
+});
+
+// Live finding (coordinator, 2026-10-26): production has trg_guard_order_entitlement, which freezes
+// every entitlement UPDATE except pending -> fulfilled. The snapshot backfill in 090100 must still
+// fill competition_league_id / competition_season_id on rows that already exist, and the guard must
+// be back in force afterwards. The main fixture above has no such trigger and empty tables at
+// migration time, so it could not catch this.
+const LIVE_ENTITLEMENT_GUARD = `
+  CREATE FUNCTION public.guard_order_entitlement() RETURNS trigger LANGUAGE plpgsql AS $$
+  BEGIN
+    IF TG_OP = 'INSERT' THEN
+      IF auth.role() IS DISTINCT FROM 'service_role' THEN
+        RAISE EXCEPTION 'ORDER_ENTITLEMENT_SERVER_ONLY' USING ERRCODE = '42501';
+      END IF;
+      IF NEW.state <> 'pending' THEN
+        RAISE EXCEPTION 'ORDER_ENTITLEMENT_BAD_INITIAL_STATE' USING ERRCODE = '22023';
+      END IF;
+      RETURN NEW;
+    END IF;
+    IF TG_OP = 'UPDATE' THEN
+      IF auth.role() IS DISTINCT FROM 'service_role' THEN
+        RAISE EXCEPTION 'ORDER_ENTITLEMENT_SERVER_ONLY' USING ERRCODE = '42501';
+      END IF;
+      IF OLD.kind IS DISTINCT FROM NEW.kind OR OLD.target_id IS DISTINCT FROM NEW.target_id
+         OR OLD.user_id IS DISTINCT FROM NEW.user_id OR OLD.order_id IS DISTINCT FROM NEW.order_id THEN
+        RAISE EXCEPTION 'ORDER_ENTITLEMENT_IMMUTABLE' USING ERRCODE = '22023';
+      END IF;
+      IF NOT (OLD.state = 'pending' AND NEW.state = 'fulfilled') THEN
+        RAISE EXCEPTION 'ORDER_ENTITLEMENT_BAD_TRANSITION' USING ERRCODE = '22023';
+      END IF;
+      RETURN NEW;
+    END IF;
+    RAISE EXCEPTION 'ORDER_ENTITLEMENT_IMMUTABLE' USING ERRCODE = '22023';
+  END;
+  $$;
+  CREATE TRIGGER trg_guard_order_entitlement BEFORE INSERT OR DELETE OR UPDATE ON public.order_entitlements
+    FOR EACH ROW EXECUTE FUNCTION public.guard_order_entitlement();
+`;
+
+describe("090100 snapshot backfill against the live entitlement guard", () => {
+  const L = "2a2a2a2a-2a2a-42a2-82a2-2a2a2a2a2a2a";
+  const S = "2b2b2b2b-2b2b-42b2-82b2-2b2b2b2b2b2b";
+  const O1 = "2c2c2c2c-2c2c-42c2-82c2-2c2c2c2c2c2c";
+  const O2 = "2d2d2d2d-2d2d-42d2-82d2-2d2d2d2d2d2d";
+  const E_PENDING = "2e2e2e2e-2e2e-42e2-82e2-2e2e2e2e2e2e";
+  const E_FULFILLED = "2f2f2f2f-2f2f-42f2-82f2-2f2f2f2f2f2f";
+  let g: PGlite;
+
+  beforeAll(async () => {
+    g = new PGlite();
+    await g.exec(BASE_SCHEMA);
+    await g.exec(LIVE_ENTITLEMENT_GUARD);
+    await g.exec(STATUS_MIGRATION);
+    await g.exec(`
+      INSERT INTO public.leagues (id,name,slug,sport,format,status) VALUES ('${L}','Backfill','backfill','padel','flex_singles','active');
+      INSERT INTO public.league_seasons (id,league_id,name,status,entry_fee_cents) VALUES ('${S}','${L}','S1','open',3000);
+      INSERT INTO public.orders (id,status) VALUES ('${O1}','pending'),('${O2}','paid');
+      INSERT INTO public.order_entitlements (id,order_id,kind,target_id,state) VALUES
+        ('${E_PENDING}','${O1}','flex_entry','${S}','pending'),
+        ('${E_FULFILLED}','${O2}','flex_entry','${S}','pending');
+      UPDATE public.order_entitlements SET state='fulfilled' WHERE id='${E_FULFILLED}';
+    `);
+  });
+  afterAll(async () => { await g.close(); });
+
+  it("applies on existing rows and fills both snapshots", async () => {
+    await expect(g.exec(LIFECYCLE_MIGRATION)).resolves.toBeDefined();
+    const rows = (await g.query<{ id: string; competition_league_id: string; competition_season_id: string; state: string }>(
+      `SELECT id, competition_league_id, competition_season_id, state FROM public.order_entitlements ORDER BY id`,
+    )).rows;
+    expect(rows).toEqual([
+      { id: E_PENDING, competition_league_id: L, competition_season_id: S, state: "pending" },
+      { id: E_FULFILLED, competition_league_id: L, competition_season_id: S, state: "fulfilled" },
+    ]);
+  });
+
+  it("leaves the live guard enabled: a frozen transition is still refused afterwards", async () => {
+    const enabled = (await g.query<{ tgenabled: string }>(
+      `SELECT tgenabled FROM pg_trigger WHERE tgname='trg_guard_order_entitlement'`,
+    )).rows[0]?.tgenabled;
+    expect(enabled).toBe("O");
+    await expect(g.exec(`UPDATE public.order_entitlements SET state='pending' WHERE id='${E_FULFILLED}'`))
+      .rejects.toThrow(/ORDER_ENTITLEMENT_BAD_TRANSITION/);
   });
 });
