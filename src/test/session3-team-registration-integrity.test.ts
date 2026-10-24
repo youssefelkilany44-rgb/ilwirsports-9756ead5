@@ -67,6 +67,8 @@ function registrationClient(entryFeeCents = 10000) {
               id: seasonId,
               league_id: "league-1",
               status: "open",
+              // Registration must be open as well as the season (57bec5490 gates on registration_open).
+              registration_open: true,
               entry_fee_cents: entryFeeCents,
               max_teams: 16,
               leagues: { sport: "football" },
