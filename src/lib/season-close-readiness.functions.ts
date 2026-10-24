@@ -48,7 +48,7 @@ export type SeasonCloseReadiness = {
  * time without a nested server-function call (which carries no middleware
  * context) and without depending on createServerFn proxy ordering.
  */
-async function computeSeasonCloseReadiness(seasonId: string): Promise<SeasonCloseReadiness> {
+export async function computeSeasonCloseReadiness(seasonId: string): Promise<SeasonCloseReadiness> {
   const { supabaseAdmin: sb } = await import("@/integrations/supabase/client.server");
 
   // The season row: ends_at is what "the season is over" means on the wire.
