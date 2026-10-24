@@ -7,7 +7,7 @@ const PATH = "/badminton-kuala-lumpur";
 const SPORT = "Badminton";
 const CITY = "Kuala Lumpur";
 
-export const Route = createFileRoute(PATH)({
+export const Route = createFileRoute("/badminton-kuala-lumpur")({
   loader: () => getCitySeoData({ data: { sportSlug: "badminton", citySlug: "kuala-lumpur" } }),
   head: ({ loaderData }) =>
     buildDataDrivenCityLandingHead({

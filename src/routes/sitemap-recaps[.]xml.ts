@@ -58,7 +58,7 @@ export function renderRecapSitemapResponse(
   return renderUrlset(buildRecapSitemapEntries(sessions, nowMs));
 }
 
-export const Route = createFileRoute("/sitemap-recaps.xml" as any)({
+export const Route = createFileRoute("/sitemap-recaps.xml")({
   server: {
     handlers: {
       GET: async () => {

@@ -22,7 +22,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 
-export const Route = createFileRoute("/admin/reviews" as any)({
+export const Route = createFileRoute("/admin/reviews")({
   beforeLoad: async ({ location }) => requireAdminSession("admin-reviews", location.pathname),
   component: AdminReviewsModerationPage,
 });
