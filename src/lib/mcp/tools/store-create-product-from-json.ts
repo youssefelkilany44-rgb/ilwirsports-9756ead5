@@ -3,7 +3,14 @@ import { z } from "zod";
 import { requireStaff, guardStaffError, STORE_ROLES } from "./_staff";
 import { errorResult, jsonResult, supabaseServiceRole } from "./_admin";
 import { withAuditOutcome } from "./_safe-store-error";
-import { ALLOWED_STORE_CURRENCIES, productKindSchema } from "@/lib/store-product-schema";
+import {
+  ALLOWED_STORE_CURRENCIES,
+  deliveryMethodSchema,
+  fulfillmentTypeSchema,
+  inventoryPolicySchema,
+  paymentPolicySchema,
+  productKindSchema,
+} from "@/lib/store-product-schema";
 import { normalizeSku } from "@/lib/store-product-editor";
 import { classifyToolError } from "../_telemetry";
 import {
@@ -60,7 +67,7 @@ export default defineTool({
   name: "store_create_product_from_json",
   title: "Create a product draft from JSON",
   description:
-    "Staff only (admin/super_admin/store_manager). Creates an INACTIVE product draft (is_active=false, status=draft, catalog_visible=false) from one JSON product: title, description, price_cents, currency (default MYR), kind, images [{url, alt}], variants [{name or size, color?, sku?, stock?, price_cents?}]. Never publishes. Images already in ILWIR storage are attached; any other image URL is returned as pending_media to attach via attach_product_media_with_confirmation (rights + rehost). Next step: review, then store_publish_product_with_confirmation. Never invent prices, stock, images or identifiers — omit what the owner did not provide. dry_run=true returns the would-be draft without writing. " +
+    "Staff only (admin/super_admin/store_manager). Creates an INACTIVE product draft (is_active=false, status=draft, catalog_visible=false) from one JSON product: title, description, price_cents, currency (default MYR), kind, images [{url, alt}], variants [{name or size, color?, sku?, stock?, price_cents?}]. Never publishes. Images already in ILWIR storage are attached; any other image URL is returned as pending_media to attach via attach_product_media_with_confirmation (rights + rehost). Next step: review, then store_publish_product_with_confirmation. Never invent prices, stock, images or identifiers — omit what the owner did not provide. dry_run=true returns the would-be draft without writing. Optional capability atoms fulfillment_type, inventory_policy, delivery_method and payment_policy take the same values as store_create_product_draft; omit them to keep the kind default. " +
     describeProductContract(),
   inputSchema: {
     product: z
@@ -84,6 +91,11 @@ export default defineTool({
           .default("MYR"),
         kind: productKindSchema.default("physical"),
         billing_model: z.enum(["one_time", "free"]).optional(),
+        // C2-07 follow-up: the same shared enums as store_create_product_draft. Omit to keep the kind default.
+        fulfillment_type: fulfillmentTypeSchema.optional(),
+        inventory_policy: inventoryPolicySchema.optional(),
+        delivery_method: deliveryMethodSchema.optional(),
+        payment_policy: paymentPolicySchema.optional(),
         external_url: z.string().url().max(2048).optional(),
         metadata: z
           .object({ power_up: z.object({ multiplier: z.number(), duration_hours: z.number().int() }) })
@@ -143,6 +155,11 @@ export default defineTool({
       currency: product.currency,
       ...(product.external_url !== undefined ? { external_url: product.external_url } : {}),
       ...(powerUp !== undefined ? { power_up: powerUp } : {}),
+      // Only supplied atoms are forwarded, so an omitted atom still means "kind default".
+      ...(product.fulfillment_type !== undefined ? { fulfillment_type: product.fulfillment_type } : {}),
+      ...(product.inventory_policy !== undefined ? { inventory_policy: product.inventory_policy } : {}),
+      ...(product.delivery_method !== undefined ? { delivery_method: product.delivery_method } : {}),
+      ...(product.payment_policy !== undefined ? { payment_policy: product.payment_policy } : {}),
     });
     if (!parsed.ok) return errorResult(formatProductContractErrors(parsed.errors), "invalid_product");
     const fields = contractToProductFields(parsed.value);
