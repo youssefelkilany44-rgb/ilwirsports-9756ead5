@@ -1,0 +1,3 @@
+-- migration-probe index: 122 files, 396 objects, 2 parts
+-- probe-1.sql
+-- probe-2.sql
