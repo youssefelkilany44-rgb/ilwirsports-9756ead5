@@ -8,9 +8,19 @@
  * hard-codes a playoff size.
  */
 
+import { z } from "zod";
+
 export const PLAYOFF_TOP_N_DEFAULT = 8;
 export const PLAYOFF_TOP_N_MIN = 2;
 export const PLAYOFF_TOP_N_MAX = 64;
+
+/** The one input contract for a playoff-size change, shared by the console and the staff tool. */
+export const SetSeasonPlayoffSizeInput = z.object({
+  seasonId: z.string().uuid(),
+  topN: z.number().int().min(PLAYOFF_TOP_N_MIN).max(PLAYOFF_TOP_N_MAX),
+  reason: z.string().trim().min(8).max(500),
+});
+export type SetSeasonPlayoffSizeInput = z.infer<typeof SetSeasonPlayoffSizeInput>;
 
 /** Clamp a stored or supplied size into the engine's range. Missing or non-numeric means the default. */
 export function clampPlayoffTopN(value: unknown): number {

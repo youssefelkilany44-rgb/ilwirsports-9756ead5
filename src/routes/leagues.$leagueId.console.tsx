@@ -25,7 +25,8 @@ import {
 import { BackButton } from "@/components/navigation/BackButton";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { readSeasonPlayoffTopN } from "@/lib/leagues/playoff-size";
+import { readSeasonPlayoffTopN, PLAYOFF_TOP_N_MIN, PLAYOFF_TOP_N_MAX } from "@/lib/leagues/playoff-size";
+import { setSeasonPlayoffSize as setSeasonPlayoffSizeFn } from "@/lib/leagues/season-playoff-size.functions";
 import {
   createSeason,
   listRegistrations,
@@ -97,6 +98,14 @@ function Console() {
   const closeSeasonFn = useServerFn(closeLeagueSeason);
   const publishFn = useServerFn(publishLeague);
   const readinessFn = useServerFn(getSeasonCloseReadiness);
+  // C3-E slice 1 — the organizer sets their own season's playoff size. The server decides
+  // whether this actor may act; this form only collects the two values it needs.
+  const savePlayoffSize = useServerFn(setSeasonPlayoffSizeFn);
+  const [playoffDraft, setPlayoffDraft] = useState<string>("");
+  const [playoffReason, setPlayoffReason] = useState<string>("");
+  const [playoffSaving, setPlayoffSaving] = useState(false);
+  const [playoffError, setPlayoffError] = useState<string | null>(null);
+  const [playoffEditing, setPlayoffEditing] = useState(false);
 
   const isOrganizer = !!uid && !!league && (league.organizer_id === uid || (league as any).organizer_user_id === uid);
   const seasons = (league?.league_seasons ?? []) as Array<{
@@ -127,6 +136,46 @@ function Console() {
   if (!uid) return <SignInToContinue message="Sign in to open the league console." />;
   if (!league) return <div className="min-h-screen grid place-items-center"><Loader2 className="size-5 animate-spin" /></div>;
   if (!isOrganizer) return <div className="p-8 text-center text-muted-foreground">Organizers only.</div>;
+
+  async function savePlayoffSizeNow() {
+    if (!activeSeason) return;
+    const size = Number(playoffDraft);
+    setPlayoffError(null);
+    // Validate here as well as on the server: a disabled-looking button that silently does
+    // nothing is worse than a sentence that says what is wrong.
+    if (!Number.isInteger(size) || size < PLAYOFF_TOP_N_MIN || size > PLAYOFF_TOP_N_MAX) {
+      setPlayoffError(`Enter a whole number between ${PLAYOFF_TOP_N_MIN} and ${PLAYOFF_TOP_N_MAX}.`);
+      return;
+    }
+    if (playoffReason.trim().length < 8) {
+      setPlayoffError("Give a reason of at least 8 characters — it is kept in the audit log.");
+      return;
+    }
+    setPlayoffSaving(true);
+    try {
+      const res = await savePlayoffSize({
+        data: { seasonId: activeSeason.id, topN: size, reason: playoffReason.trim() },
+      });
+      if (!res.ok) {
+        setPlayoffError(res.message);
+        return;
+      }
+      qc.invalidateQueries({ queryKey: ["season-playoff-size", activeSeason.id] });
+      setPlayoffEditing(false);
+      setPlayoffReason("");
+      // A saved size whose audit row failed is reported, never hidden.
+      toast.success(
+        res.auditFailed
+          ? `Playoff size saved as top ${res.topN}. The audit row failed — reference ${res.traceId.slice(0, 8)}.`
+          : `Playoff size saved as top ${res.topN}.`,
+      );
+    } catch (e) {
+      setPlayoffError("That could not be saved. Please try again.");
+      console.error("[league-console] playoff size save failed", e);
+    } finally {
+      setPlayoffSaving(false);
+    }
+  }
 
   async function closeSeason() {
     if (!activeSeason) return;
@@ -341,6 +390,88 @@ function Console() {
                   ? "Reading the playoff size…"
                   : `Playoff size: top ${playoffTopN}, set by the season's qualifier rule.`}
             </p>
+            {/* C3-E slice 1 — the organizer owns this season's playoff size. Hidden on a closed
+                season, because its playoff already exists and the server refuses the change;
+                showing a control that always refuses is worse than not showing it. */}
+            {activeSeason && activeSeason.status !== "completed" && (
+              <div className="mt-3">
+                {!playoffEditing ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPlayoffEditing(true);
+                      setPlayoffDraft(playoffTopN === undefined ? "" : String(playoffTopN));
+                      setPlayoffError(null);
+                    }}
+                    className="min-h-11 rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-xs font-bold uppercase tracking-[0.18em] text-foreground/80 hover:bg-white/10"
+                  >
+                    Change playoff size
+                  </button>
+                ) : (
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      void savePlayoffSizeNow();
+                    }}
+                    className="space-y-2 rounded-xl border border-white/10 bg-black/20 p-3"
+                  >
+                    <label className="block">
+                      <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-muted-foreground">
+                        Teams in the playoff ({PLAYOFF_TOP_N_MIN}–{PLAYOFF_TOP_N_MAX})
+                      </span>
+                      <input
+                        type="number"
+                        inputMode="numeric"
+                        min={PLAYOFF_TOP_N_MIN}
+                        max={PLAYOFF_TOP_N_MAX}
+                        value={playoffDraft}
+                        onChange={(e) => setPlayoffDraft(e.target.value)}
+                        aria-label="Teams in the playoff"
+                        className="mt-1 min-h-11 w-full rounded-lg border border-white/15 bg-black/30 px-3 text-sm text-foreground"
+                      />
+                    </label>
+                    <label className="block">
+                      <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-muted-foreground">
+                        Reason (kept in the audit log, 8 characters or more)
+                      </span>
+                      <input
+                        type="text"
+                        value={playoffReason}
+                        onChange={(e) => setPlayoffReason(e.target.value)}
+                        maxLength={500}
+                        aria-label="Reason for the change"
+                        className="mt-1 min-h-11 w-full rounded-lg border border-white/15 bg-black/30 px-3 text-sm text-foreground"
+                      />
+                    </label>
+                    {playoffError && (
+                      <p role="alert" className="text-xs leading-relaxed text-rose-300">
+                        {playoffError}
+                      </p>
+                    )}
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="submit"
+                        disabled={playoffSaving}
+                        className="min-h-11 rounded-xl border border-emerald-300/40 bg-emerald-300/15 px-3 py-2 text-xs font-bold uppercase tracking-[0.18em] text-emerald-200 disabled:opacity-50 inline-flex items-center gap-1.5"
+                      >
+                        {playoffSaving && <Loader2 className="size-3.5 animate-spin" />}
+                        {playoffSaving ? "Saving…" : "Save size"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPlayoffEditing(false);
+                          setPlayoffError(null);
+                        }}
+                        className="min-h-11 rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-xs font-bold uppercase tracking-[0.18em] text-foreground/70"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </form>
+                )}
+              </div>
+            )}
             <div className="mt-3 flex items-center gap-2">
               <button
                 onClick={closeSeason}
