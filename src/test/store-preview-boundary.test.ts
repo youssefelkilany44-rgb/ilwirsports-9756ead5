@@ -74,9 +74,15 @@ describe("preview server boundary (authentication middleware tested separately)"
 
   it("cannot overwrite another terminal simulated payment outcome", async () => {
     const pending = query({ data: { id: orderId, status: "pending" }, error: null });
+    // 022-s T014 (D3-F8) counts the order lines before settling; that read comes second.
+    const itemCount = query({ data: null, count: 1, error: null });
     const lostRace = query({ data: null, error: null });
     const settled = query({ data: { status: "paid" }, error: null });
-    mocks.from.mockReturnValueOnce(pending).mockReturnValueOnce(lostRace).mockReturnValueOnce(settled);
+    mocks.from
+      .mockReturnValueOnce(pending)
+      .mockReturnValueOnce(itemCount)
+      .mockReturnValueOnce(lostRace)
+      .mockReturnValueOnce(settled);
     const result = await (simulatePreviewPayment as any)({
       data: { order_id: orderId, outcome: "failure" }, context: context("admin"),
     });

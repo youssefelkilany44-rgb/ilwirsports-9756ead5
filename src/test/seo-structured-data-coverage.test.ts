@@ -30,7 +30,8 @@ const ROUTES: Array<{ label: string; file: string; mustInclude: RegExp[] }> = [
   {
     label: "Session /session/$slug",
     file: "src/routes/session.$slug.tsx",
-    mustInclude: [/"@type":\s*"Event"|buildSportsEventJsonLd/],
+    // 022-se (bbf4032a1) emits the more specific schema.org SportsEvent (a subtype of Event).
+    mustInclude: [/"@type":\s*"(?:Sports)?Event"|buildSportsEventJsonLd/],
   },
 ];
 

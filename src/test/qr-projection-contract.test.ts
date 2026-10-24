@@ -138,9 +138,16 @@ describe("session detail surfaces — fields consumed", () => {
     expect(src).toContain("getSessionDetail");
   });
 
+  // 022 RV T144: the recap is PUBLIC (indexable), so it reads through getRecapPublicData,
+  // not the signed-in getSessionDetail. The fields it consumes are pinned on that projection.
   it("recap route consumes title, start_at, end_at, venue_name", () => {
-    const src = readFileSync("src/routes/sessions_.$sessionId.recap.tsx", "utf8");
-    expect(src).toContain("getSessionDetail");
+    const route = readFileSync("src/routes/sessions_.$sessionId.recap.tsx", "utf8");
+    expect(route).toContain("getRecapPublicData");
+    const fns = readFileSync("src/lib/session-reviews.functions.ts", "utf8");
+    const start = fns.indexOf("export const getRecapPublicData");
+    expect(start).toBeGreaterThan(-1);
+    const body = fns.slice(start, start + 2500);
+    for (const col of ["title", "start_at", "end_at", "venue_name", "visibility"]) expect(body).toContain(col);
   });
 });
 
@@ -151,9 +158,10 @@ describe("detail + deep-link route wiring (render contracts C/D)", () => {
     expect(src).toContain('["session", sessionId]');
   });
 
-  it("recap route renders from getSessionDetail", () => {
+  it("recap route renders from the public recap projection, never the signed-in detail", () => {
     const src = readFileSync("src/routes/sessions_.$sessionId.recap.tsx", "utf8");
-    expect(src).toContain("getSessionDetail");
+    expect(src).toContain("getRecapPublicData");
+    expect(src).not.toContain("getSessionDetail");
   });
 
   it("deep-link routes resolve via previewSessionBySlug, never getSessionDetail", () => {
