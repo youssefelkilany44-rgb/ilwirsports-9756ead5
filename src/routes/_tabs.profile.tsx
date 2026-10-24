@@ -71,7 +71,8 @@ import { SponsorDock } from "@/components/sponsors/SponsorDock";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/auth";
 import { resolveProfileIdentityState } from "@/lib/profile-identity-state";
-import { useI18n } from "@/lib/i18n";
+import { useI18n } from "@/lib/i18n"
+import { HelpLegalCard } from "@/components/profile/HelpLegalCard";
 import { useApp } from "@/lib/store";
 import {
   getIdentity,
@@ -936,6 +937,9 @@ function ProfilePage() {
 
       {/* ============ Legal acceptance ============ */}
       <LegalAcceptanceCard profile={profile ?? null} />
+
+      {/* ============ Help & Legal (no drawer exists: this is the in-app entry to the policy pages) ============ */}
+      <HelpLegalCard />
 
       {/* ============ Quick links ============ */}
       <section
