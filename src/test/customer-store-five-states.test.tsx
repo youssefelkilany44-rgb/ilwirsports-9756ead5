@@ -11,7 +11,9 @@ describe("S-P03 Customer Store Surfaces 5 Distinct States", () => {
     expect(src).toContain("OrderListSkeleton");
     // Failed state - must display "Couldn't load", NEVER empty
     expect(src).toContain('data-testid="orders-failed"');
-    expect(src).toContain("Couldn't load your orders");
+    // Stale pin moved (022 C2-03): the message is the orders.loadFailed i18n entry,
+    // whose English text is "Couldn't load your orders". The failed state itself is still pinned above.
+    expect(src).toContain('t("orders.loadFailed")');
     // Empty state - 0 orders shows no figure
     expect(src).toContain('orders.length === 0 ? "orders-empty" : "orders-success"');
     expect(src).toContain("You don't have any orders yet.");

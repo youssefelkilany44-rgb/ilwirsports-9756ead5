@@ -204,9 +204,12 @@ export async function authorizeDownload(
     return { allowed: false, status: 404, reason: "asset_missing" };
   }
 
+  // C2-03: `download: true` makes storage answer with Content-Disposition:
+  // attachment, so the browser saves the file and the page never renders it
+  // inline (that inline render is what Edge showed as "blocked" on /library).
   const { data: signed, error: signError } = await db.storage
     .from(DIGITAL_BUCKET)
-    .createSignedUrl(storagePath, DOWNLOAD_URL_TTL_SECONDS);
+    .createSignedUrl(storagePath, DOWNLOAD_URL_TTL_SECONDS, { download: true });
   const url = (signed as { signedUrl?: string | null } | null)?.signedUrl ?? null;
   if (signError || !url) {
     await alertMissingObject(entitlement.product_id);

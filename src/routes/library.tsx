@@ -11,6 +11,7 @@ import { AuthLapseEmpty } from "@/components/AuthLapseEmpty";
 import { BackButton } from "@/components/navigation/BackButton";
 import { useI18n } from "@/lib/i18n";
 import { useAuth } from "@/lib/auth";
+import { startSignedDownload } from "@/lib/store/library-download";
 
 export const Route = createFileRoute("/library")({
   head: () => ({ meta: [{ title: "My library — ILWIR" }] }),
@@ -40,22 +41,27 @@ export function LibraryPage() {
   // server fn runs behind the auth middleware and returns the signed URL.
   const downloadFn = useServerFn(getLibraryDownloadUrl);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
+  // C2-03: a refused or failed tap stays on this page as a plain message with a
+  // retry, instead of navigating the tab away or leaving the tap silent.
+  const [downloadFailedId, setDownloadFailedId] = useState<string | null>(null);
   const startDownload = async (entitlementId: string) => {
     if (downloadingId) return;
     setDownloadingId(entitlementId);
+    setDownloadFailedId(null);
     try {
       const res = await downloadFn({ data: { entitlementId } });
       if (res.ok) {
-        window.location.assign(res.url);
+        // Same tab, served as an attachment: the page stays put. A link that is
+        // not https is refused by startSignedDownload and shown as a failure.
+        if (!startSignedDownload(res.url)) setDownloadFailedId(entitlementId);
         void refetch();
         return;
       }
-      toast.error(
-        res.reason === "limit_reached" ? t("library.limitReached") : t("library.failed"),
-      );
+      if (res.reason === "limit_reached") toast.error(t("library.limitReached"));
+      else setDownloadFailedId(entitlementId);
       void refetch();
     } catch {
-      toast.error(t("library.failed"));
+      setDownloadFailedId(entitlementId);
     } finally {
       setDownloadingId(null);
     }
@@ -116,34 +122,51 @@ export function LibraryPage() {
               return (
                 <li
                   key={it.entitlementId}
-                  className="flex items-center gap-3 rounded-2xl border border-border bg-card p-4"
+                  className="rounded-2xl border border-border bg-card p-4"
                 >
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium text-pearl">
-                      {it.product?.title ?? "Digital product"}
-                    </p>
-                    <p className="mt-0.5 text-[11px] text-mist">
-                      {it.version != null ? `v${it.version} · ` : ""}
-                      {it.downloadsLeft} left
-                    </p>
+                  <div className="flex items-center gap-3">
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-medium text-pearl">
+                        {it.product?.title ?? "Digital product"}
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-mist">
+                        {it.version != null ? `v${it.version} · ` : ""}
+                        {it.downloadsLeft} left
+                      </p>
+                    </div>
+                    {exhausted ? (
+                      <span className="shrink-0 text-[11px] font-semibold uppercase tracking-widest text-mist">
+                        {t("library.limitReached")}
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        data-testid="library-download"
+                        disabled={downloadingId === it.entitlementId}
+                        aria-busy={downloadingId === it.entitlementId}
+                        onClick={() => void startDownload(it.entitlementId)}
+                        className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl bg-emerald-500/90 px-4 text-sm font-medium text-black disabled:opacity-60"
+                      >
+                        <Download className="h-4 w-4" aria-hidden="true" />
+                        {t("library.download")}
+                      </button>
+                    )}
                   </div>
-                  {exhausted ? (
-                    <span className="shrink-0 text-[11px] font-semibold uppercase tracking-widest text-mist">
-                      {t("library.limitReached")}
-                    </span>
-                  ) : (
-                    <button
-                      type="button"
-                      data-testid="library-download"
-                      disabled={downloadingId === it.entitlementId}
-                      aria-busy={downloadingId === it.entitlementId}
-                      onClick={() => void startDownload(it.entitlementId)}
-                      className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl bg-emerald-500/90 px-4 text-sm font-medium text-black disabled:opacity-60"
+                  {downloadFailedId === it.entitlementId ? (
+                    <div
+                      role="alert"
+                      className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-400/35 bg-rose-500/10 px-3 py-2"
                     >
-                      <Download className="h-4 w-4" aria-hidden="true" />
-                      {t("library.download")}
-                    </button>
-                  )}
+                      <p className="text-xs text-rose-100">{t("library.downloadFailed")}</p>
+                      <button
+                        type="button"
+                        onClick={() => void startDownload(it.entitlementId)}
+                        className="inline-flex min-h-[44px] items-center rounded-xl border border-border px-4 text-sm font-medium text-pearl"
+                      >
+                        {t("library.retry")}
+                      </button>
+                    </div>
+                  ) : null}
                 </li>
               );
             })}

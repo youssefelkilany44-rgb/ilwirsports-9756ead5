@@ -16,7 +16,7 @@ import { resolve } from "node:path";
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import { fireEvent, render, screen, cleanup } from "@testing-library/react";
 import React from "react";
-import { LOCALES, translate } from "@/lib/i18n";
+import { LOCALES, LocaleStoreProvider, translate } from "@/lib/i18n";
 import OrderReceipt from "@/lib/email-templates/order-receipt";
 
 vi.mock("@/lib/store/library.functions", () => ({
@@ -98,14 +98,14 @@ describe("T023 library i18n — 7 keys × 7 locales", () => {
 describe("T023 library page states", () => {
   it("renders loading skeletons", () => {
     queryState({ data: undefined, isLoading: true, isError: false });
-    render(<LibraryPage />);
+    render(<LocaleStoreProvider initial="en"><LibraryPage /></LocaleStoreProvider>);
     expect(screen.getByTestId("library-loading")).toBeDefined();
   });
 
   it("renders the failed state with a retry that refetches", () => {
     const refetch = vi.fn();
     mockedQuery.mockReturnValue({ data: undefined, isLoading: false, isError: true, refetch } as never);
-    render(<LibraryPage />);
+    render(<LocaleStoreProvider initial="en"><LibraryPage /></LocaleStoreProvider>);
     expect(screen.getByTestId("library-failed")).toBeDefined();
     fireEvent.click(screen.getByRole("button", { name: /try again/i }));
     expect(refetch).toHaveBeenCalledTimes(1);
@@ -113,7 +113,7 @@ describe("T023 library page states", () => {
 
   it("renders the empty state with a store link", () => {
     queryState({ data: { items: [] }, isLoading: false, isError: false });
-    render(<LibraryPage />);
+    render(<LocaleStoreProvider initial="en"><LibraryPage /></LocaleStoreProvider>);
     expect(screen.getByTestId("library-empty")).toBeDefined();
     const browse = screen.getByRole("link", { name: /browse the store/i });
     expect(browse.getAttribute("href")).toBe("/store");
@@ -142,7 +142,7 @@ describe("T023 library page states", () => {
       isLoading: false,
       isError: false,
     });
-    render(<LibraryPage />);
+    render(<LocaleStoreProvider initial="en"><LibraryPage /></LocaleStoreProvider>);
     expect(screen.getByTestId("library-list")).toBeDefined();
     // Phase C (C3): a bare <a href> sent no bearer token (session is in
     // localStorage) so signed-in downloads were 401. It is now a button that
@@ -244,6 +244,8 @@ describe("T023 admin resend/revoke + orders link shape", () => {
   it("links the library from the bottom of the orders page", () => {
     const orders = read("src/routes/orders.tsx");
     expect(orders).toContain('to="/library"');
-    expect(orders).toContain("My downloads");
+    // Stale pin moved (022 C2-03): the label is the orders.myDownloads i18n entry,
+    // whose English text is "My downloads". The behaviour check is the /library link.
+    expect(orders).toContain('t("orders.myDownloads")');
   });
 });

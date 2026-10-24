@@ -31,6 +31,7 @@ const state = vi.hoisted(() => ({
   signResult: null as { data: unknown; error: unknown } | null,
   signedPath: null as string | null,
   signedTtl: null as number | null,
+  signedOptions: null as unknown,
   alerts: [] as Array<Record<string, unknown>>,
   alertSeen: new Set<string>(),
   alertsDelivered: 0,
@@ -130,9 +131,10 @@ vi.mock("@/integrations/supabase/client.server", () => {
       from: (table: string) => builder(table),
       storage: {
         from: () => ({
-          createSignedUrl: async (path: string, ttl: number) => {
+          createSignedUrl: async (path: string, ttl: number, options?: unknown) => {
             state.signedPath = path;
             state.signedTtl = ttl;
+            state.signedOptions = options;
             return state.signResult ?? { data: { signedUrl: SIGNED_URL }, error: null };
           },
         }),
@@ -250,6 +252,7 @@ beforeEach(() => {
   state.signResult = null;
   state.signedPath = null;
   state.signedTtl = null;
+  state.signedOptions = null;
   state.alerts = [];
   state.alertSeen = new Set();
   state.alertsDelivered = 0;
@@ -281,6 +284,14 @@ describe("GET /api/store/download/$entitlementId", () => {
     seedEntitlement();
     await invokeDownload({ bearer: "t-a" });
     expect(state.signedTtl).toBe(600);
+  });
+
+  it("signs the URL as an attachment, so the file is saved and never rendered inline (022 C2-03)", async () => {
+    seedProduct();
+    seedAsset();
+    seedEntitlement();
+    await invokeDownload({ bearer: "t-a" });
+    expect(state.signedOptions).toEqual({ download: true });
   });
 
   it("a different signed-in user gets 404 (never 403) with allowed=false", async () => {
