@@ -10,6 +10,7 @@
  */
 import { describe, it, expect, afterEach, vi } from "vitest";
 import { render, cleanup, act } from "@testing-library/react";
+import { LocaleStoreProvider } from "@/lib/i18n";
 import React from "react";
 
 type FakeChannel = {
@@ -101,6 +102,9 @@ const makeSession = (id: string): PremiumSession => ({
   sports: { name: "Padel", slug: "padel" },
 });
 
+// PremiumSessionCard reads the request-owned locale store (021 T011/T012), so every render supplies it.
+const withLocale = (ui: import("react").ReactNode) => <LocaleStoreProvider initial="en">{ui}</LocaleStoreProvider>;
+
 const flush = async () => {
   await act(async () => {
     await Promise.resolve();
@@ -118,11 +122,13 @@ describe("PremiumSessionCard › realtime channel hygiene", () => {
   it("shares one channel across multiple cards for the same session", async () => {
     const s = makeSession("s-multi");
     const { unmount } = render(
-      <>
-        <PremiumSessionCard s={s} />
-        <PremiumSessionCard s={s} />
-        <PremiumSessionCard s={s} />
-      </>,
+      withLocale(
+        <>
+          <PremiumSessionCard s={s} />
+          <PremiumSessionCard s={s} />
+          <PremiumSessionCard s={s} />
+        </>,
+      ),
     );
     await flush();
 
@@ -138,14 +144,14 @@ describe("PremiumSessionCard › realtime channel hygiene", () => {
 
   it("tears down the previous channel when the session id changes", async () => {
     const Wrapper = ({ id }: { id: string }) => <PremiumSessionCard s={makeSession(id)} />;
-    const { rerender, unmount } = render(<Wrapper id="s-a" />);
+    const { rerender, unmount } = render(withLocale(<Wrapper id="s-a" />));
     await flush();
 
     const firstA = channels.find((c) => c.name === "session-capacity:s-a");
     expect(firstA).toBeTruthy();
     expect(firstA!.removed).toBe(false);
 
-    rerender(<Wrapper id="s-b" />);
+    rerender(withLocale(<Wrapper id="s-b" />));
     await flush();
 
     // Old channel is removed, new one created for the new session id.
