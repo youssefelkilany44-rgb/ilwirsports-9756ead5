@@ -59,8 +59,13 @@ vi.mock("@/components/staff/StaffOrderChip", () => ({ StaffOrderChip: () => null
 
 import { useQuery } from "@tanstack/react-query";
 import { Route } from "@/routes/orders";
+import { LocaleStoreProvider } from "@/lib/i18n";
 
-const OrdersPage = (Route as unknown as { component: React.FC }).component;
+// C2-02 harness fix (pre-existing red at HEAD): the page needs the locale provider
+// the app mounts at the root (commit 0bf2fa9e0 made its absence a hard failure).
+const OrdersPageBody = (Route as unknown as { component: React.FC }).component;
+const OrdersPage: React.FC = () =>
+  <LocaleStoreProvider initial="en"><OrdersPageBody /></LocaleStoreProvider>;
 const mockedQuery = vi.mocked(useQuery);
 
 beforeEach(() => vi.clearAllMocks());

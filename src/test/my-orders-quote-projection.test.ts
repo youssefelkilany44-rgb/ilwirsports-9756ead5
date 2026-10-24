@@ -132,7 +132,12 @@ describe("the reducer is not orphaned — getMyOrders actually applies it", () =
 
   it("emits `quote_lines` through it", () => {
     expect(SRC).toMatch(/let quote_lines = quoteLinesForCard\(commerce_quote\)/);
-    expect(SRC).toMatch(/rows\.push\(\{ \.\.\.rest, quote_lines \}\)/);
+    // C2-02 moved the push to also carry each item's own delivery (computed from
+    // the full snapshot before it is dropped). The behaviour pinned here is the
+    // same: `quote_lines` leaves the server only through the reducer.
+    expect(SRC).toMatch(
+      /rows\.push\(\{ \.\.\.rest, quote_lines, order_items: cardOrderItems\(rest\.order_items, commerce_quote\) \}\)/,
+    );
   });
 
   it("does NOT return the raw snapshot alongside it", () => {

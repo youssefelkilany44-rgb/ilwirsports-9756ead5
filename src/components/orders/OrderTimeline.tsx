@@ -15,6 +15,23 @@ const LABELS: Record<string, string> = {
   refunded: "Refunded",
 };
 
+/** Steps that only exist for a parcel. A digital or unlock order never reaches them. */
+const PARCEL_STATUSES = new Set(["packed", "shipped", "delivered"]);
+
+type TimelineEvent = { status: string; at: string; tracking_number?: string | null };
+
+/**
+ * What the timeline may say for this order. A digital-only order (`parcel` false)
+ * shows no packed / shipped / delivered step and no tracking number, even if a
+ * stray value sits on the row. Mixed and parcel orders keep every event.
+ */
+export function visibleTimelineEvents<T extends TimelineEvent>(events: readonly T[], parcel: boolean): T[] {
+  if (parcel) return [...events];
+  return events
+    .filter((event) => !PARCEL_STATUSES.has(event.status))
+    .map((event) => ({ ...event, tracking_number: null }));
+}
+
 function fmtTime(s: string) {
   try {
     return new Date(s).toLocaleString(undefined, {
@@ -28,7 +45,7 @@ function fmtTime(s: string) {
   }
 }
 
-export function OrderTimeline({ orderId }: { orderId: string }) {
+export function OrderTimeline({ orderId, parcel = true }: { orderId: string; parcel?: boolean }) {
   const fn = useServerFn(getMyOrderTimeline);
   const { data, isLoading } = useQuery({
     queryKey: ["order-timeline", orderId],
@@ -39,7 +56,7 @@ export function OrderTimeline({ orderId }: { orderId: string }) {
   if (isLoading) {
     return <p className="mt-2 text-[11px] text-mist">Loading status…</p>;
   }
-  const events = data?.events ?? [];
+  const events = visibleTimelineEvents(data?.events ?? [], parcel);
   if (events.length === 0) return null;
 
   return (

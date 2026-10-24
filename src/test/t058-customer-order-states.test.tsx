@@ -97,8 +97,13 @@ vi.mock("@/lib/shipping-carriers", () => ({
 }));
 
 import { Route } from "@/routes/orders";
+import { LocaleStoreProvider } from "@/lib/i18n";
 
-const OrdersPage = (Route as any).component as React.ComponentType;
+// C2-02 harness fix (pre-existing red at HEAD): the page reads `useI18n`, which
+// throws outside the locale provider the app mounts at the root (commit 0bf2fa9e0).
+const OrdersPageBody = (Route as any).component as React.ComponentType;
+const OrdersPage = () =>
+  <LocaleStoreProvider initial="en"><OrdersPageBody /></LocaleStoreProvider>;
 
 /** A paid order with tracking, as a real customer would see it. */
 function paidOrder(overrides: Record<string, unknown> = {}) {

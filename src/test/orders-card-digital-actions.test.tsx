@@ -135,8 +135,14 @@ import { OrderStatusTrack } from "@/components/orders/OrderStatusTrack";
 // status track. (It lives in its own module precisely so it is importable here
 // — `orders.functions.ts` cannot be imported under happy-dom.)
 import { quoteLinesForCard } from "@/lib/store/order-quote-lines";
+import { LocaleStoreProvider } from "@/lib/i18n";
 
-const OrdersPage = (Route as any).component as React.ComponentType;
+// C2-02 harness fix (pre-existing red at HEAD): the page reads `useI18n`, which
+// throws outside the locale provider that the app mounts at the root (commit
+// 0bf2fa9e0 made that a hard failure). The render wraps the page in the real provider.
+const OrdersPageBody = (Route as any).component as React.ComponentType;
+const OrdersPage = () =>
+  <LocaleStoreProvider initial="en"><OrdersPageBody /></LocaleStoreProvider>;
 
 const ORDER_ID = "a099bd6d-1111-2222-3333-444444444444";
 

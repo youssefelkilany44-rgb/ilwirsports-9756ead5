@@ -9,6 +9,7 @@ import { notifyCustomerBestEffort } from "@/lib/notify-best-effort";
 import { restockOrderItemsOrThrow } from "@/lib/restock-reconciliation.server";
 import { businessDayStartIso } from "@/lib/business-day";
 import { stampOrderShipment } from "@/lib/shipping-carriers";
+import { shipmentWriteRefusal } from "@/lib/store/order-shipment-guard";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import * as staffGuard from "@/lib/staff-guard.server";
@@ -2475,10 +2476,20 @@ export async function updateOrderStatusCore(
 
   const { data: prev } = await adminClient
     .from("orders")
-    .select("status, tracking_number")
+    .select("status, tracking_number, commerce_quote")
     .eq("id", data.id)
     .maybeSingle();
   if (!prev) throw new Error("Order not found");
+
+  // C2-02: a digital-only order cannot carry a carrier or tracking number, and a
+  // tracking link must be https. Refused before any write, so the order is untouched.
+  const shipmentRefusal = shipmentWriteRefusal({
+    commerceQuote: (prev as any).commerce_quote,
+    carrier: data.carrier,
+    tracking_number: data.tracking_number,
+    tracking_url: data.tracking_url,
+  });
+  if (shipmentRefusal) throw new Error(shipmentRefusal.message);
 
   // The state machine is enforced HERE, not in the admin screen. Until now
   // this handler took any value the Postgres enum accepted, so cancelled ->

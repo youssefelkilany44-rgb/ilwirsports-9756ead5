@@ -17,6 +17,7 @@ import { requireStaff, STORE_ROLES } from "@/lib/mcp/tools/_staff";
 import { maskEmail, maskPhone } from "@/lib/mcp/tools/_mask";
 import { sanitizeLikeValue } from "@/lib/postgrest-like";
 import { allowedNextStatuses, checkOrderTransition } from "@/lib/order-transitions";
+import { shipmentWriteRefusal } from "@/lib/store/order-shipment-guard";
 import { evaluatePublishReadiness, validateProductCatalogTruth } from "@/lib/store-product-truth";
 
 export type StoreOpError = { ok: false; code: string; message: string };
@@ -242,7 +243,7 @@ export async function storeUpdateOrderStatus(
   const { sb, userId } = g;
   const { data: cur, error } = await sb
     .from("orders")
-    .select("id, status, tracking_number, carrier, user_id")
+    .select("id, status, tracking_number, carrier, user_id, commerce_quote")
     .eq("id", input.order_id)
     .maybeSingle();
   if (error) return fail("read_failed", "Could not read the order.");
@@ -252,6 +253,15 @@ export async function storeUpdateOrderStatus(
   if (input.status === "paid" && cur.status !== "paid") {
     return fail("payment_unverified", "Payment must be verified through the provider or a reviewed receipt before an order is marked paid.");
   }
+  // C2-02: refused in preview too, so a staff member never confirms a shipment
+  // the order cannot carry (digital-only order, or a non-https tracking link).
+  const shipmentRefusal = shipmentWriteRefusal({
+    commerceQuote: cur.commerce_quote,
+    carrier: input.carrier,
+    tracking_number: input.tracking_number,
+    tracking_url: input.tracking_url,
+  });
+  if (shipmentRefusal) return fail(shipmentRefusal.code, shipmentRefusal.message);
   const preview = {
     order_id: input.order_id,
     from: cur.status,

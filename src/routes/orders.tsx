@@ -28,6 +28,8 @@ import {
   orderNeedsShipping,
 } from "@/lib/store/order-fulfilment";
 import { formatOrderRef } from "@/lib/store/order-contact";
+import { customerTrackingHref, parcelTrackingVisible } from "@/lib/store/order-shipment-guard";
+import { TrackingNumberCopy } from "@/components/orders/TrackingNumberCopy";
 
 export const Route = createFileRoute("/orders")({
   head: () => ({ meta: [{ title: "My Orders — ILWIR" }] }),
@@ -45,6 +47,24 @@ const STATUS_COLOR: Record<string, string> = {
 };
 
 const AUTH_CONFIRM_GRACE_MS = 8_000;
+
+/** One order line as the card lists it. */
+function renderOrderLine(it: any, currency: string) {
+  return (
+    <li key={it.id} className="flex justify-between">
+      <span>
+        {it.quantity} × {it.product_title}
+        {it.variant_label ? ` · ${it.variant_label}` : ""}
+        {it.customer_input_snapshot?.display?.map((part: any) => (
+          <span key={part.id} className="block break-words text-xs text-gold/90">
+            {part.label}: {part.value}
+          </span>
+        ))}
+      </span>
+      <span className="text-mist">{formatPriceCents(it.unit_price_cents * it.quantity, currency)}</span>
+    </li>
+  );
+}
 
 function OrdersPage() {
   const { t } = useI18n();
@@ -342,6 +362,14 @@ function OrdersVirtualList({
                 ? "shipping"
                 : "unknown";
         const orderRef = formatOrderRef(o.id);
+        // C2-02: each line's own delivery (set by the server from its quote line).
+        // A line with no delivery read is neither parcel nor digital, so it makes
+        // no shipping or download claim.
+        const parcelPossible = mayMentionShipping(quoteLines);
+        const items: any[] = o.order_items ?? [];
+        const parcelItems = items.filter((it) => it.fulfilment === "shipping");
+        const otherItems = items.filter((it) => it.fulfilment !== "shipping");
+        const splitByLine = parcelItems.length > 0 && otherItems.length > 0;
         return (
           <div
             key={o.id}
@@ -381,17 +409,22 @@ function OrdersVirtualList({
                   else, so a customer had no way to find their own tracking
                   number inside the app they bought from. */}
               {(() => {
+                // C2-02: a courier card needs a physical line AND a tracking
+                // number. A digital-only order never shows one.
+                if (!parcelTrackingVisible({ quoteLines, trackingNumber: o.tracking_number })) return null;
                 const shipment = summariseShipment(o as any);
-                if (!shipment.hasShipment) return null;
+                // The TRACK link only for a valid https courier page. Otherwise the
+                // number is shown with a copy control, never a dead or unsafe link.
+                const trackHref = customerTrackingHref(shipment.trackingUrl);
                 return (
                   <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-border bg-background/40 px-3 py-2">
                     <Truck className="h-3.5 w-3.5 shrink-0 text-emerald-glow" strokeWidth={2.2} />
                     <span className="font-mono text-[11px] uppercase tracking-[0.16em] text-mist">
-                      {shipment.label}
+                      {shipment.label ?? o.tracking_number}
                     </span>
-                    {shipment.trackingUrl ? (
+                    {trackHref ? (
                       <a
-                        href={shipment.trackingUrl}
+                        href={trackHref}
                         target="_blank"
                         rel="noopener noreferrer"
                         aria-label={`Track shipment for order ${orderRef}`}
@@ -400,28 +433,35 @@ function OrdersVirtualList({
                         Track
                         <ExternalLink className="h-3 w-3" />
                       </a>
-                    ) : null}
+                    ) : (
+                      <TrackingNumberCopy value={(o.tracking_number as string).trim()} orderRef={orderRef} />
+                    )}
                   </div>
                 );
               })()}
-              <ul className="mt-2 space-y-1 text-sm text-pearl">
-                {(o.order_items ?? []).map((it: any) => (
-                  <li key={it.id} className="flex justify-between">
-                    <span>
-                      {it.quantity} × {it.product_title}
-                      {it.variant_label ? ` · ${it.variant_label}` : ""}
-                      {it.customer_input_snapshot?.display?.map((part: any) => (
-                        <span key={part.id} className="block break-words text-xs text-gold/90">
-                          {part.label}: {part.value}
-                        </span>
-                      ))}
-                    </span>
-                    <span className="text-mist">
-                      {formatPriceCents(it.unit_price_cents * it.quantity, o.currency)}
-                    </span>
-                  </li>
-                ))}
-              </ul>
+              {/* C2-02: a mixed order lists its parcel lines and its digital
+                  lines in two sections, so neither reads as the other. A single-kind
+                  order keeps one plain list. */}
+              {splitByLine ? (
+                <div className="mt-2 space-y-3">
+                  <section aria-label="Parcel items">
+                    <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-mist">Parcel</p>
+                    <ul className="mt-1 space-y-1 text-sm text-pearl">
+                      {parcelItems.map((it: any) => renderOrderLine(it, o.currency))}
+                    </ul>
+                  </section>
+                  <section aria-label="Digital and other items">
+                    <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-mist">Digital and other items</p>
+                    <ul className="mt-1 space-y-1 text-sm text-pearl">
+                      {otherItems.map((it: any) => renderOrderLine(it, o.currency))}
+                    </ul>
+                  </section>
+                </div>
+              ) : (
+                <ul className="mt-2 space-y-1 text-sm text-pearl">
+                  {items.map((it: any) => renderOrderLine(it, o.currency))}
+                </ul>
+              )}
               <div className="mt-2 flex justify-between border-t border-border pt-2">
                 <span className="text-xs text-mist">{t("orders.total")}</span>
                 <span className="font-bold text-pearl">{formatPriceCents(o.total_cents, o.currency)}</span>
@@ -445,7 +485,7 @@ function OrdersVirtualList({
                   whatsappConfigured={whatsappNumber != null}
                 />
               )}
-              <OrderTimeline orderId={o.id} />
+              <OrderTimeline orderId={o.id} parcel={parcelPossible} />
               <StaffOrderChip orderId={o.id} />
             </div>
           </div>

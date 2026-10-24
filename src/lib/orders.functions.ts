@@ -15,7 +15,7 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 // import the real reducer without dragging createServerFn/createMiddleware in
 // — which is what lets the order-card test build its fixtures through the
 // same function the server applies, covering the server/client seam.
-import { quoteLinesForCard } from "@/lib/store/order-quote-lines";
+import { cardOrderItems, quoteLinesForCard } from "@/lib/store/order-quote-lines";
 import { ADMIN_AUTHORITY_ROLES } from "@/lib/admin-authority-roles";
 import { dedupeAdminRecipients } from "@/lib/admin-recipients";
 
@@ -387,7 +387,7 @@ export const getMyOrders = createServerFn({ method: "GET" })
         // did not have made it reject the WHOLE statement and blank the
         // customer's orders page. The cost that actually grows without bound is
         // the serialised response, and that is what the reduction bounds.
-        "id, status, total_cents, member_discount_cents, currency, created_at, tracking_number, commerce_quote, order_items(id, quantity, product_title, variant_label, unit_price_cents, customer_input_snapshot)",
+        "id, status, total_cents, member_discount_cents, currency, created_at, tracking_number, commerce_quote, order_items(id, variant_id, quantity, product_title, variant_label, unit_price_cents, customer_input_snapshot)",
       )
       .eq("user_id", userId)
       .order("created_at", { ascending: false });
@@ -405,7 +405,9 @@ export const getMyOrders = createServerFn({ method: "GET" })
         const lines = await orderFulfilmentLinesById(row.id);
         quote_lines = lines === null ? null : quoteLinesForCard({ lines });
       }
-      rows.push({ ...rest, quote_lines });
+      // C2-02: each item carries its own delivery read from its quote line, and
+      // `variant_id` is dropped here so it never leaves the server.
+      rows.push({ ...rest, quote_lines, order_items: cardOrderItems(rest.order_items, commerce_quote) });
     }
 
     // carrier / tracking_url arrive with migration 20260828170000. Naming a

@@ -23,6 +23,7 @@
  * It is deliberately NOT in `order-fulfilment.ts`: that module answers what a
  * line MEANS, this one only narrows what travels. (It is also Task 1's file.)
  */
+import { lineDelivery, type LineDelivery, type QuoteLineLike } from "@/lib/store/order-fulfilment";
 
 /** The two fields, and only the two fields, the customer order card reads. */
 export type CardQuoteLine = {
@@ -52,4 +53,37 @@ export function quoteLinesForCard(commerceQuote: unknown): CardQuoteLine[] | nul
       product_kind: typeof line.product_kind === "string" ? line.product_kind : null,
       delivery_method: typeof line.delivery_method === "string" ? line.delivery_method : null,
     }));
+}
+
+/** An order item as the card reads it: no variant id, plus the delivery of its own line. */
+export type CardOrderItem = Record<string, unknown> & { fulfilment: LineDelivery | null };
+
+/**
+ * Give each order line its own delivery, read from the quote line with the same
+ * variant, and drop `variant_id` so the card never receives it. An item with no
+ * matching quote line (free claims, legacy rows) gets `null`, which the card
+ * treats as "no shipping or download claim".
+ */
+export function cardOrderItems(
+  items: readonly Record<string, unknown>[] | null | undefined,
+  commerceQuote: unknown,
+): CardOrderItem[] {
+  if (!Array.isArray(items)) return [];
+  const quoteLines =
+    commerceQuote && typeof commerceQuote === "object"
+      ? (commerceQuote as { lines?: unknown }).lines
+      : null;
+  const deliveryByVariant = new Map<string, LineDelivery>();
+  if (Array.isArray(quoteLines)) {
+    for (const line of quoteLines) {
+      if (!line || typeof line !== "object") continue;
+      const variantId = (line as { variant_id?: unknown }).variant_id;
+      if (typeof variantId !== "string" || deliveryByVariant.has(variantId)) continue;
+      deliveryByVariant.set(variantId, lineDelivery(line as QuoteLineLike));
+    }
+  }
+  return items.map(({ variant_id, ...item }) => ({
+    ...item,
+    fulfilment: typeof variant_id === "string" ? (deliveryByVariant.get(variant_id) ?? null) : null,
+  }));
 }
