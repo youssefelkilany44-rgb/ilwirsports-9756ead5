@@ -387,7 +387,7 @@ AS $$
          SELECT 1 FROM public.payments p
           WHERE p.order_id = o.id AND p.status IN ('succeeded', 'refunded')
        )
-       AND o.status NOT IN ('cancelled', 'canceled', 'failed', 'paid', 'refunded')
+       AND o.status::text NOT IN ('cancelled', 'canceled', 'failed', 'abandoned', 'paid', 'refunded')
   ), team_pending AS (
     SELECT count(*)::integer AS n
       FROM public.league_teams t JOIN seasons s ON s.id = t.season_id

@@ -248,7 +248,7 @@ AS $$
        OR (e.kind='flex_entry' AND e.target_id=p_season_id))
        AND e.state IN ('pending','fulfilled')
        AND NOT EXISTS (SELECT 1 FROM public.payments p WHERE p.order_id=o.id AND p.status IN ('succeeded','refunded'))
-       AND o.status NOT IN ('cancelled','canceled','failed','paid','refunded')
+       AND o.status::text NOT IN ('cancelled','canceled','failed','abandoned','paid','refunded')
   ), fixture_counts AS (
     SELECT count(*) FILTER (WHERE f.status::text='played' OR f.home_score IS NOT NULL OR f.away_score IS NOT NULL)::integer AS played,
            count(*) FILTER (WHERE f.status::text IN ('scheduled','postponed') AND f.home_score IS NULL AND f.away_score IS NULL)::integer AS scheduled

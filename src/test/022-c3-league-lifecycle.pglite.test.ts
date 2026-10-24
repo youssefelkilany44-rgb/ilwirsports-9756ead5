@@ -139,9 +139,11 @@ const BASE_SCHEMA = `
       ));
     GRANT SELECT ON public.leagues, public.league_seasons TO anon, authenticated;
 
-    CREATE TABLE public.orders (id uuid PRIMARY KEY, status text NOT NULL, total_cents integer NOT NULL DEFAULT 0);
+    CREATE TYPE public.order_status AS ENUM ('pending','paid','shipped','delivered','cancelled','refunded','packed','pending_review','failed','abandoned','refund_requested');
+    CREATE TYPE public.payment_status AS ENUM ('pending','succeeded','failed','refunded','pending_review');
+    CREATE TABLE public.orders (id uuid PRIMARY KEY, status public.order_status NOT NULL, total_cents integer NOT NULL DEFAULT 0);
     CREATE TABLE public.payments (
-      id uuid PRIMARY KEY, order_id uuid NOT NULL REFERENCES public.orders(id), status text NOT NULL
+      id uuid PRIMARY KEY, order_id uuid NOT NULL REFERENCES public.orders(id), status public.payment_status NOT NULL
     );
     CREATE TABLE public.order_entitlements (
       id uuid PRIMARY KEY, order_id uuid NOT NULL REFERENCES public.orders(id),
