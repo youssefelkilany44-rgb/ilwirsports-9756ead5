@@ -107,7 +107,8 @@ describe("Member checkout — all 4 tiers", () => {
   it("checkout component renders member discount section", () => {
     has("src/components/store/Checkout.tsx", "member");
     has("src/components/store/Checkout.tsx", "discount");
-    has("src/components/store/Checkout.tsx", "tier");
+    // The member tier now reaches checkout as the member discount amount (the word "tier" was retired).
+    has("src/components/store/Checkout.tsx", "member_discount_cents");
   });
 
   it("checkout has payment method selection with aria-pressed", () => {
@@ -191,7 +192,8 @@ describe("Digital product auto-delivery", () => {
   it("commerce kernel carries digital product_kind into the paid-order trigger", () => {
     const quote = src("src/lib/commerce-quote.server.ts");
     const trigger = src("supabase/migrations/20260708195642_dee770d6-cec5-4a2c-9de3-ef2248cb9e8a.sql");
-    expect(quote).toContain("product_kind: product.product_kind");
+    // The quote line carries the product kind resolved through the capability seam (quoteLineKind).
+    expect(quote).toContain("product_kind: quoteLineKind(product.product_kind, caps)");
     // §6 seam: the power_up catalog-visibility bypass now reads through
     // resolveProductCapabilities (same intent, single source of truth).
     expect(quote).toContain("resolveProductCapabilities");
