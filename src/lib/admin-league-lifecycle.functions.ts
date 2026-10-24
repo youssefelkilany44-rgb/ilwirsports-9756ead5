@@ -184,6 +184,35 @@ export const staffUpdateSeason = createServerFn({ method: "POST" })
     return lifecycleRpc({ action: "season.update", targetType: "season", targetId: data.seasonId, actorId: userId, patch: data.patch });
   });
 
+const entryPriceInput = z.object({
+  seasonId: z.string().uuid(),
+  entryFeeCents: z.number().int().min(0),
+  /** The stored price the staff member saw. If the stored price has moved, the write is refused. */
+  expectedEntryFeeCents: z.number().int().min(0),
+}).strict();
+
+/** Entry price applies to future payments only: paid and pending entries keep the amount they were given. */
+export const staffSetSeasonEntryPrice = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => entryPriceInput.parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as { supabase: any; userId: string };
+    await requireCompetitionStaff(supabase, userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const snapshot = await readLifecycleSnapshot(supabaseAdmin, "season", data.seasonId);
+    return lifecycleRpc({
+      action: "season.price.update",
+      targetType: "season",
+      targetId: data.seasonId,
+      actorId: userId,
+      patch: { entry_fee_cents: data.entryFeeCents },
+      expectedState: {
+        row: { ...snapshot.row, entry_fee_cents: data.expectedEntryFeeCents },
+        parent: snapshot.parent,
+      },
+    });
+  });
+
 const seasonLifecycleAction = z.enum([
   "league.hide", "league.show", "league.archive",
   "season.hide", "season.show", "season.archive", "season.registration.open", "season.registration.close", "season.reopen",

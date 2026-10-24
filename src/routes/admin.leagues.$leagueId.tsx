@@ -16,6 +16,7 @@ import {
   staffDeleteLeague,
   staffPreviewSeasonDelete,
   staffDeleteSeason,
+  staffSetSeasonEntryPrice,
 } from "@/lib/admin-league-lifecycle.functions";
 import { createFlexSeason, closeFlexSeason } from "@/lib/flex-leagues.functions";
 import { closeLeagueSeason, createSeason } from "@/lib/leagues.functions";
@@ -40,6 +41,13 @@ import { ArrowLeft, Plus, Archive, RefreshCw, Save, CircleCheck, CircleAlert, Ey
 export const Route = createFileRoute("/admin/leagues/$leagueId")({
   component: AdminLeagueDetail,
 });
+
+/** Strict RM to cents for money input: null unless the text is a plain amount with at most two decimals. */
+function strictCentsFromRm(s: string): number | null {
+  const trimmed = s.trim();
+  if (!/^\d+(\.\d{1,2})?$/.test(trimmed)) return null;
+  return Math.round(Number(trimmed) * 100);
+}
 
 function centsFromRm(s: string): number {
   const n = Number(s);
@@ -355,6 +363,22 @@ function SeasonRow({
   const [endsAt, setEndsAt] = useState<string>(season.ends_at ? String(season.ends_at).slice(0, 10) : "");
   const [conduct, setConduct] = useState<string>(String(season.code_of_conduct_md ?? ""));
   const [reopenReason, setReopenReason] = useState("");
+  const [priceRm, setPriceRm] = useState<string>((Number(season.entry_fee_cents ?? 0) / 100).toFixed(2));
+  const setPrice = useServerFn(staffSetSeasonEntryPrice);
+  const priceMut = useMutation({
+    mutationFn: (entryFeeCents: number) =>
+      setPrice({ data: { seasonId: season.id, entryFeeCents, expectedEntryFeeCents: Number(season.entry_fee_cents ?? 0) } }),
+    onSuccess: (result: any) => {
+      if (reportLifecycleResult(result, t, "league.admin.lifecycle.priceSaved")) onChanged();
+    },
+    onError: (error: any) => {
+      toast.error(
+        String(error?.message ?? "").includes("RECORD_CHANGED")
+          ? t("league.admin.lifecycle.priceChanged")
+          : t("league.admin.lifecycle.saveFailed"),
+      );
+    },
+  });
   // The checklist runs while a close is actually possible (active season) and
   // re-reads after every mutation, so an overridden close can't hide behind a
   // stale "ready".
@@ -475,6 +499,38 @@ function SeasonRow({
           seasonName={season.name}
           leagueId={leagueId}
         />
+      )}
+      {season.status === "completed" ? (
+        <p className="mt-3 text-xs text-muted-foreground">{t("league.admin.lifecycle.priceLocked")}</p>
+      ) : (
+        <section className="mt-3 rounded-lg border border-border/60 p-3">
+          <label htmlFor={`season-price-${season.id}`} className="block text-xs text-muted-foreground">{t("league.admin.lifecycle.entryFeeRm")}</label>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <input
+              id={`season-price-${season.id}`}
+              value={priceRm}
+              onChange={(event) => setPriceRm(event.target.value)}
+              inputMode="decimal"
+              className="min-h-[44px] w-32 rounded-md border border-border bg-background px-3 text-sm"
+            />
+            <button
+              type="button"
+              disabled={priceMut.isPending}
+              onClick={() => {
+                const cents = strictCentsFromRm(priceRm);
+                if (cents === null) {
+                  toast.error(t("league.admin.lifecycle.priceInvalid"));
+                  return;
+                }
+                if (window.confirm(t("league.admin.lifecycle.priceConfirm"))) priceMut.mutate(cents);
+              }}
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-md border border-border px-3 text-xs disabled:opacity-50"
+            >
+              {priceMut.isPending ? t("league.admin.lifecycle.saving") : t("league.admin.lifecycle.savePrice")}
+            </button>
+          </div>
+          <p className="mt-2 text-xs text-muted-foreground">{t("league.admin.lifecycle.priceFutureOnly")}</p>
+        </section>
       )}
       <SeasonStaffControls seasonId={season.id} onChanged={onChanged} />
       <SeasonDeleteControls seasonId={season.id} onDeleted={onChanged} t={t} />

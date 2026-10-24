@@ -22,7 +22,7 @@ export type LifecycleSnapshotClient = {
 export const LEAGUE_SNAPSHOT_COLUMNS =
   "id,name,status,is_hidden,review_status,slug,sport,format,city,region,description,logo_url";
 export const SEASON_SNAPSHOT_COLUMNS =
-  "id,league_id,name,status,is_hidden,registration_open,starts_at,ends_at,max_teams,code_of_conduct_md";
+  "id,league_id,name,status,is_hidden,registration_open,starts_at,ends_at,max_teams,code_of_conduct_md,entry_fee_cents";
 export const PARENT_LEAGUE_SNAPSHOT_COLUMNS = "id,status,is_hidden,review_status,slug,format";
 
 export async function readLifecycleSnapshot(

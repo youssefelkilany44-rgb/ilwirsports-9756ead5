@@ -62,6 +62,15 @@ const HISTORY_HONOUR = "f9f9f9f9-f9f9-49f9-89f9-f9f9f9f9f9f9";
 const HISTORY_SNAPSHOT = "fafafafa-fafa-4afa-8afa-fafafafafafa";
 const HISTORY_ACCEPTANCE = "fbfbfbfb-fbfb-4bfb-8bfb-fbfbfbfbfbfb";
 const HISTORY_RATING = "fcfcfcfc-fcfc-4cfc-8cfc-fcfcfcfcfcfc";
+const PRICE_LEAGUE = "fdfdfdfd-fdfd-4dfd-8dfd-fdfdfdfdfdfd";
+const PRICE_SEASON = "fefefefe-fefe-4efe-8efe-fefefefefefe";
+const PRICE_TEAM_PAID = "0b0b0b0b-0b0b-40b0-80b0-0b0b0b0b0b0b";
+const PRICE_TEAM_PENDING = "0c0c0c0c-0c0c-40c0-80c0-0c0c0c0c0c0c";
+const PRICE_ORDER_PAID = "0d0d0d0d-0d0d-40d0-80d0-0d0d0d0d0d0d";
+const PRICE_ORDER_PENDING = "0e0e0e0e-0e0e-40e0-80e0-0e0e0e0e0e0e";
+const PRICE_ENT_PAID = "0f0f0f0f-0f0f-40f0-80f0-0f0f0f0f0f0f";
+const PRICE_ENT_PENDING = "1a1a1a1a-1a1a-41a1-81a1-1a1a1a1a1a1a";
+const PRICE_PAYMENT = "1b1b1b1b-1b1b-41b1-81b1-1b1b1b1b1b1b";
 
 let db: PGlite;
 
@@ -138,7 +147,7 @@ beforeAll(async () => {
       ));
     GRANT SELECT ON public.leagues, public.league_seasons TO anon, authenticated;
 
-    CREATE TABLE public.orders (id uuid PRIMARY KEY, status text NOT NULL);
+    CREATE TABLE public.orders (id uuid PRIMARY KEY, status text NOT NULL, total_cents integer NOT NULL DEFAULT 0);
     CREATE TABLE public.payments (
       id uuid PRIMARY KEY, order_id uuid NOT NULL REFERENCES public.orders(id), status text NOT NULL
     );
@@ -257,6 +266,20 @@ beforeAll(async () => {
       ('${HISTORY_ACCEPTANCE}','${PUBLIC_USER}','${HISTORY_SEASON}','legacy');
     INSERT INTO public.flex_rating_history (id,user_id,season_id,rating_after) VALUES
       ('${HISTORY_RATING}','${PUBLIC_USER}','${HISTORY_SEASON}',1500);
+    INSERT INTO public.leagues (id,name,slug,sport,format,status,organizer_id,organizer_user_id) VALUES
+      ('${PRICE_LEAGUE}','Price league','price-league','tennis','team','open','${OWNER}','${OWNER}');
+    INSERT INTO public.league_seasons (id,league_id,name,status,registration_open,entry_fee_cents) VALUES
+      ('${PRICE_SEASON}','${PRICE_LEAGUE}','Price season','open',true,3000);
+    INSERT INTO public.league_teams (id,season_id,amount_cents,status) VALUES
+      ('${PRICE_TEAM_PAID}','${PRICE_SEASON}',3000,'confirmed'),
+      ('${PRICE_TEAM_PENDING}','${PRICE_SEASON}',3000,'pending_payment');
+    INSERT INTO public.orders (id,status,total_cents) VALUES
+      ('${PRICE_ORDER_PAID}','paid',3000),('${PRICE_ORDER_PENDING}','pending',3000);
+    INSERT INTO public.payments (id,order_id,status) VALUES
+      ('${PRICE_PAYMENT}','${PRICE_ORDER_PAID}','succeeded');
+    INSERT INTO public.order_entitlements (id,order_id,kind,target_id,state,competition_league_id,competition_season_id) VALUES
+      ('${PRICE_ENT_PAID}','${PRICE_ORDER_PAID}','league_entry','${PRICE_TEAM_PAID}','fulfilled','${PRICE_LEAGUE}','${PRICE_SEASON}'),
+      ('${PRICE_ENT_PENDING}','${PRICE_ORDER_PENDING}','league_entry','${PRICE_TEAM_PENDING}','pending','${PRICE_LEAGUE}','${PRICE_SEASON}');
   `);
 });
 
@@ -582,6 +605,57 @@ describe("guarded delete count authority", () => {
     expect(leagueResult).toMatchObject({ ok: false, deleted: false });
     expect(leagueResult.reason).toMatch(/club honour record/);
     expect(await scalar(`SELECT count(*) FROM public.leagues WHERE id=$1::uuid`, [HISTORY_LEAGUE])).toBe(1);
+  });
+
+  it("changes the entry price for future payments only and keeps paid and pending amounts", async () => {
+    expect(await scalar(`SELECT entry_fee_cents FROM public.league_seasons WHERE id=$1::uuid`, [PRICE_SEASON])).toBe(3000);
+    const expected = (await db.query<{ expected: unknown }>(
+      `SELECT jsonb_build_object('row', to_jsonb(s), 'parent', to_jsonb(l)) AS expected
+         FROM public.league_seasons s JOIN public.leagues l ON l.id = s.league_id WHERE s.id=$1::uuid`, [PRICE_SEASON],
+    )).rows[0].expected;
+    const result = (await db.query<{ result: { ok: boolean; target_type: string } }>(
+      `SELECT public.manage_league_lifecycle('season.price.update','season',$1::uuid,$2::uuid,$3::jsonb,NULL,$4::jsonb) AS result`,
+      [PRICE_SEASON, OWNER, JSON.stringify({ entry_fee_cents: 5000 }), JSON.stringify(expected)],
+    )).rows[0].result;
+    expect(result).toMatchObject({ ok: true, target_type: "season" });
+    expect(await scalar(`SELECT entry_fee_cents FROM public.league_seasons WHERE id=$1::uuid`, [PRICE_SEASON])).toBe(5000);
+    expect(await scalar(`SELECT amount_cents FROM public.league_teams WHERE id=$1::uuid`, [PRICE_TEAM_PAID])).toBe(3000);
+    expect(await scalar(`SELECT amount_cents FROM public.league_teams WHERE id=$1::uuid`, [PRICE_TEAM_PENDING])).toBe(3000);
+    expect(await scalar(`SELECT total_cents FROM public.orders WHERE id=$1::uuid`, [PRICE_ORDER_PAID])).toBe(3000);
+    expect(await scalar(`SELECT total_cents FROM public.orders WHERE id=$1::uuid`, [PRICE_ORDER_PENDING])).toBe(3000);
+    const audit = (await db.query<{ metadata: { before: { entry_fee_cents: number }; after: { entry_fee_cents: number } } }>(
+      `SELECT metadata FROM public.admin_audit_log WHERE action='season.price.update' AND resource_id=$1`, [PRICE_SEASON],
+    )).rows;
+    expect(audit).toHaveLength(1);
+    expect(audit[0].metadata.before.entry_fee_cents).toBe(3000);
+    expect(audit[0].metadata.after.entry_fee_cents).toBe(5000);
+  });
+
+  it("refuses a price change made after the preview, and writes neither the price nor an audit row", async () => {
+    const staleExpected = (await db.query<{ expected: unknown }>(
+      `SELECT jsonb_build_object('row', jsonb_set(to_jsonb(s), '{entry_fee_cents}', '3000'::jsonb), 'parent', to_jsonb(l)) AS expected
+         FROM public.league_seasons s JOIN public.leagues l ON l.id = s.league_id WHERE s.id=$1::uuid`, [PRICE_SEASON],
+    )).rows[0].expected;
+    const result = (await db.query<{ result: { ok: boolean; reason: string } }>(
+      `SELECT public.manage_league_lifecycle('season.price.update','season',$1::uuid,$2::uuid,$3::jsonb,NULL,$4::jsonb) AS result`,
+      [PRICE_SEASON, OWNER, JSON.stringify({ entry_fee_cents: 9000 }), JSON.stringify(staleExpected)],
+    )).rows[0].result;
+    expect(result).toMatchObject({ ok: false, reason: "RECORD_CHANGED_REPREVIEW" });
+    expect(await scalar(`SELECT entry_fee_cents FROM public.league_seasons WHERE id=$1::uuid`, [PRICE_SEASON])).toBe(5000);
+    expect(await scalar(`SELECT count(*) FROM public.admin_audit_log WHERE action='season.price.update' AND resource_id=$1`, [PRICE_SEASON])).toBe(1);
+  });
+
+  it("refuses a negative or fractional price, a patch without the price, and a completed season, with no change", async () => {
+    const call = (seasonId: string, patch: unknown) => db.query(
+      `SELECT public.manage_league_lifecycle('season.price.update','season',$1::uuid,$2::uuid,$3::jsonb,NULL,NULL)`,
+      [seasonId, OWNER, JSON.stringify(patch)],
+    );
+    await expect(call(PRICE_SEASON, { entry_fee_cents: -1 })).rejects.toThrow(/ENTRY_PRICE_INVALID/);
+    await expect(call(PRICE_SEASON, { entry_fee_cents: 12.5 })).rejects.toThrow(/ENTRY_PRICE_INVALID/);
+    await expect(call(PRICE_SEASON, { name: "Renamed" })).rejects.toThrow(/ENTRY_PRICE_INVALID/);
+    await expect(call(AUDIT_FAIL_SEASON, { entry_fee_cents: 4000 })).rejects.toThrow(/PRICE_CHANGE_NOT_ALLOWED_FOR_COMPLETED_SEASON/);
+    expect(await scalar(`SELECT entry_fee_cents FROM public.league_seasons WHERE id=$1::uuid`, [PRICE_SEASON])).toBe(5000);
+    expect(await scalar(`SELECT entry_fee_cents FROM public.league_seasons WHERE id=$1::uuid`, [AUDIT_FAIL_SEASON])).toBe(0);
   });
 
   it("counts only verified paid league/flex entitlements and real played states", async () => {

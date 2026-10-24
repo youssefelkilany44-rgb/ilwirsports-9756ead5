@@ -127,6 +127,7 @@ BEGIN
          OR (v_expected_parent->>'is_hidden')::boolean IS DISTINCT FROM v_league.is_hidden
          OR (v_expected_parent->>'review_status') IS DISTINCT FROM v_league.review_status::text
          OR (v_expected_parent->>'slug') IS DISTINCT FROM v_league.slug
+         OR (p_action = 'season.price.update' AND (v_expected_row->>'entry_fee_cents')::integer IS DISTINCT FROM v_season.entry_fee_cents)
          OR (v_expected_parent->>'format') IS DISTINCT FROM v_league.format THEN
         RETURN jsonb_build_object('ok', false, 'reason', 'RECORD_CHANGED_REPREVIEW');
       END IF;
@@ -172,6 +173,24 @@ BEGIN
         RAISE EXCEPTION 'SEASON_REOPEN_BLOCKED_BY_LEAGUE_VISIBILITY' USING ERRCODE = '55000';
       END IF;
       UPDATE public.league_seasons SET status = 'open'::public.league_season_status, registration_open = true
+       WHERE id = p_target_id RETURNING to_jsonb(league_seasons) INTO v_after;
+    ELSIF p_action = 'season.price.update' THEN
+      -- The entry price applies to future payments only. league_teams.amount_cents and
+      -- orders.total_cents are snapshots taken at join or checkout; this branch never writes them.
+      IF v_season.status::text = 'completed' THEN
+        RAISE EXCEPTION 'PRICE_CHANGE_NOT_ALLOWED_FOR_COMPLETED_SEASON' USING ERRCODE = '55000';
+      END IF;
+      IF jsonb_typeof(coalesce(p_patch, '{}'::jsonb)) <> 'object'
+         OR NOT (coalesce(p_patch, '{}'::jsonb) ? 'entry_fee_cents')
+         OR jsonb_typeof(p_patch->'entry_fee_cents') <> 'number'
+         OR (p_patch->>'entry_fee_cents')::numeric < 0
+         OR (p_patch->>'entry_fee_cents')::numeric <> trunc((p_patch->>'entry_fee_cents')::numeric) THEN
+        RAISE EXCEPTION 'ENTRY_PRICE_INVALID' USING ERRCODE = '22023';
+      END IF;
+      FOR v_key IN SELECT jsonb_object_keys(p_patch) LOOP
+        IF v_key <> 'entry_fee_cents' THEN RAISE EXCEPTION 'LIFECYCLE_PATCH_FIELD_NOT_ALLOWED' USING ERRCODE = '22023'; END IF;
+      END LOOP;
+      UPDATE public.league_seasons SET entry_fee_cents = (p_patch->>'entry_fee_cents')::integer
        WHERE id = p_target_id RETURNING to_jsonb(league_seasons) INTO v_after;
     ELSE
       RAISE EXCEPTION 'LIFECYCLE_ACTION_INVALID' USING ERRCODE = '22023';

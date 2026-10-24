@@ -25,6 +25,7 @@ const SEASON_ACTIONS = [
   "season.registration.open",
   "season.registration.close",
   "season.reopen",
+  "season.price.update",
   "season.delete",
 ] as const;
 const ACTIONS = [...LEAGUE_ACTIONS, ...SEASON_ACTIONS] as const;
@@ -40,6 +41,7 @@ const patchSchema = z.object({
   ends_at: z.string().datetime().nullable().optional(),
   max_teams: z.number().int().min(2).max(256).optional(),
   code_of_conduct_md: z.string().max(8000).nullable().optional(),
+  entry_fee_cents: z.number().int().min(0).optional(),
 }).strict();
 
 const leagueCreateSchema = z.object({
@@ -145,7 +147,7 @@ export default defineTool({
   name: TOOL_NAME,
   title: "Competition Staff: Manage League Lifecycle (preview & confirm)",
   description:
-    "Competition staff can preview and confirm league/season creation, field edits, registration open/close, reasoned season reopen, hide, archive, and guarded league or season deletion. Every mutation uses a single-use token bound to the exact action and current editable record. Reopen needs a reason of at least 8 characters. Delete is refused if payment, pending checkout, entrants, fixtures, or matches would be stranded; the response explains the blocker and offers Archive.",
+    "Competition staff can preview and confirm league/season creation, field edits, registration open/close, reasoned season reopen, hide, archive, and guarded league or season deletion, and season entry price changes that apply to future payments only. Every mutation uses a single-use token bound to the exact action and current editable record. Reopen needs a reason of at least 8 characters. Delete is refused if payment, pending checkout, entrants, fixtures, or matches would be stranded; the response explains the blocker and offers Archive.",
   annotations: { destructiveHint: true },
   inputSchema: {
     action: z.enum(ACTIONS).describe("Lifecycle action to preview, then confirm"),
@@ -268,6 +270,9 @@ export default defineTool({
         proposed: isCreate ? createData : undefined,
         counts,
         would_delete: action === "league.delete" || action === "season.delete" ? true : undefined,
+        price_note: action === "season.price.update"
+          ? "Only new entries use the new price. Paid and pending entries keep the price they were given."
+          : undefined,
         confirm_token,
         next_action: "Re-call this tool with the same action, target_id or create fields, patch and reason, plus this confirm_token.",
       });

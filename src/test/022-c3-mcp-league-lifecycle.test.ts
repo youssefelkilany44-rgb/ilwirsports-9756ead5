@@ -361,4 +361,38 @@ describe("staff_manage_league_lifecycle: bound lifecycle confirm and safe deleti
       args: { p_action: "season.reopen", p_target_id: SEASON, p_reason: "Organiser asked to reopen" },
     });
   });
+
+  it("previews and confirms a season entry price change bound to the stored price", async () => {
+    h.seasons.set(SEASON, {
+      id: SEASON, league_id: LEAGUE, name: "Autumn", status: "open", is_hidden: false,
+      registration_open: true, starts_at: null, ends_at: null, max_teams: 8, code_of_conduct_md: null, entry_fee_cents: 3000,
+    });
+    h.leagues.set(LEAGUE, { id: LEAGUE, status: "open", is_hidden: false, review_status: "approved", slug: "local", format: "team" });
+    const input = { action: "season.price.update", target_id: SEASON, confirm: true, patch: { entry_fee_cents: 5000 } };
+    const preview = payload(await run(input));
+    expect(preview.record).toMatchObject({ entry_fee_cents: 3000 });
+    expect(preview.price_note).toMatch(/Paid and pending entries keep the price/);
+    expect(preview.confirm_token).toBeDefined();
+    const out = payload(await run({ ...input, confirm_token: preview.confirm_token }));
+    expect(out).toMatchObject({ ok: true, action: "season.price.update" });
+    expect(h.rpcCalls.at(-1)).toMatchObject({
+      name: "manage_league_lifecycle",
+      args: { p_action: "season.price.update", p_patch: { entry_fee_cents: 5000 }, p_expected_state: { row: { entry_fee_cents: 3000 } } },
+    });
+  });
+
+  it("refuses a price confirm when the stored price changed after the preview", async () => {
+    h.seasons.set(SEASON, {
+      id: SEASON, league_id: LEAGUE, name: "Autumn", status: "open", is_hidden: false,
+      registration_open: true, starts_at: null, ends_at: null, max_teams: 8, code_of_conduct_md: null, entry_fee_cents: 3000,
+    });
+    h.leagues.set(LEAGUE, { id: LEAGUE, status: "open", is_hidden: false, review_status: "approved", slug: "local", format: "team" });
+    const input = { action: "season.price.update", target_id: SEASON, confirm: true, patch: { entry_fee_cents: 5000 } };
+    const preview = payload(await run(input));
+    h.seasons.set(SEASON, { ...h.seasons.get(SEASON), entry_fee_cents: 4000 });
+    const result = await run({ ...input, confirm_token: preview.confirm_token });
+    expect(result.isError).toBe(true);
+    expect(result.structuredContent.error.code).toBe("confirm_token_stale");
+    expect(h.rpcCalls).toHaveLength(0);
+  });
 });
