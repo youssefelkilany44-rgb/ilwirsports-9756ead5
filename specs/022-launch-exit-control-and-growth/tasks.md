@@ -918,3 +918,40 @@ lane MCP.
 - [ ] C3-A Admin navigation and categorisation: NOT STARTED in Phase C worker #4. The inventory and the shell changes are not done.
 - [ ] C3-B Every admin tab with real inputs, outputs and telemetry analytics: NOT STARTED.
 - [ ] C3-C Connectors status (truthful, no secrets, working how-to-connect links): NOT STARTED.
+
+## Phase C.3 worker #5 (2026-10-25, LOCAL_TESTED, not pushed, not deployed)
+
+Coordinator decisions applied (final, not re-asked):
+
+- [x] DEC-1 Playoff size follows the season's qualifier rule (`qualifier_rules.top_n`, default 8, clamped 2..64). One reader, `src/lib/leagues/playoff-size.ts`. The team engine (`runLeagueSeasonClose`), the flex engine (`runFlexSeasonClose`), the auto-close scheduler, both MCP close tools, the organizer console and the public bracket (`FlexPlayoffs`) read it. No caller can pass a size; the console "Top" box is now a read-only statement of the rule. The rule is read before the override audit, so a failed read cannot leave an audit row for a close that never ran. Migration `supabase/migrations/20261025120000_season_playoff_top_n.sql` (definer `public.season_playoff_top_n(uuid)`, returns the integer only, granted to anon and authenticated because the bracket is public). Tests: `022-c3-playoff-size-rule` 12/12, `022-c3-playoff-size-rpc.pglite` 7/7. Commit `dd40e1fbb`. Re-pins with behaviour kept: `015-flex-qualifier`, `022-lg-flex-rules`, `022-c3-e-admin-close-season`, `022-mcp-staff-flex`, `season-close-readiness`. `season-close-idempotency` was red at HEAD (it pinned the removed `season-close.ts` engine); its already_closed behaviour is re-pinned to `runLeagueSeasonClose` and `season-auto-close.server.ts`.
+- [x] DEC-2 Profile tab "Help & Legal": About, Contact, FAQ, Privacy policy, Cookie policy, Terms of service, Disclaimer, Editorial policy, About the author. `src/components/profile/HelpLegalCard.tsx`, mounted in `src/routes/_tabs.profile.tsx`; eleven `profile.helpLegal.*` keys in all seven locale blocks. Test `022-c3-profile-help-legal` 26/26, `i18n-no-missing-keys` 6/6. Commit `ede9c01a6`. OPEN: the non-English labels were written by the worker and need a native-speaker check; "About the author" links to the founder's profile because no authors index page exists.
+- [x] DEC-3 `mcp-tool-error-contract-d9` control compares the installed `@lovable.dev/mcp-js` (0.20.0) with `bun.lock` (0.20.0), the lockfile Lovable installs with. Test 3/3. Commit `98443e2b5`. OPEN: `package-lock.json` still pins 0.20.1. Regenerating it needs an npm install, which this worker may not run. Owner or coordinator item.
+
+C3-E (season and playoff side)
+
+- [x] C3-E-a Staff set the playoff size: `staff_set_season_playoff_size` (guard `requireStaff` with COMPETITION_ROLES; preview binds the current size, the proposed size and the reason into the confirm token; a closed season is refused; the write is audited as `season_playoff_size.set`; an audit failure is returned as `audit_failed`). Test `022-c3-e-playoff-size-tool` 11/11. Registry 138 to 139 (five pinning tests bumped on their exact lines). Commit `cbd29cafe`.
+- [x] C3-E-b LEAGUES (staff) playbook text in `src/lib/mcp/index.ts` covers the playoff size rule and the new tool.
+
+C3-F
+
+- [x] C3-F gaps closed by behaviour tests: `admin_standings_review` 6/6 (the tool now reports `playoff_top_n` and `qualifies_for_playoff`, ranked among confirmed teams, and returns `query_failed` instead of an empty qualifier list when the confirmed-team read fails), `admin_reviews_moderate` 10/10, `admin_article_comments_moderate` 6/6. Negative controls run and restored: removing the confirmed check fails 2 standings tests; removing the masking fails 1 reviews test; inverting the hide mapping fails 2 article-comment tests. Commit `d5624d8b7`. The capability matrix rows now name these tests.
+
+C3-A (admin navigation)
+
+- [x] C3-A The admin menu has 100 entries in eight purpose-labelled sections (Overview, Store, Payments, Content, Community, Members, Growth, Ops), one purpose line each, rendered in the sidebar. Every admin route file is either a menu entry or listed in `ADMIN_NAV_HIDDEN` with a written reason. The hidden reasons are checked against the page that opens each route (Store hub tabs, the Audit trail row, the `/admin/audit` redirect). Test `022-c3-a-admin-nav-coverage` 12/12. Negative control: removing the Security Findings entry fails the coverage test. Commit `7b907608a`. Added to the menu: Flex Disputes, Competitions, New Competition, Clubs, Reviews, Promo Codes, Payouts, Offers, Bundles, Power-ups, Wishlist, Store Health, Feed Diff, Store Settings, Campaign Status, Notification Audit, Service Worker Failures, Session Edit Emails, Attendance Anomalies, Mosque Metrics, Reputation Verify, Push Diagnostics, Operations Coverage, AI Calls, Store MCP Control, Store MCP Audit, Security Findings. "Monitoring" removed from Overview (it duplicated Delivery Monitoring).
+
+NOT DONE (exact list)
+
+- [ ] C3-E-c Create, edit, re-open, hide, archive and delete a league or a season. Delete only when nothing is paid or played, otherwise archive with the reason shown. Not built; no MCP tool exists for these (named gaps in the C3-F matrix).
+- [ ] C3-E-d Price edits apply to future payments only, audited. Not built.
+- [ ] C3-E-e Staff remove, report and message players (single and season-wide) with a reason the player sees; a paid removal asks the refund question, as sessions do. Not built.
+- [ ] C3-E-f Flex match reschedule for staff. Not built (named gap).
+- [ ] C3-E-g Per-player errors and blocked-actions view from real telemetry rows. Not built.
+- [ ] C3-E-h Staff Lens inline actions on league, season, match and player surfaces. Not built.
+- [ ] C3-E-i Admin league sub-tabs redesigned as one flow (Create, Manage season, Players, Matches, Disputes, Payments, Close). Not built. The organizer console's end-of-season panel now shows the rule read-only; the admin league screen was not reviewed for a size control (it calls the same close without a size).
+- [ ] C3-B Every admin tab with real inputs, outputs and telemetry analytics, every state designed. NOT STARTED.
+- [ ] C3-C Connector status (connected, not connected, last success, last error; a working how-to-connect link; no secrets). NOT STARTED.
+- [ ] C3-A browser proof: every admin route reached by clicks in a browser (Phase D, C3-D rows). Source proof only: 129 of 129 admin routes have a clickable reference or a menu entry.
+- [ ] DEC-2 native-speaker check of the six non-English Help & Legal label sets. OPEN.
+- [ ] DEC-3 `package-lock.json` still pins mcp-js 0.20.1 (owner or coordinator, with an npm install). OPEN.
+- [ ] Migration `20261025120000_season_playoff_top_n.sql` is PGlite-tested only. NOT applied live. The coordinator applies it with the other pending migrations, after Publish and a read-only check.
