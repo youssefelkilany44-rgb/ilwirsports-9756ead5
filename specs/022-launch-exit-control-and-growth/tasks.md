@@ -848,3 +848,7 @@ lane MCP.
 | FR-088 | spec rule + T143, T184 (real-traffic loop) |
 | FR-089 | T185 |
 
+
+## Phase C.2 (2026-10-24)
+
+- [x] C2-01 Build safety guard: every `src/routes/**` `createFileRoute(` passes a plain absolute string literal, no `as any` route id. Files: `src/test/022-c2-route-literal-ids.test.ts`. Tests: "route id rule: checker negative controls" (4) + "every route file under src/routes" (2), 6/6 on HEAD. Negative control: temporary `src/routes/zz-c2-negative-control.tsx` with `createFileRoute(routeId as any)` failed the guard at line 3 (file then removed).
