@@ -7,6 +7,7 @@ import { COMPETITION_ROLES } from "@/lib/competition-roles";
 import { leagueDeleteDecision } from "@/lib/leagues/league-delete-guard";
 import { readLifecycleSnapshot } from "@/lib/leagues/lifecycle-snapshot";
 import { seasonReopenDecision } from "@/lib/leagues/season-reopen-guard";
+import { buildPlayerIssues } from "@/lib/leagues/player-issues";
 
 async function requireCompetitionStaff(supabase: any, userId: string) {
   try {
@@ -211,6 +212,65 @@ export const staffSetSeasonEntryPrice = createServerFn({ method: "POST" })
         parent: snapshot.parent,
       },
     });
+  });
+
+/**
+ * C4 / C3-E-g — each player's problems in one season, from real rows. Read-only; competition staff only.
+ * Failed joins and conduct-gate refusals are not persisted yet, so the response says they are not recorded.
+ */
+export const staffGetSeasonPlayerIssues = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ seasonId: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as { supabase: any; userId: string };
+    await requireCompetitionStaff(supabase, userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const db = supabaseAdmin as any;
+    const loadError = "Could not load this season's player issues. Try again.";
+    const teams = await db.from("league_teams").select("id").eq("season_id", data.seasonId);
+    if (teams.error) throw new Error(loadError);
+    const teamIds: string[] = (teams.data ?? []).map((row: { id: string }) => row.id);
+    // The same bindings season_delete_counts uses: flex entries target the season, team entries target the team.
+    const flexRows = await db.from("order_entitlements").select("order_id,user_id").eq("kind", "flex_entry").eq("target_id", data.seasonId);
+    const teamRows = teamIds.length
+      ? await db.from("order_entitlements").select("order_id,user_id").eq("kind", "league_entry").in("target_id", teamIds)
+      : { data: [], error: null };
+    if (flexRows.error || teamRows.error) throw new Error(loadError);
+    const entitlements: Array<{ order_id: string; user_id: string }> = [...(flexRows.data ?? []), ...(teamRows.data ?? [])];
+    const userByOrder = new Map(entitlements.map((row) => [row.order_id, row.user_id]));
+    const orderIds = [...userByOrder.keys()];
+    const failed = orderIds.length
+      ? await db.from("payments").select("order_id,provider,amount_cents,currency,created_at").in("order_id", orderIds).eq("status", "failed")
+      : { data: [], error: null };
+    if (failed.error) throw new Error(loadError);
+    const disputed = await db
+      .from("flex_matches")
+      .select("id,scheduled_at,side_a:flex_players!flex_matches_side_a_player_id_fkey(user_id),side_b:flex_players!flex_matches_side_b_player_id_fkey(user_id),partner_a:flex_players!flex_matches_partner_a_id_fkey(user_id),partner_b:flex_players!flex_matches_partner_b_id_fkey(user_id)")
+      .eq("season_id", data.seasonId)
+      .eq("status", "disputed");
+    if (disputed.error) throw new Error(loadError);
+    const payments = (failed.data ?? []).map((row: any) => ({
+      userId: userByOrder.get(String(row.order_id)) ?? "",
+      orderId: String(row.order_id),
+      provider: String(row.provider),
+      amountCents: Number(row.amount_cents),
+      currency: String(row.currency),
+      failedAt: row.created_at ? String(row.created_at) : null,
+    })).filter((row: { userId: string }) => row.userId.length > 0);
+    const disputes = (disputed.data ?? []).flatMap((row: any) =>
+      [row.side_a?.user_id, row.side_b?.user_id, row.partner_a?.user_id, row.partner_b?.user_id]
+        .filter((id: unknown): id is string => typeof id === "string")
+        .map((id: string) => ({ userId: id, matchId: String(row.id), scheduledAt: row.scheduled_at ? String(row.scheduled_at) : null })),
+    );
+    const built = buildPlayerIssues(payments, disputes);
+    const names: Record<string, string> = {};
+    const userIds = [...new Set(built.issues.map((issue) => issue.userId))];
+    if (userIds.length) {
+      const profiles = await db.from("profiles").select("id,display_name").in("id", userIds);
+      if (profiles.error) throw new Error("Could not load player names. Try again.");
+      for (const profile of profiles.data ?? []) names[String(profile.id)] = String(profile.display_name ?? "");
+    }
+    return { issues: built.issues, notRecorded: [...built.notRecorded], names };
   });
 
 const seasonLifecycleAction = z.enum([

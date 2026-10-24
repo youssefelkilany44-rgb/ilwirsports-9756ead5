@@ -17,6 +17,7 @@ import {
   staffPreviewSeasonDelete,
   staffDeleteSeason,
   staffSetSeasonEntryPrice,
+  staffGetSeasonPlayerIssues,
 } from "@/lib/admin-league-lifecycle.functions";
 import { createFlexSeason, closeFlexSeason } from "@/lib/flex-leagues.functions";
 import { closeLeagueSeason, createSeason } from "@/lib/leagues.functions";
@@ -532,6 +533,7 @@ function SeasonRow({
           <p className="mt-2 text-xs text-muted-foreground">{t("league.admin.lifecycle.priceFutureOnly")}</p>
         </section>
       )}
+      <SeasonPlayerIssues seasonId={season.id} t={t} />
       <SeasonStaffControls seasonId={season.id} onChanged={onChanged} />
       <SeasonDeleteControls seasonId={season.id} onDeleted={onChanged} t={t} />
       <div className="mt-3 flex items-center justify-between">
@@ -557,6 +559,59 @@ function SeasonRow({
         </div>
       </div>
     </div>
+  );
+}
+
+/** C4 / C3-E-g — each player's failed payments and disputes in this season, loaded on request from real rows. */
+function SeasonPlayerIssues({ seasonId, t }: { seasonId: string; t: Translate }) {
+  const load = useServerFn(staffGetSeasonPlayerIssues);
+  const [open, setOpen] = useState(false);
+  const issues = useQuery({
+    queryKey: ["season-player-issues", seasonId],
+    queryFn: () => load({ data: { seasonId } }),
+    enabled: open,
+  });
+  const result: any = issues.data;
+  return (
+    <section className="mt-3 rounded-lg border border-border/60 p-3">
+      <button
+        type="button"
+        onClick={() => setOpen((value) => !value)}
+        aria-expanded={open}
+        className="inline-flex min-h-[44px] items-center gap-2 rounded-md border border-border px-3 text-xs"
+      >
+        {t("league.admin.issues.title")}
+      </button>
+      {open && (
+        <div className="mt-3" role="status">
+          {issues.isLoading && <p className="text-xs text-muted-foreground">{t("league.admin.issues.loading")}</p>}
+          {issues.isError && (
+            <p className="text-xs text-rose-200" role="alert">
+              {t("league.admin.issues.loadFailed")}{" "}
+              <button type="button" onClick={() => issues.refetch()} className="underline">{t("league.admin.issues.retry")}</button>
+            </p>
+          )}
+          {result && result.issues.length === 0 && <p className="text-xs text-muted-foreground">{t("league.admin.issues.empty")}</p>}
+          {result && result.issues.length > 0 && (
+            <ul className="grid gap-2 text-xs">
+              {result.issues.map((issue: any, index: number) => (
+                <li key={`${issue.kind}-${issue.reference}-${index}`} className="rounded-md border border-border/60 p-2">
+                  <span className="font-semibold">{result.names[issue.userId] || String(issue.userId).slice(0, 8)}</span>
+                  {" — "}
+                  {issue.kind === "payment_failed" ? t("league.admin.issues.paymentFailed") : t("league.admin.issues.dispute")}
+                  {issue.kind === "payment_failed" && typeof issue.amountCents === "number"
+                    ? ` · ${issue.currency ?? "MYR"} ${(issue.amountCents / 100).toFixed(2)}`
+                    : ""}
+                  {issue.at ? ` · ${new Date(issue.at).toLocaleDateString()}` : ""}
+                  {` · ${String(issue.reference).slice(0, 8)}`}
+                </li>
+              ))}
+            </ul>
+          )}
+          {result && <p className="mt-2 text-[11px] text-muted-foreground">{t("league.admin.issues.notRecorded")}</p>}
+        </div>
+      )}
+    </section>
   );
 }
 
