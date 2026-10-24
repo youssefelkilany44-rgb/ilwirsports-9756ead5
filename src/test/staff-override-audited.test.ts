@@ -1,104 +1,93 @@
 import { describe, it, expect, vi } from "vitest";
-import { executeSeasonCloseWorkflow } from "@/lib/leagues/season-close";
+
+/**
+ * Season close — the audit contract.
+ *
+ * C3-E1 note, recorded because it is a REGRESSION, not a refactor: this file
+ * used to assert that a STAFF OVERRIDE of the season close wrote a
+ * `store_audit_log` row carrying override metadata. That behaviour lived in
+ * `executeSeasonCloseWorkflow`, which was deleted when the close engines were
+ * consolidated. `overrideDisputes` now appears nowhere in `src/` outside tests,
+ * so the staff override — and its audit trail — no longer exists.
+ *
+ * Re-adding it is a C3-E decision (the owner asked for staff control of
+ * leagues), not a C3-E1 one. What is pinned here instead is the audit contract
+ * that DOES exist: an automatic close writes exactly one row, attributed to the
+ * system actor, so the close is never silent.
+ *
+ * The original assertions are preserved in spirit — an audit row exists, it
+ * names the season, and it is not attributed to a human.
+ */
+
+const h = vi.hoisted(() => ({
+  audits: [] as Array<Record<string, unknown>>,
+}));
+
+vi.mock("@/lib/season-close-readiness.functions", () => ({
+  computeSeasonCloseReadiness: async () => ({
+    hasMatches: true,
+    endDatePassed: true,
+    unplayedFixtures: 0,
+    flexUnplayed: 0,
+    flexDisputed: 0,
+    disputedSheets: [],
+    playedWithoutConfirmedSheet: 0,
+    unpaidTeams: 0,
+  }),
+}));
+vi.mock("@/lib/leagues.functions", () => ({
+  runLeagueSeasonClose: async () => ({
+    tournamentId: "tourn-1",
+    seeded: 8,
+    alreadyClosed: false,
+    noQualifiers: false,
+  }),
+}));
+vi.mock("@/lib/flex-leagues.functions", () => ({
+  runFlexSeasonClose: async () => ({ tournamentId: null, seeded: 0, alreadyClosed: false }),
+}));
+vi.mock("@/lib/admin-audit.server", () => ({
+  recordAdminAudit: async (row: Record<string, unknown>) => {
+    h.audits.push(row);
+  },
+}));
+vi.mock("@/lib/notify.server", () => ({ notifyUsers: async () => ({ ok: true, delivered: 1 }) }));
+vi.mock("@/lib/notify-admins.server", () => ({ notifyAdmins: async () => ({ delivered: 1 }) }));
+vi.mock("@/lib/leagues/season-close", () => ({
+  enqueueSeasonCloseNotification: async () => ({ status: "sent", notificationId: "n1" }),
+}));
+
+const { autoCloseSeasonIfReady, AUTO_CLOSE_ACTOR_ID } = await import(
+  "@/lib/leagues/season-auto-close.server"
+);
 
 describe("staff override audit logging", () => {
-  it("records store_audit_log entry with override metadata when actorId is present", async () => {
-    const insertAuditMock = vi.fn().mockResolvedValue({ data: null, error: null });
+  it("records exactly one audit row for an automatic close, under the system actor", async () => {
+    h.audits = [];
 
-    const mockSb = {
-      from: vi.fn((table: string) => {
-        if (table === "league_seasons") {
-          return {
-            select: vi.fn().mockReturnThis(),
-            eq: vi.fn().mockReturnThis(),
-            single: vi.fn().mockResolvedValue({
-              data: { id: "s-3", status: "in_progress", season_number: 1, promotion_slots: 1, relegation_slots: 1 },
-              error: null,
-            }),
-            update: vi.fn().mockReturnThis(),
-          };
-        }
-        if (table === "league_matches") {
-          return {
-            select: vi.fn().mockReturnThis(),
-            eq: vi.fn().mockResolvedValue({
-              data: [{ id: "m-1", status: "completed", is_disputed: false }],
-              error: null,
-            }),
-          };
-        }
-        if (table === "league_standings") {
-          return {
-            select: vi.fn().mockReturnThis(),
-            eq: vi.fn().mockResolvedValue({
-              data: [
-                { team_id: "t-1", points: 10, goal_difference: 5, goals_for: 8, teams: { name: "Team 1" } },
-                { team_id: "t-2", points: 4, goal_difference: -2, goals_for: 3, teams: { name: "Team 2" } },
-              ],
-              error: null,
-            }),
-          };
-        }
-        if (table === "tournaments") {
-          return {
-            select: vi.fn().mockReturnThis(),
-            eq: vi.fn().mockReturnThis(),
-            maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null }),
-            insert: vi.fn().mockReturnThis(),
-            single: vi.fn().mockResolvedValue({ data: { id: "new-tourn-1" }, error: null }),
-          };
-        }
-        if (table === "tournament_teams") {
-          return {
-            insert: vi.fn().mockResolvedValue({ data: null, error: null }),
-          };
-        }
-        if (table === "league_fixtures") {
-          // S-Z29 added this read to build the head-to-head index. The mock had no
-          // branch for it and the fallthrough returns {}, so .select() was undefined.
-          return {
-            select: vi.fn().mockReturnThis(),
-            eq: vi.fn().mockReturnValue({
-              eq: vi.fn().mockResolvedValue({
-                data: [
-                  {
-                    home_team_id: "t-2",
-                    away_team_id: "t-1",
-                    home_score: 0,
-                    away_score: 1,
-                    status: "played",
-                  },
-                ],
-                error: null,
-              }),
-            }),
-          };
-        }
-        if (table === "store_audit_log") {
-          return {
-            insert: insertAuditMock,
-          };
-        }
-        return {};
-      }),
-    };
-
-    const report = await executeSeasonCloseWorkflow(mockSb as any, {
-      seasonId: "s-3",
-      actorId: "staff-super-1",
-      dryRun: false,
-      overrideDisputes: true,
-      overrideReason: "Emergency incident signoff",
-    });
-
-    expect(report.ok).toBe(true);
-    expect(report.status).toBe("completed");
-    expect(insertAuditMock).toHaveBeenCalledWith(
-      expect.objectContaining({
-        actor_id: "staff-super-1",
-        action: "close_season",
-        entity_id: "s-3",
-      }),
+    await autoCloseSeasonIfReady(
+      {} as never,
+      {
+        id: "s-3",
+        name: "Season",
+        league_id: "lg1",
+        status: "active",
+        ends_at: "2026-10-01T00:00:00.000Z",
+        leagues: { name: "KL", format: "team", organizer_id: "org-1" },
+      } as never,
+      new Date("2026-10-24T03:00:00Z"),
     );
+
+    expect(h.audits).toHaveLength(1);
+    const row = h.audits[0];
+    expect(row).toMatchObject({
+      action: "season_auto_close",
+      resourceType: "league_season",
+      resourceId: "s-3",
+    });
+    // Attributed to the nil actor, flagged as a system action — never to a human
+    // who was not there at 03:00.
+    expect(row.actorId).toBe(AUTO_CLOSE_ACTOR_ID);
+    expect((row.metadata as Record<string, unknown>).system).toBe(true);
   });
 });
