@@ -154,67 +154,57 @@ import {
 
 const NAV_SECTIONS: {
   label: string;
+  purpose: string;
   items: { to: string; label: string; icon: any; exact?: boolean }[];
 }[] = [
   {
     label: "Overview",
+    purpose: "The day at a glance, and the switches that change the app.",
     items: [
       { to: "/admin", label: "Dashboard", icon: LayoutDashboard, exact: true },
       { to: "/admin/analytics", label: "Analytics", icon: LineChart },
       { to: "/admin/funnel", label: "Join Funnel", icon: TrendingDown },
-      { to: "/admin/perf", label: "Performance", icon: Activity },
-      { to: "/admin/notifications/monitoring", label: "Monitoring", icon: Activity },
       { to: "/admin/features", label: "Feature Control", icon: ToggleRight },
     ],
   },
   {
-    label: "People",
+    label: "Store",
+    purpose: "Products, collections, offers, promo codes, orders and shipping.",
     items: [
-      { to: "/admin/users", label: "Users", icon: Users },
-      { to: "/admin/signups", label: "Signups", icon: UserPlus },
-      { to: "/admin/roles", label: "Roles", icon: ShieldCheck },
-      { to: "/admin/reports", label: "Reports", icon: Flag },
-      { to: "/admin/support", label: "Support", icon: Bell },
-    ],
-  },
-  {
-    label: "Play",
-    items: [
-      { to: "/admin/leagues", label: "Leagues", icon: Star },
-      { to: "/admin/sessions", label: "Sessions", icon: CalendarDays },
-      { to: "/admin/organizers", label: "Organizers", icon: Users },
-      { to: "/admin/competitions-queue", label: "Competitions Queue", icon: Star },
-      { to: "/admin/venues", label: "Venues", icon: Building2 },
-      { to: "/admin/venue-signals", label: "Venue Signals", icon: Building2 },
-      { to: "/admin/venue-coverage", label: "Venue Coverage", icon: Building2 },
-      { to: "/admin/venue-coverage-reports", label: "Coverage Reports", icon: BarChart3 },
-      { to: "/admin/announcements", label: "Announcements", icon: Megaphone },
-      { to: "/admin/mvp", label: "MVP Audit", icon: Star },
-    ],
-  },
-
-  {
-    label: "Revenue",
-    items: [
-      { to: "/admin/store", label: "Store", icon: ShoppingBag },
+      { to: "/admin/store", label: "Store", icon: ShoppingBag, exact: true },
       { to: "/admin/store/products", label: "Products", icon: ShoppingBag },
       { to: "/admin/store/collections", label: "Collections", icon: ShoppingBag },
       { to: "/admin/store/homepage", label: "Store Homepage", icon: ShoppingBag },
+      { to: "/admin/store/offers", label: "Offers", icon: ShoppingBag },
+      { to: "/admin/store/bundles", label: "Bundles", icon: ShoppingBag },
+      { to: "/admin/store/boosts", label: "Power-ups", icon: ShoppingBag },
+      { to: "/admin/promo-codes", label: "Promo Codes", icon: Receipt },
+      { to: "/admin/store/wishlist", label: "Wishlist", icon: ShoppingBag },
+      { to: "/admin/orders", label: "Orders", icon: Receipt },
+      { to: "/admin/shipping", label: "Shipping", icon: Truck },
       { to: "/admin/store/analytics", label: "Store Analytics", icon: BarChart3 },
+      { to: "/admin/store/health", label: "Store Health", icon: Activity },
+      { to: "/admin/store/feed-diff", label: "Feed Diff", icon: Receipt },
       { to: "/admin/store/audit", label: "Store Audit", icon: Receipt },
       { to: "/admin/store/versions", label: "Store Versions", icon: Receipt },
-      { to: "/admin/orders", label: "Orders", icon: Receipt },
-      { to: "/admin/payments", label: "Payments", icon: CreditCard },
-      { to: "/admin/payments-health", label: "Payments Health", icon: Activity },
-      { to: "/admin/shipping", label: "Shipping", icon: Truck },
-      { to: "/admin/qr", label: "DuitNow QR", icon: QrCode },
-      { to: "/admin/webhook-logs", label: "Webhook Logs", icon: ScrollText },
-      { to: "/admin/sandbox-checklist", label: "Sandbox Checklist", icon: ShieldCheck },
-      { to: "/admin/memberships", label: "Memberships", icon: CreditCard },
+      { to: "/admin/store/settings", label: "Store Settings", icon: ShieldCheck },
     ],
   },
   {
-    label: "Growth",
+    label: "Payments",
+    purpose: "HitPay sandbox or live settings, payment health, payouts and webhook deliveries.",
+    items: [
+      { to: "/admin/payments", label: "Payments & HitPay", icon: CreditCard },
+      { to: "/admin/payments-health", label: "Payments Health", icon: Activity },
+      { to: "/admin/payouts", label: "Payouts", icon: CreditCard },
+      { to: "/admin/webhook-logs", label: "Webhook Logs", icon: ScrollText },
+      { to: "/admin/qr", label: "DuitNow QR", icon: QrCode },
+      { to: "/admin/sandbox-checklist", label: "Sandbox Checklist", icon: ShieldCheck },
+    ],
+  },
+  {
+    label: "Content",
+    purpose: "Articles, article clusters, SEO findings and what search engines can index.",
     items: [
       { to: "/admin/articles", label: "Articles", icon: LineChart },
       { to: "/admin/article-clusters", label: "Article Clusters", icon: LineChart },
@@ -225,52 +215,132 @@ const NAV_SECTIONS: {
       { to: "/admin/seo-scan", label: "SEO Scan", icon: LineChart },
       { to: "/admin/seo-hub-qa", label: "Hub QA", icon: LineChart },
       { to: "/admin/seo-dispatch", label: "SEO Dispatch", icon: LineChart },
-      { to: "/admin/notifications", label: "Push Notifications", icon: Bell },
-      { to: "/admin/notifications/campaigns", label: "Campaign Center", icon: Megaphone },
-      { to: "/admin/notifications/monitoring", label: "Delivery Monitoring", icon: BarChart3 },
-      { to: "/admin/notifications/deep-link-tester", label: "Deep-Link Tester", icon: Activity },
+    ],
+  },
+  {
+    label: "Community",
+    purpose: "Sessions, competitions, clubs, venues, reviews and the reports moderators act on.",
+    items: [
+      { to: "/admin/sessions", label: "Sessions", icon: CalendarDays },
+      { to: "/admin/competitions", label: "Competitions", icon: Star },
+      { to: "/admin/competitions/new", label: "New Competition", icon: Plus },
+      { to: "/admin/competitions-queue", label: "Competitions Queue", icon: Star },
+      { to: "/admin/leagues", label: "Leagues", icon: Star },
+      { to: "/admin/flex-disputes", label: "Flex Disputes", icon: Flag },
+      { to: "/admin/organizers", label: "Organizers", icon: Users },
+      { to: "/admin/clubs", label: "Clubs", icon: Building2 },
+      { to: "/admin/venues", label: "Venues", icon: Building2 },
+      { to: "/admin/venue-signals", label: "Venue Signals", icon: Building2 },
+      { to: "/admin/venue-coverage", label: "Venue Coverage", icon: Building2 },
+      { to: "/admin/venue-coverage-reports", label: "Coverage Reports", icon: BarChart3 },
+      { to: "/admin/mosque-metrics", label: "Mosque Metrics", icon: BarChart3 },
+      { to: "/admin/reviews", label: "Reviews", icon: Star },
+      { to: "/admin/reports", label: "Reports", icon: Flag },
+      { to: "/admin/attendance-anomalies", label: "Attendance Anomalies", icon: Flag },
+      { to: "/admin/mvp", label: "MVP Audit", icon: Star },
+      { to: "/admin/announcements", label: "Announcements", icon: Megaphone },
+    ],
+  },
+  {
+    label: "Members",
+    purpose: "People, roles, sign-ups, invites, memberships and member support.",
+    items: [
+      { to: "/admin/users", label: "Users", icon: Users },
+      { to: "/admin/signups", label: "Signups", icon: UserPlus },
+      { to: "/admin/roles", label: "Roles", icon: ShieldCheck },
+      { to: "/admin/memberships", label: "Memberships", icon: CreditCard },
+      { to: "/admin/support", label: "Support", icon: Bell },
+      { to: "/admin/reputation-verify", label: "Reputation Verify", icon: ShieldCheck },
       { to: "/admin/invite-tokens", label: "Invite Tokens", icon: ShieldCheck },
       { to: "/admin/invite-analytics", label: "Invite Analytics", icon: BarChart3 },
+    ],
+  },
+  {
+    label: "Growth",
+    purpose: "Push and email campaigns, delivery health, installs and sponsors.",
+    items: [
+      { to: "/admin/notifications", label: "Push Notifications", icon: Bell },
+      { to: "/admin/notifications/campaigns", label: "Campaign Center", icon: Megaphone },
+      { to: "/admin/notifications/campaigns/status", label: "Campaign Status", icon: Megaphone },
+      { to: "/admin/notifications/monitoring", label: "Delivery Monitoring", icon: BarChart3 },
+      { to: "/admin/notifications/audit", label: "Notification Audit", icon: ScrollText },
+      { to: "/admin/notifications/sw-failures", label: "Service Worker Failures", icon: Activity },
+      { to: "/admin/notifications/deep-link-tester", label: "Deep-Link Tester", icon: Activity },
+      { to: "/admin/session-edit-emails", label: "Session Edit Emails", icon: Bell },
       { to: "/admin/installs", label: "Install Analytics", icon: BarChart3 },
       { to: "/admin/sponsors", label: "Sponsors", icon: Building2 },
     ],
   },
   {
-    label: "System",
+    label: "Ops",
+    purpose: "Errors, performance, the audit trail, email and app setup. Most pages here only read.",
     items: [
-      { to: "/admin/pwa", label: "Install & Update", icon: Smartphone },
-      { to: "/admin/branding", label: "App Identity", icon: ImageIcon },
-      { to: "/admin/splash", label: "Splash Screen", icon: DiamondIcon },
-      { to: "/admin/diagnostics", label: "Admin Diagnostics", icon: ShieldCheck },
-      { to: "/admin/audit-log", label: "Audit Log", icon: ShieldCheck },
-      { to: "/admin/play-page-audit", label: "Play Page Audit", icon: ShieldCheck },
+      { to: "/admin/perf", label: "Performance", icon: Activity },
       { to: "/admin/errors", label: "Client Errors", icon: Bell },
+      { to: "/admin/push-diagnostics", label: "Push Diagnostics", icon: Bell },
+      { to: "/admin/diagnostics", label: "Admin Diagnostics", icon: ShieldCheck },
+      { to: "/admin/operations-coverage", label: "Operations Coverage", icon: ShieldCheck },
+      { to: "/admin/audit-log", label: "Audit Log", icon: ShieldCheck },
+      { to: "/admin/security-findings", label: "Security Findings", icon: ShieldCheck },
+      { to: "/admin/ai-calls", label: "AI Calls", icon: Activity },
+      { to: "/admin/store/mcp-control", label: "Store MCP Control", icon: ShieldCheck },
+      { to: "/admin/store/mcp-audit", label: "Store MCP Audit", icon: ShieldCheck },
       { to: "/admin/email-health", label: "Email Health", icon: Bell },
       { to: "/admin/email-domains", label: "Email Domains", icon: Bell },
       { to: "/admin/auth-emails", label: "Auth Emails", icon: Bell },
-    ],
-  },
-  {
-    label: "Diagnostics",
-    items: [
+      { to: "/admin/auth-email-diagnostics", label: "Auth Email Diagnostics", icon: Bell },
+      { to: "/admin/pwa", label: "Install & Update", icon: Smartphone },
+      { to: "/admin/branding", label: "App Identity", icon: ImageIcon },
+      { to: "/admin/splash", label: "Splash Screen", icon: DiamondIcon },
+      { to: "/admin/play-page-audit", label: "Play Page Audit", icon: ShieldCheck },
       { to: "/admin/import-verify", label: "Import Verify", icon: LineChart },
       { to: "/admin/import-audit", label: "Import Audit", icon: Receipt },
       { to: "/admin/permissions-test", label: "Permissions Test", icon: ShieldCheck },
       { to: "/admin/authorization-outcomes", label: "Authorization Outcomes", icon: ShieldCheck },
-      {
-        to: "/admin/permission-denied-analytics",
-        label: "Permission Denied Analytics",
-        icon: BarChart3,
-      },
+      { to: "/admin/permission-denied-analytics", label: "Permission Denied Analytics", icon: BarChart3 },
       { to: "/admin/onboarding-diagnostics", label: "Onboarding & Grants", icon: ShieldCheck },
-      { to: "/admin/auth-email-diagnostics", label: "Auth Email Diagnostics", icon: Bell },
-      { to: "/admin/debug", label: "Debug Panel", icon: ShieldCheck },
       { to: "/admin/personal-motivation-errors", label: "Motivation Errors", icon: Bell },
       { to: "/admin/xp-audit", label: "XP Audit", icon: ShieldCheck },
       { to: "/admin/dm-security", label: "DM Security", icon: ShieldCheck },
+      { to: "/admin/debug", label: "Debug Panel", icon: ShieldCheck },
     ],
   },
 ];
+
+/**
+ * Admin routes deliberately kept out of the menu, each with its reason. The coverage test
+ * (src/test/022-c3-a-admin-nav-coverage.test.ts) fails if a route is neither in NAV_SECTIONS nor
+ * here, if an entry here has no route file, or if a reason is empty.
+ */
+const ADMIN_NAV_HIDDEN: Record<string, string> = {
+  "/admin/login": "Sign-in gate. The admin shell sends signed-out visitors here.",
+  "/admin/forgot-password": "Account recovery. Linked from the sign-in page.",
+  "/admin/reset-password": "Account recovery. Opened from the reset email link.",
+  "/admin/invite/$token": "Opened from an admin invite link, not from the menu.",
+  "/admin/articles/$id": "Opened from a row on Articles.",
+  "/admin/flex-disputes/$matchId": "Opened from a row on Flex Disputes.",
+  "/admin/leagues/$leagueId": "Opened from a row on Leagues.",
+  "/admin/notifications/campaigns/$campaignId": "Opened from a row on Campaign Center.",
+  "/admin/orders/$id": "Opened from a row on Orders.",
+  "/admin/orders/$id/slip": "Packing slip for one order, opened from that order.",
+  "/admin/audit": "Hard redirect kept for old bookmarks. It resolves to Audit Log.",
+  "/admin/store/audit-events/$productId": "Opened from a product row on the Audit trail page.",
+  "/admin/store/audit-trail": "Tab on the Store hub (open Store, then Audit trail).",
+  "/admin/store/automation": "Tab on the Store hub (open Store, then Automation).",
+  "/admin/store/brain": "Tab on the Store hub (open Store, then Brain).",
+  "/admin/store/import": "Tab on the Store hub (open Store, then Import).",
+  "/admin/store/jsonld-check": "Tab on the Store hub (open Store, then JSON-LD).",
+  "/admin/store/pdp-check": "Tab on the Store hub (open Store, then PDP check).",
+  "/admin/store/preview": "Storefront preview, opened from the store screens.",
+  "/admin/store/preview/cart": "Storefront preview of the bag, opened from the store preview.",
+  "/admin/store/preview/checkout": "Storefront preview of checkout, opened from the store preview.",
+  "/admin/store/preview/order/$id": "Storefront preview of one order, opened from the store preview.",
+  "/admin/store/preview/product/$slug": "Storefront preview of one product, opened from the store preview.",
+  "/admin/support/$threadId": "Opened from a thread on Support.",
+  "/admin/prayer-tz-debug": "Developer check of prayer time zones. Not a daily tool; engineers open it by URL.",
+  "/admin/wishlist-alerts-preview": "Preview of the wishlist alert email. Engineers open it by URL.",
+};
+
 
 /**
  * Route → human label, reused by the breadcrumb so a crumb reads the same as
@@ -520,6 +590,9 @@ function SidebarBody({ onNavigate, onLogout }: { onNavigate?: () => void; onLogo
                 <p className="px-3 pb-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
                   {section.label}
                 </p>
+              )}
+              {showItems && section.purpose && (
+                <p className="px-3 -mt-1 pb-2 text-[11px] leading-snug text-muted-foreground/80">{section.purpose}</p>
               )}
               {showItems && (
                 <div className="flex flex-col gap-0.5">
