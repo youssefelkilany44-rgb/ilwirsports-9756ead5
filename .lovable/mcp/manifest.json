@@ -797,6 +797,58 @@
                 "free"
               ]
             },
+            "fulfillment_type": {
+              "type": "string",
+              "enum": [
+                "physical",
+                "digital",
+                "service",
+                "entitlement",
+                "bundle",
+                "none"
+              ]
+            },
+            "inventory_policy": {
+              "type": "string",
+              "enum": [
+                "finite",
+                "preorder",
+                "unlimited",
+                "none"
+              ]
+            },
+            "delivery_method": {
+              "type": "string",
+              "enum": [
+                "shipping",
+                "download",
+                "account_unlock",
+                "event_access",
+                "none"
+              ]
+            },
+            "payment_policy": {
+              "type": "string",
+              "enum": [
+                "external_provider",
+                "apple_iap",
+                "google_play",
+                "none"
+              ]
+            },
+            "requires_package": {
+              "type": "boolean"
+            },
+            "free_claim_limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            },
+            "download_limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            },
             "external_url": {
               "type": "string",
               "format": "uri",
@@ -3279,7 +3331,7 @@
       {
         "name": "admin_standings_review",
         "title": "Competition Staff: Standings Review",
-        "description": "Inspect official standings order and playoff qualification projections for a league season. Restricted to competition staff.",
+        "description": "Inspect the official standings order for a league season and which confirmed teams sit inside the season's playoff qualifier rule (top N, default 8). The close seeds the playoff from the same order. Restricted to competition staff.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -3304,8 +3356,8 @@
       },
       {
         "name": "admin_close_season",
-        "title": "Competition Staff: Close Season",
-        "description": "Close a completed league season, record promotion/relegation outcomes, and optionally publish playoff bracket with seeded teams. Fully audited. Restricted to competition staff.",
+        "title": "Competition Staff: Close Season (preview & confirm)",
+        "description": "Two-step close of a league season through the canonical engine: preview first, then confirm with the bound confirm_token. The close seeds the playoff from the standings, sized by the season's qualifier rule (the preview reports playoff_top_n; default top 8). Disputed results block the close unless override_disputes=true with a reason (8+ chars), which is recorded in the audit log. Unplayed matches, unsigned results and unpaid teams always block it. Restricted to competition staff.",
         "annotations": {
           "destructiveHint": true
         },
@@ -3319,15 +3371,22 @@
             },
             "confirm": {
               "type": "boolean",
-              "description": "Explicit confirmation to close the season"
+              "description": "Explicit confirmation to close the season (required for preview and confirm)"
             },
-            "publish_playoffs": {
+            "override_disputes": {
               "type": "boolean",
-              "description": "Whether to create/publish playoff tournament bracket"
+              "description": "Close over disputed results. Needs a reason. Staff only; default false."
             },
-            "playoff_title": {
+            "reason": {
               "type": "string",
-              "description": "Optional custom title for the playoff tournament"
+              "minLength": 8,
+              "maxLength": 500,
+              "description": "Audit reason (8-500 chars). Required when override_disputes is true."
+            },
+            "confirm_token": {
+              "type": "string",
+              "maxLength": 512,
+              "description": "Confirmation token returned by a prior preview call for the exact same parameters."
             }
           },
           "required": [
@@ -3355,8 +3414,7 @@
                 "force_confirm_match",
                 "override_match_result",
                 "void_dispute",
-                "reset_match_status",
-                "reopen_season"
+                "reset_match_status"
               ],
               "description": "Recovery action to execute"
             },
@@ -3950,7 +4008,7 @@
       {
         "name": "store_create_product_from_json",
         "title": "Create a product draft from JSON",
-        "description": "Staff only (admin/super_admin/store_manager). Creates an INACTIVE product draft (is_active=false, status=draft, catalog_visible=false) from one JSON product: title, description, price_cents, currency (default MYR), kind, images [{url, alt}], variants [{name or size, color?, sku?, stock?, price_cents?}]. Never publishes. Images already in ILWIR storage are attached; any other image URL is returned as pending_media to attach via attach_product_media_with_confirmation (rights + rehost). Next step: review, then store_publish_product_with_confirmation. Never invent prices, stock, images or identifiers — omit what the owner did not provide. dry_run=true returns the would-be draft without writing. billing_model: free (price 0, no compare-at) or one_time (needs price_cents). Subscriptions are refused — memberships live in /admin/memberships. physical: title, price_cents (0 if free); variants with stock and an image are added before publish. digital_download: title, price_cents (0 if free); the file is attached with store_attach_digital_asset before publish. external_link: title, external_url (https://), price_cents (display price, 0 if free). power_up: title, price_cents (0 if free), power_up.multiplier (1.1–5), power_up.duration_hours (1–720).",
+        "description": "Staff only (admin/super_admin/store_manager). Creates an INACTIVE product draft (is_active=false, status=draft, catalog_visible=false) from one JSON product: title, description, price_cents, currency (default MYR), kind, images [{url, alt}], variants [{name or size, color?, sku?, stock?, price_cents?}]. Never publishes. Images already in ILWIR storage are attached; any other image URL is returned as pending_media to attach via attach_product_media_with_confirmation (rights + rehost). Next step: review, then store_publish_product_with_confirmation. Never invent prices, stock, images or identifiers — omit what the owner did not provide. dry_run=true returns the would-be draft without writing. Optional capability atoms fulfillment_type, inventory_policy, delivery_method and payment_policy take the same values as store_create_product_draft; omit them to keep the kind default. billing_model: free (price 0, no compare-at) or one_time (needs price_cents). Subscriptions are refused — memberships live in /admin/memberships. physical: title, price_cents (0 if free); variants with stock and an image are added before publish. digital_download: title, price_cents (0 if free); the file is attached with store_attach_digital_asset before publish. external_link: title, external_url (https://), price_cents (display price, 0 if free). power_up: title, price_cents (0 if free), power_up.multiplier (1.1–5), power_up.duration_hours (1–720).",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": false,
@@ -4000,6 +4058,45 @@
                   "enum": [
                     "one_time",
                     "free"
+                  ]
+                },
+                "fulfillment_type": {
+                  "type": "string",
+                  "enum": [
+                    "physical",
+                    "digital",
+                    "service",
+                    "entitlement",
+                    "bundle",
+                    "none"
+                  ]
+                },
+                "inventory_policy": {
+                  "type": "string",
+                  "enum": [
+                    "finite",
+                    "preorder",
+                    "unlimited",
+                    "none"
+                  ]
+                },
+                "delivery_method": {
+                  "type": "string",
+                  "enum": [
+                    "shipping",
+                    "download",
+                    "account_unlock",
+                    "event_access",
+                    "none"
+                  ]
+                },
+                "payment_policy": {
+                  "type": "string",
+                  "enum": [
+                    "external_provider",
+                    "apple_iap",
+                    "google_play",
+                    "none"
                   ]
                 },
                 "external_url": {
@@ -6343,7 +6440,7 @@
       {
         "name": "staff_close_flex_season",
         "title": "ILWIR Staff: close flex season (preview & confirm)",
-        "description": "Two-step preview and confirm closure of a flex league season. Computes promotion/relegation movements via closeFlexSeason, requires competition staff role and an audit reason (>=8 chars).",
+        "description": "Two-step preview and confirm closure of a flex league season, through the canonical close engine (runFlexSeasonClose). The playoff size (top N per division) is the season's qualifier rule, default 8; the preview reports it as playoff_top_n and the confirm refuses if it changed. Requires a competition staff role and an audit reason (>=8 chars). Disputed results block the close unless override_disputes=true, which records the reason in the audit log. Unplayed matches, unsigned results and unpaid teams always block it.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": true,
@@ -6356,19 +6453,17 @@
             "season_id": {
               "type": "string",
               "format": "uuid",
-              "description": "Target flex_seasons UUID to close."
-            },
-            "top_n_per_division": {
-              "type": "integer",
-              "minimum": 0,
-              "maximum": 16,
-              "description": "Number of players promoted/relegated per division boundary (default 2)."
+              "description": "Target league season UUID (league_seasons) to close."
             },
             "reason": {
               "type": "string",
               "minLength": 8,
               "maxLength": 500,
               "description": "Audit reason for closing the flex season (8-500 chars)."
+            },
+            "override_disputes": {
+              "type": "boolean",
+              "description": "Close over disputed results. The reason above is recorded as the override reason. Staff only; default false."
             },
             "confirm_token": {
               "type": "string",
@@ -6379,6 +6474,380 @@
           "required": [
             "season_id",
             "reason"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "staff_set_season_playoff_size",
+        "title": "Competition Staff: set a season's playoff size (preview & confirm)",
+        "description": "Set how many top finishers qualify for a league season's playoff (2 to 64; the default is 8). Two steps: the preview shows the current and proposed size and returns a confirm_token bound to both; the confirm writes the size and the audit row. A closed season's playoff already exists, so its size cannot change. Restricted to competition staff.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "season_id": {
+              "type": "string",
+              "format": "uuid",
+              "description": "League season UUID (league_seasons) whose playoff size to set."
+            },
+            "top_n": {
+              "type": "integer",
+              "minimum": 2,
+              "maximum": 64,
+              "description": "How many top finishers qualify for the playoff (2-64)."
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 500,
+              "description": "Audit reason for the change (8-500 chars)."
+            },
+            "confirm_token": {
+              "type": "string",
+              "maxLength": 512,
+              "description": "Token from the preview for the exact same season, top_n and reason. Omit it for the preview."
+            }
+          },
+          "required": [
+            "season_id",
+            "top_n",
+            "reason"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "staff_manage_league_lifecycle",
+        "title": "Competition Staff: Manage League Lifecycle (preview & confirm)",
+        "description": "Competition staff can preview and confirm league/season creation, field edits, registration open/close, reasoned season reopen, hide, archive, and guarded league or season deletion, and season entry price changes that apply to future payments only. Every mutation uses a single-use token bound to the exact action and current editable record. Reopen needs a reason of at least 8 characters. Delete is refused if payment, pending checkout, entrants, fixtures, or matches would be stranded; the response explains the blocker and offers Archive.",
+        "annotations": {
+          "destructiveHint": true
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "enum": [
+                "league.create",
+                "league.update",
+                "league.hide",
+                "league.show",
+                "league.archive",
+                "league.delete",
+                "season.create",
+                "season.update",
+                "season.hide",
+                "season.show",
+                "season.archive",
+                "season.registration.open",
+                "season.registration.close",
+                "season.reopen",
+                "season.price.update",
+                "season.delete"
+              ],
+              "description": "Lifecycle action to preview, then confirm"
+            },
+            "target_id": {
+              "type": "string",
+              "format": "uuid",
+              "description": "League UUID for league actions; season UUID for season actions"
+            },
+            "confirm": {
+              "type": "boolean",
+              "description": "Set true for both the preview and confirmation call"
+            },
+            "patch": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 2,
+                  "maxLength": 120
+                },
+                "sport": {
+                  "type": "string",
+                  "minLength": 2,
+                  "maxLength": 40
+                },
+                "city": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 80
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "region": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 80
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "description": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 2000
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "logo_url": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "starts_at": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "ends_at": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "max_teams": {
+                  "type": "integer",
+                  "minimum": 2,
+                  "maximum": 256
+                },
+                "code_of_conduct_md": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 8000
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "entry_fee_cents": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "additionalProperties": false,
+              "description": "Allowed field edits for league.update or season.update"
+            },
+            "create": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "minLength": 2,
+                      "maxLength": 120
+                    },
+                    "slug": {
+                      "type": "string",
+                      "minLength": 2,
+                      "maxLength": 80,
+                      "pattern": "^[a-z0-9-]+$"
+                    },
+                    "sport": {
+                      "type": "string",
+                      "minLength": 2,
+                      "maxLength": 40
+                    },
+                    "format": {
+                      "type": "string",
+                      "enum": [
+                        "team",
+                        "flex_singles",
+                        "flex_doubles"
+                      ]
+                    },
+                    "city": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 80
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "region": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 80
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "description": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 2000
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "club_id": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "slug",
+                    "sport",
+                    "format"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "league_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "name": {
+                      "type": "string",
+                      "minLength": 2,
+                      "maxLength": 120
+                    },
+                    "starts_at": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "ends_at": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "entry_fee_cents": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "default": 0
+                    },
+                    "currency": {
+                      "type": "string",
+                      "minLength": 3,
+                      "maxLength": 3,
+                      "default": "MYR"
+                    },
+                    "max_teams": {
+                      "type": "integer",
+                      "minimum": 2,
+                      "maximum": 256,
+                      "default": 32
+                    },
+                    "code_of_conduct_md": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 8000
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "draft",
+                        "open",
+                        "active",
+                        "completed"
+                      ],
+                      "default": "open"
+                    }
+                  },
+                  "required": [
+                    "league_id",
+                    "name"
+                  ],
+                  "additionalProperties": false
+                }
+              ],
+              "description": "Complete league or season fields for league.create / season.create"
+            },
+            "reason": {
+              "type": "string",
+              "maxLength": 500,
+              "description": "Required for season.reopen (8-500 characters)"
+            },
+            "confirm_token": {
+              "type": "string",
+              "maxLength": 512,
+              "description": "Single-use token from a preview of the same action and state"
+            }
+          },
+          "required": [
+            "action",
+            "confirm"
           ],
           "additionalProperties": false,
           "$schema": "http://json-schema.org/draft-07/schema#"
