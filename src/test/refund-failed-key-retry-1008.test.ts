@@ -60,6 +60,11 @@ vi.mock("@/integrations/supabase/client.server", () => {
   }
   return { supabaseAdmin: { from: (t: string) => new B(t), rpc: vi.fn(async () => ({ data: { settled: true }, error: null })) } };
 });
+// C2-05: the refund path takes the HitPay key from the runtime resolver before it calls the adapter. These
+// tests pin the adapter and the retry contract, not key lookup, so the resolver returns a sandbox test key.
+vi.mock("@/lib/hitpay-runtime.server", () => ({
+  resolveHitpayRuntime: async () => ({ mode: "sandbox", apiKey: "sandbox-test-key", salt: "sandbox-test-salt" }),
+}));
 vi.mock("@/lib/refund/adapters", () => ({
   getRefundAdapter: () => ({ railId: "hitpay-online", refund: (...a: any[]) => (st.adapter as any)(...a) }),
 }));
