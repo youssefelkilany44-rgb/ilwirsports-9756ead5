@@ -2,6 +2,15 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
+// The HitPay runtime resolver (C2-05) imports the service-role client at load, and that client throws when
+// SUPABASE_SERVICE_ROLE_KEY is absent (a developer PC). This double answers the runtime RPCs as "not
+// deployed", so the resolver falls back to the env keys these tests pin. No assertion depends on it.
+vi.mock("@/integrations/supabase/client.server", () => ({
+  supabaseAdmin: {
+    rpc: async () => ({ data: null, error: { code: "PGRST202", message: "not deployed in this test" } }),
+  },
+}));
+
 /**
  * P1-1 app-layer contract: forged notes through the REAL writers must not
  * create authority, while the real checkout path writes a binding the

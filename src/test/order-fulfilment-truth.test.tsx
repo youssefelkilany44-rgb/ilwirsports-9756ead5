@@ -22,6 +22,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { LocaleStoreProvider } from "@/lib/i18n";
 import React from "react";
 
 import {
@@ -301,7 +302,7 @@ describe("MINOR 3 — the paid clause is three-way on the screen too", () => {
         lines: [{ product_kind: "power_up", delivery_method: "account_unlock", quantity: 1 }],
       },
     };
-    render(React.createElement(SuccessPage));
+    render(React.createElement(LocaleStoreProvider, { initial: "en" }, React.createElement(SuccessPage)));
     const notice = await screen.findByTestId("sandbox-notice-body");
     expect(notice.textContent).toMatch(/no real payment was taken/i);
     expect(notice.textContent).not.toMatch(/ship/i);
@@ -314,7 +315,7 @@ describe("MINOR 3 — the paid clause is three-way on the screen too", () => {
         lines: [{ product_kind: "power_up", delivery_method: "account_unlock", quantity: 1 }],
       },
     };
-    render(React.createElement(SuccessPage));
+    render(React.createElement(LocaleStoreProvider, { initial: "en" }, React.createElement(SuccessPage)));
     await waitFor(() => expect(screen.getByText(/view my orders/i)).toBeTruthy());
     const text = screen.getByTestId("scene-subtitle").textContent ?? "";
     expect(text).not.toMatch(/on its way/i);
@@ -330,7 +331,7 @@ describe("IMPORTANT 1 — the GUEST receipt never promises shipping for a downlo
   it("drops the 'shipping to' fragment and the parcel clause for a paid download order", async () => {
     asGuest();
     serverOrder = { ...DOWNLOAD_ORDER, shipping_city: "Kuala Lumpur", has_payment_attempt: true };
-    render(React.createElement(SuccessPage));
+    render(React.createElement(LocaleStoreProvider, { initial: "en" }, React.createElement(SuccessPage)));
     const subtitle = await screen.findByTestId("scene-subtitle");
     const text = subtitle.textContent ?? "";
     expect(text).not.toMatch(/shipping to/i);
@@ -343,7 +344,7 @@ describe("IMPORTANT 1 — the GUEST receipt never promises shipping for a downlo
   it("CONTROL: a paid physical guest order still says shipping to the city and on its way", async () => {
     asGuest();
     serverOrder = { ...PHYSICAL_ORDER, shipping_city: "Kuala Lumpur", has_payment_attempt: true };
-    render(React.createElement(SuccessPage));
+    render(React.createElement(LocaleStoreProvider, { initial: "en" }, React.createElement(SuccessPage)));
     const subtitle = await screen.findByTestId("scene-subtitle");
     const text = subtitle.textContent ?? "";
     expect(text).toMatch(/shipping to Kuala Lumpur/i);
@@ -353,7 +354,7 @@ describe("IMPORTANT 1 — the GUEST receipt never promises shipping for a downlo
   it("a guest download receipt points at the files on the page, not at a library", async () => {
     asGuest();
     serverOrder = { ...DOWNLOAD_ORDER, has_payment_attempt: true };
-    render(React.createElement(SuccessPage));
+    render(React.createElement(LocaleStoreProvider, { initial: "en" }, React.createElement(SuccessPage)));
     const subtitle = await screen.findByTestId("scene-subtitle");
     const text = subtitle.textContent ?? "";
     expect(text).toMatch(/listed on this receipt/i);
@@ -369,7 +370,7 @@ describe("IMPORTANT 1 — the GUEST receipt never promises shipping for a downlo
       payment_status: "pending",
       has_payment_attempt: false,
     };
-    render(React.createElement(SuccessPage));
+    render(React.createElement(LocaleStoreProvider, { initial: "en" }, React.createElement(SuccessPage)));
     const subtitle = await screen.findByTestId("scene-subtitle");
     const text = subtitle.textContent ?? "";
     expect(text).not.toMatch(/Payment confirmed/i);
@@ -380,19 +381,19 @@ describe("IMPORTANT 1 — the GUEST receipt never promises shipping for a downlo
 
 describe("checkout.success — a PDF purchase never claims an XP boost", () => {
   it("renders no boost activation notice for a paid download order", async () => {
-    render(React.createElement(SuccessPage));
+    render(React.createElement(LocaleStoreProvider, { initial: "en" }, React.createElement(SuccessPage)));
     await waitFor(() => expect(screen.getByText(/view my orders/i)).toBeTruthy());
     expect(screen.queryByTestId("boost-activation")).toBeNull();
   });
 
   it("CONTROL: a paid account_unlock order still shows the boost notice", async () => {
     serverOrder = BOOST_ORDER;
-    render(React.createElement(SuccessPage));
+    render(React.createElement(LocaleStoreProvider, { initial: "en" }, React.createElement(SuccessPage)));
     await waitFor(() => expect(screen.getByTestId("boost-activation")).toBeTruthy());
   });
 
   it("offers Download now -> /library above View my orders for a download order", async () => {
-    render(React.createElement(SuccessPage));
+    render(React.createElement(LocaleStoreProvider, { initial: "en" }, React.createElement(SuccessPage)));
     const download = await screen.findByTestId("receipt-download-now");
     expect(download.textContent).toMatch(/download now/i);
     download.click();
@@ -403,14 +404,14 @@ describe("checkout.success — a PDF purchase never claims an XP boost", () => {
 
   it("CONTROL: a physical order offers no Download now action", async () => {
     serverOrder = PHYSICAL_ORDER;
-    render(React.createElement(SuccessPage));
+    render(React.createElement(LocaleStoreProvider, { initial: "en" }, React.createElement(SuccessPage)));
     await waitFor(() => expect(screen.getByText(/view my orders/i)).toBeTruthy());
     expect(screen.queryByTestId("receipt-download-now")).toBeNull();
   });
 
   it("a sandbox download order never says anything will be shipped", async () => {
     serverOrder = { ...DOWNLOAD_ORDER, payment_mode: "sandbox" };
-    render(React.createElement(SuccessPage));
+    render(React.createElement(LocaleStoreProvider, { initial: "en" }, React.createElement(SuccessPage)));
     const notice = await screen.findByTestId("sandbox-notice-body");
     expect(notice.textContent).toMatch(/no real payment was taken/i);
     expect(notice.textContent).not.toMatch(/ship/i);
@@ -418,7 +419,7 @@ describe("checkout.success — a PDF purchase never claims an XP boost", () => {
 
   it("CONTROL: a sandbox physical order still warns nothing will be shipped", async () => {
     serverOrder = { ...PHYSICAL_ORDER, payment_mode: "sandbox" };
-    render(React.createElement(SuccessPage));
+    render(React.createElement(LocaleStoreProvider, { initial: "en" }, React.createElement(SuccessPage)));
     const notice = await screen.findByTestId("sandbox-notice-body");
     expect(notice.textContent).toMatch(/nothing\s+will be shipped/i);
   });
