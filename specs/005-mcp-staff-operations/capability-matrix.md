@@ -173,6 +173,7 @@ makes it a test rather than a review habit.
 | `share_article` | `share-article.ts` | signed-in | user (RLS applies) | read |
 | `site_adsense_readiness` | `site-adsense-readiness.ts` | staff (staff_roles) | service (RLS bypassed) | write (audit row only) |
 | `staff_close_flex_season` | `staff-close-flex-season.ts` | staff (competition_roles) | service (RLS bypassed) | write (audited) |
+| `staff_set_season_playoff_size` | `staff-season-playoff-size.ts` | staff (competition_roles) | service (RLS bypassed) | write (audited; the preview binds the current and proposed size) |
 | `staff_club_action` | `staff-club-action.ts` | staff (staff_roles) | service (RLS bypassed) | write (audited) |
 | `staff_flex_match_action` | `staff-flex-match-action.ts` | staff (competition_roles) | service (RLS bypassed) | write (audited) |
 | `staff_team_league_action` | `staff-team-league-action.ts` | staff (competition_roles) | service (RLS bypassed); user (RLS applies) for fixture load | write (audited) |
@@ -312,8 +313,8 @@ Scope: the areas the owner listed. Each row was checked by reading the tool file
 | Articles: publish, schedule, unpublish | `store_set_article_status` | `requireStaff`, STORE_ROLES | not needed; readiness of 60 or more is enforced | audit call | `022-mcp-store-articles`, `s019-article-tools` |
 | Articles: archive | `store_delete_article` | `requireStaff`, STORE_ROLES | `confirm_token` | audit call | `022-mcp-store-articles` |
 | SEO: route audit | `seo_route_audit` | `requireStaff`, STAFF_ROLES | not needed (read; allow-listed origin only) | audit call | `022-mcp-seo-audit` |
-| Reviews: list, hide, restore | `admin_reviews_moderate` | `requireStaff`, STAFF_ROLES | not needed; reversible; a reason of 8 or more characters is required | database moderation authority | GAP: only `022-rv-connector-guide` names it, no behaviour test |
-| Article comments: hide, restore | `admin_article_comments_moderate` | `requireStaff`, STAFF_ROLES | not needed; reversible; a reason of 8 or more characters is required | database moderation authority | GAP: only `022-rv-connector-guide` names it, no behaviour test |
+| Reviews: list, hide, restore | `admin_reviews_moderate` | `requireStaff`, STAFF_ROLES | not needed; reversible; a reason of 8 or more characters is required | database moderation authority | `022-c3-f-reviews-moderate` (C3-F behaviour test) |
+| Article comments: hide, restore | `admin_article_comments_moderate` | `requireStaff`, STAFF_ROLES | not needed; reversible; a reason of 8 or more characters is required | database moderation authority | `022-c3-f-article-comments-moderate` (C3-F behaviour test) |
 | Members: membership grant, revoke, reset test | `admin_membership_action` | `requireAdmin` | `confirm_token` | audit call | `022-mcp-admin-membership` |
 | Members: suspend, classify, role grants | `admin_user_action` | `requireAdmin`; role grants also need super_admin and two confirmations | `confirm_token` | audit call | `022-mcp-admin-user-action`, `022-mcp-confirm-token` |
 | Payments: health (secret names only, never values) | `admin_payments_health` | `requireAdmin` | not needed (read) | none (read) | `022-mcp-admin-payments` |
@@ -325,7 +326,9 @@ Scope: the areas the owner listed. Each row was checked by reading the tool file
 | Store orders: refund | `store_refund_order` | `guardStore` with `REFUND_TOOL_ROLES` (admin, super_admin, store_manager) | `dry_run` and a `confirm` flag; idempotent | audit call (two write paths) | `022-w4-store-refund-replay`, `022-mcp-confirm-token-uses.pglite` |
 | Store products: create, edit, publish, media, packages, promos, marketing | see the C2-07 section above | see the C2-07 section above | see the C2-07 section above | see the C2-07 section above | see the C2-07 section above |
 
+| Leagues: set the playoff size (C3-E) | `staff_set_season_playoff_size` | `requireStaff`, COMPETITION_ROLES | `confirm_token` bound to the current size, the proposed size and the reason; refused once the season is closed | audit call (`season_playoff_size.set`); an audit failure is returned as `audit_failed` | `022-c3-e-playoff-size-tool`, `022-c3-playoff-size-rule`, `022-c3-playoff-size-rpc.pglite` |
+
 GAPS found by this pass (not fixed here):
-- `admin_standings_review`: no behaviour test.
-- `admin_reviews_moderate` and `admin_article_comments_moderate`: no behaviour test. The reason rule is in the tool, but nothing exercises the hide or restore path.
+- `admin_standings_review`: behaviour test added (`022-c3-f-standings-review`, 6 tests). It now reports `playoff_top_n` and `qualifies_for_playoff`.
+- `admin_reviews_moderate` and `admin_article_comments_moderate`: behaviour tests added (`022-c3-f-reviews-moderate` 10 tests, `022-c3-f-article-comments-moderate` 6 tests), including the hide and restore paths and the RPC failure.
 - Not present as MCP tools (checked by tool name): create league, create season, edit league, delete season, reschedule a flex match, and a staff report on a player. `reopen_season` is named only in `admin-staff-recovery.ts`; check it before relying on it. Present but outside the C3-E close path: `staff_flex_match_action` void_match, `staff_team_league_action` enter_result and reopen_sheet, and `host_remove_player` and `host_message_players` (host-scoped, not staff-wide).
