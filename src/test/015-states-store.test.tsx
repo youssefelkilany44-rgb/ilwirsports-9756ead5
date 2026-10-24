@@ -71,6 +71,7 @@ vi.mock("@/lib/auth", async (importOriginal) => {
   return { ...actual, useAuth: () => ({ user: { id: "u-1" }, authConfirmed: true }) };
 });
 
+import { LocaleStoreProvider } from "@/lib/i18n";
 import { LibraryPage } from "@/routes/library";
 import { ShippingReturnsPage } from "@/routes/shipping-returns";
 
@@ -80,8 +81,13 @@ function client() {
   return new QueryClient({ defaultOptions: { queries: { retry: false } } });
 }
 
+// useI18n needs the request-owned locale provider (021 T011/T012), so every render supplies it.
 function renderWithClient(ui: React.ReactElement) {
-  return render(<QueryClientProvider client={client()}>{ui}</QueryClientProvider>);
+  return render(
+    <QueryClientProvider client={client()}>
+      <LocaleStoreProvider initial="en">{ui}</LocaleStoreProvider>
+    </QueryClientProvider>,
+  );
 }
 
 beforeEach(() => {
