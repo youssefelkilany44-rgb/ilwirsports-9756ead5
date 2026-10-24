@@ -20,7 +20,7 @@ import {
   saveHitpayKeyOrSalt,
   switchHitpayMode,
 } from "@/lib/hitpay-settings.functions";
-import type { HitpayAdminSlotView, HitpayAdminSettingsView, HitpaySettingsSlot } from "@/lib/hitpay-settings.server";
+import type { HitpayAdminSlotView, HitpayAdminSettingsView, HitpaySettingsSlot } from "@/lib/hitpay-settings.types";
 
 export const HITPAY_SETTINGS_QUERY_KEY = ["admin-hitpay-settings"] as const;
 

@@ -15,39 +15,21 @@ import { brandedUrl } from "@/lib/routes";
 import { resolveHitpayMode, type HitpayEnv, type HitpayMode } from "@/lib/hitpay-mode";
 import type { HitpayLiveProbeResult, HitpayRuntimeDb, HitpayRuntimeDbError } from "@/lib/hitpay-runtime.server";
 
-export const HITPAY_SETTINGS_SLOTS = ["sandbox_api_key", "sandbox_salt", "live_api_key", "live_salt"] as const;
-export type HitpaySettingsSlot = (typeof HITPAY_SETTINGS_SLOTS)[number];
+import {
+  HITPAY_GO_LIVE_PHRASE,
+  HITPAY_SETTINGS_SLOTS,
+  HITPAY_WEBHOOK_PATH,
+  type HitpayAdminSettingsView,
+  type HitpayAdminSlotView,
+  type HitpaySettingsSlot,
+  type HitpayWebhookDeliveryView,
+} from "@/lib/hitpay-settings.types";
 
-export const HITPAY_GO_LIVE_PHRASE = "GO LIVE";
-export const HITPAY_WEBHOOK_PATH = "/api/public/webhooks/hitpay";
+// The shared names stay importable from this module, so server callers keep one path.
+export { HITPAY_GO_LIVE_PHRASE, HITPAY_SETTINGS_SLOTS, HITPAY_WEBHOOK_PATH };
+export type { HitpayAdminSettingsView, HitpayAdminSlotView, HitpaySettingsSlot, HitpayWebhookDeliveryView };
+
 const RECENT_DELIVERY_LIMIT = 5;
-
-export interface HitpayAdminSlotView {
-  set: boolean;
-  /** Last four characters of an API key. Always null for a salt (a salt is a signing secret). */
-  last4: string | null;
-  setAt: string | null;
-  setBy: string | null;
-}
-
-export interface HitpayWebhookDeliveryView {
-  at: string;
-  eventType: string | null;
-  signatureValid: boolean | null;
-  httpStatus: number | null;
-}
-
-export interface HitpayAdminSettingsView {
-  mode: HitpayMode;
-  /** "settings" once the owner has switched at least once; "env" while HITPAY_MODE still decides. */
-  modeSource: "settings" | "env";
-  modeUpdatedAt: string | null;
-  modeUpdatedBy: string | null;
-  slots: Record<HitpaySettingsSlot, HitpayAdminSlotView>;
-  liveReady: boolean;
-  webhookUrl: string;
-  recentDeliveries: HitpayWebhookDeliveryView[];
-}
 
 export interface HitpayWebhookDeliveryRow {
   created_at: string;
