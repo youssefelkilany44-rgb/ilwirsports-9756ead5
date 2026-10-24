@@ -30,17 +30,23 @@ vi.mock("@/lib/mcp/tools/_admin", async (importOriginal) => ({
   supabaseServiceRole: () => ({
     from(table: string) {
       const filters: Record<string, unknown> = {};
+      let selected = "*";
       const query: any = {
-        select: () => query,
+        select: (columns = "*") => { selected = columns; return query; },
         eq: (key: string, value: unknown) => { filters[key] = value; return query; },
-        maybeSingle: async () => ({
-          data: table === "leagues"
+        maybeSingle: async () => {
+          const raw = table === "leagues"
             ? (h.leagues.get(String(filters.id)) ?? null)
             : table === "league_seasons"
               ? (h.seasons.get(String(filters.id)) ?? null)
-              : null,
-          error: h.readError ? { message: "raw database/provider details" } : null,
-        }),
+              : null;
+          return {
+            data: raw && selected !== "*"
+              ? Object.fromEntries(selected.split(",").map((column) => [column, raw[column.trim()]]))
+              : raw,
+            error: h.readError ? { message: "raw database/provider details" } : null,
+          };
+        },
         insert: async () => ({ error: null }),
       };
       return query;
@@ -48,8 +54,10 @@ vi.mock("@/lib/mcp/tools/_admin", async (importOriginal) => ({
     async rpc(name: string, args: Record<string, unknown>) {
       h.rpcCalls.push({ name, args });
       if (name === "league_delete_counts") return { data: h.counts, error: null };
+      if (name === "season_delete_counts") return { data: h.counts, error: null };
       if (name === "manage_league_lifecycle") return { data: h.rpcResult ?? { ok: true, action: args.p_action }, error: null };
       if (name === "delete_league_if_unused") return { data: h.rpcResult ?? { ok: true, deleted: true }, error: null };
+      if (name === "delete_season_if_unused") return { data: h.rpcResult ?? { ok: true, deleted: true }, error: null };
       throw new Error(`unexpected RPC ${name}`);
     },
   }),
@@ -181,8 +189,62 @@ describe("staff_manage_league_lifecycle: bound lifecycle confirm and safe deleti
     h.readError = true;
     const result = await run({ action: "league.hide", target_id: LEAGUE, confirm: true });
     expect(result.isError).toBe(true);
-    expect(result.content[0].text).toContain("Could not read the league. Try again.");
+    expect(result.content[0].text).toContain("Could not preview this lifecycle action. Try again.");
     expect(result.content[0].text).not.toContain("raw database/provider details");
+  });
+
+  it("binds all editable league and season fields into the database-confirmed snapshot", async () => {
+    h.leagues.set(LEAGUE, {
+      id: LEAGUE, name: "Local", status: "open", is_hidden: false, review_status: "approved", slug: "local",
+      sport: "tennis", format: "team", city: null, region: null, description: "League notes", logo_url: "https://example.test/logo.png",
+    });
+    const leagueInput = { action: "league.update", target_id: LEAGUE, confirm: true, patch: { name: "Local Cup" } };
+    const leaguePreview = payload(await run(leagueInput));
+    expect(leaguePreview.record).toMatchObject({ description: "League notes", logo_url: "https://example.test/logo.png" });
+    const leagueResult = payload(await run({ ...leagueInput, confirm_token: leaguePreview.confirm_token }));
+    expect(leagueResult).toMatchObject({ ok: true, action: "league.update" });
+    expect(h.rpcCalls.at(-1)?.args.p_expected_state).toMatchObject({
+      row: { description: "League notes", logo_url: "https://example.test/logo.png" }, parent: null,
+    });
+
+    h.seasons.set(SEASON, {
+      id: SEASON, league_id: LEAGUE, name: "Autumn", status: "open", is_hidden: false,
+      registration_open: true, starts_at: null, ends_at: null, max_teams: 8, code_of_conduct_md: "Respect all players",
+    });
+    h.leagues.set(LEAGUE, { ...h.leagues.get(LEAGUE), status: "open", is_hidden: false, review_status: "approved", slug: "local", format: "team" });
+    const seasonInput = { action: "season.update", target_id: SEASON, confirm: true, patch: { name: "Autumn 2" } };
+    const seasonPreview = payload(await run(seasonInput));
+    expect(seasonPreview.record.code_of_conduct_md).toBe("Respect all players");
+    const seasonResult = payload(await run({ ...seasonInput, confirm_token: seasonPreview.confirm_token }));
+    expect(seasonResult).toMatchObject({ ok: true, action: "season.update" });
+    expect(h.rpcCalls.at(-1)?.args.p_expected_state).toMatchObject({
+      row: { code_of_conduct_md: "Respect all players" },
+      parent: { review_status: "approved", slug: "local", format: "team" },
+    });
+  });
+
+  it.each([
+    ["league description", "league", "description", "changed description"],
+    ["league logo", "league", "logo_url", "https://example.test/changed.png"],
+    ["season code of conduct", "season", "code_of_conduct_md", "changed code"],
+  ])("refuses a stale %s confirmation before the mutation RPC", async (_label, targetType, field, changedValue) => {
+    h.leagues.set(LEAGUE, {
+      id: LEAGUE, name: "Local", status: "open", is_hidden: false, review_status: "approved", slug: "local",
+      sport: "tennis", format: "team", city: null, region: null, description: "Original notes", logo_url: "https://example.test/logo.png",
+    });
+    h.seasons.set(SEASON, {
+      id: SEASON, league_id: LEAGUE, name: "Autumn", status: "open", is_hidden: false,
+      registration_open: true, starts_at: null, ends_at: null, max_teams: 8, code_of_conduct_md: "Original code",
+    });
+    const action = targetType === "league" ? "league.update" : "season.update";
+    const input = { action, target_id: targetType === "league" ? LEAGUE : SEASON, confirm: true, patch: { name: "Changed" } };
+    const preview = payload(await run(input));
+    const rows = targetType === "league" ? h.leagues : h.seasons;
+    rows.set(String(input.target_id), { ...rows.get(String(input.target_id)), [field]: changedValue });
+    const result = await run({ ...input, confirm_token: preview.confirm_token });
+    expect(result.isError).toBe(true);
+    expect(result.structuredContent.error.code).toBe("confirm_token_stale");
+    expect(h.rpcCalls).toHaveLength(0);
   });
 
   it("surfaces a failed audit as a structured failure with its trace id", async () => {
@@ -209,5 +271,94 @@ describe("staff_manage_league_lifecycle: bound lifecycle confirm and safe deleti
     expect(out.reason).toMatch(/open Flex matches/);
     expect(out.next_action).toMatch(/Archive/);
     expect(out.confirm_token).toBeUndefined();
+  });
+
+  it("previews season-delete blockers with Archive offered and no confirm token", async () => {
+    h.seasons.set(SEASON, {
+      id: SEASON, league_id: LEAGUE, name: "Autumn", status: "open", is_hidden: false,
+      registration_open: true, starts_at: null, ends_at: null, max_teams: 8, code_of_conduct_md: null,
+    });
+    h.leagues.set(LEAGUE, { id: LEAGUE, status: "open", is_hidden: false, review_status: "approved", slug: "local", format: "team" });
+    h.counts = { ...h.counts, paid_entry_count: 1, active_team_entry_count: 1, scheduled_fixture_count: 1 };
+    const result = payload(await run({ action: "season.delete", target_id: SEASON, confirm: true }));
+    expect(h.rpcCalls[0]).toMatchObject({ name: "season_delete_counts", args: { p_season_id: SEASON } });
+    expect(result).toMatchObject({ mode: "preview", action: "season.delete", would_delete: false });
+    expect(result.reason).toMatch(/paid entry/);
+    expect(result.next_action).toMatch(/Archive this season/);
+    expect(result.confirm_token).toBeUndefined();
+  });
+
+  it("confirms an unused season deletion with the bound state", async () => {
+    h.seasons.set(SEASON, {
+      id: SEASON, league_id: LEAGUE, name: "Autumn", status: "draft", is_hidden: false,
+      registration_open: false, starts_at: null, ends_at: null, max_teams: 8, code_of_conduct_md: null,
+    });
+    h.leagues.set(LEAGUE, { id: LEAGUE, status: "open", is_hidden: false, review_status: "approved", slug: "local", format: "team" });
+    const input = { action: "season.delete", target_id: SEASON, confirm: true };
+    const preview = payload(await run(input));
+    expect(preview.confirm_token).toBeDefined();
+    const out = payload(await run({ ...input, confirm_token: preview.confirm_token }));
+    expect(out).toMatchObject({ ok: true, action: "season.delete" });
+    expect(h.rpcCalls.at(-1)).toMatchObject({
+      name: "delete_season_if_unused",
+      args: { p_season_id: SEASON, p_actor_id: "staff-1", p_expected_state: { row: { code_of_conduct_md: null } } },
+    });
+  });
+
+  it("blocks a season delete preview that has club honour or history records, with no token", async () => {
+    h.seasons.set(SEASON, {
+      id: SEASON, league_id: LEAGUE, name: "Autumn", status: "completed", is_hidden: false,
+      registration_open: false, starts_at: null, ends_at: null, max_teams: 8, code_of_conduct_md: null,
+    });
+    h.leagues.set(LEAGUE, { id: LEAGUE, status: "open", is_hidden: false, review_status: "approved", slug: "local", format: "team" });
+    h.counts = { ...h.counts, honour_record_count: 1, history_record_count: 2 };
+    const result = payload(await run({ action: "season.delete", target_id: SEASON, confirm: true }));
+    expect(result).toMatchObject({ mode: "preview", action: "season.delete", would_delete: false });
+    expect(result.reason).toMatch(/1 club honour record/);
+    expect(result.reason).toMatch(/2 history records/);
+    expect(result.next_action).toMatch(/Archive this season/);
+    expect(result.confirm_token).toBeUndefined();
+  });
+
+  it("refuses a season reopen preview when the league is hidden, with no confirm token", async () => {
+    h.seasons.set(SEASON, {
+      id: SEASON, league_id: LEAGUE, name: "Autumn", status: "completed", is_hidden: false,
+      registration_open: false, starts_at: null, ends_at: null, max_teams: 8, code_of_conduct_md: null,
+    });
+    h.leagues.set(LEAGUE, { id: LEAGUE, status: "open", is_hidden: true, review_status: "approved", slug: "local", format: "team" });
+    const result = payload(await run({ action: "season.reopen", target_id: SEASON, confirm: true, reason: "Organiser asked to reopen" }));
+    expect(result).toMatchObject({ mode: "preview", action: "season.reopen", would_reopen: false });
+    expect(result.reason).toMatch(/hidden/);
+    expect(result.confirm_token).toBeUndefined();
+    expect(h.rpcCalls).toHaveLength(0);
+  });
+
+  it("refuses a reopen confirm for a draft league before the token is redeemed or the RPC runs", async () => {
+    h.seasons.set(SEASON, {
+      id: SEASON, league_id: LEAGUE, name: "Autumn", status: "completed", is_hidden: false,
+      registration_open: false, starts_at: null, ends_at: null, max_teams: 8, code_of_conduct_md: null,
+    });
+    h.leagues.set(LEAGUE, { id: LEAGUE, status: "draft", is_hidden: false, review_status: "approved", slug: "local", format: "team" });
+    const result = await run({ action: "season.reopen", target_id: SEASON, confirm: true, reason: "Organiser asked to reopen", confirm_token: "life-unused" });
+    expect(result.isError).toBe(true);
+    expect(result.structuredContent.error.code).toBe("reopen_blocked");
+    expect(h.rpcCalls).toHaveLength(0);
+  });
+
+  it("issues a token for a completed visible season and confirms the reopen through the lifecycle RPC", async () => {
+    h.seasons.set(SEASON, {
+      id: SEASON, league_id: LEAGUE, name: "Autumn", status: "completed", is_hidden: false,
+      registration_open: false, starts_at: null, ends_at: null, max_teams: 8, code_of_conduct_md: null,
+    });
+    h.leagues.set(LEAGUE, { id: LEAGUE, status: "open", is_hidden: false, review_status: "approved", slug: "local", format: "team" });
+    const input = { action: "season.reopen", target_id: SEASON, confirm: true, reason: "Organiser asked to reopen" };
+    const preview = payload(await run(input));
+    expect(preview.confirm_token).toBeDefined();
+    const out = payload(await run({ ...input, confirm_token: preview.confirm_token }));
+    expect(out).toMatchObject({ ok: true, action: "season.reopen" });
+    expect(h.rpcCalls.at(-1)).toMatchObject({
+      name: "manage_league_lifecycle",
+      args: { p_action: "season.reopen", p_target_id: SEASON, p_reason: "Organiser asked to reopen" },
+    });
   });
 });

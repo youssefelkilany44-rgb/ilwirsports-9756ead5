@@ -14,6 +14,8 @@ import {
   staffManageLifecycle,
   staffPreviewLeagueDelete,
   staffDeleteLeague,
+  staffPreviewSeasonDelete,
+  staffDeleteSeason,
 } from "@/lib/admin-league-lifecycle.functions";
 import { createFlexSeason, closeFlexSeason } from "@/lib/flex-leagues.functions";
 import { closeLeagueSeason, createSeason } from "@/lib/leagues.functions";
@@ -282,6 +284,8 @@ function LeagueLifecycleControls({
     scheduled_fixture_count: "league.admin.lifecycle.count.scheduled_fixture_count",
     played_flex_match_count: "league.admin.lifecycle.count.played_flex_match_count",
     open_flex_match_count: "league.admin.lifecycle.count.open_flex_match_count",
+    honour_record_count: "league.admin.lifecycle.count.honour_record_count",
+    history_record_count: "league.admin.lifecycle.count.history_record_count",
   } as const;
 
   return (
@@ -473,6 +477,7 @@ function SeasonRow({
         />
       )}
       <SeasonStaffControls seasonId={season.id} onChanged={onChanged} />
+      <SeasonDeleteControls seasonId={season.id} onDeleted={onChanged} t={t} />
       <div className="mt-3 flex items-center justify-between">
         <div className="text-[11px] text-muted-foreground">
           {season.entryCount} {isFlex ? t("league.admin.lifecycle.players") : t("league.admin.lifecycle.teams")} · {season.starts_at?.slice(0, 10) ?? "—"} →{" "}
@@ -496,6 +501,81 @@ function SeasonRow({
         </div>
       </div>
     </div>
+  );
+}
+
+function SeasonDeleteControls({ seasonId, onDeleted, t }: { seasonId: string; onDeleted: () => void; t: Translate }) {
+  const previewDelete = useServerFn(staffPreviewSeasonDelete);
+  const deleteSeason = useServerFn(staffDeleteSeason);
+  const [preview, setPreview] = useState<any | null>(null);
+  const check = useMutation({
+    mutationFn: () => previewDelete({ data: { seasonId } }),
+    onSuccess: setPreview,
+  });
+  const remove = useMutation({
+    mutationFn: () => deleteSeason({ data: { seasonId, expectedState: preview?.expectedState } }),
+    onSuccess: (result: any) => {
+      if (result?.audit_failed) {
+        toast.error(t("league.admin.lifecycle.auditFailed"), { description: result.trace_id ? `Trace ID: ${result.trace_id}` : undefined });
+      } else if (result?.reason === "RECORD_CHANGED_REPREVIEW") {
+        setPreview(null);
+        toast.error(t("league.admin.lifecycle.seasonDeleteChanged"));
+      } else if (!result?.ok) {
+        setPreview({ counts: result?.counts ?? preview?.counts ?? {}, decision: { deletable: false } });
+      } else {
+        toast.success(t("league.admin.lifecycle.seasonDeleted"));
+        setPreview(null);
+        onDeleted();
+      }
+    },
+  });
+  const counts = preview?.counts ?? {};
+  const deletable = preview?.decision?.deletable === true;
+  const countLabels = {
+    paid_entry_count: "league.admin.lifecycle.count.paid_entry_count",
+    pending_entry_count: "league.admin.lifecycle.count.pending_entry_count",
+    active_team_entry_count: "league.admin.lifecycle.count.active_team_entry_count",
+    active_flex_entry_count: "league.admin.lifecycle.count.active_flex_entry_count",
+    played_fixture_count: "league.admin.lifecycle.count.played_fixture_count",
+    scheduled_fixture_count: "league.admin.lifecycle.count.scheduled_fixture_count",
+    played_flex_match_count: "league.admin.lifecycle.count.played_flex_match_count",
+    open_flex_match_count: "league.admin.lifecycle.count.open_flex_match_count",
+    honour_record_count: "league.admin.lifecycle.count.honour_record_count",
+    history_record_count: "league.admin.lifecycle.count.history_record_count",
+  } as const;
+
+  return (
+    <section className="mt-3 rounded-lg border border-rose-500/15 bg-rose-500/5 p-3">
+      <button type="button" onClick={() => check.mutate()} disabled={check.isPending || remove.isPending} className="inline-flex min-h-[44px] items-center gap-2 rounded-md border border-rose-400/40 px-3 text-xs text-rose-100 disabled:opacity-50">
+        {check.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+        {check.isPending ? t("league.admin.lifecycle.checkingSeasonDelete") : t("league.admin.lifecycle.previewSeasonDelete")}
+      </button>
+      {check.isError && <p className="mt-2 text-xs text-rose-200" role="alert">{t("league.admin.lifecycle.seasonDeleteCheckFailed")}</p>}
+      {remove.isError && <p className="mt-2 text-xs text-rose-200" role="alert">{t("league.admin.lifecycle.seasonDeleteFailed")}</p>}
+      {preview && (
+        <div className="mt-3 rounded-md border border-border/60 bg-background/40 p-3" role="status">
+          {!deletable && <p className="text-sm font-semibold text-amber-100">{t("league.admin.lifecycle.seasonDeleteBlocked")}</p>}
+          <ul className="mt-2 grid gap-1 text-xs text-muted-foreground sm:grid-cols-2">
+            {(Object.keys(countLabels) as Array<keyof typeof countLabels>).map((key) => (
+              <li key={key}>{t(countLabels[key])}: {Number(counts[key] ?? 0)}</li>
+            ))}
+          </ul>
+          {!deletable ? (
+            <p className="mt-2 text-xs text-amber-100/80">{t("league.admin.lifecycle.seasonDeleteArchiveOffer")}</p>
+          ) : (
+            <>
+              <p className="mt-2 text-xs text-muted-foreground">{t("league.admin.lifecycle.seasonDeleteSafe")}</p>
+              <button type="button" onClick={() => {
+                if (window.confirm(t("league.admin.lifecycle.seasonDeleteConfirm"))) remove.mutate();
+              }} disabled={remove.isPending} className="mt-3 inline-flex min-h-[44px] items-center gap-2 rounded-md bg-rose-600 px-3 text-xs font-semibold text-white disabled:opacity-50">
+                {remove.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+                {remove.isPending ? t("league.admin.lifecycle.deleting") : t("league.admin.lifecycle.deleteSeason")}
+              </button>
+            </>
+          )}
+        </div>
+      )}
+    </section>
   );
 }
 

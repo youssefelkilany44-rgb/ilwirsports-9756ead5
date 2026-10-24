@@ -20,6 +20,7 @@ for (const key of [
   "league.admin.lifecycle.count.active_team_entry_count", "league.admin.lifecycle.count.active_flex_entry_count",
   "league.admin.lifecycle.count.played_fixture_count", "league.admin.lifecycle.count.scheduled_fixture_count",
   "league.admin.lifecycle.count.played_flex_match_count", "league.admin.lifecycle.count.open_flex_match_count",
+  "league.admin.lifecycle.count.honour_record_count", "league.admin.lifecycle.count.history_record_count",
 ]) keys.add(key);
 
 describe("league admin lifecycle copy", () => {

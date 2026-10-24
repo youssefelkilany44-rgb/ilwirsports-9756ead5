@@ -3,7 +3,9 @@ import { z } from "zod";
 import { COMPETITION_ROLES, guardStaffError, requireStaff } from "./_staff";
 import { errorResult, jsonResult, supabaseServiceRole } from "./_admin";
 import { fingerprintConfirmState, issueConfirmToken, redeemConfirmTokens } from "./_confirm-token";
-import { leagueDeleteDecision } from "@/lib/leagues/league-delete-guard";
+import { leagueDeleteDecision, type LeagueDeleteFacts } from "@/lib/leagues/league-delete-guard";
+import { readLifecycleSnapshot } from "@/lib/leagues/lifecycle-snapshot";
+import { seasonReopenDecision, type SeasonReopenDecision } from "@/lib/leagues/season-reopen-guard";
 import {
   createLeagueWithLifecycleAudit,
   createSeasonWithLifecycleAudit,
@@ -23,6 +25,7 @@ const SEASON_ACTIONS = [
   "season.registration.open",
   "season.registration.close",
   "season.reopen",
+  "season.delete",
 ] as const;
 const ACTIONS = [...LEAGUE_ACTIONS, ...SEASON_ACTIONS] as const;
 
@@ -72,25 +75,24 @@ type Counts = {
   scheduled_fixture_count: number;
   played_flex_match_count: number;
   open_flex_match_count: number;
+  honour_record_count: number;
+  history_record_count: number;
 };
 
-async function readCurrent(sb: any, action: (typeof ACTIONS)[number], targetId: string) {
-  const targetType = action.startsWith("league.") ? "league" : "season";
-  const table = targetType === "league" ? "leagues" : "league_seasons";
-  const columns = targetType === "league"
-    ? "id,name,status,is_hidden,review_status,slug,sport,format,city,region"
-    : "id,league_id,name,status,is_hidden,registration_open,starts_at,ends_at,max_teams";
-  const { data: row, error } = await sb.from(table).select(columns).eq("id", targetId).maybeSingle();
-  if (error) throw new Error(`Could not read the ${targetType}. Try again.`);
-  if (!row) throw new Error(`${targetType === "league" ? "League" : "Season"} not found.`);
-  let parent = null;
-  if (targetType === "season") {
-    const { data, error: parentError } = await sb.from("leagues").select("id,status,is_hidden").eq("id", row.league_id).maybeSingle();
-    if (parentError) throw new Error(`Could not read the league: ${parentError.message}`);
-    if (!data) throw new Error("The season's league was not found.");
-    parent = data;
-  }
-  return { targetType, row, parent };
+function countsFromRpc(data: any): Counts {
+  return {
+    season_count: Number(data?.season_count ?? 0),
+    paid_entry_count: Number(data?.paid_entry_count ?? 0),
+    pending_entry_count: Number(data?.pending_entry_count ?? 0),
+    active_team_entry_count: Number(data?.active_team_entry_count ?? 0),
+    active_flex_entry_count: Number(data?.active_flex_entry_count ?? 0),
+    played_fixture_count: Number(data?.played_fixture_count ?? 0),
+    scheduled_fixture_count: Number(data?.scheduled_fixture_count ?? 0),
+    played_flex_match_count: Number(data?.played_flex_match_count ?? 0),
+    open_flex_match_count: Number(data?.open_flex_match_count ?? 0),
+    honour_record_count: Number(data?.honour_record_count ?? 0),
+    history_record_count: Number(data?.history_record_count ?? 0),
+  };
 }
 
 async function readCreateParent(sb: any, leagueId: string) {
@@ -106,22 +108,18 @@ async function readCreateParent(sb: any, leagueId: string) {
 async function readDeleteCounts(sb: any, leagueId: string): Promise<Counts> {
   const { data, error } = await sb.rpc("league_delete_counts", { p_league_id: leagueId });
   if (error) throw new Error("Could not check whether this league can be deleted. Try again.");
-  return {
-    season_count: Number(data?.season_count ?? 0),
-    paid_entry_count: Number(data?.paid_entry_count ?? 0),
-    pending_entry_count: Number(data?.pending_entry_count ?? 0),
-    active_team_entry_count: Number(data?.active_team_entry_count ?? 0),
-    active_flex_entry_count: Number(data?.active_flex_entry_count ?? 0),
-    played_fixture_count: Number(data?.played_fixture_count ?? 0),
-    scheduled_fixture_count: Number(data?.scheduled_fixture_count ?? 0),
-    played_flex_match_count: Number(data?.played_flex_match_count ?? 0),
-    open_flex_match_count: Number(data?.open_flex_match_count ?? 0),
-  };
+  return countsFromRpc(data);
 }
 
-function deleteDecision(counts: Counts) {
-  return leagueDeleteDecision({
-    seasonCount: counts.season_count,
+async function readSeasonDeleteCounts(sb: any, seasonId: string): Promise<Counts> {
+  const { data, error } = await sb.rpc("season_delete_counts", { p_season_id: seasonId });
+  if (error) throw new Error("Could not check whether this season can be deleted. Try again.");
+  return countsFromRpc(data);
+}
+
+function deleteFacts(counts: Counts, seasonCount: number): LeagueDeleteFacts {
+  return {
+    seasonCount,
     paidEntryCount: counts.paid_entry_count,
     pendingEntryCount: counts.pending_entry_count,
     activeTeamEntryCount: counts.active_team_entry_count,
@@ -130,14 +128,24 @@ function deleteDecision(counts: Counts) {
     scheduledFixtureCount: counts.scheduled_fixture_count,
     playedFlexMatchCount: counts.played_flex_match_count,
     openFlexMatchCount: counts.open_flex_match_count,
-  });
+    honourRecordCount: counts.honour_record_count,
+    historyRecordCount: counts.history_record_count,
+  };
+}
+
+function deleteDecision(counts: Counts) {
+  return leagueDeleteDecision(deleteFacts(counts, counts.season_count));
+}
+
+function seasonDeleteDecision(counts: Counts) {
+  return leagueDeleteDecision(deleteFacts(counts, 0));
 }
 
 export default defineTool({
   name: TOOL_NAME,
   title: "Competition Staff: Manage League Lifecycle (preview & confirm)",
   description:
-    "Competition staff can preview and confirm league/season creation, field edits, registration open/close, reasoned season reopen, hide, archive, and guarded league deletion. Every mutation uses a single-use token bound to the exact action and current record. Reopen needs a reason of at least 8 characters. Delete is refused if payment, pending checkout, entrants, fixtures, or matches would be stranded; the response explains the blocker and offers Archive.",
+    "Competition staff can preview and confirm league/season creation, field edits, registration open/close, reasoned season reopen, hide, archive, and guarded league or season deletion. Every mutation uses a single-use token bound to the exact action and current editable record. Reopen needs a reason of at least 8 characters. Delete is refused if payment, pending checkout, entrants, fixtures, or matches would be stranded; the response explains the blocker and offers Archive.",
   annotations: { destructiveHint: true },
   inputSchema: {
     action: z.enum(ACTIONS).describe("Lifecycle action to preview, then confirm"),
@@ -178,6 +186,7 @@ export default defineTool({
     let snapshot: { targetType: string; row: Record<string, unknown>; parent: Record<string, unknown> | null };
     let counts: Counts | null = null;
     let decision: ReturnType<typeof leagueDeleteDecision> | null = null;
+    let reopenDecision: SeasonReopenDecision | null = null;
     try {
       if (action === "league.create") {
         snapshot = { targetType: "league", row: createData!, parent: null };
@@ -185,14 +194,25 @@ export default defineTool({
         const parent = await readCreateParent(sb, createData!.league_id);
         snapshot = { targetType: "season", row: createData!, parent };
       } else {
-        snapshot = await readCurrent(sb, action, targetId);
+        snapshot = await readLifecycleSnapshot(sb, action.startsWith("league.") ? "league" : "season", targetId);
       }
-      if (action === "league.delete") {
-        counts = await readDeleteCounts(sb, targetId);
-        decision = deleteDecision(counts);
+      if (action === "league.delete" || action === "season.delete") {
+        counts = action === "league.delete"
+          ? await readDeleteCounts(sb, targetId)
+          : await readSeasonDeleteCounts(sb, targetId);
+        decision = action === "league.delete" ? deleteDecision(counts) : seasonDeleteDecision(counts);
+      }
+      if (action === "season.reopen") {
+        reopenDecision = seasonReopenDecision({
+          seasonStatus: String(snapshot.row.status ?? ""),
+          seasonHidden: snapshot.row.is_hidden === true,
+          leagueStatus: String(snapshot.parent?.status ?? ""),
+          leagueHidden: snapshot.parent?.is_hidden === true,
+          reason: input.reason,
+        });
       }
     } catch (err: any) {
-      return errorResult(err?.message ?? "Could not preview this lifecycle action.", "unavailable");
+      return errorResult("Could not preview this lifecycle action. Try again.", "unavailable");
     }
 
     const state = {
@@ -209,6 +229,17 @@ export default defineTool({
     const fingerprint = fingerprintConfirmState(state);
 
     if (!input.confirm_token) {
+      if (reopenDecision && !reopenDecision.allowed) {
+        return jsonResult({
+          mode: "preview",
+          action,
+          target_id: targetId,
+          target_type: targetType,
+          would_reopen: false,
+          reason: reopenDecision.reason,
+          next_action: "Reopening is blocked for this season. Resolve the reason above, then preview again.",
+        });
+      }
       if (decision && !decision.deletable) {
         return jsonResult({
           mode: "preview",
@@ -217,7 +248,9 @@ export default defineTool({
           counts,
           would_delete: false,
           reason: decision.reason,
-          next_action: "Deletion is blocked. Archive this league to keep its history and remove it from listings.",
+          next_action: action === "league.delete"
+            ? "Deletion is blocked. Archive this league to keep its history and remove it from listings."
+            : "Deletion is blocked. Archive this season to keep its history and remove it from listings.",
         });
       }
       const confirm_token = issueConfirmToken({
@@ -234,12 +267,15 @@ export default defineTool({
         record: snapshot.row,
         proposed: isCreate ? createData : undefined,
         counts,
-        would_delete: action === "league.delete" ? true : undefined,
+        would_delete: action === "league.delete" || action === "season.delete" ? true : undefined,
         confirm_token,
         next_action: "Re-call this tool with the same action, target_id or create fields, patch and reason, plus this confirm_token.",
       });
     }
 
+    if (reopenDecision && !reopenDecision.allowed) {
+      return errorResult(reopenDecision.reason, "reopen_blocked");
+    }
     const redeemed = await redeemConfirmTokens(sb, {
       actorId: guard.userId,
       tool: TOOL_NAME,
@@ -285,22 +321,26 @@ export default defineTool({
         });
         return jsonResult({ ok: true, mode: "confirmed", action, target_id: season.id, result: season, audit: "written in the same database transaction as the create" });
       }
+      const expectedState = { row: snapshot.row, parent: snapshot.parent };
       const { data: result, error } = action === "league.delete"
         ? await sb.rpc("delete_league_if_unused", { p_league_id: targetId, p_actor_id: guard.userId })
-        : await sb.rpc("manage_league_lifecycle", {
+        : action === "season.delete"
+          ? await sb.rpc("delete_season_if_unused", { p_season_id: targetId, p_actor_id: guard.userId, p_expected_state: expectedState })
+          : await sb.rpc("manage_league_lifecycle", {
             p_action: action,
             p_target_type: targetType,
             p_target_id: targetId,
             p_actor_id: guard.userId,
             p_patch: input.patch ?? {},
             p_reason: input.reason ?? null,
+            p_expected_state: expectedState,
           });
       if (error) return errorResult("Lifecycle action could not be completed. Nothing changed.", "mutation_failed");
       if ((result as any)?.audit_failed) {
         return jsonResult({ ok: false, audit_failed: true, trace_id: (result as any).trace_id, message: "Could not record the audit. Nothing changed." });
       }
       if (!(result as any)?.ok) {
-        return errorResult((result as any)?.reason ?? "Lifecycle action was refused.", action === "league.delete" ? "delete_blocked" : "mutation_refused");
+        return errorResult((result as any)?.reason ?? "Lifecycle action was refused.", action === "league.delete" || action === "season.delete" ? "delete_blocked" : "mutation_refused");
       }
       return jsonResult({
         ok: true,
@@ -314,7 +354,7 @@ export default defineTool({
       if (err instanceof LifecycleAuditFailure) {
         return jsonResult({ ok: false, audit_failed: true, trace_id: err.trace_id, message: err.message });
       }
-      return errorResult(err?.message ?? "Lifecycle action failed.", "mutation_failed");
+      return errorResult("Lifecycle action failed. Nothing changed.", "mutation_failed");
     }
   },
 });

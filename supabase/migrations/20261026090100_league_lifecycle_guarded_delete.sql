@@ -396,6 +396,15 @@ AS $$
         WHERE t.status::text='confirmed') AS teams,
       (SELECT count(*)::integer FROM public.flex_players p JOIN seasons s ON s.id=p.season_id
         WHERE p.status::text='active') AS flex_players
+  ), history_counts AS (
+    -- Honour and history records keep season history. club_honours.season_id is
+    -- ON DELETE SET NULL and the snapshot/acceptance/rating rows cascade, so a
+    -- league delete must be refused while any of them exist.
+    SELECT
+      (SELECT count(*)::integer FROM public.club_honours h JOIN seasons s ON s.id=h.season_id) AS honours,
+      (SELECT count(*)::integer FROM public.league_standings_snapshot x JOIN seasons s ON s.id=x.season_id)
+        + (SELECT count(*)::integer FROM public.league_conduct_acceptances a JOIN seasons s ON s.id=a.season_id)
+        + (SELECT count(*)::integer FROM public.flex_rating_history r JOIN seasons s ON s.id=r.season_id) AS history
   )
   SELECT jsonb_build_object(
     'season_count', (SELECT count(*)::integer FROM seasons),
@@ -407,7 +416,9 @@ AS $$
     'played_fixture_count', (SELECT played FROM fixture_counts),
     'scheduled_fixture_count', (SELECT scheduled FROM fixture_counts),
     'played_flex_match_count', (SELECT played FROM flex_counts),
-    'open_flex_match_count', (SELECT open FROM flex_counts)
+    'open_flex_match_count', (SELECT open FROM flex_counts),
+    'honour_record_count', (SELECT honours FROM history_counts),
+    'history_record_count', (SELECT history FROM history_counts)
   );
 $$;
 REVOKE ALL ON FUNCTION public.league_delete_counts(uuid) FROM PUBLIC, anon, authenticated;
@@ -712,6 +723,8 @@ DECLARE
   v_scheduled integer;
   v_flex integer;
   v_open_flex integer;
+  v_honours integer;
+  v_history integer;
   v_blockers text[] := ARRAY[]::text[];
   v_reason text;
   v_deleted integer;
@@ -780,6 +793,8 @@ BEGIN
   v_scheduled := coalesce((v_counts->>'scheduled_fixture_count')::integer, 0);
   v_flex := coalesce((v_counts->>'played_flex_match_count')::integer, 0);
   v_open_flex := coalesce((v_counts->>'open_flex_match_count')::integer, 0);
+  v_honours := coalesce((v_counts->>'honour_record_count')::integer, 0);
+  v_history := coalesce((v_counts->>'history_record_count')::integer, 0);
   IF v_paid > 0 THEN v_blockers := array_append(v_blockers, v_paid || CASE WHEN v_paid=1 THEN ' paid entry' ELSE ' paid entries' END); END IF;
   IF v_pending > 0 THEN v_blockers := array_append(v_blockers, v_pending || CASE WHEN v_pending=1 THEN ' pending checkout' ELSE ' pending checkouts' END); END IF;
   IF v_active_teams > 0 THEN v_blockers := array_append(v_blockers, v_active_teams || CASE WHEN v_active_teams=1 THEN ' confirmed team entry' ELSE ' confirmed team entries' END); END IF;
@@ -788,8 +803,10 @@ BEGIN
   IF v_scheduled > 0 THEN v_blockers := array_append(v_blockers, v_scheduled || CASE WHEN v_scheduled=1 THEN ' scheduled fixture' ELSE ' scheduled fixtures' END); END IF;
   IF v_flex > 0 THEN v_blockers := array_append(v_blockers, v_flex || CASE WHEN v_flex=1 THEN ' played Flex match' ELSE ' played Flex matches' END); END IF;
   IF v_open_flex > 0 THEN v_blockers := array_append(v_blockers, v_open_flex || CASE WHEN v_open_flex=1 THEN ' open Flex match' ELSE ' open Flex matches' END); END IF;
+  IF v_honours > 0 THEN v_blockers := array_append(v_blockers, v_honours || CASE WHEN v_honours=1 THEN ' club honour record' ELSE ' club honour records' END); END IF;
+  IF v_history > 0 THEN v_blockers := array_append(v_blockers, v_history || CASE WHEN v_history=1 THEN ' history record' ELSE ' history records' END); END IF;
   IF cardinality(v_blockers) > 0 THEN
-    v_reason := 'This league cannot be deleted because it has ' || array_to_string(v_blockers, ', ')
+    v_reason :='This league cannot be deleted because it has ' || array_to_string(v_blockers, ', ')
       || '. Archive it instead — archiving keeps the history and takes it off the listings.';
     RETURN jsonb_build_object('ok', false, 'deleted', false, 'reason', v_reason, 'counts', v_counts);
   END IF;

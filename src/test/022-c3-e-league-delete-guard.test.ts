@@ -80,3 +80,24 @@ describe("league delete: what blocks it", () => {
     expect(d.reason).not.toMatch(/_/);
   });
 });
+
+describe("league delete: kept honour and history records", () => {
+  it("refuses when club honour records exist, because deleting would detach them", () => {
+    const d = leagueDeleteDecision({ ...CLEAN, seasonCount: 1, honourRecordCount: 2 });
+    expect(d.deletable).toBe(false);
+    if (d.deletable) return;
+    expect(d.reason).toMatch(/2 club honour records/);
+    expect(d.suggestArchive).toBe(true);
+  });
+
+  it("refuses when standings, acceptances or rating history exist", () => {
+    const d = leagueDeleteDecision({ ...CLEAN, historyRecordCount: 1 });
+    expect(d.deletable).toBe(false);
+    if (d.deletable) return;
+    expect(d.reason).toMatch(/1 history record/);
+  });
+
+  it("still deletes when the kept-record counts are zero", () => {
+    expect(leagueDeleteDecision({ ...CLEAN, seasonCount: 2, honourRecordCount: 0, historyRecordCount: 0 })).toEqual({ deletable: true });
+  });
+});

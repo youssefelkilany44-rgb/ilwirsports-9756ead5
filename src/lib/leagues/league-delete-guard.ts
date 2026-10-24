@@ -4,7 +4,7 @@
  * The owner's rule is exact: "Delete is allowed only if nothing was paid and nothing was
  * played — otherwise refuse with the reason shown and offer Archive instead."
  *
- * So the decision is made from four counts and nothing else. It is a pure function on purpose:
+ * So the decision is made from the counts below and nothing else. It is a pure function on purpose:
  * deletion is the one irreversible action in the league lifecycle, and the rule that permits it
  * must be readable, testable and impossible to soften by accident in a query.
  *
@@ -33,6 +33,10 @@ export type LeagueDeleteFacts = {
   playedFixtureCount: number;
   /** Flex matches that have been confirmed, reported or attended. */
   playedFlexMatchCount: number;
+  /** Club honour records kept against this scope. Deleting would null their season link. */
+  honourRecordCount?: number;
+  /** Standings snapshots, conduct acceptances and rating history kept against this scope. */
+  historyRecordCount?: number;
 };
 
 export type LeagueDeleteDecision =
@@ -76,6 +80,12 @@ export function leagueDeleteDecision(facts: LeagueDeleteFacts): LeagueDeleteDeci
   }
   if (facts.playedFlexMatchCount > 0) {
     blockers.push(`${plural(facts.playedFlexMatchCount, "played flex match", "played flex matches")}`);
+  }
+  if ((facts.honourRecordCount ?? 0) > 0) {
+    blockers.push(`${plural(facts.honourRecordCount ?? 0, "club honour record")}`);
+  }
+  if ((facts.historyRecordCount ?? 0) > 0) {
+    blockers.push(`${plural(facts.historyRecordCount ?? 0, "history record")}`);
   }
 
   if (blockers.length === 0) return { deletable: true };

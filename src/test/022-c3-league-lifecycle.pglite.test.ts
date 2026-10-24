@@ -16,6 +16,10 @@ const LIFECYCLE_MIGRATION = readFileSync(
   join(process.cwd(), "supabase/migrations/20261026090100_league_lifecycle_guarded_delete.sql"),
   "utf8",
 );
+const CORRECTION_MIGRATION = readFileSync(
+  join(process.cwd(), "supabase/migrations/20261026110000_league_lifecycle_season_delete_and_confirm_state.sql"),
+  "utf8",
+);
 
 const LEAGUE = "11111111-1111-4111-8111-111111111111";
 const OWNER = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -45,6 +49,19 @@ const FLEX_HIDDEN_LEAGUE = "c3c3c3c3-c3c3-43c3-83c3-c3c3c3c3c3c3";
 const FLEX_ARCHIVED_LEAGUE = "c4c4c4c4-c4c4-44c4-84c4-c4c4c4c4c4c4";
 const FLEX_SEASON_HIDDEN_LEAGUE = "c5c5c5c5-c5c5-45c5-85c5-c5c5c5c5c5c5";
 const FLEX_SEASON_ARCHIVED_LEAGUE = "c6c6c6c6-c6c6-46c6-86c6-c6c6c6c6c6c6";
+const SEASON_DELETE_LEAGUE = "e1e1e1e1-e1e1-41e1-81e1-e1e1e1e1e1e1";
+const SEASON_DELETE_SEASON = "e2e2e2e2-e2e2-42e2-82e2-e2e2e2e2e2e2";
+const SEASON_CLEAN_LEAGUE = "e3e3e3e3-e3e3-43e3-83e3-e3e3e3e3e3e3";
+const SEASON_CLEAN_SEASON = "e4e4e4e4-e4e4-44e4-84e4-e4e4e4e4e4e4";
+const SEASON_AUDIT_LEAGUE = "e5e5e5e5-e5e5-45e5-85e5-e5e5e5e5e5e5";
+const SEASON_AUDIT_SEASON = "e6e6e6e6-e6e6-46e6-86e6-e6e6e6e6e6e6";
+const HISTORY_CLUB = "f6f6f6f6-f6f6-46f6-86f6-f6f6f6f6f6f6";
+const HISTORY_LEAGUE = "f7f7f7f7-f7f7-47f7-87f7-f7f7f7f7f7f7";
+const HISTORY_SEASON = "f8f8f8f8-f8f8-48f8-88f8-f8f8f8f8f8f8";
+const HISTORY_HONOUR = "f9f9f9f9-f9f9-49f9-89f9-f9f9f9f9f9f9";
+const HISTORY_SNAPSHOT = "fafafafa-fafa-4afa-8afa-fafafafafafa";
+const HISTORY_ACCEPTANCE = "fbfbfbfb-fbfb-4bfb-8bfb-fbfbfbfbfbfb";
+const HISTORY_RATING = "fcfcfcfc-fcfc-4cfc-8cfc-fcfcfcfcfcfc";
 
 let db: PGlite;
 
@@ -152,22 +169,47 @@ beforeAll(async () => {
       id uuid PRIMARY KEY, user_id uuid NOT NULL, delta integer NOT NULL,
       reason text NOT NULL, ref_type text NOT NULL, ref_id uuid NOT NULL
     );
+    CREATE TABLE public.club_honours (
+      id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+      club_id uuid NOT NULL REFERENCES public.clubs(id) ON DELETE CASCADE,
+      kind text NOT NULL, ref_type text NOT NULL, ref_id uuid NULL,
+      season_id uuid NULL REFERENCES public.league_seasons(id) ON DELETE SET NULL,
+      awarded_at timestamptz NOT NULL DEFAULT now(), metadata jsonb NOT NULL DEFAULT '{}'::jsonb
+    );
+    CREATE TABLE public.league_standings_snapshot (
+      id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+      season_id uuid NOT NULL REFERENCES public.league_seasons(id) ON DELETE CASCADE,
+      taken_at timestamptz NOT NULL DEFAULT now(), reason text NOT NULL,
+      rows jsonb NOT NULL DEFAULT '[]'::jsonb
+    );
+    CREATE TABLE public.league_conduct_acceptances (
+      id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid NOT NULL,
+      season_id uuid NOT NULL REFERENCES public.league_seasons(id) ON DELETE CASCADE,
+      version_hash text NOT NULL, accepted_at timestamptz NOT NULL DEFAULT now()
+    );
   `);
   await db.exec(STATUS_MIGRATION);
   await db.exec(LIFECYCLE_MIGRATION);
+  await db.exec(CORRECTION_MIGRATION);
   await db.exec(`
     INSERT INTO public.leagues (id,name,slug,sport,format,status,organizer_id,organizer_user_id) VALUES
       ('${LEAGUE}','Paid history','paid-history','tennis','team','open','${OWNER}','${OWNER}'),
       ('${CLEAN_LEAGUE}','Clean draft','clean-draft','tennis','team','draft','${OWNER}','${OWNER}'),
-      ('${AUDIT_FAIL_LEAGUE}','Audit failure','audit-fail','tennis','team','draft','${OWNER}','${OWNER}'),
+      ('${AUDIT_FAIL_LEAGUE}','Audit failure','audit-fail','tennis','team','open','${OWNER}','${OWNER}'),
       ('${PENDING_LEAGUE}','Pending checkout','pending-checkout','tennis','flex_singles','open','${OWNER}','${OWNER}'),
-      ('${ARCHIVE_LEAGUE}','Archive actions','archive-actions','tennis','team','open','${OWNER}','${OWNER}');
+      ('${ARCHIVE_LEAGUE}','Archive actions','archive-actions','tennis','team','open','${OWNER}','${OWNER}'),
+      ('${SEASON_DELETE_LEAGUE}','Season delete blockers','season-delete-blockers','tennis','team','open','${OWNER}','${OWNER}'),
+      ('${SEASON_CLEAN_LEAGUE}','Season delete clean','season-delete-clean','tennis','team','open','${OWNER}','${OWNER}'),
+      ('${SEASON_AUDIT_LEAGUE}','Season delete audit','season-delete-audit','tennis','team','open','${OWNER}','${OWNER}');
     INSERT INTO public.league_seasons (id,league_id,name,status,registration_open) VALUES
       ('${PAID_SEASON}','${LEAGUE}','Paid season','open',true),
       ('${CLEAN_SEASON}','${CLEAN_LEAGUE}','Unused season','draft',false),
       ('${AUDIT_FAIL_SEASON}','${AUDIT_FAIL_LEAGUE}','Unused season','completed',false),
       ('${PENDING_SEASON}','${PENDING_LEAGUE}','Checkout pending','open',true),
-      ('${ARCHIVE_SEASON}','${ARCHIVE_LEAGUE}','Archive season','open',true);
+      ('${ARCHIVE_SEASON}','${ARCHIVE_LEAGUE}','Archive season','open',true),
+      ('${SEASON_DELETE_SEASON}','${SEASON_DELETE_LEAGUE}','Season with blockers','open',true),
+      ('${SEASON_CLEAN_SEASON}','${SEASON_CLEAN_LEAGUE}','Unused season','draft',false),
+      ('${SEASON_AUDIT_SEASON}','${SEASON_AUDIT_LEAGUE}','Audit season','draft',false);
     INSERT INTO public.leagues (id,name,slug,sport,format,status,organizer_id,organizer_user_id) VALUES
       ('${LIVE_LEAGUE}','Live entries and schedule','live-entries','tennis','team','open','${OWNER}','${OWNER}'),
       ('${FLEX_VISIBLE_LEAGUE}','Visible Flex','flex-visible','tennis','flex_singles','open','${OWNER}','${OWNER}'),
@@ -201,6 +243,20 @@ beforeAll(async () => {
     INSERT INTO public.flex_matches (id,season_id,status) VALUES
       ('cccccccc-cccc-4ccc-8ccc-cccccccccccc','${PAID_SEASON}','attended'),
       ('dddddddd-dddd-4ddd-8ddd-dddddddddddd','${PAID_SEASON}','void');
+    INSERT INTO public.clubs (id,is_public,suspended,name,listing_kind) VALUES
+      ('${HISTORY_CLUB}',true,false,'History club','club');
+    INSERT INTO public.leagues (id,name,slug,sport,format,status,organizer_id,organizer_user_id) VALUES
+      ('${HISTORY_LEAGUE}','History league','history-league','tennis','team','draft','${OWNER}','${OWNER}');
+    INSERT INTO public.league_seasons (id,league_id,name,status,registration_open) VALUES
+      ('${HISTORY_SEASON}','${HISTORY_LEAGUE}','History season','completed',false);
+    INSERT INTO public.club_honours (id,club_id,kind,ref_type,ref_id,season_id) VALUES
+      ('${HISTORY_HONOUR}','${HISTORY_CLUB}','champion','season','${HISTORY_SEASON}','${HISTORY_SEASON}');
+    INSERT INTO public.league_standings_snapshot (id,season_id,reason) VALUES
+      ('${HISTORY_SNAPSHOT}','${HISTORY_SEASON}','final');
+    INSERT INTO public.league_conduct_acceptances (id,user_id,season_id,version_hash) VALUES
+      ('${HISTORY_ACCEPTANCE}','${PUBLIC_USER}','${HISTORY_SEASON}','legacy');
+    INSERT INTO public.flex_rating_history (id,user_id,season_id,rating_after) VALUES
+      ('${HISTORY_RATING}','${PUBLIC_USER}','${HISTORY_SEASON}',1500);
   `);
 });
 
@@ -236,9 +292,10 @@ describe("league lifecycle archive schema and public visibility", () => {
     await db.exec("RESET ROLE;");
   });
 
-  it("re-applies both forward-only migrations without changing the enum or policy shape", async () => {
+  it("re-applies all forward-only migrations without changing the enum or policy shape", async () => {
     await expect(db.exec(STATUS_MIGRATION)).resolves.toBeDefined();
     await expect(db.exec(LIFECYCLE_MIGRATION)).resolves.toBeDefined();
+    await expect(db.exec(CORRECTION_MIGRATION)).resolves.toBeDefined();
     expect(await scalar(`SELECT enumlabel FROM pg_enum e JOIN pg_type t ON t.oid=e.enumtypid WHERE t.typname='league_status' AND enumlabel='archived'`)).toBe("archived");
   });
 });
@@ -369,6 +426,162 @@ describe("guarded delete count authority", () => {
     expect(reopened).toMatchObject({ ok: true, after: { status: "open", registration_open: true } });
     expect(await scalar(`SELECT count(*) FROM public.honours_ledger WHERE ref_id=$1::uuid`, [AUDIT_FAIL_SEASON])).toBe(honoursBefore);
     expect(await scalar(`SELECT count(*) FROM public.admin_audit_log WHERE action='season.reopen' AND resource_id=$1`, [AUDIT_FAIL_SEASON])).toBe(1);
+  });
+
+  it("refuses season reopen when the season or its league is hidden, archived, or draft", async () => {
+    const auditsBefore = await scalar(`SELECT count(*) FROM public.admin_audit_log WHERE action='season.reopen' AND resource_id=$1`, [AUDIT_FAIL_SEASON]);
+    await db.exec(`
+      UPDATE public.league_seasons SET status='completed',is_hidden=false WHERE id='${AUDIT_FAIL_SEASON}';
+      UPDATE public.leagues SET status='draft',is_hidden=false WHERE id='${AUDIT_FAIL_LEAGUE}';
+    `);
+    const reopen = () => db.query(
+      `SELECT public.manage_league_lifecycle('season.reopen','season',$1::uuid,$2::uuid,'{}'::jsonb,'Reopen after review')`,
+      [AUDIT_FAIL_SEASON, OWNER],
+    );
+    await expect(reopen()).rejects.toThrow(/SEASON_REOPEN_BLOCKED_BY_LEAGUE_VISIBILITY/);
+    await db.query(`UPDATE public.leagues SET status='archived' WHERE id=$1::uuid`, [AUDIT_FAIL_LEAGUE]);
+    await expect(reopen()).rejects.toThrow(/SEASON_REOPEN_BLOCKED_BY_LEAGUE_VISIBILITY/);
+    await db.query(`UPDATE public.leagues SET status='open',is_hidden=true WHERE id=$1::uuid`, [AUDIT_FAIL_LEAGUE]);
+    await expect(reopen()).rejects.toThrow(/SEASON_REOPEN_BLOCKED_BY_LEAGUE_VISIBILITY/);
+    await db.query(`UPDATE public.leagues SET is_hidden=false WHERE id=$1::uuid`, [AUDIT_FAIL_LEAGUE]);
+    await db.query(`UPDATE public.league_seasons SET is_hidden=true WHERE id=$1::uuid`, [AUDIT_FAIL_SEASON]);
+    await expect(reopen()).rejects.toThrow(/SEASON_REOPEN_BLOCKED_BY_LEAGUE_VISIBILITY/);
+    expect(await scalar(`SELECT status::text FROM public.league_seasons WHERE id=$1::uuid`, [AUDIT_FAIL_SEASON])).toBe("completed");
+    expect(await scalar(`SELECT count(*) FROM public.admin_audit_log WHERE action='season.reopen' AND resource_id=$1`, [AUDIT_FAIL_SEASON])).toBe(auditsBefore);
+  });
+
+  it("returns RECORD_CHANGED_REPREVIEW when any editable league/season field changed after preview", async () => {
+    const originalLeagueName = await scalar(`SELECT name FROM public.leagues WHERE id=$1::uuid`, [PENDING_LEAGUE]);
+    const league = (await db.query<{ state: Record<string, unknown> }>(
+      `SELECT jsonb_build_object('id',id::text,'name',name,'status',status::text,'is_hidden',is_hidden,
+        'review_status',review_status::text,'slug',slug,'sport',sport,'format',format,'city',city,'region',region,
+        'description',description,'logo_url',logo_url) AS state FROM public.leagues WHERE id=$1::uuid`,
+      [PENDING_LEAGUE],
+    )).rows[0].state;
+    await db.query(`UPDATE public.leagues SET description='changed after preview' WHERE id=$1::uuid`, [PENDING_LEAGUE]);
+    const staleLeague = (await db.query<{ result: Record<string, unknown> }>(
+      `SELECT public.manage_league_lifecycle('league.update','league',$1::uuid,$2::uuid,'{"name":"must not apply"}'::jsonb,NULL,$3::jsonb) AS result`,
+      [PENDING_LEAGUE, OWNER, { row: league, parent: null }],
+    )).rows[0].result;
+    expect(staleLeague).toMatchObject({ ok: false, reason: "RECORD_CHANGED_REPREVIEW" });
+    expect(await scalar(`SELECT name FROM public.leagues WHERE id=$1::uuid`, [PENDING_LEAGUE])).toBe(originalLeagueName);
+
+    const originalSeasonName = await scalar(`SELECT name FROM public.league_seasons WHERE id=$1::uuid`, [PENDING_SEASON]);
+    const season = (await db.query<{ state: Record<string, unknown> }>(
+      `SELECT jsonb_build_object('id',id::text,'league_id',league_id::text,'name',name,'status',status::text,
+        'is_hidden',is_hidden,'registration_open',registration_open,'starts_at',starts_at,'ends_at',ends_at,
+        'max_teams',max_teams,'code_of_conduct_md',code_of_conduct_md) AS state
+       FROM public.league_seasons WHERE id=$1::uuid`,
+      [PENDING_SEASON],
+    )).rows[0].state;
+    const parent = (await db.query<{ state: Record<string, unknown> }>(
+      `SELECT jsonb_build_object('id',id::text,'status',status::text,'is_hidden',is_hidden,
+        'review_status',review_status::text,'slug',slug,'format',format) AS state
+       FROM public.leagues WHERE id=$1::uuid`,
+      [PENDING_LEAGUE],
+    )).rows[0].state;
+    await db.query(`UPDATE public.league_seasons SET code_of_conduct_md='changed after preview' WHERE id=$1::uuid`, [PENDING_SEASON]);
+    const staleSeason = (await db.query<{ result: Record<string, unknown> }>(
+      `SELECT public.manage_league_lifecycle('season.update','season',$1::uuid,$2::uuid,'{"name":"must not apply"}'::jsonb,NULL,$3::jsonb) AS result`,
+      [PENDING_SEASON, OWNER, { row: season, parent }],
+    )).rows[0].result;
+    expect(staleSeason).toMatchObject({ ok: false, reason: "RECORD_CHANGED_REPREVIEW" });
+    expect(await scalar(`SELECT name FROM public.league_seasons WHERE id=$1::uuid`, [PENDING_SEASON])).toBe(originalSeasonName);
+  });
+
+  it("blocks season deletion when paid/pending entries, entrants, played history, or scheduled work exist", async () => {
+    await db.exec(`
+      INSERT INTO public.league_teams (id,season_id,amount_cents,status)
+        VALUES ('e7e7e7e7-e7e7-47e7-87e7-e7e7e7e7e7e7','${SEASON_DELETE_SEASON}',0,'confirmed');
+      INSERT INTO public.flex_players (id,season_id,user_id,status)
+        VALUES ('e8e8e8e8-e8e8-48e8-88e8-e8e8e8e8e8e8','${SEASON_DELETE_SEASON}','${PUBLIC_USER}','active');
+      INSERT INTO public.league_fixtures (id,season_id,status,home_score,away_score) VALUES
+        ('e9e9e9e9-e9e9-49e9-89e9-e9e9e9e9e9e9','${SEASON_DELETE_SEASON}','scheduled',NULL,NULL),
+        ('eaeaeaea-eaea-4aea-8aea-eaeaeaeaeaea','${SEASON_DELETE_SEASON}','played',2,0);
+      INSERT INTO public.flex_matches (id,season_id,status) VALUES
+        ('ebebebeb-ebeb-4beb-8beb-ebebebebebeb','${SEASON_DELETE_SEASON}','proposed'),
+        ('ecececec-ecec-4cec-8cec-ecececececec','${SEASON_DELETE_SEASON}','attended');
+      INSERT INTO public.flex_match_results (id,match_id,status)
+        VALUES ('edededed-eded-4ded-8ded-edededededed','ecececec-ecec-4cec-8cec-ecececececec','confirmed');
+      INSERT INTO public.orders (id,status) VALUES
+        ('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee','paid'),('efefefef-efef-4fef-8fef-efefefefefef','pending');
+      INSERT INTO public.payments (id,order_id,status) VALUES
+        ('f0f0f0f0-f0f0-40f0-80f0-f0f0f0f0f0f0','eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee','succeeded');
+      INSERT INTO public.order_entitlements (id,order_id,kind,target_id,state,competition_league_id,competition_season_id) VALUES
+        ('f1f1f1f1-f1f1-41f1-81f1-f1f1f1f1f1f1','eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee','flex_entry','${SEASON_DELETE_SEASON}','fulfilled','${SEASON_DELETE_LEAGUE}','${SEASON_DELETE_SEASON}'),
+        ('f2f2f2f2-f2f2-42f2-82f2-f2f2f2f2f2f2','efefefef-efef-4fef-8fef-efefefefefef','flex_entry','${SEASON_DELETE_SEASON}','pending','${SEASON_DELETE_LEAGUE}','${SEASON_DELETE_SEASON}');
+    `);
+    const counts = (await db.query<{ counts: Record<string, number> }>(
+      `SELECT public.season_delete_counts($1::uuid) AS counts`, [SEASON_DELETE_SEASON],
+    )).rows[0].counts;
+    expect(counts).toMatchObject({
+      paid_entry_count: 1, pending_entry_count: 1, active_team_entry_count: 1,
+      active_flex_entry_count: 1, played_fixture_count: 1, scheduled_fixture_count: 1,
+      played_flex_match_count: 1, open_flex_match_count: 1,
+    });
+    const result = (await db.query<{ result: { ok: boolean; reason: string } }>(
+      `SELECT public.delete_season_if_unused($1::uuid,$2::uuid) AS result`, [SEASON_DELETE_SEASON, OWNER],
+    )).rows[0].result;
+    expect(result.ok).toBe(false);
+    for (const blocker of [/paid entry/, /pending checkout/, /confirmed team entry/, /active Flex entry/, /played fixture/, /scheduled fixture/, /played Flex match/, /open Flex match/, /Archive/i]) {
+      expect(result.reason).toMatch(blocker);
+    }
+    expect(await scalar(`SELECT count(*) FROM public.league_seasons WHERE id=$1::uuid`, [SEASON_DELETE_SEASON])).toBe(1);
+  });
+
+  it("deletes only an unused season and keeps its parent league", async () => {
+    const result = (await db.query<{ result: { ok: boolean; deleted: boolean } }>(
+      `SELECT public.delete_season_if_unused($1::uuid,$2::uuid) AS result`, [SEASON_CLEAN_SEASON, OWNER],
+    )).rows[0].result;
+    expect(result).toMatchObject({ ok: true, deleted: true });
+    expect(await scalar(`SELECT count(*) FROM public.league_seasons WHERE id=$1::uuid`, [SEASON_CLEAN_SEASON])).toBe(0);
+    expect(await scalar(`SELECT count(*) FROM public.leagues WHERE id=$1::uuid`, [SEASON_CLEAN_LEAGUE])).toBe(1);
+    expect(await scalar(`SELECT count(*) FROM public.admin_audit_log WHERE action='season.delete' AND resource_id=$1`, [SEASON_CLEAN_SEASON])).toBe(1);
+  });
+
+  it("rolls back season deletion when its atomic audit write fails", async () => {
+    await db.exec(`
+      CREATE FUNCTION public.reject_season_delete_audit() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN RAISE EXCEPTION 'audit unavailable'; END $$;
+      CREATE TRIGGER reject_season_delete_audit BEFORE INSERT ON public.admin_audit_log
+        FOR EACH ROW WHEN (NEW.action='season.delete') EXECUTE FUNCTION public.reject_season_delete_audit();
+    `);
+    const result = (await db.query<{ result: { audit_failed: boolean; trace_id: string } }>(
+      `SELECT public.delete_season_if_unused($1::uuid,$2::uuid) AS result`, [SEASON_AUDIT_SEASON, OWNER],
+    )).rows[0].result;
+    expect(result).toMatchObject({ audit_failed: true, message: "Could not record the audit. Nothing changed." });
+    expect(result.trace_id).toMatch(/^[0-9a-f-]{36}$/i);
+    expect(await scalar(`SELECT count(*) FROM public.league_seasons WHERE id=$1::uuid`, [SEASON_AUDIT_SEASON])).toBe(1);
+    await db.exec(`DROP TRIGGER reject_season_delete_audit ON public.admin_audit_log; DROP FUNCTION public.reject_season_delete_audit();`);
+  });
+
+  it("keeps club honours and history records by refusing season and league deletion", async () => {
+    const counts = (await db.query<{ counts: Record<string, number> }>(
+      `SELECT public.season_delete_counts($1::uuid) AS counts`, [HISTORY_SEASON],
+    )).rows[0].counts;
+    expect(counts).toMatchObject({ honour_record_count: 1, history_record_count: 3 });
+    const seasonResult = (await db.query<{ result: { ok: boolean; deleted: boolean; reason: string } }>(
+      `SELECT public.delete_season_if_unused($1::uuid,$2::uuid) AS result`, [HISTORY_SEASON, OWNER],
+    )).rows[0].result;
+    expect(seasonResult).toMatchObject({ ok: false, deleted: false });
+    expect(seasonResult.reason).toMatch(/1 club honour record/);
+    expect(seasonResult.reason).toMatch(/3 history records/);
+    expect(seasonResult.reason).toMatch(/Archive/i);
+    expect(await scalar(`SELECT season_id::text FROM public.club_honours WHERE id=$1::uuid`, [HISTORY_HONOUR])).toBe(HISTORY_SEASON);
+    expect(await scalar(`SELECT count(*) FROM public.league_standings_snapshot WHERE season_id=$1::uuid`, [HISTORY_SEASON])).toBe(1);
+    expect(await scalar(`SELECT count(*) FROM public.league_conduct_acceptances WHERE season_id=$1::uuid`, [HISTORY_SEASON])).toBe(1);
+    expect(await scalar(`SELECT count(*) FROM public.flex_rating_history WHERE season_id=$1::uuid`, [HISTORY_SEASON])).toBe(1);
+
+    const leagueCounts = (await db.query<{ counts: Record<string, number> }>(
+      `SELECT public.league_delete_counts($1::uuid) AS counts`, [HISTORY_LEAGUE],
+    )).rows[0].counts;
+    expect(leagueCounts).toMatchObject({ honour_record_count: 1, history_record_count: 3 });
+    const leagueResult = (await db.query<{ result: { ok: boolean; deleted: boolean; reason: string } }>(
+      `SELECT public.delete_league_if_unused($1::uuid,$2::uuid) AS result`, [HISTORY_LEAGUE, OWNER],
+    )).rows[0].result;
+    expect(leagueResult).toMatchObject({ ok: false, deleted: false });
+    expect(leagueResult.reason).toMatch(/club honour record/);
+    expect(await scalar(`SELECT count(*) FROM public.leagues WHERE id=$1::uuid`, [HISTORY_LEAGUE])).toBe(1);
   });
 
   it("counts only verified paid league/flex entitlements and real played states", async () => {

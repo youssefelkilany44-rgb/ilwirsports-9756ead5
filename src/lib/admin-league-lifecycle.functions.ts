@@ -5,6 +5,8 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { assertStaffRole } from "@/lib/staff-guard.server";
 import { COMPETITION_ROLES } from "@/lib/competition-roles";
 import { leagueDeleteDecision } from "@/lib/leagues/league-delete-guard";
+import { readLifecycleSnapshot } from "@/lib/leagues/lifecycle-snapshot";
+import { seasonReopenDecision } from "@/lib/leagues/season-reopen-guard";
 
 async function requireCompetitionStaff(supabase: any, userId: string) {
   try {
@@ -37,6 +39,7 @@ async function lifecycleRpc(args: {
   actorId: string;
   patch?: Record<string, unknown>;
   reason?: string;
+  expectedState?: { row: Record<string, unknown>; parent: Record<string, unknown> | null };
 }): Promise<any> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data, error } = await (supabaseAdmin as any).rpc("manage_league_lifecycle", {
@@ -46,6 +49,7 @@ async function lifecycleRpc(args: {
     p_actor_id: args.actorId,
     p_patch: args.patch ?? {},
     p_reason: args.reason ?? null,
+    p_expected_state: args.expectedState ?? null,
   });
   if (error) throw new Error("Lifecycle action could not be completed. Nothing changed.");
   if ((data as any)?.audit_failed) {
@@ -190,7 +194,18 @@ export const staffManageLifecycle = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as { supabase: any; userId: string };
     await requireCompetitionStaff(supabase, userId);
-    if (data.action === "season.reopen" && (data.reason ?? "").length < 8) throw new Error("Reopening a season needs a reason of at least 8 characters.");
+    if (data.action === "season.reopen") {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const snapshot = await readLifecycleSnapshot(supabaseAdmin, "season", data.targetId);
+      const decision = seasonReopenDecision({
+        seasonStatus: String(snapshot.row.status ?? ""),
+        seasonHidden: snapshot.row.is_hidden === true,
+        leagueStatus: String(snapshot.parent?.status ?? ""),
+        leagueHidden: snapshot.parent?.is_hidden === true,
+        reason: data.reason,
+      });
+      if (!decision.allowed) throw new Error(decision.reason);
+    }
     const targetType = data.action.startsWith("league.") ? "league" : "season";
     return lifecycleRpc({ action: data.action, targetType, targetId: data.targetId, actorId: userId, reason: data.reason });
   });
@@ -214,6 +229,8 @@ export const staffPreviewLeagueDelete = createServerFn({ method: "GET" })
       scheduledFixtureCount: Number(counts?.scheduled_fixture_count ?? 0),
       playedFlexMatchCount: Number(counts?.played_flex_match_count ?? 0),
       openFlexMatchCount: Number(counts?.open_flex_match_count ?? 0),
+      honourRecordCount: Number(counts?.honour_record_count ?? 0),
+      historyRecordCount: Number(counts?.history_record_count ?? 0),
     }) };
   });
 
@@ -226,5 +243,71 @@ export const staffDeleteLeague = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: result, error } = await (supabaseAdmin as any).rpc("delete_league_if_unused", { p_league_id: data.leagueId, p_actor_id: userId });
     if (error) throw new Error("Could not delete this league. Nothing changed.");
+    return result;
+  });
+
+export const staffPreviewSeasonDelete = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ seasonId: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as { supabase: any; userId: string };
+    await requireCompetitionStaff(supabase, userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: counts, error } = await (supabaseAdmin as any).rpc("season_delete_counts", { p_season_id: data.seasonId });
+    if (error) throw new Error("Could not check whether this season can be deleted. Try again.");
+    const snapshot = await readLifecycleSnapshot(supabaseAdmin, "season", data.seasonId);
+    return {
+      counts,
+      // The confirm call sends this back so the database re-checks the same record under lock.
+      expectedState: serializableState(snapshot),
+      decision: leagueDeleteDecision({
+        seasonCount: 0,
+        paidEntryCount: Number(counts?.paid_entry_count ?? 0),
+        pendingEntryCount: Number(counts?.pending_entry_count ?? 0),
+        activeTeamEntryCount: Number(counts?.active_team_entry_count ?? 0),
+        activeFlexEntryCount: Number(counts?.active_flex_entry_count ?? 0),
+        playedFixtureCount: Number(counts?.played_fixture_count ?? 0),
+        scheduledFixtureCount: Number(counts?.scheduled_fixture_count ?? 0),
+        playedFlexMatchCount: Number(counts?.played_flex_match_count ?? 0),
+        openFlexMatchCount: Number(counts?.open_flex_match_count ?? 0),
+        honourRecordCount: Number(counts?.honour_record_count ?? 0),
+        historyRecordCount: Number(counts?.history_record_count ?? 0),
+      }),
+    };
+  });
+
+/** Database values in these records are JSON primitives; the server-function contract needs that spelled out. */
+const serializablePrimitive = z.union([z.string(), z.number(), z.boolean(), z.null()]);
+type SerializableRecord = Record<string, z.infer<typeof serializablePrimitive>>;
+
+/** The record the staff member saw in the preview. Required on confirm so a changed season is refused. */
+const seasonExpectedState = z.object({
+  row: z.record(serializablePrimitive),
+  parent: z.record(serializablePrimitive),
+});
+
+function serializableState(snapshot: { row: Record<string, unknown>; parent: Record<string, unknown> | null }): {
+  row: SerializableRecord;
+  parent: SerializableRecord | null;
+} {
+  return {
+    row: snapshot.row as SerializableRecord,
+    parent: snapshot.parent as SerializableRecord | null,
+  };
+}
+
+export const staffDeleteSeason = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ seasonId: z.string().uuid(), expectedState: seasonExpectedState }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as { supabase: any; userId: string };
+    await requireCompetitionStaff(supabase, userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: result, error } = await (supabaseAdmin as any).rpc("delete_season_if_unused", {
+      p_season_id: data.seasonId,
+      p_actor_id: userId,
+      p_expected_state: data.expectedState,
+    });
+    if (error) throw new Error("Could not delete this season. Nothing changed.");
     return result;
   });
