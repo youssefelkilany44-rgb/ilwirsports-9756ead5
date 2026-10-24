@@ -58,7 +58,9 @@ diagnosed 0.222 CLS and 2666 ms LCP.
 
 | Field | Value |
 |---|---|
-| phase | **B** - complete (ready for Phase C) |
+| phase | **C** - complete (code pushed; migrations await owner yes/no; ready for Phase D after Publish) |
+| phase_c | Release branch `release/022` (worktree `workspace-move-recovery/phase-c-release`). Merged missing lane work (`phase-e/lg` 17 commits, `phase-e/s`, `phase-e/ux`) + origin/main bot fixes; A-B-A guard restored. 4 reviewers → 4 Critical / ~40 Major; fixed by lanes W1–W8 + Opus (50de02681..0bf2fa9e0); 2 re-reviewers → 3 Major fixed (private-session review list, stranded flex close, reviewer_id grant) + store_delete_article token. Gate: full suite 1362 files — 0 new failures vs origin/main except the 2 owner items below; tsc 0; review-diff 0 blocking; session-core PASS; guard OK. Live DB dry-run 13/13 OK (rolled back). |
+| phase_c_owner_items | (1) apply migrations yes/no (095000 only AFTER Publish); (2) S-M04 re-pin to publishProduct audit; (3) hitpay-live-preflight LIVE-3 re-pin (no webhook param, dashboard webhooks); (4) authority audit-failure policy (warn vs block). |
 | status | **Phase B complete — all 16 lanes converged (16/16), 0 open Phase B tasks in tasks.md (109/109 checked [x]), tsc --noEmit exit 0, ready for Phase C** (`23a9fdc97`). Waves W0–W5 executed by Gemini 4 Argon on `codex/022-b-coordinate`: integrated `AD` (`10/10`), `SM` (`6/6`), `RV` (`16/16`, `24d24eda8` + `0a12d3d3c`), `REC` (`3/3`, `747/747` five-class source rows + `202/202` task rows + `162` Phase R tasks `T200–T361` appended, `23a9fdc97`), and `RF` (`1/1`, `1fc798c0c`). |
 | spec_dir | specs/022-launch-exit-control-and-growth |
 | canonical_path | D:/app/ilwirsports2/_codex_work/workspace-move-recovery/phase-b-coordinate/specs/022-launch-exit-control-and-growth/PHASE_STATE.md; read this absolute coordinator copy because lane-worktree copies can lag |
@@ -262,3 +264,4 @@ migrations" (Constitution VI).
   BLOCKED: AD T109 awaits RV route acceptance. SM has cross-lane owner/behavior blockers. REC has 368 missing-ledger rows remaining; T122 is gated.
   NOT DONE: AD/SM/REC convergence, T120/T122, RF, global Phase B, and deployed/runtime proof.
   NEXT: REC continue missing-ledger rows in batches of 25; SM retain T165 as complete but run its required convergence check without claiming convergence; AD reruns T109 only after RV implements and tests visible excerpt/FAQ parity.
+- 2026-10-24 · **C done (code)** · Opus 5.5 + Haiku 5.5 workers W1–W8. release/022 fast-forward on origin/main 465bb9d44; pushed after guard OK. Migrations 080000 (tracking row) + 090000–099200 dry-run OK on live, NOT applied (owner yes/no). Phase D first checks: /version.json SHA, Realtime on session_participants after 095000, review submit + recap, MCP confirm tokens live (ledger table must exist first).
