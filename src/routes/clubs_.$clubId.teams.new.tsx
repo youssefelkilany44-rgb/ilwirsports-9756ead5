@@ -194,6 +194,13 @@ function NewClubTeamPage() {
       return;
     }
 
+    // FR-040 (T031): registration is refused unless the captain explicitly
+    // accepted the code on the submit step and the hash is available.
+    if (data.conduct_accepted !== true || !conductHash) {
+      toast.error("Accept the current Code of Conduct before registering.");
+      return;
+    }
+
     setSubmitting(true);
     try {
       const season = seasons.find((s) => s.id === data.season_id);
@@ -206,6 +213,7 @@ function NewClubTeamPage() {
           club_id: clubId,
           player_ids: data.player_ids ?? [],
           payment_method: isFree ? "free" : "hitpay",
+          conduct_version_hash: conductHash,
         },
       });
 
