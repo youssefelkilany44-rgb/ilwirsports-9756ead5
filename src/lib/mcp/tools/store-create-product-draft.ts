@@ -5,6 +5,12 @@ import { errorResult, jsonResult, supabaseServiceRole } from "./_admin";
 import { withAuditOutcome } from "./_safe-store-error";
 import { classifyToolError } from "../_telemetry";
 import {
+  deliveryMethodSchema,
+  fulfillmentTypeSchema,
+  inventoryPolicySchema,
+  paymentPolicySchema,
+} from "@/lib/store-product-schema";
+import {
   contractToProductFields,
   describeProductContract,
   formatProductContractErrors,
@@ -32,6 +38,16 @@ export default defineTool({
     currency: z.string().length(3).optional(),
     product_kind: z.enum(["physical", "digital_download", "external_link", "power_up"]).optional(),
     billing_model: z.enum(["one_time", "free"]).optional(),
+    // C2-07 — the capability atoms the resolver actually reads. Without these a
+    // caller could not create a service or entitlement product at all; they had
+    // to create a draft and patch it in a second call.
+    fulfillment_type: fulfillmentTypeSchema.optional(),
+    inventory_policy: inventoryPolicySchema.optional(),
+    delivery_method: deliveryMethodSchema.optional(),
+    payment_policy: paymentPolicySchema.optional(),
+    requires_package: z.boolean().optional(),
+    free_claim_limit: z.number().int().min(1).max(100).optional(),
+    download_limit: z.number().int().min(1).max(100).optional(),
     external_url: z.string().url().max(2048).optional(),
     metadata: z
       .object({ power_up: z.object({ multiplier: z.number(), duration_hours: z.number().int() }) })

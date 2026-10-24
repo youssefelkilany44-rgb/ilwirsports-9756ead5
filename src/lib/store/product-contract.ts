@@ -20,7 +20,13 @@
  * own authority calls and are checked by publish readiness, not here.
  */
 import { z } from "zod";
-import { ALLOWED_STORE_CURRENCIES } from "@/lib/store-product-schema";
+import {
+  ALLOWED_STORE_CURRENCIES,
+  deliveryMethodSchema,
+  fulfillmentTypeSchema,
+  inventoryPolicySchema,
+  paymentPolicySchema,
+} from "@/lib/store-product-schema";
 
 export const SUBSCRIPTION_REFUSAL =
   "Subscriptions are not products — manage memberships in /admin/memberships.";
@@ -93,6 +99,22 @@ const powerUpField = z
   .strict();
 
 const commonFields = {
+  // ── Spec 015 capability atoms (FR-A02) ────────────────────────────────────
+  // Optional and nullable: an omitted atom means "use the kind default", which
+  // keeps every pre-015 product correct with no backfill. Validated against the
+  // same closed sets the resolver reads, so a bad atom is refused by name at the
+  // create boundary instead of being stored and refused later.
+  //
+  // C2-07: these were missing from the create contract entirely, so the create
+  // tools could not express a service or entitlement product — the resolver
+  // reads fulfillment_type, not product_kind.
+  fulfillment_type: fulfillmentTypeSchema.nullable().optional(),
+  inventory_policy: inventoryPolicySchema.nullable().optional(),
+  delivery_method: deliveryMethodSchema.nullable().optional(),
+  payment_policy: paymentPolicySchema.nullable().optional(),
+  requires_package: z.boolean().optional(),
+  free_claim_limit: z.number().int().min(1).max(100).optional(),
+  download_limit: z.number().int().min(1).max(100).optional(),
   billing_model: billingModelField,
   title: z.string({ required_error: "title is required" }).trim().min(1, "title is required").max(150),
   slug: z.string().trim().min(1).max(120).optional(),
@@ -189,6 +211,23 @@ export function contractToProductFields(value: ProductCreateContract): Record<st
   if (value.product_kind === "external_link") fields.external_url = value.external_url;
   if (value.product_kind === "power_up") {
     fields.metadata = { power_up: { multiplier: value.power_up.multiplier, duration_hours: value.power_up.duration_hours } };
+  }
+  // C2-07: an atom the contract accepts must reach the insert. Before this the
+  // create tools validated these and then dropped them, so a product could be
+  // created as "physical" while the caller believed they had asked for
+  // "digital". Only defined values are forwarded, so an omitted atom still means
+  // "kind default".
+  const atoms = [
+    "fulfillment_type",
+    "inventory_policy",
+    "delivery_method",
+    "payment_policy",
+    "requires_package",
+    "free_claim_limit",
+    "download_limit",
+  ] as const;
+  for (const key of atoms) {
+    if (value[key] !== undefined) fields[key] = value[key];
   }
   return fields;
 }

@@ -259,13 +259,34 @@ which is a real extra round trip but not a missing capability. `store_create_pro
 has the same narrower surface (`kind` defaults to `physical`, `billing_model` is
 `one_time | free`).
 
-Not changed in this pass, deliberately: widening these schemas changes what an assistant
-may send at creation, and I could not verify end-to-end that
-`contractToProductFields` forwards every atom to the insert. Widening it blind could
-persist a field the write path drops, which is worse than a documented extra step.
+**FIXED (C2-07 follow-up).** The deferral was right for the wrong reason: I had said
+`contractToProductFields` was UNVERIFIED. Reading it proved it forwarded only title,
+product_kind, billing_model, price_cents, slug, description, currency,
+compare_at_price_cents, external_url and metadata — every atom was dropped on the floor.
+Widening the tool schema first would have accepted a field and then silently not written it,
+which is worse than refusing it: the caller believes the product is digital while the row
+says physical.
 
-**UNVERIFIED:** whether `contractToProductFields` forwards `fulfillment_type` and the other
-atoms into the created row. Confirm before widening the create schemas.
+So all three layers were changed together:
+
+1. `src/lib/store/product-contract.ts` — `commonFields` now carries `fulfillment_type`,
+   `inventory_policy`, `delivery_method`, `payment_policy`, `requires_package`,
+   `free_claim_limit`, `download_limit`, validated against the same closed enums the resolver
+   reads. Because the union spreads `commonFields`, all four kinds gained them at once.
+2. `contractToProductFields` forwards each atom **only when supplied**, so an omitted atom
+   still means "kind default" and every pre-015 product stays correct with no backfill.
+3. `store_create_product_draft` exposes them in its input schema, using the shared enum
+   schemas rather than ad-hoc lists so the two cannot drift.
+
+Test: `022-c2-07-create-atoms` — 11/11, including the negative controls that an unknown atom
+value is still refused by name, that a non-contract field is still refused, and that an
+unsupplied atom is **not invented** into the insert payload.
+
+Regressions: `s019-product-contract` 47/47, `022-sm-store-mcp-matrix` 49/49. tsc 0 errors.
+
+Still narrower: `store_create_product_from_json` keeps its own `kind`/`billing_model`
+surface. It funnels through the same contract, so the atoms are now accepted if sent, but its
+schema does not advertise them yet.
 
 ### Registry
 
