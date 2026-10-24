@@ -33,3 +33,10 @@ SET search_path TO 'public'
 AS $$
   SELECT encode(sha256(convert_to(btrim(public.league_conduct_effective_markdown(p_season_id), E' \t\r\n\f\v'), 'UTF8')), 'hex');
 $$;
+
+-- Least privilege restated here (no-op on a DB that already ran 20261022090000, where anon was revoked):
+-- the caller never picks the text in force, so anon never needs these.
+REVOKE ALL ON FUNCTION public.league_conduct_effective_markdown(uuid) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.league_conduct_expected_hash(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.league_conduct_effective_markdown(uuid) TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.league_conduct_expected_hash(uuid) TO authenticated, service_role;
