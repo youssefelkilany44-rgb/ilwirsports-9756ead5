@@ -285,9 +285,13 @@ describe("T035 the organizer's flex close and the league archive are reachable",
     expect(adminPage).toMatch(/onClick=\{\(\) => closeMut\.mutate\(\)\}/);
   });
 
-  it("the league archive is reachable from the same page", () => {
-    expect(adminPage).toContain("const archive = useServerFn(adminArchiveLeague)");
-    expect(adminPage).toMatch(/onClick=\{\(\) => archiveMut\.mutate\(\)\}/);
+  it("the league archive is reachable from the same page through the lifecycle server function", () => {
+    // Moved from the retired adminArchiveLeague handler (commit 57bec5490 replaced it with the
+    // audited lifecycle action). The real path: the archive button sends league.archive to the
+    // staffManageLifecycle server function, which runs the guarded, audited RPC.
+    expect(adminPage).toContain("useServerFn(staffManageLifecycle)");
+    expect(adminPage).toMatch(/mutationFn: \(action: "league\.hide" \| "league\.show" \| "league\.archive"\) =>\s*manage\(\{ data: \{ action, targetId: league\.id \} \}\)/);
+    expect(adminPage).toMatch(/onClick=\{\(\) => lifecycle\.mutate\("league\.archive"\)\}/);
   });
 });
 

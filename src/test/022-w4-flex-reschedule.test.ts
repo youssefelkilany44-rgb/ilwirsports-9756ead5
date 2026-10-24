@@ -125,6 +125,13 @@ vi.mock("@tanstack/react-start/server", () => ({
 }));
 vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
 vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: state.client }));
+// Only "staff-1" holds a competition staff role; every other caller is refused with Forbidden.
+vi.mock("@/lib/staff-guard.server", () => ({
+  assertStaffRole: vi.fn(async (_supabase: unknown, userId: string) => {
+    if (userId === "staff-1") return "tournament_manager";
+    throw new Error("Forbidden");
+  }),
+}));
 vi.mock("@/lib/notify.server", () => ({ notifyUsers: vi.fn(async () => undefined) }));
 vi.mock("@/lib/membership.functions", () => ({ resolveActiveMembershipTier: vi.fn() }));
 vi.mock("@/lib/hitpay-mode", () => ({
@@ -259,5 +266,27 @@ describe("rescheduleFlexMatch — agreement, rollback, cap", () => {
     await expect(submit(B, T1)).rejects.toThrow("match_changed_retry");
     expect(match().scheduled_at).toBe("2030-01-09T12:00:00.000Z");
     expect(ledger("league.flex_match_rescheduled")).toHaveLength(0);
+  });
+});
+
+describe("rescheduleFlexMatch — competition staff propose, a participant agrees", () => {
+  it("lets competition staff propose a new time, which moves only when a participant agrees", async () => {
+    const proposed = await submit("staff-1", T2);
+    expect(proposed).toMatchObject({ applied: false, pending: true });
+    expect(match().scheduled_at).toBe(PREV);
+    expect(ledger("league.flex_match_reschedule_proposed")).toEqual([
+      expect.objectContaining({ actor_id: "staff-1" }),
+    ]);
+
+    const agreed = await submit(A, T2);
+    expect(agreed).toMatchObject({ applied: true, scheduled_at: T2, reschedulesUsed: 1 });
+    expect(match().scheduled_at).toBe(T2);
+    expect(ledger("league.flex_match_rescheduled")).toHaveLength(1);
+  });
+
+  it("still refuses a signed-in user who is neither a participant nor competition staff", async () => {
+    await expect(submit("stranger-1", T2)).rejects.toThrow("not_participant");
+    expect(match().scheduled_at).toBe(PREV);
+    expect(ledger("league.flex_match_reschedule_proposed")).toHaveLength(0);
   });
 });

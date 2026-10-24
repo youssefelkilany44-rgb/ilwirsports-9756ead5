@@ -11,6 +11,7 @@ import { resolveHitpayRuntime } from "@/lib/hitpay-runtime.server";
 import { getRequestHeader, getRequestIP } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { COMPETITION_ROLES } from "@/lib/competition-roles";
 import {
   flexMatchPath,
   flexLeaguePath,
@@ -1274,6 +1275,22 @@ export const declineFlexMatch = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+/**
+ * Competition staff (server-verified role) may propose a new time for any flex match. Staff skip only
+ * the participant check: the move still needs a participant to agree, and the compare-and-set and the
+ * ledger rows are unchanged. Any other caller gets a refusal, and an unexpected guard failure fails closed.
+ */
+async function isCompetitionStaffCaller(supabase: any, userId: string): Promise<boolean> {
+  const { assertStaffRole } = await import("@/lib/staff-guard.server");
+  try {
+    await assertStaffRole(supabase, userId, COMPETITION_ROLES);
+    return true;
+  } catch (error: any) {
+    if (error?.message === "Forbidden") return false;
+    throw new Error("Could not verify competition staff access. Nothing changed.");
+  }
+}
+
 // ═══════════════════════════════════════════════════════════════════════════
 // 5b) rescheduleFlexMatch — FR-042
 // ═══════════════════════════════════════════════════════════════════════════
@@ -1314,7 +1331,9 @@ export const rescheduleFlexMatch = createServerFn({ method: "POST" })
       userId,
     );
     const participants = [aUser, bUser, paUser, pbUser].filter(Boolean) as string[];
-    if (!participants.includes(userId)) throw new Error("not_participant");
+    if (!participants.includes(userId) && !(await isCompetitionStaffCaller(supabase, userId))) {
+      throw new Error("not_participant");
+    }
     // Once a side has turned up, or a score exists, the time is history.
     if (match.status !== "proposed" && match.status !== "accepted") {
       throw new Error("match_locked");
