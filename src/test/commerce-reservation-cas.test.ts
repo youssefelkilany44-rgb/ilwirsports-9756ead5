@@ -15,7 +15,12 @@ const order = readFileSync("src/lib/commerce-order.server.ts", "utf8");
 describe("checkout reserves through finalize_commerce_quote", () => {
   it("createQuotedOrder persists via finalize_commerce_quote", () => {
     expect(order).toContain("persistCommerceQuote");
-    expect(persist).toContain('rpc("finalize_commerce_quote"');
+    // Standard quotes finalize through finalize_commerce_quote; only personalized quotes use the
+    // personalized finalizer. The chosen name is what reaches rpc(), so pin the selection itself.
+    expect(persist).toMatch(
+      /quote_version === PERSONALIZED_COMMERCE_QUOTE_VERSION\s*\?\s*"finalize_personalized_commerce_quote"\s*:\s*"finalize_commerce_quote"/,
+    );
+    expect(persist).toMatch(/client\.rpc\(finalize,/);
     expect(persist).toMatch(/INSUFFICIENT_STOCK/);
   });
 
