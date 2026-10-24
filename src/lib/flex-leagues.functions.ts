@@ -24,6 +24,7 @@ import {
   type SeasonCloseOverride,
 } from "@/lib/leagues/season-close-gate";
 import { assertSeasonCloseOverrideStaff, writeSeasonCloseOverrideAudit } from "@/lib/leagues/season-close-override.server";
+import { readSeasonPlayoffTopN } from "@/lib/leagues/playoff-size";
 import { computeSeasonCloseReadiness } from "@/lib/season-close-readiness.functions";
 import { resolveActiveMembershipTier } from "@/lib/membership.functions";
 import { applyLeagueMemberDiscount, leagueMemberDiscount } from "@/lib/competition-pricing";
@@ -2230,7 +2231,6 @@ export const closeFlexSeason = createServerFn({ method: "POST" })
     z
       .object({
         season_id: z.string().uuid(),
-        top_n_per_division: z.number().int().min(2).max(64).optional(),
         // C3-E: staff may close over disputed results with a reason. The engine checks the staff role.
         override: seasonCloseOverrideSchema.optional(),
       })
@@ -2261,7 +2261,7 @@ export const closeFlexSeason = createServerFn({ method: "POST" })
  */
 export async function runFlexSeasonClose(
   supabase: any,
-  data: { season_id: string; top_n_per_division?: number; override?: SeasonCloseOverride | null },
+  data: { season_id: string; override?: SeasonCloseOverride | null },
   userId: string | null,
 ) {
   const { data: season } = await supabase
@@ -2293,6 +2293,10 @@ export async function runFlexSeasonClose(
     return { tournamentId: existingFinal.id as string, seeded: 0, alreadyClosed: true, honoursWarning: null };
   }
 
+  // The playoff size is the season's qualifier rule (default top 8), read before the override
+  // audit so a failed read cannot leave an audit row for a close that never ran.
+  const topN = await readSeasonPlayoffTopN(supabase, data.season_id);
+
   // C3-E: the same close rule as the team engine. The scheduler passes no override.
   // A staff override is audited before the first write, and a failed audit stops the close.
   const readiness = await computeSeasonCloseReadiness(data.season_id);
@@ -2311,19 +2315,7 @@ export async function runFlexSeasonClose(
     });
   }
 
-  // Spec 015 T072 — qualifier rules (qualifier_rules row, default top 8)
-  // decide the cut; an explicit caller value still wins for one-off closes.
-  const { data: rule } = await supabase
-    .from("qualifier_rules")
-    .select("top_n, format")
-    .eq("season_id", data.season_id)
-    .maybeSingle();
-  const topN = Math.min(
-    64,
-    Math.max(2, data.top_n_per_division ?? (rule as any)?.top_n ?? 8),
-  );
-
-  // Select top players per division. Tie-break is deterministic and
+  // Select top players per division (topN per division, from the season's qualifier rule). Tie-break is deterministic and
   // documented: league_points, then rating, then wins, then earliest join.
   const { data: standings } = await supabase
     .from("flex_standings")

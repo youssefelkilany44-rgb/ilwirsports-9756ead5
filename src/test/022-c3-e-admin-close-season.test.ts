@@ -24,6 +24,7 @@ const DISPUTED = { ...CLEAN, flexDisputed: 2, isReady: false };
 const h = vi.hoisted(() => ({
   readiness: null as unknown,
   closeCalls: [] as Array<Record<string, unknown>>,
+  playoffTopN: 8 as number,
 }));
 
 vi.mock("@/lib/mcp/tools/_staff", () => ({
@@ -54,8 +55,11 @@ vi.mock("@/lib/season-close-readiness.functions", () => ({
 vi.mock("@/lib/leagues.functions", () => ({
   runLeagueSeasonClose: async (_sb: unknown, data: Record<string, unknown>) => {
     h.closeCalls.push(data);
-    return { tournamentId: "t-1", seeded: 8, alreadyClosed: false };
+    return { tournamentId: "t-1", seeded: h.playoffTopN, alreadyClosed: false };
   },
+}));
+vi.mock("@/lib/leagues/playoff-size", () => ({
+  readSeasonPlayoffTopN: async () => h.playoffTopN,
 }));
 
 import tool from "@/lib/mcp/tools/admin-close-season";
@@ -70,6 +74,7 @@ const payload = (res: any) => JSON.parse(res.content[0].text);
 beforeEach(() => {
   h.readiness = CLEAN;
   h.closeCalls.length = 0;
+  h.playoffTopN = 8;
 });
 
 describe("admin_close_season — preview and confirm through the canonical engine", () => {
@@ -97,9 +102,19 @@ describe("admin_close_season — preview and confirm through the canonical engin
       await run({ override_disputes: true, reason: "Captain disputed the score", confirm_token: "tok-1" }),
     );
     expect(p).toMatchObject({ ok: true, mode: "confirmed", playoff_tournament_id: "t-1", seeded: 8 });
+    // C3-E re-pin: the engine is called without a size; it reads the season's qualifier rule itself.
     expect(h.closeCalls).toEqual([
-      { season_id: SEASON, top_n: 8, override: { reason: "Captain disputed the score" } },
+      { season_id: SEASON, override: { reason: "Captain disputed the score" } },
     ]);
+  });
+
+  it("reports the season's qualifier rule as playoff_top_n and seeds that size, not a constant", async () => {
+    h.playoffTopN = 4;
+    const preview = payload(await run({}));
+    expect(preview.playoff_top_n).toBe(4);
+    const confirmed = payload(await run({ confirm_token: "tok-1" }));
+    expect(confirmed).toMatchObject({ ok: true, mode: "confirmed", seeded: 4 });
+    expect(h.closeCalls).toEqual([{ season_id: SEASON, override: null }]);
   });
 
   it("confirm with a token that was not issued for this close is refused before the engine runs", async () => {

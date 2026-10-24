@@ -7,11 +7,10 @@ import { logAdminMutation } from "./_admin-audit";
 import { fingerprintConfirmState, issueConfirmToken, redeemConfirmTokens } from "./_confirm-token";
 import { runLeagueSeasonClose } from "@/lib/leagues.functions";
 import { evaluateSeasonCloseGate } from "@/lib/leagues/season-close-gate";
+import { readSeasonPlayoffTopN } from "@/lib/leagues/playoff-size";
 import { computeSeasonCloseReadiness } from "@/lib/season-close-readiness.functions";
 
 const TOOL_NAME = "admin_close_season";
-/** The admin screen's playoff size (closeLeagueSeason's default). One engine, one default. */
-const PLAYOFF_TOP_N = 8;
 
 /**
  * C3-E: this used to re-implement the team close (its own standings, its own playoff
@@ -23,7 +22,7 @@ export default defineTool({
   name: TOOL_NAME,
   title: "Competition Staff: Close Season (preview & confirm)",
   description:
-    "Two-step close of a league season through the canonical engine: preview first, then confirm with the bound confirm_token. The close seeds the playoff from the standings. Disputed results block the close unless override_disputes=true with a reason (8+ chars), which is recorded in the audit log. Unplayed matches, unsigned results and unpaid teams always block it. Restricted to competition staff.",
+    "Two-step close of a league season through the canonical engine: preview first, then confirm with the bound confirm_token. The close seeds the playoff from the standings, sized by the season's qualifier rule (the preview reports playoff_top_n; default top 8). Disputed results block the close unless override_disputes=true with a reason (8+ chars), which is recorded in the audit log. Unplayed matches, unsigned results and unpaid teams always block it. Restricted to competition staff.",
   annotations: {
     destructiveHint: true,
   },
@@ -67,10 +66,19 @@ export default defineTool({
     if (sErr) return errorResult(`Could not read the season: ${sErr.message}`, "query_failed");
     if (!season) return errorResult(`Season ${input.season_id} not found.`, "not_found");
 
+    // The playoff size is the season's qualifier rule. It is bound into the confirm state, so a rule
+    // change between preview and confirm refuses the stale token instead of seeding a new size.
+    let playoffTopN: number;
+    try {
+      playoffTopN = await readSeasonPlayoffTopN(sb, input.season_id);
+    } catch (err: any) {
+      return errorResult(err?.message || "Could not read the season's playoff size.", "unavailable");
+    }
     const override = input.override_disputes === true ? { reason: input.reason as string } : null;
     const previewState = {
       action: "close_league_season" as const,
       season_id: input.season_id as string,
+      playoff_top_n: playoffTopN,
       override_disputes: input.override_disputes === true,
       reason: (input.reason as string | undefined) ?? null,
     };
@@ -128,7 +136,7 @@ export default defineTool({
     try {
       const result = (await runLeagueSeasonClose(
         sb,
-        { season_id: input.season_id, top_n: PLAYOFF_TOP_N, override },
+        { season_id: input.season_id, override },
         g.userId,
       )) as { tournamentId?: string; seeded?: number; alreadyClosed?: boolean } | null;
 

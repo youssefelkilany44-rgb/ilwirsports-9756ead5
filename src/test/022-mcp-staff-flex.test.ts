@@ -12,6 +12,7 @@ const state = vi.hoisted(() => ({
   voidFlexMatchMock: vi.fn(),
   forceConfirmFlexMatchMock: vi.fn(),
   closeFlexSeasonMock: vi.fn(),
+  playoffTopN: 4,
 }));
 
 vi.mock("@/lib/flex-leagues.functions", () => ({
@@ -37,6 +38,10 @@ vi.mock("@/lib/season-close-readiness.functions", () => ({
   }),
 }));
 
+// C3-E: the playoff size is the season's qualifier rule. The tool binds it into the confirm token.
+vi.mock("@/lib/leagues/playoff-size", () => ({
+  readSeasonPlayoffTopN: async () => state.playoffTopN,
+}));
 vi.mock("@/lib/admin-competitions-hub.functions", () => ({
   adminResolveFlexDispute: (...args: unknown[]) => state.resolveDisputeMock(...args),
 }));
@@ -287,20 +292,21 @@ describe("022 MCP T055 — staff_flex_match_action & staff_close_flex_season", (
     const previewRes: any = await wrapped.handler(
       {
         season_id: SEASON_ID,
-        top_n_per_division: 2,
         reason,
       },
       makeCtx(),
     );
     const previewBody = JSON.parse(previewRes.content[0].text);
     expect(previewBody.mode).toBe("preview");
+    // C3-E re-pin: the size is the season's qualifier rule, reported in the preview (not a caller input).
+    expect(previewBody.playoff_top_n).toBe(4);
     expect(state.closeFlexSeasonMock).not.toHaveBeenCalled();
 
-    // Tampered top_n_per_division is rejected
+    // A playoff size that changed after the preview is rejected (the behaviour pin moved to the bound value).
+    state.playoffTopN = 6;
     const staleRes: any = await wrapped.handler(
       {
         season_id: SEASON_ID,
-        top_n_per_division: 3,
         reason,
         confirm_token: previewBody.confirm_token,
       },
@@ -308,22 +314,22 @@ describe("022 MCP T055 — staff_flex_match_action & staff_close_flex_season", (
     );
     expect(staleRes.isError).toBe(true);
     expect(staleRes.content[0].text).toContain("[confirm_token_stale] staff_close_flex_season:");
+    state.playoffTopN = 4;
 
     const confirmRes: any = await wrapped.handler(
       {
         season_id: SEASON_ID,
-        top_n_per_division: 2,
         reason,
         confirm_token: previewBody.confirm_token,
       },
       makeCtx(),
     );
     expect(confirmRes.isError).toBeUndefined();
-    // C3-E: the tool closes through the canonical engine: service client, the same season and
-    // top-N, no override unless asked, and the staff identity the tool verified.
+    // C3-E: the tool closes through the canonical engine: service client, the same season, no
+    // override unless asked, and the staff identity the tool verified. The engine reads the size.
     expect(state.closeFlexSeasonMock).toHaveBeenCalledWith(
       expect.anything(),
-      { season_id: SEASON_ID, top_n_per_division: 2, override: null },
+      { season_id: SEASON_ID, override: null },
       expect.any(String),
     );
     expect(state.auditInserts).toHaveLength(1);

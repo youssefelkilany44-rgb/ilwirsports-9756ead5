@@ -92,7 +92,9 @@ describe("the admin checklist", () => {
     // The server refuses a short reason or a non-staff caller, so the prompt is a convenience only.
     expect(fns).toContain("Type why (at least");
     expect(fns).toContain("SEASON_CLOSE_OVERRIDE_MIN_REASON");
-    expect(fns).toContain("closeFn({ data: { season_id: seasonId, top_n: topN, override: { reason } } })");
+    // C3-E re-pin: the helper sends no playoff size; the engine reads the season's qualifier rule.
+    expect(fns).toContain("closeFn({ data: { season_id: seasonId, override: { reason } } })");
+    expect(fns).not.toContain("top_n: topN");
     expect(route).not.toContain("Type the season name to confirm");
     expect(route).not.toContain("typed !== season.name");
   });

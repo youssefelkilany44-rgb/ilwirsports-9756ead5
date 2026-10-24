@@ -855,6 +855,14 @@
       ],
       "reviewed": true,
       "reason": "022 RV T145 (20261022098000): staff-only inside (same role split as moderate_session_review); reason required; writes admin_audit_log."
+    },
+    "season_playoff_top_n": {
+      "roles": [
+        "anon",
+        "authenticated"
+      ],
+      "reviewed": true,
+      "reason": "C3-E (20261025120000): returns only the season's playoff size (qualifier_rules.top_n, default 8) so the public playoff bracket can size itself; qualifier_rules itself stays organizer/admin-only under RLS. Read-only, STABLE, search_path pinned."
     }
   }
 }

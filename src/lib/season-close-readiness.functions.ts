@@ -185,15 +185,15 @@ export async function executeSeasonCloseWithReadiness(args: {
   seasonId: string;
   seasonName: string;
   readiness: SeasonCloseReadiness | null | undefined;
+  /** The playoff size is not sent: the engine reads the season's qualifier rule itself. */
   closeFn: (vars: {
-    data: { season_id: string; top_n?: number; override?: { reason: string } };
+    data: { season_id: string; override?: { reason: string } };
   }) => Promise<any>;
-  topN?: number;
   promptOverrideReason?: () => string;
   /** Confirmation for the ready path. Defaults to `window.confirm`. */
   confirmClose?: (message: string) => boolean;
 }): Promise<{ ok: boolean; overridden: boolean; result?: any }> {
-  const { seasonId, seasonName, readiness, closeFn, topN = 8, promptOverrideReason, confirmClose } = args;
+  const { seasonId, seasonName, readiness, closeFn, promptOverrideReason, confirmClose } = args;
   if (readiness && !readiness.isReady) {
     // Table-changing blockers are refused before any prompt. The server refuses them too.
     const beyondDisputes = evaluateSeasonCloseGate({ ...readiness, flexDisputed: 0, disputedSheets: [] });
@@ -203,7 +203,7 @@ export async function executeSeasonCloseWithReadiness(args: {
     if (reason.length < SEASON_CLOSE_OVERRIDE_MIN_REASON) {
       throw new Error(`Give a reason of at least ${SEASON_CLOSE_OVERRIDE_MIN_REASON} characters.`);
     }
-    const result = await closeFn({ data: { season_id: seasonId, top_n: topN, override: { reason } } });
+    const result = await closeFn({ data: { season_id: seasonId, override: { reason } } });
     return { ok: true, overridden: true, result };
   }
   // Ready (or readiness unknown) still closes the season irreversibly and seeds
@@ -214,10 +214,10 @@ export async function executeSeasonCloseWithReadiness(args: {
       : null);
   if (confirmFn) {
     const ok = confirmFn(
-      `Close "${seasonName}" and seed the top ${topN} teams into the playoff? This cannot be undone.`,
+      `Close "${seasonName}" and seed its playoff from the standings, using the season's qualifier rule? This cannot be undone.`,
     );
     if (!ok) throw new Error("Close cancelled");
   }
-  const result = await closeFn({ data: { season_id: seasonId, top_n: topN } });
+  const result = await closeFn({ data: { season_id: seasonId } });
   return { ok: true, overridden: false, result };
 }

@@ -12,6 +12,7 @@ import {
 } from "./_confirm-token";
 import { runFlexSeasonClose } from "@/lib/flex-leagues.functions";
 import { evaluateSeasonCloseGate } from "@/lib/leagues/season-close-gate";
+import { readSeasonPlayoffTopN } from "@/lib/leagues/playoff-size";
 import { computeSeasonCloseReadiness } from "@/lib/season-close-readiness.functions";
 
 const TOOL_NAME = "staff_close_flex_season";
@@ -20,16 +21,9 @@ export default defineTool({
   name: TOOL_NAME,
   title: "ILWIR Staff: close flex season (preview & confirm)",
   description:
-    "Two-step preview and confirm closure of a flex league season, through the canonical close engine (runFlexSeasonClose). Requires a competition staff role and an audit reason (>=8 chars). Disputed results block the close unless override_disputes=true, which records the reason in the audit log. Unplayed matches, unsigned results and unpaid teams always block it.",
+    "Two-step preview and confirm closure of a flex league season, through the canonical close engine (runFlexSeasonClose). The playoff size (top N per division) is the season's qualifier rule, default 8; the preview reports it as playoff_top_n and the confirm refuses if it changed. Requires a competition staff role and an audit reason (>=8 chars). Disputed results block the close unless override_disputes=true, which records the reason in the audit log. Unplayed matches, unsigned results and unpaid teams always block it.",
   inputSchema: {
-    season_id: z.string().uuid().describe("Target flex_seasons UUID to close."),
-    top_n_per_division: z
-      .number()
-      .int()
-      .min(0)
-      .max(16)
-      .optional()
-      .describe("Number of players promoted/relegated per division boundary (default 2)."),
+    season_id: z.string().uuid().describe("Target league season UUID (league_seasons) to close."),
     reason: z.string().trim().min(8).max(500).describe("Audit reason for closing the flex season (8-500 chars)."),
     override_disputes: z
       .boolean()
@@ -59,11 +53,19 @@ export default defineTool({
     const guard = await requireStaff(ctx, COMPETITION_ROLES);
     if ("error" in guard) return guardStaffError(guard);
 
-    const topN = input.top_n_per_division ?? 2;
+    const sb = supabaseServiceRole();
+    // The playoff size is the season's qualifier rule. It is part of the bound state, so a rule
+    // change between preview and confirm refuses the stale token instead of seeding a new size.
+    let playoffTopN: number;
+    try {
+      playoffTopN = await readSeasonPlayoffTopN(sb, input.season_id);
+    } catch (err: any) {
+      return errorResult(err?.message || "Could not read the season's playoff size.", "unavailable");
+    }
     const previewState = {
       action: "close_flex_season" as const,
       season_id: input.season_id,
-      top_n_per_division: topN,
+      playoff_top_n: playoffTopN,
       reason: input.reason,
       override_disputes: input.override_disputes === true,
     };
@@ -103,12 +105,11 @@ export default defineTool({
         },
         confirm_token,
         next_action: gate.ok
-          ? "Re-call staff_close_flex_season with the same season_id, top_n_per_division, reason, override_disputes and confirm_token to close the season."
+          ? "Re-call staff_close_flex_season with the same season_id, reason, override_disputes and confirm_token to close the season."
           : "The close is blocked: see gate_message. Resolve the blocker, or set override_disputes=true when only disputed results remain, then preview again.",
       });
     }
 
-    const sb = supabaseServiceRole();
     const redeemed = await redeemConfirmTokens(sb, {
       actorId: guard.userId,
       tool: TOOL_NAME,
@@ -129,7 +130,6 @@ export default defineTool({
         sb,
         {
           season_id: input.season_id,
-          top_n_per_division: topN,
           override: input.override_disputes === true ? { reason: input.reason } : null,
         },
         guard.userId,
@@ -141,11 +141,11 @@ export default defineTool({
         await logAdminMutation(sb, guard.userId, "flex_season.close", {
           tool: TOOL_NAME,
           traceId,
-        table: "flex_seasons",
+        table: "league_seasons",
         rowCount: 1,
         extra: {
           season_id: input.season_id,
-          top_n_per_division: topN,
+          playoff_top_n: playoffTopN,
           reason: input.reason,
           override_disputes: input.override_disputes === true,
           movements_count: Array.isArray((result as any)?.movements)
@@ -163,7 +163,7 @@ export default defineTool({
         audit_failed: auditFailed,
         mode: "confirmed",
         season_id: input.season_id,
-        top_n_per_division: topN,
+        playoff_top_n: playoffTopN,
         reason: input.reason,
         result,
       });

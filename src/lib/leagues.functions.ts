@@ -25,6 +25,7 @@ import {
   seasonCloseOverrideSchema,
   type SeasonCloseOverride,
 } from "@/lib/leagues/season-close-gate";
+import { readSeasonPlayoffTopN } from "@/lib/leagues/playoff-size";
 import { assertSeasonCloseOverrideStaff, writeSeasonCloseOverrideAudit } from "@/lib/leagues/season-close-override.server";
 import { computeSeasonCloseReadiness } from "@/lib/season-close-readiness.functions";
 import { validateRosterSize } from "@/lib/roster-rules";
@@ -995,7 +996,6 @@ export const closeLeagueSeason = createServerFn({ method: "POST" })
     z
       .object({
         season_id: z.string().uuid(),
-        top_n: z.number().int().min(2).max(64).default(8),
         // C3-E: staff may close over disputed results with a reason. The engine checks the staff role.
         override: seasonCloseOverrideSchema.optional(),
       })
@@ -1031,7 +1031,7 @@ export const closeLeagueSeason = createServerFn({ method: "POST" })
  */
 export async function runLeagueSeasonClose(
   supabase: any,
-  data: { season_id: string; top_n: number; override?: SeasonCloseOverride | null },
+  data: { season_id: string; override?: SeasonCloseOverride | null },
   userId: string | null,
 ) {
   const { data: season } = await supabase
@@ -1056,6 +1056,10 @@ export async function runLeagueSeasonClose(
   // completion failed after the insert. Resume it below rather than leaving the season open.
   const resumeTournamentId =
     existing?.id && (season as any).status !== "completed" ? (existing.id as string) : null;
+
+  // The playoff size is the season's qualifier rule (default top 8), read before the override
+  // audit so a failed read cannot leave an audit row for a close that never ran.
+  const topN = await readSeasonPlayoffTopN(supabase, data.season_id);
 
   // C3-E: one close rule for every caller. The scheduler passes no override and closes only a ready season.
   // A staff override is audited before the first write, and a failed audit stops the close.
@@ -1103,7 +1107,7 @@ export async function runLeagueSeasonClose(
     .filter((row) => teamById.has(row.team_id))
     .map((row) => ({ ...row, name: teamById.get(row.team_id)?.name ?? null }))
     .sort((a, b) => compareStandings(a, b, h2h))
-    .slice(0, data.top_n);
+    .slice(0, topN);
 
   if (ranked.length < 2) throw new Error("Need at least 2 confirmed teams to run a playoff");
 

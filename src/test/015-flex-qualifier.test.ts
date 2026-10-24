@@ -82,10 +82,12 @@ describe("T072 tie-break — points, rating, wins, earliest join", () => {
 describe("T072 closeFlexSeason — rules, idempotency, zero path, notify", () => {
   const fn = bodyOf(SERVER, "export const closeFlexSeason", "export const getMyCompeteSnapshot");
 
-  it("reads qualifier_rules with a top-8 default", () => {
-    expect(fn).toContain('from("qualifier_rules")');
-    expect(fn).toContain("top_n");
-    expect(fn).toMatch(/top_n_per_division \?\? \(rule as any\)\?\.top_n \?\? 8|top_n_per_division \?\? .*top_n.*\?\? 8/);
+  it("sizes the playoff from the season's qualifier rule (top-8 default), through the shared reader", () => {
+    // C3-E re-pin: the rule is read by readSeasonPlayoffTopN (default 8, throws on a read error).
+    // The caller can no longer pass a size, so the old top_n_per_division override is gone.
+    expect(fn).toContain("readSeasonPlayoffTopN(supabase, data.season_id)");
+    expect(fn).not.toContain("top_n_per_division");
+    expect(read("src/lib/leagues/playoff-size.ts")).toContain("PLAYOFF_TOP_N_DEFAULT = 8");
   });
 
   it("keeps the existing-finals idempotency (no second Finals on double-tap)", () => {

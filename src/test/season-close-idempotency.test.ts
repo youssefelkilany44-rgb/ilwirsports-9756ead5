@@ -9,7 +9,7 @@ describe("T003-005: season-close existing-final guard idempotency", () => {
   // route now runs src/lib/leagues/season-close.ts. This assertion was
   // repointed at the current implementation rather than deleted, so the
   // duplicate-close guard stays under test.
-  const seasonCloseSrc = readFileSync("src/lib/leagues/season-close.ts", "utf8");
+  const autoCloseSrc = readFileSync("src/lib/leagues/season-auto-close.server.ts", "utf8");
 
   it("closeLeagueSeason guards against duplicate playoffs via existing tournament query", () => {
     expect(leaguesSrc).toContain('.from("tournaments")');
@@ -24,12 +24,12 @@ describe("T003-005: season-close existing-final guard idempotency", () => {
   });
 
   it("scheduled runner returns already_closed instead of duplicating the close", () => {
-    // Current engine (src/lib/leagues/season-close.ts): a season whose status
-    // is already "completed" short-circuits to already_closed and reuses the
-    // existing playoff tournament id — a second close can never mint a
-    // duplicate playoff bracket.
-    expect(seasonCloseSrc).toContain('status: "already_closed"');
-    expect(seasonCloseSrc).toContain('if (season.status === "completed")');
-    expect(seasonCloseSrc).toContain("playoffTournamentId: existingTourn?.id || null");
+    // C3-E1 re-pin: the close engine moved. runLeagueSeasonClose (leagues.functions.ts) hands back the
+    // existing playoff for a completed season (alreadyClosed: true), and the auto-close module reports
+    // outcome "already_closed". A second close can still never mint a duplicate playoff bracket.
+    const engine = leaguesSrc.slice(leaguesSrc.indexOf("export async function runLeagueSeasonClose"));
+    expect(engine).toContain('if (existing?.id && (season as any).status === "completed") {');
+    expect(engine).toContain("return { tournamentId: existing.id as string, seeded: 0, alreadyClosed: true };");
+    expect(autoCloseSrc).toContain('outcome: "already_closed"');
   });
 });

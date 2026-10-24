@@ -1,10 +1,11 @@
 import { SubTabSkeleton } from "./FlexLeagueShell";
 /**
  * FlexPlayoffs — Step 19v2 4d: read-only playoffs bracket for a closed
- * flex season. Derives an 8-seed single-elimination bracket from the final
- * `flex_standings`. Winners per round are inferred from confirmed
+ * flex season. Derives a single-elimination bracket for the season's playoff
+ * size (the qualifier rule, default 8) from the final `flex_standings`.
+ * Winners per round are inferred from confirmed
  * head-to-head results in `flex_matches` + `flex_match_results` for the
- * season (1v8, 4v5, 3v6, 2v7 → QF; QF winners → SF; SF winners → Final).
+ * season (standard seeding: 1v8, 4v5, 3v6, 2v7 for eight; byes pad other sizes).
  *
  * If a matchup has no confirmed result yet, the slot is left as "TBD" and
  * downstream rounds show the seed of the higher-ranked side as the
@@ -18,6 +19,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { AvatarTier, asDisplayTier } from "@/components/identity/AvatarTier";
 import { ClubAffiliationBadge } from "@/components/clubs/ClubAffiliationBadge";
 import { getPublicFlexPlayers } from "@/lib/public-flex-players";
+import { clampPlayoffTopN } from "@/lib/leagues/playoff-size";
 
 type Seed = {
   user_id: string;
@@ -42,6 +44,26 @@ type Slot = {
 
 type Pair = { a: Slot; b: Slot; winner: Slot | null };
 
+/** Standard single-elimination seeding order for a power-of-two bracket (1-indexed). */
+function bracketSeedOrder(slots: number): number[] {
+  if (slots <= 1) return [1];
+  return bracketSeedOrder(slots / 2).flatMap((seed) => [seed, slots + 1 - seed]);
+}
+
+function nextPowerOfTwo(n: number): number {
+  let p = 1;
+  while (p < n) p *= 2;
+  return p;
+}
+
+/** The round name for a round that starts with `teams` entrants. */
+function roundTitle(teams: number): string {
+  if (teams <= 2) return "Final";
+  if (teams === 4) return "Semi-finals";
+  if (teams === 8) return "Quarter-finals";
+  return `Round of ${teams}`;
+}
+
 export function FlexPlayoffs({
   seasonId,
   seasonStatus,
@@ -52,12 +74,19 @@ export function FlexPlayoffs({
   divisionId: string | null;
 }) {
   const fetchPublicFlexPlayers = useServerFn(getPublicFlexPlayers);
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["flex-playoffs", seasonId, divisionId],
     enabled: !!seasonId,
     queryFn: async () => {
       if (!seasonId) return null;
-      // 1) top 8 by Honours → set diff → sets won
+      // The playoff size is the season's qualifier rule. qualifier_rules is organizer-only under RLS,
+      // so a viewer reads the size through the definer RPC. A failed read is an error state, never a guess.
+      const { data: sizeRaw, error: sizeError } = await (supabase as any).rpc("season_playoff_top_n", {
+        p_season_id: seasonId,
+      });
+      if (sizeError) throw new Error("playoff_size_unavailable");
+      const size = clampPlayoffTopN(sizeRaw);
+      // 1) top N by Honours (N = the season's playoff size) → set diff → sets won
       let sq = supabase
         .from("flex_standings")
         .select("user_id, league_points, sets_for, sets_against")
@@ -71,8 +100,8 @@ export function FlexPlayoffs({
           if (sd) return sd;
           return b.sets_for - a.sets_for;
         })
-        .slice(0, 8);
-      if (!top.length) return { seeds: [] as Seed[], pairs: [] as Pair[][] };
+        .slice(0, size);
+      if (!top.length) return { seeds: [] as Seed[], pairs: [] as Pair[][], size };
 
       const ids = top.map((r: any) => r.user_id);
       // flex_players.club_id (migration 20260901040000, live) says who each
@@ -191,46 +220,43 @@ export function FlexPlayoffs({
         club: s.club,
       });
 
-      // QF pairings 1v8, 4v5, 3v6, 2v7 (standard 8-seed)
-      const pad = (i: number): Seed | null => seeds[i] ?? null;
-      const qfDefs: Array<[number, number]> = [
-        [0, 7],
-        [3, 4],
-        [2, 5],
-        [1, 6],
-      ];
-      const qf: Pair[] = qfDefs.map(([i, j]) => {
-        const a = pad(i);
-        const b = pad(j);
+      // Standard seeding for the playoff size. Byes pad the bracket to a power of two: a pair with one
+      // side empty advances the other side, and no result is invented for it.
+      const seedAt = (rank: number): Seed | null => seeds[rank - 1] ?? null;
+      const order = bracketSeedOrder(nextPowerOfTwo(size));
+      const firstRound: Pair[] = [];
+      for (let i = 0; i < order.length; i += 2) {
+        const a = seedAt(order[i]);
+        const b = seedAt(order[i + 1]);
         const aSlot = slotOf(a);
         const bSlot = slotOf(b);
-        if (!a || !b)
-          return { a: aSlot, b: bSlot, winner: a && !b ? aSlot : b && !a ? bSlot : null };
-        const { winner, provisional } = winnerOf(a, b);
-        return { a: aSlot, b: bSlot, winner: winner ?? provisional };
-      });
-
-      const sfWinners = (idx: number): Slot => qf[idx].winner ?? EMPTY_SLOT;
-      const sfPair = (i: number, j: number): Pair => {
-        const a = sfWinners(i);
-        const b = sfWinners(j);
-        if (!a.user_id || !b.user_id) return { a, b, winner: null };
-        const { winner, provisional } = winnerOf(slotToSeed(a), slotToSeed(b));
-        return { a, b, winner: winner ?? provisional };
-      };
-      const sf: Pair[] = [sfPair(0, 1), sfPair(2, 3)];
-
-      const fa = sf[0].winner;
-      const fb = sf[1].winner;
-      let final: Pair;
-      if (fa?.user_id && fb?.user_id) {
-        const { winner, provisional } = winnerOf(slotToSeed(fa), slotToSeed(fb));
-        final = { a: fa, b: fb, winner: winner ?? provisional };
-      } else {
-        final = { a: fa ?? EMPTY_SLOT, b: fb ?? EMPTY_SLOT, winner: null };
+        if (!a || !b) {
+          firstRound.push({ a: aSlot, b: bSlot, winner: a && !b ? aSlot : b && !a ? bSlot : null });
+        } else {
+          const { winner, provisional } = winnerOf(a, b);
+          firstRound.push({ a: aSlot, b: bSlot, winner: winner ?? provisional });
+        }
       }
 
-      return { seeds, pairs: [qf, sf, [final]] as Pair[][] };
+      const rounds: Pair[][] = [firstRound];
+      let current = firstRound;
+      while (current.length > 1) {
+        const next: Pair[] = [];
+        for (let k = 0; k < current.length; k += 2) {
+          const a = current[k].winner ?? EMPTY_SLOT;
+          const b = current[k + 1].winner ?? EMPTY_SLOT;
+          if (!a.user_id || !b.user_id) {
+            next.push({ a, b, winner: null });
+          } else {
+            const { winner, provisional } = winnerOf(slotToSeed(a), slotToSeed(b));
+            next.push({ a, b, winner: winner ?? provisional });
+          }
+        }
+        rounds.push(next);
+        current = next;
+      }
+
+      return { seeds, pairs: rounds, size };
     },
   });
 
@@ -238,14 +264,33 @@ export function FlexPlayoffs({
     return <div className="px-4 mt-6 text-sm text-muted-foreground">No active season.</div>;
   }
   if (isLoading) return <SubTabSkeleton />;
+  if (isError) {
+    return (
+      <div className="px-4 mt-5">
+        <div className="rounded-2xl border border-dashed border-border bg-card/30 p-6 text-center">
+          <div className="text-sm font-semibold">Playoff bracket unavailable</div>
+          <p className="mt-1.5 text-xs text-muted-foreground leading-relaxed max-w-sm mx-auto">
+            The bracket could not be loaded just now. Try again in a moment.
+          </p>
+          <button
+            type="button"
+            onClick={() => refetch()}
+            className="mt-4 min-h-11 rounded-xl border border-border px-4 text-xs font-semibold"
+          >
+            Try again
+          </button>
+        </div>
+      </div>
+    );
+  }
   if (!data || !data.seeds.length) {
     return (
       <div className="px-4 mt-5">
         <div className="rounded-2xl border border-dashed border-border bg-card/30 p-6 text-center">
           <div className="text-sm font-semibold">Playoffs unlock at season close</div>
           <p className="mt-1.5 text-xs text-muted-foreground leading-relaxed max-w-sm mx-auto">
-            Once the season is completed and standings are final, the top 8 of this division enter a
-            single-elimination knockout. Confirmed head-to-head results determine each round.
+            Once the season is completed and standings are final, the top qualifiers of this division
+            enter a single-elimination knockout. Confirmed head-to-head results determine each round.
           </p>
         </div>
       </div>
@@ -253,7 +298,7 @@ export function FlexPlayoffs({
   }
 
   const isClosed = seasonStatus === "completed";
-  const titles = ["Quarter-finals", "Semi-finals", "Final"];
+  const titles = data.pairs.map((round) => roundTitle(round.length * 2));
 
   return (
     <div className="px-4 mt-5 space-y-3">

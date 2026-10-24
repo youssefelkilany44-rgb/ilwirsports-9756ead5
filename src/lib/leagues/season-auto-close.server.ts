@@ -23,8 +23,6 @@ import { enqueueSeasonCloseNotification } from "@/lib/leagues/season-close";
 
 /** No human actor exists for a scheduled close. Same nil-UUID convention as admin-articles. */
 export const AUTO_CLOSE_ACTOR_ID = "00000000-0000-0000-0000-000000000000";
-/** Team-league playoff size: the organiser button's default. */
-export const AUTO_CLOSE_TOP_N = 8;
 /** Registry event (notification-events.ts) for the blocked-close notice. */
 export const SEASON_CLOSE_BLOCKED_EVENT = "season_close_blocked";
 
@@ -164,9 +162,8 @@ async function runClose(sb: any, candidate: AutoCloseCandidate, format: CloseFor
   if (format === "flex") {
     return toCloseResult(await runFlexSeasonClose(sb, { season_id: candidate.id }, null));
   }
-  return toCloseResult(
-    await runLeagueSeasonClose(sb, { season_id: candidate.id, top_n: AUTO_CLOSE_TOP_N }, null),
-  );
+  // The playoff size comes from the season's qualifier rule inside the engine (default top 8).
+  return toCloseResult(await runLeagueSeasonClose(sb, { season_id: candidate.id }, null));
 }
 
 function describeFailure(error: unknown): string {

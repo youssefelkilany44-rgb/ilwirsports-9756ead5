@@ -25,6 +25,7 @@ import {
 import { BackButton } from "@/components/navigation/BackButton";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { readSeasonPlayoffTopN } from "@/lib/leagues/playoff-size";
 import {
   createSeason,
   listRegistrations,
@@ -92,7 +93,6 @@ function Console() {
   const [newFee, setNewFee] = useState(0);
   const [newMax, setNewMax] = useState(8);
   const [busy, setBusy] = useState(false);
-  const [playoffTopN, setPlayoffTopN] = useState(8);
   const createSeasonFn = useServerFn(createSeason);
   const closeSeasonFn = useServerFn(closeLeagueSeason);
   const publishFn = useServerFn(publishLeague);
@@ -114,6 +114,16 @@ function Console() {
     enabled: isOrganizer && !!activeSeason?.id && activeSeason?.status === "active",
   });
 
+  // The playoff size is the season's qualifier rule. The console shows it; it never sets it.
+  const {
+    data: playoffTopN,
+    isError: playoffSizeFailed,
+  } = useQuery({
+    queryKey: ["season-playoff-size", activeSeason?.id],
+    queryFn: () => readSeasonPlayoffTopN(supabase, activeSeason!.id),
+    enabled: isOrganizer && !!activeSeason?.id,
+  });
+
   if (!uid) return <SignInToContinue message="Sign in to open the league console." />;
   if (!league) return <div className="min-h-screen grid place-items-center"><Loader2 className="size-5 animate-spin" /></div>;
   if (!isOrganizer) return <div className="p-8 text-center text-muted-foreground">Organizers only.</div>;
@@ -127,13 +137,14 @@ function Console() {
         seasonName: activeSeason.name,
         readiness,
         closeFn: closeSeasonFn,
-        topN: playoffTopN,
       });
       qc.invalidateQueries({ queryKey: ["league-console", leagueId] });
       toast.success(
         res?.alreadyClosed
           ? "This season already has a playoff — opening it."
-          : `Season closed · ${res?.seeded ?? playoffTopN} teams seeded`,
+          : res?.seeded
+            ? `Season closed · ${res.seeded} teams seeded`
+            : "Season closed",
       );
       if (res?.tournamentId) {
         navigate({ to: "/tournaments/$tournamentId", params: { tournamentId: res.tournamentId } });
@@ -320,25 +331,21 @@ function Console() {
               <Trophy className="size-3.5" /> End of season
             </div>
             <p className="mt-1.5 text-[11.5px] leading-relaxed text-muted-foreground">
-              Closes the season and seeds the top {playoffTopN} teams into a knockout playoff,
-              ordered by points, then goal difference. Only confirmed teams are seeded.
+              Closes the season and seeds its playoff from the standings, ordered by points, then goal
+              difference. Only confirmed teams are seeded.
+            </p>
+            <p className="mt-2 text-[11.5px] text-muted-foreground" aria-live="polite">
+              {playoffSizeFailed
+                ? "Playoff size could not be read. The close still uses the season's qualifier rule."
+                : playoffTopN === undefined
+                  ? "Reading the playoff size…"
+                  : `Playoff size: top ${playoffTopN}, set by the season's qualifier rule.`}
             </p>
             <div className="mt-3 flex items-center gap-2">
-              <label className="text-xs text-muted-foreground">
-                Top
-                <input
-                  type="number"
-                  min={2}
-                  max={64}
-                  value={playoffTopN}
-                  onChange={(e) => setPlayoffTopN(Number(e.target.value))}
-                  className="ml-2 w-16 rounded-lg bg-background border border-border px-2 py-1 text-sm tabular-nums"
-                />
-              </label>
               <button
                 onClick={closeSeason}
                 disabled={busy}
-                className="rounded-xl border border-gold/40 bg-gold/15 px-3 py-2 text-xs font-bold uppercase tracking-[0.18em] text-gold disabled:opacity-50 inline-flex items-center gap-1.5"
+                className="min-h-11 rounded-xl border border-gold/40 bg-gold/15 px-3 py-2 text-xs font-bold uppercase tracking-[0.18em] text-gold disabled:opacity-50 inline-flex items-center gap-1.5"
               >
                 {busy && <Loader2 className="size-3.5 animate-spin" />} Close season → playoffs
               </button>

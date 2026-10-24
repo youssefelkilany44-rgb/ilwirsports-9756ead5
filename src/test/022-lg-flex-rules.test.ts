@@ -288,16 +288,21 @@ describe("T039 R7 a dispute reaches the organizer with both versions", () => {
 /* ── R8 · top-N playoff seeding ─────────────────────────────────────────── */
 
 describe("T039 R8 the top N per division seed the playoff", () => {
-  it("closeFlexSeason takes the top N per division, configurable", () => {
+  it("closeFlexSeason seeds the top N per division, with N from the season's qualifier rule", () => {
+    // C3-E re-pin: N is no longer caller-configurable; it comes from qualifier_rules (default 8).
+    // The behaviour pin (the top N per division seed the playoff) is kept.
     const body = fnBody(FLEX(), "export const closeFlexSeason");
-    expect(body).toContain("top_n_per_division");
+    expect(body).not.toContain("top_n_per_division");
+    expect(FLEX()).toContain("readSeasonPlayoffTopN(supabase, data.season_id)");
     expect(body).toContain("ordered.slice(0, topN)");
   });
 
   it("the default is sane and the bounds refuse nonsense", () => {
-    const body = fnBody(FLEX(), "export const closeFlexSeason");
-    expect(body).toContain("z.number().int().min(2).max(64)");
-    expect(body).toMatch(/Math\.max\(2,/);
+    // C3-E re-pin: the bounds moved from a caller input to the shared reader (default 8, clamp 2..64).
+    const sizeRule = read("src/lib/leagues/playoff-size.ts");
+    expect(sizeRule).toContain("PLAYOFF_TOP_N_DEFAULT = 8");
+    expect(sizeRule).toContain("PLAYOFF_TOP_N_MIN = 2");
+    expect(sizeRule).toContain("PLAYOFF_TOP_N_MAX = 64");
   });
 
   it("the seeded rows are marked as a league playoff", () => {
