@@ -1877,7 +1877,7 @@
       {
         "name": "admin_select",
         "title": "Admin: select rows",
-        "description": "Admin-only. Select rows from ANY public table using service-role access (RLS bypassed). Supports column projection, filters, order, limit (max 1000).",
+        "description": "Admin-only. Select rows from ANY public table using service-role access (RLS bypassed). Supports column projection, filters, order, limit (max 1000). Contact, bank, token, secret and address columns and JSON documents come back masked; filters and order on those columns are refused.",
         "annotations": {
           "readOnlyHint": true,
           "openWorldHint": false
@@ -1985,7 +1985,7 @@
       {
         "name": "admin_insert",
         "title": "Admin: insert rows",
-        "description": "Admin-only. Insert up to 500 rows into non-catalog public tables (RLS bypassed). Store catalog/publication tables and session/roster/attendance/payment tables require their dedicated guarded tools (host_create_session etc.). Pass `dry_run: true` to validate without writing. Every call is audited.",
+        "description": "Admin-only. Insert up to 500 rows (RLS bypassed) into an allowlisted set of tables only; every other table (including store catalog, session, roster, payment, membership, role and audit tables) is refused and needs its dedicated guarded tool (host_create_session etc.). Requires `reason` (>= 8 characters). Pass `dry_run: true` to validate without writing. Every call is audited.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": false,
@@ -2017,6 +2017,11 @@
               "type": "boolean",
               "default": false
             },
+            "reason": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 500
+            },
             "trace_id": {
               "anyOf": [
                 {
@@ -2038,7 +2043,8 @@
           },
           "required": [
             "table",
-            "rows"
+            "rows",
+            "reason"
           ],
           "additionalProperties": false,
           "$schema": "http://json-schema.org/draft-07/schema#"
@@ -2048,7 +2054,7 @@
       {
         "name": "admin_update",
         "title": "Admin: update rows",
-        "description": "Admin-only. Update rows in non-catalog public tables (RLS bypassed). Store catalog/publication tables and session/roster/attendance/payment tables require their dedicated guarded tools (host_create_session etc.). At least one filter REQUIRED. Pass `dry_run: true` to preview affected row count without writing. Every call is audited.",
+        "description": "Admin-only. Update rows (RLS bypassed) in an allowlisted set of tables only; every other table (store catalog, session, roster, payment, membership, role and audit tables) is refused and needs its dedicated guarded tool (host_create_session etc.). At least one filter REQUIRED. Requires `reason` (>= 8 characters). Pass `dry_run: true` to preview affected row count without writing. Every call is audited.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": true,
@@ -2115,6 +2121,11 @@
               "type": "boolean",
               "default": false
             },
+            "reason": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 500
+            },
             "trace_id": {
               "anyOf": [
                 {
@@ -2137,7 +2148,8 @@
           "required": [
             "table",
             "patch",
-            "filters"
+            "filters",
+            "reason"
           ],
           "additionalProperties": false,
           "$schema": "http://json-schema.org/draft-07/schema#"
@@ -2147,7 +2159,7 @@
       {
         "name": "admin_delete",
         "title": "Admin: delete rows",
-        "description": "Admin-only. Delete rows in non-catalog public tables (RLS bypassed). Store catalog/publication tables and session/roster/attendance/payment tables require their dedicated guarded tools (host_create_session etc.). Requires at least one filter. `dry_run: true` previews without deleting; a real delete requires `confirm: true`. Every call is audited.",
+        "description": "Admin-only. Delete rows (RLS bypassed) in an allowlisted set of tables only; every other table (store catalog, session, roster, payment, membership, role and audit tables) is refused and needs its dedicated guarded tool (host_create_session etc.). Requires at least one filter and `reason` (>= 8 characters). `dry_run: true` previews without deleting; a real delete requires `confirm: true`. Every call is audited.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": true,
@@ -2214,6 +2226,11 @@
               "type": "string",
               "default": "id"
             },
+            "reason": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 500
+            },
             "trace_id": {
               "anyOf": [
                 {
@@ -2235,7 +2252,8 @@
           },
           "required": [
             "table",
-            "filters"
+            "filters",
+            "reason"
           ],
           "additionalProperties": false,
           "$schema": "http://json-schema.org/draft-07/schema#"
@@ -3504,7 +3522,7 @@
       {
         "name": "host_edit_session",
         "title": "Host: edit my session",
-        "description": "Host (or admin) only. Edit title, description, start/end time, venue name/address, capacity, fee or the share-link name (slug) of a session you host. Renaming the link never breaks old links — they keep opening this session. When the time changes, offer a matching link like name-9-00pm-to-11-00pm. Same rules as the app: cancelled sessions can't be edited; once a session has started its time, capacity and fee are locked; capacity can't drop below players already joined; a paid fee needs a payment QR set in the app. Every change is logged to the session history and joined players are notified for time/capacity/fee changes. Use dry_run=true to preview first. Only send fields the owner asked to change.",
+        "description": "Host (or admin) only. Edit title, description, start/end time, venue name/address, capacity, fee, public/private visibility or the share-link name (slug) of a session you host. Renaming the link never breaks old links — they keep opening this session. When the time changes, offer a matching link like name-9-00pm-to-11-00pm. Same rules as the app: cancelled sessions can't be edited; once a session has started its time, capacity and fee are locked; capacity can't drop below players already joined; a paid fee needs a payment QR set in the app. Every change is logged to the session history and joined players are notified for time/capacity/fee changes. Use dry_run=true to preview first. Only send fields the owner asked to change.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": false,
@@ -3582,6 +3600,13 @@
                   "type": "integer",
                   "minimum": 0,
                   "maximum": 100000
+                },
+                "visibility": {
+                  "type": "string",
+                  "enum": [
+                    "public",
+                    "private"
+                  ]
                 },
                 "slug": {
                   "type": "string",
@@ -3884,6 +3909,15 @@
             "dry_run": {
               "type": "boolean",
               "default": false
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 500
+            },
+            "confirm_token": {
+              "type": "string",
+              "maxLength": 512
             },
             "trace_id": {
               "anyOf": [
@@ -5185,6 +5219,187 @@
         "outputSchema": null
       },
       {
+        "name": "admin_user_activity_timeline",
+        "title": "Admin: member activity timeline",
+        "description": "Admin-only, read-only member timeline. Combines the durable-audited user journey and staff activity records. Contact values are omitted or masked; worship analytics are never returned. Provide a reason of at least eight characters.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "user_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 500,
+              "description": "Why this member timeline is needed; recorded in MCP call telemetry."
+            },
+            "cursor": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 512
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "journey_limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 25
+            },
+            "activity_limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 100
+            }
+          },
+          "required": [
+            "user_id",
+            "reason"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "admin_live_pulse",
+        "title": "Admin: live player pulse",
+        "description": "Staff-only read of the live player pulse. Uses the server's real-player scope by default; optional internal/test inclusion follows the existing staff function's policy. Contact-like profile text is masked. Provide a reason of at least eight characters.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "reason": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 500,
+              "description": "Why this operational pulse is needed; recorded in MCP call telemetry."
+            },
+            "include_internal_test": {
+              "type": "boolean",
+              "default": false
+            },
+            "window_hours": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 72,
+              "default": 24
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 60
+            }
+          },
+          "required": [
+            "reason"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "admin_recent_signups",
+        "title": "Admin: recent signups",
+        "description": "Staff-only read of recently created member profiles, using the server's profiles.created_at pulse window. Internal/test accounts are excluded. Contact-like profile text is masked; the result notes when the shared pulse event pool may be truncated. Provide a reason of at least eight characters.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "reason": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 500,
+              "description": "Why recent signups are needed; recorded in MCP call telemetry."
+            },
+            "window_hours": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 72,
+              "default": 24
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50
+            }
+          },
+          "required": [
+            "reason"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "admin_errors",
+        "title": "Admin: grouped error reports",
+        "description": "Admin-only, read-only error overview for all routes, including client, service-worker and RPC reports. Messages are redacted and stack/context details are omitted. The available historical baseline covers only store errors; other groups are explicitly unbaselined. Provide a reason of at least eight characters.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "reason": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 500,
+              "description": "Why this error overview is needed; recorded in MCP call telemetry."
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            },
+            "group_id": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$",
+              "description": "Safe group fingerprint returned by this tool; fetches occurrence details for that group."
+            },
+            "occurrence_limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          },
+          "required": [
+            "reason"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
         "name": "host_remove_player",
         "title": "Host: remove a player from my session",
         "description": "Host (or admin) only. Removes one player (by user_id or participant_id from host_get_roster) and frees their spot; the next waitlisted player is promoted automatically and notified. Refuses removing the host and players who already checked in (attendance is QR-backed). For a player who PAID, you must say whether a refund is owed (refund_owed=true/false) — this only records the refund owed for the admin funnel, it never moves money. The removed player gets a neutral, respectful notice. Call without confirm to preview, then confirm=true after the host agrees. dry_run=true never writes.",
@@ -5820,7 +6035,7 @@
       {
         "name": "store_set_article_status",
         "title": "Set a store article's status",
-        "description": "Staff only (admin/super_admin/store_manager). Sets an article's status to draft, published or scheduled, by id OR slug. Publishing stamps published_at only when it is currently null. Audited. Returns the updated row.",
+        "description": "Staff only (admin/super_admin/store_manager). Sets an article's status to draft, published or scheduled, by id OR slug. Publishing and scheduling require SEO readiness score >= 60; scheduling also requires published_at. Publishing stamps published_at only when it is currently null. Audited. Returns the updated row.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": false,
@@ -5846,6 +6061,30 @@
                 "published",
                 "scheduled"
               ]
+            },
+            "published_at": {
+              "anyOf": [
+                {
+                  "anyOf": [
+                    {
+                      "not": {}
+                    },
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64
+                    }
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 500
             },
             "trace_id": {
               "anyOf": [
@@ -5912,6 +6151,1980 @@
           },
           "required": [
             "product_id"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "admin_sessions",
+        "title": "ILWIR Staff: list sessions",
+        "description": "Staff read-only directory of ILWIR sessions with status, city, sport, and title search filters. Masks host contact details and requires an audit reason.",
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "status": {
+              "type": "string",
+              "maxLength": 40,
+              "description": "Optional session status filter (e.g. 'published', 'cancelled', 'completed', or 'all')."
+            },
+            "city": {
+              "type": "string",
+              "maxLength": 80,
+              "description": "Optional city substring filter."
+            },
+            "sport": {
+              "type": "string",
+              "maxLength": 60,
+              "description": "Optional sport slug, name, or UUID."
+            },
+            "search": {
+              "type": "string",
+              "maxLength": 120,
+              "description": "Optional title/venue search query."
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "description": "Max rows to return (default 25, max 100)."
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 500,
+              "description": "Audit reason for inspecting staff sessions (8-500 chars)."
+            }
+          },
+          "required": [
+            "reason"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "admin_session_action",
+        "title": "ILWIR Staff: session action (preview & confirm)",
+        "description": "Two-step preview and confirm staff session cancellation. Runs the same cancel path as the host's cancel button (hostCancelSession): status becomes cancelled, chat is locked, joined players are notified, and for paid sessions each approved payment is recorded as a refund OWED (not paid out). The preview shows joined players, paid players and the refund total. Requires staff role (the cancel path also requires the session host or an ILWIR admin). Tokens are bound to the calling staff member, expire after 15 minutes and are single-use. Writes an audit entry.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "idempotentHint": false,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "enum": [
+                "cancel"
+              ],
+              "default": "cancel",
+              "description": "Session action to perform ('cancel')."
+            },
+            "session_id": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Target session UUID."
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 500,
+              "description": "Audit and participant notification reason (8-500 chars)."
+            },
+            "confirm_token": {
+              "type": "string",
+              "maxLength": 512,
+              "description": "Confirmation token returned by a prior preview call for the exact same parameters."
+            }
+          },
+          "required": [
+            "session_id",
+            "reason"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "staff_flex_match_action",
+        "title": "ILWIR Staff: flex match action (preview & confirm)",
+        "description": "Two-step preview and confirm staff intervention on a flex league match: resolve_dispute, void_match, or force_confirm. Requires competition staff role, an audit reason (>=8 chars), and a confirm_token on execution.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "idempotentHint": false,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "enum": [
+                "resolve_dispute",
+                "void_match",
+                "force_confirm"
+              ],
+              "description": "Action to execute on the flex match."
+            },
+            "match_id": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Target flex_matches UUID."
+            },
+            "winner_side": {
+              "type": "string",
+              "enum": [
+                "a",
+                "b"
+              ],
+              "description": "Required when action is 'resolve_dispute': winning side ('a' or 'b')."
+            },
+            "sets": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "a": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 99
+                  },
+                  "b": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 99
+                  }
+                },
+                "required": [
+                  "a",
+                  "b"
+                ],
+                "additionalProperties": false
+              },
+              "maxItems": 7,
+              "description": "Optional validated set scores when resolving a dispute."
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 500,
+              "description": "Audit reason for this flex match intervention (8-500 chars)."
+            },
+            "confirm_token": {
+              "type": "string",
+              "maxLength": 512,
+              "description": "Confirmation token returned by a prior preview call for the exact same parameters."
+            }
+          },
+          "required": [
+            "action",
+            "match_id",
+            "reason"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "staff_close_flex_season",
+        "title": "ILWIR Staff: close flex season (preview & confirm)",
+        "description": "Two-step preview and confirm closure of a flex league season. Computes promotion/relegation movements via closeFlexSeason, requires competition staff role and an audit reason (>=8 chars).",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "idempotentHint": false,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "season_id": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Target flex_seasons UUID to close."
+            },
+            "top_n_per_division": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 16,
+              "description": "Number of players promoted/relegated per division boundary (default 2)."
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 500,
+              "description": "Audit reason for closing the flex season (8-500 chars)."
+            },
+            "confirm_token": {
+              "type": "string",
+              "maxLength": 512,
+              "description": "Confirmation token returned by a prior preview call for the exact same parameters."
+            }
+          },
+          "required": [
+            "season_id",
+            "reason"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "staff_team_league_action",
+        "title": "ILWIR Staff: team league action (preview & confirm)",
+        "description": "Two-step preview and confirm staff action on team leagues: generate_fixtures, approve_registration, reject_registration, enter_result, or reopen_sheet. replace_played=true regenerates every fixture in the season, so its preview lists the fixtures that will be replaced. Acts only on leagues the caller organizes (the league server functions enforce organizer ownership). Requires competition staff role, an audit reason (>=8 chars), and a confirm_token on execution.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "idempotentHint": false,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "enum": [
+                "generate_fixtures",
+                "approve_registration",
+                "reject_registration",
+                "enter_result",
+                "reopen_sheet"
+              ],
+              "description": "Team league staff action to perform."
+            },
+            "season_id": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Required for 'generate_fixtures': league_seasons UUID."
+            },
+            "replace_played": {
+              "type": "boolean",
+              "description": "Optional for 'generate_fixtures': whether to replace played fixtures (default false)."
+            },
+            "team_id": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Required for 'approve_registration' and 'reject_registration': league_teams UUID."
+            },
+            "fixture_id": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Required for 'enter_result' and 'reopen_sheet': league_fixtures UUID."
+            },
+            "home_score": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 99,
+              "description": "Required for 'enter_result': home team score (0-99)."
+            },
+            "away_score": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 99,
+              "description": "Required for 'enter_result': away team score (0-99)."
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 500,
+              "description": "Audit reason for this team league action (8-500 chars)."
+            },
+            "confirm_token": {
+              "type": "string",
+              "maxLength": 512,
+              "description": "Confirmation token returned by a prior preview call for the exact same parameters."
+            }
+          },
+          "required": [
+            "action",
+            "reason"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "staff_club_action",
+        "title": "ILWIR Staff: club action (preview & confirm)",
+        "description": "Two-step preview and confirm staff moderation on clubs: feature, suspend, or listing_kind. Requires staff role, an audit reason (>=8 chars), and a confirm_token on execution.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "idempotentHint": false,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "enum": [
+                "feature",
+                "suspend",
+                "listing_kind"
+              ],
+              "description": "Club moderation action to execute."
+            },
+            "club_id": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Target clubs UUID."
+            },
+            "featured": {
+              "type": "boolean",
+              "description": "Required when action is 'feature': whether the club is featured."
+            },
+            "suspended": {
+              "type": "boolean",
+              "description": "Required when action is 'suspend': whether the club is suspended."
+            },
+            "listing_kind": {
+              "type": "string",
+              "enum": [
+                "community",
+                "directory"
+              ],
+              "description": "Required when action is 'listing_kind': 'community' or 'directory', the values updateClubListingKind accepts."
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 500,
+              "description": "Audit reason for this club moderation action (8-500 chars)."
+            },
+            "confirm_token": {
+              "type": "string",
+              "maxLength": 512,
+              "description": "Confirmation token returned by a prior preview call for the exact same parameters."
+            }
+          },
+          "required": [
+            "action",
+            "club_id",
+            "reason"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "store_create_article",
+        "title": "Create or schedule a store/SEO article (two-step)",
+        "description": "Staff only (admin/super_admin/store_manager). Evaluates SEO readiness via buildReadinessReport, refuses schedule_at if readiness score < 60, returns a preview + confirm_token on the first call, and persists the article draft/scheduled row on confirm with an audit log entry.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "slug": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[a-z0-9-]+$"
+            },
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "body_md": {
+              "type": "string",
+              "maxLength": 200000,
+              "default": ""
+            },
+            "excerpt": {
+              "anyOf": [
+                {
+                  "anyOf": [
+                    {
+                      "not": {}
+                    },
+                    {
+                      "type": "string",
+                      "maxLength": 500
+                    }
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "hero_url": {
+              "anyOf": [
+                {
+                  "anyOf": [
+                    {
+                      "not": {}
+                    },
+                    {
+                      "type": "string",
+                      "maxLength": 2000
+                    }
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "author_name": {
+              "anyOf": [
+                {
+                  "anyOf": [
+                    {
+                      "not": {}
+                    },
+                    {
+                      "type": "string",
+                      "maxLength": 120
+                    }
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "sport_slug": {
+              "anyOf": [
+                {
+                  "anyOf": [
+                    {
+                      "not": {}
+                    },
+                    {
+                      "type": "string",
+                      "maxLength": 60
+                    }
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "country_code": {
+              "anyOf": [
+                {
+                  "anyOf": [
+                    {
+                      "not": {}
+                    },
+                    {
+                      "type": "string",
+                      "maxLength": 8
+                    }
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "city": {
+              "anyOf": [
+                {
+                  "anyOf": [
+                    {
+                      "not": {}
+                    },
+                    {
+                      "type": "string",
+                      "maxLength": 120
+                    }
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "product_id": {
+              "anyOf": [
+                {
+                  "anyOf": [
+                    {
+                      "not": {}
+                    },
+                    {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "seo_title": {
+              "anyOf": [
+                {
+                  "anyOf": [
+                    {
+                      "not": {}
+                    },
+                    {
+                      "type": "string",
+                      "maxLength": 200
+                    }
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "meta_description": {
+              "anyOf": [
+                {
+                  "anyOf": [
+                    {
+                      "not": {}
+                    },
+                    {
+                      "type": "string",
+                      "maxLength": 320
+                    }
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "faq": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "q": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 300
+                  },
+                  "a": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2000
+                  }
+                },
+                "required": [
+                  "q",
+                  "a"
+                ],
+                "additionalProperties": false
+              },
+              "maxItems": 20,
+              "default": []
+            },
+            "metadata": {
+              "anyOf": [
+                {
+                  "anyOf": [
+                    {
+                      "not": {}
+                    },
+                    {
+                      "type": "object",
+                      "additionalProperties": {}
+                    }
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "featured": {
+              "type": "boolean",
+              "default": false
+            },
+            "schedule_at": {
+              "anyOf": [
+                {
+                  "anyOf": [
+                    {
+                      "not": {}
+                    },
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64
+                    }
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 500
+            },
+            "confirm_token": {
+              "type": "string",
+              "maxLength": 512
+            },
+            "trace_id": {
+              "anyOf": [
+                {
+                  "anyOf": [
+                    {
+                      "not": {}
+                    },
+                    {
+                      "type": "string",
+                      "maxLength": 128
+                    }
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "slug",
+            "title",
+            "reason"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "store_delete_article",
+        "title": "Archive or delete a store/SEO article (two-step)",
+        "description": "Staff only (admin/super_admin/store_manager). Safely archives an article (or deletes a draft) by id or slug. First call returns a preview and confirm_token; second call with confirm_token executes the removal and writes an audit row.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "slug": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "mode": {
+              "type": "string",
+              "enum": [
+                "archive",
+                "delete"
+              ],
+              "default": "archive"
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 500
+            },
+            "confirm_token": {
+              "type": "string",
+              "maxLength": 512
+            },
+            "trace_id": {
+              "anyOf": [
+                {
+                  "anyOf": [
+                    {
+                      "not": {}
+                    },
+                    {
+                      "type": "string",
+                      "maxLength": 128
+                    }
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "reason"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "admin_qa_data_cleanup",
+        "title": "Admin: QA / test / probe data cleanup (dry-run -> confirm_token)",
+        "description": "Admin-only. Lists QA and probe rows across products, articles, clubs, leagues, and tournaments matching [QA] at the start, qa- , probe, klklkk, KLl+ (anchored) or owned by test accounts. Sessions are skipped (use the host cancel flow). First call returns the matched batch and a confirm_token. Second call with confirm_token soft-archives the exact batch (never hard-deletes), reports per-table results and writes an audit row. Requires reason (>= 8 characters).",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "idempotentHint": false,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "reason": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 500
+            },
+            "confirm_token": {
+              "type": "string",
+              "maxLength": 512
+            },
+            "dry_run": {
+              "type": "boolean"
+            },
+            "tables": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "products",
+                  "articles",
+                  "sessions",
+                  "clubs",
+                  "leagues",
+                  "tournaments"
+                ]
+              }
+            },
+            "limit_per_table": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 100
+            },
+            "trace_id": {
+              "anyOf": [
+                {
+                  "anyOf": [
+                    {
+                      "not": {}
+                    },
+                    {
+                      "type": "string",
+                      "maxLength": 128
+                    }
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "reason"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "seo_route_audit",
+        "title": "Staff: SEO route audit (allow-listed to ilwirsports.app)",
+        "description": "Staff-only (STAFF_ROLES). Audits one or more allow-listed https://ilwirsports.app/* URLs and returns HTTP status, <title>, meta description, visible word count, canonical URL, robots meta, JSON-LD @type list, and AdSense tags. Any non-ilwirsports.app or non-HTTPS URL is refused with ssrf_blocked.",
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "url": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500
+            },
+            "urls": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "minItems": 1,
+              "maxItems": 25
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 500
+            },
+            "trace_id": {
+              "anyOf": [
+                {
+                  "anyOf": [
+                    {
+                      "not": {}
+                    },
+                    {
+                      "type": "string",
+                      "maxLength": 128
+                    }
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "reason"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "site_adsense_readiness",
+        "title": "Staff: site AdSense readiness audit",
+        "description": "Staff-only (STAFF_ROLES). Audits ads.txt, robots.txt (Mediapartners-Google group), all 7 public trust pages (/about, /contact, /privacy, /terms, /cookies, /disclaimer, /editorial-policy), AdSense loader script presence, and published article count (>= 15 with readiness >= 60 and metadata.sources present).",
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "reason": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 500
+            },
+            "trace_id": {
+              "anyOf": [
+                {
+                  "anyOf": [
+                    {
+                      "not": {}
+                    },
+                    {
+                      "type": "string",
+                      "maxLength": 128
+                    }
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "reason"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "admin_membership_action",
+        "title": "ILWIR Admin: membership view, grant, revoke & test reset",
+        "description": "Admin-only membership management tool wrapping membership-admin.functions.ts. Supports view (list memberships, KPIs, and pending manual billing intents) and mutating actions (grant, revoke, reset_test). All calls require reason (>=8 chars); mutations require a preview -> confirm_token handshake, tokens are bound to the calling admin, expire after 15 minutes and are single-use, and mutations write an audit row.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "idempotentHint": false,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "enum": [
+                "view",
+                "grant",
+                "revoke",
+                "reset_test"
+              ],
+              "description": "Membership action to perform."
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 500,
+              "description": "Mandatory audit reason (8-500 chars)."
+            },
+            "user_id": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Target user UUID (required for grant, revoke, and reset_test; optional filter for view)."
+            },
+            "tier": {
+              "type": "string",
+              "enum": [
+                "free",
+                "plus",
+                "pro",
+                "elite"
+              ],
+              "description": "Membership tier ('plus' | 'pro' | 'elite' for grant/revoke; optional filter including 'free' for view)."
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "active",
+                "past_due",
+                "cancelled",
+                "expired"
+              ],
+              "description": "Optional membership status filter when action='view'."
+            },
+            "q": {
+              "type": "string",
+              "maxLength": 120,
+              "description": "Optional search query when action='view'."
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500,
+              "description": "Optional row limit when action='view' (default 100)."
+            },
+            "offset": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Optional pagination offset when action='view' (default 0)."
+            },
+            "cycle": {
+              "type": "string",
+              "enum": [
+                "monthly",
+                "yearly"
+              ],
+              "description": "Billing cycle ('monthly' | 'yearly') when action='grant' (default 'monthly')."
+            },
+            "hard": {
+              "type": "boolean",
+              "description": "When action='revoke', whether to hard-cancel immediately (default false)."
+            },
+            "note": {
+              "type": "string",
+              "maxLength": 500,
+              "description": "Optional admin note passed to membership-admin.functions.ts (defaults to reason)."
+            },
+            "confirm_token": {
+              "type": "string",
+              "maxLength": 512,
+              "description": "Confirmation token returned by a prior preview call for the exact same parameters."
+            },
+            "trace_id": {
+              "type": "string",
+              "maxLength": 120
+            }
+          },
+          "required": [
+            "action",
+            "reason"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "admin_campaign_action",
+        "title": "ILWIR Admin: campaign and announcement actions (preview & confirm)",
+        "description": "Admin-only campaign and announcement management wrapping campaigns.functions.ts (list, create, update, cancel, schedule) and broadcasts.functions.ts (create_announcement, update_announcement). update_announcement only edits announcements still in status 'draft', re-applies the broadcast audience rules (a blank audience is refused; everyone needs confirm_mass_send) and accepts only https:// or internal '/' links. Mutating actions require a two-step preview -> confirm_token handshake (tokens bound to the calling admin, 15-minute expiry, single-use) and write an audit log entry.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "enum": [
+                "list",
+                "create",
+                "update",
+                "cancel",
+                "schedule",
+                "create_announcement",
+                "update_announcement"
+              ],
+              "description": "Campaign or announcement action to run."
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 500,
+              "description": "Audit reason (8-500 chars) recorded in MCP telemetry and store_audit_log."
+            },
+            "campaign_id": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Target push_campaigns UUID for update, cancel, or schedule."
+            },
+            "announcement_id": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Target notification_campaigns UUID for update_announcement."
+            },
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            },
+            "body": {
+              "type": "string",
+              "maxLength": 2000
+            },
+            "url": {
+              "type": "string",
+              "maxLength": 500
+            },
+            "category": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "audience": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "all"
+                    }
+                  },
+                  "required": [
+                    "type"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "admins"
+                    }
+                  },
+                  "required": [
+                    "type"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "members"
+                    }
+                  },
+                  "required": [
+                    "type"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "topic"
+                    },
+                    "topic": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64,
+                      "pattern": "^[a-zA-Z0-9_-]+$"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "topic"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "tokens"
+                    },
+                    "user_ids": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "minItems": 1,
+                      "maxItems": 5000
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "user_ids"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "countries"
+                    },
+                    "countries": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 2,
+                        "maxLength": 3
+                      },
+                      "minItems": 1,
+                      "maxItems": 30
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "countries"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "cities"
+                    },
+                    "cities": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 80
+                      },
+                      "minItems": 1,
+                      "maxItems": 30
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "cities"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "club"
+                    },
+                    "club_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "club_id"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "tournament_participants"
+                    },
+                    "tournament_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "tournament_id"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "session"
+                    },
+                    "session_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "session_id"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            },
+            "broadcast_audience": {
+              "type": "object",
+              "properties": {
+                "everyone": {
+                  "type": "boolean"
+                },
+                "onboardedOnly": {
+                  "type": "boolean"
+                },
+                "roles": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  },
+                  "maxItems": 20
+                },
+                "sportIds": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "maxItems": 50
+                }
+              },
+              "additionalProperties": false
+            },
+            "priority": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10
+            },
+            "scheduled_at": {
+              "type": "string"
+            },
+            "is_test": {
+              "type": "boolean"
+            },
+            "send_now": {
+              "type": "boolean"
+            },
+            "confirm_mass_send": {
+              "type": "boolean"
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "draft",
+                "queued",
+                "sending",
+                "sent",
+                "failed",
+                "cancelled"
+              ]
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            },
+            "confirm_token": {
+              "type": "string",
+              "maxLength": 512,
+              "description": "Confirmation token returned by a prior preview call for the exact same parameters."
+            },
+            "trace_id": {
+              "type": "string",
+              "maxLength": 120
+            }
+          },
+          "required": [
+            "action",
+            "reason"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "admin_feature_flags",
+        "title": "ILWIR Admin: feature flags (list & preview/confirm set)",
+        "description": "Admin-only feature flag tool. 'list' reads current feature_flags rows; 'set' uses a two-step preview -> confirm_token handshake (tokens bound to the calling admin, 15-minute expiry, single-use), delegates writes to setFeatureFlags in feature-flags.functions.ts, and records an audit entry.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "enum": [
+                "list",
+                "set"
+              ],
+              "description": "Whether to 'list' current feature flags or 'set' one or more flags."
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 500,
+              "description": "Audit reason (8-500 chars) recorded in MCP telemetry and store_audit_log."
+            },
+            "key": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "Single feature flag key when setting one flag."
+            },
+            "enabled": {
+              "type": "boolean"
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "coming_soon",
+                "maintenance"
+              ]
+            },
+            "title": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 160
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "message": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 500
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "flags": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "coming_soon",
+                      "maintenance"
+                    ]
+                  },
+                  "title": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 160
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "message": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 500
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "key"
+                ],
+                "additionalProperties": false
+              },
+              "minItems": 1,
+              "maxItems": 50,
+              "description": "Batch of feature flag writes (1-50 items) when setting multiple flags."
+            },
+            "confirm_token": {
+              "type": "string",
+              "maxLength": 512,
+              "description": "Confirmation token returned by a prior preview call for the exact same flag update."
+            },
+            "trace_id": {
+              "type": "string",
+              "maxLength": 120
+            }
+          },
+          "required": [
+            "action",
+            "reason"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "admin_user_action",
+        "title": "ILWIR Admin: user moderation, classification & role actions",
+        "description": "Admin user action tool supporting suspend, unsuspend, classify, grant_role, and revoke_role. All actions require reason (>=8 chars) and preview -> confirm_token. grant_role and revoke_role are restricted to super_admin and require a second confirmation step (second_confirm_token). Both confirmation tokens are returned to the calling agent, so the second stage is a re-confirmation in the same conversation, not an out-of-band approval. Tokens are bound to the calling admin, expire after 15 minutes and are single-use.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "idempotentHint": false,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "enum": [
+                "suspend",
+                "unsuspend",
+                "classify",
+                "grant_role",
+                "revoke_role"
+              ],
+              "description": "User action to perform."
+            },
+            "user_id": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Target user UUID."
+            },
+            "target_user_id": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Alias for user_id (target user UUID)."
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 500,
+              "description": "Mandatory audit reason (8-500 chars)."
+            },
+            "account_kind": {
+              "type": "string",
+              "enum": [
+                "real",
+                "internal",
+                "test",
+                "needs_classification"
+              ],
+              "description": "Target account classification when action='classify'."
+            },
+            "role": {
+              "type": "string",
+              "enum": [
+                "admin",
+                "super_admin",
+                "moderator",
+                "store_manager",
+                "tournament_manager",
+                "user"
+              ],
+              "description": "Target role when action='grant_role' or 'revoke_role'."
+            },
+            "confirm_token": {
+              "type": "string",
+              "maxLength": 512,
+              "description": "First-stage confirmation token returned by the preview step."
+            },
+            "second_confirm_token": {
+              "type": "string",
+              "maxLength": 512,
+              "description": "Second-stage confirmation token required for super_admin grant_role and revoke_role actions."
+            },
+            "trace_id": {
+              "type": "string",
+              "maxLength": 120
+            }
+          },
+          "required": [
+            "action",
+            "reason"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "admin_payments_action",
+        "title": "ILWIR Admin: payment & payout actions (preview & confirm)",
+        "description": "Admin-only payment action tool supporting approve_manual, reject_manual, mark_payout, and retry_webhook. Requires reason (>=8 chars) and a two-step preview -> confirm_token handshake. The preview shows the record (amount, state, masked payer). Tokens are bound to the calling admin, expire after 15 minutes and are single-use. Writes are logged to store_audit_log.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "idempotentHint": false,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "enum": [
+                "approve_manual",
+                "reject_manual",
+                "mark_payout",
+                "retry_webhook"
+              ],
+              "description": "Payment action to perform."
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 500,
+              "description": "Mandatory audit reason (8-500 chars)."
+            },
+            "payment_id": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Target payment UUID for approve_manual or reject_manual."
+            },
+            "payout_id": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Target organizer_payouts UUID for mark_payout."
+            },
+            "payout_status": {
+              "type": "string",
+              "enum": [
+                "paid",
+                "failed"
+              ],
+              "description": "Target status for mark_payout ('paid' or 'failed', defaults to 'paid')."
+            },
+            "payout_reference": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 120,
+              "description": "Bank/transfer reference required when marking a payout as paid."
+            },
+            "failure_reason": {
+              "type": "string",
+              "minLength": 3,
+              "maxLength": 500,
+              "description": "Failure reason when marking a payout as failed."
+            },
+            "order_id": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Target order UUID for retry_webhook."
+            },
+            "webhook_status": {
+              "type": "string",
+              "enum": [
+                "completed",
+                "failed"
+              ],
+              "description": "Webhook status for retry_webhook (defaults to 'completed')."
+            },
+            "notes": {
+              "type": "string",
+              "maxLength": 500
+            },
+            "confirm_token": {
+              "type": "string",
+              "maxLength": 512,
+              "description": "Confirmation token returned by a prior preview call for the exact same parameters."
+            },
+            "trace_id": {
+              "type": "string",
+              "maxLength": 120
+            }
+          },
+          "required": [
+            "action",
+            "reason"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "admin_payments_health",
+        "title": "ILWIR Admin: HitPay payment rail health (names & booleans only)",
+        "description": "Admin-only read-only pre-flight health check for HitPay payment credentials and mode. Reports current mode (sandbox | live), readiness, and boolean credential presence by secret variable name. Never exposes secret values.",
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "reason": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 500,
+              "description": "Audit reason (8-500 chars) recorded in MCP call telemetry."
+            }
+          },
+          "required": [
+            "reason"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "admin_security_findings",
+        "title": "ILWIR Admin: security findings (list & preview/confirm update)",
+        "description": "Admin-only tool wrapping admin-security-findings.functions.ts. 'list' returns tracked security findings; 'update' uses a two-step preview -> confirm_token handshake (tokens bound to the calling admin, 15-minute expiry, single-use) to update finding status/notes and writes an audit entry.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "enum": [
+                "list",
+                "update"
+              ],
+              "description": "Whether to 'list' security findings or 'update' one."
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 500,
+              "description": "Mandatory audit reason (8-500 chars) recorded in MCP telemetry and store_audit_log."
+            },
+            "id": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Target finding UUID when action='update'."
+            },
+            "finding_id": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Alias for id (target finding UUID)."
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "open",
+                "fixed_in_app",
+                "requires_supabase_config",
+                "ignored"
+              ],
+              "description": "Finding status (filter on 'list', or target status on 'update')."
+            },
+            "severity": {
+              "type": "string",
+              "enum": [
+                "error",
+                "warn",
+                "info"
+              ],
+              "description": "Optional severity filter when action='list'."
+            },
+            "notes": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 1000
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Updated remediation notes when action='update'."
+            },
+            "confirm_token": {
+              "type": "string",
+              "maxLength": 512,
+              "description": "Confirmation token returned by a prior preview call for the exact same update."
+            },
+            "trace_id": {
+              "type": "string",
+              "maxLength": 120
+            }
+          },
+          "required": [
+            "action",
+            "reason"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "get_session_reviews",
+        "title": "Get public session reviews",
+        "description": "Returns only visible reviews that the reviewer consented to publish. Reviewer identity and private moderation fields are never included.",
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "session_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          },
+          "required": [
+            "session_id"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "host_request_reviews",
+        "title": "Host: request session reviews",
+        "description": "Host-only. Sends a gentle review reminder to QR-attended players who have not reviewed. Existing notification preferences apply and each player can receive at most two reminders.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "session_id": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "required": [
+            "session_id"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "admin_reviews_moderate",
+        "title": "Staff: review moderation",
+        "description": "Authorized staff can list session reviews or hide/restore one. Every action requires a reason (>= 8 characters). Contact details in review text are masked, and host_id is returned only to admins. Status changes use the audited moderation RPC.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "enum": [
+                "list",
+                "hide",
+                "restore"
+              ]
+            },
+            "session_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "review_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 500
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            }
+          },
+          "required": [
+            "action",
+            "reason"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "share_article",
+        "title": "Share a published ILWIR article",
+        "description": "Returns the public article URL, its Open Graph card details and share destinations. Instagram requires the user to copy the article URL into the app; it has no universal web share intent for an arbitrary link.",
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "slug": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          },
+          "required": [
+            "slug"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "admin_article_comments_moderate",
+        "title": "Staff: moderate article comments",
+        "description": "Authorized staff can hide or restore an article comment. Requires a reason of at least 8 characters. The database moderation authority records the audit entry.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "enum": [
+                "hide",
+                "restore"
+              ]
+            },
+            "comment_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 500
+            }
+          },
+          "required": [
+            "action",
+            "comment_id",
+            "reason"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "get_session_review_link",
+        "title": "Get session review deep link & share card",
+        "description": "Returns the direct review deep link (/sessions/<id>/review), pre-filled WhatsApp share text, and OG card image URL for the session host, an active participant (joined, attended or waitlist), or staff (admin, super_admin, moderator).",
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "session_id": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "required": [
+            "session_id"
           ],
           "additionalProperties": false,
           "$schema": "http://json-schema.org/draft-07/schema#"
