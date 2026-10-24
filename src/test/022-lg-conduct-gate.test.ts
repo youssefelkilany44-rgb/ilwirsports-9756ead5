@@ -175,4 +175,14 @@ describe("both client surfaces send the hash", () => {
     const route = readFileSync("src/routes/leagues.$leagueId.register.$seasonId.tsx", "utf8");
     expect(route).toMatch(/expectedConductHash|conduct_version_hash/);
   });
+
+  it("the club team wizard computes it and requires explicit acceptance", () => {
+    const route = readFileSync("src/routes/clubs_.$clubId.teams.new.tsx", "utf8");
+    expect(route).toMatch(/expectedConductHash/);
+    expect(route).toMatch(/conduct_version_hash: conductHash/);
+    expect(route).toMatch(/conduct_accepted/);
+    const steps = readFileSync("src/components/clubs/team-wizard-steps.tsx", "utf8");
+    expect(steps).toMatch(/DEFAULT_CONDUCT_MARKDOWN/);
+    expect(steps).toMatch(/type="checkbox"/);
+  });
 });
