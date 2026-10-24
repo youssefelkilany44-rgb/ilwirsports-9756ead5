@@ -100,7 +100,7 @@ describe("the admin checklist", () => {
   it("audits the override with the exact outstanding counts, written by the engine before the close", () => {
     // C3-E: the audit row is written by the shared override writer, which both engines call before any close write.
     // The counts are re-derived by computeSeasonCloseReadiness at the moment of the close.
-    const audit = read("src/lib/leagues/season-close-override.ts");
+    const audit = read("src/lib/leagues/season-close-override.server.ts");
     expect(audit).toContain('action: "season_close_override"');
     expect(audit).toContain("override_reason: args.reason");
     expect(audit).toContain("unplayed_fixtures: args.readiness.unplayedFixtures");

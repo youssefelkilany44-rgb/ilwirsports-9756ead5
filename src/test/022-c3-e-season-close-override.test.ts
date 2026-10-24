@@ -139,14 +139,14 @@ describe("C3-E season-close gate: the engines call the gate on the canonical pat
   });
 
   it("the audit writer throws when the audit row cannot be written, so the close never runs unaudited", () => {
-    const src = read("src/lib/leagues/season-close-override.ts");
+    const src = read("src/lib/leagues/season-close-override.server.ts");
     expect(src).toContain("admin_audit_log");
     expect(src).toMatch(/if \(error\) throw new Error\(/);
     expect(src).not.toMatch(/console\.warn/);
   });
 
   it("an override is refused unless the caller holds a competition staff role", () => {
-    const src = read("src/lib/leagues/season-close-override.ts");
+    const src = read("src/lib/leagues/season-close-override.server.ts");
     expect(src).toMatch(/export async function assertSeasonCloseOverrideStaff/);
     expect(src).toContain("hasCompetitionRole(");
     expect(read("src/lib/competition-roles.ts")).toContain('"tournament_manager"');

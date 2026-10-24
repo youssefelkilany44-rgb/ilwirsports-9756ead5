@@ -25,7 +25,7 @@ import {
   seasonCloseOverrideSchema,
   type SeasonCloseOverride,
 } from "@/lib/leagues/season-close-gate";
-import { assertSeasonCloseOverrideStaff, writeSeasonCloseOverrideAudit } from "@/lib/leagues/season-close-override";
+import { assertSeasonCloseOverrideStaff, writeSeasonCloseOverrideAudit } from "@/lib/leagues/season-close-override.server";
 import { computeSeasonCloseReadiness } from "@/lib/season-close-readiness.functions";
 import { validateRosterSize } from "@/lib/roster-rules";
 import {

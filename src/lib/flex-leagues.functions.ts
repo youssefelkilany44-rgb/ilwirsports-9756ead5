@@ -23,7 +23,7 @@ import {
   seasonCloseOverrideSchema,
   type SeasonCloseOverride,
 } from "@/lib/leagues/season-close-gate";
-import { assertSeasonCloseOverrideStaff, writeSeasonCloseOverrideAudit } from "@/lib/leagues/season-close-override";
+import { assertSeasonCloseOverrideStaff, writeSeasonCloseOverrideAudit } from "@/lib/leagues/season-close-override.server";
 import { computeSeasonCloseReadiness } from "@/lib/season-close-readiness.functions";
 import { resolveActiveMembershipTier } from "@/lib/membership.functions";
 import { applyLeagueMemberDiscount, leagueMemberDiscount } from "@/lib/competition-pricing";
