@@ -565,6 +565,26 @@ describe("guarded delete count authority", () => {
 });
 
 describe("public Flex projections", () => {
+  it("revokes inherited/public grants before explicitly granting projection roles", async () => {
+    await db.exec("CREATE ROLE lifecycle_projection_probe NOLOGIN");
+    const projections = [
+      ["list_public_flex_players", "uuid, uuid, uuid[]"],
+      ["list_public_flex_rating_history", "uuid, integer"],
+    ] as const;
+    for (const [name, args] of projections) {
+      const signature = `public.${name}(${args})`;
+      const revoke = `REVOKE ALL ON FUNCTION ${signature} FROM PUBLIC, anon, authenticated;`;
+      const grant = `GRANT EXECUTE ON FUNCTION ${signature} TO anon, authenticated, service_role;`;
+      expect(LIFECYCLE_MIGRATION).toContain(revoke);
+      expect(LIFECYCLE_MIGRATION).toContain(grant);
+      expect(LIFECYCLE_MIGRATION.indexOf(revoke)).toBeLessThan(LIFECYCLE_MIGRATION.indexOf(grant));
+      for (const role of ["anon", "authenticated", "service_role"]) {
+        expect(await scalar(`SELECT has_function_privilege('${role}','${signature}','EXECUTE')`)).toBe(true);
+      }
+      expect(await scalar(`SELECT has_function_privilege('lifecycle_projection_probe','${signature}','EXECUTE')`)).toBe(false);
+    }
+  });
+
   it("filters hidden and archived league/season rows even when the projection runs as service_role", async () => {
     const visibleSeason = "c7c7c7c7-c7c7-47c7-87c7-c7c7c7c7c7c7";
     const hiddenParentSeason = "c8c8c8c8-c8c8-48c8-88c8-c8c8c8c8c8c8";

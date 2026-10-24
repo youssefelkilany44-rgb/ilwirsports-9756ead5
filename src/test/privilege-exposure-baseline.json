@@ -863,6 +863,22 @@
       ],
       "reviewed": true,
       "reason": "C3-E (20261025120000): returns only the season's playoff size (qualifier_rules.top_n, default 8) so the public playoff bracket can size itself; qualifier_rules itself stays organizer/admin-only under RLS. Read-only, STABLE, search_path pinned."
+    },
+    "list_public_flex_players": {
+      "roles": [
+        "anon",
+        "authenticated"
+      ],
+      "reviewed": true,
+      "reason": "C3-E-c (20261026090100): public Flex directory read returns only public profile/club fields and applies the approved, visible, non-draft/non-archived league and season predicate inside the SECURITY DEFINER projection. anon/authenticated need this public read path; application server-role calls use the same filtered projection."
+    },
+    "list_public_flex_rating_history": {
+      "roles": [
+        "anon",
+        "authenticated"
+      ],
+      "reviewed": true,
+      "reason": "C3-E-c (20261026090100): public Flex rating-history read returns rating_after, computed_at and season_id only, filtered by the same approved, visible, non-draft/non-archived league and season predicate inside the SECURITY DEFINER projection. anon/authenticated need this public read path; application server-role calls use the same filtered projection."
     }
   }
 }

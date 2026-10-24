@@ -105,7 +105,7 @@ AS $$
      AND (_user_ids IS NULL OR fp.user_id = ANY(_user_ids))
      AND (p.id IS NOT NULL OR auth.uid() = fp.user_id);
 $$;
-REVOKE ALL ON FUNCTION public.list_public_flex_players(uuid, uuid, uuid[]) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.list_public_flex_players(uuid, uuid, uuid[]) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.list_public_flex_players(uuid, uuid, uuid[]) TO anon, authenticated, service_role;
 
 CREATE OR REPLACE FUNCTION public.list_public_flex_rating_history(
@@ -127,7 +127,7 @@ AS $$
    ORDER BY h.computed_at ASC
    LIMIT LEAST(GREATEST(COALESCE(_limit, 200), 1), 200);
 $$;
-REVOKE ALL ON FUNCTION public.list_public_flex_rating_history(uuid, integer) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.list_public_flex_rating_history(uuid, integer) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.list_public_flex_rating_history(uuid, integer) TO anon, authenticated, service_role;
 
 -- Payment binding writes take the same parent/season locks as guarded deletion.
