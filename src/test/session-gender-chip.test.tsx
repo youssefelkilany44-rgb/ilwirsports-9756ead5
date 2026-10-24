@@ -11,6 +11,9 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
 import { render, screen, cleanup, within } from "@testing-library/react";
 import React from "react";
+import { LocaleStoreProvider } from "@/lib/i18n";
+// PremiumSessionCard reads the request-owned locale store (021 T011/T012), so every render supplies it.
+const withLocale = (ui: React.ReactNode) => <LocaleStoreProvider initial="en">{ui}</LocaleStoreProvider>;
 
 vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => vi.fn(),
@@ -86,31 +89,31 @@ function wizardGenderToApi(g: "mixed" | "men" | "women") {
 
 describe("PremiumSessionCard › gender chip", () => {
   it("renders 'Men Only' for gender=male", () => {
-    render(<PremiumSessionCard s={{ ...base, gender: "male" }} />);
+    render(withLocale(<PremiumSessionCard s={{ ...base, gender: "male" }} />));
     const card = screen.getByTestId("premium-session-card");
     expect(within(card).getByText("Men Only")).toBeTruthy();
   });
 
   it("renders 'Women Only' for gender=female", () => {
-    render(<PremiumSessionCard s={{ ...base, gender: "female" }} />);
+    render(withLocale(<PremiumSessionCard s={{ ...base, gender: "female" }} />));
     const card = screen.getByTestId("premium-session-card");
     expect(within(card).getByText("Women Only")).toBeTruthy();
   });
 
   it("renders 'Mixed' for gender=any", () => {
-    render(<PremiumSessionCard s={{ ...base, gender: "any" }} />);
+    render(withLocale(<PremiumSessionCard s={{ ...base, gender: "any" }} />));
     const card = screen.getByTestId("premium-session-card");
     expect(within(card).getByText("Mixed")).toBeTruthy();
   });
 
   it("falls back to 'Mixed' when gender is null/undefined (legacy rows)", () => {
-    render(<PremiumSessionCard s={{ ...base, gender: null }} />);
+    render(withLocale(<PremiumSessionCard s={{ ...base, gender: null }} />));
     const card = screen.getByTestId("premium-session-card");
     expect(within(card).getByText("Mixed")).toBeTruthy();
 
     cleanup();
 
-    render(<PremiumSessionCard s={{ ...base, id: "s2" }} />);
+    render(withLocale(<PremiumSessionCard s={{ ...base, id: "s2" }} />));
     const card2 = screen.getByTestId("premium-session-card");
     expect(within(card2).getByText("Mixed")).toBeTruthy();
   });
@@ -119,19 +122,19 @@ describe("PremiumSessionCard › gender chip", () => {
 describe("Wizard gender mapping → API", () => {
   it("maps wizard 'mixed' → 'any' so the card chip reads 'Mixed'", () => {
     expect(wizardGenderToApi("mixed")).toBe("any");
-    render(<PremiumSessionCard s={{ ...base, gender: wizardGenderToApi("mixed") as any }} />);
+    render(withLocale(<PremiumSessionCard s={{ ...base, gender: wizardGenderToApi("mixed") as any }} />));
     expect(within(screen.getByTestId("premium-session-card")).getByText("Mixed")).toBeTruthy();
   });
 
   it("maps wizard 'men' → 'male' so the card chip reads 'Men Only'", () => {
     expect(wizardGenderToApi("men")).toBe("male");
-    render(<PremiumSessionCard s={{ ...base, gender: wizardGenderToApi("men") as any }} />);
+    render(withLocale(<PremiumSessionCard s={{ ...base, gender: wizardGenderToApi("men") as any }} />));
     expect(within(screen.getByTestId("premium-session-card")).getByText("Men Only")).toBeTruthy();
   });
 
   it("maps wizard 'women' → 'female' so the card chip reads 'Women Only'", () => {
     expect(wizardGenderToApi("women")).toBe("female");
-    render(<PremiumSessionCard s={{ ...base, gender: wizardGenderToApi("women") as any }} />);
+    render(withLocale(<PremiumSessionCard s={{ ...base, gender: wizardGenderToApi("women") as any }} />));
     expect(within(screen.getByTestId("premium-session-card")).getByText("Women Only")).toBeTruthy();
   });
 });
