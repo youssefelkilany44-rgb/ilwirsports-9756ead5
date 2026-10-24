@@ -3,14 +3,18 @@
  * Renders bio, expertise, and the author's published articles. Emits
  * ProfilePage + Person + ItemList JSON-LD for E-E-A-T authority signals.
  */
-import { createFileRoute, Link, notFound } from "@tanstack/react-router";
+import { createFileRoute, Link, notFound, redirect } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { APP_ORIGIN, APP_BRAND, brandedUrl } from "@/lib/routes";
 import {
   buildBreadcrumbJsonLd,
+  FOUNDER_EDUCATION,
+  FOUNDER_JOB_TITLE,
+  FOUNDER_LANGUAGES,
+  FOUNDER_LEGACY_NAMES,
   FOUNDER_NAME,
-  FOUNDER_TITLE,
+  FOUNDER_PROFILE_SLUG,
   jsonLdScript,
 } from "@/lib/seo-jsonld";
 import { getDiscoveryRails } from "@/lib/discovery-rails.functions";
@@ -20,9 +24,19 @@ import { DiscoveryRails } from "@/components/seo/DiscoveryRails";
 type Author = {
   slug: string;
   name: string;
+  /** Professional title under the name, and Person.jobTitle. */
+  role?: string;
   bio?: string;
   expertise?: string[];
   sports?: string[];
+  /** Owner-confirmed education, for Person.alumniOf. */
+  education?: readonly string[];
+  /** Owner-confirmed languages, for Person.knowsLanguage. */
+  languages?: readonly string[];
+  /** Owner-confirmed selected projects, one line each. */
+  projects?: readonly string[];
+  /** Names the articles may carry for this author, older spellings included. */
+  names?: readonly string[];
   avatar?: string;
   ownerReview?: boolean;
 };
@@ -45,24 +59,61 @@ const AUTHORS: Record<string, Author> = {
     sports: ["Futsal", "Football", "Badminton", "Padel", "Pickleball"],
     avatar: "/og-default.jpg?v=3",
   },
-  "yusuf-kilany": {
-    slug: "yusuf-kilany",
+  // Owner-confirmed facts only (AUTHOR_FACTS_YUSUF_HATEM.md, 2026-10-24). No phone, e-mail,
+  // registration number, nationality, date of birth, address or photo is published here.
+  [FOUNDER_PROFILE_SLUG]: {
+    slug: FOUNDER_PROFILE_SLUG,
     name: FOUNDER_NAME,
-    // docs/content/owner-notes.md has article-experience prompts, not founder-profile facts.
-    // Keep the profile visibly pending until owner-approved details are supplied.
-    ownerReview: true,
+    role: FOUNDER_JOB_TITLE,
+    // OWNER REVIEW: the bio is the owner's suggested text, humanized. The "reviews what the site
+    // publishes" line is an editorial claim the owner has to confirm before it is treated as true.
+    bio:
+      "Yusuf Hatem founded ILWIR SPORTS and reviews what the site publishes. He is a BEM-registered " +
+      "Graduate Engineer in mechatronics, based in Kuala Lumpur, with an MEng in Mechatronic " +
+      "Engineering from De Montfort University (UK) and a BEng (Hons) from Asia Pacific University, " +
+      "Malaysia. His professional work covers industrial automation and product engineering. He built " +
+      "ILWIR SPORTS to make it simple for Muslim athletes in Malaysia to find, join and host games " +
+      "that honour their values.",
+    expertise: [
+      "Industrial automation",
+      "Machine and electrical controls",
+      "Product design for manufacture",
+      "Sports community building",
+    ],
+    education: FOUNDER_EDUCATION,
+    languages: FOUNDER_LANGUAGES,
+    projects: [
+      "IoT smart helmet for mine safety: gas, temperature and heart-rate sensing",
+      "Machine-vision defect inspection with YOLOv5",
+      "ABB IRB-120 robot path programming",
+    ],
+    names: [FOUNDER_NAME, ...FOUNDER_LEGACY_NAMES],
   },
 };
 
+/** Old profile slugs that now 301 to their canonical author page. */
+const LEGACY_AUTHOR_SLUGS: Record<string, string> = {
+  "yusuf-kilany": FOUNDER_PROFILE_SLUG,
+};
+
+function initialsOf(name: string): string {
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]!.toUpperCase())
+    .join("");
+}
+
 const listAuthorArticles = createServerFn({ method: "GET" })
-  .inputValidator((d: { author_name: string }) => d)
+  .inputValidator((d: { author_names: string[] }) => d)
   .handler(async ({ data }) => {
     try {
     const { data: rows } = await supabaseAdmin
       .from("articles")
       .select("slug, title, excerpt, published_at, hero_url")
       .eq("status", "published")
-      .eq("author_name", data.author_name)
+      .in("author_name", data.author_names)
       .order("published_at", { ascending: false })
       .limit(50);
     return rows ?? [];
@@ -76,11 +127,13 @@ const listAuthorArticles = createServerFn({ method: "GET" })
 
 export const Route = createFileRoute("/authors/$slug")({
   loader: async ({ params }) => {
+    const legacySlug = LEGACY_AUTHOR_SLUGS[params.slug];
+    if (legacySlug) throw redirect({ to: "/authors/$slug", params: { slug: legacySlug }, statusCode: 301 });
     const author = AUTHORS[params.slug];
     if (!author) throw notFound();
     const [articles, rails] = await Promise.all([
       withDeadline(
-        listAuthorArticles({ data: { author_name: author.name } }),
+        listAuthorArticles({ data: { author_names: [...(author.names ?? [author.name])] } }),
         SSR_LOADER_DEADLINE_MS,
         [],
         "authors.$slug articles",
@@ -94,10 +147,10 @@ export const Route = createFileRoute("/authors/$slug")({
     const a = loaderData.author;
     const url = brandedUrl(`/authors/${params.slug}`);
     const title = a.ownerReview
-      ? `${FOUNDER_TITLE} | ${APP_BRAND}`
-      : `${a.name} — Sports Writer | ${APP_BRAND}`;
-    // While the founder biography is under owner review the page is kept out
-    // of the index, carries no description, and emits no Person/ProfilePage.
+      ? `${a.name} | ${APP_BRAND}`
+      : `${a.name} — ${a.role ?? "Sports Writer"} | ${APP_BRAND}`;
+    // While a biography is under owner review the page is kept out of the
+    // index, carries no description, and emits no Person/ProfilePage.
     const description = a.ownerReview ? undefined : a.bio?.slice(0, 155);
     const robots = a.ownerReview ? [{ name: "robots", content: "noindex,nofollow" }] : [];
     const profileJsonLd = a.ownerReview
@@ -114,6 +167,9 @@ export const Route = createFileRoute("/authors/$slug")({
             name: a.name,
             url,
             description: a.bio,
+            jobTitle: a.role,
+            alumniOf: a.education?.map((name) => ({ "@type": "CollegeOrUniversity", name })),
+            knowsLanguage: a.languages ? [...a.languages] : undefined,
             image: a.avatar ? `${APP_ORIGIN}${a.avatar}` : undefined,
             knowsAbout: [...(a.expertise ?? []), ...(a.sports ?? [])],
             worksFor: { "@type": "Organization", name: APP_BRAND, url: APP_ORIGIN },
@@ -163,10 +219,20 @@ function AuthorPage() {
       <nav className="text-xs text-muted-foreground">
         <Link to="/">Home</Link> / Authors
       </nav>
-      <h1 className="mt-4 font-display text-4xl font-bold">{author.name}</h1>
-      {/* OWNER REVIEW: the founder biography is pending owner-approved facts
-          (see docs/content/owner-notes.md). Until then nothing about it is
-          rendered publicly; the page shows the name and published articles only. */}
+      <header className="mt-4 flex items-center gap-4">
+        {/* Headshot placeholder: no photo is published until the owner supplies one. */}
+        <span
+          aria-hidden="true"
+          className="grid h-16 w-16 shrink-0 place-items-center rounded-full border border-border bg-card font-display text-lg font-bold text-foreground"
+        >
+          {initialsOf(author.name)}
+        </span>
+        <div className="min-w-0">
+          <h1 className="font-display text-4xl font-bold">{author.name}</h1>
+          {author.role && <p className="mt-1 text-sm text-muted-foreground">{author.role}</p>}
+        </div>
+      </header>
+      {/* ownerReview hides the biography until owner-approved facts exist for a profile. */}
       {author.ownerReview ? null : (
         <>
           <p className="mt-4 text-lg text-muted-foreground">{author.bio}</p>
@@ -192,6 +258,18 @@ function AuthorPage() {
                   </ul>
                 </div>
               )}
+            </section>
+          )}
+          {author.projects && author.projects.length > 0 && (
+            <section className="mt-8" aria-labelledby="author-projects">
+              <h2 id="author-projects" className="font-display text-xl font-semibold">
+                Selected projects
+              </h2>
+              <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-muted-foreground">
+                {author.projects.map((project) => (
+                  <li key={project}>{project}</li>
+                ))}
+              </ul>
             </section>
           )}
         </>

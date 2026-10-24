@@ -98,10 +98,35 @@ function PrivacyPage() {
       id: "cookies",
       title: "Cookies & Tracking",
       body: (
-        <p>
-          We use essential cookies for authentication and limited analytics to understand usage. You
-          can control non-essential tracking from your device settings.
-        </p>
+        <>
+          <p>
+            We use essential cookies for authentication and limited analytics to understand usage. You
+            can control non-essential tracking from your device settings.
+          </p>
+          {/* OWNER REVIEW: Google's standard advertising-cookie disclosure (AdSense requirement). Confirm the wording against the current AdSense policy and your consent setup before launch. */}
+          <p>
+            Google and its partners use cookies to show ads based on your previous visits to this site
+            and other sites. You can opt out of personalized advertising in{" "}
+            <a
+              href="https://adssettings.google.com"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline underline-offset-4"
+            >
+              Google Ads Settings
+            </a>
+            . Third-party vendors can be opted out of personalized advertising at{" "}
+            <a
+              href="https://www.aboutads.info"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline underline-offset-4"
+            >
+              aboutads.info
+            </a>
+            .
+          </p>
+        </>
       ),
     },
     {

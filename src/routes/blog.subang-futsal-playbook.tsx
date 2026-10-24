@@ -15,14 +15,14 @@ export const Route = createFileRoute("/blog/subang-futsal-playbook")({
       datePublished: PUBLISHED,
       keywords:
         "futsal subang jaya, futsal usj, futsal court subang, book futsal subang, 5 a side subang, futsal near me subang jaya, futsal booking malaysia",
-      author: { name: "Yusuf Kilany", role: "Founder, ILWIR Sports" },
+      author: { name: "Yusuf Hatem", role: "Founder, ILWIR Sports" },
     }),
   component: () => (
     <BlogPost
       eyebrow="GUIDE · SUBANG JAYA"
       title="Subang Jaya Futsal Playbook: Courts, Costs & Peak Hours (2026)"
       intro="Subang Jaya and USJ have one of the densest clusters of futsal courts in the Klang Valley, which is a blessing and a trap: the good slots go fast and the surfaces vary wildly. This guide covers what actually matters when you book, so you spend on a good game instead of a bad floor."
-      author={{ name: "Yusuf Kilany", role: "Founder, ILWIR Sports" }}
+      author={{ name: "Yusuf Hatem", role: "Founder, ILWIR Sports", profileSlug: "yusuf-hatem" }}
       datePublished={PUBLISHED}
       sections={[
         {

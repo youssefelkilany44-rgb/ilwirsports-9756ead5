@@ -913,6 +913,7 @@ function SiteFooterLinks() {
     { label: "About ILWIR SPORTS", href: "/about" },
     { label: "Contact", href: "/contact" },
     { label: "Privacy", href: "/privacy" },
+    { label: "Terms", href: "/terms" },
     { label: "Cookies", href: "/cookies" },
     { label: "Disclaimer", href: "/disclaimer" },
     { label: "Editorial policy", href: "/editorial-policy" },

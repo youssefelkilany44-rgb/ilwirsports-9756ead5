@@ -15,14 +15,14 @@ export const Route = createFileRoute("/blog/pj-badminton-hall-reviews")({
       datePublished: PUBLISHED,
       keywords:
         "badminton petaling jaya, badminton hall pj, badminton court pj, badminton flooring, badminton airflow, book badminton pj, badminton near me petaling jaya",
-      author: { name: "Yusuf Kilany", role: "Founder, ILWIR Sports" },
+      author: { name: "Yusuf Hatem", role: "Founder, ILWIR Sports" },
     }),
   component: () => (
     <BlogPost
       eyebrow="GUIDE · PETALING JAYA"
       title="Petaling Jaya Badminton Halls: Airflow & Flooring Guide"
       intro="Petaling Jaya is stacked with badminton halls, and to a beginner they all look the same. They are not. The two things that separate a hall you rebook from one you never return to are airflow and flooring, and almost nobody checks them before paying. Here is how to read a PJ hall like a regular."
-      author={{ name: "Yusuf Kilany", role: "Founder, ILWIR Sports" }}
+      author={{ name: "Yusuf Hatem", role: "Founder, ILWIR Sports", profileSlug: "yusuf-hatem" }}
       datePublished={PUBLISHED}
       sections={[
         {

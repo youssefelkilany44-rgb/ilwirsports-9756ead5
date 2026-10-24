@@ -15,14 +15,14 @@ export const Route = createFileRoute("/blog/halal-sports-nutrition-malaysia")({
       datePublished: PUBLISHED,
       keywords:
         "halal sports nutrition, pre match meal malaysia, halal protein malaysia, sports recovery food, halal supplements malaysia, futsal nutrition, athlete diet malaysia",
-      author: { name: "Yusuf Kilany", role: "Founder, ILWIR Sports" },
+      author: { name: "Yusuf Hatem", role: "Founder, ILWIR Sports" },
     }),
   component: () => (
     <BlogPost
       eyebrow="NUTRITION · MALAYSIA"
       title="Halal Sports Nutrition: Pre-Match Fuel & Recovery in Malaysia"
       intro="You do not need imported powders to fuel a good game. Malaysia's everyday food is full of clean, halal, high-performance fuel, most amateur players just eat it at the wrong times. This is a practical guide to pre-match fuel and recovery built entirely around food you can buy at any mamak or pasar, with the prayer and fasting realities of Malaysian life baked in."
-      author={{ name: "Yusuf Kilany", role: "Founder, ILWIR Sports" }}
+      author={{ name: "Yusuf Hatem", role: "Founder, ILWIR Sports", profileSlug: "yusuf-hatem" }}
       datePublished={PUBLISHED}
       sections={[
         {

@@ -23,7 +23,7 @@ const state = vi.hoisted(() => ({
   founderNode: {
     "@type": "Person",
     "@id": "https://ilwirsports.app/#founder",
-    name: "Yusuf Kilany",
+    name: "Yusuf Hatem",
     jobTitle: "Founder, ILWIR Sports",
   },
 }));
@@ -42,6 +42,7 @@ vi.mock("@tanstack/react-router", async () => {
       return ReactModule.createElement("a", { ...props, href }, children as React.ReactNode);
     },
     notFound: () => { throw new Error("Not found"); },
+    redirect: (options: Record<string, unknown>) => Object.assign(new Error("redirect"), { options }),
   };
 });
 vi.mock("@tanstack/react-start", () => {
@@ -78,8 +79,13 @@ vi.mock("@/lib/seo-jsonld", () => ({
   buildArticleGraph: vi.fn(),
   buildBreadcrumbJsonLd: vi.fn(() => ({ "@type": "BreadcrumbList" })),
   buildFounderPersonNode: vi.fn(() => state.founderNode),
-  FOUNDER_NAME: "Yusuf Kilany",
+  FOUNDER_NAME: "Yusuf Hatem",
+  FOUNDER_LEGACY_NAMES: ["Yusuf Kilany"],
   FOUNDER_TITLE: "Founder, ILWIR Sports",
+  FOUNDER_JOB_TITLE: "Graduate Mechatronics Engineer",
+  FOUNDER_PROFILE_SLUG: "yusuf-hatem",
+  FOUNDER_EDUCATION: ["De Montfort University", "Asia Pacific University"],
+  FOUNDER_LANGUAGES: ["ar", "en", "ms"],
   jsonLdScript: vi.fn((node: unknown) => JSON.stringify(node)),
 }));
 vi.mock("@/lib/seo-taxonomy", () => ({ getSport: () => null }));
@@ -107,8 +113,13 @@ describe("Spec 022 AD T102 author policy link", () => {
   });
 });
 
+type LoadedAuthor = { author: Record<string, any>; articles: unknown[]; rails: unknown };
+const loadAuthor = AuthorRoute.options.loader as unknown as (args: {
+  params: { slug: string };
+}) => Promise<LoadedAuthor>;
+
 describe("Spec 022 AD T102 founder author profile", () => {
-  it("keeps the pending founder profile out of public output and the index", async () => {
+  it("keeps a profile under owner review out of public output and the index", async () => {
     const ownerNotes = readFileSync(
       resolve(process.cwd(), "docs", "content", "owner-notes.md"),
       "utf8",
@@ -116,23 +127,13 @@ describe("Spec 022 AD T102 founder author profile", () => {
     expect(ownerNotes).toContain("## B. Owner first-hand notes");
     expect(ownerNotes).not.toMatch(/^#{2,3}.*\bFounder(?: biography| profile)?\b/im);
 
-    const loadAuthor = AuthorRoute.options.loader as unknown as (args: {
-      params: { slug: string };
-    }) => Promise<{
-      author: {
-        slug: string;
-        name: string;
-        bio?: string;
-        ownerReview?: boolean;
-        expertise?: string[];
-        sports?: string[];
-      };
-      articles: unknown[];
-      rails: unknown;
-    }>;
-    const data = await loadAuthor({ params: { slug: "yusuf-kilany" } });
-
-    expect(data.author).toMatchObject({ slug: "yusuf-kilany", name: "Yusuf Kilany" });
+    // No live profile is under review: the owner confirmed the founder facts. The withheld-biography
+    // behaviour is still pinned, on a synthetic pending record through the same render and head code.
+    const data: LoadedAuthor = {
+      author: { slug: "pending-profile", name: "Pending Writer", ownerReview: true },
+      articles: [],
+      rails: null,
+    };
     expect(data.author.bio).toBeUndefined();
     expect(data.author.ownerReview).toBe(true);
 
@@ -150,12 +151,61 @@ describe("Spec 022 AD T102 founder author profile", () => {
       loaderData: typeof data;
       params: { slug: string };
     }) => { scripts?: string[]; meta?: Array<Record<string, string>> };
-    const head = buildHead({ loaderData: data, params: { slug: "yusuf-kilany" } });
+    const head = buildHead({ loaderData: data, params: { slug: "pending-profile" } });
     // While under review the page is kept out of the index.
     expect(head.meta).toContainEqual({ name: "robots", content: "noindex,nofollow" });
     // No Person / ProfilePage JSON-LD for an unapproved biography.
     const types = head.scripts?.map((value) => JSON.parse(value)["@type"]) ?? [];
     expect(types).not.toContain("ProfilePage");
     expect(buildFounderPersonNode).not.toHaveBeenCalled();
+  });
+
+  it("publishes the owner-confirmed founder profile as an indexable Person page without private facts", async () => {
+    const data = await loadAuthor({ params: { slug: "yusuf-hatem" } });
+    expect(data.author).toMatchObject({
+      slug: "yusuf-hatem",
+      name: "Yusuf Hatem",
+      role: "Graduate Mechatronics Engineer",
+    });
+    expect(data.author.ownerReview).toBeFalsy();
+    expect(data.author.bio).toContain("BEM-registered Graduate Engineer");
+    // Nothing private is published: no contact details, registration number, nationality, birth date or address.
+    expect(JSON.stringify(data.author)).not.toMatch(/@|\+?\d{7,}|nationality|date of birth|address|passport/i);
+
+    state.routeData = data;
+    const Page = AuthorRoute.options.component as React.ComponentType;
+    const { container } = render(<Page />);
+    expect(container.textContent).toContain("Yusuf Hatem");
+    expect(container.textContent).toContain("Graduate Mechatronics Engineer");
+    expect(container.textContent).toContain("Selected projects");
+    expect(container.textContent).not.toMatch(/OWNER REVIEW/);
+
+    const buildHead = AuthorRoute.options.head as unknown as (args: {
+      loaderData: typeof data;
+      params: { slug: string };
+    }) => { scripts?: string[]; meta?: Array<Record<string, string>> };
+    const head = buildHead({ loaderData: data, params: { slug: "yusuf-hatem" } });
+    expect(head.meta).not.toContainEqual({ name: "robots", content: "noindex,nofollow" });
+    const profile = (head.scripts ?? []).map((value) => JSON.parse(value)).find((node) => node["@type"] === "ProfilePage");
+    expect(profile?.mainEntity).toMatchObject({
+      "@type": "Person",
+      name: "Yusuf Hatem",
+      jobTitle: "Graduate Mechatronics Engineer",
+    });
+    // sameAs stays out until the owner confirms a public profile link.
+    expect(profile?.mainEntity).not.toHaveProperty("sameAs");
+  });
+
+  it("301-redirects the retired slug to the canonical founder profile", async () => {
+    const thrown = await loadAuthor({ params: { slug: "yusuf-kilany" } }).then(
+      () => null,
+      (error: unknown) => error,
+    );
+    expect(thrown).toBeInstanceOf(Error);
+    expect((thrown as { options?: unknown }).options).toMatchObject({
+      to: "/authors/$slug",
+      params: { slug: "yusuf-hatem" },
+      statusCode: 301,
+    });
   });
 });

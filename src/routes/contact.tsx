@@ -33,6 +33,7 @@ function ContactPage() {
           send a password, OTP or full payment-card details.
         </p>
 
+        {/* OWNER REVIEW: no reply-time promise is published. Add the typical reply time here only once the owner confirms it, and confirm the support mailbox is monitored. */}
         <div className="mt-10 border-y border-border/60 py-8">
           <div className="flex items-start gap-4">
             <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-emerald-glow/35 bg-emerald-glow/10 text-emerald-glow">

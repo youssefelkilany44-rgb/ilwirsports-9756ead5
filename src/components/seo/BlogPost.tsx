@@ -2,6 +2,7 @@
  * Public, indexable long-form blog post shell. Pure presentation —
  * no auth, no app chrome, optimized for crawlability and reading.
  */
+import { Link } from "@tanstack/react-router";
 import { APP_BRAND } from "@/lib/routes";
 import { BadgeCheck } from "lucide-react";
 
@@ -11,8 +12,8 @@ export interface BlogPostProps {
   intro: string;
   sections: { heading: string; body: string[] }[];
   cta?: { label: string; to: string };
-  /** Named author for the E-E-A-T byline badge. */
-  author?: { name: string; role: string };
+  /** Named author for the E-E-A-T byline badge. `profileSlug` links the name to /authors/<slug>. */
+  author?: { name: string; role: string; profileSlug?: string };
   /** ISO yyyy-mm-dd; rendered next to the byline. */
   datePublished?: string;
 }
@@ -52,7 +53,18 @@ export function BlogPost({
           <div className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
             <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-core/40 bg-emerald-core/10 px-3 py-1 font-semibold text-pearl">
               <BadgeCheck className="h-4 w-4 text-emerald-glow" aria-hidden />
-              Written by {author.name}
+              Written by{" "}
+              {author.profileSlug ? (
+                <Link
+                  to="/authors/$slug"
+                  params={{ slug: author.profileSlug }}
+                  className="underline underline-offset-4 hover:text-emerald-glow"
+                >
+                  {author.name}
+                </Link>
+              ) : (
+                author.name
+              )}
             </span>
             <span className="text-mist">
               {author.role}

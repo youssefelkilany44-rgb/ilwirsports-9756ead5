@@ -102,21 +102,34 @@ export function buildEditorialPersonNode() {
 }
 
 /**
- * Founder Person node — Yusuf Kilany. Injected into every article @graph so
- * crawlers see a consistent E-E-A-T author entity with real credentials
- * linking back to the organization.
+ * Founder Person node — Yusuf Hatem (owner-confirmed spelling, 2026-10-24).
+ * Injected into every article @graph so crawlers see one consistent E-E-A-T
+ * author entity linking back to the organization. Only owner-confirmed facts
+ * are published here; sameAs stays out until the owner confirms a public link.
  */
-export const FOUNDER_NAME = "Yusuf Kilany";
+export const FOUNDER_NAME = "Yusuf Hatem";
+/** Spelling the founder's articles carried before the owner confirmed "Hatem". Kept for lookups. */
+export const FOUNDER_LEGACY_NAMES = ["Yusuf Kilany"] as const;
+/** Byline role shown beside the name. */
 export const FOUNDER_TITLE = "Founder, ILWIR Sports";
+/** Person.jobTitle. The BEM registration number is never published. */
+export const FOUNDER_JOB_TITLE = "Graduate Mechatronics Engineer";
+export const FOUNDER_PROFILE_SLUG = "yusuf-hatem";
+export const FOUNDER_EDUCATION = ["De Montfort University", "Asia Pacific University"] as const;
+export const FOUNDER_LANGUAGES = ["ar", "en", "ms"] as const;
 
 export function buildFounderPersonNode() {
   return {
     "@type": "Person",
     "@id": `${APP_ORIGIN}/#founder`,
     name: FOUNDER_NAME,
-    jobTitle: FOUNDER_TITLE,
-    url: APP_ORIGIN,
+    jobTitle: FOUNDER_JOB_TITLE,
+    description:
+      "BEM-registered Graduate Engineer (mechatronics), based in Kuala Lumpur, Malaysia. Founder of ILWIR SPORTS.",
+    url: `${APP_ORIGIN}/authors/${FOUNDER_PROFILE_SLUG}`,
     worksFor: { "@id": ORG_ID },
+    alumniOf: FOUNDER_EDUCATION.map((name) => ({ "@type": "CollegeOrUniversity", name })),
+    knowsLanguage: [...FOUNDER_LANGUAGES],
     knowsAbout: [
       "Sports community building",
       "Futsal",

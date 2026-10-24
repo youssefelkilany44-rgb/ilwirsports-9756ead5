@@ -35,12 +35,12 @@ describe("new blog guide route files", () => {
     });
 
     it(`${slug}: carries the named-author byline + publish date`, () => {
-      expect(src).toContain('author={{ name: "Yusuf Kilany", role: "Founder, ILWIR Sports" }}');
+      expect(src).toContain('author={{ name: "Yusuf Hatem", role: "Founder, ILWIR Sports", profileSlug: "yusuf-hatem" }}');
       expect(src).toContain("datePublished={PUBLISHED}");
     });
 
     it(`${slug}: passes author into the SEO head for Person JSON-LD`, () => {
-      expect(src).toContain('author: { name: "Yusuf Kilany", role: "Founder, ILWIR Sports" }');
+      expect(src).toContain('author: { name: "Yusuf Hatem", role: "Founder, ILWIR Sports" }');
     });
   }
 });
@@ -63,12 +63,14 @@ describe("BlogPost byline component", () => {
   const src = read("src/components/seo/BlogPost.tsx");
 
   it("renders 'Written by {name}' with a verified check when author is set", () => {
-    expect(src).toContain("Written by {author.name}");
+    expect(src).toContain("Written by");
+    expect(src).toContain("author.name");
+    expect(src).toContain("author.profileSlug");
     expect(src).toContain("BadgeCheck");
   });
 
   it("keeps author/date optional so the original 8 posts still compile", () => {
-    expect(src).toContain("author?: { name: string; role: string }");
+    expect(src).toContain("author?: { name: string; role: string");
     expect(src).toContain("datePublished?: string");
   });
 });
@@ -81,17 +83,17 @@ describe("seo-article-meta named-author (E-E-A-T)", () => {
       description: "x",
       datePublished: "2026-08-24",
       keywords: "x",
-      author: { name: "Yusuf Kilany", role: "Founder, ILWIR Sports" },
+      author: { name: "Yusuf Hatem", role: "Founder, ILWIR Sports" },
     });
     const ld = JSON.parse(out.scripts[0].children);
     const article = ld["@graph"].find((g: any) => g["@type"] === "Article");
     expect(article.author["@type"]).toBe("Person");
-    expect(article.author.name).toBe("Yusuf Kilany");
+    expect(article.author.name).toBe("Yusuf Hatem");
     expect(article.author.jobTitle).toBe("Founder, ILWIR Sports");
     expect(article.author.worksFor["@type"]).toBe("Organization");
     // article:author meta should carry the person, not the brand
     const metaAuthor = out.meta.find((m: any) => m.property === "article:author");
-    expect(metaAuthor?.content).toBe("Yusuf Kilany");
+    expect(metaAuthor?.content).toBe("Yusuf Hatem");
   });
 
   it("falls back to the Organization author when no author is given", () => {

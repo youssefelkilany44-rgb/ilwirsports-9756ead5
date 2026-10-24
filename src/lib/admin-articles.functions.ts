@@ -10,6 +10,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { recordAdminAudit, recordAdminAuditWithResult } from "@/lib/admin-audit.server";
 import { assertAdmin } from "@/lib/require-admin.server";
+import { FOUNDER_LEGACY_NAMES, FOUNDER_NAME } from "@/lib/seo-jsonld";
 import {
   articleKind,
   usesGeographyChecks,
@@ -986,9 +987,12 @@ export const getPublicArticle = createServerFn({ method: "GET" })
     // explicit author identity. The founder byline links the Person JSON-LD
     // node back to Yusuf's credentials; editorial/other authors keep their own
     // name with the standard editor title.
-    const FOUNDER_NAME = "Yusuf Kilany";
+    // Older rows may still carry the spelling the owner has since corrected; they render as the founder.
     const authorName = String((publicRow as any)?.author_name ?? "").trim();
-    const isFounder = !authorName || authorName === FOUNDER_NAME;
+    const isFounder =
+      !authorName ||
+      authorName === FOUNDER_NAME ||
+      (FOUNDER_LEGACY_NAMES as readonly string[]).includes(authorName);
     const author_byline = isFounder ? FOUNDER_NAME : authorName;
     const author_title = isFounder
       ? "Founder, ILWIR Sports"

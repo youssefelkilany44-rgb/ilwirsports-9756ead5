@@ -15,14 +15,14 @@ export const Route = createFileRoute("/blog/kl-padel-court-guide")({
       datePublished: PUBLISHED,
       keywords:
         "padel kuala lumpur, padel kl, padel court kl, where to play padel kuala lumpur, padel malaysia 2026, padel near me kl, padel booking kuala lumpur",
-      author: { name: "Yusuf Kilany", role: "Founder, ILWIR Sports" },
+      author: { name: "Yusuf Hatem", role: "Founder, ILWIR Sports" },
     }),
   component: () => (
     <BlogPost
       eyebrow="GUIDE · KUALA LUMPUR"
       title="Where to Play Padel in Kuala Lumpur: 2026 Guide"
       intro="Padel went from a curiosity to KL's fastest-growing racquet sport in about three years, and new courts are opening faster than any list can track. Rather than a leaderboard that is stale in a month, here is how to judge any KL padel venue and get onto a court that suits your level."
-      author={{ name: "Yusuf Kilany", role: "Founder, ILWIR Sports" }}
+      author={{ name: "Yusuf Hatem", role: "Founder, ILWIR Sports", profileSlug: "yusuf-hatem" }}
       datePublished={PUBLISHED}
       sections={[
         {

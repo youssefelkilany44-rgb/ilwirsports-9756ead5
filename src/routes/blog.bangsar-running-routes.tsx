@@ -15,14 +15,14 @@ export const Route = createFileRoute("/blog/bangsar-running-routes")({
       datePublished: PUBLISHED,
       keywords:
         "running route bangsar, running damansara, 5km run bangsar, 10km run kuala lumpur, running club kl, group run bangsar, jogging route damansara, running malaysia",
-      author: { name: "Yusuf Kilany", role: "Founder, ILWIR Sports" },
+      author: { name: "Yusuf Hatem", role: "Founder, ILWIR Sports" },
     }),
   component: () => (
     <BlogPost
       eyebrow="GUIDE · BANGSAR & DAMANSARA"
       title="The Best 5km & 10km Running Routes in Bangsar & Damansara"
       intro="Bangsar and Damansara are deceptively good running country: leafy, undulating, and connected to some of KL's best green corridors, if you know where to string them together. The hills are real, though, and so is the heat. Here is how to plan a 5km or 10km that works, and how to make yourself actually run it."
-      author={{ name: "Yusuf Kilany", role: "Founder, ILWIR Sports" }}
+      author={{ name: "Yusuf Hatem", role: "Founder, ILWIR Sports", profileSlug: "yusuf-hatem" }}
       datePublished={PUBLISHED}
       sections={[
         {

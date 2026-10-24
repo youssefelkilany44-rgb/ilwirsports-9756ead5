@@ -8,6 +8,7 @@ import {
 import {
   buildFounderPersonNode,
   FOUNDER_NAME,
+  FOUNDER_JOB_TITLE,
   FOUNDER_TITLE,
 } from "@/lib/seo-jsonld";
 import { isCityHubIndexable } from "@/lib/sport-hub-indexable";
@@ -116,7 +117,7 @@ describe("checkCanonical — (d) APP_ORIGIN consistency", () => {
 
 describe("founder Person JSON-LD — E-E-A-T entity", () => {
   it("carries the founder byline contract values", () => {
-    expect(FOUNDER_NAME).toBe("Yusuf Kilany");
+    expect(FOUNDER_NAME).toBe("Yusuf Hatem");
     expect(FOUNDER_TITLE).toBe("Founder, ILWIR Sports");
   });
 
@@ -124,7 +125,7 @@ describe("founder Person JSON-LD — E-E-A-T entity", () => {
     const node = buildFounderPersonNode() as Record<string, unknown>;
     expect(node["@type"]).toBe("Person");
     expect(node.name).toBe(FOUNDER_NAME);
-    expect(node.jobTitle).toBe(FOUNDER_TITLE);
+    expect(node.jobTitle).toBe(FOUNDER_JOB_TITLE);
     expect(node.worksFor).toBeDefined();
     expect(String(node["@id"])).toContain("#founder");
   });

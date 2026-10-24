@@ -15,14 +15,14 @@ export const Route = createFileRoute("/blog/futsal-tactics-5-a-side-guide")({
       datePublished: PUBLISHED,
       keywords:
         "futsal tactics, 5 a side formation, futsal diamond formation, futsal square box formation, futsal rotation, futsal pressing, 5 a side tactics, how to play futsal",
-      author: { name: "Yusuf Kilany", role: "Founder, ILWIR Sports" },
+      author: { name: "Yusuf Hatem", role: "Founder, ILWIR Sports" },
     }),
   component: () => (
     <BlogPost
       eyebrow="TACTICS · FUTSAL"
       title="5-a-Side Futsal Tactics: Diamond vs Square Formations"
       intro="Most amateur 5-a-side is chaos: everyone attacks, nobody covers, and the game becomes a series of end-to-end counters that the fitter team wins. It does not have to be. With four outfield players and a keeper, two simple shapes, the diamond and the square, turn that chaos into a game you can actually control. Here is how each works and when to pick it."
-      author={{ name: "Yusuf Kilany", role: "Founder, ILWIR Sports" }}
+      author={{ name: "Yusuf Hatem", role: "Founder, ILWIR Sports", profileSlug: "yusuf-hatem" }}
       datePublished={PUBLISHED}
       sections={[
         {

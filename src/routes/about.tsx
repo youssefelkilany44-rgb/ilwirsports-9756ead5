@@ -66,6 +66,33 @@ function AboutPage() {
         </div>
       </section>
 
+      <section className="mx-auto max-w-4xl px-5 py-14 sm:px-8" aria-labelledby="about-operator">
+        <h2 id="about-operator" className="font-display text-2xl font-bold">
+          Who runs ILWIR SPORTS
+        </h2>
+        {/* OWNER REVIEW: "reviews what the site publishes" is the owner's own editorial claim (suggested bio, 2026-10-24). Confirm it before launch. */}
+        <p className="mt-4 max-w-2xl text-sm leading-7 text-mist">
+          ILWIR SPORTS is founded and run by Yusuf Hatem, a BEM-registered Graduate Engineer in
+          mechatronics based in Kuala Lumpur. He reviews what the site publishes. The company behind
+          the site is KILANY (M) SDN BHD.
+        </p>
+        <div className="mt-8 flex flex-wrap gap-3">
+          <Link
+            to="/authors/$slug"
+            params={{ slug: "yusuf-hatem" }}
+            className="rounded-full border border-gold/40 px-5 py-3 text-sm font-bold text-gold"
+          >
+            Read the founder profile
+          </Link>
+          <Link
+            to="/editorial-policy"
+            className="rounded-full border border-border px-5 py-3 text-sm font-bold text-pearl"
+          >
+            Editorial policy
+          </Link>
+        </div>
+      </section>
+
       <section className="mx-auto max-w-4xl px-5 py-14 sm:px-8">
         <h2 className="font-display text-2xl font-bold">Real games. Real record.</h2>
         <p className="mt-4 max-w-2xl text-sm leading-7 text-mist">
