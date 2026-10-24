@@ -7052,6 +7052,8 @@ const RELEASE_021_ROWS: Record<string, readonly [string, string, string, string,
   "orders.messageSupport": ["Message support", "Hubungi sokongan", "مراسلة الدعم", "Hubungi dukungan", "Desteğe yaz", "سپورٹ کو پیغام دیں", "Contacter le support"],
   "orders.myDownloads": ["My downloads", "Muat turun saya", "تنزيلاتي", "Unduhan saya", "İndirmelerim", "میری ڈاؤن لوڈز", "Mes téléchargements"],
   "orders.total": ["Total", "Jumlah", "الإجمالي", "Total", "Toplam", "کل", "Total"],
+  "orders.parcelItems": ["Parcel", "Parcel", "طرد", "Paket", "Koli", "پارسل", "Colis"],
+  "orders.digitalItems": ["Digital and other items", "Digital dan item lain", "المنتجات الرقمية وغيرها", "Digital dan item lainnya", "Dijital ve diğer ürünler", "ڈیجیٹل اور دیگر اشیاء", "Articles numériques et autres"],
 };
 /**
  * 022 / lane LG / T032 + T031 — FR-041 conduct and Honours text, all seven locales.

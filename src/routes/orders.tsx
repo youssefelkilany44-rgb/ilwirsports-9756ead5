@@ -444,14 +444,14 @@ function OrdersVirtualList({
                   order keeps one plain list. */}
               {splitByLine ? (
                 <div className="mt-2 space-y-3">
-                  <section aria-label="Parcel items">
-                    <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-mist">Parcel</p>
+                  <section aria-label={t("orders.parcelItems")}>
+                    <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-mist">{t("orders.parcelItems")}</p>
                     <ul className="mt-1 space-y-1 text-sm text-pearl">
                       {parcelItems.map((it: any) => renderOrderLine(it, o.currency))}
                     </ul>
                   </section>
-                  <section aria-label="Digital and other items">
-                    <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-mist">Digital and other items</p>
+                  <section aria-label={t("orders.digitalItems")}>
+                    <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-mist">{t("orders.digitalItems")}</p>
                     <ul className="mt-1 space-y-1 text-sm text-pearl">
                       {otherItems.map((it: any) => renderOrderLine(it, o.currency))}
                     </ul>
