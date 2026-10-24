@@ -2240,264 +2240,287 @@ export const closeFlexSeason = createServerFn({ method: "POST" })
       if (!(await isPlatformAdmin(supabase, userId))) throw new Error("not_organizer");
     }
 
-    // Idempotent, and ordered so a failure is recoverable.
-    //
-    // closeLeagueSeason (the team-league sibling, written later) guards both of
-    // these and documents why; this one did neither. A double-tap seeded a
-    // SECOND Finals for the same season, and because the season was marked
-    // completed before the tournament existed, a failed insert left a closed
-    // season with no final and no way to re-run the close from the UI.
-    const { data: existingFinal } = await supabase
-      .from("tournaments")
-      .select("id")
-      .eq("league_season_id", data.season_id)
-      .maybeSingle();
-    // Phase C: a Finals row with the season still open means an earlier close created the
-    // tournament and then failed to complete the season. Resume that close (complete, podium,
-    // seed) on the existing Finals instead of returning early, or the season is stranded open.
-    const resumeTournamentId =
-      existingFinal?.id && (season as any).status !== "completed" ? (existingFinal.id as string) : null;
-    if (existingFinal?.id && !resumeTournamentId) {
-      return { tournamentId: existingFinal.id as string, seeded: 0, alreadyClosed: true, honoursWarning: null };
-    }
+    return runFlexSeasonClose(supabase, data, userId);
+  });
 
-    // Spec 015 T072 — qualifier rules (qualifier_rules row, default top 8)
-    // decide the cut; an explicit caller value still wins for one-off closes.
-    const { data: rule } = await supabase
-      .from("qualifier_rules")
-      .select("top_n, format")
-      .eq("season_id", data.season_id)
-      .maybeSingle();
-    const topN = Math.min(
-      64,
-      Math.max(2, data.top_n_per_division ?? (rule as any)?.top_n ?? 8),
+/**
+ * The flex close engine: seeds the Finals from the standings, freezes the season and
+ * publishes the honours. Two callers, one engine: the organizer/admin server fn
+ * (closeFlexSeason, which checks the caller) and the scheduled auto-close hook
+ * (season-close-scheduler, service client, userId null). This function never decides
+ * who may close; callers own authorization.
+ */
+export async function runFlexSeasonClose(
+  supabase: any,
+  data: { season_id: string; top_n_per_division?: number },
+  userId: string | null,
+) {
+  const { data: season } = await supabase
+    .from("league_seasons")
+    .select("id, league_id, name, status, leagues!inner(organizer_id, name, sport, club_id)")
+    .eq("id", data.season_id)
+    .maybeSingle();
+  if (!season) throw new Error("season_not_found");
+  const leagueRow = (season as any).leagues;
+
+  // Idempotent, and ordered so a failure is recoverable.
+  //
+  // closeLeagueSeason (the team-league sibling, written later) guards both of
+  // these and documents why; this one did neither. A double-tap seeded a
+  // SECOND Finals for the same season, and because the season was marked
+  // completed before the tournament existed, a failed insert left a closed
+  // season with no final and no way to re-run the close from the UI.
+  const { data: existingFinal } = await supabase
+    .from("tournaments")
+    .select("id")
+    .eq("league_season_id", data.season_id)
+    .maybeSingle();
+  // Phase C: a Finals row with the season still open means an earlier close created the
+  // tournament and then failed to complete the season. Resume that close (complete, podium,
+  // seed) on the existing Finals instead of returning early, or the season is stranded open.
+  const resumeTournamentId =
+    existingFinal?.id && (season as any).status !== "completed" ? (existingFinal.id as string) : null;
+  if (existingFinal?.id && !resumeTournamentId) {
+    return { tournamentId: existingFinal.id as string, seeded: 0, alreadyClosed: true, honoursWarning: null };
+  }
+
+  // Spec 015 T072 — qualifier rules (qualifier_rules row, default top 8)
+  // decide the cut; an explicit caller value still wins for one-off closes.
+  const { data: rule } = await supabase
+    .from("qualifier_rules")
+    .select("top_n, format")
+    .eq("season_id", data.season_id)
+    .maybeSingle();
+  const topN = Math.min(
+    64,
+    Math.max(2, data.top_n_per_division ?? (rule as any)?.top_n ?? 8),
+  );
+
+  // Select top players per division. Tie-break is deterministic and
+  // documented: league_points, then rating, then wins, then earliest join.
+  const { data: standings } = await supabase
+    .from("flex_standings")
+    .select("user_id, division_id, league_points, played, won")
+    .eq("season_id", data.season_id)
+    .order("league_points", { ascending: false });
+  const { data: playerRows } = await supabase
+    .from("flex_players")
+    .select("user_id, rating, joined_at")
+    .eq("season_id", data.season_id);
+  const playerByUser = new Map(
+    ((playerRows ?? []) as any[]).map((p) => [p.user_id, p]),
+  );
+  const rankValue = (row: any) =>
+    flexQualifierRank(row, playerByUser.get(row.user_id) as any);
+
+  // Champion celebration — idempotent via unique (season_id, user_id, kind='champion').
+  // NOTE: the celebration itself is written further down, once the season has
+  // actually closed and the standings are frozen. Writing it here (as this
+  // did) meant a close that failed at the tournament insert still left a
+  // champion row for a season that never completed.
+
+  const byDiv = new Map<string, any[]>();
+  for (const row of standings ?? []) {
+    const k = (row as any).division_id ?? "_none";
+    if (!byDiv.has(k)) byDiv.set(k, []);
+    byDiv.get(k)!.push(row);
+  }
+  const seeded: any[] = [];
+  const podium: Array<{ user_id: string; division_id: string | null; rank: number; points: number }> =
+    [];
+  for (const [divisionId, list] of byDiv) {
+    const ordered = [...list].sort((a, b) =>
+      compareFlexQualifier(rankValue(a), rankValue(b)),
     );
+    ordered.slice(0, topN).forEach((r) => seeded.push(r));
+    ordered.slice(0, FLEX_PODIUM_DEPTH).forEach((r, i) => {
+      if (!r?.user_id) return;
+      podium.push({
+        user_id: r.user_id as string,
+        division_id: divisionId === "_none" ? null : divisionId,
+        rank: i + 1,
+        points: Number(r.league_points ?? 0),
+      });
+    });
+  }
 
-    // Select top players per division. Tie-break is deterministic and
-    // documented: league_points, then rating, then wins, then earliest join.
-    const { data: standings } = await supabase
-      .from("flex_standings")
-      .select("user_id, division_id, league_points, played, won")
-      .eq("season_id", data.season_id)
-      .order("league_points", { ascending: false });
-    const { data: playerRows } = await supabase
-      .from("flex_players")
-      .select("user_id, rating, joined_at")
-      .eq("season_id", data.season_id);
-    const playerByUser = new Map(
-      ((playerRows ?? []) as any[]).map((p) => [p.user_id, p]),
-    );
-    const rankValue = (row: any) =>
-      flexQualifierRank(row, playerByUser.get(row.user_id) as any);
-
-    // Champion celebration — idempotent via unique (season_id, user_id, kind='champion').
-    // NOTE: the celebration itself is written further down, once the season has
-    // actually closed and the standings are frozen. Writing it here (as this
-    // did) meant a close that failed at the tournament insert still left a
-    // champion row for a season that never completed.
-
-    const byDiv = new Map<string, any[]>();
-    for (const row of standings ?? []) {
-      const k = (row as any).division_id ?? "_none";
-      if (!byDiv.has(k)) byDiv.set(k, []);
-      byDiv.get(k)!.push(row);
-    }
-    const seeded: any[] = [];
-    const podium: Array<{ user_id: string; division_id: string | null; rank: number; points: number }> =
-      [];
-    for (const [divisionId, list] of byDiv) {
-      const ordered = [...list].sort((a, b) =>
-        compareFlexQualifier(rankValue(a), rankValue(b)),
-      );
-      ordered.slice(0, topN).forEach((r) => seeded.push(r));
-      ordered.slice(0, FLEX_PODIUM_DEPTH).forEach((r, i) => {
-        if (!r?.user_id) return;
-        podium.push({
-          user_id: r.user_id as string,
-          division_id: divisionId === "_none" ? null : divisionId,
-          rank: i + 1,
-          points: Number(r.league_points ?? 0),
-        });
+  // Zero qualifiers: no tournament, season stays open, organizer is told.
+  // Creating an empty Finals (or closing the season over nothing) would
+  // strand the division with no path forward.
+  if (seeded.length === 0) {
+    if (leagueRow.organizer_id) {
+      await notifySafe({
+        userIds: [leagueRow.organizer_id as string],
+        category: "sessions",
+        title: "Season closed with no qualifiers",
+        body: `${leagueRow.name} · ${(season as any).name} has no ranked players, so no Finals was created. The season stays open.`,
+        url: flexLeaguePath((season as any)?.league_id ?? null),
+        event: "flex_season_no_qualifiers",
+        dedupeKey: `flex_season_no_qualifiers:${data.season_id}`,
       });
     }
+    return { tournamentId: null, seeded: 0, noQualifiers: true as const };
+  }
 
-    // Zero qualifiers: no tournament, season stays open, organizer is told.
-    // Creating an empty Finals (or closing the season over nothing) would
-    // strand the division with no path forward.
-    if (seeded.length === 0) {
-      if (leagueRow.organizer_id) {
-        await notifySafe({
-          userIds: [leagueRow.organizer_id as string],
-          category: "sessions",
-          title: "Season closed with no qualifiers",
-          body: `${leagueRow.name} · ${(season as any).name} has no ranked players, so no Finals was created. The season stays open.`,
-          url: flexLeaguePath((season as any)?.league_id ?? null),
-          event: "flex_season_no_qualifiers",
-          dedupeKey: `flex_season_no_qualifiers:${data.season_id}`,
+  // Create tournament shell linked to season (reused when resuming a stranded close)
+  const { data: tournament, error: tErr } = resumeTournamentId
+    ? { data: { id: resumeTournamentId }, error: null }
+    : await supabase
+    .from("tournaments")
+    .insert({
+      name: `${leagueRow.name} — ${(season as any).name} Finals`,
+      club_id: leagueRow.club_id ?? null,
+      created_by: userId ?? (leagueRow.organizer_id as string),
+      format: "single_elim",
+      // "open", not "draft". RLS on tournaments is
+      //   USING (review_status = 'approved' AND status <> 'draft')
+      // so a draft Finals is invisible to every player who just qualified for
+      // it -- only the organizer (organizer read own) could open the page.
+      // createTournament has always used "open"; these two close paths were
+      // the odd ones out, and the organizer console even tells the organizer
+      // the close "publishes a draw everyone will see".
+      status: "open",
+      max_teams: Math.max(2, seeded.length),
+      league_season_id: data.season_id,
+      origin_type: "league_playoff",
+      is_public: true,
+    } as any)
+    .select("id")
+    .single();
+  if (tErr || !tournament) throw new Error(tErr?.message ?? "tournament_create_failed");
+
+  // The season closes only once the Finals exists, so a failed insert leaves
+  // the season open and the close re-runnable.
+  const { error: completeError } = await supabase
+    .from("league_seasons")
+    .update({ status: "completed" })
+    .eq("id", data.season_id);
+  if (completeError) {
+    // W4: the podium is written only after the season is completed. If the completion did not land,
+    // the podium is not written either, so nothing is published from a season that stayed open.
+    console.warn("[flex] season completion failed", completeError.message);
+    throw new Error("The season could not be closed just now. Nothing was published. Please try again.");
+  }
+
+  // ── Honours finalize ────────────────────────────────────────────────────
+  // The season is now completed, which is also the freeze: every result
+  // lifecycle path refuses a completed season, so nothing that happens from
+  // here can re-tally the standings this podium was computed from.
+  //
+  // Written through the service client on purpose. `league_season_celebrations`
+  // grants authenticated SELECT only and has no INSERT policy, so the client
+  // insert this used to attempt could never have landed — the champion
+  // celebration was silently failing and being swallowed by its own catch.
+  //
+  // W4: a podium failure is returned as `honoursWarning`, not only logged. The season is closed either
+  // way, so the organizer has to be told the podium is missing.
+  const PODIUM_WARNING =
+    "The season is closed, but the honours podium was not saved. Check the honours before you share results.";
+  let honoursWarning: string | null = null;
+  try {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const leagueId = leagueRow.id ?? (season as any).league_id;
+    const rows = podium.map((p) => ({
+      season_id: data.season_id,
+      league_id: leagueId,
+      user_id: p.user_id,
+      // Rank 1 is the champion; 2 and 3 carry their rank in the payload. The
+      // celebrations CHECK allows only season_complete / champion /
+      // promotion, so the podium depth lives in the payload rather than in a
+      // kind the table would refuse.
+      kind: p.rank === 1 ? "champion" : "season_complete",
+      payload: {
+        league_name: leagueRow.name,
+        season_name: (season as any).name,
+        division_id: p.division_id,
+        rank: p.rank,
+        points: p.points,
+      } as any,
+    }));
+    if (rows.length) {
+      const { error: honoursError } = await supabaseAdmin
+        .from("league_season_celebrations")
+        .upsert(rows as any, {
+          onConflict: "season_id,user_id,kind",
+          ignoreDuplicates: true,
         });
+      if (honoursError) {
+        console.warn("[flex] honours podium write failed", honoursError.message);
+        honoursWarning = PODIUM_WARNING;
       }
-      return { tournamentId: null, seeded: 0, noQualifiers: true as const };
     }
+  } catch (e) {
+    console.warn("[flex] honours podium write threw", (e as Error).message);
+    honoursWarning = PODIUM_WARNING;
+  }
 
-    // Create tournament shell linked to season (reused when resuming a stranded close)
-    const { data: tournament, error: tErr } = resumeTournamentId
-      ? { data: { id: resumeTournamentId }, error: null }
-      : await supabase
-      .from("tournaments")
+  // One batched name lookup, not one per qualifier.
+  const seededIds = seeded.map((p: any) => p.user_id).filter(Boolean);
+  const nameById = new Map<string, string>();
+  if (seededIds.length) {
+    const { data: profs } = await supabase
+      .from("profiles")
+      .select("id, display_name")
+      .in("id", seededIds);
+    for (const pr of profs ?? []) nameById.set((pr as any).id, (pr as any).display_name ?? "");
+  }
+
+  // Seed top players as tournament_teams (singles model: 1 player = 1 team).
+  // On a resumed close, players already seeded on the existing Finals are skipped.
+  const alreadySeeded = new Set<string>();
+  if (resumeTournamentId) {
+    const { data: existingTeams } = await supabase
+      .from("tournament_teams")
+      .select("captain_id")
+      .eq("tournament_id", resumeTournamentId);
+    for (const t of existingTeams ?? []) if ((t as any).captain_id) alreadySeeded.add((t as any).captain_id);
+  }
+  let seed = 1;
+  for (const p of seeded) {
+    if (alreadySeeded.has((p as any).user_id)) {
+      seed += 1;
+      continue;
+    }
+    const name = nameById.get((p as any).user_id) || "Player";
+    const { data: team } = await supabase
+      .from("tournament_teams")
       .insert({
-        name: `${leagueRow.name} — ${(season as any).name} Finals`,
-        club_id: leagueRow.club_id ?? null,
-        created_by: userId,
-        format: "single_elim",
-        // "open", not "draft". RLS on tournaments is
-        //   USING (review_status = 'approved' AND status <> 'draft')
-        // so a draft Finals is invisible to every player who just qualified for
-        // it -- only the organizer (organizer read own) could open the page.
-        // createTournament has always used "open"; these two close paths were
-        // the odd ones out, and the organizer console even tells the organizer
-        // the close "publishes a draw everyone will see".
-        status: "open",
-        max_teams: Math.max(2, seeded.length),
-        league_season_id: data.season_id,
-        origin_type: "league_playoff",
-        is_public: true,
-      } as any)
+        tournament_id: tournament.id,
+        captain_id: (p as any).user_id,
+        name,
+        seed,
+      })
       .select("id")
       .single();
-    if (tErr || !tournament) throw new Error(tErr?.message ?? "tournament_create_failed");
-
-    // The season closes only once the Finals exists, so a failed insert leaves
-    // the season open and the close re-runnable.
-    const { error: completeError } = await supabase
-      .from("league_seasons")
-      .update({ status: "completed" })
-      .eq("id", data.season_id);
-    if (completeError) {
-      // W4: the podium is written only after the season is completed. If the completion did not land,
-      // the podium is not written either, so nothing is published from a season that stayed open.
-      console.warn("[flex] season completion failed", completeError.message);
-      throw new Error("The season could not be closed just now. Nothing was published. Please try again.");
-    }
-
-    // ── Honours finalize ────────────────────────────────────────────────────
-    // The season is now completed, which is also the freeze: every result
-    // lifecycle path refuses a completed season, so nothing that happens from
-    // here can re-tally the standings this podium was computed from.
-    //
-    // Written through the service client on purpose. `league_season_celebrations`
-    // grants authenticated SELECT only and has no INSERT policy, so the client
-    // insert this used to attempt could never have landed — the champion
-    // celebration was silently failing and being swallowed by its own catch.
-    //
-    // W4: a podium failure is returned as `honoursWarning`, not only logged. The season is closed either
-    // way, so the organizer has to be told the podium is missing.
-    const PODIUM_WARNING =
-      "The season is closed, but the honours podium was not saved. Check the honours before you share results.";
-    let honoursWarning: string | null = null;
-    try {
-      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-      const leagueId = leagueRow.id ?? (season as any).league_id;
-      const rows = podium.map((p) => ({
-        season_id: data.season_id,
-        league_id: leagueId,
-        user_id: p.user_id,
-        // Rank 1 is the champion; 2 and 3 carry their rank in the payload. The
-        // celebrations CHECK allows only season_complete / champion /
-        // promotion, so the podium depth lives in the payload rather than in a
-        // kind the table would refuse.
-        kind: p.rank === 1 ? "champion" : "season_complete",
-        payload: {
-          league_name: leagueRow.name,
-          season_name: (season as any).name,
-          division_id: p.division_id,
-          rank: p.rank,
-          points: p.points,
-        } as any,
-      }));
-      if (rows.length) {
-        const { error: honoursError } = await supabaseAdmin
-          .from("league_season_celebrations")
-          .upsert(rows as any, {
-            onConflict: "season_id,user_id,kind",
-            ignoreDuplicates: true,
-          });
-        if (honoursError) {
-          console.warn("[flex] honours podium write failed", honoursError.message);
-          honoursWarning = PODIUM_WARNING;
-        }
-      }
-    } catch (e) {
-      console.warn("[flex] honours podium write threw", (e as Error).message);
-      honoursWarning = PODIUM_WARNING;
-    }
-
-    // One batched name lookup, not one per qualifier.
-    const seededIds = seeded.map((p: any) => p.user_id).filter(Boolean);
-    const nameById = new Map<string, string>();
-    if (seededIds.length) {
-      const { data: profs } = await supabase
-        .from("profiles")
-        .select("id, display_name")
-        .in("id", seededIds);
-      for (const pr of profs ?? []) nameById.set((pr as any).id, (pr as any).display_name ?? "");
-    }
-
-    // Seed top players as tournament_teams (singles model: 1 player = 1 team).
-    // On a resumed close, players already seeded on the existing Finals are skipped.
-    const alreadySeeded = new Set<string>();
-    if (resumeTournamentId) {
-      const { data: existingTeams } = await supabase
-        .from("tournament_teams")
-        .select("captain_id")
-        .eq("tournament_id", resumeTournamentId);
-      for (const t of existingTeams ?? []) if ((t as any).captain_id) alreadySeeded.add((t as any).captain_id);
-    }
-    let seed = 1;
-    for (const p of seeded) {
-      if (alreadySeeded.has((p as any).user_id)) {
-        seed += 1;
-        continue;
-      }
-      const name = nameById.get((p as any).user_id) || "Player";
-      const { data: team } = await supabase
-        .from("tournament_teams")
-        .insert({
-          tournament_id: tournament.id,
-          captain_id: (p as any).user_id,
-          name,
-          seed,
-        })
-        .select("id")
-        .single();
-      if (team?.id) {
-        await supabase.from("tournament_registrations").insert({
-          tournament_id: tournament.id,
-          team_id: team.id,
-          user_id: (p as any).user_id,
-          status: "confirmed",
-          amount_cents: 0,
-        });
-      }
-      seed += 1;
-    }
-
-    // Tell the players. Closing a season sent nothing to anyone: the organizer
-    // was navigated to the draw and every qualifier was left to discover the
-    // Finals by chance. This is the single biggest moment in a flex season.
-    if (seededIds.length) {
-      await notifySafe({
-        userIds: seededIds,
-        category: "sessions",
-        title: "Season over — you made the Finals 🏆",
-        body: `${leagueRow.name} · ${(season as any).name} is complete. The draw is up.`,
-        url: seasonFinalsPath(tournament.id as string),
-        event: "flex_season_closed",
-        dedupeKey: `flex_season_closed:${data.season_id}`,
+    if (team?.id) {
+      await supabase.from("tournament_registrations").insert({
+        tournament_id: tournament.id,
+        team_id: team.id,
+        user_id: (p as any).user_id,
+        status: "confirmed",
+        amount_cents: 0,
       });
     }
+    seed += 1;
+  }
 
-    return { tournamentId: tournament.id as string, seeded: seeded.length, honoursWarning };
-  });
+  // Tell the players. Closing a season sent nothing to anyone: the organizer
+  // was navigated to the draw and every qualifier was left to discover the
+  // Finals by chance. This is the single biggest moment in a flex season.
+  if (seededIds.length) {
+    await notifySafe({
+      userIds: seededIds,
+      category: "sessions",
+      title: "Season over — you made the Finals 🏆",
+      body: `${leagueRow.name} · ${(season as any).name} is complete. The draw is up.`,
+      url: seasonFinalsPath(tournament.id as string),
+      event: "flex_season_closed",
+      dedupeKey: `flex_season_closed:${data.season_id}`,
+    });
+  }
+
+  return { tournamentId: tournament.id as string, seeded: seeded.length, honoursWarning };
+}
 
 // ═══════════════════════════════════════════════════════════════════════════
 // getMyCompeteSnapshot — personal Compete hub cards (division + next match)

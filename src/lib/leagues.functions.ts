@@ -1011,133 +1011,178 @@ export const closeLeagueSeason = createServerFn({ method: "POST" })
       if (!isAdmin) throw new Error("Forbidden");
     }
 
-    // Already closed? Hand back the playoff that exists rather than making a
-    // second one. A double-tap must not fork the season into two finals.
-    const { data: existing } = await supabase
-      .from("tournaments")
-      .select("id")
-      .eq("league_season_id", data.season_id)
-      .maybeSingle();
-    if (existing?.id) {
-      return { tournamentId: existing.id as string, seeded: 0, alreadyClosed: true };
-    }
+    return runLeagueSeasonClose(supabase, data, userId);
+  });
 
-    const [{ data: standings }, { data: fixtures }] = await Promise.all([
-      supabase
-        .from("league_standings")
-        .select("team_id, points, goals_for, goals_against")
-        .eq("season_id", data.season_id),
-      supabase
-        .from("league_fixtures")
-        .select("home_team_id, away_team_id, home_score, away_score, status")
-        .eq("season_id", data.season_id)
-        .eq("status", "played"),
-    ]);
-    if (!standings?.length) throw new Error("No standings yet — play some fixtures first");
-    const h2h = buildHeadToHeadIndex(fixtures);
+/**
+ * The team-league close engine: seeds the playoff from the standings and closes the season.
+ * Two callers, one engine: closeLeagueSeason (organizer/admin, checks the caller) and the
+ * scheduled auto-close hook (season-close-scheduler, service client, userId null). A stranded
+ * close (playoff exists while the season is still open) is resumed, not refused.
+ */
+export async function runLeagueSeasonClose(
+  supabase: any,
+  data: { season_id: string; top_n: number },
+  userId: string | null,
+) {
+  const { data: season } = await supabase
+    .from("league_seasons")
+    .select("id, name, league_id, status, leagues!inner(name, club_id, organizer_id)")
+    .eq("id", data.season_id)
+    .maybeSingle();
+  if (!season) throw new Error("Season not found");
+  const leagueRow = (season as any).leagues;
 
-    // Only teams that actually took part in the season.
-    const { data: teams } = await supabase
-      .from("league_teams")
-      .select("id, name, captain_user_id, status")
+  // Already closed? Hand back the playoff that exists rather than making a
+  // second one. A double-tap must not fork the season into two finals.
+  const { data: existing } = await supabase
+    .from("tournaments")
+    .select("id")
+    .eq("league_season_id", data.season_id)
+    .maybeSingle();
+  if (existing?.id && (season as any).status === "completed") {
+    return { tournamentId: existing.id as string, seeded: 0, alreadyClosed: true };
+  }
+  // A playoff that exists while the season is still open is a stranded close: the season
+  // completion failed after the insert. Resume it below rather than leaving the season open.
+  const resumeTournamentId =
+    existing?.id && (season as any).status !== "completed" ? (existing.id as string) : null;
+
+  const [{ data: standings }, { data: fixtures }] = await Promise.all([
+    supabase
+      .from("league_standings")
+      .select("team_id, points, goals_for, goals_against")
+      .eq("season_id", data.season_id),
+    supabase
+      .from("league_fixtures")
+      .select("home_team_id, away_team_id, home_score, away_score, status")
       .eq("season_id", data.season_id)
-      .eq("status", "confirmed");
-    const teamById = new Map<string, any>((teams ?? []).map((t: any) => [t.id, t]));
+      .eq("status", "played"),
+  ]);
+  if (!standings?.length) throw new Error("No standings yet — play some fixtures first");
+  const h2h = buildHeadToHeadIndex(fixtures);
 
-    // Same order the standings table renders — by construction, not by
-    // coincidence: both this seeding and the render call compareStandings (C3).
-    const ranked = (standings as any[])
-      .filter((row) => teamById.has(row.team_id))
-      .map((row) => ({ ...row, name: teamById.get(row.team_id)?.name ?? null }))
-      .sort((a, b) => compareStandings(a, b, h2h))
-      .slice(0, data.top_n);
+  // Only teams that actually took part in the season.
+  const { data: teams } = await supabase
+    .from("league_teams")
+    .select("id, name, captain_user_id, status")
+    .eq("season_id", data.season_id)
+    .eq("status", "confirmed");
+  const teamById = new Map<string, any>((teams ?? []).map((t: any) => [t.id, t]));
 
-    if (ranked.length < 2) throw new Error("Need at least 2 confirmed teams to run a playoff");
+  // Same order the standings table renders — by construction, not by
+  // coincidence: both this seeding and the render call compareStandings (C3).
+  const ranked = (standings as any[])
+    .filter((row) => teamById.has(row.team_id))
+    .map((row) => ({ ...row, name: teamById.get(row.team_id)?.name ?? null }))
+    .sort((a, b) => compareStandings(a, b, h2h))
+    .slice(0, data.top_n);
 
-    const { data: tournament, error: tErr } = await supabase
-      .from("tournaments")
-      .insert({
-        name: `${leagueRow.name} — ${(season as any).name} Playoffs`,
-        club_id: leagueRow.club_id ?? null,
-        created_by: userId,
-        format: "single_elim",
-        // "open", not "draft". RLS on tournaments is
-        //   USING (review_status = 'approved' AND status <> 'draft')
-        // so a draft playoff is invisible to every captain who just qualified.
-        // The confirm dialog on the console already promises this close
-        // "publishes a draw everyone will see" -- now it does.
-        status: "open",
-        max_teams: Math.max(2, ranked.length),
-        league_season_id: data.season_id,
-        origin_type: "league_playoff",
-        is_public: true,
-      } as any)
-      .select("id")
-      .single();
-    if (tErr || !tournament) throw new Error(tErr?.message ?? "tournament_create_failed");
+  if (ranked.length < 2) throw new Error("Need at least 2 confirmed teams to run a playoff");
 
-    // Close the season only once the playoff exists, so a failure above leaves
-    // the season open and re-runnable rather than closed with no final.
-    await supabase.from("league_seasons").update({ status: "completed" }).eq("id", data.season_id);
-
-    let seed = 1;
-    for (const row of ranked) {
-      const team = teamById.get(row.team_id);
-      const { data: tTeam } = await supabase
-        .from("tournament_teams")
+  // A resumed close reuses the playoff the earlier attempt already created.
+  const { data: tournament, error: tErr } = resumeTournamentId
+    ? { data: { id: resumeTournamentId }, error: null }
+    : await supabase
+        .from("tournaments")
         .insert({
-          tournament_id: tournament.id,
-          captain_id: team.captain_user_id,
-          name: team.name,
-          seed,
-        })
+          name: `${leagueRow.name} — ${(season as any).name} Playoffs`,
+          club_id: leagueRow.club_id ?? null,
+          created_by: userId ?? (leagueRow.organizer_id as string),
+          format: "single_elim",
+          // "open", not "draft". RLS on tournaments is
+          //   USING (review_status = 'approved' AND status <> 'draft')
+          // so a draft playoff is invisible to every captain who just qualified.
+          // The confirm dialog on the console already promises this close
+          // "publishes a draw everyone will see" -- now it does.
+          status: "open",
+          max_teams: Math.max(2, ranked.length),
+          league_season_id: data.season_id,
+          origin_type: "league_playoff",
+          is_public: true,
+        } as any)
         .select("id")
         .single();
-      if (tTeam?.id) {
-        await supabase.from("tournament_registrations").insert({
-          tournament_id: tournament.id,
-          team_id: tTeam.id,
-          user_id: team.captain_user_id,
-          status: "confirmed",
-          amount_cents: 0,
-        });
-      }
+  if (tErr || !tournament) throw new Error(tErr?.message ?? "tournament_create_failed");
+
+  // Close the season only once the playoff exists, so a failure above leaves
+  // the season open and re-runnable rather than closed with no final.
+  await supabase.from("league_seasons").update({ status: "completed" }).eq("id", data.season_id);
+
+  // A resumed close skips captains already seated in the existing playoff.
+  const alreadySeeded = new Set<string>();
+  if (resumeTournamentId) {
+    const { data: existingTeams } = await supabase
+      .from("tournament_teams")
+      .select("captain_id")
+      .eq("tournament_id", resumeTournamentId);
+    for (const t of existingTeams ?? []) {
+      if ((t as any).captain_id) alreadySeeded.add((t as any).captain_id as string);
+    }
+  }
+
+  let seed = 1;
+  for (const row of ranked) {
+    const team = teamById.get(row.team_id);
+    if (alreadySeeded.has(team.captain_user_id)) {
       seed += 1;
+      continue;
     }
-
-    // Tell the captains their team is in the playoff. Closing a season sent
-    // nothing to anyone -- the organizer saw the draw and every qualifying
-    // captain was left to find it by chance.
-    const captainIds = Array.from(
-      new Set(
-        ranked
-          .map((row) => teamById.get(row.team_id)?.captain_user_id)
-          .filter((id): id is string => Boolean(id)),
-      ),
-    );
-    if (captainIds.length) {
-      try {
-        const { notifyUsers } = await import("@/lib/notify.server");
-        await notifyUsers({
-          userIds: captainIds,
-          category: "sessions",
-          title: "Season over — you're in the playoff 🏆",
-          body: `${leagueRow.name} · ${(season as any).name} is complete. The draw is up.`,
-          url: seasonFinalsPath(tournament.id as string),
-          event: "league_season_closed",
-          dedupeKey: `league_season_closed:${data.season_id}`,
-        });
-      } catch {
-        /* never block the close on a notification */
-      }
+    const { data: tTeam } = await supabase
+      .from("tournament_teams")
+      .insert({
+        tournament_id: tournament.id,
+        captain_id: team.captain_user_id,
+        name: team.name,
+        seed,
+      })
+      .select("id")
+      .single();
+    if (tTeam?.id) {
+      await supabase.from("tournament_registrations").insert({
+        tournament_id: tournament.id,
+        team_id: tTeam.id,
+        user_id: team.captain_user_id,
+        status: "confirmed",
+        amount_cents: 0,
+      });
     }
+    seed += 1;
+  }
 
-    return {
-      tournamentId: tournament.id as string,
-      seeded: ranked.length,
-      alreadyClosed: false,
-    };
-  });
+  // Tell the captains their team is in the playoff. Closing a season sent
+  // nothing to anyone -- the organizer saw the draw and every qualifying
+  // captain was left to find it by chance.
+  const captainIds = Array.from(
+    new Set(
+      ranked
+        .map((row) => teamById.get(row.team_id)?.captain_user_id)
+        .filter((id): id is string => Boolean(id)),
+    ),
+  );
+  if (captainIds.length) {
+    try {
+      const { notifyUsers } = await import("@/lib/notify.server");
+      await notifyUsers({
+        userIds: captainIds,
+        category: "sessions",
+        title: "Season over — you're in the playoff 🏆",
+        body: `${leagueRow.name} · ${(season as any).name} is complete. The draw is up.`,
+        url: seasonFinalsPath(tournament.id as string),
+        event: "league_season_closed",
+        dedupeKey: `league_season_closed:${data.season_id}`,
+      });
+    } catch {
+      /* never block the close on a notification */
+    }
+  }
+
+  return {
+    tournamentId: tournament.id as string,
+    seeded: ranked.length,
+    alreadyClosed: false,
+  };
+}
 
 /* --- getMyLeagueRegistration ------------------------------------------ */
 /**
