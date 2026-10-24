@@ -101,6 +101,7 @@ function NewClubTeamPage() {
         entry_fee_cents: row.entry_fee_cents,
         max_teams: row.max_teams,
         currency: row.currency,
+        code_of_conduct_md: (row.code_of_conduct_md ?? null) as string | null,
         league: {
           id: row.league?.id ?? "",
           name: row.league?.name ?? "League",
@@ -112,6 +113,27 @@ function NewClubTeamPage() {
       }));
     },
   });
+
+  // FR-040 (T031): the hash of the conduct text in force for the selected
+  // season, sent with the registration so the server can prove the captain
+  // accepted what the submit step showed.
+  const [conductHash, setConductHash] = useState<string>("");
+  const selectedSeason = seasons.find((s) => s.id === data.season_id);
+  useEffect(() => {
+    let live = true;
+    expectedConductHash(selectedSeason?.code_of_conduct_md)
+      .then((h) => {
+        if (live) setConductHash(h);
+      })
+      .catch(() => {
+        if (live) setConductHash("");
+      });
+    return () => {
+      live = false;
+    };
+  }, [selectedSeason?.code_of_conduct_md]);
+
+
 
   const { data: rosterCandidates = [], isLoading: rosterCandidatesLoading } = useQuery<
     TeamRosterCandidate[]
