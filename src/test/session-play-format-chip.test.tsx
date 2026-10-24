@@ -9,6 +9,9 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
 import { render, screen, cleanup, within } from "@testing-library/react";
 import React from "react";
+import { LocaleStoreProvider } from "@/lib/i18n";
+// PremiumSessionCard reads the request-owned locale store (021 T011/T012), so every render supplies it.
+const withLocale = (ui: React.ReactNode) => <LocaleStoreProvider initial="en">{ui}</LocaleStoreProvider>;
 
 vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => vi.fn(),
@@ -84,7 +87,7 @@ afterEach(() => cleanup());
 describe("PremiumSessionCard › play_format chip", () => {
   for (const fmt of ["5v5", "7v7", "9v9", "11v11"]) {
     it(`renders Football ${fmt}`, () => {
-      render(<PremiumSessionCard s={{ ...base, play_format: fmt }} />);
+      render(withLocale(<PremiumSessionCard s={{ ...base, play_format: fmt }} />));
       const card = screen.getByTestId("premium-session-card");
       expect(within(card).getByTestId("card-play-format").textContent).toBe(fmt);
     });
@@ -92,10 +95,10 @@ describe("PremiumSessionCard › play_format chip", () => {
 
   for (const fmt of ["4v4", "5v5", "6v6"]) {
     it(`renders Futsal ${fmt}`, () => {
-      render(
+      render(withLocale(
         <PremiumSessionCard
           s={{ ...base, sports: { name: "Futsal", slug: "futsal" }, play_format: fmt }}
-        />,
+        />),
       );
       const card = screen.getByTestId("premium-session-card");
       expect(within(card).getByTestId("card-play-format").textContent).toBe(fmt);
@@ -103,7 +106,7 @@ describe("PremiumSessionCard › play_format chip", () => {
   }
 
   it("omits the chip when play_format is null", () => {
-    render(<PremiumSessionCard s={{ ...base, play_format: null }} />);
+    render(withLocale(<PremiumSessionCard s={{ ...base, play_format: null }} />));
     expect(screen.queryByTestId("card-play-format")).toBeNull();
   });
 });
