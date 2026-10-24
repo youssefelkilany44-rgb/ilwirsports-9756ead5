@@ -6,6 +6,8 @@ import createSession from "@/lib/mcp/tools/host-create-session";
 const h = vi.hoisted(() => ({
   actorId: "00000000-0000-4000-8000-000000000050",
   usedNonces: new Set<string>(),
+  ledgerActors: [] as string[],
+  serviceRoleUsed: false,
   createSessionCore: vi.fn(),
 }));
 
@@ -27,15 +29,17 @@ vi.mock("@/lib/mcp/tools/_admin", () => {
     };
     return chain;
   };
+  // Phase C T025: the host's nonce is spent through the host's OWN client (RLS: actor_id =
+  // auth.uid(), migration 20261022099200). The service role must never be touched.
   return {
     errorResult: (message: string, code: string) => ({ isError: true, structuredContent: { error: { code, message } } }),
     jsonResult: (value: unknown) => ({ structuredContent: value }),
-    supabaseForUser: () => ({ from: query }),
-    supabaseServiceRole: () => ({
+    supabaseForUser: () => ({
       from: (table: string) => {
         if (table !== "mcp_confirm_token_uses") return query(table);
         return {
-          insert: async (row: { nonce: string }) => {
+          insert: async (row: { nonce: string; actor_id: string }) => {
+            h.ledgerActors.push(row.actor_id);
             if (h.usedNonces.has(row.nonce)) return { data: null, error: { code: "23505", message: "duplicate key" } };
             h.usedNonces.add(row.nonce);
             return { data: null, error: null };
@@ -43,6 +47,10 @@ vi.mock("@/lib/mcp/tools/_admin", () => {
         };
       },
     }),
+    supabaseServiceRole: () => {
+      h.serviceRoleUsed = true;
+      throw new Error("host_create_session must not use the service role");
+    },
   };
 });
 
@@ -93,6 +101,8 @@ beforeEach(() => {
   vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "host-test-" + "service-" + "key");
   h.actorId = "00000000-0000-4000-8000-000000000050";
   h.usedNonces = new Set();
+  h.ledgerActors = [];
+  h.serviceRoleUsed = false;
   h.createSessionCore.mockReset().mockResolvedValue({
     id: "00000000-0000-4000-8000-000000000060",
     slug: "friday-futsal",
@@ -116,6 +126,9 @@ describe("022 M3 host_create_session confirm token", () => {
     expect(replay.isError).toBe(true);
     expect(replay.structuredContent.error.code).toBe("confirm_token_used");
     expect(h.createSessionCore).toHaveBeenCalledTimes(1);
+    // The nonce is recorded as the host's own, through the host's client.
+    expect(h.ledgerActors).toEqual([h.actorId, h.actorId]);
+    expect(h.serviceRoleUsed).toBe(false);
   });
 
   it("refuses a token minted for another host before any session is created", async () => {

@@ -1,6 +1,6 @@
 import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
-import { errorResult, jsonResult, supabaseForUser, supabaseServiceRole } from "./_admin";
+import { errorResult, jsonResult, supabaseForUser } from "./_admin";
 import {
   fingerprintConfirmState,
   issueConfirmToken,
@@ -209,7 +209,9 @@ export default defineTool({
     }
 
     // Verify and spend the token (single use) before the session is created.
-    const v = await redeemConfirmTokens(supabaseServiceRole(), {
+    // Spent through the caller's own client: RLS lets a user record only their own nonce
+    // (migration 20261022099200), so this host tool never needs the service role.
+    const v = await redeemConfirmTokens(supabaseForUser(ctx) as any, {
       actorId: userId,
       tool: TOOL_NAME,
       entries: [{ token: input.confirm_token, target: subject, fingerprint }],
