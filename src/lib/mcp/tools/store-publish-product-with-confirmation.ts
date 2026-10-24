@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireStaff, guardStaffError, STORE_ROLES } from "./_staff";
 import { errorResult, jsonResult, supabaseServiceRole } from "./_admin";
 import { evaluatePublishReadiness } from "@/lib/store-product-truth";
+import { auditSurface } from "@/lib/store/product-audit-surface";
 import { ALLOWED_PATCH_FIELDS } from "./draft-edit-product-fields";
 import {
   fingerprintConfirmState,
@@ -166,7 +167,11 @@ export default defineTool({
       }
       // Readiness re-runs inside publishProduct on post-patch state.
       const row = (await publishProduct({ productId: product_id, idempotencyKey: confirm_token }, ctxLike)) as Record<string, unknown>;
-      return jsonResult({ product_id, published: true, product: row }, "product_publish_result");
+      // C2-06: a publish that committed but whose audit row failed says so here, with the trace id (never silent).
+      return jsonResult(
+        { product_id, published: true, ...auditSurface(row), product: row },
+        "product_publish_result",
+      );
     } catch (e) {
       if (e instanceof PublishNotReadyError) {
         return errorResult(`Can't publish product: ${e.reasons.join(", ")}`, "PUBLISH_NOT_READY");

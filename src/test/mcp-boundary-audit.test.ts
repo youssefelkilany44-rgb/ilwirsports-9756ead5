@@ -154,9 +154,14 @@ describe("MCP Boundary Audit — Spec 006 S-M01…S-M05", () => {
 
   // ---------------- S-M04: Idempotency & Audit Trails ----------------
   it("S-M04: mutating tools write store_audit_log", () => {
-    // The publish path audits through the shared admin-audit helper (store_audit_log).
-    expect(publishSrc).toContain('"store.product_publish"');
-    expect(publishSrc).toContain("logAdminMutation(");
+    // C2-06 re-pin (behaviour kept): the publish audit now lives in publishProduct (product-authority), which every
+    // surface funnels through, so the MCP tool no longer names the action. Exactly one publish audit row is a
+    // behaviour check in 022-s-publish-idempotent. Here the authority owns the action, the write and the outcome.
+    const authority = readFileSync("src/lib/store/product-authority.server.ts", "utf8");
+    expect(authority).toContain('const PUBLISH_AUDIT_ACTION = "store.product_publish"');
+    expect(authority).toContain('from("store_audit_log").insert');
+    expect(authority).toContain("logAdminMutation(");
+    expect(authority).toContain("audit_failed");
   });
 
   // ---------------- S-M05: Catalog Guard & Service Role Protection ----------------

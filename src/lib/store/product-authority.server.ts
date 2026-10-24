@@ -16,7 +16,7 @@
  * `publish_product_atomic` RPC; until then the single statement IS the contract.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { mutationKey } from "@/lib/store/mutation-protocol.server";
 import { normalizeVariantInput, type VariantInput } from "@/lib/store-variant-input";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
@@ -234,14 +234,21 @@ export async function confirmDelete(input: { productId: string; diffHash: string
   return { mode: "applied" as const, outcome: data.outcome, changed: data.changed, audit_id: data.audit_id };
 }
 
-/** One `store_audit_log` row per legacy mutation, reusing the existing writer. */
-async function auditProductMutation(
+/**
+ * Outcome of the audit write for one product mutation (C2-06). The mutation has already committed when this runs,
+ * so a failed audit never blocks it. It is never silent either: the caller gets `audit_failed: true` and a trace
+ * id, and the server log carries the same trace id. The raw database text is logged server-side only.
+ */
+export type ProductAuditOutcome = { audit_failed: false } | { audit_failed: true; trace_id: string };
+
+/** One `store_audit_log` row per legacy mutation, reusing the existing writer. Never throws. */
+export async function auditProductMutation(
   ctx: ProductAuthorityContext,
   action: string,
   targetId: string | null,
   before: unknown,
   after: unknown,
-): Promise<void> {
+): Promise<ProductAuditOutcome> {
   try {
     await logAdminMutation(supabaseAdmin, ctx.userId, action, {
       tool: "product_authority",
@@ -249,9 +256,16 @@ async function auditProductMutation(
       rowCount: targetId ? 1 : 0,
       extra: { entity_id: targetId, before: before ?? null, after: after ?? null },
     });
-  } catch (e) {
-    // Audit must never block the mutation it records (codebase policy).
-    console.warn("[product-authority] audit failed", e);
+    return { audit_failed: false };
+  } catch (error) {
+    const trace_id = randomUUID();
+    console.error("[product-authority] audit_failed", {
+      trace_id,
+      action,
+      entity_id: targetId,
+      reason: error instanceof Error ? error.message : "unknown",
+    });
+    return { audit_failed: true, trace_id };
   }
 }
 
@@ -296,8 +310,8 @@ export async function createProductDraft(
     .select()
     .single();
   if (error) throw new Error(error.message);
-  await auditProductMutation(ctx, "store.product_draft_create", row?.id ?? null, null, row);
-  return row;
+  const audit = await auditProductMutation(ctx, "store.product_draft_create", row?.id ?? null, null, row);
+  return { ...row, ...audit };
 }
 
 /**
@@ -336,8 +350,8 @@ export async function updateProductDraft(
     .select()
     .single();
   if (error) throw new Error(error.message);
-  await auditProductMutation(ctx, "store.product_draft_update", id, before, row);
-  return row;
+  const audit = await auditProductMutation(ctx, "store.product_draft_update", id, before, row);
+  return { ...row, ...audit };
 }
 
 /** Replace a product's variant set (upsert by id, remove the ones dropped). */
@@ -390,8 +404,8 @@ export async function setVariants(
     if (error) throw new Error(error.message);
   }
 
-  await auditProductMutation(ctx, "store.product_variants_set", productId, before, rows);
-  return rows;
+  const audit = await auditProductMutation(ctx, "store.product_variants_set", productId, before, rows);
+  return { variants: rows, ...audit };
 }
 
 /**
@@ -549,8 +563,8 @@ export async function attachDigitalAsset(
     .select()
     .single();
   if (error) throw new Error(error.message);
-  await auditProductMutation(ctx, "store.product_asset_attach", productId, null, row);
-  return row;
+  const audit = await auditProductMutation(ctx, "store.product_asset_attach", productId, null, row);
+  return { ...row, ...audit };
 }
 
 async function readProductForReadiness(productId: string): Promise<ProductCatalogTruth> {
@@ -688,14 +702,22 @@ export async function publishProduct(
     after: row,
     idempotency_key: key,
   } as never);
-  if (auditError && key && isUniqueViolation(auditError)) return row;
+  if (auditError && key && isUniqueViolation(auditError)) return { ...row, audit_failed: false as const };
+  let audit: ProductAuditOutcome = { audit_failed: false };
   if (auditError) {
-    // Audit must never block a mutation that already committed.
-    console.warn("[product-authority] publish audit failed", auditError.message);
+    // Audit must never block a mutation that already committed, and it is never silent (C2-06).
+    const trace_id = randomUUID();
+    console.error("[product-authority] audit_failed", {
+      trace_id,
+      action: PUBLISH_AUDIT_ACTION,
+      entity_id: input.productId,
+      reason: auditError.message,
+    });
+    audit = { audit_failed: true, trace_id };
   }
   // Best-effort: SEO, the linked article and the one-time launch announcement.
   await runPublishEffects("onProductPublished", input.productId, ctx.userId ?? null);
-  return row;
+  return { ...row, ...audit };
 }
 
 /**
@@ -742,10 +764,10 @@ export async function unpublishProduct(
     .eq("id", input.productId)
     .single();
   if (error) throw new Error(error.message);
-  await auditProductMutation(ctx, "store.product_unpublish", input.productId, before, row);
+  const audit = await auditProductMutation(ctx, "store.product_unpublish", input.productId, before, row);
   // Inverse: draft the auto article and stop promotion.
   await applyUnpublishEffects(input.productId, ctx.userId ?? null);
-  return row;
+  return { ...row, ...audit };
 }
 
 /**
