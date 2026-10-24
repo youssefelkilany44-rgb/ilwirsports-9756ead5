@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { reportClientError } from "@/lib/error-reporter";
 import { supabase } from "@/integrations/supabase/client";
 import { requireAuthClient } from "@/lib/require-auth-client";
+import { expectedConductHash } from "@/lib/league-conduct";
 import { registerForLeagueSeason } from "@/lib/leagues.functions";
 import { getClubDetail } from "@/lib/clubs.functions";
 import { CompletionScene } from "@/components/ui/ilwir";
@@ -87,7 +88,7 @@ function NewClubTeamPage() {
       const { data, error } = await supabase
         .from("league_seasons")
         .select(
-          "id, name, status, entry_fee_cents, max_teams, currency, league:leagues(id, name, sport, format, city, currency)",
+          "id, name, status, entry_fee_cents, max_teams, currency, code_of_conduct_md, league:leagues(id, name, sport, format, city, currency)",
         )
         .eq("status", "open");
 
