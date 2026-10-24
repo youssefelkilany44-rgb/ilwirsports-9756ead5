@@ -10,8 +10,8 @@
  *  2. The handler itself, through `wrapTool` (src/lib/mcp/_telemetry.ts).
  *
  * The SDK path mirrors `adaptToolToSdkCallback` in the installed mcp-js package.
- * The control test checks the installed package against package-lock.json so
- * drift from the lock fails loudly.
+ * The control test checks the installed package against bun.lock, the lockfile Lovable builds
+ * with (`bun install --frozen-lockfile`), so drift from that lock fails loudly.
  *
  * Network is stubbed: the contract is about the answer shape, not about data.
  */
@@ -58,15 +58,17 @@ describe("D9 MCP tool error contract", () => {
     vi.unstubAllGlobals();
   });
 
-  it("control: the registry is the real 138-tool list and mcp-js matches the lockfile", () => {
+  it("control: the registry is the real 138-tool list and mcp-js matches bun.lock", () => {
     expect(tools.length).toBe(138);
     const pkg = JSON.parse(readFileSync("node_modules/@lovable.dev/mcp-js/package.json", "utf8")) as {
       version: string;
     };
-    const lock = JSON.parse(readFileSync("package-lock.json", "utf8")) as {
-      packages?: Record<string, { version?: string }>;
-    };
-    expect(pkg.version).toBe(lock.packages?.["node_modules/@lovable.dev/mcp-js"]?.version);
+    // Lovable installs with `bun install --frozen-lockfile`, so bun.lock is the authority. The npm
+    // package-lock.json is not read here: it can lag bun.lock (it pinned 0.20.1 while bun.lock pins 0.20.0).
+    const bunLock = readFileSync("bun.lock", "utf8");
+    const locked = /"@lovable\.dev\/mcp-js": \["@lovable\.dev\/mcp-js@([^"]+)"/.exec(bunLock)?.[1];
+    expect(locked).toBeTruthy();
+    expect(pkg.version).toBe(locked);
   });
 
   it("handler path: every wrapped tool returns isError with a [code] prefix for inputs the SDK lets through", async () => {
