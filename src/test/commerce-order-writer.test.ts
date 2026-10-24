@@ -29,12 +29,16 @@ beforeEach(async () => {
   });
 });
 function input() { return { expected_quote_hash: state.quote.quote_hash, items: [{ variant_id: "v1", quantity: 3 }], shipping_name: "QA", shipping_phone: "0123456789", shipping_address: "Test address", shipping_city: "KL", shipping_postcode: "50000" }; }
+// C2-05 stamps payment_mode from the owner's settings row, so the order writer's only RPC is that mode read.
+// The credentials RPC must never run on order creation.
+function rpcNames() { return state.rpc.mock.calls.map((call) => call[0]); }
+function insertedOrder() { return state.calls.find((call) => call.table === "orders" && call.action === "insert"); }
 
 it.each(["member", "guest"])("writes the exact quote for %s with no independent discount arithmetic", async (kind) => {
   const saved = await createQuotedOrder(input(), kind === "member" ? "user-1" : null, kind === "guest" ? "qa@example.test" : undefined);
   expect(saved.total_cents).toBe(21263);
   expect(state.persist).toHaveBeenCalledWith(state, "order-1", state.quote);
-  expect(state.rpc).not.toHaveBeenCalled();
+  expect(rpcNames()).toEqual(["hitpay_runtime_mode"]);
   expect(state.calls.find((call) => call.table === "order_items").payload[0]).toMatchObject({ quantity: 3, unit_price_cents: 7900 });
   expect(state.calls[0].payload.user_id).toBe(kind === "member" ? "user-1" : null);
 });
@@ -71,7 +75,7 @@ it("records a membership pricing refusal at the real order boundary", async () =
 it("fails the draft and stops before payment when item persistence fails", async () => {
   state.itemError = true;
   await expect(createQuotedOrder(input(), "user-1")).rejects.toThrow("could not be saved");
-  expect(state.rpc).not.toHaveBeenCalled(); expect(state.persist).not.toHaveBeenCalled();
+  expect(rpcNames()).toEqual(["hitpay_runtime_mode"]); expect(state.persist).not.toHaveBeenCalled();
   expect(state.calls.at(-1)).toMatchObject({ table: "orders", action: "update", payload: { status: "failed" } });
 });
 it("fails the draft when the atomic reservation rejects stock", async () => {
@@ -83,4 +87,25 @@ it("does not swallow snapshot persistence failure", async () => {
   state.persist.mockRejectedValue(new Error("QUOTE_PERSISTENCE_FAILED"));
   await expect(createQuotedOrder(input(), "user-1")).rejects.toThrow("QUOTE_PERSISTENCE_FAILED");
   expect(state.calls.at(-1).payload.status).toBe("failed");
+});
+it("stamps the order with the owner's settings mode, not the environment default", async () => {
+  state.rpc.mockResolvedValueOnce({ data: "live", error: null });
+  await createQuotedOrder(input(), "user-1");
+  expect(insertedOrder().payload.payment_mode).toBe("live");
+});
+it("falls back to HITPAY_MODE only while the settings function is not deployed", async () => {
+  vi.stubEnv("HITPAY_MODE", "live");
+  try {
+    state.rpc.mockResolvedValueOnce({ data: null, error: { message: "function hitpay_runtime_mode() does not exist", code: "42883" } });
+    await createQuotedOrder(input(), "user-1");
+    expect(insertedOrder().payload.payment_mode).toBe("live");
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});
+it("refuses to create any order row when the settings mode cannot be read", async () => {
+  state.rpc.mockResolvedValueOnce({ data: null, error: { message: "connection reset", code: "08006" } });
+  await expect(createQuotedOrder(input(), "user-1")).rejects.toThrow("checkout stopped before any payment was created");
+  expect(state.calls.some((call) => call.table === "orders" || call.table === "order_items")).toBe(false);
+  expect(state.persist).not.toHaveBeenCalled();
 });
