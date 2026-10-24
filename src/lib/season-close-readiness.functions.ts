@@ -17,6 +17,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { listPublicLeagueTeams } from "@/lib/public-league-teams";
+import { evaluateSeasonCloseGate, SEASON_CLOSE_OVERRIDE_MIN_REASON } from "@/lib/leagues/season-close-gate";
 
 export type SeasonCloseReadiness = {
   /** Fixtures in the season whose status is not 'played'. */
@@ -164,94 +165,45 @@ export const getSeasonCloseReadiness = createServerFn({ method: "POST" })
     return computeSeasonCloseReadiness(data.season_id);
   });
 
-/**
- * Audit an override close. The actor comes from middleware; the outstanding
- * counts are re-derived server-side at the moment of the write, so the audit
- * row names what was actually outstanding rather than what the client remembered.
- * Read-only over the season itself; the only write is the audit row, which is
- * best-effort and never blocks the close it logs.
- */
-export const recordSeasonCloseOverride = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) =>
-    z
-      .object({
-        season_id: z.string().uuid(),
-        override_reason: z.string().min(1).max(200),
-      })
-      .parse(d),
-  )
-  .handler(async ({ data, context }) => {
-    const { userId } = context as { userId: string };
-    const readiness = await computeSeasonCloseReadiness(data.season_id);
-    try {
-      const { supabaseAdmin: sb } = await import("@/integrations/supabase/client.server");
-      const { error } = await sb.from("admin_audit_log").insert({
-        actor_id: userId,
-        action: "season_close_override",
-        resource_type: "league_season",
-        resource_id: data.season_id,
-        metadata: {
-          override_reason: data.override_reason,
-          unplayedFixtures: readiness.unplayedFixtures,
-          flexUnplayed: readiness.flexUnplayed,
-          flexDisputed: readiness.flexDisputed,
-          hasMatches: readiness.hasMatches,
-          disputedSheets: readiness.disputedSheets.length,
-          playedWithoutConfirmedSheet: readiness.playedWithoutConfirmedSheet,
-          unpaidTeams: readiness.unpaidTeams,
-          endDatePassed: readiness.endDatePassed,
-          at: new Date().toISOString(),
-        },
-      } as never);
-      if (error) throw new Error(error.message);
-    } catch (e) {
-      // Audit must never block the close it is logging.
-      console.warn("[season-close] override audit failed", e);
-    }
-    return { ok: true };
-  });
+/** Asks for the override reason. The server re-checks length, role and blockers, so this prompt is a convenience only. */
+function promptForOverrideReason(disputes: number): string {
+  const promptFn = typeof window !== "undefined" ? window.prompt : null;
+  const answer = (promptFn ?? (() => null))(
+    `Close this season over ${disputes} disputed result(s)? Type why (at least ${SEASON_CLOSE_OVERRIDE_MIN_REASON} characters). The reason is kept in the audit log.`,
+  );
+  if (answer == null) throw new Error("Close cancelled");
+  return answer;
+}
 
 /**
  * Shared readiness-gated execution action used by both the admin league surface
- * and organizer console. Handles prompt validation and override audit tracking.
+ * and organizer console. The server is the only authority: this helper asks for a
+ * reason when disputes are the sole blocker, sends it WITH the close, and lets the
+ * engine refuse or audit it. There is no separate client-side audit write any more.
  */
 export async function executeSeasonCloseWithReadiness(args: {
   seasonId: string;
   seasonName: string;
   readiness: SeasonCloseReadiness | null | undefined;
-  closeFn: (vars: { data: { season_id: string; top_n?: number } }) => Promise<any>;
-  auditOverrideFn?: (vars: { data: { season_id: string; override_reason: string } }) => Promise<any>;
+  closeFn: (vars: {
+    data: { season_id: string; top_n?: number; override?: { reason: string } };
+  }) => Promise<any>;
   topN?: number;
   promptOverrideReason?: () => string;
   /** Confirmation for the ready path. Defaults to `window.confirm`. */
   confirmClose?: (message: string) => boolean;
 }): Promise<{ ok: boolean; overridden: boolean; result?: any }> {
-  const { seasonId, seasonName, readiness, closeFn, auditOverrideFn, topN = 8, promptOverrideReason, confirmClose } = args;
+  const { seasonId, seasonName, readiness, closeFn, topN = 8, promptOverrideReason, confirmClose } = args;
   if (readiness && !readiness.isReady) {
-    let typed: string;
-    if (promptOverrideReason) {
-      typed = promptOverrideReason();
-    } else {
-      const promptFn = typeof window !== "undefined" ? window.prompt : null;
-      const reason = (promptFn ?? (() => null))(
-        `This season is not finished. Type the season name to confirm the override.\n` +
-          `Outstanding: ${readiness.unplayedFixtures} unplayed fixture(s), ` +
-          `${readiness.disputedSheets.length} disputed sheet(s), ` +
-          `${readiness.playedWithoutConfirmedSheet} played without sign-off, ` +
-          `${readiness.unpaidTeams} unpaid team(s)` +
-          (readiness.endDatePassed ? "" : ", end date not passed"),
-      );
-      if (reason == null) throw new Error("Close cancelled");
-      typed = reason.trim();
-      if (typed !== seasonName) throw new Error("The typed name did not match.");
+    // Table-changing blockers are refused before any prompt. The server refuses them too.
+    const beyondDisputes = evaluateSeasonCloseGate({ ...readiness, flexDisputed: 0, disputedSheets: [] });
+    if (!beyondDisputes.ok) throw new Error(beyondDisputes.message);
+    const disputes = readiness.flexDisputed + readiness.disputedSheets.length;
+    const reason = (promptOverrideReason ? promptOverrideReason() : promptForOverrideReason(disputes)).trim();
+    if (reason.length < SEASON_CLOSE_OVERRIDE_MIN_REASON) {
+      throw new Error(`Give a reason of at least ${SEASON_CLOSE_OVERRIDE_MIN_REASON} characters.`);
     }
-    const result = await closeFn({ data: { season_id: seasonId, top_n: topN } });
-    if (auditOverrideFn) {
-      await auditOverrideFn({
-        data: { season_id: seasonId, override_reason: typed },
-      });
-    }
+    const result = await closeFn({ data: { season_id: seasonId, top_n: topN, override: { reason } } });
     return { ok: true, overridden: true, result };
   }
   // Ready (or readiness unknown) still closes the season irreversibly and seeds

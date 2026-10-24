@@ -87,21 +87,26 @@ describe("the admin checklist", () => {
     expect(route).toContain("Close → playoffs");
   });
 
-  it("requires a typed reason when closing an unready season", () => {
-    // The typed reason: a prompt demanding the season name verbatim; a
-    // mismatch throws before the close runs.
-    expect(route).toContain("Type the season name to confirm");
-    expect(route).toContain('typed !== season.name');
+  it("asks for a reason when closing over disputes, and the route no longer types the season name", () => {
+    // C3-E: the helper asks for a reason of at least the minimum and sends it WITH the close.
+    // The server refuses a short reason or a non-staff caller, so the prompt is a convenience only.
+    expect(fns).toContain("Type why (at least");
+    expect(fns).toContain("SEASON_CLOSE_OVERRIDE_MIN_REASON");
+    expect(fns).toContain("closeFn({ data: { season_id: seasonId, top_n: topN, override: { reason } } })");
+    expect(route).not.toContain("Type the season name to confirm");
+    expect(route).not.toContain("typed !== season.name");
   });
 
-  it("audits the override with the exact outstanding counts, not a generic forced", () => {
-    // The audit write lives server-side (recordSeasonCloseOverride) so the
-    // counts are re-derived at write time — the route only sends the reason.
-    expect(fns).toContain('action: "season_close_override"');
-    expect(fns).toContain("override_reason: data.override_reason");
-    expect(fns).toContain("unplayedFixtures: readiness.unplayedFixtures");
-    expect(fns).toContain("disputedSheets: readiness.disputedSheets.length");
-    expect(fns).toContain("playedWithoutConfirmedSheet: readiness.playedWithoutConfirmedSheet");
-    expect(fns).toContain("unpaidTeams: readiness.unpaidTeams");
+  it("audits the override with the exact outstanding counts, written by the engine before the close", () => {
+    // C3-E: the audit row is written by the shared override writer, which both engines call before any close write.
+    // The counts are re-derived by computeSeasonCloseReadiness at the moment of the close.
+    const audit = read("src/lib/leagues/season-close-override.ts");
+    expect(audit).toContain('action: "season_close_override"');
+    expect(audit).toContain("override_reason: args.reason");
+    expect(audit).toContain("unplayed_fixtures: args.readiness.unplayedFixtures");
+    expect(audit).toContain("disputed_sheets: args.readiness.disputedSheets.length");
+    expect(audit).toContain("played_without_confirmed_sheet: args.readiness.playedWithoutConfirmedSheet");
+    expect(audit).toContain("unpaid_teams: args.readiness.unpaidTeams");
+    expect(fns).not.toContain("recordSeasonCloseOverride");
   });
 });

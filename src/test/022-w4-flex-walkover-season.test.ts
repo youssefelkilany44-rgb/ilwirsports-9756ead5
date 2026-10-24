@@ -249,8 +249,9 @@ describe("a completed season is frozen on every result path", () => {
 });
 
 describe("closeFlexSeason — completion error and podium warning (source level)", () => {
+  // The completion error and the podium warning live in the shared engine (C3-E1), not the server function.
   const flex = readFileSync(resolve(process.cwd(), "src/lib/flex-leagues.functions.ts"), "utf8");
-  const start = flex.indexOf("export const closeFlexSeason");
+  const start = flex.indexOf("export async function runFlexSeasonClose(");
   const end = flex.indexOf("\nexport ", start + 10);
   const body = flex.slice(start, end === -1 ? undefined : end);
 

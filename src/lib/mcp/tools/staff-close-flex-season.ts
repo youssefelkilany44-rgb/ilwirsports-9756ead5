@@ -10,7 +10,9 @@ import {
   issueConfirmToken,
   redeemConfirmTokens,
 } from "./_confirm-token";
-import { closeFlexSeason } from "@/lib/flex-leagues.functions";
+import { runFlexSeasonClose } from "@/lib/flex-leagues.functions";
+import { evaluateSeasonCloseGate } from "@/lib/leagues/season-close-gate";
+import { computeSeasonCloseReadiness } from "@/lib/season-close-readiness.functions";
 
 const TOOL_NAME = "staff_close_flex_season";
 
@@ -18,7 +20,7 @@ export default defineTool({
   name: TOOL_NAME,
   title: "ILWIR Staff: close flex season (preview & confirm)",
   description:
-    "Two-step preview and confirm closure of a flex league season. Computes promotion/relegation movements via closeFlexSeason, requires competition staff role and an audit reason (>=8 chars).",
+    "Two-step preview and confirm closure of a flex league season, through the canonical close engine (runFlexSeasonClose). Requires a competition staff role and an audit reason (>=8 chars). Disputed results block the close unless override_disputes=true, which records the reason in the audit log. Unplayed matches, unsigned results and unpaid teams always block it.",
   inputSchema: {
     season_id: z.string().uuid().describe("Target flex_seasons UUID to close."),
     top_n_per_division: z
@@ -29,6 +31,12 @@ export default defineTool({
       .optional()
       .describe("Number of players promoted/relegated per division boundary (default 2)."),
     reason: z.string().trim().min(8).max(500).describe("Audit reason for closing the flex season (8-500 chars)."),
+    override_disputes: z
+      .boolean()
+      .optional()
+      .describe(
+        "Close over disputed results. The reason above is recorded as the override reason. Staff only; default false.",
+      ),
     confirm_token: z
       .string()
       .max(512)
@@ -57,6 +65,7 @@ export default defineTool({
       season_id: input.season_id,
       top_n_per_division: topN,
       reason: input.reason,
+      override_disputes: input.override_disputes === true,
     };
     const fingerprint = fingerprintConfirmState(previewState);
 
@@ -67,12 +76,35 @@ export default defineTool({
         target: input.season_id,
         fingerprint,
       });
+      let readiness;
+      try {
+        readiness = await computeSeasonCloseReadiness(input.season_id);
+      } catch {
+        return errorResult("Could not read the season's outstanding items. Try the preview again.", "unavailable");
+      }
+      const gate = evaluateSeasonCloseGate(
+        readiness,
+        input.override_disputes === true ? { reason: input.reason } : null,
+      );
       return jsonResult({
         mode: "preview",
         ...previewState,
+        would_close: gate.ok,
+        gate_message: gate.ok ? null : gate.message,
+        outstanding: {
+          unplayed_fixtures: readiness.unplayedFixtures,
+          flex_unplayed: readiness.flexUnplayed,
+          flex_disputed: readiness.flexDisputed,
+          disputed_sheets: readiness.disputedSheets.length,
+          played_without_confirmed_sheet: readiness.playedWithoutConfirmedSheet,
+          unpaid_teams: readiness.unpaidTeams,
+          has_matches: readiness.hasMatches,
+          end_date_passed: readiness.endDatePassed,
+        },
         confirm_token,
-        next_action:
-          "Re-call staff_close_flex_season with the same season_id, top_n_per_division, reason, and confirm_token to close the season.",
+        next_action: gate.ok
+          ? "Re-call staff_close_flex_season with the same season_id, top_n_per_division, reason, override_disputes and confirm_token to close the season."
+          : "The close is blocked: see gate_message. Resolve the blocker, or set override_disputes=true when only disputed results remain, then preview again.",
       });
     }
 
@@ -91,12 +123,17 @@ export default defineTool({
 
     const traceId = randomUUID();
     try {
-      const result = await closeFlexSeason({
-        data: {
+      // The canonical engine, with the staff identity this tool already verified. The engine runs the
+      // same readiness gate and override audit as the admin screens.
+      const result = await runFlexSeasonClose(
+        sb,
+        {
           season_id: input.season_id,
           top_n_per_division: topN,
+          override: input.override_disputes === true ? { reason: input.reason } : null,
         },
-      });
+        guard.userId,
+      );
 
       // The write has succeeded from here on; an audit failure must not be reported as failure.
       let auditFailed = false;
@@ -110,6 +147,7 @@ export default defineTool({
           season_id: input.season_id,
           top_n_per_division: topN,
           reason: input.reason,
+          override_disputes: input.override_disputes === true,
           movements_count: Array.isArray((result as any)?.movements)
             ? (result as any).movements.length
             : 0,
@@ -133,6 +171,10 @@ export default defineTool({
       const msg = err?.message || "Could not close flex season.";
       if (/not found/i.test(msg)) {
         return errorResult(msg, "not_found");
+      }
+      if (/Only ILWIR staff/i.test(msg)) return errorResult(msg, "forbidden");
+      if (/cannot close yet|disputed result\(s\)|reason of at least/i.test(msg)) {
+        return errorResult(msg, "season_not_ready");
       }
       return errorResult(msg, "invalid_input");
     }

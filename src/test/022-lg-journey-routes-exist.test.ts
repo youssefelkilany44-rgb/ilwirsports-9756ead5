@@ -184,7 +184,7 @@ describe("T036 the server functions named in the docs are real exports", () => {
         new RegExp(`export const ${fn}\\b`),
       );
     }
-    for (const fn of ["getSeasonCloseReadiness", "recordSeasonCloseOverride"]) {
+    for (const fn of ["getSeasonCloseReadiness"]) {
       expect(READINESS, `${fn} must be exported from season-close-readiness.functions.ts`).toMatch(
         new RegExp(`export const ${fn}\\b`),
       );

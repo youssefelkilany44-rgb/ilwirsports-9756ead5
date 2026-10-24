@@ -228,8 +228,21 @@ describe("T035 staff can confirm a walkover", () => {
   });
 });
 
+/**
+ * The podium and the freeze live in the shared close engine (runFlexSeasonClose, C3-E1). The
+ * closeFlexSeason server function now only checks the caller and hands off, so the engine body is
+ * the one that must write the podium.
+ */
+function engineBody(): string {
+  const start = flex.indexOf("export async function runFlexSeasonClose(");
+  expect(start, `runFlexSeasonClose is missing from ${FLEX}`).toBeGreaterThan(-1);
+  const rest = flex.slice(start + 10);
+  const end = rest.search(/\nexport (const|async function|function) /);
+  return end === -1 ? rest : rest.slice(0, end);
+}
+
 describe("T035 closeFlexSeason freezes the season and writes the podium", () => {
-  const body = fnBody("closeFlexSeason");
+  const body = engineBody();
 
   it("writes a podium per division, not one overall champion", () => {
     // Three ranks per division: 1st becomes the champion row, 2nd and 3rd are

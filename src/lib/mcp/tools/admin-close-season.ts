@@ -1,158 +1,176 @@
 import { defineTool } from "@lovable.dev/mcp-js";
+import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { COMPETITION_ROLES, guardStaffError, requireStaff } from "./_staff";
-import { supabaseServiceRole } from "./_admin";
+import { errorResult, jsonResult, supabaseServiceRole } from "./_admin";
 import { logAdminMutation } from "./_admin-audit";
-import { compareStandings, buildHeadToHeadIndex } from "@/lib/leagues/standings-order";
+import { fingerprintConfirmState, issueConfirmToken, redeemConfirmTokens } from "./_confirm-token";
+import { runLeagueSeasonClose } from "@/lib/leagues.functions";
+import { evaluateSeasonCloseGate } from "@/lib/leagues/season-close-gate";
+import { computeSeasonCloseReadiness } from "@/lib/season-close-readiness.functions";
 
+const TOOL_NAME = "admin_close_season";
+/** The admin screen's playoff size (closeLeagueSeason's default). One engine, one default. */
+const PLAYOFF_TOP_N = 8;
+
+/**
+ * C3-E: this used to re-implement the team close (its own standings, its own playoff
+ * seeding of four teams, no readiness check, no confirm token). It now calls the canonical
+ * engine, runLeagueSeasonClose, so the readiness gate, the override audit and the playoff
+ * seeding are the same ones the admin screens use.
+ */
 export default defineTool({
-  name: "admin_close_season",
-  title: "Competition Staff: Close Season",
+  name: TOOL_NAME,
+  title: "Competition Staff: Close Season (preview & confirm)",
   description:
-    "Close a completed league season, record promotion/relegation outcomes, and optionally publish playoff bracket with seeded teams. Fully audited. Restricted to competition staff.",
+    "Two-step close of a league season through the canonical engine: preview first, then confirm with the bound confirm_token. The close seeds the playoff from the standings. Disputed results block the close unless override_disputes=true with a reason (8+ chars), which is recorded in the audit log. Unplayed matches, unsigned results and unpaid teams always block it. Restricted to competition staff.",
   annotations: {
     destructiveHint: true,
   },
   inputSchema: {
     season_id: z.string().uuid().describe("League season UUID to close"),
-    confirm: z.boolean().describe("Explicit confirmation to close the season"),
-    publish_playoffs: z.boolean().optional().describe("Whether to create/publish playoff tournament bracket"),
-    playoff_title: z.string().optional().describe("Optional custom title for the playoff tournament"),
+    confirm: z.boolean().describe("Explicit confirmation to close the season (required for preview and confirm)"),
+    override_disputes: z
+      .boolean()
+      .optional()
+      .describe("Close over disputed results. Needs a reason. Staff only; default false."),
+    reason: z
+      .string()
+      .trim()
+      .min(8)
+      .max(500)
+      .optional()
+      .describe("Audit reason (8-500 chars). Required when override_disputes is true."),
+    confirm_token: z
+      .string()
+      .max(512)
+      .optional()
+      .describe("Confirmation token returned by a prior preview call for the exact same parameters."),
   },
   handler: async (input: any, ctx) => {
     const g = await requireStaff(ctx, COMPETITION_ROLES);
     if (!g.ok) return guardStaffError(g);
 
     if (!input?.confirm) {
-      return {
-        content: [{ type: "text", text: "[confirmation_required] You must set confirm: true to close the season." }],
-        structuredContent: { error: { code: "confirmation_required", message: "Explicit confirmation required" } },
-        isError: true,
-      };
+      return errorResult("Set confirm: true to close the season.", "confirmation_required");
+    }
+    if (input.override_disputes === true && !input.reason) {
+      return errorResult("override_disputes needs a reason of at least 8 characters.", "invalid_input");
     }
 
     const sb = supabaseServiceRole();
     const { data: season, error: sErr } = await sb
       .from("league_seasons")
-      .select("id, league_id, name, status, leagues(name, sport)")
+      .select("id, name, status")
       .eq("id", input.season_id)
       .maybeSingle();
+    if (sErr) return errorResult(`Could not read the season: ${sErr.message}`, "query_failed");
+    if (!season) return errorResult(`Season ${input.season_id} not found.`, "not_found");
 
-    if (sErr) {
-      return {
-        content: [{ type: "text", text: `[query_failed] ${sErr.message}` }],
-        isError: true,
-      };
-    }
-    if (!season) {
-      return {
-        content: [{ type: "text", text: `[not_found] Season ${input.season_id} not found.` }],
-        isError: true,
-      };
-    }
-
-    const [{ data: standingsRows, error: stErr }, { data: fixturesRows }] = await Promise.all([
-      sb
-        .from("league_standings")
-        .select("team_id, points, won, drawn, lost, goals_for, goals_against, league_teams(id, name)")
-        .eq("season_id", input.season_id),
-      sb
-        .from("league_fixtures")
-        .select("home_team_id, away_team_id, home_score, away_score, status")
-        .eq("season_id", input.season_id)
-        .eq("status", "played"),
-    ]);
-
-    if (stErr) {
-      return {
-        content: [{ type: "text", text: `[query_failed] ${stErr.message}` }],
-        isError: true,
-      };
-    }
-
-    const h2h = buildHeadToHeadIndex(fixturesRows);
-
-    const rows = (standingsRows || []).map((r: any) => ({
-      team_id: r.team_id,
-      points: r.points ?? 0,
-      goals_for: r.goals_for ?? 0,
-      goals_against: r.goals_against ?? 0,
-      name: r.league_teams?.name || "Unknown Team",
-    }));
-
-    const sorted = [...rows].sort((a, b) => compareStandings(a, b, h2h));
-
-    // Update season status
-    const { error: uErr } = await sb
-      .from("league_seasons")
-      .update({
-        status: "completed",
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", input.season_id);
-
-    if (uErr) {
-      return {
-        content: [{ type: "text", text: `[update_failed] ${uErr.message}` }],
-        isError: true,
-      };
-    }
-
-    let playoffId: string | null = null;
-    if (input.publish_playoffs && sorted.length >= 2) {
-      const topTeams = sorted.slice(0, 4);
-      const title = input.playoff_title || `${(season as any).name || "Season"} Playoffs`;
-      const { data: tourn, error: tErr } = await sb
-        .from("tournaments")
-        .insert({
-          name: title,
-          league_season_id: input.season_id,
-          format: "single_elimination",
-          status: "upcoming",
-          capacity: topTeams.length,
-        })
-        .select("id")
-        .single();
-
-      if (!tErr && tourn?.id) {
-        playoffId = tourn.id;
-        for (let i = 0; i < topTeams.length; i++) {
-          await sb.from("tournament_teams").insert({
-            tournament_id: playoffId,
-            team_id: topTeams[i].team_id,
-            seed: i + 1,
-            status: "registered",
-          });
-        }
-      }
-    }
-
-    await logAdminMutation(sb, g.userId, "admin_close_season", {
-      tool: "admin_close_season",
-      table: "league_seasons",
-      rowCount: 1,
-      extra: {
-        season_id: input.season_id,
-        before_status: (season as any).status,
-        after_status: "completed",
-        playoff_tournament_id: playoffId,
-        standings_count: sorted.length,
-      },
-    });
-
-    return {
-      content: [
-        {
-          type: "text",
-          text: `Season ${input.season_id} successfully closed. Standings finalized for ${sorted.length} teams.${playoffId ? ` Playoff tournament ${playoffId} created.` : ""}`,
-        },
-      ],
-      structuredContent: {
-        season_id: input.season_id,
-        status: "completed",
-        playoff_tournament_id: playoffId,
-        standings: sorted.map((s, idx) => ({ rank: idx + 1, team_id: s.team_id, name: s.name, points: s.points })),
-      },
+    const override = input.override_disputes === true ? { reason: input.reason as string } : null;
+    const previewState = {
+      action: "close_league_season" as const,
+      season_id: input.season_id as string,
+      override_disputes: input.override_disputes === true,
+      reason: (input.reason as string | undefined) ?? null,
     };
+    const fingerprint = fingerprintConfirmState(previewState);
+
+    if (!input.confirm_token) {
+      let readiness;
+      try {
+        readiness = await computeSeasonCloseReadiness(input.season_id);
+      } catch {
+        return errorResult("Could not read the season's outstanding items. Try the preview again.", "unavailable");
+      }
+      const gate = evaluateSeasonCloseGate(readiness, override);
+      const confirm_token = issueConfirmToken({
+        actorId: g.userId,
+        tool: TOOL_NAME,
+        target: input.season_id,
+        fingerprint,
+      });
+      return jsonResult({
+        mode: "preview",
+        ...previewState,
+        would_close: gate.ok,
+        gate_message: gate.ok ? null : gate.message,
+        outstanding: {
+          unplayed_fixtures: readiness.unplayedFixtures,
+          flex_unplayed: readiness.flexUnplayed,
+          flex_disputed: readiness.flexDisputed,
+          disputed_sheets: readiness.disputedSheets.length,
+          played_without_confirmed_sheet: readiness.playedWithoutConfirmedSheet,
+          unpaid_teams: readiness.unpaidTeams,
+          has_matches: readiness.hasMatches,
+          end_date_passed: readiness.endDatePassed,
+        },
+        confirm_token,
+        next_action: gate.ok
+          ? "Re-call admin_close_season with the same season_id, confirm, override_disputes, reason and confirm_token to close the season."
+          : "The close is blocked: see gate_message. Resolve the blocker, or set override_disputes=true with a reason when only disputed results remain, then preview again.",
+      });
+    }
+
+    const redeemed = await redeemConfirmTokens(sb, {
+      actorId: g.userId,
+      tool: TOOL_NAME,
+      entries: [{ token: input.confirm_token, target: input.season_id, fingerprint }],
+    });
+    if (!redeemed.ok) {
+      return errorResult(
+        `Season close refused (${redeemed.code}). Request a fresh preview before confirming.`,
+        redeemed.code,
+      );
+    }
+
+    const traceId = randomUUID();
+    try {
+      const result = (await runLeagueSeasonClose(
+        sb,
+        { season_id: input.season_id, top_n: PLAYOFF_TOP_N, override },
+        g.userId,
+      )) as { tournamentId?: string; seeded?: number; alreadyClosed?: boolean } | null;
+
+      // The write has succeeded from here on; an audit failure must not be reported as a failed close.
+      let auditFailed = false;
+      try {
+        await logAdminMutation(sb, g.userId, "admin_close_season", {
+          tool: TOOL_NAME,
+          traceId,
+          table: "league_seasons",
+          rowCount: 1,
+          extra: {
+            season_id: input.season_id,
+            override_disputes: previewState.override_disputes,
+            reason: previewState.reason,
+            playoff_tournament_id: result?.tournamentId ?? null,
+            already_closed: result?.alreadyClosed === true,
+          },
+        });
+      } catch {
+        auditFailed = true;
+      }
+
+      return jsonResult({
+        ok: true,
+        trace_id: traceId,
+        audit_failed: auditFailed,
+        mode: "confirmed",
+        season_id: input.season_id,
+        status: "completed",
+        playoff_tournament_id: result?.tournamentId ?? null,
+        seeded: result?.seeded ?? 0,
+        already_closed: result?.alreadyClosed === true,
+      });
+    } catch (err: any) {
+      const msg = err?.message || "Could not close the season.";
+      if (/not found/i.test(msg)) return errorResult(msg, "not_found");
+      if (/Only ILWIR staff/i.test(msg)) return errorResult(msg, "forbidden");
+      if (/cannot close yet|disputed result\(s\)|reason of at least|No standings/i.test(msg)) {
+        return errorResult(msg, "season_not_ready");
+      }
+      return errorResult(msg, "invalid_input");
+    }
   },
 });

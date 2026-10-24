@@ -20,6 +20,13 @@ import { assertCanOrganize, loadCanOrganize } from "@/lib/organizer-capability";
 import { startEntryCheckout, entryTag, ENTRY_TAG_LEAGUE } from "@/lib/entry-checkout.server";
 import { sanitizeLeaguePlayFormat } from "@/lib/play-format";
 import { compareStandings, buildHeadToHeadIndex } from "@/lib/leagues/standings-order";
+import {
+  evaluateSeasonCloseGate,
+  seasonCloseOverrideSchema,
+  type SeasonCloseOverride,
+} from "@/lib/leagues/season-close-gate";
+import { assertSeasonCloseOverrideStaff, writeSeasonCloseOverrideAudit } from "@/lib/leagues/season-close-override";
+import { computeSeasonCloseReadiness } from "@/lib/season-close-readiness.functions";
 import { validateRosterSize } from "@/lib/roster-rules";
 import {
   conductHashMatches,
@@ -989,6 +996,8 @@ export const closeLeagueSeason = createServerFn({ method: "POST" })
       .object({
         season_id: z.string().uuid(),
         top_n: z.number().int().min(2).max(64).default(8),
+        // C3-E: staff may close over disputed results with a reason. The engine checks the staff role.
+        override: seasonCloseOverrideSchema.optional(),
       })
       .parse(d),
   )
@@ -1022,7 +1031,7 @@ export const closeLeagueSeason = createServerFn({ method: "POST" })
  */
 export async function runLeagueSeasonClose(
   supabase: any,
-  data: { season_id: string; top_n: number },
+  data: { season_id: string; top_n: number; override?: SeasonCloseOverride | null },
   userId: string | null,
 ) {
   const { data: season } = await supabase
@@ -1047,6 +1056,24 @@ export async function runLeagueSeasonClose(
   // completion failed after the insert. Resume it below rather than leaving the season open.
   const resumeTournamentId =
     existing?.id && (season as any).status !== "completed" ? (existing.id as string) : null;
+
+  // C3-E: one close rule for every caller. The scheduler passes no override and closes only a ready season.
+  // A staff override is audited before the first write, and a failed audit stops the close.
+  const readiness = await computeSeasonCloseReadiness(data.season_id);
+  const gate = evaluateSeasonCloseGate(readiness, data.override);
+  if (!gate.ok) throw new Error(gate.message);
+  if (gate.overriddenDisputes > 0 && data.override) {
+    if (!userId) throw new Error("Only ILWIR staff can close a season over a disputed result.");
+    await assertSeasonCloseOverrideStaff(userId);
+    await writeSeasonCloseOverrideAudit({
+      seasonId: data.season_id,
+      actorId: userId,
+      engine: "team",
+      reason: data.override.reason.trim(),
+      readiness,
+      overriddenDisputes: gate.overriddenDisputes,
+    });
+  }
 
   const [{ data: standings }, { data: fixtures }] = await Promise.all([
     supabase

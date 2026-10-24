@@ -26,7 +26,6 @@ import {
 } from "@/lib/league-postponement.functions";
 import {
   getSeasonCloseReadiness,
-  recordSeasonCloseOverride,
   executeSeasonCloseWithReadiness,
 } from "@/lib/season-close-readiness.functions";
 import { AdminSurfaceGuide } from "@/components/admin/AdminSurfaceGuide";
@@ -190,7 +189,6 @@ function SeasonRow({
   const closeTeam = useServerFn(closeLeagueSeason);
   const close = isFlex ? closeFlex : closeTeam;
   const readinessFn = useServerFn(getSeasonCloseReadiness);
-  const auditOverrideFn = useServerFn(recordSeasonCloseOverride);
   const [name, setName] = useState<string>(season.name);
   const [feeRm, setFeeRm] = useState<string>(rmFromCents(season.entry_fee_cents));
   const [status, setStatus] = useState<string>(season.status);
@@ -226,30 +224,15 @@ function SeasonRow({
   });
 
   const closeMut = useMutation({
-    // The close control STAYS ENABLED — the organiser may override. What an
-    // override costs is a typed reason and an audit row naming EXACTLY what
-    // was outstanding at the moment of override (the counts, not "forced").
+    // Staff may close over disputed results with a reason of at least 8 characters.
+    // Unplayed matches, unsigned results and unpaid teams are refused by the server
+    // whatever the reason, and the server writes the audit row before the close.
     mutationFn: async () => {
       await executeSeasonCloseWithReadiness({
         seasonId: season.id,
         seasonName: season.name,
         readiness,
         closeFn: close,
-        auditOverrideFn,
-        promptOverrideReason: () => {
-          const reason = (window.prompt ?? (() => null))(
-            `This season is not finished. Type the season name to confirm the override.\n` +
-              `Outstanding: ${readiness?.unplayedFixtures} unplayed fixture(s), ` +
-              `${readiness?.disputedSheets.length} disputed sheet(s), ` +
-              `${readiness?.playedWithoutConfirmedSheet} played without sign-off, ` +
-              `${readiness?.unpaidTeams} unpaid team(s)` +
-              (readiness?.endDatePassed ? "" : ", end date not passed"),
-          );
-          if (reason == null) throw new Error("Close cancelled");
-          const typed = reason.trim();
-          if (typed !== season.name) throw new Error("The typed name did not match.");
-          return typed;
-        },
       });
     },
     onSuccess: () => {

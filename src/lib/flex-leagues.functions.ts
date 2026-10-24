@@ -18,6 +18,13 @@ import {
   seasonFinalsPath,
 } from "@/lib/flex-links";
 import { validateReportedWinner, type SetScore } from "@/lib/flex-set-score";
+import {
+  evaluateSeasonCloseGate,
+  seasonCloseOverrideSchema,
+  type SeasonCloseOverride,
+} from "@/lib/leagues/season-close-gate";
+import { assertSeasonCloseOverrideStaff, writeSeasonCloseOverrideAudit } from "@/lib/leagues/season-close-override";
+import { computeSeasonCloseReadiness } from "@/lib/season-close-readiness.functions";
 import { resolveActiveMembershipTier } from "@/lib/membership.functions";
 import { applyLeagueMemberDiscount, leagueMemberDiscount } from "@/lib/competition-pricing";
 import {
@@ -2224,6 +2231,8 @@ export const closeFlexSeason = createServerFn({ method: "POST" })
       .object({
         season_id: z.string().uuid(),
         top_n_per_division: z.number().int().min(2).max(64).optional(),
+        // C3-E: staff may close over disputed results with a reason. The engine checks the staff role.
+        override: seasonCloseOverrideSchema.optional(),
       })
       .parse(d),
   )
@@ -2252,7 +2261,7 @@ export const closeFlexSeason = createServerFn({ method: "POST" })
  */
 export async function runFlexSeasonClose(
   supabase: any,
-  data: { season_id: string; top_n_per_division?: number },
+  data: { season_id: string; top_n_per_division?: number; override?: SeasonCloseOverride | null },
   userId: string | null,
 ) {
   const { data: season } = await supabase
@@ -2282,6 +2291,24 @@ export async function runFlexSeasonClose(
     existingFinal?.id && (season as any).status !== "completed" ? (existingFinal.id as string) : null;
   if (existingFinal?.id && !resumeTournamentId) {
     return { tournamentId: existingFinal.id as string, seeded: 0, alreadyClosed: true, honoursWarning: null };
+  }
+
+  // C3-E: the same close rule as the team engine. The scheduler passes no override.
+  // A staff override is audited before the first write, and a failed audit stops the close.
+  const readiness = await computeSeasonCloseReadiness(data.season_id);
+  const gate = evaluateSeasonCloseGate(readiness, data.override);
+  if (!gate.ok) throw new Error(gate.message);
+  if (gate.overriddenDisputes > 0 && data.override) {
+    if (!userId) throw new Error("Only ILWIR staff can close a season over a disputed result.");
+    await assertSeasonCloseOverrideStaff(userId);
+    await writeSeasonCloseOverrideAudit({
+      seasonId: data.season_id,
+      actorId: userId,
+      engine: "flex",
+      reason: data.override.reason.trim(),
+      readiness,
+      overriddenDisputes: gate.overriddenDisputes,
+    });
   }
 
   // Spec 015 T072 — qualifier rules (qualifier_rules row, default top 8)

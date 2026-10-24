@@ -18,6 +18,23 @@ vi.mock("@/lib/flex-leagues.functions", () => ({
   adminResolveFlexDispute: (...args: unknown[]) => state.resolveDisputeMock(...args),
   organizerResolveDispute: (...args: unknown[]) => state.resolveDisputeMock(...args),
   closeFlexSeason: (...args: unknown[]) => state.closeFlexSeasonMock(...args),
+  // C3-E: the MCP tool closes through the canonical engine with the verified staff identity.
+  runFlexSeasonClose: (...args: unknown[]) => state.closeFlexSeasonMock(...args),
+}));
+// C3-E: the preview reads readiness first. These cases exercise the confirm path, so the season is ready.
+vi.mock("@/lib/season-close-readiness.functions", () => ({
+  computeSeasonCloseReadiness: async () => ({
+    unplayedFixtures: 0,
+    flexUnplayed: 0,
+    flexDisputed: 0,
+    disputedSheets: [],
+    playedWithoutConfirmedSheet: 0,
+    unpaidTeams: 0,
+    endsAt: null,
+    endDatePassed: true,
+    hasMatches: true,
+    isReady: true,
+  }),
 }));
 
 vi.mock("@/lib/admin-competitions-hub.functions", () => ({
@@ -302,12 +319,13 @@ describe("022 MCP T055 — staff_flex_match_action & staff_close_flex_season", (
       makeCtx(),
     );
     expect(confirmRes.isError).toBeUndefined();
-    expect(state.closeFlexSeasonMock).toHaveBeenCalledWith({
-      data: {
-        season_id: SEASON_ID,
-        top_n_per_division: 2,
-      },
-    });
+    // C3-E: the tool closes through the canonical engine: service client, the same season and
+    // top-N, no override unless asked, and the staff identity the tool verified.
+    expect(state.closeFlexSeasonMock).toHaveBeenCalledWith(
+      expect.anything(),
+      { season_id: SEASON_ID, top_n_per_division: 2, override: null },
+      expect.any(String),
+    );
     expect(state.auditInserts).toHaveLength(1);
     expect(state.auditInserts[0].action).toBe("flex_season.close");
     expect(state.telemetryInserts.some((r) => r.tool === "staff_close_flex_season")).toBe(true);

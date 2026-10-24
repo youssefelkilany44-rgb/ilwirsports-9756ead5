@@ -65,11 +65,19 @@ describe("S-Z29: head-to-head uses the status the database really stores", () =>
     ]);
   });
 
+  it("the admin team close delegates its standings to the canonical engine", () => {
+    // C3-E: admin_close_season no longer ranks standings itself. It calls runLeagueSeasonClose,
+    // which reads played fixtures through the same comparator, so the ranking stays one authority.
+    const src = readFileSync("src/lib/mcp/tools/admin-close-season.ts", "utf8");
+    expect(src).toContain("runLeagueSeasonClose(");
+    expect(src).not.toMatch(/compareStandings\(|buildHeadToHeadIndex\(/);
+  });
+
   it("every caller's query status is one this helper accepts", () => {
+    // season-close.ts is only the organizer notification since the engines were consolidated (C3-E1),
+    // so it no longer reads fixtures. The engine that does is leagues.functions.ts.
     const callers = [
-      "src/lib/leagues/season-close.ts",
       "src/lib/leagues.functions.ts",
-      "src/lib/mcp/tools/admin-close-season.ts",
       "src/lib/mcp/tools/admin-standings-review.ts",
       "src/routes/leagues.$leagueId.tsx",
     ];

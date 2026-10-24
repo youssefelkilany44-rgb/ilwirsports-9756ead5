@@ -103,6 +103,21 @@ vi.mock("@tanstack/react-start/server", () => ({ getRequestHeader: vi.fn(), getR
 vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
 vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: state.client }));
 vi.mock("@/lib/notify.server", () => ({ notifyUsers: vi.fn(async () => undefined) }));
+// C3-E: the close gate reads readiness first. These tests cover the completion path, so the season is ready.
+vi.mock("@/lib/season-close-readiness.functions", () => ({
+  computeSeasonCloseReadiness: async () => ({
+    unplayedFixtures: 0,
+    flexUnplayed: 0,
+    flexDisputed: 0,
+    disputedSheets: [],
+    playedWithoutConfirmedSheet: 0,
+    unpaidTeams: 0,
+    endsAt: null,
+    endDatePassed: true,
+    hasMatches: true,
+    isReady: true,
+  }),
+}));
 vi.mock("@/lib/membership.functions", () => ({ resolveActiveMembershipTier: vi.fn() }));
 vi.mock("@/lib/hitpay-mode", () => ({
   assertHitpayReady: vi.fn(),

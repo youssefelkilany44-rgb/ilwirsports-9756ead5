@@ -43,7 +43,6 @@ import { organizerResolveDispute } from "@/lib/flex-leagues.functions";
 import { reopenMatchSheet } from "@/lib/league-sheet-confirm.functions";
 import {
   getSeasonCloseReadiness,
-  recordSeasonCloseOverride,
   executeSeasonCloseWithReadiness,
 } from "@/lib/season-close-readiness.functions";
 import { useUserId } from "@/hooks/use-user-id";
@@ -98,7 +97,6 @@ function Console() {
   const closeSeasonFn = useServerFn(closeLeagueSeason);
   const publishFn = useServerFn(publishLeague);
   const readinessFn = useServerFn(getSeasonCloseReadiness);
-  const auditOverrideFn = useServerFn(recordSeasonCloseOverride);
 
   const isOrganizer = !!uid && !!league && (league.organizer_id === uid || (league as any).organizer_user_id === uid);
   const seasons = (league?.league_seasons ?? []) as Array<{
@@ -129,7 +127,6 @@ function Console() {
         seasonName: activeSeason.name,
         readiness,
         closeFn: closeSeasonFn,
-        auditOverrideFn,
         topN: playoffTopN,
       });
       qc.invalidateQueries({ queryKey: ["league-console", leagueId] });
