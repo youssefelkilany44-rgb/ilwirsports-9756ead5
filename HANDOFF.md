@@ -5990,3 +5990,9 @@ NEXT: Read the canonical PHASE_STATE.md before resuming. Continue REC's missing-
 - NEW MIGRATIONS: `supabase/migrations/20261025120000_season_playoff_top_n.sql` — definer `public.season_playoff_top_n(uuid)` returning the season's playoff size (default 8), granted to anon and authenticated, `REVOKE ... FROM PUBLIC`, idempotent, `lock_timeout 8s`. PGlite-tested only; NOT applied live.
 - OWNER / COORDINATOR: `package-lock.json` still pins `@lovable.dev/mcp-js` 0.20.1 while `bun.lock` and the installed package are 0.20.0 (needs an npm install, not run here). The six non-English Help & Legal label sets need a native-speaker check. "About the author" links to the founder profile (no authors index exists).
 - NEXT: the coordinator reviews the eight commits, applies the migration after Publish with the other pending ones, and orders the C3-E remainder.
+
+## 2026-10-25 — QA fix: club team wizard conduct gate (not pushed)
+
+- DID: the club "Create Team" wizard now computes `expectedConductHash` from the selected season's `code_of_conduct_md` (added to the seasons select and `EligibleSeason`), the submit step shows the effective conduct text with a required acceptance checkbox (`conduct_accepted` in the draft schema), and `submit()` refuses to register without acceptance + sends `conduct_version_hash` to `registerForLeagueSeason`. Files: `src/routes/clubs_.$clubId.teams.new.tsx`, `src/components/clubs/team-wizard-steps.tsx`, `src/lib/team-wizard.schema.ts`, `src/test/022-lg-conduct-gate.test.ts`.
+- EVIDENCE: `022-lg-conduct-gate` 19/19 (incl. new third-surface test), `tsgo --noEmit` clean, build log "no build errors".
+- NOT DONE: no live browser walkthrough of the club wizard journey (needs an authenticated captain + open season).
