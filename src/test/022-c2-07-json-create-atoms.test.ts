@@ -37,8 +37,9 @@ vi.mock("@/lib/mcp/tools/_admin", async (importOriginal) => {
   };
 });
 
-const schema = z.object(createFromJson.inputSchema);
-const productSchema = (createFromJson.inputSchema.product as z.ZodObject<z.ZodRawShape>).shape;
+const jsonShape = createFromJson.inputSchema as z.ZodRawShape;
+const schema = z.object(jsonShape);
+const productSchema = (jsonShape.product as z.ZodObject<z.ZodRawShape>).shape;
 const draftSchema = createDraft.inputSchema as z.ZodRawShape;
 const BASE = { title: "Club Training Bib", price_cents: 1500, currency: "MYR", kind: "physical", images: [], variants: [] };
 const ATOMS = {
