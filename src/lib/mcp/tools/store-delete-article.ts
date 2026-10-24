@@ -10,7 +10,9 @@ import { classifyToolError, safeDatabaseError } from "../_telemetry";
 import { errorResult, jsonResult, supabaseServiceRole } from "./_admin";
 import { logAdminMutation } from "./_admin-audit";
 import { guardStaffError, requireStaff, STORE_ROLES } from "./_staff";
-import { consumeConfirmationToken, issueConfirmationToken } from "./store-create-article";
+import { fingerprintConfirmState, issueConfirmToken, redeemConfirmTokens } from "./_confirm-token";
+
+const TOOL_NAME = "store_delete_article";
 
 function classifyDbError(err: unknown, fallbackCode: string) {
   const classified = classifyToolError(err);
@@ -72,13 +74,12 @@ export default defineTool({
       status: existing.status,
       mode: effectiveMode,
     };
+    // Phase C M3: actor + tool + article bound, single use (mcp_confirm_token_uses).
+    const fingerprint = fingerprintConfirmState(tokenPayload);
+    const target = String(existing.id);
 
     if (!confirm_token) {
-      const token = issueConfirmationToken({
-        action: "store_delete_article",
-        actorId: guard.userId,
-        payload: tokenPayload,
-      });
+      const token = issueConfirmToken({ actorId: guard.userId, tool: TOOL_NAME, target, fingerprint });
       return jsonResult(
         {
           mode: "preview",
@@ -93,11 +94,11 @@ export default defineTool({
       );
     }
 
-    const verified = consumeConfirmationToken({
-      token: confirm_token,
-      action: "store_delete_article",
+    // Spent BEFORE the write: a replay of this token is refused with confirm_token_used.
+    const verified = await redeemConfirmTokens(sb as any, {
       actorId: guard.userId,
-      payload: tokenPayload,
+      tool: TOOL_NAME,
+      entries: [{ token: confirm_token, target, fingerprint }],
     });
     if (!verified.ok) {
       return errorResult(

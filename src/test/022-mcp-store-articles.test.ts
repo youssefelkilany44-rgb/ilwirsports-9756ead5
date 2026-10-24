@@ -353,6 +353,43 @@ describe("Spec 022 T058 (FR-027): store article MCP tools", () => {
     });
   });
 
+  // Phase C security re-review: the old article token was not single-use, so after a
+  // restore the SAME preview token archived the article again. It must be spent once.
+  it("store_delete_article refuses another staff member's token and a replay after a restore", async () => {
+    const published = {
+      id: ARTICLE_ID,
+      slug: "old-guide",
+      title: "Old Guide",
+      status: "published",
+      published_at: "2026-10-01T00:00:00.000Z",
+      product_id: null,
+    };
+    state.articles.set(ARTICLE_ID, { ...published });
+    const input = { id: ARTICLE_ID, reason: "Archive superseded seasonal guide" };
+    const previewRes: any = await (storeDeleteArticle as any).handler(input, makeCtx(true, "staff-1"));
+    const token = previewRes.structuredContent.article_delete_preview.confirm_token;
+
+    const otherActor: any = await (storeDeleteArticle as any).handler(
+      { ...input, confirm_token: token },
+      makeCtx(true, "staff-2"),
+    );
+    expect(otherActor.isError).toBe(true);
+    expect(otherActor.structuredContent.error.code).toBe("confirm_token_invalid");
+    expect(state.articles.get(ARTICLE_ID)?.status).toBe("published");
+
+    const first: any = await (storeDeleteArticle as any).handler({ ...input, confirm_token: token }, makeCtx(true, "staff-1"));
+    expect(first.isError).toBeFalsy();
+    expect(state.auditRows).toHaveLength(1);
+
+    // Restored to the exact state the preview showed: same fingerprint, still refused.
+    state.articles.set(ARTICLE_ID, { ...published });
+    const replay: any = await (storeDeleteArticle as any).handler({ ...input, confirm_token: token }, makeCtx(true, "staff-1"));
+    expect(replay.isError).toBe(true);
+    expect(replay.structuredContent.error.code).toBe("confirm_token_used");
+    expect(state.articles.get(ARTICLE_ID)?.status).toBe("published");
+    expect(state.auditRows).toHaveLength(1);
+  });
+
   it("store_set_article_status gates published and scheduled transitions on readiness >= 60 and published_at", async () => {
     state.articles.set(ARTICLE_ID, {
       id: ARTICLE_ID,
