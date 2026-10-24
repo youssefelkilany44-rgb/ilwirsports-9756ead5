@@ -211,3 +211,63 @@ makes it a test rather than a review habit.
 | `moderator` | yes | **yes (1)** | admitted by staff recovery |
 | `user` | no | n/a | player tools only, correctly |
 
+
+---
+
+## C2-07 — store coverage re-check (2026-10-24, Phase C worker #3)
+
+Scope: can an assistant, through MCP alone, create and manage **every product kind** the
+store supports? Method: read the shared contract (`src/lib/store-product-schema.ts`), the
+authority (`src/lib/store/product-authority.server.ts`) and the store tool schemas, and
+compare. **No tool was executed; no live data was read.** Every row is a source reading.
+
+### The kinds, as the code actually defines them
+
+`product_kind` is a legacy string (`physical`, `power_up`, and — in tool schemas —
+`digital_download`, `external_link`). The capability resolver does not branch on it alone:
+it reads `fulfillment_type` (`physical | digital | service | entitlement | none`),
+`billing_model`, `inventory_policy`, `delivery_method` and `payment_policy`, with
+`KIND_DEFAULTS` filling whatever is omitted. So "every product kind" means those atoms, not
+the legacy kind string.
+
+### Coverage
+
+| Job | Tool | Guard | Preview → confirm | Audit | Test |
+|---|---|---|---|---|---|
+| Create any kind (draft) | `store_create_product_draft` | `STORE_ROLES` | no (drafts are non-destructive) | yes | `022-mcp-store-articles`, matrix |
+| Create from a full JSON payload | `store_create_product_from_json` | `STORE_ROLES` | no | yes | `022-sm-store-mcp-matrix` |
+| Edit any field incl. variants/stock/price/SEO | `store_update_product_draft` (`patch: draftPatchSchema`) | `STORE_ROLES` | preview → `diff_hash` | yes | `022-sm-price-propagation` |
+| Variants / stock | `store_set_variants` | `STORE_ROLES` | preview → `diff_hash` | yes | `022-s-packages` |
+| Photos (URL + upload), reorder, remove | `store_manage_product_media`, `attach_product_media_with_confirmation` | `STORE_ROLES` | attach: yes | yes | matrix |
+| Digital file attach | `store_attach_digital_asset`, `store_create_digital_upload` | `STORE_ROLES` | — | yes | matrix |
+| Publish / unpublish / archive / restore | `store_publish_product_with_confirmation`, `store_set_product_active` | `STORE_ROLES` | preview → bound confirm token | yes | `022-sm-publish-confirm-retry` |
+| Delete | `store_delete_product` | `STORE_ROLES` | confirm token | yes | matrix |
+| Orders + refunds | `store_list_orders`, `store_get_order`, `store_update_order_status`, `store_refund_order` | `STORE_ROLES` | refund: ceiling guard | yes | `022-s-refund-ceiling.pglite` |
+| Promo codes / marketing / packages / bundles | `store_manage_promo_code`, `store_manage_marketing`, `store_manage_product_packages` | `STORE_ROLES` | — | yes | matrix |
+
+### The one real gap, and why it is not a capability hole
+
+`store_create_product_draft`'s `inputSchema` exposes `product_kind` and a two-value
+`billing_model`, but **not** `fulfillment_type`, `inventory_policy`, `delivery_method`,
+`payment_policy`, `requires_package`, `free_claim_limit` or `download_limit` — even though
+the contract it feeds (`store-product-schema.ts`) accepts all of them and
+`store_update_product_draft` accepts the whole `draftPatchSchema` as `patch`.
+
+So an assistant **cannot** create a `fulfillment_type: "service"` or `"entitlement"`
+product in one call. It can create the draft and then patch the atoms in a second call,
+which is a real extra round trip but not a missing capability. `store_create_product_from_json`
+has the same narrower surface (`kind` defaults to `physical`, `billing_model` is
+`one_time | free`).
+
+Not changed in this pass, deliberately: widening these schemas changes what an assistant
+may send at creation, and I could not verify end-to-end that
+`contractToProductFields` forwards every atom to the insert. Widening it blind could
+persist a field the write path drops, which is worse than a documented extra step.
+
+**UNVERIFIED:** whether `contractToProductFields` forwards `fulfillment_type` and the other
+atoms into the created row. Confirm before widening the create schemas.
+
+### Registry
+
+No tool was added or removed, so `all-mcp-tools-registered`, `mcp-boundary-audit` S-M01,
+`s019-article-tools` and `mcp-tool-error-contract-d9` counts are unchanged by this pass.

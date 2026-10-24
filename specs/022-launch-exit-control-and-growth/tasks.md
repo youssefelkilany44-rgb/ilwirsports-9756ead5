@@ -851,6 +851,22 @@ lane MCP.
 
 ## Phase C.2 (2026-10-24)
 
+- [x] C2-07 store MCP coverage re-check — analysis + capability matrix delivered; the one real gap
+  is DOCUMENTED, NOT FILLED (reason below).
+  - `specs/005-mcp-staff-operations/capability-matrix.md` gains a "C2-07 store coverage re-check"
+    section: the ten jobs (create every kind, edit any field, variants, photos, digital attach,
+    publish/unpublish/archive/delete, orders/refunds, promos/marketing/packages) mapped to tool →
+    guard → preview/confirm → audit → test.
+  - Gap found: `store_create_product_draft` and `store_create_product_from_json` expose a narrower
+    schema than the contract they feed — `fulfillment_type`, `inventory_policy`, `delivery_method`,
+    `payment_policy`, `requires_package`, `free_claim_limit` and `download_limit` are not settable at
+    creation. `store_update_product_draft` accepts the whole `draftPatchSchema` as `patch`, so the
+    atoms are reachable in a second call: an extra round trip, not a missing capability.
+  - NOT filled on purpose: widening the create schemas changes what an assistant may send, and
+    whether `contractToProductFields` forwards every atom into the insert is UNVERIFIED. Widening it
+    blind could persist a field the write path drops. Recorded in the matrix as the next step.
+  - No tool added or removed → registry counts unchanged.
+
 - [x] C2-06 remainder — `audit_failed` surfaced at top level in every audited store MCP write wrapper,
   plus the store scenario walk-through.
   - `withAuditOutcome` in `src/lib/mcp/tools/_safe-store-error.ts`; applied to `store-set-variants`,
