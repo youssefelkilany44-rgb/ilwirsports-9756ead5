@@ -851,6 +851,50 @@ lane MCP.
 
 ## Phase C.2 (2026-10-24)
 
+## Phase C.3 handoff worker (2026-10-25)
+
+Started from HEAD `08a10664a`, mid-TASK 1. No push.
+
+| # | Task | State | Commit | Tests |
+|---|---|---|---|---|
+| 1 | Organizers set their own season's playoff size | **DONE** | `588ed473d` | `022-c3-e-organizer-playoff-size` 16/16 |
+| 2 | League & season lifecycle for staff | **PARTIAL** — delete rule only | `950c385b0` | `022-c3-e-league-delete-guard` 8/8 |
+| 3 | Entry price edits apply only to future payments | NOT DONE | — | — |
+| 4 | Players: remove, report, message | NOT DONE | — | — |
+| 5 | Staff reschedule of a flex match | NOT DONE | — | — |
+| 6 | Per-player issues view | NOT DONE | — | — |
+| 7 | Staff Lens inline actions | NOT DONE | — | — |
+| 8 | Admin league screen as one flow | NOT DONE | — | — |
+| 9 | Real analytics on every admin tab | NOT DONE | — | — |
+| 10 | Connector status page | NOT DONE | — | — |
+
+### TASK 1 notes
+
+- Bug found in the uncommitted work and fixed: the guard read only `leagues.organizer_id`, but
+  league creation writes `organizer_user_id` and `leagues.functions.ts:186` treats either as
+  ownership — so the organizer of every league created since that column landed would have been
+  refused on their own console. The guard now reads both; a test pins it.
+- Decision (safer option): the console stays organizer-gated. Competition staff can set the size
+  through the staff MCP tool and the shared module, but admitting them to the console would also
+  hand them close-season and publish. Server-side authority is unchanged.
+- Deviation, recorded: the console is English-only throughout, so the new strings are English
+  too rather than six translated keys on an otherwise-English screen. A console-wide i18n pass
+  is a separate job; mixing languages on one screen is worse than a consistent one.
+
+### TASK 2 — exactly what remains
+
+Shipped: the delete rule (`leagueDeleteDecision`) as a pure function over
+`{ seasonCount, paidEntryCount, playedFixtureCount, playedFlexMatchCount }`, with the reason text
+and the Archive suggestion.
+
+Not shipped, deliberately: the count reader (which tables count as paid and as played — this
+needs review against the live schema before a destructive control exists), the archive action,
+the server function, the MCP tool, the admin UI, and the other verbs: edit league/season,
+open/close registration, re-open a closed season (reason 8+ chars, must not touch honours or
+trophies already awarded), hide, archive. Reuse `createLeague`, `createSeason`,
+`publishLeague`, `closeLeagueSeason` and the flex equivalents — do not build a second engine.
+
+
 - [x] C2-07 store MCP coverage re-check — analysis + capability matrix delivered; the one real gap
   is DOCUMENTED, NOT FILLED (reason below).
   - `specs/005-mcp-staff-operations/capability-matrix.md` gains a "C2-07 store coverage re-check"
