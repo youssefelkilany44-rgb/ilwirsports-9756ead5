@@ -33,6 +33,9 @@ export type EligibleSeason = {
   entry_fee_cents: number | null;
   max_teams: number | null;
   currency?: string | null;
+  // The season's own conduct text, if the organizer wrote one; the effective
+  // text falls back to the shared default in `src/lib/league-conduct.ts`.
+  code_of_conduct_md?: string | null;
   league: {
     id: string;
     name: string;
@@ -455,9 +458,11 @@ export function createTeamWizardSteps({
     // ── Step 8: Submit for Season Approval (T129 / FR-118) ─────────────
     {
       title: "Submit Registration",
-      render: ({ data }) => {
+      render: ({ data, update }) => {
         const selectedSeason = seasons.find((s) => s.id === data.season_id);
         const feeCents = selectedSeason?.entry_fee_cents ?? 0;
+        const effectiveConduct =
+          selectedSeason?.code_of_conduct_md?.trim() || DEFAULT_CONDUCT_MARKDOWN;
 
         return (
           <div className="space-y-4">
