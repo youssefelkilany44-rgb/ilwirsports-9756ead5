@@ -5960,3 +5960,13 @@ NEXT: Read the canonical PHASE_STATE.md before resuming. Continue REC's missing-
 - NEXT: SE to handle the owned paths; coordinator to integrate the LG cleanup and rerun TSC on the current base.
 - SKILLS TABLE: `accessibility` was loaded from `C:\Users\joo\.codex\skills\accessibility\SKILL.md`; it informed the visible accessible-name and 44 px target checks.
 - self-score: 8/10 (UX-owned fix and focused evidence are complete; full T082 awaits SE-owned work and coordinator TSC).
+
+## 2026-10-24 — Phase C.2 continuation (Haiku 5.5, release/022, not pushed)
+
+- DID: C2-05 committed `f6120bb5d` (HitPay admin settings: migration 20261024100000 not applied live, one runtime resolver `src/lib/hitpay-runtime.server.ts`, admin panel in `/admin/payments`, LIVE banner, call sites moved, pins moved with reasons). C2-06 PARTIAL `788b2acd7` (audit outcome surfaced: `audit_failed` and `audit_trace_id`; S-M04 re-pinned). C2-09 type fix `2f58ec667`. C2-10 addendum and PHASE_STATE entry committed in the next commit.
+- EVIDENCE: new suites green one file per run: `022-c2-hitpay-settings.pglite` 18/18, `022-c2-hitpay-runtime` 16/16, `022-c2-hitpay-settings-core` 15/15, `022-c2-hitpay-webhook-salts` 7/7, `022-c2-hitpay-call-sites` 25/25, `022-c2-audit-surfacing` 7/7. About 55 call-site, money, MCP and gate files green (see tasks.md). `tsc --noEmit`: 2 errors, both in the untouched `src/test/021-root-locale.test.tsx` (the node_modules in use is a junction to `head-check`, whose `@tanstack/start-server-core` lacks `request-response`).
+- FAILED (pre-existing, not touched): `store-e2e-comprehensive` 2 source-text pins (checkout tier text; `product_kind` in `commerce-quote.server.ts`).
+- BLOCKED: the linked `phase-c-0929/node_modules` was emptied by another session while this run was going; `phase-c-release/node_modules` now points to a junction to `head-check/node_modules` (this worktree only). Restore the original link once `phase-c-0929` is rebuilt.
+- NOT DONE: C2-06 store scenario walk-through and `evidence/phase-c2/store-scenarios.md`; C2-07 MCP full store control; C2-08 author and trust copy (CV not readable here: PDF renderer missing); C3-A..F; C3-E1 season auto-close scheduler (wrong column, missing table, no readiness gate).
+- OWNER QUESTIONS: membership recurring billing still sends the deprecated `webhook` key to HitPay's recurring endpoint (not covered by T190; UNVERIFIED); the live probe endpoint is UNVERIFIED until the first real GO LIVE.
+- NEXT: coordinator reviews the three commits, applies the read-only probe, and decides on the migration `20261024100000` after the Publish window.
