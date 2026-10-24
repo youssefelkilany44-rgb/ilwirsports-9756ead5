@@ -292,3 +292,40 @@ schema does not advertise them yet.
 
 No tool was added or removed, so `all-mcp-tools-registered`, `mcp-boundary-audit` S-M01,
 `s019-article-tools` and `mcp-tool-error-contract-d9` counts are unchanged by this pass.
+
+## C3-F — MCP completeness re-check (2026-10-25, Phase C worker #4)
+
+Scope: the areas the owner listed. Each row was checked by reading the tool file (or the shared helper it delegates to) and by mapping each tool name to the test files that mention it. "Guard" is the `requireStaff` or `requireAdmin` call, or the shared helper a thin wrapper calls. A wrapper with no guard of its own is not a gap until its helper is read: `src/lib/store-order-ops.server.ts` applies `requireStaff` to every order call. "Test" lists files that name the tool; GAP means no file exercises its behaviour.
+
+| Job | Tool | Guard | Preview → confirm | Audit | Test |
+|---|---|---|---|---|---|
+| Sessions: list and search | `admin_sessions` | `requireStaff`, STAFF_ROLES | not needed (read) | none (read) | `022-mcp-admin-sessions` |
+| Sessions: cancel, refund, notify | `admin_session_action` | `requireStaff`, STAFF_ROLES | `confirm_token` | audit call | `022-mcp-admin-sessions` |
+| Leagues: flex match resolve, void, force-confirm | `staff_flex_match_action` | `requireStaff`, COMPETITION_ROLES | `confirm_token` | audit call | `022-mcp-staff-flex` |
+| Leagues: team fixtures, registrations, results, sheets | `staff_team_league_action` | `requireStaff`, COMPETITION_ROLES | `confirm_token` | audit call | `022-mcp-staff-team-league` |
+| Leagues: close a flex season (C3-E) | `staff_close_flex_season` | `requireStaff`, COMPETITION_ROLES; the engine re-checks the staff role | `confirm_token` bound to `override_disputes`; the preview returns `would_close` and the outstanding counts | audit call; the engine writes `season_close_override` before any close write | `022-mcp-staff-flex`, `022-c3-e-season-close-override` |
+| Leagues: close a team season (C3-E) | `admin_close_season` | `requireStaff`, COMPETITION_ROLES; the engine re-checks the staff role | `confirm_token` (preview, then confirm) | audit call; the engine writes `season_close_override` before any close write | `022-c3-e-admin-close-season`, `mcp-competition-lane` |
+| Leagues: standings review | `admin_standings_review` | `requireStaff`, COMPETITION_ROLES | not needed (read) | none (read) | GAP: no test file names it |
+| Articles: create | `store_create_article` | `requireStaff`, STORE_ROLES | `confirm_token` | audit call | `022-mcp-store-articles`, `s019-article-tools` |
+| Articles: read and list | `store_get_article`, `store_list_articles` | `requireStaff`, STORE_ROLES | not needed (read) | none (read) | `s019-article-tools` |
+| Articles: edit | `store_update_article` | `requireStaff`, STORE_ROLES | not needed; reversible; any edit locks the copy with `metadata.auto=false` | audit call | `s019-article-tools` |
+| Articles: publish, schedule, unpublish | `store_set_article_status` | `requireStaff`, STORE_ROLES | not needed; readiness of 60 or more is enforced | audit call | `022-mcp-store-articles`, `s019-article-tools` |
+| Articles: archive | `store_delete_article` | `requireStaff`, STORE_ROLES | `confirm_token` | audit call | `022-mcp-store-articles` |
+| SEO: route audit | `seo_route_audit` | `requireStaff`, STAFF_ROLES | not needed (read; allow-listed origin only) | audit call | `022-mcp-seo-audit` |
+| Reviews: list, hide, restore | `admin_reviews_moderate` | `requireStaff`, STAFF_ROLES | not needed; reversible; a reason of 8 or more characters is required | database moderation authority | GAP: only `022-rv-connector-guide` names it, no behaviour test |
+| Article comments: hide, restore | `admin_article_comments_moderate` | `requireStaff`, STAFF_ROLES | not needed; reversible; a reason of 8 or more characters is required | database moderation authority | GAP: only `022-rv-connector-guide` names it, no behaviour test |
+| Members: membership grant, revoke, reset test | `admin_membership_action` | `requireAdmin` | `confirm_token` | audit call | `022-mcp-admin-membership` |
+| Members: suspend, classify, role grants | `admin_user_action` | `requireAdmin`; role grants also need super_admin and two confirmations | `confirm_token` | audit call | `022-mcp-admin-user-action`, `022-mcp-confirm-token` |
+| Payments: health (secret names only, never values) | `admin_payments_health` | `requireAdmin` | not needed (read) | none (read) | `022-mcp-admin-payments` |
+| Payments: actions | `admin_payments_action` | `requireAdmin` | `confirm_token` | audit call | `022-mcp-admin-payments` |
+| Feature flags | `admin_feature_flags` | `requireAdmin` | `confirm_token` | audit call | `022-mcp-feature-flags`, `022-mcp-confirm-token` |
+| Errors | `admin_errors` | `requireAdmin` | not needed (read) | none (read) | `022-mcp-admin-errors` |
+| Store orders: list, detail, sales | `store_list_orders`, `store_get_order`, `store_sales_report` | `guardStore` → `requireStaff` in `src/lib/store-order-ops.server.ts` | not needed (read) | none (read) | `mcp-full-control-1008` |
+| Store orders: fulfil (pack, ship with tracking, deliver, cancel) | `store_update_order_status` | `guardStore`; shipment fields are refused on digital orders (C2-02) | the store's state machine | audit call | `022-c2-mcp-order-shipment`, `022-c2-admin-order-shipment` |
+| Store orders: refund | `store_refund_order` | `guardStore` with `REFUND_TOOL_ROLES` (admin, super_admin, store_manager) | `dry_run` and a `confirm` flag; idempotent | audit call (two write paths) | `022-w4-store-refund-replay`, `022-mcp-confirm-token-uses.pglite` |
+| Store products: create, edit, publish, media, packages, promos, marketing | see the C2-07 section above | see the C2-07 section above | see the C2-07 section above | see the C2-07 section above | see the C2-07 section above |
+
+GAPS found by this pass (not fixed here):
+- `admin_standings_review`: no behaviour test.
+- `admin_reviews_moderate` and `admin_article_comments_moderate`: no behaviour test. The reason rule is in the tool, but nothing exercises the hide or restore path.
+- Not present as MCP tools (checked by tool name): create league, create season, edit league, delete season, reschedule a flex match, and a staff report on a player. `reopen_season` is named only in `admin-staff-recovery.ts`; check it before relying on it. Present but outside the C3-E close path: `staff_flex_match_action` void_match, `staff_team_league_action` enter_result and reopen_sheet, and `host_remove_player` and `host_message_players` (host-scoped, not staff-wide).
