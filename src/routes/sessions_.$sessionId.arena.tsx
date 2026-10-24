@@ -3751,7 +3751,10 @@ const FinalizeSummary = memo(function FinalizeSummary({
     try {
       if (navigator.share) navigator.share({ text }).catch(() => {});
       else if (navigator.clipboard?.writeText)
-        navigator.clipboard.writeText(text).then(() => toast.success("Summary copied"));
+        navigator.clipboard.writeText(text).then(
+          () => toast.success("Summary copied"),
+          () => toast.error("Could not copy the summary. Select the text and copy it by hand."),
+        );
     } catch {
       /* */
     }

@@ -182,7 +182,7 @@ function SeoHubQaPage() {
                   >
                     <td className="px-3 py-2 text-xs text-muted-foreground">{r.scope}</td>
                     <td className="px-3 py-2 font-mono text-xs">
-                      <a className="hover:underline" href={r.url} target="_blank" rel="noreferrer">
+                      <a className="hover:underline" href={r.url} target="_blank" rel="noopener noreferrer">
                         {r.url.replace("https://ilwirsports.app", "")}
                       </a>
                     </td>

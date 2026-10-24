@@ -64,7 +64,7 @@ function CiRunPill({ run }: { run: CiRunStatus | null }) {
     </span>
   );
   return run.html_url ? (
-    <a href={run.html_url} target="_blank" rel="noreferrer" title={`Run #${run.id ?? ""}`}>
+    <a href={run.html_url} target="_blank" rel="noopener noreferrer" title={`Run #${run.id ?? ""}`}>
       {inner}
     </a>
   ) : (
@@ -605,7 +605,7 @@ function SeoFindingsAdmin() {
                 <a
                   href={evidenceFor.evidence_url}
                   target="_blank"
-                  rel="noreferrer"
+                  rel="noopener noreferrer"
                   className="text-emerald-300 underline-offset-2 hover:underline"
                 >
                   {evidenceFor.evidence_url} ↗

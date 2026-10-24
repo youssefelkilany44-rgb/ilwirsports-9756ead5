@@ -677,7 +677,7 @@ function OrderDetailPage() {
                       <a
                         href={p.receipt_url}
                         target="_blank"
-                        rel="noreferrer"
+                        rel="noopener noreferrer"
                         aria-label="Open full DuitNow receipt"
                         className="group mt-2 inline-flex items-center gap-2 rounded-lg border border-border bg-card p-1.5 ring-1 ring-emerald-900/40 hover:ring-emerald-400/40"
                       >

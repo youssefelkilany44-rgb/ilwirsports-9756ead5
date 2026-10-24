@@ -187,9 +187,15 @@ describe("T143 session review nudges", () => {
 
   it("gives the host a WhatsApp share link and the player a gentle review prompt", async () => {
     render(createElement(HostReviewNudges, { sessionId, sessionTitle: "Saturday football" }));
-    const share = screen.getByRole("link", { name: /share on whatsapp/i });
-    const shareUrl = new URL(share.getAttribute("href")!);
-    expect(shareUrl.hostname).toBe("wa.me");
+    // C2-04: the share is a button that opens the whatsapp:// scheme (never wa.me,
+    // which 302s to api.whatsapp.com and dies in the preview frame). The behaviour
+    // pinned is unchanged: the message carries the session title and its link.
+    const openSpy = vi.spyOn(window, "open").mockImplementation(() => ({}) as Window);
+    const share = screen.getByRole("button", { name: /share on whatsapp/i });
+    fireEvent.click(share);
+    const shareUrl = new URL(String(openSpy.mock.calls[0]?.[0]));
+    openSpy.mockRestore();
+    expect(shareUrl.protocol).toBe("whatsapp:");
     expect(shareUrl.searchParams.get("text")).toContain("Saturday football");
     expect(shareUrl.searchParams.get("text")).toContain(`/sessions/${sessionId}`);
 

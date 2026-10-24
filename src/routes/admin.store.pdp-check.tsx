@@ -126,7 +126,7 @@ function PdpFrame({ width, slug }: { width: number; slug: string }) {
           <a
             href={`/product/${slug}`}
             target="_blank"
-            rel="noreferrer"
+            rel="noopener noreferrer"
             className="text-emerald-300 hover:underline"
           >
             Open ↗

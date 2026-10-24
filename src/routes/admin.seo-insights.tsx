@@ -532,7 +532,7 @@ function SeoInsightsPage() {
                       href={r.page}
                       className="truncate text-gold hover:underline"
                       target="_blank"
-                      rel="noreferrer"
+                      rel="noopener noreferrer"
                     >
                       {new URL(r.page).pathname}
                     </a>
@@ -556,7 +556,7 @@ function SeoInsightsPage() {
                     className="text-gold hover:underline"
                     href={p}
                     target="_blank"
-                    rel="noreferrer"
+                    rel="noopener noreferrer"
                   >
                     {p}
                   </a>
@@ -748,7 +748,7 @@ function UrlInspectionPanel() {
                   className="mt-2 inline-block text-gold hover:underline"
                   href={result.inspectionUrl}
                   target="_blank"
-                  rel="noreferrer"
+                  rel="noopener noreferrer"
                 >
                   Open in Search Console →
                 </a>
@@ -767,7 +767,7 @@ function UrlInspectionPanel() {
               key={l.href}
               href={l.href}
               target="_blank"
-              rel="noreferrer"
+              rel="noopener noreferrer"
               download
               className="rounded-full border border-white/15 bg-white/5 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.15em] text-pearl hover:bg-white/10"
             >

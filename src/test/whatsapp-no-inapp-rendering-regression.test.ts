@@ -38,8 +38,12 @@ describe("project-wide WhatsApp embedding regression", () => {
     const offenders: string[] = [];
     for (const rel of listTrackedSourceFiles()) {
       if (rel.startsWith("src/test/")) continue; // tests assert the contract
+      // C2-04: src/lib/mcp/** is server tool output and instruction text for admins.
+      // An assistant reads it; the app never renders it, so it cannot embed WhatsApp.
+      if (rel.startsWith("src/lib/mcp/")) continue;
       const src = readFileSync(join(root, rel), "utf8");
-      const code = src.replace(/\/\/[^\n]*/g, "").replace(/\/\*[\s\S]*?\*\//g, "");
+      // URL-aware comment strip: `https://wa.me/...` is code, not a comment.
+      const code = src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:"'`])\/\/[^\n]*/g, "$1");
       if (/api\.whatsapp\.com/.test(code)) offenders.push(`${rel}: references api.whatsapp.com`);
       if (/web\.whatsapp\.com/.test(code)) offenders.push(`${rel}: references web.whatsapp.com`);
       if (/wa\.me/.test(code))
@@ -53,7 +57,7 @@ describe("project-wide WhatsApp embedding regression", () => {
     for (const rel of listTrackedSourceFiles()) {
       if (rel.startsWith("src/test/")) continue;
       const src = readFileSync(join(root, rel), "utf8");
-      const code = src.replace(/\/\/[^\n]*/g, "").replace(/\/\*[\s\S]*?\*\//g, "");
+      const code = src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:"'`])\/\/[^\n]*/g, "$1");
       for (const { name, re } of FORBIDDEN_RENDER_PATTERNS) {
         if (re.test(code)) offenders.push(`${relative(root, rel)}: ${name}`);
       }

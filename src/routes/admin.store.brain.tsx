@@ -425,7 +425,7 @@ function StoreBrainPanel() {
                         <a
                           href={`/admin/store/products?edit=${encodeURIComponent(p.id)}`}
                           target="_blank"
-                          rel="noreferrer"
+                          rel="noopener noreferrer"
                           className="shrink-0 text-xs text-emerald-300 hover:underline"
                         >
                           Edit <ExternalLink className="inline h-3 w-3" />

@@ -903,7 +903,7 @@ const optionalUrl = z
       const trimmed = v.trim();
       return trimmed === "" ? null : trimmed;
     },
-    z.union([z.string().url("Must be a valid URL (e.g. https://example.com)"), z.null()]),
+    z.union([z.string().url("Must be a full https:// address"), z.null()]),
   )
   .optional();
 

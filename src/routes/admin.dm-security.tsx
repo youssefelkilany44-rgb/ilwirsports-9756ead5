@@ -531,7 +531,7 @@ function DmSecurityPage() {
               <input
                 value={draftCfg.webhookUrl}
                 onChange={(e) => setDraftCfg({ ...draftCfg, webhookUrl: e.target.value })}
-                placeholder="https://hooks.example.com/dm-security"
+                placeholder="https://"
                 className="w-full rounded-md border border-gold/20 bg-onyx px-2 py-1.5 text-pearl placeholder:text-mist focus:outline-none focus:border-emerald-core/60"
               />
               <p className="text-[10px] text-mist">

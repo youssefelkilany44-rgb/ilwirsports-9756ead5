@@ -146,7 +146,7 @@ function PerformanceTable({ dimension }: { dimension: Dim }) {
                             <a
                               href={r.keys[0]}
                               target="_blank"
-                              rel="noreferrer"
+                              rel="noopener noreferrer"
                               className="text-primary hover:underline inline-flex items-center gap-1 break-all"
                             >
                               {r.keys[0].replace("https://ilwirsports.app", "")}
@@ -224,7 +224,7 @@ function CompetitorPanel() {
             <a
               href={`https://${c.domain}`}
               target="_blank"
-              rel="noreferrer"
+              rel="noopener noreferrer"
               className="text-xs text-primary hover:underline inline-flex items-center gap-1"
             >
               {c.domain} <ExternalLink className="h-3 w-3" />

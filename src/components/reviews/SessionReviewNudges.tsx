@@ -2,6 +2,9 @@ import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { MessageCircle, Star } from "lucide-react";
 import { APP_ORIGIN } from "@/lib/routes";
+import { openExternal } from "@/lib/external-open";
+import { copyTextWithFallback } from "@/lib/clipboard";
+import { toast } from "sonner";
 import { requestSessionReviewNudges } from "@/lib/session-reviews.nudges.functions";
 
 function sessionPath(sessionId: string) {
@@ -11,7 +14,16 @@ function sessionPath(sessionId: string) {
 function whatsappShareUrl(sessionId: string, title: string) {
   const sessionUrl = new URL(sessionPath(sessionId), APP_ORIGIN).toString();
   const message = `Thanks for joining ${title}. If you have a moment, please share an honest review of the session: ${sessionUrl}`;
-  return `https://wa.me/?text=${encodeURIComponent(message)}`;
+  return `whatsapp://send?text=${encodeURIComponent(message)}`;
+}
+
+/** Opens the WhatsApp share sheet; if the device refuses, the session link is copied instead. */
+function shareOnWhatsApp(sessionId: string, title: string) {
+  const result = openExternal(whatsappShareUrl(sessionId, title), { context: "review_nudge_share" });
+  if (result.ok) return;
+  void copyTextWithFallback(new URL(sessionPath(sessionId), APP_ORIGIN).toString()).then((copied) =>
+    copied ? toast.success("WhatsApp did not open. The session link was copied.") : toast.error("Could not share. Copy the session link from your browser."),
+  );
 }
 
 export function HostReviewNudges({
@@ -77,15 +89,14 @@ export function HostReviewNudges({
           </div>
         </div>
         <div className="flex shrink-0 flex-col gap-2 sm:w-52">
-          <a
-            href={whatsappShareUrl(sessionId, sessionTitle)}
-            target="_blank"
-            rel="noopener noreferrer"
+          <button
+            type="button"
+            onClick={() => shareOnWhatsApp(sessionId, sessionTitle)}
             className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-emerald-300/30 bg-emerald-300/10 px-4 py-2.5 text-sm font-semibold text-emerald-100 transition-colors hover:bg-emerald-300/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-200"
           >
             <MessageCircle aria-hidden="true" className="h-4 w-4" />
             Share on WhatsApp
-          </a>
+          </button>
           <button
             type="button"
             onClick={sendReminder}

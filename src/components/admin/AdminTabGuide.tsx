@@ -76,7 +76,7 @@ export function AdminTabGuide({
             <a
               href={docsHref}
               target="_blank"
-              rel="noreferrer"
+              rel="noopener noreferrer"
               className="inline-flex items-center gap-1 text-xs font-medium text-emerald-300 hover:text-emerald-200"
             >
               Open documentation <ExternalLink className="h-3 w-3" />

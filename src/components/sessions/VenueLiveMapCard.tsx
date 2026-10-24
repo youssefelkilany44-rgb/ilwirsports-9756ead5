@@ -392,7 +392,7 @@ export function VenueLiveMapCard({
           <a
             href="https://www.openstreetmap.org/copyright"
             target="_blank"
-            rel="noreferrer"
+            rel="noopener noreferrer"
             onClick={(e) => e.stopPropagation()}
             onPointerDown={(e) => e.stopPropagation()}
             className="pointer-events-auto underline text-pearl/80 hover:text-pearl"

@@ -159,7 +159,7 @@ export function ChatBubble({
                         <ReplyQuote quote={quoted} mine={mine} onJump={onJumpToQuoted} />
                       </div>
                     )}
-                    <a href={msg.media_url} target="_blank" rel="noreferrer" className="block">
+                    <a href={msg.media_url} target="_blank" rel="noopener noreferrer" className="block">
                       <SmartImage
                         src={msg.media_url}
                         width={msg.media_width ?? 260}

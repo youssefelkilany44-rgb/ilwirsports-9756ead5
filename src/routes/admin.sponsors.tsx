@@ -179,7 +179,7 @@ function SponsorsPage() {
       if (!/^https?:$/.test(u.protocol)) return "Use http:// or https://";
       return null;
     } catch {
-      return "Enter a valid URL (e.g. https://example.com)";
+      return "Enter a full https:// address";
     }
   })();
 
@@ -684,7 +684,7 @@ function SponsorsPage() {
                 <input
                   type="url"
                   inputMode="url"
-                  placeholder="https://example.com"
+                  placeholder="https://"
                   value={editing.website ?? ""}
                   onChange={(e) => setEditing({ ...editing, website: e.target.value })}
                   className={inputCls}

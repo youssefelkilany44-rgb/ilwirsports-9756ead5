@@ -756,7 +756,7 @@ export function SeoDiagnosticsPanel() {
                     <a
                       href={dispatchResult.runUrl}
                       target="_blank"
-                      rel="noreferrer"
+                      rel="noopener noreferrer"
                       className="underline hover:text-pearl"
                     >
                       open run

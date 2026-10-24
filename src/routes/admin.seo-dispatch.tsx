@@ -326,7 +326,7 @@ function SeoDispatchPage() {
                   className="text-gold underline"
                   href={result.runUrl}
                   target="_blank"
-                  rel="noreferrer"
+                  rel="noopener noreferrer"
                 >
                   {result.runName ?? result.workflow} ·{" "}
                   <span data-testid="run-id">{result.runId}</span>

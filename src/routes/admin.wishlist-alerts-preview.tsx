@@ -179,7 +179,7 @@ function WishlistAlertsPreviewPage() {
                       <a
                         href={preview.productUrl}
                         target="_blank"
-                        rel="noreferrer"
+                        rel="noopener noreferrer"
                         className="text-amber-300 underline"
                       >
                         {preview.productUrl}
@@ -296,7 +296,7 @@ function WishlistAlertsPreviewPage() {
                       <a
                         href={a.product_url}
                         target="_blank"
-                        rel="noreferrer"
+                        rel="noopener noreferrer"
                         className="text-amber-300 underline"
                       >
                         {a.product_url}

@@ -198,7 +198,7 @@ function FeedRow({ label, url }: { label: string; url: string }) {
       <div className="min-w-0 flex-1">
         <div className="text-sm font-semibold text-foreground">{label}</div>
         <div className="mt-0.5 break-all text-[11px] text-foreground/60">
-          <a href={url} target="_blank" rel="noreferrer" className="hover:text-muted-foreground">
+          <a href={url} target="_blank" rel="noopener noreferrer" className="hover:text-muted-foreground">
             {url}
           </a>
         </div>
@@ -236,7 +236,7 @@ function FeedRow({ label, url }: { label: string; url: string }) {
           Copy URL
         </Button>
         <Button size="sm" variant="outline" asChild>
-          <a href={url} target="_blank" rel="noreferrer">
+          <a href={url} target="_blank" rel="noopener noreferrer">
             Download feed
           </a>
         </Button>
@@ -530,7 +530,7 @@ function FeedPreview() {
                           href={s.link}
                           className="text-emerald-300 hover:underline"
                           target="_blank"
-                          rel="noreferrer"
+                          rel="noopener noreferrer"
                         >
                           {s.link}
                         </a>
@@ -638,7 +638,7 @@ function FeedPreview() {
                                   <a
                                     href={`/admin/store/products?edit=${encodeURIComponent(s.id)}`}
                                     target="_blank"
-                                    rel="noreferrer"
+                                    rel="noopener noreferrer"
                                     className="text-emerald-300 hover:underline"
                                   >
                                     Edit →

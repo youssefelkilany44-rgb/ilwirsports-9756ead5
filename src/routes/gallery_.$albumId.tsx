@@ -1057,8 +1057,13 @@ function QuickActionsSheet({
       setTimeout(() => URL.revokeObjectURL(a.href), 1000);
       toast.success("Saved to device");
       track("gallery_quick_action", { action: "download", item_id: item.id });
-    } catch (e) {
-      toast.error((e as Error).message || "Could not download");
+    } catch {
+      // C2-04: the blob save can be refused (CORS, some iOS builds). Open the file
+      // in a new tab so the customer can press and hold it to save, and say so.
+      // Raw network text is never shown. A new-tab open cannot be detected
+      // (noopener), so the message says what to do if nothing opened.
+      window.open(item.url, "_blank", "noopener,noreferrer");
+      toast.message("Opened the photo in a new tab. Press and hold it to save. If nothing opened, allow pop-ups and try again.");
     }
   };
 

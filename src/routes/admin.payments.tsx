@@ -101,7 +101,7 @@ function AdminPaymentsPage() {
                     <a
                       href={p.receipt_url}
                       target="_blank"
-                      rel="noreferrer"
+                      rel="noopener noreferrer"
                       className="block w-32 shrink-0"
                     >
                       <div className="overflow-hidden rounded-xl border border-border bg-onyx/40">

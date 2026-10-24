@@ -110,7 +110,7 @@ export function ReceiptModal({
                 href={receiptUrl}
                 download
                 target="_blank"
-                rel="noreferrer"
+                rel="noopener noreferrer"
                 className="grid h-9 w-9 place-items-center rounded-full border border-white/10 bg-white/5 text-pearl hover:bg-white/10"
                 aria-label="Download receipt"
                 onClick={(e) => e.stopPropagation()}

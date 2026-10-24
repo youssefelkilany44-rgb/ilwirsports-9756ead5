@@ -8,6 +8,8 @@ import { PremiumSheet } from "@/components/ui/ilwir";
 import { tap, transitions } from "@/lib/motion";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 import { useI18n } from "@/lib/i18n";
+import { copyTextWithFallback } from "@/lib/clipboard";
+import { toast } from "sonner";
 
 export type Dua = {
   id: string;
@@ -182,10 +184,23 @@ export function DuaSheet({
 
   const shareDua = async (d: Dua) => {
     const text = `${d.title}\n\n${d.arabic}\n\n${d.transliteration ?? ""}\n\n${d.meaning ?? ""}\n\n— ILWIR Sports`;
-    try {
-      if (navigator.share) await navigator.share({ title: d.title, text });
-      else await navigator.clipboard.writeText(text);
-    } catch {}
+    // C2-04: Web Share when the device has it; otherwise copy with a toast. A
+    // dismissed share sheet is not an error, and a failed copy says so.
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: d.title, text });
+      } catch (error) {
+        if (error instanceof DOMException && error.name === "AbortError") return;
+        await copyDuaText(text);
+      }
+      return;
+    }
+    await copyDuaText(text);
+  };
+  const copyDuaText = async (text: string) => {
+    const copied = await copyTextWithFallback(text);
+    if (copied) toast.success("Copied to clipboard");
+    else toast.error("Could not copy. Select the text and copy it by hand.");
   };
 
   const current = filtered[idx];

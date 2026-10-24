@@ -267,7 +267,7 @@ export function ParticipantPaymentThread({
                 <a
                   href={m.media_url}
                   target="_blank"
-                  rel="noreferrer"
+                  rel="noopener noreferrer"
                   className="mt-2 block overflow-hidden rounded-xl border border-border"
                 >
                   <img

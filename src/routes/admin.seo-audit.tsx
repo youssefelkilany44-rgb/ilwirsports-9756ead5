@@ -126,7 +126,7 @@ function SeoAuditDashboard() {
           <a
             href="/seo-audit-report.html"
             target="_blank"
-            rel="noreferrer"
+            rel="noopener noreferrer"
             className="rounded-md border bg-card px-3 py-1.5 hover:bg-accent"
           >
             Latest HTML report
@@ -134,7 +134,7 @@ function SeoAuditDashboard() {
           <a
             href="/seo-audit-report.json"
             target="_blank"
-            rel="noreferrer"
+            rel="noopener noreferrer"
             className="rounded-md border bg-card px-3 py-1.5 hover:bg-accent"
           >
             Latest JSON
@@ -143,7 +143,7 @@ function SeoAuditDashboard() {
             <a
               href={latest.runUrl}
               target="_blank"
-              rel="noreferrer"
+              rel="noopener noreferrer"
               className="rounded-md border bg-card px-3 py-1.5 hover:bg-accent"
             >
               CI run ↗
@@ -282,7 +282,7 @@ function SeoAuditDashboard() {
                           <a
                             href={p.runUrl}
                             target="_blank"
-                            rel="noreferrer"
+                            rel="noopener noreferrer"
                             className="text-primary hover:underline"
                           >
                             #{p.runId ?? "open"}
