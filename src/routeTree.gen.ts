@@ -72,6 +72,7 @@ import { Route as SitemapBlogDotxmlRouteImport } from './routes/sitemap-blog[.]x
 import { Route as SitemapClubsDotxmlRouteImport } from './routes/sitemap-clubs[.]xml'
 import { Route as SitemapPagesDotxmlRouteImport } from './routes/sitemap-pages[.]xml'
 import { Route as SitemapProductsDotxmlRouteImport } from './routes/sitemap-products[.]xml'
+import { Route as SitemapRecapsDotxmlRouteImport } from './routes/sitemap-recaps[.]xml'
 import { Route as SitemapSessionsDotxmlRouteImport } from './routes/sitemap-sessions[.]xml'
 import { Route as SitemapSportsDotxmlRouteImport } from './routes/sitemap-sports[.]xml'
 import { Route as SitemapUkDotxmlRouteImport } from './routes/sitemap-uk[.]xml'
@@ -153,6 +154,7 @@ import { Route as AdminQrRouteImport } from './routes/admin.qr'
 import { Route as AdminReportsRouteImport } from './routes/admin.reports'
 import { Route as AdminReputationVerifyRouteImport } from './routes/admin.reputation-verify'
 import { Route as AdminResetPasswordRouteImport } from './routes/admin.reset-password'
+import { Route as AdminReviewsRouteImport } from './routes/admin.reviews'
 import { Route as AdminRolesRouteImport } from './routes/admin.roles'
 import { Route as AdminSandboxChecklistRouteImport } from './routes/admin.sandbox-checklist'
 import { Route as AdminSecurityFindingsRouteImport } from './routes/admin.security-findings'
@@ -331,6 +333,7 @@ import { Route as MatchMatchIdScanAuditRouteImport } from './routes/match.$match
 import { Route as MatchMatchIdVerifyRouteImport } from './routes/match.$matchId.verify'
 import { Route as SessionsSessionIdCheckinRouteImport } from './routes/sessions.$sessionId.checkin'
 import { Route as SessionsSessionIdQrRouteImport } from './routes/sessions.$sessionId.qr'
+import { Route as SessionsSessionIdReviewRouteImport } from './routes/sessions.$sessionId.review'
 import { Route as SessionsNewPinRouteImport } from './routes/sessions.new.pin'
 import { Route as SessionsSessionIdArenaRouteImport } from './routes/sessions_.$sessionId.arena'
 import { Route as SessionsSessionIdChatRouteImport } from './routes/sessions_.$sessionId.chat'
@@ -728,6 +731,11 @@ const SitemapPagesDotxmlRoute = SitemapPagesDotxmlRouteImport.update({
 const SitemapProductsDotxmlRoute = SitemapProductsDotxmlRouteImport.update({
   id: '/sitemap-products.xml',
   path: '/sitemap-products.xml',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SitemapRecapsDotxmlRoute = SitemapRecapsDotxmlRouteImport.update({
+  id: '/sitemap-recaps.xml',
+  path: '/sitemap-recaps.xml',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SitemapSessionsDotxmlRoute = SitemapSessionsDotxmlRouteImport.update({
@@ -1144,6 +1152,11 @@ const AdminReputationVerifyRoute = AdminReputationVerifyRouteImport.update({
 const AdminResetPasswordRoute = AdminResetPasswordRouteImport.update({
   id: '/reset-password',
   path: '/reset-password',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminReviewsRoute = AdminReviewsRouteImport.update({
+  id: '/reviews',
+  path: '/reviews',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminRolesRoute = AdminRolesRouteImport.update({
@@ -2066,6 +2079,11 @@ const SessionsSessionIdQrRoute = SessionsSessionIdQrRouteImport.update({
   path: '/qr',
   getParentRoute: () => SessionsSessionIdRoute,
 } as any)
+const SessionsSessionIdReviewRoute = SessionsSessionIdReviewRouteImport.update({
+  id: '/review',
+  path: '/review',
+  getParentRoute: () => SessionsSessionIdRoute,
+} as any)
 const SessionsNewPinRoute = SessionsNewPinRouteImport.update({
   id: '/pin',
   path: '/pin',
@@ -2603,6 +2621,7 @@ export interface FileRoutesByFullPath {
   '/sitemap-clubs.xml': typeof SitemapClubsDotxmlRoute
   '/sitemap-pages.xml': typeof SitemapPagesDotxmlRoute
   '/sitemap-products.xml': typeof SitemapProductsDotxmlRoute
+  '/sitemap-recaps.xml': typeof SitemapRecapsDotxmlRoute
   '/sitemap-sessions.xml': typeof SitemapSessionsDotxmlRoute
   '/sitemap-sports.xml': typeof SitemapSportsDotxmlRoute
   '/sitemap-uk.xml': typeof SitemapUkDotxmlRoute
@@ -2681,6 +2700,7 @@ export interface FileRoutesByFullPath {
   '/admin/reports': typeof AdminReportsRoute
   '/admin/reputation-verify': typeof AdminReputationVerifyRoute
   '/admin/reset-password': typeof AdminResetPasswordRoute
+  '/admin/reviews': typeof AdminReviewsRoute
   '/admin/roles': typeof AdminRolesRoute
   '/admin/sandbox-checklist': typeof AdminSandboxChecklistRoute
   '/admin/security-findings': typeof AdminSecurityFindingsRoute
@@ -2859,6 +2879,7 @@ export interface FileRoutesByFullPath {
   '/match/$matchId/verify': typeof MatchMatchIdVerifyRoute
   '/sessions/$sessionId/checkin': typeof SessionsSessionIdCheckinRoute
   '/sessions/$sessionId/qr': typeof SessionsSessionIdQrRoute
+  '/sessions/$sessionId/review': typeof SessionsSessionIdReviewRoute
   '/sessions/new/pin': typeof SessionsNewPinRoute
   '/sessions/$sessionId/arena': typeof SessionsSessionIdArenaRoute
   '/sessions/$sessionId/chat': typeof SessionsSessionIdChatRoute
@@ -3007,6 +3028,7 @@ export interface FileRoutesByTo {
   '/sitemap-clubs.xml': typeof SitemapClubsDotxmlRoute
   '/sitemap-pages.xml': typeof SitemapPagesDotxmlRoute
   '/sitemap-products.xml': typeof SitemapProductsDotxmlRoute
+  '/sitemap-recaps.xml': typeof SitemapRecapsDotxmlRoute
   '/sitemap-sessions.xml': typeof SitemapSessionsDotxmlRoute
   '/sitemap-sports.xml': typeof SitemapSportsDotxmlRoute
   '/sitemap-uk.xml': typeof SitemapUkDotxmlRoute
@@ -3084,6 +3106,7 @@ export interface FileRoutesByTo {
   '/admin/reports': typeof AdminReportsRoute
   '/admin/reputation-verify': typeof AdminReputationVerifyRoute
   '/admin/reset-password': typeof AdminResetPasswordRoute
+  '/admin/reviews': typeof AdminReviewsRoute
   '/admin/roles': typeof AdminRolesRoute
   '/admin/sandbox-checklist': typeof AdminSandboxChecklistRoute
   '/admin/security-findings': typeof AdminSecurityFindingsRoute
@@ -3261,6 +3284,7 @@ export interface FileRoutesByTo {
   '/match/$matchId/verify': typeof MatchMatchIdVerifyRoute
   '/sessions/$sessionId/checkin': typeof SessionsSessionIdCheckinRoute
   '/sessions/$sessionId/qr': typeof SessionsSessionIdQrRoute
+  '/sessions/$sessionId/review': typeof SessionsSessionIdReviewRoute
   '/sessions/new/pin': typeof SessionsNewPinRoute
   '/sessions/$sessionId/arena': typeof SessionsSessionIdArenaRoute
   '/sessions/$sessionId/chat': typeof SessionsSessionIdChatRoute
@@ -3413,6 +3437,7 @@ export interface FileRoutesById {
   '/sitemap-clubs.xml': typeof SitemapClubsDotxmlRoute
   '/sitemap-pages.xml': typeof SitemapPagesDotxmlRoute
   '/sitemap-products.xml': typeof SitemapProductsDotxmlRoute
+  '/sitemap-recaps.xml': typeof SitemapRecapsDotxmlRoute
   '/sitemap-sessions.xml': typeof SitemapSessionsDotxmlRoute
   '/sitemap-sports.xml': typeof SitemapSportsDotxmlRoute
   '/sitemap-uk.xml': typeof SitemapUkDotxmlRoute
@@ -3491,6 +3516,7 @@ export interface FileRoutesById {
   '/admin/reports': typeof AdminReportsRoute
   '/admin/reputation-verify': typeof AdminReputationVerifyRoute
   '/admin/reset-password': typeof AdminResetPasswordRoute
+  '/admin/reviews': typeof AdminReviewsRoute
   '/admin/roles': typeof AdminRolesRoute
   '/admin/sandbox-checklist': typeof AdminSandboxChecklistRoute
   '/admin/security-findings': typeof AdminSecurityFindingsRoute
@@ -3670,6 +3696,7 @@ export interface FileRoutesById {
   '/match/$matchId/verify': typeof MatchMatchIdVerifyRoute
   '/sessions/$sessionId/checkin': typeof SessionsSessionIdCheckinRoute
   '/sessions/$sessionId/qr': typeof SessionsSessionIdQrRoute
+  '/sessions/$sessionId/review': typeof SessionsSessionIdReviewRoute
   '/sessions/new/pin': typeof SessionsNewPinRoute
   '/sessions_/$sessionId/arena': typeof SessionsSessionIdArenaRoute
   '/sessions_/$sessionId/chat': typeof SessionsSessionIdChatRoute
@@ -3822,6 +3849,7 @@ export interface FileRouteTypes {
     | '/sitemap-clubs.xml'
     | '/sitemap-pages.xml'
     | '/sitemap-products.xml'
+    | '/sitemap-recaps.xml'
     | '/sitemap-sessions.xml'
     | '/sitemap-sports.xml'
     | '/sitemap-uk.xml'
@@ -3900,6 +3928,7 @@ export interface FileRouteTypes {
     | '/admin/reports'
     | '/admin/reputation-verify'
     | '/admin/reset-password'
+    | '/admin/reviews'
     | '/admin/roles'
     | '/admin/sandbox-checklist'
     | '/admin/security-findings'
@@ -4078,6 +4107,7 @@ export interface FileRouteTypes {
     | '/match/$matchId/verify'
     | '/sessions/$sessionId/checkin'
     | '/sessions/$sessionId/qr'
+    | '/sessions/$sessionId/review'
     | '/sessions/new/pin'
     | '/sessions/$sessionId/arena'
     | '/sessions/$sessionId/chat'
@@ -4226,6 +4256,7 @@ export interface FileRouteTypes {
     | '/sitemap-clubs.xml'
     | '/sitemap-pages.xml'
     | '/sitemap-products.xml'
+    | '/sitemap-recaps.xml'
     | '/sitemap-sessions.xml'
     | '/sitemap-sports.xml'
     | '/sitemap-uk.xml'
@@ -4303,6 +4334,7 @@ export interface FileRouteTypes {
     | '/admin/reports'
     | '/admin/reputation-verify'
     | '/admin/reset-password'
+    | '/admin/reviews'
     | '/admin/roles'
     | '/admin/sandbox-checklist'
     | '/admin/security-findings'
@@ -4480,6 +4512,7 @@ export interface FileRouteTypes {
     | '/match/$matchId/verify'
     | '/sessions/$sessionId/checkin'
     | '/sessions/$sessionId/qr'
+    | '/sessions/$sessionId/review'
     | '/sessions/new/pin'
     | '/sessions/$sessionId/arena'
     | '/sessions/$sessionId/chat'
@@ -4631,6 +4664,7 @@ export interface FileRouteTypes {
     | '/sitemap-clubs.xml'
     | '/sitemap-pages.xml'
     | '/sitemap-products.xml'
+    | '/sitemap-recaps.xml'
     | '/sitemap-sessions.xml'
     | '/sitemap-sports.xml'
     | '/sitemap-uk.xml'
@@ -4709,6 +4743,7 @@ export interface FileRouteTypes {
     | '/admin/reports'
     | '/admin/reputation-verify'
     | '/admin/reset-password'
+    | '/admin/reviews'
     | '/admin/roles'
     | '/admin/sandbox-checklist'
     | '/admin/security-findings'
@@ -4888,6 +4923,7 @@ export interface FileRouteTypes {
     | '/match/$matchId/verify'
     | '/sessions/$sessionId/checkin'
     | '/sessions/$sessionId/qr'
+    | '/sessions/$sessionId/review'
     | '/sessions/new/pin'
     | '/sessions_/$sessionId/arena'
     | '/sessions_/$sessionId/chat'
@@ -5040,6 +5076,7 @@ export interface RootRouteChildren {
   SitemapClubsDotxmlRoute: typeof SitemapClubsDotxmlRoute
   SitemapPagesDotxmlRoute: typeof SitemapPagesDotxmlRoute
   SitemapProductsDotxmlRoute: typeof SitemapProductsDotxmlRoute
+  SitemapRecapsDotxmlRoute: typeof SitemapRecapsDotxmlRoute
   SitemapSessionsDotxmlRoute: typeof SitemapSessionsDotxmlRoute
   SitemapSportsDotxmlRoute: typeof SitemapSportsDotxmlRoute
   SitemapUkDotxmlRoute: typeof SitemapUkDotxmlRoute
@@ -5633,6 +5670,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SitemapProductsDotxmlRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/sitemap-recaps.xml': {
+      id: '/sitemap-recaps.xml'
+      path: '/sitemap-recaps.xml'
+      fullPath: '/sitemap-recaps.xml'
+      preLoaderRoute: typeof SitemapRecapsDotxmlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/sitemap-sessions.xml': {
       id: '/sitemap-sessions.xml'
       path: '/sitemap-sessions.xml'
@@ -6198,6 +6242,13 @@ declare module '@tanstack/react-router' {
       path: '/reset-password'
       fullPath: '/admin/reset-password'
       preLoaderRoute: typeof AdminResetPasswordRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/reviews': {
+      id: '/admin/reviews'
+      path: '/reviews'
+      fullPath: '/admin/reviews'
+      preLoaderRoute: typeof AdminReviewsRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/roles': {
@@ -7446,6 +7497,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SessionsSessionIdQrRouteImport
       parentRoute: typeof SessionsSessionIdRoute
     }
+    '/sessions/$sessionId/review': {
+      id: '/sessions/$sessionId/review'
+      path: '/review'
+      fullPath: '/sessions/$sessionId/review'
+      preLoaderRoute: typeof SessionsSessionIdReviewRouteImport
+      parentRoute: typeof SessionsSessionIdRoute
+    }
     '/sessions/new/pin': {
       id: '/sessions/new/pin'
       path: '/pin'
@@ -8358,6 +8416,7 @@ interface AdminRouteChildren {
   AdminReportsRoute: typeof AdminReportsRoute
   AdminReputationVerifyRoute: typeof AdminReputationVerifyRoute
   AdminResetPasswordRoute: typeof AdminResetPasswordRoute
+  AdminReviewsRoute: typeof AdminReviewsRoute
   AdminRolesRoute: typeof AdminRolesRoute
   AdminSandboxChecklistRoute: typeof AdminSandboxChecklistRoute
   AdminSecurityFindingsRoute: typeof AdminSecurityFindingsRoute
@@ -8448,6 +8507,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminReportsRoute: AdminReportsRoute,
   AdminReputationVerifyRoute: AdminReputationVerifyRoute,
   AdminResetPasswordRoute: AdminResetPasswordRoute,
+  AdminReviewsRoute: AdminReviewsRoute,
   AdminRolesRoute: AdminRolesRoute,
   AdminSandboxChecklistRoute: AdminSandboxChecklistRoute,
   AdminSecurityFindingsRoute: AdminSecurityFindingsRoute,
@@ -8669,11 +8729,13 @@ const LeaguesLeagueIdRouteWithChildren = LeaguesLeagueIdRoute._addFileChildren(
 interface SessionsSessionIdRouteChildren {
   SessionsSessionIdCheckinRoute: typeof SessionsSessionIdCheckinRoute
   SessionsSessionIdQrRoute: typeof SessionsSessionIdQrRoute
+  SessionsSessionIdReviewRoute: typeof SessionsSessionIdReviewRoute
 }
 
 const SessionsSessionIdRouteChildren: SessionsSessionIdRouteChildren = {
   SessionsSessionIdCheckinRoute: SessionsSessionIdCheckinRoute,
   SessionsSessionIdQrRoute: SessionsSessionIdQrRoute,
+  SessionsSessionIdReviewRoute: SessionsSessionIdReviewRoute,
 }
 
 const SessionsSessionIdRouteWithChildren =
@@ -8782,6 +8844,7 @@ const rootRouteChildren: RootRouteChildren = {
   SitemapClubsDotxmlRoute: SitemapClubsDotxmlRoute,
   SitemapPagesDotxmlRoute: SitemapPagesDotxmlRoute,
   SitemapProductsDotxmlRoute: SitemapProductsDotxmlRoute,
+  SitemapRecapsDotxmlRoute: SitemapRecapsDotxmlRoute,
   SitemapSessionsDotxmlRoute: SitemapSessionsDotxmlRoute,
   SitemapSportsDotxmlRoute: SitemapSportsDotxmlRoute,
   SitemapUkDotxmlRoute: SitemapUkDotxmlRoute,
