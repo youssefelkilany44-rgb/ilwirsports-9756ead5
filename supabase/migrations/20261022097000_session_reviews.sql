@@ -738,7 +738,11 @@ REVOKE ALL ON FUNCTION public.xp_on_session_review_created() FROM PUBLIC, anon, 
 GRANT EXECUTE ON FUNCTION public.submit_session_review(uuid, integer, text[], text, boolean) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.submit_member_session_review(uuid, integer, text[], text, boolean) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.submit_guest_session_review(uuid, integer, text[], text, boolean, text, text, text) TO service_role;
-GRANT EXECUTE ON FUNCTION public.get_session_review_aggregate(uuid) TO anon, authenticated, service_role;
+-- Phase C least-privilege review: no client calls the aggregate (only moderate_session_review,
+-- as owner, and the server via service role). Granting it to anon/authenticated would also
+-- reveal review counts for PRIVATE sessions, so it stays service_role only.
+REVOKE ALL ON FUNCTION public.get_session_review_aggregate(uuid) FROM anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.get_session_review_aggregate(uuid) TO service_role;
 GRANT EXECUTE ON FUNCTION public.report_session_review(uuid, text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.reply_session_review(uuid, text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.moderate_session_review(uuid, text, text) TO authenticated;

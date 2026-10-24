@@ -764,6 +764,97 @@
       ],
       "reviewed": true,
       "reason": "Atomic host refund settlement (20261019170000): the session host settles a refund and appends its refunded ledger row in one transaction. auth.uid() is required; the amount and note are validated; the payment row is locked FOR UPDATE; session host only. Refunds are not deduplicated, as before. anon revoked."
+    },
+    "accept_league_conduct": {
+      "roles": [
+        "authenticated"
+      ],
+      "reviewed": true,
+      "reason": "022 LG T031 (20261022090000): a player records their own conduct acceptance. SECURITY DEFINER pinned to auth.uid() (refuses NULL), hex-hash shape check, season existence check; writes only the caller row (ON CONFLICT DO NOTHING). Table INSERT is revoked, so this RPC is the only write path."
+    },
+    "league_conduct_effective_markdown": {
+      "roles": [
+        "authenticated"
+      ],
+      "reviewed": true,
+      "reason": "022 LG T031 (20261022090000): returns the conduct text in force for a season (organizer text or the default) so the join gate can show and hash it. Reads public season copy only; no PII. anon revoked."
+    },
+    "league_conduct_expected_hash": {
+      "roles": [
+        "authenticated"
+      ],
+      "reviewed": true,
+      "reason": "022 LG T031 (20261022090000): the server-side sha256 of the conduct text in force, so the client cannot choose its own version. Public season copy only; anon revoked."
+    },
+    "submit_session_review": {
+      "roles": [
+        "authenticated"
+      ],
+      "reviewed": true,
+      "reason": "022 RV (20261022097000): 5-arg wrapper only (the 6-arg member-admitting overload is not granted). Reviewer = auth.uid(), host may not review own session, 14-day window, QR-stamped attendance required, text/tag safety filters."
+    },
+    "submit_member_session_review": {
+      "roles": [
+        "authenticated"
+      ],
+      "reviewed": true,
+      "reason": "022 RV (20261022097000): unverified member review. auth.uid() must hold a session_participants row (joined/attended/waitlist); inserted as pending (staff approval before public); same window and filters."
+    },
+    "report_session_review": {
+      "roles": [
+        "authenticated"
+      ],
+      "reviewed": true,
+      "reason": "022 RV (20261022097000): signed-in user reports a visible, consented review once (unique per reporter); cannot report own review; reason 1-200 chars."
+    },
+    "reply_session_review": {
+      "roles": [
+        "authenticated"
+      ],
+      "reviewed": true,
+      "reason": "022 RV (20261022097000): only the session host (host_id = auth.uid()) may reply once to a visible, consented review; reply passes the text filter."
+    },
+    "moderate_session_review": {
+      "roles": [
+        "authenticated"
+      ],
+      "reviewed": true,
+      "reason": "022 RV (20261022097000): staff-only inside (admin/super_admin/moderator; store/tournament managers may flag only); soft-delete/purge admin-only; reason required (>=8 chars for state changes); writes admin_audit_log."
+    },
+    "submit_article_comment": {
+      "roles": [
+        "authenticated"
+      ],
+      "reviewed": true,
+      "reason": "022 RV T145 (20261022098000): signed-in comment on a published article; author = auth.uid(); text filter; 5 per hour per user via an advisory-locked bucket. Table INSERT is not granted."
+    },
+    "react_to_article": {
+      "roles": [
+        "authenticated"
+      ],
+      "reviewed": true,
+      "reason": "022 RV T145 (20261022098000): one reaction per (article, auth.uid()) on a published article; idempotent."
+    },
+    "remove_article_reaction": {
+      "roles": [
+        "authenticated"
+      ],
+      "reviewed": true,
+      "reason": "022 RV T145 (20261022098000): removes only the caller own reaction (user_id = auth.uid())."
+    },
+    "report_article_comment": {
+      "roles": [
+        "authenticated"
+      ],
+      "reviewed": true,
+      "reason": "022 RV T145 (20261022098000): signed-in user reports a visible comment once; cannot report own comment; reason 1-500 chars."
+    },
+    "moderate_article_comment": {
+      "roles": [
+        "authenticated"
+      ],
+      "reviewed": true,
+      "reason": "022 RV T145 (20261022098000): staff-only inside (same role split as moderate_session_review); reason required; writes admin_audit_log."
     }
   }
 }

@@ -276,6 +276,8 @@ describe("T180 (FR-084) — QR-verified, unverified member, and guest session re
       [guestRows[0].id],
     );
 
+    // The aggregate is service_role-only (no client calls it); read it as the owner.
+    await db.exec("RESET ROLE;");
     const { rows: aggRows } = await db.query<{ review_count: number; avg_stars: string }>(
       `SELECT review_count, avg_stars::text FROM public.get_session_review_aggregate($1::uuid)`,
       [SESSION_1],
