@@ -17,6 +17,7 @@
 import React from "react";
 import type { WizardStep } from "@/lib/wizard/WizardShell";
 import type { TeamDraft } from "@/lib/team-wizard.schema";
+import { DEFAULT_CONDUCT_MARKDOWN } from "@/lib/league-conduct";
 import { validateRosterSize, rosterRule } from "@/lib/roster-rules";
 import { competitionFee, type FeeBreakdown as FeeBreakdownModel } from "@/lib/competition-pricing";
 import { FeeBreakdown } from "@/components/payments/FeeBreakdown";
@@ -497,6 +498,37 @@ export function createTeamWizardSteps({
                   </span>
                 </div>
               </div>
+            </div>
+
+            <div className="rounded-3xl border border-border bg-card p-4">
+              <div className="flex items-start gap-3">
+                <input
+                  id="team-conduct-accept"
+                  type="checkbox"
+                  checked={data.conduct_accepted === true}
+                  onChange={(e) => update({ conduct_accepted: e.target.checked })}
+                  className="mt-0.5 h-5 w-5 shrink-0 accent-emerald-core"
+                  aria-label="Accept the current Code of Conduct"
+                />
+                <label
+                  htmlFor="team-conduct-accept"
+                  className="cursor-pointer text-xs leading-relaxed text-mist"
+                >
+                  I have read and accept the current Code of Conduct on behalf of{" "}
+                  <span className="font-semibold text-pearl">
+                    {data.team_name || "my team"}
+                  </span>
+                  .
+                </label>
+              </div>
+              <details className="mt-3">
+                <summary className="cursor-pointer text-[11px] font-semibold uppercase tracking-[0.18em] text-emerald-glow">
+                  Read the full Code of Conduct
+                </summary>
+                <div className="mt-2 max-h-56 overflow-y-auto whitespace-pre-wrap rounded-2xl border border-border bg-background p-3 text-[11px] leading-relaxed text-mist">
+                  {effectiveConduct}
+                </div>
+              </details>
             </div>
 
             <p className="text-[11px] text-mist/80 text-center">
