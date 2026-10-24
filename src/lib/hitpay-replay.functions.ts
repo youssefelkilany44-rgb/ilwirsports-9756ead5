@@ -1,4 +1,4 @@
-import { resolveWebhookSalts } from "@/lib/hitpay-mode";
+import { resolveWebhookSaltCandidates } from "@/lib/hitpay-runtime.server";
 /**
  * Admin-only: replay a HitPay `completed` webhook for an existing order.
  *
@@ -50,7 +50,8 @@ export const replayHitpayCompletedWebhook = createServerFn({ method: "POST" })
     // process.env.HITPAY_SALT meant that after the live cutover this admin
     // recovery tool would sign replays the handler rejects — the tool failing
     // precisely when an incident makes it necessary.
-    const salt = resolveWebhookSalts()[0]?.value;
+    // C2-05: the same candidate list the webhook verifies with (Vault first, then env).
+    const salt = (await resolveWebhookSaltCandidates())[0]?.value;
     if (!salt) throw new Error("No HitPay webhook salt is configured on the server for the current mode.");
 
     const origin =

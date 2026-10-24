@@ -9,12 +9,12 @@ import {
   releaseHitpayWebhookEvent,
   hitpayDedupeEventType,
 } from "@/lib/hitpay-idempotency.server";
+import { webhookDeliveryMode } from "@/lib/hitpay-mode";
 import {
-  resolveEventWebhookSalts,
-  resolveHitpayMode,
-  resolveWebhookSalts,
-  webhookDeliveryMode,
-} from "@/lib/hitpay-mode";
+  resolveEventWebhookSaltCandidates,
+  resolveHitpayCurrentMode,
+  resolveWebhookSaltCandidates,
+} from "@/lib/hitpay-runtime.server";
 import { orderPaymentMode } from "@/lib/payment-mode";
 import { advanceHitpayRefundSnapshot } from "@/lib/refund/hitpay-snapshot.server";
 import { resolveStorePaidDeliveryOutboxOwnership } from "@/lib/store-paid-delivery-contract";
@@ -500,9 +500,9 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
         // The salt must be resolved the SAME way checkout resolves its
         // credentials, or the sandbox->live cutover silently breaks fulfilment.
         //
-        // resolveHitpayCredentials already prefers HITPAY_LIVE_SALT /
-        // HITPAY_SANDBOX_SALT over the shared HITPAY_SALT. This handler read
-        // process.env.HITPAY_SALT directly. So the moment the owner adds
+        // C2-05: resolveWebhookSaltCandidates puts the owner's Vault salts first,
+        // then the env salts in the order hitpay-mode defines. The old handler
+        // read process.env.HITPAY_SALT directly. So the moment the owner adds
         // mode-specific variables and flips to live, one of two things happens:
         // HITPAY_SALT is still the sandbox value and every live signature fails
         // verification, or HITPAY_SALT is gone and every webhook returns 500
@@ -515,7 +515,7 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
         // either of the merchant's own salts is authentic; it does not decide
         // anything about the order, whose payment_mode is enforced separately
         // and cannot be switched (see finalize/attempt guards).
-        const salts = resolveWebhookSalts();
+        const salts = await resolveWebhookSaltCandidates();
         if (salts.length === 0) {
           await logEvent({
             http_status: 500,
@@ -587,7 +587,7 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
         // Header deliveries try those first; `hmac`-field deliveries are only
         // ever checked against the API-key salts.
         const apiKeySaltValues = new Set(salts.map((s) => s.value));
-        const candidatesToTry = isHeaderDelivery ? resolveEventWebhookSalts() : salts;
+        const candidatesToTry = isHeaderDelivery ? await resolveEventWebhookSaltCandidates() : salts;
         for (const candidate of candidatesToTry) {
           const headerOk = isHeaderDelivery
             ? verifyHeaderHmac(rawBody, headerSig, candidate.value)
@@ -1810,7 +1810,7 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
                     user_id: (order as any)?.user_id ?? null,
                     amount_cents: capturedCents,
                     currency: String(priorPayment.currency ?? ""),
-                    mode: resolveHitpayMode() === "sandbox" ? "preview" : "live",
+                    mode: (await resolveHitpayCurrentMode()).mode === "sandbox" ? "preview" : "live",
                     event_id: orderId,
                   });
                 } catch {
@@ -2194,7 +2194,7 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
               // no hardcoded site remains on the HitPay path. The two hardcoded
               // mode:"live" sites in admin.functions.ts are manual DuitNow/admin
               // approvals — human-verified real money with no sandbox equivalent.)
-              mode: resolveHitpayMode() === "sandbox" ? "preview" : "live",
+              mode: (await resolveHitpayCurrentMode()).mode === "sandbox" ? "preview" : "live",
               event_id: orderId,
             });
           } catch (e) {
@@ -2482,7 +2482,7 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
               user_id: (failedOrder?.user_id as string) ?? null,
               amount_cents: (failedOrder as any)?.total_cents ?? null,
               currency: (failedOrder as any)?.currency ?? null,
-              mode: resolveHitpayMode() === "sandbox" ? "preview" : "live",
+              mode: (await resolveHitpayCurrentMode()).mode === "sandbox" ? "preview" : "live",
               event_id: orderId,
             });
           } catch (e) {

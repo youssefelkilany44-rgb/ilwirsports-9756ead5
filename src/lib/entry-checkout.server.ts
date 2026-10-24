@@ -27,10 +27,11 @@
  * `orders.notes` and parsed on the other side, so its shape is load-bearing:
  * `<kind>:<entity_id>`. Keep it colon-delimited and free of user input.
  *
- * Mode comes from `resolveHitpayMode()`, so this stays in whatever mode the
- * environment is configured for. It does not itself enable live payments.
+ * Mode and key come from `resolveHitpayRuntime()` (C2-05): the owner's settings,
+ * then the Vault pair, then env. It does not itself enable live payments.
  */
-import { assertHitpayReady, hitpayExpiryDateFromNow, hitpayPaymentRequestsUrl, resolveHitpayMode, type HitpayMode } from "@/lib/hitpay-mode";
+import { hitpayExpiryDateFromNow, hitpayPaymentRequestsUrl, type HitpayMode } from "@/lib/hitpay-mode";
+import { resolveHitpayRuntime } from "@/lib/hitpay-runtime.server";
 
 export type EntryCheckoutInput = {
   userId: string;
@@ -77,14 +78,9 @@ export async function startEntryCheckout(
   const email = input.customerEmail.trim().toLowerCase();
   if (!email) throw new Error("Email required to start payment");
 
-  const mode = resolveHitpayMode();
-  // The URL below is derived from `mode`, so the key must be too. Reading
-  // process.env.HITPAY_API_KEY directly meant that the moment the owner adds
-  // HITPAY_LIVE_API_KEY and flips to live, the Store charges live while this
-  // path posts the SANDBOX key to api.hit-pay.com and 4xxs — every entry fee
-  // failing while the shop works. assertHitpayReady resolves the mode-paired
-  // key and fails closed before a customer is sent anywhere.
-  const { apiKey } = assertHitpayReady(mode);
+  // The URL below is derived from `mode`, so the key must be too. One resolver
+  // returns both as a pair, and it fails closed before a customer is sent anywhere.
+  const { mode, apiKey } = await resolveHitpayRuntime();
   const currency = (input.currency || "MYR").toUpperCase();
 
   const { data: order, error: oErr } = await supabaseAdmin

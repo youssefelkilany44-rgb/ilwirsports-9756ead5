@@ -1,7 +1,30 @@
 import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import { checkHitpayBootStatus } from "@/lib/hitpay-mode";
+import { resolveHitpayCurrentMode, resolveHitpayRuntime } from "@/lib/hitpay-runtime.server";
 import { guardError, jsonResult, requireAdmin } from "./_admin";
+
+/**
+ * The ONE resolver's view (C2-05): the mode in force and where each environment's credentials come from.
+ * Names, sources and booleans only. Never a key, a salt or a fragment of either.
+ */
+async function resolverTruth() {
+  try {
+    const { mode, modeSource } = await resolveHitpayCurrentMode();
+    const probe = async (target: "sandbox" | "live") => {
+      try {
+        const runtime = await resolveHitpayRuntime({ mode: target });
+        return { ready: true, credential_source: runtime.credentialSource };
+      } catch {
+        return { ready: false, credential_source: null };
+      }
+    };
+    return { available: true, mode, mode_source: modeSource, sandbox: await probe("sandbox"), live: await probe("live") };
+  } catch {
+    // The settings row could not be read. Report that state; never guess a mode from the env here.
+    return { available: false, mode: null, mode_source: null, sandbox: null, live: null };
+  }
+}
 
 export default defineTool({
   name: "admin_payments_health",
@@ -69,6 +92,7 @@ export default defineTool({
           webhookSalt: Boolean(liveEnv.webhookSalt),
         },
       },
+      runtime: await resolverTruth(),
       reason: input.reason,
     });
   },

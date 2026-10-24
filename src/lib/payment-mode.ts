@@ -86,10 +86,6 @@ export function paymentModeBadge(mode: OrderPaymentMode): PaymentModeBadge {
   }
 }
 
-/** The mode to stamp on an order being created right now. */
-export function currentOrderPaymentMode(): HitpayMode {
-  return resolveHitpayMode();
-}
 
 /**
  * Whether the store is safe to switch to live payments.
@@ -149,7 +145,7 @@ export function checkHitpayReadiness(
 export async function stampOrderPaymentMode(
   client: { from: (t: string) => any },
   orderId: string,
-  mode: HitpayMode = currentOrderPaymentMode(),
+  mode: HitpayMode,
 ): Promise<{ stamped: boolean; reason?: string }> {
   try {
     const { error } = await client.from("orders").update({ payment_mode: mode }).eq("id", orderId);

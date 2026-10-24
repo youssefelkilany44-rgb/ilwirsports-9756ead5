@@ -99,7 +99,7 @@ describe("HitPay fulfilment can never fail silently", () => {
 
   it("does not stamp a sandbox payment into the money ledger as live revenue", () => {
     expect(src).not.toMatch(/mode: "live",/);
-    expect(src).toMatch(/resolveHitpayMode\(\) === "sandbox" \? "preview" : "live"/);
+    expect(src).toMatch(/\(await resolveHitpayCurrentMode\(\)\)\.mode === "sandbox" \? "preview" : "live"/);
   });
 });
 

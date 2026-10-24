@@ -6,6 +6,7 @@ import type { PaymentRow, RefundRailId } from "./rail";
 import { getRefundAdapter } from "./adapters";
 import { orderPaymentMode } from "@/lib/payment-mode";
 import type { HitpayMode } from "@/lib/hitpay-mode";
+import { resolveHitpayRuntime } from "@/lib/hitpay-runtime.server";
 
 /** Labels of the live `payment_status` enum that mean "money was captured". */
 export const CAPTURED_PAYMENT_STATUSES = ["succeeded", "refunded"] as const;
@@ -418,9 +419,14 @@ export async function executeRefundOrder(
   isFullyRefunded = postRefundedTotal + refundAmount >= totalCaptured;
 
   // 8. Dispatch to rail adapter, bound to the order's own payment environment
+  // C2-05: the key comes from the one resolver, pinned to the ORDER's environment (Vault, then env).
+  // It never comes from the ambient mode, so a live payment id cannot meet a sandbox key.
   const adapter =
     railId === "hitpay-online" && refundMode
-      ? getRefundAdapter(railId, { mode: refundMode })
+      ? getRefundAdapter(railId, {
+          mode: refundMode,
+          apiKey: (await resolveHitpayRuntime({ mode: refundMode })).apiKey,
+        })
       : getRefundAdapter(railId);
   let adapterResult: { providerRef: string; amount: number };
   try {

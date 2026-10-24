@@ -89,6 +89,22 @@ vi.mock("@/lib/hitpay-mode", async (orig) => ({
   resolveEventWebhookSalts: () => [{ name: "HITPAY_LIVE_SALT", value: SALT }],
   resolveHitpayMode: () => "sandbox",
 }));
+// C2-05: the webhook and cancel paths resolve through the runtime resolver. The fixtures are the same as the
+// hitpay-mode mock above: a sandbox runtime whose webhook verification salt is the LIVE salt.
+vi.mock("@/lib/hitpay-runtime.server", () => ({
+  resolveHitpayCurrentMode: async () => ({ mode: "sandbox", modeSource: "env" }),
+  resolveWebhookSaltCandidates: async () => [{ name: "HITPAY_LIVE_SALT", value: SALT }],
+  resolveEventWebhookSaltCandidates: async () => [{ name: "HITPAY_LIVE_SALT", value: SALT }],
+  resolveHitpayRuntime: async (opts?: { mode?: "sandbox" | "live" }) => {
+    const mode = opts?.mode ?? "sandbox";
+    // The live key comes from the env var the test sets, exactly as the env path resolved it before.
+    const apiKey = mode === "live" ? (process.env.HITPAY_LIVE_API_KEY ?? "") : "test-only-not-a-key";
+    return { mode, apiKey, salt: SALT, modeSource: opts?.mode ? "record" : "env", credentialSource: "env" };
+  },
+  HitpayNotReadyError: class HitpayNotReadyError extends Error {},
+  probeHitpayLiveKey: async () => ({ ok: true }),
+  supabaseRuntimeDb: () => ({ rpc: async () => ({ data: null, error: null }) }),
+}));
 
 const read = (p: string) => readFileSync(resolve(process.cwd(), p), "utf8");
 

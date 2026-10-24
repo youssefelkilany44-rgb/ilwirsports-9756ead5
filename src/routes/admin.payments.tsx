@@ -14,6 +14,7 @@ import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
 import { Check, X, ExternalLink } from "lucide-react";
 import { requireAdminSession } from "@/lib/admin-guard";
+import { HitpaySettingsPanel } from "@/components/admin/HitpaySettingsPanel";
 
 export const Route = createFileRoute("/admin/payments")({
   head: () => ({ meta: [{ title: "Admin · Payments — ILWIR" }] }),
@@ -57,14 +58,31 @@ function AdminPaymentsPage() {
     onError: (e: any) => toast.error(e.message),
   });
 
-  if (isLoading) return <div className="p-8 text-mist">Loading…</div>;
+  // C2-05: the HitPay settings panel is independent of the receipts list, so it renders in every state.
+  if (isLoading)
+    return (
+      <div className="mx-auto max-w-3xl space-y-8 p-5 pb-24">
+        <TabGuide tab="payments" />
+        <HitpaySettingsPanel />
+        <div className="p-8 text-mist">Loading…</div>
+      </div>
+    );
   if (error)
-    return <div className="p-8 text-rose-400">{(error as any).message ?? "Access denied"}</div>;
+    return (
+      <div className="mx-auto max-w-3xl space-y-8 p-5 pb-24">
+        <TabGuide tab="payments" />
+        <HitpaySettingsPanel />
+        <div role="alert" className="p-8 text-rose-400">
+          Pending receipts could not be loaded. Try again in a minute.
+        </div>
+      </div>
+    );
 
   const items = Array.isArray(data) ? (data as any[]) : [];
   return (
-    <div className="mx-auto max-w-3xl p-5 pb-24">
+    <div className="mx-auto max-w-3xl space-y-8 p-5 pb-24">
       <TabGuide tab="payments" />
+      <HitpaySettingsPanel />
       <h1 className="font-display text-3xl font-bold text-pearl">Pending receipts</h1>
       <p className="mt-1 text-sm text-mist">{items.length} awaiting review</p>
 

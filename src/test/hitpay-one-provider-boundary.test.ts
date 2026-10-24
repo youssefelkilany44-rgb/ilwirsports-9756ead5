@@ -51,7 +51,8 @@ describe("one HitPay credential resolver, not six", () => {
     // also pass. Each of these must still be asking the shared resolver.
     for (const [domain, path] of Object.entries(SOURCES)) {
       expect(code(path), domain).toMatch(
-        /assertHitpayReady|resolveHitpayCredentials|resolveWebhookSalts/,
+        // C2-05: the money paths now ask the runtime resolver (or the current-mode one that stamps rows).
+        /resolveHitpayRuntime|resolveHitpayCurrentMode|assertHitpayReady|resolveHitpayCredentials|resolveWebhookSalts|resolveWebhookSaltCandidates|resolveEventWebhookSaltCandidates/,
       );
     }
   });
@@ -119,7 +120,7 @@ describe("the cutover the owner is about to perform", () => {
     // The recovery tool failing after a cutover is the worst possible timing:
     // it is reached for precisely when deliveries have gone wrong.
     expect(resolveWebhookSalts("live", CUTOVER)[0].name).toBe("HITPAY_LIVE_SALT");
-    expect(code(SOURCES["admin replay tool"])).toMatch(/resolveWebhookSalts\(\)\[0\]/);
+    expect(code(SOURCES["admin replay tool"])).toMatch(/resolveWebhookSaltCandidates\(\)\)\[0\]/);
   });
 });
 
@@ -134,7 +135,7 @@ describe("a cancellation that did not cancel", () => {
     // is called with it (and still fails closed).
     const fn = billing.slice(billing.indexOf("export async function hitpayCancelRecurring"));
     expect(fn.slice(0, 1600)).not.toMatch(/if \(!apiKey\) return false/);
-    expect(fn.slice(0, 1600)).toMatch(/assertHitpayReady\(mode\)/);
+    expect(fn.slice(0, 1600)).toMatch(/resolveHitpayRuntime\(\{ mode \}\)/);
   });
 
   it("every caller now checks the result instead of discarding it", () => {

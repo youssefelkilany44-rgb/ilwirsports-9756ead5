@@ -24,7 +24,8 @@
  * `approveMembershipIntent`.
  */
 import { createServerFn } from "@tanstack/react-start";
-import { assertHitpayReady, hitpayApiBase, requireStoredHitpayMode, resolveHitpayMode } from "@/lib/hitpay-mode";
+import { hitpayApiBase, requireStoredHitpayMode, type HitpayMode } from "@/lib/hitpay-mode";
+import { resolveHitpayCurrentMode, resolveHitpayRuntime } from "@/lib/hitpay-runtime.server";
 import { parseMajorUnitsToCents } from "@/lib/provider-amount-check";
 import { getRequest } from "@tanstack/react-start/server";
 import { z } from "zod";
@@ -37,7 +38,7 @@ import { recurringRailFor } from "@/lib/membership-recurring-rail";
 const CYCLE = z.enum(["monthly", "yearly"]);
 const PAID_TIER = z.enum(["plus", "pro", "elite"]);
 
-function hitpayHost(mode: "sandbox" | "live" = resolveHitpayMode()): string {
+function hitpayHost(mode: HitpayMode): string {
   return hitpayApiBase(mode);
 }
 
@@ -105,12 +106,12 @@ function todayInSingaporeDateString(now = new Date()): string {
 
 async function fetchHitPayRecurringBilling(
   recurringBillingId: string,
-  mode: "sandbox" | "live" = resolveHitpayMode(),
+  mode: HitpayMode,
 ): Promise<any> {
   // FR-019-13: a subscription is verified against the environment it was
   // created in, never the ambient one. hitpayHost() and the key must agree
   // with that same mode, or a live key is sent to a sandbox host (or worse).
-  const { apiKey } = assertHitpayReady(mode);
+  const { apiKey } = await resolveHitpayRuntime({ mode });
   const res = await fetch(`${hitpayHost(mode)}/v1/recurring-billing/${recurringBillingId}`, {
     method: "GET",
     headers: {
@@ -130,10 +131,6 @@ async function fetchHitPayRecurringBilling(
   return json;
 }
 
-function hitpayMode(): "sandbox" | "live" {
-  return resolveHitpayMode();
-}
-
 /**
  * FR-019-13 / Phase B correction 6: the mode recorded on a row is the ONLY
  * mode its HitPay calls may use. A NULL is `mode_unknown`, never the ambient
@@ -148,9 +145,10 @@ export const storedHitpayMode = requireStoredHitpayMode;
  * safe direction). Only fills a NULL — a mode already recorded is authoritative.
  */
 async function stampIntentPaymentMode(supabaseAdmin: any, intentId: string): Promise<void> {
+  const { mode } = await resolveHitpayCurrentMode();
   const { error } = await supabaseAdmin
     .from("membership_billing_intents")
-    .update({ payment_mode: resolveHitpayMode() })
+    .update({ payment_mode: mode })
     .eq("id", intentId)
     .is("payment_mode", null);
   if (error) console.warn("[membership payment_mode] intent stamp failed", error.code ?? "", error.message ?? error);
@@ -200,22 +198,22 @@ export async function stampMembershipPaymentMode(
   return failure;
 }
 
-function isAllowedHitPayCheckoutHost(host: string): boolean {
+function isAllowedHitPayCheckoutHost(host: string, mode: HitpayMode): boolean {
   const normalizedHost = host.toLowerCase();
   const isHitPayDomain =
     normalizedHost === "hit-pay.com" || normalizedHost.endsWith(".hit-pay.com");
   if (isHitPayDomain) return true;
-  return hitpayMode() === "sandbox" && normalizedHost === "hitpay-billing-sandbox.fly.dev";
+  return mode === "sandbox" && normalizedHost === "hitpay-billing-sandbox.fly.dev";
 }
 
-function resolveHitPayCheckoutUrl(response: any): string {
+function resolveHitPayCheckoutUrl(response: any, mode: HitpayMode): string {
   const candidates = [response?.checkout_url, response?.payment_url, response?.url].filter(
     (value): value is string => typeof value === "string" && value.length > 0,
   );
   const checkoutUrl = candidates.find((value) => {
     try {
       const url = new URL(value);
-      return url.protocol === "https:" && isAllowedHitPayCheckoutHost(url.hostname);
+      return url.protocol === "https:" && isAllowedHitPayCheckoutHost(url.hostname, mode);
     } catch {
       return false;
     }
@@ -299,9 +297,9 @@ type ProviderSub = {
  */
 async function listHitPayRecurringByReference(
   reference: string,
-  mode: "sandbox" | "live",
+  mode: HitpayMode,
 ): Promise<ProviderSub[]> {
-  const { apiKey } = assertHitpayReady(mode);
+  const { apiKey } = await resolveHitpayRuntime({ mode });
   const url = `${hitpayHost(mode)}/v1/recurring-billing?reference=${encodeURIComponent(reference)}`;
   const res = await fetch(url, {
     method: "GET",
@@ -570,7 +568,8 @@ export const startMembershipCheckout = createServerFn({ method: "POST" })
         await stampIntentPaymentMode(supabaseAdmin, String(c.intent_id));
         const row = await loadIntent(String(c.intent_id));
         const intentMode = storedHitpayMode(row.payment_mode);
-        if (intentMode === resolveHitpayMode()) return c;
+        const currentMode = (await resolveHitpayCurrentMode()).mode;
+        if (intentMode === currentMode) return c;
         if (round >= 2) {
           throw new Error("Could not start membership checkout: payment environment did not converge (reconciliation required)");
         }
@@ -606,7 +605,7 @@ export const startMembershipCheckout = createServerFn({ method: "POST" })
         const { error: retireError } = await supabaseAdmin.rpc("retire_membership_provider_subscription", {
           _user_id: row.user_id,
           _recurring_id: recurringId,
-          _note: `retired: ${intentMode} checkout abandoned after switch to ${resolveHitpayMode()}`,
+          _note: `retired: ${intentMode} checkout abandoned after switch to ${(await resolveHitpayCurrentMode()).mode}`,
         });
         if (retireError) {
           throw new Error(
@@ -634,11 +633,12 @@ export const startMembershipCheckout = createServerFn({ method: "POST" })
     }
 
     /** The mode a held intent's HitPay calls must use — its own, and only if current. */
-    const intentModeFor = (intentRow: any): "sandbox" | "live" => {
+    const intentModeFor = async (intentRow: any): Promise<HitpayMode> => {
       const mode = storedHitpayMode(intentRow.payment_mode);
-      if (mode !== resolveHitpayMode()) {
+      const current = (await resolveHitpayCurrentMode()).mode;
+      if (mode !== current) {
         throw new Error(
-          `mode_mismatch: this checkout was started in ${mode} but payments are now ${resolveHitpayMode()}. Please start checkout again.`,
+          `mode_mismatch: this checkout was started in ${mode} but payments are now ${current}. Please start checkout again.`,
         );
       }
       return mode;
@@ -648,7 +648,7 @@ export const startMembershipCheckout = createServerFn({ method: "POST" })
     // reuse them (scenario 6). Never POST again.
     if (claim.state === "ready") {
       const row = await loadIntent(claim.intent_id as string);
-      intentModeFor(row);
+      await intentModeFor(row);
       if (!row.checkout_url) throw new Error("Checkout is ready but the payment page is missing (reconciliation required)");
       return {
         intent_id: row.id as string,
@@ -668,7 +668,7 @@ export const startMembershipCheckout = createServerFn({ method: "POST" })
           const row = await loadIntent(again.intent_id as string);
           // An other-environment URL is never handed out; the client's retry
           // goes through settleClaimMode, which retires it.
-          if ((row.payment_mode ?? null) !== resolveHitpayMode()) break;
+          if ((row.payment_mode ?? null) !== (await resolveHitpayCurrentMode()).mode) break;
           if (row.checkout_url) {
             return {
               intent_id: row.id as string,
@@ -688,8 +688,8 @@ export const startMembershipCheckout = createServerFn({ method: "POST" })
     const postWithToken = async (intentRow: any, token: string, isRetry: boolean) => {
       // FR-019-13: the subscription is created in the intent's own recorded
       // environment (verified equal to the current one), never the ambient.
-      const intentMode = intentModeFor(intentRow);
-      const { apiKey } = assertHitpayReady(intentMode);
+      const intentMode = await intentModeFor(intentRow);
+      const { apiKey } = await resolveHitpayRuntime({ mode: intentMode });
       const origin = appOrigin();
       const reference = `mem_${intentRow.id}`;
       const startDate = todayInSingaporeDateString();
@@ -758,7 +758,7 @@ export const startMembershipCheckout = createServerFn({ method: "POST" })
       }
       let checkoutUrl: string | null = null;
       try {
-        checkoutUrl = resolveHitPayCheckoutUrl(json);
+        checkoutUrl = resolveHitPayCheckoutUrl(json, intentMode);
       } catch {
         checkoutUrl = null;
       }
@@ -795,7 +795,7 @@ export const startMembershipCheckout = createServerFn({ method: "POST" })
         tier: intentRow.tier,
         amount_cents: Number(intentRow.amount_cents),
         currency: String(intentRow.currency ?? "MYR"),
-      }, email, token, intentModeFor(intentRow));
+      }, email, token, await intentModeFor(intentRow));
       if (rec.action === "post") {
         // Re-lease the stale lease (CAS: only a stale lease re-leases, and
         // only the stale holder's token matches). Fresh token, then POST.
@@ -1313,7 +1313,7 @@ export async function hitpayCancelRecurring(
   const mode = storedMode === undefined
     ? await lookupMembershipPaymentMode(recurringBillingId)
     : requireStoredHitpayMode(storedMode);
-  const { apiKey } = assertHitpayReady(mode);
+  const { apiKey } = await resolveHitpayRuntime({ mode });
   const res = await fetch(`${hitpayHost(mode)}/v1/recurring-billing/${recurringBillingId}`, {
     method: "DELETE",
     headers: {

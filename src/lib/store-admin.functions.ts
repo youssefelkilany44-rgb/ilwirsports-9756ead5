@@ -956,13 +956,28 @@ export const getStoreHealth = createServerFn({ method: "GET" })
 
     // 2. HitPay mode + credential presence. Values never leave the server.
     try {
-      const { checkHitpayBootStatus, resolveHitpayMode } = await import("@/lib/hitpay-mode");
-      const boot = checkHitpayBootStatus();
-      const mode = resolveHitpayMode();
-      // FR-019-15: live is a supported state once its own credentials are
-      // present. boot.environments.live counts ONLY the HITPAY_LIVE_* names —
-      // the shared HITPAY_API_KEY/HITPAY_SALT never make live look ready.
-      const liveEnv = boot.environments.live;
+      const { resolveHitpayCurrentMode, resolveHitpayRuntime } = await import("@/lib/hitpay-runtime.server");
+      const { mode } = await resolveHitpayCurrentMode();
+      // C2-05: presence comes from the ONE resolver (the owner's Vault pair first, then the env pair).
+      // A live key counts only when BOTH the live key and the live salt resolve for live. The shared
+      // HITPAY_API_KEY / HITPAY_SALT never make live look ready (the resolver never uses them for live).
+      const readiness = async (target: "sandbox" | "live") => {
+        try {
+          const runtime = await resolveHitpayRuntime({ mode: target });
+          return { ready: true, source: runtime.credentialSource };
+        } catch {
+          return { ready: false, source: null };
+        }
+      };
+      const liveRes = await readiness("live");
+      const sandboxRes = mode === "sandbox" ? await readiness("sandbox") : { ready: false, source: null };
+      const boot = {
+        ready: sandboxRes.ready,
+        hasApiKey: sandboxRes.ready,
+        hasSalt: sandboxRes.ready,
+        sharedVarsPresent: false,
+      };
+      const liveEnv = { apiKey: liveRes.ready, salt: liveRes.ready };
       const liveReady = liveEnv.apiKey && liveEnv.salt;
       if (mode !== "sandbox") {
         push({

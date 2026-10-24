@@ -36,6 +36,13 @@ vi.mock("@/lib/hitpay-mode", () => ({
   hitpayPaymentRequestsUrl: () => "https://hitpay.test/payment-requests",
   hitpayExpiryDateFromNow: () => "2026-01-01 00:00:00",
 }));
+// C2-05: flex entry resolves mode and key through the runtime resolver. Same sandbox fixture as before.
+vi.mock("@/lib/hitpay-runtime.server", () => ({
+  resolveHitpayRuntime: async () => ({
+    mode: "sandbox", apiKey: "test-key", salt: "test-salt",
+    modeSource: "settings", credentialSource: "env",
+  }),
+}));
 vi.mock("@/lib/payment-mode", () => ({ stampOrderPaymentMode: async () => undefined }));
 vi.mock("@/integrations/supabase/client.server", () => ({
   supabaseAdmin: {

@@ -182,7 +182,8 @@ describe("Spec 011 Tasks T001–T006: HitPay Rail Verification & Negative Contro
       const paymentKernelSrc = readFileSync("src/lib/commerce-payment.server.ts", "utf8");
       expect(guestCheckoutSrc).toContain("startQuotedStorePayment");
       expect(orderCheckoutSrc).toContain("startQuotedStorePayment");
-      expect(paymentKernelSrc).toContain("assertHitpayReady(mode)");
+      // C2-05: the kernel resolves mode and key together through the runtime resolver (fails closed the same way).
+      expect(paymentKernelSrc).toContain("resolveHitpayRuntime()");
 
       // The gap this block used to record is CLOSED. Flex entry, competition
       // entry and all three membership recurring-billing calls read
@@ -196,7 +197,8 @@ describe("Spec 011 Tasks T001–T006: HitPay Rail Verification & Negative Contro
         "src/lib/membership-billing.functions.ts",
       ]) {
         const src = stripLineComments(readFileSync(path, "utf8"));
-        expect(src, path).toContain("assertHitpayReady");
+        // C2-05: every surface resolves its key and salt through resolveHitpayRuntime (was assertHitpayReady).
+        expect(src, path).toContain("resolveHitpayRuntime");
         expect(src, path).not.toContain("process.env.HITPAY_SALT");
         expect(src, path).not.toContain("process.env.HITPAY_API_KEY");
       }

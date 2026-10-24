@@ -146,6 +146,7 @@ export const Route = createFileRoute("/admin")({
 });
 
 import { AdminBreadcrumb } from "@/components/admin/AdminBreadcrumb";
+import { HitpayLiveBanner } from "@/components/admin/HitpayLiveBanner";
 import {
   AdminAccessDeniedNotice,
   isAdminDenied,
@@ -718,6 +719,7 @@ function AdminShell() {
             </div>
           </header>
 
+          <HitpayLiveBanner />
           <main className="min-w-0 flex-1 animate-fade-in overflow-x-hidden">
             <Outlet />
           </main>

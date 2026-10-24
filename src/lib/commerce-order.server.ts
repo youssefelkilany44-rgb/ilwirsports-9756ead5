@@ -1,6 +1,6 @@
 import { resolveCommerceQuote, persistCommerceQuote, type QuoteRequest } from "@/lib/commerce-quote.server";
 import { memberStoreDiscountPercent } from "@/lib/commerce-quote";
-import { resolveHitpayMode } from "@/lib/hitpay-mode";
+import { resolveHitpayCurrentMode } from "@/lib/hitpay-runtime.server";
 
 type OrderInput = QuoteRequest & {
   expected_quote_hash: string;
@@ -90,8 +90,10 @@ export async function createQuotedOrder(input: OrderInput, userId: string | null
   }
   const byId = new Map((variants as any[]).map((variant) => [variant.id, variant]));
   const guestToken = userId ? null : crypto.randomUUID();
+  // The environment this order is created in (C2-05). Read once, so the stamp and the analytics agree.
+  const { mode: orderPaymentMode } = await resolveHitpayCurrentMode();
   const { data: order, error: orderError } = await client.from("orders").insert({
-    user_id: userId, status: "pending", currency: quote.currency, payment_mode: resolveHitpayMode(),
+    user_id: userId, status: "pending", currency: quote.currency, payment_mode: orderPaymentMode,
     shipping_name: input.shipping_name, shipping_phone: input.shipping_phone,
     shipping_address: physical ? input.shipping_address : null,
     shipping_city: physical ? input.shipping_city : null,
@@ -137,7 +139,7 @@ export async function createQuotedOrder(input: OrderInput, userId: string | null
     const { recordStoreEvent } = await import("@/lib/store-events.server");
     await recordStoreEvent({ event: "checkout_start", order_id: order.id, user_id: userId,
       amount_cents: quote.grand_total_cents, currency: quote.currency,
-      mode: resolveHitpayMode() === "sandbox" ? "preview" : "live", event_id: order.id });
+      mode: orderPaymentMode === "sandbox" ? "preview" : "live", event_id: order.id });
   } catch {
     console.warn("[commerce] Checkout analytics requires retry", order.id);
   }

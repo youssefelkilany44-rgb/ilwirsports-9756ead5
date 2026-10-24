@@ -26,6 +26,8 @@ const CREATE_SITES = [
   "src/lib/commerce-payment.server.ts",
   "src/lib/entry-checkout.server.ts",
   "src/lib/club-fees.functions.ts",
+  // C2-05: flex league entry also POSTs to /v1/payment-requests and sent the deprecated key until this commit.
+  "src/lib/flex-leagues.functions.ts",
 ] as const;
 
 function read(rel: string): string {
@@ -51,7 +53,8 @@ describe("no payment-request body sends the deprecated webhook parameter", () =>
         // Guards the fix being "delete the whole body".
         const src = read(site);
         for (const field of ["amount", "currency", "reference_number", "redirect_url"]) {
-          expect(src, `${site} lost ${field}`).toMatch(new RegExp(`${field}:`));
+          // A shorthand property (`currency,`) sends the same key as `currency: currency`; flex uses it.
+          expect(src, `${site} lost ${field}`).toMatch(new RegExp(`${field}[:,]`));
         }
         expect(src, `${site} no longer posts to the payment-requests endpoint`).toContain(
           "hitpayPaymentRequestsUrl(mode)",

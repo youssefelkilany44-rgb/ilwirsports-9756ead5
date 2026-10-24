@@ -126,7 +126,8 @@ describe("LIVE-3 · HITPAY_MODE=live endpoint routing across all checkout surfac
         expect(src).toContain("createQuotedOrder");
         expect(src).toContain("startQuotedStorePayment");
       } else {
-        expect(src).toContain("resolveHitpayMode()");
+        // C2-05: mode and key come from the one runtime resolver (was resolveHitpayMode()).
+        expect(src).toContain("resolveHitpayRuntime()");
         // The endpoint is derived from the same value, not rebuilt inline.
         expect(src).toContain("hitpayPaymentRequestsUrl(mode)");
         expect(src).not.toContain(LIVE_BASE);
@@ -137,7 +138,7 @@ describe("LIVE-3 · HITPAY_MODE=live endpoint routing across all checkout surfac
 
   it("shared Store payment kernel resolves mode and endpoint exactly once", () => {
     const payment = read(PAYMENT_KERNEL);
-    expect(payment).toContain("resolveHitpayMode()");
+    expect(payment).toContain("resolveHitpayRuntime()");
     expect(payment).toContain("hitpayPaymentRequestsUrl(mode)");
     expect(payment).not.toContain(LIVE_BASE);
     expect(payment).not.toContain(SANDBOX_BASE);
@@ -153,14 +154,21 @@ describe("LIVE-3 · HITPAY_MODE=live endpoint routing across all checkout surfac
     // Spec 019 T402: the host is derived from the record's mode, so the call
     // now passes it explicitly rather than relying on the ambient default.
     expect(mem).toContain("hitpayApiBase(mode)");
-    expect(mem).toContain("resolveHitpayMode()");
+    // C2-05: the record's mode is stamped from the current-mode resolver (was resolveHitpayMode()).
+    expect(mem).toContain("resolveHitpayCurrentMode()");
   });
 
-  it("every payment-requests surface registers the shared webhook endpoint", () => {
+  // C2-05 re-pin (owner decision 2026-10-24): sandbox webhooks are configured in the HitPay dashboard; live is
+  // not set yet. Payment-request creation must NOT send the deprecated `webhook` key (T190). The dashboard is the
+  // delivery route. Membership recurring billing still sends the URL on its own HitPay endpoint, so that check
+  // keeps its original form. Flagged to the owner as UNVERIFIED for recurring billing.
+  it("payment-request creation never sends the deprecated webhook key; delivery is the dashboard endpoint", () => {
     for (const file of [PAYMENT_KERNEL, FLEX]) {
-      expect(read(file)).toContain("/api/public/webhooks/hitpay");
+      expect(withoutComments(read(file)), file).not.toMatch(/\bwebhook\s*:/);
+      expect(read(file), file).toMatch(/dashboard/i);
     }
     expect(read(MEMBERSHIP)).toContain("/api/public/webhooks/hitpay");
+    expect(read("docs/HITPAY_GO_LIVE.md")).toContain("https://ilwirsports.app/api/public/webhooks/hitpay");
   });
 });
 
@@ -171,7 +179,8 @@ describe("LIVE-4 · live checkout redirect host allowlist", () => {
     expect(mem).toMatch(/isAllowedHitPayCheckoutHost/);
     expect(mem).toMatch(/normalizedHost === "hit-pay\.com" \|\| normalizedHost\.endsWith\("\.hit-pay\.com"\)/);
     // Sandbox-only extra host must be gated behind a sandbox-mode check.
-    expect(mem).toMatch(/hitpayMode\(\) === "sandbox" && normalizedHost === "hitpay-billing-sandbox\.fly\.dev"/);
+    // C2-05: the sandbox-only host is gated on the mode passed into the URL check (was hitpayMode()).
+    expect(mem).toMatch(/mode === "sandbox" && normalizedHost === "hitpay-billing-sandbox\.fly\.dev"/);
     // No local URL construction: the returned URL comes from HitPay's response.
     expect(mem).toMatch(/resolveHitPayCheckoutUrl/);
   });

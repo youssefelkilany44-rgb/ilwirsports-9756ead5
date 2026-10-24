@@ -122,7 +122,7 @@ describe("a competition entry records which money it was", () => {
   it("uses the resolver, never a raw env comparison", () => {
     // resolveHitpayMode exists because HITPAY_MODE=LIVE once resolved to a real
     // charge while the code called it sandbox.
-    expect(entry).toContain("resolveHitpayMode()");
+    expect(entry).toContain("resolveHitpayRuntime()");
     expect(fns).not.toContain('process.env.HITPAY_MODE === "live"');
   });
 });

@@ -12,7 +12,7 @@ export { ManualDuitnowRefundAdapter } from "./manual-duitnow";
  */
 export function getRefundAdapter(
   railId: RefundRailId,
-  options?: { mode?: HitpayMode },
+  options?: { mode?: HitpayMode; apiKey?: string },
 ): RefundRailAdapter {
   switch (railId) {
     case "hitpay-online":
@@ -23,7 +23,7 @@ export function getRefundAdapter(
           "REFUND_MODE_REQUIRED: the hitpay-online adapter must be built with the order's payment mode.",
         );
       }
-      return new HitpayOnlineRefundAdapter({ mode: options.mode });
+      return new HitpayOnlineRefundAdapter({ mode: options.mode, apiKey: options.apiKey });
     case "manual-duitnow":
       return new ManualDuitnowRefundAdapter();
     case "hitpay-terminal":

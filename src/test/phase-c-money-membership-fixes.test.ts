@@ -83,6 +83,19 @@ vi.mock("@/lib/hitpay-mode", () => ({
   resolveWebhookSalts: () => [{ name: "HITPAY_SANDBOX_SALT", value: state.salt }],
   webhookDeliveryMode: () => "sandbox",
 }));
+// C2-05: the webhook and membership paths resolve through the runtime resolver. Same sandbox fixture and salt.
+vi.mock("@/lib/hitpay-runtime.server", () => ({
+  resolveHitpayCurrentMode: async () => ({ mode: "sandbox", modeSource: "env" }),
+  resolveHitpayRuntime: async (opts?: { mode?: "sandbox" | "live" }) => ({
+    mode: opts?.mode ?? "sandbox", apiKey: "test-only-not-a-key", salt: state.salt,
+    modeSource: opts?.mode ? "record" : "env", credentialSource: "env",
+  }),
+  resolveWebhookSaltCandidates: async () => [{ name: "HITPAY_SANDBOX_SALT", value: state.salt }],
+  resolveEventWebhookSaltCandidates: async () => [{ name: "HITPAY_SANDBOX_SALT", value: state.salt }],
+  HitpayNotReadyError: class HitpayNotReadyError extends Error {},
+  probeHitpayLiveKey: async () => ({ ok: true }),
+  supabaseRuntimeDb: () => ({ rpc: async () => ({ data: null, error: null }) }),
+}));
 vi.mock("@/lib/entry-checkout.server", () => ({ ENTRY_TAG_LEAGUE: "league", parseEntryTag: () => null }));
 vi.mock("@/lib/notify-admins.server", () => ({
   notifyAdmins: async (args: Record<string, unknown>) => {

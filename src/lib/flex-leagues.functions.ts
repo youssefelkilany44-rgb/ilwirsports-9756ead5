@@ -6,7 +6,8 @@
  * transitions and notifications.
  */
 import { createServerFn } from "@tanstack/react-start";
-import { assertHitpayReady, hitpayExpiryDateFromNow, hitpayPaymentRequestsUrl, resolveHitpayMode } from "@/lib/hitpay-mode";
+import { hitpayExpiryDateFromNow, hitpayPaymentRequestsUrl } from "@/lib/hitpay-mode";
+import { resolveHitpayRuntime } from "@/lib/hitpay-runtime.server";
 import { getRequestHeader, getRequestIP } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -843,14 +844,9 @@ export const startFlexEntryCheckout = createServerFn({ method: "POST" })
       .maybeSingle();
     if (existing?.id) throw new Error("already_joined");
 
-    const mode = resolveHitpayMode();
-    // Both credentials must be resolved the same way the URL is. Reading
-    // process.env.HITPAY_API_KEY / HITPAY_SALT directly broke twice over on the
-    // sandbox->live flip: the key would be the sandbox one posted to
-    // api.hit-pay.com, and the presence check on the shared HITPAY_SALT would
-    // refuse to start at all once the owner moved to HITPAY_LIVE_SALT. The
-    // Store has resolved these per-mode since the cutover audit; Flex had not.
-    const { apiKey } = assertHitpayReady(mode);
+    // Both credentials must be resolved the same way the URL is: one resolver
+    // returns the mode and its key/salt pair together (C2-05).
+    const { mode, apiKey } = await resolveHitpayRuntime();
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const customerEmail =
@@ -921,7 +917,7 @@ export const startFlexEntryCheckout = createServerFn({ method: "POST" })
       currency,
       reference_number: order.id,
       redirect_url: `${origin}/leagues/${season.league_id}?flex_paid=${order.id}`,
-      webhook: `${origin}/api/public/webhooks/hitpay`,
+      // No `webhook` key (T190): HitPay deprecated it, and delivery is the dashboard endpoint only.
       name: `Flex Entry · ${(season.leagues as any)?.name ?? "League"}`,
       email: customerEmail.trim().toLowerCase(),
       // FR-019-14: the page must not outlive the entry it was opened for.

@@ -136,7 +136,7 @@ describe("the handler wires that in, and never logs a secret", () => {
 
   it("no longer reads the shared salt straight out of the environment", () => {
     expect(code).not.toContain("process.env.HITPAY_SALT");
-    expect(code).toContain("resolveWebhookSalts()");
+    expect(code).toContain("resolveWebhookSaltCandidates()");
   });
 
   it("logs the variable NAME that verified, never the value", () => {

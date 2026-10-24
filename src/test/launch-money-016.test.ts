@@ -168,7 +168,8 @@ describe("FR-016-07 dashboard event webhooks verify with the endpoint salt", () 
   });
   it("never accepts an hmac-field delivery signed by an endpoint-only salt", () => {
     const src = stripComments(read("src/routes/api.public.webhooks.hitpay.ts"));
-    expect(src).toContain("resolveEventWebhookSalts()");
+    // C2-05: the event candidates come from the runtime resolver (Vault first, then the env order).
+    expect(src).toContain("resolveEventWebhookSaltCandidates()");
     expect(src).toContain("const isApiKeySalt = apiKeySaltValues.has(candidate.value);");
     expect(src).toContain("if (headerOk || (bodyOk && isApiKeySalt))");
     expect(src).toContain("valid = bodyOk && isApiKeySalt;");

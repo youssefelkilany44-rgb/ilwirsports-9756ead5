@@ -192,9 +192,10 @@ export const submitClubMembershipPayment = createServerFn({ method: "POST" })
         throw new Error("This plan has no payable fee for online payment");
       }
       const currency = String((plan as any).currency ?? "MYR").toUpperCase();
-      const { assertHitpayReady, hitpayPaymentRequestsUrl, resolveHitpayMode, hitpayExpiryDateFromNow } =
-        await import("@/lib/hitpay-mode");
-      const mode = resolveHitpayMode();
+      const { hitpayPaymentRequestsUrl, hitpayExpiryDateFromNow } = await import("@/lib/hitpay-mode");
+      const { resolveHitpayRuntime } = await import("@/lib/hitpay-runtime.server");
+      // One resolution for the whole create (C2-05): the stored environment and the key always agree.
+      const { mode, apiKey } = await resolveHitpayRuntime();
       const { data: ins, error } = await context.supabase
         .from("club_memberships")
         .insert({
@@ -216,7 +217,6 @@ export const submitClubMembershipPayment = createServerFn({ method: "POST" })
         .single();
       if (error) throw new Error(error.message);
 
-      const { apiKey } = assertHitpayReady(mode);
       const origin = "https://ilwirsports.app";
       let provider: any = null;
       try {
@@ -349,12 +349,12 @@ export const verifyClubMembershipPayment = createServerFn({ method: "POST" })
     }
     if (!m.payment_ref) throw new Error("No provider payment to verify yet");
 
-    const { assertHitpayReady, hitpayPaymentRequestsUrl, requireStoredHitpayMode } =
-      await import("@/lib/hitpay-mode");
+    const { hitpayPaymentRequestsUrl, requireStoredHitpayMode } = await import("@/lib/hitpay-mode");
+    const { resolveHitpayRuntime } = await import("@/lib/hitpay-runtime.server");
     // FR-019-13: verify against the environment this fee was created in, never
     // the ambient one. A NULL is mode_unknown (fail closed).
     const mode = requireStoredHitpayMode(m.payment_mode);
-    const { apiKey } = assertHitpayReady(mode);
+    const { apiKey } = await resolveHitpayRuntime({ mode });
     const res = await fetch(
       `${hitpayPaymentRequestsUrl(mode)}/${encodeURIComponent(m.payment_ref as string)}`,
       {

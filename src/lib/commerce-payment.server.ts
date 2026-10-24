@@ -1,5 +1,6 @@
 import { COMMERCE_QUOTE_VERSION, PERSONALIZED_COMMERCE_QUOTE_VERSION, hashCommerceQuote, type HashedCommerceQuote } from "@/lib/commerce-quote";
-import { assertHitpayReady, hitpayPaymentRequestsUrl, resolveHitpayMode } from "@/lib/hitpay-mode";
+import { hitpayPaymentRequestsUrl } from "@/lib/hitpay-mode";
+import { resolveHitpayRuntime } from "@/lib/hitpay-runtime.server";
 
 export async function requirePayableQuote(order: any, now = Date.now()): Promise<HashedCommerceQuote> {
   const quote = order.commerce_quote as HashedCommerceQuote | undefined;
@@ -36,8 +37,7 @@ export function hitpayExpiryDate(reservationExpiresAt: string): string {
 export async function startQuotedStorePayment(order: any, email: string, redirectUrl: string) {
   const quote = await requirePayableQuote(order);
   if (!email.trim()) throw new Error("Email required to start payment");
-  const mode = resolveHitpayMode();
-  const { apiKey } = assertHitpayReady(mode);
+  const { mode, apiKey } = await resolveHitpayRuntime();
   const { supabaseAdmin: client } = await import("@/integrations/supabase/client.server");
   const { data, error } = await (client.rpc as any)("begin_store_payment_attempt", {
     _order_id: order.id, _mode: mode, _quote_hash: quote.quote_hash,

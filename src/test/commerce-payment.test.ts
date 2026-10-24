@@ -8,6 +8,14 @@ vi.mock("@/lib/hitpay-mode", () => ({
   resolveHitpayMode: () => "sandbox", assertHitpayReady: () => ({ apiKey: "test-only-not-a-key" }),
   hitpayPaymentRequestsUrl: () => "https://api.sandbox.hit-pay.com/v1/payment-requests",
 }));
+// C2-05: the kernel resolves mode and key through the runtime resolver (Vault, then env). The fixture keeps the
+// same sandbox pair the old mock returned, so every assertion below is unchanged.
+vi.mock("@/lib/hitpay-runtime.server", () => ({
+  resolveHitpayRuntime: async () => ({
+    mode: "sandbox", apiKey: "test-only-not-a-key", salt: "test-only-salt",
+    modeSource: "settings", credentialSource: "env",
+  }),
+}));
 
 async function order() {
   const quote = await hashCommerceQuote(calculateCommerceQuote({
