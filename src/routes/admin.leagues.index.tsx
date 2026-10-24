@@ -1,15 +1,17 @@
 /**
  * /admin/leagues — list + create.
- * Admin-gated by parent /admin route. Function-first table; reuses
- * createFlexLeague for inserts and adminListLeagues for the table.
+ * Competition-staff list and create surface; reuses the existing creation paths.
  */
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
-import { adminListLeagues, seedSeasonOneLeagues, archiveCompetitionTestData } from "@/lib/admin-leagues.functions";
+import { seedSeasonOneLeagues, archiveCompetitionTestData } from "@/lib/admin-leagues.functions";
+import { staffListLeagues } from "@/lib/admin-league-lifecycle.functions";
 import { createFlexLeague } from "@/lib/flex-leagues.functions";
+import { createLeague } from "@/lib/leagues.functions";
+import { useI18n } from "@/lib/i18n";
 import { AdminSurfaceGuide } from "@/components/admin/AdminSurfaceGuide";
 import { leagueFormatShort } from "@/lib/competition-format";
 import { Plus, RefreshCw, Trophy, ArrowRight, Loader2 } from "lucide-react";
@@ -28,7 +30,8 @@ function slugify(s: string) {
 }
 
 function AdminLeaguesList() {
-  const list = useServerFn(adminListLeagues);
+  const { t } = useI18n();
+  const list = useServerFn(staffListLeagues);
   const qc = useQueryClient();
   const { data, isLoading, isFetching, refetch, error } = useQuery({
     queryKey: ["admin", "leagues"],
@@ -40,12 +43,10 @@ function AdminLeaguesList() {
   const seedMut = useMutation({
     mutationFn: () => seed(),
     onSuccess: (r) => {
-      toast.success(
-        `Season 1 seed: ${r.created.length} created, ${r.skipped.length} already present`,
-      );
+      toast.success(`${t("league.admin.lifecycle.seedSeason")}: ${r.created.length} · ${r.skipped.length}`);
       qc.invalidateQueries({ queryKey: ["admin", "leagues"] });
     },
-    onError: (e: any) => toast.error(e?.message ?? "Seed failed"),
+    onError: () => toast.error(t("league.admin.lifecycle.actionFailed")),
   });
 
   return (
@@ -53,11 +54,11 @@ function AdminLeaguesList() {
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-emerald-300/60">
-            Mission Control
+            {t("league.admin.lifecycle.missionControl")}
           </p>
-          <h1 className="mt-1 font-display text-3xl font-black text-foreground">Leagues</h1>
+          <h1 className="mt-1 font-display text-3xl font-black text-foreground">{t("league.admin.lifecycle.leaguesTitle")}</h1>
           <p className="mt-1 text-sm text-foreground/60">
-            Create leagues, manage seasons, control entry fees.
+            {t("league.admin.lifecycle.listDescription")}
           </p>
         </div>
         <div className="flex gap-2">
@@ -66,8 +67,9 @@ function AdminLeaguesList() {
             disabled={isFetching}
             className="inline-flex items-center gap-2 rounded-md border border-emerald-500/20 px-3 py-2 text-xs text-foreground hover:border-emerald-400/40 disabled:opacity-60"
           >
-            <RefreshCw className={`h-4 w-4 ${isFetching ? "animate-spin" : ""}`} /> Refresh
+            <RefreshCw className={`h-4 w-4 ${isFetching ? "animate-spin" : ""}`} /> {t("league.admin.lifecycle.refresh")}
           </button>
+          {data?.isAdmin && <>
           <button
             onClick={() => seedMut.mutate()}
             disabled={seedMut.isPending}
@@ -79,14 +81,15 @@ function AdminLeaguesList() {
             ) : (
               <Trophy className="h-4 w-4" />
             )}
-            {seedMut.isPending ? "Seeding…" : "Seed Klang Valley Season 1"}
+            {seedMut.isPending ? t("league.admin.lifecycle.seeding") : t("league.admin.lifecycle.seedSeason")}
           </button>
+          </>}
           <button
             onClick={() => setShowCreate(true)}
             className="inline-flex items-center gap-2 rounded-md bg-emerald-500 px-3 py-2 text-xs font-semibold text-emerald-950 hover:bg-emerald-400"
             data-testid="create-league-cta"
           >
-            <Plus className="h-4 w-4" /> New league
+            <Plus className="h-4 w-4" /> {t("league.admin.lifecycle.newLeague")}
           </button>
         </div>
       </header>
@@ -95,7 +98,7 @@ function AdminLeaguesList() {
 
       {error && (
         <div className="rounded-md border border-rose-500/30 bg-rose-500/5 p-3 text-sm text-rose-100">
-          {(error as Error).message}
+              {t("league.admin.lifecycle.loadFailed")}
         </div>
       )}
 
@@ -103,12 +106,12 @@ function AdminLeaguesList() {
         <table className="w-full text-sm text-foreground">
           <thead className="bg-emerald-500/5 text-[11px] uppercase tracking-wider text-muted-foreground">
             <tr>
-              <th className="px-4 py-3 text-left">Name</th>
-              <th className="px-4 py-3 text-left">Sport</th>
-              <th className="px-4 py-3 text-left">Format</th>
-              <th className="px-4 py-3 text-left">Status</th>
-              <th className="px-4 py-3 text-right">Seasons</th>
-              <th className="px-4 py-3 text-right">Players</th>
+              <th className="px-4 py-3 text-left">{t("league.admin.lifecycle.name")}</th>
+              <th className="px-4 py-3 text-left">{t("league.admin.lifecycle.sport")}</th>
+              <th className="px-4 py-3 text-left">{t("league.admin.lifecycle.format")}</th>
+              <th className="px-4 py-3 text-left">{t("league.admin.lifecycle.status")}</th>
+              <th className="px-4 py-3 text-right">{t("league.admin.lifecycle.seasons")}</th>
+              <th className="px-4 py-3 text-right">{t("league.admin.lifecycle.entries")}</th>
               <th className="px-4 py-3" />
             </tr>
           </thead>
@@ -116,14 +119,14 @@ function AdminLeaguesList() {
             {isLoading && (
               <tr>
                 <td colSpan={7} className="px-4 py-8 text-center text-foreground/50">
-                  Loading…
+                  {t("league.admin.lifecycle.loading")}
                 </td>
               </tr>
             )}
             {!isLoading && (data?.leagues ?? []).length === 0 && (
               <tr>
                 <td colSpan={7} className="px-4 py-8 text-center text-foreground/50">
-                  No leagues yet. Create one to get started.
+                  {t("league.admin.lifecycle.noLeagues")}
                 </td>
               </tr>
             )}
@@ -144,14 +147,14 @@ function AdminLeaguesList() {
                   <StatusBadge status={l.status} />
                 </td>
                 <td className="px-4 py-3 text-right tabular-nums">{l.seasonCount}</td>
-                <td className="px-4 py-3 text-right tabular-nums">{l.playerCount}</td>
+                <td className="px-4 py-3 text-right tabular-nums">{l.entryCount}</td>
                 <td className="px-4 py-3 text-right">
                   <Link
                     to="/admin/leagues/$leagueId"
                     params={{ leagueId: l.id }}
                     className="inline-flex items-center gap-1 text-xs text-emerald-300 hover:text-muted-foreground"
                   >
-                    Manage <ArrowRight className="h-3 w-3" />
+                    {t("league.admin.lifecycle.manage")} <ArrowRight className="h-3 w-3" />
                   </Link>
                 </td>
               </tr>
@@ -170,7 +173,7 @@ function AdminLeaguesList() {
         />
       )}
 
-      <ArchiveTestDataSection />
+      {data?.isAdmin && <ArchiveTestDataSection />}
     </div>
   );
 }
@@ -294,21 +297,30 @@ function StatusBadge({ status }: { status: string }) {
 }
 
 function CreateLeagueSheet({ onClose, onCreated }: { onClose: () => void; onCreated: () => void }) {
-  const create = useServerFn(createFlexLeague);
+  const { t } = useI18n();
+  const createFlex = useServerFn(createFlexLeague);
+  const createTeam = useServerFn(createLeague);
   const [name, setName] = useState("");
   const [sport, setSport] = useState("tennis");
   const [city, setCity] = useState("");
   const [region, setRegion] = useState("");
   const [description, setDescription] = useState("");
-  const [format, setFormat] = useState<"flex_singles" | "flex_doubles">("flex_singles");
-  const [entryFeeRm, setEntryFeeRm] = useState<string>("0");
+  const [format, setFormat] = useState<"team" | "flex_singles" | "flex_doubles">("flex_singles");
 
   const m = useMutation({
     mutationFn: async () => {
-      if (name.trim().length < 2) throw new Error("Name is required");
-      const rm = Number(entryFeeRm);
-      const entry_fee_cents = Number.isFinite(rm) && rm > 0 ? Math.round(rm * 100) : 0;
-      return create({
+      if (name.trim().length < 2) throw new Error(t("league.admin.lifecycle.nameRequired"));
+      if (format === "team") return createTeam({
+        data: {
+          name: name.trim(),
+          sport: sport.trim(),
+          city: city.trim() || null,
+          region: region.trim() || null,
+          description: description.trim() || null,
+          club_id: null,
+        },
+      });
+      return createFlex({
         data: {
           name: name.trim(),
           slug: `${slugify(name)}-${Math.random().toString(36).slice(2, 6)}`,
@@ -317,19 +329,21 @@ function CreateLeagueSheet({ onClose, onCreated }: { onClose: () => void; onCrea
           region: region.trim() || null,
           description: description.trim() || null,
           format,
-          entry_fee_cents,
         } as any,
       });
     },
     onSuccess: () => {
-      toast.success("League created");
+      toast.success(t("league.admin.lifecycle.leagueCreated"));
       onCreated();
     },
-    onError: (e: any) => toast.error(e?.message ?? "Create failed"),
+    onError: () => toast.error(t("league.admin.lifecycle.createFailed")),
   });
 
   return (
     <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="create-league-title"
       className="fixed inset-0 z-50 flex items-center justify-center bg-card p-4"
       onClick={onClose}
     >
@@ -337,22 +351,22 @@ function CreateLeagueSheet({ onClose, onCreated }: { onClose: () => void; onCrea
         className="w-full max-w-lg rounded-2xl border border-emerald-500/20 bg-card/60 p-6"
         onClick={(e) => e.stopPropagation()}
       >
-        <h2 className="font-display text-xl font-bold text-foreground">Create league</h2>
+        <h2 id="create-league-title" className="font-display text-xl font-bold text-foreground">{t("league.admin.lifecycle.createLeague")}</h2>
         <p className="mt-1 text-xs text-foreground/50">
-          Divisions E/A/B/C/V are seeded automatically. Add a season after creating.
+          {format === "team" ? t("league.admin.lifecycle.teamLeagueHelp") : t("league.admin.lifecycle.flexLeagueHelp")}
         </p>
 
         <div className="mt-5 space-y-4">
-          <Field label="Name">
+          <Field label={t("league.admin.lifecycle.name")}>
             <input
               value={name}
               onChange={(e) => setName(e.target.value)}
               className={inp}
-              placeholder="Penang Tennis Singles"
+              placeholder={t("league.admin.lifecycle.namePlaceholder")}
             />
           </Field>
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Sport">
+            <Field label={t("league.admin.lifecycle.sport")}>
               <select value={sport} onChange={(e) => setSport(e.target.value)} className={inp}>
                 <option value="tennis">Tennis</option>
                 <option value="padel">Padel</option>
@@ -364,41 +378,24 @@ function CreateLeagueSheet({ onClose, onCreated }: { onClose: () => void; onCrea
                 <option value="volleyball">Volleyball</option>
               </select>
             </Field>
-            <Field label="Format">
-              <div className="flex gap-2">
-                <FormatChoice
-                  active={format === "flex_singles"}
-                  onClick={() => setFormat("flex_singles")}
-                  label="Singles"
-                />
-                <FormatChoice
-                  active={format === "flex_doubles"}
-                  onClick={() => setFormat("flex_doubles")}
-                  label="Doubles"
-                />
-              </div>
+            <Field label={t("league.admin.lifecycle.format")}>
+              <select value={format} onChange={(e) => setFormat(e.target.value as typeof format)} className={inp}>
+                <option value="team">{t("league.admin.lifecycle.team")}</option>
+                <option value="flex_singles">{t("league.admin.lifecycle.flexSingles")}</option>
+                <option value="flex_doubles">{t("league.admin.lifecycle.flexDoubles")}</option>
+              </select>
+              {/* Keyboard accessible native format selection is shared by team and Flex leagues. */}
             </Field>
           </div>
           <div className="grid grid-cols-2 gap-3">
-            <Field label="City">
+            <Field label={t("league.admin.lifecycle.city")}>
               <input value={city} onChange={(e) => setCity(e.target.value)} className={inp} />
             </Field>
-            <Field label="Region">
+            <Field label={t("league.admin.lifecycle.region")}>
               <input value={region} onChange={(e) => setRegion(e.target.value)} className={inp} />
             </Field>
           </div>
-          <Field label="Entry fee (RM)">
-            <input
-              type="number"
-              min={0}
-              step="1"
-              value={entryFeeRm}
-              onChange={(e) => setEntryFeeRm(e.target.value)}
-              className={inp}
-              placeholder="0"
-            />
-          </Field>
-          <Field label="Description (optional)">
+          <Field label={t("league.admin.lifecycle.descriptionOptional")}>
             <textarea
               value={description}
               onChange={(e) => setDescription(e.target.value)}
@@ -412,7 +409,7 @@ function CreateLeagueSheet({ onClose, onCreated }: { onClose: () => void; onCrea
             onClick={onClose}
             className="rounded-md border border-emerald-500/20 px-3 py-2 text-xs text-foreground hover:border-emerald-400/40"
           >
-            Cancel
+            {t("league.admin.lifecycle.cancel")}
           </button>
           <button
             onClick={() => m.mutate()}
@@ -420,7 +417,7 @@ function CreateLeagueSheet({ onClose, onCreated }: { onClose: () => void; onCrea
             className="rounded-md bg-emerald-500 px-3 py-2 text-xs font-semibold text-emerald-950 hover:bg-emerald-400 disabled:opacity-60"
             data-testid="submit-create-league"
           >
-            {m.isPending ? "Creating…" : "Create league"}
+            {m.isPending ? t("league.admin.lifecycle.creating") : t("league.admin.lifecycle.createLeague")}
           </button>
         </div>
       </div>
@@ -438,29 +435,5 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
       </span>
       {children}
     </label>
-  );
-}
-function FormatChoice({
-  active,
-  onClick,
-  label,
-}: {
-  active: boolean;
-  onClick: () => void;
-  label: string;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={`flex-1 rounded-md border px-3 py-2 text-xs font-semibold ${
-        active
-          ? "border-emerald-400 bg-emerald-500/15 text-foreground"
-          : "border-emerald-500/20 text-muted-foreground hover:border-emerald-400/40"
-      }`}
-      data-format={label.toLowerCase()}
-    >
-      {label}
-    </button>
   );
 }

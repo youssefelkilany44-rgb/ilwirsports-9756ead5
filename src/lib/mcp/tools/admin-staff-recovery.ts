@@ -18,7 +18,6 @@ export default defineTool({
       "override_match_result",
       "void_dispute",
       "reset_match_status",
-      "reopen_season",
     ]).describe("Recovery action to execute"),
     target_id: z.string().uuid().describe("Target entity UUID (match_id or season_id)"),
     reason: z.string().min(10).describe("Auditable staff justification for emergency override"),
@@ -107,32 +106,6 @@ export default defineTool({
       return {
         content: [{ type: "text", text: `Match ${input.target_id} reset.` }],
         structuredContent: { ok: true, match: after },
-      };
-    }
-
-    if (input.action === "reopen_season") {
-      const { data: before } = await sb.from("league_seasons").select("*").eq("id", input.target_id).single();
-      const patch = { status: "active", updated_at: new Date().toISOString() };
-      const { data: after, error } = await sb
-        .from("league_seasons")
-        .update(patch)
-        .eq("id", input.target_id)
-        .select()
-        .single();
-
-      if (error) return { content: [{ type: "text", text: error.message }], isError: true };
-
-      await logAdminMutation(sb, g.userId, "admin_staff_recovery", {
-        tool: "admin_staff_recovery",
-        table: "league_seasons",
-        rowCount: 1,
-        patch,
-        extra: { before, after, reason: input.reason, action: input.action },
-      });
-
-      return {
-        content: [{ type: "text", text: `Season ${input.target_id} reopened to active status.` }],
-        structuredContent: { ok: true, season: after },
       };
     }
 

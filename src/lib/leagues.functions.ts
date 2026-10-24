@@ -16,9 +16,16 @@ import { hasPerk, type MembershipTier } from "@/lib/membership-perks";
 import { resolveActiveMembershipTier } from "@/lib/membership.functions";
 import { applyLeagueMemberDiscount, leagueMemberDiscount } from "@/lib/competition-pricing";
 import { notifyClubCompetitionPublished } from "./tournaments.functions";
-import { assertCanOrganize, loadCanOrganize } from "@/lib/organizer-capability";
+import { loadCanOrganize } from "@/lib/organizer-capability";
+import {
+  assertMayCreateLeague,
+  assertMayCreateSeason,
+  createLeagueWithLifecycleAudit,
+  createSeasonWithLifecycleAudit,
+  defaultTeamLeaguePlayFormat,
+  defaultTeamLeagueSportConfig,
+} from "@/lib/leagues/lifecycle-create.server";
 import { startEntryCheckout, entryTag, ENTRY_TAG_LEAGUE } from "@/lib/entry-checkout.server";
-import { sanitizeLeaguePlayFormat } from "@/lib/play-format";
 import { compareStandings, buildHeadToHeadIndex } from "@/lib/leagues/standings-order";
 import {
   evaluateSeasonCloseGate,
@@ -60,16 +67,6 @@ function slugify(s: string) {
     .slice(0, 60);
 }
 
-async function assertOrganizer(supabase: any, userId: string, leagueId: string) {
-  const { data, error } = await supabase
-    .from("leagues")
-    .select("organizer_id")
-    .eq("id", leagueId)
-    .single();
-  if (error || !data) throw new Error("League not found");
-  if (data.organizer_id !== userId) throw new Error("Forbidden");
-}
-
 async function organizerOfSeason(supabase: any, seasonId: string) {
   const { data } = await supabase
     .from("league_seasons")
@@ -99,47 +96,21 @@ export const createLeague = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    // This route (/leagues/new) skipped the Organizer gate that
-    // createOrganizerLeague enforces, so any signed-in account could publish a
-    // league by opening the URL. Same rule, both doors.
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    await assertCanOrganize(supabase, supabaseAdmin, userId);
+    await assertMayCreateLeague(supabase, userId);
     const slug = slugify(data.name) + "-" + Math.random().toString(36).slice(2, 6);
-    const cfg =
-      data.sport === "basketball"
-        ? { scoring: "points", win_pts: 2, draw_pts: 1, loss_pts: 0 }
-        : data.sport === "volleyball"
-          ? { scoring: "sets", win_pts: 3, draw_pts: 1, loss_pts: 0 }
-          : { scoring: "goals", win_pts: 3, draw_pts: 1, loss_pts: 0 };
-    // `as any` on the builder: the generated Supabase types are a snapshot
-    // that predates leagues.play_format (20260901040000), so naming the column
-    // resolves to `never`. Same cast the roster and listing_kind reads use.
-    const { data: row, error } = await (supabase as any)
-      .from("leagues")
-      .insert({
-        name: data.name,
-        slug,
-        sport: data.sport,
-        city: data.city ?? null,
-        region: data.region ?? null,
-        description: data.description ?? null,
-        club_id: data.club_id ?? null,
-        organizer_id: userId,
-        // The leagues UPDATE policy is `organizer_user_id = auth.uid()`. This
-        // door only ever set organizer_id, so a league created here could not
-        // be edited by the person who created it.
-        organizer_user_id: userId,
-        sport_config: cfg,
-        // Football -> 11v11, Futsal -> 5v5, every other sport -> null. Null is
-        // the honest answer for a sport with no squad shape, and the team
-        // sheet reads it as "say nothing about size" rather than inventing a
-        // starting XI for a Padel league.
-        play_format: sanitizeLeaguePlayFormat(data.sport),
-        status: "draft",
-      })
-      .select("id, slug")
-      .single();
-    if (error) throw new Error(error.message);
+    const row = await createLeagueWithLifecycleAudit({
+      name: data.name,
+      slug,
+      sport: data.sport,
+      format: "team",
+      city: data.city,
+      region: data.region,
+      description: data.description,
+      clubId: data.club_id,
+      actorId: userId,
+      sportConfig: defaultTeamLeagueSportConfig(data.sport),
+      playFormat: defaultTeamLeaguePlayFormat(data.sport),
+    });
     // No club fanout here. A league is created as a draft, and the leagues
     // SELECT policy is `review_status = 'approved' AND status <> 'draft'` —
     // announcing it now sends every club member to a page RLS hides from them.
@@ -263,24 +234,20 @@ export const createSeason = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    await assertOrganizer(supabase, userId, data.league_id);
-    const { data: row, error } = await supabase
-      .from("league_seasons")
-      .insert({
-        league_id: data.league_id,
-        name: data.name,
-        starts_at: data.starts_at ?? null,
-        ends_at: data.ends_at ?? null,
-        entry_fee_cents: data.entry_fee_cents,
-        currency: data.currency,
-        max_teams: data.max_teams,
-        code_of_conduct_md: data.code_of_conduct_md ?? null,
-        status: data.status,
-      })
-      .select("id")
-      .single();
-    if (error) throw new Error(error.message);
-    return row;
+    await assertMayCreateSeason(supabase, userId, data.league_id);
+    const row = await createSeasonWithLifecycleAudit({
+      leagueId: data.league_id,
+      name: data.name,
+      startsAt: data.starts_at,
+      endsAt: data.ends_at,
+      entryFeeCents: data.entry_fee_cents,
+      currency: data.currency,
+      maxTeams: data.max_teams,
+      codeOfConductMd: data.code_of_conduct_md,
+      status: data.status,
+      actorId: userId,
+    });
+    return { id: row.id };
   });
 
 // ─── searchTeamRegistrationCandidates ─────────────────────────────────────
@@ -342,12 +309,12 @@ export const registerForLeagueSeason = createServerFn({ method: "POST" })
     const { data: season, error: sErr } = await supabase
       .from("league_seasons")
       .select(
-        "id, league_id, status, entry_fee_cents, max_teams, code_of_conduct_md, leagues:leagues(sport)",
+        "id, league_id, status, registration_open, entry_fee_cents, max_teams, code_of_conduct_md, leagues:leagues(sport)",
       )
       .eq("id", data.season_id)
       .single();
     if (sErr || !season) throw new Error("Season not found");
-    if (season.status !== "open") throw new Error("Registration closed");
+    if (season.status !== "open" || season.registration_open !== true) throw new Error("Registration closed");
 
     // FR-040 conduct gate (T031) — BEFORE anything is written, priced or paid.
     // The server decides which text is in force; the captain only sends a hash.

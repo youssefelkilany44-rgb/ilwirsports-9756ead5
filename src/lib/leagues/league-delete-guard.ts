@@ -17,8 +17,18 @@
 export type LeagueDeleteFacts = {
   /** Seasons that exist on this league, in any status. */
   seasonCount: number;
-  /** Entries that have been paid for (any successful or pending charge). */
+  /** Entries with settled payment evidence: an order paid/refunded or payment succeeded/refunded. */
   paidEntryCount: number;
+  /** Checkout bindings or paid team reservations that can still settle; counted separately from paid. */
+  pendingEntryCount?: number;
+  /** Confirmed team entries that would otherwise be cascaded from participants. */
+  activeTeamEntryCount?: number;
+  /** Active Flex players that would otherwise be cascaded from participants. */
+  activeFlexEntryCount?: number;
+  /** Scheduled or postponed fixtures that would otherwise be removed. */
+  scheduledFixtureCount?: number;
+  /** Proposed or accepted Flex matches that would otherwise be removed. */
+  openFlexMatchCount?: number;
   /** Team-league fixtures that have been played or have a result recorded. */
   playedFixtureCount: number;
   /** Flex matches that have been confirmed, reported or attended. */
@@ -46,8 +56,23 @@ export function leagueDeleteDecision(facts: LeagueDeleteFacts): LeagueDeleteDeci
   if (facts.paidEntryCount > 0) {
     blockers.push(`${plural(facts.paidEntryCount, "paid entry", "paid entries")}`);
   }
+  if ((facts.pendingEntryCount ?? 0) > 0) {
+    blockers.push(`${plural(facts.pendingEntryCount ?? 0, "pending checkout")}`);
+  }
+  if ((facts.activeTeamEntryCount ?? 0) > 0) {
+    blockers.push(`${plural(facts.activeTeamEntryCount ?? 0, "confirmed team entry", "confirmed team entries")}`);
+  }
+  if ((facts.activeFlexEntryCount ?? 0) > 0) {
+    blockers.push(`${plural(facts.activeFlexEntryCount ?? 0, "active Flex entry", "active Flex entries")}`);
+  }
   if (facts.playedFixtureCount > 0) {
     blockers.push(`${plural(facts.playedFixtureCount, "played fixture")}`);
+  }
+  if ((facts.scheduledFixtureCount ?? 0) > 0) {
+    blockers.push(`${plural(facts.scheduledFixtureCount ?? 0, "scheduled fixture")}`);
+  }
+  if ((facts.openFlexMatchCount ?? 0) > 0) {
+    blockers.push(`${plural(facts.openFlexMatchCount ?? 0, "open Flex match", "open Flex matches")}`);
   }
   if (facts.playedFlexMatchCount > 0) {
     blockers.push(`${plural(facts.playedFlexMatchCount, "played flex match", "played flex matches")}`);

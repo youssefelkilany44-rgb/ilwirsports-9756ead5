@@ -17,7 +17,7 @@ const read = (p: string) => readFileSync(resolve(process.cwd(), p), "utf8");
 const SEED_FN = "src/lib/admin-leagues.functions.ts";
 const ADMIN_LIST = "src/routes/admin.leagues.index.tsx";
 const SEASONS_MIGRATION = "supabase/migrations/20260617211958_eb330809-d3ed-41fe-87b9-cdebddbacb66.sql";
-const FLEX_FN = "src/lib/flex-leagues.functions.ts";
+const LIFECYCLE_MIGRATION = "supabase/migrations/20261026090100_league_lifecycle_guarded_delete.sql";
 
 const EXPECTED_LEAGUES = [
   { name: "KL Tennis Singles Flex League", sport: "tennis", format: "flex_singles", city: "Kuala Lumpur" },
@@ -113,21 +113,31 @@ describe("SEED-3 · idempotency + admin gating", () => {
     expect(loopBody).toMatch(/if \(\(count \?\? 0\) === 0\)/);
   });
 
-  it("divisions E/A/B/C/V seeded per league with rating bands identical to DEFAULT_DIVISIONS", () => {
+  it("shared audited create RPC seeds the canonical E/A/B/C/V division rows", () => {
     const seedDivs = src.slice(src.indexOf("const SEED_DIVISIONS"), src.indexOf("export const seedSeasonOneLeagues"));
-    for (const [code, name, min, max] of [
-      ["E", "Elite", 1800, null],
-      ["A", "Division A", 1600, 1799],
-      ["B", "Division B", 1400, 1599],
-      ["C", "Division C", null, 1399],
-      ["V", "Veterans", null, null],
-    ] as Array<[string, string, number | null, number | null]>) {
-      expect(seedDivs).toContain(`code: "${code}", name: "${name}", min_rating: ${min}, max_rating: ${max}, sort:`);
+    const expected = [
+      ["E", "Elite", 1800, null, 0],
+      ["A", "Division A", 1600, 1799, 1],
+      ["B", "Division B", 1400, 1599, 2],
+      ["C", "Division C", null, 1399, 3],
+      ["V", "Veterans", null, null, 4],
+    ] as Array<[string, string, number | null, number | null, number]>;
+    for (const [code, name, min, max, sort] of expected) {
+      expect(seedDivs).toContain(`code: "${code}", name: "${name}", min_rating: ${min}, max_rating: ${max}, sort: ${sort}`);
     }
-    // Bands must match the canonical template in flex-leagues.functions.ts.
-    const flexSrc = read(FLEX_FN);
-    expect(flexSrc).toContain('{ code: "E", name: "Elite", min_rating: 1800, max_rating: null, sort: 0 }');
-    expect(flexSrc).toContain('{ code: "V", name: "Veterans", min_rating: null, max_rating: null, sort: 4 }');
+    const sharedCreate = read("src/lib/leagues/lifecycle-create.server.ts");
+    expect(sharedCreate).toContain('rpcCreate("create_league_with_lifecycle_audit"');
+    const migration = read(LIFECYCLE_MIGRATION);
+    expect(migration).toContain("CREATE OR REPLACE FUNCTION public.create_league_with_lifecycle_audit");
+    const flexInsertStart = migration.indexOf("IF p_format IN ('flex_singles', 'flex_doubles') THEN");
+    const flexInsertEnd = migration.indexOf("END IF;", flexInsertStart);
+    expect(flexInsertStart).toBeGreaterThan(-1);
+    const flexInsert = migration.slice(flexInsertStart, flexInsertEnd);
+    for (const [code, name, min, max, sort] of expected) {
+      const sqlMin = min === null ? "NULL" : String(min);
+      const sqlMax = max === null ? "NULL" : String(max);
+      expect(flexInsert).toContain(`(v_league.id, '${code}', '${name}', ${sqlMin}, ${sqlMax}, ${sort})`);
+    }
   });
 
   it("each created league is audit-trailed under a dedicated action", () => {

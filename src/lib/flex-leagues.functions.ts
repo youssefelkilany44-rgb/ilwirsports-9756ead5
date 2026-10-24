@@ -33,22 +33,14 @@ import {
   conductRequiredMessage,
   expectedConductHash,
 } from "@/lib/league-conduct";
+import {
+  assertMayCreateLeague,
+  assertMayCreateSeason,
+  createLeagueWithLifecycleAudit,
+  createSeasonWithLifecycleAudit,
+} from "@/lib/leagues/lifecycle-create.server";
 
 // ─── Defaults ────────────────────────────────────────────────────────────────
-const DEFAULT_DIVISIONS: Array<{
-  code: "E" | "A" | "B" | "C" | "V";
-  name: string;
-  min_rating: number | null;
-  max_rating: number | null;
-  sort: number;
-}> = [
-  { code: "E", name: "Elite", min_rating: 1800, max_rating: null, sort: 0 },
-  { code: "A", name: "Division A", min_rating: 1600, max_rating: 1799, sort: 1 },
-  { code: "B", name: "Division B", min_rating: 1400, max_rating: 1599, sort: 2 },
-  { code: "C", name: "Division C", min_rating: null, max_rating: 1399, sort: 3 },
-  { code: "V", name: "Veterans", min_rating: null, max_rating: null, sort: 4 },
-];
-
 /**
  * Spec 017 FR-017-03 (D-042): division codes are per league and live in
  * `league_divisions.code` — tennis uses E/A/B/C/V, padel PREMIER/CHALLENGER,
@@ -339,51 +331,19 @@ export const createFlexLeague = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as { supabase: any; userId: string };
-    const { data: league, error } = await supabase
-      .from("leagues")
-      .insert({
-        name: data.name,
-        slug: data.slug,
-        sport: data.sport,
-        city: data.city ?? null,
-        region: data.region ?? null,
-        description: data.description ?? null,
-        organizer_id: userId,
-        club_id: data.club_id ?? null,
-        format: data.format,
-        status: "draft",
-      })
-      .select("id")
-      .single();
-    if (error || !league) throw new Error(error?.message ?? "league_create_failed");
-
-    const { error: divErr } = await supabase
-      .from("league_divisions")
-      .insert(DEFAULT_DIVISIONS.map((d) => ({ ...d, league_id: league.id })));
-    if (divErr) throw new Error(`divisions_seed_failed: ${divErr.message}`);
-
-    try {
-      const { writeAdminAudit } = await import("@/lib/admin-audit.server");
-      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-      const { data: full } = await supabaseAdmin
-        .from("leagues")
-        .select("*")
-        .eq("id", league.id)
-        .maybeSingle();
-      await writeAdminAudit({
-        actorUserId: userId,
-        action: "league.create",
-        targetTable: "leagues",
-        targetId: league.id as string,
-        before: null,
-        after: full,
-        metadata: { slug: data.slug, sport: data.sport, format: data.format },
-      });
-    } catch (e) {
-      console.warn("[flex-leagues.audit] failed", e);
-    }
-
-    return { leagueId: league.id as string };
+    await assertMayCreateLeague(supabase, userId);
+    const league = await createLeagueWithLifecycleAudit({
+      name: data.name,
+      slug: data.slug,
+      sport: data.sport,
+      format: data.format,
+      city: data.city,
+      region: data.region,
+      description: data.description,
+      clubId: data.club_id,
+      actorId: userId,
+    });
+    return { leagueId: league.id };
   });
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -407,53 +367,20 @@ export const createFlexSeason = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as { supabase: any; userId: string };
-    const { data: league } = await supabase
-      .from("leagues")
-      .select("organizer_id, organizer_user_id")
-      .eq("id", data.league_id)
-      .maybeSingle();
-    if (
-      !league ||
-      (league.organizer_id !== userId && (league as any).organizer_user_id !== userId)
-    ) {
-      throw new Error("not_authorized");
-    }
-    const { data: row, error } = await supabase
-      .from("league_seasons")
-      .insert({
-        league_id: data.league_id,
-        name: data.name,
-        starts_at: data.starts_at ?? null,
-        ends_at: data.ends_at ?? null,
-        entry_fee_cents: data.entry_fee_cents,
-        max_teams: data.max_teams,
-        code_of_conduct_md: data.code_of_conduct_md ?? null,
-        status: data.status,
-      })
-      .select("id")
-      .single();
-    if (error || !row) throw new Error(error?.message ?? "season_create_failed");
-    try {
-      const { writeAdminAudit } = await import("@/lib/admin-audit.server");
-      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-      const { data: full } = await supabaseAdmin
-        .from("league_seasons")
-        .select("*")
-        .eq("id", row.id)
-        .maybeSingle();
-      await writeAdminAudit({
-        actorUserId: userId,
-        action: "season.create",
-        targetTable: "league_seasons",
-        targetId: row.id as string,
-        before: null,
-        after: full,
-        metadata: { league_id: data.league_id, name: data.name },
-      });
-    } catch (e) {
-      console.warn("[flex-leagues.audit] failed", e);
-    }
-    return { seasonId: row.id as string };
+    await assertMayCreateSeason(supabase, userId, data.league_id);
+    const season = await createSeasonWithLifecycleAudit({
+      leagueId: data.league_id,
+      name: data.name,
+      startsAt: data.starts_at,
+      endsAt: data.ends_at,
+      entryFeeCents: data.entry_fee_cents,
+      currency: "MYR",
+      maxTeams: data.max_teams,
+      codeOfConductMd: data.code_of_conduct_md,
+      status: data.status,
+      actorId: userId,
+    });
+    return { seasonId: season.id };
   });
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -555,13 +482,13 @@ export const joinFlexDivision = createServerFn({ method: "POST" })
 
     const { data: season, error: sErr } = await supabase
       .from("league_seasons")
-      .select("id, league_id, entry_fee_cents, status, max_teams, code_of_conduct_md")
+      .select("id, league_id, entry_fee_cents, status, registration_open, max_teams, code_of_conduct_md")
       .eq("id", data.season_id)
       .maybeSingle();
     if (sErr || !season) throw new Error("season_not_found");
     // Fail closed on season state: only open/active seasons accept joins.
     // (createFlexSeason defaults to 'open'; draft/completed never did here.)
-    if (season.status !== "open" && season.status !== "active") {
+    if ((season.status !== "open" && season.status !== "active") || season.registration_open !== true) {
       throw new Error(`season_not_open: registration is ${season.status ?? "unknown"}`);
     }
 

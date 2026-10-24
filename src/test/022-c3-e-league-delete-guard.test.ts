@@ -29,6 +29,15 @@ describe("league delete: what blocks it", () => {
     expect(d.suggestArchive).toBe(true);
   });
 
+  it("refuses an unsettled checkout separately from a paid entry", () => {
+    const d = leagueDeleteDecision({ ...CLEAN, pendingEntryCount: 1 });
+    expect(d.deletable).toBe(false);
+    if (d.deletable) return;
+    expect(d.reason).toMatch(/1 pending checkout/);
+    expect(d.reason).not.toMatch(/paid entry/);
+    expect(d.suggestArchive).toBe(true);
+  });
+
   it("refuses when a team fixture has been played", () => {
     const d = leagueDeleteDecision({ ...CLEAN, playedFixtureCount: 1 });
     expect(d.deletable).toBe(false);

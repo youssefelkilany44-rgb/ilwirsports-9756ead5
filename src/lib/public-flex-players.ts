@@ -30,6 +30,34 @@ export type PublicFlexDivisionRow = {
   max_rating: number | null;
 };
 
+/** Shared reader used by the public server function and its visibility regression. */
+export async function readPublicFlexDivisions(
+  supabaseAdmin: any,
+  leagueId: string,
+): Promise<PublicFlexDivisionRow[]> {
+  const { data: league, error: leagueError } = await supabaseAdmin
+    .from("leagues")
+    .select("id, status, review_status, format, is_hidden")
+    .eq("id", leagueId)
+    .maybeSingle();
+  if (leagueError) throw new Error("Could not load competition divisions.");
+  if (
+    !league ||
+    league.status === "draft" ||
+    league.status === "archived" ||
+    league.is_hidden === true ||
+    league.review_status !== "approved"
+  ) return [];
+  if (league.format !== "flex_singles" && league.format !== "flex_doubles") return [];
+  const { data: rows, error } = await supabaseAdmin
+    .from("league_divisions")
+    .select("id, code, name, sort, min_rating, max_rating")
+    .eq("league_id", leagueId)
+    .order("sort", { ascending: true });
+  if (error) throw new Error("Could not load competition divisions.");
+  return (rows ?? []) as PublicFlexDivisionRow[];
+}
+
 const playerArgs = z.object({
   seasonId: z.string().uuid().optional(),
   userId: z.string().uuid().optional(),
@@ -100,18 +128,5 @@ export const getPublicFlexDivisions = createServerFn({ method: "GET" })
   .inputValidator((input: unknown) => z.object({ leagueId: z.string().uuid() }).parse(input))
   .handler(async ({ data }): Promise<PublicFlexDivisionRow[]> => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: league } = await supabaseAdmin
-      .from("leagues")
-      .select("id, status, review_status, format")
-      .eq("id", data.leagueId)
-      .maybeSingle();
-    if (!league || league.status === "draft" || league.review_status !== "approved") return [];
-    if (league.format !== "flex_singles" && league.format !== "flex_doubles") return [];
-    const { data: rows, error } = await supabaseAdmin
-      .from("league_divisions")
-      .select("id, code, name, sort, min_rating, max_rating")
-      .eq("league_id", data.leagueId)
-      .order("sort", { ascending: true });
-    if (error) throw new Error(error.message);
-    return (rows ?? []) as PublicFlexDivisionRow[];
+    return readPublicFlexDivisions(supabaseAdmin, data.leagueId);
   });

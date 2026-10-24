@@ -8,6 +8,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import type { Json } from "@/integrations/supabase/types";
 
 /**
  * Best-effort audit writer — never throws, never blocks the mutation.
@@ -44,7 +45,7 @@ export const adminListLeagues = createServerFn({ method: "GET" })
     await assertAdmin(supabase, userId);
     const { data: leagues, error } = await supabase
       .from("leagues")
-      .select("id,name,slug,sport,format,status,city,region,created_at")
+      .select("id,name,slug,sport,format,status,is_hidden,city,region,created_at")
       .order("created_at", { ascending: false });
     if (error) throw new Error(error.message);
 
@@ -104,7 +105,7 @@ export const adminGetLeague = createServerFn({ method: "GET" })
       supabase
         .from("league_seasons")
         .select(
-          "id,name,starts_at,ends_at,entry_fee_cents,currency,max_teams,status,code_of_conduct_md,created_at",
+          "id,name,starts_at,ends_at,entry_fee_cents,currency,max_teams,status,is_hidden,registration_open,code_of_conduct_md,created_at",
         )
         .eq("league_id", data.leagueId)
         .order("created_at", { ascending: false }),
@@ -138,118 +139,100 @@ export const adminGetLeague = createServerFn({ method: "GET" })
   });
 
 // ─── Update league ───────────────────────────────────────────────────────
+type LifecycleRpcResult = {
+  ok: boolean;
+  target_type?: "league" | "season";
+  target_id?: string;
+  after?: Json;
+  deleted?: boolean;
+  counts?: Json;
+  reason?: string;
+  audit_failed?: boolean;
+  trace_id?: string;
+  message?: string;
+};
+
+async function callLeagueLifecycleRpc(input: {
+  action: string;
+  targetType: "league" | "season";
+  targetId: string;
+  actorId: string;
+  patch?: Record<string, unknown>;
+  reason?: string | null;
+}): Promise<LifecycleRpcResult> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data, error } = await (supabaseAdmin as any).rpc("manage_league_lifecycle", {
+    p_action: input.action,
+    p_target_type: input.targetType,
+    p_target_id: input.targetId,
+    p_actor_id: input.actorId,
+    p_patch: input.patch ?? {},
+    p_reason: input.reason ?? null,
+  });
+  if (error) throw new Error("Could not update the competition.");
+  const payload = data as Partial<LifecycleRpcResult> | null;
+  if (payload?.audit_failed) {
+    return {
+      ok: false,
+      audit_failed: true,
+      trace_id: typeof payload.trace_id === "string" ? payload.trace_id : "",
+      message: "Could not record the audit. Nothing changed.",
+    };
+  }
+  if (!payload?.ok) throw new Error(payload?.reason ?? "Lifecycle action was refused.");
+
+  const result: LifecycleRpcResult = { ok: true };
+  if (payload.target_type === "league" || payload.target_type === "season") result.target_type = payload.target_type;
+  if (typeof payload.target_id === "string") result.target_id = payload.target_id;
+  if (typeof payload.after === "object" && payload.after !== null) result.after = payload.after;
+  if (typeof payload.deleted === "boolean") result.deleted = payload.deleted;
+  if (typeof payload.counts === "object" && payload.counts !== null) result.counts = payload.counts;
+  return result;
+}
+
 export const adminUpdateLeague = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) =>
-    z
-      .object({
-        leagueId: z.string().uuid(),
-        patch: z.object({
-          name: z.string().trim().min(2).max(120).optional(),
-          sport: z.string().trim().min(2).max(40).optional(),
-          city: z.string().trim().max(80).nullable().optional(),
-          region: z.string().trim().max(80).nullable().optional(),
-          description: z.string().trim().max(2000).nullable().optional(),
-          format: z.enum(["team", "flex_singles", "flex_doubles"]).optional(),
-          status: z.enum(["draft", "active", "archived", "completed"]).optional(),
-          logo_url: z.string().url().nullable().optional(),
-        }),
-      })
-      .parse(d),
+    z.object({
+      leagueId: z.string().uuid(),
+      patch: z.object({
+        name: z.string().trim().min(2).max(120).optional(),
+        sport: z.string().trim().min(2).max(40).optional(),
+        city: z.string().trim().max(80).nullable().optional(),
+        region: z.string().trim().max(80).nullable().optional(),
+        description: z.string().trim().max(2000).nullable().optional(),
+        format: z.enum(["team", "flex_singles", "flex_doubles"]).optional(),
+        logo_url: z.string().url().nullable().optional(),
+      }).strict(),
+    }).parse(d),
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as { supabase: any; userId: string };
     await assertAdmin(supabase, userId);
-    const { data: before } = await supabase
-      .from("leagues")
-      .select("*")
-      .eq("id", data.leagueId)
-      .maybeSingle();
-    const { error } = await supabase.from("leagues").update(data.patch).eq("id", data.leagueId);
-    if (error) throw new Error(error.message);
-    const { data: after } = await supabase
-      .from("leagues")
-      .select("*")
-      .eq("id", data.leagueId)
-      .maybeSingle();
-    await audit({
-      actorUserId: userId,
-      action: "league.update",
-      targetTable: "leagues",
-      targetId: data.leagueId,
-      before,
-      after,
-      metadata: { patch: data.patch },
-    });
-    return { ok: true };
+    return callLeagueLifecycleRpc({ action: "league.update", targetType: "league", targetId: data.leagueId, actorId: userId, patch: data.patch });
   });
 
-// ─── Update season (entry fee, dates, status, etc.) ──────────────────────
 export const adminUpdateSeason = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) =>
-    z
-      .object({
-        seasonId: z.string().uuid(),
-        patch: z.object({
-          name: z.string().trim().min(2).max(120).optional(),
-          starts_at: z.string().datetime().nullable().optional(),
-          ends_at: z.string().datetime().nullable().optional(),
-          entry_fee_cents: z.number().int().min(0).max(10_000_00).optional(),
-          currency: z.string().length(3).optional(),
-          max_teams: z.number().int().min(2).max(256).optional(),
-          status: z.enum(["draft", "open", "active", "completed", "archived"]).optional(),
-          code_of_conduct_md: z.string().max(8000).nullable().optional(),
-        }),
-      })
-      .parse(d),
+    z.object({
+      seasonId: z.string().uuid(),
+      patch: z.object({
+        name: z.string().trim().min(2).max(120).optional(),
+        starts_at: z.string().datetime().nullable().optional(),
+        ends_at: z.string().datetime().nullable().optional(),
+        max_teams: z.number().int().min(2).max(256).optional(),
+        code_of_conduct_md: z.string().max(8000).nullable().optional(),
+      }).strict(),
+    }).parse(d),
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as { supabase: any; userId: string };
     await assertAdmin(supabase, userId);
-    const { data: before } = await supabase
-      .from("league_seasons")
-      .select("*")
-      .eq("id", data.seasonId)
-      .maybeSingle();
-    // Guard: don't allow entry_fee_cents change while season is active
-    if (typeof data.patch.entry_fee_cents === "number") {
-      if (before?.status === "active")
-        throw new Error("Cannot change entry fee while season is active");
-    }
-    const { error } = await supabase
-      .from("league_seasons")
-      .update(data.patch)
-      .eq("id", data.seasonId);
-    if (error) throw new Error(error.message);
-    const { data: after } = await supabase
-      .from("league_seasons")
-      .select("*")
-      .eq("id", data.seasonId)
-      .maybeSingle();
-    const priceChanged =
-      typeof data.patch.entry_fee_cents === "number" &&
-      before?.entry_fee_cents !== after?.entry_fee_cents;
-    await audit({
-      actorUserId: userId,
-      action: priceChanged ? "season.price_update" : "season.update",
-      targetTable: "league_seasons",
-      targetId: data.seasonId,
-      before,
-      after,
-      metadata: { patch: data.patch },
-    });
-    return { ok: true };
+    return callLeagueLifecycleRpc({ action: "season.update", targetType: "season", targetId: data.seasonId, actorId: userId, patch: data.patch });
   });
 
-// ─── Seed: Klang Valley Flex Leagues · Season 1 (idempotent) ────────────────
-
-/**
- * Canonical inaugural league definitions. `slug` is the natural dedupe key
- * (UNIQUE at DB level), so re-running the seed never creates duplicates.
- * Entry fees are integer cents: RM 30.00 → 3000. Status "open" is the schema's
- * open-for-registration state (league_season_status enum has no separate value).
- */
+// Existing idempotent season-one definitions continue below.
 export const SEASON1_SEED_LEAGUES = [
   {
     name: "KL Tennis Singles Flex League",
@@ -344,6 +327,7 @@ export const seedSeasonOneLeagues = createServerFn({ method: "POST" })
             currency: "MYR",
             max_teams: 32,
             status: "open",
+            registration_open: true,
           });
           if (!sErr) seasonsCreated += 1;
         }
@@ -387,6 +371,7 @@ export const seedSeasonOneLeagues = createServerFn({ method: "POST" })
         currency: "MYR",
         max_teams: 32,
         status: "open",
+        registration_open: true,
       });
       if (sErr) throw new Error(`seed_season_failed:${def.slug}: ${sErr.message}`);
 
@@ -418,36 +403,66 @@ export const seedSeasonOneLeagues = createServerFn({ method: "POST" })
   });
 
 // ─── Archive league (soft) ───────────────────────────────────────────────
+export const adminManageLeagueLifecycle = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({
+    action: z.enum([
+      "league.hide", "league.show", "league.archive", "season.hide", "season.show", "season.archive",
+      "season.registration.open", "season.registration.close", "season.reopen",
+    ]),
+    targetType: z.enum(["league", "season"]),
+    targetId: z.string().uuid(),
+    reason: z.string().trim().max(500).optional(),
+  }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as { supabase: any; userId: string };
+    await assertAdmin(supabase, userId);
+    return callLeagueLifecycleRpc({ action: data.action, targetType: data.targetType, targetId: data.targetId, actorId: userId, reason: data.reason });
+  });
+
+export const adminPreviewLeagueDelete = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ leagueId: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as { supabase: any; userId: string };
+    await assertAdmin(supabase, userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: raw, error } = await (supabaseAdmin as any).rpc("league_delete_counts", { p_league_id: data.leagueId });
+    if (error) throw new Error(error.message);
+    const counts = raw as Record<string, number>;
+    const { leagueDeleteDecision } = await import("@/lib/leagues/league-delete-guard");
+    const decision = leagueDeleteDecision({
+      seasonCount: Number(counts.season_count ?? 0),
+      paidEntryCount: Number(counts.paid_entry_count ?? 0),
+      pendingEntryCount: Number(counts.pending_entry_count ?? 0),
+      playedFixtureCount: Number(counts.played_fixture_count ?? 0),
+      playedFlexMatchCount: Number(counts.played_flex_match_count ?? 0),
+    });
+    return { counts, decision };
+  });
+
+export const adminDeleteLeague = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ leagueId: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as { supabase: any; userId: string };
+    await assertAdmin(supabase, userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: result, error } = await (supabaseAdmin as any).rpc("delete_league_if_unused", {
+      p_league_id: data.leagueId,
+      p_actor_id: userId,
+    });
+    if (error) throw new Error(error.message);
+    return result;
+  });
+
 export const adminArchiveLeague = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ leagueId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as { supabase: any; userId: string };
     await assertAdmin(supabase, userId);
-    const { data: before } = await supabase
-      .from("leagues")
-      .select("*")
-      .eq("id", data.leagueId)
-      .maybeSingle();
-    const { error } = await supabase
-      .from("leagues")
-      .update({ status: "archived" })
-      .eq("id", data.leagueId);
-    if (error) throw new Error(error.message);
-    const { data: after } = await supabase
-      .from("leagues")
-      .select("*")
-      .eq("id", data.leagueId)
-      .maybeSingle();
-    await audit({
-      actorUserId: userId,
-      action: "league.archive",
-      targetTable: "leagues",
-      targetId: data.leagueId,
-      before,
-      after,
-    });
-    return { ok: true };
+    return callLeagueLifecycleRpc({ action: "league.archive", targetType: "league", targetId: data.leagueId, actorId: userId });
   });
 
 /* --- archiveCompetitionTestData --------------------------------------- */

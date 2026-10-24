@@ -45,11 +45,11 @@ describe("MCP tool registration guard (Spec 005 Reconciliation)", () => {
   });
 
   // 021 T039/G2: store_delete_product is a tool file and is now registered, then T043/T044 add store_create_digital_upload + store_manage_product_packages: 110. Spec 022 T051-T066 adds 22 admin/staff/store/SEO tools and T147/T183 adds 6 review/article tools: 138.
-  it("file count minus _-prefixed helpers strictly equals the registered tools count (139)", () => {
+  it("file count minus _-prefixed helpers strictly equals the registered tools count (140)", () => {
     const netToolCount = allEntries.length - helperFiles.length;
-    expect(toolFiles.length).toBe(139);
-    expect(netToolCount).toBe(139);
-    expect(registeredIdentifiers.length).toBe(139);
+    expect(toolFiles.length).toBe(140);
+    expect(netToolCount).toBe(140);
+    expect(registeredIdentifiers.length).toBe(140);
   });
 
   it("every non-helper tool file is imported and registered in src/lib/mcp/index.ts", () => {

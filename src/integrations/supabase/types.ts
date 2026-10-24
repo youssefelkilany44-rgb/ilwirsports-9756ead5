@@ -4345,9 +4345,11 @@ export type Database = {
           ends_at: string | null
           entry_fee_cents: number
           id: string
+          is_hidden: boolean
           league_id: string
           max_teams: number
           name: string
+          registration_open: boolean
           starts_at: string | null
           status: Database["public"]["Enums"]["league_season_status"]
           updated_at: string
@@ -4359,9 +4361,11 @@ export type Database = {
           ends_at?: string | null
           entry_fee_cents?: number
           id?: string
+          is_hidden?: boolean
           league_id: string
           max_teams?: number
           name: string
+          registration_open?: boolean
           starts_at?: string | null
           status?: Database["public"]["Enums"]["league_season_status"]
           updated_at?: string
@@ -4373,9 +4377,11 @@ export type Database = {
           ends_at?: string | null
           entry_fee_cents?: number
           id?: string
+          is_hidden?: boolean
           league_id?: string
           max_teams?: number
           name?: string
+          registration_open?: boolean
           starts_at?: string | null
           status?: Database["public"]["Enums"]["league_season_status"]
           updated_at?: string
@@ -4566,6 +4572,7 @@ export type Database = {
           description: string | null
           format: string
           id: string
+          is_hidden: boolean
           logo_url: string | null
           name: string
           organizer_id: string
@@ -4590,6 +4597,7 @@ export type Database = {
           description?: string | null
           format?: string
           id?: string
+          is_hidden?: boolean
           logo_url?: string | null
           name: string
           organizer_id: string
@@ -4614,6 +4622,7 @@ export type Database = {
           description?: string | null
           format?: string
           id?: string
+          is_hidden?: boolean
           logo_url?: string | null
           name?: string
           organizer_id?: string
@@ -5239,6 +5248,8 @@ export type Database = {
         Row: {
           amount_cents: number
           created_at: string
+          competition_league_id: string | null
+          competition_season_id: string | null
           currency: string
           discount_pct: number
           discount_source_tier: string | null
@@ -5254,6 +5265,8 @@ export type Database = {
         Insert: {
           amount_cents: number
           created_at?: string
+          competition_league_id?: string | null
+          competition_season_id?: string | null
           currency: string
           discount_pct?: number
           discount_source_tier?: string | null
@@ -5269,6 +5282,8 @@ export type Database = {
         Update: {
           amount_cents?: number
           created_at?: string
+          competition_league_id?: string | null
+          competition_season_id?: string | null
           currency?: string
           discount_pct?: number
           discount_source_tier?: string | null
@@ -15109,13 +15124,13 @@ export type Database = {
         | "yellow"
         | "red"
         | "substitution"
-      league_season_status: "draft" | "open" | "active" | "completed"
+      league_season_status: "draft" | "open" | "active" | "completed" | "archived"
       league_sheet_status:
         | "draft"
         | "pending_confirm"
         | "confirmed"
         | "disputed"
-      league_status: "draft" | "open" | "active" | "completed"
+      league_status: "draft" | "open" | "active" | "completed" | "archived"
       league_team_status: "pending_payment" | "confirmed" | "withdrawn"
       membership_provider: "hitpay" | "manual"
       membership_status: "active" | "past_due" | "cancelled" | "expired"
@@ -15425,14 +15440,14 @@ export const Constants = {
         "red",
         "substitution",
       ],
-      league_season_status: ["draft", "open", "active", "completed"],
+      league_season_status: ["draft", "open", "active", "completed", "archived"],
       league_sheet_status: [
         "draft",
         "pending_confirm",
         "confirmed",
         "disputed",
       ],
-      league_status: ["draft", "open", "active", "completed"],
+      league_status: ["draft", "open", "active", "completed", "archived"],
       league_team_status: ["pending_payment", "confirmed", "withdrawn"],
       membership_provider: ["hitpay", "manual"],
       membership_status: ["active", "past_due", "cancelled", "expired"],

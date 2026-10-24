@@ -12,6 +12,7 @@
 import { redirect } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 import { notifyNavigationSuccess, traceRedirect } from "@/lib/redirect-trace";
+import { COMPETITION_ROLES } from "@/lib/competition-roles";
 
 export async function requireAdminSession(source: string, pathname?: string) {
   // Spec 017 FR-017-12 (D-018): never wait forever for the session restore.
@@ -25,4 +26,20 @@ export async function requireAdminSession(source: string, pathname?: string) {
     throw redirect({ to: "/admin/login" as never, search: search as never });
   }
   notifyNavigationSuccess();
+}
+
+/** The leagues admin sub-tabs are available to ILWIR competition roles, including tournament managers. */
+export async function requireCompetitionStaffSession(source: string, pathname?: string) {
+  await requireAdminSession(source, pathname);
+  const { data: { session } } = await supabase.auth.getSession();
+  if (!session?.user?.id) throw new Error("Forbidden: competition staff required.");
+  for (const role of COMPETITION_ROLES) {
+    const { data, error } = await supabase.rpc("has_role", {
+      _user_id: session.user.id,
+      _role: role,
+    });
+    if (error) throw new Error("Could not verify competition staff access.");
+    if (data === true) return;
+  }
+  throw new Error("Forbidden: competition staff required.");
 }
