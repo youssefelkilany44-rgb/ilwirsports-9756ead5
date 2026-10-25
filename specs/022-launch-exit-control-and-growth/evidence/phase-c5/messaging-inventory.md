@@ -33,3 +33,22 @@
 - MCP actions: `src/lib/mcp/tools/admin-campaign-action.ts`, `src/lib/mcp/tools/admin-send-promo-campaign.ts`, `src/lib/mcp/tools/host-message-players.ts`.
 - Host ownership and message/audit writes: `src/lib/session-host-ops.server.ts` (`hostMessagePlayers`, `requireSessionHost`).
 - Email boundary and unsubscribe event handling: `src/lib/email/send.server.ts`, `src/lib/email-templates/`, `src/routes/lovable/email/events.ts`.
+
+## C4 implementation update — verified at `release/022` HEAD `6e767a329`
+
+The first section is the original source snapshot at `ab564197d`; this addendum records the later implementation and verification evidence without rewriting that history.
+
+| Requirement | Current implementation / evidence | Remaining gap |
+|---|---|---|
+| Real campaign audience | `src/lib/campaigns.functions.ts` resolves all, city, sport, membership tier, store buyers, and session players from database rows. Resolution is paged, count-checked, capped at 50,000, and fails closed on incomplete or changing pages. Tests: `022-c5-campaign-audience.test.ts` 6/6, `022-c5-campaign-audience-form.test.ts` 4/4. | No live audience query or send was run. |
+| Push consent and quiet hours | The push dispatcher applies per-user category opt-out, minimal mode, and local quiet-hours checks; preference/query failure requeues instead of sending. `022-c5-campaign-quiet-hours.test.ts` 6/6 and `022-c5-campaign-quiet-hours-dispatch.test.ts` 5/5. | No live push was sent. |
+| Test send and product promo | Test-send resolves only the authenticated admin and uses the normal push policy. The admin product action opens a prefilled promo campaign with a validated product link. `022-c5-campaign-test-send.test.ts` 5/5; promo prefill assertion in `022-c5-campaign-audience-form.test.ts` 4/4. | Push-only. |
+| MCP campaign and one-user actions | Promo campaign writes use admin authorization, actor-bound preview/confirm token and audit; one-user message validates a real profile and queues a push under the message opt-out category. Registry remains 140. `022-mcp-admin-campaigns.test.ts` 14/14; `mcp-registry-count.test.ts` 4/4. | No email channel. |
+| Host message ownership | `host_message_players` retains the server-side host/session check. The negative test attempts a host targeting another host's session and expects `forbidden` with no write/enqueue. `mcp-host-store-016.test.ts` 30/30. | No email channel. |
+| Delivery results | Push campaign monitoring reads per-recipient `notification_history` rows for sent/failed and tracked opened/clicked outcomes. | No email campaign delivery rows or linked email campaign summary. |
+
+### Email remains blocked
+
+`sendTransactionalEmailServer` uses the registered template path and `sendTemplateEmail` explicitly sends with `purpose: "transactional"`. The installed email SDK exposes a generic `purpose?: string` and optional `unsubscribe_token`, but those type fields do not prove provider-side marketing semantics or a complete app-level consent, unsubscribe and campaign-delivery flow. The repository has no locally tested marketing-consent record or campaign-linked email-delivery ledger. The existing provider webhook records sender-domain suppression, which is not sufficient evidence for the requested distinct marketing workflow. Therefore no C5 campaign or custom-message email sends were added, and the transactional dispatcher must not be reused for bulk marketing.
+
+To close this safely, add explicit auditable user opt-in, a working one-click unsubscribe path that suppresses future marketing sends, an independent campaign delivery record and tests for consent, unsubscribe, suppression, audit and failure/retry behavior. Keep transactional templates on their existing path. No email was sent and no provider state was queried.
