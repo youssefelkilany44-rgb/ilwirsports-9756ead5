@@ -1094,3 +1094,11 @@ No migrations were created for this continuation. Nothing was pushed or deployed
 | Task | Status | Commit | Tests / evidence | Remaining work |
 |---|---|---|---|---|
 | C3-E1 season auto-close | DONE (LOCAL_TESTED) | `fbcf3bdfb` | `022-c3-e1-season-auto-close.test.ts` 16/16; `api-hook-routes-registered.test.ts` 23/23; existing TypeScript exit 0 on the current tree. Source reads `ends_at`, selects `active`/`open`, requires `requireCronAuth`, and delegates to the shared readiness/close path; it is mounted at `/api/public/hooks/season-close-scheduler`. | Dynamic vault-backed cron authentication and a live scheduled close remain unverified. No live DB call or migration was run. |
+
+## Phase C continuation final gate (append-only)
+
+| Item | Status | Evidence | Remaining boundary |
+|---|---|---|---|
+| C5 marketing email | NOT DONE | Repository inventory confirms the current sender is explicitly transactional; the package-level `purpose` field is generic and no verified marketing-purpose/unsubscribe provider contract was found. No email was sent. | Keep transactional templates separate. Do not enable campaigns until explicit consent, a working one-click unsubscribe/suppression path, campaign-linked delivery records, and provider semantics are verified and tested. |
+| Final branch integration | BLOCKED | Local `tsc --noEmit` exited 0. `scripts/review-diff.cjs` reported 62 files vs fetched `origin/main`, 0 blocking and 0 non-blocking. The pre-push guard found 10 commits in `origin/main` not in `release/022`; the fetched diff deletes Phase C files/tests and removes the A-B-A guard from `previewAuthStorage.ts`. | Do not push. Coordinator must review the remote bot changes and reconcile the branch while preserving Phase C work and restoring the auth guard. The guard did not print `PRE-PUSH GUARD: OK`. |
+| Phase C source worktree | READY FOR COORDINATOR REVIEW | Current implementation commits remain intact; tracked worktree clean before this documentation checkpoint. `docs/agentic/PROMPT_TEMPLATE.md` remains protected and untracked. | No live DB call, migration apply, provider send, deployment, push, merge, or rebase performed. |

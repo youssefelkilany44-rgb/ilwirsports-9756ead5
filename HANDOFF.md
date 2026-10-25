@@ -6042,3 +6042,11 @@ NEXT: Read the canonical PHASE_STATE.md before resuming. Continue REC's missing-
 - LIMIT: the direct `season-close-scheduler.test.ts` handler test was not run because `requireCronAuth` performs the vault RPC `get_cron_secret`; no live database call, cron execution, or migration was made. Dynamic auth and live close remain unverified.
 - NOT DONE: C5 marketing email still lacks a verified separate consent, unsubscribe, and campaign-delivery path; final review and pre-push gates remain. Nothing pushed or deployed.
 - NEXT: final review-diff, TypeScript and pre-push guard; coordinator may apply `20260904030300_season_close_cron.sql` after its own review. Do not push.
+
+## Phase C continuation final gate (append-only)
+
+C3-C and C3-E1 remain locally tested and documented at commits `6a7d26947d37cb4b63f4f7646e3ce6fd5cb293a8` and `389f516966fdf34f589faa6ec3c85d14fbb28169`. C5 marketing email remains NOT DONE: the current mail adapter declares `purpose: 'transactional'`; the installed SDK's generic purpose field does not establish provider-side marketing semantics or one-click unsubscribe support. No campaign email was sent, and transactional mail was not reused.
+
+Final local gates on this branch: TypeScript exited 0; `scripts/review-diff.cjs` reported 62 files vs fetched `origin/main`, with 0 blocking and 0 non-blocking. The pre-push guard found 10 newer commits in `origin/main` (tip `f055fd3e6`) that are absent from `release/022`. Their diff deletes current Phase C files/tests and removes the A-B-A guard in `src/integrations/supabase/previewAuthStorage.ts`. No merge or rebase was attempted because that would risk losing the feature work and auth guard. The guard did not reach `PRE-PUSH GUARD: OK`; nothing was pushed.
+
+NEXT: coordinator reviews the 10 origin commits and reconciles `release/022`, retaining Phase C work and restoring/validating the auth guard. Then re-run the final guard. Keep C5 marketing email blocked until a verified marketing-capable provider contract and tested app-level consent, unsubscribe/suppression, and campaign delivery ledger exist. No live DB operation, migration application, provider send, or deployment was performed.
