@@ -7,6 +7,10 @@ import {
   AudienceSchema,
   type AudienceInput,
 } from "@/lib/campaigns.functions";
+import {
+  evaluatePushCampaignRecipient,
+  type PushCampaignPreferences,
+} from "@/lib/campaign-delivery-policy";
 type FcmModule = typeof import("@/lib/fcm.server");
 let _fcm: FcmModule | null = null;
 async function fcm(): Promise<FcmModule> {
@@ -18,9 +22,9 @@ async function fcm(): Promise<FcmModule> {
  * Cron-callable endpoint that drains queued/scheduled push_campaigns and
  * dispatches them via Firebase Cloud Messaging.
  *
- * Per-user filtering honors `profiles_private.notif_<category>` and
- * `notif_minimal_mode`. Each successful delivery is recorded in
- * `notification_history` for the user's notifications feed.
+ * Per-user filtering honors category opt-outs, minimal mode, and quiet hours.
+ * Each successful delivery is recorded in `notification_history` for the
+ * user's notifications feed.
  */
 export const Route = createFileRoute("/api/public/push-dispatch")({
   server: { handlers: { POST: guarded, GET: guarded } },
@@ -43,9 +47,6 @@ async function guarded({ request }: { request: Request }) {
 // campaign creation, preview, dispatch-now, and this cron dispatcher.
 // Unknown/unsupported audience types now FAIL CLOSED (empty recipient list)
 // instead of falling through to `return null` which meant "send to everyone".
-
-// Categories that should still deliver in minimal-mode.
-const CRITICAL_CATEGORIES = new Set(["messages", "mentions", "sessions"]);
 
 async function handler() {
   // Both transactional lanes drain even when the other one fails. Their email
@@ -74,7 +75,7 @@ async function handler() {
     storeFailed = true;
     await report("store_paid_delivery", e);
   }
-  const deliveryFailure = supportFailed && storeFailed
+  let deliveryFailure = supportFailed && storeFailed
     ? "transactional_dispatch_unavailable"
     : supportFailed ? "support_dispatch_unavailable"
       : storeFailed ? "store_paid_dispatch_unavailable" : null;
@@ -171,21 +172,39 @@ async function handler() {
     }
 
     // Load per-user prefs and tokens.
-    const { tokens, prefsByUser } = await loadTokensAndPrefs(userIds);
+    let recipientData: Awaited<ReturnType<typeof loadTokensAndPrefs>>;
+    try {
+      recipientData = await loadTokensAndPrefs(userIds);
+    } catch {
+      // No recipient can be sent safely when opt-out/quiet-hour preferences
+      // could not be loaded. Requeue without sending anyone, then let the cron
+      // retry after a short delay.
+      const retryAt = new Date(Date.now() + 5 * 60_000).toISOString();
+      const retry = await supabaseAdmin
+        .from("push_campaigns")
+        .update({
+          status: "scheduled",
+          scheduled_at: retryAt,
+          sent_at: null,
+          error: "recipient_preferences_unavailable",
+        } as never)
+        .eq("id", campaign.id)
+        .eq("status", "sending");
+      deliveryFailure ??= retry.error
+        ? "campaign_recipient_retry_unavailable"
+        : "campaign_recipient_preferences_unavailable";
+      continue;
+    }
+    const { tokens, prefsByUser } = recipientData;
 
-    // Filter by category + minimal-mode.
+    // Filter by category, minimal mode, and each recipient's local quiet hours.
+    const policyNow = new Date();
     const eligibleTokens = tokens.filter((row) => {
-      const prefs = prefsByUser.get(row.user_id);
-      if (!prefs) return true; // no row → keep defaults (allow)
-      if (prefs.notif_minimal_mode && category && !CRITICAL_CATEGORIES.has(category)) {
-        return false;
-      }
-      if (category) {
-        const key = `notif_${category}` as keyof Prefs;
-        const v = prefs[key];
-        if (v === false) return false;
-      }
-      return true;
+      return evaluatePushCampaignRecipient(
+        prefsByUser.get(row.user_id),
+        category,
+        policyNow,
+      ).allowed;
     });
 
     const skipped = tokens.length - eligibleTokens.length;
@@ -270,6 +289,7 @@ async function handler() {
         sent_count: sent,
         failed_count: failed,
         delivered_count: sent,
+        error: failed > 0 && sent === 0 ? "push_delivery_failed" : null,
       } as never)
       .eq("id", campaign.id);
 
@@ -280,45 +300,31 @@ async function handler() {
     ...(deliveryFailure ? { reason: deliveryFailure } : {}) }, { status: deliveryFailure ? 503 : 200 });
 }
 
-type Prefs = {
-  notif_minimal_mode: boolean;
-  notif_sessions: boolean;
-  notif_clubs: boolean;
-  notif_messages: boolean;
-  notif_mentions: boolean;
-  notif_nearby: boolean;
-  notif_drops: boolean;
-  notif_achievements: boolean;
-  notif_promos?: boolean | null;
-  notif_orders?: boolean | null;
-  notif_deen?: boolean | null;
-  notif_host_updates?: boolean | null;
-  notif_referrals?: boolean | null;
-};
-
 async function loadTokensAndPrefs(userIds: string[] | null): Promise<{
   tokens: Array<{ token: string; user_id: string }>;
-  prefsByUser: Map<string, Prefs>;
+  prefsByUser: Map<string, PushCampaignPreferences>;
 }> {
   let q = supabaseAdmin.from("fcm_tokens").select("token,user_id");
   if (userIds !== null) {
     if (userIds.length === 0) return { tokens: [], prefsByUser: new Map() };
     q = q.in("user_id", userIds);
   }
-  const { data: tokens } = await q.limit(20000);
+  const { data: tokens, error: tokenError } = await q.limit(20000);
+  if (tokenError) throw new Error("campaign_tokens_unavailable");
   const rows = (tokens ?? []) as Array<{ token: string; user_id: string }>;
   if (rows.length === 0) return { tokens: [], prefsByUser: new Map() };
 
   const uniqueUsers = Array.from(new Set(rows.map((r) => r.user_id)));
-  const { data: prefs } = await supabaseAdmin
+  const { data: prefs, error: prefsError } = await supabaseAdmin
     .from("profiles_private")
     .select(
-      "id,notif_minimal_mode,notif_sessions,notif_clubs,notif_messages,notif_mentions,notif_nearby,notif_drops,notif_achievements,notif_promos,notif_orders,notif_deen,notif_host_updates,notif_referrals",
+      "id,notif_minimal_mode,notif_sessions,notif_clubs,notif_messages,notif_mentions,notif_nearby,notif_drops,notif_achievements,notif_promos,notif_orders,notif_deen,notif_host_updates,notif_referrals,notif_quiet_start,notif_quiet_end,reminder_timezone",
     )
     .in("id", uniqueUsers);
+  if (prefsError) throw new Error("campaign_preferences_unavailable");
 
-  const prefsByUser = new Map<string, Prefs>();
-  for (const p of (prefs ?? []) as Array<Prefs & { id: string }>) {
+  const prefsByUser = new Map<string, PushCampaignPreferences>();
+  for (const p of (prefs ?? []) as Array<PushCampaignPreferences & { id: string }>) {
     prefsByUser.set(p.id, p);
   }
   return { tokens: rows, prefsByUser };
