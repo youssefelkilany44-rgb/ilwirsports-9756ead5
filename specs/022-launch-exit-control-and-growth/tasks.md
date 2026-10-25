@@ -1023,3 +1023,21 @@ Brief: `.agentic/ilwir/022/PHASE_C4_FINISH_BRIEF.md`. Progress: `.agentic/ilwir/
 - Type fix `cafb8017b`: the order-fulfilment success-page tests render through `LocaleStoreProvider` in JSX (the createElement form without children caused 12 TS2769 errors). Tests: `order-fulfilment-truth` 36/36 on the final tree.
 - Final gate on the tree at `cafb8017b`: `tsc --noEmit` exit 0 with no error lines; `scripts/review-diff.cjs` 0 blocking (243 files vs origin/main, no findings); `scripts/pre-push-main-guard.cjs` printed `PRE-PUSH GUARD: OK` (fast-forward only; the guard does not push); `scripts/verify-session-core-contract.cjs` PASS (39 assertions); `session-core-contract.test.ts` 9/9. Nothing pushed, nothing deployed, no migration applied.
 - Outside this work and not committed: `public/sport-hub-qa-history.json`, `public/sport-hub-qa-report.json` and `reports/sport-hub-qa.json` are rewritten by `src/test/sport-hub-qa.test.ts` on every run, and `docs/agentic/PROMPT_TEMPLATE.md` is untracked.
+
+## Phase C.3 continuation worker (2026-10-26)
+
+Append-only continuation status. Earlier Phase C entries above are historical handoff snapshots.
+
+| Task | Status | Commit | Tests / evidence | Remaining work |
+|---|---|---|---|---|
+| C5 messaging and campaigns | PARTIAL (LOCAL_TESTED; push-only) | `8695fca12`–`dffa490b3` | Campaign inventory, real audience resolution, quiet-hour/opt-out dispatch, store promo prefill, test-send to self, MCP confirmation, and one-user push are recorded in `C4_PROGRESS.md`. | Marketing email remains blocked: no verified separate consent + unsubscribe path was found. Do not send marketing email through the transactional sender. |
+| C3-E-e player/team staff actions | PARTIAL (LOCAL_TESTED) | `353d7ec07c62772ee85c3857b99b13960a8186b6` | `022-mcp-competition-staff-confirm.test.ts` 13/13; `notify-events-registered.test.ts` 2/2; `notification-pipeline.test.ts` 5/5; `mcp-registry-count.test.ts` 4/4; tsc 0 errors. Red-first: 2 expected failures; negative control: inverted current-player guard failed 2/13, restored and passed 13/13. | MCP supports current Flex player removal, eligible team withdrawal, current-player reports, one-player/whole-season messaging. Paid removal asks `refund_owed`, stores the answer only in audit, and never moves money. Team withdrawal refuses while scheduled/played fixture history remains; pending team registrations use existing `reject_registration`. Revisit that boundary before marking C3-E-e complete. |
+| C3-E-f staff reschedule | PARTIAL | `1359ea81c` | Server behavior already tested: `022-w4-flex-reschedule` 8/8. | Staff UI and MCP action remain. |
+| C3-E-h Staff Lens | NOT DONE | — | — | Add guarded inline actions to league, season, match, and player screens. |
+| C3-E-i admin league flow | PARTIAL (map only) | `b0aaafce8` | `evidence/phase-c3/league-admin-map.md` records input-to-server mapping. | Build the one-flow admin layout. |
+| MCP always-online | PARTIAL | `1591823e5`, `f41f6b540` | `022-c4-mcp-always-online` 3/3. | Generic per-tool deadline remains. |
+| C3-B admin analytics | NOT DONE | — | — | Audit and fix installs, invite analytics, and funnel data states. |
+| C3-C connector status | NOT DONE | — | — | Build truthful status and connection guidance. |
+| C3-E1 season auto-close | NOT VERIFIED | — | — | Read the scheduler and its focused test before marking complete. |
+
+No migrations were created for this continuation. Nothing was pushed or deployed.
