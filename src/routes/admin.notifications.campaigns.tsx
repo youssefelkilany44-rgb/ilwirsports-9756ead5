@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { AdminTabGuide } from "@/components/admin/AdminTabGuide";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
@@ -29,8 +29,25 @@ import {
 } from "@/lib/campaigns.functions";
 import { ALL_DEEP_LINK_TYPES, type DeepLinkTargetType, resolveDeepLink } from "@/lib/deep-link";
 
+type CampaignSearch = { productSlug?: string; productTitle?: string };
+
+function validateCampaignSearch(search: Record<string, unknown>): CampaignSearch {
+  const rawSlug = search.productSlug;
+  const productSlug =
+    typeof rawSlug === "string" && rawSlug.length <= 120 && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(rawSlug)
+      ? rawSlug
+      : undefined;
+  const rawTitle = search.productTitle;
+  const productTitle =
+    productSlug && typeof rawTitle === "string" && rawTitle.trim().length <= 160
+      ? rawTitle.trim()
+      : undefined;
+  return { productSlug, productTitle };
+}
+
 export const Route = createFileRoute("/admin/notifications/campaigns")({
   head: () => ({ meta: [{ title: "Campaign Center · ILWIR Admin" }] }),
+  validateSearch: validateCampaignSearch,
   component: CampaignCenter,
 });
 
@@ -294,6 +311,7 @@ type EditingCampaign = {
 } | null;
 
 function CampaignCenter() {
+  const search = Route.useSearch();
   const previewFn = useServerFn(previewAudienceCount);
   const dispatchFn = useServerFn(dispatchCampaignNow);
   const createFn = useServerFn(createCampaign);
@@ -318,6 +336,20 @@ function CampaignCenter() {
   const [deepLinkId, setDeepLinkId] = useState("");
   const [preview, setPreview] = useState<{ users: number | null; devices: number } | null>(null);
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!search.productSlug) return;
+    setEditingId(null);
+    setTitle("");
+    setBody("");
+    setCategory("promos");
+    setScheduledAt("");
+    setAudienceType("store_buyers");
+    setRaw(initialRaw());
+    setDeepLinkType("store");
+    setDeepLinkId(search.productSlug);
+    setPreview(null);
+  }, [search.productSlug]);
 
   const resolvedUrl = useMemo(() => {
     try {
@@ -519,6 +551,12 @@ function CampaignCenter() {
       </header>
 
       <FcmBanner />
+
+      {search.productSlug && (
+        <p role="status" className="rounded-xl border border-emerald-500/20 bg-card px-4 py-3 text-sm text-muted-foreground">
+          Promo link added for {search.productTitle || "the selected product"}: {resolvedUrl ?? "checking link…"}
+        </p>
+      )}
 
       <section className="space-y-4 rounded-2xl border border-emerald-500/15 bg-card p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">

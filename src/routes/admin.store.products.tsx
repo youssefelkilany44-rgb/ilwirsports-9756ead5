@@ -2,7 +2,7 @@
  * Admin — STORE PASS H product management.
  * Modularized per S-P01 (lines reduced from 4,184 to < 470).
  */
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
@@ -496,6 +496,15 @@ function ProductsPage() {
                           >
                             Edit
                           </button>
+                          {p.status === "published" && p.is_active && p.slug && (
+                            <Link
+                              to="/admin/notifications/campaigns"
+                              search={{ productSlug: p.slug, productTitle: p.title }}
+                              className="inline-flex min-h-10 items-center rounded-full bg-emerald-500/15 px-3 text-xs font-medium text-foreground ring-1 ring-emerald-400/30 hover:bg-emerald-500/25"
+                            >
+                              Create promo campaign
+                            </Link>
+                          )}
                           <GenerateArticleButton productId={p.id} />
                           <button
                             type="button"
