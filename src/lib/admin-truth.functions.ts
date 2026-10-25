@@ -261,10 +261,13 @@ export const getAdminJoinFunnelTruth = createServerFn({ method: "GET" })
     const sessionIds = Array.from(new Set(unique.map((r) => r.session_id)));
     const feeMap = new Map<string, { fee_cents: number; payment_required: boolean }>();
     if (sessionIds.length) {
-      const { data: sess } = await supabaseAdmin
+      const { data: sess, error: sessionError } = await supabaseAdmin
         .from("sessions")
         .select("id, fee_cents")
         .in("id", sessionIds);
+      if (sessionError || !sess || sess.length !== sessionIds.length) {
+        throw new Error("Join funnel data is temporarily unavailable.");
+      }
       for (const s of (sess ?? []) as any[]) {
         const fee = Number(s.fee_cents ?? 0);
         feeMap.set(s.id, { fee_cents: fee, payment_required: fee > 0 });
@@ -274,11 +277,14 @@ export const getAdminJoinFunnelTruth = createServerFn({ method: "GET" })
     // Newest payment status per (user, session).
     const paymentStatus = new Map<string, "pending" | "approved" | "rejected">();
     if (sessionIds.length) {
-      const { data: pays } = await supabaseAdmin
+      const { data: pays, error: paymentError } = await supabaseAdmin
         .from("participant_payments")
         .select("session_id, user_id, status, created_at")
         .in("session_id", sessionIds)
         .order("created_at", { ascending: false });
+      if (paymentError || !pays) {
+        throw new Error("Join funnel data is temporarily unavailable.");
+      }
       for (const p of (pays ?? []) as any[]) {
         const k = `${p.user_id}::${p.session_id}`;
         if (paymentStatus.has(k)) continue;
@@ -289,7 +295,7 @@ export const getAdminJoinFunnelTruth = createServerFn({ method: "GET" })
     }
 
     // Advisory-only browser telemetry.
-    let browserJoinTaps = 0;
+    let browserJoinTaps: number | null = 0;
     {
       let ev = supabaseAdmin
         .from("analytics_events")
@@ -297,12 +303,12 @@ export const getAdminJoinFunnelTruth = createServerFn({ method: "GET" })
         .eq("name", "join_attempt");
       if (fromIso) ev = ev.gte("created_at", fromIso);
       if (toIso) ev = ev.lte("created_at", toIso);
-      const { count } = await ev;
-      browserJoinTaps = count ?? 0;
+      const { count, error } = await ev;
+      browserJoinTaps = error ? null : (count ?? 0);
     }
 
     // Attendance-audit corroboration (evidence, not canonical).
-    let attendanceAuditCheckins = 0;
+    let attendanceAuditCheckins: number | null = 0;
     {
       let a = supabaseAdmin
         .from("attendance_audit_log")
@@ -310,8 +316,8 @@ export const getAdminJoinFunnelTruth = createServerFn({ method: "GET" })
         .eq("new_status", "attended");
       if (fromIso) a = a.gte("created_at", fromIso);
       if (toIso) a = a.lte("created_at", toIso);
-      const { count } = await a;
-      attendanceAuditCheckins = count ?? 0;
+      const { count, error } = await a;
+      attendanceAuditCheckins = error ? null : (count ?? 0);
     }
 
     const isPaid = (r: any) => !!feeMap.get(r.session_id)?.payment_required;

@@ -66,8 +66,8 @@ function toCsv(rows: Row[]) {
 
 function InviteShareAnalyticsPage() {
   const [rows, setRows] = useState<Row[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [sessionId, setSessionId] = useState("");
   const [inviteId, setInviteId] = useState("");
   const [stage, setStage] = useState<"all" | Stage>("all");
@@ -77,18 +77,24 @@ function InviteShareAnalyticsPage() {
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
-    setError(null);
+    setError(false);
+    setRows(null);
     (async () => {
-      const { data, error } = await supabase
-        .from("analytics_events")
-        .select("id, name, props, user_id, path, created_at")
-        .eq("name", "invite_share")
-        .order("created_at", { ascending: false })
-        .limit(500);
-      if (cancelled) return;
-      if (error) setError(error.message);
-      else setRows((data ?? []) as unknown as Row[]);
-      setLoading(false);
+      try {
+        const { data, error: queryError } = await supabase
+          .from("analytics_events")
+          .select("id, name, props, user_id, path, created_at")
+          .eq("name", "invite_share")
+          .order("created_at", { ascending: false })
+          .limit(500);
+        if (cancelled) return;
+        if (queryError) setError(true);
+        else setRows((data ?? []) as unknown as Row[]);
+      } catch {
+        if (!cancelled) setError(true);
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
     })();
     return () => {
       cancelled = true;
@@ -153,6 +159,32 @@ function InviteShareAnalyticsPage() {
     a.download = `invite-share-events-${Date.now()}.csv`;
     a.click();
     URL.revokeObjectURL(url);
+  }
+
+  if (loading && !rows) {
+    return (
+      <main role="status" className="grid min-h-[50vh] place-items-center px-4 text-emerald-glow">
+        <Loader2 className="h-6 w-6 animate-spin" />
+        <span className="sr-only">Loading invite-share analytics…</span>
+      </main>
+    );
+  }
+
+  if (error || !rows) {
+    return (
+      <main className="mx-auto grid min-h-[50vh] max-w-xl place-items-center px-4 py-8 text-center text-pearl">
+        <div role="alert" className="rounded-2xl border border-rose-400/40 bg-card p-6">
+          <p className="font-semibold">Unable to load invite-share analytics. Try again.</p>
+          <button
+            type="button"
+            onClick={() => setTick((value) => value + 1)}
+            className="mt-4 min-h-11 rounded-full border border-border px-5 text-sm font-semibold hover:border-emerald-core/50"
+          >
+            Retry
+          </button>
+        </div>
+      </main>
+    );
   }
 
   return (
@@ -244,12 +276,6 @@ function InviteShareAnalyticsPage() {
         </label>
       </section>
 
-      {error && (
-        <p className="mb-3 rounded-xl border border-rose-400/40 bg-rose-400/10 p-3 text-[12px] text-rose-200">
-          {error}
-        </p>
-      )}
-
       {loading && !rows ? (
         <div className="grid place-items-center py-16 text-emerald-glow">
           <Loader2 className="h-6 w-6 animate-spin" />
@@ -297,7 +323,7 @@ function InviteShareAnalyticsPage() {
                   </tr>
                 );
               })}
-              {filtered.length === 0 && (
+              {!error && filtered.length === 0 && (
                 <tr>
                   <td colSpan={8} className="px-3 py-10 text-center text-[12px] text-mist">
                     No invite_share events match these filters.

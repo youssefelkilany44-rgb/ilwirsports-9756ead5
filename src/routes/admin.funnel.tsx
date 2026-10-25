@@ -17,7 +17,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { getAdminJoinFunnelTruth, logAdminUnauthorizedAttempt } from "@/lib/admin-truth.functions";
 import { Loader2, ArrowDown, TrendingDown, Users, RefreshCw, Download } from "lucide-react";
-import { AdminAccessDeniedNotice, isAdminDenied } from "@/components/admin/AdminAccessDeniedNotice";
+import { isAdminDenied } from "@/components/admin/AdminAccessDeniedNotice";
 import { confirmAdminExport, downloadCSV } from "@/lib/admin-export";
 
 export const Route = createFileRoute("/admin/funnel")({
@@ -246,21 +246,38 @@ function FunnelPage() {
       </header>
 
       {error && (
-        <>
-          <AdminAccessDeniedNotice surface="Join Funnel truth read" error={error} />
-          {!isAdminDenied(error) && (
-            <div className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-sm text-rose-200">
-              {(error as Error).message}
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-sm text-rose-200">
+          {isAdminDenied(error) ? (
+            <div>
+              <p className="font-semibold text-foreground">Access denied. An admin role is required to view join funnel analytics.</p>
+              <p className="mt-1 text-rose-100/80">Ask an administrator to grant access, then reload.</p>
             </div>
+          ) : (
+            <>
+              <span>Join funnel data is temporarily unavailable. Try again.</span>
+              <button
+                type="button"
+                onClick={() => refetch()}
+                className="min-h-11 rounded-lg border border-rose-300/30 px-4 font-semibold text-foreground hover:bg-rose-300/10"
+              >
+                Retry
+              </button>
+            </>
           )}
-        </>
+        </div>
+      )}
+
+      {!isLoading && !error && data?.totals.unique_journeys === 0 && (
+        <p role="status" className="rounded-xl border border-border bg-card p-4 text-sm text-muted-foreground">
+          No join records in this period.
+        </p>
       )}
 
       {isLoading ? (
         <div className="flex h-64 items-center justify-center">
           <Loader2 className="h-5 w-5 animate-spin text-emerald-300/60" />
         </div>
-      ) : (
+      ) : error ? null : data ? (
         <div className="grid gap-4 lg:grid-cols-3">
           {cols.map((c) => (
             <FunnelColumn
@@ -272,6 +289,10 @@ function FunnelPage() {
             />
           ))}
         </div>
+      ) : (
+        <p role="status" className="rounded-xl border border-border bg-card p-4 text-sm text-muted-foreground">
+          No join records in this period.
+        </p>
       )}
 
       {data && (
@@ -283,13 +304,17 @@ function FunnelPage() {
             <li>
               Observed browser join taps in range:{" "}
               <span className="tabular-nums text-foreground">
-                {data.supporting.browser_join_taps.toLocaleString()}
+                {data.supporting.browser_join_taps === null
+                  ? "Unavailable"
+                  : data.supporting.browser_join_taps.toLocaleString()}
               </span>
             </li>
             <li>
               attendance_audit_log server-confirmed check-ins:{" "}
               <span className="tabular-nums text-foreground">
-                {data.supporting.attendance_audit_checkins.toLocaleString()}
+                {data.supporting.attendance_audit_checkins === null
+                  ? "Unavailable"
+                  : data.supporting.attendance_audit_checkins.toLocaleString()}
               </span>
             </li>
             {data.all.attended === 0 && (
