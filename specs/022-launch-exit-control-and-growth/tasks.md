@@ -1068,3 +1068,9 @@ No migrations were created for this continuation. Nothing was pushed or deployed
 | Task | Status | Commit | Tests / evidence | Remaining boundary |
 |---|---|---|---|---|
 | C3-E-h Staff Lens inline actions | DONE (LOCAL_TESTED) | `4122735d5` | Red-first `022-c3-e-staff-lens-player.test.ts` failed 3/3 before profile wiring, then passed 3/3; focused C3-E-e/action, MCP confirmation, Staff Lens inline, Flex route UI and i18n suites: 40/40; `tsc --noEmit` exit 0; `git diff --check` clean. | Profile Staff Lens resolves active Flex and confirmed team roster seasons server-side, fixes the target to that profile, and revalidates membership through the shared guarded action service. Combined with `3b17e36c3` league/season controls and existing match controls, the requested surfaces are covered. No migration, live DB operation, push or deployment. |
+
+## Phase C.4 continuation update — MCP generic deadline (2026-10-26, append-only)
+
+| Task | Status | Commit | Tests / evidence | Remaining boundary |
+|---|---|---|---|---|
+| MCP generic per-tool response deadline | DONE (LOCAL_TESTED) | `cb0b56df4` | Red-first `022-c4-mcp-always-online.test.ts` failed before the deadline existed; final MCP always-online, D9 error contract, registry count and registration suites: 17/17; `tsc --noEmit` exit 0; `git diff --check` clean. | All registered tools return a structured timeout after 25 seconds, including if telemetry stalls. Since ToolContext does not expose cancellation, a tool may still finish; the timeout response and MCP instructions say to inspect state before retrying writes. Live uptime and re-auth checks remain Phase D. No migration, live operation, push or deployment. |

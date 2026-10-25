@@ -6009,3 +6009,11 @@ NEXT: Read the canonical PHASE_STATE.md before resuming. Continue REC's missing-
 - EVIDENCE: red-first `022-c3-e-staff-lens-player.test.ts` 3/3 failed before profile wiring, then passed 3/3; six focused C3-E-e/MCP/Staff Lens/Flex-route/i18n suites 40/40; `tsc --noEmit` exit 0; `git diff --check` clean.
 - NOT DONE: C5 marketing email still lacks a verified separate consent/unsubscribe/delivery path; generic MCP per-tool deadline, C3-B admin analytics, C3-C connector status and C3-E1 scheduler verification remain open. No migration, live DB operation, push or deployment.
 - NEXT: continue from `.agentic/ilwir/022/C4_PROGRESS.md`; do not push or deploy.
+
+## Phase C.4 continuation update — MCP generic deadline (2026-10-26)
+
+- DID: added a 25-second deadline around every registered MCP tool in `cb0b56df4`, including telemetry waits. Timeout responses retain `[timeout]` structured errors; MCP instructions and the safe hint say that the operation may still finish and that write status must be checked before retrying.
+- EVIDENCE: red-first `022-c4-mcp-always-online.test.ts` failed before the deadline implementation, then passed 5/5; final MCP always-online, D9 error contract, registry count and registration suites passed 17/17; `tsc --noEmit` exit 0; `git diff --check` clean.
+- LIMIT: installed `ToolContext` has no cancellation signal; the deadline bounds the response but cannot stop handler work already underway. Live uptime and re-auth proof remain Phase D.
+- NOT DONE: C5 marketing email consent/unsubscribe/delivery verification remains blocked; C3-B analytics, C3-C connectors, C3-E1 scheduler verification, final regression gates and live MCP probe remain open. No migration, live operation, push or deployment.
+- NEXT: continue from C4_PROGRESS with the C3-B/C3-C/E1 queue; do not push or deploy.
