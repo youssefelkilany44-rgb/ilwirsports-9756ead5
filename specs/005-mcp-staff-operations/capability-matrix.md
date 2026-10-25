@@ -55,7 +55,7 @@ makes it a test rather than a review habit.
 | `admin_list_tables` | `admin-list-tables.ts` | admin | service (RLS bypassed) | read |
 | `admin_season_close_readiness` | `admin-season-close-readiness.ts` | staff (competition_roles) | service (RLS bypassed) | read |
 | `admin_select` | `admin-select.ts` | admin | service (RLS bypassed) | read |
-| `admin_send_promo_campaign` | `admin-send-promo-campaign.ts` | admin | service (RLS bypassed) | write |
+| `admin_send_promo_campaign` | `admin-send-promo-campaign.ts` | admin | service (RLS bypassed) | write (preview → confirm_token → audited) |
 | `admin_staff_recovery` | `admin-staff-recovery.ts` | staff (all_roles) | service (RLS bypassed) | write |
 | `admin_standings_review` | `admin-standings-review.ts` | staff (competition_roles) | service (RLS bypassed) | read |
 | `admin_store_overview` | `admin-store-overview.ts` | staff (store_roles) | service (RLS bypassed) | read |

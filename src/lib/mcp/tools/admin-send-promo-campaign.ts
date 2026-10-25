@@ -1,43 +1,67 @@
 /**
- * Admin-only: enqueue a promo push campaign that respects the new
- * `notif_promos` preference category and the no-PII payload rule.
- *
- * Supports `dry_run=true` to preview the payload without inserting.
+ * Admin-only promo campaign creation. A normal invocation returns an exact,
+ * actor-bound preview; a second invocation must confirm that preview once.
  */
+import { randomUUID } from "node:crypto";
 import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
-import { requireAdmin, guardError, supabaseServiceRole, jsonResult, errorResult } from "./_admin";
+import { AudienceSchema } from "@/lib/campaigns.functions";
 import { checkNoPii } from "@/lib/notification-matrix";
 import type { Json, TablesInsert } from "@/integrations/supabase/types";
+import { logAdminMutation } from "./_admin-audit";
+import {
+  errorResult,
+  guardError,
+  jsonResult,
+  requireAdmin,
+  supabaseServiceRole,
+} from "./_admin";
+import {
+  fingerprintConfirmState,
+  issueConfirmToken,
+  redeemConfirmTokens,
+} from "./_confirm-token";
+
+const TOOL_NAME = "admin_send_promo_campaign";
+const TARGET = "promo:create";
+
+function isSafePromoUrl(url: string): boolean {
+  if (/^https:\/\//i.test(url)) return true;
+  return url.startsWith("/") && !url.startsWith("//") && !url.includes("\\");
+}
 
 export default defineTool({
-  name: "admin_send_promo_campaign",
-  title: "Admin: send promo campaign",
+  name: TOOL_NAME,
+  title: "Admin: create promo campaign (preview & confirm)",
   description:
-    "Admin-only. Enqueues a promo/store push campaign (category=promos) so it respects notif_promos preferences. Blocks payloads containing emails, phone numbers, or auth tokens. Supports dry_run.",
+    "Admin-only. Creates a promo/store push campaign (category=promos). First call previews the exact audience and timing and returns a 15-minute actor-bound confirm_token; the second call must repeat the exact inputs and token. Writes an MCP audit row and reports audit failure with a trace_id. Blocks emails, phone numbers, and auth tokens in copy.",
   inputSchema: {
     title: z.string().trim().min(1).max(120),
     body: z.string().trim().min(1).max(500),
     url: z.string().trim().max(500).optional(),
-    audience: z
-      .object({
-        type: z.enum(["all", "role", "city", "club", "session", "topic"]).optional(),
-        role: z.string().optional(),
-        city: z.string().optional(),
-        club_id: z.string().uuid().optional(),
-        session_id: z.string().uuid().optional(),
-        topic: z.string().optional(),
+    audience: AudienceSchema.optional(),
+    scheduled_at: z
+      .string()
+      .datetime({ offset: true })
+      .refine((value) => new Date(value).getTime() > Date.now() + 30_000, {
+        message: "scheduled_at must be at least 30 seconds in the future",
       })
       .optional(),
-    scheduled_at: z.string().datetime().optional(),
     dry_run: z.boolean().optional(),
+    reason: z.string().trim().min(8).max(500),
+    confirm_token: z.string().max(512).optional(),
+    trace_id: z.string().max(120).optional(),
   },
   annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
-  handler: async ({ title, body, url, audience, scheduled_at, dry_run }, ctx) => {
-    const g = await requireAdmin(ctx);
-    if (!g.ok) return guardError(g);
+  handler: async (input, ctx) => {
+    const guard = await requireAdmin(ctx);
+    if (!guard.ok) return guardError(guard);
 
-    const pii = checkNoPii({ title, body, url: url ?? null });
+    const url = input.url ?? null;
+    if (url && !isSafePromoUrl(url)) {
+      return errorResult("Promo URL must be https:// or an internal path starting with '/'.", "invalid_input");
+    }
+    const pii = checkNoPii({ title: input.title, body: input.body, url });
     if (!pii.ok) {
       return errorResult(
         `Payload rejected: ${pii.reason} in ${pii.field}. Promo pushes must not contain emails, phone numbers, or tokens.`,
@@ -45,36 +69,91 @@ export default defineTool({
       );
     }
 
-    // Only real push_campaigns columns (FR-019-10), typed against the generated Insert so a
-    // phantom column fails tsc. The category column marks it a promo.
+    const audience = input.audience ?? { type: "all" as const };
     const payload: TablesInsert<"push_campaigns"> = {
-      title,
-      body,
-      url: url ?? null,
+      title: input.title,
+      body: input.body,
+      url,
       category: "promos",
-      status: dry_run ? "draft" : "queued",
-      audience: (audience ?? { type: "all" }) as Json,
-      scheduled_at: scheduled_at ?? new Date().toISOString(),
-      created_by: g.userId,
+      status: input.dry_run ? "draft" : input.scheduled_at ? "scheduled" : "queued",
+      audience: audience as Json,
+      deep_link_target: { type: "store", id: null } as Json,
+      scheduled_at: input.scheduled_at ?? null,
+      created_by: guard.userId,
       is_test: false,
     };
 
-    if (dry_run) {
-      return jsonResult({ dry_run: true, would_insert: payload });
+    if (input.dry_run) return jsonResult({ dry_run: true, would_insert: payload });
+
+    const previewState = {
+      action: "create_promo" as const,
+      payload,
+      reason: input.reason,
+    };
+    const fingerprint = fingerprintConfirmState(previewState);
+    if (!input.confirm_token) {
+      const confirm_token = issueConfirmToken({
+        actorId: guard.userId,
+        tool: TOOL_NAME,
+        target: TARGET,
+        fingerprint,
+      });
+      return jsonResult({
+        mode: "preview",
+        requires_confirmation: true,
+        reason: input.reason,
+        preview: payload,
+        confirm_token,
+        next_action: "Re-call admin_send_promo_campaign with the exact same inputs and confirm_token to create the campaign.",
+      });
     }
 
+    const sb = supabaseServiceRole();
+    const redeemed = await redeemConfirmTokens(sb, {
+      actorId: guard.userId,
+      tool: TOOL_NAME,
+      entries: [{ token: input.confirm_token, target: TARGET, fingerprint }],
+    });
+    if (!redeemed.ok) {
+      return errorResult(
+        `Promo campaign refused (${redeemed.code}). Request a fresh preview before confirming.`,
+        redeemed.code,
+      );
+    }
+
+    const traceId = input.trace_id ?? randomUUID();
     try {
-      const sb = supabaseServiceRole();
       const { data, error } = await sb
         .from("push_campaigns")
         .insert(payload)
         .select("id,status,scheduled_at")
         .single();
-      if (error) return errorResult(`Insert failed: ${error.message}`, "campaign_insert_failed");
-      return jsonResult({ ok: true, campaign: data });
-    } catch (e) {
-      const msg = e instanceof Error ? e.message : "unknown_error";
-      return errorResult(`Insert failed: ${msg}`, "campaign_insert_failed");
+      if (error || !data) {
+        return errorResult(`Insert failed: ${error?.message ?? "no campaign row returned"}`, "campaign_insert_failed");
+      }
+
+      let auditFailed = false;
+      try {
+        await logAdminMutation(sb, guard.userId, "campaign.create_promo", {
+          tool: TOOL_NAME,
+          table: "push_campaigns",
+          traceId,
+          rowCount: 1,
+          patch: { ...previewState, confirm_token: undefined },
+          extra: { reason: input.reason, campaign_id: (data as { id: string }).id },
+        });
+      } catch {
+        auditFailed = true;
+      }
+      return jsonResult({
+        ok: true,
+        mode: "confirmed",
+        trace_id: traceId,
+        audit_failed: auditFailed,
+        campaign: data,
+      });
+    } catch {
+      return errorResult("Promo campaign could not be created.", "campaign_insert_failed");
     }
   },
 });

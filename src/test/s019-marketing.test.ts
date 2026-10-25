@@ -8,7 +8,7 @@
  *
  * Hermetic: reads files from disk and mocks the Supabase client. No DB, no network.
  */
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type { ToolContext } from "@lovable.dev/mcp-js";
@@ -16,21 +16,34 @@ import promoTool from "@/lib/mcp/tools/admin-send-promo-campaign";
 
 const mocks = vi.hoisted(() => {
   const inserted: Array<{ table: string; payload: Record<string, unknown> }> = [];
+  const usedNonces = new Set<string>();
   const state: {
     insertResult: { data: unknown; error: { message: string } | null };
-  } = { insertResult: { data: null, error: null } };
+    auditFails: boolean;
+    roleAllowed: boolean;
+  } = { insertResult: { data: null, error: null }, auditFails: false, roleAllowed: true };
   const client = {
     rpc: vi.fn(async (name: string) =>
-      name === "has_role" ? { data: true, error: null } : { data: null, error: null },
+      name === "has_role" ? { data: state.roleAllowed, error: null } : { data: null, error: null },
     ),
     from: vi.fn((table: string) => ({
       insert: (payload: Record<string, unknown>) => {
         inserted.push({ table, payload });
+        if (table === "mcp_confirm_token_uses") {
+          const nonce = String(payload.nonce);
+          if (usedNonces.has(nonce)) return Promise.resolve({ error: { code: "23505" } });
+          usedNonces.add(nonce);
+          return Promise.resolve({ error: null });
+        }
+        if (table === "store_audit_log") {
+          return Promise.resolve({ error: state.auditFails ? { message: "audit unavailable" } : null });
+        }
+        if (table !== "push_campaigns") return Promise.resolve({ error: null });
         return { select: () => ({ single: async () => state.insertResult }) };
       },
     })),
   };
-  return { inserted, state, client };
+  return { inserted, usedNonces, state, client };
 });
 
 vi.mock("@supabase/supabase-js", () => ({ createClient: vi.fn(() => mocks.client) }));
@@ -48,6 +61,9 @@ const promoArgs = (a: Pick<PromoInput, "title" | "body"> & Partial<PromoInput>):
   audience: undefined,
   scheduled_at: undefined,
   dry_run: undefined,
+  reason: "Create a promo campaign for store buyers",
+  confirm_token: undefined,
+  trace_id: undefined,
   ...a,
 });
 
@@ -56,6 +72,11 @@ type ToolResult = {
   structuredContent?: {
     would_insert?: Record<string, unknown>;
     campaign?: { id?: string };
+    mode?: string;
+    ok?: boolean;
+    confirm_token?: string;
+    trace_id?: string;
+    audit_failed?: boolean;
     error?: { code?: string; message?: string };
   };
 };
@@ -86,12 +107,18 @@ describe("admin_send_promo_campaign → push_campaigns (FR-019-10)", () => {
 
   beforeEach(() => {
     mocks.inserted.length = 0;
+    mocks.usedNonces.clear();
     mocks.client.from.mockClear();
+    mocks.state.auditFails = false;
+    mocks.state.roleAllowed = true;
+    vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "campaign-test-signing-key");
     mocks.state.insertResult = {
       data: { id: "camp-1", status: "queued", scheduled_at: "2026-10-11T02:00:00.000Z" },
       error: null,
     };
   });
+
+  afterEach(() => vi.unstubAllEnvs());
 
   it("reads a real column list from types.ts (guards against a vacuous subset check)", () => {
     expect(cols.all.length).toBeGreaterThan(15);
@@ -130,24 +157,32 @@ describe("admin_send_promo_campaign → push_campaigns (FR-019-10)", () => {
     expect(mocks.inserted).toHaveLength(0);
   });
 
-  it("the real insert sends only real columns and returns the inserted id", async () => {
-    const res = (await promoTool.handler(
-      promoArgs({
-        title: "Raya kit sale",
-        body: "20% off all kits this weekend",
-        url: "/store",
-        audience: { type: "all" },
-        scheduled_at: "2026-10-11T02:00:00.000Z",
-      }),
-      adminCtx,
-    )) as ToolResult;
+  it("previews first, then inserts only after the bound confirmation and writes an audit row", async () => {
+    const input = promoArgs({
+      title: "Raya kit sale",
+      body: "20% off all kits this weekend",
+      url: "/store",
+      audience: { type: "all" },
+      scheduled_at: "2026-10-30T02:00:00.000Z",
+    });
+    const preview = (await promoTool.handler(input, adminCtx)) as ToolResult;
+    expect(preview.structuredContent?.mode).toBe("preview");
+    expect(preview.structuredContent?.confirm_token).toEqual(expect.any(String));
+    expect(mocks.inserted.filter((entry) => entry.table === "push_campaigns")).toHaveLength(0);
+    expect(mocks.inserted.filter((entry) => entry.table === "store_audit_log")).toHaveLength(0);
 
-    expect(res.isError).toBeFalsy();
-    expect(res.structuredContent?.campaign?.id).toBe("camp-1");
+    const confirmed = (await promoTool.handler({
+      ...input,
+      confirm_token: preview.structuredContent!.confirm_token,
+    }, adminCtx)) as ToolResult;
+    expect(confirmed.isError).toBeFalsy();
+    expect(confirmed.structuredContent?.mode).toBe("confirmed");
+    expect(confirmed.structuredContent?.audit_failed).toBe(false);
+    expect(confirmed.structuredContent?.campaign?.id).toBe("camp-1");
 
-    expect(mocks.inserted).toHaveLength(1);
-    const { table, payload } = mocks.inserted[0];
-    expect(table).toBe("push_campaigns");
+    const campaignInsert = mocks.inserted.find((entry) => entry.table === "push_campaigns");
+    expect(campaignInsert).toBeDefined();
+    const payload = campaignInsert!.payload;
     const keys = Object.keys(payload);
     expect(keys.filter((k) => !cols.all.includes(k))).toEqual([]);
     expect(cols.required.filter((k) => !keys.includes(k))).toEqual([]);
@@ -156,12 +191,52 @@ describe("admin_send_promo_campaign → push_campaigns (FR-019-10)", () => {
       body: "20% off all kits this weekend",
       url: "/store",
       category: "promos",
-      status: "queued",
+      status: "scheduled",
       audience: { type: "all" },
-      scheduled_at: "2026-10-11T02:00:00.000Z",
+      scheduled_at: "2026-10-30T02:00:00.000Z",
       created_by: "admin-1",
       is_test: false,
     });
+    expect(mocks.inserted.find((entry) => entry.table === "store_audit_log")?.payload).toMatchObject({
+      action: "campaign.create_promo",
+      actor: "admin-1",
+    });
+  });
+
+  it("refuses a stale preview without inserting", async () => {
+    const input = promoArgs({ title: "Raya kit sale", body: "20% off kits" });
+    const preview = (await promoTool.handler(input, adminCtx)) as ToolResult;
+    const stale = (await promoTool.handler({
+      ...input,
+      body: "A different offer",
+      confirm_token: preview.structuredContent!.confirm_token,
+    }, adminCtx)) as ToolResult;
+    expect(stale.isError).toBe(true);
+    expect(stale.structuredContent?.error?.code).toBe("confirm_token_stale");
+    expect(mocks.inserted.filter((entry) => entry.table === "push_campaigns")).toHaveLength(0);
+  });
+
+  it("refuses replay and reports when the post-write audit fails", async () => {
+    const input = promoArgs({ title: "Raya kit sale", body: "20% off kits" });
+    const preview = (await promoTool.handler(input, adminCtx)) as ToolResult;
+    const confirmedInput = { ...input, confirm_token: preview.structuredContent!.confirm_token };
+    const confirmed = (await promoTool.handler(confirmedInput, adminCtx)) as ToolResult;
+    expect(confirmed.structuredContent?.ok).toBe(true);
+    const replay = (await promoTool.handler(confirmedInput, adminCtx)) as ToolResult;
+    expect(replay.structuredContent?.error?.code).toBe("confirm_token_used");
+    expect(mocks.inserted.filter((entry) => entry.table === "push_campaigns")).toHaveLength(1);
+
+    mocks.usedNonces.clear();
+    mocks.inserted.length = 0;
+    mocks.state.auditFails = true;
+    const auditPreview = (await promoTool.handler(input, adminCtx)) as ToolResult;
+    const auditResult = (await promoTool.handler({
+      ...input,
+      confirm_token: auditPreview.structuredContent!.confirm_token,
+    }, adminCtx)) as ToolResult;
+    expect(auditResult.isError).toBeFalsy();
+    expect(auditResult.structuredContent?.audit_failed).toBe(true);
+    expect(auditResult.structuredContent?.trace_id).toEqual(expect.any(String));
   });
 
   it("surfaces a database insert failure instead of swallowing it", async () => {
@@ -169,10 +244,12 @@ describe("admin_send_promo_campaign → push_campaigns (FR-019-10)", () => {
       data: null,
       error: { message: 'column "campaign_type" of relation "push_campaigns" does not exist' },
     };
-    const res = (await promoTool.handler(
-      promoArgs({ title: "Raya kit sale", body: "20% off all kits" }),
-      adminCtx,
-    )) as ToolResult;
+    const input = promoArgs({ title: "Raya kit sale", body: "20% off all kits" });
+    const preview = (await promoTool.handler(input, adminCtx)) as ToolResult;
+    const res = (await promoTool.handler({
+      ...input,
+      confirm_token: preview.structuredContent!.confirm_token,
+    }, adminCtx)) as ToolResult;
     expect(res.isError).toBe(true);
     expect(res.structuredContent?.error?.code).toBe("campaign_insert_failed");
     expect(res.structuredContent?.error?.message).toContain("campaign_type");
@@ -188,12 +265,45 @@ describe("admin_send_promo_campaign → push_campaigns (FR-019-10)", () => {
     expect(mocks.inserted).toHaveLength(0);
   });
 
+  it("rejects an unsafe promo URL before preview or insert", async () => {
+    const res = (await promoTool.handler(
+      promoArgs({ title: "Raya kit sale", body: "20% off kits", url: "javascript:alert(1)" }),
+      adminCtx,
+    )) as ToolResult;
+    expect(res.isError).toBe(true);
+    expect(res.structuredContent?.error?.code).toBe("invalid_input");
+    expect(mocks.inserted.filter((entry) => entry.table === "push_campaigns")).toHaveLength(0);
+  });
+
+  it("refuses a signed-in non-admin before issuing a preview token", async () => {
+    mocks.state.roleAllowed = false;
+    const res = (await promoTool.handler(
+      promoArgs({ title: "Raya kit sale", body: "20% off kits" }),
+      adminCtx,
+    )) as ToolResult;
+    expect(res.isError).toBe(true);
+    expect(res.structuredContent?.error?.code).toBe("forbidden");
+    expect(mocks.inserted.filter((entry) => entry.table === "push_campaigns")).toHaveLength(0);
+  });
+
   it("is statically bound to the generated Insert type so drift fails tsc", () => {
     const src = read("src/lib/mcp/tools/admin-send-promo-campaign.ts");
     expect(src).not.toContain("campaign_type");
     expect(src).toMatch(/TablesInsert<"push_campaigns">/);
+    expect(src).toContain("issueConfirmToken");
+    expect(src).toContain("redeemConfirmTokens");
+    expect(src).toContain("logAdminMutation");
     // The `as never` cast on the insert is what hid the bad column from tsc.
     expect(src).not.toMatch(/\.insert\([^)]*as never/);
+  });
+});
+
+describe("promo MCP documentation coverage", () => {
+  it("explains the two-step promo flow and marks the capability audited", () => {
+    const instructions = read("src/lib/mcp/index.ts");
+    const matrix = read("specs/005-mcp-staff-operations/capability-matrix.md");
+    expect(instructions).toContain("admin_send_promo_campaign (preview -> confirm_token -> audit)");
+    expect(matrix).toMatch(/\| `admin_send_promo_campaign` \|[^\n]*\| write \(preview → confirm_token → audited\) \|/);
   });
 });
 
