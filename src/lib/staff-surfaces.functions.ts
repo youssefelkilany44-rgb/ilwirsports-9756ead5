@@ -120,11 +120,17 @@ export const getStaffLeagueDetail = createServerFn({ method: "POST" })
     if (!(await isStaff(supabase, userId))) return null;
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
-    const { data: seasons } = await supabaseAdmin
-      .from("league_seasons")
-      .select("id, entry_fee_cents, status, name")
-      .eq("league_id", data.leagueId)
-      .order("created_at", { ascending: false });
+    const [leagueResult, seasonsResult] = await Promise.all([
+      supabaseAdmin.from("leagues").select("id, status, is_hidden").eq("id", data.leagueId).maybeSingle(),
+      supabaseAdmin
+        .from("league_seasons")
+        .select("id, entry_fee_cents, status, name, is_hidden, registration_open")
+        .eq("league_id", data.leagueId)
+        .order("created_at", { ascending: false }),
+    ]);
+    if (leagueResult.error || seasonsResult.error || !leagueResult.data) return null;
+    const league = leagueResult.data;
+    const seasons = seasonsResult.data;
 
     const seasonIds = (seasons ?? []).map((s: any) => s.id);
     let entries = 0;
@@ -148,6 +154,7 @@ export const getStaffLeagueDetail = createServerFn({ method: "POST" })
     }
 
     return {
+      league,
       seasons: seasons ?? [],
       entries,
       revenueCents,

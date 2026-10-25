@@ -218,6 +218,7 @@ function LeagueDetail() {
             <QuickGuideButton topic="report" variant="flex" label="How to report" />
           </div>
         </div>
+        <StaffLeagueChip leagueId={leagueId} selectedSeasonId={activeSeasonId} />
         <FlexLeagueShell
           league={{
             id: league.id,
@@ -247,7 +248,7 @@ function LeagueDetail() {
           <QuickGuideButton topic="report" variant="team" label="How to report" />
         </div>
       </div>
-      <StaffLeagueChip leagueId={leagueId} />
+      <StaffLeagueChip leagueId={leagueId} selectedSeasonId={activeSeasonId} />
 
       {/* Premium hero */}
       <header className="relative overflow-hidden border-b border-white/8">
