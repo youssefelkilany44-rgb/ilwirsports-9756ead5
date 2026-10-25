@@ -43,6 +43,28 @@ task → status → SHA → tests → notes.
 - Never invent data: no fake players, reviews, ticks, prices or articles. Every number on screen comes from real rows.
 - Never show a phone number, email or payment reference in the lineup, the WhatsApp text or MCP output.
 
+## 1b. Do not break anything that works today (the owner's top worry — read twice)
+The app is LIVE and people use it. Your change must ADD, never break. Before AND after each task:
+1. **Lineup off = today's app.** If a session has no lineup row (every existing session), join, leave, pay, QR
+   check-in, roster, fixtures, reviews and recap must behave exactly as now. T14 has a regression test for this; keep
+   it green. Write the code as `if (lineupEnabled) { new path } else { old path untouched }`.
+2. **Do not rewrite working code.** Move JSX, wrap it, add props with defaults. Do not rename existing exports, change
+   existing function signatures, or change an existing server function's return shape. If you must, add a new one.
+3. **Do not touch these logic files** except where a task names them: payments (`payments-flow.functions.ts`,
+   `session-payment-ops.server.ts`), QR check-in, XP/rewards, Flex/Team League server code, the `session_teams`
+   fixture generator, auth (`previewAuthStorage.ts`). Reuse them by calling them.
+4. **Run the old tests, not just yours.** Before your first edit, run every `src/test/*session*`, `*join*`, `*checkin*`,
+   `*review*`, `*payment*` file once and write the pass counts in `C023_PROGRESS.md` (baseline). After each phase
+   (P1…P7), re-run them. A file that was green and is now red = stop and fix it before the next task. A file that was
+   already red at baseline: note it; do not "fix" it by changing its assertions.
+5. **Never weaken a test** to make it pass (no deleting asserts, no `.skip`, no loosening expected values).
+6. **Football and futsal both allow 2, 3 or 4 teams.** Formation names count outfield players only; the GK is
+   extra. Futsal "1-2-1" = GK + 4 = 5 players. Do not build a 4-slot futsal 5v5.
+7. **SQL safety:** new tables/RPCs only; every RPC `SECURITY DEFINER SET search_path = pg_catalog, public`; REVOKE
+   from PUBLIC/anon; no TRUNCATE; no DROP of anything existing; `SET lock_timeout = '8s'` at the top.
+8. If you are unsure whether a change can break something, do NOT make it: write `UNCLEAR:` in the progress file.
+   The coordinator reviews every diff line before anything reaches `main`.
+
 ## 2. Skills — load each with the Skill tool BEFORE the matching task
 Your report lists ONLY skills you really loaded.
 
@@ -164,7 +186,8 @@ git add <exact files> && git -c user.name="Autopilot Bot" commit -F /d/tmp-claud
 3. `GIT_TERMINAL_PROMPT=0 GCM_INTERACTIVE=never GIT_CONFIG_PARAMETERS="'credential.helper'='' 'credential.helper'='manager'" "$N" scripts/pre-push-main-guard.cjs`
    → `PRE-PUSH GUARD: OK`.
 4. Every `src/test/023-*` file is green.
-5. The session regression files listed in T21 are green.
+5. The session regression files listed in T21 are green, and each pass count is >= the baseline from §1b.4.
+   Put the baseline-vs-final table in the report.
 6. `git status` shows nothing of yours uncommitted.
 
 ## 8. Report (exact headings)

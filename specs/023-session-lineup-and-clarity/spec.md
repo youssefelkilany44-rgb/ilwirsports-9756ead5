@@ -50,8 +50,9 @@ Pending badge per player). We copy the *idea*, not the look. ILWIR keeps its own
   - a 4-step "How this session works" guide.
   Everything that exists today stays. It is regrouped, not removed. Host-only tools sit in one "Host tools" section.
 - **US5 (P1) Team lineup for football and futsal.**
-  - A host turns on a lineup with 2 teams by default (up to 4).
-  - The formation defaults from the format: 11v11 → 4-3-3; futsal 5v5 → 1-2-1.
+  - A host turns on a lineup and picks **2, 3 or 4 teams** (default 2). This works the same for football AND futsal,
+    in every format (owner, 2026-10-26: "for futsal also, you can do four teams, three teams").
+  - The formation defaults from the format: 11v11 → 4-3-3; futsal 5v5 → goalkeeper + 1-2-1 (= 5 players).
   - The player picks a team and a detailed position (futbola-style: GK, LB, CB, RB, DM, CM, LW, RW, ST, SUB) on a
     pitch, then presses **Confirm**.
   - The host can move players.
@@ -129,7 +130,7 @@ Pending badge per player). We copy the *idea*, not the look. ILWIR keeps its own
 - **FR-008 Lineup settings (data).** New table `public.session_lineup_settings`:
   - `session_id` PK, FK to sessions with on-delete cascade;
   - `enabled` bool default true;
-  - `team_count` int default 2, check 2..4;
+  - `team_count` int default 2, check 2..4 — for football AND futsal, every format;
   - `formation` text, validated against the formation table in code;
   - `position_limits` jsonb, a map slot→cap, server-validated;
   - `teams` jsonb: an array of `{index, name, color}`; default names "Team Green" / "Team Gold" / "Team White" /
@@ -167,7 +168,13 @@ Pending badge per player). We copy the *idea*, not the look. ILWIR keeps its own
   - Execute on the claim RPC only.
   - **Do not touch `session_participants` column grants** (migration 20261022095000 narrowed them live 2026-10-26).
     If a new column were ever added there, it would need an explicit column GRANT.
-- **FR-010 Formations (pure code).** `src/lib/lineup/formations.ts` is the one source of truth. Football:
+- **FR-010 Formations (pure code).** `src/lib/lineup/formations.ts` is the one source of truth.
+
+  **Naming rule (owner, 2026-10-26).** A formation name counts OUTFIELD players only. The goalkeeper is always
+  added on top. So futsal "1-2-1" is 4 outfield players + 1 goalkeeper = **5 players** (5v5). It is never a 4-player
+  team. Rule enforced by a test: `sum(digits of name) + 1 === starters === slots.length` for every formation.
+
+  Football:
 
   | Format | Formations (first = default) | Slots of the default |
   |---|---|---|
@@ -180,20 +187,32 @@ Pending badge per player). We copy the *idea*, not the look. ILWIR keeps its own
 
   | Format | Formation | Slots |
   |---|---|---|
-  | 4v4 | 1-2-1 | GK, ALA, ALA2, PIVO |
-  | 5v5 | **1-2-1** | GK, FIXO, ALA, ALA2, PIVO |
-  | 6v6 | 2-2-1 | GK, FIXO, FIXO2, ALA, ALA2, PIVO |
+  | 4v4 | **2-1** (GK + 3) | GK, ALA, ALA2, PIVO |
+  | 5v5 | **1-2-1** (GK + 4 = 5) | GK, FIXO, ALA, ALA2, PIVO |
+  | 6v6 | **2-2-1** (GK + 5) | GK, FIXO, FIXO2, ALA, ALA2, PIVO |
+
+  Football 5v5 "1-2-1" is likewise GK + 4 = 5 (GK, CB, LW, RW, ST). The UI always writes the keeper in:
+  "GK + 1-2-1 · 5 players", so nobody reads it as 4.
 
   - SUB cap default = `max(0, floor(capacity / team_count) - starters)`.
+  - **Team count vs capacity.** Starters needed = `team_count × starters` (e.g. futsal 5v5 × 4 teams = 20). If the
+    session capacity is lower, the wizard shows a plain warning ("16 players for 4 teams of 5 — some starting spots
+    stay empty") and still allows it. It never blocks and never changes capacity by itself.
+  - **Changing teams/formation after players picked (must not lose anyone).**
+    - Lowering `team_count` while players sit in a removed team → the RPC refuses with "Move the N players in
+      Team White first". Nobody is silently dropped.
+    - Changing the formation → players whose slot no longer exists move to SUB of the SAME team, and each gets the
+      "Your host moved you" notification. Players whose slot still exists stay put.
+    - `team_index` must always be `< team_count` (checked in the claim and move RPCs).
   - Detailed position caps are editable by the host (futbola style). The cap of a numbered slot is 1.
   - Each slot has an x/y position for the pitch drawing and a label in all 7 locales.
 - **FR-011 Create wizard.** In step 2 "Format", for football and futsal only, add a "Teams & lineup" block:
   - Lineup on/off (default on).
-  - Teams (2 default, 2–4).
+  - Teams: 2 / 3 / 4 (default 2), for football and futsal alike.
   - A formation picker with a mini-pitch preview.
   - Team names (prefilled).
   - An optional "WhatsApp group link" field.
-  - Capacity hint: "2 teams × 11 = 22 starters; 6 subs".
+  - Capacity hint: "2 teams × 11 = 22 starters; 6 subs" or "3 teams × 5 = 15 starters; 3 subs".
 
   It stays 5 steps; no new step. Edit-session gets the same block. Other sports show nothing new.
 - **FR-012 WhatsApp group link.**
@@ -281,6 +300,8 @@ Pending badge per player). We copy the *idea*, not the look. ILWIR keeps its own
 - **SC-2:** The MCP review link equals `https://ilwirsports.app/session/<slug>/review`, and its preview title matches
   the join link family.
 - **SC-3:** An ended session shows no before-kickoff copy, no `—°C`, and no "coming soon" card.
+- **SC-4b:** A futsal 5v5 session with 3 teams and one with 4 teams each show 3 / 4 pitches of exactly 5 slots
+  (GK + 1-2-1); a football 7v7 session with 3 teams shows 3 pitches of 7.
 - **SC-4:** For a free futsal 5v5 session with 2 teams: two players pick spots, the third player sees those slots
   disabled, and the WhatsApp list shows both with ✅.
 - **SC-5:** For a paid session, the AI check passes → ✅ + "Pending host approval"; the host approves → ✅ "Paid";

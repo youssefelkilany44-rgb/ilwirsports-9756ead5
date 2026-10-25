@@ -59,7 +59,9 @@ Legend: **Files** = touch only these (+ their test). **Test first** = write it, 
   format)` and `defaultLimits(formation, capacity, teamCount)`.
   - **Test:** `src/test/023-formations.test.ts`:
     - every slot count equals the starters from `src/lib/play-format.ts`;
-    - the defaults are 4-3-3 for football 11v11 and 1-2-1 for futsal 5v5;
+    - the defaults are 4-3-3 for football 11v11 and GK + 1-2-1 for futsal 5v5 (5 slots, not 4);
+    - for EVERY formation: `sum(digits of name) + 1 === starters === slots.length` (futsal 4v4 is "2-1");
+    - `defaultLimits` for team counts 2, 3 and 4, for both football and futsal;
     - an unknown format returns null.
 - [ ] **T08 (FR-014).** `src/lib/lineup/payment-tick.ts`. First read the real OCR fields in
   `src/lib/payments-flow.functions.ts` and the `record_receipt_ocr_result` migration, and write the field meanings
@@ -87,7 +89,10 @@ Legend: **Files** = touch only these (+ their test). **Test first** = write it, 
       - payment rejected → spot freed;
       - an ended session refuses claims;
       - joins locked refuses claims;
-      - anon has no EXECUTE.
+      - anon has no EXECUTE;
+      - futsal with 4 teams: a claim on team_index 3 works; team_index 4 is refused;
+      - lowering team_count while a player is in a removed team is refused (nobody dropped);
+      - a formation change moves only players whose slot vanished, to SUB of the same team.
 - [ ] **T11 (FR-012).** Migration `20261026130100_session_private_links.sql` (table + RLS + host/staff write RPC).
   - **Test:** `src/test/023-private-links.pglite.test.ts`:
     - the host reads it;
@@ -124,7 +129,9 @@ Legend: **Files** = touch only these (+ their test). **Test first** = write it, 
   edit-session sheet. It saves through the lineup server fn after the session is created.
   - **Test:** `src/test/023-wizard-lineup.test.tsx`:
     - football 11v11 defaults to 4-3-3 with 2 teams;
-    - futsal 5v5 defaults to 1-2-1;
+    - futsal 5v5 defaults to GK + 1-2-1 and the label shows "5 players";
+    - the team picker offers 2, 3 and 4 for football AND futsal;
+    - futsal 5v5 × 4 teams with capacity 16 shows the warning but still saves;
     - badminton shows nothing;
     - the step count is still 5.
 - [ ] **T17.** Guest preview: a read-only pitch in `PublicSessionPreview` (no names for private sessions — follow the
