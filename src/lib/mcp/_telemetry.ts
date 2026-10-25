@@ -15,6 +15,9 @@ import { createClient } from "@supabase/supabase-js";
 
 const WINDOW_MS = 60_000;
 const MAX_CALLS = 60; // per user per window
+// Bounds how long the transport waits for any one tool. ToolContext has no cancellation signal,
+// so a timed-out handler may still finish; clients are told to check state before retrying.
+export const MCP_TOOL_DEADLINE_MS = 25_000;
 const buckets = new Map<string, number[]>();
 
 function canonicalize(value: unknown): unknown {
@@ -135,7 +138,7 @@ const SAFE_MESSAGES: Record<string, string> = {
   invalid_input: "The input could not be accepted.",
   conflict: "The request conflicts with existing data.",
   backend_unavailable: "The data service could not complete the request.",
-  timeout: "The request timed out.",
+  timeout: "The request exceeded its time limit; the operation may still finish.",
 };
 const SAFE_HINTS: Record<string, string> = {
   unauthenticated: "Sign in again, then retry the tool.",
@@ -145,7 +148,7 @@ const SAFE_HINTS: Record<string, string> = {
   invalid_input: "Check the tool's input schema and resend corrected arguments.",
   conflict: "Fetch the existing record or request a fresh preview before retrying.",
   backend_unavailable: GENERIC_HINT,
-  timeout: "Retry once; if it repeats, narrow the request.",
+  timeout: "Check its status before retrying; the operation may have completed.",
 };
 
 const DATABASE_ERROR_POLICIES: Record<string, SafeToolError> = {
@@ -283,107 +286,157 @@ export function normalizeIsErrorResult<R extends { isError?: boolean; content?: 
   } as R;
 }
 
+class McpToolDeadlineExceeded extends Error {
+  constructor() {
+    super("MCP tool deadline exceeded");
+    this.name = "McpToolDeadlineExceeded";
+  }
+}
+
+function runWithToolDeadline<T>(run: () => Promise<T>, deadlineMs: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new McpToolDeadlineExceeded()), deadlineMs);
+  });
+  const work = Promise.resolve().then(run);
+  return Promise.race([work, deadline]).finally(() => {
+    if (timer) clearTimeout(timer);
+  });
+}
+
 export function wrapTool<T extends ToolDefinition<any, any>>(tool: T): T {
   const original = tool.handler as (input: any, ctx: ToolContext) => any;
   const wrappedHandler = async (input: any, ctx: ToolContext) => {
     const userId = ctx.isAuthenticated?.() ? (ctx.getUserId?.() ?? null) : null;
     const key = `${tool.name}:${userId ?? "anon"}`;
     const started = Date.now();
-    const auditFields = {
-      reason: telemetryReason(input),
-      args_hash: await hashArgs(input),
-    };
-
-    const rl = rateLimit(key);
-    if (rl.limited) {
-      await persistCall(ctx, {
-        user_id: userId,
-        tool: tool.name,
-        duration_ms: 0,
-        ok: false,
-        error_code: "rate_limited",
-        error_message: `Rate limit exceeded (${MAX_CALLS}/min)`,
-        rate_limited: true,
-        ...auditFields,
-      });
+    const reason = telemetryReason(input);
+    let deadlineExceeded = false;
+    const timeoutResult = () => {
+      const safe = safeErrorForCode("timeout", SAFE_MESSAGES.timeout);
       return normalizeIsErrorResult(
         {
-          content: [
-            {
-              type: "text" as const,
-              text: `[rate_limited] Too many calls to ${tool.name}. Try again shortly.`,
-            },
-          ],
-          structuredContent: {
-            error: {
-              code: "rate_limited",
-              message: "Rate limit exceeded",
-              limit: MAX_CALLS,
-              window_ms: WINDOW_MS,
-            },
-          },
+          content: [{ type: "text" as const, text: `[timeout] ${tool.name}: ${safe.message} — ${safe.hint}` }],
+          structuredContent: { error: { code: safe.code, message: safe.message, hint: safe.hint } },
           isError: true,
         },
         tool.name,
       );
-    }
+    };
+    const execute = async () => {
+      const auditFields = { reason, args_hash: await hashArgs(input) };
+      if (deadlineExceeded) return timeoutResult();
 
-    try {
-      const result = await original(input, ctx);
-      if (result == null) {
-        await persistCall(ctx, {
-          user_id: userId,
-          tool: tool.name,
-          duration_ms: Date.now() - started,
-          ok: false,
-          error_code: "empty_result",
-          error_message: "handler returned no result",
-          ...auditFields,
-        });
+      const rl = rateLimit(key);
+      if (rl.limited) {
+        if (!deadlineExceeded) {
+          await persistCall(ctx, {
+            user_id: userId,
+            tool: tool.name,
+            duration_ms: Date.now() - started,
+            ok: false,
+            error_code: "rate_limited",
+            error_message: `Rate limit exceeded (${MAX_CALLS}/min)`,
+            rate_limited: true,
+            ...auditFields,
+          });
+        }
         return normalizeIsErrorResult(
           {
-            content: [{ type: "text" as const, text: `[empty_result] ${tool.name} returned nothing. Retry once.` }],
-            structuredContent: { error: { code: "empty_result", message: "handler returned no result" } },
+            content: [{ type: "text" as const, text: `[rate_limited] Too many calls to ${tool.name}. Try again shortly.` }],
+            structuredContent: {
+              error: {
+                code: "rate_limited",
+                message: "Rate limit exceeded",
+                limit: MAX_CALLS,
+                window_ms: WINDOW_MS,
+              },
+            },
             isError: true,
           },
           tool.name,
         );
       }
-      const normalized = normalizeIsErrorResult(result as any, tool.name);
-      const isError = !!(normalized && (normalized as any).isError);
-      const code = isError
-        ? ((normalized as any)?.structuredContent?.error?.code ?? "tool_error")
-        : null;
-      const msg = isError
-        ? ((normalized as any)?.structuredContent?.error?.message ?? "Tool returned isError")
-        : null;
-      await persistCall(ctx, {
-        user_id: userId,
-        tool: tool.name,
-        duration_ms: Date.now() - started,
-        ok: !isError,
-        error_code: code,
-        error_message: msg,
-        ...auditFields,
-      });
-      return normalized;
-    } catch (e: any) {
-      const c = classifyToolError(e);
-      await persistCall(ctx, {
+
+      try {
+        const result = await original(input, ctx);
+        if (result == null) {
+          if (!deadlineExceeded) {
+            await persistCall(ctx, {
+              user_id: userId,
+              tool: tool.name,
+              duration_ms: Date.now() - started,
+              ok: false,
+              error_code: "empty_result",
+              error_message: "handler returned no result",
+              ...auditFields,
+            });
+          }
+          return normalizeIsErrorResult(
+            {
+              content: [{ type: "text" as const, text: `[empty_result] ${tool.name} returned nothing. Retry once.` }],
+              structuredContent: { error: { code: "empty_result", message: "handler returned no result" } },
+              isError: true,
+            },
+            tool.name,
+          );
+        }
+        const normalized = normalizeIsErrorResult(result as any, tool.name);
+        const isError = !!(normalized && (normalized as any).isError);
+        const code = isError ? ((normalized as any)?.structuredContent?.error?.code ?? "tool_error") : null;
+        const msg = isError ? ((normalized as any)?.structuredContent?.error?.message ?? "Tool returned isError") : null;
+        if (!deadlineExceeded) {
+          await persistCall(ctx, {
+            user_id: userId,
+            tool: tool.name,
+            duration_ms: Date.now() - started,
+            ok: !isError,
+            error_code: code,
+            error_message: msg,
+            ...auditFields,
+          });
+        }
+        return normalized;
+      } catch (e: any) {
+        const c = classifyToolError(e);
+        if (!deadlineExceeded) {
+          await persistCall(ctx, {
+            user_id: userId,
+            tool: tool.name,
+            duration_ms: Date.now() - started,
+            ok: false,
+            error_code: c.code,
+            error_message: c.message,
+            ...auditFields,
+          });
+        }
+        const text = `[${c.code}] ${tool.name}: ${c.message}${c.hint ? ` — ${c.hint}` : ""}`;
+        return {
+          content: [{ type: "text" as const, text }],
+          structuredContent: { error: { code: c.code, message: c.message, hint: c.hint } },
+          isError: true,
+        };
+      }
+    };
+
+    try {
+      return await runWithToolDeadline(execute, MCP_TOOL_DEADLINE_MS);
+    } catch (error) {
+      if (!(error instanceof McpToolDeadlineExceeded)) throw error;
+      deadlineExceeded = true;
+      // Do not delay the bounded response on telemetry. The tool itself has no universal cancel
+      // API, so the error explicitly says that the operation may still complete.
+      void persistCall(ctx, {
         user_id: userId,
         tool: tool.name,
         duration_ms: Date.now() - started,
         ok: false,
-        error_code: c.code,
-        error_message: c.message,
-        ...auditFields,
-      });
-      const text = `[${c.code}] ${tool.name}: ${c.message}${c.hint ? ` — ${c.hint}` : ""}`;
-      return {
-        content: [{ type: "text" as const, text }],
-        structuredContent: { error: { code: c.code, message: c.message, hint: c.hint } },
-        isError: true,
-      };
+        error_code: "timeout",
+        error_message: SAFE_MESSAGES.timeout,
+        reason,
+        args_hash: null,
+      }).catch(() => {});
+      return timeoutResult();
     }
   };
   return { ...tool, handler: wrappedHandler } as T;

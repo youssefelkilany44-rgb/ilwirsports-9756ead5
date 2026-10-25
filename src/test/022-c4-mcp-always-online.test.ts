@@ -9,11 +9,14 @@
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import echo from "@/lib/mcp/tools/echo";
+import { ToolContext } from "@lovable.dev/mcp-js";
+import * as telemetry from "@/lib/mcp/_telemetry";
 
 const TOOLS_DIR = join(process.cwd(), "src/lib/mcp/tools");
 const TELEMETRY = join(process.cwd(), "src/lib/mcp/_telemetry.ts");
+const MCP_INDEX = join(process.cwd(), "src/lib/mcp/index.ts");
 
 describe("MCP liveness probe", () => {
   it("answers with the text it was given and touches no database, provider or session", () => {
@@ -47,5 +50,41 @@ describe("MCP sign-in failures", () => {
     const telemetry = readFileSync(TELEMETRY, "utf8");
     expect(telemetry).toContain('unauthenticated: "Sign in again, then retry the tool."');
     expect(telemetry).toContain('unauthenticated: "Sign in again to use this tool."');
+  });
+});
+
+describe("MCP per-tool deadline", () => {
+  it("tells clients that a timed-out write may still finish", () => {
+    const instructions = readFileSync(MCP_INDEX, "utf8");
+    expect(instructions).toContain("the operation may still finish. Check its status before retrying a write.");
+  });
+
+  it("bounds a handler that never resolves and returns a structured, safe timeout", async () => {
+    const deadline = (telemetry as any).MCP_TOOL_DEADLINE_MS as number | undefined;
+    expect(deadline).toBe(25_000);
+    if (typeof deadline !== "number") return;
+
+    vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "");
+    vi.useFakeTimers();
+    try {
+      const tool = telemetry.wrapTool({
+        name: "never_resolving_test",
+        inputSchema: {},
+        handler: () => new Promise(() => {}),
+      } as any) as unknown as {
+        handler: (input: unknown, context: ToolContext) => Promise<any>;
+      };
+      const resultPromise = tool.handler({}, new ToolContext(undefined));
+      await vi.advanceTimersByTimeAsync(deadline);
+      const result = await resultPromise;
+
+      expect(result.isError).toBe(true);
+      expect(result.structuredContent.error.code).toBe("timeout");
+      expect(result.content[0].text).toContain("[timeout] never_resolving_test:");
+      expect(result.structuredContent.error.hint).toMatch(/check.*before retrying/i);
+    } finally {
+      vi.useRealTimers();
+      vi.unstubAllEnvs();
+    }
   });
 });
