@@ -1047,3 +1047,9 @@ No migrations were created for this continuation. Nothing was pushed or deployed
 | Task | Status | Commit | Tests / evidence | Remaining boundary |
 |---|---|---|---|---|
 | C3-E-f staff reschedule UI and MCP | DONE (LOCAL_TESTED) | `2710a7a01` | `022-w4-flex-reschedule` 9/9; `022-mcp-staff-flex` 13/13; `022-w4-flex-route-ui` 11/11; `i18n-no-missing-keys` 6/6; `mcp-registry-count` 4/4 (140 tools); TypeScript exit 0. Red-first checks failed before implementation. Negative control: removing the staff-only agreement guard failed 1/9, then restored and passed 9/9. | Staff UI on match detail and admin competitions hub; MCP preview → bound confirm token → audit. Staff proposals cannot move the match until a participant agrees. Local tests only; no live database, migration, push or deployment. |
+
+## Phase C.4 continuation update — 2026-10-26 (append-only)
+
+| Task | Status | Commit | Tests / evidence | Remaining boundary |
+|---|---|---|---|---|
+| C3-E-h Staff Lens inline actions | PARTIAL (LOCAL_TESTED) | `3b17e36c36fb8cb72f989004953347ac7e474a80` | `022-c3-e-staff-lens-inline` 3/3; `022-w4-flex-route-ui` 11/11; `i18n-no-missing-keys` 6/6; `tsc --noEmit` exit 0. Red-first: missing flex route + wrong price function caused 2 failures. Negative control: bypassing `canEditLeague` failed its assertion, restored and green. | Public team and Flex league pages now show the selected season's guarded lifecycle and future-only price actions; match controls were already present. Player profile has the generic StaffUserChip. C3-E-e competition report/message/removal actions remain MCP-only, so player competition controls are NOT DONE. No migration, live operation, push, or deployment. |
