@@ -30,3 +30,19 @@ Notes for the coordinator:
 - Row 11 is the only read-only panel added in C4. Failed joins and conduct-gate refusals are shown as not recorded because no table records them yet.
 - MCP tools for these writes: `staff_manage_league_lifecycle` (rows 1 to 10 and 12, preview then confirm). Rows 13 to 16 are existing MCP or server paths and were not re-listed here.
 - Not done: the one-flow layout, the Players, Matches, Disputes, Payments and Close tabs as separate sections, the staff Lens inline actions (C3-E-h), and the staff reschedule UI (C3-E-f).
+
+## C3-E-i implementation update — 2026-10-26
+
+The preceding status describes the original map-only snapshot. `/admin/leagues/$leagueId` now presents the seven steps in that order and reuses the handlers mapped above:
+
+| Step | Visible controls | Existing server path / result |
+|---|---|---|
+| Create | League edit, link to the existing league creation screen, create-season sheet | `staffUpdateLeague`; `createFlexSeason` or `createSeason`; existing audit/error results |
+| Manage season | Season detail, future-only price, visibility, registration, archive/delete controls; divisions | `staffUpdateSeason`, `staffSetSeasonEntryPrice`, `staffManageLifecycle`, and preview/confirm delete paths from rows 5–10 |
+| Players | Real failed-payment and disputed-match issues; loading, error/retry, empty and “not recorded” states | `staffGetSeasonPlayerIssues` (read-only, staff guarded) |
+| Matches | Existing fixture void, stale-sheet confirmation, postponement and captain-notification controls; link to competition operations | `SeasonStaffControls`; existing functions in rows 13–16; `/admin/competitions` |
+| Disputes | Season close-readiness counts and link to dispute operations | `getSeasonCloseReadiness`; `/admin/competitions` |
+| Payments | Recorded failed-payment rows, scope note and link to the global manual-payment review | `staffGetSeasonPlayerIssues` filtered to failed payments; `/admin/payments` |
+| Close | League lifecycle controls and season readiness/close action | Existing lifecycle handlers; `executeSeasonCloseWithReadiness` calls the existing guarded `closeFlexSeason` or `closeLeagueSeason` path |
+
+Tabs use tablist/tab/tabpanel relationships, roving focus, Home/End and left/right keyboard movement (reversed for RTL). Player, match and close actions were removed from the season-edit row to prevent duplicate controls. Focused route test: `022-c3-e-admin-league-flow.test.ts` 3/3; TypeScript check exit 0. No migration or live operation was performed. The earlier “Not done” bullets above refer to the map snapshot and are superseded by this implementation update for E-i only; C3-E-h/f status remains in their task records.

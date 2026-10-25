@@ -531,6 +531,27 @@ const en = {
   "league.admin.issues.paymentFailed": "Payment failed",
   "league.admin.issues.dispute": "Disputed match",
   "league.admin.issues.notRecorded": "Failed joins and conduct-gate refusals are not recorded yet, so this list does not show them.",
+  "league.admin.flow.tab.create": "Create",
+  "league.admin.flow.tab.manageSeason": "Manage season",
+  "league.admin.flow.tab.players": "Players",
+  "league.admin.flow.tab.matches": "Matches",
+  "league.admin.flow.tab.disputes": "Disputes",
+  "league.admin.flow.tab.payments": "Payments",
+  "league.admin.flow.tab.close": "Close",
+  "league.admin.flow.selectSeason": "Season",
+  "league.admin.flow.noSeason": "Create a season to use this step.",
+  "league.admin.flow.matchTools": "Season match controls",
+  "league.admin.flow.openCompetitionOps": "Open competition operations",
+  "league.admin.flow.disputeReadiness": "Dispute and close readiness",
+  "league.admin.flow.openDisputeQueue": "Open dispute operations",
+  "league.admin.flow.paymentFailures": "Failed payment attempts",
+  "league.admin.flow.paymentScope": "This list shows recorded payment failures for this season. Pending manual receipts are reviewed in the global payment queue.",
+  "league.admin.flow.openPaymentQueue": "Open global payment review",
+  "league.admin.flow.noPaymentFailures": "No recorded payment failures for this season.",
+  "league.admin.flow.closeSeason": "Close season",
+  "league.admin.flow.closeSeasonOnlyActive": "Only active seasons can be closed.",
+  "league.admin.flow.readinessLoading": "Loading season readiness…",
+  "league.admin.flow.readinessFailed": "Season readiness could not be loaded.",
   "payments.health.sharedVarsTitle": "Shared HitPay variables detected",
   "payments.health.sharedVarsBody": "HITPAY_API_KEY / HITPAY_SALT / HITPAY_WEBHOOK_SALT are set. They are mode-agnostic and can mask a missing live key — a sandbox key in the shared var makes live look provisioned. Set the HITPAY_LIVE_* names before going live.",
   "payments.health.sandboxEnv": "sandbox credentials",
@@ -554,9 +575,31 @@ const lifecycleLocaleCopy: Partial<Record<Locale, Partial<DomainDictionary>>> = 
   fr: { "league.admin.restricted.title": "Accès au personnel des compétitions requis", "league.admin.restricted.body": "Cette zone est réservée au personnel autorisé.", "league.admin.accessError.title": "Impossible de vérifier l’accès", "league.admin.accessError.body": "Réessayez. Aucune modification n’a été effectuée.", "league.admin.lifecycle.hide": "Masquer", "league.admin.lifecycle.show": "Afficher", "league.admin.lifecycle.archive": "Archiver", "league.admin.lifecycle.delete": "Supprimer la ligue", "league.admin.lifecycle.save": "Enregistrer", "league.admin.lifecycle.cancel": "Annuler", "league.admin.lifecycle.reopen": "Rouvrir la saison", "league.admin.lifecycle.openRegistration": "Ouvrir les inscriptions", "league.admin.lifecycle.closeRegistration": "Fermer les inscriptions", "league.admin.lifecycle.entries": "Inscriptions", "league.admin.lifecycle.teams": "équipes", "league.admin.lifecycle.count.honour_record_count": "Distinctions de club enregistrées", "league.admin.lifecycle.count.history_record_count": "Historiques conservés", "league.admin.lifecycle.seasonDeleted": "Saison supprimée", "league.admin.lifecycle.checkingSeasonDelete": "Vérification…", "league.admin.lifecycle.previewSeasonDelete": "Vérifier si cette saison peut être supprimée", "league.admin.lifecycle.seasonDeleteCheckFailed": "Impossible de vérifier cette saison. Réessayez.", "league.admin.lifecycle.seasonDeleteFailed": "Impossible de supprimer cette saison. Aucune modification n’a été effectuée.", "league.admin.lifecycle.seasonDeleteBlocked": "Cette saison ne peut pas encore être supprimée, car des joueurs ou des résultats en dépendent.", "league.admin.lifecycle.seasonDeleteArchiveOffer": "Archivez-la plutôt. L’archivage conserve tous les paiements, résultats et distinctions et retire la saison des listes.", "league.admin.lifecycle.seasonDeleteSafe": "Aucun paiement et aucun match joué. La suppression est définitive. L’archivage conserve l’historique.", "league.admin.lifecycle.seasonDeleteConfirm": "Supprimer définitivement cette saison ? Cette action est irréversible.", "league.admin.lifecycle.deleteSeason": "Supprimer la saison", "league.admin.lifecycle.seasonDeleteChanged": "Cette saison a changé après votre vérification. Vérifiez-la à nouveau avant de la supprimer.", "league.admin.lifecycle.savePrice": "Enregistrer le prix", "league.admin.lifecycle.priceFutureOnly": "Seules les nouvelles inscriptions utilisent le nouveau prix. Les inscriptions payées ou en attente conservent le prix qui leur a été appliqué.", "league.admin.lifecycle.priceConfirm": "Modifier le prix d’inscription ? Seules les nouvelles inscriptions l’utiliseront. Les inscriptions payées ou en attente gardent leur prix.", "league.admin.lifecycle.priceSaved": "Prix d’inscription enregistré. Les inscriptions payées ou en attente gardent leur prix.", "league.admin.lifecycle.priceChanged": "Ce prix a changé après l’ouverture de la page. Rechargez la page et réessayez.", "league.admin.lifecycle.priceInvalid": "Saisissez un montant égal ou supérieur à 0, avec deux décimales au maximum.", "league.admin.lifecycle.priceLocked": "Une saison terminée conserve le prix d’inscription qu’elle avait.", "league.admin.issues.title": "Problèmes des joueurs", "league.admin.issues.loading": "Chargement des problèmes des joueurs…", "league.admin.issues.loadFailed": "Les problèmes des joueurs n’ont pas pu être chargés.", "league.admin.issues.retry": "Réessayer", "league.admin.issues.empty": "Aucun échec de paiement ni litige n’est enregistré pour cette saison.", "league.admin.issues.paymentFailed": "Paiement échoué", "league.admin.issues.dispute": "Match contesté", "league.admin.issues.notRecorded": "Les inscriptions échouées et les refus liés au code de conduite ne sont pas encore enregistrés ; cette liste ne les affiche donc pas." },
 };
 
+const leagueFlowLocaleCopy: Partial<Record<Locale, Partial<DomainDictionary>>> = {
+  ms: {
+    "league.admin.flow.tab.create": "Cipta", "league.admin.flow.tab.manageSeason": "Urus musim", "league.admin.flow.tab.players": "Pemain", "league.admin.flow.tab.matches": "Perlawanan", "league.admin.flow.tab.disputes": "Pertikaian", "league.admin.flow.tab.payments": "Bayaran", "league.admin.flow.tab.close": "Tutup", "league.admin.flow.selectSeason": "Musim", "league.admin.flow.noSeason": "Cipta musim untuk menggunakan langkah ini.", "league.admin.flow.matchTools": "Kawalan perlawanan musim", "league.admin.flow.openCompetitionOps": "Buka operasi pertandingan", "league.admin.flow.disputeReadiness": "Pertikaian dan kesiapsiagaan penutupan", "league.admin.flow.openDisputeQueue": "Buka operasi pertikaian", "league.admin.flow.paymentFailures": "Cubaan bayaran gagal", "league.admin.flow.paymentScope": "Senarai ini menunjukkan kegagalan bayaran yang direkodkan untuk musim ini. Resit manual tertunggak disemak dalam baris gilir bayaran global.", "league.admin.flow.openPaymentQueue": "Buka semakan bayaran global", "league.admin.flow.noPaymentFailures": "Tiada kegagalan bayaran direkodkan untuk musim ini.", "league.admin.flow.closeSeason": "Tutup musim", "league.admin.flow.closeSeasonOnlyActive": "Hanya musim aktif boleh ditutup.", "league.admin.flow.readinessLoading": "Memuatkan kesiapsiagaan musim…", "league.admin.flow.readinessFailed": "Kesiapsiagaan musim tidak dapat dimuatkan.",
+  },
+  ar: {
+    "league.admin.flow.tab.create": "إنشاء", "league.admin.flow.tab.manageSeason": "إدارة الموسم", "league.admin.flow.tab.players": "اللاعبون", "league.admin.flow.tab.matches": "المباريات", "league.admin.flow.tab.disputes": "النزاعات", "league.admin.flow.tab.payments": "المدفوعات", "league.admin.flow.tab.close": "الإغلاق", "league.admin.flow.selectSeason": "الموسم", "league.admin.flow.noSeason": "أنشئ موسمًا لاستخدام هذه الخطوة.", "league.admin.flow.matchTools": "إدارة مباريات الموسم", "league.admin.flow.openCompetitionOps": "فتح عمليات المنافسات", "league.admin.flow.disputeReadiness": "النزاعات والاستعداد للإغلاق", "league.admin.flow.openDisputeQueue": "فتح عمليات النزاعات", "league.admin.flow.paymentFailures": "محاولات الدفع الفاشلة", "league.admin.flow.paymentScope": "تعرض هذه القائمة حالات فشل الدفع المسجلة لهذا الموسم. تُراجع الإيصالات اليدوية المعلقة في قائمة المدفوعات العامة.", "league.admin.flow.openPaymentQueue": "فتح مراجعة المدفوعات العامة", "league.admin.flow.noPaymentFailures": "لا توجد حالات فشل دفع مسجلة لهذا الموسم.", "league.admin.flow.closeSeason": "إغلاق الموسم", "league.admin.flow.closeSeasonOnlyActive": "يمكن إغلاق المواسم النشطة فقط.", "league.admin.flow.readinessLoading": "جارٍ تحميل جاهزية الموسم…", "league.admin.flow.readinessFailed": "تعذّر تحميل جاهزية الموسم.",
+  },
+  id: {
+    "league.admin.flow.tab.create": "Buat", "league.admin.flow.tab.manageSeason": "Kelola musim", "league.admin.flow.tab.players": "Pemain", "league.admin.flow.tab.matches": "Pertandingan", "league.admin.flow.tab.disputes": "Sengketa", "league.admin.flow.tab.payments": "Pembayaran", "league.admin.flow.tab.close": "Tutup", "league.admin.flow.selectSeason": "Musim", "league.admin.flow.noSeason": "Buat musim untuk menggunakan langkah ini.", "league.admin.flow.matchTools": "Kontrol pertandingan musim", "league.admin.flow.openCompetitionOps": "Buka operasi kompetisi", "league.admin.flow.disputeReadiness": "Sengketa dan kesiapan penutupan", "league.admin.flow.openDisputeQueue": "Buka operasi sengketa", "league.admin.flow.paymentFailures": "Percobaan pembayaran gagal", "league.admin.flow.paymentScope": "Daftar ini menampilkan kegagalan pembayaran yang tercatat untuk musim ini. Bukti pembayaran manual yang tertunda ditinjau di antrean pembayaran global.", "league.admin.flow.openPaymentQueue": "Buka tinjauan pembayaran global", "league.admin.flow.noPaymentFailures": "Tidak ada kegagalan pembayaran yang tercatat untuk musim ini.", "league.admin.flow.closeSeason": "Tutup musim", "league.admin.flow.closeSeasonOnlyActive": "Hanya musim aktif yang dapat ditutup.", "league.admin.flow.readinessLoading": "Memuat kesiapan musim…", "league.admin.flow.readinessFailed": "Kesiapan musim tidak dapat dimuat.",
+  },
+  tr: {
+    "league.admin.flow.tab.create": "Oluştur", "league.admin.flow.tab.manageSeason": "Sezonu yönet", "league.admin.flow.tab.players": "Oyuncular", "league.admin.flow.tab.matches": "Maçlar", "league.admin.flow.tab.disputes": "İtirazlar", "league.admin.flow.tab.payments": "Ödemeler", "league.admin.flow.tab.close": "Kapat", "league.admin.flow.selectSeason": "Sezon", "league.admin.flow.noSeason": "Bu adımı kullanmak için bir sezon oluşturun.", "league.admin.flow.matchTools": "Sezon maç kontrolleri", "league.admin.flow.openCompetitionOps": "Turnuva işlemlerini aç", "league.admin.flow.disputeReadiness": "İtirazlar ve kapanış hazırlığı", "league.admin.flow.openDisputeQueue": "İtiraz işlemlerini aç", "league.admin.flow.paymentFailures": "Başarısız ödeme denemeleri", "league.admin.flow.paymentScope": "Bu liste, bu sezon için kaydedilen ödeme hatalarını gösterir. Bekleyen manuel makbuzlar genel ödeme kuyruğunda incelenir.", "league.admin.flow.openPaymentQueue": "Genel ödeme incelemesini aç", "league.admin.flow.noPaymentFailures": "Bu sezon için kayıtlı ödeme hatası yok.", "league.admin.flow.closeSeason": "Sezonu kapat", "league.admin.flow.closeSeasonOnlyActive": "Yalnızca aktif sezonlar kapatılabilir.", "league.admin.flow.readinessLoading": "Sezon hazırlığı yükleniyor…", "league.admin.flow.readinessFailed": "Sezon hazırlığı yüklenemedi.",
+  },
+  ur: {
+    "league.admin.flow.tab.create": "بنائیں", "league.admin.flow.tab.manageSeason": "سیزن کا انتظام", "league.admin.flow.tab.players": "کھلاڑی", "league.admin.flow.tab.matches": "میچز", "league.admin.flow.tab.disputes": "تنازعات", "league.admin.flow.tab.payments": "ادائیگیاں", "league.admin.flow.tab.close": "بند کریں", "league.admin.flow.selectSeason": "سیزن", "league.admin.flow.noSeason": "اس مرحلے کو استعمال کرنے کے لیے سیزن بنائیں۔", "league.admin.flow.matchTools": "سیزن کے میچ کنٹرولز", "league.admin.flow.openCompetitionOps": "مقابلوں کے آپریشنز کھولیں", "league.admin.flow.disputeReadiness": "تنازعات اور بندش کی تیاری", "league.admin.flow.openDisputeQueue": "تنازعات کے آپریشنز کھولیں", "league.admin.flow.paymentFailures": "ناکام ادائیگی کی کوششیں", "league.admin.flow.paymentScope": "یہ فہرست اس سیزن کی ریکارڈ شدہ ادائیگی کی ناکامیاں دکھاتی ہے۔ زیرِ التوا دستی رسیدوں کا جائزہ عالمی ادائیگی قطار میں لیا جاتا ہے۔", "league.admin.flow.openPaymentQueue": "عالمی ادائیگی جائزہ کھولیں", "league.admin.flow.noPaymentFailures": "اس سیزن کے لیے ادائیگی کی کوئی ناکامی ریکارڈ نہیں ہوئی۔", "league.admin.flow.closeSeason": "سیزن بند کریں", "league.admin.flow.closeSeasonOnlyActive": "صرف فعال سیزن بند کیے جا سکتے ہیں۔", "league.admin.flow.readinessLoading": "سیزن کی تیاری لوڈ ہو رہی ہے…", "league.admin.flow.readinessFailed": "سیزن کی تیاری لوڈ نہیں ہو سکی۔",
+  },
+  fr: {
+    "league.admin.flow.tab.create": "Créer", "league.admin.flow.tab.manageSeason": "Gérer la saison", "league.admin.flow.tab.players": "Joueurs", "league.admin.flow.tab.matches": "Matchs", "league.admin.flow.tab.disputes": "Litiges", "league.admin.flow.tab.payments": "Paiements", "league.admin.flow.tab.close": "Clôturer", "league.admin.flow.selectSeason": "Saison", "league.admin.flow.noSeason": "Créez une saison pour utiliser cette étape.", "league.admin.flow.matchTools": "Gestion des matchs de la saison", "league.admin.flow.openCompetitionOps": "Ouvrir les opérations des compétitions", "league.admin.flow.disputeReadiness": "Litiges et préparation à la clôture", "league.admin.flow.openDisputeQueue": "Ouvrir les opérations sur les litiges", "league.admin.flow.paymentFailures": "Tentatives de paiement échouées", "league.admin.flow.paymentScope": "Cette liste affiche les échecs de paiement enregistrés pour cette saison. Les reçus manuels en attente sont vérifiés dans la file générale des paiements.", "league.admin.flow.openPaymentQueue": "Ouvrir la vérification générale des paiements", "league.admin.flow.noPaymentFailures": "Aucun échec de paiement enregistré pour cette saison.", "league.admin.flow.closeSeason": "Clôturer la saison", "league.admin.flow.closeSeasonOnlyActive": "Seules les saisons actives peuvent être clôturées.", "league.admin.flow.readinessLoading": "Chargement de l’état de la saison…", "league.admin.flow.readinessFailed": "Impossible de charger l’état de la saison.",
+  },
+};
+
 const ms: DomainDictionary = {
   ...en,
   ...lifecycleLocaleCopy.ms,
+  ...leagueFlowLocaleCopy.ms,
   "chats.unreadUnavailable": "Bilangan mesej belum dibaca tidak dapat dikemas kini.",
   "chats.loadOlder": "Mesej terdahulu",
   "commerce.quote.volume": "Diskaun kuantiti",
@@ -969,6 +1012,7 @@ const ms: DomainDictionary = {
 const ar: DomainDictionary = {
   ...en,
   ...lifecycleLocaleCopy.ar,
+  ...leagueFlowLocaleCopy.ar,
   "chats.unreadUnavailable": "تعذر تحديث عدد الرسائل غير المقروءة.",
   "chats.loadOlder": "الرسائل السابقة",
   "commerce.quote.volume": "خصم الكمية",
@@ -1374,6 +1418,7 @@ const ar: DomainDictionary = {
 const id: DomainDictionary = {
   ...en,
   ...lifecycleLocaleCopy.id,
+  ...leagueFlowLocaleCopy.id,
   "chats.unreadUnavailable": "Jumlah pesan belum dibaca tidak dapat diperbarui.",
   "chats.loadOlder": "Pesan sebelumnya",
   "commerce.quote.volume": "Diskon jumlah",
@@ -1786,6 +1831,7 @@ const id: DomainDictionary = {
 const tr: DomainDictionary = {
   ...en,
   ...lifecycleLocaleCopy.tr,
+  ...leagueFlowLocaleCopy.tr,
   "chats.unreadUnavailable": "Okunmamış mesaj sayıları güncellenemedi.",
   "chats.loadOlder": "Önceki mesajlar",
   "commerce.quote.volume": "Adet indirimi",
@@ -2194,6 +2240,7 @@ const tr: DomainDictionary = {
 const ur: DomainDictionary = {
   ...en,
   ...lifecycleLocaleCopy.ur,
+  ...leagueFlowLocaleCopy.ur,
   "chats.unreadUnavailable": "غیر پڑھے گئے پیغامات کی تعداد اپ ڈیٹ نہیں ہو سکی۔",
   "chats.loadOlder": "پچھلے پیغامات",
   "commerce.quote.volume": "تعداد پر رعایت",
@@ -2603,6 +2650,7 @@ const ur: DomainDictionary = {
 const fr: DomainDictionary = {
   ...en,
   ...lifecycleLocaleCopy.fr,
+  ...leagueFlowLocaleCopy.fr,
   "chats.unreadUnavailable": "Impossible d'actualiser le nombre de messages non lus.",
   "chats.loadOlder": "Messages précédents",
   "commerce.quote.volume": "Remise sur quantité",

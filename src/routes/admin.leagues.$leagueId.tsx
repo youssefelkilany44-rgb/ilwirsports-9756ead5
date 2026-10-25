@@ -5,7 +5,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState, type KeyboardEvent } from "react";
 import { toast } from "sonner";
 import {
   staffGetLeague,
@@ -43,6 +43,18 @@ export const Route = createFileRoute("/admin/leagues/$leagueId")({
   component: AdminLeagueDetail,
 });
 
+const LEAGUE_FLOW_TABS = [
+  { id: "create", labelKey: "league.admin.flow.tab.create" },
+  { id: "manageSeason", labelKey: "league.admin.flow.tab.manageSeason" },
+  { id: "players", labelKey: "league.admin.flow.tab.players" },
+  { id: "matches", labelKey: "league.admin.flow.tab.matches" },
+  { id: "disputes", labelKey: "league.admin.flow.tab.disputes" },
+  { id: "payments", labelKey: "league.admin.flow.tab.payments" },
+  { id: "close", labelKey: "league.admin.flow.tab.close" },
+] as const;
+
+type LeagueFlowTab = (typeof LEAGUE_FLOW_TABS)[number]["id"];
+
 /** Strict RM to cents for money input: null unless the text is a plain amount with at most two decimals. */
 function strictCentsFromRm(s: string): number | null {
   const trimmed = s.trim();
@@ -61,17 +73,49 @@ function AdminLeagueDetail() {
   const { leagueId } = Route.useParams();
   const get = useServerFn(staffGetLeague);
   const qc = useQueryClient();
+  const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const [activeTab, setActiveTab] = useState<LeagueFlowTab>("create");
+  const [selectedSeasonId, setSelectedSeasonId] = useState<string | null>(null);
+  const [showCreateSeason, setShowCreateSeason] = useState(false);
   const { data, isLoading, refetch, isFetching, error } = useQuery({
     queryKey: ["admin", "league", leagueId],
     queryFn: () => get({ data: { leagueId } }),
   });
-  const [showCreateSeason, setShowCreateSeason] = useState(false);
+
+  const handleFlowTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
+    const isRtl = typeof document !== "undefined" && document.documentElement.dir === "rtl";
+    let nextIndex: number | null = null;
+    if (event.key === "Home") nextIndex = 0;
+    if (event.key === "End") nextIndex = LEAGUE_FLOW_TABS.length - 1;
+    if (event.key === "ArrowRight") nextIndex = (index + (isRtl ? -1 : 1) + LEAGUE_FLOW_TABS.length) % LEAGUE_FLOW_TABS.length;
+    if (event.key === "ArrowLeft") nextIndex = (index + (isRtl ? 1 : -1) + LEAGUE_FLOW_TABS.length) % LEAGUE_FLOW_TABS.length;
+    if (nextIndex === null) return;
+    event.preventDefault();
+    const nextTab = LEAGUE_FLOW_TABS[nextIndex];
+    setActiveTab(nextTab.id);
+    tabRefs.current[nextIndex]?.focus();
+  };
+
   if (isLoading) return <div className="p-6 text-foreground/60">{t("league.admin.lifecycle.loading")}</div>;
-  if (error) return <div role="alert" className="p-6 text-rose-200">{t("league.admin.lifecycle.loadFailed")}</div>;
+  if (error) return (
+    <div role="alert" className="space-y-3 p-6 text-rose-200">
+      <p>{t("league.admin.lifecycle.loadFailed")}</p>
+      <button type="button" onClick={() => refetch()} disabled={isFetching} className="inline-flex min-h-[44px] items-center gap-2 rounded-md border border-border px-3 text-xs disabled:opacity-50">
+        <RefreshCw className={`h-4 w-4 ${isFetching ? "animate-spin" : ""}`} /> {t("league.admin.lifecycle.refresh")}
+      </button>
+    </div>
+  );
   if (!data?.league) return <div className="p-6 text-rose-200">{t("league.admin.lifecycle.notFound")}</div>;
 
   const L = data.league;
   const seasons = data.seasons ?? [];
+  const selectedSeason = seasons.find((season: any) => season.id === selectedSeasonId) ?? seasons[0] ?? null;
+  const seasonScopedTab = ["players", "matches", "disputes", "payments", "close"].includes(activeTab);
+  const openCreateSeason = () => {
+    setActiveTab("create");
+    setShowCreateSeason(true);
+  };
+
   return (
     <div className="mx-auto max-w-5xl space-y-6 p-6 pb-24">
       <div className="flex items-center justify-between">
@@ -84,7 +128,7 @@ function AdminLeagueDetail() {
         <button
           onClick={() => refetch()}
           disabled={isFetching}
-          className="inline-flex items-center gap-2 rounded-md border border-emerald-500/20 px-3 py-1.5 text-xs text-foreground hover:border-emerald-400/40"
+          className="inline-flex min-h-[44px] items-center gap-2 rounded-md border border-emerald-500/20 px-3 text-xs text-foreground hover:border-emerald-400/40 disabled:opacity-50"
         >
           <RefreshCw className={`h-3 w-3 ${isFetching ? "animate-spin" : ""}`} /> {t("league.admin.lifecycle.refresh")}
         </button>
@@ -100,75 +144,178 @@ function AdminLeagueDetail() {
 
       <AdminSurfaceGuide entryId="leagues-detail" />
 
-      <LeagueEditForm
-        league={L}
-        onChanged={() => qc.invalidateQueries({ queryKey: ["admin", "league", leagueId] })}
-      />
-
-      <section className="rounded-2xl border border-emerald-500/15 bg-card p-5">
-        <div className="flex items-center justify-between">
-          <h2 className="font-display text-lg font-bold text-foreground">{t("league.admin.lifecycle.seasons")}</h2>
-          <button
-            onClick={() => setShowCreateSeason(true)}
-            disabled={L.status === "archived"}
-            className="inline-flex items-center gap-2 rounded-md bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-emerald-950 hover:bg-emerald-400"
-            data-testid="create-season-cta"
-          >
-            <Plus className="h-3 w-3" /> {t("league.admin.lifecycle.newSeason")}
-          </button>
+      <div className="overflow-x-auto pb-1">
+        <div role="tablist" aria-label={L.name} className="flex min-w-max gap-2 border-b border-border/60">
+          {LEAGUE_FLOW_TABS.map((tab, index) => (
+            <button
+              key={tab.id}
+              ref={(element) => { tabRefs.current[index] = element; }}
+              id={`admin-league-tab-${tab.id}`}
+              type="button"
+              role="tab"
+              aria-selected={activeTab === tab.id}
+              aria-controls={`admin-league-panel-${tab.id}`}
+              tabIndex={activeTab === tab.id ? 0 : -1}
+              onClick={() => setActiveTab(tab.id)}
+              onKeyDown={(event) => handleFlowTabKeyDown(event, index)}
+              className={`min-h-[44px] shrink-0 border-b-2 px-3 text-xs font-semibold transition-colors ${activeTab === tab.id ? "border-emerald-400 bg-emerald-500/10 text-emerald-200" : "border-transparent text-muted-foreground hover:text-foreground"}`}
+            >
+              {t(tab.labelKey)}
+            </button>
+          ))}
         </div>
+      </div>
 
-        <div className="mt-4 space-y-3">
-          {seasons.length === 0 && (
-            <p className="text-sm text-foreground/50">{t("league.admin.lifecycle.noSeasons")}</p>
-          )}
-          {seasons.map((s: any) => (
-            <SeasonRow
-              key={s.id}
-              season={s}
-              leagueId={leagueId}
-              format={L.format}
-              t={t}
+      {seasonScopedTab && seasons.length > 0 && (
+        <label className="block max-w-sm">
+          <span className="mb-1 block text-xs font-medium text-muted-foreground">{t("league.admin.flow.selectSeason")}</span>
+          <select
+            value={selectedSeason?.id ?? ""}
+            onChange={(event) => setSelectedSeasonId(event.target.value)}
+            className="min-h-[44px] w-full rounded-md border border-border bg-card px-3 text-sm text-foreground"
+          >
+            {seasons.map((season: any) => <option key={season.id} value={season.id}>{season.name}</option>)}
+          </select>
+        </label>
+      )}
+
+      {LEAGUE_FLOW_TABS.map((tab) => (
+        <section
+          key={tab.id}
+          id={`admin-league-panel-${tab.id}`}
+          role="tabpanel"
+          aria-labelledby={`admin-league-tab-${tab.id}`}
+          tabIndex={0}
+          hidden={activeTab !== tab.id}
+          data-flow-panel={tab.id}
+          className="min-w-0 space-y-6 focus:outline-none"
+        >
+        {activeTab === tab.id && <>
+        {activeTab === "create" && (
+          <div data-testid="league-flow-create" className="space-y-5">
+            <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-500/15 bg-card p-4">
+              <div>
+                <h2 className="font-semibold text-foreground">{t("league.admin.lifecycle.newLeague")}</h2>
+                <p className="mt-1 text-xs text-muted-foreground">{t("league.admin.lifecycle.listDescription")}</p>
+              </div>
+              <Link to="/admin/leagues" className="inline-flex min-h-[44px] items-center gap-2 rounded-md border border-border px-3 text-xs font-semibold text-foreground hover:border-emerald-400/40">
+                <Plus className="h-4 w-4" /> {t("league.admin.lifecycle.newLeague")}
+              </Link>
+            </section>
+            <LeagueEditForm
+              league={L}
               onChanged={() => qc.invalidateQueries({ queryKey: ["admin", "league", leagueId] })}
             />
-          ))}
-        </div>
-      </section>
+            <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-500/15 bg-card p-4">
+              <div>
+                <h2 className="font-display text-lg font-bold text-foreground">{t("league.admin.lifecycle.seasons")}</h2>
+                <p className="mt-1 text-xs text-muted-foreground">{seasons.length} · {t("league.admin.lifecycle.seasons")}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowCreateSeason(true)}
+                disabled={L.status === "archived"}
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-md bg-emerald-500 px-3 text-xs font-semibold text-emerald-950 hover:bg-emerald-400 disabled:opacity-50"
+                data-testid="create-season-cta"
+              >
+                <Plus className="h-4 w-4" /> {t("league.admin.lifecycle.newSeason")}
+              </button>
+            </section>
+            {showCreateSeason && (
+              <CreateSeasonSheet
+                leagueId={leagueId}
+                format={L.format}
+                onClose={() => setShowCreateSeason(false)}
+                onCreated={() => {
+                  setShowCreateSeason(false);
+                  qc.invalidateQueries({ queryKey: ["admin", "league", leagueId] });
+                }}
+              />
+            )}
+          </div>
+        )}
 
-      <section className="rounded-2xl border border-emerald-500/15 bg-card p-5">
-        <h2 className="font-display text-lg font-bold text-foreground">{t("league.admin.lifecycle.divisions")}</h2>
-        <ul className="mt-3 grid gap-2 sm:grid-cols-2">
-          {data.divisions.map((d: any) => (
-            <li
-              key={d.id}
-              className="rounded-md border border-emerald-500/15 px-3 py-2 text-sm text-foreground"
-            >
-              <span className="font-semibold text-foreground">{d.code}</span> · {d.name}
-              <span className="ml-2 text-xs text-muted-foreground">
-                {d.min_rating ?? "—"}–{d.max_rating ?? "∞"}
-              </span>
-            </li>
-          ))}
-        </ul>
-      </section>
+        {activeTab === "manageSeason" && (
+          <div data-testid="league-flow-manage-season" className="space-y-5">
+            <section className="space-y-3 rounded-2xl border border-emerald-500/15 bg-card p-5">
+              <h2 className="font-display text-lg font-bold text-foreground">{t("league.admin.lifecycle.seasons")}</h2>
+              {seasons.length === 0 ? (
+                <p className="text-sm text-muted-foreground">{t("league.admin.lifecycle.noSeasons")}</p>
+              ) : seasons.map((season: any) => (
+                <SeasonRow
+                  key={season.id}
+                  season={season}
+                  format={L.format}
+                  t={t}
+                  onChanged={() => qc.invalidateQueries({ queryKey: ["admin", "league", leagueId] })}
+                />
+              ))}
+            </section>
+            {(data.divisions ?? []).length > 0 && (
+              <section className="rounded-2xl border border-emerald-500/15 bg-card p-5">
+                <h2 className="font-display text-lg font-bold text-foreground">{t("league.admin.lifecycle.divisions")}</h2>
+                <ul className="mt-3 grid gap-2 sm:grid-cols-2">
+                  {data.divisions.map((division: any) => (
+                    <li key={division.id} className="rounded-md border border-emerald-500/15 px-3 py-2 text-sm text-foreground">
+                      <span className="font-semibold text-foreground">{division.code}</span> · {division.name}
+                      <span className="ml-2 text-xs text-muted-foreground">{division.min_rating ?? "—"}–{division.max_rating ?? "∞"}</span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+          </div>
+        )}
 
-      <LeagueLifecycleControls
-        league={L}
-        onChanged={refetch}
-        onDeleted={() => window.location.assign("/admin/leagues")}
-      />
+        {activeTab === "players" && (
+          selectedSeason ? <SeasonPlayerIssues seasonId={selectedSeason.id} t={t} /> : <NoSeasonSelected t={t} onCreate={openCreateSeason} canCreate={L.status !== "archived"} />
+        )}
 
-      {showCreateSeason && (
-        <CreateSeasonSheet
-          leagueId={leagueId}
-          format={L.format}
-          onClose={() => setShowCreateSeason(false)}
-          onCreated={() => {
-            setShowCreateSeason(false);
-            qc.invalidateQueries({ queryKey: ["admin", "league", leagueId] });
-          }}
-        />
-      )}
+        {activeTab === "matches" && (
+          selectedSeason ? (
+            <div data-testid="league-flow-matches" className="space-y-4">
+              <h2 className="font-display text-lg font-bold text-foreground">{t("league.admin.flow.matchTools")}</h2>
+              <SeasonStaffControls seasonId={selectedSeason.id} onChanged={() => qc.invalidateQueries({ queryKey: ["admin", "league", leagueId] })} />
+              <Link to="/admin/competitions" className="inline-flex min-h-[44px] items-center gap-2 rounded-md border border-border px-3 text-xs font-semibold text-foreground hover:border-emerald-400/40">
+                {t("league.admin.flow.openCompetitionOps")} <ArrowLeft className="h-4 w-4 rotate-180" aria-hidden />
+              </Link>
+            </div>
+          ) : <NoSeasonSelected t={t} onCreate={openCreateSeason} canCreate={L.status !== "archived"} />
+        )}
+
+        {activeTab === "disputes" && (
+          selectedSeason ? <SeasonDisputePanel seasonId={selectedSeason.id} seasonName={selectedSeason.name} leagueId={leagueId} t={t} /> : <NoSeasonSelected t={t} onCreate={openCreateSeason} canCreate={L.status !== "archived"} />
+        )}
+
+        {activeTab === "payments" && (
+          selectedSeason ? (
+            <div data-testid="league-flow-payments" className="space-y-3">
+              <SeasonPlayerIssues seasonId={selectedSeason.id} t={t} mode="payments" />
+              <p className="text-xs text-muted-foreground">{t("league.admin.flow.paymentScope")}</p>
+              <Link to="/admin/payments" className="inline-flex min-h-[44px] items-center gap-2 rounded-md border border-border px-3 text-xs font-semibold text-foreground hover:border-emerald-400/40">
+                {t("league.admin.flow.openPaymentQueue")} <ArrowLeft className="h-4 w-4 rotate-180" aria-hidden />
+              </Link>
+            </div>
+          ) : <NoSeasonSelected t={t} onCreate={openCreateSeason} canCreate={L.status !== "archived"} />
+        )}
+
+        {activeTab === "close" && (
+          <div data-testid="league-flow-close" className="space-y-4">
+            <LeagueLifecycleControls
+              league={L}
+              onChanged={refetch}
+              onDeleted={() => window.location.assign("/admin/leagues")}
+            />
+            {selectedSeason ? (
+              <SeasonClosePanel season={selectedSeason} format={L.format} leagueId={leagueId} onChanged={refetch} t={t} />
+            ) : (
+              <NoSeasonSelected t={t} onCreate={openCreateSeason} canCreate={L.status !== "archived"} />
+            )}
+          </div>
+        )}
+        </>}
+        </section>
+      ))}
     </div>
   );
 }
@@ -341,23 +488,17 @@ function LeagueLifecycleControls({
 function SeasonRow({
   season,
   onChanged,
-  leagueId,
   format,
   t,
 }: {
   season: any;
   onChanged: () => void;
-  leagueId: string;
   format?: string;
   t: Translate;
 }) {
   const update = useServerFn(staffUpdateSeason);
   const manage = useServerFn(staffManageLifecycle);
   const isFlex = leagueTier(format) === "flex";
-  const closeFlex = useServerFn(closeFlexSeason);
-  const closeTeam = useServerFn(closeLeagueSeason);
-  const close = isFlex ? closeFlex : closeTeam;
-  const readinessFn = useServerFn(getSeasonCloseReadiness);
   const [name, setName] = useState<string>(season.name);
   const [maxTeams, setMaxTeams] = useState<string>(String(season.max_teams ?? 32));
   const [startsAt, setStartsAt] = useState<string>(season.starts_at ? String(season.starts_at).slice(0, 10) : "");
@@ -380,16 +521,6 @@ function SeasonRow({
       );
     },
   });
-  // The checklist runs while a close is actually possible (active season) and
-  // re-reads after every mutation, so an overridden close can't hide behind a
-  // stale "ready".
-  const canClose = season.status === "active";
-  const { data: readiness } = useQuery({
-    queryKey: ["season-close-readiness", season.id],
-    queryFn: () => readinessFn({ data: { season_id: season.id } }),
-    enabled: canClose,
-  });
-
   const saveMut = useMutation({
     mutationFn: () =>
       update({
@@ -418,25 +549,6 @@ function SeasonRow({
       if (action === "season.reopen") setReopenReason("");
     },
     onError: () => toast.error(t("league.admin.lifecycle.actionFailed")),
-  });
-
-  const closeMut = useMutation({
-    // Staff may close over disputed results with a reason of at least 8 characters.
-    // Unplayed matches, unsigned results and unpaid teams are refused by the server
-    // whatever the reason, and the server writes the audit row before the close.
-    mutationFn: async () => {
-      await executeSeasonCloseWithReadiness({
-        seasonId: season.id,
-        seasonName: season.name,
-        readiness,
-        closeFn: close,
-      });
-    },
-    onSuccess: () => {
-      toast.success(t("league.admin.lifecycle.seasonClosed"));
-      onChanged();
-    },
-    onError: () => toast.error(t("league.admin.lifecycle.closeFailed")),
   });
 
   const registrationCanOpen = ["open", "active"].includes(season.status);
@@ -494,13 +606,6 @@ function SeasonRow({
           </div>
         )}
       </div>
-      {canClose && readiness && (
-        <SeasonCloseReadiness
-          readiness={readiness}
-          seasonName={season.name}
-          leagueId={leagueId}
-        />
-      )}
       {season.status === "completed" ? (
         <p className="mt-3 text-xs text-muted-foreground">{t("league.admin.lifecycle.priceLocked")}</p>
       ) : (
@@ -533,57 +638,130 @@ function SeasonRow({
           <p className="mt-2 text-xs text-muted-foreground">{t("league.admin.lifecycle.priceFutureOnly")}</p>
         </section>
       )}
-      <SeasonPlayerIssues seasonId={season.id} t={t} />
-      <SeasonStaffControls seasonId={season.id} onChanged={onChanged} />
       <SeasonDeleteControls seasonId={season.id} onDeleted={onChanged} t={t} />
-      <div className="mt-3 flex items-center justify-between">
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
         <div className="text-[11px] text-muted-foreground">
           {season.entryCount} {isFlex ? t("league.admin.lifecycle.players") : t("league.admin.lifecycle.teams")} · {season.starts_at?.slice(0, 10) ?? "—"} →{" "}
           {season.ends_at?.slice(0, 10) ?? "—"}
         </div>
-        <div className="flex gap-2">
-          <button
-            onClick={() => closeMut.mutate()}
-            disabled={closeMut.isPending || season.status === "completed"}
-            className="rounded-md border border-amber-400/40 px-3 py-1.5 text-xs text-amber-100 hover:bg-amber-500/10 disabled:opacity-50"
-          >
-            {t("league.admin.lifecycle.closeToPlayoffs")}
-          </button>
-          <button
-            onClick={() => saveMut.mutate()}
-            disabled={saveMut.isPending}
-            className="inline-flex items-center gap-1 rounded-md bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-emerald-950 hover:bg-emerald-400 disabled:opacity-60"
-          >
-            <Save className="h-3 w-3" /> {t("league.admin.lifecycle.save")}
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={() => saveMut.mutate()}
+          disabled={saveMut.isPending}
+          className="inline-flex min-h-[44px] items-center gap-1 rounded-md bg-emerald-500 px-3 text-xs font-semibold text-emerald-950 hover:bg-emerald-400 disabled:opacity-60"
+        >
+          <Save className="h-4 w-4" /> {saveMut.isPending ? t("league.admin.lifecycle.saving") : t("league.admin.lifecycle.save")}
+        </button>
       </div>
     </div>
   );
 }
 
 /** C4 / C3-E-g — each player's failed payments and disputes in this season, loaded on request from real rows. */
-function SeasonPlayerIssues({ seasonId, t }: { seasonId: string; t: Translate }) {
+function NoSeasonSelected({ t, onCreate, canCreate }: { t: Translate; onCreate: () => void; canCreate: boolean }) {
+  return (
+    <section role="status" className="rounded-2xl border border-dashed border-border/70 bg-card/40 p-5">
+      <p className="text-sm text-muted-foreground">{t("league.admin.flow.noSeason")}</p>
+      {canCreate && (
+        <button type="button" onClick={onCreate} className="mt-3 inline-flex min-h-[44px] items-center gap-2 rounded-md border border-border px-3 text-xs font-semibold text-foreground hover:border-emerald-400/40">
+          <Plus className="h-4 w-4" /> {t("league.admin.lifecycle.createSeason")}
+        </button>
+      )}
+    </section>
+  );
+}
+
+function useSeasonReadiness(seasonId: string) {
+  const readinessFn = useServerFn(getSeasonCloseReadiness);
+  return useQuery({
+    queryKey: ["season-close-readiness", seasonId],
+    queryFn: () => readinessFn({ data: { season_id: seasonId } }),
+  });
+}
+
+function SeasonDisputePanel({ seasonId, seasonName, leagueId, t }: { seasonId: string; seasonName: string; leagueId: string; t: Translate }) {
+  const readiness = useSeasonReadiness(seasonId);
+  return (
+    <section data-testid="league-flow-disputes" className="space-y-3 rounded-2xl border border-border/60 bg-card p-4">
+      <h2 className="font-display text-lg font-bold text-foreground">{t("league.admin.flow.disputeReadiness")}</h2>
+      {readiness.isLoading && <p className="text-sm text-muted-foreground" aria-busy="true">{t("league.admin.flow.readinessLoading")}</p>}
+      {readiness.isError && (
+        <div role="alert" className="space-y-2 text-sm text-rose-200">
+          <p>{t("league.admin.flow.readinessFailed")}</p>
+          <button type="button" onClick={() => readiness.refetch()} className="inline-flex min-h-[44px] items-center rounded-md border border-border px-3 text-xs">{t("league.admin.issues.retry")}</button>
+        </div>
+      )}
+      {readiness.data && <SeasonCloseReadiness readiness={readiness.data} seasonName={seasonName} leagueId={leagueId} />}
+      <Link to="/admin/competitions" className="inline-flex min-h-[44px] items-center gap-2 rounded-md border border-border px-3 text-xs font-semibold text-foreground hover:border-emerald-400/40">
+        {t("league.admin.flow.openDisputeQueue")} <ArrowLeft className="h-4 w-4 rotate-180" aria-hidden />
+      </Link>
+    </section>
+  );
+}
+
+function SeasonClosePanel({ season, format, leagueId, onChanged, t }: { season: any; format?: string; leagueId: string; onChanged: () => void; t: Translate }) {
+  const closeFlex = useServerFn(closeFlexSeason);
+  const closeTeam = useServerFn(closeLeagueSeason);
+  const close = leagueTier(format) === "flex" ? closeFlex : closeTeam;
+  const readiness = useSeasonReadiness(season.id);
+  const closeMut = useMutation({
+    mutationFn: async () => {
+      await executeSeasonCloseWithReadiness({
+        seasonId: season.id,
+        seasonName: season.name,
+        readiness: readiness.data,
+        closeFn: close,
+      });
+    },
+    onSuccess: () => {
+      toast.success(t("league.admin.lifecycle.seasonClosed"));
+      onChanged();
+    },
+    onError: () => toast.error(t("league.admin.lifecycle.closeFailed")),
+  });
+
+  return (
+    <section data-testid="league-flow-close-season" className="space-y-3 rounded-2xl border border-amber-400/20 bg-card p-4">
+      <h2 className="font-display text-lg font-bold text-foreground">{t("league.admin.flow.closeSeason")}</h2>
+      {season.status === "completed" ? (
+        <p className="text-sm text-muted-foreground">{t("league.admin.lifecycle.seasonClosed")}</p>
+      ) : (
+        <>
+          {readiness.isLoading && <p className="text-sm text-muted-foreground" aria-busy="true">{t("league.admin.flow.readinessLoading")}</p>}
+          {readiness.isError && (
+            <div role="alert" className="space-y-2 text-sm text-rose-200">
+              <p>{t("league.admin.flow.readinessFailed")}</p>
+              <button type="button" onClick={() => readiness.refetch()} className="inline-flex min-h-[44px] items-center rounded-md border border-border px-3 text-xs">{t("league.admin.issues.retry")}</button>
+            </div>
+          )}
+          {readiness.data && <SeasonCloseReadiness readiness={readiness.data} seasonName={season.name} leagueId={leagueId} />}
+          <button
+            type="button"
+            onClick={() => closeMut.mutate()}
+            disabled={closeMut.isPending || readiness.isLoading || readiness.isError || !readiness.data}
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-md border border-amber-400/40 px-3 text-xs text-amber-100 hover:bg-amber-500/10 disabled:opacity-50"
+          >
+            {closeMut.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+            {closeMut.isPending ? t("league.admin.lifecycle.saving") : t("league.admin.lifecycle.closeToPlayoffs")}
+          </button>
+        </>
+      )}
+    </section>
+  );
+}
+
+function SeasonPlayerIssues({ seasonId, t, mode = "all" }: { seasonId: string; t: Translate; mode?: "all" | "payments" }) {
   const load = useServerFn(staffGetSeasonPlayerIssues);
-  const [open, setOpen] = useState(false);
   const issues = useQuery({
     queryKey: ["season-player-issues", seasonId],
     queryFn: () => load({ data: { seasonId } }),
-    enabled: open,
   });
   const result: any = issues.data;
+  const rows = (result?.issues ?? []).filter((issue: any) => mode === "all" || issue.kind === "payment_failed");
   return (
-    <section className="mt-3 rounded-lg border border-border/60 p-3">
-      <button
-        type="button"
-        onClick={() => setOpen((value) => !value)}
-        aria-expanded={open}
-        className="inline-flex min-h-[44px] items-center gap-2 rounded-md border border-border px-3 text-xs"
-      >
-        {t("league.admin.issues.title")}
-      </button>
-      {open && (
-        <div className="mt-3" role="status">
+    <section data-testid={mode === "payments" ? "season-payment-issues" : "season-player-issues"} className="space-y-3 rounded-2xl border border-border/60 bg-card p-4">
+      <h2 className="font-display text-lg font-bold text-foreground">{mode === "payments" ? t("league.admin.flow.paymentFailures") : t("league.admin.issues.title")}</h2>
+      <div role="status">
           {issues.isLoading && <p className="text-xs text-muted-foreground">{t("league.admin.issues.loading")}</p>}
           {issues.isError && (
             <p className="text-xs text-rose-200" role="alert">
@@ -591,10 +769,10 @@ function SeasonPlayerIssues({ seasonId, t }: { seasonId: string; t: Translate })
               <button type="button" onClick={() => issues.refetch()} className="underline">{t("league.admin.issues.retry")}</button>
             </p>
           )}
-          {result && result.issues.length === 0 && <p className="text-xs text-muted-foreground">{t("league.admin.issues.empty")}</p>}
-          {result && result.issues.length > 0 && (
+          {issues.isSuccess && rows.length === 0 && <p className="text-xs text-muted-foreground">{mode === "payments" ? t("league.admin.flow.noPaymentFailures") : t("league.admin.issues.empty")}</p>}
+          {issues.isSuccess && rows.length > 0 && (
             <ul className="grid gap-2 text-xs">
-              {result.issues.map((issue: any, index: number) => (
+              {rows.map((issue: any, index: number) => (
                 <li key={`${issue.kind}-${issue.reference}-${index}`} className="rounded-md border border-border/60 p-2">
                   <span className="font-semibold">{result.names[issue.userId] || String(issue.userId).slice(0, 8)}</span>
                   {" — "}
@@ -608,9 +786,8 @@ function SeasonPlayerIssues({ seasonId, t }: { seasonId: string; t: Translate })
               ))}
             </ul>
           )}
-          {result && <p className="mt-2 text-[11px] text-muted-foreground">{t("league.admin.issues.notRecorded")}</p>}
-        </div>
-      )}
+          {mode === "all" && issues.isSuccess && <p className="mt-2 text-[11px] text-muted-foreground">{t("league.admin.issues.notRecorded")}</p>}
+      </div>
     </section>
   );
 }
