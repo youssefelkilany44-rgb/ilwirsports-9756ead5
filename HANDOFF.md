@@ -6025,3 +6025,11 @@ NEXT: Read the canonical PHASE_STATE.md before resuming. Continue REC's missing-
 - LIMIT: evidence is source and local test only. Live analytics row comparison and deployed-browser checks remain Phase D. No migration, live operation, push or deployment.
 - NOT DONE: C3-C connector status and C3-E1 scheduler verification remain; C5 marketing email still needs a separate consent/unsubscribe/campaign-delivery workflow; final release gates and live MCP uptime/re-auth remain open.
 - NEXT: verify the existing season-close scheduler before any rebuild, then implement the truthful connector status page; do not push or deploy.
+
+## Phase C.3 handoff worker — C3-C checkpoint (2026-10-26)
+
+- DID: completed C3-C connector status in `6a7d26947d37cb4b63f4f7646e3ce6fd5cb293a8`. `/admin/connectors` shows app-side configuration and saved provider outcomes behind an admin-only server guard. Partial GSC/HitPay configuration and invalid FCM service-account configuration remain `Needs attention` even when older success exists. Connector descriptions, status copy, navigation, and dates cover all seven locales.
+- EVIDENCE: `022-c3-c-connectors.test.ts` 9/9; `i18n-no-missing-keys.test.ts` 6/6; `022-c3-a-admin-nav-coverage.test.ts` 12/12; TypeScript exit 0; `review-diff.cjs` reported 0 blocking / 0 non-blocking; staged diff check clean. Negative control moved configuration-issue precedence behind old success and failed 1/9; restored and passed 9/9.
+- LIMIT: stored app records/configuration only. No secrets or recipient data are returned. No provider request, live DB read, migration, push, deploy, or production build.
+- NOT DONE: C3-E1 scheduler verification is the next source task; C5 marketing email still lacks a verified separate consent, unsubscribe, and campaign-delivery path; final release gates and deployed proof remain open.
+- NEXT: read `src/routes/api/public/hooks/season-close-scheduler.ts` and its focused tests; follow the latest worker instruction to record existing tested SHA `fbcf3bdfb` without rebuilding. Do not push.

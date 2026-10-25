@@ -1080,3 +1080,11 @@ No migrations were created for this continuation. Nothing was pushed or deployed
 | Task | Status | Commit | Tests / evidence | Remaining boundary |
 |---|---|---|---|---|
 | C3-B installs, invite analytics and join-funnel query states | DONE (LOCAL_TESTED) | `7efb550c6` | Red-first `022-c3-b-admin-analytics.test.ts` failed before safe query states and event-name correction; final suite 6/6; negative control changed install error copy and failed 1 assertion, restored and green; `tsc --noEmit` exit 0; `git diff --check` clean. | Install figures now use only PWA hook event names and call accepted prompts prompt outcomes, not completed installs. Invite and funnel query failures no longer look like zero/empty results; fee/payment projection errors fail closed and advisory query errors show unavailable. Live row comparisons and browser validation remain Phase D. No migration, live operation, push or deployment. |
+
+## Phase C.3 handoff worker — current checkpoint (2026-10-26, append-only)
+
+| Task | Status | Commit | Tests / evidence | Remaining work |
+|---|---|---|---|---|
+| C3-C connector status | DONE (LOCAL_TESTED) | `6a7d26947d37cb4b63f4f7646e3ce6fd5cb293a8` | `022-c3-c-connectors.test.ts` 9/9; `i18n-no-missing-keys.test.ts` 6/6; `022-c3-a-admin-nav-coverage.test.ts` 12/12; TypeScript exit 0; `review-diff.cjs` 0 blocking. Negative control made the old-success/partial-config case fail 1/9, then restored and passed 9/9. | Local source/tests only. No migration, live connector/provider call, push, or deployment. |
+| C3-E1 season auto-close | NOT DONE — verification pending | — | Existing source and focused tests are present; verify the canonical scheduler and focused tests per the latest worker handoff before changing this status. | Do not rebuild if the current source is present and tested. |
+
