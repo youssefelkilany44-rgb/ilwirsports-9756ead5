@@ -10,12 +10,17 @@ const state = vi.hoisted(() => ({
   }>,
   profiles: [] as Array<{ id: string }>,
   orders: [] as Array<{ user_id: string | null; status: string }>,
+  sessionParticipants: [] as Array<{ session_id: string; user_id: string; status: string }>,
 }));
 
 vi.mock("@/integrations/supabase/client.server", () => ({
   supabaseAdmin: {
     from: (table: string) => {
-      const filters: Array<{ kind: "in"; column: string; values: string[] } | { kind: "or"; expression: string }> = [];
+      const filters: Array<
+        | { kind: "in"; column: string; values: string[] }
+        | { kind: "eq"; column: string; value: string }
+        | { kind: "or"; expression: string }
+      > = [];
       let page = { from: 0, to: 999 };
       const rows = () => {
         const source =
@@ -27,11 +32,16 @@ vi.mock("@/integrations/supabase/client.server", () => ({
                 ? state.profiles
               : table === "orders"
                 ? state.orders
+                : table === "session_participants"
+                  ? state.sessionParticipants
               : [];
         return source.filter((row) =>
           filters.every((filter) => {
             if (filter.kind === "in") {
               return filter.values.includes(String((row as Record<string, unknown>)[filter.column]));
+            }
+            if (filter.kind === "eq") {
+              return String((row as Record<string, unknown>)[filter.column]) === filter.value;
             }
             if (filter.kind === "or" && table === "memberships") {
               const periodEnd = (row as (typeof state.memberships)[number]).period_end;
@@ -45,6 +55,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
       const query: {
         select: () => typeof query;
         in: (column: string, values: string[]) => typeof query;
+        eq: (column: string, value: string) => typeof query;
         or: (expression: string) => typeof query;
         order: (column: string) => typeof query;
         range: (from: number, to: number) => typeof query;
@@ -53,6 +64,10 @@ vi.mock("@/integrations/supabase/client.server", () => ({
         select: () => query,
         in: (column, values) => {
           filters.push({ kind: "in", column, values });
+          return query;
+        },
+        eq: (column, value) => {
+          filters.push({ kind: "eq", column, value });
           return query;
         },
         or: (expression) => {
@@ -92,6 +107,14 @@ describe("campaign audience projections", () => {
     state.memberships = [];
     state.profiles = [];
     state.orders = [];
+    state.sessionParticipants = [
+      { session_id: "00000000-0000-4000-8000-000000000020", user_id: USER_A, status: "joined" },
+      { session_id: "00000000-0000-4000-8000-000000000020", user_id: USER_B, status: "waitlist" },
+      { session_id: "00000000-0000-4000-8000-000000000020", user_id: USER_OTHER_SPORT, status: "attended" },
+      { session_id: "00000000-0000-4000-8000-000000000020", user_id: USER_A, status: "left" },
+      { session_id: "00000000-0000-4000-8000-000000000020", user_id: USER_B, status: "kicked" },
+      { session_id: "00000000-0000-4000-8000-000000000021", user_id: USER_OTHER_SPORT, status: "joined" },
+    ];
   });
 
   it("previews only users whose real user_sports row matches the selected sport", async () => {
@@ -180,5 +203,16 @@ describe("campaign audience projections", () => {
     if (!parsed.success) return;
 
     await expect(resolveAudienceUserIds(parsed.data)).resolves.toEqual([USER_A, USER_B]);
+  });
+
+  it("targets joined, waitlist, and attended players for the selected session", async () => {
+    const parsed = AudienceSchema.safeParse({
+      type: "session",
+      session_id: "00000000-0000-4000-8000-000000000020",
+    });
+    expect(parsed.success).toBe(true);
+    if (!parsed.success) return;
+
+    await expect(resolveAudienceUserIds(parsed.data)).resolves.toEqual([USER_A, USER_B, USER_OTHER_SPORT]);
   });
 });

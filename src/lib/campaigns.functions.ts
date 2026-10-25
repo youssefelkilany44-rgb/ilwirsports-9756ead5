@@ -286,11 +286,19 @@ export async function resolveAudienceUserIds(audience: AudienceInput): Promise<s
         .filter((x): x is string => !!x);
     }
     case "session": {
-      const { data } = await supabaseAdmin
-        .from("session_participants")
-        .select("user_id")
-        .eq("session_id", audience.session_id);
-      return (data ?? []).map((r) => (r as { user_id: string }).user_id);
+      const participants = await readCampaignAudienceRows(
+        (from, to) =>
+          supabaseAdmin
+            .from("session_participants")
+            .select("id,user_id", { count: "exact" })
+            .eq("session_id", audience.session_id)
+            .in("status", ["joined", "waitlist", "attended"])
+            .order("user_id")
+            .order("id")
+            .range(from, to),
+        "Could not resolve the selected session audience.",
+      );
+      return [...new Set(participants.map((row) => (row as { user_id: string }).user_id))];
     }
     default: {
       // FAIL CLOSED: an unrecognized audience shape must never expand to
