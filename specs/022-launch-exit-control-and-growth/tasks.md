@@ -1074,3 +1074,9 @@ No migrations were created for this continuation. Nothing was pushed or deployed
 | Task | Status | Commit | Tests / evidence | Remaining boundary |
 |---|---|---|---|---|
 | MCP generic per-tool response deadline | DONE (LOCAL_TESTED) | `cb0b56df4` | Red-first `022-c4-mcp-always-online.test.ts` failed before the deadline existed; final MCP always-online, D9 error contract, registry count and registration suites: 17/17; `tsc --noEmit` exit 0; `git diff --check` clean. | All registered tools return a structured timeout after 25 seconds, including if telemetry stalls. Since ToolContext does not expose cancellation, a tool may still finish; the timeout response and MCP instructions say to inspect state before retrying writes. Live uptime and re-auth checks remain Phase D. No migration, live operation, push or deployment. |
+
+## Phase C.4 continuation — C3-B analytics states (2026-10-26, append-only)
+
+| Task | Status | Commit | Tests / evidence | Remaining boundary |
+|---|---|---|---|---|
+| C3-B installs, invite analytics and join-funnel query states | DONE (LOCAL_TESTED) | `7efb550c6` | Red-first `022-c3-b-admin-analytics.test.ts` failed before safe query states and event-name correction; final suite 6/6; negative control changed install error copy and failed 1 assertion, restored and green; `tsc --noEmit` exit 0; `git diff --check` clean. | Install figures now use only PWA hook event names and call accepted prompts prompt outcomes, not completed installs. Invite and funnel query failures no longer look like zero/empty results; fee/payment projection errors fail closed and advisory query errors show unavailable. Live row comparisons and browser validation remain Phase D. No migration, live operation, push or deployment. |

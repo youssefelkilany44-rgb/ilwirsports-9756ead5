@@ -6017,3 +6017,11 @@ NEXT: Read the canonical PHASE_STATE.md before resuming. Continue REC's missing-
 - LIMIT: installed `ToolContext` has no cancellation signal; the deadline bounds the response but cannot stop handler work already underway. Live uptime and re-auth proof remain Phase D.
 - NOT DONE: C5 marketing email consent/unsubscribe/delivery verification remains blocked; C3-B analytics, C3-C connectors, C3-E1 scheduler verification, final regression gates and live MCP probe remain open. No migration, live operation, push or deployment.
 - NEXT: continue from C4_PROGRESS with the C3-B/C3-C/E1 queue; do not push or deploy.
+
+## Phase C.4 continuation — C3-B analytics states (2026-10-26)
+
+- DID: corrected the `/admin/installs`, `/admin/invite-analytics`, and `/admin/funnel` query states in `7efb550c6`. Installs can select 7/30/90-day windows and retry; figures use event names actually written by `use-pwa-install.ts` and identify them as prompt outcomes rather than completed installs. Invite/funnel failures render safe retry or access-denied states. Funnel fee/payment query failures fail closed; failed supporting telemetry reads show `Unavailable` rather than zero.
+- EVIDENCE: red-first `022-c3-b-admin-analytics.test.ts` failed on the missing states and mismatched PWA event names; final focused suite 6/6; negative control changing the install error copy failed 1 assertion, then source was restored and the suite passed; `tsc --noEmit` exit 0; `git diff --check` clean.
+- LIMIT: evidence is source and local test only. Live analytics row comparison and deployed-browser checks remain Phase D. No migration, live operation, push or deployment.
+- NOT DONE: C3-C connector status and C3-E1 scheduler verification remain; C5 marketing email still needs a separate consent/unsubscribe/campaign-delivery workflow; final release gates and live MCP uptime/re-auth remain open.
+- NEXT: verify the existing season-close scheduler before any rebuild, then implement the truthful connector status page; do not push or deploy.
