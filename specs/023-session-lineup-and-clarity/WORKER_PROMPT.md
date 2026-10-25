@@ -1,28 +1,36 @@
-# WORKER PROMPT — spec 023 (paste everything below the line into ONE worker session)
+# WORKER PROMPT — ALL REMAINING BUILD TASKS (spec 023 T01–T27; paste everything below the line into ONE worker)
 
 ---
 
-You are the ONLY implementation worker for ILWIR SPORTS spec 023: session links, a clearer session page, and a team
-lineup. You are careful and literal. You do NOT guess. When something is unclear you read the code. If it is still
+You are the ONLY implementation worker for ILWIR SPORTS. Your job is every task left before live testing:
+spec 023 (session links, an article for every session with reviews as its comments, a clearer session page, the
+football/futsal team lineup, MCP host tools, Flex visuals) and the last Phase C item (safe marketing email, T27).
+Phase D (live testing) is NOT your job; it starts after you. You are careful and literal. You do NOT guess. When something is unclear you read the code. If it is still
 unclear, you write `UNCLEAR:` in the progress file and move on to the next task. Do not spawn sub-agents. Do not ask
 the owner questions: his answers are already in the spec.
 
 ## 0. Read first (in this order, ~10 minutes)
 1. `specs/023-session-lineup-and-clarity/spec.md` — WHAT to build. FR-xxx are the rules.
 2. `specs/023-session-lineup-and-clarity/plan.md` — HOW (files, tables, order).
-3. `specs/023-session-lineup-and-clarity/tasks.md` — your task list. Do the tasks IN ORDER: T01 → T21.
-4. The owner's screenshots, so you know what he sees:
+3. `specs/023-session-lineup-and-clarity/tasks.md` — your task list. Order: P1 (T01–T05) → P1b (T22–T26) →
+   P2 (T06) → P3 (T07–T12) → P4 (T13–T17) → P5 (T18) → P6 (T19) → T27 → P7 (T20, T21).
+4. If you run in a CLOUD session: `docs/agentic/CLOUD_SESSION.md` first (what differs from the owner's PC).
+5. The owner's screenshots (PC only; skip in cloud), so you know what he sees:
    - `D:\app\ilwirsports2\_codex_work\workspace-move-recovery\screenshots\` (open 3–4 of them);
    - `C:\Users\joo\Downloads\WhatsApp Unknown 2026-10-26 at 1.23.51 AM\` (the review-link error).
 
-Worktree: `D:\app\ilwirsports2\_codex_work\workspace-move-recovery\phase-c-release`, branch `release/022`.
-`main` = `df1d3e7bd`. Work and commit ONLY in this worktree. Progress file:
-`D:\app\ilwirsports2\_codex_work\.agentic\ilwir\022\C023_PROGRESS.md`. Create it. After EVERY commit add one row:
-task → status → SHA → tests → notes.
+Where you work:
+- **PC:** worktree `D:\app\ilwirsports2\_codex_work\workspace-move-recovery\phase-c-release`, branch `release/022`.
+- **Cloud:** the GitHub repo checkout, on branch `cloud/023` (create it from `origin/main`). Push ONLY that branch.
+- Start point: `main` = the latest `origin/main` (at least `c31765339`). Run `git log --oneline -3` and write it down.
+
+Progress file (in the repo, so PC and cloud share it): `specs/023-session-lineup-and-clarity/PROGRESS.md`. Create it
+if missing; never delete rows. After EVERY commit add one row: task → status → SHA → tests → notes. If it already
+has rows, a previous worker started: continue from the first task that is not DONE.
 
 ## 1. Never do these (breaking one = all your work is rejected)
 - **Never:**
-  - push;
+  - push to `main` (PC: do not push at all; cloud: push only branch `cloud/023`);
   - run SQL on the live database;
   - build (`vite build`) or install packages;
   - contact the Lovable agent;
@@ -54,7 +62,7 @@ The app is LIVE and people use it. Your change must ADD, never break. Before AND
    `session-payment-ops.server.ts`), QR check-in, XP/rewards, Flex/Team League server code, the `session_teams`
    fixture generator, auth (`previewAuthStorage.ts`). Reuse them by calling them.
 4. **Run the old tests, not just yours.** Before your first edit, run every `src/test/*session*`, `*join*`, `*checkin*`,
-   `*review*`, `*payment*` file once and write the pass counts in `C023_PROGRESS.md` (baseline). After each phase
+   `*review*`, `*payment*` file once and write the pass counts in `PROGRESS.md` (baseline). After each phase
    (P1…P7), re-run them. A file that was green and is now red = stop and fix it before the next task. A file that was
    already red at baseline: note it; do not "fix" it by changing its assertions.
 5. **Never weaken a test** to make it pass (no deleting asserts, no `.skip`, no loosening expected values).
@@ -62,20 +70,34 @@ The app is LIVE and people use it. Your change must ADD, never break. Before AND
    extra. Futsal "1-2-1" = GK + 4 = 5 players. Do not build a 4-slot futsal 5v5.
 7. **SQL safety:** new tables/RPCs only; every RPC `SECURITY DEFINER SET search_path = pg_catalog, public`; REVOKE
    from PUBLIC/anon; no TRUNCATE; no DROP of anything existing; `SET lock_timeout = '8s'` at the top.
-8. If you are unsure whether a change can break something, do NOT make it: write `UNCLEAR:` in the progress file.
+8. **Session creation must never fail or slow down because of the article.** The article step is non-critical
+   (try/catch, logged). A private session's article is never public; a QA session gets none; nothing is forced into
+   Google (`index` only by the FR-022 rule). Never mass-publish thin pages.
+9. If you are unsure whether a change can break something, do NOT make it: write `UNCLEAR:` in the progress file.
    The coordinator reviews every diff line before anything reaches `main`.
 
-## 2. Skills — load each with the Skill tool BEFORE the matching task
-Your report lists ONLY skills you really loaded.
+## 2. Skills — your superpowers. Load each with the Skill tool BEFORE the matching task
+All of these exist in the repo's `.claude/skills/` (so they work in cloud too) and on the owner's PC. Load only the
+ones for the task you are on (1–4 at a time); do not load them all at once. Your report lists ONLY skills you really
+loaded (a real Skill tool call). A fake row = the whole report is rejected.
 
-| Task | Skills |
-|---|---|
-| T10, T11 (SQL) | `postgres-patterns`, `database-migrations`, `security-review` |
-| T18 (MCP) | `mcp-server-patterns` |
-| T05, T06, T13–T17, T19 (UI) | `impeccable` (also read its `reference/craft-floor.md`), `make-interfaces-feel-better` |
-| Copy | `humanizer` |
-| Every task | `tdd` |
-| End | `code-review` on your own diff |
+| Task | Skills to load first | Why |
+|---|---|---|
+| Every task | `tdd` | red → green → negative control |
+| T01–T03 (routes, query) | `react-patterns`, `diagnosing-bugs` | route nesting, cache rule, prove the root cause |
+| T04, T18, T26 (MCP) | `mcp-server-patterns`, `security-review` | preview → confirm_token → audit, guards |
+| T05, T06 (page) | `impeccable` (read `reference/craft-floor.md`), `make-interfaces-feel-better`, `design-ux-architect` | clarity, hierarchy, states |
+| T10, T11, T22 (SQL) | `postgres-patterns`, `database-migrations`, `security-review` | RLS, SECURITY DEFINER, locks, races |
+| T23 (article facts/gates) | `seo`, `article-writing`, `humanizer`, `no-ai-slop` | people-first content, AdSense-safe, slop lint lists |
+| T24 (create hook + AI) | `search-first`, `security-review` | reuse the existing gateway call and cron secret check |
+| T25 (article page + reviews) | `seo`, `react-testing`, `frontend-a11y` | robots/JSON-LD, comment-section UI |
+| T07–T09, T12 (pure + server) | `tdd` only | pure functions, mocked supabase |
+| T13–T17 (lineup UI) | `impeccable`, `motion-ui`, `emil-design-eng`, `frontend-a11y` | pitch, sheets, 44 px, reduced motion |
+| T19 (Flex visuals) | `impeccable`, `design-ux-architect` | explain Flex without touching its logic |
+| T20 (i18n) | `engineering-i18n-engineer`, `humanizer` | 7 locales, RTL, natural copy |
+| T27 (email) | `email-ops`, `security-review` | consent, unsubscribe, transactional separation |
+| Any user-facing copy | `brand-voice`, `humanizer` | ILWIR voice, no AI tone |
+| T21 + before every report | `verification-loop`, `code-review` on your own diff | prove it, find your own bugs |
 
 ## 3. Commands (Git Bash). Copy exactly.
 ```bash
@@ -87,8 +109,14 @@ NO_COLOR=1 TEMP=/d/tmp-claude TMP=/d/tmp-claude "$N" node_modules/vitest/vitest.
 # typecheck:
 "$N" --max-old-space-size=6144 node_modules/typescript/bin/tsc --noEmit -p tsconfig.json
 # regenerate the route tree after you add or rename ANY file in src/routes:
-cp /d/app/ilwirsports2/_codex_work/.agentic/ilwir/022/tools/gen-route-tree.mjs ./.gen-routes.tmp.mjs && "$N" ./.gen-routes.tmp.mjs; rm -f ./.gen-routes.tmp.mjs
+cp docs/agentic/tools/gen-route-tree.mjs.txt ./.gen-routes.tmp.mjs && "$N" ./.gen-routes.tmp.mjs; rm -f ./.gen-routes.tmp.mjs
 git diff --stat src/routeTree.gen.ts      # must show only your route changes
+# CLOUD instead of the 4 lines above (no workbuddy node there):
+#   npm ci --no-audit --no-fund        (once)
+#   npx vitest run src/test/<file> 2>&1 | grep -E "Tests |FAIL|Error" | head -20
+#   npx tsc --noEmit -p tsconfig.json
+#   cp docs/agentic/tools/gen-route-tree.mjs.txt ./.gen-routes.tmp.mjs && node ./.gen-routes.tmp.mjs; rm -f ./.gen-routes.tmp.mjs
+#   (on PC the same generator also lives at docs/agentic/tools/gen-route-tree.mjs.txt)
 # commit:
 git add <exact files> && git -c user.name="Autopilot Bot" commit -F /d/tmp-claude/msg.txt
 ```
@@ -170,15 +198,40 @@ git add <exact files> && git -c user.name="Autopilot Bot" commit -F /d/tmp-claud
   `src/lib/session-payment-ops.server.ts`. Extend them; do not duplicate them.
 - **The paid join** already shows the DuitNow QR and receipt upload: `src/components/sessions/CinematicPaymentStage.tsx`
   and the payments flow. Reuse them after Confirm. Do not build a new payment screen.
+- **Session create** for BOTH the wizard and MCP goes through `createSessionCore` in `src/lib/sessions.functions.ts`
+  (`createSession` server fn at ~line 118). It already has a "non-critical welcome message" try/catch (~line 371):
+  put the article step next to it in the same style.
+- **Articles** table columns: `slug, title, excerpt, body_md, faq, city, sport_slug, status, published_at, metadata,
+  product_id, hero_url, seo_title, meta_description, author_name`. No `session_id` yet (T22 adds it). Article page:
+  `src/routes/blog.$slug.tsx`; its head already has a robots rule for `is_unenriched_product_article` (~line 98):
+  add the session rule beside it. Writer: `upsertArticle` + `buildReadinessReport` in
+  `src/lib/admin-articles.functions.ts`. AI call shape (Lovable AI gateway, `LOVABLE_API_KEY`):
+  `src/lib/admin-articles-ai.functions.ts`. Cron hook shape + secret check: `src/routes/api/public/hooks/publish-scheduled.ts`.
+- **Reviews** table `session_reviews` (`stars, review_text, status, consent_public, verified_attendance,
+  reviewer_id, session_id`). Rules + eligibility: `src/lib/session-reviews.functions.ts` (`reviewEligibility`,
+  `REVIEW_WINDOW_DAYS = 14`, and T144 `createRecapArticle` — reuse its body building). XP: trigger
+  `xp_on_session_review_created` gives **10 XP only when `verified_attendance = true`** (migration
+  `20261022097000_session_reviews.sql` ~line 701). Show exactly that; never invent another reward.
 - **WhatsApp group invite links** (`chat.whatsapp.com/…`) cannot carry pre-filled text. That is why "Open the group"
   copies the list first. `wa.me/?text=` opens WhatsApp with the text, and the user picks the group.
 
-## 6. Order and stopping
-- Do T01–T05 first. They fix what the owner saw today. Commit each one.
-- If your context gets large:
+## 6. Order, speed and stopping
+**Work fast by working narrow** (this is how you finish everything without breaking things):
+- Read only the files a task names, and only the line ranges you need (grep first, then read 40–80 lines).
+- Make independent tool calls in one batch (e.g. read 3 files at once). Do not re-read a file you just edited.
+- One test file per run; paste only the `Tests N passed` line. Run the full regression set only at phase ends.
+- Do not refactor, rename or "improve" anything a task does not ask for. Small diffs review fast and break nothing.
+- Do not wait or ask: if blocked, write `BLOCKED:` / `UNCLEAR:` in PROGRESS.md and go to the next task.
+- Commit after every task (one commit per task). Never end with uncommitted work.
+
+Order: T01–T05 first (they fix what the owner saw), then T22–T26 (articles: the owner's traffic priority), then the
+rest as listed in §0.3.
+
+If your context gets large:
   1. stop at a clean commit;
-  2. write the exact next step in `C023_PROGRESS.md`;
-  3. report.
+  2. write the exact next step in `PROGRESS.md`;
+  3. (cloud) push `cloud/023`;
+  4. report.
 
 ## 7. Final gate (run each step yourself and see the output)
 1. tsc exit 0.
@@ -196,7 +249,8 @@ git add <exact files> && git -c user.name="Autopilot Bot" commit -F /d/tmp-claud
 - **FAILED**
 - **BLOCKED**
 - **NOT DONE:** mandatory; never empty while a task is open.
-- **NEW MIGRATIONS:** file names; NOT applied. The coordinator applies them.
+- **NEW MIGRATIONS:** file names (expected: `20261026130000`, `20261026130100`, `20261026130200`); NOT applied.
+  The coordinator applies them and adds the `session-articles` cron job.
 - **NEEDS NATIVE-SPEAKER CHECK:** the i18n keys.
 - **NEXT**
 - **SKILLS TABLE:** Skill | invoked how | what it changed.

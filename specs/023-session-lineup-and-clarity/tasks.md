@@ -44,6 +44,30 @@ Legend: **Files** = touch only these (+ their test). **Test first** = write it, 
   - **Test:** `src/test/023-ended-session-state.test.tsx`. Render with `end_at` in the past and assert those strings
     are absent and the review/recap block is present. Negative control: a future `end_at` shows the forecast.
 
+## P1b — every session gets an article (owner priority, do right after P1)
+- [ ] **T22 (FR-020 data).** Migration `supabase/migrations/20261026130200_session_articles.sql` (`articles.session_id`
+  + unique partial index). **Test:** `src/test/023-session-articles.pglite.test.ts`: one row per session; a second
+  insert for the same session fails; deleting the session nulls the link; anon cannot write.
+- [ ] **T23 (FR-021, FR-022 pure).** `src/lib/session-article/facts.ts`, `template.ts`, `gates.ts`.
+  **Test:** `src/test/023-session-article-pure.test.ts`: facts never contain names/phones/emails; template has all
+  8 sections (section 8 only after end); prayer line omitted without verified data; `numbersAreGrounded` rejects an
+  invented "RM25"; `slopLint` rejects "delve"; `sessionArticleIndexable` returns noindex+reason for a new thin
+  session, index for an ended session with 3 consented reviews, noindex for private/cancelled/QA.
+- [ ] **T24 (FR-020 wiring).** Call the article step inside `createSessionCore` as non-critical (copy the welcome
+  message try/catch). New hook `src/routes/api/public/hooks/session-articles.ts` (AI pass, refresh, backfill, 20 per
+  run) + regenerate the route tree. **Test:** `src/test/023-session-article-create.test.ts`: create → one article;
+  article failure → session still created; private → draft; QA → none; hook without the cron secret → 401; AI
+  failure → template kept, `ai_status` set.
+- [ ] **T25 (FR-021/022/023 page).** `blog.$slug.tsx`: session-article robots rule, `SportsEvent` JSON-LD, and the
+  Reviews section component `src/components/articles/SessionReviewsSection.tsx`. Sitemap: include only indexable
+  session articles. **Test:** `src/test/023-session-article-page.test.tsx`: noindex head for thin; reviews listed
+  (consented + visible only); write button only for eligible; empty/error states.
+- [ ] **T26 (FR-024/025).** Review card on the session page (host + players), XP label rule, MCP fields
+  (`article_url`, new `article_status`), `get_session_article`, `admin_regenerate_session_article`,
+  `host_create_session` returns `article_url`; nudges per FR-025. **Test:** `src/test/023-review-card.test.tsx` +
+  extend `023-mcp-review-links.test.ts`: XP promise only with verified check-in; non-host/non-participant refused;
+  regenerate needs confirm_token and writes audit.
+
 ## P2 — clear page
 - [ ] **T06 (FR-007).** Regroup `src/routes/sessions.$sessionId.tsx` into the FR-007 order. Add
   `HowThisSessionWorks.tsx`, with its dismissal remembered in localStorage inside try/catch. Add a `MatchdayInfo`
@@ -173,6 +197,12 @@ Legend: **Files** = touch only these (+ their test). **Test first** = write it, 
     `*payment*` file, one at a time;
   - `node scripts/verify-session-core-contract.cjs`.
 
+## C5 leftover (last; only if everything above is done)
+- [ ] **T27 (spec 022 C5) Marketing email, safely.** Separate marketing consent (opt-in, default off), a signed
+  one-click unsubscribe route, `List-Unsubscribe` header, campaign email rows separate from transactional mail,
+  test-send to self only. Read `evidence/phase-c5/messaging-inventory.md` first. NO real send to anyone. **Test:**
+  consent off → excluded; unsubscribe token flips consent; transactional path untouched.
+
 ## Traceability
 | FR | Tasks |
 |---|---|
@@ -195,6 +225,12 @@ Legend: **Files** = touch only these (+ their test). **Test first** = write it, 
 | 017 | T18 |
 | 018 | T19 |
 | 019 | T20 |
+| 020 | T22, T24 |
+| 021 | T23, T25 |
+| 022 | T23, T25 |
+| 023 | T25 |
+| 024 | T26 |
+| 025 | T26 |
 
 | SC | Tasks |
 |---|---|
@@ -206,3 +242,6 @@ Legend: **Files** = touch only these (+ their test). **Test first** = write it, 
 | SC-6 | T10, T14 |
 | SC-7 | T18 |
 | SC-8 | T21 |
+| SC-9 | T22, T24 |
+| SC-10 | T23, T24 |
+| SC-11 | T23, T25 |

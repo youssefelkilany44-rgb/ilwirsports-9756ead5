@@ -131,6 +131,11 @@ passing build and data presence are not production proof. A push to `main` is no
   `docs/content/owner-notes.md`.
 - Publish by drip schedule only (`status:'scheduled'` + `published_at`; default every 2 days 20:00 MYT, see
   `docs/content/article-queue.md`). Never by code push or rebuild, and never more than one per slot.
+- **Session story pages (owner rule 2026-10-26, spec 023 FR-020..FR-024).** Every session gets an automatic article
+  built from its own DB facts (the AI writes prose from those facts only; numbers are checked against them). These are
+  NOT editorial drip articles: they are `noindex,follow` and left out of the blog index and sitemap until
+  `sessionArticleIndexable` says they have real unique content. Private sessions → draft; QA sessions → none. The
+  editorial drip rules above still apply to every other article.
 
 ## SECRETS LAW (2026-10-21)
 - Test-account passwords, session tokens (`storage_*.json`, `D:/qa-auth/*.json`) and the `outputs/` package are never

@@ -76,6 +76,19 @@ Pending badge per player). We copy the *idea*, not the look. ILWIR keeps its own
     match page.
   **No Flex logic changes.**
 
+- **US9 (P0, owner 2026-10-26) Every session gets its own article; reviews are its comment section.**
+  - When ANY session is created (app wizard or MCP `host_create_session`), an article about it is made
+    automatically: the place, the sport and format, the time, the host, how many people already booked, what to
+    bring, other ILWIR sessions at the same venue. The Lovable AI gateway writes the prose from real facts only.
+  - The article is the session's public story page. The reviews are its comment section, like a blog post with
+    comments: stars, the reviewer's display name, the text and a "Verified attendee" badge.
+  - When the session ends, the host and every player see a "Review this session" card on the session page with the
+    review link, copy and WhatsApp share. Players see the real XP reward (+10 XP, checked-in players only — this
+    already exists in the `review_submitted` trigger). The MCP review tools return the same link plus the article.
+  - AdSense rule (spec 022 FR-087/FR-088): every session gets an article page, but Google is shown (`index` +
+    sitemap) only the pages that have real unique content. Thin pages stay `noindex,follow` until they earn it.
+    This keeps the site clear of "scaled content abuse", which is the #1 reason AdSense rejects sites.
+
 ## 2. Functional requirements
 - **FR-001 Route un-nesting.**
   - Move the review route to `src/routes/sessions_.$sessionId.review.tsx`, with path string
@@ -104,8 +117,8 @@ Pending badge per player). We copy the *idea*, not the look. ILWIR keeps its own
     - `"not_yet"`, with the reason, e.g. "needs 3 public reviews, has 0";
     - `"ready_to_create"`;
     - `"published"`, with the URL.
-  - Read the rule from the existing recap/article code (FR-073 in spec 022: ≥ 3 visible consented reviews OR a host
-    write-up ≥ 150 words + ≥ 1 photo). Never invent an article.
+  - The article now always exists (FR-020); `article_status` follows FR-024 and the index rule FR-022. Never
+    invent an article's content.
 - **FR-006 Ended-state copy.** When `end_at < now`:
   - hide the prayer "still a few days away" line, the hour-by-hour forecast, the kickoff weather risk card and the
     "Warn players about weather" button;
@@ -288,6 +301,84 @@ Pending badge per player). We copy the *idea*, not the look. ILWIR keeps its own
   `src/test/i18n-no-missing-keys.test.ts` stays green. Machine-drafted non-English copy is flagged in the report for
   a native-speaker check.
 
+- **FR-020 Auto session article (every session).**
+  - Hook point: `createSessionCore` in `src/lib/sessions.functions.ts` (used by BOTH the wizard and MCP
+    `host_create_session`). After the session row is committed, enqueue/create its article as a NON-CRITICAL step,
+    exactly like the existing "non-critical welcome message" there: a failure is logged and never fails or slows
+    session creation.
+  - Data: migration `20261026130200_session_articles.sql` adds `articles.session_id uuid NULL REFERENCES
+    public.sessions(id) ON DELETE SET NULL` + a UNIQUE partial index on `session_id` (one article per session,
+    idempotent: re-running never makes a second one). `SET lock_timeout = '8s'`. No other change to `articles`.
+  - Step 1 (synchronous, instant): insert the article from the deterministic template (FR-021) with
+    `status='published'`, `metadata = {session_article:true, ai_status:'pending', facts_hash}`.
+  - Step 2 (async): a hook route `src/routes/api/public/hooks/session-articles.ts` (copy the shape and the cron
+    secret check of `publish-scheduled.ts`) picks up to 20 `ai_status='pending'` rows per run, writes the prose with
+    the Lovable AI gateway (`LOVABLE_API_KEY`, same call shape as `src/lib/admin-articles-ai.functions.ts`), runs the
+    FR-022 checks and updates the row. The coordinator adds the pg_cron job live (every 10 minutes).
+  - The article is refreshed (same row) when facts change: booked count, time/venue edits, session end, new
+    reviews. Only the facts-driven blocks change; a staff edit sets `metadata.auto=false` and locks the prose
+    (existing rule in `store_update_article`).
+  - Exceptions (privacy and truth outrank "every session"):
+    - private / invite-only sessions → the article is created as `draft` (never public);
+    - QA/test sessions (the existing QA filter used by `admin_qa_data_cleanup`) → no article;
+    - cancelled → page stays, shows "This session was cancelled", forced `noindex`; deleted → article archived.
+  - Backfill: every existing public, non-QA session gets its article through the same hook, 20 per run, oldest
+    upcoming first. No separate mass script.
+- **FR-021 Article content — real facts only, people-first.**
+  - A pure builder `src/lib/session-article/facts.ts` → `buildSessionArticleFacts(session, venue, counts,
+    venueHistory, reviews, recap)` returns only DB-backed facts. A pure renderer `template.ts` turns them into
+    markdown sections:
+    1. What, when, where: title, sport + format (e.g. "Futsal 5v5 — GK + 1-2-1"), date/time MYT, venue name +
+       address + map link, level, men/women/mixed, free or the real fee.
+    2. Who's coming: "N booked · M spots left" (counts only, never names, phones or emails).
+    3. The host: display name + real count of sessions hosted on ILWIR.
+    4. The venue on ILWIR: how many sessions ran there, which sports, links to upcoming ones (internal links).
+    5. How the match is played: the formation and positions from `formations.ts` (shared sport guide text, written
+       once per sport/format, not per session).
+    6. What to bring / how to join / how payment works (DuitNow QR + receipt check) — from the real flow.
+    7. FAQ (3+), each answer from a real field. Prayer/mosque lines ONLY if verified venue data exists; otherwise
+       the line is omitted (AGENTS.md: never invent mosque or prayer-space claims).
+    8. After the end: attendance from real QR check-ins, MVP if recorded, host write-up + photos, then the
+       reviews (FR-023).
+  - AI prose (intro + section glue) is written by the gateway from the facts JSON only. Prompt rules: ILWIR voice,
+    the `humanizer` rules (no "delve", no em-dash chains, no rule-of-three filler, no hype), no invented numbers.
+  - Title/slug: `<session title> — <sport> at <venue>, <city>`; slug from the session slug (suffix `-2` on clash).
+    Article URL `/blog/<slug>`. JSON-LD `SportsEvent` (+ `BlogPosting`); `aggregateRating` only under spec 022 FR-073.
+- **FR-022 Grounding + AdSense gates (pure, tested).** `src/lib/session-article/gates.ts`:
+  - `numbersAreGrounded(markdown, facts)`: every number in the AI text appears in the facts; else the AI text is
+    rejected and the deterministic template stays (`ai_status='rejected_ungrounded'`).
+  - `slopLint(markdown)`: banned phrases from the `no-ai-slop` / `humanizer` lists → rejected the same way.
+  - `sessionArticleIndexable(article, facts, siblings)` → `{index:boolean, reason}`. `index` only when ALL hold:
+    readiness (`buildReadinessReport`) ≥ 60; near-duplicate check < 35% vs other session articles; not private,
+    not cancelled, not QA; AND at least one real-content signal: (a) the session ended with ≥ 1 verified check-in
+    AND (≥ 3 visible consented reviews OR a host write-up ≥ 150 words + ≥ 1 photo), or (b) the venue has ≥ 3 past
+    ILWIR sessions (a real venue history table). Otherwise `noindex,follow` with the reason.
+  - The `/blog` index, city hubs and the sitemap list a session article only when it is indexable, so thin pages
+    never crowd the editorial blog. The page itself is reachable from the session page and shares at all times.
+  - This is the AGENTS.md "session story pages" carve-out: these pages are automatic and are not drip articles.
+  - `blog.$slug.tsx` head: add the session-article robots rule next to the existing
+    `is_unenriched_product_article` rule. Sitemap: only indexable session articles, plus the existing IndexNow ping.
+- **FR-023 Reviews = the article's comment section.**
+  - On `/blog/<slug>` for a session article: a "Reviews" section under the article listing the session's
+    `session_reviews` that are `status='visible'` and `consent_public=true`: stars, display name, text, date,
+    "Verified attendee" when `verified_attendance`. Newest first, 10 per page, loading/empty/error states. Empty
+    state for an ended session: "Played in this session? Leave the first review" (only for eligible users).
+  - "Write a review" opens the existing review form (reuse `reviewEligibility`, 14-day window, attendee-only). Others
+    see read-only reviews. Existing moderation (`moderate_article_comment` / review moderation) is reused.
+  - Existing `article_comments` keep working as they are.
+- **FR-024 Review link on the session page + MCP.**
+  - After the end, the session page "Reviews / recap" block (FR-007 item 6) shows, for the host AND players: the
+    review link `/session/<slug>/review`, Copy, Share to WhatsApp, and "Read the session story" → the article.
+  - Players: "Review and earn +10 XP" only when they have a verified check-in (the real trigger rule); otherwise
+    "Leave a review" without an XP promise. Never promise XP that the trigger won't give.
+  - FR-005 `article_status` becomes: `"pending"` (being written), `"live_noindex"` + reason, `"live_indexed"`,
+    `"private_draft"`, `"none"` (QA). `get_session_review_link` / `host_request_reviews` also return
+    `article_url`. New read tool `get_session_article` (host, participant, staff) and staff write tool
+    `admin_regenerate_session_article` (preview → confirm_token → audit). `host_create_session` returns
+    `article_url` after create.
+- **FR-025 Review nudges.** Reuse spec 022 FR-072 (one push + in-app prompt, max 2 reminders). If it is not built,
+  build exactly that and no more: no spam, quiet hours respected.
+
 ## 3. Out of scope (recorded follow-ups)
 - Badminton / tennis / pickleball "courts & pairs" view (owner: later).
 - Seeding the host's fixture generator (`session_teams`) from the lineup. That stays separate in this spec, and the
@@ -309,4 +400,10 @@ Pending badge per player). We copy the *idea*, not the look. ILWIR keeps its own
 - **SC-6:** Two players race for the same slot → exactly one wins (DB unique), and the other sees "Just taken — pick
   another".
 - **SC-7:** An MCP host can do every US7 action; a non-host is refused for each one (negative tests).
+- **SC-9:** Creating a session (wizard or MCP) produces exactly one article row linked by `session_id`, within
+  the same request, without slowing or failing the create; re-running creates no duplicate.
+- **SC-10:** An AI draft containing a number not in the facts, or a banned slop phrase, is rejected and the template
+  stays; a private session's article is never public; a QA session gets none.
+- **SC-11:** A thin new session article is `noindex,follow` with a reason; after it meets FR-022 it becomes `index` and
+  enters the sitemap. Reviews show under the article as its comment section.
 - **SC-8:** tsc 0, review-diff 0 blocking, pre-push guard OK, all new tests green.
