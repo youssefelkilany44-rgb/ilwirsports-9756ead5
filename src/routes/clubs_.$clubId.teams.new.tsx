@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { reportClientError } from "@/lib/error-reporter";
 import { supabase } from "@/integrations/supabase/client";
 import { requireAuthClient } from "@/lib/require-auth-client";
+import { expectedConductHash } from "@/lib/league-conduct";
 import { registerForLeagueSeason } from "@/lib/leagues.functions";
 import { getClubDetail } from "@/lib/clubs.functions";
 import { CompletionScene } from "@/components/ui/ilwir";
@@ -87,7 +88,7 @@ function NewClubTeamPage() {
       const { data, error } = await supabase
         .from("league_seasons")
         .select(
-          "id, name, status, entry_fee_cents, max_teams, currency, league:leagues(id, name, sport, format, city, currency)",
+          "id, name, status, entry_fee_cents, max_teams, currency, code_of_conduct_md, league:leagues(id, name, sport, format, city, currency)",
         )
         .eq("status", "open");
 
@@ -100,6 +101,7 @@ function NewClubTeamPage() {
         entry_fee_cents: row.entry_fee_cents,
         max_teams: row.max_teams,
         currency: row.currency,
+        code_of_conduct_md: (row.code_of_conduct_md ?? null) as string | null,
         league: {
           id: row.league?.id ?? "",
           name: row.league?.name ?? "League",
@@ -111,6 +113,27 @@ function NewClubTeamPage() {
       }));
     },
   });
+
+  // FR-040 (T031): the hash of the conduct text in force for the selected
+  // season, sent with the registration so the server can prove the captain
+  // accepted what the submit step showed.
+  const [conductHash, setConductHash] = useState<string>("");
+  const selectedSeason = seasons.find((s) => s.id === data.season_id);
+  useEffect(() => {
+    let live = true;
+    expectedConductHash(selectedSeason?.code_of_conduct_md)
+      .then((h) => {
+        if (live) setConductHash(h);
+      })
+      .catch(() => {
+        if (live) setConductHash("");
+      });
+    return () => {
+      live = false;
+    };
+  }, [selectedSeason?.code_of_conduct_md]);
+
+
 
   const { data: rosterCandidates = [], isLoading: rosterCandidatesLoading } = useQuery<
     TeamRosterCandidate[]
@@ -171,6 +194,13 @@ function NewClubTeamPage() {
       return;
     }
 
+    // FR-040 (T031): registration is refused unless the captain explicitly
+    // accepted the code on the submit step and the hash is available.
+    if (data.conduct_accepted !== true || !conductHash) {
+      toast.error("Accept the current Code of Conduct before registering.");
+      return;
+    }
+
     setSubmitting(true);
     try {
       const season = seasons.find((s) => s.id === data.season_id);
@@ -183,6 +213,7 @@ function NewClubTeamPage() {
           club_id: clubId,
           player_ids: data.player_ids ?? [],
           payment_method: isFree ? "free" : "hitpay",
+          conduct_version_hash: conductHash,
         },
       });
 

@@ -469,6 +469,129 @@ export type Database = {
         }
         Relationships: []
       }
+      article_comment_rate_limits: {
+        Row: {
+          comment_count: number
+          user_id: string
+          window_start: string
+        }
+        Insert: {
+          comment_count?: number
+          user_id: string
+          window_start: string
+        }
+        Update: {
+          comment_count?: number
+          user_id?: string
+          window_start?: string
+        }
+        Relationships: []
+      }
+      article_comment_reports: {
+        Row: {
+          comment_id: string
+          created_at: string
+          id: string
+          reason: string
+          reporter_id: string
+        }
+        Insert: {
+          comment_id: string
+          created_at?: string
+          id?: string
+          reason: string
+          reporter_id: string
+        }
+        Update: {
+          comment_id?: string
+          created_at?: string
+          id?: string
+          reason?: string
+          reporter_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "article_comment_reports_comment_id_fkey"
+            columns: ["comment_id"]
+            isOneToOne: false
+            referencedRelation: "article_comments"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      article_comments: {
+        Row: {
+          article_id: string
+          body: string
+          created_at: string
+          deleted_at: string | null
+          id: string
+          moderated_at: string | null
+          moderated_by: string | null
+          moderation_reason: string | null
+          status: string
+          user_id: string
+        }
+        Insert: {
+          article_id: string
+          body: string
+          created_at?: string
+          deleted_at?: string | null
+          id?: string
+          moderated_at?: string | null
+          moderated_by?: string | null
+          moderation_reason?: string | null
+          status?: string
+          user_id: string
+        }
+        Update: {
+          article_id?: string
+          body?: string
+          created_at?: string
+          deleted_at?: string | null
+          id?: string
+          moderated_at?: string | null
+          moderated_by?: string | null
+          moderation_reason?: string | null
+          status?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "article_comments_article_id_fkey"
+            columns: ["article_id"]
+            isOneToOne: false
+            referencedRelation: "articles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      article_reactions: {
+        Row: {
+          article_id: string
+          created_at: string
+          user_id: string
+        }
+        Insert: {
+          article_id: string
+          created_at?: string
+          user_id: string
+        }
+        Update: {
+          article_id?: string
+          created_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "article_reactions_article_id_fkey"
+            columns: ["article_id"]
+            isOneToOne: false
+            referencedRelation: "articles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       articles: {
         Row: {
           author_name: string | null
@@ -2179,6 +2302,7 @@ export type Database = {
           code: string
           created_at: string
           created_by: string | null
+          currency: string | null
           ends_at: string | null
           id: string
           kind: Database["public"]["Enums"]["discount_kind"]
@@ -2195,6 +2319,7 @@ export type Database = {
           code: string
           created_at?: string
           created_by?: string | null
+          currency?: string | null
           ends_at?: string | null
           id?: string
           kind: Database["public"]["Enums"]["discount_kind"]
@@ -2211,6 +2336,7 @@ export type Database = {
           code?: string
           created_at?: string
           created_by?: string | null
+          currency?: string | null
           ends_at?: string | null
           id?: string
           kind?: Database["public"]["Enums"]["discount_kind"]
@@ -3815,6 +3941,48 @@ export type Database = {
         }
         Relationships: []
       }
+      hitpay_secret_meta: {
+        Row: {
+          last4: string | null
+          set_at: string
+          set_by: string | null
+          slot: string
+        }
+        Insert: {
+          last4?: string | null
+          set_at?: string
+          set_by?: string | null
+          slot: string
+        }
+        Update: {
+          last4?: string | null
+          set_at?: string
+          set_by?: string | null
+          slot?: string
+        }
+        Relationships: []
+      }
+      hitpay_settings: {
+        Row: {
+          id: number
+          mode: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          id?: number
+          mode?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          id?: number
+          mode?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
       hitpay_webhook_events: {
         Row: {
           event_type: string
@@ -3978,6 +4146,38 @@ export type Database = {
           user_id?: string
         }
         Relationships: []
+      }
+      league_conduct_acceptances: {
+        Row: {
+          accepted_at: string
+          id: string
+          season_id: string
+          user_id: string
+          version_hash: string
+        }
+        Insert: {
+          accepted_at?: string
+          id?: string
+          season_id: string
+          user_id: string
+          version_hash: string
+        }
+        Update: {
+          accepted_at?: string
+          id?: string
+          season_id?: string
+          user_id?: string
+          version_hash?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "league_conduct_acceptances_season_id_fkey"
+            columns: ["season_id"]
+            isOneToOne: false
+            referencedRelation: "league_seasons"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       league_divisions: {
         Row: {
@@ -4450,6 +4650,58 @@ export type Database = {
           },
         ]
       }
+      league_standings_snapshot: {
+        Row: {
+          actor_id: string | null
+          id: string
+          ordering_version: string
+          reason: string
+          rows: Json
+          season_id: string
+          taken_at: string
+        }
+        Insert: {
+          actor_id?: string | null
+          id?: string
+          ordering_version?: string
+          reason: string
+          rows?: Json
+          season_id: string
+          taken_at?: string
+        }
+        Update: {
+          actor_id?: string | null
+          id?: string
+          ordering_version?: string
+          reason?: string
+          rows?: Json
+          season_id?: string
+          taken_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "league_standings_snapshot_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "community_builder_stats"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "league_standings_snapshot_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "league_standings_snapshot_season_id_fkey"
+            columns: ["season_id"]
+            isOneToOne: false
+            referencedRelation: "league_seasons"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       league_team_players: {
         Row: {
           added_by: string | null
@@ -4677,8 +4929,30 @@ export type Database = {
           },
         ]
       }
+      mcp_confirm_token_uses: {
+        Row: {
+          actor_id: string
+          nonce: string
+          tool: string
+          used_at: string
+        }
+        Insert: {
+          actor_id: string
+          nonce: string
+          tool: string
+          used_at?: string
+        }
+        Update: {
+          actor_id?: string
+          nonce?: string
+          tool?: string
+          used_at?: string
+        }
+        Relationships: []
+      }
       mcp_tool_calls: {
         Row: {
+          args_hash: string | null
           created_at: string
           duration_ms: number | null
           error_code: string | null
@@ -4686,10 +4960,12 @@ export type Database = {
           id: string
           ok: boolean
           rate_limited: boolean
+          reason: string | null
           tool: string
           user_id: string | null
         }
         Insert: {
+          args_hash?: string | null
           created_at?: string
           duration_ms?: number | null
           error_code?: string | null
@@ -4697,10 +4973,12 @@ export type Database = {
           id?: string
           ok?: boolean
           rate_limited?: boolean
+          reason?: string | null
           tool: string
           user_id?: string | null
         }
         Update: {
+          args_hash?: string | null
           created_at?: string
           duration_ms?: number | null
           error_code?: string | null
@@ -4708,6 +4986,7 @@ export type Database = {
           id?: string
           ok?: boolean
           rate_limited?: boolean
+          reason?: string | null
           tool?: string
           user_id?: string | null
         }
@@ -5247,9 +5526,9 @@ export type Database = {
       order_entitlements: {
         Row: {
           amount_cents: number
-          created_at: string
           competition_league_id: string | null
           competition_season_id: string | null
+          created_at: string
           currency: string
           discount_pct: number
           discount_source_tier: string | null
@@ -5264,9 +5543,9 @@ export type Database = {
         }
         Insert: {
           amount_cents: number
-          created_at?: string
           competition_league_id?: string | null
           competition_season_id?: string | null
+          created_at?: string
           currency: string
           discount_pct?: number
           discount_source_tier?: string | null
@@ -5281,9 +5560,9 @@ export type Database = {
         }
         Update: {
           amount_cents?: number
-          created_at?: string
           competition_league_id?: string | null
           competition_season_id?: string | null
+          created_at?: string
           currency?: string
           discount_pct?: number
           discount_source_tier?: string | null
@@ -5447,6 +5726,7 @@ export type Database = {
           net_to_organizer_cents: number | null
           notes: string | null
           organizer_user_id: string | null
+          paid_at: string | null
           payment_mode: string | null
           refund_of_order_id: string | null
           reservation_expires_at: string | null
@@ -5499,6 +5779,7 @@ export type Database = {
           net_to_organizer_cents?: number | null
           notes?: string | null
           organizer_user_id?: string | null
+          paid_at?: string | null
           payment_mode?: string | null
           refund_of_order_id?: string | null
           reservation_expires_at?: string | null
@@ -5551,6 +5832,7 @@ export type Database = {
           net_to_organizer_cents?: number | null
           notes?: string | null
           organizer_user_id?: string | null
+          paid_at?: string | null
           payment_mode?: string | null
           refund_of_order_id?: string | null
           reservation_expires_at?: string | null
@@ -9774,6 +10056,118 @@ export type Database = {
           },
         ]
       }
+      session_review_reports: {
+        Row: {
+          created_at: string
+          id: string
+          reason: string
+          reporter_id: string
+          review_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          reason: string
+          reporter_id: string
+          review_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          reason?: string
+          reporter_id?: string
+          review_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "session_review_reports_review_id_fkey"
+            columns: ["review_id"]
+            isOneToOne: false
+            referencedRelation: "session_reviews"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      session_reviews: {
+        Row: {
+          consent_public: boolean
+          created_at: string
+          deleted_at: string | null
+          guest_email_hash: string | null
+          guest_name: string | null
+          host_id: string
+          host_replied_at: string | null
+          host_reply: string | null
+          id: string
+          ip_hash: string | null
+          moderated_at: string | null
+          moderated_by: string | null
+          moderation_reason: string | null
+          review_text: string
+          reviewer_id: string | null
+          reviewer_kind: string
+          session_id: string
+          stars: number
+          status: string
+          tags: string[]
+          verified_attendance: boolean
+        }
+        Insert: {
+          consent_public?: boolean
+          created_at?: string
+          deleted_at?: string | null
+          guest_email_hash?: string | null
+          guest_name?: string | null
+          host_id: string
+          host_replied_at?: string | null
+          host_reply?: string | null
+          id?: string
+          ip_hash?: string | null
+          moderated_at?: string | null
+          moderated_by?: string | null
+          moderation_reason?: string | null
+          review_text?: string
+          reviewer_id?: string | null
+          reviewer_kind?: string
+          session_id: string
+          stars: number
+          status?: string
+          tags?: string[]
+          verified_attendance?: boolean
+        }
+        Update: {
+          consent_public?: boolean
+          created_at?: string
+          deleted_at?: string | null
+          guest_email_hash?: string | null
+          guest_name?: string | null
+          host_id?: string
+          host_replied_at?: string | null
+          host_reply?: string | null
+          id?: string
+          ip_hash?: string | null
+          moderated_at?: string | null
+          moderated_by?: string | null
+          moderation_reason?: string | null
+          review_text?: string
+          reviewer_id?: string | null
+          reviewer_kind?: string
+          session_id?: string
+          stars?: number
+          status?: string
+          tags?: string[]
+          verified_attendance?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "session_reviews_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "sessions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       session_scorekeepers: {
         Row: {
           created_at: string
@@ -10102,6 +10496,7 @@ export type Database = {
           pinned_message_id: string | null
           play_format: string | null
           qr_token: string | null
+          recap_text: string | null
           recurrence_rule: string | null
           slug: string | null
           slug_updated_at: string | null
@@ -10165,6 +10560,7 @@ export type Database = {
           pinned_message_id?: string | null
           play_format?: string | null
           qr_token?: string | null
+          recap_text?: string | null
           recurrence_rule?: string | null
           slug?: string | null
           slug_updated_at?: string | null
@@ -10228,6 +10624,7 @@ export type Database = {
           pinned_message_id?: string | null
           play_format?: string | null
           qr_token?: string | null
+          recap_text?: string | null
           recurrence_rule?: string | null
           slug?: string | null
           slug_updated_at?: string | null
@@ -13217,35 +13614,6 @@ export type Database = {
           },
         ]
       }
-      // T041 / D10-F5: the host-scoped door over session_participants. Owner-
-      // evaluated (security_invoker = false), so it can surface the four columns
-      // revoked from authenticated on the base table — but only for rows whose
-      // session the caller hosts (or where the caller is an admin). Read-only.
-      session_participants_host: {
-        Row: {
-          attended_at: string | null
-          confirmed_at: string | null
-          id: string
-          joined_at: string
-          last_payment_id: string | null
-          moderated_at: string | null
-          moderated_by: string | null
-          moderation_reason: string | null
-          moderation_status: string
-          position: string | null
-          reconfirmed_at: string | null
-          reference_id: string | null
-          rsvp_at: string | null
-          rsvp_eta_min: number | null
-          rsvp_status: string
-          session_id: string
-          status: Database["public"]["Enums"]["participant_status"]
-          user_id: string
-          venue_type_at_attended: string | null
-          weather_tone_at_attended: string | null
-        }
-        Relationships: []
-      }
       store_public_product_images: {
         Row: {
           alt: string | null
@@ -13584,6 +13952,22 @@ export type Database = {
         Returns: boolean
       }
       _wishlist_alerts_notify: { Args: never; Returns: undefined }
+      accept_league_conduct: {
+        Args: { p_season_id: string; p_version_hash: string }
+        Returns: {
+          accepted_at: string
+          id: string
+          season_id: string
+          user_id: string
+          version_hash: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "league_conduct_acceptances"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       activate_xp_boosts_for_order: {
         Args: { _order_id: string }
         Returns: undefined
@@ -13657,6 +14041,16 @@ export type Database = {
           username: string
         }[]
       }
+      admin_list_public_schema_metadata: {
+        Args: { _include_columns: boolean; _table_names: string[] }
+        Returns: {
+          column_name: string
+          data_type: string
+          is_nullable: boolean
+          ordinal_position: number
+          table_name: string
+        }[]
+      }
       admin_membership_kpis: { Args: never; Returns: Json }
       admin_reset_test_membership: {
         Args: { _note?: string; _user_id: string }
@@ -13692,9 +14086,17 @@ export type Database = {
         Returns: undefined
       }
       arena_finalize_atomic: { Args: { _session_id: string }; Returns: Json }
+      article_comment_text_is_safe: {
+        Args: { _text: string }
+        Returns: boolean
+      }
       assert_club_fixture: {
         Args: { _away_club_id: string; _home_club_id: string }
         Returns: undefined
+      }
+      assert_refund_allowed: {
+        Args: { p_amount_cents: number; p_order_id: string }
+        Returns: Json
       }
       assign_club_side: {
         Args: { _session_id: string; _user_id: string }
@@ -14017,6 +14419,22 @@ export type Database = {
         }
         Returns: Json
       }
+      create_league_with_lifecycle_audit: {
+        Args: {
+          p_actor_id: string
+          p_city: string
+          p_club_id: string
+          p_description: string
+          p_format: string
+          p_name: string
+          p_play_format?: string
+          p_region: string
+          p_slug: string
+          p_sport: string
+          p_sport_config?: Json
+        }
+        Returns: Json
+      }
       create_notification: {
         Args: {
           _body?: string
@@ -14040,6 +14458,21 @@ export type Database = {
           id: string
           was_created: boolean
         }[]
+      }
+      create_season_with_lifecycle_audit: {
+        Args: {
+          p_actor_id: string
+          p_code_of_conduct_md: string
+          p_currency: string
+          p_ends_at: string
+          p_entry_fee_cents: number
+          p_league_id: string
+          p_max_teams: number
+          p_name: string
+          p_starts_at: string
+          p_status: string
+        }
+        Returns: Json
       }
       create_session_with_host_participant: {
         Args: {
@@ -14119,6 +14552,7 @@ export type Database = {
           pinned_message_id: string | null
           play_format: string | null
           qr_token: string | null
+          recap_text: string | null
           recurrence_rule: string | null
           slug: string | null
           slug_updated_at: string | null
@@ -14156,6 +14590,18 @@ export type Database = {
       delete_empty_staff_support_thread: {
         Args: { _reason: string; _thread_id: string }
         Returns: boolean
+      }
+      delete_league_if_unused: {
+        Args: { p_actor_id: string; p_league_id: string }
+        Returns: Json
+      }
+      delete_season_if_unused: {
+        Args: {
+          p_actor_id: string
+          p_expected_state?: Json
+          p_season_id: string
+        }
+        Returns: Json
       }
       delete_store_product_if_unordered: {
         Args: { p_actor: string; p_product_id: string }
@@ -14355,6 +14801,13 @@ export type Database = {
         }[]
       }
       get_session_qr_token: { Args: { _session_id: string }; Returns: string }
+      get_session_review_aggregate: {
+        Args: { _session_id: string }
+        Returns: {
+          avg_stars: number
+          review_count: number
+        }[]
+      }
       get_top_card_referrers: {
         Args: { _limit?: number; _window?: string }
         Returns: {
@@ -14409,6 +14862,17 @@ export type Database = {
         Args: { _session_id: string; _user_id: string }
         Returns: boolean
       }
+      hitpay_admin_set_mode: {
+        Args: { p_actor: string; p_live_check?: string; p_mode: string }
+        Returns: Json
+      }
+      hitpay_admin_set_secret: {
+        Args: { p_actor: string; p_slot: string; p_value: string }
+        Returns: Json
+      }
+      hitpay_admin_settings_view: { Args: never; Returns: Json }
+      hitpay_runtime_credentials: { Args: { p_mode: string }; Returns: Json }
+      hitpay_runtime_mode: { Args: never; Returns: string }
       host_confirm_venue_payment: {
         Args: { _session_id: string; _user_id: string }
         Returns: Json
@@ -14497,6 +14961,16 @@ export type Database = {
         Args: { _session_id: string }
         Returns: Database["public"]["Enums"]["participant_status"]
       }
+      league_conduct_default_markdown: { Args: never; Returns: string }
+      league_conduct_effective_markdown: {
+        Args: { p_season_id: string }
+        Returns: string
+      }
+      league_conduct_expected_hash: {
+        Args: { p_season_id: string }
+        Returns: string
+      }
+      league_delete_counts: { Args: { p_league_id: string }; Returns: Json }
       league_squad_lock_window: { Args: never; Returns: string }
       list_public_flex_players: {
         Args: { _season_id?: string; _user_id?: string; _user_ids?: string[] }
@@ -14561,6 +15035,18 @@ export type Database = {
         }
         Returns: string
       }
+      manage_league_lifecycle: {
+        Args: {
+          p_action: string
+          p_actor_id: string
+          p_expected_state?: Json
+          p_patch?: Json
+          p_reason?: string
+          p_target_id: string
+          p_target_type: string
+        }
+        Returns: Json
+      }
       mark_intent_provider_absent: {
         Args: { _intent_id: string; _lease_token: string }
         Returns: Json
@@ -14576,6 +15062,14 @@ export type Database = {
           expires_at: string
           nonce: string
         }[]
+      }
+      moderate_article_comment: {
+        Args: { _comment_id: string; _reason: string; _status: string }
+        Returns: Json
+      }
+      moderate_session_review: {
+        Args: { _reason: string; _review_id: string; _status: string }
+        Returns: Json
       }
       mutate_store_preview_cart: {
         Args: {
@@ -14670,11 +15164,13 @@ export type Database = {
       purge_attendance_presence: { Args: never; Returns: number }
       purge_expired_albums: { Args: never; Returns: number }
       purge_flex_issuer_geo: { Args: never; Returns: number }
+      react_to_article: { Args: { _article_id: string }; Returns: boolean }
       realtime_topic_authorized: { Args: { p_topic: string }; Returns: boolean }
       recompute_league_standings: {
         Args: { _season_id: string }
         Returns: undefined
       }
+      reconcile_memberships: { Args: { p_limit?: number }; Returns: Json }
       record_card_referral: { Args: { _sharer_handle: string }; Returns: Json }
       record_error_ingest_drop: {
         Args: { _dedupe_key: string; _reason: string }
@@ -14772,6 +15268,18 @@ export type Database = {
       }
       release_discount_code: { Args: { _code_id: string }; Returns: undefined }
       release_expired_reservations: { Args: never; Returns: undefined }
+      remove_article_reaction: {
+        Args: { _article_id: string }
+        Returns: boolean
+      }
+      reply_session_review: {
+        Args: { _reply: string; _review_id: string }
+        Returns: undefined
+      }
+      report_article_comment: {
+        Args: { _comment_id: string; _reason: string }
+        Returns: string
+      }
       report_client_error: {
         Args: {
           _context?: Json
@@ -14802,6 +15310,10 @@ export type Database = {
       report_flex_scan_geo: {
         Args: { _lat: number; _lng: number; _match_id: string }
         Returns: Json
+      }
+      report_session_review: {
+        Args: { _reason: string; _review_id: string }
+        Returns: string
       }
       request_league_fixture_postponement: {
         Args: { _fixture_id: string; _reason: string }
@@ -14933,6 +15445,7 @@ export type Database = {
         }
         Returns: string
       }
+      season_delete_counts: { Args: { p_season_id: string }; Returns: Json }
       season_mvp_counts: {
         Args: { _season_id: string }
         Returns: {
@@ -14940,6 +15453,7 @@ export type Database = {
           votes: number
         }[]
       }
+      season_playoff_top_n: { Args: { p_season_id: string }; Returns: number }
       send_club_renewal_reminders: { Args: never; Returns: number }
       send_session_player_update_atomic: {
         Args: {
@@ -14954,6 +15468,11 @@ export type Database = {
         Args: { _session_id: string }
         Returns: string
       }
+      session_review_tags_are_safe: {
+        Args: { _tags: string[] }
+        Returns: boolean
+      }
+      session_review_text_is_safe: { Args: { _text: string }; Returns: boolean }
       set_my_badge_pin: {
         Args: { _code: string; _pinned: boolean }
         Returns: boolean
@@ -15007,6 +15526,55 @@ export type Database = {
         Args: { _days?: number }
         Returns: number
       }
+      submit_article_comment: {
+        Args: { _article_id: string; _body: string }
+        Returns: string
+      }
+      submit_guest_session_review: {
+        Args: {
+          _consent_public: boolean
+          _guest_email_hash: string
+          _guest_name: string
+          _ip_hash?: string
+          _review_text: string
+          _session_id: string
+          _stars: number
+          _tags: string[]
+        }
+        Returns: string
+      }
+      submit_member_session_review: {
+        Args: {
+          _consent_public: boolean
+          _review_text: string
+          _session_id: string
+          _stars: number
+          _tags: string[]
+        }
+        Returns: string
+      }
+      submit_session_review:
+        | {
+            Args: {
+              _consent_public: boolean
+              _review_text: string
+              _session_id: string
+              _stars: number
+              _tags: string[]
+            }
+            Returns: string
+          }
+        | {
+            Args: {
+              _allow_unverified_member: boolean
+              _consent_public: boolean
+              _review_text: string
+              _session_id: string
+              _stars: number
+              _tags: string[]
+            }
+            Returns: string
+          }
       suggest_mvp_candidates: {
         Args: { _session_id: string }
         Returns: {
@@ -15124,7 +15692,12 @@ export type Database = {
         | "yellow"
         | "red"
         | "substitution"
-      league_season_status: "draft" | "open" | "active" | "completed" | "archived"
+      league_season_status:
+        | "draft"
+        | "open"
+        | "active"
+        | "completed"
+        | "archived"
       league_sheet_status:
         | "draft"
         | "pending_confirm"
@@ -15262,6 +15835,7 @@ export type Database = {
         | "boost_bonus"
         | "golden_tier_bonus"
         | "flex_honours"
+        | "review_submitted"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -15440,7 +16014,13 @@ export const Constants = {
         "red",
         "substitution",
       ],
-      league_season_status: ["draft", "open", "active", "completed", "archived"],
+      league_season_status: [
+        "draft",
+        "open",
+        "active",
+        "completed",
+        "archived",
+      ],
       league_sheet_status: [
         "draft",
         "pending_confirm",
@@ -15589,6 +16169,7 @@ export const Constants = {
         "boost_bonus",
         "golden_tier_bonus",
         "flex_honours",
+        "review_submitted",
       ],
     },
   },

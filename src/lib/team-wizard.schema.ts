@@ -27,6 +27,9 @@ export const teamDraftSchema = z
     // Step 7: Fee review (read-only — computed from season + tier)
     // Step 8: Submit
     payment_method: z.enum(["free", "hitpay"]),
+    // FR-040 (T031): explicit acceptance of the Code of Conduct on the submit
+    // step; the hash of the text in force is sent with the registration.
+    conduct_accepted: z.boolean(),
   })
   .partial()
   .passthrough();
