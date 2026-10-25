@@ -151,7 +151,7 @@ makes it a test rather than a review habit.
 | `store_set_article_status` | `store-set-article-status.ts` | staff (store_roles) | service (RLS bypassed) — articles | write |
 | `store_rerun_publish_effects` | `store-rerun-publish-effects.ts` | staff (store_roles) + publish authority | service (RLS bypassed) via `publish-effects.server.ts` | write |
 | `admin_article_comments_moderate` | `admin-article-comments-moderate.ts` | staff (staff_roles) | user (RLS applies), RPC `moderate_article_comment` | write |
-| `admin_campaign_action` | `admin-campaign-action.ts` | admin | service (RLS bypassed) | write (audited) |
+| `admin_campaign_action` | `admin-campaign-action.ts` | admin | service (RLS bypassed) | write (preview → confirm_token → audited; includes one-user push via messages preferences and quiet hours) |
 | `admin_errors` | `admin-errors.ts` | admin | service (RLS bypassed) | read |
 | `admin_feature_flags` | `admin-feature-flags.ts` | admin | service (RLS bypassed) | write (audited) |
 | `admin_live_pulse` | `admin-live-pulse.ts` | staff (`assertStaffRole` in `admin-pulse.functions.ts`) | service (RLS bypassed) inside server function | read |

@@ -25,6 +25,12 @@ describe("push campaign recipient policy", () => {
     ).toEqual({ allowed: false, reason: "preference_disabled" });
   });
 
+  it("suppresses a one-user messages push when that user disabled messages", () => {
+    expect(
+      evaluatePushCampaignRecipient({ notif_messages: false }, "messages", dayNow),
+    ).toEqual({ allowed: false, reason: "preference_disabled" });
+  });
+
   it("keeps the existing minimal-mode critical-category exception", () => {
     expect(
       evaluatePushCampaignRecipient({ notif_minimal_mode: true }, "messages", dayNow),

@@ -16,6 +16,7 @@ import {
   type BroadcastAudience,
 } from "@/lib/broadcasts.functions";
 import { validateBroadcastAudience } from "@/lib/broadcast-lifecycle";
+import { checkNoPii } from "@/lib/notification-matrix";
 import {
   errorResult,
   guardError,
@@ -50,7 +51,7 @@ export default defineTool({
   name: TOOL_NAME,
   title: "ILWIR Admin: campaign and announcement actions (preview & confirm)",
   description:
-    "Admin-only campaign and announcement management wrapping campaigns.functions.ts (list, create, update, cancel, schedule) and broadcasts.functions.ts (create_announcement, update_announcement). update_announcement only edits announcements still in status 'draft', re-applies the broadcast audience rules (a blank audience is refused; everyone needs confirm_mass_send) and accepts only https:// or internal '/' links. Mutating actions require a two-step preview -> confirm_token handshake (tokens bound to the calling admin, 15-minute expiry, single-use) and write an audit log entry.",
+    "Admin-only campaign and announcement management wrapping campaigns.functions.ts (list, create, update, cancel, schedule, send_user_message) and broadcasts.functions.ts (create_announcement, update_announcement). send_user_message is push-only to one verified profile, uses the messages category and regular opt-out/quiet-hours dispatch, and requires preview -> confirm_token. update_announcement only edits announcements still in status 'draft', re-applies the broadcast audience rules (a blank audience is refused; everyone needs confirm_mass_send) and accepts only https:// or internal '/' links. Mutating actions require a two-step preview -> confirm_token handshake (tokens bound to the calling admin, 15-minute expiry, single-use) and write an audit log entry.",
   inputSchema: {
     action: z
       .enum([
@@ -61,6 +62,7 @@ export default defineTool({
         "schedule",
         "create_announcement",
         "update_announcement",
+        "send_user_message",
       ])
       .describe("Campaign or announcement action to run."),
     reason: z
@@ -79,6 +81,11 @@ export default defineTool({
       .uuid()
       .optional()
       .describe("Target notification_campaigns UUID for update_announcement."),
+    target_user_id: z
+      .string()
+      .uuid()
+      .optional()
+      .describe("One verified target profile UUID for send_user_message."),
     title: z.string().trim().min(1).max(160).optional(),
     body: z.string().trim().max(2000).optional(),
     url: z.string().trim().max(500).optional(),
@@ -198,9 +205,36 @@ export default defineTool({
           );
         }
       }
+    } else if (input.action === "send_user_message") {
+      if (!input.target_user_id || !input.title || !input.body?.trim()) {
+        return errorResult(
+          "send_user_message requires target_user_id, title, and body.",
+          "invalid_input",
+        );
+      }
+      if (input.title.length > 80 || input.body.length > 240) {
+        return errorResult("User message title/body exceed the push limits.", "invalid_input");
+      }
+      const pii = checkNoPii({ title: input.title, body: input.body, url: input.url ?? null });
+      if (!pii.ok) {
+        return errorResult(`User message rejected: ${pii.reason} in ${pii.field}.`, "invalid_input");
+      }
+      const { data: targetProfile, error: targetError } = await supabaseServiceRole()
+        .from("profiles")
+        .select("id")
+        .eq("id", input.target_user_id)
+        .maybeSingle();
+      if (targetError) {
+        return errorResult("Could not verify the target profile. Retry before sending.", "target_lookup_failed");
+      }
+      if (!targetProfile) {
+        return errorResult("Target profile was not found; no message was created.", "user_not_found");
+      }
     }
     if (
-      (input.action === "create_announcement" || input.action === "update_announcement") &&
+      (input.action === "create_announcement" ||
+        input.action === "update_announcement" ||
+        input.action === "send_user_message") &&
       input.url !== undefined &&
       !isSafeAnnouncementLink(input.url)
     ) {
@@ -210,22 +244,27 @@ export default defineTool({
     const targetId =
       input.campaign_id ??
       input.announcement_id ??
+      (input.target_user_id ? `user:${input.target_user_id}:message` : null) ??
       `campaign:${input.action}:${input.title ?? "new"}`;
 
     const previewPayload: Record<string, unknown> = {
       action: input.action,
       campaign_id: input.campaign_id ?? null,
       announcement_id: input.announcement_id ?? null,
+      target_user_id: input.target_user_id ?? null,
       title: input.title ?? null,
       body: input.body ?? null,
       url: input.url ?? null,
-      category: input.category ?? null,
-      audience: input.audience ?? null,
+      category: input.action === "send_user_message" ? "messages" : input.category ?? null,
+      audience:
+        input.action === "send_user_message" && input.target_user_id
+          ? { type: "tokens", user_ids: [input.target_user_id] }
+          : input.audience ?? null,
       broadcast_audience: input.broadcast_audience ?? null,
       priority: input.priority ?? null,
       scheduled_at: input.scheduled_at ?? null,
       is_test: input.is_test ?? null,
-      send_now: input.send_now ?? null,
+      send_now: input.action === "send_user_message" ? true : input.send_now ?? null,
       confirm_mass_send: input.confirm_mass_send ?? null,
       status: input.status ?? null,
       reason: input.reason,
@@ -354,6 +393,30 @@ export default defineTool({
           }
           result = updated;
         }
+      } else if (input.action === "send_user_message") {
+        const targetUserId = input.target_user_id!;
+        const created = (await createCampaign({
+          data: {
+            campaign: {
+              title: input.title!,
+              body: input.body!,
+              url: input.url ?? "/notifications",
+              category: "messages",
+              audience: { type: "tokens", user_ids: [targetUserId] },
+              deep_link_target: { type: "notifications", id: null },
+              scheduled_at: null,
+              is_test: false,
+            },
+            sendNow: true,
+          },
+        })) as { id?: string; status?: string };
+        if (!created.id) throw new Error("Message campaign could not be queued.");
+        result = {
+          campaign_id: created.id,
+          target_user_id: targetUserId,
+          status: created.status ?? "queued",
+          channel: "push",
+        };
       }
 
       // The change has succeeded from here on; an audit failure must not be reported as failure.

@@ -1,4 +1,6 @@
 import type { ToolContext } from "@lovable.dev/mcp-js";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import adminCampaignActionTool from "@/lib/mcp/tools/admin-campaign-action";
@@ -20,6 +22,9 @@ const state = vi.hoisted(() => ({
   usedNonces: new Set<string>(),
   auditFails: false,
   contextMatches: true,
+  targetUserExists: true,
+  targetLookupError: null as { message: string } | null,
+  profileLookups: [] as string[],
 }));
 
 vi.mock("@/lib/campaigns.functions", () => ({
@@ -89,6 +94,9 @@ describe("T062 MCP admin_campaign_action", () => {
     state.usedNonces = new Set();
     state.auditFails = false;
     state.contextMatches = true;
+    state.targetUserExists = true;
+    state.targetLookupError = null;
+    state.profileLookups = [];
 
     state.requireAdmin.mockReset().mockResolvedValue({
       ok: true,
@@ -97,6 +105,17 @@ describe("T062 MCP admin_campaign_action", () => {
 
     state.supabaseServiceRole.mockReset().mockImplementation(() => ({
       from: (table: string) => ({
+        select: () => ({
+          eq: (_column: string, id: string) => ({
+            maybeSingle: async () => {
+              state.profileLookups.push(id);
+              return {
+                data: state.targetUserExists ? { id } : null,
+                error: state.targetLookupError,
+              };
+            },
+          }),
+        }),
         insert: (row: Record<string, unknown>) => {
           if (table === "mcp_confirm_token_uses") {
             const nonce = String(row.nonce);
@@ -247,6 +266,93 @@ describe("T062 MCP admin_campaign_action", () => {
       actor: "admin-user-1",
       action: "campaign.create",
     });
+  });
+
+  it("previews and confirms a push message to one real user only", async () => {
+    const targetUserId = "33333333-3333-4333-8333-333333333333";
+    const args = {
+      action: "send_user_message",
+      target_user_id: targetUserId,
+      title: "Account update",
+      body: "Your session settings were updated.",
+      url: "/notifications",
+      reason: "Send the requested account update",
+    };
+    const preview = await invokeCampaignTool(args, ctx());
+    const previewData = preview.structuredContent as any;
+
+    expect(preview.isError).toBeFalsy();
+    expect(previewData.mode).toBe("preview");
+    expect(previewData.preview).toMatchObject({
+      target_user_id: targetUserId,
+      audience: { type: "tokens", user_ids: [targetUserId] },
+      category: "messages",
+      send_now: true,
+    });
+    expect(state.createCampaign).not.toHaveBeenCalled();
+
+    state.createCampaign.mockResolvedValueOnce({
+      id: "11111111-1111-4111-8111-111111111111",
+      status: "queued",
+    });
+    const confirmed = await invokeCampaignTool({ ...args, confirm_token: previewData.confirm_token }, ctx());
+    const result = confirmed.structuredContent as any;
+    expect(confirmed.isError).toBeFalsy();
+    expect(result.mode).toBe("confirmed");
+    expect(result.result).toMatchObject({ status: "queued", channel: "push" });
+    expect(state.profileLookups).toEqual([targetUserId, targetUserId]);
+    expect(state.createCampaign).toHaveBeenCalledWith({
+      data: {
+        campaign: {
+          title: "Account update",
+          body: "Your session settings were updated.",
+          url: "/notifications",
+          category: "messages",
+          audience: { type: "tokens", user_ids: [targetUserId] },
+          deep_link_target: { type: "notifications", id: null },
+          scheduled_at: null,
+          is_test: false,
+        },
+        sendNow: true,
+      },
+    });
+    expect(state.auditRows.at(-1)?.row).toMatchObject({
+      action: "campaign.send_user_message",
+      actor: "admin-user-1",
+    });
+  });
+
+  it("refuses a missing target and PII-bearing custom message before issuing confirmation", async () => {
+    const args = {
+      action: "send_user_message",
+      target_user_id: "33333333-3333-4333-8333-333333333333",
+      title: "Account update",
+      body: "Your session settings were updated.",
+      reason: "Send the requested account update",
+    };
+    state.targetUserExists = false;
+    const missing = await invokeCampaignTool(args, ctx());
+    expect(missing.structuredContent?.error?.code).toBe("user_not_found");
+    expect(state.createCampaign).not.toHaveBeenCalled();
+
+    state.targetUserExists = true;
+    const pii = await invokeCampaignTool({
+      ...args,
+      body: "Contact the player at user@example.com",
+    }, ctx());
+    expect(pii.structuredContent?.error?.code).toBe("invalid_input");
+    expect(state.createCampaign).not.toHaveBeenCalled();
+  });
+
+  it("documents the one-user push, preference flow, and audited capability", () => {
+    const instructions = readFileSync(join(process.cwd(), "src/lib/mcp/index.ts"), "utf8");
+    const matrix = readFileSync(
+      join(process.cwd(), "specs/005-mcp-staff-operations/capability-matrix.md"),
+      "utf8",
+    );
+    expect(instructions).toContain("admin_campaign_action(action=send_user_message)");
+    expect(instructions).toContain("no email is sent by this action");
+    expect(matrix).toMatch(/`admin_campaign_action`[^\n]*one-user push via messages preferences and quiet hours/);
   });
 
   it("supports schedule, cancel, create_announcement, and update_announcement after preview confirmation", async () => {
