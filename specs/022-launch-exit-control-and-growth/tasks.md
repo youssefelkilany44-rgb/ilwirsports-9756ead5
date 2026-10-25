@@ -1041,3 +1041,9 @@ Append-only continuation status. Earlier Phase C entries above are historical ha
 | C3-E1 season auto-close | NOT VERIFIED | — | — | Read the scheduler and its focused test before marking complete. |
 
 No migrations were created for this continuation. Nothing was pushed or deployed.
+
+## Phase C.4 continuation worker (2026-10-26)
+
+| Task | Status | Commit | Tests / evidence | Remaining boundary |
+|---|---|---|---|---|
+| C3-E-f staff reschedule UI and MCP | DONE (LOCAL_TESTED) | `2710a7a01` | `022-w4-flex-reschedule` 9/9; `022-mcp-staff-flex` 13/13; `022-w4-flex-route-ui` 11/11; `i18n-no-missing-keys` 6/6; `mcp-registry-count` 4/4 (140 tools); TypeScript exit 0. Red-first checks failed before implementation. Negative control: removing the staff-only agreement guard failed 1/9, then restored and passed 9/9. | Staff UI on match detail and admin competitions hub; MCP preview → bound confirm token → audit. Staff proposals cannot move the match until a participant agrees. Local tests only; no live database, migration, push or deployment. |
