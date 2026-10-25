@@ -261,6 +261,67 @@ export async function listCompetitionSeasonActionTargets(seasonId: string) {
   };
 }
 
+/** Resolve only seasons where this profile is on a current Flex or confirmed team roster. */
+export async function listPlayerCompetitionActionSeasons(userId: string) {
+  const sb = supabaseServiceRole();
+  const [flexRows, rosterRows, captainRows] = await Promise.all([
+    readAllRows<{ season_id: string }>(
+      () => sb.from("flex_players").select("season_id", { count: "exact" })
+        .eq("user_id", userId).eq("status", "active").order("season_id", { ascending: true }),
+      "active Flex season",
+    ),
+    readAllRows<{ team_id: string }>(
+      () => sb.from("league_team_players").select("team_id", { count: "exact" })
+        .eq("user_id", userId).order("team_id", { ascending: true }),
+      "team roster membership",
+    ),
+    readAllRows<{ id: string; season_id: string; name: string | null }>(
+      () => sb.from("league_teams").select("id, season_id, name", { count: "exact" })
+        .eq("captain_user_id", userId).eq("status", "confirmed").order("id", { ascending: true }),
+      "confirmed team captain entry",
+    ),
+  ]);
+
+  const rosterTeamIds = Array.from(new Set(rosterRows.map((row) => row.team_id).filter(Boolean))).sort();
+  const rosterTeams: Array<{ id: string; season_id: string; name: string | null }> = [];
+  for (let offset = 0; offset < rosterTeamIds.length; offset += 200) {
+    const batch = rosterTeamIds.slice(offset, offset + 200);
+    rosterTeams.push(...await readAllRows<{ id: string; season_id: string; name: string | null }>(
+      () => sb.from("league_teams").select("id, season_id, name", { count: "exact" })
+        .in("id", batch).eq("status", "confirmed").order("id", { ascending: true }),
+      "confirmed team roster entry",
+    ));
+  }
+
+  const flexSeasonIds = new Set(flexRows.map((row) => row.season_id));
+  const teamRows = new Map([...captainRows, ...rosterTeams].map((team) => [team.id, team]));
+  const seasonIds = Array.from(new Set([
+    ...flexSeasonIds,
+    ...Array.from(teamRows.values(), (team) => team.season_id),
+  ])).sort();
+  if (!seasonIds.length) return [];
+
+  const seasons = await readAllRows<{ id: string; name: string; league_id: string }>(
+    () => sb.from("league_seasons").select("id, name, league_id", { count: "exact" })
+      .in("id", seasonIds).order("id", { ascending: true }),
+    "player competition season",
+  );
+  if (!seasons.length) return [];
+  const leagueIds = Array.from(new Set(seasons.map((season) => season.league_id))).sort();
+  const leagues = await readAllRows<{ id: string; name: string | null }>(
+    () => sb.from("leagues").select("id, name", { count: "exact" })
+      .in("id", leagueIds).order("id", { ascending: true }),
+    "player competition league",
+  );
+  const leagueNames = new Map(leagues.map((league) => [league.id, league.name?.trim() || ""]));
+  return seasons.map((season) => ({
+    seasonId: season.id,
+    seasonName: season.name,
+    leagueName: leagueNames.get(season.league_id) ?? "",
+    hasFlexEntry: flexSeasonIds.has(season.id),
+  }));
+}
+
 /** Shared write path; both the MCP handler and authenticated web server function guard before calling. */
 export async function handleCompetitionPlayerStaffAction(
   input: CompetitionPlayerStaffActionInput,

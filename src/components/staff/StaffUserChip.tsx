@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { StaffOnly } from "@/components/staff/StaffOnly";
+import { StaffPlayerCompetitionActions } from "@/components/staff/StaffPlayerCompetitionActions";
 import { StaffChip, StaffChipMetaRow } from "@/components/staff/StaffChip";
 import { getStaffUserDetail } from "@/lib/staff-surfaces.functions";
 import { suspendUser, setUserSuspension } from "@/lib/admin.functions";
@@ -218,6 +219,7 @@ export function StaffUserChipWrapper(props: { userId: string; handle?: string })
     <StaffOnly>
       <div className="px-4 pt-3">
         <StaffUserChip {...props} />
+        <StaffPlayerCompetitionActions userId={props.userId} />
       </div>
     </StaffOnly>
   );

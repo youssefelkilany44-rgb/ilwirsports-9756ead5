@@ -31,7 +31,15 @@ type Targets = {
 };
 type PreviewState = { input: ActionInput; token: string; payload: Record<string, any> };
 
-export function CompetitionSeasonStaffActions({ seasonId }: { seasonId: string }) {
+export function CompetitionSeasonStaffActions({
+  seasonId,
+  targetUserId: profileTargetUserId,
+  profileFlexEligible = false,
+}: {
+  seasonId: string;
+  targetUserId?: string;
+  profileFlexEligible?: boolean;
+}) {
   const { t } = useI18n();
   const queryClient = useQueryClient();
   const loadTargets = useServerFn(staffListCompetitionSeasonTargets);
@@ -41,7 +49,7 @@ export function CompetitionSeasonStaffActions({ seasonId }: { seasonId: string }
     queryFn: () => loadTargets({ data: { seasonId } }),
   });
   const [action, setAction] = useState<Action>("message_player");
-  const [targetUserId, setTargetUserId] = useState("");
+  const [targetUserId, setTargetUserId] = useState(profileTargetUserId ?? "");
   const [teamId, setTeamId] = useState("");
   const [message, setMessage] = useState("");
   const [reason, setReason] = useState("");
@@ -93,7 +101,7 @@ export function CompetitionSeasonStaffActions({ seasonId }: { seasonId: string }
       setRefundQuestion(false);
       setFeedback("success");
       setServerError("");
-      setTargetUserId("");
+      setTargetUserId(profileTargetUserId ?? "");
       setTeamId("");
       setMessage("");
       setReason("");
@@ -128,12 +136,22 @@ export function CompetitionSeasonStaffActions({ seasonId }: { seasonId: string }
   const targetRequired = action === "message_player" || action === "report_player" || action === "remove_player";
   const needsTeam = action === "remove_team";
   const needsMessage = action === "message_player" || action === "message_season";
+  const profileTargetIsCurrentPlayer = !profileTargetUserId || !targets.isSuccess ||
+    targets.data.players.some((row) => row.userId === profileTargetUserId);
+  const profileTargetIsFlexPlayer = !!profileTargetUserId && profileFlexEligible &&
+    !!targets.data?.flexPlayers.some((row) => row.userId === profileTargetUserId);
+  const profileTargetIsStale = !!profileTargetUserId && targets.isSuccess && !profileTargetIsCurrentPlayer;
+  const visibleActions = ACTIONS.filter((item) =>
+    !profileTargetUserId || item.value === "message_player" || item.value === "report_player" ||
+      (item.value === "remove_player" && profileTargetIsFlexPlayer),
+  );
   const validTarget = !targetRequired || targetUserId.length > 0;
   const validTeam = !needsTeam || teamId.length > 0;
   const validMessage = !needsMessage || message.trim().length >= 2;
   const validReason = reason.trim().length >= 8;
   const refundAnswered = !refundQuestion || refundOwed !== null;
-  const canPreview = validTarget && validTeam && validMessage && validReason && refundAnswered && !mutation.isPending;
+  const canPreview = validTarget && validTeam && validMessage && validReason && refundAnswered &&
+    profileTargetIsCurrentPlayer && !mutation.isPending;
 
   const beginPreview = () => {
     setFeedback(null);
@@ -176,34 +194,46 @@ export function CompetitionSeasonStaffActions({ seasonId }: { seasonId: string }
             <span className="mb-1 block text-xs font-medium text-muted-foreground">{t("league.admin.playerActions.action")}</span>
             <select
               value={action}
-              onChange={(event) => { setAction(event.target.value as Action); setTargetUserId(""); setTeamId(""); clearReview(); }}
+              onChange={(event) => { setAction(event.target.value as Action); setTargetUserId(profileTargetUserId ?? ""); setTeamId(""); clearReview(); }}
               disabled={mutation.isPending || !!preview}
               className="min-h-[44px] w-full rounded-md border border-border bg-background px-3 text-sm text-foreground"
             >
-              {ACTIONS.map((item) => <option key={item.value} value={item.value}>{t(item.labelKey)}</option>)}
+              {visibleActions.map((item) => <option key={item.value} value={item.value}>{t(item.labelKey)}</option>)}
             </select>
           </label>
 
           {targetRequired && (
-            <label className="block">
+            <div className="block">
               <span className="mb-1 block text-xs font-medium text-muted-foreground">{t("league.admin.playerActions.player")}</span>
-              <select
-                value={targetUserId}
-                onChange={(event) => { setTargetUserId(event.target.value); clearReview(); }}
-                disabled={mutation.isPending || !!preview}
-                className="min-h-[44px] w-full rounded-md border border-border bg-background px-3 text-sm text-foreground"
-              >
-                <option value="">{t("league.admin.playerActions.choosePlayer")}</option>
-                {(action === "remove_player" ? targets.data.flexPlayers : targets.data.players).map((row) => (
-                  <option key={row.userId} value={row.userId}>
-                    {row.displayName || row.userId.slice(0, 8)}
-                  </option>
-                ))}
-              </select>
+              {profileTargetUserId ? (
+                <p className="min-h-[44px] rounded-md border border-border bg-background px-3 py-3 text-sm text-foreground">
+                  {labelForPlayer(profileTargetUserId)}
+                </p>
+              ) : (
+                <select
+                  value={targetUserId}
+                  onChange={(event) => { setTargetUserId(event.target.value); clearReview(); }}
+                  disabled={mutation.isPending || !!preview}
+                  className="min-h-[44px] w-full rounded-md border border-border bg-background px-3 text-sm text-foreground"
+                >
+                  <option value="">{t("league.admin.playerActions.choosePlayer")}</option>
+                  {(action === "remove_player" ? targets.data.flexPlayers : targets.data.players).map((row) => (
+                    <option key={row.userId} value={row.userId}>
+                      {row.displayName || row.userId.slice(0, 8)}
+                    </option>
+                  ))}
+                </select>
+              )}
               {action === "remove_player" && targets.data.flexPlayers.length === 0 && (
                 <span className="mt-1 block text-xs text-muted-foreground">{t("league.admin.playerActions.noFlexPlayers")}</span>
               )}
-            </label>
+            </div>
+          )}
+
+          {profileTargetIsStale && (
+            <p role="status" className="text-sm text-muted-foreground">
+              {t("league.admin.playerActions.profileTargetStale")}
+            </p>
           )}
 
           {needsTeam && (

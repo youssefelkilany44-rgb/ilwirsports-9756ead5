@@ -11,6 +11,7 @@ import { buildPlayerIssues } from "@/lib/leagues/player-issues";
 import {
   handleCompetitionPlayerStaffAction,
   listCompetitionSeasonActionTargets,
+  listPlayerCompetitionActionSeasons,
 } from "@/lib/leagues/competition-player-staff-actions.server";
 
 async function requireCompetitionStaff(supabase: any, userId: string) {
@@ -285,6 +286,16 @@ export const staffListCompetitionSeasonTargets = createServerFn({ method: "GET" 
     const { supabase, userId } = context as { supabase: any; userId: string };
     await requireCompetitionStaff(supabase, userId);
     return listCompetitionSeasonActionTargets(data.seasonId);
+  });
+
+/** Staff Lens profile context; server-resolved from this player's actual current competition entries. */
+export const staffListPlayerCompetitionSeasons = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ userId: z.string().uuid() }).strict().parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as { supabase: any; userId: string };
+    await requireCompetitionStaff(supabase, userId);
+    return listPlayerCompetitionActionSeasons(data.userId);
   });
 
 const competitionPlayerStaffActionSchema = z.object({
