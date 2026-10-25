@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ToolContext } from "@lovable.dev/mcp-js";
 import competitionStaffAction from "@/lib/mcp/tools/competition-staff-action";
+import { listCompetitionSeasonActionTargets } from "@/lib/leagues/competition-player-staff-actions.server";
 
 // 022 Phase C M3: competition_staff_action runs the real _confirm-token helper (no mock here).
 const FIXTURE = "00000000-0000-4000-8000-000000000070";
@@ -126,11 +127,17 @@ vi.mock("@/lib/mcp/tools/_admin", () => {
               table === "league_teams" && filters.id
                 ? []
                 : table === "league_teams"
-                ? [{ id: "team-1", captain_user_id: "cap-1" }, { id: "team-2", captain_user_id: "cap-2" }]
+                ? [{ id: "team-1", captain_user_id: "cap-1", name: "Team A" }, { id: "team-2", captain_user_id: "cap-2", name: "Team B" }]
                 : table === "flex_players"
-                  ? h.seasonPlayers.slice(rangeStart, rangeStart + 500).map((user_id) => ({ user_id }))
+                  ? h.seasonPlayers.slice(rangeStart, rangeStart + 500).map((user_id, index) => ({ id: `flex-entry-${index + rangeStart + 1}`, user_id }))
                   : table === "league_team_players"
                     ? [{ user_id: "cap-1" }, { user_id: "cap-2" }]
+                    : table === "profiles"
+                      ? [
+                          { id: PLAYER, display_name: "Current Flex player" },
+                          { id: "cap-1", display_name: "Team A captain" },
+                          { id: "cap-2", display_name: "Team B captain" },
+                        ].filter((row) => (filters.id as string[] | undefined)?.includes(row.id))
                     : table === "order_entitlements"
                       ? h.flexEntryPaid ? [{ id: "entitlement-1", order_id: "order-1", state: "fulfilled", amount_cents: 5000 }] : []
                       : table === "flex_matches"
@@ -200,6 +207,23 @@ beforeEach(() => {
 });
 
 describe("022 M3 competition_staff_action confirm token", () => {
+  it("lists current participants and confirmed teams from the season rows", async () => {
+    const targets = await listCompetitionSeasonActionTargets(SEASON);
+
+    expect(targets.players).toEqual([
+      { userId: PLAYER, displayName: "Current Flex player" },
+      { userId: "cap-1", displayName: "Team A captain" },
+      { userId: "cap-2", displayName: "Team B captain" },
+    ]);
+    expect(targets.flexPlayers).toEqual([
+      { entryId: "flex-entry-1", userId: PLAYER, displayName: "Current Flex player" },
+    ]);
+    expect(targets.teams).toEqual([
+      { teamId: "team-1", name: "Team A" },
+      { teamId: "team-2", name: "Team B" },
+    ]);
+  });
+
   it("voids a fixture once on confirm and refuses a replay with confirm_token_used", async () => {
     const input = { action: "void_fixture", fixture_id: FIXTURE, reason: "Duplicate fixture entered by mistake" };
     const preview: any = await handler({ action: "void_fixture", fixture_id: FIXTURE }, ctx());

@@ -8,6 +8,10 @@ import { leagueDeleteDecision } from "@/lib/leagues/league-delete-guard";
 import { readLifecycleSnapshot } from "@/lib/leagues/lifecycle-snapshot";
 import { seasonReopenDecision } from "@/lib/leagues/season-reopen-guard";
 import { buildPlayerIssues } from "@/lib/leagues/player-issues";
+import {
+  handleCompetitionPlayerStaffAction,
+  listCompetitionSeasonActionTargets,
+} from "@/lib/leagues/competition-player-staff-actions.server";
 
 async function requireCompetitionStaff(supabase: any, userId: string) {
   try {
@@ -271,6 +275,39 @@ export const staffGetSeasonPlayerIssues = createServerFn({ method: "GET" })
       for (const profile of profiles.data ?? []) names[String(profile.id)] = String(profile.display_name ?? "");
     }
     return { issues: built.issues, notRecorded: [...built.notRecorded], names };
+  });
+
+/** Current, real season participants for the guarded competition staff action form. */
+export const staffListCompetitionSeasonTargets = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ seasonId: z.string().uuid() }).strict().parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as { supabase: any; userId: string };
+    await requireCompetitionStaff(supabase, userId);
+    return listCompetitionSeasonActionTargets(data.seasonId);
+  });
+
+const competitionPlayerStaffActionSchema = z.object({
+  action: z.enum(["message_player", "message_season", "remove_player", "remove_team", "report_player"]),
+  season_id: z.string().uuid().optional(),
+  reason: z.string().trim().max(500).optional(),
+  message: z.string().trim().max(500).optional(),
+  target_user_id: z.string().uuid().optional(),
+  team_id: z.string().uuid().optional(),
+  details: z.string().trim().max(500).optional(),
+  refund_owed: z.boolean().optional(),
+  confirm_token: z.string().max(512).optional(),
+  trace_id: z.string().max(128).optional().nullable(),
+}).strict();
+
+/** Browser actions share the MCP service, guard policy, preview token, audit and write behavior. */
+export const staffCompetitionPlayerAction = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => competitionPlayerStaffActionSchema.parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as { supabase: any; userId: string };
+    await requireCompetitionStaff(supabase, userId);
+    return handleCompetitionPlayerStaffAction(data, userId);
   });
 
 const seasonLifecycleAction = z.enum([

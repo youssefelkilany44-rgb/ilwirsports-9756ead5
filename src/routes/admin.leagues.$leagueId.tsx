@@ -35,6 +35,7 @@ import {
   executeSeasonCloseWithReadiness,
 } from "@/lib/season-close-readiness.functions";
 import { AdminSurfaceGuide } from "@/components/admin/AdminSurfaceGuide";
+import { CompetitionSeasonStaffActions } from "@/components/admin/CompetitionSeasonStaffActions";
 import { leagueFormatLabel, leagueTier } from "@/lib/competition-format";
 import { useI18n } from "@/lib/i18n";
 import { ArrowLeft, Plus, Archive, RefreshCw, Save, CircleCheck, CircleAlert, Eye, EyeOff, Trash2, Loader2 } from "lucide-react";
@@ -268,7 +269,12 @@ function AdminLeagueDetail() {
         )}
 
         {activeTab === "players" && (
-          selectedSeason ? <SeasonPlayerIssues seasonId={selectedSeason.id} t={t} /> : <NoSeasonSelected t={t} onCreate={openCreateSeason} canCreate={L.status !== "archived"} />
+          selectedSeason ? (
+            <div className="space-y-5">
+              <SeasonPlayerIssues seasonId={selectedSeason.id} t={t} />
+              <CompetitionSeasonStaffActions seasonId={selectedSeason.id} />
+            </div>
+          ) : <NoSeasonSelected t={t} onCreate={openCreateSeason} canCreate={L.status !== "archived"} />
         )}
 
         {activeTab === "matches" && (

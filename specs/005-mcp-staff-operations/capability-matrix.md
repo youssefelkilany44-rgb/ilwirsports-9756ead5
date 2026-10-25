@@ -112,7 +112,7 @@ makes it a test rather than a review habit.
 | `store_set_variants` | `store-set-variants.ts` | staff (store_roles) | service (RLS bypassed) | write |
 | `store_attach_digital_asset` | `store-attach-digital-asset.ts` | staff (store_roles) | service (RLS bypassed) | write |
 | `store_publish_product_with_confirmation` | `store-publish-product-with-confirmation.ts` | staff (store_roles) | service (RLS bypassed) | write |
-| `competition_staff_action` | `competition-staff-action.ts` | staff (competition_roles) | service (RLS bypassed) | preview → state/reason-bound confirm token → admin audit; fixture actions, current player/team withdrawal with refund question only, current player reports, and one/all season player messages |
+| `competition_staff_action` | `competition-staff-action.ts` + `competition-player-staff-actions.server.ts` | staff (competition_roles); web `staffCompetitionPlayerAction` wrapper requires authenticated competition staff | service (RLS bypassed) after server guard | MCP and admin Players UI share preview → state/reason-bound confirm token → audit-before-write for current player/team withdrawal with refund question only, current player reports, and one/all season player messages; no money is moved |
 | `host_list_my_sessions` | `host-list-my-sessions.ts` | signed-in (own host_id only) | service via `session-host-ops.server.ts` | read |
 | `host_get_roster` | `host-get-roster.ts` | session host or admin | service via `session-host-ops.server.ts` | read |
 | `host_edit_session` | `host-edit-session.ts` | session host or admin | service via `session-host-ops.server.ts` | write |
