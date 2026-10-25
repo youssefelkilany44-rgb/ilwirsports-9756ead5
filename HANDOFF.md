@@ -5990,3 +5990,10 @@ NEXT: Read the canonical PHASE_STATE.md before resuming. Continue REC's missing-
 - NEW MIGRATIONS: `supabase/migrations/20261025120000_season_playoff_top_n.sql` — definer `public.season_playoff_top_n(uuid)` returning the season's playoff size (default 8), granted to anon and authenticated, `REVOKE ... FROM PUBLIC`, idempotent, `lock_timeout 8s`. PGlite-tested only; NOT applied live.
 - OWNER / COORDINATOR: `package-lock.json` still pins `@lovable.dev/mcp-js` 0.20.1 while `bun.lock` and the installed package are 0.20.0 (needs an npm install, not run here). The six non-English Help & Legal label sets need a native-speaker check. "About the author" links to the founder profile (no authors index exists).
 - NEXT: the coordinator reviews the eight commits, applies the migration after Publish with the other pending ones, and orders the C3-E remainder.
+
+## Phase C.4 continuation worker update — C3-E-i (2026-10-26)
+
+- DID: C3-E-i admin league workflow committed as `b9b96883c`; seven accessible tabs reuse the existing mapped lifecycle, player issues, match, dispute, payment and close paths. The updated handler map is in `specs/022-launch-exit-control-and-growth/evidence/phase-c3/league-admin-map.md`.
+- EVIDENCE: `022-c3-e-admin-league-flow.test.ts` 3/3; negative control changed `role="tablist"` to `role="list"` and the tab contract failed 1/3, then the source was restored and the test passed 3/3; `season-close-readiness.test.ts` 3/3; `i18n-no-missing-keys.test.ts` 6/6; TypeScript exit 0; `git diff --check` clean.
+- NOT DONE: this closes only C3-E-i. Phase C5 messaging, C3-E-e completion and player-facing actions, MCP deadline remainder, C3-B analytics, C3-C connector status, C3-E1 verification, and final integration gates remain open. No migration, live DB operation, push or deployment.
+- NEXT: resume the ordered C5 messaging-and-campaigns remainder from the C4 board, then continue the listed open Phase C tasks. Keep marketing email blocked unless a verified separate consent and unsubscribe path is established.
