@@ -312,6 +312,17 @@ describe("016 host guards", () => {
     });
   }
 
+  it("a host cannot message players in another host's session", async () => {
+    const result = await call(
+      "host-message-players",
+      { session_id: OTHER_HOST, message: "This is not your session", dry_run: false },
+      HOST,
+    );
+    expect(code(result)).toBe("forbidden");
+    expect(mutating()).toEqual([]);
+    expect(enqueueMany).not.toHaveBeenCalled();
+  });
+
   it("dry_run host writes perform no write", async () => {
     for (const [file, input] of HOST_TOOLS.filter(([, i]) => i.dry_run)) {
       db.writes = [];
