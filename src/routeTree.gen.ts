@@ -113,6 +113,7 @@ import { Route as AdminBrandingRouteImport } from './routes/admin.branding'
 import { Route as AdminClubsRouteImport } from './routes/admin.clubs'
 import { Route as AdminCompetitionsRouteImport } from './routes/admin.competitions'
 import { Route as AdminCompetitionsQueueRouteImport } from './routes/admin.competitions-queue'
+import { Route as AdminConnectorsRouteImport } from './routes/admin.connectors'
 import { Route as AdminDebugRouteImport } from './routes/admin.debug'
 import { Route as AdminDiagnosticsRouteImport } from './routes/admin.diagnostics'
 import { Route as AdminDmSecurityRouteImport } from './routes/admin.dm-security'
@@ -944,6 +945,11 @@ const AdminCompetitionsRoute = AdminCompetitionsRouteImport.update({
 const AdminCompetitionsQueueRoute = AdminCompetitionsQueueRouteImport.update({
   id: '/competitions-queue',
   path: '/competitions-queue',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminConnectorsRoute = AdminConnectorsRouteImport.update({
+  id: '/connectors',
+  path: '/connectors',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminDebugRoute = AdminDebugRouteImport.update({
@@ -2659,6 +2665,7 @@ export interface FileRoutesByFullPath {
   '/admin/clubs': typeof AdminClubsRoute
   '/admin/competitions': typeof AdminCompetitionsRouteWithChildren
   '/admin/competitions-queue': typeof AdminCompetitionsQueueRoute
+  '/admin/connectors': typeof AdminConnectorsRoute
   '/admin/debug': typeof AdminDebugRoute
   '/admin/diagnostics': typeof AdminDiagnosticsRoute
   '/admin/dm-security': typeof AdminDmSecurityRoute
@@ -3066,6 +3073,7 @@ export interface FileRoutesByTo {
   '/admin/clubs': typeof AdminClubsRoute
   '/admin/competitions': typeof AdminCompetitionsRouteWithChildren
   '/admin/competitions-queue': typeof AdminCompetitionsQueueRoute
+  '/admin/connectors': typeof AdminConnectorsRoute
   '/admin/debug': typeof AdminDebugRoute
   '/admin/diagnostics': typeof AdminDiagnosticsRoute
   '/admin/dm-security': typeof AdminDmSecurityRoute
@@ -3475,6 +3483,7 @@ export interface FileRoutesById {
   '/admin/clubs': typeof AdminClubsRoute
   '/admin/competitions': typeof AdminCompetitionsRouteWithChildren
   '/admin/competitions-queue': typeof AdminCompetitionsQueueRoute
+  '/admin/connectors': typeof AdminConnectorsRoute
   '/admin/debug': typeof AdminDebugRoute
   '/admin/diagnostics': typeof AdminDiagnosticsRoute
   '/admin/dm-security': typeof AdminDmSecurityRoute
@@ -3887,6 +3896,7 @@ export interface FileRouteTypes {
     | '/admin/clubs'
     | '/admin/competitions'
     | '/admin/competitions-queue'
+    | '/admin/connectors'
     | '/admin/debug'
     | '/admin/diagnostics'
     | '/admin/dm-security'
@@ -4294,6 +4304,7 @@ export interface FileRouteTypes {
     | '/admin/clubs'
     | '/admin/competitions'
     | '/admin/competitions-queue'
+    | '/admin/connectors'
     | '/admin/debug'
     | '/admin/diagnostics'
     | '/admin/dm-security'
@@ -4702,6 +4713,7 @@ export interface FileRouteTypes {
     | '/admin/clubs'
     | '/admin/competitions'
     | '/admin/competitions-queue'
+    | '/admin/connectors'
     | '/admin/debug'
     | '/admin/diagnostics'
     | '/admin/dm-security'
@@ -5955,6 +5967,13 @@ declare module '@tanstack/react-router' {
       path: '/competitions-queue'
       fullPath: '/admin/competitions-queue'
       preLoaderRoute: typeof AdminCompetitionsQueueRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/connectors': {
+      id: '/admin/connectors'
+      path: '/connectors'
+      fullPath: '/admin/connectors'
+      preLoaderRoute: typeof AdminConnectorsRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/debug': {
@@ -8375,6 +8394,7 @@ interface AdminRouteChildren {
   AdminClubsRoute: typeof AdminClubsRoute
   AdminCompetitionsRoute: typeof AdminCompetitionsRouteWithChildren
   AdminCompetitionsQueueRoute: typeof AdminCompetitionsQueueRoute
+  AdminConnectorsRoute: typeof AdminConnectorsRoute
   AdminDebugRoute: typeof AdminDebugRoute
   AdminDiagnosticsRoute: typeof AdminDiagnosticsRoute
   AdminDmSecurityRoute: typeof AdminDmSecurityRoute
@@ -8466,6 +8486,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminClubsRoute: AdminClubsRoute,
   AdminCompetitionsRoute: AdminCompetitionsRouteWithChildren,
   AdminCompetitionsQueueRoute: AdminCompetitionsQueueRoute,
+  AdminConnectorsRoute: AdminConnectorsRoute,
   AdminDebugRoute: AdminDebugRoute,
   AdminDiagnosticsRoute: AdminDiagnosticsRoute,
   AdminDmSecurityRoute: AdminDmSecurityRoute,
@@ -9009,11 +9030,15 @@ export const routeTree = rootRouteImport
   ._addFileTypes<FileRouteTypes>()
 
 import type { getRouter } from './router.tsx'
+
 import type { startInstance } from './start.ts'
+
 declare module '@tanstack/react-start' {
   interface Register {
     ssr: true
+
     router: Awaited<ReturnType<typeof getRouter>>
+
     config: Awaited<ReturnType<typeof startInstance.getOptions>>
   }
 }

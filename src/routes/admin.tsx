@@ -39,10 +39,11 @@ import {
   CommandSeparator,
   CommandShortcut,
 } from "@/components/ui/command";
-import { LayoutDashboard, Flag, Users, Megaphone, Star, ShoppingBag, Receipt, CreditCard, Building2, QrCode, Truck, LineChart, ShieldCheck, ToggleRight, LogOut, Menu, Search, Bell, Command as CommandIcon, Plus, Activity, TrendingDown, Image as ImageIcon, Smartphone, BarChart3, Pin, PinOff, ChevronDown, ScrollText, CalendarDays, UserPlus } from "lucide-react";
+import { LayoutDashboard, Flag, Users, Megaphone, Star, ShoppingBag, Receipt, CreditCard, Building2, QrCode, Truck, LineChart, ShieldCheck, ToggleRight, LogOut, Menu, Search, Bell, Command as CommandIcon, Plus, Activity, TrendingDown, Image as ImageIcon, Smartphone, BarChart3, Pin, PinOff, ChevronDown, ScrollText, CalendarDays, UserPlus, PlugZap } from "lucide-react";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 import { toast } from "sonner";
 import { reportClientError } from "@/lib/error-reporter";
+import { useI18n } from "@/lib/i18n";
 
 // Supabase persists browser sessions in localStorage. SSR has no session to
 // authorize, so let the browser run beforeLoad on initial navigation too.
@@ -277,6 +278,7 @@ const NAV_SECTIONS: {
     items: [
       { to: "/admin/perf", label: "Performance", icon: Activity },
       { to: "/admin/errors", label: "Client Errors", icon: Bell },
+      { to: "/admin/connectors", label: "Connectors", icon: PlugZap },
       { to: "/admin/push-diagnostics", label: "Push Diagnostics", icon: Bell },
       { to: "/admin/diagnostics", label: "Admin Diagnostics", icon: ShieldCheck },
       { to: "/admin/operations-coverage", label: "Operations Coverage", icon: ShieldCheck },
@@ -350,6 +352,10 @@ const ADMIN_NAV_HIDDEN: Record<string, string> = {
 const ADMIN_NAV_LABELS: Record<string, string> = Object.fromEntries(
   NAV_SECTIONS.flatMap((section) => section.items.map((item) => [item.to, item.label])),
 );
+
+function adminNavItemLabel(to: string, label: string, t: (key: string) => string) {
+  return to === "/admin/connectors" ? t("admin.connectors.nav") : label;
+}
 
 const DIAGNOSTICS_COLLAPSED_KEY = "admin:nav:diagnostics-collapsed";
 const PINNED_TABS_KEY = "admin:nav:pinned-tabs";
@@ -490,6 +496,7 @@ const QUICK_ACTIONS: { label: string; to: string; icon: any; shortcut?: string }
 
 function SidebarBody({ onNavigate, onLogout }: { onNavigate?: () => void; onLogout: () => void }) {
   const [query, setQuery] = useState("");
+  const { t } = useI18n();
   const { pinned, toggle: togglePin, isPinned } = usePinnedTabs();
   const { collapsed: diagCollapsed, toggle: toggleDiag } = useDiagnosticsCollapsed();
   const diagOpen = !diagCollapsed;
@@ -502,11 +509,12 @@ function SidebarBody({ onNavigate, onLogout }: { onNavigate?: () => void; onLogo
       items: s.items.filter(
         (i) =>
           i.label.toLowerCase().includes(q) ||
+          adminNavItemLabel(i.to, i.label, t).toLowerCase().includes(q) ||
           i.to.toLowerCase().includes(q) ||
           s.label.toLowerCase().includes(q),
       ),
     })).filter((s) => s.items.length > 0);
-  }, [q]);
+  }, [q, t]);
 
   const allItems = useMemo(() => NAV_SECTIONS.flatMap((s) => s.items), []);
   const pinnedItems = pinned
@@ -556,7 +564,7 @@ function SidebarBody({ onNavigate, onLogout }: { onNavigate?: () => void; onLogo
                 }}
               >
                 <n.icon className="h-3 w-3" />
-                <span className="truncate max-w-[100px]">{n.label}</span>
+                <span className="truncate max-w-[100px]">{adminNavItemLabel(n.to, n.label, t)}</span>
               </Link>
             ))}
           </div>
@@ -598,6 +606,7 @@ function SidebarBody({ onNavigate, onLogout }: { onNavigate?: () => void; onLogo
                 <div className="flex flex-col gap-0.5">
                   {section.items.map((n) => {
                     const pinnedNow = isPinned(n.to);
+                    const label = adminNavItemLabel(n.to, n.label, t);
                     return (
                       <div key={n.to} className="group/row relative flex items-center">
                         <Link
@@ -611,7 +620,7 @@ function SidebarBody({ onNavigate, onLogout }: { onNavigate?: () => void; onLogo
                           }}
                         >
                           <n.icon className="h-4 w-4 text-emerald-300/70 transition group-hover:text-muted-foreground" />
-                          <span className="truncate">{n.label}</span>
+                          <span className="truncate">{label}</span>
                         </Link>
                         <button
                           type="button"
@@ -620,8 +629,24 @@ function SidebarBody({ onNavigate, onLogout }: { onNavigate?: () => void; onLogo
                             e.stopPropagation();
                             togglePin(n.to);
                           }}
-                          aria-label={pinnedNow ? `Unpin ${n.label}` : `Pin ${n.label}`}
-                          title={pinnedNow ? "Unpin from top" : "Pin to top"}
+                          aria-label={
+                            n.to === "/admin/connectors"
+                              ? pinnedNow
+                                ? t("admin.connectors.unpin", { label })
+                                : t("admin.connectors.pin", { label })
+                              : pinnedNow
+                                ? `Unpin ${n.label}`
+                                : `Pin ${n.label}`
+                          }
+                          title={
+                            n.to === "/admin/connectors"
+                              ? pinnedNow
+                                ? t("admin.connectors.unpinTitle")
+                                : t("admin.connectors.pinTitle")
+                              : pinnedNow
+                                ? "Unpin from top"
+                                : "Pin to top"
+                          }
                           className={`mr-1 grid h-6 w-6 place-items-center rounded text-muted-foreground transition hover:bg-emerald-500/10 hover:text-muted-foreground ${
                             pinnedNow
                               ? "text-emerald-300"
@@ -669,6 +694,7 @@ function SidebarBody({ onNavigate, onLogout }: { onNavigate?: () => void; onLogo
 
 function AdminShell() {
   const navigate = useNavigate();
+  const { t } = useI18n();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const pathname = useRouterState({ select: (s) => s.location.pathname });
@@ -746,7 +772,10 @@ function AdminShell() {
             {/* Up one level inside admin — the sidebar and "App" both jump you
                 somewhere else; this is the only control that walks the admin
                 hierarchy back toward the dashboard. */}
-            <AdminBreadcrumb pathname={pathname} labels={ADMIN_NAV_LABELS} />
+            <AdminBreadcrumb
+              pathname={pathname}
+              labels={{ ...ADMIN_NAV_LABELS, "/admin/connectors": t("admin.connectors.nav") }}
+            />
 
             {/* Global Back-to-app toggle — always visible in admin shell */}
             <button
@@ -813,7 +842,7 @@ function AdminShell() {
                   onSelect={() => go(n.to)}
                 >
                   <n.icon className="h-4 w-4 text-emerald-300/80" />
-                  <span>{n.label}</span>
+                  <span>{adminNavItemLabel(n.to, n.label, t)}</span>
                 </CommandItem>
               ))}
             </CommandGroup>
