@@ -25,6 +25,7 @@ import {
   updateCampaign,
   deleteCampaign,
   listMonitoring,
+  sendTestCampaign,
   type AudienceInput,
 } from "@/lib/campaigns.functions";
 import { ALL_DEEP_LINK_TYPES, type DeepLinkTargetType, resolveDeepLink } from "@/lib/deep-link";
@@ -315,6 +316,7 @@ function CampaignCenter() {
   const previewFn = useServerFn(previewAudienceCount);
   const dispatchFn = useServerFn(dispatchCampaignNow);
   const createFn = useServerFn(createCampaign);
+  const testSendFn = useServerFn(sendTestCampaign);
   const updateFn = useServerFn(updateCampaign);
   const deleteFn = useServerFn(deleteCampaign);
   const listFn = useServerFn(listMonitoring);
@@ -461,6 +463,49 @@ function CampaignCenter() {
       }
       drafts.refetch();
       resetForm();
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function sendTestToMe() {
+    if (!title.trim() || !body.trim()) return toast.error("Title and body are required");
+    if (!resolvedUrl) return toast.error("Deep link is invalid (missing id?)");
+    if (
+      !window.confirm(
+        "Queue this test push only to devices registered to your admin account? The selected audience is ignored; your category opt-out and quiet hours still apply.",
+      )
+    ) {
+      return;
+    }
+
+    setBusy(true);
+    try {
+      const payload = {
+        title: title.trim(),
+        body: body.trim(),
+        category,
+        deep_link_target: { type: deepLinkType, id: deepLinkId || null },
+      };
+      const result = await testSendFn({ data: { campaign: payload } });
+      if (!result.ok) {
+        if (result.code === "no_registered_devices") {
+          toast.error("No registered push devices were found for your admin account.");
+        } else if (result.code === "audit_failed") {
+          toast.error(`The test was not queued because its audit could not be saved. Trace: ${result.trace_id}`);
+        } else {
+          toast.error(`The test was not queued (${result.code}). Trace: ${result.trace_id}`);
+        }
+        return;
+      }
+      if (result.dispatch_pinged) {
+        toast.success("Test push queued to your devices. Your category opt-out and quiet hours apply.");
+      } else {
+        toast.warning("Test is queued; the dispatcher will retry it. Your category opt-out and quiet hours apply.");
+      }
+      drafts.refetch();
     } catch (e) {
       toast.error((e as Error).message);
     } finally {
@@ -775,6 +820,15 @@ function CampaignCenter() {
       </section>
 
       <div className="flex flex-wrap gap-3">
+        <button
+          onClick={sendTestToMe}
+          disabled={busy}
+          title="Sends only to the devices registered to your signed-in admin account."
+          className="inline-flex items-center gap-2 rounded-xl border border-emerald-500/30 px-5 py-2.5 text-sm font-semibold text-foreground hover:bg-emerald-500/10 disabled:opacity-60"
+        >
+          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+          Send test to me
+        </button>
         <button
           onClick={() => {
             // Mass sends go to real devices with one click and no undo.

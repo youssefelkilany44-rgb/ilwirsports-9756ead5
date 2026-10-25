@@ -2,9 +2,11 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { recordAdminAudit } from "./admin-audit.server";
+import { recordAdminAudit, recordAdminAuditWithResult } from "./admin-audit.server";
 import { ADMIN_AUTHORITY_ROLES } from "@/lib/admin-authority-roles";
 import { dedupeAdminRecipients } from "@/lib/admin-recipients";
+import { resolveDeepLink, type DeepLinkTargetType } from "@/lib/deep-link";
+import type { Json, TablesInsert } from "@/integrations/supabase/types";
 
 /**
  * Campaign-Center server fns: CRUD, audience resolution / preview counts,
@@ -64,6 +66,77 @@ const VALID_CATEGORIES = [
   "host_updates",
   "referrals",
 ] as const;
+
+const CampaignTestWriteSchema = z.object({
+  title: z.string().trim().min(1).max(80),
+  body: z.string().trim().min(1).max(240),
+  category: z.enum(VALID_CATEGORIES),
+  deep_link_target: z.object({
+    type: z.enum([
+      "session",
+      "club",
+      "tournament",
+      "chat",
+      "deen",
+      "store",
+      "profile",
+      "notifications",
+    ]),
+    id: z
+      .string()
+      .max(256)
+      .regex(/^[a-z0-9_.@-]+$/i)
+      .refine((value) => value !== "." && value !== "..")
+      .nullable()
+      .optional(),
+  }),
+});
+
+type CampaignTestWrite = z.infer<typeof CampaignTestWriteSchema>;
+
+export function buildSelfTargetedTestCampaign(
+  campaign: CampaignTestWrite,
+  userId: string,
+): TablesInsert<"push_campaigns"> {
+  const actorId = z.string().uuid().parse(userId);
+  const input = CampaignTestWriteSchema.parse(campaign);
+  const target = {
+    type: input.deep_link_target.type as DeepLinkTargetType,
+    id: input.deep_link_target.id,
+  };
+  const resolved = resolveDeepLink(target);
+
+  return {
+    title: input.title,
+    body: input.body,
+    url: resolved.path,
+    category: input.category,
+    audience: { type: "tokens", user_ids: [actorId] } as Json,
+    deep_link_target: target as Json,
+    scheduled_at: null,
+    status: "queued",
+    is_test: true,
+    created_by: actorId,
+  };
+}
+
+const CampaignTestInputSchema = z.object({ campaign: CampaignTestWriteSchema });
+
+async function pingCampaignDispatcher(campaignId: string): Promise<boolean> {
+  const origin = process.env.PUBLIC_APP_ORIGIN || "https://ilwirsports.app";
+  try {
+    const { getCronSecret } = await import("@/lib/cron-auth.server");
+    const cronSecret = await getCronSecret();
+    if (!cronSecret) return false;
+    const response = await fetch(
+      `${origin}/api/public/push-dispatch?campaign_id=${encodeURIComponent(campaignId)}`,
+      { method: "POST", headers: { authorization: `Bearer ${cronSecret}` } },
+    );
+    return response.ok;
+  } catch {
+    return false;
+  }
+}
 
 const CampaignWriteSchema = z.object({
   title: z.string().trim().min(1).max(80),
@@ -361,25 +434,87 @@ export const dispatchCampaignNow = createServerFn({ method: "POST" })
       resourceId: data.id,
     });
 
-    const origin = process.env.PUBLIC_APP_ORIGIN || "https://ilwirsports.app";
-    try {
-      const { getCronSecret } = await import("@/lib/cron-auth.server");
-      const cronSecret = await getCronSecret();
-      if (!cronSecret) {
-        console.warn(
-          "[campaigns] cron_secret missing — dispatch ping skipped; cron will pick it up",
-        );
-      } else {
-        await fetch(`${origin}/api/public/push-dispatch`, {
-          method: "POST",
-          headers: { authorization: `Bearer ${cronSecret}` },
-        });
-      }
-    } catch (e) {
-      console.warn("[campaigns] dispatch ping failed (will be picked up by cron)", e);
+    if (!(await pingCampaignDispatcher(data.id))) {
+      console.warn("[campaigns] dispatch ping failed (will be picked up by cron)");
     }
 
     return { ok: true as const };
+  });
+
+export const sendTestCampaign = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => CampaignTestInputSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase as never, context.userId);
+
+    // Do not create an empty test campaign or trust a recipient supplied by the
+    // browser. The actor identity is derived only from authenticated context.
+    const { count, error: tokenError } = await supabaseAdmin
+      .from("fcm_tokens")
+      .select("token", { count: "exact", head: true })
+      .eq("user_id", context.userId);
+    if (tokenError) throw new Error("Could not verify your registered push devices.");
+    if (!count) return { ok: false as const, code: "no_registered_devices" as const };
+
+    const payload = buildSelfTargetedTestCampaign(data.campaign, context.userId);
+    const { data: inserted, error: insertError } = await supabaseAdmin
+      .from("push_campaigns")
+      .insert({ ...payload, status: "draft" } as never)
+      .select("id")
+      .single();
+    if (insertError || !inserted) throw new Error("Could not create the test campaign.");
+
+    const campaignId = (inserted as { id: string }).id;
+    const traceId = crypto.randomUUID();
+    let audit: Awaited<ReturnType<typeof recordAdminAuditWithResult>>;
+    try {
+      audit = await recordAdminAuditWithResult({
+        actorId: context.userId,
+        actorEmail: await getActorEmail(context.userId),
+        action: "campaign.test_send",
+        resourceType: "push_campaign",
+        resourceId: campaignId,
+        metadata: {
+          trace_id: traceId,
+          is_test: true,
+          audience_type: "self",
+          requested_status: "queued",
+        },
+      });
+    } catch {
+      audit = { ok: false, error: "audit_unavailable" };
+    }
+    if (!audit.ok) {
+      return {
+        ok: false as const,
+        code: "audit_failed" as const,
+        trace_id: traceId,
+        campaign_id: campaignId,
+      };
+    }
+
+    const { data: queued, error: queueError } = await supabaseAdmin
+      .from("push_campaigns")
+      .update({ status: "queued", scheduled_at: null } as never)
+      .eq("id", campaignId)
+      .eq("status", "draft")
+      .select("id")
+      .maybeSingle();
+    if (queueError || !queued) {
+      return {
+        ok: false as const,
+        code: "queue_failed" as const,
+        trace_id: traceId,
+        campaign_id: campaignId,
+      };
+    }
+
+    return {
+      ok: true as const,
+      campaign_id: campaignId,
+      trace_id: traceId,
+      dispatch_pinged: await pingCampaignDispatcher(campaignId),
+    };
   });
 
 export const cancelCampaign = createServerFn({ method: "POST" })

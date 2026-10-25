@@ -39,7 +39,11 @@ export const Route = createFileRoute("/api/public/push-dispatch")({
 async function guarded({ request }: { request: Request }) {
   const gate = await requireCronAuth(request);
   if (gate) return gate;
-  return handler();
+  const campaignId = new URL(request.url).searchParams.get("campaign_id");
+  if (campaignId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(campaignId)) {
+    return Response.json({ ok: false, error: "invalid_campaign_id" }, { status: 400 });
+  }
+  return handler(campaignId);
 }
 
 // NOTE: The old local resolveAudienceUserIds + AudienceShape have been removed.
@@ -48,37 +52,42 @@ async function guarded({ request }: { request: Request }) {
 // Unknown/unsupported audience types now FAIL CLOSED (empty recipient list)
 // instead of falling through to `return null` which meant "send to everyone".
 
-async function handler() {
-  // Both transactional lanes drain even when the other one fails. Their email
-  // jobs do not depend on FCM credentials or device tokens.
-  const { dispatchSupportDeliveries } = await import("@/lib/support-delivery.server");
-  const { dispatchStorePaidDeliveries } = await import("@/lib/store-paid-delivery.server");
-  const { reportServerError } = await import("@/lib/error-reporter.server");
-  const report = (lane: string, e: unknown) => reportServerError({
-    source: "push-dispatch",
-    message: `${lane}_dispatch_failed: ${e instanceof Error ? e.message : String(e)}`,
-    stack: e instanceof Error ? e.stack : null,
-    route: "/api/public/push-dispatch",
-    context: { lane },
-  });
-  let supportFailed = false;
-  let storeFailed = false;
-  try {
-    await dispatchSupportDeliveries();
-  } catch (e) {
-    supportFailed = true;
-    await report("support_delivery", e);
+async function handler(campaignId: string | null = null) {
+  // A targeted admin send must not drain unrelated transactional email
+  // outboxes. Scheduled cron calls omit campaign_id and continue draining both.
+  let deliveryFailure: string | null = null;
+  if (!campaignId) {
+    // Both transactional lanes drain even when the other one fails. Their
+    // email jobs do not depend on FCM credentials or device tokens.
+    const { dispatchSupportDeliveries } = await import("@/lib/support-delivery.server");
+    const { dispatchStorePaidDeliveries } = await import("@/lib/store-paid-delivery.server");
+    const { reportServerError } = await import("@/lib/error-reporter.server");
+    const report = (lane: string, e: unknown) => reportServerError({
+      source: "push-dispatch",
+      message: `${lane}_dispatch_failed: ${e instanceof Error ? e.message : String(e)}`,
+      stack: e instanceof Error ? e.stack : null,
+      route: "/api/public/push-dispatch",
+      context: { lane },
+    });
+    let supportFailed = false;
+    let storeFailed = false;
+    try {
+      await dispatchSupportDeliveries();
+    } catch (e) {
+      supportFailed = true;
+      await report("support_delivery", e);
+    }
+    try {
+      await dispatchStorePaidDeliveries();
+    } catch (e) {
+      storeFailed = true;
+      await report("store_paid_delivery", e);
+    }
+    deliveryFailure = supportFailed && storeFailed
+      ? "transactional_dispatch_unavailable"
+      : supportFailed ? "support_dispatch_unavailable"
+        : storeFailed ? "store_paid_dispatch_unavailable" : null;
   }
-  try {
-    await dispatchStorePaidDeliveries();
-  } catch (e) {
-    storeFailed = true;
-    await report("store_paid_delivery", e);
-  }
-  let deliveryFailure = supportFailed && storeFailed
-    ? "transactional_dispatch_unavailable"
-    : supportFailed ? "support_dispatch_unavailable"
-      : storeFailed ? "store_paid_dispatch_unavailable" : null;
   const { sendFcmMessage, fcmConfigStatus } = await fcm();
   const status = fcmConfigStatus();
   if (!status.serviceAccount || !status.projectId) {
@@ -87,13 +96,15 @@ async function handler() {
   }
 
   const nowIso = new Date().toISOString();
-  const { data: due, error: dueErr } = await supabaseAdmin
+  let dueQuery = supabaseAdmin
     .from("push_campaigns")
     .select("id,title,body,url,icon_url,image_url,audience,scheduled_at,status,category")
     .in("status", ["queued", "scheduled"])
-    .or(`scheduled_at.is.null,scheduled_at.lte.${nowIso}`)
+    .or(`scheduled_at.is.null,scheduled_at.lte.${nowIso}`);
+  if (campaignId) dueQuery = dueQuery.eq("id", campaignId);
+  const { data: due, error: dueErr } = await dueQuery
     .order("created_at", { ascending: true })
-    .limit(5);
+    .limit(campaignId ? 1 : 5);
 
   if (dueErr) return Response.json({ ok: false, error: dueErr.message }, { status: 500 });
   if (!due || due.length === 0) return Response.json({ ok: !deliveryFailure, dispatched: 0,
