@@ -1088,3 +1088,9 @@ No migrations were created for this continuation. Nothing was pushed or deployed
 | C3-C connector status | DONE (LOCAL_TESTED) | `6a7d26947d37cb4b63f4f7646e3ce6fd5cb293a8` | `022-c3-c-connectors.test.ts` 9/9; `i18n-no-missing-keys.test.ts` 6/6; `022-c3-a-admin-nav-coverage.test.ts` 12/12; TypeScript exit 0; `review-diff.cjs` 0 blocking. Negative control made the old-success/partial-config case fail 1/9, then restored and passed 9/9. | Local source/tests only. No migration, live connector/provider call, push, or deployment. |
 | C3-E1 season auto-close | NOT DONE — verification pending | — | Existing source and focused tests are present; verify the canonical scheduler and focused tests per the latest worker handoff before changing this status. | Do not rebuild if the current source is present and tested. |
 
+
+## Phase C.3 handoff worker — C3-E1 scheduler verification (2026-10-26, append-only)
+
+| Task | Status | Commit | Tests / evidence | Remaining work |
+|---|---|---|---|---|
+| C3-E1 season auto-close | DONE (LOCAL_TESTED) | `fbcf3bdfb` | `022-c3-e1-season-auto-close.test.ts` 16/16; `api-hook-routes-registered.test.ts` 23/23; existing TypeScript exit 0 on the current tree. Source reads `ends_at`, selects `active`/`open`, requires `requireCronAuth`, and delegates to the shared readiness/close path; it is mounted at `/api/public/hooks/season-close-scheduler`. | Dynamic vault-backed cron authentication and a live scheduled close remain unverified. No live DB call or migration was run. |

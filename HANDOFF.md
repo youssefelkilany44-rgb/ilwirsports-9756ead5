@@ -6033,3 +6033,12 @@ NEXT: Read the canonical PHASE_STATE.md before resuming. Continue REC's missing-
 - LIMIT: stored app records/configuration only. No secrets or recipient data are returned. No provider request, live DB read, migration, push, deploy, or production build.
 - NOT DONE: C3-E1 scheduler verification is the next source task; C5 marketing email still lacks a verified separate consent, unsubscribe, and campaign-delivery path; final release gates and deployed proof remain open.
 - NEXT: read `src/routes/api/public/hooks/season-close-scheduler.ts` and its focused tests; follow the latest worker instruction to record existing tested SHA `fbcf3bdfb` without rebuilding. Do not push.
+
+
+## Phase C.3 handoff worker — C3-E1 scheduler verification (2026-10-26)
+
+- DID: verified the existing C3-E1 source and tests; no rebuild. The scheduler uses `ends_at`, selects both live statuses (`active`, `open`), requires the vault-backed `requireCronAuth`, and delegates to `autoCloseSeasonIfReady`, which uses canonical readiness and team/Flex close engines. Task commit recorded as `fbcf3bdfb` per the latest worker instruction.
+- EVIDENCE: `022-c3-e1-season-auto-close.test.ts` 16/16; `api-hook-routes-registered.test.ts` 23/23; TypeScript had exited 0 on the same source tree after C3-C implementation.
+- LIMIT: the direct `season-close-scheduler.test.ts` handler test was not run because `requireCronAuth` performs the vault RPC `get_cron_secret`; no live database call, cron execution, or migration was made. Dynamic auth and live close remain unverified.
+- NOT DONE: C5 marketing email still lacks a verified separate consent, unsubscribe, and campaign-delivery path; final review and pre-push gates remain. Nothing pushed or deployed.
+- NEXT: final review-diff, TypeScript and pre-push guard; coordinator may apply `20260904030300_season_close_cron.sql` after its own review. Do not push.
