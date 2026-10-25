@@ -1,0 +1,201 @@
+# Tasks 023 (ordered; one commit per task; check the box + SHA when done)
+
+Legend: **Files** = touch only these (+ their test). **Test first** = write it, see it FAIL, then implement.
+
+## P1 — links never break
+- [ ] **T01 (FR-001, FR-004).** Un-nest the review and check-in routes.
+  - **Files:**
+    - `git mv` `src/routes/sessions.$sessionId.review.tsx` → `src/routes/sessions_.$sessionId.review.tsx`;
+    - `git mv` `src/routes/sessions.$sessionId.checkin.tsx` → `src/routes/sessions_.$sessionId.checkin.tsx`;
+    - change each `createFileRoute("/sessions/$sessionId/…")` to `createFileRoute("/sessions_/$sessionId/…")`;
+    - regenerate `src/routeTree.gen.ts`.
+  - **Test first:** `src/test/023-route-contract.test.ts`. Read `routeTree.gen.ts` as text and assert that no route
+    whose id ends in `/review`, `/checkin` or `/recap` has `getParentRoute: () => SessionsSessionIdRoute`.
+- [ ] **T02 (FR-003).** Never return undefined from a queryFn.
+  - **Files:** `src/routes/sessions.$sessionId.tsx` (~line 319), plus any other hit of `return undefined` inside a
+    `queryFn` found by
+    `grep -rn "queryFn" src --include=*.tsx --include=*.ts -A12 | grep "return undefined"`.
+  - **Fix:** `return qc.getQueryData(<same key>) ?? null;`
+  - **Test:** `src/test/023-query-never-undefined.test.ts`. Extract the actor-changed handling into a tiny exported
+    helper and test it.
+- [ ] **T03 (FR-002).** Slug review route.
+  - **Files:** new `src/routes/session_.$slug.review.tsx` and a regenerated route tree.
+  - Reuse the slug lookup from `src/routes/session.$slug.tsx` (its loader). Reuse the review component exported from
+    the review route; export it if it isn't exported.
+  - **Test:** `src/test/023-slug-review-route.test.tsx`:
+    - known slug → renders the review form;
+    - unknown slug → not-found copy;
+    - the route `head()` title is `Review · <title> — ILWIR SPORTS`.
+- [ ] **T04 (FR-005).** Slug review links and recap/article status in MCP.
+  - **Files:** `src/lib/mcp/tools/get-session-review-link.ts`, `src/lib/mcp/tools/host-request-reviews.ts`, and the
+    article/recap rule source (grep `FR-073` or `indexable` in `src/lib/` and reuse it; do not re-implement it).
+  - **Test:** `src/test/023-mcp-review-links.test.ts`:
+    - the slug URL is used;
+    - the id fallback is used when the slug is null;
+    - `article_status` is `not_yet` with the reason when there are 0 reviews.
+- [ ] **T05 (FR-006).** Ended-state cleanup.
+  - Find each block by grepping these literal strings:
+    - `prayer reminders begin closer to kickoff`;
+    - `HOUR-BY-HOUR` / `Hour-by-hour`;
+    - `Warn players about weather`;
+    - `AI Confirm Calls`;
+    - `No nearby mosque markers found yet`;
+    - the "Explore the network" wrapper (empty gap).
+  - **Test:** `src/test/023-ended-session-state.test.tsx`. Render with `end_at` in the past and assert those strings
+    are absent and the review/recap block is present. Negative control: a future `end_at` shows the forecast.
+
+## P2 — clear page
+- [ ] **T06 (FR-007).** Regroup `src/routes/sessions.$sessionId.tsx` into the FR-007 order. Add
+  `HowThisSessionWorks.tsx`, with its dismissal remembered in localStorage inside try/catch. Add a `MatchdayInfo`
+  accordion and a `HostToolsSection` that wraps the existing host blocks. **Move JSX; do not rewrite the components
+  inside.**
+  - **Test:** `src/test/023-session-page-order.test.tsx`:
+    - section order for a player;
+    - host tools hidden for a player and shown for the host;
+    - the guide is shown first time and hidden after dismiss.
+
+## P3 — lineup data and rules
+- [ ] **T07 (FR-010).** `src/lib/lineup/formations.ts` with the FR-010 tables, slot x/y, `defaultFormation(sport,
+  format)` and `defaultLimits(formation, capacity, teamCount)`.
+  - **Test:** `src/test/023-formations.test.ts`:
+    - every slot count equals the starters from `src/lib/play-format.ts`;
+    - the defaults are 4-3-3 for football 11v11 and 1-2-1 for futsal 5v5;
+    - an unknown format returns null.
+- [ ] **T08 (FR-014).** `src/lib/lineup/payment-tick.ts`. First read the real OCR fields in
+  `src/lib/payments-flow.functions.ts` and the `record_receipt_ocr_result` migration, and write the field meanings
+  at the top of the file.
+  - **Test:** `src/test/023-payment-tick.test.ts`, one case per FR-014 row plus a flagged-receipt negative.
+- [ ] **T09 (FR-015).** `src/lib/lineup/whatsapp-list.ts`.
+  - **Test:** `src/test/023-whatsapp-list.test.ts`:
+    - exact text snapshot;
+    - no phone, email or payment reference appears even when present in the input;
+    - Arabic names render correctly;
+    - the URL is encoded.
+- [ ] **T10 (FR-008, FR-009).** Migration `supabase/migrations/20261026130000_session_lineup.sql`:
+  - tables, RLS, the claim RPC, the `join_and_claim` RPC (or the documented alternative), the host-move service RPC,
+    and the free-spot trigger.
+  - `SET lock_timeout = '8s'` at the top.
+  - **Test:** `src/test/023-session-lineup.pglite.test.ts`. Copy the setup style of
+    `src/test/022-c3-league-lifecycle.pglite.test.ts`.
+    - **Must prove:**
+      - claim works for a joined player;
+      - an outsider is refused;
+      - anon is refused;
+      - two claims on one slot → one wins;
+      - a SUB cap is respected;
+      - leave → spot freed;
+      - payment rejected → spot freed;
+      - an ended session refuses claims;
+      - joins locked refuses claims;
+      - anon has no EXECUTE.
+- [ ] **T11 (FR-012).** Migration `20261026130100_session_private_links.sql` (table + RLS + host/staff write RPC).
+  - **Test:** `src/test/023-private-links.pglite.test.ts`:
+    - the host reads it;
+    - an active player reads it;
+    - a left player, an outsider and anon do not;
+    - a bad URL is refused.
+- [ ] **T12.** `src/lib/lineup/lineup.server.ts` + `lineup.functions.ts`. Every function checks auth, then
+  host/staff for host actions. Host moves and settings changes write `admin_audit_log` (copy the existing audit
+  helper).
+  - **Test:** `src/test/023-lineup-server.test.ts`, with mocked supabase in the style of the existing `022-c3-e-*`
+    tests. Include a host-only negative.
+
+## P4 — lineup UI and flows
+- [ ] **T13 (FR-016).** `LineupPitch.tsx` + `LineupTeamTabs.tsx`.
+  - **Test:** `src/test/023-lineup-pitch.test.tsx`:
+    - filled, empty and full slots;
+    - the a11y list fallback;
+    - 44 px targets (check the class);
+    - pick mode is off for a guest.
+- [ ] **T14 (FR-013).** `PickSpotSheet.tsx` wired into the Join button in `sessions.$sessionId.tsx`. Free → the
+  join+claim server fn; paid → the existing payment stage after Confirm.
+  - **Test:** `src/test/023-join-pick-confirm.test.tsx`:
+    - free flow;
+    - paid flow reaches the payment stage;
+    - "just taken" retry;
+    - lineup disabled → the old join path is unchanged (regression).
+- [ ] **T15 (FR-015).** `YoureInSheet.tsx`: tick + label, Share to WhatsApp, Open the group (copy first), and the
+  "Share lineup" button in Host tools.
+  - **Test:** `src/test/023-youre-in.test.tsx`:
+    - the wa.me URL;
+    - copy-then-open order;
+    - the group button is hidden when there is no group link.
+- [ ] **T16 (FR-011).** `TeamsLineupStep.tsx` inside step 2 of `src/routes/sessions.new.tsx` and in the
+  edit-session sheet. It saves through the lineup server fn after the session is created.
+  - **Test:** `src/test/023-wizard-lineup.test.tsx`:
+    - football 11v11 defaults to 4-3-3 with 2 teams;
+    - futsal 5v5 defaults to 1-2-1;
+    - badminton shows nothing;
+    - the step count is still 5.
+- [ ] **T17.** Guest preview: a read-only pitch in `PublicSessionPreview` (no names for private sessions — follow the
+  existing privacy rule in that component).
+  - **Test:** add to `023-lineup-pitch.test.tsx`.
+
+## P5 — MCP
+- [ ] **T18 (FR-017).** The 8 tools plus the `host_create_session` / `host_session_options` / `session-create-guide.ts`
+  lineup fields. Then:
+  - update the MCP instructions text (search `src/lib/mcp/index.ts` for the "HOSTS:" paragraph);
+  - update the registry counts/pins tests (grep `registry` in `src/test/` for the count test and update it);
+  - add capability-matrix rows in `specs/005-mcp-staff-operations/capability-matrix.md`.
+  - **Tests:** `src/test/023-mcp-lineup.test.ts` + `src/test/023-mcp-payment-by-name.test.ts`:
+    - each write is preview → confirm → audit;
+    - a reused token is refused;
+    - a non-host is refused;
+    - an admin is allowed on someone else's session;
+    - the receipt link is host/staff only and expires;
+    - no phone or email appears in any output.
+
+## P6 — Flex visuals (read-only)
+- [ ] **T19 (FR-018).** `src/components/leagues/FlexHowItWorks.tsx`, `FlexMatchPath.tsx` and `FlexHeadToHead.tsx`.
+  Mount them on the Flex season page (find it with `grep -rln "flex_players" src/routes`) and on
+  `src/routes/flexmatch.$leagueId.$matchId.tsx`.
+  - **Test:** `src/test/023-flex-visuals.test.tsx`:
+    - every real status maps to one step;
+    - an unknown status shows a neutral state.
+  - **The diff must not touch any `*.functions.ts`, `*.server.ts` or `supabase/` file for Flex.**
+
+## P7 — finish
+- [ ] **T20 (FR-019).** i18n sweep for 7 locales; `i18n-no-missing-keys` green; list the machine-drafted keys in the
+  report.
+- [ ] **T21.** Final gate:
+  - tsc 0;
+  - `node scripts/review-diff.cjs` 0 blocking;
+  - `node scripts/pre-push-main-guard.cjs` → `PRE-PUSH GUARD: OK`;
+  - re-run every `023-*` test;
+  - re-run these session regression files: every `src/test/*session*`, `*join*`, `*checkin*`, `*review*`,
+    `*payment*` file, one at a time;
+  - `node scripts/verify-session-core-contract.cjs`.
+
+## Traceability
+| FR | Tasks |
+|---|---|
+| 001 | T01 |
+| 002 | T03 |
+| 003 | T02 |
+| 004 | T01, T04 |
+| 005 | T04 |
+| 006 | T05 |
+| 007 | T06 |
+| 008 | T10, T12 |
+| 009 | T10, T12, T14 |
+| 010 | T07, T16 |
+| 011 | T16 |
+| 012 | T11, T15 |
+| 013 | T14 |
+| 014 | T08, T13, T15 |
+| 015 | T09, T15 |
+| 016 | T13, T17 |
+| 017 | T18 |
+| 018 | T19 |
+| 019 | T20 |
+
+| SC | Tasks |
+|---|---|
+| SC-1 | T01, T02, T03 |
+| SC-2 | T04 |
+| SC-3 | T05 |
+| SC-4 | T10, T14, T15 |
+| SC-5 | T08, T10 |
+| SC-6 | T10, T14 |
+| SC-7 | T18 |
+| SC-8 | T21 |
