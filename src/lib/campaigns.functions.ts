@@ -33,6 +33,15 @@ export const AudienceSchema = z.discriminatedUnion("type", [
     type: z.literal("cities"),
     cities: z.array(z.string().min(1).max(80)).min(1).max(30),
   }),
+  z.object({
+    type: z.literal("sports"),
+    sport_ids: z.array(z.string().uuid()).min(1).max(20),
+  }),
+  z.object({
+    type: z.literal("tiers"),
+    tiers: z.array(z.enum(["free", "plus", "pro", "elite"])).min(1).max(4),
+  }),
+  z.object({ type: z.literal("store_buyers") }),
   z.object({ type: z.literal("club"), club_id: z.string().uuid() }),
   z.object({ type: z.literal("tournament_participants"), tournament_id: z.string().uuid() }),
   z.object({ type: z.literal("session"), session_id: z.string().uuid() }),
@@ -102,6 +111,43 @@ async function getActorEmail(userId: string): Promise<string | null> {
 
 export type AudienceInput = z.infer<typeof AudienceSchema>;
 
+const CAMPAIGN_AUDIENCE_PAGE_SIZE = 1_000;
+const CAMPAIGN_AUDIENCE_MAX_USERS = 50_000;
+
+async function readCampaignAudienceRows<T>(
+  fetchPage: (from: number, to: number) => PromiseLike<{
+    data: T[] | null;
+    error: unknown;
+    count: number | null;
+  }>,
+  failureMessage: string,
+): Promise<T[]> {
+  const rows: T[] = [];
+  let expectedCount: number | null = null;
+  for (let from = 0; ; from += CAMPAIGN_AUDIENCE_PAGE_SIZE) {
+    const to = from + CAMPAIGN_AUDIENCE_PAGE_SIZE - 1;
+    const { data, error, count } = await fetchPage(from, to);
+    if (error) throw new Error(failureMessage);
+    if (count === null) throw new Error("Could not verify the full campaign audience size.");
+    if (expectedCount === null) {
+      expectedCount = count;
+      if (expectedCount > CAMPAIGN_AUDIENCE_MAX_USERS) {
+        throw new Error("Audience exceeds 50,000 accounts. Narrow it before previewing.");
+      }
+    } else if (count !== expectedCount) {
+      throw new Error("Audience changed while it was being previewed. Retry the preview.");
+    }
+
+    const page = data ?? [];
+    const expectedPageSize = Math.max(0, Math.min(CAMPAIGN_AUDIENCE_PAGE_SIZE, expectedCount - from));
+    if (page.length !== expectedPageSize) {
+      throw new Error("The campaign audience query returned an incomplete page. Retry the preview.");
+    }
+    rows.push(...page);
+    if (rows.length >= expectedCount) return rows;
+  }
+}
+
 /** True when the audience explicitly means "all users with tokens". */
 export function isExplicitAllAudience(audience: AudienceInput | null | undefined): boolean {
   return audience?.type === "all" || audience?.type === "members";
@@ -148,6 +194,79 @@ export async function resolveAudienceUserIds(audience: AudienceInput): Promise<s
         .select("id")
         .in("preferred_city", audience.cities);
       return (data ?? []).map((r) => (r as { id: string }).id);
+    }
+    case "sports": {
+      const rows = await readCampaignAudienceRows(
+        (from, to) =>
+          supabaseAdmin
+            .from("user_sports")
+            .select("user_id", { count: "exact" })
+            .in("sport_id", audience.sport_ids)
+            .order("user_id")
+            .order("id")
+            .range(from, to),
+        "Could not resolve the selected sport audience.",
+      );
+      return [...new Set(rows.map((row) => (row as { user_id: string }).user_id))];
+    }
+    case "tiers": {
+      const now = new Date().toISOString();
+      const memberships = await readCampaignAudienceRows(
+        (from, to) =>
+          supabaseAdmin
+            .from("memberships")
+            .select("id,user_id,tier,status,period_end", { count: "exact" })
+            .in("status", ["active", "cancelled"])
+            .or(`period_end.is.null,period_end.gt.${now}`)
+            .order("user_id")
+            .order("id")
+            .range(from, to),
+        "Could not resolve the selected membership tiers.",
+      );
+
+      const rank: Record<string, number> = { free: 1, plus: 2, pro: 3, elite: 4 };
+      const effectiveTierByUser = new Map<string, string>();
+      for (const row of memberships as Array<{ user_id: string; tier: string }>) {
+        const current = effectiveTierByUser.get(row.user_id);
+        if (rank[row.tier] && (!current || rank[row.tier] > rank[current])) {
+          effectiveTierByUser.set(row.user_id, row.tier);
+        }
+      }
+
+      if (audience.tiers.includes("free")) {
+        const profiles = await readCampaignAudienceRows(
+          (from, to) =>
+            supabaseAdmin.from("profiles").select("id", { count: "exact" }).order("id").range(from, to),
+          "Could not resolve the free-tier audience.",
+        );
+        for (const profile of profiles as Array<{ id: string }>) {
+          if (!effectiveTierByUser.has(profile.id)) effectiveTierByUser.set(profile.id, "free");
+        }
+      }
+
+      const selected = new Set(audience.tiers);
+      return [...effectiveTierByUser]
+        .filter(([, tier]) => selected.has(tier as (typeof audience.tiers)[number]))
+        .map(([userId]) => userId);
+    }
+    case "store_buyers": {
+      const orders = await readCampaignAudienceRows(
+        (from, to) =>
+          supabaseAdmin
+            .from("orders")
+            .select("id,user_id", { count: "exact" })
+            .in("status", ["paid", "packed", "shipped", "delivered"])
+            .order("id")
+            .range(from, to),
+        "Could not resolve the store-buyer audience.",
+      );
+      return [
+        ...new Set(
+          orders
+            .map((row) => (row as { user_id: string | null }).user_id)
+            .filter((userId): userId is string => !!userId),
+        ),
+      ];
     }
     case "club": {
       const { data } = await supabaseAdmin

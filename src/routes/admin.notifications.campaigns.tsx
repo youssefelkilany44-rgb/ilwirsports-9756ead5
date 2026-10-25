@@ -35,6 +35,9 @@ export const Route = createFileRoute("/admin/notifications/campaigns")({
 });
 
 type AudienceType = AudienceInput["type"];
+type MembershipTier = "free" | "plus" | "pro" | "elite";
+
+const MEMBERSHIP_TIERS: MembershipTier[] = ["free", "plus", "pro", "elite"];
 
 const AUDIENCE_TYPES: { value: AudienceType; label: string }[] = [
   { value: "all", label: "All subscribers" },
@@ -43,6 +46,9 @@ const AUDIENCE_TYPES: { value: AudienceType; label: string }[] = [
   { value: "topic", label: "FCM topic" },
   { value: "countries", label: "Countries" },
   { value: "cities", label: "Cities" },
+  { value: "sports", label: "Sports" },
+  { value: "tiers", label: "Membership tiers" },
+  { value: "store_buyers", label: "Store buyers" },
   { value: "club", label: "Club members" },
   { value: "tournament_participants", label: "Tournament participants" },
   { value: "session", label: "Session participants" },
@@ -150,6 +156,8 @@ function buildAudience(
     topic: string;
     countries: string;
     cities: string;
+    sportIds: string;
+    tiers: MembershipTier[];
     clubId: string;
     tournamentId: string;
     sessionId: string;
@@ -177,6 +185,17 @@ function buildAudience(
         .filter(Boolean);
       return list.length ? { type, cities: list } : null;
     }
+    case "sports": {
+      const ids = [...new Set(raw.sportIds.split(/[\s,]+/).map((value) => value.trim()).filter(Boolean))];
+      const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+      return ids.length > 0 && ids.length <= 20 && ids.every((id) => uuid.test(id))
+        ? { type, sport_ids: ids }
+        : null;
+    }
+    case "tiers":
+      return raw.tiers.length > 0 ? { type, tiers: [...new Set(raw.tiers)] } : null;
+    case "store_buyers":
+      return { type };
     case "club":
       return raw.clubId.trim() ? { type, club_id: raw.clubId.trim() } : null;
     case "tournament_participants":
@@ -209,6 +228,12 @@ function audienceToRaw(a: AudienceInput | null): {
     case "cities":
       raw.cities = a.cities.join(", ");
       break;
+    case "sports":
+      raw.sportIds = a.sport_ids.join(", ");
+      break;
+    case "tiers":
+      raw.tiers = [...a.tiers];
+      break;
     case "club":
       raw.clubId = a.club_id;
       break;
@@ -230,6 +255,8 @@ function initialRaw() {
     topic: "",
     countries: "",
     cities: "",
+    sportIds: "",
+    tiers: [] as MembershipTier[],
     clubId: "",
     tournamentId: "",
     sessionId: "",
@@ -614,6 +641,53 @@ function CampaignCenter() {
             value={raw.cities}
             onChange={(e) => setRaw({ ...raw, cities: e.target.value })}
           />
+        )}
+        {audienceType === "sports" && (
+          <div className="space-y-1.5">
+            <label htmlFor="campaign-sport-ids" className="text-sm font-medium text-foreground">
+              Sport IDs
+            </label>
+            <Input
+              id="campaign-sport-ids"
+              aria-describedby="campaign-sport-ids-help"
+              placeholder="Sport UUIDs, comma separated"
+              value={raw.sportIds}
+              onChange={(e) => setRaw({ ...raw, sportIds: e.target.value })}
+            />
+            <p id="campaign-sport-ids-help" className="text-xs text-muted-foreground">
+              Use sport IDs from the sport catalogue. Preview counts only users with matching sport rows.
+            </p>
+          </div>
+        )}
+        {audienceType === "tiers" && (
+          <fieldset className="space-y-2">
+            <legend className="text-sm font-medium text-foreground">Membership tiers</legend>
+            <div className="flex flex-wrap gap-x-5 gap-y-2">
+              {MEMBERSHIP_TIERS.map((tier) => (
+                <label key={tier} className="inline-flex min-h-11 items-center gap-2 text-sm text-foreground">
+                  <input
+                    type="checkbox"
+                    checked={raw.tiers.includes(tier)}
+                    onChange={(e) =>
+                      setRaw({
+                        ...raw,
+                        tiers: e.target.checked
+                          ? [...raw.tiers, tier]
+                          : raw.tiers.filter((selected) => selected !== tier),
+                      })
+                    }
+                    className="h-4 w-4 accent-emerald-500"
+                  />
+                  {tier[0].toUpperCase() + tier.slice(1)}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        )}
+        {audienceType === "store_buyers" && (
+          <p className="text-sm text-muted-foreground">
+            Buyers are selected from orders paid or fulfilled. Guest orders are excluded.
+          </p>
         )}
         {audienceType === "club" && (
           <Input
