@@ -1062,3 +1062,9 @@ No migrations were created for this continuation. Nothing was pushed or deployed
 | Task | Status | Commit | Tests / evidence | Remaining boundary |
 |---|---|---|---|---|
 | C3-E-e competition staff actions | DONE (LOCAL_TESTED) | `f07d450c0` | `022-c3-e-competition-player-actions.test.ts` 3/3; `022-mcp-competition-staff-confirm.test.ts` 14/14; `notify-events-registered.test.ts` 2/2; `i18n-no-missing-keys.test.ts` 6/6; tsc exit 0; `git diff --check` clean. Red-first UI/server contract failed 3/3 before implementation. Negative cases cover outsider and stale/cross-actor/replayed tokens, audit-failure no-write, and paid-entry refund answer with no money moved. | Admin Players tab has current-roster message, report and removal controls. Both web and MCP entry points guard staff and call the same preview/confirm/audit service. Team removal remains refused while scheduled/played fixture history exists; pending entries use `reject_registration`. C3-E-h player-profile inline action placement remains open. No migration, live DB operation, push or deployment. |
+
+## Phase C.4 continuation update — C3-E-h (2026-10-26, append-only)
+
+| Task | Status | Commit | Tests / evidence | Remaining boundary |
+|---|---|---|---|---|
+| C3-E-h Staff Lens inline actions | DONE (LOCAL_TESTED) | `4122735d5` | Red-first `022-c3-e-staff-lens-player.test.ts` failed 3/3 before profile wiring, then passed 3/3; focused C3-E-e/action, MCP confirmation, Staff Lens inline, Flex route UI and i18n suites: 40/40; `tsc --noEmit` exit 0; `git diff --check` clean. | Profile Staff Lens resolves active Flex and confirmed team roster seasons server-side, fixes the target to that profile, and revalidates membership through the shared guarded action service. Combined with `3b17e36c3` league/season controls and existing match controls, the requested surfaces are covered. No migration, live DB operation, push or deployment. |
