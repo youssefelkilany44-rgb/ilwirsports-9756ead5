@@ -25,12 +25,17 @@ export default defineTool({
   name: TOOL_NAME,
   title: "ILWIR Staff: flex match action (preview & confirm)",
   description:
-    "Two-step preview and confirm staff intervention on a flex league match: resolve_dispute, void_match, or force_confirm. Requires competition staff role, an audit reason (>=8 chars), and a confirm_token on execution.",
+    "Two-step preview and confirm staff intervention on a flex league match: reschedule_match, resolve_dispute, void_match, or force_confirm. A staff reschedule is only a proposal; a match participant must submit the same time before it moves. Requires competition staff role, an audit reason (>=8 chars), and a confirm_token on execution.",
   inputSchema: {
     action: z
-      .enum(["resolve_dispute", "void_match", "force_confirm"])
+      .enum(["reschedule_match", "resolve_dispute", "void_match", "force_confirm"])
       .describe("Action to execute on the flex match."),
     match_id: z.string().uuid().describe("Target flex_matches UUID."),
+    scheduled_at: z
+      .string()
+      .datetime()
+      .optional()
+      .describe("Required for reschedule_match: proposed ISO 8601 match time."),
     winner_side: z
       .enum(["a", "b"])
       .optional()
@@ -70,9 +75,17 @@ export default defineTool({
       );
     }
 
+    if (input.action === "reschedule_match" && !input.scheduled_at) {
+      return errorResult("scheduled_at is required for reschedule_match.", "invalid_input");
+    }
+    if (input.action !== "reschedule_match" && input.scheduled_at) {
+      return errorResult("scheduled_at is only valid for reschedule_match.", "invalid_input");
+    }
+
     const previewState = {
       action: input.action,
       match_id: input.match_id,
+      scheduled_at: input.action === "reschedule_match" ? input.scheduled_at ?? null : null,
       winner_side: input.action === "resolve_dispute" ? input.winner_side ?? null : null,
       sets: input.action === "resolve_dispute" ? input.sets ?? null : null,
       reason: input.reason,
@@ -111,7 +124,14 @@ export default defineTool({
     const traceId = randomUUID();
     try {
       let result: unknown;
-      if (input.action === "resolve_dispute") {
+      if (input.action === "reschedule_match") {
+        result = await flexLeagues.rescheduleFlexMatch({
+          data: {
+            match_id: input.match_id,
+            scheduled_at: input.scheduled_at!,
+          },
+        });
+      } else if (input.action === "resolve_dispute") {
         let customResolveFn:
           | ((args: { data: Record<string, unknown> }) => Promise<unknown>)
           | undefined;
@@ -162,6 +182,7 @@ export default defineTool({
         extra: {
           match_id: input.match_id,
           action: input.action,
+          scheduled_at: input.scheduled_at ?? null,
           winner_side: input.winner_side ?? null,
           reason: input.reason,
         },

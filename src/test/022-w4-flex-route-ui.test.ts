@@ -11,6 +11,10 @@ import { describe, expect, it } from "vitest";
 const read = (p: string) => readFileSync(resolve(process.cwd(), p), "utf8");
 const ROUTE = "src/routes/flexmatch.$leagueId.$matchId.tsx";
 const route = read(ROUTE);
+const competitionsHub = read("src/components/admin/MatchExceptionsCenter.tsx");
+const adminHubFn = read("src/lib/admin-competitions-hub.functions.ts");
+const staffMatchChip = read("src/components/staff/StaffFlexMatchChip.tsx");
+const staffReschedule = read("src/components/staff/StaffFlexRescheduleAction.tsx");
 const joinSheet = read("src/components/leagues/flex/FlexJoinSheet.tsx");
 const register = read("src/routes/leagues.$leagueId.register.$seasonId.tsx");
 const leagues = read("src/lib/leagues.functions.ts");
@@ -49,6 +53,27 @@ describe("FlexRescheduleCard — no new Date() in render, no raw codes in toasts
   it("maps a server code to plain words and never shows the raw code", () => {
     expect(card).toContain("friendlyMessage(e, RESCHEDULE_ERROR_TEXT");
     expect(card).not.toMatch(/description:\s*message/);
+  });
+});
+
+describe("staff reschedule surfaces", () => {
+  it("shows the staff proposal action in Staff Lens on eligible flex matches", () => {
+    expect(route).toContain("<StaffFlexMatchChip");
+    expect(route).toContain("status={match.status}");
+    expect(route).toContain("currentScheduledAt={match.scheduled_at}");
+    expect(staffMatchChip).toContain("<StaffOnly>");
+    expect(staffMatchChip).toContain("<StaffFlexRescheduleAction");
+    expect(staffReschedule).toMatch(/status !== "proposed" && status !== "accepted"/);
+    expect(staffReschedule).toContain("rescheduleFlexMatch");
+    expect(staffReschedule).toContain('t("league.staff.reschedulePending")');
+  });
+
+  it("lists only live reschedulable flex matches on the admin competitions screen", () => {
+    expect(competitionsHub).toContain("activeFlexMatches");
+    expect(competitionsHub).toContain("StaffFlexRescheduleAction");
+    expect(competitionsHub).toContain("scheduled_at");
+    expect(competitionsHub).toContain("/flexmatch/$leagueId/$matchId");
+    expect(adminHubFn).toContain('.in("status", ["proposed", "accepted"])');
   });
 });
 

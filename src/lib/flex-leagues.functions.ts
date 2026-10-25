@@ -1331,7 +1331,9 @@ export const rescheduleFlexMatch = createServerFn({ method: "POST" })
       userId,
     );
     const participants = [aUser, bUser, paUser, pbUser].filter(Boolean) as string[];
-    if (!participants.includes(userId) && !(await isCompetitionStaffCaller(supabase, userId))) {
+    const isParticipant = participants.includes(userId);
+    const isStaff = !isParticipant && (await isCompetitionStaffCaller(supabase, userId));
+    if (!isParticipant && !isStaff) {
       throw new Error("not_participant");
     }
     // Once a side has turned up, or a score exists, the time is history.
@@ -1356,7 +1358,9 @@ export const rescheduleFlexMatch = createServerFn({ method: "POST" })
     const previousScheduledAt = (match as any).scheduled_at ?? null;
 
     // The other side submitting the same instant IS the agreement.
-    if (pending && pending.actor_id !== userId && pending.proposedAt === when) {
+    // Staff may propose a time, but they are never the participant who agrees
+    // to it. Only a player can apply another actor's proposal.
+    if (!isStaff && pending && pending.actor_id !== userId && pending.proposedAt === when) {
       // Compare-and-set: the move applies only if the row still has the status and time this
       // call read. Two agreements racing on the same proposal cannot both apply.
       let move = supabaseAdmin

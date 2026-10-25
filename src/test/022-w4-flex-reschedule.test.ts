@@ -284,6 +284,23 @@ describe("rescheduleFlexMatch — competition staff propose, a participant agree
     expect(ledger("league.flex_match_rescheduled")).toHaveLength(1);
   });
 
+  it("does not let staff turn a participant proposal into an agreement", async () => {
+    await submit(A, T2);
+
+    const staffProposal = await submit("staff-1", T2);
+
+    expect(staffProposal).toMatchObject({ applied: false, pending: true });
+    expect(match().scheduled_at).toBe(PREV);
+    expect(ledger("league.flex_match_reschedule_proposed")).toEqual([
+      expect.objectContaining({ actor_id: A }),
+      expect.objectContaining({ actor_id: "staff-1" }),
+    ]);
+
+    const participantAgreement = await submit(B, T2);
+    expect(participantAgreement).toMatchObject({ applied: true, scheduled_at: T2 });
+    expect(match().scheduled_at).toBe(T2);
+  });
+
   it("still refuses a signed-in user who is neither a participant nor competition staff", async () => {
     await expect(submit("stranger-1", T2)).rejects.toThrow("not_participant");
     expect(match().scheduled_at).toBe(PREV);

@@ -46,6 +46,7 @@ export const getMatchExceptionsHub = createServerFn({ method: "GET" })
       approvalsTournaments,
       pendingPayments,
       openDisputes,
+      activeFlexMatchesCount,
       openSheetDisputes,
       missingLeagueScores,
       missingTournamentScores,
@@ -55,6 +56,7 @@ export const getMatchExceptionsHub = createServerFn({ method: "GET" })
       count(sb, "tournaments", (q) => q.eq("review_status", "pending_review")),
       count(sb, "league_teams", (q) => q.eq("status", "pending_payment")),
       count(sb, "flex_matches", (q) => q.eq("status", "disputed")),
+      count(sb, "flex_matches", (q) => q.in("status", ["proposed", "accepted"])),
       // A Team League dispute lives on a different column entirely. A captain
       // objecting to a score sheet sets league_fixtures.sheet_status, and
       // counting only flex_matches meant every one of those was invisible to
@@ -72,7 +74,7 @@ export const getMatchExceptionsHub = createServerFn({ method: "GET" })
     // The actionable rows behind the counts — capped, newest first. Each
     // dispute carries its reported sets + reporter so the override modal
     // shows the EVIDENCE, not just the quarrel.
-    const [disputeRows, sheetDisputeRows, missingRows, draftLeagues] = await Promise.all([
+    const [disputeRows, sheetDisputeRows, missingRows, draftLeagues, activeFlexMatchRows] = await Promise.all([
       sb
         .from("flex_matches")
         .select(
@@ -112,13 +114,27 @@ export const getMatchExceptionsHub = createServerFn({ method: "GET" })
         .eq("status", "draft")
         .order("created_at", { ascending: false })
         .limit(10),
+      sb
+        .from("flex_matches")
+        .select(
+          "id, status, scheduled_at, " +
+            "side_a:flex_players!flex_matches_side_a_player_id_fkey(user_id, profiles(display_name)), " +
+            "side_b:flex_players!flex_matches_side_b_player_id_fkey(user_id, profiles(display_name)), " +
+            "season:league_seasons(id, name, league:leagues(id, name))",
+        )
+        .in("status", ["proposed", "accepted"])
+        .order("scheduled_at", { ascending: true, nullsFirst: false })
+        .limit(10),
     ]);
+
+    if (activeFlexMatchRows.error) throw new Error("Active Flex matches could not be loaded.");
 
     return {
       counts: {
         approvals: (approvalsLeagues ?? 0) + (approvalsTournaments ?? 0),
         pendingPayments: pendingPayments ?? 0,
         openDisputes: (openDisputes ?? 0) + (openSheetDisputes ?? 0),
+        activeFlexMatches: activeFlexMatchesCount ?? 0,
         missingScores: (missingLeagueScores ?? 0) + (missingTournamentScores ?? 0),
         clientErrors24h: clientErrors24h ?? 0,
       },
@@ -129,6 +145,7 @@ export const getMatchExceptionsHub = createServerFn({ method: "GET" })
       sheetDisputes: (sheetDisputeRows.data ?? []) as any[],
       missing: (missingRows.data ?? []) as any[],
       draftLeagues: (draftLeagues.data ?? []) as any[],
+      activeFlexMatches: (activeFlexMatchRows.data ?? []) as any[],
     };
   });
 

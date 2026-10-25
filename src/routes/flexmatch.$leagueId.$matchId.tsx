@@ -225,7 +225,12 @@ function FlexMatchDetail() {
           <QuickGuideButton topic="scoring" isDoubles={isDoubles} label="Scoring" />
         </div>
       </div>
-      <StaffFlexMatchChip matchId={matchId} />
+      <StaffFlexMatchChip
+        matchId={matchId}
+        status={match.status}
+        currentScheduledAt={match.scheduled_at}
+        onDone={refresh}
+      />
 
       {match.status === "proposed" && isParticipant ? (
         <FlexProposalActions

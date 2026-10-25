@@ -4,6 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { StaffOnly } from "@/components/staff/StaffOnly";
 import { StaffChip } from "@/components/staff/StaffChip";
+import { StaffFlexRescheduleAction } from "@/components/staff/StaffFlexRescheduleAction";
 import { forceConfirmFlexMatch, voidFlexMatch } from "@/lib/staff-surfaces.functions";
 import { useI18n } from "@/lib/i18n";
 import {
@@ -42,7 +43,17 @@ export function friendlyStaffMatchError(message: string | null | undefined, fall
   return raw;
 }
 
-function Inner({ matchId }: { matchId: string }) {
+function Inner({
+  matchId,
+  status,
+  currentScheduledAt,
+  onDone,
+}: {
+  matchId: string;
+  status: string;
+  currentScheduledAt: string | null;
+  onDone?: () => void;
+}) {
   const { t } = useI18n();
   const callForce = useServerFn(forceConfirmFlexMatch);
   const callVoid = useServerFn(voidFlexMatch);
@@ -76,6 +87,12 @@ function Inner({ matchId }: { matchId: string }) {
       auditTarget={{ table: "flex_matches", id: matchId }}
       actions={
         <>
+          <StaffFlexRescheduleAction
+            matchId={matchId}
+            status={status}
+            currentScheduledAt={currentScheduledAt}
+            onDone={onDone}
+          />
           <Dialog open={openForce} onOpenChange={setOpenForce}>
             <DialogTrigger asChild>
               <button className="rounded-md border border-gold/40 bg-gold/10 px-2.5 py-1 text-[11px] font-medium text-gold hover:bg-gold/20">
@@ -140,11 +157,26 @@ function Inner({ matchId }: { matchId: string }) {
   );
 }
 
-export function StaffFlexMatchChip({ matchId }: { matchId: string }) {
+export function StaffFlexMatchChip({
+  matchId,
+  status,
+  currentScheduledAt,
+  onDone,
+}: {
+  matchId: string;
+  status: string;
+  currentScheduledAt: string | null;
+  onDone?: () => void;
+}) {
   return (
     <StaffOnly>
       <div className="px-4 pt-3">
-        <Inner matchId={matchId} />
+        <Inner
+          matchId={matchId}
+          status={status}
+          currentScheduledAt={currentScheduledAt}
+          onDone={onDone}
+        />
       </div>
     </StaffOnly>
   );

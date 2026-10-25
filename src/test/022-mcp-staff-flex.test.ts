@@ -9,6 +9,7 @@ const state = vi.hoisted(() => ({
   auditInserts: [] as Array<Record<string, unknown>>,
   telemetryInserts: [] as Array<Record<string, unknown>>,
   resolveDisputeMock: vi.fn(),
+  rescheduleFlexMatchMock: vi.fn(),
   voidFlexMatchMock: vi.fn(),
   forceConfirmFlexMatchMock: vi.fn(),
   closeFlexSeasonMock: vi.fn(),
@@ -18,6 +19,7 @@ const state = vi.hoisted(() => ({
 vi.mock("@/lib/flex-leagues.functions", () => ({
   adminResolveFlexDispute: (...args: unknown[]) => state.resolveDisputeMock(...args),
   organizerResolveDispute: (...args: unknown[]) => state.resolveDisputeMock(...args),
+  rescheduleFlexMatch: (...args: unknown[]) => state.rescheduleFlexMatchMock(...args),
   closeFlexSeason: (...args: unknown[]) => state.closeFlexSeasonMock(...args),
   // C3-E: the MCP tool closes through the canonical engine with the verified staff identity.
   runFlexSeasonClose: (...args: unknown[]) => state.closeFlexSeasonMock(...args),
@@ -129,11 +131,13 @@ describe("022 MCP T055 — staff_flex_match_action & staff_close_flex_season", (
     state.auditInserts = [];
     state.telemetryInserts = [];
     state.resolveDisputeMock.mockReset();
+    state.rescheduleFlexMatchMock.mockReset();
     state.voidFlexMatchMock.mockReset();
     state.forceConfirmFlexMatchMock.mockReset();
     state.closeFlexSeasonMock.mockReset();
 
     state.resolveDisputeMock.mockResolvedValue({ ok: true, match_id: MATCH_ID, winner_side: "a" });
+    state.rescheduleFlexMatchMock.mockResolvedValue({ ok: true, applied: false, pending: true, reschedulesUsed: 0 });
     state.voidFlexMatchMock.mockResolvedValue({ ok: true, matchId: MATCH_ID, status: "void" });
     state.forceConfirmFlexMatchMock.mockResolvedValue({ ok: true, matchId: MATCH_ID, status: "confirmed" });
     state.closeFlexSeasonMock.mockResolvedValue({
@@ -283,6 +287,44 @@ describe("022 MCP T055 — staff_flex_match_action & staff_close_flex_season", (
       "flex_match.void_match",
       "flex_match.force_confirm",
     ]);
+  });
+
+  it("reschedules through the existing server authority only after a bound preview confirmation", async () => {
+    const wrapped = wrapTool(staffFlexMatchActionTool as any);
+    const reason = "Venue was unavailable at the scheduled time";
+    const scheduled_at = "2030-01-15T12:00:00.000Z";
+
+    const missingTime: any = await wrapped.handler(
+      { action: "reschedule_match", match_id: MATCH_ID, reason },
+      makeCtx(),
+    );
+    expect(missingTime.isError).toBe(true);
+    expect(missingTime.content[0].text).toContain("[invalid_input]");
+    expect(state.rescheduleFlexMatchMock).not.toHaveBeenCalled();
+
+    const input = { action: "reschedule_match", match_id: MATCH_ID, scheduled_at, reason };
+    const preview: any = await wrapped.handler(input, makeCtx());
+    const previewBody = JSON.parse(preview.content[0].text);
+    expect(previewBody).toMatchObject({ mode: "preview", action: "reschedule_match", scheduled_at });
+    expect(state.rescheduleFlexMatchMock).not.toHaveBeenCalled();
+
+    const stale: any = await wrapped.handler(
+      { ...input, scheduled_at: "2030-01-16T12:00:00.000Z", confirm_token: previewBody.confirm_token },
+      makeCtx(),
+    );
+    expect(stale.content[0].text).toContain("[confirm_token_stale]");
+    expect(state.rescheduleFlexMatchMock).not.toHaveBeenCalled();
+
+    const confirmed: any = await wrapped.handler(
+      { ...input, confirm_token: previewBody.confirm_token },
+      makeCtx(),
+    );
+    expect(confirmed.isError).toBeUndefined();
+    expect(state.rescheduleFlexMatchMock).toHaveBeenCalledWith({
+      data: { match_id: MATCH_ID, scheduled_at },
+    });
+    expect(state.forceConfirmFlexMatchMock).not.toHaveBeenCalled();
+    expect(state.auditInserts.at(-1)?.action).toBe("flex_match.reschedule_match");
   });
 
   it("closes flex season via preview -> confirm_token and records audit + telemetry", async () => {

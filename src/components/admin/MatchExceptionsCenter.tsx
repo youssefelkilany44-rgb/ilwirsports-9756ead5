@@ -45,6 +45,8 @@ import {
 } from "@/components/ui/dialog";
 import { AdminSurfaceGuide } from "@/components/admin/AdminSurfaceGuide";
 import { DisputeNote } from "@/components/admin/DisputeNote";
+import { StaffFlexRescheduleAction } from "@/components/staff/StaffFlexRescheduleAction";
+import { useI18n } from "@/lib/i18n";
 
 type SetRow = { a: string; b: string };
 
@@ -114,6 +116,7 @@ function Strip({
 }
 
 export function MatchExceptionsCenter() {
+  const { t } = useI18n();
   const qc = useQueryClient();
   const hubFn = useServerFn(getMatchExceptionsHub);
   const publishFn = useServerFn(publishLeague);
@@ -318,6 +321,71 @@ export function MatchExceptionsCenter() {
               </li>
             ))}
           </ul>
+        )}
+      </section>
+
+      {/* ── ACTIVE FLEX MATCHES ── */}
+      <section>
+        <h2 className="mb-2 font-mono text-[10px] font-bold uppercase tracking-[0.28em] text-mist">
+          {t("league.admin.competitions.flexRescheduling")}
+        </h2>
+        {(data!.activeFlexMatches as any[]).length === 0 ? (
+          <p className="rounded-2xl border border-dashed border-border/70 bg-card/40 p-5 text-center text-[12px] text-mist">
+            {t("league.admin.competitions.noActiveFlexMatches")}
+          </p>
+        ) : (
+          <ul className="grid gap-2">
+            {(data!.activeFlexMatches as any[]).map((match) => {
+              const league = match.season?.league;
+              const sideA = match.side_a?.profiles?.display_name ?? t("league.console.disputes.sideA");
+              const sideB = match.side_b?.profiles?.display_name ?? t("league.console.disputes.sideB");
+              return (
+                <li
+                  key={match.id}
+                  className="grid gap-3 rounded-2xl border border-gold/20 bg-card/70 p-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate font-display text-sm font-bold text-pearl">
+                      {league?.name ?? t("league.admin.competitions.defaultFlexLeague")} ·{" "}
+                      {match.season?.name ?? t("league.admin.competitions.defaultSeason")}
+                    </p>
+                    <p className="truncate text-xs text-mist">
+                      {sideA} · {sideB}
+                    </p>
+                    <p className="mt-1 text-[11px] text-mist">
+                      {match.scheduled_at
+                        ? new Date(match.scheduled_at).toLocaleString()
+                        : t("league.admin.competitions.noTimeSet")}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {league?.id ? (
+                      <Link
+                        to="/flexmatch/$leagueId/$matchId"
+                        params={{ leagueId: league.id, matchId: match.id }}
+                        className="inline-flex min-h-11 items-center rounded-md border border-border px-3 text-xs font-semibold text-pearl"
+                      >
+                        {t("league.admin.competitions.openMatch")}
+                      </Link>
+                    ) : null}
+                    <StaffFlexRescheduleAction
+                      matchId={match.id}
+                      status={match.status}
+                      currentScheduledAt={match.scheduled_at}
+                      onDone={() => qc.invalidateQueries({ queryKey: ["admin-competitions-hub"] })}
+                    />
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        {data!.counts.activeFlexMatches > data!.activeFlexMatches.length && (
+          <p className="mt-2 text-[10px] text-mist">
+            {t("league.admin.competitions.showing")} {data!.activeFlexMatches.length}{" "}
+            {t("league.admin.competitions.of")} {data!.counts.activeFlexMatches}{" "}
+            {t("league.admin.competitions.activeMatches")}
+          </p>
         )}
       </section>
 
