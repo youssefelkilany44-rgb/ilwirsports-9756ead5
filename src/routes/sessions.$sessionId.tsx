@@ -1415,12 +1415,14 @@ function SessionDetailPageInner() {
               </Row>
             </div>
 
-            <WeatherCompanion
-              venueType={(s as any).venue_type ?? "outdoor"}
-              lat={s.lat}
-              lng={s.lng}
-              startAt={s.start_at}
-            />
+            {!isPastSession && (
+              <WeatherCompanion
+                venueType={(s as any).venue_type ?? "outdoor"}
+                lat={s.lat}
+                lng={s.lng}
+                startAt={s.start_at}
+              />
+            )}
 
             <div className="mt-4">
               <CapacityBar taken={joinedCount} total={s.capacity} />
@@ -1494,18 +1496,19 @@ function SessionDetailPageInner() {
             capacity={s.capacity}
             isHost={isHost}
             joinsLocked={!!s.joins_locked}
+            sessionEnded={isPastSession}
             height={320}
           />
         </section>
       )}
 
-      {s.start_at && (
+      {s.start_at && !isPastSession && (
         <section className="mt-4 px-5">
           <PrayerAwareCallout sessionId={sessionId} isHost={isHost} />
         </section>
       )}
 
-      {s.start_at && !isHost && (
+      {s.start_at && !isPastSession && !isHost && (
         <section className="mt-4 px-5">
           <PlayerPrayerCard sessionId={sessionId} lat={s.lat ?? null} lng={s.lng ?? null} />
         </section>
@@ -1670,11 +1673,13 @@ function SessionDetailPageInner() {
             initialMinConfirmed={(s as any).min_confirmed ?? null}
             initialAutoRelease={Boolean((s as any).auto_release_unconfirmed)}
           />
-          <PrayerContextPanel sessionId={sessionId} />
-          <AiConfirmCallsPanel
-            sessionId={sessionId}
-            initialEnabled={Boolean((s as any).ai_calls_enabled)}
-          />
+          {!isPastSession && <PrayerContextPanel sessionId={sessionId} />}
+          {(!isPastSession || Boolean((s as any).ai_calls_enabled)) && (
+            <AiConfirmCallsPanel
+              sessionId={sessionId}
+              initialEnabled={Boolean((s as any).ai_calls_enabled)}
+            />
+          )}
           <RsvpAuditTrail sessionId={sessionId} />
         </section>
       )}

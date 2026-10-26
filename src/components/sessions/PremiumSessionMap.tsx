@@ -31,6 +31,7 @@ type Props = {
   capacity?: number;
   isHost?: boolean;
   joinsLocked?: boolean | null;
+  sessionEnded?: boolean;
   height?: number;
 };
 
@@ -418,6 +419,7 @@ export function PremiumSessionMap(props: Props) {
     joinedCount = null,
     capacity = 0,
     isHost = false,
+    sessionEnded = false,
     height = 320,
   } = props;
 
@@ -1444,7 +1446,7 @@ export function PremiumSessionMap(props: Props) {
             Forecast is probabilistic — conditions may change closer to the session.
           </p>
 
-          {isHost && (risk.tone === "moderate" || risk.tone === "storm") && (
+          {!sessionEnded && isHost && (risk.tone === "moderate" || risk.tone === "storm") && (
             <button
               type="button"
               onClick={sendAlert}
@@ -1486,7 +1488,7 @@ export function PremiumSessionMap(props: Props) {
             <div className="text-[11px] text-mist">{mosque.km.toFixed(1)} km away</div>
           </a>
         )}
-        {!mosque && (
+        {!sessionEnded && !mosque && (
           <div className="rounded-2xl border border-white/5 bg-black/30 p-3 text-[11px] text-mist">
             No nearby mosque markers found yet.
           </div>
@@ -1720,7 +1722,7 @@ export function PremiumSessionMap(props: Props) {
                   : "Uses the session venue's coordinates. Tap “Use my location” to confirm using your device GPS — read on this page only, nothing uploaded."}
               </p>
 
-              {hasVenueCoords && (
+              {hasVenueCoords && !(sessionEnded && mosques.length === 0) && (
                 <a
                   href="#session-map"
                   aria-label={
