@@ -190,9 +190,12 @@ export function PickSpotSheet({
           }}
         />
 
-        <p className="text-sm text-pearl" aria-live="polite">
-          {selectedLabel}
-        </p>
+        <div aria-live="polite" className="space-y-1">
+          <p className="font-display text-base text-pearl">
+            {pick ? t("sessions.lineup.spot.takeQuestion", { slot: pick.slot }) : selectedLabel}
+          </p>
+          {pick && <p className="text-xs text-mist">{selectedLabel}</p>}
+        </div>
 
         {error && (
           <p role="alert" className="text-sm text-gold">

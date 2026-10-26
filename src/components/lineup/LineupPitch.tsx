@@ -1,13 +1,19 @@
 /**
- * Spec 023 T13 (FR-016): one team's pitch, drawn from the formation geometry.
+ * Spec 023 T13 (FR-016) + LINEUP-PREMIUM: one team's pitch, drawn from the formation geometry.
  *
- * Pure presentation: props in, `onPick` out. Geometry comes from
+ * Pure presentation: props in, `onPick` / `onMineTap` out. Geometry comes from
  * `src/lib/lineup/formations.ts`; nothing is redefined here. Text mirrors in RTL,
  * the pitch does not (slot x/y are physical left/top percentages).
  *
- * `anonymous` replaces every player name with "Taken" (private sessions, guest
- * preview). Guests never see names there and never get pick buttons (`canPick`).
+ * Each filled slot is a 56px badge: the player's photo inside their membership tier ring
+ * (AvatarTier, the same ring the rest of the app uses), or the initial when there is no photo.
+ * Empty slots are dashed rings with "+". The viewer's own slot glows emerald and, when `onMineTap`
+ * is given, opens the release / move actions.
+ *
+ * `anonymous` replaces every player name with "Taken" and draws no photo or tier (guest preview).
+ * Guests never get pick buttons (`canPick`).
  */
+import { useId } from "react";
 import {
   FORMATIONS,
   formationsFor,
@@ -20,6 +26,7 @@ import {
   type LineupSpot,
   type LineupView,
 } from "@/components/lineup/types";
+import { AvatarTier, asDisplayTier } from "@/components/identity/AvatarTier";
 import { useI18n } from "@/lib/i18n";
 
 export type LineupPitchMode = "view" | "pick";
@@ -30,13 +37,22 @@ export type LineupPitchProps = {
   mode: LineupPitchMode;
   /** Guests get false: no buttons are drawn, whatever the mode. */
   canPick?: boolean;
-  /** Replace every name with "Taken". */
+  /** Replace every name with "Taken", and draw no photo or tier. */
   anonymous?: boolean;
   /** Sport and format name, for example "Futsal" and "5v5". Optional. */
   sport?: string | null;
   format?: string | null;
   onPick?: (teamIndex: number, slot: string) => void;
+  /** The viewer tapped their own filled spot. Makes that badge a button. */
+  onMineTap?: (teamIndex: number, slot: string) => void;
 };
+
+/** Obsidian turf: a soft graphite vignette. The faint stripes are an SVG pattern, never bright green. */
+const FIELD_BACKGROUND =
+  "radial-gradient(120% 85% at 50% 30%, #1d2026 0%, #0e1014 58%, #060709 100%)";
+
+/** The badge size in px. Matches the 56px brief and the AvatarTier size. */
+const BADGE = 56;
 
 /**
  * The formation to draw. Prefers the sport and format when given. Otherwise it
@@ -65,15 +81,6 @@ function resolveFormation(
   return [...candidates].sort((a, b) => covered(b) - covered(a))[0] ?? null;
 }
 
-function initials(name: string): string {
-  return name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((p) => p.charAt(0).toUpperCase())
-    .join("");
-}
-
 /** Ordinal of a slot among slots that share its role, for the list text. */
 function roleOrdinals(slots: readonly FormationSlot[]): Map<string, number> {
   const seen = new Map<string, number>();
@@ -95,8 +102,10 @@ export function LineupPitch({
   sport,
   format,
   onPick,
+  onMineTap,
 }: LineupPitchProps) {
   const { t } = useI18n();
+  const turfId = useId();
   const formation = resolveFormation(view, sport, format);
   const team = view.teams.find((candidate) => candidate.index === teamIndex);
   const teamName = team?.name ?? t("sessions.lineup.teamFallback", { n: teamIndex + 1 });
@@ -139,19 +148,28 @@ export function LineupPitch({
   ];
 
   const slotStyle = (x: number, y: number) => ({ left: `${x}%`, top: `${y}%` });
+  const interactiveMine = !!onMineTap;
 
   return (
     <div className="w-full" data-lineup-pitch data-team={teamIndex}>
       <div
-        className="relative mx-auto aspect-[3/4] w-full max-w-sm overflow-hidden rounded-3xl border border-border bg-card/60"
-        aria-hidden={mode === "view" ? true : undefined}
+        data-pitch-field
+        className="relative mx-auto aspect-[3/4] w-full max-w-sm overflow-hidden rounded-3xl border border-white/10 shadow-[inset_0_0_70px_rgba(0,0,0,0.75),0_18px_40px_-18px_rgba(0,0,0,0.9)]"
+        style={{ backgroundColor: "#0e1014", backgroundImage: FIELD_BACKGROUND }}
+        aria-hidden={mode === "view" && !interactiveMine ? true : undefined}
       >
         <svg
           viewBox="0 0 100 133"
           preserveAspectRatio="none"
-          className="pointer-events-none absolute inset-0 h-full w-full text-pearl/25"
+          className="pointer-events-none absolute inset-0 h-full w-full text-pearl/20"
           aria-hidden="true"
         >
+          <defs>
+            <pattern id={turfId} width="100" height="22.16" patternUnits="userSpaceOnUse">
+              <rect width="100" height="11.08" fill="rgba(255,255,255,0.03)" />
+            </pattern>
+          </defs>
+          <rect x="0" y="0" width="100" height="133" fill={`url(#${turfId})`} />
           <g fill="none" stroke="currentColor" strokeWidth="0.6" vectorEffect="non-scaling-stroke">
             <rect x="2" y="2" width="96" height="129" />
             <line x1="2" y1="66.5" x2="98" y2="66.5" />
@@ -166,6 +184,31 @@ export function LineupPitch({
           const mineHere = isMine(slot.key);
           if (spot) {
             const name = nameOf(spot);
+            const badge = anonymous ? (
+              <span
+                aria-hidden="true"
+                className="grid place-items-center rounded-full border border-white/20 bg-onyx text-base text-pearl"
+                style={{ width: BADGE, height: BADGE }}
+              >
+                ·
+              </span>
+            ) : (
+              <AvatarTier
+                userId={spot.userId || null}
+                avatarUrl={spot.avatarUrl ?? null}
+                displayName={spot.displayName}
+                tier={asDisplayTier(spot.tier ?? "free")}
+                size={BADGE}
+                noOpen
+              />
+            );
+            const mineBadge = mineHere ? (
+              <span className="rounded-full shadow-[0_0_0_2px_var(--emerald-glow),0_0_24px_-2px_var(--emerald-glow)]">
+                {badge}
+              </span>
+            ) : (
+              badge
+            );
             return (
               <div
                 key={slot.key}
@@ -175,23 +218,37 @@ export function LineupPitch({
                 className="absolute flex w-20 -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-1"
                 style={slotStyle(slot.x, slot.y)}
               >
-                <span
-                  aria-hidden="true"
-                  className={`grid h-11 w-11 place-items-center rounded-full border-2 text-xs font-bold text-pearl ${tone.ring} ${tone.fill} ${mineHere ? "ring-2 ring-emerald-glow ring-offset-2 ring-offset-background" : ""}`}
-                >
-                  {anonymous ? "·" : initials(spot.displayName)}
+                <span className="relative inline-flex">
+                  {mineHere && interactiveMine ? (
+                    <button
+                      type="button"
+                      aria-label={t("sessions.lineup.mine.tapLabel", {
+                        slot: slot.label,
+                        team: teamName,
+                      })}
+                      onClick={() => onMineTap?.(teamIndex, slot.key)}
+                      className="rounded-full motion-safe:transition-transform motion-safe:active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                    >
+                      {mineBadge}
+                    </button>
+                  ) : (
+                    mineBadge
+                  )}
+                  {spot.tick && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-background/90 px-1 text-[11px] leading-none text-pearl ring-1 ring-white/15"
+                    >
+                      {spot.tick.symbol}
+                    </span>
+                  )}
                 </span>
                 <span className="max-w-full truncate text-[11px] font-semibold text-pearl">
                   {name}
                 </span>
-                {spot.tick && (
-                  <span
-                    aria-hidden="true"
-                    className="rounded-full bg-background/80 px-1.5 text-[10px] text-pearl"
-                  >
-                    {spot.tick.symbol}
-                  </span>
-                )}
+                <span className="text-[10px] uppercase tracking-[0.18em] text-mist">
+                  {slot.label}
+                </span>
               </div>
             );
           }
@@ -209,12 +266,16 @@ export function LineupPitch({
                   type="button"
                   aria-label={t("sessions.lineup.pickIn", { slot: slot.label, team: teamName })}
                   onClick={() => onPick?.(teamIndex, slot.key)}
-                  className={`grid min-h-11 min-w-11 place-items-center rounded-full border-2 border-dashed border-pearl/40 text-lg text-pearl transition-colors hover:border-gold hover:text-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold`}
+                  style={{ width: BADGE, height: BADGE }}
+                  className="grid min-h-11 min-w-11 place-items-center rounded-full border-2 border-dashed border-pearl/40 text-xl text-pearl motion-safe:transition-colors motion-safe:active:scale-95 hover:border-gold hover:text-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
                 >
                   <span aria-hidden="true">+</span>
                 </button>
               ) : (
-                <span className="grid h-11 w-11 place-items-center rounded-full border-2 border-dashed border-pearl/30 text-[10px] text-mist">
+                <span
+                  style={{ width: BADGE, height: BADGE }}
+                  className="grid place-items-center rounded-full border-2 border-dashed border-pearl/30 text-[10px] text-mist"
+                >
                   {t("sessions.lineup.open")}
                 </span>
               )}
@@ -225,6 +286,11 @@ export function LineupPitch({
           );
         })}
       </div>
+
+      <p className="mt-2 flex items-center justify-center gap-2 text-[10px] uppercase tracking-[0.22em] text-mist">
+        <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${tone.dot}`} />
+        <span className={tone.text}>{teamName}</span>
+      </p>
 
       {teamSpots.length === 0 && (
         <p className="mt-3 text-center text-xs text-mist">{t("sessions.lineup.empty")}</p>
@@ -241,7 +307,7 @@ export function LineupPitch({
               key={`${s.userId}-${i}`}
               data-bench-slot="SUB"
               data-state="filled"
-              className="flex min-h-11 min-w-11 flex-col items-center justify-center rounded-2xl border border-border px-2 py-1 text-[11px] text-pearl"
+              className="flex min-h-11 min-w-11 flex-col items-center justify-center rounded-2xl border border-white/10 bg-white/[0.03] px-2 py-1 text-[11px] text-pearl"
             >
               <span className="max-w-[88px] truncate">{nameOf(s)}</span>
               {s.tick && (
@@ -256,7 +322,7 @@ export function LineupPitch({
               type="button"
               disabled
               aria-disabled="true"
-              className="min-h-11 rounded-2xl border border-border px-3 text-[11px] text-mist disabled:cursor-not-allowed disabled:opacity-60"
+              className="min-h-11 rounded-2xl border border-white/10 px-3 text-[11px] text-mist disabled:cursor-not-allowed disabled:opacity-60"
             >
               {t("sessions.lineup.benchFull")}
             </button>
@@ -279,7 +345,7 @@ export function LineupPitch({
                     team: teamName,
                   })}
                   onClick={() => onPick?.(teamIndex, "SUB")}
-                  className="min-h-11 min-w-11 rounded-2xl border border-dashed border-pearl/40 px-3 text-lg text-pearl transition-colors hover:border-gold hover:text-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
+                  className="min-h-11 min-w-11 rounded-2xl border border-dashed border-pearl/40 px-3 text-lg text-pearl motion-safe:transition-colors hover:border-gold hover:text-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
                 >
                   <span aria-hidden="true">+</span>
                 </button>

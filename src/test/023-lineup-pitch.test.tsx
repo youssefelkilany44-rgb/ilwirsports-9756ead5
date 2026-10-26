@@ -305,3 +305,142 @@ describe("T17 — guest preview shows a read-only lineup", () => {
     expect(screen.queryByRole("region", { name: /lineup/i })).toBeNull();
   });
 });
+
+// ---------------------------------------------------------------------------
+// 023 LINEUP-PREMIUM: avatar badges in tier rings, initials fallback, guest
+// anonymity, the viewer's own spot as a tappable badge, and reduced motion.
+// ---------------------------------------------------------------------------
+describe("023 LINEUP-PREMIUM pitch: avatar badges, tier rings and my spot", () => {
+  function slotOf(container: HTMLElement, key: string): HTMLElement {
+    const el = container.querySelector(`[data-pitch-slot="${key}"]`);
+    if (!el) throw new Error(`slot ${key} not rendered`);
+    return el as HTMLElement;
+  }
+
+  it("a filled slot shows the player's photo inside their membership tier ring", () => {
+    const view = lineup({
+      spots: [
+        {
+          teamIndex: 0,
+          slot: "GK",
+          userId: "u1",
+          displayName: "Amir",
+          tick: { symbol: "✅", label: "Paid" },
+          avatarUrl: "https://cdn.example.test/amir.jpg",
+          tier: "elite",
+        },
+      ],
+    });
+    const { container } = render(<LineupPitch view={view} teamIndex={0} mode="view" />);
+    const slot = slotOf(container, "GK");
+    // SmartImage renders the photo with the player's name as alt; the name text below carries it for AT.
+    const photo = slot.querySelector("img");
+    expect(photo).not.toBeNull();
+    expect(photo?.getAttribute("alt")).toBe("Amir");
+    expect(photo?.getAttribute("src") ?? "").toContain("amir.jpg");
+    expect(within(slot).getByLabelText("Elite member")).toBeInTheDocument();
+  });
+
+  it("with no photo, the badge falls back to the player's initial inside the tier ring", () => {
+    const view = lineup({
+      spots: [
+        {
+          teamIndex: 0,
+          slot: "GK",
+          userId: "u1",
+          displayName: "Amir",
+          tick: null,
+          avatarUrl: null,
+          tier: "pro",
+        },
+      ],
+    });
+    const { container } = render(<LineupPitch view={view} teamIndex={0} mode="view" />);
+    const slot = slotOf(container, "GK");
+    expect(within(slot).queryByRole("img")).toBeNull();
+    expect(slot.textContent).toContain("A");
+  });
+
+  it("the tier ring follows the stored tier: free shows no crown marker", () => {
+    const view = lineup({
+      spots: [
+        { teamIndex: 0, slot: "GK", userId: "u1", displayName: "Amir", tick: null, tier: "free" },
+      ],
+    });
+    const { container } = render(<LineupPitch view={view} teamIndex={0} mode="view" />);
+    expect(within(slotOf(container, "GK")).queryByLabelText("Elite member")).toBeNull();
+  });
+
+  it("guest (anonymous) view: names read Taken and no photo or tier is shown", () => {
+    const view = lineup({
+      spots: [
+        {
+          teamIndex: 0,
+          slot: "GK",
+          userId: "u1",
+          displayName: "Amir",
+          tick: null,
+          avatarUrl: "https://cdn.example.test/amir.jpg",
+          tier: "elite",
+        },
+      ],
+    });
+    const { container } = render(
+      <LineupPitch view={view} teamIndex={0} mode="view" anonymous />,
+    );
+    const slot = slotOf(container, "GK");
+    expect(within(slot).queryByRole("img")).toBeNull();
+    expect(within(slot).queryByLabelText("Elite member")).toBeNull();
+    expect(screen.getAllByText("Taken").length).toBeGreaterThan(0);
+    expect(container.textContent).not.toContain("Amir");
+  });
+
+  it("my own filled slot is a tappable badge that reports its team and slot", async () => {
+    const onMineTap = vi.fn();
+    const view = lineup({
+      spots: [{ teamIndex: 0, slot: "GK", userId: "me", displayName: "Me", tick: null }],
+      mySpot: { teamIndex: 0, slot: "GK" },
+    });
+    render(<LineupPitch view={view} teamIndex={0} mode="view" onMineTap={onMineTap} />);
+    const mine = screen.getByRole("button", {
+      name: "Your spot: GK in Team Green. Tap for options.",
+    });
+    await userEvent.click(mine);
+    expect(onMineTap).toHaveBeenCalledWith(0, "GK");
+  });
+
+  it("the pitch has obsidian turf stripes and every animation is motion-safe", () => {
+    const view = lineup({
+      spots: [
+        {
+          teamIndex: 0,
+          slot: "GK",
+          userId: "me",
+          displayName: "Me",
+          tick: null,
+          avatarUrl: null,
+          tier: "plus",
+        },
+      ],
+      mySpot: { teamIndex: 0, slot: "GK" },
+    });
+    const { container } = render(
+      <LineupPitch view={view} teamIndex={0} mode="view" onMineTap={vi.fn()} />,
+    );
+    const field = container.querySelector("[data-pitch-field]") as HTMLElement;
+    expect(field).not.toBeNull();
+    // Turf stripes are an SVG pattern inside the field (never bright green).
+    expect(field.querySelector("pattern rect")).not.toBeNull();
+    expect(field.querySelector("pattern rect")?.getAttribute("fill")).toContain("255,255,255");
+    // Reduced-motion safe: every element that animates or transitions is gated by motion-safe:.
+    // Check each class token: an ungated animate-* or transition* utility is an offender.
+    const offenders = Array.from(container.querySelectorAll<HTMLElement>("[class]")).flatMap((el) =>
+      (el.getAttribute("class") ?? "")
+        .split(/\s+/)
+        .filter((token) => /^(animate-|transition)/.test(token))
+        .map((token) => `${el.tagName.toLowerCase()}:${token}`),
+    );
+    expect(offenders).toEqual([]);
+    expect(container.querySelector(".motion-safe\\:transition-transform, [class*='motion-safe:']")).not.toBeNull();
+  });
+});

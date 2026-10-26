@@ -476,3 +476,89 @@ describe("host_move_lineup_spot (service role only)", () => {
     ).rejects.toThrow(/NOT_HOST/);
   });
 });
+
+describe("release_my_lineup_spot (023 LINEUP-PREMIUM: a player releases only their own spot)", () => {
+  const RELEASE_MIGRATION_PATH = "supabase/migrations/20261026150000_lineup_release_spot.sql";
+
+  beforeAll(async () => {
+    // The release migration is applied on top of the lineup migration loaded by the file's beforeAll.
+    await db.exec(readFileSync(join(process.cwd(), RELEASE_MIGRATION_PATH), "utf8"));
+  });
+
+  const release = (sub: string | undefined, session: string) =>
+    asUser("authenticated", sub, async () =>
+      (
+        await db.query<{ r: unknown }>(`SELECT public.release_my_lineup_spot($1::uuid) AS r`, [session])
+      ).rows[0].r,
+    );
+
+  it("releases my own spot and leaves the session with me still joined", async () => {
+    const s = await seedSession();
+    await claim(P1, s, 0, "GK");
+    expect(await release(P1, s)).toEqual({ released: true });
+    expect(await spotsOf(s)).toEqual([]);
+    const joined = await db.query<{ status: string }>(
+      `SELECT status FROM public.session_participants WHERE session_id = $1 AND user_id = $2`,
+      [s, P1],
+    );
+    expect(joined.rows).toEqual([{ status: "joined" }]);
+  });
+
+  it("never touches another player's spot", async () => {
+    const s = await seedSession();
+    await claim(P1, s, 0, "GK");
+    await claim(P2, s, 1, "GK");
+    expect(await release(P1, s)).toEqual({ released: true });
+    const left = await spotsOf(s);
+    expect(left).toEqual([expect.objectContaining({ user_id: P2, team_index: 1, slot_key: "GK" })]);
+  });
+
+  it("with no spot of my own it releases nothing and changes nothing", async () => {
+    const s = await seedSession();
+    await claim(P2, s, 1, "GK");
+    expect(await release(P1, s)).toEqual({ released: false });
+    expect(await spotsOf(s)).toEqual([expect.objectContaining({ user_id: P2 })]);
+  });
+
+  it("refuses an unauthenticated caller", async () => {
+    const s = await seedSession();
+    await expect(asUser("authenticated", undefined, () => release(undefined, s))).rejects.toThrow(
+      /UNAUTHENTICATED/,
+    );
+  });
+
+  it("anon has no EXECUTE on release_my_lineup_spot", async () => {
+    const s = await seedSession();
+    await expect(
+      asUser("anon", undefined, () =>
+        db.query(`SELECT public.release_my_lineup_spot($1::uuid)`, [s]),
+      ),
+    ).rejects.toThrow(/permission denied/i);
+  });
+
+  it("refuses a release on a completed or cancelled session", async () => {
+    const done = await seedSession({ status: "completed" });
+    await db.query(
+      `INSERT INTO public.session_lineup_spots (session_id, user_id, team_index, slot_key) VALUES ($1, $2, 0, 'GK')`,
+      [done, P1],
+    );
+    await expect(release(P1, done)).rejects.toThrow(/SESSION_ENDED/);
+    const cancelled = await seedSession({ status: "cancelled" });
+    await db.query(
+      `INSERT INTO public.session_lineup_spots (session_id, user_id, team_index, slot_key) VALUES ($1, $2, 0, 'GK')`,
+      [cancelled, P1],
+    );
+    await expect(release(P1, cancelled)).rejects.toThrow(/SESSION_ENDED/);
+    expect(await spotsOf(done)).toEqual([expect.objectContaining({ user_id: P1 })]);
+  });
+
+  it("refuses a release once the session end time has passed", async () => {
+    const past = await seedSession({ endAt: new Date(Date.now() - 3_600_000).toISOString() });
+    await db.query(
+      `INSERT INTO public.session_lineup_spots (session_id, user_id, team_index, slot_key)
+       VALUES ($1, $2, 0, 'GK')`,
+      [past, P1],
+    );
+    await expect(release(P1, past)).rejects.toThrow(/SESSION_ENDED/);
+  });
+});

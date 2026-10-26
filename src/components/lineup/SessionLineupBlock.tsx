@@ -8,6 +8,7 @@
  */
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { PremiumButton, PremiumSheet } from "@/components/ui/ilwir";
 import { LineupPitch } from "@/components/lineup/LineupPitch";
 import { LineupTeamTabs } from "@/components/lineup/LineupTeamTabs";
 import type { LineupView } from "@/components/lineup/types";
@@ -180,8 +181,34 @@ export function SessionLineupBlock({
 }: SessionLineupBlockProps) {
   const query = useSessionLineupQuery(sessionId, viewerId);
   const [chosenTeam, setChosenTeam] = useState<number | null>(null);
+  // LINEUP-PREMIUM: tapping my own spot opens release / move. Only the viewer's own row is touched.
+  const [mineOpen, setMineOpen] = useState(false);
+  const [releasing, setReleasing] = useState(false);
+  const [releaseError, setReleaseError] = useState<string | null>(null);
   const data = query.data ?? null;
   const { t } = useI18n();
+
+  async function releaseMine() {
+    if (releasing) return;
+    setReleasing(true);
+    setReleaseError(null);
+    try {
+      // Loaded on demand, like the other server-function calls on this page.
+      const { releaseMyLineupSpot } = await import("@/lib/lineup/lineup.functions");
+      const r = await releaseMyLineupSpot({ data: { session_id: sessionId } });
+      if (r.ok) {
+        setMineOpen(false);
+        // Refetch the same query: the spot is gone, and the player is still joined.
+        await query.refetch();
+        return;
+      }
+      setReleaseError(r.message ?? t("sessions.lineup.mine.releaseFailed"));
+    } catch {
+      setReleaseError(t("sessions.lineup.mine.releaseFailed"));
+    } finally {
+      setReleasing(false);
+    }
+  }
 
   if (query.isLoading && !data) {
     return (
@@ -240,6 +267,16 @@ export function SessionLineupBlock({
   const view = member ?? guestAsView(guest as PublicLineupView);
   const pickable = canPick && !!member && !member.mySpot;
   const active = chosenTeam ?? view.teams[0]?.index ?? 0;
+  const mine = member?.mySpot ?? null;
+  const mineTeamName = mine
+    ? (view.teams.find((team) => team.index === mine.teamIndex)?.name ??
+      t("sessions.lineup.teamFallback", { n: mine.teamIndex + 1 }))
+    : "";
+  const mineSlotLabel = mine
+    ? (formationsFor(view.sport, view.format)
+        .find((f) => f.name === view.formation)
+        ?.slots.find((slot) => slot.key === mine.slot)?.label ?? mine.slot)
+    : "";
 
   return (
     <section aria-labelledby="lineup-heading" data-session-lineup="pitch" className="space-y-4">
@@ -255,7 +292,65 @@ export function SessionLineupBlock({
         sport={view.sport}
         format={view.format}
         onPick={(teamIndex, slot) => onPick?.(teamIndex, slot)}
+        onMineTap={member && mine ? () => setMineOpen(true) : undefined}
       />
+      {member && mine && (
+        <PremiumSheet
+          open={mineOpen}
+          onClose={() => {
+            setMineOpen(false);
+            setReleaseError(null);
+          }}
+          eyebrow={t("sessions.lineup.heading")}
+          title={t("sessions.lineup.mine.title")}
+          tone="emerald"
+        >
+          <div className="space-y-4">
+            <p className="text-base font-semibold text-pearl">
+              {t("sessions.lineup.mine.detail", { slot: mineSlotLabel, team: mineTeamName })}
+            </p>
+            <p className="text-sm text-mist">{t("sessions.lineup.mine.hint")}</p>
+            {releaseError && (
+              <p role="alert" className="text-sm text-gold">
+                {releaseError}
+              </p>
+            )}
+            <div className="grid gap-2">
+              <PremiumButton
+                variant="outline"
+                size="lg"
+                loading={releasing}
+                disabled={releasing}
+                onClick={() => void releaseMine()}
+                className="w-full"
+              >
+                {releasing
+                  ? t("sessions.lineup.mine.releasing")
+                  : t("sessions.lineup.mine.release")}
+              </PremiumButton>
+              <PremiumButton
+                variant="primary"
+                size="lg"
+                disabled={releasing}
+                onClick={() => {
+                  setMineOpen(false);
+                  onPickYourSpot?.();
+                }}
+                className="w-full"
+              >
+                {t("sessions.lineup.mine.move")}
+              </PremiumButton>
+              <button
+                type="button"
+                onClick={() => setMineOpen(false)}
+                className="min-h-11 w-full rounded-full text-sm font-semibold text-mist transition-colors hover:text-pearl"
+              >
+                {t("sessions.lineup.spot.close")}
+              </button>
+            </div>
+          </div>
+        </PremiumSheet>
+      )}
       {pickable && (
         <button
           type="button"

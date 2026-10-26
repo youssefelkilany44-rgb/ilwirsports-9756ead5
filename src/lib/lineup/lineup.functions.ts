@@ -14,6 +14,7 @@ import {
   joinAndClaimSpot,
   loadPublicSessionLineup,
   loadSessionLineup,
+  releaseSpot,
   saveLineupSettings,
   setWhatsappLink,
 } from "@/lib/lineup/lineup.server";
@@ -57,6 +58,15 @@ export const claimLineupSpot = createServerFn({ method: "POST" })
       teamIndex: data.team_index,
       slot: data.slot,
     });
+  });
+
+/** Player: give back my own spot. Only my row is removed, and I stay joined. */
+export const releaseMyLineupSpot = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ session_id: uuid }).strict().parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase } = context as { supabase: any };
+    return releaseSpot(supabase, { sessionId: data.session_id });
   });
 
 export const joinAndClaimLineupSpot = createServerFn({ method: "POST" })

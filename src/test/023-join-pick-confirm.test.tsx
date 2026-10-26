@@ -18,6 +18,7 @@ const state = vi.hoisted(() => ({
   lineupError: false,
   groupUrl: null as string | null,
   myPayment: null as any,
+  refetchLineup: vi.fn(),
 }));
 
 vi.mock("@tanstack/react-router", () => ({
@@ -48,7 +49,7 @@ vi.mock("@tanstack/react-query", () => ({
         data: state.lineupData,
         isLoading: false,
         isError: state.lineupError,
-        refetch: vi.fn(),
+        refetch: state.refetchLineup,
       };
     if (queryKey[0] === "session-private-links")
       return { data: state.groupUrl, isLoading: false, isError: false, refetch: vi.fn() };
@@ -119,6 +120,7 @@ vi.mock("@/lib/lineup/lineup.functions", () => ({
   getPublicSessionLineup: vi.fn(),
   claimLineupSpot: vi.fn(),
   joinAndClaimLineupSpot: vi.fn(),
+  releaseMyLineupSpot: vi.fn(),
   getSessionPrivateLinks: vi.fn(),
 }));
 vi.mock("@/lib/session-reviews.functions", () => ({
@@ -292,6 +294,7 @@ import { SessionDetailPage } from "@/routes/sessions.$sessionId";
 import {
   claimLineupSpot,
   getPublicSessionLineup,
+  releaseMyLineupSpot,
   joinAndClaimLineupSpot,
 } from "@/lib/lineup/lineup.functions";
 import { joinSession } from "@/lib/sessions.functions";
@@ -794,5 +797,96 @@ describe("023 FR-013 paid You're in sheet", () => {
     cleanup();
     render(<SessionDetailPage />);
     expect(screen.queryByText("You're in")).toBeNull();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// 023 LINEUP-PREMIUM: tap my own spot to release or move; tap an empty spot, confirm, claim.
+// ---------------------------------------------------------------------------
+describe("023 LINEUP-PREMIUM: my spot actions and the take-spot confirm", () => {
+  function heldMemberView(): any {
+    return memberView({
+      spots: [
+        {
+          teamIndex: 0,
+          slot: "GK",
+          userId: "player-023",
+          displayName: "Me",
+          tick: null,
+          avatarUrl: null,
+          tier: "free",
+        },
+      ],
+      mySpot: { teamIndex: 0, slot: "GK" },
+    });
+  }
+
+  it("tap my spot → Release spot calls releaseMyLineupSpot with the session and refetches", async () => {
+    vi.mocked(releaseMyLineupSpot).mockResolvedValue({ ok: true, released: true } as any);
+    state.lineupData = { kind: "member", view: heldMemberView() };
+    render(<SessionLineupBlock sessionId="session-023" viewerId="player-023" canPick={false} />);
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Your spot: Goalkeeper in Team Green. Tap for options." }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Release spot" }));
+
+    await waitFor(() =>
+      expect(releaseMyLineupSpot).toHaveBeenCalledWith({ data: { session_id: "session-023" } }),
+    );
+    await waitFor(() => expect(state.refetchLineup).toHaveBeenCalled());
+  });
+
+  it("a refused release keeps the spot and shows the plain message", async () => {
+    vi.mocked(releaseMyLineupSpot).mockResolvedValue({
+      ok: false,
+      code: "SESSION_ENDED",
+      message: "This session has ended",
+    } as any);
+    state.lineupData = { kind: "member", view: heldMemberView() };
+    render(<SessionLineupBlock sessionId="session-023" viewerId="player-023" canPick={false} />);
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Your spot: Goalkeeper in Team Green. Tap for options." }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Release spot" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("This session has ended");
+    expect(state.refetchLineup).not.toHaveBeenCalled();
+  });
+
+  it("tap my spot → Move to another spot closes the actions and opens the picker, releasing nothing", async () => {
+    const onPickYourSpot = vi.fn();
+    state.lineupData = { kind: "member", view: heldMemberView() };
+    render(
+      <SessionLineupBlock
+        sessionId="session-023"
+        viewerId="player-023"
+        canPick={false}
+        onPickYourSpot={onPickYourSpot}
+      />,
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Your spot: Goalkeeper in Team Green. Tap for options." }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Move to another spot" }));
+
+    expect(onPickYourSpot).toHaveBeenCalledTimes(1);
+    expect(releaseMyLineupSpot).not.toHaveBeenCalled();
+  });
+
+  it("tap an empty spot → Take confirm sheet → Confirm claims that spot", async () => {
+    vi.mocked(claimLineupSpot).mockResolvedValue({ ok: true, teamIndex: 0, slot: "FIXO" } as any);
+    const props = sheetProps({ mode: "claim", isFree: true, initial: { teamIndex: 0, slot: "FIXO" } });
+    render(<PickSpotSheet {...(props as any)} />);
+
+    expect(screen.getByText("Take FIXO?")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+    await waitFor(() =>
+      expect(claimLineupSpot).toHaveBeenCalledWith({
+        data: { session_id: "session-023", team_index: 0, slot: "FIXO" },
+      }),
+    );
   });
 });

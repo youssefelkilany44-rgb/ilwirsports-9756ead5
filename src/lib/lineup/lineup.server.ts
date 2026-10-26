@@ -187,16 +187,32 @@ async function currentUserId(client: any): Promise<string | null> {
   }
 }
 
-/** Public profile display names only. Never phone, email or private profile fields. */
-async function profileNames(client: any, userIds: string[]): Promise<Map<string, string>> {
-  const names = new Map<string, string>();
-  if (userIds.length === 0) return names;
-  const { data } = await client.from("profiles").select("id,display_name").in("id", userIds);
+type PublicProfile = { displayName: string; avatarUrl?: string; tier?: string };
+
+/**
+ * Public profile fields only: display name, photo and membership tier (the same columns the roster
+ * reads). Never phone, email or private profile fields. A missing photo or tier stays absent.
+ */
+async function profilePublic(client: any, userIds: string[]): Promise<Map<string, PublicProfile>> {
+  const profiles = new Map<string, PublicProfile>();
+  if (userIds.length === 0) return profiles;
+  const { data } = await client
+    .from("profiles")
+    .select("id,display_name,avatar_url,display_tier")
+    .in("id", userIds);
   for (const row of (data ?? []) as Row[]) {
     const name = String(row.display_name ?? "").trim();
-    names.set(String(row.id), name || "Player");
+    const avatar =
+      typeof row.avatar_url === "string" && row.avatar_url ? row.avatar_url : undefined;
+    const tier =
+      typeof row.display_tier === "string" && row.display_tier ? row.display_tier : undefined;
+    profiles.set(String(row.id), {
+      displayName: name || "Player",
+      ...(avatar ? { avatarUrl: avatar } : {}),
+      ...(tier ? { tier } : {}),
+    });
   }
-  return names;
+  return profiles;
 }
 
 type ParticipantState = {
@@ -302,23 +318,28 @@ export async function loadSessionLineup(
 
   const spotRows = await readSpotRows(client, sessionId);
   const userIds = [...new Set(spotRows.map((row) => row.user_id))];
-  const [names, state] = await Promise.all([
-    profileNames(client, userIds),
+  const [profiles, state] = await Promise.all([
+    profilePublic(client, userIds),
     participantState(client, sessionId, userIds),
   ]);
   const sessionIsFree = Number(session.fee_cents ?? 0) <= 0;
 
-  const spots: LineupSpot[] = spotRows.map((row) => ({
-    teamIndex: Number(row.team_index),
-    slot: row.slot_key,
-    userId: row.user_id,
-    displayName: names.get(row.user_id) ?? "Player",
-    tick: tickFor({
-      sessionIsFree,
-      participantStatus: state.statusByUser.get(row.user_id) ?? null,
-      payment: (state.paymentByUser.get(row.user_id) as TickPayment | undefined) ?? null,
-    }),
-  }));
+  const spots: LineupSpot[] = spotRows.map((row) => {
+    const profile = profiles.get(row.user_id);
+    return {
+      teamIndex: Number(row.team_index),
+      slot: row.slot_key,
+      userId: row.user_id,
+      displayName: profile?.displayName ?? "Player",
+      ...(profile?.avatarUrl ? { avatarUrl: profile.avatarUrl } : {}),
+      ...(profile?.tier ? { tier: profile.tier } : {}),
+      tick: tickFor({
+        sessionIsFree,
+        participantStatus: state.statusByUser.get(row.user_id) ?? null,
+        payment: (state.paymentByUser.get(row.user_id) as TickPayment | undefined) ?? null,
+      }),
+    };
+  });
 
   const mine = viewerId ? spots.find((spot) => spot.userId === viewerId) : undefined;
   return {
@@ -368,14 +389,19 @@ export async function loadPublicSessionLineup(
   };
   if (!isPublic) return { ...base, spots: null };
 
-  const names = await profileNames(admin, [...new Set(active.map((row) => row.user_id))]);
+  const profiles = await profilePublic(admin, [...new Set(active.map((row) => row.user_id))]);
   return {
     ...base,
-    spots: active.map((row) => ({
-      teamIndex: Number(row.team_index),
-      slot: row.slot_key,
-      displayName: names.get(row.user_id) ?? "Player",
-    })),
+    spots: active.map((row) => {
+      const profile = profiles.get(row.user_id);
+      return {
+        teamIndex: Number(row.team_index),
+        slot: row.slot_key,
+        displayName: profile?.displayName ?? "Player",
+        ...(profile?.avatarUrl ? { avatarUrl: profile.avatarUrl } : {}),
+        ...(profile?.tier ? { tier: profile.tier } : {}),
+      };
+    }),
   };
 }
 
@@ -391,6 +417,21 @@ export async function claimSpot(
   });
   if (error) return fromRpcError(error);
   return { ok: true, teamIndex: input.teamIndex, slot: input.slot };
+}
+
+/**
+ * Player: give back my own spot. Only my row is removed; I stay joined to the session. The RPC
+ * re-checks that the session is still open. Moving is a claim of another slot, not a release.
+ */
+export async function releaseSpot(
+  client: any,
+  input: { sessionId: string },
+): Promise<LineupOutcome<{ released: boolean }>> {
+  const { data, error } = await client.rpc("release_my_lineup_spot", {
+    p_session_id: input.sessionId,
+  });
+  if (error) return fromRpcError(error);
+  return { ok: true, released: (data as Row | null)?.released === true };
 }
 
 /** Free or paid join with the spot in one transaction. A failed claim rolls the join back. */

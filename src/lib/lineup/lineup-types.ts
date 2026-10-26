@@ -13,6 +13,10 @@ export type LineupSpot = {
   userId: string;
   displayName: string;
   tick: LineupTick | null;
+  /** Public profile photo. Absent when the player has none. */
+  avatarUrl?: string | null;
+  /** Membership tier key for the avatar ring ("free" | "plus" | "pro" | "elite"). Absent when unknown. */
+  tier?: string | null;
 };
 
 export type LineupView = {
@@ -31,7 +35,15 @@ export type LineupView = {
   canEdit: boolean;
 };
 
-export type PublicLineupSpot = { teamIndex: number; slot: string; displayName: string };
+export type PublicLineupSpot = {
+  teamIndex: number;
+  slot: string;
+  displayName: string;
+  /** Public profile photo, public sessions only. Absent when the player has none. */
+  avatarUrl?: string | null;
+  /** Membership tier key, public sessions only. Absent when unknown. */
+  tier?: string | null;
+};
 
 /** Anonymous view. `spots` is null for a private session: only the per-team counts are shown. */
 export type PublicLineupView = {

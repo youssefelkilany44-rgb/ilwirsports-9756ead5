@@ -6,6 +6,8 @@
  * write RPC runs. The audit writer, the notify helper and the service-role client are stubbed.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 
 const SESSION = "11111111-1111-4111-8111-111111111111";
 const HOST = "22222222-2222-4222-8222-222222222222";
@@ -53,6 +55,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
 }));
 
 import {
+  releaseSpot,
   claimSpot,
   getPrivateLinks,
   hostMoveSpot,
@@ -726,5 +729,89 @@ describe("023 FR-008/FR-011: enabled and team names on saveLineupSettings", () =
       { index: 0, name: "Ahmad FC", color: "green" },
       { index: 1, name: "Gold Crew", color: "gold" },
     ]);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// 023 LINEUP-PREMIUM: profile photo and tier on each spot, and the release path.
+// ---------------------------------------------------------------------------
+describe("023 LINEUP-PREMIUM: avatar and tier on each spot", () => {
+  it("member view carries the public photo and tier of each player, never phone or email", async () => {
+    const tables = baseTables();
+    tables.profiles[0] = {
+      ...tables.profiles[0],
+      avatar_url: "https://cdn.example.test/amir.jpg",
+      display_tier: "elite",
+    };
+    const { client } = makeDb({ tables, user: PLAYER_A });
+    const view = await loadSessionLineup(client, SESSION, PLAYER_A);
+    const amir = view?.spots.find((spot) => spot.userId === PLAYER_A);
+    expect(amir).toMatchObject({
+      displayName: "Amir",
+      avatarUrl: "https://cdn.example.test/amir.jpg",
+      tier: "elite",
+    });
+    // Bilal has no photo or tier saved: the fields stay absent, not invented.
+    const bilal = view?.spots.find((spot) => spot.userId === PLAYER_B);
+    expect(bilal?.avatarUrl).toBeUndefined();
+    expect(bilal?.tier).toBeUndefined();
+    expect(JSON.stringify(view)).not.toMatch(/\+60|@example\.com/);
+  });
+
+  it("public session view carries photo and tier; a private session still has no spots at all", async () => {
+    const tables = baseTables({ visibility: "public" });
+    tables.profiles[0] = { ...tables.profiles[0], avatar_url: "https://cdn.example.test/amir.jpg", display_tier: "pro" };
+    const pub = await loadPublicSessionLineup(makeDb({ tables }).client, SESSION);
+    expect(pub?.spots).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ displayName: "Amir", avatarUrl: "https://cdn.example.test/amir.jpg", tier: "pro" }),
+      ]),
+    );
+    const priv = await loadPublicSessionLineup(
+      makeDb({ tables: baseTables({ visibility: "private" }) }).client,
+      SESSION,
+    );
+    expect(priv?.spots).toBeNull();
+    expect(JSON.stringify(priv)).not.toMatch(/avatar|tier|cdn\.example/);
+  });
+});
+
+describe("023 LINEUP-PREMIUM: releaseSpot removes only the caller's own spot", () => {
+  it("calls release_my_lineup_spot with the session and reports released", async () => {
+    const calls: Array<{ name: string; args: Record<string, unknown> }> = [];
+    const { client } = makeDb({
+      tables: baseTables(),
+      user: PLAYER_A,
+      rpc: (name: string, args: Record<string, unknown>) => {
+        calls.push({ name, args });
+        return { data: { released: true }, error: null };
+      },
+    });
+    const result = await releaseSpot(client, { sessionId: SESSION });
+    expect(result).toEqual({ ok: true, released: true });
+    expect(calls).toEqual([{ name: "release_my_lineup_spot", args: { p_session_id: SESSION } }]);
+  });
+
+  it("maps SESSION_ENDED to a plain message and never echoes raw database text", async () => {
+    const { client } = makeDb({
+      tables: baseTables(),
+      user: PLAYER_A,
+      rpc: () => ({ data: null, error: { message: "P0001: SESSION_ENDED" } }),
+    });
+    expect(await releaseSpot(client, { sessionId: SESSION })).toEqual({
+      ok: false,
+      code: "SESSION_ENDED",
+      message: "This session has ended",
+    });
+  });
+
+  it("the server function is exported, behind sign-in, and calls releaseSpot", () => {
+    const source = readFileSync(join(process.cwd(), "src/lib/lineup/lineup.functions.ts"), "utf8");
+    const start = source.indexOf("export const releaseMyLineupSpot");
+    expect(start).toBeGreaterThan(-1);
+    const block = source.slice(start, start + 600);
+    expect(block).toContain("requireSupabaseAuth");
+    expect(block).toContain("releaseSpot(");
+    expect(block).toContain("session_id: uuid");
   });
 });
