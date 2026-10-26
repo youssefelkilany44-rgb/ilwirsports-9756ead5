@@ -6063,3 +6063,10 @@ NEXT: coordinator reviews the 10 origin commits and reconciles `release/022`, re
 - DID: the club "Create Team" wizard now computes `expectedConductHash` from the selected season's `code_of_conduct_md` (added to the seasons select and `EligibleSeason`), the submit step shows the effective conduct text with a required acceptance checkbox (`conduct_accepted` in the draft schema), and `submit()` refuses to register without acceptance + sends `conduct_version_hash` to `registerForLeagueSeason`. Files: `src/routes/clubs_.$clubId.teams.new.tsx`, `src/components/clubs/team-wizard-steps.tsx`, `src/lib/team-wizard.schema.ts`, `src/test/022-lg-conduct-gate.test.ts`.
 - EVIDENCE: `022-lg-conduct-gate` 19/19 (incl. new third-surface test), `tsgo --noEmit` clean, build log "no build errors".
 - NOT DONE: no live browser walkthrough of the club wizard journey (needs an authenticated captain + open season).
+
+## 2026-10-26 — Build fix: session-article automation node:crypto (not pushed)
+
+- DID: the build failed with MISSING_EXPORT — `createHash` from `node:crypto` was externalized in the client bundle for `src/lib/session-article/automation.server.ts` (reachable from the client graph via the dynamic import in `createSession`'s handler in `src/lib/sessions.functions.ts`). Added `src/lib/sha256.ts` (pure-JS SHA-256, same proven implementation as `push-track-token.server.ts`, no `crypto` import) and switched `factsHash()` to `sha256Hex`.
+- EVIDENCE: `sha256Hex` verified byte-identical to `node:crypto` createHash("sha256") over empty/ASCII/multibyte/100k-char samples; `023-session-article-create` + `023-session-article-backfill` 9/9. Note: the first hand-transcribed K-table was corrupt and caught by the node comparison — the shipped file is extracted mechanically from the proven implementation.
+- NOT DONE: automatic preview build entry for this fix not yet observed (harness builds after the turn); no push, no publish.
+- NEXT: check /tmp/observability/build-errors.log for "build OK", then publish gate as usual.

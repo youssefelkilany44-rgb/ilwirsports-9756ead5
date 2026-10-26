@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { sha256Hex } from "@/lib/sha256";
 import { buildSessionArticleFacts, type SessionArticleFacts } from "@/lib/session-article/facts";
 import { numbersAreGrounded, sessionArticleIndexable, slopLint } from "@/lib/session-article/gates";
 import { renderSessionArticleTemplate } from "@/lib/session-article/template";
@@ -68,7 +68,7 @@ function initialFacts(session: SessionRow): SessionArticleFacts {
 }
 
 function factsHash(facts: SessionArticleFacts): string {
-  return createHash("sha256").update(JSON.stringify(facts)).digest("hex");
+  return sha256Hex(JSON.stringify(facts));
 }
 
 function articlePayload(session: SessionRow, facts: SessionArticleFacts, slug: string) {

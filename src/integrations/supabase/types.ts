@@ -612,6 +612,7 @@ export type Database = {
           product_id: string | null
           published_at: string | null
           seo_title: string | null
+          session_id: string | null
           slug: string
           sport_slug: string | null
           status: string
@@ -637,6 +638,7 @@ export type Database = {
           product_id?: string | null
           published_at?: string | null
           seo_title?: string | null
+          session_id?: string | null
           slug: string
           sport_slug?: string | null
           status?: string
@@ -662,6 +664,7 @@ export type Database = {
           product_id?: string | null
           published_at?: string | null
           seo_title?: string | null
+          session_id?: string | null
           slug?: string
           sport_slug?: string | null
           status?: string
@@ -681,6 +684,13 @@ export type Database = {
             columns: ["product_id"]
             isOneToOne: false
             referencedRelation: "store_public_products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "articles_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "sessions"
             referencedColumns: ["id"]
           },
         ]
@@ -770,6 +780,13 @@ export type Database = {
             columns: ["participant_id"]
             isOneToOne: false
             referencedRelation: "session_participants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "attendance_audit_log_participant_id_fkey"
+            columns: ["participant_id"]
+            isOneToOne: false
+            referencedRelation: "session_participants_host"
             referencedColumns: ["id"]
           },
           {
@@ -939,6 +956,13 @@ export type Database = {
             columns: ["participant_id"]
             isOneToOne: false
             referencedRelation: "session_participants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "attendance_qr_challenges_participant_id_fkey"
+            columns: ["participant_id"]
+            isOneToOne: false
+            referencedRelation: "session_participants_host"
             referencedColumns: ["id"]
           },
           {
@@ -4928,6 +4952,60 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      marketing_email_consent: {
+        Row: {
+          opted_in: boolean
+          opted_in_at: string | null
+          unsubscribed_at: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          opted_in?: boolean
+          opted_in_at?: string | null
+          unsubscribed_at?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          opted_in?: boolean
+          opted_in_at?: string | null
+          unsubscribed_at?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      marketing_email_deliveries: {
+        Row: {
+          campaign_id: string
+          created_at: string
+          error_code: string | null
+          id: string
+          provider_message_id: string | null
+          status: string
+          user_id: string
+        }
+        Insert: {
+          campaign_id: string
+          created_at?: string
+          error_code?: string | null
+          id?: string
+          provider_message_id?: string | null
+          status: string
+          user_id: string
+        }
+        Update: {
+          campaign_id?: string
+          created_at?: string
+          error_code?: string | null
+          id?: string
+          provider_message_id?: string | null
+          status?: string
+          user_id?: string
+        }
+        Relationships: []
       }
       mcp_confirm_token_uses: {
         Row: {
@@ -9545,6 +9623,88 @@ export type Database = {
           },
         ]
       }
+      session_lineup_settings: {
+        Row: {
+          enabled: boolean
+          formation: string
+          position_limits: Json
+          session_id: string
+          team_count: number
+          teams: Json
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          enabled?: boolean
+          formation: string
+          position_limits?: Json
+          session_id: string
+          team_count?: number
+          teams?: Json
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          enabled?: boolean
+          formation?: string
+          position_limits?: Json
+          session_id?: string
+          team_count?: number
+          teams?: Json
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "session_lineup_settings_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: true
+            referencedRelation: "sessions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      session_lineup_spots: {
+        Row: {
+          created_at: string
+          id: string
+          moved_by: string | null
+          session_id: string
+          slot_key: string
+          team_index: number
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          moved_by?: string | null
+          session_id: string
+          slot_key: string
+          team_index: number
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          moved_by?: string | null
+          session_id?: string
+          slot_key?: string
+          team_index?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "session_lineup_spots_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "sessions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       session_match_state: {
         Row: {
           accumulated_paused_ms: number
@@ -9972,6 +10132,35 @@ export type Database = {
             foreignKeyName: "session_polls_session_id_fkey"
             columns: ["session_id"]
             isOneToOne: false
+            referencedRelation: "sessions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      session_private_links: {
+        Row: {
+          session_id: string
+          updated_at: string
+          updated_by: string | null
+          whatsapp_group_url: string
+        }
+        Insert: {
+          session_id: string
+          updated_at?: string
+          updated_by?: string | null
+          whatsapp_group_url: string
+        }
+        Update: {
+          session_id?: string
+          updated_at?: string
+          updated_by?: string | null
+          whatsapp_group_url?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "session_private_links_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: true
             referencedRelation: "sessions"
             referencedColumns: ["id"]
           },
@@ -13593,6 +13782,83 @@ export type Database = {
         }
         Relationships: []
       }
+      session_participants_host: {
+        Row: {
+          attended_at: string | null
+          confirmed_at: string | null
+          id: string | null
+          joined_at: string | null
+          last_payment_id: string | null
+          moderated_at: string | null
+          moderated_by: string | null
+          moderation_reason: string | null
+          moderation_status: string | null
+          position: string | null
+          reconfirmed_at: string | null
+          reference_id: string | null
+          rsvp_at: string | null
+          rsvp_eta_min: number | null
+          rsvp_status: string | null
+          session_id: string | null
+          status: Database["public"]["Enums"]["participant_status"] | null
+          user_id: string | null
+          venue_type_at_attended: string | null
+          weather_tone_at_attended: string | null
+        }
+        Insert: {
+          attended_at?: string | null
+          confirmed_at?: string | null
+          id?: string | null
+          joined_at?: string | null
+          last_payment_id?: string | null
+          moderated_at?: string | null
+          moderated_by?: string | null
+          moderation_reason?: string | null
+          moderation_status?: string | null
+          position?: string | null
+          reconfirmed_at?: string | null
+          reference_id?: string | null
+          rsvp_at?: string | null
+          rsvp_eta_min?: number | null
+          rsvp_status?: string | null
+          session_id?: string | null
+          status?: Database["public"]["Enums"]["participant_status"] | null
+          user_id?: string | null
+          venue_type_at_attended?: string | null
+          weather_tone_at_attended?: string | null
+        }
+        Update: {
+          attended_at?: string | null
+          confirmed_at?: string | null
+          id?: string | null
+          joined_at?: string | null
+          last_payment_id?: string | null
+          moderated_at?: string | null
+          moderated_by?: string | null
+          moderation_reason?: string | null
+          moderation_status?: string | null
+          position?: string | null
+          reconfirmed_at?: string | null
+          reference_id?: string | null
+          rsvp_at?: string | null
+          rsvp_eta_min?: number | null
+          rsvp_status?: string | null
+          session_id?: string | null
+          status?: Database["public"]["Enums"]["participant_status"] | null
+          user_id?: string | null
+          venue_type_at_attended?: string | null
+          weather_tone_at_attended?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "session_participants_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "sessions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       session_poll_results: {
         Row: {
           closed_at: string | null
@@ -13951,6 +14217,17 @@ export type Database = {
         }
         Returns: boolean
       }
+      _place_lineup_spot: {
+        Args: {
+          p_is_host_move: boolean
+          p_moved_by: string
+          p_session_id: string
+          p_slot_key: string
+          p_team_index: number
+          p_user_id: string
+        }
+        Returns: Json
+      }
       _wishlist_alerts_notify: { Args: never; Returns: undefined }
       accept_league_conduct: {
         Args: { p_season_id: string; p_version_hash: string }
@@ -14238,6 +14515,10 @@ export type Database = {
           _shipping: Json
           _variant_id: string
         }
+        Returns: Json
+      }
+      claim_lineup_spot: {
+        Args: { p_session_id: string; p_slot_key: string; p_team_index: number }
         Returns: Json
       }
       claim_membership_checkout_slot: {
@@ -14889,12 +15170,37 @@ export type Database = {
         }
         Returns: Json
       }
+      host_move_lineup_spot: {
+        Args: {
+          p_actor: string
+          p_session_id: string
+          p_slot_key: string
+          p_team_index: number
+          p_user_id: string
+        }
+        Returns: Json
+      }
       host_pin_message: {
         Args: { _message_id: string; _pin?: boolean }
         Returns: Json
       }
       host_revoke_qr: {
         Args: { _session_id: string; _user_id: string }
+        Returns: Json
+      }
+      host_set_lineup_settings: {
+        Args: {
+          p_enabled: boolean
+          p_formation: string
+          p_position_limits: Json
+          p_session_id: string
+          p_team_count: number
+          p_teams: Json
+        }
+        Returns: Json
+      }
+      host_set_session_whatsapp_link: {
+        Args: { p_session_id: string; p_url: string }
         Returns: Json
       }
       host_unlock_chat: {
@@ -14956,6 +15262,10 @@ export type Database = {
           issued_at: string
           nonce: string
         }[]
+      }
+      join_and_claim_lineup_spot: {
+        Args: { p_session_id: string; p_slot_key: string; p_team_index: number }
+        Returns: Json
       }
       join_session: {
         Args: { _session_id: string }
@@ -15468,6 +15778,10 @@ export type Database = {
         Args: { _session_id: string }
         Returns: string
       }
+      session_lineup_player_active: {
+        Args: { p_session_id: string; p_user_id: string }
+        Returns: boolean
+      }
       session_review_tags_are_safe: {
         Args: { _tags: string[] }
         Returns: boolean
@@ -15476,6 +15790,10 @@ export type Database = {
       set_my_badge_pin: {
         Args: { _code: string; _pinned: boolean }
         Returns: boolean
+      }
+      set_my_marketing_email_consent: {
+        Args: { p_opt_in: boolean }
+        Returns: undefined
       }
       set_payout_bank_account: {
         Args: {

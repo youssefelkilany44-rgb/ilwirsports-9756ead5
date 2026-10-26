@@ -3227,8 +3227,8 @@
       },
       {
         "name": "admin_send_promo_campaign",
-        "title": "Admin: send promo campaign",
-        "description": "Admin-only. Enqueues a promo/store push campaign (category=promos) so it respects notif_promos preferences. Blocks payloads containing emails, phone numbers, or auth tokens. Supports dry_run.",
+        "title": "Admin: create promo campaign (preview & confirm)",
+        "description": "Admin-only. Creates a promo/store push campaign (category=promos). First call previews the exact audience and timing and returns a 15-minute actor-bound confirm_token; the second call must repeat the exact inputs and token. Writes an MCP audit row and reports audit failure with a trace_id. Blocks emails, phone numbers, and auth tokens in copy.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": false,
@@ -3252,38 +3252,256 @@
               "maxLength": 500
             },
             "audience": {
-              "type": "object",
-              "properties": {
-                "type": {
-                  "type": "string",
-                  "enum": [
-                    "all",
-                    "role",
-                    "city",
-                    "club",
-                    "session",
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "all"
+                    }
+                  },
+                  "required": [
+                    "type"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "admins"
+                    }
+                  },
+                  "required": [
+                    "type"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "members"
+                    }
+                  },
+                  "required": [
+                    "type"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "topic"
+                    },
+                    "topic": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64,
+                      "pattern": "^[a-zA-Z0-9_-]+$"
+                    }
+                  },
+                  "required": [
+                    "type",
                     "topic"
-                  ]
+                  ],
+                  "additionalProperties": false
                 },
-                "role": {
-                  "type": "string"
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "tokens"
+                    },
+                    "user_ids": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "minItems": 1,
+                      "maxItems": 5000
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "user_ids"
+                  ],
+                  "additionalProperties": false
                 },
-                "city": {
-                  "type": "string"
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "countries"
+                    },
+                    "countries": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 2,
+                        "maxLength": 3
+                      },
+                      "minItems": 1,
+                      "maxItems": 30
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "countries"
+                  ],
+                  "additionalProperties": false
                 },
-                "club_id": {
-                  "type": "string",
-                  "format": "uuid"
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "cities"
+                    },
+                    "cities": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 80
+                      },
+                      "minItems": 1,
+                      "maxItems": 30
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "cities"
+                  ],
+                  "additionalProperties": false
                 },
-                "session_id": {
-                  "type": "string",
-                  "format": "uuid"
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "sports"
+                    },
+                    "sport_ids": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "minItems": 1,
+                      "maxItems": 20
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "sport_ids"
+                  ],
+                  "additionalProperties": false
                 },
-                "topic": {
-                  "type": "string"
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "tiers"
+                    },
+                    "tiers": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "free",
+                          "plus",
+                          "pro",
+                          "elite"
+                        ]
+                      },
+                      "minItems": 1,
+                      "maxItems": 4
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "tiers"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "store_buyers"
+                    }
+                  },
+                  "required": [
+                    "type"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "club"
+                    },
+                    "club_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "club_id"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "tournament_participants"
+                    },
+                    "tournament_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "tournament_id"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "session"
+                    },
+                    "session_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "session_id"
+                  ],
+                  "additionalProperties": false
                 }
-              },
-              "additionalProperties": false
+              ]
             },
             "scheduled_at": {
               "type": "string",
@@ -3291,11 +3509,25 @@
             },
             "dry_run": {
               "type": "boolean"
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 500
+            },
+            "confirm_token": {
+              "type": "string",
+              "maxLength": 512
+            },
+            "trace_id": {
+              "type": "string",
+              "maxLength": 120
             }
           },
           "required": [
             "title",
-            "body"
+            "body",
+            "reason"
           ],
           "additionalProperties": false,
           "$schema": "http://json-schema.org/draft-07/schema#"
@@ -3447,7 +3679,7 @@
       {
         "name": "competition_staff_action",
         "title": "Competition staff action (two-step)",
-        "description": "Staff only (admin/super_admin/tournament_manager). Void a fixture, auto-confirm stale score sheets, or notify season captains. First call returns a preview plus a 15-minute confirm token; the action runs ONLY on a second call echoing that token against unchanged state. Every execution is audited. Never invent scores, teams, or recipients.",
+        "description": "Staff only (admin/super_admin/tournament_manager). Void a fixture, auto-confirm stale score sheets, notify season captains, message current season players, remove a Flex player or eligible team entry, or report a current player. Player-facing messages include the staff reason. Paid entry removal requires an explicit refund-owed answer; it never moves money. First call returns a preview plus a 15-minute confirm token; the action runs ONLY on a second call echoing that token against unchanged state. Every execution is audited. Never invent scores, teams, or recipients.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": true,
@@ -3462,7 +3694,12 @@
               "enum": [
                 "void_fixture",
                 "auto_confirm_stale_sheets",
-                "notify_captains"
+                "notify_captains",
+                "message_player",
+                "message_season",
+                "remove_player",
+                "remove_team",
+                "report_player"
               ]
             },
             "season_id": {
@@ -3482,6 +3719,21 @@
               "type": "string",
               "minLength": 2,
               "maxLength": 500
+            },
+            "target_user_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "team_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "details": {
+              "type": "string",
+              "maxLength": 500
+            },
+            "refund_owed": {
+              "type": "boolean"
             },
             "older_than_hours": {
               "type": "integer",
@@ -4526,7 +4778,7 @@
       {
         "name": "host_create_session",
         "title": "Host: create a session (guided, step by step)",
-        "description": "Create an ILWIR session the same way the app's 5-step wizard does. ALWAYS use this (never admin_insert) to create sessions. Call it with whatever the host has ALREADY said — never guess or default anything. While answers are missing it returns status 'needs_input' with the next questions and their allowed choices: ask the host those questions (offer the choices), then call again with ALL answers so far. Location: use host_search_venue (plus your own web search if helpful), show the options with map links and ask 'Is this the location?' — set venue_confirmed=true only after a yes. Paid sessions: get the host's DuitNow QR via host_upload_payment_qr first. When everything is answered it returns a summary + confirm_token: show the summary, and only if the host confirms call again with the SAME answers + confirm_token. Returns the share link and host check-in link.",
+        "description": "Create an ILWIR session the same way the app's 5-step wizard does. ALWAYS use this (never admin_insert) to create sessions. Call it with whatever the host has ALREADY said — never guess or default anything. While answers are missing it returns status 'needs_input' with the next questions and their allowed choices: ask the host those questions (offer the choices), then call again with ALL answers so far. Location: use host_search_venue (plus your own web search if helpful), show the options with map links and ask 'Is this the location?' — set venue_confirmed=true only after a yes. Paid sessions: get the host's DuitNow QR via host_upload_payment_qr first. When everything is answered it returns a summary + confirm_token: show the summary, and only if the host confirms call again with the SAME answers + confirm_token. Football and futsal sessions get a lineup by default (on, 2 teams, the first formation for the format); offer the lineup choices from host_session_options but never force them. The optional WhatsApp group link is saved with the session. Returns the share link and host check-in link.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": false,
@@ -4660,6 +4912,36 @@
               "type": "string",
               "format": "uuid"
             },
+            "lineup": {
+              "type": "boolean",
+              "description": "Football/futsal only. Lineup on or off. Default on."
+            },
+            "lineup_team_count": {
+              "type": "integer",
+              "minimum": 2,
+              "maximum": 4,
+              "description": "2, 3 or 4 teams. Default 2."
+            },
+            "lineup_formation": {
+              "type": "string",
+              "maxLength": 20,
+              "description": "A formation from host_session_options. Default: the first for the format."
+            },
+            "lineup_team_names": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 24
+              },
+              "maxItems": 4,
+              "description": "Optional team names. Blank or missing names use the defaults."
+            },
+            "whatsapp_group_url": {
+              "type": "string",
+              "maxLength": 300,
+              "description": "Optional WhatsApp group invite (https://chat.whatsapp.com/...)."
+            },
             "confirm_token": {
               "type": "string",
               "maxLength": 400
@@ -4720,7 +5002,7 @@
       {
         "name": "host_list_payments",
         "title": "Host: payment console for my session",
-        "description": "Host (or admin) only. Lists player payments for a session: player name, method (receipt upload or pay-at-venue), status (pending / approved / rejected / reupload_requested), the AI receipt check result and any flags, with totals per status. Never returns phone numbers, emails or receipt images. Use host_decide_payment to approve or reject.",
+        "description": "Host (or admin) only. Lists player payments for a session: player name, method (receipt upload or pay-at-venue), status (pending / approved / rejected / reupload_requested), whether a receipt was uploaded, whether it needs review, the AI receipt check result and any flags, with totals per status. Never returns phone numbers, emails, receipt images or receipt links. For one player use host_find_payment; for a short-lived receipt link use host_get_payment_receipt. Use host_decide_payment to approve or reject.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -5030,7 +5312,7 @@
       {
         "name": "host_session_options",
         "title": "Host: what can I choose when creating a session?",
-        "description": "Returns the choices for every step of creating a session: all ILWIR sports (and the formats for each, e.g. Futsal 4v4/5v5/6v6), free/fixed/split pricing, men/women/mixed, skill levels, indoor/outdoor, match style and visibility. Use it to present options to the host — never choose for them.",
+        "description": "Returns the choices for every step of creating a session: all ILWIR sports (and the formats for each, e.g. Futsal 4v4/5v5/6v6), free/fixed/split pricing, men/women/mixed, skill levels, indoor/outdoor, match style and visibility, and for football and futsal the lineup choices (on/off, 2-4 teams, formations per format). Use it to present options to the host — never choose for them.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -6358,7 +6640,7 @@
       {
         "name": "staff_flex_match_action",
         "title": "ILWIR Staff: flex match action (preview & confirm)",
-        "description": "Two-step preview and confirm staff intervention on a flex league match: resolve_dispute, void_match, or force_confirm. Requires competition staff role, an audit reason (>=8 chars), and a confirm_token on execution.",
+        "description": "Two-step preview and confirm staff intervention on a flex league match: reschedule_match, resolve_dispute, void_match, or force_confirm. A staff reschedule is only a proposal; a match participant must submit the same time before it moves. Requires competition staff role, an audit reason (>=8 chars), and a confirm_token on execution.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": true,
@@ -6371,6 +6653,7 @@
             "action": {
               "type": "string",
               "enum": [
+                "reschedule_match",
                 "resolve_dispute",
                 "void_match",
                 "force_confirm"
@@ -6381,6 +6664,11 @@
               "type": "string",
               "format": "uuid",
               "description": "Target flex_matches UUID."
+            },
+            "scheduled_at": {
+              "type": "string",
+              "format": "date-time",
+              "description": "Required for reschedule_match: proposed ISO 8601 match time."
             },
             "winner_side": {
               "type": "string",
@@ -7642,7 +7930,7 @@
       {
         "name": "admin_campaign_action",
         "title": "ILWIR Admin: campaign and announcement actions (preview & confirm)",
-        "description": "Admin-only campaign and announcement management wrapping campaigns.functions.ts (list, create, update, cancel, schedule) and broadcasts.functions.ts (create_announcement, update_announcement). update_announcement only edits announcements still in status 'draft', re-applies the broadcast audience rules (a blank audience is refused; everyone needs confirm_mass_send) and accepts only https:// or internal '/' links. Mutating actions require a two-step preview -> confirm_token handshake (tokens bound to the calling admin, 15-minute expiry, single-use) and write an audit log entry.",
+        "description": "Admin-only campaign and announcement management wrapping campaigns.functions.ts (list, create, update, cancel, schedule, send_user_message) and broadcasts.functions.ts (create_announcement, update_announcement). send_user_message is push-only to one verified profile, uses the messages category and regular opt-out/quiet-hours dispatch, and requires preview -> confirm_token. update_announcement only edits announcements still in status 'draft', re-applies the broadcast audience rules (a blank audience is refused; everyone needs confirm_mass_send) and accepts only https:// or internal '/' links. Mutating actions require a two-step preview -> confirm_token handshake (tokens bound to the calling admin, 15-minute expiry, single-use) and write an audit log entry.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": false,
@@ -7661,7 +7949,8 @@
                 "cancel",
                 "schedule",
                 "create_announcement",
-                "update_announcement"
+                "update_announcement",
+                "send_user_message"
               ],
               "description": "Campaign or announcement action to run."
             },
@@ -7680,6 +7969,11 @@
               "type": "string",
               "format": "uuid",
               "description": "Target notification_campaigns UUID for update_announcement."
+            },
+            "target_user_id": {
+              "type": "string",
+              "format": "uuid",
+              "description": "One verified target profile UUID for send_user_message."
             },
             "title": {
               "type": "string",
@@ -7827,6 +8121,70 @@
                   "required": [
                     "type",
                     "cities"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "sports"
+                    },
+                    "sport_ids": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "minItems": 1,
+                      "maxItems": 20
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "sport_ids"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "tiers"
+                    },
+                    "tiers": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "free",
+                          "plus",
+                          "pro",
+                          "elite"
+                        ]
+                      },
+                      "minItems": 1,
+                      "maxItems": 4
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "tiers"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "store_buyers"
+                    }
+                  },
+                  "required": [
+                    "type"
                   ],
                   "additionalProperties": false
                 },
@@ -8577,7 +8935,7 @@
       {
         "name": "get_session_review_link",
         "title": "Get session review deep link & share card",
-        "description": "Returns the direct review deep link (/sessions/<id>/review), pre-filled WhatsApp share text, and OG card image URL for the session host, an active participant (joined, attended or waitlist), or staff (admin, super_admin, moderator).",
+        "description": "Returns the direct review deep link (/session/<slug>/review, with an ID fallback), recap link, article readiness, pre-filled WhatsApp share text, and OG card image URL for the session host, an active participant (joined, attended or waitlist), or staff (admin, super_admin, moderator).",
         "annotations": {
           "readOnlyHint": true,
           "destructiveHint": false,
@@ -8594,6 +8952,375 @@
           },
           "required": [
             "session_id"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "get_session_article",
+        "title": "Get a session's story article status",
+        "description": "Returns the automatic story article for a session: article_status (pending, live_noindex with index_reason, live_indexed, private_draft or none), the public article_url (null for a private draft), title, slug and excerpt. Available to the session host, an active participant (joined, attended or waitlist), or staff (admin, super_admin, moderator). Never returns contact details or payment references.",
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "session_id": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "required": [
+            "session_id"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "admin_regenerate_session_article",
+        "title": "Staff: regenerate a session story article (two-step)",
+        "description": "Staff only (admin, super_admin, store_manager). Asks the automatic session article writer to rewrite one session's story from its own facts. First call (no confirm_token) returns a preview and confirm_token; second call with the same session_id, reason and confirm_token resets the article to pending so the publish hook rewrites it. Refuses prose locked by a staff edit (auto=false). Reason of at least 8 characters is required. Audited.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "session_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 500
+            },
+            "confirm_token": {
+              "type": "string",
+              "maxLength": 512
+            },
+            "trace_id": {
+              "anyOf": [
+                {
+                  "anyOf": [
+                    {
+                      "not": {}
+                    },
+                    {
+                      "type": "string",
+                      "maxLength": 128
+                    }
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "session_id",
+            "reason"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "host_get_lineup",
+        "title": "Host: the lineup for my session (teams, spots, open places)",
+        "description": "Host (or admin) only. Returns the lineup: whether it is on, the sport and format, the formation, team count and names, every team's spots (player display name, slot, payment tick label), the open spots per team and totals. Each spot includes user_id so a name can be disambiguated. Never returns phone numbers, emails, payment references or the WhatsApp link.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "session_id": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "required": [
+            "session_id"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "host_set_lineup",
+        "title": "Host: set the lineup (teams, formation, team names)",
+        "description": "Host (or admin) only. Sets a football or futsal lineup's team count (2-4), formation, on/off (enabled; omit to keep),  (for example 4-3-3 or futsal 1-2-1, from host_session_options) and team names. First call without confirm_token returns a preview with the players who would move to the bench; second call with the same arguments and the confirm_token saves it. Changing the formation moves players whose slot disappears to the bench of the same team and notifies them. Refused if a player sits on a team being removed. Audited.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "session_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "team_count": {
+              "type": "integer",
+              "minimum": 2,
+              "maximum": 4
+            },
+            "formation": {
+              "type": "string",
+              "minLength": 3,
+              "maxLength": 20
+            },
+            "team_names": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 24
+              },
+              "maxItems": 4
+            },
+            "enabled": {
+              "type": "boolean"
+            },
+            "confirm_token": {
+              "type": "string",
+              "maxLength": 512
+            }
+          },
+          "required": [
+            "session_id",
+            "team_count",
+            "formation"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "host_move_player",
+        "title": "Host: move a player to a team and slot",
+        "description": "Host (or admin) only. Moves one joined or attended player to a team (0 = Team 1) and slot key (for example GK, CB2, ST, or SUB for the bench). Find the player by exact display name, or by user_id from host_get_lineup. An ambiguous name returns the candidate names only and asks the host which one. First call returns a preview of the move; second call with the same arguments and confirm_token makes it. Joins can be locked: the host may still move players. Audited.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "session_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "player_name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 60
+            },
+            "user_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "team_index": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 3
+            },
+            "slot": {
+              "type": "string",
+              "pattern": "^[A-Z][A-Z0-9]{0,7}$"
+            },
+            "confirm_token": {
+              "type": "string",
+              "maxLength": 512
+            }
+          },
+          "required": [
+            "session_id",
+            "team_index",
+            "slot"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "host_set_whatsapp_group",
+        "title": "Host: save or clear the WhatsApp group link",
+        "description": "Host (or admin) only. Saves the session's WhatsApp group invite (https://chat.whatsapp.com/...) or clears it when url is empty. Only players in the session can read it later. First call returns a preview (it never echoes the link); second call with the same url and confirm_token saves it. Audited without the link.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "session_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "url": {
+              "type": "string",
+              "maxLength": 300
+            },
+            "confirm_token": {
+              "type": "string",
+              "maxLength": 512
+            }
+          },
+          "required": [
+            "session_id",
+            "url"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "host_find_payment",
+        "title": "Host: find a player's payment by name",
+        "description": "Host (or admin) only. Finds one player's payment in this session by exact display name (or user_id). Returns whether a receipt was uploaded, the AI receipt check and its flags, whether it needs a manual review, and whether it is approved. An ambiguous name returns the candidate display names and asks which one: never guess. Never returns phone numbers, emails or receipt images; for the receipt use host_get_payment_receipt. Use host_decide_payment to approve or reject.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "session_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "player_name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 60
+            },
+            "user_id": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "required": [
+            "session_id"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "host_get_payment_receipt",
+        "title": "Host: open a player's receipt (10-minute link)",
+        "description": "Host (or admin) only. Returns a signed link to one payment's receipt image that expires in 10 minutes. Use the payment_id from host_find_payment or host_list_payments. Each read is audited. Open the link now; ask again after it expires.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "payment_id": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "required": [
+            "payment_id"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "get_session_lineup",
+        "title": "Get a session's lineup (who is where)",
+        "description": "Signed-in, read-only. Returns a session's lineup as the viewer may see it: teams and names, formation, each spot (player display name, slot, and the payment tick label), the open spots per team and the viewer's own spot. Sessions and spots you cannot see are reported as not found. Never returns phone numbers, emails, user ids, payment references or the WhatsApp group link.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "session_id": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "required": [
+            "session_id"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "pick_my_lineup_spot",
+        "title": "Player: pick my spot in the lineup",
+        "description": "Signed-in player. Takes a free spot for you in a session's lineup, after you have joined the session. Give the team (0 = Team 1) and the slot key (for example CB2 or SUB) from get_session_lineup. First call returns a preview; second call with the same arguments and confirm_token takes the spot. The database refuses a taken spot ('Just taken, pick another'). Audited.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "session_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "team_index": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 3
+            },
+            "slot": {
+              "type": "string",
+              "pattern": "^[A-Z][A-Z0-9]{0,7}$"
+            },
+            "confirm_token": {
+              "type": "string",
+              "maxLength": 512
+            }
+          },
+          "required": [
+            "session_id",
+            "team_index",
+            "slot"
           ],
           "additionalProperties": false,
           "$schema": "http://json-schema.org/draft-07/schema#"
