@@ -6,6 +6,14 @@ import { APP_ORIGIN } from "@/lib/routes";
 import { pingIndexNowForRecap } from "@/lib/recap-auto.server";
 
 const MAX_BATCH_SIZE = 20;
+/**
+ * Wall-clock budget for one hook run. Each article costs about ten reads plus a gateway call, so a full batch
+ * cannot finish in the caller's timeout. A run stops starting new work once the budget is spent (it always
+ * finishes the item in hand) and the rows left over are picked up by the next run.
+ */
+const RUN_BUDGET_MS = 25_000;
+/** A single gateway call is cut off here so one slow response cannot use the whole run. */
+const AI_CALL_TIMEOUT_MS = 15_000;
 /** Failed AI passes retry on this schedule, then stop with `retries_exhausted`. The template stays live throughout. */
 const MAX_AI_ATTEMPTS = 5;
 const AI_RETRY_DELAYS_MS = [60, 180, 360, 720].map((minutes) => minutes * 60_000);
@@ -34,8 +42,6 @@ type SessionRow = Record<string, any>;
 type ArticleRow = Record<string, any>;
 type SupabaseLike = { from: (table: string) => any };
 
-
-
 function isQaSession(session: SessionRow): boolean {
   if (session.is_qa === true || session.qa === true) return true;
   const title = String(session.title ?? "");
@@ -45,7 +51,10 @@ function isQaSession(session: SessionRow): boolean {
 function isPrivateSession(session: SessionRow): boolean {
   const visibility = String(session.visibility ?? "").toLowerCase();
   const access = String(session.access ?? "").toLowerCase();
-  return visibility !== "public" || ["invite_only", "invite-only", "private", "members_only", "closed"].includes(access);
+  return (
+    visibility !== "public" ||
+    ["invite_only", "invite-only", "private", "members_only", "closed"].includes(access)
+  );
 }
 
 function slugify(value: unknown): string {
@@ -61,7 +70,9 @@ function slugify(value: unknown): string {
 }
 
 function initialFacts(session: SessionRow): SessionArticleFacts {
-  const ended = session.status === "completed" || Boolean(session.end_at && Date.parse(session.end_at) <= Date.now());
+  const ended =
+    session.status === "completed" ||
+    Boolean(session.end_at && Date.parse(session.end_at) <= Date.now());
   return buildSessionArticleFacts(
     {
       ...session,
@@ -128,7 +139,9 @@ function articlePayload(session: SessionRow, facts: SessionArticleFacts, slug: s
 }
 
 function isUniqueViolation(error: any): boolean {
-  return error?.code === "23505" || /duplicate key|unique constraint/i.test(String(error?.message ?? ""));
+  return (
+    error?.code === "23505" || /duplicate key|unique constraint/i.test(String(error?.message ?? ""))
+  );
 }
 
 /** Creates the deterministic article immediately; the database unique index arbitrates races. */
@@ -192,54 +205,134 @@ async function readSession(client: SupabaseLike, id: string): Promise<SessionRow
 
 async function loadFacts(client: SupabaseLike, session: SessionRow): Promise<SessionArticleFacts> {
   const now = new Date().toISOString();
-  const [venueResult, sportResult, hostResult, bookedResult, checkinResult, reviewsResult, hostCountResult, venueCountResult, venueSessionsResult] =
-    await Promise.all([
-      session.venue_id
-        ? safeQuery<any>(() => client.from("venues").select("name,address,city,maps_link").eq("id", session.venue_id).maybeSingle(), { data: null })
-        : Promise.resolve({ data: null }),
-      session.sport_id
-        ? safeQuery<any>(() => client.from("sports").select("name,slug").eq("id", session.sport_id).maybeSingle(), { data: null })
-        : Promise.resolve({ data: null }),
-      session.host_id
-        ? safeQuery<any>(() => client.from("profiles").select("display_name").eq("id", session.host_id).maybeSingle(), { data: null })
-        : Promise.resolve({ data: null }),
-      safeQuery<any>(
-        () => client.from("session_participants").select("id", { count: "exact", head: true }).eq("session_id", session.id).in("status", ["joined", "attended"]),
-        { count: null },
-      ),
-      safeQuery<any>(
-        () => client.from("session_participants").select("id", { count: "exact", head: true }).eq("session_id", session.id).eq("status", "attended").not("attended_at", "is", null),
-        { count: null },
-      ),
-      safeQuery<any>(
-        () => client.from("session_reviews").select("stars,status,consent_public").eq("session_id", session.id).eq("status", "visible").eq("consent_public", true),
-        { data: [] },
-      ),
-      session.host_id
-        ? safeQuery<any>(() => client.from("sessions").select("id", { count: "exact", head: true }).eq("host_id", session.host_id).eq("visibility", "public"), { count: null })
-        : Promise.resolve({ count: null }),
-      session.venue_id
-        ? safeQuery<any>(() => client.from("sessions").select("id", { count: "exact", head: true }).eq("venue_id", session.venue_id).eq("visibility", "public").lt("start_at", now).neq("id", session.id), { count: null })
-        : Promise.resolve({ count: null }),
-      session.venue_id
-        ? safeQuery<any>(() => client.from("sessions").select("id,title,slug,start_at,sport_id,status").eq("venue_id", session.venue_id).eq("visibility", "public").neq("status", "cancelled").neq("id", session.id).order("start_at", { ascending: false }).limit(100), { data: [] })
-        : Promise.resolve({ data: [] }),
-    ]);
+  const [
+    venueResult,
+    sportResult,
+    hostResult,
+    bookedResult,
+    checkinResult,
+    reviewsResult,
+    hostCountResult,
+    venueCountResult,
+    venueSessionsResult,
+  ] = await Promise.all([
+    session.venue_id
+      ? safeQuery<any>(
+          () =>
+            client
+              .from("venues")
+              .select("name,address,city,maps_link")
+              .eq("id", session.venue_id)
+              .maybeSingle(),
+          { data: null },
+        )
+      : Promise.resolve({ data: null }),
+    session.sport_id
+      ? safeQuery<any>(
+          () => client.from("sports").select("name,slug").eq("id", session.sport_id).maybeSingle(),
+          { data: null },
+        )
+      : Promise.resolve({ data: null }),
+    session.host_id
+      ? safeQuery<any>(
+          () =>
+            client.from("profiles").select("display_name").eq("id", session.host_id).maybeSingle(),
+          { data: null },
+        )
+      : Promise.resolve({ data: null }),
+    safeQuery<any>(
+      () =>
+        client
+          .from("session_participants")
+          .select("id", { count: "exact", head: true })
+          .eq("session_id", session.id)
+          .in("status", ["joined", "attended"]),
+      { count: null },
+    ),
+    safeQuery<any>(
+      () =>
+        client
+          .from("session_participants")
+          .select("id", { count: "exact", head: true })
+          .eq("session_id", session.id)
+          .eq("status", "attended")
+          .not("attended_at", "is", null),
+      { count: null },
+    ),
+    safeQuery<any>(
+      () =>
+        client
+          .from("session_reviews")
+          .select("stars,status,consent_public")
+          .eq("session_id", session.id)
+          .eq("status", "visible")
+          .eq("consent_public", true),
+      { data: [] },
+    ),
+    session.host_id
+      ? safeQuery<any>(
+          () =>
+            client
+              .from("sessions")
+              .select("id", { count: "exact", head: true })
+              .eq("host_id", session.host_id)
+              .eq("visibility", "public"),
+          { count: null },
+        )
+      : Promise.resolve({ count: null }),
+    session.venue_id
+      ? safeQuery<any>(
+          () =>
+            client
+              .from("sessions")
+              .select("id", { count: "exact", head: true })
+              .eq("venue_id", session.venue_id)
+              .eq("visibility", "public")
+              .lt("start_at", now)
+              .neq("id", session.id),
+          { count: null },
+        )
+      : Promise.resolve({ count: null }),
+    session.venue_id
+      ? safeQuery<any>(
+          () =>
+            client
+              .from("sessions")
+              .select("id,title,slug,start_at,sport_id,status")
+              .eq("venue_id", session.venue_id)
+              .eq("visibility", "public")
+              .neq("status", "cancelled")
+              .neq("id", session.id)
+              .order("start_at", { ascending: false })
+              .limit(100),
+          { data: [] },
+        )
+      : Promise.resolve({ data: [] }),
+  ]);
 
   const venue = venueResult.data ?? {};
   const sport = sportResult.data ?? {};
   const host = hostResult.data ?? {};
   const venueSessions = (venueSessionsResult.data ?? []) as SessionRow[];
-  const historySportIds = Array.from(new Set([session.sport_id, ...venueSessions.map((row) => row.sport_id)].filter(Boolean)));
+  const historySportIds = Array.from(
+    new Set([session.sport_id, ...venueSessions.map((row) => row.sport_id)].filter(Boolean)),
+  );
   const historySportResult = historySportIds.length
-    ? await safeQuery<any>(() => client.from("sports").select("id,name").in("id", historySportIds), { data: [] })
+    ? await safeQuery<any>(
+        () => client.from("sports").select("id,name").in("id", historySportIds),
+        { data: [] },
+      )
     : { data: [] };
-  const historySports = new Map<string, string>((historySportResult.data ?? []).map((row: any) => [row.id, row.name]));
+  const historySports = new Map<string, string>(
+    (historySportResult.data ?? []).map((row: any) => [row.id, row.name]),
+  );
   const upcomingSessions = venueSessions
     .filter((row) => Date.parse(row.start_at) >= Date.parse(now))
     .sort((a, b) => Date.parse(a.start_at) - Date.parse(b.start_at))
     .slice(0, 10);
-  const ended = session.status === "completed" || Boolean(session.end_at && Date.parse(session.end_at) <= Date.now());
+  const ended =
+    session.status === "completed" ||
+    Boolean(session.end_at && Date.parse(session.end_at) <= Date.now());
   const booked = typeof bookedResult.count === "number" ? bookedResult.count : null;
   const capacity = typeof session.capacity === "number" ? session.capacity : null;
   // The host's saved lineup (when enabled) decides the match-play section; otherwise the sport default.
@@ -281,8 +374,11 @@ async function loadFacts(client: SupabaseLike, session: SessionRow): Promise<Ses
       hosted_sessions: typeof hostCountResult.count === "number" ? hostCountResult.count : null,
     },
     {
-      past_session_count: typeof venueCountResult.count === "number" ? venueCountResult.count : null,
-      sports: Array.from(new Set(venueSessions.map((row) => historySports.get(row.sport_id)).filter(Boolean))) as string[],
+      past_session_count:
+        typeof venueCountResult.count === "number" ? venueCountResult.count : null,
+      sports: Array.from(
+        new Set(venueSessions.map((row) => historySports.get(row.sport_id)).filter(Boolean)),
+      ) as string[],
       upcoming_sessions: upcomingSessions.map((row) => ({
         title: row.title,
         slug: row.slug,
@@ -305,22 +401,23 @@ async function generateAiCopy(facts: SessionArticleFacts, fetcher: typeof fetch)
   let response: Response;
   try {
     response = await fetcher("https://ai.gateway.lovable.dev/v1/chat/completions", {
-    method: "POST",
-    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      model: "google/gemini-2.5-flash",
-      max_tokens: 1400,
-      temperature: 0.35,
-      response_format: { type: "json_object" },
-      messages: [
-        {
-          role: "system",
-          content:
-            "Write concise ILWIR SPORTS session-story prose from the supplied facts only. Return strict JSON with intro (one short paragraph) and section_glue (an array of short strings, one per section). Do not add numbers, places, people, prayer claims, promises, hype, rule-of-three filler, em-dash chains, or the phrase delve.",
-        },
-        { role: "user", content: JSON.stringify(facts) },
-      ],
-    }),
+      method: "POST",
+      signal: AbortSignal.timeout(AI_CALL_TIMEOUT_MS),
+      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: "google/gemini-2.5-flash",
+        max_tokens: 1400,
+        temperature: 0.35,
+        response_format: { type: "json_object" },
+        messages: [
+          {
+            role: "system",
+            content:
+              "Write concise ILWIR SPORTS session-story prose from the supplied facts only. Return strict JSON with intro (one short paragraph) and section_glue (an array of short strings, one per section). Do not add numbers, places, people, prayer claims, promises, hype, rule-of-three filler, em-dash chains, or the phrase delve.",
+          },
+          { role: "user", content: JSON.stringify(facts) },
+        ],
+      }),
     });
   } catch {
     throw new SessionArticleAiError("gateway_unreachable");
@@ -338,9 +435,9 @@ async function generateAiCopy(facts: SessionArticleFacts, fetcher: typeof fetch)
     throw new SessionArticleAiError("ai_response_invalid");
   }
   const intro = parsed.intro.trim().slice(0, 600);
-  const section_glue = parsed.section_glue.slice(0, 8).map((value: unknown) =>
-    typeof value === "string" ? value.trim().slice(0, 240) : "",
-  );
+  const section_glue = parsed.section_glue
+    .slice(0, 8)
+    .map((value: unknown) => (typeof value === "string" ? value.trim().slice(0, 240) : ""));
   return { intro, section_glue };
 }
 
@@ -376,7 +473,11 @@ export function replaceSessionArticleFactBlocks(
   };
   const existing = splitSections(articleBody);
   const generated = splitSections(templateBody);
-  if (!existing.sections.some((section) => /<!-- session-facts:start -->[\s\S]*?<!-- session-facts:end -->/.test(section.text))) {
+  if (
+    !existing.sections.some((section) =>
+      /<!-- session-facts:start -->[\s\S]*?<!-- session-facts:end -->/.test(section.text),
+    )
+  ) {
     return { body: articleBody, complete: false };
   }
   const nextSections: string[] = [];
@@ -388,8 +489,12 @@ export function replaceSessionArticleFactBlocks(
       nextSections.push(next.text);
       continue;
     }
-    const oldFactBlock = current.text.match(/<!-- session-facts:start -->[\s\S]*?<!-- session-facts:end -->/);
-    const newFactBlock = next.text.match(/<!-- session-facts:start -->[\s\S]*?<!-- session-facts:end -->/);
+    const oldFactBlock = current.text.match(
+      /<!-- session-facts:start -->[\s\S]*?<!-- session-facts:end -->/,
+    );
+    const newFactBlock = next.text.match(
+      /<!-- session-facts:start -->[\s\S]*?<!-- session-facts:end -->/,
+    );
     if (!oldFactBlock || !newFactBlock) {
       complete = false;
       nextSections.push(current.text);
@@ -399,12 +504,18 @@ export function replaceSessionArticleFactBlocks(
   }
 
   return {
-    body: [existing.intro.trim(), ...nextSections.map((section) => section.trim())].filter(Boolean).join("\n\n"),
+    body: [existing.intro.trim(), ...nextSections.map((section) => section.trim())]
+      .filter(Boolean)
+      .join("\n\n"),
     complete,
   };
 }
 
-async function refreshFactsForArticle(client: SupabaseLike, article: ArticleRow, facts: SessionArticleFacts) {
+async function refreshFactsForArticle(
+  client: SupabaseLike,
+  article: ArticleRow,
+  facts: SessionArticleFacts,
+) {
   const metadata = article.metadata && typeof article.metadata === "object" ? article.metadata : {};
   const hash = factsHash(facts);
   if (metadata.facts_hash === hash) return article;
@@ -422,13 +533,16 @@ async function refreshFactsForArticle(client: SupabaseLike, article: ArticleRow,
       ai_status: "manual_locked",
       facts_checked_at: new Date().toISOString(),
     };
-    await client.from("articles").update({
-      title: template.title,
-      faq: template.faq.map((item) => ({ q: item.question, a: item.answer })),
-      ...(refreshed.body !== article.body_md ? { body_md: refreshed.body } : {}),
-      metadata: nextMetadata,
-      updated_at: new Date().toISOString(),
-    }).eq("id", article.id);
+    await client
+      .from("articles")
+      .update({
+        title: template.title,
+        faq: template.faq.map((item) => ({ q: item.question, a: item.answer })),
+        ...(refreshed.body !== article.body_md ? { body_md: refreshed.body } : {}),
+        metadata: nextMetadata,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", article.id);
     return { ...article, title: template.title, body_md: refreshed.body, metadata: nextMetadata };
   }
   const status = facts.session.isPublic ? "published" : "draft";
@@ -456,7 +570,11 @@ async function refreshFactsForArticle(client: SupabaseLike, article: ArticleRow,
   return { ...article, ...next };
 }
 
-async function updateArticle(client: SupabaseLike, article: ArticleRow, patch: Record<string, unknown>) {
+async function updateArticle(
+  client: SupabaseLike,
+  article: ArticleRow,
+  patch: Record<string, unknown>,
+) {
   const now = new Date().toISOString();
   const nextPatch: Record<string, unknown> = { ...patch, updated_at: now };
   if (patch.metadata && typeof patch.metadata === "object") {
@@ -470,24 +588,41 @@ async function updateArticle(client: SupabaseLike, article: ArticleRow, patch: R
 function aiRetryDeferred(metadata: Record<string, any>): boolean {
   if (metadata.ai_status !== "failed") return false;
   if (metadata.ai_error === "retries_exhausted") return true;
-  const retryAfter = typeof metadata.ai_retry_after === "string" ? Date.parse(metadata.ai_retry_after) : NaN;
+  const retryAfter =
+    typeof metadata.ai_retry_after === "string" ? Date.parse(metadata.ai_retry_after) : NaN;
   return Number.isFinite(retryAfter) && retryAfter > Date.now();
 }
 
-async function processOneArticle(client: SupabaseLike, articleInput: ArticleRow, fetcher: typeof fetch) {
+async function processOneArticle(
+  client: SupabaseLike,
+  articleInput: ArticleRow,
+  fetcher: typeof fetch,
+) {
   // Every write below carries enriched:true, so existing rows are normalized as they are processed.
-  const article: ArticleRow = { ...articleInput, metadata: { ...(articleInput.metadata ?? {}), enriched: true } };
+  const article: ArticleRow = {
+    ...articleInput,
+    metadata: { ...(articleInput.metadata ?? {}), enriched: true },
+  };
   if (!article.session_id) {
-    await updateArticle(client, article, { status: "archived", metadata: { ...article.metadata, ai_status: "skipped_missing_session" } });
+    await updateArticle(client, article, {
+      status: "archived",
+      metadata: { ...article.metadata, ai_status: "skipped_missing_session" },
+    });
     return { refreshed: false, ai: "skipped" as const };
   }
   const session = await readSession(client, article.session_id);
   if (!session) {
-    await updateArticle(client, article, { status: "archived", metadata: { ...article.metadata, ai_status: "skipped_missing_session" } });
+    await updateArticle(client, article, {
+      status: "archived",
+      metadata: { ...article.metadata, ai_status: "skipped_missing_session" },
+    });
     return { refreshed: false, ai: "skipped" as const };
   }
   if (isQaSession(session)) {
-    await updateArticle(client, article, { status: "archived", metadata: { ...article.metadata, ai_status: "skipped_qa" } });
+    await updateArticle(client, article, {
+      status: "archived",
+      metadata: { ...article.metadata, ai_status: "skipped_qa" },
+    });
     return { refreshed: false, ai: "skipped" as const };
   }
 
@@ -495,7 +630,15 @@ async function processOneArticle(client: SupabaseLike, articleInput: ArticleRow,
   let current = await refreshFactsForArticle(client, article, facts);
   const metadata = current.metadata && typeof current.metadata === "object" ? current.metadata : {};
   if (isPrivateSession(session)) {
-    await updateArticle(client, current, { status: "draft", metadata: { ...metadata, ai_status: "skipped_private", indexable: false, index_reason: "private_session" } });
+    await updateArticle(client, current, {
+      status: "draft",
+      metadata: {
+        ...metadata,
+        ai_status: "skipped_private",
+        indexable: false,
+        index_reason: "private_session",
+      },
+    });
     return { refreshed: current !== article, ai: "skipped" as const };
   }
   if (facts.session.isCancelled) {
@@ -503,7 +646,12 @@ async function processOneArticle(client: SupabaseLike, articleInput: ArticleRow,
     await updateArticle(client, current, {
       ...(metadata.auto === false ? {} : { body_md: template.body_md }),
       status: "published",
-      metadata: { ...metadata, ai_status: "cancelled", indexable: false, index_reason: "cancelled_session" },
+      metadata: {
+        ...metadata,
+        ai_status: "cancelled",
+        indexable: false,
+        index_reason: "cancelled_session",
+      },
     });
     return { refreshed: current !== article, ai: "skipped" as const };
   }
@@ -522,12 +670,26 @@ async function processOneArticle(client: SupabaseLike, articleInput: ArticleRow,
     const template = renderSessionArticleTemplate(facts);
     const body = composeAiBody(template.body_md, copy);
     if (!numbersAreGrounded(body, facts)) {
-      await updateArticle(client, current, { metadata: { ...metadata, ai_status: "rejected_ungrounded", indexable: false, index_reason: "ungrounded_ai_copy" } });
+      await updateArticle(client, current, {
+        metadata: {
+          ...metadata,
+          ai_status: "rejected_ungrounded",
+          indexable: false,
+          index_reason: "ungrounded_ai_copy",
+        },
+      });
       return { refreshed: current !== article, ai: "rejected" as const };
     }
     const slop = slopLint(body);
     if (slop.length) {
-      await updateArticle(client, current, { metadata: { ...metadata, ai_status: "rejected_slop", indexable: false, index_reason: "slop_copy" } });
+      await updateArticle(client, current, {
+        metadata: {
+          ...metadata,
+          ai_status: "rejected_slop",
+          indexable: false,
+          index_reason: "slop_copy",
+        },
+      });
       return { refreshed: current !== article, ai: "rejected" as const };
     }
 
@@ -550,7 +712,13 @@ async function processOneArticle(client: SupabaseLike, articleInput: ArticleRow,
       readinessScore = 0;
     }
     const siblingsResult = await safeQuery<any>(
-      () => client.from("articles").select("id,session_id,body_md").eq("metadata->>session_article", "true").neq("id", current.id).limit(500),
+      () =>
+        client
+          .from("articles")
+          .select("id,session_id,body_md")
+          .eq("metadata->>session_article", "true")
+          .neq("id", current.id)
+          .limit(500),
       { data: [] },
     );
     const decision = sessionArticleIndexable(
@@ -602,7 +770,10 @@ function hasNoLinkedArticle(row: SessionRow): boolean {
   return articles == null || (Array.isArray(articles) && articles.length === 0);
 }
 
-async function findMissingPublicSessions(client: SupabaseLike, limit: number): Promise<SessionRow[]> {
+async function findMissingPublicSessions(
+  client: SupabaseLike,
+  limit: number,
+): Promise<SessionRow[]> {
   if (limit <= 0) return [];
   const now = new Date().toISOString();
   const projection = `${SESSION_COLUMNS}, articles!articles_session_id_fkey(id)`;
@@ -610,7 +781,11 @@ async function findMissingPublicSessions(client: SupabaseLike, limit: number): P
     const eligible: SessionRow[] = [];
     const pageSize = Math.max(100, limit * 5);
     for (let offset = 0; offset < 5000 && eligible.length < limit; offset += pageSize) {
-      let query = client.from("sessions").select(projection).eq("visibility", "public").is("articles", null);
+      let query = client
+        .from("sessions")
+        .select(projection)
+        .eq("visibility", "public")
+        .is("articles", null);
       query = upcoming ? query.gte("start_at", now) : query.lt("start_at", now);
       const result = await safeQuery<any>(
         () => query.order("start_at", { ascending: true }).range(offset, offset + pageSize - 1),
@@ -633,26 +808,47 @@ async function findMissingPublicSessions(client: SupabaseLike, limit: number): P
  * success marker stops repeats on later runs and refreshes; a failed submission
  * is retried by a later run, at most MAX_INDEXNOW_ATTEMPTS times in total.
  */
-async function submitIndexNowIfIndexable(client: SupabaseLike, articleId: string, indexNowFetcher: typeof fetch) {
+async function submitIndexNowIfIndexable(
+  client: SupabaseLike,
+  articleId: string,
+  indexNowFetcher: typeof fetch,
+) {
   const latest = await safeQuery<any>(
-    () => client.from("articles").select("id,slug,session_id,status,metadata").eq("id", articleId).maybeSingle(),
+    () =>
+      client
+        .from("articles")
+        .select("id,slug,session_id,status,metadata")
+        .eq("id", articleId)
+        .maybeSingle(),
     { data: null },
   );
   const row = latest.data as ArticleRow | null;
   if (!row?.slug || !row.session_id || row.status !== "published") return;
-  const metadata = (row.metadata && typeof row.metadata === "object" ? row.metadata : {}) as Record<string, any>;
+  const metadata = (row.metadata && typeof row.metadata === "object" ? row.metadata : {}) as Record<
+    string,
+    any
+  >;
   if (metadata.indexable !== true) return;
   if (typeof metadata.indexnow_submitted_at === "string") return;
   const attempts = Number(metadata.indexnow_attempts ?? 0);
   if (attempts >= MAX_INDEXNOW_ATTEMPTS) return;
 
   const result = await pingIndexNowForRecap(
-    { sessionId: String(row.session_id), url: `${APP_ORIGIN}/blog/${row.slug}`, qualifiesForIndex: true },
+    {
+      sessionId: String(row.session_id),
+      url: `${APP_ORIGIN}/blog/${row.slug}`,
+      qualifiesForIndex: true,
+    },
     indexNowFetcher,
   );
   // A direct metadata write: a submission receipt is not a content change, so updated_at (and sitemap lastmod) stay put.
   const next = result.pinged
-    ? { ...metadata, indexnow_submitted_at: new Date().toISOString(), indexnow_attempts: attempts + 1, indexnow_last_reason: "submitted" }
+    ? {
+        ...metadata,
+        indexnow_submitted_at: new Date().toISOString(),
+        indexnow_attempts: attempts + 1,
+        indexnow_last_reason: "submitted",
+      }
     : { ...metadata, indexnow_attempts: attempts + 1, indexnow_last_reason: result.reason };
   await safeQuery<any>(
     () => client.from("articles").update({ metadata: next }).eq("id", articleId),
@@ -662,17 +858,37 @@ async function submitIndexNowIfIndexable(client: SupabaseLike, articleId: string
 
 export async function processPendingSessionArticles(
   client: SupabaseLike,
-  options: { fetcher?: typeof fetch; indexNowFetcher?: typeof fetch; maxItems?: number } = {},
-): Promise<{ processed: number; created: number; refreshed: number; ready: number; failed: number; skipped: number }> {
-  const maxItems = Math.max(1, Math.min(MAX_BATCH_SIZE, Math.floor(options.maxItems ?? MAX_BATCH_SIZE)));
+  options: {
+    fetcher?: typeof fetch;
+    indexNowFetcher?: typeof fetch;
+    maxItems?: number;
+    budgetMs?: number;
+  } = {},
+): Promise<{
+  processed: number;
+  created: number;
+  refreshed: number;
+  ready: number;
+  failed: number;
+  skipped: number;
+}> {
+  const maxItems = Math.max(
+    1,
+    Math.min(MAX_BATCH_SIZE, Math.floor(options.maxItems ?? MAX_BATCH_SIZE)),
+  );
   const fetcher = options.fetcher ?? fetch;
   const indexNowFetcher = options.indexNowFetcher ?? fetch;
+  const startedAt = Date.now();
+  const budgetMs = options.budgetMs ?? RUN_BUDGET_MS;
+  const overBudget = () => Date.now() - startedAt >= budgetMs;
   // Reserve a small part of each run for backfill so a large existing set of
   // articles cannot indefinitely starve older public sessions without one.
   const articleBudget = maxItems > 1 ? Math.max(1, maxItems - Math.ceil(maxItems / 4)) : 1;
   const batch = await client
     .from("articles")
-    .select("id,session_id,slug,title,excerpt,body_md,faq,author_name,country_code,status,metadata,updated_at")
+    .select(
+      "id,session_id,slug,title,excerpt,body_md,faq,author_name,country_code,status,metadata,updated_at",
+    )
     .eq("metadata->>session_article", "true")
     .order("updated_at", { ascending: true })
     .limit(articleBudget);
@@ -681,11 +897,15 @@ export async function processPendingSessionArticles(
   const articles = (batch.data ?? []) as ArticleRow[];
   const outcomes = { processed: 0, created: 0, refreshed: 0, ready: 0, failed: 0, skipped: 0 };
   for (const article of articles) {
+    // Always finish the first item, then stop starting new ones once the run budget is spent.
+    if (outcomes.processed > 0 && overBudget()) break;
     let result: Awaited<ReturnType<typeof processOneArticle>>;
     try {
       result = await processOneArticle(client, article, fetcher);
     } catch {
-      await updateArticle(client, article, { metadata: { ...article.metadata, ai_status: "failed", ai_error: "processing_failed" } });
+      await updateArticle(client, article, {
+        metadata: { ...article.metadata, ai_status: "failed", ai_error: "processing_failed" },
+      });
       result = { refreshed: false, ai: "failed" };
     }
     outcomes.processed++;
@@ -697,9 +917,10 @@ export async function processPendingSessionArticles(
   }
 
   const remaining = maxItems - outcomes.processed;
-  if (remaining > 0) {
+  if (remaining > 0 && !overBudget()) {
     const missing = await findMissingPublicSessions(client, remaining);
     for (const session of missing) {
+      if (overBudget()) break;
       const result = await createSessionArticle(client, session);
       if (result.created) {
         outcomes.created++;

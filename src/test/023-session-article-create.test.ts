@@ -42,12 +42,14 @@ const SESSION = {
   currency: "MYR",
 };
 
-function fakeClient(options: {
-  pending?: Array<Record<string, unknown>>;
-  session?: Record<string, unknown> | null;
-  failInsert?: boolean;
-  lineup?: Record<string, unknown> | null;
-} = {}) {
+function fakeClient(
+  options: {
+    pending?: Array<Record<string, unknown>>;
+    session?: Record<string, unknown> | null;
+    failInsert?: boolean;
+    lineup?: Record<string, unknown> | null;
+  } = {},
+) {
   const writes: Array<{ table: string; op: string; value: any }> = [];
   const updates: Array<{ table: string; value: any }> = [];
   const client = {
@@ -63,7 +65,10 @@ function fakeClient(options: {
         gte: () => query,
         lt: () => query,
         order: () => query,
-        limit: (limit: number) => { rowLimit = limit; return query; },
+        limit: (limit: number) => {
+          rowLimit = limit;
+          return query;
+        },
         range: () => query,
         insert: (input: any) => {
           operation = "insert";
@@ -86,21 +91,28 @@ function fakeClient(options: {
         maybeSingle: async () => ({
           data:
             table === "sessions"
-              ? options.session ?? null
+              ? (options.session ?? null)
               : table === "session_lineup_settings"
-                ? options.lineup ?? null
+                ? (options.lineup ?? null)
                 : null,
           error: null,
         }),
         single: async () => ({ data: { id: "article-1" }, error: null }),
         then: (resolve: (result: any) => unknown, reject?: (error: unknown) => unknown) => {
-          const result = operation === "insert" && options.failInsert
-            ? { data: null, error: { message: "article write failed" } }
-            : operation === "update"
-              ? { data: null, error: null }
-              : table === "articles"
-                ? { data: rowLimit === null ? options.pending ?? [] : (options.pending ?? []).slice(0, rowLimit), error: null }
-                : { data: null, error: null };
+          const result =
+            operation === "insert" && options.failInsert
+              ? { data: null, error: { message: "article write failed" } }
+              : operation === "update"
+                ? { data: null, error: null }
+                : table === "articles"
+                  ? {
+                      data:
+                        rowLimit === null
+                          ? (options.pending ?? [])
+                          : (options.pending ?? []).slice(0, rowLimit),
+                      error: null,
+                    }
+                  : { data: null, error: null };
           return Promise.resolve(result).then(resolve, reject);
         },
       };
@@ -122,7 +134,7 @@ describe("session article automation", () => {
 
   it("hooks article creation after the committed session row and before createSessionCore returns", () => {
     const source = readFileSync("src/lib/sessions.functions.ts", "utf8");
-    const committedRow = source.indexOf('if (!row?.id)');
+    const committedRow = source.indexOf("if (!row?.id)");
     const articleStep = source.indexOf("createSessionArticleBestEffort");
     const functionReturn = source.indexOf("return row", articleStep);
     expect(committedRow).toBeGreaterThanOrEqual(0);
@@ -150,7 +162,10 @@ describe("session article automation", () => {
     expect(privateDb.writes[0].value.status).toBe("draft");
 
     const qaDb = fakeClient();
-    const qaResult = await createSessionArticle(qaDb.client as any, { ...SESSION, title: "[QA] Probe match" });
+    const qaResult = await createSessionArticle(qaDb.client as any, {
+      ...SESSION,
+      title: "[QA] Probe match",
+    });
     expect(qaResult.created).toBe(false);
     expect(qaDb.writes).toHaveLength(0);
   });
@@ -174,20 +189,29 @@ describe("session article automation", () => {
     expect(refreshed.body).toContain("New venue fact.");
     expect(refreshed.body).not.toContain("Old venue fact.");
 
-    const unmarked = replaceSessionArticleFactBlocks("Manually written copy without fact markers.", template);
+    const unmarked = replaceSessionArticleFactBlocks(
+      "Manually written copy without fact markers.",
+      template,
+    );
     expect(unmarked.complete).toBe(false);
     expect(unmarked.body).toBe("Manually written copy without fact markers.");
   });
 
   it("does not let an article insert failure escape the post-create best-effort step", async () => {
     const { client } = fakeClient({ failInsert: true });
-    await expect(createSessionArticleBestEffort(client as any, SESSION)).resolves.toMatchObject({ created: false });
+    await expect(createSessionArticleBestEffort(client as any, SESSION)).resolves.toMatchObject({
+      created: false,
+    });
   });
 
   it("rejects hook requests when cron auth returns 401", async () => {
     state.authResponse = new Response("Unauthorized", { status: 401 });
     const handler = (Route.options as any).server.handlers.POST;
-    const response = await handler({ request: new Request("https://ilwirsports.app/api/public/hooks/session-articles", { method: "POST" }) });
+    const response = await handler({
+      request: new Request("https://ilwirsports.app/api/public/hooks/session-articles", {
+        method: "POST",
+      }),
+    });
     expect(response.status).toBe(401);
   });
 
@@ -197,11 +221,13 @@ describe("session article automation", () => {
     await createSessionArticle(seedDb.client as any, SESSION);
     const seededArticle = seedDb.writes[0].value;
     const { client, updates } = fakeClient({
-      pending: [{
-        id: "article-1",
-        ...seededArticle,
-        metadata: { ...seededArticle.metadata, ai_status: "pending" },
-      }],
+      pending: [
+        {
+          id: "article-1",
+          ...seededArticle,
+          metadata: { ...seededArticle.metadata, ai_status: "pending" },
+        },
+      ],
       session: SESSION,
     });
     const fetcher = vi.fn(async () => new Response("gateway unavailable", { status: 503 }));
@@ -211,27 +237,46 @@ describe("session article automation", () => {
     expect(result.failed).toBe(1);
     expect(updates).toContainEqual({
       table: "articles",
-      value: expect.objectContaining({ metadata: expect.objectContaining({ ai_status: "failed" }) }),
+      value: expect.objectContaining({
+        metadata: expect.objectContaining({ ai_status: "failed" }),
+      }),
     });
     expect(updates[0].value).not.toHaveProperty("body_md");
   });
 
   it.each([
-    ["an enabled saved lineup adds its team count", { enabled: true, formation: "1-2-1", team_count: 3 }, true],
-    ["a disabled lineup is ignored (sport default only)", { enabled: false, formation: "1-2-1", team_count: 3 }, false],
+    [
+      "an enabled saved lineup adds its team count",
+      { enabled: true, formation: "1-2-1", team_count: 3 },
+      true,
+    ],
+    [
+      "a disabled lineup is ignored (sport default only)",
+      { enabled: false, formation: "1-2-1", team_count: 3 },
+      false,
+    ],
   ])("refresh: %s", async (_label, lineup, expectsTeams) => {
     const seedDb = fakeClient();
     await createSessionArticle(seedDb.client as any, SESSION);
     const seededArticle = seedDb.writes[0].value;
     const { client, updates } = fakeClient({
-      pending: [{ id: "article-1", ...seededArticle, metadata: { ...seededArticle.metadata, ai_status: "done" } }],
+      pending: [
+        {
+          id: "article-1",
+          ...seededArticle,
+          metadata: { ...seededArticle.metadata, ai_status: "done" },
+        },
+      ],
       session: SESSION,
       lineup,
     });
 
     await processPendingSessionArticles(client as any);
 
-    const bodies = updates.map((u) => u.value?.body_md).filter(Boolean).join("\n");
+    const bodies = updates
+      .map((u) => u.value?.body_md)
+      .filter(Boolean)
+      .join("\n");
     if (expectsTeams) {
       expect(bodies).toContain("GK + 1-2-1");
       expect(bodies).toContain("3 teams");
@@ -255,5 +300,45 @@ describe("session article automation", () => {
 
     expect(result.processed).toBeLessThanOrEqual(20);
     expect(result.processed).toBe(15);
+  });
+
+  it("stops starting new items once the run budget is spent, after finishing the first", async () => {
+    const seedDb = fakeClient();
+    await createSessionArticle(seedDb.client as any, SESSION);
+    const seeded = seedDb.writes[0].value;
+    const pending = Array.from({ length: 25 }, (_, index) => ({
+      ...seeded,
+      id: `article-${index}`,
+      metadata: { ...seeded.metadata, ai_status: "ready" },
+    }));
+    const { client, writes } = fakeClient({ pending, session: SESSION });
+
+    const result = await processPendingSessionArticles(client as any, { budgetMs: 0 });
+
+    // One item is always finished, nothing else starts, and no backfill insert runs.
+    expect(result.processed).toBe(1);
+    expect(
+      writes.filter((write) => write.table === "articles" && write.op === "insert"),
+    ).toHaveLength(0);
+  });
+
+  it("cuts a gateway call off with a timeout signal so one slow response cannot use the whole run", async () => {
+    process.env.LOVABLE_API_KEY = "test-key";
+    const seedDb = fakeClient();
+    await createSessionArticle(seedDb.client as any, SESSION);
+    const seeded = seedDb.writes[0].value;
+    const { client } = fakeClient({
+      pending: [
+        { id: "article-1", ...seeded, metadata: { ...seeded.metadata, ai_status: "pending" } },
+      ],
+      session: SESSION,
+    });
+    const fetcher = vi.fn(async () => new Response("gateway unavailable", { status: 503 }));
+
+    await processPendingSessionArticles(client as any, { fetcher: fetcher as any });
+
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    const init = (fetcher.mock.calls[0] as unknown as [string, RequestInit])[1];
+    expect(init.signal).toBeInstanceOf(AbortSignal);
   });
 });
