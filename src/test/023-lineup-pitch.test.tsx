@@ -5,6 +5,20 @@
  * Pure presentation: props in, callbacks out. No server data is fetched here.
  */
 import { describe, it, expect, afterEach, vi } from "vitest";
+
+vi.mock("@/lib/i18n", async (importOriginal) => {
+  // Spec 023 T20: components translate through useI18n. Give the mock the real English copy so
+  // assertions keep their English text.
+  const actual = await importOriginal<typeof import("@/lib/i18n")>();
+  return {
+    ...actual,
+    useI18n: () => ({
+      t: (key: string, values?: Record<string, string | number>) => actual.translate("en", key, values),
+      locale: "en",
+      dir: "ltr",
+    }),
+  };
+});
 import { render, screen, cleanup, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { LineupPitch } from "@/components/lineup/LineupPitch";

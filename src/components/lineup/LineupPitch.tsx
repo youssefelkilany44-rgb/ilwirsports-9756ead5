@@ -20,21 +20,7 @@ import {
   type LineupSpot,
   type LineupView,
 } from "@/components/lineup/types";
-
-// T20: move to i18n
-const COPY = {
-  open: "Open",
-  taken: "Taken",
-  bench: "Bench",
-  benchFull: "Bench full",
-  pickIn: (slot: string, team: string) => `Pick ${slot} in ${team}`,
-  pickBench: (n: number, team: string) => `Pick sub spot ${n} in ${team}`,
-  listLabel: "Lineup list",
-  empty: "No one has picked a spot yet — be first",
-  fallbackTeam: (n: number) => `Team ${n}`,
-  slotPrefix: "Slot",
-  benchPrefix: "Sub",
-};
+import { useI18n } from "@/lib/i18n";
 
 export type LineupPitchMode = "view" | "pick";
 
@@ -110,9 +96,10 @@ export function LineupPitch({
   format,
   onPick,
 }: LineupPitchProps) {
+  const { t } = useI18n();
   const formation = resolveFormation(view, sport, format);
-  const team = view.teams.find((t) => t.index === teamIndex);
-  const teamName = team?.name ?? COPY.fallbackTeam(teamIndex + 1);
+  const team = view.teams.find((candidate) => candidate.index === teamIndex);
+  const teamName = team?.name ?? t("sessions.lineup.teamFallback", { n: teamIndex + 1 });
   const tone = TONE_CLASSES[teamTone(team?.color)];
   const pickable = mode === "pick" && canPick && typeof onPick === "function";
 
@@ -130,23 +117,24 @@ export function LineupPitch({
   const mine = view.mySpot;
   const isMine = (key: string) => mine?.teamIndex === teamIndex && mine.slot === key;
 
-  const nameOf = (s: LineupSpot) => (anonymous ? COPY.taken : s.displayName);
+  const nameOf = (s: LineupSpot) => (anonymous ? t("sessions.lineup.taken") : s.displayName);
   const tickText = (s: LineupSpot) => (s.tick ? `${s.tick.symbol} ${s.tick.label}` : "");
+  const subPrefix = t("sessions.lineup.sub");
+  const openLower = t("sessions.lineup.openLower");
 
   const listItems: string[] = [
     ...slots.map((slot) => {
-      const head = `${COPY.slotPrefix} ${slot.role} ${ordinals.get(slot.key)}`;
+      const head = `${t("sessions.lineup.slotPrefix")} ${slot.role} ${ordinals.get(slot.key)}`;
       const spot = bySlot.get(slot.key);
-      if (!spot) return `${head} — ${COPY.open.toLowerCase()}`;
+      if (!spot) return `${head} — ${openLower}`;
       return `${head} — ${[nameOf(spot), tickText(spot)].filter(Boolean).join(" ")}`;
     }),
     ...bench.map(
-      (s, i) =>
-        `${COPY.benchPrefix} ${i + 1} — ${[nameOf(s), tickText(s)].filter(Boolean).join(" ")}`,
+      (s, i) => `${subPrefix} ${i + 1} — ${[nameOf(s), tickText(s)].filter(Boolean).join(" ")}`,
     ),
     ...Array.from(
       { length: benchOpen },
-      (_, i) => `${COPY.benchPrefix} ${bench.length + i + 1} — ${COPY.open.toLowerCase()}`,
+      (_, i) => `${subPrefix} ${bench.length + i + 1} — ${openLower}`,
     ),
   ];
 
@@ -219,7 +207,7 @@ export function LineupPitch({
               {pickable ? (
                 <button
                   type="button"
-                  aria-label={COPY.pickIn(slot.label, teamName)}
+                  aria-label={t("sessions.lineup.pickIn", { slot: slot.label, team: teamName })}
                   onClick={() => onPick?.(teamIndex, slot.key)}
                   className={`grid min-h-11 min-w-11 place-items-center rounded-full border-2 border-dashed border-pearl/40 text-lg text-pearl transition-colors hover:border-gold hover:text-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold`}
                 >
@@ -227,7 +215,7 @@ export function LineupPitch({
                 </button>
               ) : (
                 <span className="grid h-11 w-11 place-items-center rounded-full border-2 border-dashed border-pearl/30 text-[10px] text-mist">
-                  {COPY.open}
+                  {t("sessions.lineup.open")}
                 </span>
               )}
               <span className="text-[10px] uppercase tracking-[0.18em] text-mist">
@@ -238,11 +226,13 @@ export function LineupPitch({
         })}
       </div>
 
-      {teamSpots.length === 0 && <p className="mt-3 text-center text-xs text-mist">{COPY.empty}</p>}
+      {teamSpots.length === 0 && (
+        <p className="mt-3 text-center text-xs text-mist">{t("sessions.lineup.empty")}</p>
+      )}
 
       <div className="mt-4" data-lineup-bench>
         <p className="text-center text-[10px] uppercase tracking-[0.25em] text-mist">
-          {COPY.bench}
+          {t("sessions.lineup.bench")}
           {benchCap !== null ? ` ${bench.length}/${benchCap}` : ""}
         </p>
         <div className="mt-2 flex flex-wrap justify-center gap-2">
@@ -268,11 +258,13 @@ export function LineupPitch({
               aria-disabled="true"
               className="min-h-11 rounded-2xl border border-border px-3 text-[11px] text-mist disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {COPY.benchFull}
+              {t("sessions.lineup.benchFull")}
             </button>
           )}
           {benchFull && !pickable && (
-            <span className="min-h-11 px-2 py-2 text-[11px] text-mist">{COPY.benchFull}</span>
+            <span className="min-h-11 px-2 py-2 text-[11px] text-mist">
+              {t("sessions.lineup.benchFull")}
+            </span>
           )}
           {!benchFull &&
             Array.from({ length: benchOpen }, (_, i) =>
@@ -282,7 +274,10 @@ export function LineupPitch({
                   type="button"
                   data-bench-slot="SUB"
                   data-state="open"
-                  aria-label={COPY.pickBench(bench.length + i + 1, teamName)}
+                  aria-label={t("sessions.lineup.pickBench", {
+                    n: bench.length + i + 1,
+                    team: teamName,
+                  })}
                   onClick={() => onPick?.(teamIndex, "SUB")}
                   className="min-h-11 min-w-11 rounded-2xl border border-dashed border-pearl/40 px-3 text-lg text-pearl transition-colors hover:border-gold hover:text-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
                 >
@@ -295,14 +290,14 @@ export function LineupPitch({
                   data-state="open"
                   className="flex min-h-11 min-w-11 items-center justify-center rounded-2xl border border-dashed border-pearl/30 px-2 text-[11px] text-mist"
                 >
-                  {COPY.open}
+                  {t("sessions.lineup.open")}
                 </span>
               ),
             )}
         </div>
       </div>
 
-      <ul aria-label={`${COPY.listLabel}, ${teamName}`} className="sr-only">
+      <ul aria-label={`${t("sessions.lineup.listLabel")}, ${teamName}`} className="sr-only">
         {listItems.map((text, i) => (
           <li key={i}>{text}</li>
         ))}

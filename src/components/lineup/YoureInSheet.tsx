@@ -20,6 +20,7 @@ import {
 } from "@/components/ui/dialog";
 import type { TickResult } from "@/lib/lineup/payment-tick";
 import { buildWhatsAppShareUrl } from "@/lib/lineup/whatsapp-list";
+import { useI18n } from "@/lib/i18n";
 
 const GROUP_LINK_RE = /^https:\/\/chat\.whatsapp\.com\/[A-Za-z0-9]{10,}$/;
 
@@ -68,6 +69,7 @@ export function YoureInSheet({
   const [status, setStatus] = useState<string>("");
   const [busy, setBusy] = useState(false);
   const showGroup = isWhatsAppGroupUrl(groupUrl);
+  const { t } = useI18n();
 
   function shareToWhatsApp() {
     openExternal(buildWhatsAppShareUrl(shareText));
@@ -79,11 +81,7 @@ export function YoureInSheet({
     try {
       // Copy first. The group link cannot carry the text, so the list must already be on the clipboard.
       const copied = await copyLineupText(shareText);
-      setStatus(
-        copied
-          ? "List copied — paste it in the group"
-          : "Couldn't copy the list. Copy it from the share sheet, then paste it in the group.",
-      );
+      setStatus(copied ? t("sessions.lineup.youreIn.copied") : t("sessions.lineup.youreIn.copyFailed"));
       openExternal(groupUrl);
     } finally {
       setBusy(false);
@@ -99,7 +97,7 @@ export function YoureInSheet({
     >
       <DialogContent className="max-h-[88dvh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>You&apos;re in</DialogTitle>
+          <DialogTitle>{t("sessions.lineup.youreIn.title")}</DialogTitle>
           <DialogDescription>
             {sessionTitle} · {spotLabel}
           </DialogDescription>
@@ -117,7 +115,7 @@ export function YoureInSheet({
             onClick={shareToWhatsApp}
             className={`${btnBase} border-emerald-core bg-emerald-core/15 text-emerald-glow`}
           >
-            Share to WhatsApp
+            {t("sessions.lineup.youreIn.share")}
           </button>
           {showGroup && (
             <button
@@ -126,7 +124,7 @@ export function YoureInSheet({
               disabled={busy}
               className={`${btnBase} border-border bg-card text-pearl disabled:opacity-60`}
             >
-              Open the group
+              {t("sessions.lineup.youreIn.openGroup")}
             </button>
           )}
         </div>
@@ -142,14 +140,15 @@ export function YoureInSheet({
 /** Host tools: copies the lineup list, then opens WhatsApp with it. */
 export function ShareLineupButton({ shareText }: { shareText: string }) {
   const [busy, setBusy] = useState(false);
+  const { t } = useI18n();
 
   async function onClick() {
     if (busy) return;
     setBusy(true);
     try {
       const copied = await copyLineupText(shareText);
-      if (copied) toast.success("List copied");
-      else toast.message("Couldn't copy the list. The share link still opens with it.");
+      if (copied) toast.success(t("sessions.lineup.listCopied"));
+      else toast.message(t("sessions.lineup.shareCopyFailed"));
       openExternal(buildWhatsAppShareUrl(shareText));
     } finally {
       setBusy(false);
@@ -163,7 +162,7 @@ export function ShareLineupButton({ shareText }: { shareText: string }) {
       disabled={busy}
       className={`${btnBase} border-border bg-card text-pearl disabled:opacity-60`}
     >
-      Share lineup
+      {t("sessions.lineup.shareList")}
     </button>
   );
 }

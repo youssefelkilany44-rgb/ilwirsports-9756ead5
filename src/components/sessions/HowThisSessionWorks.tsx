@@ -4,24 +4,7 @@
  * first time, so a new viewer always sees it once.
  */
 import { useEffect, useState } from "react";
-
-// T20: move to i18n
-const COPY = {
-  title: "How this session works",
-  dismiss: "Hide this guide",
-  steps: [
-    { title: "Join", body: "Tap Join to take your spot." },
-    { title: "Pick your spot", body: "If the session uses positions, choose yours." },
-    {
-      title: "Pay or confirm",
-      body: "Paid sessions: pay the host's DuitNow QR and upload your receipt. Free sessions: confirm you're coming.",
-    },
-    {
-      title: "Check in with your QR at the venue",
-      body: "Your QR pass and backup code appear on this page 30 minutes before kickoff.",
-    },
-  ],
-};
+import { useI18n } from "@/lib/i18n";
 
 const STORAGE_PREFIX = "ilwir:how-session-works:v1";
 
@@ -32,6 +15,7 @@ function storageKeyFor(viewerId: string | null): string {
 export function HowThisSessionWorks({ viewerId }: { viewerId: string | null }) {
   const storageKey = storageKeyFor(viewerId);
   const [dismissed, setDismissed] = useState(false);
+  const { t } = useI18n();
 
   useEffect(() => {
     try {
@@ -42,6 +26,25 @@ export function HowThisSessionWorks({ viewerId }: { viewerId: string | null }) {
   }, [storageKey]);
 
   if (dismissed) return null;
+
+  const steps = [
+    {
+      title: t("sessions.page.howItWorks.join.title"),
+      body: t("sessions.page.howItWorks.join.body"),
+    },
+    {
+      title: t("sessions.page.howItWorks.spot.title"),
+      body: t("sessions.page.howItWorks.spot.body"),
+    },
+    {
+      title: t("sessions.page.howItWorks.pay.title"),
+      body: t("sessions.page.howItWorks.pay.body"),
+    },
+    {
+      title: t("sessions.page.howItWorks.checkin.title"),
+      body: t("sessions.page.howItWorks.checkin.body"),
+    },
+  ];
 
   const onDismiss = () => {
     setDismissed(true);
@@ -63,18 +66,18 @@ export function HowThisSessionWorks({ viewerId }: { viewerId: string | null }) {
           id="how-this-session-works-title"
           className="text-[10px] font-bold uppercase tracking-[0.3em] text-emerald-glow"
         >
-          {COPY.title}
+          {t("sessions.page.howItWorks.title")}
         </h2>
         <button
           type="button"
           onClick={onDismiss}
           className="min-h-11 shrink-0 rounded-full px-3 text-[11px] font-semibold text-mist underline-offset-4 hover:text-pearl hover:underline"
         >
-          {COPY.dismiss}
+          {t("sessions.page.howItWorks.dismiss")}
         </button>
       </div>
       <ol className="mt-4 space-y-3">
-        {COPY.steps.map((step, index) => (
+        {steps.map((step, index) => (
           <li key={step.title} className="flex items-start gap-3">
             <span
               aria-hidden

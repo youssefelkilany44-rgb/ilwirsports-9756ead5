@@ -84,6 +84,7 @@ import {
   whatsappLinkProblem,
 } from "@/components/lineup/TeamsLineupStep";
 import { saveSessionLineupSettings, setSessionWhatsappLink } from "@/lib/lineup/lineup.functions";
+import { useI18n } from "@/lib/i18n";
 import { BackButton } from "@/components/navigation/BackButton";
 
 export const Route = createFileRoute("/sessions/new")({
@@ -188,6 +189,7 @@ function NewSessionPage() {
   const navigate = useNavigate();
   const router = useRouter();
   const qc = useQueryClient();
+  const { t } = useI18n();
   const [step, setStep] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [completion, setCompletion] = useState<{ id: string; title: string } | null>(null);
@@ -395,7 +397,7 @@ function NewSessionPage() {
     if (!payCheck.ok) return toast.error(payCheck.reason!);
     if (!minGamesValid()) return toast.error("Min games per team must be between 1 and 50");
     const linkProblem = whatsappLinkProblem(form.lineup?.whatsappUrl);
-    if (linkProblem) return toast.error(linkProblem);
+    if (linkProblem) return toast.error(t("sessions.lineup.setup.linkInvalid"));
     if (!playFormatValid())
       return toast.error(`Pick a play format for your ${form.sport_name} session`);
     const settingsErrors = validateSportSettings(form.sport_name, form.sport_settings);
@@ -558,10 +560,10 @@ function NewSessionPage() {
             },
           });
           if (!saved?.ok) {
-            toast.message("Session created. The lineup didn't save. You can set it in Manage session.");
+            toast.message(t("sessions.lineup.createLineupSoft"));
           }
         } catch {
-          toast.message("Session created. The lineup didn't save. You can set it in Manage session.");
+          toast.message(t("sessions.lineup.createLineupSoft"));
         }
       }
 
@@ -572,10 +574,10 @@ function NewSessionPage() {
         try {
           const linked: any = await saveLink({ data: { session_id: row.id, url: linkUrl } });
           if (!linked?.ok) {
-            toast.message("Session created. The group link didn't save. You can add it in Manage session.");
+            toast.message(t("sessions.lineup.createLinkSoft"));
           }
         } catch {
-          toast.message("Session created. The group link didn't save. You can add it in Manage session.");
+          toast.message(t("sessions.lineup.createLinkSoft"));
         }
       }
     } catch (e: any) {

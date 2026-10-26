@@ -551,6 +551,7 @@ function NotificationsSettingsPage() {
 export function MarketingEmailRow() {
   const getConsent = useServerFn(getMyMarketingConsent);
   const setConsent = useServerFn(setMyMarketingConsent);
+  const { t } = useI18n();
   const hintId = useId();
   const [optedIn, setOptedIn] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -598,38 +599,35 @@ export function MarketingEmailRow() {
   return (
     <div className="flex items-start justify-between gap-3 px-5 py-4">
       <div className="min-w-0 flex-1">
-        <p className="text-sm font-semibold text-pearl">Marketing emails</p>
+        <p className="text-sm font-semibold text-pearl">{t("settings.marketing.title")}</p>
         <p id={hintId} className="mt-1 text-[11px] leading-snug text-mist">
-          News, offers and new features from ILWIR SPORTS. Booking and payment emails are always
-          sent.
+          {t("settings.marketing.hint")}
         </p>
         <div
           role="status"
           aria-live="polite"
           className="mt-1 min-h-[1rem] text-[11px] text-emerald-glow"
         >
-          {loading && "Loading your setting…"}
+          {loading && t("settings.marketing.loading")}
           {!loading &&
             status === "saved" &&
-            (optedIn
-              ? "Saved. You'll get ILWIR SPORTS marketing emails."
-              : "Saved. You won't get marketing emails.")}
+            (optedIn ? t("settings.marketing.savedOn") : t("settings.marketing.savedOff"))}
         </div>
         {loadError && (
           <p role="alert" className="mt-1 text-[11px] text-rose-200">
-            Couldn't load your marketing email setting. Try again later.
+            {t("settings.marketing.loadError")}
           </p>
         )}
         {!loadError && status === "error" && (
           <p role="alert" className="mt-1 text-[11px] text-rose-200">
-            Couldn't save. Your setting is unchanged.
+            {t("settings.marketing.saveError")}
           </p>
         )}
       </div>
       {/* 44px touch target around the switch */}
       <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center">
         <Switch
-          aria-label="Marketing emails"
+          aria-label={t("settings.marketing.switchAria")}
           aria-describedby={hintId}
           checked={optedIn}
           disabled={disabled}

@@ -7,9 +7,7 @@
  */
 import type { ReactNode } from "react";
 import { ShareLineupButton } from "@/components/lineup/YoureInSheet";
-
-// T20: move to i18n
-const SECTION_LABEL = "Host tools";
+import { useI18n } from "@/lib/i18n";
 
 export function HostToolsSection({
   isHost,
@@ -20,11 +18,12 @@ export function HostToolsSection({
   children: ReactNode;
   shareLineupText?: string | null;
 }) {
+  const { t } = useI18n();
   if (!isHost) return null;
   return (
     <section
       data-session-section="host-tools"
-      aria-label={SECTION_LABEL}
+      aria-label={t("sessions.page.hostTools.label")}
       className="mt-6 space-y-4 px-5"
     >
       {children}

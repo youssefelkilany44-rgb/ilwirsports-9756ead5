@@ -1028,7 +1028,7 @@ function SessionDetailPageInner() {
     if (result.free || result.mode === "claim") {
       setYoureIn(result);
     } else {
-      toast.success("You're in the lineup. Finish the payment below.");
+      toast.success(t("sessions.lineup.paidInLineup"));
     }
   }
 
@@ -1042,6 +1042,7 @@ function SessionDetailPageInner() {
           venue: s.venue_name ?? null,
           joinPath: (s as any).slug ? `/join/${(s as any).slug}` : `/sessions/${sessionId}`,
           origin: APP_ORIGIN,
+          subLabel: t("sessions.lineup.sub"),
         })
       : null;
   const youreInTick =
@@ -2017,7 +2018,7 @@ function SessionDetailPageInner() {
       {youreIn && youreInTick && lineupText !== null && memberLineup && s && (
         <YoureInSheet
           sessionTitle={String(s.title ?? "Session")}
-          spotLabel={`${memberLineup.teams.find((t) => t.index === youreIn.teamIndex)?.name ?? `Team ${youreIn.teamIndex + 1}`} · ${youreIn.slot}`}
+          spotLabel={`${memberLineup.teams.find((team) => team.index === youreIn.teamIndex)?.name ?? t("sessions.lineup.teamFallback", { n: youreIn.teamIndex + 1 })} · ${youreIn.slot}`}
           tick={youreInTick}
           shareText={lineupText}
           groupUrl={privateLinksQuery.data ?? null}

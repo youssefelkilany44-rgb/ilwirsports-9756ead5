@@ -5,16 +5,12 @@
  */
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
-
-// T20: move to i18n
-const COPY = {
-  title: "Matchday info",
-  summary: "Weather, Qibla & prayer, venue map and session details",
-};
+import { useI18n } from "@/lib/i18n";
 
 export function MatchdayInfo({ children }: { children: ReactNode }) {
   const panelId = useId();
   const [open, setOpen] = useState(false);
+  const { t } = useI18n();
 
   // The venue map has an in-page "#session-map" anchor. Open the panel so that anchor is reachable.
   useEffect(() => {
@@ -37,9 +33,11 @@ export function MatchdayInfo({ children }: { children: ReactNode }) {
         >
           <span className="min-w-0">
             <span className="block text-[10px] font-bold uppercase tracking-[0.3em] text-emerald-glow">
-              {COPY.title}
+              {t("sessions.page.matchday.title")}
             </span>
-            <span className="mt-1 block text-[12px] text-mist">{COPY.summary}</span>
+            <span className="mt-1 block text-[12px] text-mist">
+              {t("sessions.page.matchday.summary")}
+            </span>
           </span>
           <ChevronDown
             aria-hidden

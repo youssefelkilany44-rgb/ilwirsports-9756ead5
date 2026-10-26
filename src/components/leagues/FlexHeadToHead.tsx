@@ -4,13 +4,7 @@
  */
 import { setWinner, type SetScore } from "@/lib/flex-set-score";
 import { cn } from "@/lib/utils";
-
-// T20: move to i18n
-const COPY = {
-  label: "Head to head",
-  winner: "Winner",
-  noSets: "No set scores reported yet.",
-};
+import { useI18n } from "@/lib/i18n";
 
 type Props = {
   nameA: string;
@@ -21,30 +15,31 @@ type Props = {
 };
 
 export function FlexHeadToHead({ nameA, nameB, sets, winnerSide, className }: Props) {
+  const { t } = useI18n();
   const list = Array.isArray(sets) ? sets : [];
   const setsWonA = list.filter((s) => setWinner(s) === "a").length;
   const setsWonB = list.filter((s) => setWinner(s) === "b").length;
 
   return (
     <section
-      aria-label={COPY.label}
+      aria-label={t("leagues.flex.h2h.label")}
       className={cn("mx-4 mt-4 rounded-2xl border border-white/10 bg-white/[0.03] p-4", className)}
     >
       <h2 className="mb-3 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-        {COPY.label}
+        {t("leagues.flex.h2h.label")}
       </h2>
       <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3">
         <div className="min-w-0 text-left">
           <div className="truncate text-[13px] font-semibold text-pearl">{nameA}</div>
           {winnerSide === "a" ? (
             <div className="text-[10px] font-semibold uppercase tracking-wider text-gold">
-              {COPY.winner}
+              {t("leagues.flex.h2h.winner")}
             </div>
           ) : null}
         </div>
         <div
           className="flex items-center gap-2 font-display text-lg font-bold text-pearl"
-          aria-label="Sets won"
+          aria-label={t("leagues.flex.h2h.setsWon")}
         >
           <span data-testid="h2h-sets-a">{setsWonA}</span>
           <span aria-hidden="true" className="text-muted-foreground">
@@ -56,7 +51,7 @@ export function FlexHeadToHead({ nameA, nameB, sets, winnerSide, className }: Pr
           <div className="truncate text-[13px] font-semibold text-pearl">{nameB}</div>
           {winnerSide === "b" ? (
             <div className="text-[10px] font-semibold uppercase tracking-wider text-gold">
-              {COPY.winner}
+              {t("leagues.flex.h2h.winner")}
             </div>
           ) : null}
         </div>
@@ -79,7 +74,7 @@ export function FlexHeadToHead({ nameA, nameB, sets, winnerSide, className }: Pr
         </ol>
       ) : (
         <p className="mt-4 border-t border-white/8 pt-3 text-center text-[12px] text-muted-foreground">
-          {COPY.noSets}
+          {t("leagues.flex.h2h.noSets")}
         </p>
       )}
     </section>

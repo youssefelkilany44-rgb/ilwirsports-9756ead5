@@ -6,7 +6,21 @@
  *  - flex_match_results.status: pending_confirm, confirmed, disputed, auto_confirmed
  * Anything else is an unknown status and must render the neutral state.
  */
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("@/lib/i18n", async (importOriginal) => {
+  // Spec 023 T20: components translate through useI18n. Give the mock the real English copy so
+  // assertions keep their English text.
+  const actual = await importOriginal<typeof import("@/lib/i18n")>();
+  return {
+    ...actual,
+    useI18n: () => ({
+      t: (key: string, values?: Record<string, string | number>) => actual.translate("en", key, values),
+      locale: "en",
+      dir: "ltr",
+    }),
+  };
+});
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { FlexHowItWorks } from "@/components/leagues/FlexHowItWorks";
 import { FlexMatchPath, flexPathFor, FLEX_MATCH_STEPS } from "@/components/leagues/FlexMatchPath";

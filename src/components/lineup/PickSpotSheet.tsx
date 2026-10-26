@@ -17,20 +17,7 @@ import { PremiumButton, PremiumSheet } from "@/components/ui/ilwir";
 import { LineupPitch } from "@/components/lineup/LineupPitch";
 import { LineupTeamTabs } from "@/components/lineup/LineupTeamTabs";
 import type { LineupView } from "@/components/lineup/types";
-
-// T20: move to i18n
-const COPY = {
-  title: "Pick your spot",
-  eyebrow: "Lineup",
-  pickFirst: "Choose a team and a spot on the pitch.",
-  selected: (team: string, slot: string) => `Selected: ${team} · ${slot}`,
-  confirm: "Confirm",
-  confirming: "Confirming…",
-  close: "Close",
-  justTaken: "Just taken — pick another",
-  joinFailed: "Couldn't join just now. Nothing was held. Try again.",
-  generic: "Something went wrong. Nothing changed.",
-};
+import { useI18n } from "@/lib/i18n";
 
 export type PickSpot = { teamIndex: number; slot: string };
 
@@ -85,6 +72,7 @@ export function PickSpotSheet({
   const [error, setError] = useState<string | null>(null);
   // Set once a paid join has succeeded, so a retry only claims and never joins twice.
   const [joinedPaid, setJoinedPaid] = useState(false);
+  const { t } = useI18n();
 
   // Each time the sheet opens, start from the preselected spot (or the first team).
   useEffect(() => {
@@ -98,7 +86,8 @@ export function PickSpotSheet({
   }, [open]);
 
   const teamName = (index: number) =>
-    view.teams.find((team) => team.index === index)?.name ?? `Team ${index + 1}`;
+    view.teams.find((team) => team.index === index)?.name ??
+    t("sessions.lineup.teamFallback", { n: index + 1 });
 
   async function confirm() {
     if (!pick || busy) return;
@@ -127,14 +116,14 @@ export function PickSpotSheet({
       // Paid: the existing payment flow owns the join. The claim comes only after it succeeds.
       const joined = await onJoinPaid();
       if (!joined) {
-        setError(COPY.joinFailed);
+        setError(t("sessions.lineup.spot.joinFailed"));
         return;
       }
       setJoinedPaid(true);
       const r = await claimLineupSpot({ data: input });
       handleOutcome(r, false);
     } catch {
-      setError(COPY.generic);
+      setError(t("sessions.lineup.spot.generic"));
     } finally {
       setBusy(false);
     }
@@ -158,22 +147,24 @@ export function PickSpotSheet({
       return;
     }
     if (outcome.code === "SLOT_TAKEN") {
-      setError(COPY.justTaken);
+      setError(t("sessions.lineup.spot.justTaken"));
       setPick(null);
       onRefresh();
       return;
     }
-    setError(outcome.message ?? COPY.generic);
+    setError(outcome.message ?? t("sessions.lineup.spot.generic"));
   }
 
-  const selectedLabel = pick ? COPY.selected(teamName(pick.teamIndex), pick.slot) : COPY.pickFirst;
+  const selectedLabel = pick
+    ? t("sessions.lineup.spot.selected", { team: teamName(pick.teamIndex), slot: pick.slot })
+    : t("sessions.lineup.spot.pickFirst");
 
   return (
     <PremiumSheet
       open={open}
       onClose={() => onOpenChange(false)}
-      eyebrow={COPY.eyebrow}
-      title={COPY.title}
+      eyebrow={t("sessions.lineup.heading")}
+      title={t("sessions.lineup.pickYourSpot")}
       tone="emerald"
     >
       <div className="space-y-4">
@@ -218,14 +209,14 @@ export function PickSpotSheet({
             onClick={() => void confirm()}
             className="w-full uppercase tracking-[0.22em]"
           >
-            {busy ? COPY.confirming : COPY.confirm}
+            {busy ? t("sessions.lineup.spot.confirming") : t("sessions.lineup.spot.confirm")}
           </PremiumButton>
           <button
             type="button"
             onClick={() => onOpenChange(false)}
             className="min-h-11 w-full rounded-full text-sm font-semibold text-mist transition-colors hover:text-pearl"
           >
-            {COPY.close}
+            {t("sessions.lineup.spot.close")}
           </button>
         </div>
       </div>

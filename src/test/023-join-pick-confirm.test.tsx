@@ -69,7 +69,19 @@ vi.mock("@tanstack/react-query", () => ({
 vi.mock("@/lib/auth", () => ({
   useAuth: () => ({ user: { id: state.userId }, authConfirmed: true }),
 }));
-vi.mock("@/lib/i18n", () => ({ useI18n: () => ({ t: (key: string) => key }) }));
+vi.mock("@/lib/i18n", async (importOriginal) => {
+  // Spec 023 T20: components translate through useI18n. Give the mock the real English copy so
+  // assertions keep their English text.
+  const actual = await importOriginal<typeof import("@/lib/i18n")>();
+  return {
+    ...actual,
+    useI18n: () => ({
+      t: (key: string, values?: Record<string, string | number>) => actual.translate("en", key, values),
+      locale: "en",
+      dir: "ltr",
+    }),
+  };
+});
 vi.mock("@/hooks/use-session-motivations", () => ({
   useSessionMotivations: () => ({ motivations: [], loading: false }),
 }));

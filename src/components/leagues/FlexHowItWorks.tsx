@@ -3,30 +3,28 @@
  * Static explainer: no data, no statuses. Each step describes a real action the app supports.
  */
 import { cn } from "@/lib/utils";
-
-// T20: move to i18n
-const COPY = {
-  label: "How a Flex match works",
-  steps: [
-    { title: "Propose", body: "Challenge a player in your division." },
-    { title: "Accept", body: "The other player accepts or the match is voided." },
-    { title: "Check in", body: "Both players scan the rotating QR at the venue." },
-    { title: "Report", body: "One player reports the sets and the winner." },
-    { title: "Confirm", body: "The other player confirms, or the result auto-confirms." },
-  ],
-};
+import { useI18n } from "@/lib/i18n";
 
 type Props = { className?: string };
 
 export function FlexHowItWorks({ className }: Props) {
+  const { t } = useI18n();
+  const label = t("leagues.flex.how.label");
+  const steps = [
+    { title: t("leagues.flex.how.propose.title"), body: t("leagues.flex.how.propose.body") },
+    { title: t("leagues.flex.how.accept.title"), body: t("leagues.flex.how.accept.body") },
+    { title: t("leagues.flex.how.checkin.title"), body: t("leagues.flex.how.checkin.body") },
+    { title: t("leagues.flex.how.report.title"), body: t("leagues.flex.how.report.body") },
+    { title: t("leagues.flex.how.confirm.title"), body: t("leagues.flex.how.confirm.body") },
+  ];
   return (
     <section
-      aria-label={COPY.label}
+      aria-label={label}
       className={cn("mx-4 mt-4 rounded-2xl border border-white/10 bg-white/[0.03] p-4", className)}
     >
-      <h2 className="mb-3 font-display text-sm font-bold text-pearl">{COPY.label}</h2>
+      <h2 className="mb-3 font-display text-sm font-bold text-pearl">{label}</h2>
       <ol className="flex flex-col gap-3">
-        {COPY.steps.map((step, i) => (
+        {steps.map((step, i) => (
           <li key={step.title} className="flex items-start gap-3">
             <span
               aria-hidden="true"

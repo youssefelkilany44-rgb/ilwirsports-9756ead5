@@ -18,18 +18,7 @@ import {
   type WhatsAppSlot,
   type WhatsAppTeam,
 } from "@/lib/lineup/whatsapp-list";
-
-// T20: move to i18n
-const COPY = {
-  heading: "Lineup",
-  loading: "Loading lineup",
-  error: "Couldn't load the lineup. Check your connection and try again.",
-  retry: "Try again",
-  pickYourSpot: "Pick your spot",
-  countsTitle: "Team counts",
-  joined: (n: number) => `${n} joined`,
-  subPrefix: "Sub",
-};
+import { useI18n } from "@/lib/i18n";
 
 export type SessionLineupQueryData =
   { kind: "member"; view: LineupView | null } | { kind: "guest"; view: PublicLineupView | null };
@@ -113,8 +102,11 @@ export function buildLineupShareText(input: {
   venue?: string | null;
   joinPath: string;
   origin?: string;
+  /** Localised label for bench spots ("Sub 1"). Defaults to English. */
+  subLabel?: string;
 }): string {
   const { view } = input;
+  const subLabel = input.subLabel ?? "Sub";
   const formation =
     formationsFor(view.sport, view.format).find((f) => f.name === view.formation) ?? null;
   const defs = formation?.slots ?? [];
@@ -140,7 +132,7 @@ export function buildLineupShareText(input: {
     const bench = spots.filter((s) => s.slot === "SUB");
     bench.forEach((spot, i) => {
       slots.push({
-        label: `${COPY.subPrefix} ${i + 1}`,
+        label: `${subLabel} ${i + 1}`,
         displayName: spot.displayName,
         tick: spot.tick,
       });
@@ -148,7 +140,7 @@ export function buildLineupShareText(input: {
     const openBench = Math.max(0, benchCap - bench.length);
     for (let i = 0; i < openBench; i += 1) {
       slots.push({
-        label: `${COPY.subPrefix} ${bench.length + i + 1}`,
+        label: `${subLabel} ${bench.length + i + 1}`,
         displayName: null,
         tick: null,
       });
@@ -189,12 +181,13 @@ export function SessionLineupBlock({
   const query = useSessionLineupQuery(sessionId, viewerId);
   const [chosenTeam, setChosenTeam] = useState<number | null>(null);
   const data = query.data ?? null;
+  const { t } = useI18n();
 
   if (query.isLoading && !data) {
     return (
       <div
         role="status"
-        aria-label={COPY.loading}
+        aria-label={t("sessions.lineup.loading")}
         className="mx-auto aspect-[3/4] w-full max-w-sm animate-pulse rounded-3xl bg-card/60 motion-reduce:animate-none"
       />
     );
@@ -203,13 +196,13 @@ export function SessionLineupBlock({
   if (query.isError && !data) {
     return (
       <div role="alert" className="space-y-3 rounded-2xl border border-border bg-card p-4">
-        <p className="text-sm text-pearl">{COPY.error}</p>
+        <p className="text-sm text-pearl">{t("sessions.lineup.error")}</p>
         <button
           type="button"
           onClick={() => void query.refetch()}
           className="min-h-11 rounded-full border border-border px-4 text-sm font-semibold text-pearl"
         >
-          {COPY.retry}
+          {t("sessions.lineup.retry")}
         </button>
       </div>
     );
@@ -224,9 +217,9 @@ export function SessionLineupBlock({
     return (
       <section aria-labelledby="lineup-heading" data-session-lineup="counts" className="space-y-3">
         <h2 id="lineup-heading" className="font-display text-lg text-pearl">
-          {COPY.heading}
+          {t("sessions.lineup.heading")}
         </h2>
-        <p className="text-sm text-mist">{COPY.countsTitle}</p>
+        <p className="text-sm text-mist">{t("sessions.lineup.countsTitle")}</p>
         <ul className="grid gap-2">
           {guest.teams.map((team, i) => (
             <li
@@ -234,7 +227,9 @@ export function SessionLineupBlock({
               className="flex items-center justify-between rounded-2xl border border-border bg-card px-4 py-3 text-sm text-pearl"
             >
               <span>{team.name}</span>
-              <span className="text-mist">{COPY.joined(guest.filledByTeam[i] ?? 0)}</span>
+              <span className="text-mist">
+                {t("sessions.lineup.joined", { count: guest.filledByTeam[i] ?? 0 })}
+              </span>
             </li>
           ))}
         </ul>
@@ -249,7 +244,7 @@ export function SessionLineupBlock({
   return (
     <section aria-labelledby="lineup-heading" data-session-lineup="pitch" className="space-y-4">
       <h2 id="lineup-heading" className="font-display text-lg text-pearl">
-        {COPY.heading}
+        {t("sessions.lineup.heading")}
       </h2>
       <LineupTeamTabs teams={view.teams} active={active} onChange={setChosenTeam} />
       <LineupPitch
@@ -267,7 +262,7 @@ export function SessionLineupBlock({
           onClick={() => onPickYourSpot?.()}
           className="min-h-11 w-full rounded-xl border border-emerald-core bg-emerald-core/15 px-4 text-sm font-semibold text-emerald-glow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow"
         >
-          {COPY.pickYourSpot}
+          {t("sessions.lineup.pickYourSpot")}
         </button>
       )}
     </section>

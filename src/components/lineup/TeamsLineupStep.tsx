@@ -22,6 +22,7 @@ import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { defaultLimits, formationsFor, type Formation } from "@/lib/lineup/formations";
 import { saveSessionLineupSettings, setSessionWhatsappLink } from "@/lib/lineup/lineup.functions";
+import { useI18n } from "@/lib/i18n";
 
 export type TeamsLineupDraft = {
   enabled: boolean;
@@ -43,7 +44,13 @@ export const DEFAULT_TEAMS_LINEUP: TeamsLineupDraft = {
 /** FR-011: a team name is at most 24 characters after trimming. */
 export const TEAM_NAME_MAX_LENGTH = 24;
 
-const DEFAULT_TEAM_NAMES = ["Team Green", "Team Gold", "Team White", "Team Graphite"] as const;
+/** Placeholder keys for the default team names. The stored defaults are chosen on the server. */
+const DEFAULT_TEAM_NAME_KEYS = [
+  "sessions.lineup.teamName.green",
+  "sessions.lineup.teamName.gold",
+  "sessions.lineup.teamName.white",
+  "sessions.lineup.teamName.graphite",
+] as const;
 const WHATSAPP_INVITE = /^https:\/\/chat\.whatsapp\.com\/[A-Za-z0-9]{10,}$/;
 export const WHATSAPP_LINK_MESSAGE =
   "Enter a valid WhatsApp group invite link. It starts with https://chat.whatsapp.com/";
@@ -163,6 +170,7 @@ export function TeamsLineupStep({
   const savedNamesRef = useRef<string>(namesKey(savedDraft ?? DEFAULT_TEAMS_LINEUP));
   const [linkTouched, setLinkTouched] = useState(false);
   const uid = useId();
+  const { t } = useI18n();
 
   if (!lineupSportSupported(sportName)) return null;
 
@@ -170,7 +178,10 @@ export function TeamsLineupStep({
   const formations = formationsFor(sportName, playFormat);
   const formation = resolveTeamsLineup(sportName, playFormat, draft);
   const limits = formation ? defaultLimits(formation, capacity, draft.teamCount) : null;
-  const linkError = linkTouched ? whatsappLinkProblem(draft.whatsappUrl) : null;
+  const linkError =
+    linkTouched && whatsappLinkProblem(draft.whatsappUrl)
+      ? t("sessions.lineup.setup.linkInvalid")
+      : null;
 
   function patch(next: TeamsLineupDraft) {
     if (value === undefined) setInner(next);
@@ -185,7 +196,7 @@ export function TeamsLineupStep({
     if (!saveSessionId) return false;
     const fields = lineupSaveFields(sportName, playFormat, next);
     if (!fields) {
-      toast.error("Choose a play format to save the lineup");
+      toast.error(t("sessions.lineup.setup.needFormat"));
       return false;
     }
     const data: Record<string, unknown> = { session_id: saveSessionId, ...fields };
@@ -194,13 +205,15 @@ export function TeamsLineupStep({
     try {
       const res: any = await saveFn({ data: data as any });
       if (res?.ok) {
-        toast.success("Lineup saved");
+        toast.success(t("sessions.lineup.setup.saved"));
         return true;
       }
-      toast.error(res?.message ?? "Couldn't save the lineup");
+      toast.error(res?.message ?? t("sessions.lineup.setup.saveFailed"));
       return false;
     } catch {
-      toast.error("Couldn't save the lineup", { description: "Please try again." });
+      toast.error(t("sessions.lineup.setup.saveFailed"), {
+        description: t("sessions.lineup.setup.retry"),
+      });
       return false;
     }
   }
@@ -226,10 +239,17 @@ export function TeamsLineupStep({
     const url = (draft.whatsappUrl ?? "").trim() || null;
     try {
       const res: any = await linkFn({ data: { session_id: saveSessionId, url } });
-      if (res?.ok) toast.success(url ? "Group link saved" : "Group link removed");
-      else toast.error(res?.message ?? "Couldn't save the group link");
+      if (res?.ok) {
+        toast.success(
+          url ? t("sessions.lineup.setup.linkSaved") : t("sessions.lineup.setup.linkRemoved"),
+        );
+      } else {
+        toast.error(res?.message ?? t("sessions.lineup.setup.linkFailed"));
+      }
     } catch {
-      toast.error("Couldn't save the group link", { description: "Please try again." });
+      toast.error(t("sessions.lineup.setup.linkFailed"), {
+        description: t("sessions.lineup.setup.retry"),
+      });
     }
   }
 
@@ -246,7 +266,7 @@ export function TeamsLineupStep({
     >
       <div className="flex items-center justify-between gap-3">
         <h3 id={headingId} className="font-display text-base font-semibold text-pearl">
-          Teams &amp; lineup
+          {t("sessions.lineup.setup.heading")}
         </h3>
         <button
           type="button"
@@ -259,7 +279,7 @@ export function TeamsLineupStep({
             draft.enabled ? pillOn : pillOff,
           )}
         >
-          {draft.enabled ? "On" : "Off"}
+          {draft.enabled ? t("sessions.lineup.setup.on") : t("sessions.lineup.setup.off")}
         </button>
       </div>
 
@@ -267,7 +287,7 @@ export function TeamsLineupStep({
         <>
           <fieldset className="space-y-2">
             <legend id={teamsLegendId} className="text-xs font-semibold text-mist">
-              Teams
+              {t("sessions.lineup.setup.teams")}
             </legend>
             <div role="group" aria-labelledby={teamsLegendId} className="grid grid-cols-3 gap-1.5">
               {TEAM_COUNTS.map((n) => (
@@ -278,27 +298,31 @@ export function TeamsLineupStep({
                   onClick={() => commit({ ...draft, teamCount: n })}
                   className={cn(pillBase, draft.teamCount === n ? pillOn : pillOff)}
                 >
-                  {n} teams
+                  {t("sessions.lineup.setup.teamCount", { n })}
                 </button>
               ))}
             </div>
           </fieldset>
 
           <fieldset className="space-y-2">
-            <legend className="text-xs font-semibold text-mist">Team names</legend>
+            <legend className="text-xs font-semibold text-mist">
+              {t("sessions.lineup.setup.teamNames")}
+            </legend>
             <p className="text-[11px] text-mist">
-              Optional. Up to {TEAM_NAME_MAX_LENGTH} characters. Leave blank for the default name.
+              {t("sessions.lineup.setup.teamNamesHint", { max: TEAM_NAME_MAX_LENGTH })}
             </p>
             <div className="grid gap-2 sm:grid-cols-2">
               {Array.from({ length: draft.teamCount }, (_, index) => (
                 <div key={index} className="flex items-center gap-2">
                   <span aria-hidden="true" className="w-14 shrink-0 text-xs text-mist">
-                    Team {index + 1}
+                    {t("sessions.lineup.teamFallback", { n: index + 1 })}
                   </span>
                   <input
                     type="text"
-                    aria-label={`Team ${index + 1} name`}
-                    placeholder={DEFAULT_TEAM_NAMES[index]}
+                    aria-label={t("sessions.lineup.setup.teamNameAria", { n: index + 1 })}
+                    placeholder={
+                      DEFAULT_TEAM_NAME_KEYS[index] ? t(DEFAULT_TEAM_NAME_KEYS[index]) : undefined
+                    }
                     maxLength={TEAM_NAME_MAX_LENGTH}
                     autoComplete="off"
                     value={draft.teamNames?.[index] ?? ""}
@@ -318,10 +342,10 @@ export function TeamsLineupStep({
 
           <fieldset className="space-y-2">
             <legend id={formationLegendId} className="text-xs font-semibold text-mist">
-              Formation
+              {t("sessions.lineup.setup.formation")}
             </legend>
             {formations.length === 0 ? (
-              <p className="text-xs text-mist">Pick a play format above to see formations.</p>
+              <p className="text-xs text-mist">{t("sessions.lineup.setup.pickFormat")}</p>
             ) : (
               <div
                 role="group"
@@ -344,7 +368,7 @@ export function TeamsLineupStep({
                     >
                       <span>GK + {f.name}</span>
                       <span className="text-[11px] font-normal text-mist">
-                        {f.slots.length} players
+                        {t("sessions.lineup.setup.players", { count: f.slots.length })}
                       </span>
                     </button>
                   );
@@ -356,13 +380,20 @@ export function TeamsLineupStep({
           {formation && limits && (
             <div className="space-y-1.5 text-sm text-pearl">
               <p>
-                {limits.teamCount} teams × {limits.startersPerTeam} players ={" "}
-                {limits.startersNeeded} starters · {limits.subCap} subs
+                {t("sessions.lineup.setup.summary", {
+                  teams: limits.teamCount,
+                  players: limits.startersPerTeam,
+                  starters: limits.startersNeeded,
+                  subs: limits.subCap,
+                })}
               </p>
               {limits.emptyStartingSpots > 0 && (
                 <p role="status" className="text-xs text-amber-300/90">
-                  ⚠ {capacity} players for {limits.teamCount} teams of {limits.startersPerTeam} —
-                  some starting spots stay empty.
+                  {t("sessions.lineup.setup.emptySpots", {
+                    capacity,
+                    teams: limits.teamCount,
+                    players: limits.startersPerTeam,
+                  })}
                 </p>
               )}
             </div>
@@ -372,7 +403,7 @@ export function TeamsLineupStep({
 
       <div className="space-y-2 border-t border-border pt-4">
         <label htmlFor={linkId} className="text-xs font-semibold text-mist">
-          WhatsApp group link (optional)
+          {t("sessions.lineup.setup.linkLabel")}
         </label>
         <div className="flex flex-col gap-2 sm:flex-row">
           <input
@@ -394,7 +425,7 @@ export function TeamsLineupStep({
               onClick={() => void saveLink()}
               className={cn(pillBase, pillOff, "sm:w-auto")}
             >
-              Save link
+              {t("sessions.lineup.setup.saveLink")}
             </button>
           )}
         </div>

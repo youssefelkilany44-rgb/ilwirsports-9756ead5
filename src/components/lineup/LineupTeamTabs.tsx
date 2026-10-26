@@ -7,6 +7,7 @@
  */
 import { useRef } from "react";
 import { TONE_CLASSES, teamTone, type LineupTeam } from "@/components/lineup/types";
+import { useI18n } from "@/lib/i18n";
 
 export type LineupTeamTabsProps = {
   teams: LineupTeam[];
@@ -16,10 +17,8 @@ export type LineupTeamTabsProps = {
   className?: string;
 };
 
-// T20: move to i18n
-const COPY = { label: "Teams", fallback: (n: number) => `Team ${n}` };
-
 export function LineupTeamTabs({ teams, active, onChange, className = "" }: LineupTeamTabsProps) {
+  const { t } = useI18n();
   const refs = useRef<Array<HTMLButtonElement | null>>([]);
   const count = teams.length;
 
@@ -58,7 +57,7 @@ export function LineupTeamTabs({ teams, active, onChange, className = "" }: Line
   return (
     <div
       role="tablist"
-      aria-label={COPY.label}
+      aria-label={t("sessions.lineup.teamsLabel")}
       className={`flex gap-2 overflow-x-auto pb-1 ${className}`}
     >
       {teams.map((team, position) => {
@@ -83,7 +82,7 @@ export function LineupTeamTabs({ teams, active, onChange, className = "" }: Line
             }`}
           >
             <span aria-hidden="true" className={`h-2 w-2 rounded-full ${tone.dot}`} />
-            {team.name || COPY.fallback(position + 1)}
+            {team.name || t("sessions.lineup.teamFallback", { n: position + 1 })}
           </button>
         );
       })}

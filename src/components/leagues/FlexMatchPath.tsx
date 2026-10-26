@@ -8,6 +8,7 @@
  * Anything else returns null and renders the neutral state. No status is invented here.
  */
 import { cn } from "@/lib/utils";
+import { useI18n } from "@/lib/i18n";
 
 export const FLEX_MATCH_STEPS = [
   "proposed",
@@ -19,15 +20,6 @@ export const FLEX_MATCH_STEPS = [
 export type FlexStepIndex = 0 | 1 | 2 | 3 | 4;
 export type FlexPathTone = "active" | "done" | "disputed" | "void";
 export type FlexPath = { step: FlexStepIndex; tone: FlexPathTone };
-
-// T20: move to i18n
-const COPY = {
-  label: "Match path",
-  steps: ["Proposed", "Accepted", "Played", "Score reported", "Confirmed"],
-  disputed: "Disputed, with the organizer",
-  voided: "Voided",
-  unknown: "Status not available yet",
-};
 
 const MATCH_MAP: Record<string, FlexPath> = {
   proposed: { step: 0, tone: "active" },
@@ -70,21 +62,30 @@ type Props = {
 
 export function FlexMatchPath({ matchStatus, resultStatus = null, className }: Props) {
   const path = flexPathFor(matchStatus, resultStatus);
+  const { t } = useI18n();
+  const label = t("leagues.flex.path.label");
+  const stepLabels = [
+    t("leagues.flex.path.proposed"),
+    t("leagues.flex.path.accepted"),
+    t("leagues.flex.path.played"),
+    t("leagues.flex.path.reported"),
+    t("leagues.flex.path.confirmed"),
+  ];
 
   return (
     <div className={cn("rounded-2xl border border-white/10 bg-white/[0.03] p-4", className)}>
       <div className="mb-3 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-        {COPY.label}
+        {label}
       </div>
-      <ol className="grid grid-cols-5 gap-1" aria-label={COPY.label}>
-        {COPY.steps.map((label, i) => {
+      <ol className="grid grid-cols-5 gap-1" aria-label={label}>
+        {stepLabels.map((stepLabel, i) => {
           const isCurrent = path !== null && i === path.step;
           const isDone = path !== null && i < path.step;
           const isDisputed = isCurrent && path?.tone === "disputed";
           const isVoid = isCurrent && path?.tone === "void";
           return (
             <li
-              key={label}
+              key={stepLabel}
               aria-current={isCurrent ? "step" : undefined}
               className="flex min-w-0 flex-col items-center gap-1.5 text-center"
             >
@@ -107,7 +108,7 @@ export function FlexMatchPath({ matchStatus, resultStatus = null, className }: P
                   isCurrent ? "font-semibold text-pearl" : "text-muted-foreground",
                 )}
               >
-                {label}
+                {stepLabel}
               </span>
             </li>
           );
@@ -115,12 +116,16 @@ export function FlexMatchPath({ matchStatus, resultStatus = null, className }: P
       </ol>
       {path === null ? (
         <p role="status" className="mt-3 text-center text-[12px] text-muted-foreground">
-          {COPY.unknown}
+          {t("leagues.flex.path.unknown")}
         </p>
       ) : path.tone === "disputed" ? (
-        <p className="mt-3 text-center text-[12px] text-red-300">{COPY.disputed}</p>
+        <p className="mt-3 text-center text-[12px] text-red-300">
+          {t("leagues.flex.path.disputed")}
+        </p>
       ) : path.tone === "void" ? (
-        <p className="mt-3 text-center text-[12px] text-muted-foreground">{COPY.voided}</p>
+        <p className="mt-3 text-center text-[12px] text-muted-foreground">
+          {t("leagues.flex.path.voided")}
+        </p>
       ) : null}
     </div>
   );

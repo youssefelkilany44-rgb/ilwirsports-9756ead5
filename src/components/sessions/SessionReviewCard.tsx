@@ -11,21 +11,7 @@ import { useQuery } from "@tanstack/react-query";
 import { BookOpen, Check, Copy, MessageCircle } from "lucide-react";
 
 import { APP_ORIGIN } from "@/lib/routes";
-
-// T20: move to i18n
-const COPY = {
-  xp: "Review and earn +10 XP",
-  leave: "Leave a review",
-  thanks: "Thanks. Your review is in.",
-  host: "Share the review link with your players.",
-  linkLabel: "Review link",
-  copy: "Copy link",
-  copied: "Link copied",
-  copyFailed: "Couldn't copy. Select the link above and copy it.",
-  whatsapp: "Share to WhatsApp",
-  story: "Read the session story",
-  whatsappIntro: (title: string) => `Review ${title} on ILWIR SPORTS:`,
-};
+import { useI18n } from "@/lib/i18n";
 
 export type SessionReviewCardProps = {
   sessionId: string;
@@ -49,6 +35,7 @@ export function SessionReviewCard({
   alreadyReviewed,
 }: SessionReviewCardProps) {
   const [copyState, setCopyState] = useState<"idle" | "done" | "failed">("idle");
+  const { t } = useI18n();
 
   const story = useQuery({
     queryKey: ["session-story-link", sessionId],
@@ -72,17 +59,17 @@ export function SessionReviewCard({
     ? `/session/${encodeURIComponent(sessionSlug)}/review`
     : `/sessions/${encodeURIComponent(sessionId)}/review`;
   const reviewUrl = `${APP_ORIGIN}${reviewPath}`;
-  const whatsappText = `${COPY.whatsappIntro(sessionTitle)} ${reviewUrl}`;
+  const whatsappText = `${t("sessions.review.whatsappIntro", { title: sessionTitle })} ${reviewUrl}`;
   const whatsappHref = `https://wa.me/?text=${encodeURIComponent(whatsappText)}`;
   const storyUrl = story.data?.article_url ?? null;
 
   const label = isHost
-    ? COPY.host
+    ? t("sessions.review.host")
     : alreadyReviewed
-      ? COPY.thanks
+      ? t("sessions.review.thanks")
       : hasVerifiedCheckIn
-        ? COPY.xp
-        : COPY.leave;
+        ? t("sessions.review.xp")
+        : t("sessions.review.leave");
 
   const onCopy = async () => {
     try {
@@ -102,7 +89,7 @@ export function SessionReviewCard({
 
       <input
         id={`review-link-${sessionId}`}
-        aria-label={COPY.linkLabel}
+        aria-label={t("sessions.review.linkLabel")}
         className="mt-3 min-h-11 w-full rounded-xl border border-border bg-background/60 px-3 text-[13px] text-pearl"
         readOnly
         value={reviewUrl}
@@ -120,7 +107,7 @@ export function SessionReviewCard({
           ) : (
             <Copy className="h-3.5 w-3.5" aria-hidden />
           )}
-          {copyState === "done" ? COPY.copied : COPY.copy}
+          {copyState === "done" ? t("sessions.review.copied") : t("sessions.review.copy")}
         </button>
         <a
           href={whatsappHref}
@@ -129,12 +116,12 @@ export function SessionReviewCard({
           className="inline-flex min-h-11 items-center gap-2 rounded-full border border-emerald-core/40 bg-emerald-core/10 px-4 text-[11px] font-bold uppercase tracking-[0.18em] text-emerald-glow transition-colors hover:bg-emerald-core/20"
         >
           <MessageCircle className="h-3.5 w-3.5" aria-hidden />
-          {COPY.whatsapp}
+          {t("sessions.review.whatsapp")}
         </a>
       </div>
 
       <p role="status" aria-live="polite" className="mt-2 min-h-[1rem] text-[11px] text-mist">
-        {copyState === "failed" ? COPY.copyFailed : ""}
+        {copyState === "failed" ? t("sessions.review.copyFailed") : ""}
       </p>
 
       {storyUrl ? (
@@ -143,7 +130,7 @@ export function SessionReviewCard({
           className="mt-2 inline-flex min-h-11 items-center gap-2 text-[12px] font-semibold text-gold underline-offset-4 hover:underline"
         >
           <BookOpen className="h-3.5 w-3.5" aria-hidden />
-          {COPY.story}
+          {t("sessions.review.story")}
         </a>
       ) : null}
     </div>

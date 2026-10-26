@@ -3,6 +3,9 @@ import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { listPublicSessionReviews } from "@/lib/session-reviews.functions";
+import { useI18n } from "@/lib/i18n";
+
+type Translate = (key: string, values?: Record<string, string | number>) => string;
 
 const PAGE_SIZE = 10;
 
@@ -30,18 +33,18 @@ const dateFormat = new Intl.DateTimeFormat("en-GB", {
   timeZone: "Asia/Kuala_Lumpur",
 });
 
-function starGlyphs(stars: number): { filled: string; empty: string; label: string } {
+function starGlyphs(stars: number, t: Translate): { filled: string; empty: string; label: string } {
   const safe = Math.min(5, Math.max(0, Math.round(stars)));
   return {
     filled: "★".repeat(safe),
     empty: "☆".repeat(5 - safe),
-    label: `${safe} out of 5 stars`,
+    label: t("articles.reviews.stars", { count: safe }),
   };
 }
 
-function displayName(row: ArticleReviewRow): string {
-  if (row.reviewer_kind === "guest") return row.guest_name?.trim() || "Guest";
-  return "Player";
+function displayName(row: ArticleReviewRow, t: Translate): string {
+  if (row.reviewer_kind === "guest") return row.guest_name?.trim() || t("articles.reviews.guest");
+  return t("articles.reviews.player");
 }
 
 function formatDate(value: string): string | null {
@@ -60,6 +63,7 @@ function formatDate(value: string): string | null {
  */
 export function SessionReviewsSection({ sessionId, sessionSlug, sessionEnded }: Props) {
   const listFn = useServerFn(listPublicSessionReviews);
+  const { t } = useI18n();
   const [shownCount, setShownCount] = useState(PAGE_SIZE);
   const reviewsQ = useQuery({
     queryKey: ["session-article-reviews", sessionId],
@@ -76,7 +80,7 @@ export function SessionReviewsSection({ sessionId, sessionSlug, sessionEnded }: 
     body = (
       <>
         <p role="status" className="mt-3 text-sm text-muted-foreground">
-          Loading reviews…
+          {t("articles.reviews.loading")}
         </p>
         <div aria-hidden="true" className="mt-3 space-y-3">
           <div className="h-20 rounded-xl bg-card/60 motion-safe:animate-pulse" />
@@ -90,13 +94,13 @@ export function SessionReviewsSection({ sessionId, sessionSlug, sessionEnded }: 
         role="alert"
         className="mt-3 flex flex-wrap items-center gap-3 text-sm text-muted-foreground"
       >
-        <span>Reviews could not load right now.</span>
+        <span>{t("articles.reviews.error")}</span>
         <button
           type="button"
           onClick={() => void reviewsQ.refetch()}
           className="inline-flex min-h-[44px] items-center rounded-full border border-border px-4 text-sm font-semibold text-foreground"
         >
-          Try again
+          {t("articles.reviews.retry")}
         </button>
       </div>
     );
@@ -108,7 +112,7 @@ export function SessionReviewsSection({ sessionId, sessionSlug, sessionEnded }: 
     if (rows.length === 0) {
       body = (
         <div className="mt-3 space-y-3">
-          <p className="text-sm text-muted-foreground">No reviews yet.</p>
+          <p className="text-sm text-muted-foreground">{t("articles.reviews.none")}</p>
           {sessionEnded && sessionSlug ? (
             <p>
               <Link
@@ -116,7 +120,7 @@ export function SessionReviewsSection({ sessionId, sessionSlug, sessionEnded }: 
                 params={{ slug: sessionSlug }}
                 className="inline-flex min-h-[44px] items-center text-sm text-emerald-glow underline underline-offset-4"
               >
-                Played in this session? Leave the first review
+                {t("articles.reviews.leaveFirst")}
               </Link>
             </p>
           ) : null}
@@ -128,7 +132,7 @@ export function SessionReviewsSection({ sessionId, sessionSlug, sessionEnded }: 
         <>
           <ul className="mt-4 space-y-3">
             {shown.map((row) => {
-              const stars = starGlyphs(row.stars);
+              const stars = starGlyphs(row.stars, t);
               const date = formatDate(row.created_at);
               return (
                 <li key={row.id} className="rounded-xl border border-border/60 bg-card/40 p-4">
@@ -139,10 +143,12 @@ export function SessionReviewsSection({ sessionId, sessionSlug, sessionEnded }: 
                         {stars.empty}
                       </span>
                     </span>
-                    <span className="text-sm font-medium text-foreground">{displayName(row)}</span>
+                    <span className="text-sm font-medium text-foreground">
+                      {displayName(row, t)}
+                    </span>
                     {row.verified_attendance === true ? (
                       <span className="rounded-full border border-emerald-glow/40 px-2 py-0.5 text-xs text-emerald-glow">
-                        Verified attendee
+                        {t("articles.reviews.verified")}
                       </span>
                     ) : null}
                     {date ? (
@@ -166,7 +172,7 @@ export function SessionReviewsSection({ sessionId, sessionSlug, sessionEnded }: 
               onClick={() => setShownCount((count) => count + PAGE_SIZE)}
               className="mt-4 inline-flex min-h-[44px] items-center rounded-full border border-border px-4 text-sm font-semibold text-foreground"
             >
-              Show more reviews
+              {t("articles.reviews.showMore")}
             </button>
           ) : null}
         </>
@@ -177,7 +183,7 @@ export function SessionReviewsSection({ sessionId, sessionSlug, sessionEnded }: 
   return (
     <section aria-labelledby={headingId} className="mt-12">
       <h2 id={headingId} className="font-display text-xl font-semibold">
-        Reviews
+        {t("articles.reviews.heading")}
       </h2>
       {body}
     </section>

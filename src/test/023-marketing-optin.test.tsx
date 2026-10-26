@@ -46,7 +46,19 @@ vi.mock("@/lib/chat-system-notif-prefs", () => ({
   setChatSystemNotifEnabled: vi.fn(),
 }));
 vi.mock("@/lib/analytics", () => ({ track: vi.fn() }));
-vi.mock("@/lib/i18n", () => ({ useI18n: () => ({ t: (key: string) => key, dir: "ltr" }) }));
+vi.mock("@/lib/i18n", async (importOriginal) => {
+  // Spec 023 T20: components translate through useI18n. Give the mock the real English copy so
+  // assertions keep their English text.
+  const actual = await importOriginal<typeof import("@/lib/i18n")>();
+  return {
+    ...actual,
+    useI18n: () => ({
+      t: (key: string, values?: Record<string, string | number>) => actual.translate("en", key, values),
+      locale: "en",
+      dir: "ltr",
+    }),
+  };
+});
 vi.mock("sonner", () => ({ toast: Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn() }) }));
 
 import { MarketingEmailRow } from "@/routes/settings.notifications";
