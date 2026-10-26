@@ -4,12 +4,27 @@ type HostNudgeInput = {
   supabase: any;
 };
 
+/** The roster columns this path reads. `moderation_status` is nullable: missing means active. */
+type ParticipantNudgeRow = {
+  user_id: string;
+  status: string;
+  attended_at: string | null;
+  moderation_status?: string | null;
+};
+
 // Keep aligned with T140's submit_session_review 14-day eligibility window.
 const REVIEW_WINDOW_MS = 14 * 24 * 60 * 60 * 1000;
 
 /**
- * Ask QR-attended players for an honest review. Each attendee receives at most
- * one push; legacy attempt keys remain recognized so upgrades preserve the cap.
+ * Ask players who were actually in the session for an honest review.
+ *
+ * Who is eligible (owner rule 2026-10-26): a `joined` row, or an `attended` row
+ * carrying its check-in stamp — a joined player who reviews is marked as played
+ * and earns attendance XP, so they are asked too, and an `attended` row with no
+ * `attended_at` never had a QR scan to stand on. Rows whose moderation status is
+ * anything but `active` (blocked, removed) are skipped, and the host is never
+ * asked. Each player receives at most one push; legacy attempt keys remain
+ * recognized so upgrades preserve the cap.
  */
 export async function requestSessionReviewNudgesForHost({
   sessionId,
@@ -42,12 +57,9 @@ export async function requestSessionReviewNudgesForHost({
   const [participantsResult, reviewsResult, historyResult] = await Promise.all([
     supabaseAdmin
       .from("session_participants")
-      .select("user_id,status,attended_at")
+      .select("user_id,status,attended_at,moderation_status")
       .eq("session_id", session.id),
-    reviewDb
-      .from("session_reviews")
-      .select("reviewer_id")
-      .eq("session_id", session.id),
+    reviewDb.from("session_reviews").select("reviewer_id").eq("session_id", session.id),
     supabaseAdmin
       .from("notification_history")
       .select("user_id,dedupe_key")
@@ -60,33 +72,43 @@ export async function requestSessionReviewNudgesForHost({
 
   const reviewRows = (reviewsResult.data ?? []) as Array<{ reviewer_id: string }>;
   const reviewed = new Set(reviewRows.map((row) => row.reviewer_id));
-  const eligible = Array.from(new Set<string>(
-    (participantsResult.data ?? [])
-      .filter((row: { user_id: string; status: unknown; attended_at: string | null }) =>
-        row.user_id && row.user_id !== session.host_id && row.status === "attended" && !!row.attended_at,
-      )
-      .map((row: { user_id: string }) => row.user_id),
-  )).filter((playerId) => !reviewed.has(playerId));
+  const eligible = Array.from(
+    new Set<string>(
+      (participantsResult.data ?? [])
+        .filter((row: ParticipantNudgeRow) => {
+          if (!row.user_id || row.user_id === session.host_id) return false;
+          if ((row.moderation_status ?? "active") !== "active") return false;
+          // joined: the player was in the session and reviewing marks them played.
+          // attended: only with the QR check-in stamp, so a stale status cannot invite.
+          return row.status === "joined" || (row.status === "attended" && !!row.attended_at);
+        })
+        .map((row: ParticipantNudgeRow) => row.user_id),
+    ),
+  ).filter((playerId) => !reviewed.has(playerId));
 
   const alreadyNudged = new Set<string>();
-  for (const row of (historyResult.data ?? []) as Array<{ user_id: string; dedupe_key: string | null }>) {
+  for (const row of (historyResult.data ?? []) as Array<{
+    user_id: string;
+    dedupe_key: string | null;
+  }>) {
     if (row.user_id) alreadyNudged.add(row.user_id);
   }
 
   const recipients = eligible.filter((playerId) => !alreadyNudged.has(playerId));
 
   const { notifyUsers } = await import("@/lib/notify.server");
-  const notificationResult = recipients.length > 0
-    ? await notifyUsers({
-        userIds: recipients,
-        category: "sessions",
-        title: "How was your session?",
-        body: `Share honest feedback about ${session.title || "your session"}. Any rating is welcome.`,
-        url: `/sessions/${session.id}`,
-        dedupeKey: nudgeKey,
-        source: "requestSessionReviewNudges",
-      })
-    : null;
+  const notificationResult =
+    recipients.length > 0
+      ? await notifyUsers({
+          userIds: recipients,
+          category: "sessions",
+          title: "How was your session?",
+          body: `Share honest feedback about ${session.title || "your session"}. Any rating is welcome.`,
+          url: `/sessions/${session.id}`,
+          dedupeKey: nudgeKey,
+          source: "requestSessionReviewNudges",
+        })
+      : null;
   const notified = notificationResult?.history ?? 0;
   const capReached = eligible.length > 0 && recipients.length === 0;
   const ok = notificationResult?.ok ?? true;

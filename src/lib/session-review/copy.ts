@@ -7,7 +7,10 @@ import { APP_ORIGIN } from "@/lib/routes";
 import type { DueReminder, ReviewReminderKind } from "./reminders";
 import { REVIEW_WINDOW_DAYS, REVIEW_WINDOW_MS, formatMytLabel } from "./window";
 
-export type ReviewTemplateName = "session-review-host" | "session-review-player" | "session-review-headsup";
+export type ReviewTemplateName =
+  | "session-review-host"
+  | "session-review-player"
+  | "session-review-headsup";
 
 export const REVIEW_REMINDER_TEMPLATE: Record<ReviewReminderKind, ReviewTemplateName> = {
   host_headsup: "session-review-headsup",
@@ -44,7 +47,10 @@ export type ReviewReminderMessage = {
   templateData: Record<string, string>;
 };
 
-export function reviewReminderMessage(reminder: DueReminder, origin: string = APP_ORIGIN): ReviewReminderMessage {
+export function reviewReminderMessage(
+  reminder: DueReminder,
+  origin: string = APP_ORIGIN,
+): ReviewReminderMessage {
   const base = origin.replace(/\/+$/, "");
   const title = (reminder.sessionTitle ?? "").replace(/\s+/g, " ").trim() || "your session";
   const id = reminder.sessionId;
@@ -61,8 +67,8 @@ export function reviewReminderMessage(reminder: DueReminder, origin: string = AP
   switch (reminder.kind) {
     case "host_headsup": {
       const intro = reminder.publicStory
-        ? `After ${title} ends, share the review link with your players. Reviews count them as played and earn attendance XP, and real reviews fill in the session story page.`
-        : `After ${title} ends, share the review link with your players. Reviews count them as played and earn attendance XP.`;
+        ? `After ${title} ends, share the review link with your players. Reviewing counts them as played and earns attendance XP, and the reviews fill in the session story page.`
+        : `After ${title} ends, share the review link with your players. Reviewing counts them as played and earns attendance XP.`;
       return {
         title: "Reviews open after your session",
         body: intro,
@@ -79,7 +85,8 @@ export function reviewReminderMessage(reminder: DueReminder, origin: string = AP
       };
     }
     case "player_headsup": {
-      const intro = "Reviews open when the session ends. Reviewing counts you as played and earns your attendance XP.";
+      const intro =
+        "Reviews open when the session ends. Reviewing counts you as played and earns your attendance XP.";
       return {
         title: `Review ${title} once it ends`,
         body: intro,
@@ -113,7 +120,8 @@ export function reviewReminderMessage(reminder: DueReminder, origin: string = AP
     }
     case "host_followup": {
       const whatsappText = buildReviewWhatsAppMessage({ title, reviewUrl });
-      const intro = "Fewer than half of your players have reviewed yet. Send the review link again so they can review and earn attendance XP.";
+      const intro =
+        "Fewer than half of your players have reviewed yet. Send the review link again so they can review and earn attendance XP.";
       return {
         title: `Few reviews yet for ${title}`,
         body: intro,
@@ -129,7 +137,8 @@ export function reviewReminderMessage(reminder: DueReminder, origin: string = AP
       };
     }
     case "player_review_prompt": {
-      const intro = "Leave an honest review. Reviewing counts you as played and earns your attendance XP.";
+      const intro =
+        "Leave an honest review. Reviewing counts you as played and earns your attendance XP.";
       return {
         title: `How was ${title}?`,
         body: intro,

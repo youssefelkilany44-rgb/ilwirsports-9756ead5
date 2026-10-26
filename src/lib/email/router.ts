@@ -53,6 +53,11 @@ export const TRANSACTIONAL_TEMPLATES = new Set<string>([
   "wishlist-back-in-stock",
   "wishlist-price-drop",
   "wishlist-low-stock",
+  // Spec 023 review reminders (session-review/reminders.server.ts -> sendTransactionalEmailServer).
+  // Registered so categoryFor() classifies them without the "unknown template" warning.
+  "session-review-host",
+  "session-review-player",
+  "session-review-headsup",
 ]);
 
 export class EmailRoutingError extends Error {
