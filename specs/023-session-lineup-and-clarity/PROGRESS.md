@@ -174,3 +174,4 @@ Baseline failures to compare against after each phase:
 - session-grant-boundary.test.ts: 1 failed / 5 passed; scanner test timed out at 30000ms.
 
 Nine files were all skipped at baseline because their configured prerequisites were unavailable; counts are recorded as skipped, not passed.
+| T24 | DONE | c3c0fee0a | 023-session-article-create.test.ts: 8 passed | Red: unresolved automation.server import before implementation; negative control forced draft status and failed the published assertion. Session creation remains best-effort; cron hook checks requireCronAuth. TSC still running without output after 60s; final gate pending. |
