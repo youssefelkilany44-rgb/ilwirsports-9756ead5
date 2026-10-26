@@ -26,7 +26,7 @@ Legend: **Files** = touch only these (+ their test). **Test first** = write it, 
     - known slug → renders the review form;
     - unknown slug → not-found copy;
     - the route `head()` title is `Review · <title> — ILWIR SPORTS`.
-- [ ] **T04 (FR-005).** Slug review links and recap/article status in MCP.
+- [x] **T04 (FR-005).** Slug review links and recap/article status in MCP.
   - **Files:** `src/lib/mcp/tools/get-session-review-link.ts`, `src/lib/mcp/tools/host-request-reviews.ts`, and the
     article/recap rule source (grep `FR-073` or `indexable` in `src/lib/` and reuse it; do not re-implement it).
   - **Test:** `src/test/023-mcp-review-links.test.ts`:

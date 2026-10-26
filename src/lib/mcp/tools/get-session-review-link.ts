@@ -1,6 +1,7 @@
 import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import { APP_ORIGIN } from "@/lib/routes";
+import { buildSessionReviewMcpLinks } from "@/lib/mcp/session-review-links";
 import { errorResult, jsonResult, supabaseForUser } from "./_admin";
 import { requireStaff } from "./_staff";
 
@@ -20,7 +21,7 @@ export default defineTool({
   name: "get_session_review_link",
   title: "Get session review deep link & share card",
   description:
-    "Returns the direct review deep link (/sessions/<id>/review), pre-filled WhatsApp share text, and OG card image URL for the session host, an active participant (joined, attended or waitlist), or staff (admin, super_admin, moderator).",
+    "Returns the direct review deep link (/session/<slug>/review, with an ID fallback), recap link, article readiness, pre-filled WhatsApp share text, and OG card image URL for the session host, an active participant (joined, attended or waitlist), or staff (admin, super_admin, moderator).",
   inputSchema: {
     session_id: z.string().uuid(),
   },
@@ -57,9 +58,26 @@ export default defineTool({
       return errorResult(NOT_FOUND_OR_FORBIDDEN.message, NOT_FOUND_OR_FORBIDDEN.code);
     }
 
+    const { count: verifiedReviewCount, error: reviewsErr } = await sb
+      .from("session_reviews")
+      .select("id", { count: "exact", head: true })
+      .eq("session_id", session_id)
+      .eq("status", "visible")
+      .eq("consent_public", true)
+      .eq("verified_attendance", true)
+      .eq("reviewer_kind", "verified");
+    if (reviewsErr) {
+      return errorResult("Could not load the session's public review status.", "review_status_unavailable");
+    }
+
     const title = String((session as { title?: unknown }).title ?? "this session").trim() || "this session";
     const slug = (session as { slug?: unknown }).slug ?? null;
-    const review_url = `${APP_ORIGIN}/sessions/${session_id}/review`;
+    const links = buildSessionReviewMcpLinks({
+      sessionId: session_id,
+      slug: typeof slug === "string" ? slug : null,
+      verifiedReviewCount: verifiedReviewCount ?? 0,
+    });
+    const { review_url } = links;
     const og_image_url = `${APP_ORIGIN}/api/og/session/${session_id}`;
     const whatsapp_text = `Thanks for playing ${title}! Share your honest session review: ${review_url}`;
     const whatsapp_url = `https://wa.me/?text=${encodeURIComponent(whatsapp_text)}`;
@@ -68,7 +86,7 @@ export default defineTool({
       session_id,
       title,
       slug,
-      review_url,
+      ...links,
       whatsapp_text,
       whatsapp_url,
       og_image_url,

@@ -41,6 +41,25 @@ export function recapIndexDecision(input: RecapIndexInput): RecapIndexDecision {
   return { indexable: false, reason: "too_thin" };
 }
 
+export type RecapArticleCreationStatus =
+  | { article_status: "ready_to_create"; article_status_reason: null }
+  | { article_status: "not_yet"; article_status_reason: string };
+
+/** MCP readiness before a session article exists; the recap rule stays the single threshold source. */
+export function recapArticleCreationStatus(verifiedReviewCount: number): RecapArticleCreationStatus {
+  const count = Number.isFinite(verifiedReviewCount)
+    ? Math.max(0, Math.floor(verifiedReviewCount))
+    : 0;
+  const decision = recapIndexDecision({ verifiedReviews: count, writeUpWords: 0, photos: 0 });
+  if (decision.indexable) {
+    return { article_status: "ready_to_create", article_status_reason: null };
+  }
+  return {
+    article_status: "not_yet",
+    article_status_reason: `needs ${RECAP_MIN_VERIFIED_REVIEWS} public reviews, has ${count}`,
+  };
+}
+
 /** One word-count rule for every recap write-up (sitemap, page, server payload). */
 export function countRecapWords(text?: string | null): number {
   const trimmed = String(text ?? "").trim();

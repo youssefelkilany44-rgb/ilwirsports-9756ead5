@@ -4,6 +4,7 @@ const h = vi.hoisted(() => ({
   authenticated: true,
   staff: true,
   userId: "staff-1",
+  session: null as Record<string, unknown> | null,
   reviews: [
     { id: "review-public", session_id: "11111111-1111-4111-8111-111111111111", stars: 5, tags: ["organised"], review_text: "Great session", status: "visible", consent_public: true, reviewer_id: "private-user", host_reply: null, created_at: "2026-10-22T12:00:00Z" },
     { id: "review-hidden", session_id: "11111111-1111-4111-8111-111111111111", stars: 1, tags: [], review_text: "Private", status: "hidden", consent_public: true, reviewer_id: "private-user-2", host_reply: null, created_at: "2026-10-22T11:00:00Z" },
@@ -17,6 +18,7 @@ const h = vi.hoisted(() => ({
 }));
 
 function rowsFor(table: string) {
+  if (table === "sessions") return h.session ? [h.session] : [];
   if (table === "session_reviews") return h.reviews;
   if (table === "articles") return h.article ? [h.article] : [];
   return [];
@@ -112,6 +114,7 @@ beforeEach(() => {
   h.authenticated = true;
   h.staff = true;
   h.userId = "staff-1";
+  h.session = { id: sessionId, slug: "host-review-session", host_id: "staff-1" };
   h.calls = [];
   h.auditRows = [];
   h.nudge.mockReset().mockResolvedValue({ ok: true, notified: 1, capReached: false });

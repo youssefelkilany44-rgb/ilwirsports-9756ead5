@@ -1,6 +1,7 @@
 import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import { requestSessionReviewNudgesForHost } from "@/lib/session-reviews.nudges.server";
+import { buildSessionReviewMcpLinks } from "@/lib/mcp/session-review-links";
 import { errorResult, jsonResult, supabaseForUser } from "./_admin";
 
 export default defineTool({
@@ -13,12 +14,43 @@ export default defineTool({
   handler: async ({ session_id }, ctx) => {
     if (!ctx.isAuthenticated()) return errorResult("Sign in to request reviews for a session you host.", "unauthenticated");
     try {
+      const userId = ctx.getUserId() as string;
+      const supabase = supabaseForUser(ctx);
+      const { data: session, error: sessionError } = await supabase
+        .from("sessions")
+        .select("id,slug,host_id")
+        .eq("id", session_id)
+        .maybeSingle();
+      if (sessionError) {
+        return errorResult("Could not load the session review links.", "session_lookup_failed");
+      }
+      if (!session || session.host_id !== userId) {
+        return errorResult("Only the session host can request reviews.", "forbidden");
+      }
+
+      const { count: verifiedReviewCount, error: reviewsError } = await supabase
+        .from("session_reviews")
+        .select("id", { count: "exact", head: true })
+        .eq("session_id", session_id)
+        .eq("status", "visible")
+        .eq("consent_public", true)
+        .eq("verified_attendance", true)
+        .eq("reviewer_kind", "verified");
+      if (reviewsError) {
+        return errorResult("Could not load the session's public review status.", "review_status_unavailable");
+      }
+
+      const links = buildSessionReviewMcpLinks({
+        sessionId: session_id,
+        slug: typeof session.slug === "string" ? session.slug : null,
+        verifiedReviewCount: verifiedReviewCount ?? 0,
+      });
       const result = await requestSessionReviewNudgesForHost({
         sessionId: session_id,
-        userId: ctx.getUserId() as string,
-        supabase: supabaseForUser(ctx),
+        userId,
+        supabase,
       });
-      return jsonResult(result);
+      return jsonResult({ ...result, ...links });
     } catch (error) {
       const code = (error as Error)?.message === "session_host_required"
         ? "forbidden"

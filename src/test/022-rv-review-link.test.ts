@@ -116,6 +116,7 @@ afterEach(() => {
 });
 
 describe("T183 get_session_review_link MCP tool and /sessions/$sessionId/review deep link", () => {
+  const reviewUrl = "https://ilwirsports.app/session/sunday-night-padel/review";
   it("returns review_url, whatsapp_text, and og_image_url for the session host or participant", async () => {
     const hostResult: any = await (getSessionReviewLink as any).handler(
       { session_id: sessionId },
@@ -125,10 +126,10 @@ describe("T183 get_session_review_link MCP tool and /sessions/$sessionId/review 
     expect(hostResult.isError).toBeUndefined();
     expect(hostResult.structuredContent).toMatchObject({
       session_id: sessionId,
-      review_url: `https://ilwirsports.app/sessions/${sessionId}/review`,
+      review_url: reviewUrl,
       og_image_url: `https://ilwirsports.app/api/og/session/${sessionId}`,
       whatsapp_text: expect.stringContaining(
-        `https://ilwirsports.app/sessions/${sessionId}/review`,
+        reviewUrl,
       ),
     });
     expect(hostResult.structuredContent.whatsapp_text).toContain("Sunday Night Padel");
@@ -140,7 +141,7 @@ describe("T183 get_session_review_link MCP tool and /sessions/$sessionId/review 
       ctx,
     );
     expect(playerResult.structuredContent.review_url).toBe(
-      `https://ilwirsports.app/sessions/${sessionId}/review`,
+      reviewUrl,
     );
   });
 
@@ -174,7 +175,7 @@ describe("T183 get_session_review_link MCP tool and /sessions/$sessionId/review 
     h.roles = ["moderator"];
     const res: any = await (getSessionReviewLink as any).handler({ session_id: sessionId }, ctx);
     expect(res.isError).toBeUndefined();
-    expect(res.structuredContent.review_url).toBe(`https://ilwirsports.app/sessions/${sessionId}/review`);
+    expect(res.structuredContent.review_url).toBe(reviewUrl);
   });
 
   it("M8: a store_manager who is not a session staff role is refused", async () => {
