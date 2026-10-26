@@ -18,6 +18,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { MATCH_EVENT_KINDS, type MatchEvent } from "@/lib/league-match-events";
 import type { LeagueSheetStatus } from "@/lib/league-sheet";
+import { validateMatchEntry } from "@/lib/leagues/match-entry-validation";
 
 const KindSchema = z.enum(MATCH_EVENT_KINDS);
 
@@ -87,7 +88,8 @@ export const listMatchEvents = createServerFn({ method: "POST" })
     const { supabase, userId } = context;
     const ctx = await loadFixtureContext(supabase, data.fixture_id);
 
-    const { data: rows, error } = await ((supabase as any).from("league_match_events"))
+    const { data: rows, error } = await (supabase as any)
+      .from("league_match_events")
       .select("id, team_id, user_id, kind, minute, note, profiles:profiles(display_name)")
       .eq("fixture_id", data.fixture_id)
       .order("minute", { ascending: true, nullsFirst: false })
@@ -112,10 +114,125 @@ export const listMatchEvents = createServerFn({ method: "POST" })
         awayCaptainId: ctx.awayCaptainId,
       },
       myUserId: userId as string,
-      canManage:
-        ctx.organizerId === userId || ctx.organizerUserId === userId,
+      canManage: ctx.organizerId === userId || ctx.organizerUserId === userId,
     };
   });
+
+/** A captain's entry is open only while the match is played and the sheet is not submitted. */
+export const CAPTAIN_ENTRY_PLAYED_MESSAGE = "Events can be entered once the match has been played.";
+export const CAPTAIN_SHEET_FROZEN_MESSAGE =
+  "This score sheet has been submitted. Reopen it before changing anything.";
+/**
+ * Said when Postgres refuses a captain's write. The database policy still names
+ * the organizer as the only writer (20260831060000), so until a migration
+ * changes that, the refusal must reach the captain as a sentence, not a success.
+ */
+export const CAPTAIN_WRITE_BLOCKED_MESSAGE =
+  "Captain entries cannot be saved yet. Ask the organizer to record them.";
+
+function captainOf(ctx: FixtureContext, teamId: string): string | null {
+  if (teamId === ctx.homeTeamId) return ctx.homeCaptainId;
+  if (teamId === ctx.awayTeamId) return ctx.awayCaptainId;
+  return null;
+}
+
+/**
+ * The organizer or an admin keeps the path they had. Otherwise the caller must
+ * be the captain of THIS team. Anyone else gets the same sentence as before,
+ * and nothing is written.
+ */
+async function assertTeamWriter(
+  supabase: any,
+  userId: string,
+  ctx: FixtureContext,
+  teamId: string,
+): Promise<"scorer" | "captain"> {
+  try {
+    await assertScorer(supabase, userId, ctx);
+    return "scorer";
+  } catch {
+    const captain = captainOf(ctx, teamId);
+    if (captain && captain === userId) return "captain";
+    throw new Error(SCORE_SHEET_FORBIDDEN_MESSAGE);
+  }
+}
+
+function assertCaptainWindow(ctx: FixtureContext) {
+  if (ctx.status !== "played") throw new Error(CAPTAIN_ENTRY_PLAYED_MESSAGE);
+  if (ctx.sheetStatus === "pending_confirm" || ctx.sheetStatus === "confirmed") {
+    throw new Error(CAPTAIN_SHEET_FROZEN_MESSAGE);
+  }
+}
+
+async function squadUserIds(supabase: any, fixtureId: string, teamId: string): Promise<string[]> {
+  const { data, error } = await (supabase as any)
+    .from("league_fixture_squads")
+    .select("user_id")
+    .eq("fixture_id", fixtureId)
+    .eq("team_id", teamId);
+  if (error) throw new Error(error.message);
+  return ((data ?? []) as Array<{ user_id: string }>).map((r) => r.user_id);
+}
+
+export async function addMatchEventAs(
+  supabase: any,
+  userId: string,
+  data: {
+    fixture_id: string;
+    team_id: string;
+    user_id: string;
+    kind: string;
+    minute?: number | null;
+    note?: string | null;
+  },
+) {
+  const ctx = await loadFixtureContext(supabase, data.fixture_id);
+  const role = await assertTeamWriter(supabase, userId, ctx, data.team_id);
+  if (data.team_id !== ctx.homeTeamId && data.team_id !== ctx.awayTeamId) {
+    throw new Error("That team is not playing in this fixture");
+  }
+
+  let row = {
+    fixture_id: data.fixture_id,
+    team_id: data.team_id,
+    user_id: data.user_id,
+    kind: data.kind,
+    minute: data.minute ?? null,
+    note: data.note ?? null,
+    created_by: userId,
+  };
+
+  if (role === "captain") {
+    assertCaptainWindow(ctx);
+    const checked = validateMatchEntry({
+      kind: data.kind,
+      userId: data.user_id,
+      minute: data.minute,
+      note: data.note,
+      squadUserIds: await squadUserIds(supabase, data.fixture_id, data.team_id),
+    });
+    if (!checked.ok) throw new Error(checked.error);
+    row = {
+      ...row,
+      kind: checked.value.kind,
+      minute: checked.value.minute,
+      note: checked.value.note,
+    };
+  }
+
+  const { error } = await (supabase as any).from("league_match_events").insert(row);
+  if (error) {
+    // The trigger's message is the useful one; anything else is Postgres.
+    if (/not named for this match/i.test(error.message)) {
+      throw new Error("That player was not named in this team's squad for this match.");
+    }
+    if (role === "captain" && /row-level security/i.test(error.message)) {
+      throw new Error(CAPTAIN_WRITE_BLOCKED_MESSAGE);
+    }
+    throw new Error(error.message);
+  }
+  return { ok: true };
+}
 
 export const addMatchEvent = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -131,52 +248,44 @@ export const addMatchEvent = createServerFn({ method: "POST" })
       })
       .parse(d),
   )
-  .handler(async ({ data, context }) => {
-    const { supabase, userId } = context;
-    const ctx = await loadFixtureContext(supabase, data.fixture_id);
-    await assertScorer(supabase, userId, ctx);
-    if (data.team_id !== ctx.homeTeamId && data.team_id !== ctx.awayTeamId) {
-      throw new Error("That team is not playing in this fixture");
-    }
+  .handler(async ({ data, context }) =>
+    addMatchEventAs(context.supabase, context.userId as string, data),
+  );
 
-    const { error } = await ((supabase as any).from("league_match_events")).insert({
-      fixture_id: data.fixture_id,
-      team_id: data.team_id,
-      user_id: data.user_id,
-      kind: data.kind,
-      minute: data.minute ?? null,
-      note: data.note ?? null,
-      created_by: userId,
-    });
-    if (error) {
-      // The trigger's message is the useful one; anything else is Postgres.
-      if (/not named for this match/i.test(error.message)) {
-        throw new Error("That player was not named in this team's squad for this match.");
-      }
-      throw new Error(error.message);
-    }
-    return { ok: true };
-  });
+export async function removeMatchEventAs(
+  supabase: any,
+  userId: string,
+  data: { fixture_id: string; event_id: string },
+) {
+  const ctx = await loadFixtureContext(supabase, data.fixture_id);
+  const { data: event } = await (supabase as any)
+    .from("league_match_events")
+    .select("team_id")
+    .eq("id", data.event_id)
+    .eq("fixture_id", data.fixture_id)
+    .maybeSingle();
+  const role = await assertTeamWriter(supabase, userId, ctx, (event as any)?.team_id ?? "");
+  if (role === "captain") assertCaptainWindow(ctx);
+
+  // Fail closed: RLS refusing the delete reports zero rows, not an error.
+  const { error, count } = await (supabase as any)
+    .from("league_match_events")
+    .delete({ count: "exact" })
+    .eq("id", data.event_id)
+    .eq("fixture_id", data.fixture_id);
+  if (error) throw new Error(error.message);
+  if (count !== 1) throw new Error(SCORE_SHEET_FORBIDDEN_MESSAGE);
+  return { ok: true };
+}
 
 export const removeMatchEvent = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) =>
     z.object({ fixture_id: z.string().uuid(), event_id: z.string().uuid() }).parse(d),
   )
-  .handler(async ({ data, context }) => {
-    const { supabase, userId } = context;
-    const ctx = await loadFixtureContext(supabase, data.fixture_id);
-    await assertScorer(supabase, userId, ctx);
-
-    // Fail closed: RLS refusing the delete reports zero rows, not an error.
-    const { error, count } = await ((supabase as any).from("league_match_events"))
-      .delete({ count: "exact" })
-      .eq("id", data.event_id)
-      .eq("fixture_id", data.fixture_id);
-    if (error) throw new Error(error.message);
-    if (count !== 1) throw new Error(SCORE_SHEET_FORBIDDEN_MESSAGE);
-    return { ok: true };
-  });
+  .handler(async ({ data, context }) =>
+    removeMatchEventAs(context.supabase, context.userId as string, data),
+  );
 
 /**
  * Season totals — the golden boot, the assists chart, the discipline table.
@@ -185,19 +294,27 @@ export const removeMatchEvent = createServerFn({ method: "POST" })
 export const getSeasonScorers = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) =>
-    z.object({ season_id: z.string().uuid(), limit: z.number().int().min(1).max(50).default(20) }).parse(d),
+    z
+      .object({ season_id: z.string().uuid(), limit: z.number().int().min(1).max(50).default(20) })
+      .parse(d),
   )
   .handler(async ({ data, context }) => {
     const { supabase } = context;
 
+    // Only a sheet both captains signed may feed the board. A pending, draft or
+    // disputed sheet's scorers are not final, so they are not ranked. A NULL
+    // sheet_status is a pre-sheet legacy row; the standings gate counts it as
+    // confirmed (COALESCE in 20261003108500), so this board does the same.
     const { data: fixtures } = await (supabase as any)
       .from("league_fixtures")
       .select("id")
-      .eq("season_id", data.season_id);
+      .eq("season_id", data.season_id)
+      .or("sheet_status.eq.confirmed,sheet_status.is.null");
     const fixtureIds = (fixtures ?? []).map((f: any) => f.id);
     if (fixtureIds.length === 0) return { scorers: [] };
 
-    const { data: rows, error } = await ((supabase as any).from("league_match_events"))
+    const { data: rows, error } = await (supabase as any)
+      .from("league_match_events")
       .select("team_id, user_id, kind, profiles:profiles(display_name, avatar_url)")
       .in("fixture_id", fixtureIds);
     if (error) throw new Error(error.message);

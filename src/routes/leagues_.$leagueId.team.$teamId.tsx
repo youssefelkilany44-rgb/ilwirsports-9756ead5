@@ -18,6 +18,7 @@ import { RosterBoard } from "@/components/leagues/RosterBoard";
 import { MatchdaySquadSheet } from "@/components/leagues/MatchdaySquadSheet";
 import { SquadLockChip, useSquadLock } from "@/components/leagues/SquadLockChip";
 import { ScoreSheet } from "@/components/leagues/ScoreSheet";
+import { CaptainMatchReport } from "@/components/leagues/CaptainMatchReport";
 import { MvpVote } from "@/components/leagues/MvpVote";
 import { PostponeRequest } from "@/components/leagues/PostponeRequest";
 import { listPublicLeagueTeams } from "@/lib/public-league-teams";
@@ -236,6 +237,19 @@ function TeamHq() {
                     homeName={selectedResult.home?.name ?? "Home"}
                     awayName={selectedResult.away?.name ?? "Away"}
                   />
+                  {uid && team?.captain_user_id === uid && (
+                    <CaptainMatchReport
+                      key={`captain-${selectedResult.id}`}
+                      fixtureId={selectedResult.id}
+                      teamId={teamId}
+                      homeTeamId={selectedResult.home_team_id}
+                      awayTeamId={selectedResult.away_team_id}
+                      homeName={selectedResult.home?.name ?? "Home"}
+                      awayName={selectedResult.away?.name ?? "Away"}
+                      myUserId={uid}
+                      matchPlayed={selectedResult.status === "played"}
+                    />
+                  )}
                   <MvpVote
                     key={`mvp-${selectedResult.id}`}
                     fixtureId={selectedResult.id}
