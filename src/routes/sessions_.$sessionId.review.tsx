@@ -29,7 +29,7 @@ export const Route = createFileRoute("/sessions_/$sessionId/review")({
       { name: "robots", content: "noindex,nofollow" },
     ],
   }),
-  component: SessionReviewRouteComponent,
+  component: SessionReviewRoutePage,
 });
 
 const GUEST_CAPTCHA_COPY = "The security check did not pass. Please complete it again and retry.";
@@ -267,8 +267,12 @@ function ReviewRouteError({ message, onRetry }: { message: string; onRetry: () =
   );
 }
 
-function SessionReviewRouteComponent() {
+function SessionReviewRoutePage() {
   const { sessionId } = Route.useParams();
+  return <SessionReviewRouteComponent sessionId={sessionId} />;
+}
+
+export function SessionReviewRouteComponent({ sessionId }: { sessionId: string }) {
   const { user, loading: authLoading } = useAuth();
   const fetchDetail = useServerFn(getSessionDetail);
   const fetchReviewState = useServerFn(getSessionReviewState);

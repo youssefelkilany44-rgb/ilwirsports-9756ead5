@@ -55,7 +55,7 @@ vi.mock("@/components/auth/turnstile-widget", async () => {
   };
 });
 
-import { submitRouteReview } from "@/routes/sessions.$sessionId.review";
+import { submitRouteReview } from "@/routes/sessions_.$sessionId.review";
 import { SessionReviewForm } from "@/components/reviews/SessionReviewForm";
 
 const SESSION_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";

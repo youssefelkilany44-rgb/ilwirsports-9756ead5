@@ -5,7 +5,8 @@ Start: main = c31765339 + docs commit (articles, skills, cloud guide), 2026-10-2
 | Task | Status | SHA | Tests | Notes |
 |---|---|---|---|---|
 | T01 | DONE | e86e917d9 | 023-route-contract.test.ts: 1 passed | Red: found check-in nested under SessionsSessionIdRoute; negative control re-parented check-in and failed as expected. Public paths preserved. |
-| T02 | DONE | pending task commit | 023-query-never-undefined.test.ts: 3 passed | Grep found only this queryFn returning undefined. Red: helper missing; negative control returned undefined and failed. TSC attempt hung; retry at final gate. |
+| T02 | DONE | 01f065045 | 023-query-never-undefined.test.ts: 3 passed | Grep found only this queryFn returning undefined. Red: helper missing; negative control returned undefined and failed. TSC attempt hung; retry at final gate. |
+| T03 | DONE | pending task commit | 023-slug-review-route.test.tsx: 3 passed; 022-rv-review-route-submit.test.tsx: 6 passed; 022-rv-review-link.test.ts: 7 passed | Red: new route module unresolved. Negative control returned no session ID and failed. Regenerated root route `/session/$slug/review`; updated the two existing test imports after the route file move. |
 
 ## Baseline before T01 — 2026-10-26
 

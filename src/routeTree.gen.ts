@@ -332,6 +332,7 @@ import { Route as LeaguesLeagueIdConsoleRouteImport } from './routes/leagues.$le
 import { Route as LovableEmailEventsRouteImport } from './routes/lovable/email/events'
 import { Route as MatchMatchIdScanAuditRouteImport } from './routes/match.$matchId.scan-audit'
 import { Route as MatchMatchIdVerifyRouteImport } from './routes/match.$matchId.verify'
+import { Route as SessionSlugReviewRouteImport } from './routes/session_.$slug.review'
 import { Route as SessionsSessionIdQrRouteImport } from './routes/sessions.$sessionId.qr'
 import { Route as SessionsNewPinRouteImport } from './routes/sessions.new.pin'
 import { Route as SessionsSessionIdArenaRouteImport } from './routes/sessions_.$sessionId.arena'
@@ -2074,6 +2075,11 @@ const MatchMatchIdVerifyRoute = MatchMatchIdVerifyRouteImport.update({
   path: '/match/$matchId/verify',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SessionSlugReviewRoute = SessionSlugReviewRouteImport.update({
+  id: '/session_/$slug/review',
+  path: '/session/$slug/review',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SessionsSessionIdQrRoute = SessionsSessionIdQrRouteImport.update({
   id: '/qr',
   path: '/qr',
@@ -2884,6 +2890,7 @@ export interface FileRoutesByFullPath {
   '/lovable/email/events': typeof LovableEmailEventsRoute
   '/match/$matchId/scan-audit': typeof MatchMatchIdScanAuditRoute
   '/match/$matchId/verify': typeof MatchMatchIdVerifyRoute
+  '/session/$slug/review': typeof SessionSlugReviewRoute
   '/sessions/$sessionId/qr': typeof SessionsSessionIdQrRoute
   '/sessions/new/pin': typeof SessionsNewPinRoute
   '/sessions/$sessionId/arena': typeof SessionsSessionIdArenaRoute
@@ -3290,6 +3297,7 @@ export interface FileRoutesByTo {
   '/lovable/email/events': typeof LovableEmailEventsRoute
   '/match/$matchId/scan-audit': typeof MatchMatchIdScanAuditRoute
   '/match/$matchId/verify': typeof MatchMatchIdVerifyRoute
+  '/session/$slug/review': typeof SessionSlugReviewRoute
   '/sessions/$sessionId/qr': typeof SessionsSessionIdQrRoute
   '/sessions/new/pin': typeof SessionsNewPinRoute
   '/sessions/$sessionId/arena': typeof SessionsSessionIdArenaRoute
@@ -3703,6 +3711,7 @@ export interface FileRoutesById {
   '/lovable/email/events': typeof LovableEmailEventsRoute
   '/match/$matchId/scan-audit': typeof MatchMatchIdScanAuditRoute
   '/match/$matchId/verify': typeof MatchMatchIdVerifyRoute
+  '/session_/$slug/review': typeof SessionSlugReviewRoute
   '/sessions/$sessionId/qr': typeof SessionsSessionIdQrRoute
   '/sessions/new/pin': typeof SessionsNewPinRoute
   '/sessions_/$sessionId/arena': typeof SessionsSessionIdArenaRoute
@@ -4115,6 +4124,7 @@ export interface FileRouteTypes {
     | '/lovable/email/events'
     | '/match/$matchId/scan-audit'
     | '/match/$matchId/verify'
+    | '/session/$slug/review'
     | '/sessions/$sessionId/qr'
     | '/sessions/new/pin'
     | '/sessions/$sessionId/arena'
@@ -4521,6 +4531,7 @@ export interface FileRouteTypes {
     | '/lovable/email/events'
     | '/match/$matchId/scan-audit'
     | '/match/$matchId/verify'
+    | '/session/$slug/review'
     | '/sessions/$sessionId/qr'
     | '/sessions/new/pin'
     | '/sessions/$sessionId/arena'
@@ -4933,6 +4944,7 @@ export interface FileRouteTypes {
     | '/lovable/email/events'
     | '/match/$matchId/scan-audit'
     | '/match/$matchId/verify'
+    | '/session_/$slug/review'
     | '/sessions/$sessionId/qr'
     | '/sessions/new/pin'
     | '/sessions_/$sessionId/arena'
@@ -5182,6 +5194,7 @@ export interface RootRouteChildren {
   LovableEmailEventsRoute: typeof LovableEmailEventsRoute
   MatchMatchIdScanAuditRoute: typeof MatchMatchIdScanAuditRoute
   MatchMatchIdVerifyRoute: typeof MatchMatchIdVerifyRoute
+  SessionSlugReviewRoute: typeof SessionSlugReviewRoute
   SessionsSessionIdArenaRoute: typeof SessionsSessionIdArenaRoute
   SessionsSessionIdChatRoute: typeof SessionsSessionIdChatRoute
   SessionsSessionIdCheckinRoute: typeof SessionsSessionIdCheckinRoute
@@ -7504,6 +7517,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MatchMatchIdVerifyRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/session_/$slug/review': {
+      id: '/session_/$slug/review'
+      path: '/session/$slug/review'
+      fullPath: '/session/$slug/review'
+      preLoaderRoute: typeof SessionSlugReviewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/sessions/$sessionId/qr': {
       id: '/sessions/$sessionId/qr'
       path: '/qr'
@@ -8960,6 +8980,7 @@ const rootRouteChildren: RootRouteChildren = {
   LovableEmailEventsRoute: LovableEmailEventsRoute,
   MatchMatchIdScanAuditRoute: MatchMatchIdScanAuditRoute,
   MatchMatchIdVerifyRoute: MatchMatchIdVerifyRoute,
+  SessionSlugReviewRoute: SessionSlugReviewRoute,
   SessionsSessionIdArenaRoute: SessionsSessionIdArenaRoute,
   SessionsSessionIdChatRoute: SessionsSessionIdChatRoute,
   SessionsSessionIdCheckinRoute: SessionsSessionIdCheckinRoute,

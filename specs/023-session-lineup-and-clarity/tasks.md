@@ -18,7 +18,7 @@ Legend: **Files** = touch only these (+ their test). **Test first** = write it, 
   - **Fix:** `return qc.getQueryData(<same key>) ?? null;`
   - **Test:** `src/test/023-query-never-undefined.test.ts`. Extract the actor-changed handling into a tiny exported
     helper and test it.
-- [ ] **T03 (FR-002).** Slug review route.
+- [x] **T03 (FR-002).** Slug review route.
   - **Files:** new `src/routes/session_.$slug.review.tsx` and a regenerated route tree.
   - Reuse the slug lookup from `src/routes/session.$slug.tsx` (its loader). Reuse the review component exported from
     the review route; export it if it isn't exported.

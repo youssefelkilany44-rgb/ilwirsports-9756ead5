@@ -85,7 +85,7 @@ vi.mock("@/lib/mcp/tools/_admin", () => {
 });
 
 import getSessionReviewLink from "@/lib/mcp/tools/get-session-review-link";
-import { SessionReviewDeepLinkSheet } from "@/routes/sessions.$sessionId.review";
+import { SessionReviewDeepLinkSheet } from "@/routes/sessions_.$sessionId.review";
 
 const sessionId = "11111111-1111-4111-8111-111111111183";
 const ctx = {
