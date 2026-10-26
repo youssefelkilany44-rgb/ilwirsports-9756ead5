@@ -200,9 +200,9 @@
   - **Path**: `src/lib/mcp/index.ts`, `src/test/mcp-registry-count.test.ts`  
   - **Verification**: `npx vitest run --project unit src/test/mcp-registry-count.test.ts` (4/4 passed).
 
-- [ ] **T005-032**: OWNER — Verify `SELECT prosrc FROM pg_proc WHERE proname = 'has_role';` in live database. (OWNER-GATED).  
+- [ ] **T005-032**: OWNER — Verify `SELECT prosrc FROM pg_proc WHERE proname = 'has_role';` in live database. (OWNER-GATED).   — open: owner-gated live DB check; no record
   - **Agent 2 Code Verification**: `has_role` is exact match (`where user_id = _user_id and role = _role` per migration `20260510100008:44-51`). `requireStaff` explicitly loops `STORE_ROLES` and `COMPETITION_ROLES` including `super_admin`.
 
-- [ ] **T005-033**: OWNER — Decide whether to revoke `has_role` EXECUTE from `anon`. (OWNER-GATED).
+- [ ] **T005-033**: OWNER — Decide whether to revoke `has_role` EXECUTE from `anon`. (OWNER-GATED). — open: owner-gated decision on has_role EXECUTE; no record
 
-- [ ] **T005-034**: OWNER — Query `SELECT role, count(*) FROM public.user_roles GROUP BY role;` for live user verification. (OWNER-GATED).
+- [ ] **T005-034**: OWNER — Query `SELECT role, count(*) FROM public.user_roles GROUP BY role;` for live user verification. (OWNER-GATED). — open: owner-gated live user-role query; no record

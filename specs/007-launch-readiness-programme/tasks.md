@@ -71,8 +71,8 @@ no force-push. Never disable RLS, never `USING(true)`.
 
 ## Phase 1: Setup
 
-- [ ] T001 <!-- RECONCILED 2026-09-19: STALE baseline worktree superseded by successor lanes --> Create the customer worktree with `git worktree add ../ilwir-007-customer -b feat/007-customer` from the repo root, and confirm `git log --oneline -1` reports `8bc19ffc2`
-- [ ] T002 <!-- RECONCILED 2026-09-19: STALE same baseline; isolation holds under successor names --> Create the admin worktree with `git worktree add ../ilwir-007-admin -b feat/007-admin` from the repo root, and confirm `git log --oneline -1` reports `8bc19ffc2`
+- [ ] T001 <!-- RECONCILED 2026-09-19: STALE baseline worktree superseded by successor lanes --> Create the customer worktree with `git worktree add ../ilwir-007-customer -b feat/007-customer` from the repo root, and confirm `git log --oneline -1` reports `8bc19ffc2` — open: inline RECONCILED note: superseded by successor lanes; baseline.md section is not a DONE record
+- [ ] T002 <!-- RECONCILED 2026-09-19: STALE same baseline; isolation holds under successor names --> Create the admin worktree with `git worktree add ../ilwir-007-admin -b feat/007-admin` from the repo root, and confirm `git log --oneline -1` reports `8bc19ffc2` — open: inline RECONCILED note: superseded by successor lanes; baseline.md section is not a DONE record
 - [x] T003 <!-- RECONCILED 2026-09-19: baseline gate summary recorded --> [P] Record the baseline gate result by running `npx vitest run --project unit` in your worktree and pasting the summary line into `specs/007-launch-readiness-programme/evidence/baseline.md`; the expected baseline is 0 failures
 - [x] T004 <!-- RECONCILED 2026-09-19: baseline deployed SHA measured via version.json --> [P] Record the deployed SHA by running `curl -s https://ilwirsports.app/version.json` and writing the `build` value into `specs/007-launch-readiness-programme/evidence/baseline.md`; every later `live` claim must name this value
 
@@ -104,18 +104,18 @@ no force-push. Never disable RLS, never `USING(true)`.
 **Goal:** every reachable admin surface tells its operator what it reads, what its actions do, and what to do next.
 **Independent test:** open any admin surface and correctly state its source, action chain and next action without reading code.
 
-- [ ] T013 [US1] Write the failing resolver test in `src/test/admin-resolver-contextual.test.ts` asserting a contextual URL (`/admin/users?tab=directory&userId=<uuid>&sheet=safety`) resolves to the contextual entry, not its parent. **Control in the same file:** the parent URL alone must NOT resolve to the contextual entry (FR-002)
+- [ ] T013 [US1] Write the failing resolver test in `src/test/admin-resolver-contextual.test.ts` asserting a contextual URL (`/admin/users?tab=directory&userId=<uuid>&sheet=safety`) resolves to the contextual entry, not its parent. **Control in the same file:** the parent URL alone must NOT resolve to the contextual entry (FR-002) — open: no DONE record in evidence
 - [x] T014 <!-- RECONCILED 2026-09-19: registry contextual wins over parent --> [US1] Fix the resolver in `src/lib/admin-operations-registry.ts` so a contextual entry identified by the URL wins over its parent, per `contracts/admin-registry-entry.md` C1
-- [ ] T015 [P] [US1] Write the failing fallback test in `src/test/admin-resolver-fallback.test.ts` asserting `/admin/users?sheet=overview` (a sheet parameter with no `userId`) falls back to a safe parent and does NOT resolve to a detail guide. **Control:** a nonsense admin path resolves to no entry at all (FR-003)
+- [ ] T015 [P] [US1] Write the failing fallback test in `src/test/admin-resolver-fallback.test.ts` asserting `/admin/users?sheet=overview` (a sheet parameter with no `userId`) falls back to a safe parent and does NOT resolve to a detail guide. **Control:** a nonsense admin path resolves to no entry at all (FR-003) — open: no DONE record in evidence
 - [x] T016 <!-- RECONCILED 2026-09-19: sheet-without-userId sanitized to parent --> [US1] Implement the safe fallback in `src/lib/admin-operations-registry.ts`
 - [x] T017 <!-- RECONCILED 2026-09-19: admin users validateSearch all 7 filters --> [US1] Convert the seven Player Command Center filters — query, signup range, suspended-only, include internal/test, account kind, page, city — into validated search parameters in `src/routes/admin.users.tsx` (FR-004)
-- [ ] T018 [US1] Write the URL-state test in `src/test/admin-pcc-url-state.test.ts` asserting each filter round-trips through the URL. **Control:** a filter that survives only because component state is alive must fail this test — assert by constructing a fresh route context, not by re-reading state
+- [ ] T018 [US1] Write the URL-state test in `src/test/admin-pcc-url-state.test.ts` asserting each filter round-trips through the URL. **Control:** a filter that survives only because component state is alive must fail this test — assert by constructing a fresh route context, not by re-reading state — open: no DONE record in evidence
 - [x] T019 <!-- RECONCILED 2026-09-19: GrowthAtlas null cities bucketed; below-threshold folded --> [P] [US1] Make Growth Atlas render `Location not available` for any city value that is not normalised through a traceable source, in the Atlas component under `src/components/admin/`. **Control:** a deliberately unnormalised city must produce no pin (FR-005)
-- [ ] T020 [US1] Write guides for the surfaces T005's inventory named — **and only those** — in `src/lib/admin-operations-registry.ts`, each satisfying all seven clauses of `contracts/admin-registry-entry.md` C2: source, freshness, action chain, audit trail, empty meaning, warning meaning, next action (FR-006)
-- [ ] T021 [US1] Add the guide-completeness test in `src/test/admin-guide-clauses.test.ts` asserting every entry marked `full_guide` carries all seven clauses and that no clause is generic filler that would read identically on another surface
-- [ ] T022 [P] [US1] Re-verify each `progress.txt` §C1 item against current code and record findings in `specs/007-launch-readiness-programme/evidence/c1-reverification.md`: server-side authorization on Play-page sponsor/ad writes in `src/lib/play-page.functions.ts`, Bearer auth on the FCM dispatch cron, authorization on manual campaign send, the legacy notifications route not bypassing the audited campaign system, and VerifiedTick coverage (FR-007)
-- [ ] T023 [US1] Exclude orphan profile rows (no matching auth user) from growth metrics, Player Command Center, Live Pulse, Atlas, showcase and campaigns in `src/lib/admin.functions.ts`. **They are never deleted and never relabelled Test or Internal** (FR-008)
-- [ ] T024 [P] [US1] Add the account-classification test in `src/test/account-classification.test.ts` asserting internal and test accounts are excluded from real-player metrics, and that a classification change is audited and reversible (FR-009)
+- [ ] T020 [US1] Write guides for the surfaces T005's inventory named — **and only those** — in `src/lib/admin-operations-registry.ts`, each satisfying all seven clauses of `contracts/admin-registry-entry.md` C2: source, freshness, action chain, audit trail, empty meaning, warning meaning, next action (FR-006) — open: no DONE record in evidence
+- [ ] T021 [US1] Add the guide-completeness test in `src/test/admin-guide-clauses.test.ts` asserting every entry marked `full_guide` carries all seven clauses and that no clause is generic filler that would read identically on another surface — open: no DONE record in evidence
+- [ ] T022 [P] [US1] Re-verify each `progress.txt` §C1 item against current code and record findings in `specs/007-launch-readiness-programme/evidence/c1-reverification.md`: server-side authorization on Play-page sponsor/ad writes in `src/lib/play-page.functions.ts`, Bearer auth on the FCM dispatch cron, authorization on manual campaign send, the legacy notifications route not bypassing the audited campaign system, and VerifiedTick coverage (FR-007) — open: evidence/c1-reverification file not present
+- [ ] T023 [US1] Exclude orphan profile rows (no matching auth user) from growth metrics, Player Command Center, Live Pulse, Atlas, showcase and campaigns in `src/lib/admin.functions.ts`. **They are never deleted and never relabelled Test or Internal** (FR-008) — open: no DONE record in evidence
+- [ ] T024 [P] [US1] Add the account-classification test in `src/test/account-classification.test.ts` asserting internal and test accounts are excluded from real-player metrics, and that a classification change is audited and reversible (FR-009) — open: no DONE record in evidence
 
 **Skills:** `/backend-patterns` · `/testing-reality-checker` · `/security-review` · `/production-audit` · `/tdd-workflow`
 
@@ -128,22 +128,22 @@ no force-push. Never disable RLS, never `USING(true)`.
 **Goal:** a host manages the roster, marks attendance, and every chip maps to a real record.
 **Independent test:** run a full session as host without encountering an unexplained state.
 
-- [ ] T025 [US2] Write the failing host-roster test in `src/test/session-host-not-participant.test.tsx` asserting the host never appears in the participant roster and appears exactly once as Host. **Control:** a host who is also playing appears once, not twice (FR-010, contract C1)
+- [ ] T025 [US2] Write the failing host-roster test in `src/test/session-host-not-participant.test.tsx` asserting the host never appears in the participant roster and appears exactly once as Host. **Control:** a host who is also playing appears once, not twice (FR-010, contract C1) — open: no DONE record in evidence
 - [x] T026 <!-- RECONCILED 2026-09-19: SessionChips hostPlaying chip plus HostAttendanceOverview --> [US2] Implement the Host indicator showing whether the host is playing, in `src/components/sessions/` — the host is rendered outside the participant list
-- [ ] T027 [US2] Write the failing include-host count test in `src/test/session-include-host-count.test.ts`. **Control:** flipping the setting changes the participant count by exactly one (FR-013)
+- [ ] T027 [US2] Write the failing include-host count test in `src/test/session-include-host-count.test.ts`. **Control:** flipping the setting changes the participant count by exactly one (FR-013) — open: no DONE record in evidence
 - [x] T028 <!-- RECONCILED 2026-09-19: host excluded from roster; include_host plumbed --> [US2] Enforce the include-host rule wherever participant totals are computed under `src/lib/sessions.functions.ts`
 - [x] T029 <!-- RECONCILED 2026-09-19: ParticipantActionSheet wired with audit --> [US2] Build the participant action sheet component at `src/components/sessions/ParticipantActionSheet.tsx` offering message, mark attended, mark no-show, remove, view profile. **This does not exist anywhere in `src` today** (FR-011)
 - [x] T030 <!-- RECONCILED 2026-09-19: host-ops write attendance and session_change audit logs --> [US2] Wire each action to its server function and write an audit record naming the actor, in `src/lib/sessions.functions.ts`
-- [ ] T031 [US2] Write the action-sheet test in `src/test/participant-action-sheet.test.tsx` proving each action persists and survives a full reload. **Control, mandatory:** the same action is refused for a non-host, proven from the denied side (contract C3)
-- [ ] T032 [US2] Write the idempotency test in `src/test/participant-action-idempotent.test.ts` running each action twice and asserting the second is a no-op (contract C5)
+- [ ] T031 [US2] Write the action-sheet test in `src/test/participant-action-sheet.test.tsx` proving each action persists and survives a full reload. **Control, mandatory:** the same action is refused for a non-host, proven from the denied side (contract C3) — open: no DONE record in evidence
+- [ ] T032 [US2] Write the idempotency test in `src/test/participant-action-idempotent.test.ts` running each action twice and asserting the second is a no-op (contract C5) — open: no DONE record in evidence
 - [x] T033 <!-- RECONCILED 2026-09-19: SessionChips per-type groups; payment ladder in registry --> [P] [US2] Correct the attendance and payment chips per session type in `src/components/sessions/`: free → joined/checked-in/no-show; paid → payment state plus attendance; pay-at-venue → pending/confirmed plus attendance (FR-012, contract C2)
-- [ ] T034 [US2] Write the chip test in `src/test/session-chip-states.test.tsx` asserting every chip corresponds to a real record — read the row, then assert the chip; never infer the chip from the chip
+- [ ] T034 [US2] Write the chip test in `src/test/session-chip-states.test.tsx` asserting every chip corresponds to a real record — read the row, then assert the chip; never infer the chip from the chip — open: no DONE record in evidence
 - [x] T035 <!-- RECONCILED 2026-09-19: session-manage sport settings plus SportSettingsPanel --> [P] [US2] Complete the manage-session editor Format group in `src/components/sessions/`: sport-aware capacity stepper, `play_format`, game template, minimum games, include host, SportSettingsPanel — **reusing existing wizard components, not new ones** (FR-014)
 - [x] T036 <!-- RECONCILED 2026-09-19: session-manage extended fields plus ManageSessionSheet --> [P] [US2] Complete the manage-session editor Community/Access group in `src/components/sessions/`: fee mode, currency, payment QR, visibility, access, gender rule, photographer, recurrence (FR-014)
 - [x] T037 <!-- RECONCILED 2026-09-19: session-cta Join wording; direct-join-cta test --> [P] [US2] Change "Request to Join" to "Join" for free public sessions, remove leftover debug `console.info`, and merge the duplicate venue-payment approval routes into one path, in `src/routes/sessions_.$sessionId.tsx` (FR-015)
-- [ ] T038 [US2] Add the post-session recap surface in `src/components/sessions/` and mount it on Home after a session ends (FR-015)
-- [ ] T039 [US2] Implement waitlist backfill on `Out` in `src/lib/sessions.functions.ts`, with a T-60 confirmation and an arrival-time prompt. **Escalation stops at messaging — no player-facing calling** (FR-016, owner decision)
-- [ ] T040 [US2] Write the waitlist test in `src/test/session-waitlist-backfill.test.ts`. **Control:** two concurrent `Out` events must not promote two players into one slot (contract C5)
+- [ ] T038 [US2] Add the post-session recap surface in `src/components/sessions/` and mount it on Home after a session ends (FR-015) — open: no DONE record in evidence
+- [ ] T039 [US2] Implement waitlist backfill on `Out` in `src/lib/sessions.functions.ts`, with a T-60 confirmation and an arrival-time prompt. **Escalation stops at messaging — no player-facing calling** (FR-016, owner decision) — open: no DONE record in evidence
+- [ ] T040 [US2] Write the waitlist test in `src/test/session-waitlist-backfill.test.ts`. **Control:** two concurrent `Out` events must not promote two players into one slot (contract C5) — open: no DONE record in evidence
 
 **Skills:** `/react-patterns` · `/react-testing` · `/better-interface` · `/tdd-workflow` · `/testing-reality-checker`
 
@@ -155,8 +155,8 @@ no force-push. Never disable RLS, never `USING(true)`.
 
 **Goal:** no logging endpoint can be abused, no database function over-grants.
 
-- [ ] T041 [US6] Author the SECURITY DEFINER enumeration SQL at `supabase/verify/security-definer-sweep.sql` listing every such function with owner, `search_path` and grants, plus the expected-state assertions. **The owner runs this; no agent runs it against production** (FR-033)
-- [ ] T042 [US6] Document in `specs/007-launch-readiness-programme/evidence/security-definer.md` the Postgres codes to map rather than guess: `42703` column missing, `42P01` relation missing, `22P02` failed cast, `42501` RLS or grant denial — and mark the task `owner-gated` until the owner returns output
+- [ ] T041 [US6] Author the SECURITY DEFINER enumeration SQL at `supabase/verify/security-definer-sweep.sql` listing every such function with owner, `search_path` and grants, plus the expected-state assertions. **The owner runs this; no agent runs it against production** (FR-033) — open: supabase/verify/security-definer-sweep.sql exists but no DONE record or sweep result
+- [ ] T042 [US6] Document in `specs/007-launch-readiness-programme/evidence/security-definer.md` the Postgres codes to map rather than guess: `42703` column missing, `42P01` relation missing, `22P02` failed cast, `42501` RLS or grant denial — and mark the task `owner-gated` until the owner returns output — open: evidence/security-definer.md not present
 
 **Skills:** `/postgres-patterns` · `/security-review` · `/database-migrations`
 
@@ -192,9 +192,9 @@ no force-push. Never disable RLS, never `USING(true)`.
 
 ## Phase 8: User Story 5 — A non-English user gets the whole product (P2)
 
-- [ ] T051 [US5] Extract every hardcoded user-facing string on the seven main tabs into locale keys, listing each in `specs/007-launch-readiness-programme/evidence/i18n-gaps.md`. **Include accessible names** — `aria-label` values are user-facing text (FR-036)
+- [ ] T051 [US5] Extract every hardcoded user-facing string on the seven main tabs into locale keys, listing each in `specs/007-launch-readiness-programme/evidence/i18n-gaps.md`. **Include accessible names** — `aria-label` values are user-facing text (FR-036) — open: no DONE record in evidence
 - [x] T052 <!-- RECONCILED 2026-09-19: i18n-no-hardcoded-aria green with negative control --> [US5] Add the hardcoded-string guard at `src/test/i18n-no-hardcoded-aria.test.ts` asserting no `aria-label` on the covered components is a bare English literal. **Control:** the test must fail when a literal is introduced
-- [ ] T053 [US5] Verify right-to-left layout route by route at 375px, recording `scrollWidth > clientWidth`, reading order and focus order per route in `specs/007-launch-readiness-programme/evidence/rtl-audit.md` (FR-036)
+- [ ] T053 [US5] Verify right-to-left layout route by route at 375px, recording `scrollWidth > clientWidth`, reading order and focus order per route in `specs/007-launch-readiness-programme/evidence/rtl-audit.md` (FR-036) — open: no DONE record in evidence
 
 **Skills:** `/language-translator` · `/add-lang` · `/frontend-a11y` · `/better-layout`
 
@@ -204,16 +204,16 @@ no force-push. Never disable RLS, never `USING(true)`.
 
 - [x] T054 <!-- RECONCILED 2026-09-19: arena announcer callouts plus muted respect plus queue --> [P] Complete the Arena announcer in `src/hooks/use-arena-announcer.ts` — welcome, host greeting, goal and MVP callouts, per-sport behaviour, bounded non-repetitive promotional moments — with full reduced-motion and audio-off respect. **It already exists; this is completion, not a rebuild** (FR-017)
 - [x] T055 <!-- RECONCILED 2026-09-19: arena leaderboard gated on qrVerified --> [P] Verify every sport resolves to the locked scoring model in `src/lib/arena-sport-config.ts`, and that QR verification is mandatory before any match writes to a global leaderboard. **Control:** an unverified match must not write (FR-018)
-- [ ] T056 [P] Audit every XP source displayed in the UI against a real award rule in `src/lib/xp-logger.server.ts` and `src/lib/xp-utils.ts`, removing any source with no rule behind it, and add "how to climb" guidance per leaderboard. **Do not rewrite the XP engine — it is locked** (FR-023)
-- [ ] T057 Make public and self overall-rating views compute from one canonical source, in `src/lib/` profile computation. **Control:** the two views must be asserted equal in a test (FR-024)
+- [ ] T056 [P] Audit every XP source displayed in the UI against a real award rule in `src/lib/xp-logger.server.ts` and `src/lib/xp-utils.ts`, removing any source with no rule behind it, and add "how to climb" guidance per leaderboard. **Do not rewrite the XP engine — it is locked** (FR-023) — open: no DONE record in evidence
+- [ ] T057 Make public and self overall-rating views compute from one canonical source, in `src/lib/` profile computation. **Control:** the two views must be asserted equal in a test (FR-024) — open: no DONE record in evidence
 - [x] T058 <!-- RECONCILED 2026-09-19: achievements single MVP source --> Unify MVP to one canonical award source in `src/lib/achievements.functions.ts` so the profile headline count equals the history count, with the guard test at `src/test/mvp-single-source.test.ts`. **Control:** a player with session, game and tournament MVPs must not be triple-counted (FR-025)
-- [ ] T059 [P] Audit AvatarTier and VerifiedTick coverage across chat, rosters, leaderboards, search and notifications, recording gaps in `specs/007-launch-readiness-programme/evidence/identity-coverage.md` (FR-026)
+- [ ] T059 [P] Audit AvatarTier and VerifiedTick coverage across chat, rosters, leaderboards, search and notifications, recording gaps in `specs/007-launch-readiness-programme/evidence/identity-coverage.md` (FR-026) — open: no DONE record in evidence
 - [x] T060 <!-- RECONCILED 2026-09-19: adslot sentinel-to-null plus sponsored labelling --> [P] Verify no placeholder ad unit can render and that sponsored content is always labelled, extending `src/test/adslot-no-slot-null.test.tsx`. **The sentinel is already guarded — confirm, do not "fix"** (FR-027)
-- [ ] T061 [P] Verify the public play route and guest home remain reachable and crawlable without login, extending `src/test/seo-private-routes.test.ts` and recording results in `specs/007-launch-readiness-programme/evidence/public-crawlability.md`. **Control:** probe a nonsense path and confirm it 404s, so the check discriminates (FR-028)
-- [ ] T062 [P] Verify structured data, sitemap and canonical URLs on public routes via `src/lib/seo-public.functions.ts`, recording results in `specs/007-launch-readiness-programme/evidence/seo-audit.md`, and remove any SEO surface asserting a metric it cannot evidence. **Note:** a `curl -I` HEAD request misreports sitemap content-type — use GET (FR-029)
+- [ ] T061 [P] Verify the public play route and guest home remain reachable and crawlable without login, extending `src/test/seo-private-routes.test.ts` and recording results in `specs/007-launch-readiness-programme/evidence/public-crawlability.md`. **Control:** probe a nonsense path and confirm it 404s, so the check discriminates (FR-028) — open: no DONE record in evidence
+- [ ] T062 [P] Verify structured data, sitemap and canonical URLs on public routes via `src/lib/seo-public.functions.ts`, recording results in `specs/007-launch-readiness-programme/evidence/seo-audit.md`, and remove any SEO surface asserting a metric it cannot evidence. **Note:** a `curl -I` HEAD request misreports sitemap content-type — use GET (FR-029) — open: no DONE record in evidence
 - [x] T063 <!-- RECONCILED 2026-09-19: PwaInstallSheet plus install-copy wording guard --> Ensure no install affordance implies a native download until a real native binary exists, in the PWA install component under `src/components/pwa/`, with the wording guard at `src/test/pwa-install-copy.test.tsx` (FR-030)
-- [ ] T064 Record native acceptance criteria — verified push delivery, deep linking, camera/QR on real devices — in `specs/007-launch-readiness-programme/evidence/native-readiness.md` and mark `owner-gated` (FR-031)
-- [ ] T065 Back the AI Companion with `ai_coach_snapshots` in `src/lib/`, replacing the `localStorage` shell in `src/components/profile/ReminderCompanionCard.tsx`. **The table exists in `src/integrations/supabase/types.ts` with no reader or writer today.** Keep tier gates on the existing membership seam, fail-open on reads, and never produce a blank screen
+- [ ] T064 Record native acceptance criteria — verified push delivery, deep linking, camera/QR on real devices — in `specs/007-launch-readiness-programme/evidence/native-readiness.md` and mark `owner-gated` (FR-031) — open: native acceptance (device proof) not recorded
+- [ ] T065 Back the AI Companion with `ai_coach_snapshots` in `src/lib/`, replacing the `localStorage` shell in `src/components/profile/ReminderCompanionCard.tsx`. **The table exists in `src/integrations/supabase/types.ts` with no reader or writer today.** Keep tier gates on the existing membership seam, fail-open on reads, and never produce a blank screen — open: no DONE record in evidence
 
 **Skills:** `/react-patterns` · `/backend-patterns` · `/seo` · `/marketing-seo-specialist` · `/testing-reality-checker`
 
@@ -221,11 +221,11 @@ no force-push. Never disable RLS, never `USING(true)`.
 
 ## Phase 10: Polish and cross-cutting
 
-- [ ] T066 Bring light mode to premium parity on the seven main tabs and the customer Store and club journeys, using the tokens in `src/index.css` and the theme seam in `src/components/settings/ThemeSettings.tsx`, designing every state — empty, loading, restricted, failed, success — not merely making them legible. Record per-route results in `specs/007-launch-readiness-programme/evidence/light-mode.md`. **Deep admin surfaces are explicitly out of scope** (FR-037, owner decision)
+- [ ] T066 Bring light mode to premium parity on the seven main tabs and the customer Store and club journeys, using the tokens in `src/index.css` and the theme seam in `src/components/settings/ThemeSettings.tsx`, designing every state — empty, loading, restricted, failed, success — not merely making them legible. Record per-route results in `specs/007-launch-readiness-programme/evidence/light-mode.md`. **Deep admin surfaces are explicitly out of scope** (FR-037, owner decision) — open: no DONE record in evidence
 - [x] T067 <!-- RECONCILED 2026-09-19: visual-a11y-pass 28 route rows 375px desktop en ar --> Run the measured visual and accessibility pass at 375px and desktop, LTR and RTL, recording per route in `specs/007-launch-readiness-programme/evidence/visual-a11y-pass.md`: horizontal overflow, computed contrast, focus order, keyboard reachability, tap-target size, heading hierarchy, and empty-state quality (FR-038)
 - [x] T068 <!-- RECONCILED 2026-09-19: contrast-gate clean 3 of 3 with mutation control --> Verify `src/test/contrast-wcag-aa.test.ts` still fails when a low-alpha class is introduced before trusting any pass from it — it has already caught two real regressions, so confirm it still bites
 - [x] T069 <!-- RECONCILED 2026-09-19: analyze.mjs exists; pre-commit runtime gate --> Run `node specs/007-launch-readiness-programme/analyze.mjs` and confirm exit 0 before the final commit
-- [ ] T070 Write the final report with `DID: / EVIDENCE: / NOT DONE: / NEXT:`, the skills-usage table, and your self-score against the 10/10 rubric with justification
+- [ ] T070 Write the final report with `DID: / EVIDENCE: / NOT DONE: / NEXT:`, the skills-usage table, and your self-score against the 10/10 rubric with justification — open: final report not written
 
 **Skills:** `/awwwards-ui` · `/high-end-visual-design` · `/better-colors` · `/design-system` · `/testing-accessibility-auditor` · `/no-ai-slop` · `/wrap-up`
 
@@ -296,8 +296,8 @@ of any task in this phase (FR-043).
 
 ### 11a. Name and record the journeys
 
-- [ ] T071 Record the eight CUJs from spec §9.2 as the repository's named journey list at `specs/007-launch-readiness-programme/cuj.md`, one file, each entry carrying its indicator, owning spec, and the routes it traverses (FR-039). **Control:** a test asserting the file names exactly eight journeys and that each names at least one real route that exists in the route tree
-- [ ] T072 [P] Map each of the eight CUJs to the task(s) that prove it, across specs 003, 004, 006, 007 and 008, and record any CUJ with no owning task as a gap in `cuj.md` (FR-039)
+- [ ] T071 Record the eight CUJs from spec §9.2 as the repository's named journey list at `specs/007-launch-readiness-programme/cuj.md`, one file, each entry carrying its indicator, owning spec, and the routes it traverses (FR-039). **Control:** a test asserting the file names exactly eight journeys and that each names at least one real route that exists in the route tree — open: cuj.md not present
+- [ ] T072 [P] Map each of the eight CUJs to the task(s) that prove it, across specs 003, 004, 006, 007 and 008, and record any CUJ with no owning task as a gap in `cuj.md` (FR-039) — open: no DONE record in evidence
 
 ### 11b. End-to-end proof, one focused transaction per journey
 
@@ -306,15 +306,15 @@ records URL, deployed SHA, role, viewport, action, expected, actual, DOM asserti
 errors, failed network requests, and its negative control (spec §9.4).
 
 - [x] T073 [US4] CUJ-1 Arrive and belong — signed out, at 375px and desktop, in `specs/007-launch-readiness-programme/evidence/cuj-1-arrive.md`. **Control:** a revoked session must not reach personalised home (PROVEN: documented in cuj-1-arrive.md, verified in cold-load-auth-zero-bounce.test.ts 5/5, tabs-auth-guard.test.ts 6/6, bottom-nav-mobile-shell.test.tsx 5/5)
-- [ ] T074 [P] [US4] CUJ-2 Play — find a session, RSVP, confirm it survives reload and appears in the upcoming list, in `evidence/cuj-2-play.md`. **Control:** RSVP as a signed-out visitor must be refused
-- [ ] T075 [US4] CUJ-3 Pay to compete — HitPay **sandbox only**, entry payment reaches `paid`, registration row exists, customer notified, in `evidence/cuj-3-pay-entry.md`. **Control:** an unsigned webhook must not register anyone
-- [ ] T076 [US4] CUJ-4 Organise — create and publish a competition on one account, then see and enter it from a **second** account, in `evidence/cuj-4-organise.md`. **Control:** an unpublished competition must not be enterable
-- [ ] T077 [US4] CUJ-5 Belong to a club — depends on spec 008 Phase 2; record the journey as far as it exists today and name the exact step where it stops, in `evidence/cuj-5-club.md`
+- [ ] T074 [P] [US4] CUJ-2 Play — find a session, RSVP, confirm it survives reload and appears in the upcoming list, in `evidence/cuj-2-play.md`. **Control:** RSVP as a signed-out visitor must be refused — open: evidence/cuj-2-play.md verdict BLOCKED on fixture data
+- [ ] T075 [US4] CUJ-3 Pay to compete — HitPay **sandbox only**, entry payment reaches `paid`, registration row exists, customer notified, in `evidence/cuj-3-pay-entry.md`. **Control:** an unsigned webhook must not register anyone — open: CUJ-3 HitPay sandbox evidence not recorded
+- [ ] T076 [US4] CUJ-4 Organise — create and publish a competition on one account, then see and enter it from a **second** account, in `evidence/cuj-4-organise.md`. **Control:** an unpublished competition must not be enterable — open: CUJ-4 two-account proof not recorded
+- [ ] T077 [US4] CUJ-5 Belong to a club — depends on spec 008 Phase 2; record the journey as far as it exists today and name the exact step where it stops, in `evidence/cuj-5-club.md` — open: CUJ-5 depends on spec 008 Phase 2
 - [x] T078a [US4] CUJ-6 Buy (SOURCE half) — guest and member store journey to payment submission, sandbox panel proven, in `evidence/cuj-6-buy.md`. SOURCE_PROVEN.
-- [ ] T078b [US4] CUJ-6 Buy (LIVE half) — order reaches `paid` via webhook, stock reserved, confirmation delivered. BLOCKED: sandbox merchant has no webhook URL configured (evidence/cuj-6-buy.md verdict PARTIAL). Requires HitPay sandbox keys + webhook config (owner-gated). Control: duplicate webhook must not fulfil twice (unit-proven meanwhile: hitpay-webhook-idempotency 10/10).
-- [ ] T079 [US4] CUJ-7 Fulfil — admin moves one order paid → packed → shipped → delivered, each transition writing `store_audit_log` and notifying the customer, in `evidence/cuj-7-fulfil.md`. **Control:** a non-admin must be refused, proven from the denied side
-- [ ] T080 [P] [US4] CUJ-8 Worship — Deen prayer times match e-Solat for the resolved zone and are reachable without any paywall, in `evidence/cuj-8-deen.md`. **Control:** an unresolvable location must degrade honestly, never silently show another zone's times
-- [ ] T081 Assert the end-to-end share of the suite stays within 5-10% and that no CUJ test spans more than one journey (FR-040), as a repeatable check in `specs/007-launch-readiness-programme/analyze.mjs`
+- [ ] T078b [US4] CUJ-6 Buy (LIVE half) — order reaches `paid` via webhook, stock reserved, confirmation delivered. BLOCKED: sandbox merchant has no webhook URL configured (evidence/cuj-6-buy.md verdict PARTIAL). Requires HitPay sandbox keys + webhook config (owner-gated). Control: duplicate webhook must not fulfil twice (unit-proven meanwhile: hitpay-webhook-idempotency 10/10). — open: BLOCKED per task text; evidence/cuj-6-buy.md verdict PARTIAL: paid never reached
+- [ ] T079 [US4] CUJ-7 Fulfil — admin moves one order paid → packed → shipped → delivered, each transition writing `store_audit_log` and notifying the customer, in `evidence/cuj-7-fulfil.md`. **Control:** a non-admin must be refused, proven from the denied side — open: CUJ-7 fulfil proof not recorded
+- [ ] T080 [P] [US4] CUJ-8 Worship — Deen prayer times match e-Solat for the resolved zone and are reachable without any paywall, in `evidence/cuj-8-deen.md`. **Control:** an unresolvable location must degrade honestly, never silently show another zone's times — open: evidence/cuj-8-deen.md verdict PARTIAL: 2 of 5 prayer times +1 min
+- [ ] T081 Assert the end-to-end share of the suite stays within 5-10% and that no CUJ test spans more than one journey (FR-040), as a repeatable check in `specs/007-launch-readiness-programme/analyze.mjs` — open: no DONE record in evidence
 
 ### 11c. Accessibility as a CI gate
 
@@ -325,9 +325,9 @@ errors, failed network requests, and its negative control (spec §9.4).
 
 ### 11d. Synthetic monitoring against production
 
-- [ ] T086 Script each of the eight CUJs as a short synthetic transaction and run them after every publish, recording the deployed SHA with each result (FR-042). Dispatch TestSprite tests **individually** — `--all` silently dispatches 0 frontend tests
+- [ ] T086 Script each of the eight CUJs as a short synthetic transaction and run them after every publish, recording the deployed SHA with each result (FR-042). Dispatch TestSprite tests **individually** — `--all` silently dispatches 0 frontend tests — open: scripted CUJ runs not recorded
 - [x] T087 <!-- RECONCILED 2026-09-19: testsprite credits accounted; false positive separated --> [P] Record credits spent per run and separate reproduced defects from false positives with evidence; TestSprite has produced demonstrable false negatives on this repository before
-- [ ] T088 Establish the standing measure for SC-013 — zero CUJ regressions first reported by a user rather than by monitoring — and record where that count lives
+- [ ] T088 Establish the standing measure for SC-013 — zero CUJ regressions first reported by a user rather than by monitoring — and record where that count lives — open: SC-013 standing measure not recorded
 
 ### Phase 11 task count
 

@@ -83,9 +83,9 @@ database is a **hard precondition** for starting Phase 4 — not a formality.
 
 ## Phase 1: Setup
 
-- [ ] T001 Read `plan.md`, `data-model.md`, and `contracts/module-contracts.md` in full, then confirm the baseline by running all three gate commands and recording the vitest pass count in `specs/004-ilwir-experience-expansion/baseline.md`
-- [ ] T002 [P] Create `src/lib/scoring/` and `src/lib/leagues/` directories with an `index.ts` barrel in each
-- [ ] T003 Confirm `.specify/feature.json` still points at `specs/001-connected-competition-platform` and **do not change it** — another agent's tooling reads it. Record the check in `specs/004-ilwir-experience-expansion/baseline.md`
+- [ ] T001 Read `plan.md`, `data-model.md`, and `contracts/module-contracts.md` in full, then confirm the baseline by running all three gate commands and recording the vitest pass count in `specs/004-ilwir-experience-expansion/baseline.md` — open: triage 2026-09-04 says DONE-STALE, but no baseline-gate record exists in the spec folder
+- [ ] T002 [P] Create `src/lib/scoring/` and `src/lib/leagues/` directories with an `index.ts` barrel in each — open: triage says barrels exist; src/lib/leagues/index.ts is absent, contradicting the claim
+- [ ] T003 Confirm `.specify/feature.json` still points at `specs/001-connected-competition-platform` and **do not change it** — another agent's tooling reads it. Record the check in `specs/004-ilwir-experience-expansion/baseline.md` — open: triage SUPERSEDED: feature.json points to 007 by design; do not change
 
 ---
 
@@ -197,15 +197,15 @@ time, and a season with one unresolved dispute refuses to publish.
 still exists after its season ends.
 
 - [x] T090 [OWNER-GATED] [US5] Write migration N8 creating `teams` and `team_season_registrations` per `data-model.md`, with `UNIQUE (team_id, season_id)` and RLS on both (Written: 20260904030600_team_identity_and_registrations.sql)
-- [ ] T091 [US5] Create `/teams` at `src/routes/teams.index.tsx` — search, sport and location filters
-- [ ] T092 [US5] Create `/teams/:teamId` at `src/routes/teams.$teamId.tsx` — crest, name, location, captain, manager, roster, history, statistics, upcoming and past matches
-- [ ] T093 [US5] Roster visibility follows the club roster rule: a visitor sees a count and leaders, a member sees the list
-- [ ] T094 [US5] **Use `trustEmpty: false`** on the roster read. An RLS-filtered empty returns `{data: [], error: null}` with no error, and an error-based taxonomy misreads it as "this team has no players" (`001` contract C2 row 1)
-- [ ] T095 [US5] Team creation still runs through open-season registration — season selection first, team record and registration record created together. **No orphan season-less teams** (`001` FR-118)
-- [ ] T096 [US5] A team may register for a later season keeping the same identity and history (E3)
-- [ ] T097 [P] [US5] Add all team directory and profile strings to the seven locales in `src/lib/i18n.tsx`, editing bottom-up
-- [ ] T098 [P] [US5] Create `src/test/team-identity.test.ts` asserting identity survives season end and no orphan team can be created
-- [ ] T099 [US5] Run the full verification gate
+- [ ] T091 [US5] Create `/teams` at `src/routes/teams.index.tsx` — search, sport and location filters — open: triage 2026-09-04 OPEN: /teams not built (routes absent)
+- [ ] T092 [US5] Create `/teams/:teamId` at `src/routes/teams.$teamId.tsx` — crest, name, location, captain, manager, roster, history, statistics, upcoming and past matches — open: triage 2026-09-04 OPEN: /teams/:id not built
+- [ ] T093 [US5] Roster visibility follows the club roster rule: a visitor sees a count and leaders, a member sees the list — open: triage 2026-09-04 OPEN: roster rule not built
+- [ ] T094 [US5] **Use `trustEmpty: false`** on the roster read. An RLS-filtered empty returns `{data: [], error: null}` with no error, and an error-based taxonomy misreads it as "this team has no players" (`001` contract C2 row 1) — open: triage 2026-09-04 OPEN: trustEmpty read not built
+- [ ] T095 [US5] Team creation still runs through open-season registration — season selection first, team record and registration record created together. **No orphan season-less teams** (`001` FR-118) — open: triage 2026-09-04 OPEN: team registration rule not built
+- [ ] T096 [US5] A team may register for a later season keeping the same identity and history (E3) — open: triage 2026-09-04 OPEN: later-season registration not built
+- [ ] T097 [P] [US5] Add all team directory and profile strings to the seven locales in `src/lib/i18n.tsx`, editing bottom-up — open: triage 2026-09-04 OPEN: team strings not in locales
+- [ ] T098 [P] [US5] Create `src/test/team-identity.test.ts` asserting identity survives season end and no orphan team can be created — open: triage 2026-09-04 OPEN: team-identity.test.ts absent
+- [ ] T099 [US5] Run the full verification gate — open: recurring per-wave gate (triage RECURRING)
 
 ---
 
@@ -217,7 +217,7 @@ still exists after its season ends.
 - [x] T110 [OWNER-GATED] [US6] Write migration N6 creating `session_co_hosts` per `data-model.md`, with `UNIQUE (session_id, user_id) WHERE revoked_at IS NULL` and RLS (Written: 20260904030200_session_co_hosts.sql)
 - [x] T111 [US6] RLS must enforce that `granted_by` equals the session's `host_id` — a co-host cannot appoint another co-host
 - [x] T112 [P] [US6] Create `src/lib/sessions/co-host-authority.ts` per contract C5 — `CO_HOST_ALLOWED`, `CO_HOST_FORBIDDEN`, `coHostCan`. **An unknown action returns false**
-- [ ] T113 [US6] Add grant and revoke UI to `src/routes/sessions_.$sessionId.settings.tsx`
+- [ ] T113 [US6] Add grant and revoke UI to `src/routes/sessions_.$sessionId.settings.tsx` — open: triage OPEN: no grant/revoke UI in sessions_.$sessionId.settings.tsx
 - [x] T114 [US6] Enforce the boundary in the server functions, not only the UI. **A UI-only restriction is not a permission** (Principle III)
 - [x] T115 [US6] Notify the invited member, quiet hours in Kuala Lumpur time
 - [x] T116 [P] [US6] Create `src/test/co-host-authority.test.ts` asserting the two lists are disjoint, an unknown action fails closed, and a co-host cannot reach refunds, deletion, payment recipients, or competition results
@@ -231,14 +231,14 @@ still exists after its season ends.
 **Independent test**: no verified badge renders anywhere until the whole workflow exists.
 
 - [x] T120 [OWNER-GATED] [US7] Write migration N7 adding `clubs.verified boolean NOT NULL DEFAULT false` plus `club_verification_audit`, with RLS restricting writes to ILWIR staff (Written: 20260904030500_clubs_verified_and_audit.sql)
-- [ ] T121 [US7] Implement staff-only granting. **No self-verify path may exist** (E4)
-- [ ] T122 [US7] **`featured` must never be read as verification.** Add a test asserting no code path treats `clubs.featured` as a verification signal
-- [ ] T123 [US7] Render the verified badge in canonical club section 3 **only** when the column, rules, badge and audit workflow all exist
+- [ ] T121 [US7] Implement staff-only granting. **No self-verify path may exist** (E4) — open: triage OPEN: no proof of staff-only granting
+- [ ] T122 [US7] **`featured` must never be read as verification.** Add a test asserting no code path treats `clubs.featured` as a verification signal — open: triage OPEN: no featured-rule test
+- [ ] T123 [US7] Render the verified badge in canonical club section 3 **only** when the column, rules, badge and audit workflow all exist — open: triage NEEDS-VERIFY: badge render site not located
 - [x] T124 [OWNER-GATED] [US7] Write migration N9 creating `club_honours` per `data-model.md`, writable only by system or staff (Written: 20260904030700_club_honours.sql)
-- [ ] T125 [US7] Populate club honours **only** from verified ILWIR records — completed seasons, confirmed matches, tournament results, playoff qualification, awards (E5)
-- [ ] T126 [US7] Manual club stories render as clearly-labelled club content, visually and structurally separate from official honours. **Users cannot write official honours**
-- [ ] T127 [P] [US7] Create `src/test/club-honours-provenance.test.ts` asserting no user-writable path can create an official honour
-- [ ] T128 [US7] Run the full verification gate
+- [ ] T125 [US7] Populate club honours **only** from verified ILWIR records — completed seasons, confirmed matches, tournament results, playoff qualification, awards (E5) — open: triage NEEDS-VERIFY (leaning done): only-verified enforcement not traced
+- [ ] T126 [US7] Manual club stories render as clearly-labelled club content, visually and structurally separate from official honours. **Users cannot write official honours** — open: triage NEEDS-VERIFY: label site not located
+- [ ] T127 [P] [US7] Create `src/test/club-honours-provenance.test.ts` asserting no user-writable path can create an official honour — open: triage OPEN: club-honours-provenance.test.ts absent
+- [ ] T128 [US7] Run the full verification gate — open: recurring per-wave gate (triage RECURRING)
 
 ---
 
@@ -270,14 +270,14 @@ UNVERIFIED**, cite `file:line`, record every empty, loading, failed and restrict
 
 ## Phase 11: Polish and live evidence
 
-- [ ] T150 [P] Verify RTL rendering for Arabic and Urdu on every surface this feature touched, in a browser (CC-6)
+- [ ] T150 [P] Verify RTL rendering for Arabic and Urdu on every surface this feature touched, in a browser (CC-6) — open: triage NEEDS-VERIFY (leaning done): RTL on 004-touched surfaces not proven
 - [x] T151 <!-- RECONCILED 2026-09-19: i18n completeness test suites --> [P] Verify every empty, loading, failed and restricted state added by this feature is translated in all seven locales
 - [x] T152 <!-- RECONCILED 2026-09-19: skeletons-reduced-motion-virtualization test --> [P] Verify reduced motion on any motion added — a **static fallback conveying the same information**, not the animation deleted (CC-7)
-- [ ] T153 Verify at 360 px: no horizontal page scroll on `/teams`, `/teams/:id`, or the club room
-- [ ] T154 [OWNER-GATED] The owner applies N1–N9 per `OWNER-APPLY-RUNBOOK-004.md` and records live evidence
-- [ ] T155 [OWNER-GATED] After N1 and N2, the owner runs the T033 reconciliation and publishes the before/after table
-- [ ] T156 Confirm which commit is actually published — `main` is not live (Principle I)
-- [ ] T157 Report as `DID:` / `EVIDENCE:` / `NOT DONE:` / `NEXT:`, labelling every claim VERIFIED, FIXED LOCALLY, UNVERIFIED, BLOCKED, or NOT DONE. **`NOT DONE:` must not be empty**
+- [ ] T153 Verify at 360 px: no horizontal page scroll on `/teams`, `/teams/:id`, or the club room — open: triage MOOT+PARTIAL: /teams absent; club room measured at 375px only
+- [ ] T154 [OWNER-GATED] The owner applies N1–N9 per `OWNER-APPLY-RUNBOOK-004.md` and records live evidence — open: owner-gated (triage OWNER): owner applies N1-N9
+- [ ] T155 [OWNER-GATED] After N1 and N2, the owner runs the T033 reconciliation and publishes the before/after table — open: owner-gated (triage OWNER)
+- [ ] T156 Confirm which commit is actually published — `main` is not live (Principle I) — open: owner decision (triage OWNER, answerable now)
+- [ ] T157 Report as `DID:` / `EVIDENCE:` / `NOT DONE:` / `NEXT:`, labelling every claim VERIFIED, FIXED LOCALLY, UNVERIFIED, BLOCKED, or NOT DONE. **`NOT DONE:` must not be empty** — open: recurring report task (triage RECURRING)
 
 ---
 
@@ -362,12 +362,12 @@ touching either trigger: rule 1 needs **two** guards, not one.
 - [x] T158 [P] [FR-E72] Capture the discarded error on the `participant_payments` status write in `src/lib/host-ops.functions.ts:755` and fail the operation when it does not land, matching the `payErr`/`evErr` handling already in that function
 - [x] T159 [P] [FR-E72] Create `src/test/host-refund-status.test.ts` asserting a failed status write returns an error result rather than `ok:true`, and that the append-only refund event is not treated as proof the refund was routed
 - [x] T160 [P] [FR-E73] **RESOLVED 2026-09-02** — Created SECURITY DEFINER RPC `get_user_no_show_participant_ids` and `get_player_no_show_count` in migration `20260904010000_profile_no_show_security_definer_rpc.sql`. Updated `src/lib/profile-full.functions.ts` to call RPC, capture errors, and fallback cleanly. Tested in `src/test/profile-no-show-count.test.ts`.
-- [ ] T161 [FR-E74] Decide and implement one of: generate occurrences from `sessions.recurrence_rule`, or make the recurrence badge honestly descriptive. Do not leave a badge implying behaviour that does not exist (Principle V). Add `src/test/recurring-sessions.test.ts`
+- [ ] T161 [FR-E74] Decide and implement one of: generate occurrences from `sessions.recurrence_rule`, or make the recurrence badge honestly descriptive. Do not leave a badge implying behaviour that does not exist (Principle V). Add `src/test/recurring-sessions.test.ts` — open: triage OPEN: recurrence decision not recorded
 - [x] T162 [FR-E75] **RESOLVED 2026-09-02** — Added `.select("id")` and row mutation count assertions to `withdrawTeam` in `src/lib/tournaments.functions.ts` for both pre-bracket delete and bracket-match updates. Captured all errors and assert rows changed. Tested in `src/test/tournament-withdraw.test.ts`.
 
 - [x] T163 [FR-E76] Create `src/test/honours-reward-reconciliation.test.ts` asserting a `flex_honours` insert produces zero `reward_points_ledger` rows AND zero `boost_bonus` companion rows — both guards, per the Q1 cutover
 - [x] T164 [FR-E77] Make Honours awards idempotent on a stable key and carry match/result/actor metadata; add `src/test/honours-idempotency.test.ts` (Idempotency: already enforced by `xp_events_dedupe_idx` on `(user_id, reason, ref_type, ref_id) WHERE ref_id IS NOT NULL`, and `flex_confirm_result` awards with `ref_id = p_result_id` — a stable key. Runtime proof written as `supabase/verify/honours-idempotency.sql`, which double-awards inside a transaction and rolls back; vitest cannot prove this because a mocked client cannot reject a duplicate insert. The vitest file now guards the preconditions and no longer claims to be runtime proof. **UNVERIFIED until the owner runs the SQL and pastes the NOTICE output.** Metadata gap tracked as T164a)
-- [ ] T165 [P] Annotate the existing 104 tasks with the FR ids they satisfy so requirement coverage becomes mechanically checkable (`analyze.md` A4)
+- [ ] T165 [P] Annotate the existing 104 tasks with the FR ids they satisfy so requirement coverage becomes mechanically checkable (`analyze.md` A4) — open: triage NEEDS-VERIFY (leaning partial): full 104-task FR coverage not counted
 
 ### Ledger rule (clarify Q5, binding)
 
@@ -403,10 +403,10 @@ files, so the `git add -A` violation from `5adb10aa3` did not recur.
 
 - [x] C1 <!-- RECONCILED 2026-09-19: admin email-domains renders MAIL_DOMAIN; dual-domain-health imports --> [HIGH] The admin Email Health panel names the wrong domain. `src/routes/admin.email-domains.tsx:63` states "All email (auth + app) on `mail.ilwirsports.app`" and `:85` repeats it as the heading, while `src/lib/email/router.ts:18` sets `MAIL_DOMAIN = "updates.ilwirsports.app"`. `src/lib/email/dual-domain-health.functions.ts:4` carries the same stale claim. This is the exact screen an operator opens to diagnose the T309 email outage, and it reports the opposite of what the code does. T311 fixed this class in `router.ts` and missed these three sites
 - [x] C2 <!-- RECONCILED 2026-09-19: season_close_cron refuses without pg_cron pg_net vault secret --> [HIGH] The season-close cron fails open. `supabase/migrations/20260904030300_season_close_cron.sql:18` wraps the vault lookup in `COALESCE(..., '')`, so a missing `cron_secret` sends a bare `Bearer ` and 401s silently every night with nothing surfaced. The URL fix in the same commit was correct; this fallback must fail loudly instead. **Do not apply this migration until C2 is closed**
-- [ ] C3 [MEDIUM] User-facing contact addresses still resolve to the unverified domain: `src/lib/legal-versions.ts:27-28` (`privacy@`, `legal@`) and `src/routes/settings.support.faq.tsx:118` (`mailto:support@`). T310 scoped itself to outbound senders, so these were out of its stated scope — but if `mail.ilwirsports.app` is dead, the privacy, legal and support contact paths are dead with it. Confirm inbound delivery before deciding
-- [ ] C4 [MEDIUM] T164 is still open and its test is a string match, not a behaviour test. `src/test/honours-idempotency.test.ts` is 12 lines asserting the migration *file text* contains a constraint; it does not exercise a duplicate award at runtime and does not touch the "carry match/result/actor metadata" half of the task. The unticked box is correct — the `SUPPORT_READY` handoff claiming this task complete was not
+- [ ] C3 [MEDIUM] User-facing contact addresses still resolve to the unverified domain: `src/lib/legal-versions.ts:27-28` (`privacy@`, `legal@`) and `src/routes/settings.support.faq.tsx:118` (`mailto:support@`). T310 scoped itself to outbound senders, so these were out of its stated scope — but if `mail.ilwirsports.app` is dead, the privacy, legal and support contact paths are dead with it. Confirm inbound delivery before deciding — open: triage NEEDS-OWNER-ANSWER: verified-domain DNS state is owner knowledge
+- [ ] C4 [MEDIUM] T164 is still open and its test is a string match, not a behaviour test. `src/test/honours-idempotency.test.ts` is 12 lines asserting the migration *file text* contains a constraint; it does not exercise a duplicate award at runtime and does not touch the "carry match/result/actor metadata" half of the task. The unticked box is correct — the `SUPPORT_READY` handoff claiming this task complete was not — open: triage NEEDS-VERIFY: T164 test content not reviewed
 - [x] C5 <!-- RECONCILED 2026-09-19: migrations carry headers; 4th relocated to drafts plus guard --> [MEDIUM] Four migrations arrived unreviewed and unapplied: `20260904030400_league_standings_snapshot.sql`, `20260904030500_clubs_verified_and_audit.sql`, `20260904030600_team_identity_and_registrations.sql`, `20260904030700_club_honours.sql`. Each needs a stated purpose, a rollback note and a post-apply verification query before the owner runs it
-- [ ] C6 <!-- RECONCILED 2026-09-19: STALE cosmetic commit-message newline - history immutable, no deliverable --> [LOW] `a35f43931`'s commit message contains literal `\n` two-character sequences instead of newlines, from passing a JS string through `JSON.stringify` into `git commit -m`. Cosmetic, but it makes the log unreadable
+- [ ] C6 <!-- RECONCILED 2026-09-19: STALE cosmetic commit-message newline - history immutable, no deliverable --> [LOW] `a35f43931`'s commit message contains literal `\n` two-character sequences instead of newlines, from passing a JS string through `JSON.stringify` into `git commit -m`. Cosmetic, but it makes the log unreadable — open: triage CONFIRMED COSMETIC: history immutable; recommend leaving open
 
 - [x] D09 [HIGH] The 11-step club creation wizard contains **no file input at all** — `document.querySelectorAll('input[type=file]').length` is 0 across the flow. There is no logo upload, no crest upload, no cover/banner upload, and therefore no crop, preview, remove or fallback state to review. Every club is created without visual identity, which is what produces the initials-only club pages in D06 (Fixed: the step-2 'upload' was a browser dialog asking the founder to paste an image URL — the handler variable was named for being fake — so there was no file input anywhere. Both controls are now real `MediaUploader` inputs writing to the `club-media` bucket, with preview, Remove, and T125 error isolation preserved. **Crop is NOT implemented** — tracked as D09a)
 
@@ -449,8 +449,8 @@ files, so the `git add -A` violation from `5adb10aa3` did not recur.
 - [x] T164a [FR-E77] Add `match_id`, `result_id` and `actor` to the Honours award metadata. Authored `supabase/migrations/20260904030600_honours_award_metadata.sql` reproducing `confirm_flex_match_result` verbatim with `match_id: r.match_id`, `result_id: p_result_id`, and `actor: v_actor` metadata payload matching `supabase/verify/honours-idempotency.sql`. Marked UNVERIFIED pending owner execution.
 - [x] T164b [FR-E77] Decision recorded: `xp_events` with `reason='flex_honours'` is the canonical immutable event stream for all gamification actions (guarded by `xp_events_dedupe_idx`). `honours_ledger` and `honours_balance` serve as the dedicated projection/audit read model for competitive Honours balances. Future direct writes route through `public.record_honours` RPC.
 
-- [ ] D09a [MEDIUM] Add cropping to the club crest and banner uploads. The uploads themselves are real now (D09), but the founder cannot frame the image: a non-square crest is object-cover cropped by the browser at render time, so the subject can end up off-centre with no way to correct it. Needs a crop step between pick and upload, plus the same treatment for member avatar face-cropping
-- [ ] D09b [LOW] `club-media` uploads are written under `club-drafts/<slug>/…` and are never moved or cleaned up when a draft is abandoned or the slug changes. Decide on a retention path
+- [ ] D09a [MEDIUM] Add cropping to the club crest and banner uploads. The uploads themselves are real now (D09), but the founder cannot frame the image: a non-square crest is object-cover cropped by the browser at render time, so the subject can end up off-centre with no way to correct it. Needs a crop step between pick and upload, plus the same treatment for member avatar face-cropping — open: triage OPEN: no crop UI in club routes
+- [ ] D09b [LOW] `club-media` uploads are written under `club-drafts/<slug>/…` and are never moved or cleaned up when a draft is abandoned or the slug changes. Decide on a retention path — open: triage OPEN: no move or cleanup path for club-drafts
 
 ### Phase E: Convergence on `4ee991618` — coordinator self-review
 
@@ -470,7 +470,7 @@ files, so the `git add -A` violation from `5adb10aa3` did not recur.
       cast succeeds and simply returns false, and `20260904040000_club_media_draft_uploads.sql`
       grants insert/update/delete scoped strictly to the caller's own uid prefix.
       Guarded by `src/test/club-page-ui-contract.test.ts`.
-- [ ] E02 [HIGH] **UNVERIFIED — the upload has never actually run.** Gates cannot
+- [ ] E02 [HIGH] **UNVERIFIED — the upload has never actually run.** Gates cannot — open: triage OPEN: club-media upload has never been run
       exercise Supabase Storage RLS, which is precisely how E01 hid. Before D09 is
       called done: owner applies `20260904040000_club_media_draft_uploads.sql`, then upload a crest through the wizard in
       a real signed-in browser and confirm the file lands and the preview renders.
@@ -549,7 +549,7 @@ sees one word, one screen, two numbers, and the distinguishing label is in 9px t
 | A2 admin | `f841dd17f` | Spec 010 phases 1 to 6 present, S-U03 loader guard present, and it restored the 24 dangling cross-references flagged last round. 31 files, 2,234 insertions | **8/10** |
 | A4 experience | none | Real findings and honest limits, but **nothing committed**, so none of it survives the session | **8/10** |
 
-- [ ] S-X09 <!-- RECONCILED 2026-09-19: STALE one-off correction to past lane report; no code artefact --> **A1 reported "0 failures" while the Postgres idempotency suite SKIPPED.** Its edit was a defensible `timeout: 5000` on `docker info`, not a weakened constraint, so this is not the earlier regression. But a suite that skips is not a suite that passes, and the report reads as though it did. Report skips as skips.
+- [ ] S-X09 <!-- RECONCILED 2026-09-19: STALE one-off correction to past lane report; no code artefact --> **A1 reported "0 failures" while the Postgres idempotency suite SKIPPED.** Its edit was a defensible `timeout: 5000` on `docker info`, not a weakened constraint, so this is not the earlier regression. But a suite that skips is not a suite that passes, and the report reads as though it did. Report skips as skips. — open: inline RECONCILED note marks STALE; not a DONE record
 - [x] S-X10 <!-- RECONCILED 2026-09-19: bump-version scripts write version.json; emitter test --> **A2 ran `git checkout -- public/version.json`.** That command is on the standing prohibited list for every lane, and this is the second lane to reach for it. Add `public/version.json` to the documented regeneration path so no lane needs a destructive command to get a clean tree. **Negative control:** dirty the file, run the documented path, and confirm a clean tree with no prohibited command.
 - [x] S-X11 <!-- RECONCILED 2026-09-19: deen libs landed (qibla, compass, prayer, worship tests) --> **A4's work is uncommitted and will be lost.** Mosque fabrication fix, three-city Qibla measurements, the worship-free guard and a contrast gate proven by a real failing probe. Commit it before anything else in that lane.
 
@@ -749,14 +749,14 @@ process death, reactnavigation.org/docs/state-persistence.
 
 - [x] S-X31 **HIGH — plant the referrer at the navigation site, not the destination.** Every `<Link>` that leaves a list for a detail view should carry its origin. The cheapest correct fix is a router-level subscription that writes the previous pathname into the referrer key on every navigation, so no call site has to remember. **Negative control:** count the routes where a back press returns to the previous URL rather than `fallbackTo`; the count must rise from 3, and a route deliberately excluded must still fall back cleanly. (PROVEN by `src/test/back-navigation-router.test.ts` 12/12 passing).
 - [x] S-X32 **HIGH — add a lint or unit gate that fails when a `BackButton` route has no referrer path.** The component's docstring is an instruction that 81 files ignore. A comment is not a constraint; this is the same lesson as the four XP curves in Phase 12. **Negative control:** remove the referrer wiring from one route and require the gate to fail. (PROVEN by `src/test/back-navigation-router.test.ts` 12/12 passing).
-- [ ] S-X33 **MEDIUM — restore scroll position by content id, not pixel offset**, on the three long lists a player actually scrolls: sessions, clubs and leagues. Capture on blur, restore after the query settles, and anchor to the id of the first visible card. **Negative control:** scroll a list, open a card, come back, and assert the same card is in view after the data has loaded, not merely at the moment of navigation.
-- [ ] S-X34 **MEDIUM — preserve the selected tab and filters too.** The club detail page has tabs and the sessions page has filter chips. Returning to a screen and losing the tab you were on is the same betrayal at a smaller scale. **Negative control:** select the Competitions tab on a club, open a competition, go back, and assert Competitions is still selected.
+- [ ] S-X33 **MEDIUM — restore scroll position by content id, not pixel offset**, on the three long lists a player actually scrolls: sessions, clubs and leagues. Capture on blur, restore after the query settles, and anchor to the id of the first visible card. **Negative control:** scroll a list, open a card, come back, and assert the same card is in view after the data has loaded, not merely at the moment of navigation. — open: no completion record in spec 004 folder
+- [ ] S-X34 **MEDIUM — preserve the selected tab and filters too.** The club detail page has tabs and the sessions page has filter chips. Returning to a screen and losing the tab you were on is the same betrayal at a smaller scale. **Negative control:** select the Competitions tab on a club, open a competition, go back, and assert Competitions is still selected. — open: no completion record in spec 004 folder
 
 ### Still open from Phase 13 after the A4 merge
 
 - [x] S-X15 <!-- RECONCILED 2026-09-19: leaderboards override only on All-time (both occurrences same fix) --> **CRITICAL, NOT FIXED — the leaderboard still applies lifetime XP on the Week and Month boards.** A4 changed `Math.max(r.score, liveSelfXp)` to a direct assignment plus a null guard, which correctly closed S-X17, but `leaderboards.tsx:413` still reads `if (board !== "xp" || !user || liveSelfXp == null)` with **no test on the selected period**. The signed-in player's row is still their lifetime total under Week and Month while everyone else shows a period score. A4 branched before Phase 13 existed and said so honestly. Carry it forward. **Negative control:** seed a player with a large lifetime and a small weekly total, render the Week board, assert the weekly figure.
-- [ ] S-X35 <!-- RECONCILED 2026-09-19: STALE correction to past overclaim; refund rails pre-existed --> **A2 reported building the refund adapters this round. They already existed on `main`.** `src/lib/refund/rail.ts`, `refund-order.ts`, `reconcile.ts` and both adapters are present in `origin/main` before the merge. A2's real new work was `admin.clubs.tsx`, `updateClubListingKind`, the deterministic `bump-version.sh` and the evidence documents, which is genuine and valuable. Describing pre-existing code as this round's output is the recurring overclaim shape. Report what the diff contains.
-- [ ] S-X36 <!-- RECONCILED 2026-09-19: STALE endorsement of existing fail-loud seam - pattern note --> **The `hitpay-terminal` seam is correct and worth keeping as the pattern.** `adapters/index.ts` throws `not_implemented: hitpay-terminal is a future seam` rather than silently falling through to another rail. An unimplemented path that fails loudly is the right shape for money. Use it as the template for every future rail.
+- [ ] S-X35 <!-- RECONCILED 2026-09-19: STALE correction to past overclaim; refund rails pre-existed --> **A2 reported building the refund adapters this round. They already existed on `main`.** `src/lib/refund/rail.ts`, `refund-order.ts`, `reconcile.ts` and both adapters are present in `origin/main` before the merge. A2's real new work was `admin.clubs.tsx`, `updateClubListingKind`, the deterministic `bump-version.sh` and the evidence documents, which is genuine and valuable. Describing pre-existing code as this round's output is the recurring overclaim shape. Report what the diff contains. — open: inline RECONCILED note marks STALE; not a DONE record
+- [ ] S-X36 <!-- RECONCILED 2026-09-19: STALE endorsement of existing fail-loud seam - pattern note --> **The `hitpay-terminal` seam is correct and worth keeping as the pattern.** `adapters/index.ts` throws `not_implemented: hitpay-terminal is a future seam` rather than silently falling through to another rail. An unimplemented path that fails loudly is the right shape for money. Use it as the template for every future rail. — open: inline RECONCILED note marks STALE; pattern note, not a DONE record
 
 ### Coordinator correction
 
@@ -787,10 +787,10 @@ which every visitor's browser has.
 This is Constitution Principle III, the security boundary, absent on a table that decides when
 seasons close and prizes settle.
 
-- [ ] S-Y01 **CRITICAL — enable RLS on `public.season_close_jobs` and write explicit policies.** The queue is written by the scheduler and read by staff. No anon or authenticated role needs either. **Negative control:** attempt a select with the anon key and require zero rows AND an explicit denial, then attempt it as staff and require rows. A migration that only enables RLS without policies locks out the scheduler; prove both sides.
+- [ ] S-Y01 **CRITICAL — enable RLS on `public.season_close_jobs` and write explicit policies.** The queue is written by the scheduler and read by staff. No anon or authenticated role needs either. **Negative control:** attempt a select with the anon key and require zero rows AND an explicit denial, then attempt it as staff and require rows. A migration that only enables RLS without policies locks out the scheduler; prove both sides. — open: no completion record in spec 004 folder
 - [x] S-Y02 <!-- RECONCILED 2026-09-19: probe-zero-policy-tables plus rls-audit-cloud workflow plus allowlist --> **CRITICAL — audit every other table created without a policy.** This one was found by an external scanner, not by us, which means the class is unmeasured. **Negative control:** list every `CREATE TABLE` in `supabase/migrations/` whose file contains no `POLICY`, then justify or fix each. Report the count before the fixes.
-- [ ] S-Y03 **HIGH — the other three Lovable findings.** *Server-side image validator fetches arbitrary staff-supplied URLs with no SSRF protection* (a staff-supplied URL is still attacker-influenced if a staff account is phished; block private ranges and link-local metadata endpoints). *League roster user IDs readable by anyone.* *Function search path mutable.* Each needs its own negative control.
-- [ ] S-Y04 **MEDIUM — 16 issues are marked ignored and 96 packages carry 74 known issues.** Nobody has read the ignored list. An ignored finding is a decision, and no decision is recorded. Enumerate them and record why each was ignored, or un-ignore it.
+- [ ] S-Y03 **HIGH — the other three Lovable findings.** *Server-side image validator fetches arbitrary staff-supplied URLs with no SSRF protection* (a staff-supplied URL is still attacker-influenced if a staff account is phished; block private ranges and link-local metadata endpoints). *League roster user IDs readable by anyone.* *Function search path mutable.* Each needs its own negative control. — open: no completion record in spec 004 folder
+- [ ] S-Y04 **MEDIUM — 16 issues are marked ignored and 96 packages carry 74 known issues.** Nobody has read the ignored list. An ignored finding is a decision, and no decision is recorded. Enumerate them and record why each was ignored, or un-ignore it. — open: no completion record in spec 004 folder
 
 ### HIGH — seven admin store controls fail with no error UI
 
@@ -828,7 +828,7 @@ and the date itself is **in the future** — 2026-09-30 against a session date o
 string, which is exactly the shape observed.
 
 - [x] S-Y08 <!-- RECONCILED 2026-09-19: formatDmTimestamp everywhere; chat-timestamp-format test --> **MEDIUM — no raw ISO timestamp may reach a rendered surface.** Route every chat row timestamp through the shared formatter, and give that formatter an explicit future-date branch. **Negative control:** render a row whose `created_at` is 30 days in the future and assert the output contains no `T` and no `Z`.
-- [ ] S-Y09 **MEDIUM — find out why a message carries a future timestamp.** Either a seed fixture wrote it or a client clock did. If a client can write `created_at`, ordering can be manipulated by anyone. **Negative control:** attempt to insert a message with a future `created_at` as a normal user and require the server to overwrite or refuse it.
+- [ ] S-Y09 **MEDIUM — find out why a message carries a future timestamp.** Either a seed fixture wrote it or a client clock did. If a client can write `created_at`, ordering can be manipulated by anyone. **Negative control:** attempt to insert a message with a future `created_at` as a normal user and require the server to overwrite or refuse it. — open: no completion record in spec 004 folder
 
 ### MEDIUM — the "Ask" pill overlaps content
 
@@ -845,7 +845,7 @@ build before more features."* The third is the one that matters and it is alread
 standing gap: **GIT is not LIVE**, and nothing here reaches `ilwirsports.app` until the owner
 publishes. The importer is spec `one-link-product-importer`, correctly parked behind the store.
 
-- [ ] S-Y11 **HIGH — prove production parity before any further feature work.** Read `version.json` on the deployed origin, compare to `main`, and record the delta. Every "live" claim in every lane must name that SHA. **Negative control:** probe a nonsense path on the same origin and require a 404, because a 200 on the root proves only that something is serving.
+- [ ] S-Y11 **HIGH — prove production parity before any further feature work.** Read `version.json` on the deployed origin, compare to `main`, and record the delta. Every "live" claim in every lane must name that SHA. **Negative control:** probe a nonsense path on the same origin and require a 404, because a 200 on the root proves only that something is serving. — open: no completion record in spec 004 folder
 
 ### The coordination failure this phase records
 
@@ -882,9 +882,9 @@ position that reflected years of play to below an account with 100 XP.
 Honours being separate from *reward currency* is a defensible product rule. Honours being erased
 from *the XP leaderboard* is a different rule, and it was never stated, discussed, or approved.
 
-- [ ] S-Z01 <!-- RECONCILED 2026-09-19: SUPERSEDED by OWNER DECISION block (honours excluded from displayed XP) --> **CRITICAL — OWNER DECISION REQUIRED. Are Honours XP or not?** Three coherent answers exist and only the owner can pick: **(a)** honours count toward displayed XP and the leaderboard but never toward reward codes or boosts — this restores 5,168 and keeps the money separation; **(b)** honours are a separate scoreboard shown beside XP, never summed into it — this keeps 26 but requires a visible Honours figure so the player can see where the rest went; **(c)** honours are excluded everywhere, which is today's behaviour and silently deletes visible progress. **No agent may choose.** Until the answer lands, the app tells a player their history did not happen.
+- [ ] S-Z01 <!-- RECONCILED 2026-09-19: SUPERSEDED by OWNER DECISION block (honours excluded from displayed XP) --> **CRITICAL — OWNER DECISION REQUIRED. Are Honours XP or not?** Three coherent answers exist and only the owner can pick: **(a)** honours count toward displayed XP and the leaderboard but never toward reward codes or boosts — this restores 5,168 and keeps the money separation; **(b)** honours are a separate scoreboard shown beside XP, never summed into it — this keeps 26 but requires a visible Honours figure so the player can see where the rest went; **(c)** honours are excluded everywhere, which is today's behaviour and silently deletes visible progress. **No agent may choose.** Until the answer lands, the app tells a player their history did not happen. — open: duplicate of the [x] S-Z01 at tasks.md:969 (owner decision 2026-09-05); kept open as the superseded line
 - [x] S-Z02 <!-- RECONCILED 2026-09-19: honours-profile-display 4 of 4 --> **CRITICAL — whichever answer wins, the drop must never be silent.** A player whose displayed total falls by 99.5% must be told why, in the app, once. **Negative control:** seed an account whose XP is mostly honours, apply the rule, and assert the surface explains the change rather than just showing a smaller number.
-- [ ] S-Z03 **HIGH — a read function must not redefine a product rule.** `get_my_total_xp()` introduced an exclusion its own parent migration never claimed. Any filter in a read path that changes what a number *means* belongs in the spec first. **Negative control:** grep every `get_*` and `list_*` SQL function for a `WHERE` clause that excludes a category, and confirm each exclusion is named in a spec.
+- [ ] S-Z03 **HIGH — a read function must not redefine a product rule.** `get_my_total_xp()` introduced an exclusion its own parent migration never claimed. Any filter in a read path that changes what a number *means* belongs in the spec first. **Negative control:** grep every `get_*` and `list_*` SQL function for a `WHERE` clause that excludes a category, and confirm each exclusion is named in a spec. — open: no completion record in spec 004 folder
 
 ### HIGH — the XP period control was deleted rather than repaired
 
@@ -922,7 +922,7 @@ A2 wrote `20260904060000_season_close_jobs_rls.sql` when A4 already had
 
 Two files sharing a timestamp prefix is undefined apply order. For SQL that is not cosmetic.
 
-- [ ] S-Z09 **HIGH — assign each lane a timestamp band** (A1 `...01xxxx`, A2 `...02xxxx`, A3 `...03xxxx`, A4 `...04xxxx`) and add a gate that fails on any duplicate prefix. Four lanes picking their own timestamps will keep colliding. **Negative control:** add a duplicate prefix and require the gate to fail.
+- [ ] S-Z09 **HIGH — assign each lane a timestamp band** (A1 `...01xxxx`, A2 `...02xxxx`, A3 `...03xxxx`, A4 `...04xxxx`) and add a gate that fails on any duplicate prefix. Four lanes picking their own timestamps will keep colliding. **Negative control:** add a duplicate prefix and require the gate to fail. — open: no completion record in spec 004 folder
 
 ---
 
@@ -955,7 +955,7 @@ Whether the owner's specific email was a real order or a test send from the Lova
 **not determined here** and must not be assumed. The code defect stands either way.
 
 - [x] S-Z10 **CRITICAL — never send a receipt with an unproven total.** In `src/lib/guest-account.server.ts`, `totalCents` must be a required number, not `?? 0`. If the caller cannot supply it, **refuse to send** and write an audit row naming the order. A receipt stating 0.00 is worse than no receipt: it tells a paying customer their order was free and invites a chargeback. **Negative control:** call both senders with `total_cents: null` and assert zero emails dispatched and one audit row written. A test asserting the happy path cannot see this. (PROVEN by `src/lib/guest-account.server.ts` and `src/test/guest-account-total-cents-audit.test.ts` 8/8 passing).
-- [ ] S-Z11 **CRITICAL — find out whether any order row actually carries a null or zero `total_cents`.** If `orders_recompute_totals` has ever failed to run, rows exist with no total and every downstream surface is guessing. **Negative control:** count `orders` where `total_cents IS NULL OR total_cents = 0` and `status = 'paid'`. Report the count before changing anything. This is a read-only query and needs no owner approval.
+- [ ] S-Z11 **CRITICAL — find out whether any order row actually carries a null or zero `total_cents`.** If `orders_recompute_totals` has ever failed to run, rows exist with no total and every downstream surface is guessing. **Negative control:** count `orders` where `total_cents IS NULL OR total_cents = 0` and `status = 'paid'`. Report the count before changing anything. This is a read-only query and needs no owner approval. — open: no completion record in spec 004 folder
 - [x] S-Z12 **HIGH — the money path needs one formatter.** The email builds its own string with `.toFixed(2)` while the app has `formatPriceCents`. Two formatters means two rounding rules and two currency conventions. Route the email through the app's formatter. **Negative control:** assert the email and the order-history row render byte-identical totals for the same order. (PROVEN by `formatPriceCents` delegation and `src/test/guest-account-total-cents-audit.test.ts` 8/8 passing).
 - [x] S-Z13 **HIGH — walk the whole checkout as a customer, with money on screen at every step.** PDP price, cart subtotal, discount line, shipping line, order total, payment amount, success screen, receipt email, order history. Nine surfaces, one number. **Negative control:** every pair must agree for one seeded order; any disagreement is a defect, including a rounding difference of one cent. (PROVEN by `src/test/customer-money-path-nine-surfaces.test.ts` 3/3 passing).
 
@@ -1011,8 +1011,8 @@ Measured locally at the same tree: `scripts/audit-hardcoded-refs.sh` exits **0**
 the script, and `actions/upload-artifact@v5`. A workflow with no dependencies failing at
 the same moment as eighteen others points at the runner or the account, not the code.
 
-- [ ] S-Z19 **CRITICAL — find out why every workflow fails, before trusting any gate again.** Open one failed run and read the **first red step**. If it is `Set up job` or `checkout`, this is billing, minutes, or permissions after the repo transfer — not code. If it is a later step, it is per-workflow. **Do not "fix" the workflows until the first red step is known.** Nineteen simultaneous failures with one shared cause is one fix; treated as nineteen bugs it is a week.
-- [ ] S-Z20 **HIGH — a red CI that nobody reads is worse than no CI.** Whatever the cause, the end state must be that a red main is visible in under a minute and cannot be mistaken for noise. Nineteen identical emails is how a real failure gets filtered.
+- [ ] S-Z19 **CRITICAL — find out why every workflow fails, before trusting any gate again.** Open one failed run and read the **first red step**. If it is `Set up job` or `checkout`, this is billing, minutes, or permissions after the repo transfer — not code. If it is a later step, it is per-workflow. **Do not "fix" the workflows until the first red step is known.** Nineteen simultaneous failures with one shared cause is one fix; treated as nineteen bugs it is a week. — open: no completion record in spec 004 folder
+- [ ] S-Z20 **HIGH — a red CI that nobody reads is worse than no CI.** Whatever the cause, the end state must be that a red main is visible in under a minute and cannot be mistaken for noise. Nineteen identical emails is how a real failure gets filtered. — open: no completion record in spec 004 folder
 
 ### HIGH — the new HitPay webhook may not match the handler it points at
 
@@ -1032,10 +1032,10 @@ the dashboard screenshot; HitPay's docs were not fetched. If it is right, the en
 created will be rejected by `verifyHmac` on every delivery and no order will ever reach
 `paid`.
 
-- [ ] S-Z21 **CRITICAL — prove the webhook shape before declaring checkout wired.** Send one sandbox payment and read what actually arrives: the request's content type, whether a field named `hmac` exists, and whether any signature header is present. One real delivery settles it; no amount of reading settles it. **Negative control:** a delivery that the handler rejects must leave an audit row, not a silent 200.
-- [ ] S-Z22 **CRITICAL — `HITPAY_SALT` must equal that endpoint's salt.** `hitpay-mode.ts:88` already fails closed with "Missing HITPAY_SALT in environment", but a *wrong* salt fails the same way a *missing* one does, from the customer's side. Verify presence and match, never print the value. The sandbox salt is visible in a screenshot; that is acceptable for sandbox and must never happen for live.
-- [ ] S-Z23 **HIGH — if the handler only speaks the classic shape, also set the classic webhook field.** HitPay's payment-request settings carry their own webhook URL. Setting that one costs nothing and is what today's code verifies. **Negative control:** with only the event webhook configured, a completed sandbox payment must still move an order to `paid`; if it does not, the classic field is required.
-- [ ] S-Z24 **MEDIUM — the endpoint subscribes to ~25 topics the handler does not implement.** Every unhandled topic still costs a request and a signature check. Confirm an unknown topic returns 2xx and is ignored rather than erroring — an endpoint that 500s makes HitPay retry and back off, which delays the topics that do matter.
+- [ ] S-Z21 **CRITICAL — prove the webhook shape before declaring checkout wired.** Send one sandbox payment and read what actually arrives: the request's content type, whether a field named `hmac` exists, and whether any signature header is present. One real delivery settles it; no amount of reading settles it. **Negative control:** a delivery that the handler rejects must leave an audit row, not a silent 200. — open: no completion record in spec 004 folder
+- [ ] S-Z22 **CRITICAL — `HITPAY_SALT` must equal that endpoint's salt.** `hitpay-mode.ts:88` already fails closed with "Missing HITPAY_SALT in environment", but a *wrong* salt fails the same way a *missing* one does, from the customer's side. Verify presence and match, never print the value. The sandbox salt is visible in a screenshot; that is acceptable for sandbox and must never happen for live. — open: no completion record in spec 004 folder
+- [ ] S-Z23 **HIGH — if the handler only speaks the classic shape, also set the classic webhook field.** HitPay's payment-request settings carry their own webhook URL. Setting that one costs nothing and is what today's code verifies. **Negative control:** with only the event webhook configured, a completed sandbox payment must still move an order to `paid`; if it does not, the classic field is required. — open: no completion record in spec 004 folder
+- [ ] S-Z24 **MEDIUM — the endpoint subscribes to ~25 topics the handler does not implement.** Every unhandled topic still costs a request and a signature check. Confirm an unknown topic returns 2xx and is ignored rather than erroring — an endpoint that 500s makes HitPay retry and back off, which delays the topics that do matter. — open: no completion record in spec 004 folder
 
 ### HIGH — a whole class of test that measures file layout, not behaviour
 
@@ -1072,4 +1072,4 @@ finding but is an inference: those routes touch no table directly, so nothing wa
 Relabelled `UNVERIFIED — Inferred from shell guard ...; not probed`, and the 66/25 split
 is now stated above the matrix. The count of 91 was verified by counting, not copied.
 
-- [ ] S-Z30 **MEDIUM — the 25 inferred rows still need a real probe.** A shell guard is code that can be edited. Reach them through their server functions with a member token and record the refusal, or leave them UNVERIFIED forever. **Negative control:** grant the member an admin role and require at least one of the 25 to stop refusing; a check that cannot flip is not a check.
+- [ ] S-Z30 **MEDIUM — the 25 inferred rows still need a real probe.** A shell guard is code that can be edited. Reach them through their server functions with a member token and record the refusal, or leave them UNVERIFIED forever. **Negative control:** grant the member an admin role and require at least one of the 25 to stop refusing; a check that cannot flip is not a check. — open: no completion record in spec 004 folder

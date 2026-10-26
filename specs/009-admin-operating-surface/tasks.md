@@ -89,25 +89,25 @@ One row per domain. Each produces a table: route · domain · class A/B/C/D · w
 ## Phase 2: Truthfulness (P1)
 
 - [x] **T011**: [US1] Label `admin.security-findings` as a demo surface on screen (FR-002, SC-002).
-- [ ] **T012**: [P] [US1] Replace every fabricated or placeholder value found in Phase 1 with an honest empty state naming what would appear and why it is absent (FR-003).
-- [ ] **T013**: <!-- RECONCILED 2026-09-19: SUPERSEDED - reconciled in T035 (auth-flap fixes shipped with tests) --> [US1] For every class-B tab, fix the read and prove the fix by rendering the tab with real data (FR-004). (Reconciled in T035).
+- [ ] **T012**: [P] [US1] Replace every fabricated or placeholder value found in Phase 1 with an honest empty state naming what would appear and why it is absent (FR-003). — open: inline RECONCILED note: superseded (denied-side sweep); not recorded DONE
+- [ ] **T013**: <!-- RECONCILED 2026-09-19: SUPERSEDED - reconciled in T035 (auth-flap fixes shipped with tests) --> [US1] For every class-B tab, fix the read and prove the fix by rendering the tab with real data (FR-004). (Reconciled in T035). — open: inline RECONCILED note: superseded by T035; not recorded DONE
 
 ## Phase 3: Controls that control (P1)
 
-- [ ] **T014**: <!-- RECONCILED 2026-09-19: SUPERSEDED - reconciled in T036 (denied-side 91 rows probed) --> [US2] For every class-C control found in Phase 1, either make it act or remove it (FR-005, SC-003). (Reconciled in T036).
+- [ ] **T014**: <!-- RECONCILED 2026-09-19: SUPERSEDED - reconciled in T036 (denied-side 91 rows probed) --> [US2] For every class-C control found in Phase 1, either make it act or remove it (FR-005, SC-003). (Reconciled in T036). — open: inline RECONCILED note: superseded by T036; not recorded DONE
 - [x] **T015**: <!-- RECONCILED 2026-09-19: 34 confirm-first dialog sites; 8 plus 1 audit-row write sites --> [P] [US2] Ensure every destructive admin action confirms first and writes an audit row naming the actor (FR-006, FR-015).
 
 ## Phase 4: Access proven from the denied side (P1)
 
-- [ ] **T016**: <!-- RECONCILED 2026-09-19: SUPERSEDED - delivered under denied-side sweep (real 403 and 42501) --> [US4] Prove every in-scope tab refuses a non-admin at runtime, with a real Postgres `42501` or equivalent HTTP refusal, recorded in `evidence/denied-side.md` (FR-008, SC-004). (Claim honestly narrowed per T023).
+- [ ] **T016**: <!-- RECONCILED 2026-09-19: SUPERSEDED - delivered under denied-side sweep (real 403 and 42501) --> [US4] Prove every in-scope tab refuses a non-admin at runtime, with a real Postgres `42501` or equivalent HTTP refusal, recorded in `evidence/denied-side.md` (FR-008, SC-004). (Claim honestly narrowed per T023). — open: inline RECONCILED note: superseded by denied-side sweep; not recorded DONE
 - [x] **T017**: [P] [US4] Confirm every admin mutation is authorised server-side, not only in the client (FR-007, FR-009).
 
 ## Phase 5: Presentation (P2)
 
-- [ ] **T018**: [US3] Prove every in-scope tab is operable at 375px with no horizontal page scroll and wide tables scrolling inside their own container (FR-010, SC-005).
-- [ ] **T019**: [P] [US3] Bring every in-scope tab to the app's contrast and minimum-size standards (FR-011).
+- [ ] **T018**: [US3] Prove every in-scope tab is operable at 375px with no horizontal page scroll and wide tables scrolling inside their own container (FR-010, SC-005). — open: no DONE record; owner-gated re-probe
+- [ ] **T019**: [P] [US3] Bring every in-scope tab to the app's contrast and minimum-size standards (FR-011). — open: no DONE record; owner-gated re-probe
 - [x] **T020**: <!-- RECONCILED 2026-09-19: admin NAV_SECTIONS 7 grouped plain-language sections, 78 items --> [US5] Group the 91 tabs into the nine domains of spec §1.1 in the admin navigation, each named in plain language (FR-012, SC-006).
-- [ ] **T021**: [P] [US5] Give every in-scope tab a one-line purpose statement (FR-013).
+- [ ] **T021**: [P] [US5] Give every in-scope tab a one-line purpose statement (FR-013). — open: no DONE record; owner-gated re-probe
 
 ## Phase 6: Gate (P2)
 
@@ -158,7 +158,7 @@ One row per domain. Each produces a table: route · domain · class A/B/C/D · w
   - **Path**: `.testsprite/test-plan-store-obsidian-energy.json`, `specs/009-admin-operating-surface/evidence/testsprite-fixture-obsidian-energy.plan.json`  
   - **Verification**: Updated plan with exact name match `ILWIR Obsidian Energy`.
 
-- [ ] **T031** (T009-031): Re-run production observations against frozen published commit SHA.  
+- [ ] **T031** (T009-031): Re-run production observations against frozen published commit SHA.   — open: owner-gated: re-run against frozen published SHA
   - **Depends on**: Owner production publish
 
 - [x] **T032** (T009-032): Deduplicate lane evidence between parallel agent branches.  
@@ -188,9 +188,9 @@ One row per domain. Each produces a table: route · domain · class A/B/C/D · w
   - **Invariant**: Missing targets throw validation error; parent layout renders `<Outlet />`; Class-D demo banner verified via DOM mount.  
   - **Verification**: `npx vitest run --project unit src/test/deep-link-tester-refusal.test.ts src/test/admin-class-d-demo-label-runtime.test.tsx`
 
-- [ ] **T037** (T009-037): Re-stamp W0 rows against single published SHA. (OWNER-GATED).
+- [ ] **T037** (T009-037): Re-stamp W0 rows against single published SHA. (OWNER-GATED). — open: owner-gated: re-stamp W0 rows against single published SHA
 
-- [ ] **T038** (T009-038): [P] Re-probe residual hydration bounces on clean build.
+- [ ] **T038** (T009-038): [P] Re-probe residual hydration bounces on clean build. — open: re-probe of hydration bounces on a clean build not recorded
 
 - [x] **T039** (T009-039): [P] Document reproduction workflow for QA report artifacts.  
   - **Path**: `specs/009-admin-operating-surface/evidence/qa-artifacts-regeneration.md`  

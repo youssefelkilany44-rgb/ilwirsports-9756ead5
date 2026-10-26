@@ -75,7 +75,7 @@ about a duplicate `ClubSection`, this is why.
 - [x] T001 <!-- RECONCILED 2026-09-19: quickstart baseline recorded; no PR open --> Record the green baseline: run all three gate commands above and write the exact vitest pass count into the PR description or `specs/001-connected-competition-platform/quickstart.md` under a new "Baseline observed" line
 - [x] T002 <!-- RECONCILED 2026-09-19: read-only prerequisite; research R1-R8 absorbed --> Read `specs/001-connected-competition-platform/plan.md` §0 and §8 in full, so you know which phase you are in and what it is allowed to touch
 - [x] T003 <!-- RECONCILED 2026-09-19: git status clean; no env modified --> Confirm no `.env` file is modified in your working tree: run `git status --porcelain` and check the output contains no `.env` entry
-- [ ] T004 <!-- RECONCILED 2026-09-19: STALE baseline pin superseded by tree tip (4672 to 5000 plus tests) --> Confirm `git log --oneline -1` reports `67b6e5aa5`; if it does not, stop and tell the owner the baseline moved
+- [ ] T004 <!-- RECONCILED 2026-09-19: STALE baseline pin superseded by tree tip (4672 to 5000 plus tests) --> Confirm `git log --oneline -1` reports `67b6e5aa5`; if it does not, stop and tell the owner the baseline moved — open: inline RECONCILED note marks STALE/superseded by tree tip; no DONE record
 
 ---
 
@@ -84,9 +84,9 @@ about a duplicate `ClubSection`, this is why.
 These are not code. They are the two answers without which Phase 4 and Phase 6 produce
 wrong work. **Do not guess either one.**
 
-- [ ] T005 **[BLOCKING — OWNER]** Ask the owner to run the read-only foreign-key query in `specs/001-connected-competition-platform/spec.md` §12 in the Supabase SQL editor, and record the result in `research.md` under R3. This decides whether migration M1 needs one FK or two. It cannot be run from this workspace (no `psql`, no linked DB, `information_schema` is not exposed through PostgREST)
+- [ ] T005 **[BLOCKING — OWNER]** Ask the owner to run the read-only foreign-key query in `specs/001-connected-competition-platform/spec.md` §12 in the Supabase SQL editor, and record the result in `research.md` under R3. This decides whether migration M1 needs one FK or two. It cannot be run from this workspace (no `psql`, no linked DB, `information_schema` is not exposed through PostgREST) — open: owner-gated: owner must run the FK query in the Supabase SQL editor
 - [x] T006 <!-- RECONCILED 2026-09-19: research R8 owner Option-3 decision implemented --> **[BLOCKING — OWNER]** Ask the owner to answer risk R1 in `plan.md` §10: ship all seventeen canonical club sections with nine rendering `unshipped`, or render only the eight that have a data source while preserving canonical order (FR-016c permits both). Record the answer in `research.md` R8. **Phase 4 must not start without it**
-- [ ] T007 Record the owner's answers to R2 (is there a service fee on competition entries?) and R6 (which device and method measures the motion frame budget?) in `research.md`; if unanswered, mark them UNVERIFIED and proceed — neither blocks a phase
+- [ ] T007 Record the owner's answers to R2 (is there a service fee on competition entries?) and R6 (which device and method measures the motion frame budget?) in `research.md`; if unanswered, mark them UNVERIFIED and proceed — neither blocks a phase — open: owner answers R2/R6; baseline-observed.md:55 says UNVERIFIED (owner)
 - [x] T008 <!-- RECONCILED 2026-09-19: per-session precondition; gates green repeatedly --> Verify the three gate commands are still green before writing any code
 
 ---
@@ -285,8 +285,8 @@ This phase is what separates "in main" from "live for customers" (Principle I).
 - [x] T150 [P] Verify RTL rendering for Arabic and Urdu on every Compete surface, in a browser (FR-141)
 - [x] T151 [P] Measure locale key parity: compare key counts across all seven dictionaries in `src/lib/i18n.tsx` and report the drift (U4, FR-061). It has never been measured
 - [x] T152 [P] Verify every empty, loading, failed, and unavailable state is translated in all seven locales (FR-156)
-- [ ] T153 [OWNER-GATED] Run one HitPay **sandbox** end-to-end cycle: paid → receipt → refund → webhook retry (FR-033). Live credentials are never entered, invented, changed, or committed. Sandbox stays sandbox
-- [ ] T154 [OWNER-GATED] Send one real push through the live path and confirm quiet hours are evaluated in Kuala Lumpur local time, not UTC (FR-130)
+- [ ] T153 [OWNER-GATED] Run one HitPay **sandbox** end-to-end cycle: paid → receipt → refund → webhook retry (FR-033). Live credentials are never entered, invented, changed, or committed. Sandbox stays sandbox — open: owner-gated sandbox cycle; no record
+- [ ] T154 [OWNER-GATED] Send one real push through the live path and confirm quiet hours are evaluated in Kuala Lumpur local time, not UTC (FR-130) — open: owner-gated live push check; no record
 - [x] T155 Confirm which commit is actually published, so no claim in the release note conflates `main` with live (U3, FR-143)
 - [x] T156 Write the release note with every claim measured. "4,672 tests passing" qualifies; "456+ suites" does not (FR-142)
 - [x] T157 Report in the `DID:` / `EVIDENCE:` / `NOT DONE:` / `NEXT:` format, labelling every claim VERIFIED, FIXED LOCALLY, UNVERIFIED, BLOCKED, or NOT DONE. **`NOT DONE:` must not be empty** — real work has friction (Principle XV)
@@ -376,7 +376,7 @@ Existing tasks were not modified, renumbered or reordered.
 - [x] T162 Re-commit or document the 9 Agent-1-lane files that `git add -A` swept into `5adb10aa3` (contradicts) per plan: lane ownership — `ClubCard.tsx`, `ClubHeader.tsx`, `ClubPrimaryAction.tsx`, `Competitions.tsx`, `NextSession.tsx`, `Rankings.tsx`, `SectionStateView.tsx`, `SocialLinks.tsx`, `WeatherCompanion.tsx`, `clubs.$clubId.tsx`. The commit message describes only server-lane work, so the contrast change has no record in history. At minimum add a follow-up commit documenting what that commit actually contained
 - [x] T163 Verify the T033 claim with a contrast measurement rather than an overflow measurement (partial) per FR-155 — the handoff cited `bodyW: 354px, 0 horizontal overflow` as evidence for "WCAG AA contrast". Those measure different things. The change itself is correct; only the evidence was mislabelled. Record a real ratio
 - [x] T164 Confirm every one of the ~120 checkboxes ticked in `5adb10aa3` has code behind it (partial) per plan: tasks.md is the ledger — 001 moved 35 → 112 and 004 moved 24 → 67 in a single 50-file commit. Spot-check at least ten across both specs and un-tick any whose verification command does not pass
-- [ ] T165 Report the outcome of the 10 migrations still marked PENDING in `APPLY-ORDER-VERIFIED.md` (missing) per plan: owner-gated application — five were authored in this pass (`20260904020000`, `20260904030000`, `20260904030100`, `20260904030200`, `20260904030300`). Until the owner applies them, the season-close scheduler, the honours ledger and co-host authority are code without a schema
+- [ ] T165 Report the outcome of the 10 migrations still marked PENDING in `APPLY-ORDER-VERIFIED.md` (missing) per plan: owner-gated application — five were authored in this pass (`20260904020000`, `20260904030000`, `20260904030100`, `20260904030200`, `20260904030300`). Until the owner applies them, the season-close scheduler, the honours ledger and co-host authority are code without a schema — open: owner-gated migration application; no record
 - [x] T166 Re-run the failing-node count from `T033-contrast-proposal.md` after T158 (partial) per FR-155 — the proposal observed 15 failing nodes with a 2.13:1 floor. Re-measure on the live obsidian ground and record the new floor, so the requirement closes on a number rather than an assertion
 
 

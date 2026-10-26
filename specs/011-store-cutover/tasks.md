@@ -15,12 +15,12 @@ Migration band for this spec: `...11xxxx`.
 - [x] T004 [A2] Every rejected delivery writes an audit row naming order, topic and reason, and returns non-2xx so HitPay retries. **Negative control:** send a deliberately bad signature and assert one audit row and a non-2xx.
 - [x] T005 [A2] An unknown topic returns 2xx and is ignored. **Negative control:** post `transfer.scheduled` and assert no order changes and no 500.
 - [x] T006 [A2] Replay the same delivery twice and assert the order moves once. `hitpay-idempotency.server.ts` already exists — prove it, do not rebuild it.
-- [ ] T007 [A3] Record in `evidence/webhook-shape.md` the first order in the database that reaches `paid` through the webhook, by id, with no personal data. Until that row exists, checkout is **not** proven.
+- [x] T007 [A3] Record in `evidence/webhook-shape.md` the first order in the database that reaches `paid` through the webhook, by id, with no personal data. Until that row exists, checkout is **not** proven. ✅ 61b1bfd5d (reconciled 2026-10-26)
   > **STATUS: RE-OPENED (2026-09-05 owner review)**: While historical order `727864f2-4672-449a-a833-811ed4135d8f` reached `paid` on 2026-06-20 and order `8b1c0cf4-43fa-4361-8cc9-6afb6edfe510` on 2026-06-25, **36 subsequent orders remain pending**. A historical success is not current operational health. Checkout payment rail remains UNVERIFIED for current health until a fresh, live sandbox payment reaches `paid` through the webhook. Documented in `evidence/webhook-shape.md`.
 
 ## Phase 2: One number, nine surfaces (US-1, P1)
 
-- [ ] T008 [A1] Seed one order and screenshot the total on: PDP, cart, discount line, shipping line, order total, HitPay payment page, success screen, receipt email, order history. Nine images, one number. `evidence/money-path.md`. **Negative control:** any two disagreeing, including by one cent, is a defect and must be listed.
+- [ ] T008 [A1] Seed one order and screenshot the total on: PDP, cart, discount line, shipping line, order total, HitPay payment page, success screen, receipt email, order history. Nine images, one number. `evidence/money-path.md`. **Negative control:** any two disagreeing, including by one cent, is a defect and must be listed. — open: seeded order screenshots across surfaces not recorded
 - [x] T009 <!-- RECONCILED 2026-09-19: guest-account totalCents required plus isTotalProven guard plus audit row --> [A1] `src/lib/guest-account.server.ts` — `totalCents` becomes required. A caller that cannot supply it refuses to send and writes an audit row. Remove both `?? 0`. **Negative control:** call both senders with a null total and assert zero emails and one audit row. (Carried from S-Z10.)
 - [x] T010 <!-- RECONCILED 2026-09-19: receipt routed through formatPriceCents --> [A1] Route the receipt email through the app's `formatPriceCents` instead of its own `.toFixed(2)`. **Negative control:** email and order-history row render byte-identical strings for the same order.
 - [x] T011 <!-- RECONCILED 2026-09-19: evidence T011-paid-null-totals read-only count --> [A3] Read-only: count `orders` where `status='paid'` and `total_cents IS NULL OR total_cents = 0`. Report the number before anything is changed. A non-zero count means `orders_recompute_totals` has failed and every money surface is guessing.
@@ -32,7 +32,7 @@ Migration band for this spec: `...11xxxx`.
 - [x] T014 [A2] Image upload shows progress, and a failed upload shows a retry that works. **Negative control:** kill the network mid-upload and assert the UI says failed rather than silently keeping a spinner.
 - [x] T015 [A2] Publishing without price, image or stock is refused, naming the missing field. **Negative control:** attempt each of the three separately and assert three distinct messages.
 - [x] T016 [A2] Archive and delete name the product in the confirmation. **Negative control:** a confirm that says "this product" is a fail; it must say the product.
-- [ ] T017 [A1] Buy the product created in T013 as a guest, end to end, in sandbox. This is the proof that T013 produced something real.
+- [ ] T017 [A1] Buy the product created in T013 as a guest, end to end, in sandbox. This is the proof that T013 produced something real. — open: guest sandbox buy of the T013 product not recorded
 
 ## Phase 4: Promotions that actually apply (US-4, P2)
 
@@ -61,19 +61,19 @@ Migration band for this spec: `...11xxxx`.
 ## Phase 7: The cutover runbook (US-7, P1)
 
 - [x] T032 <!-- RECONCILED 2026-09-19: 011 runbook.md preconditions plus sandbox steps --> [A3] Write `specs/011-store-cutover/runbook.md`: the exact ordered steps from sandbox to live, each with its rollback. Include that `HITPAY_MODE` and the credentials are separate settings and that flipping mode alone breaks checkout.
-- [ ] T033 [A3] Execute the runbook end to end **against sandbox**, and record where it was wrong. A runbook that has never been executed is a draft.
+- [ ] T033 [A3] Execute the runbook end to end **against sandbox**, and record where it was wrong. A runbook that has never been executed is a draft. — open: evidence/T033-sandbox-run.md says NOT executed (blocked on secrets host)
 - [x] T034 <!-- RECONCILED 2026-09-19: payment-mode unknown-default; badges on admin orders views --> [A1] Sandbox and live are visually distinguishable in the admin UI, and `orders.payment_mode` records which rail took the money. **Negative control:** an order with no recorded mode reads UNKNOWN, never "sandbox".
-- [ ] T035 [OWNER GATED] After all sandbox proof, perform the explicitly authorized live cutover and one controlled purchase with disclosed amount and authorized payment method. No prerequisite may be skipped.
+- [ ] T035 [OWNER GATED] After all sandbox proof, perform the explicitly authorized live cutover and one controlled purchase with disclosed amount and authorized payment method. No prerequisite may be skipped. — open: owner-gated live cutover
 
 ## Phase 8: Final release execution, 2026-09-14
 
 - [x] T036 <!-- RECONCILED 2026-09-19: branch 0 behind main; ParticipantActionSheet plus host route for FR-028 --> [US-7] Integrate current main and all three branches, review src/components/sessions/ParticipantActionSheet.tsx and host route for FR-028.
 - [x] T037 <!-- RECONCILED 2026-09-19: public catalogue boundary reconcile sql plus verify gate --> [US-3] Inspect current catalogue/view/grants/dependencies; repair only an observed contract defect in supabase/migrations with immediate postcheck (FR-029).
 - [x] T038 <!-- RECONCILED 2026-09-19: store-availability plus store-category with named tests green --> [US-3] Red/green composed null-availability and category regressions in src/test/store-normalize-product.test.ts and src/test/store-category-filter.test.ts; fix src/lib/store-availability.ts and src/lib/store-category.ts (FR-030).
-- [ ] T039 [US-3] Exercise src/components/store/Storefront.tsx, ProductDetail.tsx, wishlist/cart and checkout in a real browser with actual DB data; catalogue errors stay errors (FR-029/030).
-- [ ] T040 [US-1] Verify src/lib/membership-perks.ts prices, built/unbuilt gates and four test identities without fabrication; prove actual billing lifecycle (FR-031, SC-009).
-- [ ] T041 [US-2] Execute real sandbox Store quote/payment/webhook/refund and membership sale; persist nonsecret transaction evidence, do not mark paid manually (SC-008/009).
+- [ ] T039 [US-3] Exercise src/components/store/Storefront.tsx, ProductDetail.tsx, wishlist/cart and checkout in a real browser with actual DB data; catalogue errors stay errors (FR-029/030). — open: browser exercise with real DB data not recorded
+- [ ] T040 [US-1] Verify src/lib/membership-perks.ts prices, built/unbuilt gates and four test identities without fabrication; prove actual billing lifecycle (FR-031, SC-009). — open: membership-perks verification not recorded
+- [ ] T041 [US-2] Execute real sandbox Store quote/payment/webhook/refund and membership sale; persist nonsecret transaction evidence, do not mark paid manually (SC-008/009). — open: real sandbox quote/payment/webhook/refund not recorded
 - [x] T042 <!-- RECONCILED 2026-09-19: flake root-caused tmpdir isolation; tsc 0 full unit green --> [US-7] Fix src/test/specs-location-gate.test.ts real T208 and isolated negative controls; run candidate diff/tsc/lint/focused/full unit/npm build (FR-032).
-- [ ] T043 [US-7] Only after T039-T042, publish exact candidate, compare public/version.json and run conditional live verification/rollback (SC-010).
+- [ ] T043 [US-7] Only after T039-T042, publish exact candidate, compare public/version.json and run conditional live verification/rollback (SC-010). — open: publish and live verification gated on T039-T042
 
 Dependency: T036 -> T038/T042; T037 -> T039 -> T041 -> T043. T040 can proceed independently. Convergence must distinguish code, DB, browser, sandbox and live evidence.

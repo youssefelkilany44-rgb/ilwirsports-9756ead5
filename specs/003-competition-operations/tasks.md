@@ -175,7 +175,7 @@
   - **Failure Mode**: Provider rate limits or expired tokens swallowed as generic silent failures.  
   - **Verification**: `npx vitest run --project unit src/test/notification-failure-reasons.test.ts`
 
-- [ ] **T003-034**: Run owner-gated sandbox payment/replay/refund and real-device quiet-hours checks; record as separate evidence (OWNER-GATED).  
+- [ ] **T003-034**: Run owner-gated sandbox payment/replay/refund and real-device quiet-hours checks; record as separate evidence (OWNER-GATED).   — open: owner-gated sandbox payment/replay/refund and real-device checks; no record
   - **Path**: `specs/003-competition-operations/live-evidence.md`  
   - **Depends on**: T003-023, T003-030  
   - **Invariant**: Real mobile push devices and HitPay sandbox live keys required.  
@@ -207,7 +207,7 @@
 
 - [x] **T003-052**: MEDIUM — Process enforcement: unfiltered full unit project executed and verified.  
 
-- [ ] **T003-053**: MEDIUM — OWNER SQL: Apply `supabase/migrations/20260904030800_fix_guest_order_support_trigger.sql` (71 lines) in Lovable Cloud SQL Editor. (OWNER-GATED).  
+- [ ] **T003-053**: MEDIUM — OWNER SQL: Apply `supabase/migrations/20260904030800_fix_guest_order_support_trigger.sql` (71 lines) in Lovable Cloud SQL Editor. (OWNER-GATED).   — open: owner-gated SQL apply in the Lovable SQL editor; no record
   - **Invariant**: Null guard on `user_id IS NULL` prevents Postgres 23502 inside trigger on guest checkout status updates.  
   - **Verification**: Live sandbox guest order paid → packed transition succeeds.
 

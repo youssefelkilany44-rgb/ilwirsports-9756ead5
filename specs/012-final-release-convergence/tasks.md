@@ -100,7 +100,7 @@ proof is a fabricated claim.
   - **Proof:** the JSON file + the commands used, pasted.
   - **NOT to change:** any production data.
 
-- [ ] T005 [P] — Verify deployed build identity
+- [ ] T005 [P] — Verify deployed build identity — open: deployed build identity not recorded
   - **Objective:** Fetch production `https://ilwirsports.app/version.json`; compare with
     Lovable `latest_commit_sha` (Phase A: `de22a85c`) and `origin/main`. Record the gap
     in the truth matrix. This is recording, not chasing.
@@ -119,7 +119,7 @@ proof is a fabricated claim.
 
 ## Phase 1 — Money truth (FR-001..004)
 
-- [ ] T010 P0 — Storefront journey probe (guest + member)
+- [ ] T010 P0 — Storefront journey probe (guest + member) — open: storefront journey probe not recorded
   - **Objective:** Prove store home, search, filters, categories, wishlist, PDP,
     images/video, variant/size/quantity, availability, member pricing against the live
     catalogue (12 products / 4 live). Use existing personas tooling
@@ -146,7 +146,7 @@ proof is a fabricated claim.
   - **Proof:** vitest output; no inline discount arithmetic anywhere in the touched
     path (grep proof).
 
-- [ ] T012 P0 OWNER-GATED (OG-2) — Checkout → HitPay sandbox, screen to screen
+- [ ] T012 P0 OWNER-GATED (OG-2) — Checkout → HitPay sandbox, screen to screen — open: owner-gated OG-2: HitPay sandbox checkout not recorded
   - **Objective:** With sandbox credentials (OG-2), run the credentialed sandbox
     runbook on the deployed or local candidate: begin attempt → sandbox pay → webhook →
     success; pending and failed paths separately. Until OG-2 lands, prove the contract
@@ -209,7 +209,7 @@ proof is a fabricated claim.
   - **Tests:** probe script + unit test asserting the expected privilege matrix.
   - **Proof:** SC-003 live probe output. Until OG-1: record OWNER-GATED, not done.
 
-- [ ] T017 — Membership purchase → entitlement
+- [ ] T017 — Membership purchase → entitlement — open: membership purchase to entitlement not recorded
   - **Objective:** Billing intent → webhook → activation → entitlement; entitlement
     survives reload; absent before confirmed payment. Live baseline: 6 memberships,
     46 billing intents — read-only verification of the mapping.
@@ -237,7 +237,7 @@ proof is a fabricated claim.
 
 ## Phase 2 — Sessions and attendance truth (FR-005/006)
 
-- [ ] T020 P0 OWNER-GATED (OG-1 step 5) — Join migration live application + matrix
+- [ ] T020 P0 OWNER-GATED (OG-1 step 5) — Join migration live application + matrix — open: owner-gated OG-1 step 5: join migration live application
   - **EVIDENCE (2026-09-15, Phase B live catalog — PARTIAL):** the function-level half
     is verified: live `public.join_session(uuid)` contains **no** `gender_restriction`
     reference (`position(...) = 0`) and declares `_gender`/`_profile_gender` locals, so
@@ -280,7 +280,7 @@ proof is a fabricated claim.
     works. Extend the probe script.
   - **Proof:** SC-003 second half, probe output.
 
-- [ ] T024 P0 OWNER-GATED (OG-1 steps 2+4) — attended_at boundary + verified XP
+- [ ] T024 P0 OWNER-GATED (OG-1 steps 2+4) — attended_at boundary + verified XP — open: owner-gated OG-1: attended_at boundary and verified XP
   - **EVIDENCE (2026-09-15, Phase B live catalog — CONFIRMED STILL OPEN):** live trigger
     function `public.xp_on_participant_change` on `session_participants` (trigger
     `trg_xp_participant`) contains **no** `attended_at` reference
@@ -324,7 +324,7 @@ proof is a fabricated claim.
     review.
   - **Proof:** vitest + one live-render DOM evidence.
 
-- [ ] T032 P0 EXTERNAL-GATED (OG-3) — Device push proof
+- [ ] T032 P0 EXTERNAL-GATED (OG-3) — Device push proof — open: external-gated OG-3: device push proof
   - **Objective:** Foreground + background delivery on a physical device. Until OG-3:
     contract tests + `EXTERNAL-BLOCKED (OG-3)` recorded — never marked green.
   - **Proof:** device evidence (owner-run steps documented and returned), or the
@@ -349,7 +349,7 @@ proof is a fabricated claim.
   - **Proof:** SC-005 evidence — three transactional classes to a test inbox, retry
     no-dup proof, DLQ alert proof.
 
-- [ ] T035 <!-- RECONCILED 2026-09-19: DUPLICATE - coverage map absorbed into T076 final report --> [P] — Transactional email coverage map
+- [ ] T035 <!-- RECONCILED 2026-09-19: DUPLICATE - coverage map absorbed into T076 final report --> [P] — Transactional email coverage map — open: duplicate per inline note; coverage owned by T076 (open)
   - **Objective:** Enumerate session/membership/store-receipt trigger points vs
     implemented sends; every gap gets a task or an explicit COMING SOON. Admin alert
     coverage for DLQ.
@@ -361,7 +361,7 @@ proof is a fabricated claim.
   - **Tests:** preference suite covering the three channels.
   - **Proof:** vitest output.
 
-- [ ] T037 <!-- RECONCILED 2026-09-19: DUPLICATE - trigger audit owned by T076 --> — Notification trigger audit
+- [ ] T037 <!-- RECONCILED 2026-09-19: DUPLICATE - trigger audit owned by T076 --> — Notification trigger audit — open: duplicate per inline note; trigger audit owned by T076 (open)
   - **Objective:** Every product event that should notify (join, waitlist, refund,
     membership, club/chat, tournament) enumerated vs implemented; gaps → tasks or
     documented COMING SOON.
@@ -410,7 +410,7 @@ proof is a fabricated claim.
     → advance → standings/result. Fixture-driven.
   - **Proof:** journey table with per-step evidence.
 
-- [ ] T046 [P] — Decide `20260914163500` on evidence
+- [ ] T046 [P] — Decide `20260914163500` on evidence — open: decision on 20260914163500 on evidence not recorded
   - **Objective:** Build a real match fixture that exercises the Flex participation
     check; on its evidence, recommend include (into OG-1 order) or permanent exclusion.
     No opinion without the fixture.
@@ -449,7 +449,7 @@ proof is a fabricated claim.
 
 ## Phase 6 — Experience finishing bar (FR-014)
 
-- [ ] T060 P0 — Screen-by-screen audit matrix
+- [ ] T060 P0 — Screen-by-screen audit matrix — open: screen-by-screen audit matrix not recorded; analysis.md ticks are coverage maps, not completion
   - **Objective:** All major journeys (store, sessions, flex, team, clubs, tournament,
     membership, Deen, admin store) at 320/360/375/390/430/768: hierarchy, CTAs,
     loading/empty/error/success/offline/retry states, safe areas, keyboard, sticky
@@ -477,7 +477,7 @@ proof is a fabricated claim.
     safe, RTL correct including accessible names.
   - **Proof:** axe/Playwright output + landmark counts.
 
-- [ ] T064 — Native-feeling transitions + Capacitor check
+- [ ] T064 — Native-feeling transitions + Capacitor check — open: native transitions check not recorded; analysis.md is a coverage map, not completion
   - **Objective:** Changed flows feel native (transitions, haptics where present),
     Capacitor config still valid; no install affordance implying a store download
     without a real binary.
@@ -497,31 +497,31 @@ proof is a fabricated claim.
     or is documented with its trigger.
   - **Proof:** full-run + standalone outputs.
 
-- [ ] T072 P0 — Browser critical journeys green or explicitly blocked
+- [ ] T072 P0 — Browser critical journeys green or explicitly blocked — open: browser critical journeys not recorded green
   - **Objective:** Critical journeys via local Playwright (store, join, orders,
     notifications, admin refund). TestSprite stays `EXTERNAL-BLOCKED (OG-7)` with the
     EPERM evidence re-confirmed.
   - **Proof:** results JSON; blocks recorded verbatim.
 
-- [ ] T073 P0 — Integrate latest main (again) pre-merge
+- [ ] T073 P0 — Integrate latest main (again) pre-merge — open: integrate latest main not recorded
   - **Objective:** `git fetch origin`; if `main` moved since T001, integrate and rerun
     affected gates (T070 subset touching changed boundaries).
   - **Proof:** ancestry output + gate re-runs.
 
-- [ ] T074 P0 — Push, merge without force, verify SHA equality
+- [ ] T074 P0 — Push, merge without force, verify SHA equality — open: push and no-force merge not recorded
   - **Objective:** Push the release branch; merge/update `main` WITHOUT force; verify
     `LOCAL_MAIN_SHA == REMOTE_MAIN_SHA` via `git ls-remote` and local rev-parse.
   - **Negative:** no `--force`, no `+refspec`, no history rewrite.
   - **Proof:** SC-008 first half — both SHAs pasted.
 
-- [ ] T075 — Post-merge verification (separate claims)
+- [ ] T075 — Post-merge verification (separate claims) — open: post-merge verification not recorded
   - **Objective:** Lovable's reported commit (connector `get_project`) and the custom
     production domain `version.json` each verified separately. Publish NOT triggered
     (OG-4). Record gaps honestly (editor at `de22a85c` while main ahead is an owner
     state, recorded not chased).
   - **Proof:** both outputs pasted as two distinct claims.
 
-- [ ] T076 P0 — Final report + handoff update
+- [ ] T076 P0 — Final report + handoff update — open: final report and handoff not written
   - **Objective:** Produce the DeepSeek final response block (FINAL_MAIN_SHA /
     REMOTE_MAIN_SHA / MATCH / SPEC_KIT_CONVERGED / STORE / HITPAY_SANDBOX /
     MEMBERSHIP / JOIN_LEAVE_REJOIN / REFUND_RESTOCK / FCM_IN_APP / FCM_DEVICE_PUSH /
@@ -668,7 +668,7 @@ machinery; the `UUID_RE` `beforeLoad` redirect; anything under Specs 001–011.
   - **Acceptance:** no listed route can rest on a skeleton after its query settles; one test
     per refactored route + a table of which files needed a change.
 
-- [ ] T087 <!-- RECONCILED 2026-09-19: OPEN test artefact - settled-states e2e spec absent; FUTURE_NON_LAUNCH --> P1 — Six-width browser matrix for the twelve session-detail cases
+- [ ] T087 <!-- RECONCILED 2026-09-19: OPEN test artefact - settled-states e2e spec absent; FUTURE_NON_LAUNCH --> P1 — Six-width browser matrix for the twelve session-detail cases — open: EXTERNAL_BLOCKED (OG-8) per status-phase-8 doc
   - **Depends on:** T082, T083, T084.
   - **Objective:** New `e2e/session-detail-settled-states.spec.ts` reusing the existing
     six-width harness; the 12 cases of addendum §12.4 × 320/360/375/390/430/768 (+ desktop for
@@ -687,7 +687,7 @@ machinery; the `UUID_RE` `beforeLoad` redirect; anything under Specs 001–011.
   - **Acceptance:** the check fails on a deliberately reintroduced defect (prove by reverting
     one line temporarily) and passes on the fixed tree. **Proof:** both runs.
 
-- [ ] T089 <!-- RECONCILED 2026-09-19: OPEN evidence artefact - Phase 8 completion report unwritten; FUTURE_NON_LAUNCH doc --> P0 — Phase 8 honest completion report
+- [ ] T089 <!-- RECONCILED 2026-09-19: OPEN evidence artefact - Phase 8 completion report unwritten; FUTURE_NON_LAUNCH doc --> P0 — Phase 8 honest completion report — open: NOT_DONE per status-phase-8 doc
   - **Depends on:** T080–T088.
   - **Objective:** Constitution-template report — `VERIFIED` (action + exact command +
     output), `FAILED`, `BLOCKED`, `NOT DONE` (mandatory, unsoftened), `NEXT SAFE ACTION`;

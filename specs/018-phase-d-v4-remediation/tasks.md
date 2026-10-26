@@ -71,11 +71,11 @@ Run `git checkout -q public/version.json` after any build.
 
 ## Lane S — SEO/auth/push UX (one agent). Skill: `marketing-seo-specialist`, `accessibility`
 - [x] T030 D-335/336/337: one shared hreflang helper giving the full reciprocal set (7 locales + x-default). Use it in `src/routes/__root.tsx:307–312` and the locale routes. `/store` and the PDP get the set; noindex pages get none.
-- [ ] T031 D-338/339/340: canonicals on `/leagues/<id>` and `/sessions/<id>`. Bad ids throw `notFound()` so the response is a real 404. D-341: PDP `og:image:type` taken from the file extension. D-342/343: fix the sitemaps.
-- [ ] T032 D-055: `LegalConsentGate.tsx:60` skips `/reset-password`, `/forgot-password`, `/auth/callback` and `/login`. D-056: a bare `/auth/callback` short-circuits to `/login` in ≤5s (`src/lib/oauth-callback-session.ts:13`). Keep `auth-callback-never-hangs-1008` green. D-057: signup records agreement versions, idempotently.
-- [ ] T033 D-198: show the push success toast only after the token row is persisted. D-196: fix the delivered_at stamp guard (no DB default change). D-195: never downgrade `fcm_tokens.platform` to `web`.
-- [ ] T034 D-321: hide the Playbook chip on `/checkout*` and `/cart`. D-158/238/262: fix the hydration mismatches that can be proven (move time/locale reads into effects).
-- [ ] Test file: `src/test/seo-ux-fixes-1008.test.ts`.
+- [ ] T031 D-338/339/340: canonicals on `/leagues/<id>` and `/sessions/<id>`. Bad ids throw `notFound()` so the response is a real 404. D-341: PDP `og:image:type` taken from the file extension. D-342/343: fix the sitemaps. — open: converge 2026-10-09 line says T031-T034 stay open; no DONE record for T031
+- [ ] T032 D-055: `LegalConsentGate.tsx:60` skips `/reset-password`, `/forgot-password`, `/auth/callback` and `/login`. D-056: a bare `/auth/callback` short-circuits to `/login` in ≤5s (`src/lib/oauth-callback-session.ts:13`). Keep `auth-callback-never-hangs-1008` green. D-057: signup records agreement versions, idempotently. — open: converge 2026-10-09 says DONE, but the same line says T031-T034 stay open; owner to confirm
+- [ ] T033 D-198: show the push success toast only after the token row is persisted. D-196: fix the delivered_at stamp guard (no DB default change). D-195: never downgrade `fcm_tokens.platform` to `web`. — open: converge 2026-10-09 says DONE, but the same line says T031-T034 stay open; owner to confirm
+- [ ] T034 D-321: hide the Playbook chip on `/checkout*` and `/cart`. D-158/238/262: fix the hydration mismatches that can be proven (move time/locale reads into effects). — open: converge 2026-10-09 says DONE, but the same line says T031-T034 stay open; owner to confirm
+- [ ] Test file: `src/test/seo-ux-fixes-1008.test.ts`. — open: no task id; the same test file is covered by T069 [x]
 
 ## Lane X — security follow-up (after lanes). Skill: `security-review`
 - [x] T040 The HitPay simulator ran on prod. In `src/lib/simulator-gate.ts`, allow it only when admin AND `HITPAY_MODE !== 'live'` AND the request host is not `ilwirsports.app` or `www.ilwirsports.app`. The simulator must never set an order to paid without a payment row marked simulated (`src/lib/hitpay-simulator.functions.ts:58`). Test with a negative control.
