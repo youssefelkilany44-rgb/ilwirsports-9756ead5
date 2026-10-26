@@ -4,7 +4,7 @@ Updated: 2026-10-27 MYT. Coordinator: Codex /root.
 Current work: interrupted handoff snapshot for the existing spec 023 session backlog, then spec 024 league lanes. Do not restart spec 022 Phase B or redo completed spec 023 T01–T26. Three workers were interrupted by the latest owner turn; preserve their dirty worktrees and resume from this record.
 Branch: cloud/023. Verified remote base: cc03b3972 (origin/main and origin/cloud/023, fetched this session).
 Coordinator worktree: D:/app/ilwirsports2/_codex_work/workspace-move-recovery/pc-coordinate-1027.
-Latest owner model instruction overrides older Haiku text: GPT-6 Luna, reasoning effort max. Three worker slots available concurrently.
+Worker models (owner instruction 2026-10-27, overrides all earlier model text): PRIMARY asai/claude-haiku-5.5 (effort max) and asai/deepseek-v4.1-flash-1017 (effort max). asai/gpt-6-luna is LAST-RESORT backup only, never a default worker. Coordinator: asai/claude-opus-5.5 (Hermes), review/gate only. Three worker slots concurrently.
 
 ## Coordination contract
 
@@ -21,14 +21,14 @@ Latest owner model instruction overrides older Haiku text: GPT-6 Luna, reasoning
 
 | Lane | Priority | Agent | Status | Depends on | Next |
 |---|---|---|---|---|---|
-| RV1 | P1 | rv1_resume | interrupted | existing claims migration | B2–B6 implementation reported complete; regression 30/42 files (432/478), 12 failed/46 tests; fix own matcher issue, classify reds, root-review and tsc pending |
+| RV1 | P1 | haiku-5.5 | INTEGRATED ee16b012a | existing claims migration | Coordinator-verified: 25/25 focused, core contract 39 asserts + 9/9, tsc 0. Fix: realtime channel not re-created on locale change (pinned). Pre-existing reds left: leaderboards-period-override 3; Invalid-Chai suites 022-rv-review-ui 11, 023-review-card 6, 023-review-card-member 8 (jest-dom not registered in unit project — shared setup.ts, coordinator task). 022-rv-nudges 2 = RV2 |
 | RV2 | P1 | unassigned | queued | RV1 integration | Reminder nudge/MCP/router leftovers |
 | RV3 | P1 | unassigned | queued | RV2 integration | Wire review cards |
 | RV4 | P1 | unassigned | queued | RV3 integration | Verified-email guest claim |
-| SB-A | P1 | sba_resume | interrupted | none | SB-06 7/7 coordinator-verified; SB-17 4/4, SB-30 1/1, SB-32 2/2 reported; SB-19 drafted/unrun; SB-16 file exists without checkpoint; SB-18 absent; root review pending |
-| SB-B | P1 | sbb_resume | interrupted | none | SB-04 8/8 and SB-12 2/2 reported; SB-22 source/test edits are partial and untested; SB-05/T082 completion pending |
-| SB-C | P1 | unassigned | ready | none | Co-host grant/revoke UI |
-| SB-D | P1 | unassigned | ready | none | Host move pitch UI |
+| SB-A | P1 | deepseek-1017 | INTEGRATED e91397775 | none | Coordinator-verified 14/14 (SB-06 7, SB-17 4, SB-30 1, SB-32 2), tsc 0. SB-16 identity-coverage + SB-18 native-readiness docs (gaps G1-G4 owner-gated). SB-19 E2E matrix never run = UNVERIFIED; source gaps (malformed UUID notFound vs redirect; private → NOT_FOUND) open |
+| SB-B | P1 | haiku-5.5 | INTEGRATED f4e759634 | none | Coordinator-verified 36/36, tsc 0. SB-04, SB-12, SB-22/T082, SB-05 scroll anchor. UNVERIFIED: real-browser scroll restore at 375px. SessionMapView kept (test mocks reference it) |
+| SB-C | P1 | haiku-5.5 | crashed (fork/resource error), worktree clean | none | Redispatch. Worker found: grantSessionCoHost upsert onConflict has no matching index → plan plain insert relying on uq_active_co_host; verify before trusting |
+| SB-D | P1 | haiku-5.5 | crashed (fork/resource error), worktree clean | none | Redispatch; recon was in progress only |
 | SB-E | P1 | unassigned | ready | none | Waitlist on Out |
 | SB-F | P1 | unassigned | ready | none | Home recap/counts/QA rule |
 | SB-G | P1 | unassigned | queued | SB-E integration | Roster host/include_host |
@@ -71,4 +71,6 @@ Latest owner model instruction overrides older Haiku text: GPT-6 Luna, reasoning
 - 2026-10-27 worker checkpoint (unverified): RV1 reports B5 translated the realtime `review_attendance` label via `useI18n`; focused label test 4/4 with fallback negative control 2/4 and byte-identical watcher restore. Root review pending; B6 enum sync next.
 - 2026-10-27 worker checkpoint (unverified): RV1 reports B6 added `review_attendance` only to both generated `xp_reason` declarations and a focused enum-sync test; test 1/1 red before, 1/1 green after, negative control 1/1 with byte-identical type-file restore. Full RV1 regression/core-contract reruns are in progress; root review pending.
 - 2026-10-27 RV1 regression checkpoint (worker-reported): 30/42 files passed (432/478 tests); 12 files failed (46 tests). `session-core-contract` 9/9 and review-claim PGlite suites passed; `022-rv-nudges` remains 11/13 with the same two baseline player-list mismatches. Many UI failures are `Invalid Chai property` matcher setup, including the touched review-kind test; MCP output failures are outside RV1. Worker will fix only its changed test and provide exact remaining results.
+- 2026-10-27 Hermes integration: RV1 ee16b012a, SB-B f4e759634, SB-A e91397775 committed after coordinator rerun + tsc 0 (3 runs) + review-diff 0 findings. All 3 workers then died of Windows fork/resource errors while tsc (7 GB) ran concurrently → RULE: coordinator tsc runs only with zero active workers; max 2 workers while vitest runs.
+- 2026-10-27 Hermes coordinator takeover: worktrees inspected (RV1 13 paths, SB-A 9, SB-B partial SB-22), no live tsc/vitest. Dispatched RV1 sa-0-0f43e952 + SB-B sa-1-96cdeb40 on asai/claude-haiku-5.5 max; SB-A sa-0-c6ef93b4 on asai/deepseek-v4.1-flash-1017 max. Luna not used.
 - 2026-10-27 switch snapshot: user interruption stopped RV1/SB-A/SB-B. RV1 implementation and regression worktree retained; lane's last status file does not include the later 30/42 failure report, so this central record governs until the worker resumes. SB-A has an uncheckpointed `identity-coverage.md` in addition to SB-06/17/30/32 reports; `native-readiness.md` is absent. SB-B has partial untested SB-22 edits in `_tabs.sessions.tsx` and `022-ux-a11y.test.tsx`; its status file still ends after SB-12. Resume by inspecting diffs and continue the same worktrees; do not duplicate tasks.
