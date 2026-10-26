@@ -150,7 +150,7 @@ import {
 } from "@/components/lineup/SessionLineupBlock";
 import { PickSpotSheet, type PickSpot, type PickSpotDone } from "@/components/lineup/PickSpotSheet";
 import { YoureInSheet } from "@/components/lineup/YoureInSheet";
-import { tickFor } from "@/lib/lineup/payment-tick";
+import { tickFor, type TickPayment } from "@/lib/lineup/payment-tick";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -712,6 +712,38 @@ function SessionDetailPageInner() {
     lastPaymentStatusRef.current = next;
   }, [myPayment?.status]);
 
+  // 023 FR-013 paid path: "You're in" opens once the viewer holds a spot, has uploaded a receipt and the
+  // AI check has run (tick "Pending host approval" or "Paid"). It opens once per session and user: the ref
+  // covers this mount, sessionStorage covers refreshes. Storage failures fall back to the ref.
+  const paidYoureInShownRef = useRef(false);
+  const paidSpot = me?.id ? (memberLineup?.spots.find((spot) => spot.userId === me.id) ?? null) : null;
+  const paidSpotTeam = paidSpot?.teamIndex ?? null;
+  const paidSpotSlot = paidSpot?.slot ?? null;
+  const paidTick = tickFor({
+    sessionIsFree: (s?.fee_cents ?? 0) <= 0,
+    participantStatus: myPart?.status ?? null,
+    payment: (myPayment as TickPayment | null) ?? null,
+  });
+  const paidYoureInReady =
+    (s?.fee_cents ?? 0) > 0 &&
+    paidSpotTeam !== null &&
+    paidSpotSlot !== null &&
+    (paidTick?.label === "Pending host approval" || paidTick?.label === "Paid");
+  useEffect(() => {
+    if (!paidYoureInReady || paidSpotTeam === null || paidSpotSlot === null) return;
+    if (!me?.id || !sessionId) return;
+    if (paidYoureInShownRef.current || pickOpen || youreIn !== null) return;
+    const seenKey = `ilwir:youre-in-shown:${sessionId}:${me.id}`;
+    try {
+      if (window.sessionStorage.getItem(seenKey)) return;
+      window.sessionStorage.setItem(seenKey, "1");
+    } catch {
+      // Storage may be unavailable. The ref still keeps it to one open for this mount.
+    }
+    paidYoureInShownRef.current = true;
+    setYoureIn({ teamIndex: paidSpotTeam, slot: paidSpotSlot, mode: "join", free: false });
+  }, [paidYoureInReady, paidSpotTeam, paidSpotSlot, sessionId, me?.id, pickOpen, youreIn]);
+
   // Mirror payment realtime into the my-payment query so transitions fire.
   useEffect(() => {
     if (!me?.id || !sessionId) return;
@@ -1015,12 +1047,14 @@ function SessionDetailPageInner() {
   const youreInTick =
     youreIn === null
       ? null
-      : (memberLineup?.spots.find((spot) => spot.userId === authUser?.id)?.tick ??
-        tickFor({
-          sessionIsFree: (s?.fee_cents ?? 0) <= 0,
-          participantStatus: "joined",
-          payment: null,
-        }));
+      : youreIn.free
+        ? (memberLineup?.spots.find((spot) => spot.userId === authUser?.id)?.tick ??
+          tickFor({
+            sessionIsFree: (s?.fee_cents ?? 0) <= 0,
+            participantStatus: "joined",
+            payment: null,
+          }))
+        : paidTick;
 
   async function doRequestAccess() {
     setActing(true);

@@ -17,6 +17,7 @@ const state = vi.hoisted(() => ({
   lineupData: null as any,
   lineupError: false,
   groupUrl: null as string | null,
+  myPayment: null as any,
 }));
 
 vi.mock("@tanstack/react-router", () => ({
@@ -51,6 +52,8 @@ vi.mock("@tanstack/react-query", () => ({
       };
     if (queryKey[0] === "session-private-links")
       return { data: state.groupUrl, isLoading: false, isError: false, refetch: vi.fn() };
+    if (queryKey[0] === "my-payment")
+      return { data: state.myPayment, isLoading: false, isError: false, refetch: vi.fn() };
     if (queryKey[0] === "me") return { data: { id: state.userId }, isLoading: false };
     if (queryKey[0] === "session-review-state")
       return { data: { canReview: false, alreadyReviewed: false } };
@@ -280,8 +283,10 @@ import {
   joinAndClaimLineupSpot,
 } from "@/lib/lineup/lineup.functions";
 import { joinSession } from "@/lib/sessions.functions";
+import { toast } from "sonner";
 
 const GUIDE_KEY_PREFIX = "ilwir:how-session-works";
+const YOURE_IN_KEY_PREFIX = "ilwir:youre-in-shown";
 
 function memberView(over: Record<string, unknown> = {}): any {
   return {
@@ -340,7 +345,15 @@ beforeEach(() => {
   state.lineupData = { kind: "member", view: memberView() };
   state.lineupError = false;
   state.groupUrl = null;
+  state.myPayment = null;
   setSession();
+  try {
+    Object.keys(window.sessionStorage)
+      .filter((k) => k.startsWith(YOURE_IN_KEY_PREFIX))
+      .forEach((k) => window.sessionStorage.removeItem(k));
+  } catch {
+    // storage may be unavailable here
+  }
   try {
     Object.keys(window.localStorage)
       .filter((k) => k.startsWith(GUIDE_KEY_PREFIX))
@@ -659,5 +672,115 @@ describe("023 T14 session page wiring", () => {
     state.lineupData = { kind: "member", view: memberView({ enabled: false }) };
     render(<SessionDetailPage />);
     expect(screen.queryByRole("button", { name: "Share lineup" })).toBeNull();
+  });
+});
+
+// FR-013 paid path: "You're in" opens once the receipt is uploaded and the AI check has run.
+const passedReceipt = {
+  id: "pay-023",
+  status: "pending",
+  receipt_path: "receipts/player-023.jpg",
+  receipt_ocr_status: "done",
+  receipt_flags: {
+    suspicious: false,
+    amount_mismatch: false,
+    looks_ai_generated: false,
+    tamper_suspected: false,
+    low_confidence: false,
+  },
+  manual_review_status: "needs_review",
+};
+
+/** A paid session where the viewer already holds spot FIXO on Team Green and is joined. */
+function joinedPaidSession() {
+  setSession({ fee_cents: 1500 });
+  state.sessionData.participants = [{ user_id: "player-023", status: "joined" }];
+  state.lineupData = {
+    kind: "member",
+    view: memberView({
+      spots: [{ teamIndex: 0, slot: "FIXO", userId: "player-023", displayName: "Dua", tick: null }],
+    }),
+  };
+}
+
+describe("023 FR-013 paid You're in sheet", () => {
+  it("paid, spot and receipt with a passed AI check: You're in shows Pending host approval once", async () => {
+    joinedPaidSession();
+    state.myPayment = passedReceipt;
+    render(<SessionDetailPage />);
+
+    expect(await screen.findByText("You're in")).toBeInTheDocument();
+    expect(screen.getByText("Pending host approval")).toBeInTheDocument();
+    expect(screen.getAllByText("You're in")).toHaveLength(1);
+  });
+
+  it("paid, host approved: You're in shows Paid", async () => {
+    joinedPaidSession();
+    state.myPayment = { ...passedReceipt, status: "approved", manual_review_status: "reviewed" };
+    render(<SessionDetailPage />);
+
+    expect(await screen.findByText("You're in")).toBeInTheDocument();
+    expect(screen.getByText("Paid")).toBeInTheDocument();
+    expect(screen.queryByText("Pending host approval")).toBeNull();
+  });
+
+  it("paid, spot but no receipt yet: no You're in sheet", () => {
+    joinedPaidSession();
+    state.myPayment = { ...passedReceipt, receipt_path: null, receipt_ocr_status: "idle" };
+    render(<SessionDetailPage />);
+
+    expect(screen.queryByText("You're in")).toBeNull();
+  });
+
+  it("paid, receipt uploaded but the AI check flagged it: no You're in sheet", () => {
+    joinedPaidSession();
+    state.myPayment = {
+      ...passedReceipt,
+      receipt_flags: { ...passedReceipt.receipt_flags, amount_mismatch: true, suspicious: true },
+    };
+    render(<SessionDetailPage />);
+
+    expect(screen.queryByText("You're in")).toBeNull();
+  });
+
+  it("paid join with no receipt yet keeps the toast and opens no sheet", async () => {
+    setSession({ fee_cents: 1500 });
+    vi.mocked(joinSession).mockImplementation(async () => {
+      state.sessionData.participants = [{ user_id: "player-023", status: "joined" }];
+      return { ok: true, status: "joined" } as any;
+    });
+    vi.mocked(claimLineupSpot).mockResolvedValue({ ok: true, teamIndex: 0, slot: "FIXO" } as any);
+    render(<SessionDetailPage />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Join session" }));
+    fireEvent.click(screen.getByRole("button", { name: "Dua confirm" }));
+    pickFixoAndConfirm();
+
+    await waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith(
+        "You're in the lineup. Finish the payment below.",
+      ),
+    );
+    expect(screen.queryByText("You're in")).toBeNull();
+  });
+
+  it("reopen guard: a rerender keeps it shown once, closing does not reopen it, and a fresh mount stays closed", async () => {
+    joinedPaidSession();
+    state.myPayment = passedReceipt;
+    const { rerender } = render(<SessionDetailPage />);
+    expect(await screen.findByText("You're in")).toBeInTheDocument();
+
+    rerender(<SessionDetailPage />);
+    expect(screen.getAllByText("You're in")).toHaveLength(1);
+
+    fireEvent.keyDown(document, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByText("You're in")).toBeNull());
+
+    rerender(<SessionDetailPage />);
+    expect(screen.queryByText("You're in")).toBeNull();
+
+    cleanup();
+    render(<SessionDetailPage />);
+    expect(screen.queryByText("You're in")).toBeNull();
   });
 });
