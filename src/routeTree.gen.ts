@@ -314,6 +314,7 @@ import { Route as ApiAdminGenerateHeroRouteImport } from './routes/api/admin/gen
 import { Route as ApiPublicDebugRuntimeRouteImport } from './routes/api/public/debug-runtime'
 import { Route as ApiPublicFirebaseConfigRouteImport } from './routes/api.public.firebase-config'
 import { Route as ApiPublicLogErrorRouteImport } from './routes/api.public.log-error'
+import { Route as ApiPublicMarketingUnsubscribeRouteImport } from './routes/api.public.marketing-unsubscribe'
 import { Route as ApiPublicPushDispatchRouteImport } from './routes/api.public.push-dispatch'
 import { Route as ApiPublicPushTrackRouteImport } from './routes/api.public.push-track'
 import { Route as ApiPublicSchemaSmokeRouteImport } from './routes/api/public/schema-smoke'
@@ -1985,6 +1986,12 @@ const ApiPublicLogErrorRoute = ApiPublicLogErrorRouteImport.update({
   path: '/api/public/log-error',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicMarketingUnsubscribeRoute =
+  ApiPublicMarketingUnsubscribeRouteImport.update({
+    id: '/api/public/marketing-unsubscribe',
+    path: '/api/public/marketing-unsubscribe',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicPushDispatchRoute = ApiPublicPushDispatchRouteImport.update({
   id: '/api/public/push-dispatch',
   path: '/api/public/push-dispatch',
@@ -2879,6 +2886,7 @@ export interface FileRoutesByFullPath {
   '/api/public/debug-runtime': typeof ApiPublicDebugRuntimeRoute
   '/api/public/firebase-config': typeof ApiPublicFirebaseConfigRoute
   '/api/public/log-error': typeof ApiPublicLogErrorRoute
+  '/api/public/marketing-unsubscribe': typeof ApiPublicMarketingUnsubscribeRoute
   '/api/public/push-dispatch': typeof ApiPublicPushDispatchRoute
   '/api/public/push-track': typeof ApiPublicPushTrackRoute
   '/api/public/schema-smoke': typeof ApiPublicSchemaSmokeRoute
@@ -3287,6 +3295,7 @@ export interface FileRoutesByTo {
   '/api/public/debug-runtime': typeof ApiPublicDebugRuntimeRoute
   '/api/public/firebase-config': typeof ApiPublicFirebaseConfigRoute
   '/api/public/log-error': typeof ApiPublicLogErrorRoute
+  '/api/public/marketing-unsubscribe': typeof ApiPublicMarketingUnsubscribeRoute
   '/api/public/push-dispatch': typeof ApiPublicPushDispatchRoute
   '/api/public/push-track': typeof ApiPublicPushTrackRoute
   '/api/public/schema-smoke': typeof ApiPublicSchemaSmokeRoute
@@ -3702,6 +3711,7 @@ export interface FileRoutesById {
   '/api/public/debug-runtime': typeof ApiPublicDebugRuntimeRoute
   '/api/public/firebase-config': typeof ApiPublicFirebaseConfigRoute
   '/api/public/log-error': typeof ApiPublicLogErrorRoute
+  '/api/public/marketing-unsubscribe': typeof ApiPublicMarketingUnsubscribeRoute
   '/api/public/push-dispatch': typeof ApiPublicPushDispatchRoute
   '/api/public/push-track': typeof ApiPublicPushTrackRoute
   '/api/public/schema-smoke': typeof ApiPublicSchemaSmokeRoute
@@ -4116,6 +4126,7 @@ export interface FileRouteTypes {
     | '/api/public/debug-runtime'
     | '/api/public/firebase-config'
     | '/api/public/log-error'
+    | '/api/public/marketing-unsubscribe'
     | '/api/public/push-dispatch'
     | '/api/public/push-track'
     | '/api/public/schema-smoke'
@@ -4524,6 +4535,7 @@ export interface FileRouteTypes {
     | '/api/public/debug-runtime'
     | '/api/public/firebase-config'
     | '/api/public/log-error'
+    | '/api/public/marketing-unsubscribe'
     | '/api/public/push-dispatch'
     | '/api/public/push-track'
     | '/api/public/schema-smoke'
@@ -4938,6 +4950,7 @@ export interface FileRouteTypes {
     | '/api/public/debug-runtime'
     | '/api/public/firebase-config'
     | '/api/public/log-error'
+    | '/api/public/marketing-unsubscribe'
     | '/api/public/push-dispatch'
     | '/api/public/push-track'
     | '/api/public/schema-smoke'
@@ -5190,6 +5203,7 @@ export interface RootRouteChildren {
   ApiPublicDebugRuntimeRoute: typeof ApiPublicDebugRuntimeRoute
   ApiPublicFirebaseConfigRoute: typeof ApiPublicFirebaseConfigRoute
   ApiPublicLogErrorRoute: typeof ApiPublicLogErrorRoute
+  ApiPublicMarketingUnsubscribeRoute: typeof ApiPublicMarketingUnsubscribeRoute
   ApiPublicPushDispatchRoute: typeof ApiPublicPushDispatchRoute
   ApiPublicPushTrackRoute: typeof ApiPublicPushTrackRoute
   ApiPublicSchemaSmokeRoute: typeof ApiPublicSchemaSmokeRoute
@@ -7405,6 +7419,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicLogErrorRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/marketing-unsubscribe': {
+      id: '/api/public/marketing-unsubscribe'
+      path: '/api/public/marketing-unsubscribe'
+      fullPath: '/api/public/marketing-unsubscribe'
+      preLoaderRoute: typeof ApiPublicMarketingUnsubscribeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/push-dispatch': {
       id: '/api/public/push-dispatch'
       path: '/api/public/push-dispatch'
@@ -8984,6 +9005,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicDebugRuntimeRoute: ApiPublicDebugRuntimeRoute,
   ApiPublicFirebaseConfigRoute: ApiPublicFirebaseConfigRoute,
   ApiPublicLogErrorRoute: ApiPublicLogErrorRoute,
+  ApiPublicMarketingUnsubscribeRoute: ApiPublicMarketingUnsubscribeRoute,
   ApiPublicPushDispatchRoute: ApiPublicPushDispatchRoute,
   ApiPublicPushTrackRoute: ApiPublicPushTrackRoute,
   ApiPublicSchemaSmokeRoute: ApiPublicSchemaSmokeRoute,
