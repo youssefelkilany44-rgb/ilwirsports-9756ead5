@@ -15,6 +15,9 @@ export default defineTool({
     const guard = await requireAdmin(ctx);
     if (!guard.ok) return guardError(guard);
     const { loadFeedItems } = await import("@/lib/store-feed.server");
+    const { spacedStoreFeedAvailability } = await import("@/lib/store-feed-availability");
+    const { storefrontForFeedItem, feedTitleMatchesStorefront } =
+      await import("@/lib/store-feed-storefront");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const feed = await loadFeedItems();
     if (feed.error) return errorResult("Could not load product feed", "feed_failed");
@@ -25,7 +28,7 @@ export default defineTool({
     const ids = [...new Set(items.map((i) => productIdOf(i.itemGroupId)))];
     const { data: products, error: productsError } = await supabaseAdmin
       .from("products")
-      .select("id, slug, title, price_cents, currency, product_variants(stock)")
+      .select("id, slug, title, price_cents, currency, product_variants(id, stock, price_cents)")
       .in("id", ids.length ? ids : ["00000000-0000-0000-0000-000000000000"]);
     if (productsError) return errorResult("Could not read products", "read_failed");
     const byId = new Map<string, any>();
@@ -33,24 +36,19 @@ export default defineTool({
 
     const rows = items.map((it) => {
       const p = byId.get(productIdOf(it.itemGroupId));
-      const storefront = p
-        ? {
-            title: p.title as string,
-            price: `${((p.price_cents ?? 0) / 100).toFixed(2)} ${(p.currency ?? "MYR").toUpperCase()}`,
-            stock: (p.product_variants ?? []).reduce((n: number, v: any) => n + (v.stock ?? 0), 0),
-          }
-        : null;
+      const storefront = p ? storefrontForFeedItem(p, it.id) : null;
       const warnings: string[] = [];
       if (storefront) {
         const hasVariants = (p.product_variants ?? []).length > 0;
         const titleMatches = hasVariants
-          ? it.title === storefront.title || it.title.startsWith(`${storefront.title} · `)
+          ? feedTitleMatchesStorefront(it.title, storefront.title)
           : storefront.title === it.title;
         if (!titleMatches) warnings.push("Title differs from storefront");
         if (storefront.price !== it.price) warnings.push("Price differs from storefront");
-        const feedInStock = it.availability === "in_stock";
-        const storeInStock = (storefront.stock ?? 0) > 0;
-        if (feedInStock !== storeInStock) warnings.push("Availability differs from live stock");
+        // Pre-orders sell without stock on hand, so live stock does not apply.
+        const feedAvailable = it.availability === "preorder" || it.availability === "in_stock";
+        const storeAvailable = it.availability === "preorder" || storefront.stock > 0;
+        if (feedAvailable !== storeAvailable) warnings.push("Availability differs from live stock");
         if (it.title.length > 150) warnings.push("Title > 150 chars (Google max)");
         if (!it.imageLink) warnings.push("Missing image_link");
       }
@@ -61,12 +59,12 @@ export default defineTool({
         meta: {
           title: it.title,
           price: it.price,
-          availability: it.availability === "in_stock" ? "in stock" : "out of stock",
+          availability: spacedStoreFeedAvailability(it.availability),
         },
         tiktok: {
           title: it.title,
           price: it.price,
-          availability: it.availability === "in_stock" ? "in stock" : "out of stock",
+          availability: spacedStoreFeedAvailability(it.availability),
         },
         warnings,
       };

@@ -1,3 +1,17 @@
+## 2026-10-26 — Store/HitPay/feed verification + feed-diff false positives fixed (LOCAL_TESTED, cloud session)
+
+- **Branch**: `integration/root-glm-canonical-0909-sy0pld`, fresh from `origin/main` `74a97ef1`. The desktop WIP snapshot `99f144d` (based on 2026-09-09 `8bc6043`, 1531 commits behind main) was NOT carried forward: main already covers its "Location not available" handling. Patch kept only in that session's scratchpad.
+- **Live read-only checks (connectors, 2026-10-26)**:
+  - `admin_payments_health`: mode `sandbox` (from env), ready, sandbox API key + salt + webhook salt present, **no live HitPay credentials present**. HitPay account: verified, payments + payouts enabled. Sandbox stays; no live flip.
+  - `admin_get_channel_feed_status`: Google/Meta/TikTok URLs canonical; 30 variant items included; 3 power-ups skipped (non-shippable, correct).
+  - `admin_store_overview`: 22 products (7 published, 6 live, 2 draft, 13 archived), 126 orders, 0 active offers or boosts.
+  - `feed_preview_diff` reported **20/30 "Price differs"** on Obsidian Energy and showed Meta/TikTok availability `out of stock` for a pre-order. Root cause: the **diff tools**, not the feeds. They compared each package variant (RM119/RM149) with the product base price (RM79), and the MCP tool + per-product dialog collapsed `preorder` to `out of stock`. The real CSV feeds already emit `preorder` (`store-feed.server.ts`).
+  - `admin_get_recent_store_errors`: `Realtime subscription CLOSED` on `/store` still at 46,425 occurrences, last seen 2026-10-21 — the 0909 hub fix has not stopped it in production. NOT investigated in this session.
+- **Fix**: new `src/lib/store-feed-storefront.ts` (`storefrontForFeedItem` = per-variant price/stock via `<product>:<variant>` id; `feedTitleMatchesStorefront`). Used by `feed_preview_diff` (MCP) and `getFeedDiff` (`/admin/store/feed-diff`, which also did exact title matching, so every variant row was flagged). The MCP tool and `getProductFeedDiff` now use the shared `spacedStoreFeedAvailability`. Pre-order rows are exempt from the live-stock check. Feeds themselves are unchanged.
+- **Evidence**: before the fix, 4/11 new+existing tests failed; after, 11/11. Feed/diff/MCP-registry suites 16 files 83 passed (11 skipped). `tsc --noEmit` TSC_EXIT=0 (needed `--max-old-space-size=7000`). ESLint on touched files: 0 new errors (the old `no-explicit-any` count went from 16 to 14). Deps installed from public npm with `--no-package-lock` because `bun.lock` points to `*-npm.pkg.dev` mirrors that this container's proxy refuses; no lockfile changed. No production build (no shared boundary changed).
+- **NOT DONE**: production domain unreachable from this container (proxy 403), so feed HTTP headers, `/version.json` and the deployed fix are UNVERIFIED. No end-to-end sandbox purchase was run. Not merged to main, not published. Realtime CLOSED storm not investigated.
+- **NEXT**: review → merge → Lovable publish → rerun `feed_preview_diff` (expect 0 price mismatches) → run one sandbox test purchase per the HitPay steps → investigate the realtime CLOSED count on `/store`.
+
 ## 2026-10-25 — Spec 022 Phase C.3 Task 2: League/Season Lifecycle (LOCAL_TESTED)
 
 - **Branch**: `release/022` in `phase-c-release`. Task 2 implementation commit: `57bec54900d682b7fa73b38486164085e227e002`; corrective projection-privilege commit: `65fc99e3bb60c4c03dedc3acd495c648e6b2eab5`. The task ledger and this handoff are recorded in a separate docs commit. No push or live database operation was performed.

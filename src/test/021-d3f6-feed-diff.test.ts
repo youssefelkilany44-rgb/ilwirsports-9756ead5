@@ -132,4 +132,55 @@ describe("D3-F6: feed diff must split the composite itemGroupId and surface read
       (getFeedDiff as any)({ context: { supabase: adminClient(), userId: "u1" } }),
     ).rejects.toThrow("connection terminated unexpectedly");
   });
+
+  it("compares a package variant row with its own price and stock, not the product base", async () => {
+    const VARIANT_ID = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+    fixture.items = [
+      {
+        ...feedItem(`${PRODUCT_ID}:PKG-PRO`, "Pro Jersey · The Match Kit · M"),
+        id: `${PRODUCT_ID}:${VARIANT_ID}`,
+        price: "119.00 MYR",
+        availability: "preorder",
+      },
+    ];
+    fixture.products = [
+      {
+        id: PRODUCT_ID,
+        title: "Pro Jersey",
+        price_cents: 7900,
+        currency: "MYR",
+        product_variants: [
+          { id: "dddddddd-dddd-4ddd-8ddd-dddddddddddd", stock: 5, price_cents: null },
+          { id: VARIANT_ID, stock: 0, price_cents: 11900 },
+        ],
+      },
+    ];
+    const { getFeedDiff } = await import("@/lib/store-feed-diff.functions");
+    const res: any = await (getFeedDiff as any)({ context: { supabase: adminClient(), userId: "u1" } });
+
+    const row = res.rows[0];
+    expect(row.storefront).toMatchObject({ price: "119.00 MYR", stock: 0 });
+    expect(row.meta.availability).toBe("preorder");
+    expect(row.warnings).toEqual([]);
+  });
+
+  it("negative control: a variant priced differently from the feed is still flagged", async () => {
+    const VARIANT_ID = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+    fixture.items = [
+      { ...feedItem(`${PRODUCT_ID}:PKG-PRO`, "Pro Jersey · M"), id: `${PRODUCT_ID}:${VARIANT_ID}` },
+    ];
+    fixture.products = [
+      {
+        id: PRODUCT_ID,
+        title: "Pro Jersey",
+        price_cents: 12000,
+        currency: "MYR",
+        product_variants: [{ id: VARIANT_ID, stock: 2, price_cents: 9900 }],
+      },
+    ];
+    const { getFeedDiff } = await import("@/lib/store-feed-diff.functions");
+    const res: any = await (getFeedDiff as any)({ context: { supabase: adminClient(), userId: "u1" } });
+
+    expect(res.rows[0].warnings).toEqual(["Price differs from storefront"]);
+  });
 });

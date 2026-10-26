@@ -43,7 +43,10 @@ vi.mock("@/integrations/supabase/client.server", () => ({
               title: "ILWIR Obsidian Energy",
               price_cents: 7900,
               currency: "MYR",
-              product_variants: [{ stock: 0 }],
+              product_variants: [
+                { id: "5d302f7b-9688-463e-b378-78533e448df6", stock: 0, price_cents: null },
+                { id: "0d7cef3b-c5ed-4414-8be0-c86e16187d0c", stock: 0, price_cents: 11900 },
+              ],
             }],
             error: null,
           });
@@ -101,5 +104,43 @@ describe("feed_preview_diff reads storefront products by the product uuid", () =
 
     expect(result.payload.rows).toHaveLength(1);
     expect(result.payload.rows[0].warnings).toContain("Price differs from storefront");
+  });
+
+  it("compares a package variant against its own price, not the product base price", async () => {
+    mocks.loadFeedItems.mockResolvedValue({
+      items: [{
+        ...feedItem,
+        id: `${PRODUCT_ID}:0d7cef3b-c5ed-4414-8be0-c86e16187d0c`,
+        itemGroupId: `${PRODUCT_ID}:match-kit`,
+        title: "ILWIR Obsidian Energy · The Match Kit · XS · Black / Emerald / Gold",
+        price: "119.00 MYR",
+      }],
+      skipped: [],
+      error: false,
+    });
+
+    const result: any = await runTool();
+
+    expect(result.payload.rows[0].storefront).toMatchObject({ price: "119.00 MYR", stock: 0 });
+    expect(result.payload.rows[0].warnings).toEqual([]);
+    expect(result.payload.mismatches).toBe(0);
+  });
+
+  it("shows preorder for Meta and TikTok, matching the published CSV feeds", async () => {
+    const result: any = await runTool();
+
+    expect(result.payload.rows[0].meta.availability).toBe("preorder");
+    expect(result.payload.rows[0].tiktok.availability).toBe("preorder");
+  });
+
+  it("negative control: an in-stock feed row for a sold-out variant is still reported", async () => {
+    mocks.loadFeedItems.mockResolvedValue({
+      items: [{ ...feedItem, availability: "in_stock" }], skipped: [], error: false,
+    });
+
+    const result: any = await runTool({ only_mismatches: true });
+
+    expect(result.payload.rows[0].warnings).toContain("Availability differs from live stock");
+    expect(result.payload.rows[0].meta.availability).toBe("in stock");
   });
 });
