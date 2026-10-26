@@ -393,7 +393,7 @@ async function refreshFactsForArticle(client: SupabaseLike, article: ArticleRow,
 
 async function updateArticle(client: SupabaseLike, article: ArticleRow, patch: Record<string, unknown>) {
   const now = new Date().toISOString();
-  const nextPatch = { ...patch, updated_at: now };
+  const nextPatch: Record<string, unknown> = { ...patch, updated_at: now };
   if (patch.metadata && typeof patch.metadata === "object") {
     nextPatch.metadata = { ...(patch.metadata as Record<string, unknown>), facts_checked_at: now };
   }
@@ -474,7 +474,7 @@ async function processOneArticle(client: SupabaseLike, article: ArticleRow, fetc
       { data: [] },
     );
     const decision = sessionArticleIndexable(
-      { id: current.id, session_id: current.session_id, body_md: body, readinessScore },
+      { id: current.id, body_md: body, readinessScore },
       facts,
       siblingsResult.data ?? [],
     );
