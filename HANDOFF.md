@@ -1,3 +1,11 @@
+## 2026-10-27 — PC lane coordinator active on cloud/023
+
+- Canonical state: docs/agentic/bus/pc-lanes/PHASE_STATE.md. Read this before taking any lane; earlier Spec 022 Phase B snapshots are historical.
+- Verified remote base: origin/main and origin/cloud/023 = cc03b3972. Spec 023 T01–T26 are already implemented; continue lane leftovers instead of redoing them.
+- RV1, SB-A and SB-B assigned to GPT-6 Luna max in isolated w-*-1027 worktrees. Workers never commit/push/apply SQL; coordinator owns review/integration.
+- New local evidence: session-core verifier passed 39 assertions (PGlite, not live DB proof). No build or deployment claim.
+- NOT DONE: review and integrate lane results; remaining lanes/dependencies; final tsc/guards; live verification and owner-gated items.
+
 ## 2026-10-26 (end of cloud session) — SWITCH TO PC: read `docs/agentic/PC_SWITCH_PROMPT.md`
 
 - **Why**: the owner is out of cloud usage and continues on the PC. Everything is pushed to `cloud/023` (not `main`). Prompts: `docs/agentic/PC_SWITCH_PROMPT.md` (coordinator), `docs/agentic/bus/PC_WORKER_PROMPT.md` (workers + lane specs), owner record `docs/agentic/OWNER_DECISIONS_2026-10-26.md`, memory `docs/ai/memory/2026-10-26-cloud-coordinator-learnings.md`, backlog `specs/023-session-lineup-and-clarity/SESSION_BACKLOG.md`.

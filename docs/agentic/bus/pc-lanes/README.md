@@ -1,3 +1,5 @@
+> CURRENT ASSIGNMENTS: docs/agentic/bus/pc-lanes/PHASE_STATE.md. Owner update 2026-10-27: GPT-6 Luna, effort max; preserve the existing task plan and check reports before repeating work.
+
 # PC lane prompts — launch many weak workers fast
 
 Each file in this folder is a **complete, standalone worker prompt** (common rules + one lane + report format). To go fast:

@@ -1,3 +1,5 @@
+> ACTIVE PC CONTINUATION (2026-10-27): read docs/agentic/bus/pc-lanes/PHASE_STATE.md before assigning work. The Spec 022 table below is a historical snapshot; do not restart completed lanes.
+
 # PHASE_STATE: spec 022 (single source of truth for every phase and agent)
 
 > Each phase reads this first and updates the **Current** block last. History is append-only. No secrets.  

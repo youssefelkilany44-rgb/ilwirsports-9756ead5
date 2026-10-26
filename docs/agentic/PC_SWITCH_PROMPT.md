@@ -1,3 +1,5 @@
+> CURRENT ASSIGNMENTS: docs/agentic/bus/pc-lanes/PHASE_STATE.md. Owner update 2026-10-27: GPT-6 Luna, effort max; preserve the existing task plan and check reports before repeating work.
+
 # PC SWITCH PROMPT — ILWIR SPORTS (paste everything below the line into the PC Claude Code session)
 
 ---
