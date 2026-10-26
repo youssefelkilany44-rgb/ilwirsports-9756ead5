@@ -79,6 +79,26 @@ async function organizerOfSeason(supabase: any, seasonId: string) {
   };
 }
 
+/**
+ * 024-E: league staff may act on the one stage they hold, for THIS league. The check is the database's
+ * own is_league_staff(league, stage), called with the CALLER's client, so revoked, expired and other-league
+ * grants fail exactly as they do in SQL. `admin` is not a stage and never grants anything. Any error fails
+ * closed. This is additive: the organizer and admin checks at each call site are unchanged.
+ */
+async function holdsLeagueStage(
+  supabase: any,
+  leagueId: string | undefined,
+  stage: string,
+): Promise<boolean> {
+  if (!leagueId || stage === "admin") return false;
+  const { data, error } = await (supabase as any).rpc("is_league_staff", {
+    p_league_id: leagueId,
+    p_stage: stage,
+  });
+  if (error) return false;
+  return data === true;
+}
+
 // ─── createLeague ───────────────────────────────────────────────────────────
 export const createLeague = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -529,7 +549,9 @@ export const approveRegistration = createServerFn({ method: "POST" })
       .single();
     if (!team) throw new Error("Team not found");
     const { leagueId, organizerId } = await organizerOfSeason(supabase, team.season_id);
-    if (organizerId !== userId) throw new Error("Forbidden");
+    if (organizerId !== userId && !(await holdsLeagueStage(supabase, leagueId, "teams"))) {
+      throw new Error("Forbidden");
+    }
 
     if (team.status === "confirmed") return { ok: true, already: true };
     const { data: season, error: seasonErr } = await supabase
@@ -617,7 +639,9 @@ export const generateFixtures = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     const { leagueId, organizerId } = await organizerOfSeason(supabase, data.season_id);
-    if (organizerId !== userId) throw new Error("Forbidden");
+    if (organizerId !== userId && !(await holdsLeagueStage(supabase, leagueId, "fixtures"))) {
+      throw new Error("Forbidden");
+    }
     if (!leagueId) throw new Error("League not found");
 
     const { data: league } = await supabase
@@ -740,10 +764,12 @@ export const enterResult = createServerFn({ method: "POST" })
       .eq("id", data.fixture_id)
       .single();
     if (!f) throw new Error("Fixture not found");
-    const { organizerId } = await organizerOfSeason(supabase, f.season_id);
-    if (organizerId !== userId) throw new Error("Forbidden");
+    const { leagueId, organizerId } = await organizerOfSeason(supabase, f.season_id);
+    if (organizerId !== userId && !(await holdsLeagueStage(supabase, leagueId, "results"))) {
+      throw new Error("Forbidden");
+    }
 
-    const { error } = await supabase
+    const { data: updated, error } = await supabase
       .from("league_fixtures")
       .update({
         home_score: data.home_score,
@@ -762,8 +788,14 @@ export const enterResult = createServerFn({ method: "POST" })
         sheet_disputed_by: null,
         sheet_disputed_at: null,
       } as any)
-      .eq("id", data.fixture_id);
+      .eq("id", data.fixture_id)
+      .select("id");
     if (error) throw new Error(error.message);
+    // 024-E: a row-level-security refusal on UPDATE is zero rows, not an error. Say so, instead of
+    // reporting a score as saved when nothing was written.
+    if (!updated || updated.length !== 1) {
+      throw new Error("The score was not saved. Refresh and try again, or ask the organizer.");
+    }
     return { ok: true };
   });
 
@@ -984,7 +1016,10 @@ export const closeLeagueSeason = createServerFn({ method: "POST" })
         _user_id: userId,
         _role: "admin",
       });
-      if (!isAdmin) throw new Error("Forbidden");
+      // 024-E: league staff holding the close stage for this league may close it too.
+      if (!isAdmin && !(await holdsLeagueStage(supabase, (season as any).league_id, "close"))) {
+        throw new Error("Forbidden");
+      }
     }
 
     return runLeagueSeasonClose(supabase, data, userId);

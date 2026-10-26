@@ -18,6 +18,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { listPublicLeagueTeams } from "@/lib/public-league-teams";
 import { evaluateSeasonCloseGate, SEASON_CLOSE_OVERRIDE_MIN_REASON } from "@/lib/leagues/season-close-gate";
+import { COMPETITION_ROLES } from "@/lib/competition-roles";
 
 export type SeasonCloseReadiness = {
   /** Fixtures in the season whose status is not 'played'. */
@@ -162,6 +163,67 @@ export async function computeSeasonCloseReadiness(seasonId: string): Promise<Sea
   };
 }
 
+const READINESS_REFUSAL = "Forbidden";
+const READINESS_UNVERIFIED = "Could not verify access to the season checklist. Nothing was read.";
+
+/**
+ * 024-E · who may read the close checklist. The counts are computed with the service client and the
+ * checklist names captains' dispute notes, so it is not a public read. Allowed: the league's organizer
+ * (organizer_id or organizer_user_id), ILWIR competition staff (COMPETITION_ROLES, through has_role on the
+ * caller's client), or league staff holding the close or disputes stage for THIS league (is_league_staff).
+ * Everyone else is refused before any season data is read. The only reads here are the season's league id
+ * and that league's organizer; nothing from league_teams. An error while checking fails closed.
+ */
+async function assertCanReadSeasonCloseReadiness(
+  supabase: any,
+  userId: string,
+  seasonId: string,
+  assertStaffRole: (supabase: any, userId: string, roles: readonly string[]) => Promise<unknown>,
+): Promise<void> {
+  const { data: season } = await supabase
+    .from("league_seasons")
+    .select("league_id")
+    .eq("id", seasonId)
+    .maybeSingle();
+  const leagueId = (season as { league_id?: string } | null)?.league_id;
+  if (!leagueId) throw new Error(READINESS_REFUSAL);
+
+  const { data: league } = await supabase
+    .from("leagues")
+    .select("organizer_id, organizer_user_id")
+    .eq("id", leagueId)
+    .maybeSingle();
+  const owner = league as {
+    organizer_id?: string | null;
+    organizer_user_id?: string | null;
+  } | null;
+  if (owner && (owner.organizer_id === userId || owner.organizer_user_id === userId)) return;
+
+  // League staff first, so a passing grant never depends on the role lookup. An error is remembered and
+  // the check carries on, so the answer is still closed: it can only become "unverified", never "allowed".
+  let unverified = false;
+  for (const stage of ["close", "disputes"] as const) {
+    const { data, error } = await (supabase as any).rpc("is_league_staff", {
+      p_league_id: leagueId,
+      p_stage: stage,
+    });
+    if (error) {
+      unverified = true;
+      continue;
+    }
+    if (data === true) return;
+  }
+
+  try {
+    await assertStaffRole(supabase, userId, COMPETITION_ROLES);
+    return;
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : "";
+    if (message !== READINESS_REFUSAL) unverified = true;
+  }
+  throw new Error(unverified ? READINESS_UNVERIFIED : READINESS_REFUSAL);
+}
+
 export const getSeasonCloseReadiness = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) =>
@@ -169,7 +231,15 @@ export const getSeasonCloseReadiness = createServerFn({ method: "POST" })
       .object({ season_id: z.string().uuid() })
       .parse(d),
   )
-  .handler(async ({ data }): Promise<SeasonCloseReadiness> => {
+  .handler(async ({ data, context }): Promise<SeasonCloseReadiness> => {
+    // The .server module is loaded inside the handler so it can never reach the browser bundle.
+    const { assertStaffRole } = await import("@/lib/staff-guard.server");
+    await assertCanReadSeasonCloseReadiness(
+      context.supabase,
+      context.userId as string,
+      data.season_id,
+      assertStaffRole,
+    );
     return computeSeasonCloseReadiness(data.season_id);
   });
 

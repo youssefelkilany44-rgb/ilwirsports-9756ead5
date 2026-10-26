@@ -192,7 +192,7 @@ export async function addMatchEventAs(
     throw new Error("That team is not playing in this fixture");
   }
 
-  let row = {
+  const row = {
     fixture_id: data.fixture_id,
     team_id: data.team_id,
     user_id: data.user_id,
@@ -203,6 +203,8 @@ export async function addMatchEventAs(
   };
 
   if (role === "captain") {
+    // 024-E: a captain writes through the SECURITY DEFINER RPC. The organizer-only RLS policy refuses a
+    // direct insert from a captain, so the RPC (20261026140150) is the only captain door.
     assertCaptainWindow(ctx);
     const checked = validateMatchEntry({
       kind: data.kind,
@@ -212,12 +214,16 @@ export async function addMatchEventAs(
       squadUserIds: await squadUserIds(supabase, data.fixture_id, data.team_id),
     });
     if (!checked.ok) throw new Error(checked.error);
-    row = {
-      ...row,
-      kind: checked.value.kind,
-      minute: checked.value.minute,
-      note: checked.value.note,
-    };
+    const { error: rpcError } = await (supabase as any).rpc("captain_add_league_match_event", {
+      p_fixture_id: data.fixture_id,
+      p_team_id: data.team_id,
+      p_player_id: data.user_id,
+      p_kind: checked.value.kind,
+      p_minute: checked.value.minute,
+      p_note: checked.value.note,
+    });
+    if (rpcError) throw captainRpcFailure(rpcError);
+    return { ok: true };
   }
 
   const { error } = await (supabase as any).from("league_match_events").insert(row);
@@ -226,12 +232,25 @@ export async function addMatchEventAs(
     if (/not named for this match/i.test(error.message)) {
       throw new Error("That player was not named in this team's squad for this match.");
     }
-    if (role === "captain" && /row-level security/i.test(error.message)) {
-      throw new Error(CAPTAIN_WRITE_BLOCKED_MESSAGE);
-    }
     throw new Error(error.message);
   }
   return { ok: true };
+}
+
+/**
+ * PostgREST and Postgres codes for "this RPC does not exist on the database". Only these say the
+ * captain path is not deployed. Every other failure is a real refusal and shows its own sentence.
+ */
+const CAPTAIN_RPC_MISSING_CODES = new Set(["PGRST202", "42883"]);
+
+function captainRpcFailure(error: { code?: string; message: string }): Error {
+  if (error.code && CAPTAIN_RPC_MISSING_CODES.has(error.code)) {
+    return new Error(CAPTAIN_WRITE_BLOCKED_MESSAGE);
+  }
+  if (/not named for this match/i.test(error.message)) {
+    return new Error("That player was not named in this team's squad for this match.");
+  }
+  return new Error(error.message);
 }
 
 export const addMatchEvent = createServerFn({ method: "POST" })
@@ -265,7 +284,16 @@ export async function removeMatchEventAs(
     .eq("fixture_id", data.fixture_id)
     .maybeSingle();
   const role = await assertTeamWriter(supabase, userId, ctx, (event as any)?.team_id ?? "");
-  if (role === "captain") assertCaptainWindow(ctx);
+  if (role === "captain") {
+    // 024-E: a captain removes through captain_remove_league_match_event (SECURITY DEFINER), for the same
+    // RLS reason as the add path. The RPC re-checks captaincy and the sheet state.
+    assertCaptainWindow(ctx);
+    const { error: rpcError } = await (supabase as any).rpc("captain_remove_league_match_event", {
+      p_event_id: data.event_id,
+    });
+    if (rpcError) throw captainRpcFailure(rpcError);
+    return { ok: true };
+  }
 
   // Fail closed: RLS refusing the delete reports zero rows, not an error.
   const { error, count } = await (supabase as any)

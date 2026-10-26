@@ -47,6 +47,8 @@ type Opts = {
   squad?: string[];
   isAdmin?: boolean;
   insertError?: { message: string } | null;
+  /** Error the captain RPCs return (024-E): a missing function, or a sentence the database raised. */
+  rpcError?: { code?: string; message: string } | null;
   eventTeamId?: string | null;
   deleteCount?: number;
 };
@@ -73,6 +75,7 @@ function fakeClient(o: Opts = {}) {
     calls,
     rpc: async (name: string, args: unknown) => {
       calls.push({ table: "rpc", op: name, args: [args] });
+      if (name.startsWith("captain_") && o.rpcError) return { data: null, error: o.rpcError };
       return { data: name === "has_role" ? o.isAdmin === true : null, error: null };
     },
     from: (table: string) => {
@@ -120,6 +123,8 @@ const inserts = (c: any) =>
   c.calls.filter((x: any) => x.table === "league_match_events" && x.op === "insert");
 const deletes = (c: any) =>
   c.calls.filter((x: any) => x.table === "league_match_events" && x.op === "delete");
+const rpcCalls = (c: any, name: string) =>
+  c.calls.filter((x: any) => x.table === "rpc" && x.op === name);
 const entry = (over: Record<string, unknown> = {}) => ({
   fixture_id: FIXTURE,
   team_id: HOME,
@@ -131,24 +136,28 @@ const entry = (over: Record<string, unknown> = {}) => ({
 });
 
 describe("a captain enters their own team's events", () => {
-  it("writes a squad goal for the captain's own team, created by the captain", async () => {
+  // 024-E: a captain's write goes through captain_add_league_match_event (SECURITY DEFINER), because the
+  // organizer-only RLS policy refuses a direct insert. These pins used to assert the direct insert.
+  it("records a squad goal for the captain's own team through the captain RPC, never a direct insert", async () => {
     const c = fakeClient();
     await expect(addMatchEventAs(c, HOME_CAP, entry())).resolves.toEqual({ ok: true });
-    const [w] = inserts(c);
-    expect(w.args[0]).toMatchObject({
-      fixture_id: FIXTURE,
-      team_id: HOME,
-      user_id: HOME_PLAYER,
-      kind: "goal",
-      minute: 44,
-      created_by: HOME_CAP,
+    const [call] = rpcCalls(c, "captain_add_league_match_event");
+    expect(call.args[0]).toEqual({
+      p_fixture_id: FIXTURE,
+      p_team_id: HOME,
+      p_player_id: HOME_PLAYER,
+      p_kind: "goal",
+      p_minute: 44,
+      p_note: null,
     });
+    expect(inserts(c)).toHaveLength(0);
   });
 
-  it("the away captain may write for the away team", async () => {
+  it("the away captain may write for the away team, through the RPC", async () => {
     const c = fakeClient({ squad: [OTHER_PLAYER] });
     await addMatchEventAs(c, AWAY_CAP, entry({ team_id: AWAY, user_id: OTHER_PLAYER }));
-    expect(inserts(c)).toHaveLength(1);
+    expect(rpcCalls(c, "captain_add_league_match_event")).toHaveLength(1);
+    expect(inserts(c)).toHaveLength(0);
   });
 
   it("refuses a captain writing for the other team, before any write", async () => {
@@ -191,14 +200,41 @@ describe("a captain enters their own team's events", () => {
     }
   });
 
-  it("says plainly when the database refuses the captain's write, instead of reporting success", async () => {
+  it("says plainly when the captain RPC is missing (migration not applied), instead of reporting success", async () => {
     const c = fakeClient({
-      insertError: {
-        message: 'new row violates row-level security policy for table "league_match_events"',
-      },
+      rpcError: { code: "PGRST202", message: "Could not find the function in the schema cache" },
     });
     await expect(addMatchEventAs(c, HOME_CAP, entry())).rejects.toThrow(
       "Captain entries cannot be saved yet. Ask the organizer to record them.",
+    );
+  });
+
+  it("says plainly when the RPC is missing for a Postgres reason (undefined function)", async () => {
+    const c = fakeClient({ rpcError: { code: "42883", message: "function does not exist" } });
+    await expect(addMatchEventAs(c, HOME_CAP, entry())).rejects.toThrow(
+      "Captain entries cannot be saved yet. Ask the organizer to record them.",
+    );
+  });
+
+  it("shows the database's own sentence for a refusal, and does not blame the migration", async () => {
+    const c = fakeClient({
+      rpcError: {
+        code: "P0001",
+        message: "This score sheet has been submitted. Reopen it before changing anything.",
+      },
+    });
+    const err = await addMatchEventAs(c, HOME_CAP, entry()).catch((e: Error) => e);
+    expect((err as Error).message).toBe(
+      "This score sheet has been submitted. Reopen it before changing anything.",
+    );
+  });
+
+  it("maps the named-player trigger sentence through the RPC to the squad sentence", async () => {
+    const c = fakeClient({
+      rpcError: { code: "P0001", message: "That player was not named for this match" },
+    });
+    await expect(addMatchEventAs(c, HOME_CAP, entry())).rejects.toThrow(
+      "That player was not named in this team's squad for this match.",
     );
   });
 });
@@ -234,12 +270,25 @@ describe("everyone else is refused before any write", () => {
 });
 
 describe("a captain removes only their own team's event", () => {
-  it("removes an event for their own team", async () => {
+  // 024-E: the captain's removal goes through captain_remove_league_match_event, not a direct delete.
+  it("removes an event for their own team through the captain RPC", async () => {
     const c = fakeClient({ eventTeamId: HOME });
     await expect(
       removeMatchEventAs(c, HOME_CAP, { fixture_id: FIXTURE, event_id: EVENT }),
     ).resolves.toEqual({ ok: true });
+    expect(rpcCalls(c, "captain_remove_league_match_event")).toEqual([
+      expect.objectContaining({ args: [{ p_event_id: EVENT }] }),
+    ]);
+    expect(deletes(c)).toHaveLength(0);
+  });
+
+  it("the organizer's removal keeps the direct delete path", async () => {
+    const c = fakeClient({ eventTeamId: HOME });
+    await expect(
+      removeMatchEventAs(c, ORGANIZER, { fixture_id: FIXTURE, event_id: EVENT }),
+    ).resolves.toEqual({ ok: true });
     expect(deletes(c)).toHaveLength(1);
+    expect(rpcCalls(c, "captain_remove_league_match_event")).toHaveLength(0);
   });
 
   it("refuses to remove the other team's event, before any delete", async () => {

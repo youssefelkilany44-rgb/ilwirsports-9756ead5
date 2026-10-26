@@ -36,9 +36,12 @@ vi.mock("@tanstack/react-start", () => ({
         return chain;
       },
       handler:
-        (handler: (args: { data: unknown }) => unknown) =>
-        async (options: { data?: unknown } = {}) =>
-          handler({ data: chain.validator ? chain.validator(options.data ?? {}) : options.data }),
+        (handler: (args: { data: unknown; context?: unknown }) => unknown) =>
+        async (options: { data?: unknown; context?: unknown } = {}) =>
+          handler({
+            data: chain.validator ? chain.validator(options.data ?? {}) : options.data,
+            context: options.context,
+          }),
     };
     return chain;
   },
@@ -50,6 +53,8 @@ vi.mock("@/integrations/supabase/client.server", () => ({
 vi.mock("@/lib/public-league-teams", () => ({ listPublicLeagueTeams: vi.fn(async () => []) }));
 
 const SEASON = "77777777-7777-4777-8777-777777777777";
+const LEAGUE = "88888888-8888-4888-8888-888888888888";
+const ORGANIZER = "99999999-9999-4999-8999-999999999999";
 
 async function readiness(): Promise<{
   isReady: boolean;
@@ -57,15 +62,23 @@ async function readiness(): Promise<{
   flexDisputed: number;
 }> {
   const { getSeasonCloseReadiness } = await import("@/lib/season-close-readiness.functions");
+  // 024-E: the readiness read needs a caller who may see it. The organiser of the season's league is that
+  // caller here, so these cases stay about the unplayed-match count, not the access check.
+  const context = {
+    supabase: { from: (t: string) => builder(t), rpc: async () => ({ data: false, error: null }) },
+    userId: ORGANIZER,
+  };
   return (getSeasonCloseReadiness as unknown as (o: unknown) => Promise<any>)({
     data: { season_id: SEASON },
+    context,
   });
 }
 
 beforeEach(() => {
   for (const key of Object.keys(tables)) delete tables[key];
   // An ended season, so the end-date gate is not what decides the result.
-  tables.league_seasons = [{ id: SEASON, ends_at: "2020-01-01T00:00:00.000Z" }];
+  tables.league_seasons = [{ id: SEASON, league_id: LEAGUE, ends_at: "2020-01-01T00:00:00.000Z" }];
+  tables.leagues = [{ id: LEAGUE, organizer_id: ORGANIZER, organizer_user_id: null }];
   tables.league_fixtures = [];
   tables.flex_matches = [];
   tables.flex_match_results = [];

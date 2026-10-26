@@ -38,7 +38,14 @@ const tables: Record<string, Row[]> = {};
  * "captain reads own", so a direct read silently renders every season as
  * zero unpaid teams for everyone else.
  */
-const ALLOWED_TABLES = ["league_seasons", "league_fixtures", "flex_matches", "flex_match_results"];
+// `leagues` is read only by the 024-E access check (the organiser of the season's league), not by the counts.
+const ALLOWED_TABLES = [
+  "league_seasons",
+  "league_fixtures",
+  "flex_matches",
+  "flex_match_results",
+  "leagues",
+];
 
 function builder(table: string) {
   if (!ALLOWED_TABLES.includes(table)) {
@@ -92,13 +99,21 @@ vi.mock("@/lib/mcp/tools/_admin", () => ({
 }));
 
 const SEASON = "11111111-1111-4111-8111-111111111111";
+const LEAGUE = "22222222-2222-4222-8222-222222222222";
+const ORGANIZER = "33333333-3333-4333-8333-333333333333";
 const PAST = "2026-01-01T00:00:00.000Z";
 const FUTURE = "2099-01-01T00:00:00.000Z";
 
 async function readiness(seasonId = SEASON) {
   const mod = await import("@/lib/season-close-readiness.functions");
   const fn = (mod as any).getSeasonCloseReadiness;
-  return (await fn({ data: { season_id: seasonId } })) as {
+  // 024-E: the readiness read requires a caller who may see it. The organiser of the season's league is the
+  // caller here, so the assertions below stay about the counts, not the access check (see league-readiness-authz).
+  const context = {
+    supabase: { from: (t: string) => builder(t), rpc: async () => ({ data: false, error: null }) },
+    userId: ORGANIZER,
+  };
+  return (await fn({ data: { season_id: seasonId }, context })) as {
     unplayedFixtures: number;
     disputedSheets: unknown[];
     playedWithoutConfirmedSheet: number;
@@ -119,7 +134,8 @@ async function mcpReadiness(seasonId = SEASON) {
 }
 
 beforeEach(() => {
-  tables.league_seasons = [{ id: SEASON, ends_at: PAST }];
+  tables.league_seasons = [{ id: SEASON, league_id: LEAGUE, ends_at: PAST }];
+  tables.leagues = [{ id: LEAGUE, organizer_id: ORGANIZER, organizer_user_id: null }];
   tables.league_fixtures = [];
   tables.flex_matches = [];
   tables.flex_match_results = [];
@@ -205,7 +221,7 @@ describe("the server-side readiness the organiser's console renders", () => {
   });
 
   it("a season whose end date has not passed is not ready even when settled", async () => {
-    tables.league_seasons = [{ id: SEASON, ends_at: FUTURE }];
+    tables.league_seasons = [{ id: SEASON, league_id: LEAGUE, ends_at: FUTURE }];
     tables.league_fixtures = [{ id: "f1", season_id: SEASON, status: "played", sheet_status: "confirmed" }];
     const r = await readiness();
     expect(r.endDatePassed).toBe(false);
