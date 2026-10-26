@@ -46,6 +46,8 @@ import {
 import { HostMvpPicker } from "@/components/sessions/HostMvpPicker";
 import { AttendanceReviewQueue } from "@/components/sessions/QrAttendancePass";
 import { attendanceProvenance } from "@/lib/sessions/attendance-verification";
+import { getSessionAttendanceClaims } from "@/lib/session-attendance-claims.functions";
+import { useI18n } from "@/lib/i18n";
 import { AutoBalanceCard } from "@/components/sessions/host/AutoBalanceCard";
 import { CitySignalCard } from "@/components/sessions/host/CitySignalCard";
 import { NotifyParticipantsSheet } from "@/components/sessions/NotifyParticipantsSheet";
@@ -281,7 +283,7 @@ function HostDashboard() {
         {data && (
           <div className="px-5 pt-5">
             {tab === "overview" && <Overview data={data} sessionId={sessionId} />}
-            {tab === "people" && <People data={data} />}
+            {tab === "people" && <People data={data} sessionId={sessionId} />}
             {tab === "fixtures" && <FixturesBody sessionId={sessionId} />}
             {tab === "arena" && <ArenaLauncher sessionId={sessionId} />}
             {tab === "mvp" && (
@@ -897,7 +899,7 @@ const FILTER_LABEL: Record<RosterFilter, string> = {
   attended: "Attended",
 };
 
-function People({ data }: { data: any }) {
+function People({ data, sessionId }: { data: any; sessionId: string }) {
   const allGroups: [string, any[]][] = [
     ["Joined", data.grouped.joined],
     ["Attended", data.grouped.attended],
@@ -909,6 +911,17 @@ function People({ data }: { data: any }) {
   const [filter, setFilter] = useState<RosterFilter>("all");
   const [previewOpen, setPreviewOpen] = useState(false);
   const [previewIntent, setPreviewIntent] = useState<"copy" | "whatsapp">("copy");
+
+  // 023 — players whose review marked them as played. Host-only on the server, ids only. A failed
+  // read simply shows no pill: it never blocks the roster.
+  const claimsFn = useServerFn(getSessionAttendanceClaims);
+  const claimsQ = useQuery({
+    queryKey: ["session-attendance-claims", sessionId],
+    queryFn: () => claimsFn({ data: { session_id: sessionId } }),
+    enabled: !!sessionId,
+    staleTime: 30_000,
+  });
+  const reviewClaimed = new Set<string>(claimsQ.data?.userIds ?? []);
 
   // user_id → payment record
   const payByUser = new Map<string, any>();
@@ -1184,6 +1197,7 @@ function People({ data }: { data: any }) {
                   session={data.session}
                   isFreeSession={isFreeSession}
                   paymentState={paymentState}
+                  reviewClaimed={reviewClaimed.has(String(p.user_id))}
                 />
               ))}
             </div>
@@ -1240,10 +1254,12 @@ function ParticipantRow({
   session,
   isFreeSession,
   paymentState,
+  reviewClaimed = false,
 }: {
   p: any;
   session: any;
   isFreeSession: boolean;
+  reviewClaimed?: boolean;
   paymentState: (userId: string) => {
     label: string;
     tone: "emerald" | "gold" | "rose" | "neutral";
@@ -1255,6 +1271,7 @@ function ParticipantRow({
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const qc = useQueryClient();
+  const { t } = useI18n();
 
   const tier = asDisplayTier(p.profiles?.display_tier);
   const variant = getVerifiedVariant(p.profiles ?? null);
@@ -1324,6 +1341,14 @@ function ParticipantRow({
           >
             {attendanceChip.label}
           </span>
+          {reviewClaimed ? (
+            <span
+              data-testid="roster-review-played"
+              className="rounded-full bg-gold/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.18em] text-gold ring-1 ring-gold/30"
+            >
+              {t("sessions.review.rosterPlayed")}
+            </span>
+          ) : null}
           {!isFreeSession && (
             <span
               className={`rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.18em] ring-1 ${paymentChipClass}`}

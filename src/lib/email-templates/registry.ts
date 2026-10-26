@@ -9,6 +9,9 @@ import { template as wishlistPriceDropTemplate } from "./wishlist-price-drop";
 import { template as wishlistLowStockTemplate } from "./wishlist-low-stock";
 import { template as cartRecoveryTemplate } from "./cart-recovery";
 import { template as newArrivalTemplate } from "./new-arrival";
+import { template as sessionReviewHostTemplate } from "./session-review-host";
+import { template as sessionReviewPlayerTemplate } from "./session-review-player";
+import { template as sessionReviewHeadsupTemplate } from "./session-review-headsup";
 
 export interface TemplateEntry {
   component: ComponentType<any>;
@@ -38,6 +41,9 @@ export const TEMPLATES: Record<string, TemplateEntry> = {
   "wishlist-low-stock": wishlistLowStockTemplate,
   "cart-recovery": cartRecoveryTemplate,
   "new-arrival": newArrivalTemplate,
+  "session-review-host": sessionReviewHostTemplate,
+  "session-review-player": sessionReviewPlayerTemplate,
+  "session-review-headsup": sessionReviewHeadsupTemplate,
   // Host session-email templates — render through the shared
   // event-notification shell until each gets a bespoke design.
   "session-confirmation": eventNotificationTemplate,

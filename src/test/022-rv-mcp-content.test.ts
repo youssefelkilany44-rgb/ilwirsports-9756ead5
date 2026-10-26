@@ -114,7 +114,14 @@ beforeEach(() => {
   h.authenticated = true;
   h.staff = true;
   h.userId = "staff-1";
-  h.session = { id: sessionId, slug: "host-review-session", host_id: "staff-1" };
+  h.session = {
+    id: sessionId,
+    title: "Host review session",
+    slug: "host-review-session",
+    host_id: "staff-1",
+    end_at: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
+    status: "completed",
+  };
   h.calls = [];
   h.auditRows = [];
   h.nudge.mockReset().mockResolvedValue({ ok: true, notified: 1, capReached: false });

@@ -116,6 +116,8 @@ beforeEach(() => {
     { session_id: sessionId, user_id: "player-3", status: "attended", attended_at: "2026-10-22T10:00:00.000Z" },
     { session_id: sessionId, user_id: "player-no-qr", status: "attended", attended_at: null },
     { session_id: sessionId, user_id: "player-no-show", status: "joined", attended_at: null },
+    { session_id: sessionId, user_id: "player-waitlist", status: "waitlist", attended_at: null },
+    { session_id: sessionId, user_id: "player-removed", status: "joined", attended_at: null, moderation_status: "removed" },
   ];
   h.reviews = [{ reviewer_id: "player-2" }];
   h.history = [];
@@ -131,24 +133,26 @@ describe("T143 session review nudges", () => {
     await (requestSessionReviewNudges as any)({ data: { session_id: sessionId } });
     await (requestSessionReviewNudges as any)({ data: { session_id: sessionId } });
 
-    expect(h.pushAttempts).toHaveLength(2);
-    expect(new Set(h.pushAttempts)).toEqual(new Set(["player-1", "player-3"]));
+    expect(h.pushAttempts).toHaveLength(3);
+    expect(new Set(h.pushAttempts)).toEqual(new Set(["player-1", "player-3", "player-no-show"]));
     expect(h.notifications.map((notification) => notification.dedupeKey))
       .toEqual([`session_review_nudge:${sessionId}`]);
   });
 
-  it("notifies only QR-attended players without a review with one stable push key", async () => {
+  it("asks joined and QR-attended players who have not reviewed, with one stable push key", async () => {
+    // Owner rule 2026-10-26: a joined player who reviews is marked as played and earns
+    // attendance XP, so joined players are asked too. A "joined" row needs no check-in stamp.
     const result = await (requestSessionReviewNudges as any)({ data: { session_id: sessionId } });
 
     expect(result).toMatchObject({ ok: true });
     expect(h.notifications).toHaveLength(1);
     expect(h.notifications[0]).toMatchObject({
-      userIds: ["player-1", "player-3"],
+      userIds: ["player-1", "player-3", "player-no-show"],
       category: "sessions",
       dedupeKey: `session_review_nudge:${sessionId}`,
       url: `/sessions/${sessionId}`,
     });
-    expect(h.pushAttempts).toEqual(["player-1", "player-3"]);
+    expect(h.pushAttempts).toEqual(["player-1", "player-3", "player-no-show"]);
     expect(h.notifications[0].body).toContain("Saturday football");
   });
 
@@ -156,6 +160,7 @@ describe("T143 session review nudges", () => {
     h.history = [
       { user_id: "player-1", dedupe_key: `session_review_nudge:${sessionId}` },
       { user_id: "player-3", dedupe_key: `session_review_nudge:${sessionId}` },
+      { user_id: "player-no-show", dedupe_key: `session_review_nudge:${sessionId}` },
     ];
 
     const result = await (requestSessionReviewNudges as any)({ data: { session_id: sessionId } });
@@ -168,6 +173,7 @@ describe("T143 session review nudges", () => {
     h.history = [
       { user_id: "player-1", dedupe_key: `session_review_nudge:${sessionId}:1` },
       { user_id: "player-3", dedupe_key: `session_review_nudge:${sessionId}:2` },
+      { user_id: "player-no-show", dedupe_key: `session_review_nudge:${sessionId}:1` },
     ];
 
     const result = await (requestSessionReviewNudges as any)({ data: { session_id: sessionId } });
@@ -175,6 +181,16 @@ describe("T143 session review nudges", () => {
     expect(result).toMatchObject({ ok: true, capReached: true, notified: 0 });
     expect(h.notifications).toHaveLength(0);
     expect(h.pushAttempts).toHaveLength(0);
+  });
+
+  it("never asks waitlisted, moderation-removed, unchecked-in or already-reviewed players", async () => {
+    await (requestSessionReviewNudges as any)({ data: { session_id: sessionId } });
+
+    expect(h.pushAttempts).not.toContain("player-waitlist");
+    expect(h.pushAttempts).not.toContain("player-removed");
+    expect(h.pushAttempts).not.toContain("player-no-qr");
+    expect(h.pushAttempts).not.toContain("player-2");
+    expect(h.pushAttempts).not.toContain("host-1");
   });
 
   it("refuses a non-host before sending a notification", async () => {

@@ -331,6 +331,7 @@ import { Route as DeepWalkthroughIdRouteImport } from './routes/deep.walkthrough
 import { Route as FlexmatchLeagueIdMatchIdRouteImport } from './routes/flexmatch.$leagueId.$matchId'
 import { Route as LeaguesLeagueIdAdminRouteImport } from './routes/leagues.$leagueId.admin'
 import { Route as LeaguesLeagueIdConsoleRouteImport } from './routes/leagues.$leagueId.console'
+import { Route as LeaguesLeagueIdLeadersRouteImport } from './routes/leagues.$leagueId.leaders'
 import { Route as LovableEmailEventsRouteImport } from './routes/lovable/email/events'
 import { Route as MatchMatchIdScanAuditRouteImport } from './routes/match.$matchId.scan-audit'
 import { Route as MatchMatchIdVerifyRouteImport } from './routes/match.$matchId.verify'
@@ -392,6 +393,7 @@ import { Route as ApiPublicHooksSessionArticlesRouteImport } from './routes/api/
 import { Route as ApiPublicHooksSessionMvpAutocloseRouteImport } from './routes/api/public/hooks/session-mvp-autoclose'
 import { Route as ApiPublicHooksSessionRemindersRouteImport } from './routes/api/public/hooks/session-reminders'
 import { Route as ApiPublicHooksSessionRemindersTestRouteImport } from './routes/api/public/hooks/session-reminders-test'
+import { Route as ApiPublicHooksSessionReviewRemindersRouteImport } from './routes/api/public/hooks/session-review-reminders'
 import { Route as ApiPublicHooksSitemapHealthRouteImport } from './routes/api/public/hooks/sitemap-health'
 import { Route as ApiPublicHooksStorageCleanupRouteImport } from './routes/api/public/hooks/storage-cleanup'
 import { Route as ApiPublicHooksStreakMaintenanceRouteImport } from './routes/api/public/hooks/streak-maintenance'
@@ -2074,6 +2076,11 @@ const LeaguesLeagueIdConsoleRoute = LeaguesLeagueIdConsoleRouteImport.update({
   path: '/console',
   getParentRoute: () => LeaguesLeagueIdRoute,
 } as any)
+const LeaguesLeagueIdLeadersRoute = LeaguesLeagueIdLeadersRouteImport.update({
+  id: '/leaders',
+  path: '/leaders',
+  getParentRoute: () => LeaguesLeagueIdRoute,
+} as any)
 const LovableEmailEventsRoute = LovableEmailEventsRouteImport.update({
   id: '/lovable/email/events',
   path: '/lovable/email/events',
@@ -2410,6 +2417,12 @@ const ApiPublicHooksSessionRemindersTestRoute =
   ApiPublicHooksSessionRemindersTestRouteImport.update({
     id: '/api/public/hooks/session-reminders-test',
     path: '/api/public/hooks/session-reminders-test',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicHooksSessionReviewRemindersRoute =
+  ApiPublicHooksSessionReviewRemindersRouteImport.update({
+    id: '/api/public/hooks/session-review-reminders',
+    path: '/api/public/hooks/session-review-reminders',
     getParentRoute: () => rootRouteImport,
   } as any)
 const ApiPublicHooksSitemapHealthRoute =
@@ -2909,6 +2922,7 @@ export interface FileRoutesByFullPath {
   '/flexmatch/$leagueId/$matchId': typeof FlexmatchLeagueIdMatchIdRoute
   '/leagues/$leagueId/admin': typeof LeaguesLeagueIdAdminRoute
   '/leagues/$leagueId/console': typeof LeaguesLeagueIdConsoleRoute
+  '/leagues/$leagueId/leaders': typeof LeaguesLeagueIdLeadersRoute
   '/lovable/email/events': typeof LovableEmailEventsRoute
   '/match/$matchId/scan-audit': typeof MatchMatchIdScanAuditRoute
   '/match/$matchId/verify': typeof MatchMatchIdVerifyRoute
@@ -2971,6 +2985,7 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/session-mvp-autoclose': typeof ApiPublicHooksSessionMvpAutocloseRoute
   '/api/public/hooks/session-reminders': typeof ApiPublicHooksSessionRemindersRoute
   '/api/public/hooks/session-reminders-test': typeof ApiPublicHooksSessionRemindersTestRoute
+  '/api/public/hooks/session-review-reminders': typeof ApiPublicHooksSessionReviewRemindersRoute
   '/api/public/hooks/sitemap-health': typeof ApiPublicHooksSitemapHealthRoute
   '/api/public/hooks/storage-cleanup': typeof ApiPublicHooksStorageCleanupRoute
   '/api/public/hooks/streak-maintenance': typeof ApiPublicHooksStreakMaintenanceRoute
@@ -3319,6 +3334,7 @@ export interface FileRoutesByTo {
   '/flexmatch/$leagueId/$matchId': typeof FlexmatchLeagueIdMatchIdRoute
   '/leagues/$leagueId/admin': typeof LeaguesLeagueIdAdminRoute
   '/leagues/$leagueId/console': typeof LeaguesLeagueIdConsoleRoute
+  '/leagues/$leagueId/leaders': typeof LeaguesLeagueIdLeadersRoute
   '/lovable/email/events': typeof LovableEmailEventsRoute
   '/match/$matchId/scan-audit': typeof MatchMatchIdScanAuditRoute
   '/match/$matchId/verify': typeof MatchMatchIdVerifyRoute
@@ -3381,6 +3397,7 @@ export interface FileRoutesByTo {
   '/api/public/hooks/session-mvp-autoclose': typeof ApiPublicHooksSessionMvpAutocloseRoute
   '/api/public/hooks/session-reminders': typeof ApiPublicHooksSessionRemindersRoute
   '/api/public/hooks/session-reminders-test': typeof ApiPublicHooksSessionRemindersTestRoute
+  '/api/public/hooks/session-review-reminders': typeof ApiPublicHooksSessionReviewRemindersRoute
   '/api/public/hooks/sitemap-health': typeof ApiPublicHooksSitemapHealthRoute
   '/api/public/hooks/storage-cleanup': typeof ApiPublicHooksStorageCleanupRoute
   '/api/public/hooks/streak-maintenance': typeof ApiPublicHooksStreakMaintenanceRoute
@@ -3736,6 +3753,7 @@ export interface FileRoutesById {
   '/flexmatch/$leagueId/$matchId': typeof FlexmatchLeagueIdMatchIdRoute
   '/leagues/$leagueId/admin': typeof LeaguesLeagueIdAdminRoute
   '/leagues/$leagueId/console': typeof LeaguesLeagueIdConsoleRoute
+  '/leagues/$leagueId/leaders': typeof LeaguesLeagueIdLeadersRoute
   '/lovable/email/events': typeof LovableEmailEventsRoute
   '/match/$matchId/scan-audit': typeof MatchMatchIdScanAuditRoute
   '/match/$matchId/verify': typeof MatchMatchIdVerifyRoute
@@ -3798,6 +3816,7 @@ export interface FileRoutesById {
   '/api/public/hooks/session-mvp-autoclose': typeof ApiPublicHooksSessionMvpAutocloseRoute
   '/api/public/hooks/session-reminders': typeof ApiPublicHooksSessionRemindersRoute
   '/api/public/hooks/session-reminders-test': typeof ApiPublicHooksSessionRemindersTestRoute
+  '/api/public/hooks/session-review-reminders': typeof ApiPublicHooksSessionReviewRemindersRoute
   '/api/public/hooks/sitemap-health': typeof ApiPublicHooksSitemapHealthRoute
   '/api/public/hooks/storage-cleanup': typeof ApiPublicHooksStorageCleanupRoute
   '/api/public/hooks/streak-maintenance': typeof ApiPublicHooksStreakMaintenanceRoute
@@ -4152,6 +4171,7 @@ export interface FileRouteTypes {
     | '/flexmatch/$leagueId/$matchId'
     | '/leagues/$leagueId/admin'
     | '/leagues/$leagueId/console'
+    | '/leagues/$leagueId/leaders'
     | '/lovable/email/events'
     | '/match/$matchId/scan-audit'
     | '/match/$matchId/verify'
@@ -4214,6 +4234,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/session-mvp-autoclose'
     | '/api/public/hooks/session-reminders'
     | '/api/public/hooks/session-reminders-test'
+    | '/api/public/hooks/session-review-reminders'
     | '/api/public/hooks/sitemap-health'
     | '/api/public/hooks/storage-cleanup'
     | '/api/public/hooks/streak-maintenance'
@@ -4562,6 +4583,7 @@ export interface FileRouteTypes {
     | '/flexmatch/$leagueId/$matchId'
     | '/leagues/$leagueId/admin'
     | '/leagues/$leagueId/console'
+    | '/leagues/$leagueId/leaders'
     | '/lovable/email/events'
     | '/match/$matchId/scan-audit'
     | '/match/$matchId/verify'
@@ -4624,6 +4646,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/session-mvp-autoclose'
     | '/api/public/hooks/session-reminders'
     | '/api/public/hooks/session-reminders-test'
+    | '/api/public/hooks/session-review-reminders'
     | '/api/public/hooks/sitemap-health'
     | '/api/public/hooks/storage-cleanup'
     | '/api/public/hooks/streak-maintenance'
@@ -4978,6 +5001,7 @@ export interface FileRouteTypes {
     | '/flexmatch/$leagueId/$matchId'
     | '/leagues/$leagueId/admin'
     | '/leagues/$leagueId/console'
+    | '/leagues/$leagueId/leaders'
     | '/lovable/email/events'
     | '/match/$matchId/scan-audit'
     | '/match/$matchId/verify'
@@ -5040,6 +5064,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/session-mvp-autoclose'
     | '/api/public/hooks/session-reminders'
     | '/api/public/hooks/session-reminders-test'
+    | '/api/public/hooks/session-review-reminders'
     | '/api/public/hooks/sitemap-health'
     | '/api/public/hooks/storage-cleanup'
     | '/api/public/hooks/streak-maintenance'
@@ -5265,6 +5290,7 @@ export interface RootRouteChildren {
   ApiPublicHooksSessionMvpAutocloseRoute: typeof ApiPublicHooksSessionMvpAutocloseRoute
   ApiPublicHooksSessionRemindersRoute: typeof ApiPublicHooksSessionRemindersRoute
   ApiPublicHooksSessionRemindersTestRoute: typeof ApiPublicHooksSessionRemindersTestRoute
+  ApiPublicHooksSessionReviewRemindersRoute: typeof ApiPublicHooksSessionReviewRemindersRoute
   ApiPublicHooksSitemapHealthRoute: typeof ApiPublicHooksSitemapHealthRoute
   ApiPublicHooksStorageCleanupRoute: typeof ApiPublicHooksStorageCleanupRoute
   ApiPublicHooksStreakMaintenanceRoute: typeof ApiPublicHooksStreakMaintenanceRoute
@@ -7550,6 +7576,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LeaguesLeagueIdConsoleRouteImport
       parentRoute: typeof LeaguesLeagueIdRoute
     }
+    '/leagues/$leagueId/leaders': {
+      id: '/leagues/$leagueId/leaders'
+      path: '/leaders'
+      fullPath: '/leagues/$leagueId/leaders'
+      preLoaderRoute: typeof LeaguesLeagueIdLeadersRouteImport
+      parentRoute: typeof LeaguesLeagueIdRoute
+    }
     '/lovable/email/events': {
       id: '/lovable/email/events'
       path: '/lovable/email/events'
@@ -7975,6 +8008,13 @@ declare module '@tanstack/react-router' {
       path: '/api/public/hooks/session-reminders-test'
       fullPath: '/api/public/hooks/session-reminders-test'
       preLoaderRoute: typeof ApiPublicHooksSessionRemindersTestRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/hooks/session-review-reminders': {
+      id: '/api/public/hooks/session-review-reminders'
+      path: '/api/public/hooks/session-review-reminders'
+      fullPath: '/api/public/hooks/session-review-reminders'
+      preLoaderRoute: typeof ApiPublicHooksSessionReviewRemindersRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/hooks/sitemap-health': {
@@ -8819,12 +8859,14 @@ const SettingsRouteWithChildren = SettingsRoute._addFileChildren(
 interface LeaguesLeagueIdRouteChildren {
   LeaguesLeagueIdAdminRoute: typeof LeaguesLeagueIdAdminRoute
   LeaguesLeagueIdConsoleRoute: typeof LeaguesLeagueIdConsoleRoute
+  LeaguesLeagueIdLeadersRoute: typeof LeaguesLeagueIdLeadersRoute
   LeaguesLeagueIdRegisterSeasonIdRoute: typeof LeaguesLeagueIdRegisterSeasonIdRoute
 }
 
 const LeaguesLeagueIdRouteChildren: LeaguesLeagueIdRouteChildren = {
   LeaguesLeagueIdAdminRoute: LeaguesLeagueIdAdminRoute,
   LeaguesLeagueIdConsoleRoute: LeaguesLeagueIdConsoleRoute,
+  LeaguesLeagueIdLeadersRoute: LeaguesLeagueIdLeadersRoute,
   LeaguesLeagueIdRegisterSeasonIdRoute: LeaguesLeagueIdRegisterSeasonIdRoute,
 }
 
@@ -9081,6 +9123,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksSessionRemindersRoute: ApiPublicHooksSessionRemindersRoute,
   ApiPublicHooksSessionRemindersTestRoute:
     ApiPublicHooksSessionRemindersTestRoute,
+  ApiPublicHooksSessionReviewRemindersRoute:
+    ApiPublicHooksSessionReviewRemindersRoute,
   ApiPublicHooksSitemapHealthRoute: ApiPublicHooksSitemapHealthRoute,
   ApiPublicHooksStorageCleanupRoute: ApiPublicHooksStorageCleanupRoute,
   ApiPublicHooksStreakMaintenanceRoute: ApiPublicHooksStreakMaintenanceRoute,

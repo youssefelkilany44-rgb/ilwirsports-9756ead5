@@ -1774,8 +1774,10 @@ function SessionDetailPageInner() {
           sessionSlug={(s as any).slug ?? null}
           ended={isPastSession && s.status !== "cancelled"}
           isHost={isHost}
-          hasVerifiedCheckIn={!!reviewState?.canReview}
+          hasVerifiedCheckIn={reviewState?.kind === "verified" && !!reviewState?.canReview}
           alreadyReviewed={!!reviewState?.alreadyReviewed}
+          reviewKind={reviewState?.kind ?? null}
+          claimedAttendance={!!reviewState?.claimedAttendance}
         />
 
       {/* T142/T143 — reviews. The component decides host-vs-player-vs-nothing
@@ -1787,6 +1789,7 @@ function SessionDetailPageInner() {
         isHost={isHost}
         canReview={!!reviewState?.canReview}
         alreadyReviewed={!!reviewState?.alreadyReviewed}
+        reviewerKind={reviewState?.kind === "member" ? "member" : undefined}
         onSubmit={submitReview}
       />
       <SessionReviewList sessionId={sessionId} />

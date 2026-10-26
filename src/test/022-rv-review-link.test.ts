@@ -106,6 +106,9 @@ beforeEach(() => {
     title: "Sunday Night Padel",
     slug: "sunday-night-padel",
     host_id: "host-183",
+    // The session ended two hours ago, so reviews are open and the link is returned.
+    end_at: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
+    status: "completed",
   };
   window.sessionStorage.clear();
 });

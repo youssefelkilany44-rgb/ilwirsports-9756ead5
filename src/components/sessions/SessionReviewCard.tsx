@@ -23,6 +23,10 @@ export type SessionReviewCardProps = {
   /** Page's `reviewState.canReview`: a verified check-in inside the review window. */
   hasVerifiedCheckIn: boolean;
   alreadyReviewed: boolean;
+  /** From getSessionReviewState: 'member' = joined without a QR scan. Null or undefined for everyone else. */
+  reviewKind?: "verified" | "member" | null;
+  /** From getSessionReviewState: the viewer's review marked them as played (a claim exists). */
+  claimedAttendance?: boolean;
 };
 
 export function SessionReviewCard({
@@ -33,6 +37,8 @@ export function SessionReviewCard({
   isHost,
   hasVerifiedCheckIn,
   alreadyReviewed,
+  reviewKind = null,
+  claimedAttendance = false,
 }: SessionReviewCardProps) {
   const [copyState, setCopyState] = useState<"idle" | "done" | "failed">("idle");
   const { t } = useI18n();
@@ -63,13 +69,17 @@ export function SessionReviewCard({
   const whatsappHref = `https://wa.me/?text=${encodeURIComponent(whatsappText)}`;
   const storyUrl = story.data?.article_url ?? null;
 
+  // A member (joined, not scanned) is never promised the verified check-in XP label.
+  const memberReview = !isHost && reviewKind === "member";
   const label = isHost
     ? t("sessions.review.host")
     : alreadyReviewed
       ? t("sessions.review.thanks")
-      : hasVerifiedCheckIn
-        ? t("sessions.review.xp")
-        : t("sessions.review.leave");
+      : memberReview
+        ? t("sessions.review.memberLabel")
+        : hasVerifiedCheckIn
+          ? t("sessions.review.xp")
+          : t("sessions.review.leave");
 
   const onCopy = async () => {
     try {
@@ -123,6 +133,25 @@ export function SessionReviewCard({
       <p role="status" aria-live="polite" className="mt-2 min-h-[1rem] text-[11px] text-mist">
         {copyState === "failed" ? t("sessions.review.copyFailed") : ""}
       </p>
+
+      {memberReview && !alreadyReviewed ? (
+        <p
+          data-testid="review-member-note"
+          className="mt-3 rounded-xl border border-amber-300/25 bg-amber-300/10 p-3 text-[12px] leading-relaxed text-amber-100"
+        >
+          {t("sessions.review.memberNote")}
+        </p>
+      ) : null}
+
+      {claimedAttendance && !isHost ? (
+        <p
+          role="status"
+          data-testid="review-claimed"
+          className="mt-3 text-[12px] font-semibold text-emerald-glow"
+        >
+          {t("sessions.review.claimed")}
+        </p>
+      ) : null}
 
       {storyUrl ? (
         <a

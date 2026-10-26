@@ -323,6 +323,8 @@ export function SessionReviewRouteComponent({ sessionId }: { sessionId: string }
           signedIn={signedIn}
           isHost={Boolean(reviewState?.isHost)}
           canReview={Boolean(reviewState?.canReview)}
+          // A joined player who did not scan in is a MEMBER reviewer: never show the verified tick for them.
+          reviewerKind={reviewState?.kind === "member" ? "member" : undefined}
           alreadyReviewed={Boolean(reviewState?.alreadyReviewed)}
           onSubmit={(draft) =>
             submitRouteReview(

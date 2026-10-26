@@ -42,9 +42,20 @@ export type ReviewEligibilityInput = {
   now?: number;
 };
 
+/**
+ * Which review path the viewer may use.
+ * - verified: checked in with the QR code (attended + stamp). Uses submit_session_review.
+ * - member: joined the session but did not scan in. Uses submit_member_session_review. The review
+ *   records a claim that the player was played, and earns attendance XP once it passes the check
+ *   and the session is confirmed (the database decides both).
+ */
+export type ReviewKind = "verified" | "member";
+
 export type ReviewEligibility = {
   canReview: boolean;
   alreadyReviewed: boolean;
+  /** The review path for an eligible viewer, or null when not eligible. */
+  kind: ReviewKind | null;
   /** Why not, in the RPC's own vocabulary, or null when eligible. */
   reason:
     | null
@@ -57,31 +68,51 @@ export type ReviewEligibility = {
 
 export function reviewEligibility(input: ReviewEligibilityInput): ReviewEligibility {
   const now = input.now ?? Date.now();
+  const refuse = (
+    reason: NonNullable<ReviewEligibility["reason"]>,
+    alreadyReviewed = false,
+  ): ReviewEligibility => ({
+    canReview: false,
+    alreadyReviewed,
+    kind: null,
+    reason,
+  });
 
   if (input.isHost) {
-    return { canReview: false, alreadyReviewed: input.alreadyReviewed, reason: "host_cannot_review_own_session" };
+    return refuse("host_cannot_review_own_session", input.alreadyReviewed);
   }
   // Order matters: "already reviewed" is the friendliest true answer, so it is
   // reported before the timing rules that would otherwise hide it.
   if (input.alreadyReviewed) {
-    return { canReview: false, alreadyReviewed: true, reason: "already_reviewed" };
+    return { canReview: false, alreadyReviewed: true, kind: null, reason: "already_reviewed" };
   }
   if (!input.endAt) {
-    return { canReview: false, alreadyReviewed: false, reason: "session_not_ended" };
+    return refuse("session_not_ended");
   }
   const endMs = Date.parse(input.endAt);
   if (Number.isNaN(endMs) || endMs > now) {
-    return { canReview: false, alreadyReviewed: false, reason: "session_not_ended" };
+    return refuse("session_not_ended");
   }
   if (now > endMs + REVIEW_WINDOW_DAYS * 24 * 60 * 60 * 1000) {
-    return { canReview: false, alreadyReviewed: false, reason: "review_window_closed" };
+    return refuse("review_window_closed");
   }
-  // The RPC requires BOTH the status and the stamp; a status without a stamp is
-  // a data fault, not attendance.
-  if (input.participantStatus !== "attended" || !input.attendedAt) {
-    return { canReview: false, alreadyReviewed: false, reason: "qr_verified_attendance_required" };
+  // QR-verified: the status AND the server stamp. A status without a stamp is a
+  // data fault, not attendance, so it falls through to the member rule below.
+  if (input.participantStatus === "attended" && input.attendedAt) {
+    return { canReview: true, alreadyReviewed: false, kind: "verified", reason: null };
   }
-  return { canReview: true, alreadyReviewed: false, reason: null };
+  // Joined, not scanned: a member review. Waitlisted, left, kicked and non-participants are refused.
+  if (input.participantStatus === "joined") {
+    return { canReview: true, alreadyReviewed: false, kind: "member", reason: null };
+  }
+  return refuse("qr_verified_attendance_required");
+}
+
+/** The RPC a viewer of this kind must use. The database re-checks the same rule. */
+export function reviewRpcFor(
+  kind: ReviewKind,
+): "submit_session_review" | "submit_member_session_review" {
+  return kind === "member" ? "submit_member_session_review" : "submit_session_review";
 }
 
 /** Friendly copy for a refusal. The RPC codes are not user-facing. */
@@ -94,7 +125,9 @@ export function reviewRefusalMessage(code: string): string {
     case "review_window_closed":
       return `Reviews close ${REVIEW_WINDOW_DAYS} days after the session ends.`;
     case "qr_verified_attendance_required":
-      return "Only players who checked in with the QR code can review this session.";
+      return "Join the session and review it after it ends, or check in with the QR code.";
+    case "session_participant_required":
+      return "Join the session first, then review it after it ends.";
     case "already_reviewed":
       return "You already reviewed this session.";
     case "review_text_not_allowed":
@@ -106,6 +139,52 @@ export function reviewRefusalMessage(code: string): string {
 
 const sessionIdInput = z.object({ session_id: z.string().uuid() }).strict();
 
+type ViewerReviewState = ReviewEligibility & { isHost: boolean };
+
+/**
+ * The viewer's review state for one session, from server reads. Null when the session does not exist.
+ * Shared by the page read and the submit path, so the form and the submit can never disagree.
+ */
+async function loadViewerReviewState(
+  sessionId: string,
+  userId: string,
+): Promise<ViewerReviewState | null> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+  const { data: session, error: sessionError } = await supabaseAdmin
+    .from("sessions")
+    .select("id, host_id, end_at")
+    .eq("id", sessionId)
+    .maybeSingle();
+  if (sessionError) throw new Error(sessionError.message);
+  if (!session) return null;
+
+  const [{ data: mine }, { data: review }] = await Promise.all([
+    supabaseAdmin
+      .from("session_participants")
+      .select("status, attended_at")
+      .eq("session_id", sessionId)
+      .eq("user_id", userId)
+      .maybeSingle(),
+    (supabaseAdmin as any)
+      .from("session_reviews")
+      .select("id")
+      .eq("session_id", sessionId)
+      .eq("reviewer_id", userId)
+      .maybeSingle(),
+  ]);
+
+  const eligibility = reviewEligibility({
+    isHost: (session as any).host_id === userId,
+    endAt: (session as any).end_at ?? null,
+    participantStatus: (mine as any)?.status ?? null,
+    attendedAt: (mine as any)?.attended_at ?? null,
+    alreadyReviewed: Boolean(review),
+  });
+
+  return { ...eligibility, isHost: (session as any).host_id === userId };
+}
+
 /**
  * Everything the session page needs to decide what to render. Returns null for
  * a signed-out viewer rather than throwing — the page is public.
@@ -114,43 +193,24 @@ export const getSessionReviewState = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => sessionIdInput.parse(d))
   .handler(async ({ data, context }) => {
-    const { supabase, userId } = context as any;
+    const { userId } = context as any;
     if (!userId) return null;
 
+    const state = await loadViewerReviewState(data.session_id, userId);
+    if (!state) return null;
+
+    // Whether this viewer's review marked them as played. The claim row is read server side and
+    // only its existence is returned.
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-
-    const { data: session, error: sessionError } = await supabaseAdmin
-      .from("sessions")
-      .select("id, host_id, end_at")
-      .eq("id", data.session_id)
+    const { data: claim, error: claimError } = await (supabaseAdmin as any)
+      .from("session_attendance_claims")
+      .select("id")
+      .eq("session_id", data.session_id)
+      .eq("user_id", userId)
       .maybeSingle();
-    if (sessionError) throw new Error(sessionError.message);
-    if (!session) return null;
+    if (claimError) throw new Error(claimError.message);
 
-    const [{ data: mine }, { data: review }] = await Promise.all([
-      supabaseAdmin
-        .from("session_participants")
-        .select("status, attended_at")
-        .eq("session_id", data.session_id)
-        .eq("user_id", userId)
-        .maybeSingle(),
-      (supabaseAdmin as any)
-        .from("session_reviews")
-        .select("id")
-        .eq("session_id", data.session_id)
-        .eq("reviewer_id", userId)
-        .maybeSingle(),
-    ]);
-
-    const eligibility = reviewEligibility({
-      isHost: (session as any).host_id === userId,
-      endAt: (session as any).end_at ?? null,
-      participantStatus: (mine as any)?.status ?? null,
-      attendedAt: (mine as any)?.attended_at ?? null,
-      alreadyReviewed: Boolean(review),
-    });
-
-    return { ...eligibility, isHost: (session as any).host_id === userId };
+    return { ...state, claimedAttendance: Boolean(claim) };
   });
 
 const submitInput = z
@@ -170,7 +230,15 @@ export const submitSessionReview = createServerFn({ method: "POST" })
     const { supabase, userId } = context as any;
     if (!userId) throw new Error("authentication_required");
 
-    const { error } = await (supabase as any).rpc("submit_session_review", {
+    const state = await loadViewerReviewState(data.session_id, userId);
+    if (!state) throw new Error("session_not_found");
+    // The same rule the page showed. A refusal is raised here, before any RPC is sent, so a waitlisted
+    // or not-joined viewer is never sent to the member path. The database re-checks the rule.
+    if (!state.canReview || !state.kind) {
+      throw new Error(state.reason ?? "qr_verified_attendance_required");
+    }
+
+    const { error } = await (supabase as any).rpc(reviewRpcFor(state.kind), {
       _session_id: data.session_id,
       _stars: data.stars,
       _tags: data.tags,
@@ -181,7 +249,7 @@ export const submitSessionReview = createServerFn({ method: "POST" })
     // one to a sentence instead of showing a Postgres string.
     if (error) throw new Error(error.message);
     await notifyIndexNowIfRecapQualifies(data.session_id);
-    return { ok: true as const };
+    return { ok: true as const, kind: state.kind };
   });
 
 /**

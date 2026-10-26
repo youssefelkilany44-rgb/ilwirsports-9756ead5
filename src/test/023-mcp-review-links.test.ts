@@ -69,7 +69,14 @@ const context = {
 } as any;
 
 beforeEach(() => {
-  h.session = { id: sessionId, title: "Saturday Futsal", slug: "saturday-futsal", host_id: "host-023" };
+  h.session = {
+    id: sessionId,
+    title: "Saturday Futsal",
+    slug: "saturday-futsal",
+    host_id: "host-023",
+    end_at: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
+    status: "completed",
+  };
   h.participants = [];
   h.reviews = [];
   h.nudge.mockReset().mockResolvedValue({ ok: true, notified: 1, capReached: false });
@@ -91,7 +98,14 @@ describe("Spec 023 MCP session review links", () => {
   });
 
   it("falls back to the ID review path only when the slug is null", async () => {
-    h.session = { id: sessionId, title: "Saturday Futsal", slug: null, host_id: "host-023" };
+    h.session = {
+      id: sessionId,
+      title: "Saturday Futsal",
+      slug: null,
+      host_id: "host-023",
+      end_at: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
+      status: "completed",
+    };
     const result: any = await (getSessionReviewLink as any).handler({ session_id: sessionId }, context);
 
     expect(result.structuredContent.review_url).toBe(
