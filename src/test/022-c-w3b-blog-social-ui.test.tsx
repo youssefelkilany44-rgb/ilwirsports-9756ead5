@@ -37,6 +37,8 @@ vi.mock("@tanstack/react-start", () => ({
   useServerFn: (fn: unknown) => fn,
   createServerFn: () => ({}),
 }));
+// The blog route imports the session reviews section, which loads this server module.
+vi.mock("@/lib/session-reviews.functions", () => ({ listPublicSessionReviews: vi.fn() }));
 vi.mock("@/lib/auth", () => ({ useAuth: () => state.auth }));
 vi.mock("@/components/auth/SignInToContinue", () => ({
   useSignInSearch: () => ({ redirect: "/blog/x" }),

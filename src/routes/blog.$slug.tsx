@@ -8,7 +8,9 @@ import { getPublicArticle, getRelatedArticles } from "@/lib/admin-articles.funct
 import { buildArticleGraph, jsonLdScript } from "@/lib/seo-jsonld";
 import { APP_ORIGIN, APP_BRAND } from "@/lib/routes";
 import { getSport } from "@/lib/seo-taxonomy";
+import { buildSessionEventJsonLd } from "@/lib/session-article/event-jsonld";
 import { BackButton } from "@/components/navigation/BackButton";
+import { SessionReviewsSection } from "@/components/articles/SessionReviewsSection";
 
 import { getDiscoveryRails } from "@/lib/discovery-rails.functions";
 import { withDeadline, SSR_LOADER_DEADLINE_MS } from "@/lib/ssr-deadline";
@@ -146,6 +148,26 @@ export const Route = createFileRoute("/blog/$slug")({
             })(),
           }),
         ),
+        // FR-023: a linked session article also carries its SportsEvent. Built only
+        // from the session's own fields; the builder omits anything not on the row.
+        ...(() => {
+          const ev = loaderData.session_event;
+          if (!ev) return [];
+          const event = buildSessionEventJsonLd({
+            url,
+            name: ev.name || loaderData.title,
+            sport: loaderData.sport_slug ? (getSport(loaderData.sport_slug)?.name ?? null) : null,
+            startAt: ev.startAt,
+            endAt: ev.endAt,
+            venueName: ev.venueName,
+            venueAddress: ev.venueAddress,
+            city: ev.city,
+            cancelled: ev.cancelled,
+            feeCents: ev.feeCents,
+            currency: ev.currency,
+          });
+          return event ? [jsonLdScript(event)] : [];
+        })(),
       ],
     };
   },
@@ -361,6 +383,13 @@ function BlogArticle() {
       )}
 
       {a.id && <ArticleSocialBlock articleId={a.id} />}
+      {a.session_id && (
+        <SessionReviewsSection
+          sessionId={a.session_id}
+          sessionSlug={a.session_slug ?? null}
+          sessionEnded={a.session_ended === true}
+        />
+      )}
       {sport && (
         <div className="mt-10 rounded-xl border border-border bg-card/40 p-4 text-sm">
           More on{" "}

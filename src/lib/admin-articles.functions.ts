@@ -11,7 +11,7 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { recordAdminAudit, recordAdminAuditWithResult } from "@/lib/admin-audit.server";
 import { assertAdmin } from "@/lib/require-admin.server";
 import { FOUNDER_LEGACY_NAMES, FOUNDER_NAME } from "@/lib/seo-jsonld";
-import { isNoindexSessionArticle } from "@/lib/session-article/visibility";
+import { isNoindexSessionArticle, isSessionArticle } from "@/lib/session-article/visibility";
 import {
   articleKind,
   usesGeographyChecks,
@@ -960,6 +960,86 @@ export const deleteArticle = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+const SESSION_ARTICLE_EVENT_COLUMNS =
+  "id, title, slug, start_at, end_at, status, visibility, venue_name, venue_address, city, fee_cents, currency";
+
+type SessionEventFact = {
+  name: string | null;
+  startAt: string | null;
+  endAt: string | null;
+  cancelled: boolean;
+  venueName: string | null;
+  venueAddress: string | null;
+  city: string | null;
+  feeCents: number | null;
+  currency: string | null;
+};
+
+type SessionArticleLink = {
+  session_id: string | null;
+  session_slug: string | null;
+  session_ended: boolean;
+  session_event: SessionEventFact | null;
+};
+
+/**
+ * Spec 023 FR-023 — the minimal public facts a session article needs for its
+ * Reviews section and SportsEvent JSON-LD. Only a PUBLIC session is linked:
+ * anything else gets no id, no event and no reviews. The articles.session_id
+ * column is read in its own query, so a database that does not have it yet
+ * degrades to "not a linked session article" and never 404s the article.
+ */
+async function readSessionArticleLink(articleId: string, metadata: unknown): Promise<SessionArticleLink> {
+  const unlinked: SessionArticleLink = {
+    session_id: null,
+    session_slug: null,
+    session_ended: false,
+    session_event: null,
+  };
+  if (!isSessionArticle(metadata)) return unlinked;
+  try {
+    // Typed clients do not know articles.session_id until its migration is applied and types regenerated.
+    const { data: link, error: linkError } = await (supabaseAdmin as any)
+      .from("articles")
+      .select("session_id")
+      .eq("id", articleId)
+      .maybeSingle();
+    const sessionId = !linkError && typeof link?.session_id === "string" ? link.session_id : null;
+    if (!sessionId) return unlinked;
+
+    const { data: session, error: sessionError } = await supabaseAdmin
+      .from("sessions")
+      .select(SESSION_ARTICLE_EVENT_COLUMNS)
+      .eq("id", sessionId)
+      .maybeSingle();
+    if (sessionError || !session) return unlinked;
+    if (String(session.visibility ?? "").toLowerCase() !== "public") return unlinked;
+
+    const cancelled = ["cancelled", "canceled"].includes(String(session.status ?? "").toLowerCase());
+    const endOrStart = Date.parse(String(session.end_at ?? session.start_at ?? ""));
+    const ended = !cancelled && Number.isFinite(endOrStart) && endOrStart <= Date.now();
+    return {
+      session_id: sessionId,
+      session_slug: typeof session.slug === "string" && session.slug ? session.slug : null,
+      session_ended: ended,
+      session_event: {
+        name: session.title ?? null,
+        startAt: session.start_at ?? null,
+        endAt: session.end_at ?? null,
+        cancelled,
+        venueName: session.venue_name ?? null,
+        venueAddress: session.venue_address ?? null,
+        city: session.city ?? null,
+        feeCents: typeof session.fee_cents === "number" ? session.fee_cents : null,
+        currency: session.currency ?? null,
+      },
+    };
+  } catch (err) {
+    console.warn("[getPublicArticle] session link read failed", err);
+    return unlinked;
+  }
+}
+
 export const getPublicArticle = createServerFn({ method: "GET" })
   .inputValidator((d) => z.object({ slug: z.string().min(1) }).parse(d))
   .handler(async ({ data }) => {
@@ -985,6 +1065,7 @@ export const getPublicArticle = createServerFn({ method: "GET" })
       articleMeta.auto === true && articleMeta.enriched !== true;
     // Spec 023 T25: a session article is noindex unless metadata.indexable === true.
     const is_session_article_noindex = isNoindexSessionArticle(articleMetadata);
+    const sessionLink = await readSessionArticleLink(row.id, articleMetadata);
 
     // Founder byline contract (SEO E-E-A-T): every public article carries an
     // explicit author identity. The founder byline links the Person JSON-LD
@@ -1007,6 +1088,7 @@ export const getPublicArticle = createServerFn({ method: "GET" })
       author_title,
       is_unenriched_product_article,
       is_session_article_noindex,
+      ...sessionLink,
     };
   });
 
