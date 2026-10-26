@@ -10,6 +10,124 @@
  */
 import { PLAY_FORMATS_BY_SPORT } from "@/lib/play-format";
 import { perHeadCents, type FeeMode } from "@/lib/session-payment-rules";
+import { defaultFormation, formationsFor } from "@/lib/lineup/formations";
+
+/** 023 FR-011: only these sports get the "Teams & lineup" block. Other sports show nothing new. */
+export const LINEUP_SPORTS = ["Football", "Futsal"] as const;
+/** 023 FR-011: team counts the wizard offers. The default is 2. */
+export const LINEUP_TEAM_COUNT_CHOICES = [
+  { value: 2, label: "2 teams" },
+  { value: 3, label: "3 teams" },
+  { value: 4, label: "4 teams" },
+] as const;
+export const LINEUP_DEFAULT_TEAM_COUNT = 2;
+
+export type LineupPlanInput = {
+  sport: string | null;
+  playFormat: string | undefined;
+  /** Lineup on/off. Omitted means on (the FR-011 default). */
+  enabled: boolean | undefined;
+  teamCount: number | undefined;
+  formation: string | undefined;
+  teamNames: string[] | undefined;
+};
+
+export type LineupPlan =
+  | {
+      ok: false;
+      code: "INVALID_TEAM_COUNT" | "INVALID_FORMATION" | "INVALID_TEAMS";
+      message: string;
+    }
+  | {
+      ok: true;
+      applicable: boolean;
+      enabled: boolean;
+      teamCount: number;
+      formation: string | null;
+      teamNames: string[] | null;
+    };
+
+/**
+ * Resolves the lineup the host asked for, with the FR-010/FR-011 defaults applied where the host said
+ * nothing. Pure: no database, no server imports. A sport or format without formations gets
+ * `applicable: false` (no lineup block), and an unknown formation or team count is refused before any
+ * session is created.
+ */
+export function planLineup(input: LineupPlanInput): LineupPlan {
+  const applicable =
+    Boolean(input.sport) && (LINEUP_SPORTS as readonly string[]).includes(input.sport as string);
+  if (!applicable) {
+    return {
+      ok: true,
+      applicable: false,
+      enabled: false,
+      teamCount: LINEUP_DEFAULT_TEAM_COUNT,
+      formation: null,
+      teamNames: null,
+    };
+  }
+  const enabled = input.enabled !== false;
+  const teamCount = input.teamCount ?? LINEUP_DEFAULT_TEAM_COUNT;
+  if (!Number.isInteger(teamCount) || teamCount < 2 || teamCount > 4) {
+    return { ok: false, code: "INVALID_TEAM_COUNT", message: "Choose 2, 3 or 4 teams." };
+  }
+  if (input.teamNames && input.teamNames.length > teamCount) {
+    return {
+      ok: false,
+      code: "INVALID_TEAMS",
+      message: `You named ${input.teamNames.length} teams but chose ${teamCount}.`,
+    };
+  }
+  const formations = formationsFor(input.sport, input.playFormat);
+  const chosen = input.formation
+    ? formations.find((f) => f.name.toLowerCase() === input.formation!.trim().toLowerCase())
+    : formations[0];
+  if (!chosen) {
+    return {
+      ok: false,
+      code: "INVALID_FORMATION",
+      message:
+        `That formation does not fit ${input.sport} ${input.playFormat ?? ""}`.trim() +
+        ". Call host_session_options for the choices.",
+    };
+  }
+  return {
+    ok: true,
+    applicable: true,
+    enabled,
+    teamCount,
+    formation: chosen.name,
+    teamNames: input.teamNames && input.teamNames.length ? input.teamNames : null,
+  };
+}
+
+/** One short line for the create summary, for example "Lineup on · 2 teams · 4-3-3". */
+export function lineupSummaryLine(plan: Extract<LineupPlan, { ok: true }>): string {
+  if (!plan.applicable) return "No lineup for this sport";
+  if (!plan.enabled) return "Lineup off";
+  return `Lineup on · ${plan.teamCount} teams · ${plan.formation}`;
+}
+
+/** The choices for the lineup block, read from formations.ts so the assistant offers only real shapes. */
+export function lineupChoices() {
+  return {
+    applies_to: LINEUP_SPORTS,
+    on_off: [
+      { value: true, label: "On (default)" },
+      { value: false, label: "Off" },
+    ],
+    team_counts: LINEUP_TEAM_COUNT_CHOICES,
+    default_team_count: LINEUP_DEFAULT_TEAM_COUNT,
+    by_format: LINEUP_SPORTS.flatMap((sport) =>
+      (PLAY_FORMATS_BY_SPORT[sport] ?? []).map((format) => ({
+        sport,
+        format,
+        default_formation: defaultFormation(sport, format)?.name ?? null,
+        formations: formationsFor(sport, format).map((f) => f.name),
+      })),
+    ),
+  };
+}
 
 export const GENDER_CHOICES = [
   { value: "mixed", label: "Mixed (everyone)" },

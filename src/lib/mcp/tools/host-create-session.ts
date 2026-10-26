@@ -1,5 +1,6 @@
 import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { errorResult, jsonResult, supabaseForUser } from "./_admin";
 import {
   fingerprintConfirmState,
@@ -9,10 +10,79 @@ import {
 
 const TOOL_NAME = "host_create_session";
 import { mapsUrl } from "@/lib/geocode.server";
-import { genderToDb, missingSteps, perPlayerCents } from "@/lib/session-create-guide";
+import {
+  genderToDb,
+  lineupSummaryLine,
+  missingSteps,
+  perPlayerCents,
+  planLineup,
+  type LineupPlan,
+} from "@/lib/session-create-guide";
 import { toMalaysiaIso } from "@/lib/format-datetime";
 import { classifyToolError } from "../_telemetry";
 import { getSessionArticleSummary } from "@/lib/session-article/lookup.server";
+import { saveLineupSettings, setWhatsappLink } from "@/lib/lineup/lineup.server";
+import { digestUrl, WHATSAPP_INVITE_PATTERN } from "@/lib/mcp/session-lineup-mcp";
+
+/**
+ * 023 FR-011: after the session row exists, save its lineup (on/off, teams, formation, names) and the
+ * optional WhatsApp group link through the lineup server. Both are non-critical: the session is already
+ * created, so a failure is reported in `lineup` and the host can fix it with host_set_lineup.
+ */
+async function persistCreateLineup(
+  sb: SupabaseClient,
+  userId: string,
+  sessionId: string,
+  plan: Extract<LineupPlan, { ok: true }>,
+  whatsappUrl: string | null,
+) {
+  const outcome: {
+    status: "saved" | "off" | "not_applicable" | "failed";
+    team_count: number | null;
+    formation: string | null;
+    team_names: string[] | "defaults";
+    whatsapp: "saved" | "none" | "failed";
+    message: string | null;
+  } = {
+    status: plan.applicable ? (plan.enabled ? "saved" : "off") : "not_applicable",
+    team_count: plan.applicable && plan.enabled ? plan.teamCount : null,
+    formation: plan.applicable && plan.enabled ? plan.formation : null,
+    team_names: plan.teamNames ?? "defaults",
+    whatsapp: whatsappUrl ? "saved" : "none",
+    message: null,
+  };
+  const fixLater = "The session was created. Set its lineup with host_set_lineup.";
+  if (plan.applicable && plan.enabled && plan.formation) {
+    try {
+      const saved = await saveLineupSettings(sb, userId, {
+        sessionId,
+        teamCount: plan.teamCount,
+        formation: plan.formation,
+        teams: plan.teamNames?.map((name) => ({ name })),
+      });
+      if (!saved.ok) {
+        outcome.status = "failed";
+        outcome.message = fixLater;
+      }
+    } catch {
+      outcome.status = "failed";
+      outcome.message = fixLater;
+    }
+  }
+  if (whatsappUrl) {
+    try {
+      const linked = await setWhatsappLink(sb, { sessionId, url: whatsappUrl });
+      if (!linked.ok) {
+        outcome.whatsapp = "failed";
+        outcome.message = outcome.message ?? fixLater;
+      }
+    } catch {
+      outcome.whatsapp = "failed";
+      outcome.message = outcome.message ?? fixLater;
+    }
+  }
+  return outcome;
+}
 
 function safeDatabaseError(operation: string, error: unknown) {
   const postgresCode = String((error as { code?: unknown } | null)?.code ?? "");
@@ -76,13 +146,39 @@ const Answers = {
   visibility: z.enum(["public", "unlisted", "club", "private"]).optional(),
   description: z.string().trim().max(2000).optional(),
   club_id: z.string().uuid().optional(),
+  // 023 FR-011 "Teams & lineup" (football and futsal only). Every field is optional: the defaults apply.
+  lineup: z.boolean().optional().describe("Football/futsal only. Lineup on or off. Default on."),
+  lineup_team_count: z
+    .number()
+    .int()
+    .min(2)
+    .max(4)
+    .optional()
+    .describe("2, 3 or 4 teams. Default 2."),
+  lineup_formation: z
+    .string()
+    .trim()
+    .max(20)
+    .optional()
+    .describe("A formation from host_session_options. Default: the first for the format."),
+  lineup_team_names: z
+    .array(z.string().trim().min(1).max(24))
+    .max(4)
+    .optional()
+    .describe("Optional team names. Blank or missing names use the defaults."),
+  whatsapp_group_url: z
+    .string()
+    .trim()
+    .max(300)
+    .optional()
+    .describe("Optional WhatsApp group invite (https://chat.whatsapp.com/...)."),
 };
 
 export default defineTool({
   name: "host_create_session",
   title: "Host: create a session (guided, step by step)",
   description:
-    "Create an ILWIR session the same way the app's 5-step wizard does. ALWAYS use this (never admin_insert) to create sessions. Call it with whatever the host has ALREADY said — never guess or default anything. While answers are missing it returns status 'needs_input' with the next questions and their allowed choices: ask the host those questions (offer the choices), then call again with ALL answers so far. Location: use host_search_venue (plus your own web search if helpful), show the options with map links and ask 'Is this the location?' — set venue_confirmed=true only after a yes. Paid sessions: get the host's DuitNow QR via host_upload_payment_qr first. When everything is answered it returns a summary + confirm_token: show the summary, and only if the host confirms call again with the SAME answers + confirm_token. Returns the share link and host check-in link.",
+    "Create an ILWIR session the same way the app's 5-step wizard does. ALWAYS use this (never admin_insert) to create sessions. Call it with whatever the host has ALREADY said — never guess or default anything. While answers are missing it returns status 'needs_input' with the next questions and their allowed choices: ask the host those questions (offer the choices), then call again with ALL answers so far. Location: use host_search_venue (plus your own web search if helpful), show the options with map links and ask 'Is this the location?' — set venue_confirmed=true only after a yes. Paid sessions: get the host's DuitNow QR via host_upload_payment_qr first. When everything is answered it returns a summary + confirm_token: show the summary, and only if the host confirms call again with the SAME answers + confirm_token. Football and futsal sessions get a lineup by default (on, 2 teams, the first formation for the format); offer the lineup choices from host_session_options but never force them. The optional WhatsApp group link is saved with the session. Returns the share link and host check-in link.",
   inputSchema: { ...Answers, confirm_token: z.string().max(400).optional() },
   annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
   handler: async (input, ctx) => {
@@ -150,6 +246,22 @@ export default defineTool({
       return errorResult("Use the payment_qr_url returned by host_upload_payment_qr (verified DuitNow QR).", "payment_qr_unverified");
     }
 
+    // 023 FR-011: the lineup is checked before anything is created, so a bad formation or team count never
+    // leaves a half-made session behind.
+    const lineup = planLineup({
+      sport: sportName,
+      playFormat: input.play_format,
+      enabled: input.lineup,
+      teamCount: input.lineup_team_count,
+      formation: input.lineup_formation,
+      teamNames: input.lineup_team_names,
+    });
+    if (!lineup.ok) return errorResult(lineup.message, lineup.code);
+    const whatsappUrl = input.whatsapp_group_url ? input.whatsapp_group_url.trim() : null;
+    if (whatsappUrl && !WHATSAPP_INVITE_PATTERN.test(whatsappUrl)) {
+      return errorResult("Enter a valid WhatsApp group invite link.", "INVALID_LINK");
+    }
+
     const payload = {
       title: input.title!,
       description: input.description ?? null,
@@ -176,7 +288,13 @@ export default defineTool({
       include_host: input.host_plays!,
       photographer: false,
     };
-    const fingerprint = fingerprintConfirmState({ actor: userId, action: "host_create_session", payload });
+    const fingerprint = fingerprintConfirmState({
+      actor: userId,
+      action: "host_create_session",
+      payload,
+      lineup,
+      whatsapp: digestUrl(whatsappUrl),
+    });
     const subject = `create:${userId}`;
 
     if (!input.confirm_token) {
@@ -200,6 +318,8 @@ export default defineTool({
             level: input.min_skill === "any" ? "All levels" : input.min_skill,
             style: payload.game_template,
             visibility: payload.visibility,
+            lineup: lineupSummaryLine(lineup),
+            whatsapp_group: whatsappUrl ? "Link will be saved" : "None yet",
           },
           confirm_token: issueConfirmToken({ actorId: userId, tool: TOOL_NAME, target: subject, fingerprint }),
           next_step:
@@ -262,6 +382,7 @@ export default defineTool({
       );
     }
     const hostSeated = (parts ?? []).some((p: any) => p.user_id === userId);
+    const lineupOutcome = await persistCreateLineup(sb, userId, row.id, lineup, whatsappUrl);
     const slug = row?.slug ?? null;
     // Spec 023 FR-024: the session story article is written by createSessionCore; null until it exists.
     const article = await getSessionArticleSummary(sb, row.id);
@@ -276,6 +397,7 @@ export default defineTool({
         end_at_myt: fmtMyt(row.end_at ?? end, false),
         timezone: "Asia/Kuala_Lumpur",
         host_on_roster: hostSeated,
+        lineup: lineupOutcome,
         roster: `${(parts ?? []).length} / ${payload.capacity}`,
         share_link: slug ? `https://ilwirsports.app/join/${slug}` : `https://ilwirsports.app/sessions/${row.id}`,
         session_link: `https://ilwirsports.app/sessions/${row.id}`,

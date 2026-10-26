@@ -6,6 +6,7 @@ import {
   FEE_CHOICES,
   GENDER_CHOICES,
   HOST_PLAYS_CHOICES,
+  lineupChoices,
   SKILL_CHOICES,
   TEMPLATE_CHOICES,
   VENUE_TYPE_CHOICES,
@@ -21,7 +22,7 @@ export default defineTool({
   name: "host_session_options",
   title: "Host: what can I choose when creating a session?",
   description:
-    "Returns the choices for every step of creating a session: all ILWIR sports (and the formats for each, e.g. Futsal 4v4/5v5/6v6), free/fixed/split pricing, men/women/mixed, skill levels, indoor/outdoor, match style and visibility. Use it to present options to the host — never choose for them.",
+    "Returns the choices for every step of creating a session: all ILWIR sports (and the formats for each, e.g. Futsal 4v4/5v5/6v6), free/fixed/split pricing, men/women/mixed, skill levels, indoor/outdoor, match style and visibility, and for football and futsal the lineup choices (on/off, 2-4 teams, formations per format). Use it to present options to the host — never choose for them.",
   inputSchema: { sport: z.string().max(60).optional() },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
   handler: async ({ sport }, ctx) => {
@@ -43,6 +44,7 @@ export default defineTool({
         venue_type: VENUE_TYPE_CHOICES,
         match_style: TEMPLATE_CHOICES,
         visibility: VISIBILITY_CHOICES,
+        lineup: lineupChoices(),
       },
       "session_options",
     );
