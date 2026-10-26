@@ -1,4 +1,14 @@
-## 2026-10-27 — PC lane coordinator active on cloud/023
+## 2026-10-27 — Hermes wave 0 pushed to main; wave 1 workers active
+
+- RELEASE: origin/main verified at 29c8f3b0e342f1c78176f9489e50962fe2f112ca, same as the cloud/023 implementation checkpoint. Fast-forward push succeeded after the mandatory hook printed PRE-PUSH GUARD: OK.
+- DID: RV1 ee16b012a; SB-B f4e759634; SB-A e91397775; RV2 244498c3e; SB-C + SB-D 3c0652cf8; SB-E 97d3afef7. Workers implement; Hermes reviews and gates. Primary models: Haiku 5.5 max / DeepSeek V4.1 flash 1017 max; Luna last-resort only.
+- EVIDENCE: combined coordinator rerun in w-verify-1027: 268 passed / 1 skipped (19 passed files / 1 skipped); session-core PGlite verifier PASS 39 assertions. Integrated-tree tsc exit 0. Review-diff 0 findings; lockfile and guard tests passed. Local build not run (owner rule).
+- ACTIVE: RV3 sa-0-ad61fe72 in w-rv3-1027; SB-F sa-1-eccd923f in w-sb-f-1027. Canonical ledger: docs/agentic/bus/pc-lanes/PHASE_STATE.md. Preserve worker worktrees and consume delivered results; do not assume liveness from this entry.
+- ENV: coordinator node_modules is a real retained directory; matcher-resolution differs from w-verify-1027. Tests use w-verify-1027; tsc uses coordinator dependencies. Attempted move/removal failed; do not repeat cleanup.
+- NOT DONE: Lovable sync/build, owner Publish, 375px/browser and deployed proof; reminder cron (after Publish); SB-15 real concurrency (disposable PG required); co-host notification T115; all remaining lane rows; Phase C5 marketing sender and Phase D gates. No new migrations in this wave. No Lovable-agent invocation.
+- NEXT: review RV3/SB-F; then RV4/SB-G/SB-H respecting dependencies. Keep tsc serialized and avoid heavy gates alongside workers. Push is not deployment proof.
+
+## 2026-10-27 — PC lane coordinator active on cloud/023 (historical checkpoint)
 
 - Canonical state: docs/agentic/bus/pc-lanes/PHASE_STATE.md. Read this before taking any lane; earlier Spec 022 Phase B snapshots are historical.
 - Verified remote base: origin/main and origin/cloud/023 = cc03b3972. Spec 023 T01–T26 are already implemented; continue lane leftovers instead of redoing them.

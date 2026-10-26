@@ -1,8 +1,8 @@
 # PC lane phase state — canonical coordinator record
 
-Updated: 2026-10-27 MYT. Coordinator: Codex /root.
-Current work: interrupted handoff snapshot for the existing spec 023 session backlog, then spec 024 league lanes. Do not restart spec 022 Phase B or redo completed spec 023 T01–T26. Three workers were interrupted by the latest owner turn; preserve their dirty worktrees and resume from this record.
-Branch: cloud/023. Verified remote base: cc03b3972 (origin/main and origin/cloud/023, fetched this session).
+Updated: 2026-10-27 MYT. Coordinator: Hermes, asai/claude-opus-5.5.
+Current work: RV1, RV2, SB-A, SB-B, SB-C, SB-D and SB-E integrated; RV3 and SB-F workers running. Remaining session lanes precede league lanes. Do not restart spec 022 Phase B or redo spec 023 T01–T26. Preserve all existing worktrees.
+Release checkpoint: origin/main and origin/cloud/023 verified at 29c8f3b0e342f1c78176f9489e50962fe2f112ca after PRE-PUSH GUARD: OK and fast-forward push. Later coordinator docs may advance cloud/023 only. Lovable build/sync, owner Publish and deployed behaviour are UNVERIFIED.
 Coordinator worktree: D:/app/ilwirsports2/_codex_work/workspace-move-recovery/pc-coordinate-1027.
 Worker models (owner instruction 2026-10-27, overrides all earlier model text): PRIMARY asai/claude-haiku-5.5 (effort max) and asai/deepseek-v4.1-flash-1017 (effort max). asai/gpt-6-luna is LAST-RESORT backup only, never a default worker. Coordinator: asai/claude-opus-5.5 (Hermes), review/gate only. Three worker slots concurrently.
 
