@@ -15,7 +15,6 @@ import {
 import { PremiumSessionSkeleton } from "@/components/sessions/PremiumSessionSkeleton";
 import { EmptyState } from "@/components/ui/empty-state";
 import { CalendarOff, Filter as FilterIcon } from "lucide-react";
-import { DiamondIcon as SparklesIcon } from "@/components/ui/ilwir/DiamondIcon";
 import { useServerFn } from "@tanstack/react-start";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { motion, LayoutGroup, AnimatePresence } from "framer-motion";
@@ -62,6 +61,7 @@ import {
   type SessionsFilterValues,
 } from "@/components/sessions/SessionsFilterSheet";
 import { SessionsCreateFab } from "@/components/sessions/SessionsCreateFab";
+import { HostSessionCta, HostSessionPill } from "@/components/sessions/HostSessionCta";
 import { HostingBadge } from "@/components/sessions/HostingBadge";
 import { PersonalMotivation } from "@/components/PersonalMotivation";
 import { SessionBadgeLegend } from "@/components/sessions/SessionBadgeLegend";
@@ -714,7 +714,12 @@ function SessionsPage() {
   return (
     <div className="pb-[var(--bottom-nav-h)]">
       <section className="px-5 pt-5">
-        <h1 className="font-display text-3xl font-bold text-pearl">{t("sessions.title")}</h1>
+        {/* 023: the Host pill lives in the title row. The search row has no room
+            for it at 375px without squeezing the search input. */}
+        <div className="flex items-center justify-between gap-3">
+          <h1 className="font-display text-3xl font-bold text-pearl">{t("sessions.title")}</h1>
+          <HostSessionPill />
+        </div>
         <p className="mt-1 text-sm text-mist">{t("sessions.tagline")}</p>
 
         {/* Premium glass search + filter + map buttons */}
@@ -1062,7 +1067,7 @@ function SessionsPage() {
         />
       </div>
 
-      <SessionsCreateFab hidden={filterSheetOpen || displayList.length === 0} />
+      <SessionsCreateFab hidden={filterSheetOpen} />
     </div>
   );
 }
@@ -1399,13 +1404,19 @@ function SessionsList({
             title={t("sessions.empty.genderTitle", { label })}
             description={t("sessions.empty.genderDesc")}
             action={
-              <button
-                type="button"
-                onClick={onClearGender}
-                className="inline-flex min-h-[44px] items-center rounded-full bg-gradient-emerald px-5 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-primary-foreground focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:outline-none"
-              >
-                {t("sessions.action.showAllGenders")}
-              </button>
+              <div className="flex flex-col items-center gap-5">
+                <HostSessionCta
+                  label={t("sessions.empty.fallback.cta")}
+                  headline={t("sessions.host.headline")}
+                />
+                <button
+                  type="button"
+                  onClick={onClearGender}
+                  className="inline-flex min-h-[44px] items-center rounded-full bg-gradient-emerald px-5 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-primary-foreground focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:outline-none"
+                >
+                  {t("sessions.action.showAllGenders")}
+                </button>
+              </div>
             }
           />
         </section>
@@ -1427,13 +1438,19 @@ function SessionsList({
               { count: activeAdvanced },
             )}
             action={
-              <button
-                type="button"
-                onClick={onResetFilters}
-                className="inline-flex min-h-[44px] items-center rounded-full bg-gradient-emerald px-5 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-primary-foreground focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:outline-none"
-              >
-                {t("sessions.action.resetFilters")}
-              </button>
+              <div className="flex flex-col items-center gap-5">
+                <HostSessionCta
+                  label={t("sessions.empty.fallback.cta")}
+                  headline={t("sessions.host.headline")}
+                />
+                <button
+                  type="button"
+                  onClick={onResetFilters}
+                  className="inline-flex min-h-[44px] items-center rounded-full bg-gradient-emerald px-5 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-primary-foreground focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:outline-none"
+                >
+                  {t("sessions.action.resetFilters")}
+                </button>
+              </div>
             }
           />
         </section>
@@ -1460,25 +1477,31 @@ function SessionsList({
             title={t("sessions.empty.radius.title", { km: radiusKm })}
             description={description}
             action={
-              <div className="flex flex-wrap items-center justify-center gap-2">
-                {onWidenRadius && (
-                  <button
-                    type="button"
-                    onClick={onWidenRadius}
-                    className="inline-flex min-h-[44px] items-center rounded-full bg-gradient-emerald px-5 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-primary-foreground focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:outline-none"
-                  >
-                    {t("sessions.empty.radius.widen", { km: nextRadius(radiusKm) })}
-                  </button>
-                )}
-                {onShowAllDistances && (
-                  <button
-                    type="button"
-                    onClick={onShowAllDistances}
-                    className="inline-flex min-h-[44px] items-center rounded-full border border-border px-5 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-foreground focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:outline-none"
-                  >
-                    {t("sessions.empty.radius.showAll")}
-                  </button>
-                )}
+              <div className="flex flex-col items-center gap-5">
+                <HostSessionCta
+                  label={t("sessions.empty.fallback.cta")}
+                  headline={t("sessions.host.headline")}
+                />
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                  {onWidenRadius && (
+                    <button
+                      type="button"
+                      onClick={onWidenRadius}
+                      className="inline-flex min-h-[44px] items-center rounded-full bg-gradient-emerald px-5 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-primary-foreground focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:outline-none"
+                    >
+                      {t("sessions.empty.radius.widen", { km: nextRadius(radiusKm) })}
+                    </button>
+                  )}
+                  {onShowAllDistances && (
+                    <button
+                      type="button"
+                      onClick={onShowAllDistances}
+                      className="inline-flex min-h-[44px] items-center rounded-full border border-border px-5 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-foreground focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:outline-none"
+                    >
+                      {t("sessions.empty.radius.showAll")}
+                    </button>
+                  )}
+                </div>
               </div>
             }
           />
@@ -1540,14 +1563,10 @@ function SessionsList({
           title={t(copy.title)}
           description={t(copy.description)}
           action={
-            <Link
-              to="/sessions/new"
-              data-testid={isHostingEmpty ? "host-session-cta" : undefined}
-              aria-label={t(ctaLabel)}
-              className="inline-flex items-center gap-1.5 rounded-full bg-gradient-emerald px-5 py-2.5 text-[11px] font-bold uppercase tracking-[0.22em] text-primary-foreground shadow-[0_0_24px_-6px_var(--emerald-glow)] transition active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:outline-none"
-            >
-              <SparklesIcon className="h-3.5 w-3.5" /> {t(ctaLabel)}
-            </Link>
+            <HostSessionCta
+              label={t(ctaLabel)}
+              testId={isHostingEmpty ? "host-session-cta" : undefined}
+            />
           }
         />
       </section>

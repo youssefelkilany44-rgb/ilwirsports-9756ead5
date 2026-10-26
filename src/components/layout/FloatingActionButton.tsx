@@ -37,7 +37,74 @@ export interface FloatingActionButtonProps {
   collisionPadding?: number;
   /** Permanently collapse the pill into icon-only on constrained views. */
   compact?: boolean;
+  /**
+   * Opt-in premium treatment (023 Sessions host): breathing emerald ring, a
+   * 9s light sweep with a gold spark, spring press and a rotating "+".
+   * Off by default, so every other FAB renders exactly as before.
+   */
+  premium?: boolean;
   className?: string;
+}
+
+/**
+ * Shared premium surface for the Sessions host FAB, the empty-state CTA and
+ * the header pill. Fixed dark ink: white on emerald is about 2.9:1 in the
+ * light theme, so the foreground is pinned to keep text at or above 4.5:1
+ * in both themes. Press is CSS and motion-safe only; it overshoots and settles.
+ */
+export const PREMIUM_ACTION_SURFACE =
+  "bg-gradient-emerald text-[oklch(0.13_0_0)] shadow-[0_18px_46px_-14px_color-mix(in_oklab,var(--emerald-core)_70%,transparent),0_0_0_1px_color-mix(in_oklab,var(--emerald-glow)_40%,transparent)] transition-[transform,padding] duration-500 ease-[cubic-bezier(0.34,1.56,0.64,1)] motion-safe:active:duration-150 motion-safe:active:ease-out motion-safe:active:scale-[0.96] focus-visible:ring-2 focus-visible:ring-pearl focus-visible:outline-none";
+
+/** The "+" rotates 90 degrees on hover or keyboard focus of its button (motion-safe only). */
+export const PREMIUM_PLUS_CLASS =
+  "inline-flex motion-safe:transition-transform motion-safe:duration-500 motion-safe:ease-[cubic-bezier(0.34,1.56,0.64,1)] motion-safe:group-hover:rotate-90 motion-safe:group-focus-visible:rotate-90";
+
+const PREMIUM_FAB_LINK_CLASS = `group relative inline-flex items-center overflow-visible rounded-full font-display font-bold tracking-tight ${PREMIUM_ACTION_SURFACE}`;
+
+/**
+ * Breathing emerald ring around a premium action. Opacity and scale only, on a
+ * 3.2s ease-in-out loop. Under reduced motion it stays static at a steady glow.
+ */
+export function PremiumActionGlow() {
+  return (
+    <span
+      aria-hidden
+      data-premium-glow=""
+      className="pointer-events-none absolute -inset-1.5 rounded-full border opacity-70 motion-safe:animate-[ilwir-aura-breathe_3.2s_ease-in-out_infinite]"
+      style={{ borderColor: "color-mix(in oklab, var(--emerald-glow) 60%, transparent)" }}
+    />
+  );
+}
+
+/**
+ * One diagonal light sweep per 9s cycle (the first pass runs on mount), with a
+ * tiny gold spark riding the sweep edge. Transform only. Removed under reduced motion.
+ */
+export function PremiumActionSweep() {
+  return (
+    <span
+      aria-hidden
+      data-premium-sweep=""
+      className="pointer-events-none absolute inset-0 overflow-hidden rounded-full motion-reduce:hidden"
+    >
+      <span
+        className="absolute inset-0 motion-safe:animate-[ilwir-host-sweep_9s_ease-out_infinite]"
+        style={{
+          background:
+            "linear-gradient(108deg, transparent 36%, color-mix(in oklab, var(--gold) 40%, transparent) 46%, oklch(1 0 0 / 0.45) 50%, color-mix(in oklab, var(--gold) 65%, transparent) 54%, transparent 64%)",
+        }}
+      >
+        <span
+          className="absolute top-1/2 h-1 w-1 -translate-y-1/2 rounded-full"
+          style={{
+            left: "54%",
+            background: "var(--gold)",
+            boxShadow: "0 0 6px 1px color-mix(in oklab, var(--gold) 70%, transparent)",
+          }}
+        />
+      </span>
+    </span>
+  );
 }
 
 export function FloatingActionButton({
@@ -52,6 +119,7 @@ export function FloatingActionButton({
   avoidSelectors = "[data-fab-avoid]",
   collisionPadding = 18,
   compact = false,
+  premium = false,
   className,
 }: FloatingActionButtonProps) {
   const reduce = useReducedMotion();
@@ -232,7 +300,7 @@ export function FloatingActionButton({
             exit={{ opacity: 0, y: 18, scale: 0.92, transition: { duration: 0.18 } }}
             className={cn("pointer-events-auto", collisionHidden && "pointer-events-none")}
           >
-            <motion.div whileTap={tap} transition={transitions.spring}>
+            <motion.div whileTap={premium ? undefined : tap} transition={transitions.spring}>
               <Link
                 to={to}
                 search={true}
@@ -261,7 +329,12 @@ export function FloatingActionButton({
                 }}
                 aria-label={ariaLabel ?? label}
                 title={ariaLabel ?? label}
-                className="group relative inline-flex items-center overflow-hidden rounded-full bg-gradient-emerald font-display font-bold text-primary-foreground tracking-tight shadow-[0_18px_46px_-14px_color-mix(in_oklab,var(--emerald-core)_70%,transparent),0_0_0_1px_color-mix(in_oklab,var(--emerald-glow)_40%,transparent)] transition-[padding,box-shadow] duration-300 ease-[var(--ease-spring)] focus-visible:ring-2 focus-visible:ring-pearl focus-visible:outline-none"
+                data-premium-fab={premium ? "true" : undefined}
+                className={
+                  premium
+                    ? PREMIUM_FAB_LINK_CLASS
+                    : "group relative inline-flex items-center overflow-hidden rounded-full bg-gradient-emerald font-display font-bold text-primary-foreground tracking-tight shadow-[0_18px_46px_-14px_color-mix(in_oklab,var(--emerald-core)_70%,transparent),0_0_0_1px_color-mix(in_oklab,var(--emerald-glow)_40%,transparent)] transition-[padding,box-shadow] duration-300 ease-[var(--ease-spring)] focus-visible:ring-2 focus-visible:ring-pearl focus-visible:outline-none"
+                }
                 style={{
                   paddingInline: expanded ? "1.25rem" : "0",
                   paddingBlock: 0,
@@ -277,22 +350,31 @@ export function FloatingActionButton({
                       "radial-gradient(50% 50% at 50% 50%, color-mix(in oklab, var(--emerald-glow) 55%, transparent) 0%, transparent 70%)",
                   }}
                 />
-                <span
-                  aria-hidden
-                  className="pointer-events-none absolute inset-0 -translate-x-full opacity-0 transition-all duration-700 group-hover:translate-x-full group-hover:opacity-100"
-                  style={{
-                    background:
-                      "linear-gradient(110deg, transparent 30%, color-mix(in oklab, var(--gold) 55%, transparent) 50%, transparent 70%)",
-                    filter: "blur(6px)",
-                  }}
-                />
+                {premium && <PremiumActionGlow />}
+                {premium ? (
+                  <PremiumActionSweep />
+                ) : (
+                  <span
+                    aria-hidden
+                    className="pointer-events-none absolute inset-0 -translate-x-full opacity-0 transition-all duration-700 group-hover:translate-x-full group-hover:opacity-100"
+                    style={{
+                      background:
+                        "linear-gradient(110deg, transparent 30%, color-mix(in oklab, var(--gold) 55%, transparent) 50%, transparent 70%)",
+                      filter: "blur(6px)",
+                    }}
+                  />
+                )}
                 <span className="relative z-10 grid h-14 w-14 shrink-0 place-items-center">
-                  <motion.span
-                    whileHover={reduce ? undefined : { rotate: 90 }}
-                    transition={transitions.spring}
-                  >
-                    {icon}
-                  </motion.span>
+                  {premium ? (
+                    <span className={PREMIUM_PLUS_CLASS}>{icon}</span>
+                  ) : (
+                    <motion.span
+                      whileHover={reduce ? undefined : { rotate: 90 }}
+                      transition={transitions.spring}
+                    >
+                      {icon}
+                    </motion.span>
+                  )}
                 </span>
                 <AnimatePresence initial={false}>
                   {expanded && (

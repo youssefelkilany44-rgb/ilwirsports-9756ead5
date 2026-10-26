@@ -1179,6 +1179,19 @@ body.modal-open .leaflet-container:not(.leaflet-active) * {
     transform: scale(1.05);
   }
 }
+/* 023 host CTA: one light sweep per 9s cycle. Travels in the first 12% (about
+   1.1s) and idles off-screen on both ends, so the loop jump is never visible. */
+@keyframes ilwir-host-sweep {
+  0% {
+    transform: translateX(-120%) skewX(-12deg);
+  }
+  12% {
+    transform: translateX(220%) skewX(-12deg);
+  }
+  100% {
+    transform: translateX(220%) skewX(-12deg);
+  }
+}
 @keyframes ilwir-flame-flicker {
   0%,
   100% {

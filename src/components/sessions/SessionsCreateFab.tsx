@@ -4,8 +4,13 @@
  * Thin wrapper around the shared FloatingActionButton so positioning,
  * shadow and scroll behavior stay consistent with other FABs (e.g. clubs).
  *
- * `hidden` lets parents suppress it contextually (e.g. while the filter
- * sheet is open) so it never competes with other UI near the tabs.
+ * `hidden` lets parents suppress it contextually. The Sessions page passes
+ * only the filter-sheet state, so the create button is always there on the
+ * tab, including when the list is empty (023: the empty state is the best
+ * moment to ask someone to host).
+ *
+ * `premium` opts into the 023 motion treatment (breathing ring, light sweep,
+ * spring press, rotating "+"). Only this FAB uses it; clubs are unchanged.
  */
 import { Plus } from "lucide-react";
 import { FloatingActionButton } from "@/components/layout/FloatingActionButton";
@@ -23,6 +28,7 @@ export function SessionsCreateFab({ hidden = false }: { hidden?: boolean }) {
       ariaLabel={t("sessions.empty.fallback.cta")}
       hidden={hidden}
       compact
+      premium
     />
   );
 }
