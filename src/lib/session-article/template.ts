@@ -46,6 +46,14 @@ function markdownLink(label: string, url: string): string {
   return `[${inline(label)}](${url.replace(/[()\\]/g, "")})`;
 }
 
+function markFactSections(body: string): string {
+  return body.replace(
+    /(^|\n\n)(## [^\n]+)\n\n([\s\S]*?)(?=\n\n## [^\n]+|$)/g,
+    (_match, gap: string, heading: string, facts: string) =>
+      `${gap}${heading}\n\n<!-- session-facts:start -->\n${facts.trim()}\n<!-- session-facts:end -->`,
+  );
+}
+
 /** Renders a deterministic, facts-only article until an approved AI pass replaces prose. */
 export function renderSessionArticleTemplate(facts: SessionArticleFacts): SessionArticleTemplate {
   const sportFormat = formatLabel(facts);
@@ -135,7 +143,7 @@ export function renderSessionArticleTemplate(facts: SessionArticleFacts): Sessio
     title,
     slug: facts.session.slug,
     excerpt: excerpt || facts.session.title,
-    body_md: sections.join("\n\n"),
+    body_md: markFactSections(sections.join("\n\n")),
     faq,
   };
 }

@@ -53,7 +53,7 @@ Legend: **Files** = touch only these (+ their test). **Test first** = write it, 
   8 sections (section 8 only after end); prayer line omitted without verified data; `numbersAreGrounded` rejects an
   invented "RM25"; `slopLint` rejects "delve"; `sessionArticleIndexable` returns noindex+reason for a new thin
   session, index for an ended session with 3 consented reviews, noindex for private/cancelled/QA.
-- [ ] **T24 (FR-020 wiring).** Call the article step inside `createSessionCore` as non-critical (copy the welcome
+- [x] **T24 (FR-020 wiring).** Call the article step inside `createSessionCore` as non-critical (copy the welcome
   message try/catch). New hook `src/routes/api/public/hooks/session-articles.ts` (AI pass, refresh, backfill, 20 per
   run) + regenerate the route tree. **Test:** `src/test/023-session-article-create.test.ts`: create → one article;
   article failure → session still created; private → draft; QA → none; hook without the cron secret → 401; AI

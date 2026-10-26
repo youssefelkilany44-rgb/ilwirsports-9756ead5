@@ -375,6 +375,21 @@ export async function createSessionCore(supabase: any, userId: string, data: Ses
     }
     // A system welcome is not an acknowledgement of incoming chat messages.
 
+    // Spec 023 FR-020: publish the deterministic session-story template as a
+    // best-effort side effect. The linked article is never allowed to fail a
+    // session that has already committed; the cron hook adds AI prose later.
+    try {
+      const [{ supabaseAdmin }, { createSessionArticleBestEffort }] = await Promise.all([
+        import("@/integrations/supabase/client.server"),
+        import("@/lib/session-article/automation.server"),
+      ]);
+      await createSessionArticleBestEffort(supabaseAdmin as any, row);
+    } catch (articleErr) {
+      console.warn("[createSession] non-critical session article setup failed", {
+        code: (articleErr as any)?.code ?? "unknown",
+      });
+    }
+
     // Instant city auto-broadcast (ILWIR+ perk). Fire-and-forget: tier-gated,
     // KL quiet-hours guarded, verified same-city players only, host-excluded,
     // hard-capped, and it NEVER throws — a broadcast failure must not fail the
