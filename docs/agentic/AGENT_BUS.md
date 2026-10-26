@@ -245,3 +245,9 @@ TASK: Coordinate the cloud queue from CLOUD_SWITCH_PROMPT.md: R1 → T25 → T26
 TOOLS: `ILWIR_SPORTS` MCP tools present (echo OK). Lovable `query_database` present (SELECT OK on project 30f83fcd; live latest migration 20261026110000; 3 articles). Production domain ilwirsports.app is NOT reachable from this container (proxy 403), so live-domain probes are BLOCKED here. `bun.lock` mirror hosts are also refused: deps come from public npm with `--no-package-lock`.
 BOUNDARIES: Only writer. Branch cloud/023 only until merge law. Haiku workers commit, never push. HitPay SANDBOX. No vite build, no Lovable agent contact, no secrets.
 - 2026-10-26 cloud progress: R1, T25a/b, T26a/b, T06+R3+R5, T07–T11, T19, T27 (partial: no sender/opt-in UI), S016 + spec 025 audit + S001/2/6/7/8/9/10/12, spec 022 checkbox reconcile, spec 024 Phase A (spec/plan/tasks/analyze on defaults), Phase D addendum — all on cloud/023 (head beec39acc), reviewed + tsc 0 by the cloud coordinator. Running: T12, T13+T17, T15+T16. Next: T14, T18, T20, T21 → merge.
+
+### CHECK-OUT 2026-10-26 — Claude (cloud coordinator) — spec 023 merged + live DB
+DID: spec 023 complete on cloud/023 (see PROGRESS.md + HANDOFF top entry); spec 025 audit + gaps; spec 024 Phase A; Phase D addendum; 4 migrations applied LIVE and tracked; main fast-forwarded after PRE-PUSH GUARD OK.
+EVIDENCE: tsc 0; review-diff 0; guard OK; 406 tests in 31 023 files; 146/147 regression (1 pre-existing).
+NOT DONE: owner Publish; session-articles cron (after Publish); live-domain checks (blocked from cloud); Phase D; marketing sender; native-speaker i18n check; owner decisions S003/S004/S005/S013–S015 and 024 O-1..O-3.
+NEXT: Publish → cron → live verify → Phase D.
