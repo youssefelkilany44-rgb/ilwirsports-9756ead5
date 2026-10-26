@@ -9,6 +9,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { getSport, citySlug } from "@/lib/seo-taxonomy";
+import { excludesNonIndexableSessionArticles } from "@/lib/session-article/visibility";
 import { isCityHubIndexable } from "@/lib/sport-hub-indexable";
 
 const HUB_READ_ERROR = "Unable to load sport hub data. Please try again.";
@@ -82,6 +83,7 @@ export const getSportHub = createServerFn({ method: "GET" })
         .select("slug, title, excerpt, published_at, hero_url, city")
         .eq("status", "published")
         .eq("sport_slug", sport.slug)
+        .or(excludesNonIndexableSessionArticles)
         .order("published_at", { ascending: false, nullsFirst: false })
         .limit(12),
     ]);
@@ -200,6 +202,7 @@ export const getSportCityHub = createServerFn({ method: "GET" })
         .select("slug, title, excerpt, published_at, hero_url, city")
         .eq("status", "published")
         .eq("sport_slug", sport.slug)
+        .or(excludesNonIndexableSessionArticles)
         .order("published_at", { ascending: false, nullsFirst: false })
         .limit(50),
     ]);
@@ -284,6 +287,7 @@ export const listSportHubCoverage = createServerFn({ method: "GET" }).handler(
         .from("articles")
         .select("sport_slug, city, updated_at")
         .eq("status", "published")
+        .or(excludesNonIndexableSessionArticles)
         .limit(2000),
     ]);
     if (sessionsRes.error || clubsRes.error || articlesRes.error) {

@@ -8,6 +8,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { SPORTS, COUNTRIES, getCountry } from "@/lib/seo-taxonomy";
+import { excludesNonIndexableSessionArticles } from "@/lib/session-article/visibility";
 
 export interface CountryHubPayload {
   country: { code: string; name: string };
@@ -41,6 +42,7 @@ export const getCountryHub = createServerFn({ method: "GET" })
         .eq("country_code", country.code)
         .in("status", ["published", "scheduled"])
         .lte("published_at", nowIso)
+        .or(excludesNonIndexableSessionArticles)
         .order("published_at", { ascending: false })
         .limit(200),
       supabaseAdmin

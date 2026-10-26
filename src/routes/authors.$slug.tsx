@@ -6,6 +6,7 @@
 import { createFileRoute, Link, notFound, redirect } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { excludesNonIndexableSessionArticles } from "@/lib/session-article/visibility";
 import { APP_ORIGIN, APP_BRAND, brandedUrl } from "@/lib/routes";
 import {
   buildBreadcrumbJsonLd,
@@ -113,6 +114,7 @@ const listAuthorArticles = createServerFn({ method: "GET" })
       .from("articles")
       .select("slug, title, excerpt, published_at, hero_url")
       .eq("status", "published")
+      .or(excludesNonIndexableSessionArticles)
       .in("author_name", data.author_names)
       .order("published_at", { ascending: false })
       .limit(50);

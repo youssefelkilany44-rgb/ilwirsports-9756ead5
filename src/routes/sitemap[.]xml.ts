@@ -20,6 +20,7 @@
  */
 import { createFileRoute } from "@tanstack/react-router";
 import type {} from "@tanstack/react-start";
+import { excludesNonIndexableSessionArticles } from "@/lib/session-article/visibility";
 
 const BASE_URL = "https://ilwirsports.app";
 
@@ -45,7 +46,8 @@ async function publishedArticleCount(): Promise<number> {
     const { count, error } = await supabaseAdmin
       .from("articles")
       .select("slug", { count: "exact", head: true })
-      .eq("status", "published");
+      .eq("status", "published")
+      .or(excludesNonIndexableSessionArticles);
     if (error || typeof count !== "number") return 0;
     return count;
   } catch {

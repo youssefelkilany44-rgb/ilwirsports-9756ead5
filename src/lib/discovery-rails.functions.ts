@@ -9,6 +9,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { excludesNonIndexableSessionArticles } from "@/lib/session-article/visibility";
 import { selectTrendingClubs } from "@/lib/discovery-rails-select";
 import {
   SPORTS,
@@ -161,12 +162,14 @@ export const getDiscoveryRails = createServerFn({ method: "GET" })
             .from("articles")
             .select("slug, title, sport_slug, country_code, city, published_at")
             .eq("status", "published")
+            .or(excludesNonIndexableSessionArticles)
             .order("published_at", { ascending: false, nullsFirst: false })
             .limit(40),
           supabaseAdmin
             .from("articles")
             .select("slug, title, published_at")
             .eq("status", "published")
+            .or(excludesNonIndexableSessionArticles)
             .order("published_at", { ascending: false, nullsFirst: false })
             .limit(8),
         ]),

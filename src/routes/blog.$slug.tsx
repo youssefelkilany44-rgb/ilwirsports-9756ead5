@@ -96,6 +96,7 @@ export const Route = createFileRoute("/blog/$slug")({
     const description = loaderData.excerpt ?? loaderData.title;
     const image = loaderData.hero_url ?? "/og-default.jpg?v=3";
     const robots = loaderData.is_unenriched_product_article === true
+      || loaderData.is_session_article_noindex === true
       ? [{ name: "robots", content: "noindex,follow" }]
       : [];
     return {

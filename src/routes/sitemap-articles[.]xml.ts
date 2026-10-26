@@ -8,6 +8,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import type {} from "@tanstack/react-start";
 import { renderUrlset, type SitemapEntry } from "@/lib/sitemap-shared";
+import { excludesNonIndexableSessionArticles } from "@/lib/session-article/visibility";
 
 export const Route = createFileRoute("/sitemap-articles.xml")({
   server: {
@@ -18,6 +19,7 @@ export const Route = createFileRoute("/sitemap-articles.xml")({
           .from("articles")
           .select("slug, updated_at")
           .eq("status", "published")
+          .or(excludesNonIndexableSessionArticles)
           .order("updated_at", { ascending: false })
           .limit(5000);
         const entries: SitemapEntry[] = (data ?? []).map((row) => ({

@@ -213,7 +213,22 @@ vi.mock("@/integrations/supabase/client.server", () => ({
           if (op === "is") return actual === value;
           if (op === "in") return Array.isArray(value) && value.includes(actual);
           if (op === "lte") return String(actual ?? "") <= String(value);
+          if (op === "or") return orMatches(row, String(value));
           return true;
+        });
+      // PostgREST `or=(a.op.v,b.op.v)`: any clause matches. `metadata->>key` is
+      // text in Postgres, so JSON true compares as "true" and missing as null.
+      const orMatches = (row: Record<string, any>, expr: string) =>
+        expr.split(",").some((clause) => {
+          const [column, op, ...rest] = clause.split(".");
+          const expected = rest.join(".");
+          const raw = column.startsWith("metadata->>")
+            ? row.metadata?.[column.slice("metadata->>".length)]
+            : row[column];
+          const text = raw == null ? null : String(raw);
+          if (op === "is") return expected === "null" ? text === null : text === expected;
+          if (op === "eq") return text === expected;
+          throw new Error(`fake supabase: unsupported or-clause ${clause}`);
         });
       const query: any = {
         select: () => query,
@@ -222,6 +237,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
         is: (column: string, value: unknown) => (filters.push(["is", column, value]), query),
         in: (column: string, value: unknown) => (filters.push(["in", column, value]), query),
         lte: (column: string, value: unknown) => (filters.push(["lte", column, value]), query),
+        or: (expr: string) => (filters.push(["or", "", expr]), query),
         order: () => query,
         limit: () => query,
         update: (value: unknown) => (operation = "update", payload = value, query),

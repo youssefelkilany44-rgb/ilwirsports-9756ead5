@@ -8,6 +8,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { excludesNonIndexableSessionArticles } from "@/lib/session-article/visibility";
 import { SPORTS, sportHubPath, sportCityPath, getSport } from "@/lib/seo-taxonomy";
 
 const Input = z.object({
@@ -64,6 +65,7 @@ async function fetchRelatedArticles(opts: {
     .from("articles")
     .select("id, slug, title, excerpt, sport_slug, city, published_at")
     .eq("status", "published")
+    .or(excludesNonIndexableSessionArticles)
     .order("published_at", { ascending: false, nullsFirst: false })
     .limit(6);
   if (opts.sportSlug) q = q.eq("sport_slug", opts.sportSlug);

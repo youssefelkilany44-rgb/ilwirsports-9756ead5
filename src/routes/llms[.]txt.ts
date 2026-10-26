@@ -12,6 +12,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import type {} from "@tanstack/react-start";
 import { LLMS_CURATED } from "@/lib/llms-static";
+import { excludesNonIndexableSessionArticles } from "@/lib/session-article/visibility";
 import { fillProductSeo } from "@/lib/store/product-seo";
 
 const CACHE_CONTROL = "public, max-age=3600, s-maxage=3600";
@@ -61,6 +62,7 @@ export const Route = createFileRoute("/llms.txt")({
             .from("articles")
             .select("slug, title, excerpt, meta_description")
             .eq("status", "published")
+            .or(excludesNonIndexableSessionArticles)
             .not("slug", "is", null)
             .order("published_at", { ascending: false })
             .limit(2000);

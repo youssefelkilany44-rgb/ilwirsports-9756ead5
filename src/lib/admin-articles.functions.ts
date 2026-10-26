@@ -11,6 +11,7 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { recordAdminAudit, recordAdminAuditWithResult } from "@/lib/admin-audit.server";
 import { assertAdmin } from "@/lib/require-admin.server";
 import { FOUNDER_LEGACY_NAMES, FOUNDER_NAME } from "@/lib/seo-jsonld";
+import { isNoindexSessionArticle } from "@/lib/session-article/visibility";
 import {
   articleKind,
   usesGeographyChecks,
@@ -982,6 +983,8 @@ export const getPublicArticle = createServerFn({ method: "GET" })
         : {};
     const is_unenriched_product_article =
       articleMeta.auto === true && articleMeta.enriched !== true;
+    // Spec 023 T25: a session article is noindex unless metadata.indexable === true.
+    const is_session_article_noindex = isNoindexSessionArticle(articleMetadata);
 
     // Founder byline contract (SEO E-E-A-T): every public article carries an
     // explicit author identity. The founder byline links the Person JSON-LD
@@ -998,7 +1001,13 @@ export const getPublicArticle = createServerFn({ method: "GET" })
       ? "Founder, ILWIR Sports"
       : "Editor, ILWIR Sports";
 
-    return { ...publicRow, author_byline, author_title, is_unenriched_product_article };
+    return {
+      ...publicRow,
+      author_byline,
+      author_title,
+      is_unenriched_product_article,
+      is_session_article_noindex,
+    };
   });
 
 export const getRelatedArticles = createServerFn({ method: "GET" })

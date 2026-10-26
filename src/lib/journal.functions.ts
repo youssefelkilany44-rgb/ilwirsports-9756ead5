@@ -7,6 +7,7 @@
  * and never hard-coded.
  */
 import { createServerFn } from "@tanstack/react-start";
+import { excludesNonIndexableSessionArticles } from "@/lib/session-article/visibility";
 import {
   buildAutoRecapOnSessionEnd,
   buildRecapInternalLinks,
@@ -118,6 +119,7 @@ export const getJournalOverview = createServerFn({ method: "GET" }).handler(
         "id, slug, title, excerpt, hero_url, sport_slug, city, country_code, published_at, updated_at, author_name",
       )
       .eq("status", "published")
+      .or(excludesNonIndexableSessionArticles)
       .order("published_at", { ascending: false })
       .limit(200);
 
