@@ -11,7 +11,7 @@ import { useQuery } from "@tanstack/react-query";
 import { LineupPitch } from "@/components/lineup/LineupPitch";
 import { LineupTeamTabs } from "@/components/lineup/LineupTeamTabs";
 import type { LineupView } from "@/components/lineup/types";
-import type { PublicLineupView } from "@/lib/lineup/lineup.server";
+import type { PublicLineupView } from "@/lib/lineup/lineup-types";
 import { formationsFor } from "@/lib/lineup/formations";
 import {
   buildWhatsAppListText,

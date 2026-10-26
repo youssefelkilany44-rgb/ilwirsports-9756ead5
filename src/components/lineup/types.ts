@@ -10,7 +10,7 @@ export type {
   LineupTeam,
   LineupTick,
   LineupView,
-} from "@/lib/lineup/lineup.server";
+} from "@/lib/lineup/lineup-types";
 
 /** Brand tone for a team, mapped from the team colour string. */
 export type TeamTone = "green" | "gold" | "white" | "graphite";
