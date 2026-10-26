@@ -86,14 +86,14 @@ describe("Spec 019 T208: article MCP tools", () => {
     }
   });
 
-  it("the registry is pinned at 140 tools", () => {
+  it("the registry is pinned at 142 tools", () => {
     const files = readdirSync("src/lib/mcp/tools").filter(
       (f) => !f.startsWith("_") && f.endsWith(".ts"),
     );
-    expect(files.length).toBe(140);
+    expect(files.length).toBe(142);
     const src = readFileSync("src/lib/mcp/index.ts", "utf8");
     const imports = [...src.matchAll(/from "\.\/tools\/([^"]+)"/g)].map((m) => m[1]);
-    expect(imports).toHaveLength(140);
+    expect(imports).toHaveLength(142);
   });
 
   it("every tool refuses a non-staff caller", async () => {

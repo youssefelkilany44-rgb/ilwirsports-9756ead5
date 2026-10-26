@@ -2,6 +2,7 @@ import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import { APP_ORIGIN } from "@/lib/routes";
 import { buildSessionReviewMcpLinks } from "@/lib/mcp/session-review-links";
+import { getSessionArticleSummary } from "@/lib/session-article/lookup.server";
 import { errorResult, jsonResult, supabaseForUser } from "./_admin";
 import { requireStaff } from "./_staff";
 
@@ -70,6 +71,9 @@ export default defineTool({
       return errorResult("Could not load the session's public review status.", "review_status_unavailable");
     }
 
+    // Spec 023 FR-024: the session story article. Fails soft to "none"; never throws.
+    const article = await getSessionArticleSummary(sb, session_id);
+
     const title = String((session as { title?: unknown }).title ?? "this session").trim() || "this session";
     const slug = (session as { slug?: unknown }).slug ?? null;
     const links = buildSessionReviewMcpLinks({
@@ -90,6 +94,8 @@ export default defineTool({
       whatsapp_text,
       whatsapp_url,
       og_image_url,
+      article_url: article.article_url,
+      session_article_status: article.article_status,
     });
   },
 });

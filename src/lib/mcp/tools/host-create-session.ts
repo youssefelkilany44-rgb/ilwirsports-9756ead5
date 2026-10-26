@@ -12,6 +12,7 @@ import { mapsUrl } from "@/lib/geocode.server";
 import { genderToDb, missingSteps, perPlayerCents } from "@/lib/session-create-guide";
 import { toMalaysiaIso } from "@/lib/format-datetime";
 import { classifyToolError } from "../_telemetry";
+import { getSessionArticleSummary } from "@/lib/session-article/lookup.server";
 
 function safeDatabaseError(operation: string, error: unknown) {
   const postgresCode = String((error as { code?: unknown } | null)?.code ?? "");
@@ -262,10 +263,13 @@ export default defineTool({
     }
     const hostSeated = (parts ?? []).some((p: any) => p.user_id === userId);
     const slug = row?.slug ?? null;
+    // Spec 023 FR-024: the session story article is written by createSessionCore; null until it exists.
+    const article = await getSessionArticleSummary(sb, row.id);
     return jsonResult(
       {
         status: "created",
         session_id: row.id,
+        article_url: article.article_url,
         start_at: row.start_at ?? start,
         end_at: row.end_at ?? end,
         start_at_myt: fmtMyt(row.start_at ?? start, true),

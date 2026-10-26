@@ -2,6 +2,7 @@ import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import { requestSessionReviewNudgesForHost } from "@/lib/session-reviews.nudges.server";
 import { buildSessionReviewMcpLinks } from "@/lib/mcp/session-review-links";
+import { getSessionArticleSummary } from "@/lib/session-article/lookup.server";
 import { errorResult, jsonResult, supabaseForUser } from "./_admin";
 
 export default defineTool({
@@ -50,7 +51,14 @@ export default defineTool({
         userId,
         supabase,
       });
-      return jsonResult({ ...result, ...links });
+      // Spec 023 FR-024: the session story article. Fails soft to "none"; never throws.
+      const article = await getSessionArticleSummary(supabase, session_id);
+      return jsonResult({
+        ...result,
+        ...links,
+        article_url: article.article_url,
+        session_article_status: article.article_status,
+      });
     } catch (error) {
       const code = (error as Error)?.message === "session_host_required"
         ? "forbidden"

@@ -150,6 +150,9 @@ import adminReviewsModerateTool from "./tools/admin-reviews-moderate";
 import shareArticleTool from "./tools/share-article";
 import adminArticleCommentsModerateTool from "./tools/admin-article-comments-moderate";
 import getSessionReviewLinkTool from "./tools/get-session-review-link";
+// Spec 023 FR-024 — session story article status (read) and staff regeneration (preview -> confirm)
+import getSessionArticleTool from "./tools/get-session-article";
+import adminRegenerateSessionArticleTool from "./tools/admin-regenerate-session-article";
 
 // Use the direct Supabase issuer, not the .lovable.cloud proxy — mcp-js rejects
 // a proxy issuer under RFC 8414. VITE_SUPABASE_PROJECT_ID is inlined by Vite at
@@ -176,6 +179,7 @@ const ILWIR_MCP_INSTRUCTIONS = [
   "PROMO CAMPAIGNS: admin_send_promo_campaign (preview -> confirm_token -> audit); include an 8+ character reason, review the exact audience/timing/copy preview, then confirm only with the returned token. Use category=promos policy; delivery honors opted-out categories, minimal mode, and user-local quiet hours.",
   "ADMIN SINGLE-USER PUSH: admin_campaign_action(action=send_user_message) targets one verified profile only, uses category=messages, rejects PII-bearing copy, and sends through the normal opt-out/quiet-hours dispatcher. Preview the exact target and copy, then confirm with confirm_token; no email is sent by this action.",
   "ADMINS: to contact members (e.g. WhatsApp) use admin_user_contact_directory — full numbers + wa.me links, admin-only and audited; always state the purpose. Members missing a number: has_phone=false.",
+  "SESSION STORY: get_session_article returns a session's story article status (pending, live_noindex with reason, live_indexed, private_draft, none) and its public URL for the host, a player or staff. Staff regenerate one session story with admin_regenerate_session_article (preview -> confirm_token; locked prose is refused).",
   "TIMEOUTS: a [timeout] result means the response deadline passed; the operation may still finish. Check its status before retrying a write.",
   "SAFETY: never expose phone numbers to non-admins, nor emails, payment or worship data. A host alone never marks attendance. If a tool refuses, explain the reason in plain words and offer the next step.",
 ].join("\n\n");
@@ -331,6 +335,8 @@ export default defineMcp({
     shareArticleTool,
     adminArticleCommentsModerateTool,
     getSessionReviewLinkTool,
+    getSessionArticleTool,
+    adminRegenerateSessionArticleTool,
   ]),
 });
 
