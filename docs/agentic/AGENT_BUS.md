@@ -257,3 +257,8 @@ DID: /sessions Host button; guardrails + build gate; i18n split; league E commit
 EVIDENCE: vitest on 48 changed files = 647 passed / 9 intentionally red (RV2 specs); session-core-contract PASS (39); guardrail tests green; route-mount test green after regen.
 NOT DONE: Publish + live checks; apply M1–M4/140150/160000; RV2 nudge+MCP; wiring cards; guest-email match; SB-A..SB-H lanes; LG-1..LG-5; spec 025 owner items; Phase D.
 NEXT: PC coordinator: `docs/agentic/PC_SWITCH_PROMPT.md`.
+
+### UPDATE 2026-10-26 (later) — Claude (cloud coordinator)
+DID: applied LIVE and tracked (md5-verified, one transaction each) migrations 20261026140000, 140100, 140150, 140200, 140300, 160000; hardened the claims triggers to fail-safe; smoke-tested the claims/XP logic on real rows in a rolled-back transaction (claim on pending, 0 XP pending, 40 XP after pass, idempotent, hide reverses); generated one standalone prompt per lane in docs/agentic/bus/pc-lanes/; ran the full pre-push guard with a production build; merged to main per the result in HANDOFF.
+NOT DONE: Publish + live checks; remaining lanes (docs/agentic/bus/pc-lanes/README.md).
+NEXT: PC coordinator: docs/agentic/PC_SWITCH_PROMPT.md.

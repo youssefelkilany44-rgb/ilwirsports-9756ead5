@@ -45,11 +45,13 @@
 | D8 | HitPay stays **sandbox**. | standing | — |
 | D9 | Recommended defaults applied for backlog questions where the owner did not answer (Q1 honest recurrence label; Q2 host shown only as Host chip; Q3 include_host seats/unseats the host and refuses when full; Q9 leaderboards YES, notifications NO rings; Q11 WhatsApp labels stay English; Q12 keep footer links; Q13 host display name allowed; Q14 keep global ai_calls flag; Q15 keep sticky bottom bar; Q16 keep "Payment check needed"). | 2026-10-26 | Defaults only; none of the code lanes for Q1–Q3 finished |
 | D10 | PC is the workplace from now on; cloud usage exhausted. | 2026-10-26 | This handoff |
+| D12 | **Attendance rule, clarified by the owner (latest message):** only a player who **JOINED the session first** and then reviews counts as played (attendance + leaderboard XP). A guest, an unmatched reviewer, or anyone who did not join the session gets **no** attendance. Implemented exactly so: `apply_review_attendance` requires a `joined` participant row (not waitlist, not host); guest reviews are `not_member` no-ops. The verified-email guest match (D2) only upgrades a guest to a member review when the verified account **had joined**. | 2026-10-26 | Implemented + smoke-tested live (rolled back) |
+| D13 | "Apply the migrations" — authorization to apply the pending league + claims migrations, and to push everything so Lovable picks it up. | 2026-10-26 | Migrations `140000`, `140100`, `140150`, `140200`, `140300`, `160000` APPLIED live (md5-verified); push to `main` see HANDOFF |
 | D11 | (coordinator, live change) `cron.alter_job(362 …)` now calls the session-articles hook with `timeout_milliseconds := 60000` (pg_net default 5 s was timing out every enrichment run). Not in git. | 2026-10-26 | LIVE |
 
 ## D. Still open — ask the owner ONCE, in one message, plain words
 
-1. **"Saturation"** — what did you mean? (He asked "what is the thing about saturation that I told you?"; no earlier mention found in repo/memory/transcripts.)
+1. ~~"Saturation"~~ — **CLOSED by the owner: it was stray speech-to-text words, "out of nowhere". Ignore it.**
 2. **"The other fee"** — probably the product **feeds** (Google XML, Meta CSV, TikTok CSV)? The feed-diff false-mismatch fix is on `main` but needs Publish to verify.
 3. Review-attendance details: (a) the **attendance leaderboard** counts only QR `attended_at`, so review-claimed players are not on it — confirm that is intended (recommended: yes); (b) should a review-claimed attendance **keep a streak alive** (recommended: no, until you decide); (c) `review_attendance` XP waits for the staff pass (review status `visible`) — confirm.
 4. Waitlist backfill (backlog Q4): build the T-60 confirmation + arrival-time prompt now? Needs exact copy/timing. Escalation stops at messaging (no player-facing calls).

@@ -3,7 +3,7 @@
 How to use: the PC coordinator (see `docs/agentic/PC_SWITCH_PROMPT.md`) spawns ONE worker per lane below (Haiku 5.5, effort max;
 or paste into a separate Claude/Codex session). A worker prompt = **§0 COMMON PREAMBLE** + one **lane** + the **report format**.
 Lanes in one row of §1 that say "parallel OK" touch disjoint files. A worker's report is a claim: the coordinator re-runs the
-tests, reads the diff, then commits explicit paths. Nothing here has been applied to any database.
+tests, reads the diff, then commits explicit paths. The six pending migrations (`140000`…`160000`) ARE now applied live; any NEW migration a lane writes is applied by the coordinator (PC_SWITCH_PROMPT §5).
 
 ## §0 COMMON PREAMBLE (paste at the top of every worker prompt)
 
@@ -52,7 +52,7 @@ BLOCKED / NOT DONE / NEXT / FILES (absolute paths) / SKILLS TABLE (only skills r
 | SB-F | Home post-session recap + counts >1000 + one QA rule (SB-13, SB-25, SB-24) | NOT STARTED | — | CONSERVATIVE |
 | SB-G | Roster host row + include_host seat (SB-08, SB-09) then participant-action tests (SB-10/11) | NOT STARTED | SB-E | YES |
 | SB-H | Review list paging (SB-31) | NOT STARTED | RV1, RV3 | CONSERVATIVE |
-| LG-1 | League wiring + T028/FR-038 leftovers | NOT STARTED | M1–M4 applied | NO |
+| LG-1 | League wiring + T028/FR-038 leftovers | NOT STARTED | (M1–M4 are applied) | NO |
 | LG-2 | FR-029/FR-030 on EVERY league create path | NOT STARTED | — | NO |
 | LG-3 | Staff write RPCs for teams/fixtures/result entry/close + fix unchecked season status update | NOT STARTED (owner default: RPCs) | M1 applied | NO |
 | LG-4 | Anonymous projection RPCs (match events, squads, leaders, roster) | NOT STARTED | M1 applied | NO |
