@@ -139,6 +139,13 @@ const TEMPLATE_LABEL_KEY: Record<string, string> = {
   mini_playoff: "sessions.chip.miniPlayoff",
 };
 
+const RECURRENCE_LABEL_KEY: Record<string, string> = {
+  "FREQ=DAILY": "sessions.chip.daily",
+  "FREQ=WEEKLY": "sessions.chip.weekly",
+  "FREQ=WEEKLY;INTERVAL=2": "sessions.chip.biweekly",
+  "FREQ=MONTHLY": "sessions.chip.monthly",
+};
+
 const cap = (v: string) => v.charAt(0).toUpperCase() + v.slice(1);
 
 export function buildSessionChips(input: SessionChipInput): Chip[] {
@@ -300,8 +307,15 @@ export function buildSessionChips(input: SessionChipInput): Chip[] {
     push({ key: "x:ai", labelKey: "sessions.chip.aiModerated", group: "extras", tone: "violet", icon: DiamondIcon });
   if (input.prayer_break)
     push({ key: "x:prayer", labelKey: "sessions.chip.prayerBreak", group: "extras", tone: "gold", icon: Moon });
-  if (input.recurrence_rule)
-    push({ key: "x:weekly", labelKey: "sessions.chip.weekly", group: "extras", tone: "muted", icon: Repeat });
+  if (input.recurrence_rule) {
+    push({
+      key: "x:recurrence",
+      labelKey: RECURRENCE_LABEL_KEY[input.recurrence_rule] ?? "sessions.chip.repeats",
+      group: "extras",
+      tone: "muted",
+      icon: Repeat,
+    });
+  }
 
   // 8b. SPORT-SPECIFIC SETTINGS — resolve labels from the per-sport schema
   // so every chip the host picked while creating shows up here too.

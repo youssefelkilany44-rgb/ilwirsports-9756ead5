@@ -33,12 +33,13 @@ import { safeSubscribe, safeRemoveChannel } from "@/integrations/supabase/safe-c
 import { currentUserId } from "@/lib/current-user";
 import { useUserId } from "@/hooks/use-user-id";
 import { isActorChangedError, readForSessionActor } from "@/lib/session-query-actor";
+import { deriveMineList, deriveNearbyList } from "@/lib/sessions-list-derive";
 import {
-  deriveMapMarkers,
-  deriveMineList,
-  deriveNearbyList,
-} from "@/lib/sessions-list-derive";
-import { SessionMapView } from "@/components/sessions/SessionMapView";
+  captureScrollAnchorId,
+  findScrollAnchorIndex,
+  readScrollAnchor,
+  writeScrollAnchor,
+} from "@/lib/sessions-scroll-anchor";
 import { useScrollFps } from "@/lib/perf";
 import { useIsAuthLapsed } from "@/lib/auth-lapse";
 import { AuthLapseEmpty } from "@/components/AuthLapseEmpty";
@@ -322,7 +323,6 @@ function SessionsPage() {
   const [filterSheetOpen, setFilterSheetOpen] = useState(false);
   const [query, setQuery] = useState(initial.query);
   const debouncedQuery = useDebounce(query, 300);
-  const [showMap, setShowMap] = useState(false);
   // Hydration guard: the "hosting" sort below reads `Date.now()` to float
   // live sessions to the top. That value differs between SSR and the first
   // client render, which flips the sort order and produces React error #418
@@ -346,7 +346,7 @@ function SessionsPage() {
   // browser location is still /sessions at the exact moment we navigate AND
   // (c) the search has actually changed.
   useEffect(() => {
-    savePersistedSessionsState({ filters, fee, when, query, showMap });
+    savePersistedSessionsState({ filters, fee, when, query, showMap: false });
     if (typeof window === "undefined") return;
     if (!didMountFilterSyncRef.current) {
       didMountFilterSyncRef.current = true;
@@ -381,7 +381,7 @@ function SessionsPage() {
     navLog("sessions", "filter-sync replace-navigate", next);
     void navigate({ search: next as any, replace: true, resetScroll: false });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filters, fee, when, query, showMap]);
+  }, [filters, fee, when, query]);
 
   // Mirror the sheet's distance display picks into the global distance store
   // so cards format their distance the same way.
@@ -603,8 +603,6 @@ function SessionsPage() {
   }, [deferredIsMineTab, grouped, deferredSubTab, mounted]);
 
   const displayList = deferredIsMineTab ? mineList : list;
-
-  const mapMarkers = useMemo(() => deriveMapMarkers(list), [list]);
   const listIdsRef = useRef<Set<string>>(new Set());
   useEffect(() => {
     listIdsRef.current = new Set(list.map((s: any) => s.id));
@@ -1326,6 +1324,41 @@ function SessionsList({
     overscan: 6,
     measureElement: (el) => el.getBoundingClientRect().height,
   });
+
+  // SB-05: restore scroll by session id, not pixel offset. The anchor is the row at the
+  // viewport top; it is re-resolved against the fresh list on return.
+  const scrollRestoredRef = useRef(false);
+  const captureAnchorRef = useRef<() => void>(() => {});
+  captureAnchorRef.current = () => {
+    if (typeof window === "undefined" || !parentRef.current) return;
+    const top = -parentRef.current.getBoundingClientRect().top;
+    const rows = rowVirtualizer
+      .getVirtualItems()
+      .map((vi) => ({ id: list[vi.index]?.id ?? "", start: vi.start }))
+      .filter((r) => r.id !== "");
+    writeScrollAnchor(captureScrollAnchorId(rows, top));
+  };
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const onPageHide = () => captureAnchorRef.current();
+    window.addEventListener("pagehide", onPageHide);
+    return () => {
+      captureAnchorRef.current();
+      window.removeEventListener("pagehide", onPageHide);
+    };
+  }, []);
+  useEffect(() => {
+    if (scrollRestoredRef.current || list.length === 0) return;
+    scrollRestoredRef.current = true;
+    const anchorId = readScrollAnchor();
+    const index = findScrollAnchorIndex(
+      list.map((s: any) => s.id as string),
+      anchorId,
+    );
+    if (index < 0) return;
+    rowVirtualizer.scrollToIndex(index, { align: "start" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [list.length]);
 
   // Track scroll FPS + virtualization effectiveness for this list.
   useScrollFps("sessions-list", () => ({

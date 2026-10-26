@@ -313,14 +313,27 @@ describe("022 UX T082 — accessibility pins", () => {
   }, 120000);
 
   // -------------------------------------------------------------------------
-  // 3. D11-F3 — the chips list is a real list
+  // 3. D11-F3 — the Sessions tab and chip lists
   // -------------------------------------------------------------------------
 
-  it("D11-F3: every child of the session-chips role=list is a role=listitem", async () => {
+  it("D11-F3: the Sessions tab uses its named virtual list and its chip list has valid semantics", async () => {
+    const tabCode = readCode("src/routes/_tabs.sessions.tsx");
+    expect(tabCode).toMatch(
+      /data-testid="sessions-mode-tabs"[\s\S]*?role="tablist"[\s\S]*?aria-label=\{t\("sessions\.title"\)\}/,
+    );
+    expect(tabCode).toMatch(/role="tab"[\s\S]*?aria-selected=/);
+    expect(tabCode).toMatch(/<SessionsList\s+list=\{displayList\}/);
+    const listSource = tabCode.match(/function SessionsList\([\s\S]*?\nfunction HistoryTruncatedBanner/);
+    expect(listSource, "the active Sessions tab must render its virtualized list").not.toBeNull();
+    expect(listSource![0]).toContain("<SessionRow");
+    expect(listSource![0]).toContain('aria-label={t("sessions.results.aria", { count: list.length })}');
+    // The virtualized rows are not ARIA listitems, so the containing section must not claim list semantics.
+    expect(listSource![0]).not.toMatch(/role=["']list["']/);
+
     const { SessionChips } = await import("@/components/sessions/SessionChips");
     const { rendered } = await renderInProbe(<SessionChips input={CHIP_INPUT} />);
     const list = rendered.container.querySelector('[role="list"]');
-    expect(list, "the chips wrapper must render as a list").not.toBeNull();
+    expect(list, "the session card chips must render as a list").not.toBeNull();
 
     const kids = Array.from(list!.children);
     expect(kids.length, "the list must not be empty").toBeGreaterThan(0);
@@ -331,7 +344,6 @@ describe("022 UX T082 — accessibility pins", () => {
       ).toBe("listitem");
     }
 
-    // …and axe's own aria-required-children agrees, having actually run.
     const axe = (await import("axe-core")).default;
     const result = await axe.run(rendered.container, {
       runOnly: { type: "rule", values: ["aria-required-children"] },
@@ -339,12 +351,10 @@ describe("022 UX T082 — accessibility pins", () => {
     expect(result.violations.map((v) => v.id)).not.toContain("aria-required-children");
     expect(result.incomplete.map((i) => i.id)).not.toContain("aria-required-children");
 
-    // Source pin: the roles are structural, not incidental to one variant.
     const code = readCode("src/components/sessions/SessionChips.tsx");
     expect(code).toContain('role="list"');
     expect(code).toContain('role="listitem"');
   }, 120000);
-
   // -------------------------------------------------------------------------
   // 4. D11-F4 — the Leaflet markers carry accessible names
   // -------------------------------------------------------------------------
@@ -379,6 +389,72 @@ describe("022 UX T082 — accessibility pins", () => {
 
     // The session marker is already 56×56.
     expect(code).toMatch(/iconSize: \[56, 56\]/);
+  });
+
+  // -------------------------------------------------------------------------
+  // SB-22 — active tab cleanup and /sessions/map marker pins
+  // -------------------------------------------------------------------------
+
+  it("SB-22: the active Sessions tab has no disconnected in-tab map state", () => {
+    const code = readCode("src/routes/_tabs.sessions.tsx");
+    expect(code).not.toContain("SessionMapView");
+    expect(code).not.toContain("deriveMapMarkers");
+    expect(code).not.toMatch(/const\s+\[\s*showMap\s*,\s*setShowMap\s*\]\s*=\s*useState/);
+    expect(code).not.toMatch(/\bsetShowMap\b/);
+    expect(code).not.toMatch(/const\s+mapMarkers\s*=/);
+    expect(code).toContain("showMap: false");
+  });
+
+  it("SB-05: the Sessions tab restores scroll by session id and keeps the create FAB list-independent", () => {
+    const code = readCode("src/routes/_tabs.sessions.tsx");
+    expect(code).toContain('from "@/lib/sessions-scroll-anchor"');
+    expect(code).toMatch(/captureScrollAnchorId\(rows, top\)/);
+    expect(code).toMatch(/findScrollAnchorIndex\(/);
+    expect(code).toMatch(/rowVirtualizer\.scrollToIndex\(index/);
+    expect(code).not.toMatch(/<SessionsCreateFab[^>]*hidden=\{[^}]*(displayList|list)\.length/);
+  });
+
+  it("SB-22: /sessions/map markers keep names and 44px hit targets", async () => {
+    const code = readCode("src/routes/sessions.map.tsx");
+    expect(code).toMatch(/<DarkLeafletMap\b/);
+    expect(code).toMatch(
+      /const safeTitle = escapeAttr\(m\.title \|\| "Session"\);[\s\S]*?iconSize: \[44, 44\],[\s\S]*?html: `<div role="img" aria-label="\$\{safeTitle\}"[^`]*width:44px;height:44px;/,
+    );
+    expect(code).toMatch(
+      /const hitSize = Math\.max\(44, size\);[\s\S]*?html: `<div role="img" aria-label="\$\{count\} nearby sessions" style="display:grid;place-items:center;width:\$\{hitSize\}px;height:\$\{hitSize\}px;">[\s\S]*?iconSize: \[hitSize, hitSize\]/,
+    );
+
+    // Leaflet inserts these source templates through innerHTML, so render the extracted
+    // markup in happy-dom to pin both the HTML attributes and the source-side values.
+    const sessionTemplate = code.match(/html: (`<div role="img" aria-label="\$\{safeTitle\}"[\s\S]*?<\/div>`)/);
+    expect(sessionTemplate, "the session marker HTML template must exist").not.toBeNull();
+    const sessionHtml = sessionTemplate![1]
+      .replace("${safeTitle}", "Friendly match")
+      .replace("${dotSize}", "20")
+      .replace("${tone.fill}", "#34d399")
+      .replace("${tone.ring}", "#ffffff");
+
+    const clusterTemplate = code.match(
+      /html: (`<div role="img" aria-label="\$\{count\} nearby sessions"[\s\S]*?<\/div><\/div>`)/,
+    );
+    expect(clusterTemplate, "the cluster marker HTML template must exist").not.toBeNull();
+    const clusterHtml = clusterTemplate![1]
+      .replaceAll("${count}", "44")
+      .replaceAll("${hitSize}", "44")
+      .replace("${size >= 44 ? 13 : 12}", "13");
+
+    const { rendered } = await renderInProbe(
+      <div dangerouslySetInnerHTML={{ __html: `${sessionHtml}${clusterHtml}` }} />,
+    );
+    const markers = rendered.container.querySelectorAll<HTMLElement>('[role="img"]');
+    expect(markers).toHaveLength(2);
+    expect(markers[0].getAttribute("aria-label")).toBe("Friendly match");
+    expect(markers[0].style.width).toBe("44px");
+    expect(markers[0].style.height).toBe("44px");
+    expect(markers[1].getAttribute("aria-label")).toBe("44 nearby sessions");
+    expect(markers[1].style.width).toBe("44px");
+    expect(markers[1].style.height).toBe("44px");
+    cleanup();
   });
 
   // -------------------------------------------------------------------------
