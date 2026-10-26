@@ -237,3 +237,11 @@ export async function handleMarketingUnsubscribe(args: {
     return { status: 503, body: UNAVAILABLE_BODY };
   }
 }
+
+/** The only write path for a caller's own marketing consent (see the 023 migration). */
+export const SET_MARKETING_CONSENT_RPC = "set_my_marketing_email_consent";
+
+/** What the settings switch may show: a boolean only, never timestamps or user ids. */
+export function marketingConsentView(row: MarketingConsentRow | null | undefined): { opted_in: boolean } {
+  return { opted_in: isMarketingOptedIn(row) };
+}

@@ -1,5 +1,9 @@
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
+import {
+  getMyMarketingConsent,
+  setMyMarketingConsent,
+} from "@/lib/email/marketing-consent.functions";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { requireAuthClient } from "@/lib/require-auth-client";
 import { AnimatePresence, motion } from "framer-motion";
@@ -526,11 +530,112 @@ function NotificationsSettingsPage() {
           <AllowAiCallsRow />
         </SettingsGroup>
 
+        {/* Marketing email opt-in (default OFF; transactional mail is unaffected) */}
+        <SettingsGroup title="Marketing emails" icon={AtSign}>
+          <MarketingEmailRow />
+        </SettingsGroup>
+
         {/* Test push */}
         <SettingsGroup title="Try it" icon={Send}>
           <TestPushRow />
         </SettingsGroup>
       </main>
+    </div>
+  );
+}
+
+/**
+ * Marketing email consent. Off unless the user switches it on; never pre-ticked.
+ * Reads and writes only the caller's own consent through server functions.
+ */
+export function MarketingEmailRow() {
+  const getConsent = useServerFn(getMyMarketingConsent);
+  const setConsent = useServerFn(setMyMarketingConsent);
+  const hintId = useId();
+  const [optedIn, setOptedIn] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [status, setStatus] = useState<"idle" | "saved" | "error">("idle");
+
+  useEffect(() => {
+    let cancelled = false;
+    getConsent()
+      .then((r) => {
+        if (cancelled) return;
+        setOptedIn(r.opted_in);
+        setLoading(false);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setLoadError(true);
+        setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [getConsent]);
+
+  const onChange = async (next: boolean) => {
+    const prev = optedIn;
+    setOptedIn(next);
+    setSaving(true);
+    setStatus("idle");
+    try {
+      const r = await setConsent({ data: { opt_in: next } });
+      setOptedIn(r.opted_in);
+      setStatus("saved");
+    } catch {
+      setOptedIn(prev);
+      setStatus("error");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const disabled = loading || loadError || saving;
+
+  return (
+    <div className="flex items-start justify-between gap-3 px-5 py-4">
+      <div className="min-w-0 flex-1">
+        <p className="text-sm font-semibold text-pearl">Marketing emails</p>
+        <p id={hintId} className="mt-1 text-[11px] leading-snug text-mist">
+          News, offers and new features from ILWIR SPORTS. Booking and payment emails are always
+          sent.
+        </p>
+        <div
+          role="status"
+          aria-live="polite"
+          className="mt-1 min-h-[1rem] text-[11px] text-emerald-glow"
+        >
+          {loading && "Loading your setting…"}
+          {!loading &&
+            status === "saved" &&
+            (optedIn
+              ? "Saved. You'll get ILWIR SPORTS marketing emails."
+              : "Saved. You won't get marketing emails.")}
+        </div>
+        {loadError && (
+          <p role="alert" className="mt-1 text-[11px] text-rose-200">
+            Couldn't load your marketing email setting. Try again later.
+          </p>
+        )}
+        {!loadError && status === "error" && (
+          <p role="alert" className="mt-1 text-[11px] text-rose-200">
+            Couldn't save. Your setting is unchanged.
+          </p>
+        )}
+      </div>
+      {/* 44px touch target around the switch */}
+      <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center">
+        <Switch
+          aria-label="Marketing emails"
+          aria-describedby={hintId}
+          checked={optedIn}
+          disabled={disabled}
+          onCheckedChange={onChange}
+        />
+      </span>
     </div>
   );
 }
