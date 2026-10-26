@@ -251,3 +251,9 @@ DID: spec 023 complete on cloud/023 (see PROGRESS.md + HANDOFF top entry); spec 
 EVIDENCE: tsc 0; review-diff 0; guard OK; 406 tests in 31 023 files; 146/147 regression (1 pre-existing).
 NOT DONE: owner Publish; session-articles cron (after Publish); live-domain checks (blocked from cloud); Phase D; marketing sender; native-speaker i18n check; owner decisions S003/S004/S005/S013–S015 and 024 O-1..O-3.
 NEXT: Publish → cron → live verify → Phase D.
+
+### CHECK-OUT 2026-10-26 (late) — Claude (cloud coordinator) — switching to the PC
+DID: /sessions Host button; guardrails + build gate; i18n split; league E committed; article hook budget + cron 362 timeout (live); `release_my_lineup_spot` applied live; session backlog (22 rows) + lanes; review-attendance claims + XP + leaderboards (migration written, proven in PGlite, NOT applied); review reminders pipeline (hook, planner, 3 emails; nudge/MCP unfinished); review UI cards (unwired); league D (M2, leaders, team page) and F (M3 media, club-create gate); PC switch prompt + worker pack + owner decisions + memory.
+EVIDENCE: vitest on 48 changed files = 647 passed / 9 intentionally red (RV2 specs); session-core-contract PASS (39); guardrail tests green; route-mount test green after regen.
+NOT DONE: Publish + live checks; apply M1–M4/140150/160000; RV2 nudge+MCP; wiring cards; guest-email match; SB-A..SB-H lanes; LG-1..LG-5; spec 025 owner items; Phase D.
+NEXT: PC coordinator: `docs/agentic/PC_SWITCH_PROMPT.md`.

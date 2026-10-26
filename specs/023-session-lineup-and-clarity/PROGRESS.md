@@ -201,3 +201,15 @@ Nine files were all skipped at baseline because their configured prerequisites w
 | Lovable scan fix (cloud) | DONE | (see commit) | 022-c3-e-season-close-dispute-overridable: 6 passed (red first: 4 failed); 022-w4-season-close-flex-unplayed 9; 022-c3-e-season-close-override 18; season-close-* green except the pre-existing season-close-readiness 2 admin-copy reds | Lovable "Staff can't close a season over a disputed result": a disputed flex match was also counted as unfinished and a disputed sheet as unsigned (hard blockers), so the C3-E override could never apply. A dispute now counts once, as a dispute. isReady now includes disputed and unsigned sheets so the admin button matches the server gate (before: a disputed/unsigned sheet could read "ready"). W4 test: "disputed" moved from the unplayed list to its own still-blocks case (C3-E rule supersedes). |
 | T23 remainder / R4 (cloud) | DONE | (see commit) | 023-session-article-pure: 10 passed (red first 5 failed); 023-session-article-create: 10 passed (NC: lineup wiring off → 1 failed); all 023-session-article-* green | Match-play section from formations.ts only (football/futsal; others omit); numbers grounded. Coordinator wired the saved lineup (enabled only) into the refresh facts in automation.server.ts. factsHash includes formation → existing session articles refresh once. |
 | 024 T001-T008 (cloud A1) + T009-T011 (A2) | DONE | 3bf1c963b + (see commit) | league-media-url 26; league-tiebreak-v2 17; league-staff-stages 13; standings-order 12 (v1 unchanged); static M1 10; PGlite M1 27; tsc 0 | Pure modules + M1 (not applied). Coordinator: v2 version string unified; overload initializer tsc fix; www.youtube.com allowed. T001 findings in 024 plan.md (no crest/short-code columns; sheet confirmed only by both captains; approveRegistration is a server fn). |
+
+## Cloud wave 3 (2026-10-26 late) — append-only rows
+
+| Task | Status | SHA | Tests | Notes |
+|---|---|---|---|---|
+| Host button on /sessions | DONE | 61e22212f | 023-sessions-host-cta: 19 passed; guardrail-primary-actions-reachable: 6 | FAB hidden only while the filter sheet is open; header pill; empty-state CTA. Browser look UNVERIFIED |
+| Article hook budget | DONE | bf583bc35 | 023-session-article-create: 12 passed | 25 s run budget, 15 s AI timeout; live cron 362 timeout_milliseconds 60000 |
+| Review→attendance claims + XP (owner D1) | WIP (unreviewed) | see WIP commit | 023-review-attendance-claim.pglite 37, -leaderboard.pglite 9, 5 vitest files 78; core-contract PASS | migration 20261026160000 NOT applied; open B2–B6 |
+| Review reminders pipeline | WIP (unreviewed) | see WIP commit | 81 passed; 9 intentionally red (nudge ×2, MCP outputs ×7) | hook + planner + 3 emails; cron not scheduled |
+| Review UI cards | WIP (unreviewed) | see WIP commit | 023-review-nudge-components: 45 passed | not wired into the session page |
+| Backlog lanes SB-A..SB-D | NOT STARTED | — | — | recon preserved in bus/PC_WORKER_PROMPT.md |
+| Guest-email match (owner D2) | NOT STARTED | — | — | design in bus/PC_WORKER_PROMPT.md RV4 |

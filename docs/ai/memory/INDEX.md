@@ -35,3 +35,4 @@ machine memory, credentials, tokens, personal data, and unrelated Little Egypt m
 
 - Guardrails: why the app breaks and the permanent tests and rules that stop it (2026-10-26): [docs/ai/GUARDRAILS.md](../GUARDRAILS.md)
 - Lovable connector facts and the no-credit gate (2026-10-26): [docs/ai/LOVABLE_KNOWLEDGE.md](../LOVABLE_KNOWLEDGE.md)
+- Cloud coordinator learnings (2026-10-26): [2026-10-26-cloud-coordinator-learnings.md](2026-10-26-cloud-coordinator-learnings.md)
