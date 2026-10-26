@@ -49,6 +49,8 @@ import {
 import { StaffFlexMatchChip } from "@/components/staff/StaffFlexMatchChip";
 import { BackButton } from "@/components/navigation/BackButton";
 import { QuickGuideButton } from "@/components/leagues/LeagueQuickGuide";
+import { FlexMatchPath } from "@/components/leagues/FlexMatchPath";
+import { FlexHeadToHead } from "@/components/leagues/FlexHeadToHead";
 import { PremiumCard } from "@/components/competitive/PremiumSurfaceKit";
 import { HonoursCodeOfConductModal } from "@/components/leagues/HonoursCodeOfConductModal";
 import { hasAcceptedHonoursCode } from "@/lib/honours-code";
@@ -231,6 +233,30 @@ function FlexMatchDetail() {
         currentScheduledAt={match.scheduled_at}
         onDone={refresh}
       />
+
+      <FlexMatchPath
+        matchStatus={match.status}
+        resultStatus={result?.status ?? null}
+        className="mx-4 mt-4"
+      />
+      {result ? (
+        <FlexHeadToHead
+          nameA={participants.find((p) => p.side === "a" && !p.isPartner)?.profile?.display_name ?? "Side A"}
+          nameB={participants.find((p) => p.side === "b" && !p.isPartner)?.profile?.display_name ?? "Side B"}
+          sets={
+            Array.isArray(result.sets)
+              ? (result.sets as unknown[]).filter(
+                  (s): s is SetScore =>
+                    !!s &&
+                    typeof s === "object" &&
+                    typeof (s as SetScore).a === "number" &&
+                    typeof (s as SetScore).b === "number",
+                )
+              : null
+          }
+          winnerSide={result.winner_side === "a" || result.winner_side === "b" ? result.winner_side : null}
+        />
+      ) : null}
 
       {match.status === "proposed" && isParticipant ? (
         <FlexProposalActions

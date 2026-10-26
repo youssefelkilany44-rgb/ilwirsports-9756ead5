@@ -26,6 +26,7 @@ import { getSeasonMvps } from "@/lib/league-sheet-confirm.functions";
 import { useMembership } from "@/hooks/use-membership";
 import { StandingsRankUp } from "@/components/leagues/StandingsRankUp";
 import { FlexLeagueShell } from "@/components/leagues/flex/FlexLeagueShell";
+import { FlexHowItWorks } from "@/components/leagues/FlexHowItWorks";
 import { HonoursPodium } from "@/components/leagues/HonoursPodium";
 import { EmptyState, ErrorState } from "@/components/ui/empty-state";
 import { Shimmer } from "@/components/ui/Shimmer";
@@ -219,6 +220,7 @@ function LeagueDetail() {
           </div>
         </div>
         <StaffLeagueChip leagueId={leagueId} selectedSeasonId={activeSeasonId} />
+        <FlexHowItWorks />
         <FlexLeagueShell
           league={{
             id: league.id,
