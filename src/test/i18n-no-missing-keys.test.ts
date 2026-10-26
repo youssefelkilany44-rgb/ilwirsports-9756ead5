@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { resolve, join } from "node:path";
+import { readDomainResourceSource } from "./helpers/i18n-domain-source";
 
 /**
  * The bug this gate exists to stop.
@@ -33,8 +34,11 @@ function collectSourceFiles(dir: string, out: string[] = []): string[] {
 
 function definedKeys(): Set<string> {
   const keys = new Set<string>();
-  for (const rel of DICTS) {
-    const src = readFileSync(resolve(ROOT, rel), "utf8");
+  const sources = [
+    ...DICTS.map((rel) => readFileSync(resolve(ROOT, rel), "utf8")),
+    readDomainResourceSource(ROOT),
+  ];
+  for (const src of sources) {
     for (const m of src.matchAll(/"([a-zA-Z0-9_.]+)"\s*:/g)) keys.add(m[1]);
   }
   return keys;
@@ -71,7 +75,7 @@ describe("i18n: every literal t() key resolves", () => {
   });
 
   it("nav.more is defined in every locale, because it is the tab bar label", () => {
-    const src = readFileSync(resolve(ROOT, "src/lib/i18n-domain-resources.ts"), "utf8");
+    const src = readDomainResourceSource(ROOT);
     // 7 locales ship: en, ms, ar, id, tr, ur, fr
     expect(src.match(/"nav\.more"\s*:/g)?.length).toBe(7);
   });
@@ -96,7 +100,10 @@ describe("i18n: every literal t() key resolves", () => {
       const src = readFileSync(file, "utf8");
       violations.push(...findHardcodedLabelPropsInSource(src, file.replace(ROOT, "")));
     }
-    expect(violations, `Found hardcoded UI strings passed as props:\n${violations.join("\n")}`).toEqual([]);
+    expect(
+      violations,
+      `Found hardcoded UI strings passed as props:\n${violations.join("\n")}`,
+    ).toEqual([]);
   });
 
   it("T211 NEGATIVE CONTROL: detects hardcoded UI string literals passed in labels prop object", () => {
@@ -133,4 +140,3 @@ export function findHardcodedLabelPropsInSource(src: string, filePath: string): 
   }
   return violations;
 }
-

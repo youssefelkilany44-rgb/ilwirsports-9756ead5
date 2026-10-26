@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { readDomainResourceSource } from "./helpers/i18n-domain-source";
 
 const root = process.cwd();
 const read = (file: string) => fs.readFileSync(path.join(root, file), "utf8");
@@ -132,7 +133,7 @@ describe("ILWIR catalog visibility lock", () => {
     expect(storeHead).not.toContain("house-jersey");
     // The visible store heading is i18n-driven and must not carry the retired
     // placeholder branding ("The House Store" belonged to the 2026-09-16 line).
-    const i18n = read("src/lib/i18n-domain-resources.ts");
+    const i18n = readDomainResourceSource();
     expect(i18n).toContain('"store.title": "Official Store"');
     expect(i18n).not.toContain("The House Store");
     // The archived placeholder URL must 301 to the restored flagship instead

@@ -10,6 +10,7 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { readDomainResourceSource } from "./helpers/i18n-domain-source";
 import { resolveCommerceQuote } from "@/lib/commerce-quote.server";
 
 const read = (p: string) => readFileSync(resolve(process.cwd(), p), "utf8");
@@ -23,7 +24,7 @@ const RAIL = read("src/components/store/PowerUpRail.tsx");
 const LEAGUES = read("src/routes/leagues.index.tsx");
 const QUOTE_SERVER = read("src/lib/commerce-quote.server.ts");
 const QUOTE_CODES = read("src/lib/commerce-quote.ts");
-const I18N_RES = read("src/lib/i18n-domain-resources.ts");
+const I18N_RES = readDomainResourceSource();
 
 describe("T084 FAB — Start a club, no Ask-pill collision", () => {
   it("labels the clubs FAB Start a club (all locales), never FOUND", () => {
@@ -81,8 +82,12 @@ describe("T084 power-up guests — Sign in to activate, server refuses", () => {
   });
 
   it("cart and checkout map the refusal to specific copy", () => {
-    expect(CART).toContain('refusal === "QUOTE_SIGN_IN_REQUIRED" ? "commerce.quote.signInRequired"');
-    expect(CHECKOUT).toContain('refusal === "QUOTE_SIGN_IN_REQUIRED" ? "commerce.quote.signInRequired"');
+    expect(CART).toContain(
+      'refusal === "QUOTE_SIGN_IN_REQUIRED" ? "commerce.quote.signInRequired"',
+    );
+    expect(CHECKOUT).toContain(
+      'refusal === "QUOTE_SIGN_IN_REQUIRED" ? "commerce.quote.signInRequired"',
+    );
     expect(I18N_RES).toContain('"commerce.quote.signInRequired"');
   });
 });
@@ -115,7 +120,8 @@ function client(overrides: Record<string, any> = {}) {
   const from = vi.fn((table: string) => {
     if (!(table in results)) throw new Error(`Unexpected table ${table}`);
     const query: any = { then: (resolve: any) => Promise.resolve(results[table]).then(resolve) };
-    for (const method of ["select", "in", "eq", "order", "limit", "maybeSingle"]) query[method] = () => query;
+    for (const method of ["select", "in", "eq", "order", "limit", "maybeSingle"])
+      query[method] = () => query;
     return query;
   });
   return { from, rpc: vi.fn() };
@@ -123,13 +129,25 @@ function client(overrides: Record<string, any> = {}) {
 
 function powerUpRow(): { data: Array<Record<string, any>>; error: null } {
   return {
-    data: [{
-      id: "v-pu", price_cents: 990, stock: 0, reserved: 0, package_id: null,
-      products: {
-        id: "p-pu", slug: "xp-boost", currency: "MYR", product_kind: "power_up",
-        preorder: false, is_active: true, status: "published", catalog_visible: true,
+    data: [
+      {
+        id: "v-pu",
+        price_cents: 990,
+        stock: 0,
+        reserved: 0,
+        package_id: null,
+        products: {
+          id: "p-pu",
+          slug: "xp-boost",
+          currency: "MYR",
+          product_kind: "power_up",
+          preorder: false,
+          is_active: true,
+          status: "published",
+          catalog_visible: true,
+        },
       },
-    }],
+    ],
     error: null,
   };
 }

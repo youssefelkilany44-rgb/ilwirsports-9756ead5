@@ -55,12 +55,8 @@ describe("clubTabKind", () => {
 
 describe("every segment has copy in every language", () => {
   it("defines tab, heading and empty-state keys for all three segments", async () => {
-    const { readFileSync } = await import("node:fs");
-    const { resolve } = await import("node:path");
-    const src = readFileSync(
-      resolve(process.cwd(), "src/lib/i18n-domain-resources.ts"),
-      "utf8",
-    );
+    const { readDomainResourceSource } = await import("./helpers/i18n-domain-source");
+    const src = readDomainResourceSource();
     // 7 locales. A missing key renders the raw key on screen -- the exact bug
     // that put "chats.filter.all" in front of users.
     for (const tab of CLUB_TABS) {
@@ -142,7 +138,9 @@ describe("nextSessionLabel", () => {
 
 describe("clubActivity", () => {
   it("treats a scheduled session as proof the club is alive", () => {
-    const c = club({ next_session: { id: "s", title: "Futsal", start_at: "2026-08-28T12:00:00Z" } });
+    const c = club({
+      next_session: { id: "s", title: "Futsal", start_at: "2026-08-28T12:00:00Z" },
+    });
     expect(clubActivity(c, NOW)).toBe("playing");
   });
 
@@ -284,10 +282,7 @@ describe("the card never prints a raw role enum", () => {
   it("hides the role badge on a directory hub", async () => {
     const { readFileSync } = await import("node:fs");
     const { resolve } = await import("node:path");
-    const src = readFileSync(
-      resolve(process.cwd(), "src/components/clubs/ClubCard.tsx"),
-      "utf8",
-    );
+    const src = readFileSync(resolve(process.cwd(), "src/components/clubs/ClubCard.tsx"), "utf8");
     // The hub check is hoisted to a `hub` const the whole card shares (CTA
     // pill, "Public Hub" tag, role badge gate all read it).
     expect(src).toContain("const hub = isDirectoryHub(club);");
@@ -354,9 +349,8 @@ describe("the empty state is never a dead end", () => {
   });
 
   it("has the hubs CTA in every language", async () => {
-    const { readFileSync } = await import("node:fs");
-    const { resolve } = await import("node:path");
-    const src = readFileSync(resolve(process.cwd(), "src/lib/i18n-domain-resources.ts"), "utf8");
+    const { readDomainResourceSource } = await import("./helpers/i18n-domain-source");
+    const src = readDomainResourceSource();
     expect(src.split('"clubs.hubsCta"').length - 1).toBe(7);
   });
 });
