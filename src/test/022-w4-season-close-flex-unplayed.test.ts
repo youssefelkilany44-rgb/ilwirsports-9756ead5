@@ -72,7 +72,9 @@ beforeEach(() => {
 });
 
 describe("flex unplayed count (W4)", () => {
-  it.each(["reported", "attended", "disputed", "proposed", "accepted"])(
+  // 'disputed' is a dispute (C3-E, overridable with a reason), not an unplayed match: see
+  // 022-c3-e-season-close-dispute-overridable.test.ts and the case below.
+  it.each(["reported", "attended", "proposed", "accepted"])(
     "a match left at '%s' is unplayed and blocks the close",
     async (status) => {
       tables.flex_matches = [{ id: "m1", season_id: SEASON, status }];
@@ -81,6 +83,13 @@ describe("flex unplayed count (W4)", () => {
       expect(r.isReady).toBe(false);
     },
   );
+
+  it("a match left at 'disputed' still blocks the close, as a dispute (C3-E)", async () => {
+    tables.flex_matches = [{ id: "m1", season_id: SEASON, status: "disputed" }];
+    const r = await readiness();
+    expect(r.flexDisputed).toBe(1);
+    expect(r.isReady).toBe(false);
+  });
 
   it("a confirmed match whose result is still pending_confirm blocks the close", async () => {
     tables.flex_matches = [{ id: "m1", season_id: SEASON, status: "confirmed" }];

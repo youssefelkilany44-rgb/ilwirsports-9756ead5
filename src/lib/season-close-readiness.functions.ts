@@ -93,10 +93,12 @@ export async function computeSeasonCloseReadiness(seasonId: string): Promise<Sea
   if (mErr) throw new Error(mErr.message);
   const flexRows = (flexMatches ?? []) as Array<{ id: string; status: string | null }>;
 
-  let flexDisputed = 0;
-  // W4: a flex match is unplayed unless it is confirmed or void, so 'reported', 'attended' and 'disputed'
-  // count too. A match whose result is still pending_confirm counts as well. Matches are counted once
-  // (a set), so one match is never double-counted.
+  // W4: a flex match is unplayed unless it is confirmed or void, so 'reported' and 'attended' count too,
+  // and a match whose result is still pending_confirm counts as well. C3-E: a match in dispute (match
+  // status 'disputed' or a disputed result) is counted ONCE, as a dispute — the one blocker staff may
+  // override with a reason — never also as unplayed, or the override could never apply. Sets keep every
+  // match counted once.
+  const disputedFlexIds = new Set(flexRows.filter((m) => m.status === "disputed").map((m) => m.id));
   const unfinishedFlexIds = new Set(
     flexRows.filter((m) => m.status !== "confirmed" && m.status !== "void").map((m) => m.id),
   );
@@ -107,11 +109,13 @@ export async function computeSeasonCloseReadiness(seasonId: string): Promise<Sea
       .in("status", ["disputed", "pending_confirm"]);
     if (rErr) throw new Error(rErr.message);
     const results = (flexResults ?? []) as Array<{ match_id: string; status: string }>;
-    flexDisputed = results.filter((r) => r.status === "disputed").length;
     for (const r of results) {
+      if (r.status === "disputed") disputedFlexIds.add(r.match_id);
       if (r.status === "pending_confirm") unfinishedFlexIds.add(r.match_id);
     }
   }
+  for (const id of disputedFlexIds) unfinishedFlexIds.delete(id);
+  const flexDisputed = disputedFlexIds.size;
   const flexUnplayed = unfinishedFlexIds.size;
 
   // A disputed sheet is a captain's objection — the note is the objection.
@@ -119,8 +123,9 @@ export async function computeSeasonCloseReadiness(seasonId: string): Promise<Sea
     .filter((f) => f.sheet_status === "disputed")
     .map((f) => ({ fixture_id: f.id, round: f.round, note: f.sheet_dispute_note ?? null }));
 
+  // A disputed sheet is already counted above as a dispute (overridable), so it is not also unsigned.
   const playedWithoutConfirmedSheet = rows.filter(
-    (f) => f.status === "played" && f.sheet_status !== "confirmed",
+    (f) => f.status === "played" && f.sheet_status !== "confirmed" && f.sheet_status !== "disputed",
   ).length;
 
   // STEP 0: never read league_teams directly here. The RPC returns every team
@@ -137,6 +142,9 @@ export async function computeSeasonCloseReadiness(seasonId: string): Promise<Sea
     unplayedFixtures === 0 &&
     flexUnplayed === 0 &&
     flexDisputed === 0 &&
+    // Same blockers as evaluateSeasonCloseGate, so a "ready" season never fails at the server.
+    disputedSheets.length === 0 &&
+    playedWithoutConfirmedSheet === 0 &&
     unpaidTeams === 0 &&
     endDatePassed;
 
