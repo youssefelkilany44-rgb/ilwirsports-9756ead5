@@ -22,7 +22,7 @@ import { createSafeChannel } from "@/integrations/supabase/safe-channel";
 import { useUserId } from "@/hooks/use-user-id";
 import { getSeasonScorers } from "@/lib/league-match-events.functions";
 import { playerLineLabel } from "@/lib/league-match-events";
-import { getSeasonMvps } from "@/lib/league-sheet-confirm.functions";
+import { getSeasonMvps, getFixtureMvp } from "@/lib/league-sheet-confirm.functions";
 import { useMembership } from "@/hooks/use-membership";
 import { StandingsRankUp } from "@/components/leagues/StandingsRankUp";
 import { FlexLeagueShell } from "@/components/leagues/flex/FlexLeagueShell";
@@ -33,7 +33,24 @@ import { Shimmer } from "@/components/ui/Shimmer";
 import { BackButton } from "@/components/navigation/BackButton";
 import { PerkGate } from "@/components/feature/PerkGate";
 import { getAdvancedStandings } from "@/lib/league-analytics.functions";
-import { compareStandings, buildHeadToHeadIndex } from "@/lib/leagues/standings-order";
+import {
+  buildHeadToHeadIndex,
+  orderStandings,
+  ORDERING_VERSION_V2,
+} from "@/lib/leagues/standings-order";
+import {
+  formatMytDayMonth,
+  isConfirmedResult,
+  matchweekStatus,
+  type MatchweekFixture,
+} from "@/lib/leagues/matchweek-status";
+import { lastFiveForm, type FormFixture, type FormResult } from "@/lib/leagues/form";
+import {
+  MatchDetail,
+  type MatchDetailEvent,
+  type MatchDetailState,
+  type MatchDetailSquad,
+} from "@/components/leagues/MatchDetail";
 import {
   listPublicLeagueTeams,
   withCaptain,
@@ -94,14 +111,11 @@ type SeasonSummary = {
   starts_at: string | null;
 };
 
-type PublicFixture = {
+type PublicFixture = MatchweekFixture & {
   id: string;
-  round: number;
-  status: string;
-  home_score: number | null;
-  away_score: number | null;
-  scheduled_at: string | null;
   session_id: string | null;
+  home_team_id: string | null;
+  away_team_id: string | null;
   home: { name: string } | null;
   away: { name: string } | null;
 };
@@ -317,7 +331,7 @@ function LeagueDetail() {
           {(
             [
               ["overview", "Overview"],
-              ["standings", "Honours"],
+              ["standings", "Table"],
               ["fixtures", "Fixtures"],
               ["teams", "Teams"],
               ["scorers", "Scorers"],
@@ -356,17 +370,25 @@ function LeagueDetail() {
       )}
 
       {tab === "overview" && (
-        <OverviewTab seasons={seasons} leagueId={leagueId} activeSeasonId={activeSeasonId} />
+        <OverviewTab
+          seasons={seasons}
+          leagueId={leagueId}
+          activeSeasonId={activeSeasonId}
+          formatLabel={leagueFormatLabel(league.format)}
+        />
       )}
       {tab === "standings" && activeSeasonId && (
         <StandingsTab
           seasonId={activeSeasonId}
+          leagueId={leagueId}
           uid={uid ?? null}
           myTier={myTier}
           onScoring={() => setScoringOpen(true)}
         />
       )}
-      {tab === "fixtures" && activeSeasonId && <FixturesTab seasonId={activeSeasonId} />}
+      {tab === "fixtures" && activeSeasonId && (
+        <FixturesTab seasonId={activeSeasonId} leagueId={leagueId} />
+      )}
       {tab === "teams" && activeSeasonId && (
         <TeamsTab seasonId={activeSeasonId} leagueId={leagueId} />
       )}
@@ -380,17 +402,52 @@ function LeagueDetail() {
   );
 }
 
-function OverviewTab({
+const FIXTURE_SELECT =
+  "id, round, status, sheet_status, home_score, away_score, scheduled_at, session_id, home_team_id, away_team_id, home:home_team_id(name), away:away_team_id(name)";
+
+/** One season's public fixtures. Shared by the Overview and Fixtures tabs. */
+function useSeasonFixtures(seasonId: string | null) {
+  return useQuery({
+    queryKey: ["league-public-fixtures", seasonId],
+    enabled: !!seasonId,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("league_fixtures")
+        .select(FIXTURE_SELECT)
+        .eq("season_id", seasonId as string)
+        .order("round", { ascending: true });
+      if (error) throw new Error(error.message);
+      return (data ?? []) as unknown as PublicFixture[];
+    },
+  });
+}
+
+export function OverviewTab({
   seasons,
   leagueId,
   activeSeasonId,
+  formatLabel,
 }: {
   seasons: SeasonSummary[];
   leagueId: string;
   activeSeasonId: string | null;
+  formatLabel: string;
 }) {
+  const activeSeason = seasons.find((s) => s.id === activeSeasonId) ?? null;
+  const fixturesQuery = useSeasonFixtures(activeSeason ? activeSeason.id : null);
   return (
     <div className="px-4 mt-6 space-y-4">
+      {activeSeason ? (
+        <SeasonOverviewSection
+          season={activeSeason}
+          formatLabel={formatLabel}
+          query={fixturesQuery}
+        />
+      ) : (
+        <div className="rounded-2xl border border-border bg-card/40 p-6 text-center text-sm text-muted-foreground">
+          Season opens soon
+        </div>
+      )}
       {activeSeasonId && <HonoursPodium seasonId={activeSeasonId} />}
       <div className="text-xs uppercase tracking-wider text-muted-foreground">Seasons</div>
       {seasons.length === 0 && (
@@ -439,6 +496,122 @@ function OverviewTab({
   );
 }
 
+function SeasonOverviewSection({
+  season,
+  formatLabel,
+  query,
+}: {
+  season: SeasonSummary;
+  formatLabel: string;
+  query: ReturnType<typeof useSeasonFixtures>;
+}) {
+  if (query.isLoading) {
+    return (
+      <div
+        role="status"
+        aria-busy="true"
+        className="rounded-2xl border border-border bg-card/60 p-6 text-sm text-muted-foreground"
+      >
+        Loading the season…
+      </div>
+    );
+  }
+  if (query.isError) {
+    return (
+      <ErrorState
+        title="Couldn't load the season"
+        description="Check your connection and try again."
+        action={
+          <button
+            onClick={() => query.refetch()}
+            className="inline-flex min-h-11 items-center rounded-full border border-gold/40 bg-gold/10 px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.22em] text-gold"
+          >
+            Try again
+          </button>
+        }
+      />
+    );
+  }
+  const fixtures = query.data ?? [];
+  if (fixtures.length === 0) {
+    return (
+      <div className="rounded-2xl border border-border bg-card/40 p-6 text-center text-sm text-muted-foreground">
+        Fixtures are not published yet
+      </div>
+    );
+  }
+
+  const status = matchweekStatus(fixtures, new Date()) ?? "Season opens soon";
+  const results = fixtures
+    .filter(isConfirmedResult)
+    .sort((a, b) => b.round - a.round || (b.scheduled_at ?? "").localeCompare(a.scheduled_at ?? ""))
+    .slice(0, 3);
+  const upcoming = fixtures
+    .filter((f) => f.status === "scheduled")
+    .sort((a, b) => a.round - b.round || (a.scheduled_at ?? "").localeCompare(b.scheduled_at ?? ""))
+    .slice(0, 3);
+
+  return (
+    <section aria-label="Season overview" className="space-y-4">
+      <header>
+        <h2 className="font-display text-xl font-bold text-pearl">{season.name}</h2>
+        <p className="mt-1 text-xs text-mist">{formatLabel}</p>
+      </header>
+      <p className="rounded-2xl border border-white/10 bg-card/60 px-4 py-3 text-sm text-pearl">
+        {status}
+      </p>
+
+      <div className="space-y-2">
+        <h3 className="text-[10px] font-bold uppercase tracking-[0.2em] text-mist">
+          Latest results
+        </h3>
+        {results.length === 0 ? (
+          <p className="text-sm text-mist">No confirmed results yet.</p>
+        ) : (
+          <ul className="space-y-2">
+            {results.map((f) => (
+              <li
+                key={f.id}
+                className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 rounded-2xl border border-border bg-card/60 px-3 py-2.5 text-sm"
+              >
+                <span className="truncate text-right">{f.home?.name ?? "TBD"}</span>
+                <span className="font-semibold tabular-nums text-emerald-glow">
+                  {`${f.home_score} — ${f.away_score}`}
+                </span>
+                <span className="truncate">{f.away?.name ?? "TBD"}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      <div className="space-y-2">
+        <h3 className="text-[10px] font-bold uppercase tracking-[0.2em] text-mist">Next up</h3>
+        {upcoming.length === 0 ? (
+          <p className="text-sm text-mist">No upcoming matches scheduled.</p>
+        ) : (
+          <ul className="space-y-2">
+            {upcoming.map((f) => (
+              <li
+                key={f.id}
+                className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-card/60 px-3 py-2.5 text-sm"
+              >
+                <span className="min-w-0 truncate">
+                  {f.home?.name ?? "TBD"} <span className="text-mist">vs</span>{" "}
+                  {f.away?.name ?? "TBD"}
+                </span>
+                <span className="shrink-0 text-xs tabular-nums text-mist">
+                  {f.scheduled_at ? formatMytDayMonth(f.scheduled_at) : "Date to be confirmed"}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </section>
+  );
+}
+
 type StandingRow = {
   team_id: string;
   played: number;
@@ -450,6 +623,8 @@ type StandingRow = {
   points: number;
   rank: number;
   prevRank: number | null;
+  form: FormResult[];
+  staff_decision_required: boolean;
   team?: {
     name: string;
     captain_user_id: string;
@@ -458,13 +633,21 @@ type StandingRow = {
   club?: { id: string; name: string; logo_url: string | null; listing_kind: string | null } | null;
 };
 
-function StandingsTab({
+const FORM_CHIP: Record<FormResult, string> = {
+  W: "bg-emerald-600/25 text-emerald-glow",
+  D: "bg-white/10 text-pearl",
+  L: "bg-red-500/20 text-red-300",
+};
+
+export function StandingsTab({
   seasonId,
+  leagueId,
   uid,
   myTier,
   onScoring,
 }: {
   seasonId: string;
+  leagueId: string;
   uid: string | null;
   myTier: "free" | "plus" | "pro" | "elite" | null;
   onScoring: () => void;
@@ -473,29 +656,39 @@ function StandingsTab({
   const prevRanksRef = useRef<Record<string, number>>({});
   const [tick, setTick] = useState(0);
 
-  const {
-    data: rows,
-    isLoading,
-    refetch,
-  } = useQuery({
+  const { data, isLoading, refetch } = useQuery({
     queryKey: ["league-standings", seasonId, tick],
     queryFn: async () => {
-      const [{ data: st }, { data: fx }] = await Promise.all([
+      const [{ data: st }, { data: fx }, { data: season }] = await Promise.all([
         supabase
           .from("league_standings")
           .select("team_id, played, won, drawn, lost, goals_for, goals_against, points")
           .eq("season_id", seasonId),
         supabase
           .from("league_fixtures")
-          .select("home_team_id, away_team_id, home_score, away_score, status")
+          .select(
+            "round, status, sheet_status, home_team_id, away_team_id, home_score, away_score, scheduled_at",
+          )
           .eq("season_id", seasonId)
           .eq("status", "played"),
+        // tiebreak_version lands with migration M1. Until it is live this read
+        // returns no value and the season is ordered by v1, the default.
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any -- tiebreak_version lands with migration M1; typed client has no such column yet
+        (supabase as any)
+          .from("league_seasons")
+          .select("tiebreak_version")
+          .eq("id", seasonId)
+          .maybeSingle(),
       ]);
       const standings = st ?? [];
-      const fixtures = fx ?? [];
+      // Only confirmed results feed head-to-head: a pending score never orders the table.
+      const fixtures = ((fx ?? []) as unknown as FormFixture[]).filter(isConfirmedResult);
       const h2h = buildHeadToHeadIndex(fixtures);
+      const tiebreakVersion = (season as { tiebreak_version?: string | null } | null)
+        ?.tiebreak_version;
       const ids = standings.map((row) => row.team_id);
-      if (!ids.length) return [] as StandingRow[];
+      if (!ids.length)
+        return { rows: [] as StandingRow[], tiebreakVersion: tiebreakVersion ?? null };
       const teams = await listPublicLeagueTeams(supabase, {
         _team_ids: ids,
       });
@@ -520,16 +713,17 @@ function StandingsTab({
       teams.forEach((team) => {
         teamById[team.id] = withCaptain(team);
       });
-      // One comparator orders both this table and playoff seeding (C3), so the
-      // ranks a captain sees and the seeds a playoff is built from cannot drift.
-      const sorted = [...standings].sort((a, b) =>
-        compareStandings(
-          { ...a, name: teamById[a.team_id]?.name ?? null },
-          { ...b, name: teamById[b.team_id]?.name ?? null },
-          h2h,
-        ),
-      );
-      return sorted.map((row, i) => {
+      // One ordering function for the table and for playoff seeding (C3). The
+      // season's tie-break version picks the rule; v1 is the default.
+      const named = standings.map((row) => ({
+        ...row,
+        name: teamById[row.team_id]?.name ?? null,
+      }));
+      const ordered: Array<(typeof named)[number] & { staff_decision_required?: boolean }> =
+        tiebreakVersion === ORDERING_VERSION_V2
+          ? orderStandings(named, { h2h, tiebreak_version: ORDERING_VERSION_V2 })
+          : orderStandings(named, { h2h });
+      const rows = ordered.map((row, i) => {
         const prevRank = prevRanksRef.current[row.team_id] ?? null;
         const rank = i + 1;
         const team = teamById[row.team_id];
@@ -537,12 +731,17 @@ function StandingsTab({
           ...row,
           rank,
           prevRank,
+          form: lastFiveForm(fixtures, row.team_id),
+          staff_decision_required: row.staff_decision_required ?? false,
           team,
           club: team?.club_id ? (clubById[team.club_id] ?? null) : null,
-        };
-      }) as StandingRow[];
+        } as StandingRow;
+      });
+      return { rows, tiebreakVersion: tiebreakVersion ?? null };
     },
   });
+  const rows = data?.rows;
+  const tiebreakVersion = data?.tiebreakVersion ?? null;
 
   // Realtime — fail silent.
   useEffect(() => {
@@ -582,10 +781,15 @@ function StandingsTab({
   if (!rows?.length) {
     return (
       <div className="px-4 mt-6 text-sm text-muted-foreground rounded-2xl border border-border bg-card/40 p-6 text-center">
-        No standings yet — fixtures haven't been played.
+        Table opens after the first result
       </div>
     );
   }
+
+  const tieNote =
+    tiebreakVersion === ORDERING_VERSION_V2
+      ? "Ties: points, goal difference, goals scored, head-to-head, then fair play."
+      : "Ties: points, goal difference, goals scored, head-to-head, then name.";
 
   return (
     <div className="px-4 mt-5 space-y-2">
@@ -593,71 +797,137 @@ function StandingsTab({
         <div className="text-xs uppercase tracking-wider text-muted-foreground">Table</div>
         <button
           onClick={onScoring}
-          className="inline-flex items-center gap-1 text-[11px] text-primary"
+          className="inline-flex min-h-11 items-center gap-1 text-[11px] text-primary"
         >
           <Info className="size-3" /> How scoring works
         </button>
       </div>
-      <div className="rounded-2xl border border-border bg-card/60 overflow-hidden">
-        <div className="grid grid-cols-[28px_1fr_auto] gap-2 px-3 py-2 text-[10px] uppercase tracking-wider text-muted-foreground border-b border-border">
-          <div>#</div>
-          <div>Team</div>
-          <div className="grid grid-cols-7 gap-3 text-right tabular-nums">
-            <span>P</span>
-            <span>W</span>
-            <span>D</span>
-            <span>L</span>
-            <span>GF</span>
-            <span>GA</span>
-            <span>Pts</span>
-          </div>
-        </div>
-        {rows.map((r) => {
-          const moved = r.prevRank != null && r.prevRank !== r.rank;
-          const up = moved && r.rank < (r.prevRank as number);
-          return (
-            <div
-              key={r.team_id}
-              className="grid grid-cols-[28px_1fr_auto] gap-2 px-3 py-2.5 items-center border-b border-border/40 last:border-b-0"
-            >
-              <div className="text-sm font-semibold tabular-nums inline-flex items-center gap-0.5">
-                {r.rank}
-                {moved &&
-                  (up ? (
-                    <ChevronUp className="size-3 text-emerald-glow" />
-                  ) : (
-                    <ChevronDown className="size-3 text-red-400" />
-                  ))}
-              </div>
-              <div className="flex items-center gap-2 min-w-0">
-                <AvatarTier
-                  userId={r.team?.captain_user_id ?? null}
-                  avatarUrl={r.team?.captain?.avatar_url ?? null}
-                  displayName={r.team?.captain?.display_name ?? r.team?.name ?? ""}
-                  tier={asDisplayTier(r.team?.captain?.display_tier ?? "free")}
-                  size={24}
-                />
-                <span className="truncate text-sm">{r.team?.name ?? "—"}</span>
-                <ClubAffiliationBadge
-                  clubId={r.club ? r.club.id : null}
-                  clubName={r.club ? r.club.name : null}
-                  logoUrl={r.club ? r.club.logo_url : null}
-                  size="xs"
-                />
-              </div>
-              <div className="grid grid-cols-7 gap-3 text-right text-xs tabular-nums text-muted-foreground">
-                <span>{r.played}</span>
-                <span>{r.won}</span>
-                <span>{r.drawn}</span>
-                <span>{r.lost}</span>
-                <span>{r.goals_for}</span>
-                <span>{r.goals_against}</span>
-                <span className="text-pearl font-semibold">{r.points}</span>
-              </div>
-            </div>
-          );
-        })}
+      <div className="overflow-x-auto rounded-2xl border border-border bg-card/60">
+        <table className="w-full min-w-[680px] text-xs tabular-nums">
+          <caption className="sr-only">League table</caption>
+          <thead className="text-[10px] uppercase tracking-wider text-muted-foreground">
+            <tr className="border-b border-border">
+              <th scope="col" className="px-2 py-2 text-right font-medium">
+                Pos
+              </th>
+              <th scope="col" className="px-2 py-2 text-left font-medium">
+                Team
+              </th>
+              <th scope="col" className="px-2 py-2 text-right font-medium">
+                P
+              </th>
+              <th scope="col" className="px-2 py-2 text-right font-medium">
+                W
+              </th>
+              <th scope="col" className="px-2 py-2 text-right font-medium">
+                D
+              </th>
+              <th scope="col" className="px-2 py-2 text-right font-medium">
+                L
+              </th>
+              <th scope="col" className="px-2 py-2 text-right font-medium">
+                GF
+              </th>
+              <th scope="col" className="px-2 py-2 text-right font-medium">
+                GA
+              </th>
+              <th scope="col" className="px-2 py-2 text-right font-medium">
+                GD
+              </th>
+              <th scope="col" className="px-2 py-2 text-right font-medium">
+                Pts
+              </th>
+              <th scope="col" className="px-2 py-2 text-left font-medium">
+                Form
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => {
+              const moved = r.prevRank != null && r.prevRank !== r.rank;
+              const up = moved && r.rank < (r.prevRank as number);
+              const gd = r.goals_for - r.goals_against;
+              return (
+                <tr key={r.team_id} className="border-b border-border/40 last:border-b-0">
+                  <td className="px-2 py-2.5 text-right font-semibold">
+                    <span className="inline-flex items-center justify-end gap-0.5">
+                      {r.rank}
+                      {moved &&
+                        (up ? (
+                          <ChevronUp className="size-3 text-emerald-glow" aria-label="Moved up" />
+                        ) : (
+                          <ChevronDown className="size-3 text-red-400" aria-label="Moved down" />
+                        ))}
+                    </span>
+                  </td>
+                  <td className="px-2 py-2.5">
+                    <div className="flex min-w-[160px] items-center gap-2">
+                      <AvatarTier
+                        userId={r.team?.captain_user_id ?? null}
+                        avatarUrl={r.team?.captain?.avatar_url ?? null}
+                        displayName={r.team?.captain?.display_name ?? r.team?.name ?? ""}
+                        tier={asDisplayTier(r.team?.captain?.display_tier ?? "free")}
+                        size={24}
+                      />
+                      <Link
+                        to="/leagues/$leagueId/team/$teamId"
+                        params={{ leagueId, teamId: r.team_id }}
+                        className="truncate text-sm font-medium text-pearl hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow rounded-sm"
+                      >
+                        {r.team?.name ?? "—"}
+                      </Link>
+                      <ClubAffiliationBadge
+                        clubId={r.club ? r.club.id : null}
+                        clubName={r.club ? r.club.name : null}
+                        logoUrl={r.club ? r.club.logo_url : null}
+                        size="xs"
+                      />
+                    </div>
+                  </td>
+                  <td className="px-2 py-2.5 text-right text-muted-foreground">{r.played}</td>
+                  <td className="px-2 py-2.5 text-right text-muted-foreground">{r.won}</td>
+                  <td className="px-2 py-2.5 text-right text-muted-foreground">{r.drawn}</td>
+                  <td className="px-2 py-2.5 text-right text-muted-foreground">{r.lost}</td>
+                  <td className="px-2 py-2.5 text-right text-muted-foreground">{r.goals_for}</td>
+                  <td className="px-2 py-2.5 text-right text-muted-foreground">
+                    {r.goals_against}
+                  </td>
+                  <td className="px-2 py-2.5 text-right text-muted-foreground">
+                    {gd > 0 ? `+${gd}` : gd}
+                  </td>
+                  <td className="px-2 py-2.5 text-right font-semibold text-pearl">{r.points}</td>
+                  <td className="px-2 py-2.5">
+                    <div
+                      role="group"
+                      aria-label={`Last five: ${r.form.length ? r.form.join(", ") : "no results"}`}
+                      className="flex gap-1"
+                    >
+                      {r.form.length === 0 ? (
+                        <span className="text-mist">—</span>
+                      ) : (
+                        r.form.map((c, i) => (
+                          <span
+                            key={`${r.team_id}-${i}`}
+                            className={`grid size-5 place-items-center rounded-full text-[10px] font-bold ${FORM_CHIP[c]}`}
+                          >
+                            {c}
+                          </span>
+                        ))
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
       </div>
+      <p className="px-1 text-[11px] text-mist">{tieNote}</p>
+      {rows.some((r) => r.staff_decision_required) && (
+        <p className="px-1 text-[11px] text-gold">
+          Still level after every tie-break: staff decide the order.
+        </p>
+      )}
 
       <PerkGate perk="leagues.advancedStandings">
         <AdvancedStandingsPanel seasonId={seasonId} />
@@ -700,7 +970,8 @@ function AdvancedStandingsPanel({ seasonId }: { seasonId: string }) {
       >
         <p className="text-xs font-semibold text-pearl">Couldn't load standings analytics</p>
         <p className="mx-auto mt-1 max-w-xs text-[11px] leading-relaxed text-mist">
-          The numbers failed to load — this doesn't mean no matches exist. Check your connection and try again.
+          The numbers failed to load — this doesn't mean no matches exist. Check your connection and
+          try again.
         </p>
         <button
           type="button"
@@ -788,71 +1059,263 @@ function AdvancedStandingsPanel({ seasonId }: { seasonId: string }) {
   );
 }
 
-function FixturesTab({ seasonId }: { seasonId: string }) {
-  const { data, isLoading } = useQuery({
-    queryKey: ["league-public-fixtures", seasonId],
-    queryFn: async () => {
-      const { data } = await supabase
-        .from("league_fixtures")
-        .select(
-          "id, round, status, home_score, away_score, scheduled_at, session_id, home:home_team_id(name), away:away_team_id(name)",
-        )
-        .eq("season_id", seasonId)
-        .order("round", { ascending: true });
-      return (data ?? []) as unknown as PublicFixture[];
-    },
-  });
-  if (isLoading) return <div className="px-4 mt-6 text-sm text-muted-foreground">Loading…</div>;
-  if (!data?.length)
+/** A round is complete when every non-void fixture in it is a confirmed result. */
+function roundComplete(fixtures: PublicFixture[], round: number): boolean {
+  return fixtures.filter((f) => f.round === round && f.status !== "void").every(isConfirmedResult);
+}
+
+export function FixturesTab({ seasonId, leagueId }: { seasonId: string; leagueId: string }) {
+  const query = useSeasonFixtures(seasonId);
+  const fixtures = useMemo(() => query.data ?? [], [query.data]);
+  const rounds = useMemo(
+    () => [...new Set(fixtures.map((f) => f.round))].sort((a, b) => a - b),
+    [fixtures],
+  );
+  const [picked, setPicked] = useState<number | null>(null);
+  const [openId, setOpenId] = useState<string | null>(null);
+
+  if (query.isLoading) {
     return (
-      <div className="px-4 mt-6 text-sm text-muted-foreground rounded-2xl border border-border bg-card/40 p-6 text-center">
-        No fixtures yet.
+      <div role="status" className="px-4 mt-6 text-sm text-muted-foreground">
+        Loading…
       </div>
     );
+  }
+  if (query.isError) {
+    return (
+      <div className="px-4 mt-6">
+        <ErrorState
+          title="Couldn't load the fixtures"
+          description="Check your connection and try again."
+          action={
+            <button
+              onClick={() => query.refetch()}
+              className="inline-flex min-h-11 items-center rounded-full border border-gold/40 bg-gold/10 px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.22em] text-gold"
+            >
+              Try again
+            </button>
+          }
+        />
+      </div>
+    );
+  }
+  if (fixtures.length === 0) {
+    return (
+      <div className="px-4 mt-6 text-sm text-muted-foreground rounded-2xl border border-border bg-card/40 p-6 text-center">
+        Fixtures are not published yet
+      </div>
+    );
+  }
 
-  const grouped: Record<number, (typeof data)[number][]> = {};
-  data.forEach((f) => {
-    (grouped[f.round] ??= []).push(f);
-  });
+  // Open on the first matchweek that is not finished yet, else the last one.
+  const defaultRound = rounds.find((r) => !roundComplete(fixtures, r)) ?? rounds[rounds.length - 1];
+  const round = picked !== null && rounds.includes(picked) ? picked : defaultRound;
+  const roundFixtures = fixtures.filter((f) => f.round === round);
 
   return (
     <div className="px-4 mt-5 space-y-4">
-      {Object.keys(grouped).map((rk) => (
-        <div key={rk}>
-          <div className="text-[10px] uppercase tracking-wider text-muted-foreground mb-1.5">
-            Round {rk}
-          </div>
-          <div className="space-y-2">
-            {grouped[Number(rk)].map((f) => (
-              <div
-                key={f.id}
-                className="rounded-2xl border border-border bg-card/60 p-3 flex items-center justify-between"
-              >
-                <div className="text-sm min-w-0">
-                  <div className="font-medium truncate">
-                    {f.home?.name ?? "TBD"} <span className="text-muted-foreground">vs</span>{" "}
-                    {f.away?.name ?? "TBD"}
+      <div role="group" aria-label="Matchweek" className="flex gap-2 overflow-x-auto pb-1">
+        {rounds.map((r) => (
+          <button
+            key={r}
+            type="button"
+            aria-pressed={r === round}
+            onClick={() => {
+              setPicked(r);
+              setOpenId(null);
+            }}
+            className={`min-h-11 shrink-0 rounded-full border px-4 text-[11px] font-bold uppercase tracking-[0.14em] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow ${
+              r === round
+                ? "border-emerald-glow/50 bg-emerald-glow/10 text-emerald-glow"
+                : "border-white/10 text-mist hover:text-pearl"
+            }`}
+          >
+            Matchweek {r}
+          </button>
+        ))}
+      </div>
+
+      <ul aria-label={`Matches in matchweek ${round}`} className="space-y-2">
+        {roundFixtures.map((f) => {
+          const home = f.home?.name ?? "TBD";
+          const away = f.away?.name ?? "TBD";
+          const confirmed = isConfirmedResult(f);
+          const label = confirmed
+            ? `${f.home_score} — ${f.away_score}`
+            : f.status === "played"
+              ? "Result awaiting confirmation"
+              : f.status === "postponed"
+                ? "Postponed"
+                : f.status === "void"
+                  ? "Void"
+                  : f.scheduled_at
+                    ? `Upcoming · ${formatMytDayMonth(f.scheduled_at)}`
+                    : "Upcoming";
+          const open = openId === f.id;
+          return (
+            <li key={f.id} className="rounded-2xl border border-border bg-card/60 p-3">
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0 space-y-0.5 text-sm">
+                  <div className="flex flex-wrap items-center gap-1.5 font-medium">
+                    {f.home_team_id ? (
+                      <Link
+                        to="/leagues/$leagueId/team/$teamId"
+                        params={{ leagueId, teamId: f.home_team_id }}
+                        className="truncate hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow rounded-sm"
+                      >
+                        {home}
+                      </Link>
+                    ) : (
+                      <span className="truncate">{home}</span>
+                    )}
+                    <span className="text-muted-foreground">vs</span>
+                    {f.away_team_id ? (
+                      <Link
+                        to="/leagues/$leagueId/team/$teamId"
+                        params={{ leagueId, teamId: f.away_team_id }}
+                        className="truncate hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow rounded-sm"
+                      >
+                        {away}
+                      </Link>
+                    ) : (
+                      <span className="truncate">{away}</span>
+                    )}
                   </div>
-                  {f.status === "played" && (
-                    <div className="text-xs text-emerald-glow tabular-nums mt-0.5">
-                      {f.home_score} — {f.away_score}
-                    </div>
-                  )}
+                  <p
+                    className={`text-xs tabular-nums ${confirmed ? "text-emerald-glow" : "text-mist"}`}
+                  >
+                    {label}
+                  </p>
                 </div>
-                <span
-                  className={`text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full border ${
-                    f.status === "played"
-                      ? "border-emerald-glow/40 text-emerald-glow"
-                      : "border-border text-muted-foreground"
-                  }`}
+                <button
+                  type="button"
+                  aria-expanded={open}
+                  aria-label={`Match details: ${home} vs ${away}`}
+                  onClick={() => setOpenId(open ? null : f.id)}
+                  className="min-h-11 shrink-0 rounded-full border border-white/10 px-3 text-[11px] font-bold uppercase tracking-[0.14em] text-mist hover:text-pearl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow"
                 >
-                  {f.status}
-                </span>
+                  {open ? "Hide" : "Details"}
+                </button>
               </div>
-            ))}
-          </div>
-        </div>
-      ))}
+              {open && <FixtureDetailPanel fixture={f} />}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+/**
+ * Match detail for one fixture. Events and squads sit behind sign-in (RLS is
+ * `authenticated` only), so a guest sees the sign-in state, not an empty timeline.
+ */
+function FixtureDetailPanel({ fixture }: { fixture: PublicFixture }) {
+  const uid = useUserId();
+  const fetchMvp = useServerFn(getFixtureMvp);
+  const detail = useQuery({
+    queryKey: ["league-fixture-detail", fixture.id, uid],
+    enabled: !!uid,
+    queryFn: async () => {
+      const [ev, sq, mvpRes] = await Promise.all([
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any -- league_match_events is read with the loose client, as in league-match-events.functions
+        (supabase as any)
+          .from("league_match_events")
+          .select("team_id, user_id, kind, minute")
+          .eq("fixture_id", fixture.id),
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any -- league_fixture_squads is not in the typed client yet (matches the existing lookups)
+        (supabase as any)
+          .from("league_fixture_squads")
+          .select("team_id, user_id, is_starter")
+          .eq("fixture_id", fixture.id),
+        isConfirmedResult(fixture)
+          ? fetchMvp({ data: { fixture_id: fixture.id } })
+          : Promise.resolve(null),
+      ]);
+      if (ev.error) throw new Error(ev.error.message);
+      if (sq.error) throw new Error(sq.error.message);
+
+      const userIds = [
+        ...new Set(
+          [...(ev.data ?? []), ...(sq.data ?? [])].map((r: { user_id: string }) => r.user_id),
+        ),
+      ];
+      const names = new Map<string, string | null>();
+      if (userIds.length) {
+        const { data: profiles, error: pErr } = await supabase
+          .from("profiles")
+          .select("id, display_name")
+          .in("id", userIds);
+        if (pErr) throw new Error(pErr.message);
+        for (const p of profiles ?? []) names.set(p.id, p.display_name);
+      }
+
+      const events: MatchDetailEvent[] = (ev.data ?? []).map(
+        (e: {
+          team_id: string;
+          user_id: string;
+          kind: MatchDetailEvent["kind"];
+          minute: number | null;
+        }) => ({
+          team_id: e.team_id,
+          user_id: e.user_id,
+          kind: e.kind,
+          minute: e.minute ?? null,
+          displayName: names.get(e.user_id) ?? null,
+        }),
+      );
+      const squads: MatchDetailSquad[] = (sq.data ?? []).map(
+        (s: { team_id: string; user_id: string; is_starter: boolean | null }) => ({
+          team_id: s.team_id,
+          user_id: s.user_id,
+          is_starter: !!s.is_starter,
+          displayName: names.get(s.user_id) ?? null,
+        }),
+      );
+
+      // The player of the match is decided only when one candidate leads outright.
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any -- mvp result shape is not part of the generated types
+      const candidates = [...((mvpRes as any)?.candidates ?? [])].sort(
+        (a: { votes: number }, b: { votes: number }) => b.votes - a.votes,
+      );
+      const top = candidates[0];
+      const second = candidates[1];
+      const decided = !!top && top.votes > 0 && top.votes > (second?.votes ?? 0);
+      return {
+        events,
+        squads,
+        mvp: decided ? { name: (top.displayName as string | null) ?? "Player" } : null,
+      };
+    },
+  });
+
+  const state: MatchDetailState = !uid
+    ? "signed_out"
+    : detail.isLoading
+      ? "loading"
+      : detail.isError
+        ? "error"
+        : "ready";
+
+  return (
+    <div className="mt-3">
+      <MatchDetail
+        fixture={{
+          round: fixture.round,
+          status: fixture.status,
+          sheet_status: fixture.sheet_status ?? null,
+          home_score: fixture.home_score,
+          away_score: fixture.away_score,
+          scheduled_at: fixture.scheduled_at,
+          home: { id: fixture.home_team_id ?? "", name: fixture.home?.name ?? "TBD" },
+          away: { id: fixture.away_team_id ?? "", name: fixture.away?.name ?? "TBD" },
+        }}
+        state={state}
+        events={detail.data?.events ?? []}
+        squads={detail.data?.squads ?? []}
+        mvp={detail.data?.mvp ?? null}
+        onRetry={() => detail.refetch()}
+      />
     </div>
   );
 }
@@ -895,7 +1358,7 @@ function TeamsTab({ seasonId, leagueId }: { seasonId: string; leagueId: string }
       }
       return teams.map((t) => ({
         ...withCaptain(t),
-        club: t.club_id ? clubById[t.club_id] ?? null : null,
+        club: t.club_id ? (clubById[t.club_id] ?? null) : null,
       }));
     },
   });
@@ -923,13 +1386,18 @@ function TeamsTab({ seasonId, leagueId }: { seasonId: string; leagueId: string }
           />
           <div className="flex-1 min-w-0">
             <div className="font-medium truncate flex items-center gap-2">
-              <span data-testid="league-team-entity">
+              <Link
+                to="/leagues/$leagueId/team/$teamId"
+                params={{ leagueId, teamId: t.id }}
+                data-testid="league-team-entity"
+                className="hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow rounded-sm"
+              >
                 {t.club && t.name.trim().toLowerCase() === t.club.name.trim().toLowerCase()
                   ? t.name
                   : t.club
                     ? `${t.club.name} · ${t.name}`
                     : t.name}
-              </span>
+              </Link>
               {t.featured && (
                 <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/40 bg-amber-500/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-amber-200">
                   <Crown className="size-3" /> Featured
