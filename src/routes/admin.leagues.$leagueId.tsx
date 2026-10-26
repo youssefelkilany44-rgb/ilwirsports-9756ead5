@@ -35,6 +35,7 @@ import {
   executeSeasonCloseWithReadiness,
 } from "@/lib/season-close-readiness.functions";
 import { AdminSurfaceGuide } from "@/components/admin/AdminSurfaceGuide";
+import { LeagueStaffAccessSection } from "@/components/leagues/admin/LeagueStaffAccessSection";
 import { CompetitionSeasonStaffActions } from "@/components/admin/CompetitionSeasonStaffActions";
 import { leagueFormatLabel, leagueTier } from "@/lib/competition-format";
 import { useI18n } from "@/lib/i18n";
@@ -179,6 +180,8 @@ function AdminLeagueDetail() {
           </select>
         </label>
       )}
+
+      <LeagueStaffAccessSection leagueId={leagueId} seasonId={selectedSeason?.id ?? null} />
 
       {LEAGUE_FLOW_TABS.map((tab) => (
         <section
