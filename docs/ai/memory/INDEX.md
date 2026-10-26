@@ -32,3 +32,6 @@ collection for ordinary engineering work.
 
 Excluded intentionally: marketing-brain backups, chat/conversation exports, media, generic
 machine memory, credentials, tokens, personal data, and unrelated Little Egypt material.
+
+- Guardrails: why the app breaks and the permanent tests and rules that stop it (2026-10-26): [docs/ai/GUARDRAILS.md](../GUARDRAILS.md)
+- Lovable connector facts and the no-credit gate (2026-10-26): [docs/ai/LOVABLE_KNOWLEDGE.md](../LOVABLE_KNOWLEDGE.md)
