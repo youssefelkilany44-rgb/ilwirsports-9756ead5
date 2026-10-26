@@ -21,11 +21,11 @@ Latest owner model instruction overrides older Haiku text: GPT-6 Luna, reasoning
 
 | Lane | Priority | Agent | Status | Depends on | Next |
 |---|---|---|---|---|---|
-| RV1 | P1 | rv1_resume | running | existing claims migration | B2–B4 reported complete; coordinator review pending; continue B5–B6 |
+| RV1 | P1 | rv1_resume | running | existing claims migration | Regression report 30/42 files, 432/478 tests; session-core 9/9; fix own matcher issue and classify remaining reds |
 | RV2 | P1 | unassigned | queued | RV1 integration | Reminder nudge/MCP/router leftovers |
 | RV3 | P1 | unassigned | queued | RV2 integration | Wire review cards |
 | RV4 | P1 | unassigned | queued | RV3 integration | Verified-email guest claim |
-| SB-A | P1 | sba_resume | running | none | SB-06 7/7 coordinator-verified; SB-17 4/4 and SB-30 1/1 reported, root verification pending; continue SB-32 |
+| SB-A | P1 | sba_resume | running | none | SB-06 7/7 coordinator-verified; SB-17 4/4, SB-30 1/1, SB-32 2/2 reported; SB-19 drafted but not run; continue SB-16/18 evidence |
 | SB-B | P1 | sbb_resume | running | none | SB-04 8/8 and SB-12 2/2 reported; SB-22 map/import pins in progress; coordinator verification pending |
 | SB-C | P1 | unassigned | ready | none | Co-host grant/revoke UI |
 | SB-D | P1 | unassigned | ready | none | Host move pitch UI |
@@ -58,9 +58,15 @@ Latest owner model instruction overrides older Haiku text: GPT-6 Luna, reasoning
 - 2026-10-27 worker checkpoint (unverified): SB-B reports SB-04 recurrence/i18n syntax fixed; focused recurrence suite 8/8 and daily-to-weekly negative control 1/8, byte-identical restore recorded in lane status. Coordinator rerun/source review pending; SB-12 is next.
 - 2026-10-27 worker checkpoint (unverified): SB-B reports SB-12 chip-state tests 2/2; injective negative control made both fail, restored source hash matches SB-04. Coordinator rerun/review pending; SB-22 next.
 - 2026-10-27 SB-B SB-22 checkpoint: production-import sweep found only `_tabs.sessions.tsx` importing `SessionMapView` (its use is dead); worker will preserve the component while fixing route/map pins and verify actual imports. Implementation and tests pending.
+- 2026-10-27 SB-A SB-19 investigation: source review reports two mismatches with addendum §12.4 (malformed UUID currently notFound rather than redirect; `PRIVATE_OR_INVITE_REQUIRED` is not emitted by `classifySessionDetail`). No production change allowed in SB-A; worker instructed to record these as gaps and keep E2E unrun/UNVERIFIED.
+- 2026-10-27 SB-A SB-19 checkpoint: worker reports a static matrix for all 12 addendum cases at six widths, including role fixtures, retry/back-navigation, and server-failure hook. E2E remains unrun; root static review pending; source mismatches stay documented.
 - 2026-10-27 worker checkpoint (unverified): SB-A reports SB-17 `/play` head pins plus crawlability evidence complete, focused test 4/4. Coordinator rerun/source review pending; SB-30 is next. E2E not run by instruction.
 - 2026-10-27 worker checkpoint (unverified): SB-A reports the real `llms.txt` GET handler filter/slug test passed 1/1, with a test-double negative control showing thin slug leakage when filtering is disabled; restore hash recorded in lane status. Root rerun/review pending; SB-32 next.
+- 2026-10-27 worker checkpoint (unverified): SB-A reports SB-32 FormatView render test passed 2/2 for Football/Futsal, 2/3/4 team counts, mobile viewport DOM and save payloads; no-op-save negative control failed both and source restore hash is recorded. Root rerun/review pending; SB-19 static E2E spec is next and must not be run.
 - 2026-10-27 worker checkpoint (unverified): RV1 reports B2 tests red 3/4 for missing member copy and ur/fr locale coverage. Clean-base checks report `022-rv-nudges` 11/13 (2 expected player-list failures) and `leaderboards-period-override` 0/3 (missing locale-store provider); root must confirm classification before final report. B2 production fix has not started.
 - 2026-10-27 worker checkpoint (unverified): RV1 reports B2 member-specific copy implemented, four app locale entries plus preserved zh/ta, focused test 4/4 and negative control 1/4 with byte-identical restore hash in status. Root review pending; B3 next.
 - 2026-10-27 worker checkpoint (unverified): RV1 reports B3 translated `review_attendance` reason label and attendance filter; focused suite 2/2, red-first 2/2, negative control 1/2 with byte-identical restore. Root review pending; B4 next.
 - 2026-10-27 worker checkpoint (unverified): RV1 reports B4 retained the no-streak reason set, added the default-no policy comment and source guard, 2/2 pass, negative control 1/2 with byte-identical restore. Root review pending; B5 next.
+- 2026-10-27 worker checkpoint (unverified): RV1 reports B5 translated the realtime `review_attendance` label via `useI18n`; focused label test 4/4 with fallback negative control 2/4 and byte-identical watcher restore. Root review pending; B6 enum sync next.
+- 2026-10-27 worker checkpoint (unverified): RV1 reports B6 added `review_attendance` only to both generated `xp_reason` declarations and a focused enum-sync test; test 1/1 red before, 1/1 green after, negative control 1/1 with byte-identical type-file restore. Full RV1 regression/core-contract reruns are in progress; root review pending.
+- 2026-10-27 RV1 regression checkpoint (worker-reported): 30/42 files passed (432/478 tests); 12 files failed (46 tests). `session-core-contract` 9/9 and review-claim PGlite suites passed; `022-rv-nudges` remains 11/13 with the same two baseline player-list mismatches. Many UI failures are `Invalid Chai property` matcher setup, including the touched review-kind test; MCP output failures are outside RV1. Worker will fix only its changed test and provide exact remaining results.
