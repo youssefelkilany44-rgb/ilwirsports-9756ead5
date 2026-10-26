@@ -11,7 +11,7 @@ Legend: **Files** = touch only these (+ their test). **Test first** = write it, 
     - regenerate `src/routeTree.gen.ts`.
   - **Test first:** `src/test/023-route-contract.test.ts`. Read `routeTree.gen.ts` as text and assert that no route
     whose id ends in `/review`, `/checkin` or `/recap` has `getParentRoute: () => SessionsSessionIdRoute`.
-- [ ] **T02 (FR-003).** Never return undefined from a queryFn.
+- [x] **T02 (FR-003).** Never return undefined from a queryFn.
   - **Files:** `src/routes/sessions.$sessionId.tsx` (~line 319), plus any other hit of `return undefined` inside a
     `queryFn` found by
     `grep -rn "queryFn" src --include=*.tsx --include=*.ts -A12 | grep "return undefined"`.

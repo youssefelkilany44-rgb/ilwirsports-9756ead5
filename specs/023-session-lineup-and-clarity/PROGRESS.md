@@ -4,7 +4,8 @@ Start: main = c31765339 + docs commit (articles, skills, cloud guide), 2026-10-2
 
 | Task | Status | SHA | Tests | Notes |
 |---|---|---|---|---|
-| T01 | DONE | pending task commit | 023-route-contract.test.ts: 1 passed | Red: found check-in nested under SessionsSessionIdRoute; negative control re-parented check-in and failed as expected. Public paths preserved. |
+| T01 | DONE | e86e917d9 | 023-route-contract.test.ts: 1 passed | Red: found check-in nested under SessionsSessionIdRoute; negative control re-parented check-in and failed as expected. Public paths preserved. |
+| T02 | DONE | pending task commit | 023-query-never-undefined.test.ts: 3 passed | Grep found only this queryFn returning undefined. Red: helper missing; negative control returned undefined and failed. TSC attempt hung; retry at final gate. |
 
 ## Baseline before T01 — 2026-10-26
 

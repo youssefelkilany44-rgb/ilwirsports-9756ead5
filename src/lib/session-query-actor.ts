@@ -22,6 +22,11 @@ export function isActorChangedError(err: unknown): err is ActorChangedError {
   return err instanceof ActorChangedError;
 }
 
+/** Query functions must resolve to data or null, never undefined. */
+export function actorChangedQueryResult<T>(cached: T | undefined): T | null {
+  return cached ?? null;
+}
+
 /** Do not store a response in an actor's query cache after identity changed. */
 export async function readForSessionActor<T>(actorId: string | null, read: () => Promise<T>): Promise<T> {
   let identityChanged = false;
