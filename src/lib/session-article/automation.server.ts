@@ -497,6 +497,13 @@ async function processOneArticle(client: SupabaseLike, article: ArticleRow, fetc
   }
 }
 
+// Belt and braces for the anti-join above: never re-create an article for a
+// session whose embedded `articles` relation came back non-empty.
+function hasNoLinkedArticle(row: SessionRow): boolean {
+  const articles = (row as { articles?: unknown }).articles;
+  return articles == null || (Array.isArray(articles) && articles.length === 0);
+}
+
 async function findMissingPublicSessions(client: SupabaseLike, limit: number): Promise<SessionRow[]> {
   if (limit <= 0) return [];
   const now = new Date().toISOString();
@@ -505,14 +512,14 @@ async function findMissingPublicSessions(client: SupabaseLike, limit: number): P
     const eligible: SessionRow[] = [];
     const pageSize = Math.max(100, limit * 5);
     for (let offset = 0; offset < 5000 && eligible.length < limit; offset += pageSize) {
-      let query = client.from("sessions").select(projection).eq("visibility", "public").is("articles.id", null);
+      let query = client.from("sessions").select(projection).eq("visibility", "public").is("articles", null);
       query = upcoming ? query.gte("start_at", now) : query.lt("start_at", now);
       const result = await safeQuery<any>(
         () => query.order("start_at", { ascending: true }).range(offset, offset + pageSize - 1),
         { data: [] },
       );
       const page = (result.data ?? []) as SessionRow[];
-      eligible.push(...page.filter((row) => !isQaSession(row)));
+      eligible.push(...page.filter((row) => !isQaSession(row) && hasNoLinkedArticle(row)));
       if (page.length < pageSize) break;
     }
     return eligible.slice(0, limit);
