@@ -16154,6 +16154,7 @@ export type Database = {
         | "golden_tier_bonus"
         | "flex_honours"
         | "review_submitted"
+        | "review_attendance"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -16488,6 +16489,7 @@ export const Constants = {
         "golden_tier_bonus",
         "flex_honours",
         "review_submitted",
+        "review_attendance",
       ],
     },
   },

@@ -22,6 +22,7 @@ import { Trophy, Award } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { createSafeChannel } from "@/integrations/supabase/safe-channel";
 import { useAuth } from "@/lib/auth";
+import { useI18n } from "@/lib/i18n";
 import { useMyTotalXp } from "@/hooks/use-my-total-xp";
 import { levelFromXp } from "@/lib/xp-utils";
 import { nextRewardAfter, REWARDS_CATALOG } from "@/lib/rewards-catalog";
@@ -30,7 +31,10 @@ import { CompletionScene, type CompletionTone } from "@/components/ui/ilwir/Comp
 import { publishRevealState } from "./reveal-diagnostics";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
-function reasonLabel(reason: string | null | undefined): string {
+export function reasonLabel(
+  reason: string | null | undefined,
+  reviewAttendanceLabel = "Attendance from review",
+): string {
   if (!reason) return "XP earned";
   switch (reason) {
     case "session_joined":
@@ -39,6 +43,8 @@ function reasonLabel(reason: string | null | undefined): string {
       return "Attended session";
     case "session_hosted":
       return "Hosted session";
+    case "review_attendance":
+      return reviewAttendanceLabel;
     case "mvp":
       return "MVP earned";
     case "weekly_plan":
@@ -110,6 +116,10 @@ type RevealItem =
 
 export function XpRealtimeWatcher() {
   const { user, session } = useAuth();
+  const { t } = useI18n();
+  // Read the label via a ref so a locale change never re-creates the realtime channel.
+  const tRef = useRef(t);
+  tRef.current = t;
   const userId = user?.id ?? null;
   const { totalXp } = useMyTotalXp();
   const seenIdsRef = useRef<Set<string>>(new Set());
@@ -198,7 +208,7 @@ export function XpRealtimeWatcher() {
           const amount = row.amount ?? 0;
           if (amount <= 0) return;
           toast.success(`+${amount} XP`, {
-            description: reasonLabel(row.reason),
+            description: reasonLabel(row.reason, tRef.current("xp.reason.reviewAttendance")),
             icon: <DiamondIcon className="h-4 w-4 text-gold" />,
             duration: 2600,
           });

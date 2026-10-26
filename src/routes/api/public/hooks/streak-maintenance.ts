@@ -24,6 +24,7 @@ import { requireCronAuth } from "@/lib/cron-auth.server";
 import { enqueueNotification } from "@/lib/notify.server";
 import { detectAndUnlockAchievementsFor } from "@/lib/achievements.functions";
 
+// review_attendance is excluded until the owner explicitly approves streak credit.
 const QUALIFYING_REASONS = ["session_attended", "session_hosted"] as const;
 const MILESTONES: { days: number; xp: number }[] = [
   { days: 3, xp: 50 },

@@ -5,6 +5,7 @@ import { VerifiedTick } from "@/components/identity/VerifiedTick";
 import { TurnstileWidget } from "@/components/auth/turnstile-widget";
 import {
   clearReviewDraftFromSessionStorage,
+  formatReviewXpCopy,
   getReviewLocaleCopy,
   loadReviewDraftFromSessionStorage,
   REVIEW_XP_AMOUNT,
@@ -118,7 +119,14 @@ export function SessionReviewForm({
   useEffect(() => {
     if (!draftLoadedRef.current) return;
     if (reviewerKind !== "guest") return;
-    if (stars === 0 && tags.length === 0 && !reviewText && !consentPublic && !guestName && !guestEmail) {
+    if (
+      stars === 0 &&
+      tags.length === 0 &&
+      !reviewText &&
+      !consentPublic &&
+      !guestName &&
+      !guestEmail
+    ) {
       return;
     }
     saveReviewDraftToSessionStorage(sessionId, {
@@ -139,7 +147,9 @@ export function SessionReviewForm({
   };
 
   const toggleTag = (tag: string) => {
-    setTags((current) => (current.includes(tag) ? current.filter((item) => item !== tag) : [...current, tag]));
+    setTags((current) =>
+      current.includes(tag) ? current.filter((item) => item !== tag) : [...current, tag],
+    );
   };
 
   const handleSignInClick = () => {
@@ -223,8 +233,10 @@ export function SessionReviewForm({
       if (result?.warning) setWarning(result.warning);
       if (reviewerKind === "guest") {
         setStatus("Guest review submitted and queued for verification.");
+      } else if (reviewerKind === "member") {
+        setStatus(copy.memberReviewSaved);
       } else {
-        setStatus(`Review saved. You earned ${xpAmount} XP for honest feedback.`);
+        setStatus(formatReviewXpCopy(copy.reviewSavedWithXp, xpAmount, locale));
       }
     } catch (err: unknown) {
       const friendly = (err as { friendlyMessage?: unknown } | null)?.friendlyMessage;
@@ -254,7 +266,9 @@ export function SessionReviewForm({
         className="space-y-5 text-start"
       >
         <header>
-          <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-gold/80">After the session</p>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-gold/80">
+            After the session
+          </p>
           <div className="mt-1 flex flex-wrap items-center gap-2">
             <h2 id="session-review-title" className="text-xl font-bold text-pearl">
               Share your session review
@@ -270,7 +284,9 @@ export function SessionReviewForm({
             ) : null}
           </div>
           <p className="mt-1 text-sm leading-relaxed text-mist">
-            Tell players what the session was like. Honest feedback earns {xpAmount} XP, whatever your rating.
+            {reviewerKind === "member"
+              ? copy.memberFeedbackPrompt
+              : formatReviewXpCopy(copy.honestFeedbackPrompt, xpAmount, locale)}
           </p>
 
           {reviewerKind === "member" ? (
@@ -318,10 +334,15 @@ export function SessionReviewForm({
                   onClick={() => selectStars(value)}
                   disabled={disabled || busy || submitted}
                   className={`grid min-h-11 min-w-11 place-items-center rounded-xl border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold disabled:cursor-not-allowed disabled:opacity-60 ${
-                    selected ? "border-gold bg-gold/20 text-gold" : "border-border/60 text-mist hover:border-gold/50 hover:text-gold"
+                    selected
+                      ? "border-gold bg-gold/20 text-gold"
+                      : "border-border/60 text-mist hover:border-gold/50 hover:text-gold"
                   }`}
                 >
-                  <Star aria-hidden="true" className={`h-5 w-5 ${selected ? "fill-current" : ""}`} />
+                  <Star
+                    aria-hidden="true"
+                    className={`h-5 w-5 ${selected ? "fill-current" : ""}`}
+                  />
                 </motion.button>
               );
             })}
@@ -341,7 +362,9 @@ export function SessionReviewForm({
                   onClick={() => toggleTag(tag)}
                   disabled={disabled || busy || submitted}
                   className={`min-h-10 rounded-full border px-3 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-200 disabled:cursor-not-allowed disabled:opacity-60 ${
-                    selected ? "border-emerald-200 bg-emerald-200/15 text-emerald-100" : "border-border/60 text-mist hover:border-emerald-200/60 hover:text-pearl"
+                    selected
+                      ? "border-emerald-200 bg-emerald-200/15 text-emerald-100"
+                      : "border-border/60 text-mist hover:border-emerald-200/60 hover:text-pearl"
                   }`}
                 >
                   {tag}
@@ -371,7 +394,10 @@ export function SessionReviewForm({
         {reviewerKind === "guest" ? (
           <div className="space-y-3 rounded-xl border border-border/60 bg-background/40 p-3.5">
             <div>
-              <label htmlFor="session-review-guest-name" className="block text-xs font-semibold text-pearl">
+              <label
+                htmlFor="session-review-guest-name"
+                className="block text-xs font-semibold text-pearl"
+              >
                 {copy.guestForm.guestName}
               </label>
               <input
@@ -386,7 +412,10 @@ export function SessionReviewForm({
               />
             </div>
             <div>
-              <label htmlFor="session-review-guest-email" className="block text-xs font-semibold text-pearl">
+              <label
+                htmlFor="session-review-guest-email"
+                className="block text-xs font-semibold text-pearl"
+              >
                 {copy.guestForm.guestEmail}
               </label>
               <input
@@ -400,7 +429,9 @@ export function SessionReviewForm({
               />
             </div>
             <div>
-              <p className="block text-xs font-semibold text-pearl">{copy.guestForm.turnstileLabel}</p>
+              <p className="block text-xs font-semibold text-pearl">
+                {copy.guestForm.turnstileLabel}
+              </p>
               <TurnstileWidget
                 key={turnstileKey}
                 onToken={(token) => setTurnstileToken(token)}
@@ -411,8 +442,12 @@ export function SessionReviewForm({
           </div>
         ) : (
           <div>
-            <label htmlFor="session-review-photos" className="block text-sm font-semibold text-pearl">
-              Add session photos <span className="font-normal text-mist">(optional, up to {MAX_REVIEW_PHOTOS})</span>
+            <label
+              htmlFor="session-review-photos"
+              className="block text-sm font-semibold text-pearl"
+            >
+              Add session photos{" "}
+              <span className="font-normal text-mist">(optional, up to {MAX_REVIEW_PHOTOS})</span>
             </label>
             <input
               id="session-review-photos"
@@ -441,7 +476,9 @@ export function SessionReviewForm({
         </label>
 
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-xs leading-relaxed text-mist">Your rating stays tied to this attended session.</p>
+          <p className="text-xs leading-relaxed text-mist">
+            Your rating stays tied to this attended session.
+          </p>
           <button
             type="submit"
             disabled={disabled || busy || submitted || stars === 0}

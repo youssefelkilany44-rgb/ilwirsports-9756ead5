@@ -71,7 +71,7 @@ import { SponsorDock } from "@/components/sponsors/SponsorDock";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/auth";
 import { resolveProfileIdentityState } from "@/lib/profile-identity-state";
-import { useI18n } from "@/lib/i18n"
+import { useI18n } from "@/lib/i18n";
 import { HelpLegalCard } from "@/components/profile/HelpLegalCard";
 import { useApp } from "@/lib/store";
 import {
@@ -133,13 +133,22 @@ import { TIER_LABEL } from "@/lib/membership-perks";
 import { ReferralInviteCard } from "@/components/growth/ReferralInviteCard";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
-const REASON_META: Record<string, { label: string; icon: any; tone: "emerald" | "gold" }> = {
+const REASON_META: Record<
+  string,
+  { label: string; labelKey?: string; icon: any; tone: "emerald" | "gold" }
+> = {
   session_joined: {
     label: "Joined a session",
     icon: Calendar,
     tone: "emerald",
   },
   session_attended: { label: "Attended bonus", icon: Check, tone: "emerald" },
+  review_attendance: {
+    label: "Attendance from review",
+    labelKey: "xp.reason.reviewAttendance",
+    icon: Check,
+    tone: "emerald",
+  },
   session_hosted: { label: "Hosted a session", icon: Zap, tone: "gold" },
   mvp: { label: "Match MVP", icon: Trophy, tone: "gold" },
   prayer: { label: "Prayer logged", icon: DiamondIcon, tone: "emerald" },
@@ -152,7 +161,7 @@ const FEED_FILTERS: Array<{ key: string; label: string; reasons: string[] }> = [
   {
     key: "attendance",
     label: "Attendance",
-    reasons: ["session_joined", "session_attended"],
+    reasons: ["session_joined", "session_attended", "review_attendance"],
   },
   { key: "hosting", label: "Hosting", reasons: ["session_hosted"] },
   { key: "mvp", label: "MVP", reasons: ["mvp"] },
@@ -2251,8 +2260,10 @@ function rowKey(row: FeedRow, i: number) {
 }
 
 function FeedRowItem({ row, compact }: { row: FeedRow; compact: boolean }) {
+  const { t } = useI18n();
   const reason = row.kind === "single" ? row.item.reason : row.reason;
   const meta = REASON_META[reason] ?? REASON_META.manual;
+  const displayLabel = meta.labelKey ? t(meta.labelKey) : meta.label;
   const Icon = meta.icon;
   const amount = row.kind === "single" ? row.item.amount : row.total;
   const when = row.kind === "single" ? row.item.created_at : row.latest;
@@ -2280,7 +2291,7 @@ function FeedRowItem({ row, compact }: { row: FeedRow; compact: boolean }) {
       </div>
       <div className="flex-1 min-w-0">
         <p className="truncate font-display text-sm font-semibold text-pearl">
-          {count > 1 ? `${pluralLabel(meta.label)} ×${count}` : meta.label}
+          {count > 1 ? `${pluralLabel(displayLabel)} ×${count}` : displayLabel}
         </p>
         <p className="truncate text-[11px] text-mist">
           {subtitle && count <= 1 ? <span className="text-pearl/70">{subtitle} · </span> : null}
