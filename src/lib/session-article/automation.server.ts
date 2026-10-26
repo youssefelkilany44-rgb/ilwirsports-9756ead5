@@ -68,7 +68,7 @@ function initialFacts(session: SessionRow): SessionArticleFacts {
 }
 
 function factsHash(facts: SessionArticleFacts): string {
-  return createHash("sha256").update(JSON.stringify(facts)).digest("hex");
+  return sha256Hex(JSON.stringify(facts));
 }
 
 function articlePayload(session: SessionRow, facts: SessionArticleFacts, slug: string) {
