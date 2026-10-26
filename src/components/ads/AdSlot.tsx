@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useRouter } from "@tanstack/react-router";
 import { getAdsConsent } from "./AdSenseLoader";
 import { adsEnabled } from "@/lib/ads-config";
 import { isAdForbiddenRoute } from "@/lib/worship-privacy";
@@ -36,6 +37,22 @@ function debugLog(where: string, payload: Record<string, unknown>) {
   if (!isDebugEnabled()) return;
 
   console.log(`[AdSlot:${where}]`, payload);
+}
+
+/**
+ * Spec 023 indexing (AdSense safety): a session story that is not indexable
+ * (thin, pending, private or cancelled) is noindex, so it must carry no ad unit.
+ * The root shell mounts AdSlot on every route; the article route's loader data
+ * is the only per-page signal, so AdSlot reads it from the active route matches.
+ */
+export function isNoindexSessionStoryMatch(
+  matches: ReadonlyArray<{ routeId?: string; loaderData?: unknown }>,
+): boolean {
+  return matches.some((match) => {
+    if (match.routeId !== "/blog/$slug") return false;
+    const data = match.loaderData as { is_session_article_noindex?: unknown } | undefined;
+    return data?.is_session_article_noindex === true;
+  });
 }
 
 function PlaceholderCard({
@@ -189,9 +206,14 @@ export function AdSlot({ paddingX, className, slotId }: AdSlotProps) {
   const pushedRef = useRef(false);
   const insRef = useRef<HTMLModElement | null>(null);
   const debug = typeof window !== "undefined" && isDebugEnabled();
+  // useRouter without a provider returns undefined (no throw), so tests and
+  // non-router mounts keep working; the suppression then simply does not apply.
+  const router = useRouter({ warn: false });
+  const suppressed = isNoindexSessionStoryMatch(router?.state?.matches ?? []);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
+    if (suppressed) return;
     if (isWorshipSurface(window.location.pathname)) {
       return;
     }
@@ -215,10 +237,10 @@ export function AdSlot({ paddingX, className, slotId }: AdSlotProps) {
     setIsNonPersonalized(nonPersonalized);
     setBlockReason(null);
     setReady(true);
-  }, [hasRealSlot]);
+  }, [hasRealSlot, suppressed]);
 
   useEffect(() => {
-    if (!ready || pushedRef.current) return;
+    if (!ready || pushedRef.current || suppressed) return;
     pushedRef.current = true;
     try {
       const w = window as unknown as { adsbygoogle?: unknown[] };
@@ -231,7 +253,7 @@ export function AdSlot({ paddingX, className, slotId }: AdSlotProps) {
     } catch (err) {
       debugLog("push", { ok: false, err: String(err) });
     }
-  }, [ready, isNonPersonalized]);
+  }, [ready, isNonPersonalized, suppressed]);
 
   // FR-014 / SC-008: Collapse cleanly if nothing fills
   useEffect(() => {
@@ -250,6 +272,11 @@ export function AdSlot({ paddingX, className, slotId }: AdSlotProps) {
     observer.observe(el, { attributes: true, attributeFilter: ["data-ad-status"] });
     return () => observer.disconnect();
   }, [ready]);
+
+  // 023 — a noindex session story never renders an ad unit, not even in debug.
+  if (suppressed) {
+    return null;
+  }
 
   // 021 FR-006/FR-041 — a non-staff visitor never sees an empty ad frame, and a
   // forbidden route (worship, private messaging, checkout, orders, library,

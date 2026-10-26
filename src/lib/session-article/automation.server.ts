@@ -2,14 +2,39 @@ import { sha256Hex } from "@/lib/sha256";
 import { buildSessionArticleFacts, type SessionArticleFacts } from "@/lib/session-article/facts";
 import { numbersAreGrounded, sessionArticleIndexable, slopLint } from "@/lib/session-article/gates";
 import { renderSessionArticleTemplate } from "@/lib/session-article/template";
+import { APP_ORIGIN } from "@/lib/routes";
+import { pingIndexNowForRecap } from "@/lib/recap-auto.server";
 
 const MAX_BATCH_SIZE = 20;
+/** Failed AI passes retry on this schedule, then stop with `retries_exhausted`. The template stays live throughout. */
+const MAX_AI_ATTEMPTS = 5;
+const AI_RETRY_DELAYS_MS = [60, 180, 360, 720].map((minutes) => minutes * 60_000);
+/** IndexNow is attempted at most this many times per URL; success is recorded once and never repeated. */
+const MAX_INDEXNOW_ATTEMPTS = 3;
+
+/** A gateway or key problem with a stable, human-readable reason stored in metadata.ai_error. */
+export class SessionArticleAiError extends Error {
+  readonly reason: string;
+  constructor(reason: string) {
+    super(reason);
+    this.reason = reason;
+  }
+}
+
+function aiStatusReason(status: number): string {
+  if (status === 402) return "credits_exhausted";
+  if (status === 429) return "rate_limited";
+  if (status === 401 || status === 403) return "gateway_auth";
+  return "gateway_failed";
+}
 const SESSION_COLUMNS =
   "id, host_id, sport_id, title, slug, start_at, end_at, status, visibility, access, venue_id, venue_name, venue_address, city, lat, lng, capacity, fee_cents, currency, play_format, min_skill, gender";
 
 type SessionRow = Record<string, any>;
 type ArticleRow = Record<string, any>;
 type SupabaseLike = { from: (table: string) => any };
+
+
 
 function isQaSession(session: SessionRow): boolean {
   if (session.is_qa === true || session.qa === true) return true;
@@ -79,6 +104,10 @@ function articlePayload(session: SessionRow, facts: SessionArticleFacts, slug: s
     ai_status: status === "published" ? "pending" : "skipped_private",
     facts_hash: factsHash(facts),
     auto: true,
+    // Session stories are gated by is_session_article_noindex. Marking them
+    // enriched keeps the product-only "unenriched auto article" noindex rule
+    // in getPublicArticle from forcing noindex on an indexable story.
+    enriched: true,
   };
 
   return {
@@ -272,8 +301,10 @@ type AiCopy = { intro: string; section_glue: string[] };
 
 async function generateAiCopy(facts: SessionArticleFacts, fetcher: typeof fetch): Promise<AiCopy> {
   const key = process.env.LOVABLE_API_KEY;
-  if (!key) throw new Error("ai_unavailable");
-  const response = await fetcher("https://ai.gateway.lovable.dev/v1/chat/completions", {
+  if (!key) throw new SessionArticleAiError("missing_api_key");
+  let response: Response;
+  try {
+    response = await fetcher("https://ai.gateway.lovable.dev/v1/chat/completions", {
     method: "POST",
     headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -290,13 +321,21 @@ async function generateAiCopy(facts: SessionArticleFacts, fetcher: typeof fetch)
         { role: "user", content: JSON.stringify(facts) },
       ],
     }),
-  });
-  if (!response.ok) throw new Error("ai_gateway_failed");
-  const responseJson = await response.json();
+    });
+  } catch {
+    throw new SessionArticleAiError("gateway_unreachable");
+  }
+  if (!response.ok) throw new SessionArticleAiError(aiStatusReason(response.status));
+  const responseJson = await response.json().catch(() => null);
   const raw = responseJson?.choices?.[0]?.message?.content;
-  const parsed = typeof raw === "string" ? JSON.parse(raw) : null;
+  let parsed: any = null;
+  try {
+    parsed = typeof raw === "string" ? JSON.parse(raw) : null;
+  } catch {
+    parsed = null;
+  }
   if (!parsed || typeof parsed.intro !== "string" || !Array.isArray(parsed.section_glue)) {
-    throw new Error("ai_response_invalid");
+    throw new SessionArticleAiError("ai_response_invalid");
   }
   const intro = parsed.intro.trim().slice(0, 600);
   const section_glue = parsed.section_glue.slice(0, 8).map((value: unknown) =>
@@ -399,7 +438,17 @@ async function refreshFactsForArticle(client: SupabaseLike, article: ArticleRow,
     body_md: template.body_md,
     faq: template.faq.map((item) => ({ q: item.question, a: item.answer })),
     status,
-    metadata: { ...metadata, facts_hash: hash, ai_status: status === "published" ? "pending" : "skipped_private", facts_checked_at: new Date().toISOString() },
+    // New facts mean new content, so the AI attempt budget starts again.
+    metadata: {
+      ...metadata,
+      enriched: true,
+      facts_hash: hash,
+      ai_status: status === "published" ? "pending" : "skipped_private",
+      ai_attempts: 0,
+      ai_error: null,
+      ai_retry_after: null,
+      facts_checked_at: new Date().toISOString(),
+    },
     updated_at: new Date().toISOString(),
   };
   const { error } = await client.from("articles").update(next).eq("id", article.id);
@@ -417,7 +466,17 @@ async function updateArticle(client: SupabaseLike, article: ArticleRow, patch: R
   if (error) throw new Error("Could not update session article.");
 }
 
-async function processOneArticle(client: SupabaseLike, article: ArticleRow, fetcher: typeof fetch) {
+/** A failed AI pass waits out its retry window; `retries_exhausted` is terminal until the facts change. */
+function aiRetryDeferred(metadata: Record<string, any>): boolean {
+  if (metadata.ai_status !== "failed") return false;
+  if (metadata.ai_error === "retries_exhausted") return true;
+  const retryAfter = typeof metadata.ai_retry_after === "string" ? Date.parse(metadata.ai_retry_after) : NaN;
+  return Number.isFinite(retryAfter) && retryAfter > Date.now();
+}
+
+async function processOneArticle(client: SupabaseLike, articleInput: ArticleRow, fetcher: typeof fetch) {
+  // Every write below carries enriched:true, so existing rows are normalized as they are processed.
+  const article: ArticleRow = { ...articleInput, metadata: { ...(articleInput.metadata ?? {}), enriched: true } };
   if (!article.session_id) {
     await updateArticle(client, article, { status: "archived", metadata: { ...article.metadata, ai_status: "skipped_missing_session" } });
     return { refreshed: false, ai: "skipped" as const };
@@ -436,7 +495,7 @@ async function processOneArticle(client: SupabaseLike, article: ArticleRow, fetc
   let current = await refreshFactsForArticle(client, article, facts);
   const metadata = current.metadata && typeof current.metadata === "object" ? current.metadata : {};
   if (isPrivateSession(session)) {
-    await updateArticle(client, current, { status: "draft", metadata: { ...metadata, ai_status: "skipped_private" } });
+    await updateArticle(client, current, { status: "draft", metadata: { ...metadata, ai_status: "skipped_private", indexable: false, index_reason: "private_session" } });
     return { refreshed: current !== article, ai: "skipped" as const };
   }
   if (facts.session.isCancelled) {
@@ -449,6 +508,11 @@ async function processOneArticle(client: SupabaseLike, article: ArticleRow, fetc
     return { refreshed: current !== article, ai: "skipped" as const };
   }
   if (metadata.auto === false || !["pending", "failed"].includes(String(metadata.ai_status))) {
+    await updateArticle(client, current, { metadata: { ...metadata } });
+    return { refreshed: current !== article, ai: "skipped" as const };
+  }
+  if (aiRetryDeferred(metadata)) {
+    // Rotate the row so it does not block the batch, but make no gateway call until the window opens.
     await updateArticle(client, current, { metadata: { ...metadata } });
     return { refreshed: current !== article, ai: "skipped" as const };
   }
@@ -504,11 +568,29 @@ async function processOneArticle(client: SupabaseLike, article: ArticleRow, fetc
         indexable: decision.index,
         index_reason: decision.reason,
         facts_hash: factsHash(facts),
+        ai_error: null,
+        ai_retry_after: null,
+        ai_attempts: 0,
       },
     });
     return { refreshed: current !== article, ai: "ready" as const };
-  } catch {
-    await updateArticle(client, current, { metadata: { ...metadata, ai_status: "failed", ai_error: "generation_failed" } });
+  } catch (error) {
+    const reason = error instanceof SessionArticleAiError ? error.reason : "generation_failed";
+    const attempts = Number(metadata.ai_attempts ?? 0) + 1;
+    const exhausted = attempts >= MAX_AI_ATTEMPTS;
+    const delayMs = AI_RETRY_DELAYS_MS[Math.min(attempts - 1, AI_RETRY_DELAYS_MS.length - 1)];
+    // The deterministic template body is left untouched, so the story stays readable (and noindex) while we wait.
+    await updateArticle(client, current, {
+      metadata: {
+        ...metadata,
+        ai_status: "failed",
+        ai_error: exhausted ? "retries_exhausted" : reason,
+        ai_last_error: reason,
+        ai_attempts: attempts,
+        ai_retry_after: exhausted ? null : new Date(Date.now() + delayMs).toISOString(),
+      },
+    });
+    console.warn("[session-articles] AI copy not written", { reason, attempts, exhausted });
     return { refreshed: current !== article, ai: "failed" as const };
   }
 }
@@ -545,12 +627,46 @@ async function findMissingPublicSessions(client: SupabaseLike, limit: number): P
   return [...upcoming, ...(await scan(false)).slice(0, limit - upcoming.length)];
 }
 
+/**
+ * Submits a story URL to IndexNow (Bing, Yandex and the other participating
+ * engines) once, on the first pass where it is published and indexable. The
+ * success marker stops repeats on later runs and refreshes; a failed submission
+ * is retried by a later run, at most MAX_INDEXNOW_ATTEMPTS times in total.
+ */
+async function submitIndexNowIfIndexable(client: SupabaseLike, articleId: string, indexNowFetcher: typeof fetch) {
+  const latest = await safeQuery<any>(
+    () => client.from("articles").select("id,slug,session_id,status,metadata").eq("id", articleId).maybeSingle(),
+    { data: null },
+  );
+  const row = latest.data as ArticleRow | null;
+  if (!row?.slug || !row.session_id || row.status !== "published") return;
+  const metadata = (row.metadata && typeof row.metadata === "object" ? row.metadata : {}) as Record<string, any>;
+  if (metadata.indexable !== true) return;
+  if (typeof metadata.indexnow_submitted_at === "string") return;
+  const attempts = Number(metadata.indexnow_attempts ?? 0);
+  if (attempts >= MAX_INDEXNOW_ATTEMPTS) return;
+
+  const result = await pingIndexNowForRecap(
+    { sessionId: String(row.session_id), url: `${APP_ORIGIN}/blog/${row.slug}`, qualifiesForIndex: true },
+    indexNowFetcher,
+  );
+  // A direct metadata write: a submission receipt is not a content change, so updated_at (and sitemap lastmod) stay put.
+  const next = result.pinged
+    ? { ...metadata, indexnow_submitted_at: new Date().toISOString(), indexnow_attempts: attempts + 1, indexnow_last_reason: "submitted" }
+    : { ...metadata, indexnow_attempts: attempts + 1, indexnow_last_reason: result.reason };
+  await safeQuery<any>(
+    () => client.from("articles").update({ metadata: next }).eq("id", articleId),
+    { error: true },
+  );
+}
+
 export async function processPendingSessionArticles(
   client: SupabaseLike,
-  options: { fetcher?: typeof fetch; maxItems?: number } = {},
+  options: { fetcher?: typeof fetch; indexNowFetcher?: typeof fetch; maxItems?: number } = {},
 ): Promise<{ processed: number; created: number; refreshed: number; ready: number; failed: number; skipped: number }> {
   const maxItems = Math.max(1, Math.min(MAX_BATCH_SIZE, Math.floor(options.maxItems ?? MAX_BATCH_SIZE)));
   const fetcher = options.fetcher ?? fetch;
+  const indexNowFetcher = options.indexNowFetcher ?? fetch;
   // Reserve a small part of each run for backfill so a large existing set of
   // articles cannot indefinitely starve older public sessions without one.
   const articleBudget = maxItems > 1 ? Math.max(1, maxItems - Math.ceil(maxItems / 4)) : 1;
@@ -573,6 +689,7 @@ export async function processPendingSessionArticles(
       result = { refreshed: false, ai: "failed" };
     }
     outcomes.processed++;
+    await submitIndexNowIfIndexable(client, article.id, indexNowFetcher).catch(() => undefined);
     if (result.refreshed) outcomes.refreshed++;
     if (result.ai === "ready") outcomes.ready++;
     else if (result.ai === "failed") outcomes.failed++;
