@@ -45,7 +45,7 @@ Legend: **Files** = touch only these (+ their test). **Test first** = write it, 
     are absent and the review/recap block is present. Negative control: a future `end_at` shows the forecast.
 
 ## P1b — every session gets an article (owner priority, do right after P1)
-- [ ] **T22 (FR-020 data).** Migration `supabase/migrations/20261026130200_session_articles.sql` (`articles.session_id`
+- [x] **T22 (FR-020 data).** Migration `supabase/migrations/20261026130200_session_articles.sql` (`articles.session_id`
   + unique partial index). **Test:** `src/test/023-session-articles.pglite.test.ts`: one row per session; a second
   insert for the same session fails; deleting the session nulls the link; anon cannot write.
 - [ ] **T23 (FR-021, FR-022 pure).** `src/lib/session-article/facts.ts`, `template.ts`, `gates.ts`.
