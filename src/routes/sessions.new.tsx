@@ -76,6 +76,12 @@ import {
   validateSportSettings,
 } from "@/lib/sport-settings";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
+import {
+  TeamsLineupStep,
+  DEFAULT_TEAMS_LINEUP,
+  lineupSavePayload,
+} from "@/components/lineup/TeamsLineupStep";
+import { saveSessionLineupSettings } from "@/lib/lineup/lineup.functions";
 import { BackButton } from "@/components/navigation/BackButton";
 
 export const Route = createFileRoute("/sessions/new")({
@@ -169,6 +175,8 @@ const DEFAULT_FORM = {
   payment_qr_url: null as string | null,
   payment_qr_verified: false,
   sport_settings: {} as Record<string, string | string[] | boolean>,
+  // FR-011 Teams & lineup. Saved after the session exists; never blocks the create.
+  lineup: DEFAULT_TEAMS_LINEUP,
 };
 
 const SESSION_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -329,6 +337,7 @@ function NewSessionPage() {
   }, [form.start_at]);
 
   const create = useServerFn(createSession);
+  const saveLineup = useServerFn(saveSessionLineupSettings);
 
   const tagline = useMemo(() => {
     if (!sportMeta) return "";
@@ -389,6 +398,7 @@ function NewSessionPage() {
       return toast.error(Object.values(settingsErrors)[0]!);
     }
     setSubmitting(true);
+    const lineupPayload = lineupSavePayload(form.sport_name, form.play_format, form.lineup);
 
     // Build optimistic row used to inject into list caches before the server responds.
     const tempId = `optimistic-${Date.now()}`;
@@ -527,6 +537,21 @@ function NewSessionPage() {
       setLiveSessionId(row.id);
       setCompletion({ id: row.id, title: form.title });
       clearDraft();
+
+      // FR-011: the lineup is saved after the session exists. A failure here is a soft
+      // notice only; the session is already created and must stay that way.
+      if (lineupPayload) {
+        try {
+          const saved: any = await saveLineup({
+            data: { session_id: row.id, ...lineupPayload },
+          });
+          if (!saved?.ok) {
+            toast.message("Session created. The lineup didn't save. You can set it in Manage session.");
+          }
+        } catch {
+          toast.message("Session created. The lineup didn't save. You can set it in Manage session.");
+        }
+      }
     } catch (e: any) {
       // Rollback optimistic injections
       touchedKeys.forEach(({ key, prev }) => qc.setQueryData(key, prev));
@@ -1187,6 +1212,14 @@ function FormatStep({
           )}
         </Field>
       )}
+
+      <TeamsLineupStep
+        sportName={form.sport_name}
+        playFormat={form.play_format}
+        capacity={Number(form.capacity) || 0}
+        value={form.lineup ?? DEFAULT_TEAMS_LINEUP}
+        onChange={(lineup) => update({ lineup })}
+      />
 
       <Field label="Game template" hint="Match format style">
         <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">

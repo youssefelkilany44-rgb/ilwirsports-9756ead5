@@ -1,0 +1,135 @@
+/**
+ * 023 T12: createServerFn wrappers for the session lineup. Logic lives in lineup.server.ts; these
+ * functions only check the signed-in user, validate input, and pass the caller's client through.
+ * The public view is the one exception: it has no sign-in and reads through the service-role client
+ * only after the session's visibility is checked (see loadPublicSessionLineup).
+ */
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import {
+  claimSpot,
+  getPrivateLinks,
+  hostMoveSpot,
+  joinAndClaimSpot,
+  loadPublicSessionLineup,
+  loadSessionLineup,
+  saveLineupSettings,
+  setWhatsappLink,
+} from "@/lib/lineup/lineup.server";
+
+const uuid = z.string().uuid();
+const teamIndex = z.number().int().min(0).max(3);
+const slotKey = z
+  .string()
+  .trim()
+  .regex(/^[A-Z][A-Z0-9]{0,7}$/);
+const teamName = z.object({ name: z.string().trim().min(1).max(30) }).strict();
+
+export const getSessionLineup = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ session_id: uuid }).strict().parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as { supabase: any; userId: string };
+    const lineup = await loadSessionLineup(supabase, data.session_id, userId);
+    return { ok: true as const, lineup };
+  });
+
+/** No sign-in. Names show only for a public session; a private session gets counts only. */
+export const getPublicSessionLineup = createServerFn({ method: "GET" })
+  .inputValidator((d: unknown) => z.object({ session_id: uuid }).strict().parse(d))
+  .handler(async ({ data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const lineup = await loadPublicSessionLineup(supabaseAdmin, data.session_id);
+    return { ok: true as const, lineup };
+  });
+
+export const claimLineupSpot = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z.object({ session_id: uuid, team_index: teamIndex, slot: slotKey }).strict().parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase } = context as { supabase: any };
+    return claimSpot(supabase, {
+      sessionId: data.session_id,
+      teamIndex: data.team_index,
+      slot: data.slot,
+    });
+  });
+
+export const joinAndClaimLineupSpot = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z.object({ session_id: uuid, team_index: teamIndex, slot: slotKey }).strict().parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase } = context as { supabase: any };
+    return joinAndClaimSpot(supabase, {
+      sessionId: data.session_id,
+      teamIndex: data.team_index,
+      slot: data.slot,
+    });
+  });
+
+export const saveSessionLineupSettings = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        session_id: uuid,
+        team_count: z.number().int().min(2).max(4),
+        formation: z.string().trim().min(1).max(40),
+        teams: z.array(teamName).max(4).optional(),
+      })
+      .strict()
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as { supabase: any; userId: string };
+    return saveLineupSettings(supabase, userId, {
+      sessionId: data.session_id,
+      teamCount: data.team_count,
+      formation: data.formation,
+      teams: data.teams,
+    });
+  });
+
+export const hostMoveLineupSpot = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z
+      .object({ session_id: uuid, user_id: uuid, team_index: teamIndex, slot: slotKey })
+      .strict()
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as { supabase: any; userId: string };
+    return hostMoveSpot(supabase, userId, {
+      sessionId: data.session_id,
+      userId: data.user_id,
+      teamIndex: data.team_index,
+      slot: data.slot,
+    });
+  });
+
+export const getSessionPrivateLinks = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ session_id: uuid }).strict().parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase } = context as { supabase: any };
+    return getPrivateLinks(supabase, data.session_id);
+  });
+
+export const setSessionWhatsappLink = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z
+      .object({ session_id: uuid, url: z.string().max(300).nullable() })
+      .strict()
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase } = context as { supabase: any };
+    return setWhatsappLink(supabase, { sessionId: data.session_id, url: data.url });
+  });

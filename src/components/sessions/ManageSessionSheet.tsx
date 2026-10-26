@@ -35,6 +35,7 @@ import {
   QrCode,
 } from "lucide-react";
 import { PremiumSheet, PremiumButton } from "@/components/ui/ilwir";
+import { TeamsLineupStep } from "@/components/lineup/TeamsLineupStep";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -2056,6 +2057,13 @@ function FormatView({ session, onBack }: { session: SessionLite; onBack: () => v
           </div>
         </Field>
       )}
+
+      <TeamsLineupStep
+        sportName={sportName}
+        playFormat={playFormat}
+        capacity={session.capacity}
+        saveSessionId={session.id}
+      />
 
       <Field label="Game template" hint="Match format style — tap again to clear">
         <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">

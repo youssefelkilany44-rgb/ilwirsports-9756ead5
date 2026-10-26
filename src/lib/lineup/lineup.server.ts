@@ -1,0 +1,669 @@
+/**
+ * 023 T12: the lineup server path (FR-008, FR-009, FR-013, FR-014, FR-016, FR-017).
+ *
+ * One code path for the browser server functions (lineup.functions.ts) and the future MCP tools.
+ * Every function takes a Supabase client (the caller's own, or the service-role client where the
+ * contract says so) and returns data or a short, human failure. Raw Postgres text never reaches a
+ * user, and phone, email and payment references are never selected or returned.
+ *
+ * Authority: the database RPCs are the final check (they re-check host or admin under lock). The
+ * host or staff check here runs FIRST so a non-host is refused before any write RPC is called.
+ */
+import { writeAdminAudit } from "@/lib/admin-audit.server";
+import { notifyUsers } from "@/lib/notify.server";
+import { defaultLimits, formationsFor, type Formation } from "./formations";
+import { tickFor, type TickPayment, type TickResult } from "./payment-tick";
+
+export type LineupTick = { symbol: "✅" | "⏳"; label: string };
+
+export type LineupTeam = { index: number; name: string; color: string };
+
+export type LineupSpot = {
+  teamIndex: number;
+  slot: string;
+  userId: string;
+  displayName: string;
+  tick: LineupTick | null;
+};
+
+export type LineupView = {
+  sessionId: string;
+  enabled: boolean;
+  /** The session's sport name, for example "Futsal". Null when the session has no sport. */
+  sport: string | null;
+  /** The session's play format, for example "5v5". Null when not set. */
+  format: string | null;
+  teamCount: number;
+  formation: string;
+  teams: LineupTeam[];
+  positionLimits: Record<string, number>;
+  spots: LineupSpot[];
+  mySpot: { teamIndex: number; slot: string } | null;
+  canEdit: boolean;
+};
+
+export type PublicLineupSpot = { teamIndex: number; slot: string; displayName: string };
+
+/** Anonymous view. `spots` is null for a private session: only the per-team counts are shown. */
+export type PublicLineupView = {
+  sessionId: string;
+  enabled: boolean;
+  teamCount: number;
+  formation: string;
+  teams: LineupTeam[];
+  positionLimits: Record<string, number>;
+  isPublic: boolean;
+  filledByTeam: number[];
+  spots: PublicLineupSpot[] | null;
+};
+
+export type LineupFailure = { ok: false; code: string; message: string };
+export type LineupOutcome<T extends object = object> = ({ ok: true } & T) | LineupFailure;
+
+const DEFAULT_TEAMS: LineupTeam[] = [
+  { index: 0, name: "Team Green", color: "green" },
+  { index: 1, name: "Team Gold", color: "gold" },
+  { index: 2, name: "Team White", color: "white" },
+  { index: 3, name: "Team Graphite", color: "graphite" },
+];
+
+/** The only team colour keys the UI knows. Defaults follow the index order above. */
+const TEAM_COLORS = new Set(["green", "gold", "white", "graphite"]);
+
+const ACTIVE_STATUSES = new Set(["joined", "attended"]);
+const NON_PUBLIC_ACCESS = new Set([
+  "invite_only",
+  "invite-only",
+  "private",
+  "members_only",
+  "closed",
+]);
+const WHATSAPP_INVITE = /^https:\/\/chat\.whatsapp\.com\/[A-Za-z0-9]{10,}$/;
+const SLOT_KEY = /^[A-Z][A-Z0-9]{0,7}$/;
+
+const FALLBACK_MESSAGE = "Something went wrong. Nothing changed.";
+
+/** Every code the database can raise for the lineup RPCs, mapped to a short message. */
+const MESSAGES: Record<string, string> = {
+  SLOT_TAKEN: "Just taken — pick another",
+  SUB_CAP_FULL: "The bench is full — pick another spot",
+  TEAM_OUT_OF_RANGE: "That team is not in this lineup",
+  SLOT_UNKNOWN: "That position is not on this pitch",
+  JOINS_LOCKED: "Joins are locked for this session",
+  SESSION_ENDED: "This session has ended",
+  SESSION_NOT_FOUND: "Session not found",
+  NOT_PARTICIPANT: "Join the session first, then pick a spot",
+  PAYMENT_REJECTED: "This payment was not approved, so the spot is not held",
+  LINEUP_DISABLED: "Spot picking is off for this session",
+  NO_FREE_SPOT: "No place is free right now",
+  NOT_HOST: "Only the host can change the lineup",
+  UNAUTHENTICATED: "Sign in to continue",
+  INVALID_TEAM_COUNT: "Choose 2 to 4 teams",
+  INVALID_FORMATION: "That formation does not fit this sport and format",
+  INVALID_LIMITS: "Those position limits are not valid",
+  INVALID_TEAMS: "Check the team names and try again",
+  TEAM_IN_USE: "Players are on a team you are removing. Move them first",
+  SERVICE_ROLE_ONLY: "This action is not allowed here",
+  INVALID_LINK: "Enter a valid WhatsApp group invite link",
+};
+
+/** Longest codes first, so a shorter code never matches inside a longer one. */
+const KNOWN_CODES = Object.keys(MESSAGES).sort((a, b) => b.length - a.length);
+
+type Row = Record<string, any>;
+
+function fail(code: string, message?: string): LineupFailure {
+  return { ok: false, code, message: message ?? MESSAGES[code] ?? FALLBACK_MESSAGE };
+}
+
+/** Turns an RPC error into a short message. The raw text is only searched for a known code, never shown. */
+function fromRpcError(error: { message?: string } | null | undefined): LineupFailure {
+  const text = String(error?.message ?? "");
+  const code = KNOWN_CODES.find((known) => text.includes(known));
+  return code ? fail(code) : fail("UNKNOWN");
+}
+
+type SessionRow = {
+  id: string;
+  host_id: string;
+  visibility: string | null;
+  access: string | null;
+  fee_cents: number | null;
+  capacity: number | null;
+  play_format: string | null;
+  sport_id: string | null;
+};
+
+async function readSession(client: any, sessionId: string): Promise<SessionRow | null> {
+  const { data, error } = await client
+    .from("sessions")
+    .select("id,host_id,visibility,access,fee_cents,capacity,play_format,sport_id")
+    .eq("id", sessionId)
+    .maybeSingle();
+  if (error) return null;
+  return (data as SessionRow | null) ?? null;
+}
+
+function isPublicSession(session: SessionRow): boolean {
+  return (
+    session.visibility === "public" &&
+    !NON_PUBLIC_ACCESS.has(String(session.access ?? "").toLowerCase())
+  );
+}
+
+type SettingsRow = {
+  enabled: boolean;
+  team_count: number;
+  formation: string;
+  position_limits: unknown;
+  teams: unknown;
+};
+
+async function readSettings(client: any, sessionId: string): Promise<SettingsRow | null> {
+  const { data, error } = await client
+    .from("session_lineup_settings")
+    .select("enabled,team_count,formation,position_limits,teams")
+    .eq("session_id", sessionId)
+    .maybeSingle();
+  if (error) return null;
+  return (data as SettingsRow | null) ?? null;
+}
+
+/** Host or admin, the same two roles host_set_lineup_settings and host_move_lineup_spot accept. */
+async function actorCanEdit(
+  client: any,
+  session: SessionRow,
+  actorId: string | null,
+): Promise<{ allowed: boolean; error: boolean }> {
+  if (!actorId) return { allowed: false, error: false };
+  if (session.host_id === actorId) return { allowed: true, error: false };
+  const { data, error } = await client.rpc("has_role", { _user_id: actorId, _role: "admin" });
+  if (error) return { allowed: false, error: true };
+  return { allowed: data === true, error: false };
+}
+
+/** Returns a failure when the actor may not change this session's lineup, or null when they may. */
+async function requireHostOrAdmin(
+  client: any,
+  session: SessionRow,
+  actorId: string | null,
+): Promise<LineupFailure | null> {
+  if (!actorId) return fail("UNAUTHENTICATED");
+  const check = await actorCanEdit(client, session, actorId);
+  if (check.error)
+    return fail("ROLE_CHECK_FAILED", "Could not check host access. Nothing changed.");
+  if (!check.allowed) return fail("NOT_HOST");
+  return null;
+}
+
+async function currentUserId(client: any): Promise<string | null> {
+  try {
+    const { data } = await client.auth.getUser();
+    return data?.user?.id ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** Public profile display names only. Never phone, email or private profile fields. */
+async function profileNames(client: any, userIds: string[]): Promise<Map<string, string>> {
+  const names = new Map<string, string>();
+  if (userIds.length === 0) return names;
+  const { data } = await client.from("profiles").select("id,display_name").in("id", userIds);
+  for (const row of (data ?? []) as Row[]) {
+    const name = String(row.display_name ?? "").trim();
+    names.set(String(row.id), name || "Player");
+  }
+  return names;
+}
+
+type ParticipantState = {
+  statusByUser: Map<string, string>;
+  paymentByUser: Map<string, Row>;
+};
+
+/** Participant status and the latest payment row per user. Feeds tickFor. */
+async function participantState(
+  client: any,
+  sessionId: string,
+  userIds: string[],
+): Promise<ParticipantState> {
+  const statusByUser = new Map<string, string>();
+  const paymentByUser = new Map<string, Row>();
+  if (userIds.length === 0) return { statusByUser, paymentByUser };
+
+  const participants = await client
+    .from("session_participants")
+    .select("user_id,status")
+    .eq("session_id", sessionId)
+    .in("user_id", userIds);
+  for (const row of (participants.data ?? []) as Row[]) {
+    statusByUser.set(String(row.user_id), String(row.status));
+  }
+
+  const payments = await client
+    .from("participant_payments")
+    .select(
+      "user_id,status,receipt_path,receipt_url,receipt_ocr_status,receipt_flags,manual_review_status,created_at",
+    )
+    .eq("session_id", sessionId)
+    .in("user_id", userIds);
+  for (const row of (payments.data ?? []) as Row[]) {
+    const id = String(row.user_id);
+    const previous = paymentByUser.get(id);
+    if (!previous || String(row.created_at ?? "") > String(previous.created_at ?? "")) {
+      paymentByUser.set(id, row);
+    }
+  }
+  return { statusByUser, paymentByUser };
+}
+
+function normalizeTeams(raw: unknown, teamCount: number): LineupTeam[] {
+  const list = Array.isArray(raw) ? (raw as Row[]) : [];
+  return Array.from({ length: teamCount }, (_, index) => {
+    const saved = list.find((team) => team && Number(team.index) === index);
+    const base = DEFAULT_TEAMS[index];
+    const name =
+      typeof saved?.name === "string" && saved.name.trim() ? saved.name.trim() : base.name;
+    // Colour is always one of the fixed keys; anything else falls back to the index default.
+    const color =
+      typeof saved?.color === "string" && TEAM_COLORS.has(saved.color) ? saved.color : base.color;
+    return { index, name, color };
+  });
+}
+
+function asLimits(raw: unknown): Record<string, number> {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+  return Object.fromEntries(Object.entries(raw as Row).map(([key, value]) => [key, Number(value)]));
+}
+
+type SpotRow = { team_index: number; slot_key: string; user_id: string };
+
+async function readSpotRows(client: any, sessionId: string): Promise<SpotRow[]> {
+  const { data } = await client
+    .from("session_lineup_spots")
+    .select("team_index,slot_key,user_id")
+    .eq("session_id", sessionId);
+  return (data ?? []) as SpotRow[];
+}
+
+/**
+ * The lineup for one session, as this viewer may see it. Returns null when the session cannot be read.
+ * A missing or disabled settings row returns enabled:false, which keeps today's join flow unchanged.
+ * Spots come through the caller's RLS (active players only), so a non-player sees what RLS allows.
+ */
+export async function loadSessionLineup(
+  client: any,
+  sessionId: string,
+  viewerId: string | null,
+): Promise<LineupView | null> {
+  const session = await readSession(client, sessionId);
+  if (!session) return null;
+
+  const { allowed: canEdit } = await actorCanEdit(client, session, viewerId);
+  const settings = await readSettings(client, sessionId);
+  const teamCount = settings ? Number(settings.team_count) : 2;
+  const sport = await readSportName(client, session);
+  const base = {
+    sessionId,
+    sport,
+    format: session.play_format ?? null,
+    teamCount,
+    formation: settings?.formation ?? "",
+    teams: normalizeTeams(settings?.teams, teamCount),
+    positionLimits: asLimits(settings?.position_limits),
+    canEdit,
+  };
+  if (!settings || settings.enabled !== true) {
+    return { ...base, enabled: false, spots: [], mySpot: null };
+  }
+
+  const spotRows = await readSpotRows(client, sessionId);
+  const userIds = [...new Set(spotRows.map((row) => row.user_id))];
+  const [names, state] = await Promise.all([
+    profileNames(client, userIds),
+    participantState(client, sessionId, userIds),
+  ]);
+  const sessionIsFree = Number(session.fee_cents ?? 0) <= 0;
+
+  const spots: LineupSpot[] = spotRows.map((row) => ({
+    teamIndex: Number(row.team_index),
+    slot: row.slot_key,
+    userId: row.user_id,
+    displayName: names.get(row.user_id) ?? "Player",
+    tick: tickFor({
+      sessionIsFree,
+      participantStatus: state.statusByUser.get(row.user_id) ?? null,
+      payment: (state.paymentByUser.get(row.user_id) as TickPayment | undefined) ?? null,
+    }),
+  }));
+
+  const mine = viewerId ? spots.find((spot) => spot.userId === viewerId) : undefined;
+  return {
+    ...base,
+    enabled: true,
+    spots,
+    mySpot: mine ? { teamIndex: mine.teamIndex, slot: mine.slot } : null,
+  };
+}
+
+/**
+ * Anonymous view for the public session page. The caller passes the service-role client, because
+ * the spots table is not granted to anon. Names are shown only for a public session; a private
+ * session returns counts per team and no names, ids or ticks. Stale spots (inactive players) never count.
+ */
+export async function loadPublicSessionLineup(
+  admin: any,
+  sessionId: string,
+): Promise<PublicLineupView | null> {
+  const session = await readSession(admin, sessionId);
+  if (!session) return null;
+
+  const isPublic = isPublicSession(session);
+  const settings = await readSettings(admin, sessionId);
+  const teamCount = settings ? Number(settings.team_count) : 2;
+  const enabled = settings?.enabled === true;
+
+  const spotRows = enabled ? await readSpotRows(admin, sessionId) : [];
+  const userIds = [...new Set(spotRows.map((row) => row.user_id))];
+  const state = await participantState(admin, sessionId, userIds);
+  const active = spotRows.filter((row) =>
+    ACTIVE_STATUSES.has(state.statusByUser.get(row.user_id) ?? ""),
+  );
+
+  const base = {
+    sessionId,
+    enabled,
+    teamCount,
+    formation: settings?.formation ?? "",
+    teams: normalizeTeams(settings?.teams, teamCount),
+    positionLimits: asLimits(settings?.position_limits),
+    isPublic,
+    filledByTeam: Array.from(
+      { length: teamCount },
+      (_, index) => active.filter((row) => Number(row.team_index) === index).length,
+    ),
+  };
+  if (!isPublic) return { ...base, spots: null };
+
+  const names = await profileNames(admin, [...new Set(active.map((row) => row.user_id))]);
+  return {
+    ...base,
+    spots: active.map((row) => ({
+      teamIndex: Number(row.team_index),
+      slot: row.slot_key,
+      displayName: names.get(row.user_id) ?? "Player",
+    })),
+  };
+}
+
+/** Player: take a free spot on a team. The RPC re-checks every rule under lock. */
+export async function claimSpot(
+  client: any,
+  input: { sessionId: string; teamIndex: number; slot: string },
+): Promise<LineupOutcome<{ teamIndex: number; slot: string }>> {
+  const { error } = await client.rpc("claim_lineup_spot", {
+    p_session_id: input.sessionId,
+    p_team_index: input.teamIndex,
+    p_slot_key: input.slot,
+  });
+  if (error) return fromRpcError(error);
+  return { ok: true, teamIndex: input.teamIndex, slot: input.slot };
+}
+
+/** Free or paid join with the spot in one transaction. A failed claim rolls the join back. */
+export async function joinAndClaimSpot(
+  client: any,
+  input: { sessionId: string; teamIndex: number; slot: string },
+): Promise<LineupOutcome<{ status: string; teamIndex: number; slot: string }>> {
+  const { data, error } = await client.rpc("join_and_claim_lineup_spot", {
+    p_session_id: input.sessionId,
+    p_team_index: input.teamIndex,
+    p_slot_key: input.slot,
+  });
+  if (error) return fromRpcError(error);
+  return {
+    ok: true,
+    status: String((data as Row | null)?.status ?? ""),
+    teamIndex: input.teamIndex,
+    slot: input.slot,
+  };
+}
+
+/** Team names are optional. Missing names fall back to the defaults for each team index. */
+function buildTeams(
+  input: Array<{ name: string }> | undefined,
+  teamCount: number,
+): LineupTeam[] | null {
+  if (input && input.length > teamCount) return null;
+  const teams: LineupTeam[] = [];
+  for (let index = 0; index < teamCount; index += 1) {
+    const name = input?.[index]?.name?.trim() ?? DEFAULT_TEAMS[index].name;
+    if (!name || name.length > 30) return null;
+    teams.push({ index, name, color: DEFAULT_TEAMS[index].color });
+  }
+  return teams;
+}
+
+/** The session's sport name (for example "Football"), or null when the session has no sport. */
+async function readSportName(client: any, session: SessionRow): Promise<string | null> {
+  if (!session.sport_id) return null;
+  const { data } = await client
+    .from("sports")
+    .select("name")
+    .eq("id", session.sport_id)
+    .maybeSingle();
+  return data?.name ? String(data.name) : null;
+}
+
+async function resolveFormation(
+  client: any,
+  session: SessionRow,
+  name: string,
+): Promise<Formation | null> {
+  if (!session.play_format) return null;
+  const sport = await readSportName(client, session);
+  if (!sport) return null;
+  return (
+    formationsFor(sport, session.play_format).find((formation) => formation.name === name) ?? null
+  );
+}
+
+function movedFrom(data: unknown): Array<{ userId: string; teamIndex: number }> {
+  const list = (data as { moved?: unknown } | null)?.moved;
+  if (!Array.isArray(list)) return [];
+  return (list as Row[])
+    .map((row) => ({ userId: String(row.user_id ?? ""), teamIndex: Number(row.team_index) }))
+    .filter((row) => row.userId.length > 0);
+}
+
+/** Tells players the host moved them. Best-effort: a notify failure never fails the host's action. */
+async function notifyMoved(sessionId: string, userIds: string[]): Promise<void> {
+  if (userIds.length === 0) return;
+  try {
+    await notifyUsers({
+      userIds,
+      category: "sessions",
+      title: "Your host moved you",
+      body: "Your spot on the lineup changed. Open the session to see it.",
+      url: `/sessions/${sessionId}`,
+      source: "lineup.moved",
+    });
+  } catch {
+    // Notifications never block the lineup change.
+  }
+}
+
+/**
+ * Host or admin: change the lineup settings. Limits come from the formation and the capacity
+ * (formations.ts is the only source). Players whose slot vanishes move to SUB of their own team,
+ * and each of them is told.
+ */
+export async function saveLineupSettings(
+  client: any,
+  actorId: string,
+  input: {
+    sessionId: string;
+    teamCount: number;
+    formation: string;
+    teams?: Array<{ name: string }>;
+  },
+): Promise<
+  LineupOutcome<{
+    teamCount: number;
+    formation: string;
+    moved: Array<{ userId: string; teamIndex: number }>;
+  }>
+> {
+  const session = await readSession(client, input.sessionId);
+  if (!session) return fail("SESSION_NOT_FOUND");
+  const guard = await requireHostOrAdmin(client, session, actorId);
+  if (guard) return guard;
+
+  if (!Number.isInteger(input.teamCount) || input.teamCount < 2 || input.teamCount > 4) {
+    return fail("INVALID_TEAM_COUNT");
+  }
+  const formation = await resolveFormation(client, session, input.formation);
+  if (!formation) return fail("INVALID_FORMATION");
+  const limits = defaultLimits(formation, Number(session.capacity ?? 0), input.teamCount);
+  if (!limits) return fail("INVALID_FORMATION");
+
+  const positionLimits: Record<string, number> = {
+    ...Object.fromEntries(formation.slots.map((slot) => [slot.key, 1])),
+    SUB: limits.subCap,
+  };
+  const teams = buildTeams(input.teams, input.teamCount);
+  if (!teams) return fail("INVALID_TEAMS");
+
+  const current = await readSettings(client, input.sessionId);
+  const enabled = current ? current.enabled === true : true;
+
+  const { data, error } = await client.rpc("host_set_lineup_settings", {
+    p_session_id: input.sessionId,
+    p_enabled: enabled,
+    p_team_count: input.teamCount,
+    p_formation: formation.name,
+    p_position_limits: positionLimits,
+    p_teams: teams,
+  });
+  if (error) return fromRpcError(error);
+
+  const moved = movedFrom(data);
+  await writeAdminAudit({
+    actorUserId: actorId,
+    action: "lineup.settings.update",
+    targetTable: "session_lineup_settings",
+    targetId: input.sessionId,
+    after: {
+      enabled,
+      team_count: input.teamCount,
+      formation: formation.name,
+      position_limits: positionLimits,
+    },
+    metadata: { moved_count: moved.length },
+  });
+  await notifyMoved(
+    input.sessionId,
+    moved.map((row) => row.userId),
+  );
+
+  return {
+    ok: true,
+    teamCount: input.teamCount,
+    formation: formation.name,
+    moved: moved.map((row) => ({ userId: row.userId, teamIndex: row.teamIndex })),
+  };
+}
+
+/**
+ * Host or admin: move one player to a team and slot. The host check runs here first. The write uses
+ * the service-role RPC host_move_lineup_spot, which re-checks the actor and accepts a move while joins
+ * are locked.
+ */
+export async function hostMoveSpot(
+  client: any,
+  actorId: string,
+  input: { sessionId: string; userId: string; teamIndex: number; slot: string },
+): Promise<LineupOutcome<{ userId: string; teamIndex: number; slot: string }>> {
+  const session = await readSession(client, input.sessionId);
+  if (!session) return fail("SESSION_NOT_FOUND");
+  const guard = await requireHostOrAdmin(client, session, actorId);
+  if (guard) return guard;
+
+  if (!Number.isInteger(input.teamIndex) || input.teamIndex < 0 || input.teamIndex > 3) {
+    return fail("TEAM_OUT_OF_RANGE");
+  }
+  if (!SLOT_KEY.test(input.slot)) return fail("SLOT_UNKNOWN");
+
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { error } = await (supabaseAdmin as any).rpc("host_move_lineup_spot", {
+    p_session_id: input.sessionId,
+    p_user_id: input.userId,
+    p_team_index: input.teamIndex,
+    p_slot_key: input.slot,
+    p_actor: actorId,
+  });
+  if (error) return fromRpcError(error);
+
+  await writeAdminAudit({
+    actorUserId: actorId,
+    action: "lineup.spot.host_move",
+    targetTable: "session_lineup_spots",
+    targetId: input.sessionId,
+    after: { team_index: input.teamIndex, slot_key: input.slot },
+    metadata: { user_id: input.userId },
+  });
+  if (input.userId !== actorId) await notifyMoved(input.sessionId, [input.userId]);
+
+  return { ok: true, userId: input.userId, teamIndex: input.teamIndex, slot: input.slot };
+}
+
+/** The WhatsApp group invite. Readable by host, staff and active players through RLS. */
+export async function getPrivateLinks(
+  client: any,
+  sessionId: string,
+): Promise<LineupOutcome<{ whatsappUrl: string | null }>> {
+  const { data, error } = await client
+    .from("session_private_links")
+    .select("whatsapp_group_url")
+    .eq("session_id", sessionId)
+    .maybeSingle();
+  if (error) return fail("LOAD_FAILED", "Could not load the group link. Try again.");
+  return { ok: true, whatsappUrl: (data?.whatsapp_group_url as string | undefined) ?? null };
+}
+
+/**
+ * Host or admin: save or clear (blank) the WhatsApp group invite. The URL is never written to the
+ * audit row, only whether it was saved.
+ */
+export async function setWhatsappLink(
+  client: any,
+  input: { sessionId: string; url: string | null },
+): Promise<LineupOutcome<{ saved: boolean }>> {
+  const actorId = await currentUserId(client);
+  if (!actorId) return fail("UNAUTHENTICATED");
+  const session = await readSession(client, input.sessionId);
+  if (!session) return fail("SESSION_NOT_FOUND");
+  const guard = await requireHostOrAdmin(client, session, actorId);
+  if (guard) return guard;
+
+  const url = (input.url ?? "").trim();
+  if (url && !WHATSAPP_INVITE.test(url)) return fail("INVALID_LINK");
+
+  const { data, error } = await client.rpc("host_set_session_whatsapp_link", {
+    p_session_id: input.sessionId,
+    p_url: url || null,
+  });
+  if (error) return fromRpcError(error);
+
+  const saved = (data as Row | null)?.saved === true;
+  await writeAdminAudit({
+    actorUserId: actorId,
+    action: "lineup.whatsapp_link.set",
+    targetTable: "session_private_links",
+    targetId: input.sessionId,
+    after: { saved },
+    metadata: { saved },
+  });
+  return { ok: true, saved };
+}

@@ -4,8 +4,12 @@
  * with a session card (title, host, venue, when, sport, skill, fee) and a
  * single primary CTA that preserves the deep link via ?redirect=.
  */
+import { useState } from "react";
 import { motion } from "framer-motion";
 import { Link, useNavigate } from "@tanstack/react-router";
+import { LineupPitch } from "@/components/lineup/LineupPitch";
+import { LineupTeamTabs } from "@/components/lineup/LineupTeamTabs";
+import type { LineupView } from "@/components/lineup/types";
 import { MapPin, Calendar, Users, ShieldCheck, Trophy, Loader2 } from "lucide-react";
 import { APP_BRAND } from "@/lib/routes";
 import { InstalledAppBanner } from "@/components/InstalledAppBanner";
@@ -32,14 +36,18 @@ export function PublicSessionPreview({
   loading,
   redirectPath,
   kind,
+  lineup,
 }: {
   data: PublicSessionPreviewData | null;
   loading: boolean;
   /** Path to resume after login, e.g. `/session/friday-futsal-kl`. */
   redirectPath: string;
   kind: "join" | "session";
+  /** Lineup view from the caller. Nothing renders when absent or disabled. */
+  lineup?: LineupView | null;
 }) {
   const navigate = useNavigate();
+  const [lineupTeam, setLineupTeam] = useState<number>(lineup?.teams[0]?.index ?? 0);
   const when = data ? new Date(data.startAt) : null;
   const whenLabel = when
     ? when.toLocaleString(undefined, {
@@ -152,6 +160,31 @@ export function PublicSessionPreview({
             Premium · prayer-aware · no ego
           </div>
         </motion.div>
+
+        {lineup?.enabled && data && (
+          <section aria-label="Lineup" className="mt-6">
+            <h2 className="mb-3 font-display text-sm font-bold uppercase tracking-[0.2em] text-pearl">
+              Lineup
+            </h2>
+            {lineup.teams.length > 1 && (
+              <LineupTeamTabs
+                teams={lineup.teams}
+                active={lineupTeam}
+                onChange={setLineupTeam}
+                className="mb-4"
+              />
+            )}
+            {/* Read-only for guests: no pick buttons. Private sessions show "Taken", never names. */}
+            <LineupPitch
+              view={lineup}
+              teamIndex={lineupTeam}
+              mode="view"
+              canPick={false}
+              anonymous={!data.isPublic}
+              sport={data.sportName}
+            />
+          </section>
+        )}
 
         {data?.description && (
           <p className="mt-5 text-sm leading-relaxed text-pearl/80">{data.description}</p>
