@@ -88,7 +88,7 @@ Tabs: **Details** and **Lineups**. The brief rules out shots and possession. A *
 - **Data**: aggregate of `league_match_events` by `kind` per `user_id` within the season, joined to `league_fixtures` for season scope. **Derived query only**, no new table. Ties: show equal rank (PROPOSAL).
 - **View all page**: NEW route `/leagues/$leagueId/leaders` (PROPOSAL), or a "view all" expand inside the tab.
 - **States**: loading · no events ("Leaders appear after the first recorded event") · error · success.
-- **Note**: MVP is per match, not a season board (PROPOSAL, owner may override).
+- **MVP board (resolved O-3, default)**: MVP is decided per match. A read-only season board "most MVP awards" is derived from the per-match results (spec FR-038). No new vote.
 
 ### P7. Teams — `/leagues/$leagueId` tab `teams`
 - **Route**: same file [V tab key `teams`]. Data: `listPublicLeagueTeams` / `list_public_league_teams` [V].
@@ -251,7 +251,7 @@ Scope: staff have rights for **one league only** and cannot see other leagues' a
 ### A4. "Clubs may create leagues" toggle (owner Q1; default OFF)
 - **Route**: NEW setting. PROPOSAL: a toggle on `src/routes/admin.features.tsx` [V file exists].
 - **Behaviour**: OFF → only ILWIR staff create leagues (today's state). ON → a club can create a league, saved as **pending approval**; it goes live only after staff approve in A3 or Staff Lens.
-- **Data**: NEW flag store row [U — confirm where feature flags are stored]. No existing flag name for this was found by grep in `src/lib` or `supabase/migrations`.
+- **Data**: existing `feature_flags` table and the `FEATURE_KEYS` registry (imported by `admin.features.tsx` from `@/lib/feature-flags`) [V]. New key `clubs_may_create_leagues`, OFF when no row exists. Pending status reuses `leagues.review_status` (not a new table).
 - **States**: OFF · ON · approval pending (count) · approved · rejected · error.
 
 ### A5. Standings and season close review
@@ -280,8 +280,8 @@ All perks are PROPOSALS. None is decided. Paid perks follow AGENTS.md: additive,
 
 ## 7. Open points (also in spec.md §Open questions)
 
-- **O-1 (captain sign-off)**: Owner Q2 says captains submit → staff review → confirmed. The existing `confirm_league_match_sheet` path needs both captains to confirm. Keep both, or staff review only?
-- **O-2 (tie-break)**: default applied (clarifications.md). Current code: points → GD → GS → H2H (optional index) → name. Fair play and staff decision are NOT in code.
+- **O-1 (captain sign-off)**: RESOLVED by coordinator default. Both captains confirm the sheet (existing `confirm_league_match_sheet` rule), then staff review and publish. A captain's own-team events are visible to the other captain before confirming. Disputes go to staff. Owner may override.
+- **O-2 (tie-break)**: RESOLVED by coordinator default. Fair play = fewest total cards, red counts as three yellows, used only after head-to-head. Current code: points → GD → GS → H2H (optional index) → name. Fair play and staff decision are NOT in code yet (spec FR-037, plan T005-T006).
 - **O-3 (video)**: default applied, pasted URLs only.
 
 ## 8. Screen count

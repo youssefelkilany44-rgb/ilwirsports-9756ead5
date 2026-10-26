@@ -3,20 +3,35 @@
 **Feature Branch**: `cloud/023` (docs only; no code in this phase)
 **Spec dir**: `specs/024-team-league-phase-a/`
 **Created**: 2026-10-26
-**Status**: Draft — Phase A (understand and decide). Not approved for plan or build.
-**Inputs**: `BRIEF.md`, `clarifications.md` (owner answers Q1–Q4; coordinator defaults Q5–Q6), `journey.md`, `research.md`.
+**Status**: Draft — clarified 2026-10-26 (round 2, coordinator defaults for O-1..O-3; owner may override). Planned (`plan.md`), tasked (`tasks.md`) and analysed (`plan.md` §Analyze). Not approved for build until the owner accepts the defaults.
+**Inputs**: `BRIEF.md`, `clarifications.md` (owner answers Q1–Q4; coordinator defaults Q5–Q6 and O-1..O-3), `journey.md`, `research.md`.
+**Companion**: `plan.md` (design, new tables, routes), `tasks.md` (Phase B build tasks).
+
+## Clarifications
+
+### Session 2026-10-26
+
+- Q: Who creates a Team League? → A: ILWIR staff only now. Clubs join with their own team. An admin toggle "Clubs may create leagues" (default OFF) lets clubs create a league that stays pending until staff approve it (owner Q1).
+- Q: Who enters results and stats? → A: Each captain enters their own team's events (scorers, assists, cards, MVP vote). Staff review and publish; staff may edit anything (owner Q2).
+- Q: How deep is match detail? → A: Score, goal timeline, scorers, assists, cards, MVP, lineups, and pasted links to full match video, Veo and a gallery. No shots or possession (owner Q3).
+- Q: Does a league get a scoped admin panel? → A: Yes, a League Admin sub-panel per league with a scoped league-staff role that ILWIR can grant without full admin rights (owner Q4).
+- Q: How are match videos and galleries hosted? → A: Pasted https URLs only, no uploads (default, Q5, owner may override).
+- Q: What is the tie-break order? → A: Points, goal difference, goals scored, head-to-head, fair play (fewest cards), staff decision (default, Q6, owner may override).
+- Q: Does the captain sign-off rule change? → A: Keep the existing rule: both captains confirm the sheet, then staff review and publish. A captain's submission is visible to the other captain before confirming. Disputes go to staff (default, O-1, owner may override).
+- Q: How is fair play counted? → A: Fewest total cards, where a red card counts as three yellows. Fair play is a tie-break after head-to-head only (default, O-2, owner may override).
+- Q: Does MVP count across the season? → A: MVP is decided per match. A read-only season board "most MVP awards" is derived from the per-match votes. No new voting (default, O-3, owner may override).
 
 ## Scope boundary
 
 - **In scope**: public league page (Overview, Table, Matches, Leaders, Teams, match detail), captain entry of their own team's match events, staff review and publish, a scoped League Admin sub-panel, a "Clubs may create leagues" toggle (default OFF) with staff approval, match media links (pasted URLs), tier perk proposals.
-- **Out of scope**: **Flex League** (owner: "Flex is good"). Shots, possession and any team match-stat beyond goals, assists, cards, MVP. **Uploads** of any video or image for league media. Any payment or HitPay live-mode change. Any change to XP truth.
+- **Out of scope**: **Flex League** (owner: "Flex is good"). Shots, possession and any team match-stat beyond goals, assists, cards, MVP. **Uploads** of any video or image for league media. Any payment or HitPay live-mode change. Any change to XP truth. Any change to how points, goal difference or goals scored are calculated (the tie-break order may change only as FR-037 allows).
 - Reuse existing tables and workflows. New data lives only in NEW tables listed in Key Entities.
 
 ## Assumptions (defaults and reasoning)
 
 - **A-1 Video hosting (Q5, default, owner may override)**: match video, Veo and photo gallery are pasted https URLs (YouTube, Veo, Google Photos and similar). No uploads.
-- **A-2 Tie-break order (Q6, default, owner may override)**: points → goal difference → goals scored → head-to-head → fair play (fewest cards) → staff decision. Current code (`src/lib/leagues/standings-order.ts`, `ORDERING_VERSION = "v1-pts-gd-gs-h2h"`) implements points → GD → GS → head-to-head (optional index) → name. Fair play and staff decision are not implemented.
-- **A-3 Sheet flow**: reuse `sheet_status` (`pending_confirm` → `confirmed` / `disputed`). Captains submit their own team's events; staff review and publish; staff may edit anything.
+- **A-2 Tie-break order (Q6, default, owner may override)**: points → goal difference → goals scored → head-to-head → fair play (fewest cards, red = 3 yellows, O-2) → staff decision. Current code (`src/lib/leagues/standings-order.ts`, `ORDERING_VERSION = "v1-pts-gd-gs-h2h"`) implements points → GD → GS → head-to-head (optional index) → name. Fair play and staff decision are not implemented. Fair play and staff decision are tie-breaks only; they never change points, GD or GS.
+- **A-3 Sheet flow (O-1 default, owner may override)**: each captain enters their own team's events. The sheet uses the existing `sheet_status` flow (`pending_confirm` → `confirmed` / `disputed`): both captains confirm, then staff review and publish. Staff may edit anything. A dispute goes to staff. Whether the existing `confirmed` value is set by captain confirmation or by staff publish is UNVERIFIED and is checked in `plan.md` (task T024).
 - **A-4 Public visibility**: a league and its published results are public. Pages show player display names only. No contact, DOB, payment, or private profile data.
 - **A-5 Worship and faith content**: not part of this feature.
 - **A-6 Existing features**: the tabs `overview`, `standings`, `fixtures`, `teams`, `scorers` already exist on the public league page. This spec extends them.
@@ -39,7 +54,7 @@ A visitor opens a league and sees the season header, a status line ("Matchweek N
 
 ### User Story 2 — Captain enters their own team's match events (Priority: P1)
 
-After a match, a team captain enters goals, own goals, assists, yellow and red cards (with optional minute) for their own team, only for players named in the fixture's squad. Staff review before results count.
+After a match, a team captain enters goals, own goals, assists, yellow and red cards (with optional minute) for their own team, only for players named in the fixture's squad. The other captain sees the submission and confirms it. Staff review before results count.
 
 **Why P1**: owner Q2 makes captain entry the model; it removes staff as a data bottleneck.
 
@@ -66,7 +81,7 @@ League staff review a captain submission, confirm it, edit anything, and resolve
 
 ### User Story 4 — Season leaders and team pages (Priority: P2)
 
-A visitor sees the top scorers, assists, yellow cards and red cards, with "View all", and opens any team page with crest, short code, squad, results and team stats.
+A visitor sees the top scorers, assists, yellow cards and red cards, with "View all", the season MVP board, and opens any team page with crest, short code, squad and results.
 
 **Why P2**: the futbola leaders board is the second strongest engagement point, but the results must work first.
 
@@ -132,7 +147,7 @@ A club or player registers a team for a season; conduct must be accepted at the 
 - **FR-003**: Latest results and Next up cards MUST show only confirmed scores; a pending score MUST be hidden.
 - **FR-004**: The table MUST be public and MUST show Pos, Team, P, W, D, L, GF, GA, GD, Pts, and last-five form.
 - **FR-005**: Fixtures MUST be grouped by matchweek with a matchweek picker.
-- **FR-006**: The table MUST show a tie-break note that states the rule actually applied (`ORDERING_VERSION`), not a provisional placeholder.
+- **FR-006**: The table MUST show a tie-break note that states the rule actually applied (`ORDERING_VERSION` / the season's `tiebreak_version`), not a provisional placeholder.
 - **FR-007**: The tab label "Honours" MUST be renamed to "Table" (PROPOSAL; owner may decline).
 - **FR-008**: Team pages MUST be reachable from the table, fixtures and teams grid.
 
@@ -146,29 +161,30 @@ A club or player registers a team for a season; conduct must be accepted at the 
 **Leaders**
 - **FR-014**: The leaders board MUST show Top scorers, Top assists, Yellow cards and Red cards for the season, top five each, with a "View all" view.
 - **FR-015**: Leaders MUST derive from confirmed events only.
+- **FR-038**: The season MUST show a read-only "most MVP awards" board derived from the per-match MVP results. It MUST NOT add any new vote (O-3).
 
 **Captain entry**
 - **FR-016**: A captain MUST be able to enter goals, own goals, assists, yellow and red cards for their own team on a played fixture.
-- **FR-017**: A captain MUST NOT be able to credit a player who is not in that fixture's squad for their team.
-- **FR-018**: A captain's entries MUST be saved as pending until staff confirm; pending entries MUST NOT change the table or public leaders.
+- **FR-017**: A captain MUST NOT be able to credit a player who is not in that fixture's squad for their team, and MUST NOT write events for another team.
+- **FR-018**: A captain's entries MUST be saved as pending. Pending entries MUST NOT change the table, the public timeline or public leaders until the sheet is confirmed by both captains and published by staff (A-3).
 - **FR-019**: Minute MUST be optional and between 0 and 200; note MUST be at most 200 characters.
 
 **Staff review and disputes**
 - **FR-020**: League staff MUST be able to review, edit and confirm any sheet in their league.
 - **FR-021**: A dispute MUST route to league staff and require a reason of at least 8 characters for each decision.
-- **FR-022**: Only confirmed sheets MUST affect standings, via the existing recompute path.
+- **FR-022**: Only confirmed (staff-published) sheets MUST affect standings, via the existing recompute path.
 - **FR-023**: A void match MUST count for neither team and MUST be labelled "Void" publicly.
 
 **Scoped league staff**
 - **FR-024**: A league-staff grant MUST be scoped to exactly one league and MUST be revocable.
 - **FR-025**: League staff MUST NOT receive `admin` or any ILWIR-only action; each stage of the League Admin panel MUST be a separate permission.
-- **FR-026**: Every grant, revoke, edit and decision MUST be audit-logged.
+- **FR-026**: Every grant, revoke, edit and decision MUST be audit-logged in the existing `admin_audit_log` table.
 - **FR-027**: The League Admin panel MUST show seven stages in order: Setup, Teams, Fixtures, Results/Sheets, Disputes, Media, Close, each with a count and a status.
 
 **Clubs may create leagues**
-- **FR-028**: A toggle "Clubs may create leagues" MUST exist in ILWIR admin with default OFF.
+- **FR-028**: A toggle "Clubs may create leagues" MUST exist in ILWIR admin with default OFF (a feature-flag key; no row means OFF).
 - **FR-029**: With the toggle OFF, only ILWIR staff MUST create leagues.
-- **FR-030**: With the toggle ON, a club-created league MUST be saved as pending approval and MUST NOT be public until staff approve it.
+- **FR-030**: With the toggle ON, a club-created league MUST be saved with `leagues.review_status` pending and MUST NOT be public until staff approve it.
 
 **Media**
 - **FR-031**: Media MUST be stored as pasted https URLs only, with kind (full_match, veo, gallery), a label of at most 60 characters, and no file uploads.
@@ -179,21 +195,25 @@ A club or player registers a team for a season; conduct must be accepted at the 
 
 **Privacy and access**
 - **FR-034**: Public pages MUST show player display names only; they MUST NOT show contact details, date of birth, payment data or private profile data.
-- **FR-035**: Every new table MUST have row-level security that grants least privilege; public reads MUST be limited to published rows.
+- **FR-035**: Every new table MUST have row-level security that grants least privilege; public reads MUST be limited to published rows, through a sanctioned SECURITY DEFINER projection where the viewer does not own the rows (constitution Principle III).
 - **FR-036**: Tier perks in §Proposals MUST NOT change XP, standings or match results.
 
 **Tie-break**
-- **FR-037**: The tie-break order MUST be configurable only by ILWIR admin and recorded per season (default order in A-2). Fair play and staff decision MUST be implemented before a season that uses them is published.
+- **FR-037**: The tie-break order MUST be configurable only by ILWIR admin and recorded per season in `league_seasons.tiebreak_version` (default `v1-pts-gd-gs-h2h`, A-2). Fair play and staff decision MUST be implemented before a season that uses them is published. Fair play and staff decision MUST only order teams that are tied on points, GD and GS.
+
+**Registration**
+- **FR-039**: Team registration MUST be refused until the club or player has accepted the current conduct version (existing behaviour, User Story 8).
 
 ### Key Entities
 
-Reused (exists, verified in migrations): `leagues`, `league_seasons`, `league_divisions`, `league_teams`, `league_team_players`, `league_fixtures` (uses `round`, `status`, `sheet_status`, scores), `league_fixture_squads`, `league_match_events` (kinds goal, own_goal, assist, yellow, red), `league_standings`, `league_mvp_votes`, `league_season_celebrations`, `league_conduct_acceptances`, `season_close_jobs`.
+Reused (exists, verified in migrations): `leagues` (has `review_status`; public read policy `leagues public read approved` gates on it), `league_seasons` (public read policy scoped by `20260906060000_public_read_league_seasons.sql`), `league_divisions`, `league_teams`, `league_team_players`, `league_fixtures` (uses `round`, `status`, `sheet_status`, scores), `league_fixture_squads`, `league_match_events` (kinds goal, own_goal, assist, yellow, red), `league_standings`, `league_mvp_votes`, `league_season_celebrations`, `league_conduct_acceptances`, `season_close_jobs`, `admin_audit_log` (audit), `feature_flags` (feature flag rows, registry `FEATURE_KEYS`).
 
 NEW (none exists today; verified by grep in this pass):
-- **`league_fixture_media`**: fixture_id, kind (full_match, veo, gallery), url (https), label, added_by, is_published, created_at. Owner: staff. Read: public when published.
-- **`league_staff_grants`**: league_id, user_id, permissions (one bit per stage), granted_by, expires_at, revoked_at. Read: the grantee and ILWIR admin. Write: ILWIR admin only.
-- **`league_creation_requests`** or a status on `leagues` for club-created leagues (PLAN decides: pending approval state). Owner: staff.
-- **Feature flag row** for "Clubs may create leagues" (store to be confirmed in plan).
+- **`league_fixture_media`**: fixture_id, kind (full_match, veo, gallery), url (https), label (≤60), added_by, is_published, created_at. Owner: staff. Read: public through a projection RPC that returns kind, url and label only, for published rows. `added_by` is never exposed publicly.
+- **`league_staff_grants`**: league_id, user_id, permissions (one bit per stage: setup, teams, fixtures, results, disputes, media, close), granted_by, expires_at, revoked_at, created_at. Read: the grantee (own rows) and ILWIR admin. Write: ILWIR admin only, through RPCs.
+- **Club-created league status**: NOT a new table. Reuse `leagues.review_status` (decided in `plan.md`; the public read policy already gates on it).
+- **`league_seasons.tiebreak_version`**: NEW column (text, default `v1-pts-gd-gs-h2h`) to record the order used per season (FR-037).
+- **Feature flag key** `clubs_may_create_leagues`: a new row in the existing `feature_flags` table, registered in `FEATURE_KEYS`.
 
 ## Success Criteria *(mandatory)*
 
@@ -213,8 +233,9 @@ NEW (none exists today; verified by grep in this pass):
 - Shots, possession, xG and any team match-stat beyond events.
 - Video, photo or gallery uploads; any media hosting.
 - Payment changes, HitPay live mode, paid boost activation.
-- Changes to XP truth or to standings maths.
+- Changes to XP truth, or to how points, goal difference or goals scored are calculated.
 - Worship or prayer-related features.
+- MCP write tools for league media and grants (Phase B keeps MCP as is; any later MCP write must use preview → confirm and the scoped role checks).
 
 ## Proposals (owner decides; not in scope until accepted)
 
@@ -226,12 +247,14 @@ NEW (none exists today; verified by grep in this pass):
 
 - futbola.my back-end and who enters results (`UNVERIFIED — not fetched (network)`).
 - Sofascore, FotMob, LeagueApps, TeamSnap, Spond own pages (`UNVERIFIED — not fetched (network)`); secondhand search only.
-- Existing fixture generator RPC name and the approve-registration RPC (not located in this pass).
-- Crest and short-code columns on `league_teams` (not confirmed).
-- Whether `league_fixture_media` / `league_staff_grants` naming clashes with anything (grep found none).
+- Existing league fixture generator RPC name: UNVERIFIED. A grep for a league-specific generator found none (`src/lib/session-fixtures.functions.ts` and `src/lib/competition-format.ts` are not league-specific). Checked in `plan.md`.
+- Approve-registration RPC: UNVERIFIED (not located).
+- Crest and short-code columns on `league_teams`: UNVERIFIED (checked in T033).
+- Exact host names for Veo and Google Photos share links: UNVERIFIED (must be checked with a real share link before the allow-list is final, T004).
+- Whether the existing `confirmed` sheet value is set by captain confirmation or by staff publish: UNVERIFIED (T024).
 
-## Open questions for the owner (max 3)
+## Open questions (resolved by coordinator default; owner may override)
 
-1. **O-1 Captain sign-off**: keep the existing rule that both captains confirm a sheet before staff review, or staff review after a single captain submit (owner Q2 wording)?
-2. **O-2 Fair play and staff decision**: confirm the default tie-break order (A-2). Fair play needs a cards rule (fewest cards, all cards or red-weighted?).
-3. **O-3 Leaders for MVP**: should MVP count on a season board, or stay per match (default: per match)?
+1. **O-1 Captain sign-off**: resolved, see Clarifications and A-3 (both captains confirm, then staff review and publish).
+2. **O-2 Fair play**: resolved, see Clarifications and A-2 (fewest cards, red = 3 yellows, tie-break only).
+3. **O-3 MVP**: resolved, see Clarifications and FR-038 (per match, plus read-only season board).
