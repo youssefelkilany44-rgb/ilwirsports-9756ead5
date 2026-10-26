@@ -1,4 +1,15 @@
+import { defaultFormation, formationsFor, type Formation } from "@/lib/lineup/formations";
+
 export type SessionArticleFaq = { question: string; answer: string };
+
+/** FR-021 item 5: formation shape for football and futsal only. Null for every other sport. */
+export type SessionArticleFormation = {
+  name: string;
+  source: "saved" | "default";
+  playersPerSide: number;
+  positions: string[];
+  teamCount: number | null;
+};
 
 export type SessionArticleFacts = {
   session: {
@@ -47,6 +58,7 @@ export type SessionArticleFacts = {
     hostWriteupWordCount: number | null;
     photoCount: number | null;
   };
+  formation: SessionArticleFormation | null;
 };
 
 type UnknownRecord = Record<string, unknown>;
@@ -97,6 +109,35 @@ function safeMapUrl(value: unknown): string | null {
   }
 }
 
+const LINEUP_SPORTS = ["Football", "Futsal"] as const;
+
+function formationFacts(
+  sport: string | null,
+  format: string | null,
+  lineupValue: unknown,
+): SessionArticleFormation | null {
+  if (!sport || !format) return null;
+  const canonical = LINEUP_SPORTS.find((name) => name.toLowerCase() === sport.toLowerCase());
+  if (!canonical) return null;
+  const options: readonly Formation[] = formationsFor(canonical, format);
+  if (!options.length) return null;
+  const lineup = record(lineupValue);
+  const savedName = text(lineup.formation, 20);
+  const saved = savedName ? options.find((item) => item.name === savedName) ?? null : null;
+  const chosen: Formation | null = saved ?? defaultFormation(canonical, format);
+  if (!chosen) return null;
+  const rawTeams = lineup.teamCount;
+  const teamCount =
+    typeof rawTeams === "number" && Number.isInteger(rawTeams) && rawTeams >= 2 && rawTeams <= 4 ? rawTeams : null;
+  return {
+    name: chosen.name,
+    source: saved ? "saved" : "default",
+    playersPerSide: chosen.slots.length,
+    positions: chosen.slots.map((slot) => slot.label),
+    teamCount,
+  };
+}
+
 function malaysiaDateTime(value: unknown): string | null {
   if (typeof value !== "string") return null;
   const date = new Date(value);
@@ -121,6 +162,7 @@ export function buildSessionArticleFacts(
   venueHistoryValue: unknown,
   reviewsValue: unknown,
   recapValue: unknown,
+  lineupValue: unknown = null,
 ): SessionArticleFacts {
   const session = record(sessionValue);
   const venue = record(venueValue);
@@ -222,5 +264,10 @@ export function buildSessionArticleFacts(
       hostWriteupWordCount: wordCount(recapText),
       photoCount: nonNegativeCount(recap.photo_count),
     },
+    formation: formationFacts(
+      text(session.sport ?? session.sport_name, 80),
+      text(session.format ?? session.play_format, 40),
+      lineupValue,
+    ),
   };
 }

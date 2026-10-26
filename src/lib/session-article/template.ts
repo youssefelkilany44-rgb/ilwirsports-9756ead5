@@ -46,6 +46,10 @@ function markdownLink(label: string, url: string): string {
   return `[${inline(label)}](${url.replace(/[()\\]/g, "")})`;
 }
 
+function isLineupSport(facts: SessionArticleFacts): boolean {
+  return /^(football|futsal)$/i.test(facts.session.sport ?? "");
+}
+
 function markFactSections(body: string): string {
   return body.replace(
     /(^|\n\n)(## [^\n]+)\n\n([\s\S]*?)(?=\n\n## [^\n]+|$)/g,
@@ -104,12 +108,20 @@ export function renderSessionArticleTemplate(facts: SessionArticleFacts): Sessio
   ].filter(Boolean);
   sections.push(["## The venue on ILWIR", ...historyLines].join("\n\n"));
 
-  sections.push([
-    "## How the match is played",
-    sportFormat
-      ? `The session is listed as ${inline(sportFormat)}.`
-      : "The session format is not recorded yet.",
-  ].join("\n\n"));
+  if (isLineupSport(facts)) {
+    const formation = facts.formation;
+    const playLines = [
+      sportFormat
+        ? `The session is listed as ${inline(sportFormat)}.`
+        : "The session format is not recorded yet.",
+      formation
+        ? `${formation.source === "saved" ? "The lineup uses" : "The default shape is"} GK + ${inline(formation.name)}, ${formation.playersPerSide} players a side.`
+        : null,
+      formation ? `Positions: ${formation.positions.map(inline).join(", ")}.` : null,
+      formation && formation.teamCount !== null ? `This lineup has ${formation.teamCount} teams.` : null,
+    ].filter(Boolean);
+    sections.push(["## How the match is played", ...playLines].join("\n\n"));
+  }
 
   const joinLines = [
     "Use the Join action on the session page and follow the host's listed arrival and equipment details.",

@@ -46,6 +46,7 @@ function fakeClient(options: {
   pending?: Array<Record<string, unknown>>;
   session?: Record<string, unknown> | null;
   failInsert?: boolean;
+  lineup?: Record<string, unknown> | null;
 } = {}) {
   const writes: Array<{ table: string; op: string; value: any }> = [];
   const updates: Array<{ table: string; value: any }> = [];
@@ -82,7 +83,15 @@ function fakeClient(options: {
           updates.push({ table, value });
           return query;
         },
-        maybeSingle: async () => ({ data: table === "sessions" ? options.session ?? null : null, error: null }),
+        maybeSingle: async () => ({
+          data:
+            table === "sessions"
+              ? options.session ?? null
+              : table === "session_lineup_settings"
+                ? options.lineup ?? null
+                : null,
+          error: null,
+        }),
         single: async () => ({ data: { id: "article-1" }, error: null }),
         then: (resolve: (result: any) => unknown, reject?: (error: unknown) => unknown) => {
           const result = operation === "insert" && options.failInsert
@@ -205,6 +214,30 @@ describe("session article automation", () => {
       value: expect.objectContaining({ metadata: expect.objectContaining({ ai_status: "failed" }) }),
     });
     expect(updates[0].value).not.toHaveProperty("body_md");
+  });
+
+  it.each([
+    ["an enabled saved lineup adds its team count", { enabled: true, formation: "1-2-1", team_count: 3 }, true],
+    ["a disabled lineup is ignored (sport default only)", { enabled: false, formation: "1-2-1", team_count: 3 }, false],
+  ])("refresh: %s", async (_label, lineup, expectsTeams) => {
+    const seedDb = fakeClient();
+    await createSessionArticle(seedDb.client as any, SESSION);
+    const seededArticle = seedDb.writes[0].value;
+    const { client, updates } = fakeClient({
+      pending: [{ id: "article-1", ...seededArticle, metadata: { ...seededArticle.metadata, ai_status: "done" } }],
+      session: SESSION,
+      lineup,
+    });
+
+    await processPendingSessionArticles(client as any);
+
+    const bodies = updates.map((u) => u.value?.body_md).filter(Boolean).join("\n");
+    if (expectsTeams) {
+      expect(bodies).toContain("GK + 1-2-1");
+      expect(bodies).toContain("3 teams");
+    } else {
+      expect(bodies).not.toContain("3 teams");
+    }
   });
 
   it("caps each hook run at twenty total article refresh or backfill items", async () => {

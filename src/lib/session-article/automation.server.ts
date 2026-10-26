@@ -213,6 +213,21 @@ async function loadFacts(client: SupabaseLike, session: SessionRow): Promise<Ses
   const ended = session.status === "completed" || Boolean(session.end_at && Date.parse(session.end_at) <= Date.now());
   const booked = typeof bookedResult.count === "number" ? bookedResult.count : null;
   const capacity = typeof session.capacity === "number" ? session.capacity : null;
+  // The host's saved lineup (when enabled) decides the match-play section; otherwise the sport default.
+  const lineupResult = await safeQuery<any>(
+    () =>
+      client
+        .from("session_lineup_settings")
+        .select("enabled,formation,team_count")
+        .eq("session_id", session.id)
+        .maybeSingle(),
+    { data: null },
+  );
+  const lineupRow = lineupResult.data;
+  const lineup =
+    lineupRow && lineupRow.enabled === true
+      ? { formation: lineupRow.formation, teamCount: lineupRow.team_count }
+      : null;
   const facts = buildSessionArticleFacts(
     {
       ...session,
@@ -248,6 +263,7 @@ async function loadFacts(client: SupabaseLike, session: SessionRow): Promise<Ses
     },
     reviewsResult.data ?? [],
     session.recap ?? {},
+    lineup,
   );
   return facts;
 }

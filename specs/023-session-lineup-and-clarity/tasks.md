@@ -48,7 +48,7 @@ Legend: **Files** = touch only these (+ their test). **Test first** = write it, 
 - [x] **T22 (FR-020 data).** Migration `supabase/migrations/20261026130200_session_articles.sql` (`articles.session_id` ✅ 1a8467660 (reconciled 2026-10-26)
   + unique partial index). **Test:** `src/test/023-session-articles.pglite.test.ts`: one row per session; a second
   insert for the same session fails; deleting the session nulls the link; anon cannot write.
-- [ ] **T23 (FR-021, FR-022 pure).** `src/lib/session-article/facts.ts`, `template.ts`, `gates.ts`. — open: PROGRESS.md row T23 PARTIAL (93d12834c): final TSC pending; FR-021 host-name question open
+- [x] **T23 (FR-021, FR-022 pure).** `src/lib/session-article/facts.ts`, `template.ts`, `gates.ts`. — open: PROGRESS.md row T23 PARTIAL (93d12834c): final TSC pending; FR-021 host-name question open
   **Test:** `src/test/023-session-article-pure.test.ts`: facts never contain names/phones/emails; template has all
   8 sections (section 8 only after end); prayer line omitted without verified data; `numbersAreGrounded` rejects an
   invented "RM25"; `slopLint` rejects "delve"; `sessionArticleIndexable` returns noindex+reason for a new thin

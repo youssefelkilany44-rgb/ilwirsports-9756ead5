@@ -205,3 +205,76 @@ describe("session article gates", () => {
     expect(sessionArticleIndexable(eligibleArticle, qaFacts, []).reason).toBe("qa_session");
   });
 });
+describe("session article formation guide (FR-021 item 5)", () => {
+  function render(sessionOverrides: Record<string, unknown>, lineup: unknown = null) {
+    const facts = buildSessionArticleFacts(
+      { ...SESSION, ...sessionOverrides },
+      VENUE,
+      COUNTS,
+      HISTORY,
+      REVIEWS,
+      RECAP,
+      lineup,
+    );
+    return { facts, body: renderSessionArticleTemplate(facts).body_md };
+  }
+
+  function formationSection(body: string): string {
+    const after = body.split("## How the match is played")[1];
+    return after ? after.split("\n\n## ")[0] : "";
+  }
+
+  it("renders the futsal 5v5 default shape as GK + 1-2-1 with 5 players a side", () => {
+    const { body } = render({ sport: "Futsal", format: "5v5" });
+    const section = formationSection(body);
+    expect(section).toContain("GK + 1-2-1");
+    expect(section).toContain("5 players a side");
+    expect(section).toContain("Goalkeeper, Fixo, Ala, Ala 2, Pivô");
+  });
+
+  it("renders the football 11v11 default shape as 4-3-3", () => {
+    const { body } = render({ sport: "Football", format: "11v11" });
+    const section = formationSection(body);
+    expect(section).toContain("GK + 4-3-3");
+    expect(section).toContain("11 players a side");
+  });
+
+  it("uses the saved lineup formation and team count over the sport default", () => {
+    const { facts, body } = render(
+      { sport: "Football", format: "11v11" },
+      { formation: "4-4-2", teamCount: 3 },
+    );
+    const section = formationSection(body);
+    expect(section).toContain("GK + 4-4-2");
+    expect(section).toContain("3 teams");
+    expect(section).not.toContain("4-3-3");
+    expect(facts.formation?.source).toBe("saved");
+  });
+
+  it("falls back to the default formation when the saved name is not defined for the format", () => {
+    const { body } = render(
+      { sport: "Futsal", format: "5v5" },
+      { formation: "3-3-4", teamCount: 2 },
+    );
+    const section = formationSection(body);
+    expect(section).toContain("GK + 1-2-1");
+    expect(section).not.toContain("3-3-4");
+    expect(section).toContain("2 teams");
+  });
+
+  it("omits the match-play section entirely for other sports", () => {
+    const { body } = render({ sport: "Badminton", format: "5v5" });
+    expect(body).not.toContain("## How the match is played");
+    expect(body).not.toMatch(/GK \+|players a side/);
+  });
+
+  it("keeps the rendered formation guide grounded and free of banned prose", () => {
+    const futsal = render({ sport: "Futsal", format: "5v5" });
+    const saved = render({ sport: "Football", format: "11v11" }, { formation: "4-4-2", teamCount: 3 });
+    expect(numbersAreGrounded(futsal.body, futsal.facts)).toBe(true);
+    expect(numbersAreGrounded(saved.body, saved.facts)).toBe(true);
+    expect(numbersAreGrounded("Futsal: 9 players a side.", futsal.facts)).toBe(false);
+    expect(slopLint(formationSection(futsal.body))).toEqual([]);
+    expect(slopLint(formationSection(saved.body))).toEqual([]);
+  });
+});
