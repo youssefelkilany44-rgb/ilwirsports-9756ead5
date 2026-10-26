@@ -16,7 +16,8 @@ const EMPTY_FEED = {
   sponsors: [] as any[],
   whatsapp: [] as any[],
   profile: null as any,
-  stats: { sessions: 0, mvps: 0 },
+  // Public tiles are unknown (null), never a confident zero, when the feed cannot run.
+  stats: { sessions: 0, mvps: null as number | null, hostedSessions: null as number | null, hostedSessionsState: null as "error" | "stale" | null },
   featuredTournament: null as any,
 };
 
@@ -70,6 +71,88 @@ async function cachedGlobalStat(
   }
   console.error(`[home-stats] ${key} failed with no cache`, lastErr);
   return { count: null, error: lastErr, data: null, stale: false };
+}
+
+// ── Public proof-tile counts ───────────────────────────────────────────────
+// Both helpers return { count: null, error } when a read fails. A failure is
+// never reported as zero (spec 021 FR-004).
+const COUNT_PAGE = 1000;
+
+// Mirrors isQaSession() in src/lib/session-article/automation.server.ts, which is
+// not exported. Keep the two in step.
+const QA_TITLE_RE = /^\[qa\]|\bqa-|\bprobe\b|^klklkk$|^kll+$/i;
+export function isQaTitle(title: unknown): boolean {
+  return typeof title === "string" && QA_TITLE_RE.test(title);
+}
+
+type PageRead = { data: any[] | null; count: number | null; error: unknown };
+
+/**
+ * Reads the filtered rows with one capped request and checks them against the exact count.
+ * PostgREST caps an unpaged read at COUNT_PAGE rows, so a larger set is an error,
+ * never a silent undercount. The app has far fewer rows than the cap.
+ */
+async function readEveryRow(
+  page: (limit: number) => PromiseLike<PageRead>,
+): Promise<{ rows: any[]; error: unknown }> {
+  const res = await page(COUNT_PAGE);
+  if (res.error) return { rows: [], error: res.error };
+  if (typeof res.count !== "number") return { rows: [], error: new Error("count_unavailable") };
+  const rows = res.data ?? [];
+  if (rows.length !== res.count) return { rows: [], error: new Error("row_count_mismatch") };
+  return { rows, error: null };
+}
+
+/**
+ * Sessions hosted worldwide: public, non-cancelled, non-QA sessions in any status
+ * (scheduled, live, completed). Not the upcoming-open snapshot, which reads zero once
+ * every session has ended. The QA filter runs in code because the title rule is a regex.
+ */
+export async function countHostedSessions(
+  sb: any,
+): Promise<{ count: number | null; error: unknown }> {
+  const res = await readEveryRow((limit) =>
+    sb.from("sessions").select("id,title", { count: "exact" }).eq("visibility", "public")
+      .neq("status", "cancelled")
+      .limit(limit)
+      .abortSignal(dbTimeout()),
+  );
+  if (res.error) return { count: null, error: res.error };
+  return { count: res.rows.filter((r: any) => !isQaTitle(r?.title)).length, error: null };
+}
+
+async function distinctPlayerIds(
+  sb: any,
+  table: string,
+  column: string,
+): Promise<{ ids: string[] | null; error: unknown }> {
+  const res = await readEveryRow((limit) =>
+    sb
+      .from(table)
+      .select(column, { count: "exact" })
+      .not(column, "is", null)
+      .limit(limit)
+      .abortSignal(dbTimeout()),
+  );
+  if (res.error) return { ids: null, error: res.error };
+  return { ids: res.rows.map((r: any) => r?.[column]).filter((v: unknown) => typeof v === "string"), error: null };
+}
+
+/**
+ * Distinct players honoured with an MVP: the union of session MVP awards and tournament
+ * match MVPs, so a player with several awards counts once. League MVP votes are
+ * votes, not decided awards, and are never counted here.
+ */
+export async function countMvpPlayers(
+  sb: any,
+): Promise<{ count: number | null; error: unknown }> {
+  const [awards, matches] = await Promise.all([
+    distinctPlayerIds(sb, "session_mvp_awards", "user_id"),
+    distinctPlayerIds(sb, "tournament_matches", "mvp_user_id"),
+  ]);
+  const error = awards.error ?? matches.error;
+  if (error) return { count: null, error };
+  return { count: new Set([...(awards.ids ?? []), ...(matches.ids ?? [])]).size, error: null };
 }
 
 /**
@@ -292,13 +375,7 @@ export const getHomeFeed = createServerFn({ method: "POST" }).handler(async () =
       data: null,
       stale: snapshot.openSessions.state === "stale",
     })),
-    cachedGlobalStat("mvps_total", () =>
-      supabase
-        .from("tournament_matches")
-        .select("id", { count: "exact", head: true })
-        .not("mvp_user_id", "is", null)
-        .abortSignal(dbTimeout()),
-    ),
+    cachedGlobalStat("mvps_total", () => countMvpPlayers(supabase)),
     supabase
       .from("tournaments")
       .select("id,name,starts_at,banner_url")
@@ -315,6 +392,8 @@ export const getHomeFeed = createServerFn({ method: "POST" }).handler(async () =
         .eq("is_public", true)
         .abortSignal(dbTimeout()),
     ),
+    // Index 10 — sessions hosted worldwide (the Home "sessions" proof tile).
+    cachedGlobalStat("sessions_hosted", () => countHostedSessions(supabase)),
   ]);
 
   const sessions = safe<any[]>("sessions", results[0], []);
@@ -347,6 +426,16 @@ export const getHomeFeed = createServerFn({ method: "POST" }).handler(async () =
   const featuredTournament = safe<any>("tournament", results[8], null);
   const myClubsCount =
     results[9].status === "fulfilled" && !(results[9].value as any)?.stale ? (results[9].value as any)?.count ?? null : null;
+  // Index 10 — hosted sessions. A rejected or errored read is "error" with no count, never zero.
+  const hostedRead = results[10].status === "fulfilled" ? (results[10].value as any) : null;
+  const hostedSessionsCount =
+    hostedRead && !hostedRead.stale && hostedRead.error == null ? hostedRead.count ?? null : null;
+  const hostedSessionsState: "error" | "stale" | null =
+    results[10].status === "rejected" || hostedRead?.error != null
+      ? "error"
+      : hostedRead?.stale
+        ? "stale"
+        : null;
 
   // live sessions = starting within next 90 minutes
   const cutoff = Date.now() + 90 * 60 * 1000;
@@ -377,7 +466,10 @@ export const getHomeFeed = createServerFn({ method: "POST" }).handler(async () =
     // 021 FR-003 — `openSessions` is the APP-WIDE public count (the shared snapshot).
     // `sessions` stays the personal joined count it has always been; the proof tile
     // must read `openSessions`, never a personal number under a public label.
-    stats: { sessions: myJoinsCount, mvps: mvpCount, clubs: myClubsCount, openSessions: openSessionsCount, openSessionsState: openSessionsRead?.error != null ? "error" : openSessionsRead?.stale ? "stale" : null },
+    // "hostedSessions" feeds the Home sessions tile ("hosted worldwide"): app-wide public, never personal.
+    stats: { sessions: myJoinsCount, mvps: mvpCount, clubs: myClubsCount, openSessions: openSessionsCount,
+      openSessionsState: openSessionsRead?.error != null ? "error" : openSessionsRead?.stale ? "stale" : null,
+      hostedSessions: hostedSessionsCount, hostedSessionsState },
     featuredTournament,
   };
 });
