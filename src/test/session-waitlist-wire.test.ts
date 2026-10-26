@@ -68,9 +68,7 @@ describe("waitlist wiring — graceful degradation + notification", () => {
   it("both call sites tolerate a missing RPC (PGRST202/42883/42704) without throwing", () => {
     // Preview environments may not have migration 20260823190500 applied yet;
     // the leave itself must still succeed.
-    const fallbacks = [
-      ...src.matchAll(/promote_next_waitlist_player[\s\S]{0,1200}?PGRST202/g),
-    ];
+    const fallbacks = [...src.matchAll(/promote_next_waitlist_player[\s\S]{0,1200}?PGRST202/g)];
     expect(fallbacks.length).toBe(2);
   });
 
@@ -96,9 +94,38 @@ describe("waitlist wiring — graceful degradation + notification", () => {
 describe("migration contract still holds", () => {
   it("the RPC exists in the applied-forward-only migration", () => {
     const sql = readFileSync(resolve(process.cwd(), "supabase/migrations", MIGRATION), "utf8");
-    expect(sql).toContain(
-      "CREATE OR REPLACE FUNCTION public.promote_next_waitlist_player",
-    );
+    expect(sql).toContain("CREATE OR REPLACE FUNCTION public.promote_next_waitlist_player");
     expect(sql).toContain("RETURNS uuid");
+  });
+});
+
+const RSVP_SRC = "src/lib/rsvp.functions.ts";
+
+describe("waitlist wiring — setRsvp out path (SB-14) uses the atomic RPC", () => {
+  const rsvp = readSource(RSVP_SRC);
+  const body = rsvp.slice(
+    rsvp.indexOf("export const setRsvp"),
+    rsvp.indexOf("export const setEnRoute"),
+  );
+
+  it('setRsvp promotes via rpc("promote_next_waitlist_player") with p_session_id', () => {
+    expect(body).toMatch(/rpc\(\s*"promote_next_waitlist_player"/);
+    expect(body).toContain("p_session_id: data.session_id");
+  });
+
+  it("setRsvp has no legacy JS count-then-update promotion", () => {
+    expect(body).not.toContain('.in("status", ["joined", "attended"])');
+    expect(body).not.toMatch(/\.update\(\{\s*status:\s*"joined"\s*\}\)/);
+  });
+
+  it("setRsvp tolerates a missing RPC (PGRST202/42883/42704)", () => {
+    expect(body).toMatch(
+      /promote_next_waitlist_player[\s\S]{0,800}?PGRST202[\s\S]{0,80}?42883[\s\S]{0,80}?42704/,
+    );
+  });
+
+  it("setRsvp notifies the RPC-returned player with waitlist_promoted and the dedup key", () => {
+    expect(body).toContain('_type: "waitlist_promoted"');
+    expect(body).toContain("_dedup_key: `waitlist-promote:${data.session_id}:${promotedId}`");
   });
 });

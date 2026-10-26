@@ -75,7 +75,7 @@ export const setRsvp = createServerFn({ method: "POST" })
     if (data.status === "out") {
       const { data: sess } = await admin
         .from("sessions")
-        .select("capacity, title")
+        .select("title")
         .eq("id", data.session_id)
         .maybeSingle();
 
@@ -85,47 +85,35 @@ export const setRsvp = createServerFn({ method: "POST" })
         .eq("session_id", data.session_id)
         .eq("user_id", userId);
 
-      const cap = sess?.capacity ?? null;
-      if (cap && cap > 0) {
-        const { count: takenCount } = await admin
-          .from("session_participants")
-          .select("user_id", { count: "exact", head: true })
-          .eq("session_id", data.session_id)
-          .in("status", ["joined", "attended"]);
-        if (typeof takenCount === "number" && takenCount < cap) {
-          const { data: nextRow } = await admin
-            .from("session_participants")
-            .select("user_id")
-            .eq("session_id", data.session_id)
-            .eq("status", "waitlist")
-            .order("joined_at", { ascending: true, nullsFirst: false })
-            .limit(1)
-            .maybeSingle();
-          if (nextRow?.user_id) {
-            const { error: promErr } = await admin
-              .from("session_participants")
-              .update({ status: "joined" })
-              .eq("session_id", data.session_id)
-              .eq("user_id", nextRow.user_id)
-              .eq("status", "waitlist");
-            if (!promErr) {
-              promotedUserId = nextRow.user_id;
-              try {
-                await admin.rpc("enqueue_notification", {
-                  _user_id: nextRow.user_id,
-                  _category: "session_reminder",
-                  _type: "waitlist_promoted",
-                  _title: `A spot opened in ${sess?.title ?? "your session"} — you're in!`,
-                  _body: "Tap to confirm you're coming.",
-                  _link: `/sessions/${data.session_id}`,
-                  _dedup_key: `waitlist-promote:${data.session_id}:${nextRow.user_id}`,
-                  _priority: 8,
-                });
-              } catch {
-                /* best-effort */
-              }
-            }
-          }
+      // SB-14 (022 T296 = 007 T039): promote through the atomic RPC
+      // (migration 20260823190500). It row-locks the session and recounts
+      // under the lock, so concurrent Out events can never fill one seat twice.
+      // Replaces the legacy JS count-then-update, which raced.
+      const { data: promotedId, error: promoErr } = await admin.rpc(
+        "promote_next_waitlist_player",
+        { p_session_id: data.session_id },
+      );
+      if (promoErr) {
+        // Graceful fallback for preview envs without the migration yet.
+        const code = (promoErr as { code?: string }).code ?? "";
+        if (!["PGRST202", "42883", "42704"].includes(code)) {
+          console.warn("[setRsvp] waitlist promotion failed:", promoErr.message);
+        }
+      } else if (typeof promotedId === "string") {
+        promotedUserId = promotedId;
+        try {
+          await admin.rpc("enqueue_notification", {
+            _user_id: promotedId,
+            _category: "session_reminder",
+            _type: "waitlist_promoted",
+            _title: `A spot opened in ${sess?.title ?? "your session"} — you're in!`,
+            _body: "Tap to confirm you're coming.",
+            _link: `/sessions/${data.session_id}`,
+            _dedup_key: `waitlist-promote:${data.session_id}:${promotedId}`,
+            _priority: 8,
+          });
+        } catch {
+          /* best-effort */
         }
       }
     }
