@@ -329,6 +329,7 @@ import { Route as ClubsClubIdManageRouteImport } from './routes/clubs_.$clubId.m
 import { Route as ClubsClubIdRoomRouteImport } from './routes/clubs_.$clubId.room'
 import { Route as DeepWalkthroughIdRouteImport } from './routes/deep.walkthrough.$id'
 import { Route as FlexmatchLeagueIdMatchIdRouteImport } from './routes/flexmatch.$leagueId.$matchId'
+import { Route as LeaguesLeagueIdAdminRouteImport } from './routes/leagues.$leagueId.admin'
 import { Route as LeaguesLeagueIdConsoleRouteImport } from './routes/leagues.$leagueId.console'
 import { Route as LovableEmailEventsRouteImport } from './routes/lovable/email/events'
 import { Route as MatchMatchIdScanAuditRouteImport } from './routes/match.$matchId.scan-audit'
@@ -2063,6 +2064,11 @@ const FlexmatchLeagueIdMatchIdRoute =
     path: '/flexmatch/$leagueId/$matchId',
     getParentRoute: () => rootRouteImport,
   } as any)
+const LeaguesLeagueIdAdminRoute = LeaguesLeagueIdAdminRouteImport.update({
+  id: '/admin',
+  path: '/admin',
+  getParentRoute: () => LeaguesLeagueIdRoute,
+} as any)
 const LeaguesLeagueIdConsoleRoute = LeaguesLeagueIdConsoleRouteImport.update({
   id: '/console',
   path: '/console',
@@ -2901,6 +2907,7 @@ export interface FileRoutesByFullPath {
   '/clubs/$clubId/room': typeof ClubsClubIdRoomRoute
   '/deep/walkthrough/$id': typeof DeepWalkthroughIdRoute
   '/flexmatch/$leagueId/$matchId': typeof FlexmatchLeagueIdMatchIdRoute
+  '/leagues/$leagueId/admin': typeof LeaguesLeagueIdAdminRoute
   '/leagues/$leagueId/console': typeof LeaguesLeagueIdConsoleRoute
   '/lovable/email/events': typeof LovableEmailEventsRoute
   '/match/$matchId/scan-audit': typeof MatchMatchIdScanAuditRoute
@@ -3310,6 +3317,7 @@ export interface FileRoutesByTo {
   '/clubs/$clubId/room': typeof ClubsClubIdRoomRoute
   '/deep/walkthrough/$id': typeof DeepWalkthroughIdRoute
   '/flexmatch/$leagueId/$matchId': typeof FlexmatchLeagueIdMatchIdRoute
+  '/leagues/$leagueId/admin': typeof LeaguesLeagueIdAdminRoute
   '/leagues/$leagueId/console': typeof LeaguesLeagueIdConsoleRoute
   '/lovable/email/events': typeof LovableEmailEventsRoute
   '/match/$matchId/scan-audit': typeof MatchMatchIdScanAuditRoute
@@ -3726,6 +3734,7 @@ export interface FileRoutesById {
   '/clubs_/$clubId/room': typeof ClubsClubIdRoomRoute
   '/deep/walkthrough/$id': typeof DeepWalkthroughIdRoute
   '/flexmatch/$leagueId/$matchId': typeof FlexmatchLeagueIdMatchIdRoute
+  '/leagues/$leagueId/admin': typeof LeaguesLeagueIdAdminRoute
   '/leagues/$leagueId/console': typeof LeaguesLeagueIdConsoleRoute
   '/lovable/email/events': typeof LovableEmailEventsRoute
   '/match/$matchId/scan-audit': typeof MatchMatchIdScanAuditRoute
@@ -4141,6 +4150,7 @@ export interface FileRouteTypes {
     | '/clubs/$clubId/room'
     | '/deep/walkthrough/$id'
     | '/flexmatch/$leagueId/$matchId'
+    | '/leagues/$leagueId/admin'
     | '/leagues/$leagueId/console'
     | '/lovable/email/events'
     | '/match/$matchId/scan-audit'
@@ -4550,6 +4560,7 @@ export interface FileRouteTypes {
     | '/clubs/$clubId/room'
     | '/deep/walkthrough/$id'
     | '/flexmatch/$leagueId/$matchId'
+    | '/leagues/$leagueId/admin'
     | '/leagues/$leagueId/console'
     | '/lovable/email/events'
     | '/match/$matchId/scan-audit'
@@ -4965,6 +4976,7 @@ export interface FileRouteTypes {
     | '/clubs_/$clubId/room'
     | '/deep/walkthrough/$id'
     | '/flexmatch/$leagueId/$matchId'
+    | '/leagues/$leagueId/admin'
     | '/leagues/$leagueId/console'
     | '/lovable/email/events'
     | '/match/$matchId/scan-audit'
@@ -7524,6 +7536,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof FlexmatchLeagueIdMatchIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/leagues/$leagueId/admin': {
+      id: '/leagues/$leagueId/admin'
+      path: '/admin'
+      fullPath: '/leagues/$leagueId/admin'
+      preLoaderRoute: typeof LeaguesLeagueIdAdminRouteImport
+      parentRoute: typeof LeaguesLeagueIdRoute
+    }
     '/leagues/$leagueId/console': {
       id: '/leagues/$leagueId/console'
       path: '/console'
@@ -8798,11 +8817,13 @@ const SettingsRouteWithChildren = SettingsRoute._addFileChildren(
 )
 
 interface LeaguesLeagueIdRouteChildren {
+  LeaguesLeagueIdAdminRoute: typeof LeaguesLeagueIdAdminRoute
   LeaguesLeagueIdConsoleRoute: typeof LeaguesLeagueIdConsoleRoute
   LeaguesLeagueIdRegisterSeasonIdRoute: typeof LeaguesLeagueIdRegisterSeasonIdRoute
 }
 
 const LeaguesLeagueIdRouteChildren: LeaguesLeagueIdRouteChildren = {
+  LeaguesLeagueIdAdminRoute: LeaguesLeagueIdAdminRoute,
   LeaguesLeagueIdConsoleRoute: LeaguesLeagueIdConsoleRoute,
   LeaguesLeagueIdRegisterSeasonIdRoute: LeaguesLeagueIdRegisterSeasonIdRoute,
 }
