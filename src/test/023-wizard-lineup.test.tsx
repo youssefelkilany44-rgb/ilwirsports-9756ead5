@@ -15,10 +15,14 @@ import {
   TeamsLineupStep,
   DEFAULT_TEAMS_LINEUP,
   lineupSavePayload,
+  lineupSaveFields,
+  lineupTeamsPayload,
+  whatsappLinkProblem,
 } from "@/components/lineup/TeamsLineupStep";
 import { getDefaultSportSettings } from "@/lib/sport-settings";
 
 const saveSpy = vi.fn(async (_args: unknown) => ({ ok: true }));
+const linkSpy = vi.fn(async (_args: unknown) => ({ ok: true, saved: true }));
 const createSpy = vi.fn(async (_args: unknown) => ({
   id: "11111111-1111-4111-8111-111111111111",
   title: "Futsal Night",
@@ -32,7 +36,8 @@ const toastMock = vi.hoisted(() => ({
 
 vi.mock("@/lib/lineup/lineup.functions", () => ({
   saveSessionLineupSettings: (...args: unknown[]) => saveSpy(...(args as [unknown])),
-  getSessionPrivateLinks: vi.fn(async () => ({ ok: true, whatsapp_group_url: null })),
+  getSessionPrivateLinks: vi.fn(async () => ({ ok: true, whatsappUrl: null })),
+  setSessionWhatsappLink: (...args: unknown[]) => linkSpy(...(args as [unknown])),
 }));
 
 vi.mock("@/lib/sessions.functions", () => ({
@@ -197,6 +202,8 @@ beforeEach(() => {
   window.localStorage.clear();
   saveSpy.mockReset();
   saveSpy.mockImplementation(async () => ({ ok: true }));
+  linkSpy.mockReset();
+  linkSpy.mockImplementation(async () => ({ ok: true, saved: true }));
   createSpy.mockClear();
   toastMock.message.mockClear();
   toastMock.error.mockClear();
@@ -409,5 +416,258 @@ describe("023 T16 wizard integration (/sessions/new)", () => {
 
     await waitFor(() => expect(createSpy).toHaveBeenCalledTimes(1));
     expect(saveSpy).not.toHaveBeenCalled();
+  });
+});
+
+const VALID_LINK = "https://chat.whatsapp.com/ABCDEFGHIJK12";
+
+describe("023 FR-008/FR-011 pure helpers", () => {
+  it("lineupSaveFields keeps the sport's fields even when the lineup is off", () => {
+    expect(lineupSaveFields("Futsal", "5v5", { ...DEFAULT_TEAMS_LINEUP, enabled: false })).toEqual({
+      team_count: 2,
+      formation: "1-2-1",
+    });
+    // The wizard path still sends nothing when off (no settings row = today's app).
+    expect(
+      lineupSavePayload("Futsal", "5v5", { ...DEFAULT_TEAMS_LINEUP, enabled: false }),
+    ).toBeNull();
+  });
+
+  it("lineupTeamsPayload sends trimmed names only when a name is typed", () => {
+    expect(lineupTeamsPayload({ ...DEFAULT_TEAMS_LINEUP }, 2)).toBeUndefined();
+    expect(
+      lineupTeamsPayload({ ...DEFAULT_TEAMS_LINEUP, teamNames: ["", "  "] }, 2),
+    ).toBeUndefined();
+    expect(
+      lineupTeamsPayload({ ...DEFAULT_TEAMS_LINEUP, teamNames: ["  Ahmad FC ", ""] }, 2),
+    ).toEqual([{ name: "Ahmad FC" }, { name: "" }]);
+  });
+
+  it("whatsappLinkProblem accepts blank and a chat.whatsapp.com invite, and explains anything else", () => {
+    expect(whatsappLinkProblem("")).toBeNull();
+    expect(whatsappLinkProblem("   ")).toBeNull();
+    expect(whatsappLinkProblem(VALID_LINK)).toBeNull();
+    expect(whatsappLinkProblem("https://example.com/group")).toMatch(/WhatsApp group invite link/);
+    expect(whatsappLinkProblem("http://chat.whatsapp.com/ABCDEFGHIJK12")).toMatch(
+      /WhatsApp group invite link/,
+    );
+    expect(whatsappLinkProblem("https://chat.whatsapp.com/short")).toMatch(
+      /WhatsApp group invite link/,
+    );
+  });
+});
+
+describe("023 FR-008/FR-011 edit-sheet mode (self-managed)", () => {
+  it("turning the lineup off saves enabled:false with the current team count and formation", async () => {
+    render(
+      <TeamsLineupStep
+        sportName="Football"
+        playFormat="11v11"
+        capacity={22}
+        saveSessionId={SESSION_ID}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("switch"));
+
+    await waitFor(() => expect(saveSpy).toHaveBeenCalledTimes(1));
+    expect(saveSpy.mock.calls[0][0]).toEqual({
+      data: { session_id: SESSION_ID, team_count: 2, formation: "4-3-3", enabled: false },
+    });
+    expect(screen.queryByRole("button", { name: "3 teams" })).toBeNull();
+  });
+
+  it("saves typed team names on blur, trimmed, and skips the save when nothing changed", async () => {
+    render(
+      <TeamsLineupStep
+        sportName="Football"
+        playFormat="11v11"
+        capacity={22}
+        saveSessionId={SESSION_ID}
+        savedDraft={{ ...DEFAULT_TEAMS_LINEUP, teamNames: ["Team Green", "Team Gold"] }}
+      />,
+    );
+
+    const first = screen.getByRole("textbox", { name: "Team 1 name" });
+    fireEvent.blur(first);
+    expect(saveSpy).not.toHaveBeenCalled();
+
+    fireEvent.change(first, { target: { value: "  Ahmad FC  " } });
+    fireEvent.blur(first);
+
+    await waitFor(() => expect(saveSpy).toHaveBeenCalledTimes(1));
+    expect(saveSpy.mock.calls[0][0]).toEqual({
+      data: {
+        session_id: SESSION_ID,
+        team_count: 2,
+        formation: "4-3-3",
+        teams: [{ name: "Ahmad FC" }, { name: "Team Gold" }],
+      },
+    });
+  });
+
+  it("limits team names to 24 characters in the input", () => {
+    render(
+      <TeamsLineupStep
+        sportName="Football"
+        playFormat="11v11"
+        capacity={22}
+        value={DEFAULT_TEAMS_LINEUP}
+        onChange={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole("textbox", { name: "Team 1 name" }).getAttribute("maxlength")).toBe(
+      "24",
+    );
+  });
+
+  it("shows a validation message for a bad WhatsApp link and does not save it", async () => {
+    render(
+      <TeamsLineupStep
+        sportName="Football"
+        playFormat="11v11"
+        capacity={22}
+        saveSessionId={SESSION_ID}
+      />,
+    );
+
+    fireEvent.change(screen.getByLabelText(/WhatsApp group link/i), {
+      target: { value: "https://example.com" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save link" }));
+
+    expect((await screen.findByRole("alert")).textContent).toMatch(/WhatsApp group invite link/);
+    expect(linkSpy).not.toHaveBeenCalled();
+  });
+
+  it("saves a valid WhatsApp link, and a blank field removes it", async () => {
+    render(
+      <TeamsLineupStep
+        sportName="Football"
+        playFormat="11v11"
+        capacity={22}
+        saveSessionId={SESSION_ID}
+      />,
+    );
+
+    fireEvent.change(screen.getByLabelText(/WhatsApp group link/i), {
+      target: { value: VALID_LINK },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save link" }));
+    await waitFor(() => expect(linkSpy).toHaveBeenCalledTimes(1));
+    expect(linkSpy.mock.calls[0][0]).toEqual({ data: { session_id: SESSION_ID, url: VALID_LINK } });
+
+    fireEvent.change(screen.getByLabelText(/WhatsApp group link/i), { target: { value: "  " } });
+    fireEvent.click(screen.getByRole("button", { name: "Save link" }));
+    await waitFor(() => expect(linkSpy).toHaveBeenCalledTimes(2));
+    expect(linkSpy.mock.calls[1][0]).toEqual({ data: { session_id: SESSION_ID, url: null } });
+  });
+});
+
+describe("023 FR-011 wizard: team names, link and the lineup off switch", () => {
+  it("saves the typed team names after create", async () => {
+    seedDraft(
+      4,
+      futsalForm({
+        capacity: 10,
+        lineup: {
+          enabled: true,
+          teamCount: 2,
+          formationName: null,
+          teamNames: ["  Ahmad FC ", ""],
+        },
+      }),
+    );
+    await renderWizard();
+
+    fireEvent.click(await screen.findByRole("button", { name: /create session/i }));
+
+    await waitFor(() => expect(saveSpy).toHaveBeenCalledTimes(1));
+    expect(saveSpy.mock.calls[0][0]).toEqual({
+      data: {
+        session_id: SESSION_ID,
+        team_count: 2,
+        formation: "1-2-1",
+        teams: [{ name: "Ahmad FC" }, { name: "" }],
+      },
+    });
+  });
+
+  it("saves the WhatsApp link after create, even with the lineup off, and never sends a lineup save", async () => {
+    seedDraft(
+      4,
+      futsalForm({
+        lineup: { enabled: false, teamCount: 2, formationName: null, whatsappUrl: VALID_LINK },
+      }),
+    );
+    await renderWizard();
+
+    fireEvent.click(await screen.findByRole("button", { name: /create session/i }));
+
+    await waitFor(() => expect(linkSpy).toHaveBeenCalledTimes(1));
+    expect(createSpy).toHaveBeenCalledTimes(1);
+    expect(linkSpy.mock.calls[0][0]).toEqual({ data: { session_id: SESSION_ID, url: VALID_LINK } });
+    expect(linkSpy.mock.invocationCallOrder[0]).toBeGreaterThan(
+      createSpy.mock.invocationCallOrder[0],
+    );
+    expect(saveSpy).not.toHaveBeenCalled();
+  });
+
+  it("does not send a link save when the link is blank", async () => {
+    seedDraft(4, futsalForm({ lineup: { enabled: false, teamCount: 2, formationName: null } }));
+    await renderWizard();
+
+    fireEvent.click(await screen.findByRole("button", { name: /create session/i }));
+
+    await waitFor(() => expect(createSpy).toHaveBeenCalledTimes(1));
+    expect(linkSpy).not.toHaveBeenCalled();
+  });
+
+  it("a link that fails to save is a soft notice and never fails the create", async () => {
+    linkSpy.mockImplementation(async () => {
+      throw new Error("network down");
+    });
+    seedDraft(
+      4,
+      futsalForm({
+        lineup: { enabled: false, teamCount: 2, formationName: null, whatsappUrl: VALID_LINK },
+      }),
+    );
+    await renderWizard();
+
+    fireEvent.click(await screen.findByRole("button", { name: /create session/i }));
+
+    await waitFor(() =>
+      expect(toastMock.message).toHaveBeenCalledWith(
+        expect.stringMatching(/group link didn't save/),
+      ),
+    );
+    expect(createSpy).toHaveBeenCalledTimes(1);
+    expect(toastMock.error).not.toHaveBeenCalledWith(expect.stringMatching(/Failed to create/));
+  });
+
+  it("an invalid link blocks the create with the validation message and sends nothing", async () => {
+    seedDraft(
+      4,
+      futsalForm({
+        lineup: {
+          enabled: true,
+          teamCount: 2,
+          formationName: null,
+          whatsappUrl: "https://bit.ly/x",
+        },
+      }),
+    );
+    await renderWizard();
+
+    fireEvent.click(await screen.findByRole("button", { name: /create session/i }));
+
+    await waitFor(() =>
+      expect(toastMock.error).toHaveBeenCalledWith(
+        expect.stringMatching(/WhatsApp group invite link/),
+      ),
+    );
+    expect(createSpy).not.toHaveBeenCalled();
+    expect(linkSpy).not.toHaveBeenCalled();
   });
 });

@@ -80,6 +80,8 @@ const NON_PUBLIC_ACCESS = new Set([
 ]);
 const WHATSAPP_INVITE = /^https:\/\/chat\.whatsapp\.com\/[A-Za-z0-9]{10,}$/;
 const SLOT_KEY = /^[A-Z][A-Z0-9]{0,7}$/;
+/** FR-011: a team name is at most 24 characters after trimming. */
+export const TEAM_NAME_MAX = 24;
 
 const FALLBACK_MESSAGE = "Something went wrong. Nothing changed.";
 
@@ -430,16 +432,23 @@ export async function joinAndClaimSpot(
   };
 }
 
-/** Team names are optional. Missing names fall back to the defaults for each team index. */
+/**
+ * Team names are optional. A name sent as blank falls back to the default for that team. When the
+ * caller sends no `teams` at all, the names already saved for each team are kept (so a formation or
+ * team-count change never resets them).
+ */
 function buildTeams(
   input: Array<{ name: string }> | undefined,
   teamCount: number,
+  saved: LineupTeam[] | null,
 ): LineupTeam[] | null {
   if (input && input.length > teamCount) return null;
   const teams: LineupTeam[] = [];
   for (let index = 0; index < teamCount; index += 1) {
-    const name = input?.[index]?.name?.trim() ?? DEFAULT_TEAMS[index].name;
-    if (!name || name.length > 30) return null;
+    const name = input
+      ? (input[index]?.name ?? "").trim() || DEFAULT_TEAMS[index].name
+      : (saved?.[index]?.name ?? DEFAULT_TEAMS[index].name);
+    if (name.length > TEAM_NAME_MAX) return null;
     teams.push({ index, name, color: DEFAULT_TEAMS[index].color });
   }
   return teams;
@@ -507,6 +516,8 @@ export async function saveLineupSettings(
     teamCount: number;
     formation: string;
     teams?: Array<{ name: string }>;
+    /** Optional. Omitted keeps the lineup's current on/off state. */
+    enabled?: boolean;
   },
 ): Promise<
   LineupOutcome<{
@@ -532,11 +543,14 @@ export async function saveLineupSettings(
     ...Object.fromEntries(formation.slots.map((slot) => [slot.key, 1])),
     SUB: limits.subCap,
   };
-  const teams = buildTeams(input.teams, input.teamCount);
+  const current = await readSettings(client, input.sessionId);
+  const saved = current ? normalizeTeams(current.teams, 4) : null;
+  const teams = buildTeams(input.teams, input.teamCount, saved);
   if (!teams) return fail("INVALID_TEAMS");
 
-  const current = await readSettings(client, input.sessionId);
-  const enabled = current ? current.enabled === true : true;
+  // Omitted: keep the current state (a new row defaults to on). The RPC stores exactly this value.
+  const enabled =
+    typeof input.enabled === "boolean" ? input.enabled : current ? current.enabled === true : true;
 
   const { data, error } = await client.rpc("host_set_lineup_settings", {
     p_session_id: input.sessionId,

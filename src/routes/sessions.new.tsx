@@ -80,8 +80,10 @@ import {
   TeamsLineupStep,
   DEFAULT_TEAMS_LINEUP,
   lineupSavePayload,
+  lineupTeamsPayload,
+  whatsappLinkProblem,
 } from "@/components/lineup/TeamsLineupStep";
-import { saveSessionLineupSettings } from "@/lib/lineup/lineup.functions";
+import { saveSessionLineupSettings, setSessionWhatsappLink } from "@/lib/lineup/lineup.functions";
 import { BackButton } from "@/components/navigation/BackButton";
 
 export const Route = createFileRoute("/sessions/new")({
@@ -338,6 +340,7 @@ function NewSessionPage() {
 
   const create = useServerFn(createSession);
   const saveLineup = useServerFn(saveSessionLineupSettings);
+  const saveLink = useServerFn(setSessionWhatsappLink);
 
   const tagline = useMemo(() => {
     if (!sportMeta) return "";
@@ -391,6 +394,8 @@ function NewSessionPage() {
     });
     if (!payCheck.ok) return toast.error(payCheck.reason!);
     if (!minGamesValid()) return toast.error("Min games per team must be between 1 and 50");
+    const linkProblem = whatsappLinkProblem(form.lineup?.whatsappUrl);
+    if (linkProblem) return toast.error(linkProblem);
     if (!playFormatValid())
       return toast.error(`Pick a play format for your ${form.sport_name} session`);
     const settingsErrors = validateSportSettings(form.sport_name, form.sport_settings);
@@ -399,6 +404,9 @@ function NewSessionPage() {
     }
     setSubmitting(true);
     const lineupPayload = lineupSavePayload(form.sport_name, form.play_format, form.lineup);
+    const lineupTeams = lineupPayload
+      ? lineupTeamsPayload(form.lineup ?? DEFAULT_TEAMS_LINEUP, lineupPayload.team_count)
+      : undefined;
 
     // Build optimistic row used to inject into list caches before the server responds.
     const tempId = `optimistic-${Date.now()}`;
@@ -543,13 +551,31 @@ function NewSessionPage() {
       if (lineupPayload) {
         try {
           const saved: any = await saveLineup({
-            data: { session_id: row.id, ...lineupPayload },
+            data: {
+              session_id: row.id,
+              ...lineupPayload,
+              ...(lineupTeams ? { teams: lineupTeams } : {}),
+            },
           });
           if (!saved?.ok) {
             toast.message("Session created. The lineup didn't save. You can set it in Manage session.");
           }
         } catch {
           toast.message("Session created. The lineup didn't save. You can set it in Manage session.");
+        }
+      }
+
+      // FR-012: the WhatsApp group link, saved the same way. It is a group link, so it saves even
+      // when the lineup is off. A failure here never fails the create.
+      const linkUrl = (form.lineup?.whatsappUrl ?? "").trim();
+      if (linkUrl) {
+        try {
+          const linked: any = await saveLink({ data: { session_id: row.id, url: linkUrl } });
+          if (!linked?.ok) {
+            toast.message("Session created. The group link didn't save. You can add it in Manage session.");
+          }
+        } catch {
+          toast.message("Session created. The group link didn't save. You can add it in Manage session.");
         }
       }
     } catch (e: any) {

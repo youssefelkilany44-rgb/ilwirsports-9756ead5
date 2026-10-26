@@ -608,3 +608,109 @@ describe("loadPublicSessionLineup: public sessions show names, private sessions 
     expect(view).toMatchObject({ enabled: false, spots: [] });
   });
 });
+
+describe("023 FR-008/FR-011: enabled and team names on saveLineupSettings", () => {
+  it("persists enabled:false when the host turns the lineup off", async () => {
+    const { client, rpcCalls } = makeDb({
+      tables: baseTables(),
+      user: HOST,
+      rpc: () => ({ data: { team_count: 2, formation: "4-3-3", moved: [] }, error: null }),
+    });
+    const result = await saveLineupSettings(client, HOST, { ...SETTINGS_INPUT, enabled: false });
+    expect(result).toMatchObject({ ok: true });
+    expect(rpcCalls.find((c) => c.name === "host_set_lineup_settings")?.args.p_enabled).toBe(false);
+  });
+
+  it("persists enabled:true when the host turns a disabled lineup back on", async () => {
+    const { client, rpcCalls } = makeDb({
+      tables: baseTables({ settingsEnabled: false }),
+      user: HOST,
+      rpc: () => ({ data: { team_count: 2, formation: "4-3-3", moved: [] }, error: null }),
+    });
+    await saveLineupSettings(client, HOST, { ...SETTINGS_INPUT, enabled: true });
+    expect(rpcCalls.find((c) => c.name === "host_set_lineup_settings")?.args.p_enabled).toBe(true);
+  });
+
+  it("trims team names and keeps the fixed colour per index", async () => {
+    const { client, rpcCalls } = makeDb({
+      tables: baseTables(),
+      user: HOST,
+      rpc: () => ({ data: { team_count: 2, formation: "4-3-3", moved: [] }, error: null }),
+    });
+    await saveLineupSettings(client, HOST, {
+      ...SETTINGS_INPUT,
+      teams: [{ name: "  Ahmad FC  " }, { name: "Gold Crew" }],
+    });
+    expect(rpcCalls.find((c) => c.name === "host_set_lineup_settings")?.args.p_teams).toEqual([
+      { index: 0, name: "Ahmad FC", color: "green" },
+      { index: 1, name: "Gold Crew", color: "gold" },
+    ]);
+  });
+
+  it("a blank team name falls back to the default name for that team", async () => {
+    const { client, rpcCalls } = makeDb({
+      tables: baseTables(),
+      user: HOST,
+      rpc: () => ({ data: { team_count: 2, formation: "4-3-3", moved: [] }, error: null }),
+    });
+    await saveLineupSettings(client, HOST, {
+      ...SETTINGS_INPUT,
+      teams: [{ name: "   " }, { name: "Gold Crew" }],
+    });
+    const teams = rpcCalls.find((c) => c.name === "host_set_lineup_settings")?.args
+      .p_teams as Row[];
+    expect(teams[0]).toMatchObject({ name: "Team Green" });
+    expect(teams[1]).toMatchObject({ name: "Gold Crew" });
+  });
+
+  it("accepts a 24-character team name and refuses a 25-character one before any RPC", async () => {
+    const ok = makeDb({
+      tables: baseTables(),
+      user: HOST,
+      rpc: () => ({ data: { team_count: 2, formation: "4-3-3", moved: [] }, error: null }),
+    });
+    const accepted = await saveLineupSettings(ok.client, HOST, {
+      ...SETTINGS_INPUT,
+      teams: [{ name: "A".repeat(24) }, { name: "Gold" }],
+    });
+    expect(accepted).toMatchObject({ ok: true });
+
+    const tooLong = makeDb({ tables: baseTables(), user: HOST });
+    const refused = await saveLineupSettings(tooLong.client, HOST, {
+      ...SETTINGS_INPUT,
+      teams: [{ name: "A".repeat(25) }, { name: "Gold" }],
+    });
+    expect(refused).toMatchObject({ ok: false, code: "INVALID_TEAMS" });
+    expect(tooLong.rpcCalls.map((c) => c.name)).not.toContain("host_set_lineup_settings");
+  });
+
+  it("refuses more team names than teams", async () => {
+    const { client, rpcCalls } = makeDb({ tables: baseTables(), user: HOST });
+    const result = await saveLineupSettings(client, HOST, {
+      ...SETTINGS_INPUT,
+      teams: [{ name: "A" }, { name: "B" }, { name: "C" }],
+    });
+    expect(result).toMatchObject({ ok: false, code: "INVALID_TEAMS" });
+    expect(rpcCalls.map((c) => c.name)).not.toContain("host_set_lineup_settings");
+  });
+
+  it("keeps the saved team names when the host changes only the formation or team count", async () => {
+    const tables = baseTables();
+    (tables.session_lineup_settings[0] as Row).teams = [
+      { index: 0, name: "Ahmad FC", color: "green" },
+      { index: 1, name: "Gold Crew", color: "gold" },
+    ];
+    const { client, rpcCalls } = makeDb({
+      tables,
+      user: HOST,
+      rpc: () => ({ data: { team_count: 2, formation: "4-3-3", moved: [] }, error: null }),
+    });
+    await saveLineupSettings(client, HOST, SETTINGS_INPUT);
+    const teams = rpcCalls.find((c) => c.name === "host_set_lineup_settings")?.args
+      .p_teams as Row[];
+    expect(teams).toEqual([
+      { index: 0, name: "Ahmad FC", color: "green" },
+      { index: 1, name: "Gold Crew", color: "gold" },
+    ]);
+  });
+});

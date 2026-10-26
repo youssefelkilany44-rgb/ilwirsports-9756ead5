@@ -24,7 +24,8 @@ const slotKey = z
   .string()
   .trim()
   .regex(/^[A-Z][A-Z0-9]{0,7}$/);
-const teamName = z.object({ name: z.string().trim().min(1).max(30) }).strict();
+/** FR-011: up to 24 characters after trimming. A blank name means "use the default for this team". */
+const teamName = z.object({ name: z.string().trim().max(24) }).strict();
 
 export const getSessionLineup = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -81,6 +82,7 @@ export const saveSessionLineupSettings = createServerFn({ method: "POST" })
         team_count: z.number().int().min(2).max(4),
         formation: z.string().trim().min(1).max(40),
         teams: z.array(teamName).max(4).optional(),
+        enabled: z.boolean().optional(),
       })
       .strict()
       .parse(d),
@@ -92,6 +94,7 @@ export const saveSessionLineupSettings = createServerFn({ method: "POST" })
       teamCount: data.team_count,
       formation: data.formation,
       teams: data.teams,
+      enabled: data.enabled,
     });
   });
 

@@ -35,7 +35,8 @@ import {
   QrCode,
 } from "lucide-react";
 import { PremiumSheet, PremiumButton } from "@/components/ui/ilwir";
-import { TeamsLineupStep } from "@/components/lineup/TeamsLineupStep";
+import { TeamsLineupStep, type TeamsLineupDraft } from "@/components/lineup/TeamsLineupStep";
+import { getSessionLineup, getSessionPrivateLinks } from "@/lib/lineup/lineup.functions";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -1961,6 +1962,35 @@ function FormatView({ session, onBack }: { session: SessionLite; onBack: () => v
   const isFootballish = sportName === "Football" || sportName === "Futsal";
   const formatOpts = sportName ? (PLAY_FORMAT_OPTIONS[sportName] ?? []) : [];
 
+  // FR-011/FR-012: the lineup and group link saved now, read on open so the block never shows defaults.
+  const getLineup = useServerFn(getSessionLineup);
+  const getLink = useServerFn(getSessionPrivateLinks);
+  const lineupQ = useQuery({
+    queryKey: ["session-lineup", session.id],
+    queryFn: () => getLineup({ data: { session_id: session.id } }),
+    enabled: isFootballish,
+    staleTime: 0,
+  });
+  const linkQ = useQuery({
+    queryKey: ["session-whatsapp-link", session.id],
+    queryFn: () => getLink({ data: { session_id: session.id } }),
+    enabled: isFootballish,
+    staleTime: 0,
+  });
+  const lineupLoaded = lineupQ.isFetchedAfterMount && linkQ.isFetchedAfterMount;
+  const lineup = lineupQ.data?.lineup ?? null;
+  const lineupBroken =
+    lineupQ.isError || linkQ.isError || (lineupLoaded && (!lineup || linkQ.data?.ok !== true));
+  const savedLineup: TeamsLineupDraft | undefined = lineup
+    ? {
+        enabled: lineup.enabled,
+        teamCount: Math.min(4, Math.max(2, Number(lineup.teamCount))) as 2 | 3 | 4,
+        formationName: lineup.formation || null,
+        teamNames: lineup.teams.map((team) => team.name),
+        whatsappUrl: linkQ.data?.ok === true ? (linkQ.data.whatsappUrl ?? "") : "",
+      }
+    : undefined;
+
   const [gameTemplate, setGameTemplate] = useState<
     null | "casual" | "king_stay" | "league" | "mini_playoff"
   >(null);
@@ -2058,12 +2088,35 @@ function FormatView({ session, onBack }: { session: SessionLite; onBack: () => v
         </Field>
       )}
 
-      <TeamsLineupStep
-        sportName={sportName}
-        playFormat={playFormat}
-        capacity={session.capacity}
-        saveSessionId={session.id}
-      />
+      {isFootballish &&
+        (lineupBroken ? (
+          <div className="space-y-2 rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
+            <p>Couldn&apos;t load the lineup settings.</p>
+            <button
+              type="button"
+              onClick={() => {
+                void lineupQ.refetch();
+                void linkQ.refetch();
+              }}
+              className="min-h-11 rounded-xl border border-destructive/40 px-3 text-sm font-semibold text-destructive"
+            >
+              Try again
+            </button>
+          </div>
+        ) : !lineupLoaded ? (
+          <div role="status" className="grid place-items-center py-6 text-mist">
+            <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
+            <span className="sr-only">Loading the lineup</span>
+          </div>
+        ) : (
+          <TeamsLineupStep
+            sportName={sportName}
+            playFormat={playFormat}
+            capacity={session.capacity}
+            saveSessionId={session.id}
+            savedDraft={savedLineup}
+          />
+        ))}
 
       <Field label="Game template" hint="Match format style — tap again to clear">
         <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
