@@ -47,7 +47,10 @@ describe("session query actor isolation", () => {
     const detail = readFileSync("src/routes/sessions.$sessionId.tsx", "utf8");
     expect(list).toMatch(/"nearby-sessions",\s*viewerId,/);
     expect(map).toMatch(/"nearby-sessions-map",\s*user\?\.id \?\? null,/);
-    expect(detail).toContain('queryKey: ["session", sessionId, authUser?.id ?? null]');
+    // T02 (01f065045) hoisted the key into `sessionQueryKey` so the actor-change
+    // branch reads the same cache entry; the key must still carry the actor.
+    expect(detail).toContain('const sessionQueryKey = ["session", sessionId, authUser?.id ?? null]');
+    expect(detail).toContain("queryKey: sessionQueryKey");
     for (const source of [list, map]) expect(source).toContain("previousQuery?.queryKey[1]");
     expect(detail).not.toContain("placeholderData: (prev) => prev");
     expect(detail).toContain("lastGoodScope.current !== detailScope");

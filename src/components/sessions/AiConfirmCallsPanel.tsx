@@ -219,22 +219,10 @@ export function AiConfirmCallsPanel({
     return { answered, noAns, vm, total: players.length };
   }, [players]);
 
-  // Global kill switch (feature_flags.ai_calls). When OFF, render tasteful notice.
+  // Global kill switch (feature_flags.ai_calls). When OFF the panel renders nothing: no
+  // "coming soon" card on the session page (spec 023 R3).
   if (!aiCallsFlag?.enabled) {
-    return (
-      <div className="rounded-2xl border border-gold/25 bg-gradient-to-br from-onyx/60 via-onyx/40 to-emerald-500/[0.04] p-4">
-        <div className="flex items-center gap-2">
-          <PhoneCall className="h-4 w-4 text-gold" />
-          <div className="font-display text-sm font-bold text-pearl">
-            🎙️ AI Confirm Calls — coming soon
-          </div>
-        </div>
-        <p className="mt-1 text-[12px] leading-relaxed text-mist">
-          ILWIR will call players who don't reply, so you never chase anyone. Warm, short, in their
-          language. Enabling for hosts shortly.
-        </p>
-      </div>
-    );
+    return null;
   }
 
   if (isError || !isResolved) {

@@ -139,6 +139,10 @@ import { DiamondIcon as SparklesIcon } from "@/components/ui/ilwir/DiamondIcon";
 import { RouteErrorFallback } from "@/components/RouteErrorFallback";
 import { BackButton } from "@/components/navigation/BackButton";
 import { SessionWrapupCard } from "@/components/sessions/SessionWrapupCard";
+import { SessionReviewCard } from "@/components/sessions/SessionReviewCard";
+import { HowThisSessionWorks } from "@/components/sessions/HowThisSessionWorks";
+import { MatchdayInfo } from "@/components/sessions/MatchdayInfo";
+import { HostToolsSection } from "@/components/sessions/HostToolsSection";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -1061,7 +1065,7 @@ function SessionDetailPageInner() {
 
   return (
     <div
-      className="min-h-screen bg-background pb-[calc(var(--bottom-nav-h)+7.5rem)]"
+      className="-mb-12 min-h-screen bg-background pb-[calc(var(--bottom-nav-h)+4rem)]"
       data-session-detail-root
       data-session-id={sessionId}
     >
@@ -1217,7 +1221,7 @@ function SessionDetailPageInner() {
         <SessionMvpBanner sessionId={sessionId} currentUserId={me?.id ?? null} />
       </section>
 
-      <section className="px-5 pt-4">
+      <section className="px-5 pt-4" data-session-section="hero">
         <div
           className="relative overflow-hidden rounded-3xl border border-border bg-gradient-onyx p-5 shadow-elegant motion-safe:animate-fade-in motion-reduce:animate-none"
           style={{ animationDuration: "420ms" }}
@@ -1415,22 +1419,11 @@ function SessionDetailPageInner() {
               </Row>
             </div>
 
-            {!isPastSession && (
-              <WeatherCompanion
-                venueType={(s as any).venue_type ?? "outdoor"}
-                lat={s.lat}
-                lng={s.lng}
-                startAt={s.start_at}
-              />
-            )}
 
             <div className="mt-4">
               <CapacityBar taken={joinedCount} total={s.capacity} />
             </div>
 
-            {isPastSession && s.status === "completed" && (
-              <SessionWrapupCard sessionId={sessionId} status={s.status} />
-            )}
 
             {s.status !== "cancelled" &&
               !isPastSession &&
@@ -1464,56 +1457,6 @@ function SessionDetailPageInner() {
         </div>
       </section>
 
-      <section className="mt-4 px-5">
-        <div className="rounded-3xl border border-border bg-card/60 p-5 shadow-elegant">
-          <p className="mb-4 text-[10px] font-bold uppercase tracking-[0.3em] text-emerald-glow">
-            Session details
-          </p>
-          <SessionChipsGrouped
-            session={s}
-            input={{
-              ...toSessionChipInput(s),
-              is_completed: s.status === "completed",
-            }}
-          />
-        </div>
-      </section>
-
-      {s.lat != null && s.lng != null && (
-        <section id="session-map" className="mt-4 px-5 scroll-mt-24">
-          <PremiumSessionMap
-            sessionId={s.id}
-            lat={s.lat}
-            lng={s.lng}
-            title={s.title}
-            venueName={s.venue_name}
-            venueAddress={s.venue_address}
-            sport={s.sports?.name ?? null}
-            startAt={s.start_at}
-            endAt={s.end_at ?? null}
-            playFormat={s.play_format}
-            joinedCount={joinedCount}
-            capacity={s.capacity}
-            isHost={isHost}
-            joinsLocked={!!s.joins_locked}
-            sessionEnded={isPastSession}
-            height={320}
-          />
-        </section>
-      )}
-
-      {s.start_at && !isPastSession && (
-        <section className="mt-4 px-5">
-          <PrayerAwareCallout sessionId={sessionId} isHost={isHost} />
-        </section>
-      )}
-
-      {s.start_at && !isPastSession && !isHost && (
-        <section className="mt-4 px-5">
-          <PlayerPrayerCard sessionId={sessionId} lat={s.lat ?? null} lng={s.lng ?? null} />
-        </section>
-      )}
-
       {isJoinedPlayer && (
         <section className="mt-6 px-5 space-y-4">
           <RsvpCard
@@ -1542,86 +1485,6 @@ function SessionDetailPageInner() {
           )}
         </section>
       )}
-
-      {/* Sessions created before the paid-needs-a-QR rule existed can still be
-          charging players with nothing to pay to, and no validator will ever
-          run on them again. The host is the only one who can fix it, so tell
-          the host, on the session, with the fix one tap away. */}
-      {/* T142/T143 — reviews. The component decides host-vs-player-vs-nothing
-          from one server read, so there is exactly one source of truth for who
-          may review this session. */}
-      <SessionReviewSection
-        sessionId={sessionId}
-        sessionTitle={s?.title ?? "this session"}
-        isHost={isHost}
-        canReview={!!reviewState?.canReview}
-        alreadyReviewed={!!reviewState?.alreadyReviewed}
-        onSubmit={submitReview}
-      />
-      <SessionReviewList sessionId={sessionId} />
-      {reviewError && (
-        <p role="alert" className="mt-2 px-5 text-xs text-rose-200">
-          {reviewError}
-        </p>
-      )}
-
-      {isHost &&
-        sessionPaymentGap({
-          fee_cents: s.fee_cents,
-          payment_qr_url: (s as any).payment_qr_url,
-        }) === "missing_qr" && (
-          <section className="mt-6 px-5">
-            <div className="rounded-2xl border border-gold/50 bg-gold/10 p-4">
-              <p className="flex items-center gap-2 font-display text-sm font-bold text-gold">
-                <ShieldCheck className="h-4 w-4" /> Players can&apos;t pay this session
-              </p>
-              <p className="mt-1 text-[12px] leading-relaxed text-mist">
-                It charges {s.currency ?? "MYR"} {((s.fee_cents ?? 0) / 100).toFixed(2)} per player
-                but has no DuitNow QR, so everyone who joins is asked for money with nothing to
-                scan.
-              </p>
-              <button
-                onClick={() => {
-                  setManageFocus("access");
-                  setManageOpen(true);
-                }}
-                className="mt-3 rounded-full bg-gold px-4 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-onyx"
-              >
-                Add payment QR
-              </button>
-            </div>
-          </section>
-        )}
-
-      {isHost && (
-        <section className="mt-6 px-5">
-          <SessionFullMoment
-            sessionId={sessionId}
-            maxPlayers={s.capacity ?? null}
-            isHost={isHost}
-          />
-        </section>
-      )}
-
-      <section className="mt-6 px-5">
-        <YourTeamCallout sessionId={sessionId} meId={me?.id ?? null} />
-        <div className="mt-4" />
-        <ParticipantsSection
-          participants={participants}
-          meId={me?.id ?? null}
-          isHost={isHost}
-          sessionId={sessionId}
-        />
-        {!isHost && isJoinedPlayer && s.host_id && me?.id && (
-          <Link
-            to="/sessions/$sessionId/dm/$participantUserId"
-            params={{ sessionId, participantUserId: me.id }}
-            className="mt-3 inline-flex items-center gap-2 rounded-full border border-border bg-card px-3.5 py-1.5 text-[11px] font-semibold text-pearl transition hover:border-emerald-glow/60"
-          >
-            Message host privately
-          </Link>
-        )}
-      </section>
 
       {/* Premium QR Attendance Pass + paid flow — joined participants only, non-host */}
       {!isHost && myPart && myPart.status !== "waitlist" && (
@@ -1660,6 +1523,197 @@ function SessionDetailPageInner() {
               hostId={s.host_id ?? null}
             />
           )}
+        </section>
+      )}
+
+      {!isHost && <MySessionAccessRequestsSection currentSessionId={sessionId} />}
+
+      {!isPastSession && <HowThisSessionWorks viewerId={me?.id ?? null} />}
+
+      <section className="mt-6 px-5" data-session-section="participants">
+        <YourTeamCallout sessionId={sessionId} meId={me?.id ?? null} />
+        <div className="mt-4" />
+        <ParticipantsSection
+          participants={participants}
+          meId={me?.id ?? null}
+          isHost={isHost}
+          sessionId={sessionId}
+        />
+        {!isHost && isJoinedPlayer && s.host_id && me?.id && (
+          <Link
+            to="/sessions/$sessionId/dm/$participantUserId"
+            params={{ sessionId, participantUserId: me.id }}
+            className="mt-3 inline-flex items-center gap-2 rounded-full border border-border bg-card px-3.5 py-1.5 text-[11px] font-semibold text-pearl transition hover:border-emerald-glow/60"
+          >
+            Message host privately
+          </Link>
+        )}
+      </section>
+
+      {(isHost || (myPart && myPart.status !== "waitlist")) && (
+        <section className="mt-6 px-5">
+          <Link
+            to="/sessions/$sessionId/chat"
+            params={{ sessionId }}
+            className="flex items-center justify-between rounded-2xl border border-border bg-card px-4 py-3.5 transition hover:border-emerald-core/60"
+          >
+            <div className="flex items-center gap-3">
+              <div className="grid h-10 w-10 place-items-center rounded-full bg-emerald-core/15 text-emerald-glow">
+                <MessageCircle className="h-4 w-4" />
+              </div>
+              <div>
+                <p className="font-display text-sm font-bold text-pearl">Session chat</p>
+                <p className="text-[10px] uppercase tracking-[0.24em] text-mist">
+                  {isPastSession
+                    ? s.status === "cancelled"
+                      ? "Read-only · cancelled"
+                      : "Read-only · session ended"
+                    : "Players only"}
+                </p>
+              </div>
+            </div>
+            <span className="text-[10px] font-bold uppercase tracking-[0.22em] text-emerald-glow">
+              {isPastSession ? "View →" : "Open →"}
+            </span>
+          </Link>
+        </section>
+      )}
+
+      <MatchdayInfo>
+            {!isPastSession && (
+              <WeatherCompanion
+                venueType={(s as any).venue_type ?? "outdoor"}
+                lat={s.lat}
+                lng={s.lng}
+                startAt={s.start_at}
+              />
+            )}
+
+      {s.start_at && !isPastSession && (
+        <section className="mt-4 px-5">
+          <PrayerAwareCallout sessionId={sessionId} isHost={isHost} />
+        </section>
+      )}
+
+      {s.start_at && !isPastSession && !isHost && (
+        <section className="mt-4 px-5">
+          <PlayerPrayerCard sessionId={sessionId} lat={s.lat ?? null} lng={s.lng ?? null} />
+        </section>
+      )}
+
+      {s.lat != null && s.lng != null && (
+        <section id="session-map" className="mt-4 px-5 scroll-mt-24">
+          <PremiumSessionMap
+            sessionId={s.id}
+            lat={s.lat}
+            lng={s.lng}
+            title={s.title}
+            venueName={s.venue_name}
+            venueAddress={s.venue_address}
+            sport={s.sports?.name ?? null}
+            startAt={s.start_at}
+            endAt={s.end_at ?? null}
+            playFormat={s.play_format}
+            joinedCount={joinedCount}
+            capacity={s.capacity}
+            isHost={isHost}
+            joinsLocked={!!s.joins_locked}
+            sessionEnded={isPastSession}
+            height={320}
+          />
+        </section>
+      )}
+
+      <section className="mt-4 px-5">
+        <div className="rounded-3xl border border-border bg-card/60 p-5 shadow-elegant">
+          <p className="mb-4 text-[10px] font-bold uppercase tracking-[0.3em] text-emerald-glow">
+            Session details
+          </p>
+          <SessionChipsGrouped
+            session={s}
+            input={{
+              ...toSessionChipInput(s),
+              is_completed: s.status === "completed",
+            }}
+          />
+        </div>
+      </section>
+      </MatchdayInfo>
+
+      <section className="mt-6 px-5" data-session-section="reviews">
+            {isPastSession && s.status === "completed" && (
+              <SessionWrapupCard sessionId={sessionId} status={s.status} />
+            )}
+
+        <SessionReviewCard
+          sessionId={sessionId}
+          sessionTitle={s.title ?? "this session"}
+          sessionSlug={(s as any).slug ?? null}
+          ended={isPastSession && s.status !== "cancelled"}
+          isHost={isHost}
+          hasVerifiedCheckIn={!!reviewState?.canReview}
+          alreadyReviewed={!!reviewState?.alreadyReviewed}
+        />
+
+      {/* T142/T143 — reviews. The component decides host-vs-player-vs-nothing
+          from one server read, so there is exactly one source of truth for who
+          may review this session. */}
+      <SessionReviewSection
+        sessionId={sessionId}
+        sessionTitle={s?.title ?? "this session"}
+        isHost={isHost}
+        canReview={!!reviewState?.canReview}
+        alreadyReviewed={!!reviewState?.alreadyReviewed}
+        onSubmit={submitReview}
+      />
+      <SessionReviewList sessionId={sessionId} />
+      {reviewError && (
+        <p role="alert" className="mt-2 px-5 text-xs text-rose-200">
+          {reviewError}
+        </p>
+      )}
+      </section>
+
+      <HostToolsSection isHost={isHost}>
+      {/* Sessions created before the paid-needs-a-QR rule existed can still be
+          charging players with nothing to pay to, and no validator will ever
+          run on them again. The host is the only one who can fix it, so tell
+          the host, on the session, with the fix one tap away. */}
+      {isHost &&
+        sessionPaymentGap({
+          fee_cents: s.fee_cents,
+          payment_qr_url: (s as any).payment_qr_url,
+        }) === "missing_qr" && (
+          <section className="mt-6 px-5">
+            <div className="rounded-2xl border border-gold/50 bg-gold/10 p-4">
+              <p className="flex items-center gap-2 font-display text-sm font-bold text-gold">
+                <ShieldCheck className="h-4 w-4" /> Players can&apos;t pay this session
+              </p>
+              <p className="mt-1 text-[12px] leading-relaxed text-mist">
+                It charges {s.currency ?? "MYR"} {((s.fee_cents ?? 0) / 100).toFixed(2)} per player
+                but has no DuitNow QR, so everyone who joins is asked for money with nothing to
+                scan.
+              </p>
+              <button
+                onClick={() => {
+                  setManageFocus("access");
+                  setManageOpen(true);
+                }}
+                className="mt-3 rounded-full bg-gold px-4 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-onyx"
+              >
+                Add payment QR
+              </button>
+            </div>
+          </section>
+        )}
+
+      {isHost && (
+        <section className="mt-6 px-5">
+          <SessionFullMoment
+            sessionId={sessionId}
+            maxPlayers={s.capacity ?? null}
+            isHost={isHost}
+          />
         </section>
       )}
 
@@ -1752,36 +1806,7 @@ function SessionDetailPageInner() {
       {isHost && (s as any).access === "private" && (
         <SessionAccessRequestsSection sessionId={sessionId} />
       )}
-      {!isHost && <MySessionAccessRequestsSection currentSessionId={sessionId} />}
-
-      {(isHost || (myPart && myPart.status !== "waitlist")) && (
-        <section className="mt-6 px-5">
-          <Link
-            to="/sessions/$sessionId/chat"
-            params={{ sessionId }}
-            className="flex items-center justify-between rounded-2xl border border-border bg-card px-4 py-3.5 transition hover:border-emerald-core/60"
-          >
-            <div className="flex items-center gap-3">
-              <div className="grid h-10 w-10 place-items-center rounded-full bg-emerald-core/15 text-emerald-glow">
-                <MessageCircle className="h-4 w-4" />
-              </div>
-              <div>
-                <p className="font-display text-sm font-bold text-pearl">Session chat</p>
-                <p className="text-[10px] uppercase tracking-[0.24em] text-mist">
-                  {isPastSession
-                    ? s.status === "cancelled"
-                      ? "Read-only · cancelled"
-                      : "Read-only · session ended"
-                    : "Players only"}
-                </p>
-              </div>
-            </div>
-            <span className="text-[10px] font-bold uppercase tracking-[0.22em] text-emerald-glow">
-              {isPastSession ? "View →" : "Open →"}
-            </span>
-          </Link>
-        </section>
-      )}
+      </HostToolsSection>
 
       <section className="mt-6 px-5">
         <h3 className="mb-3 text-[10px] font-bold uppercase tracking-[0.3em] text-mist">

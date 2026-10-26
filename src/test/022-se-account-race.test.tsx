@@ -97,8 +97,9 @@ describe("T023 every sessions route discards the race instead of reporting it", 
     // The guard has to sit in a catch that RETURNS, not one that rethrows: a
     // `catch { if (isActorChangedError(e)) throw e }` would change nothing.
     // Other errors must still rethrow — swallowing a real failure would be
-    // worse than the bug — so the check is that THIS branch returns.
-    const guards = [...src.matchAll(/isActorChangedError\(([^)]*)\)\s*\)?\s*return/g)];
+    // worse than the bug — so the check is that THIS branch returns (with or
+    // without braces: `if (...) return x` or `if (...) { return x }`).
+    const guards = [...src.matchAll(/isActorChangedError\(([^)]*)\)\s*\)?\s*\{?\s*return/g)];
     expect(
       guards.length,
       `${route}: the isActorChangedError branch must return, not rethrow`,
