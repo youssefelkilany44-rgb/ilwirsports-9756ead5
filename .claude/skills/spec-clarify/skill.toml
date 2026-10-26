@@ -1,0 +1,17 @@
+# EvoX Code Skill Manifest
+id = "spec-clarify"
+description = "Identify ambiguities in feature specs and ask targeted clarification questions."
+authors = ["github", "spec-kit"]
+keywords = ["spec-kit", "sdd", "spec-clarify"]
+
+[version]
+major = 0
+minor = 16
+patch = 4
+
+[capabilities]
+allow_bash = true
+allow_filesystem_write = true
+allow_web_fetch = true
+allow_web_search = true
+allowed_domains = []

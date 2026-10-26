@@ -1,0 +1,17 @@
+# Gateway skill-store manifest for EvoX Code
+id = "better-accessibility"
+description = "Better Accessibility skill directive."
+authors = ["jakubkrehel"]
+keywords = ["ui", "design", "interface", "better-accessibility"]
+
+[version]
+major = 1
+minor = 0
+patch = 0
+
+[capabilities]
+allow_bash = true
+allow_filesystem_write = true
+allow_web_fetch = true
+allow_web_search = true
+allowed_domains = []

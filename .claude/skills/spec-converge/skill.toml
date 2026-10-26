@@ -1,0 +1,17 @@
+# EvoX Code Skill Manifest
+id = "spec-converge"
+description = "Reconcile implementation drift and append missing tasks to tasks.md."
+authors = ["github", "spec-kit"]
+keywords = ["spec-kit", "sdd", "spec-converge"]
+
+[version]
+major = 0
+minor = 16
+patch = 4
+
+[capabilities]
+allow_bash = true
+allow_filesystem_write = true
+allow_web_fetch = true
+allow_web_search = true
+allowed_domains = []

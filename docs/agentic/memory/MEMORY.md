@@ -1,0 +1,9 @@
+- [Git credential override](git-credential-override.md) — PortableGit + GCM env override; use worktree vitest
+- [Main is single-rooted](main-single-root-content-compare.md) — find unmerged work by file content, not git ancestry
+- [Spec 022 agentic workflow](spec-022-agentic-workflow.md) — read PHASE_STATE.md first; orchestrator prompt; lanes/*.md
+- [Test accounts, no passwords](test-accounts-no-passwords.md) — registry in Phase D §1; storageState sign-ins, never type passwords
+- [Payment guard owner decision](payment-guard-owner-decision.md) — option (b) narrow payer RPCs chosen + applied live 2026-10-19; reuse the pattern
+- [Phase C queue 2026-10-24](phase-c-queue-2026-10-24.md) — C.2 Haiku running, C.3 admin/connectors queued, 095000 after Publish
+- [Owner decided — don't re-ask](owner-decided-dont-reask.md) — blanket instructions cover every item; fix unsafe items, then act
+- [Phase D not started](phase-d-not-started.md) — live testing pending since ~10-23; hand over prompt right after Phase C/023
+- [Session article + cloud kit](session-article-and-cloud-kit.md) — every session auto-article, reviews=comments, noindex until earned; cloud/023 branch rules

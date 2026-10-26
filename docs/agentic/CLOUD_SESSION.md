@@ -14,6 +14,13 @@ clashing.
   search-first, plus the ILWIR skills (ilwir-article-engine, ilwir-session-broadcaster, ilwir-admin-orders,
   ilwir-product-importer, ilwir-product-media-standard, hitpay, testsprite-*).
 - The route-tree generator: `docs/agentic/tools/gen-route-tree.mjs.txt`.
+- Expert agents in `.claude/agents/` (worker, code-reviewer, security-reviewer, database-reviewer, typescript-reviewer,
+  react-reviewer, silent-failure-hunter, tdd-guide, planner, architect, researcher, e2e-runner, ilwir-*), plus ~30
+  more skills (spec-kit chain, testing, accessibility, product) — full list in `docs/agentic/CLOUD_SWITCH_PROMPT.md` §5.
+- PC memory copy: `docs/agentic/memory/`; owner preferences: `docs/agentic/OWNER_PREFERENCES.md`.
+- The shared agent bus: `docs/agentic/AGENT_BUS.md`; the spec 022 coordination files: `docs/agentic/bus/`.
+- The owner's screenshots: `docs/agentic/screenshots/`. Open-task counts: `docs/agentic/OPEN_TASKS_INVENTORY.md`.
+- The cloud start prompt: `docs/agentic/CLOUD_SWITCH_PROMPT.md`.
 - The project rules: `AGENTS.md` (loaded through `CLAUDE.md`).
 
 ## 2. What a cloud session does NOT have
@@ -55,8 +62,8 @@ clashing.
    confirms the SHA.
 2. Open claude.ai/code, pick the repo `youssefelkilany44-rgb/ilwirsports-9756ead5`, and allow network access to
    the npm registry (needed for `npm ci`).
-3. Paste everything below the `---` line of `specs/023-session-lineup-and-clarity/WORKER_PROMPT.md`, then add one
-   line: `You are in a CLOUD session: read docs/agentic/CLOUD_SESSION.md first; branch cloud/023.`
+3. Paste everything below the `---` line of `docs/agentic/CLOUD_SWITCH_PROMPT.md` (the coordinator prompt; it
+   spawns Haiku workers with `WORKER_PROMPT.md`).
 4. When it reports, paste the report into the PC session. The coordinator reviews and merges.
 
 Credits: the cloud session's free credits and their expiry are shown in the owner's claude.ai account. The
