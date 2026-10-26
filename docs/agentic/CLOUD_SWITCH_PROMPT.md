@@ -17,13 +17,20 @@ delegate implementation to **Haiku 5.5 worker sub-agents** and check every diff 
 8. Screenshots the owner shared: `docs/agentic/screenshots/` (sessions, the review-link error, futbola league page).
 9. Only when needed: `AGENT_RESUME_GUIDE.md` and `HANDOFF.md` (very large — grep, never read whole).
 
+10. Check your tools once: do you have the `ilwirsports` MCP tools and Lovable `query_database`? Write the answer in
+    your CHECK-IN. Without them, live DB/MCP steps are BLOCKED (say so; never fake them).
+
+**Owner decision 2026-10-26: the cloud is now the ONLY workplace** (023, Phase C leftovers, 024, store, Phase D,
+merging to `main`, live migrations). The PC is a mirror. Rules for merge and live DDL: `CLOUD_SESSION.md` §4;
+Phase D in the cloud: §6.
+
 ## 1. Where things stand (2026-10-26)
 - `main` = `74a97ef1d` (docs + skills). Nothing from spec 023 code is on `main` or live yet.
 - `cloud/023` = main + the worker's T01–T05 and T22–T24 + PC review. PC checks: **tsc 0 errors**; 023 tests passing
   one by one (see PROGRESS.md). Baseline regression table is in PROGRESS.md (5 pre-existing failures listed there).
-- **Phase D (live testing) has NOT started for any lane.** It runs from the PC after 023 is merged and published.
+- **Phase D (live testing) has NOT started for any lane.** It runs from the cloud (you) after 023 is merged and published.
   Prompt: `docs/agentic/bus/PHASE_D_PROMPT_WEAK_MODEL.md` (needs a spec 023 addendum + store addendum, §4).
-- Migrations written but NOT applied live (the PC coordinator applies them): `20261026130200_session_articles.sql`;
+- Migrations written but NOT applied live (you apply them, `CLOUD_SESSION.md` §4): `20261026130200_session_articles.sql`;
   coming: `20261026130000_session_lineup.sql`, `20261026130100_session_private_links.sql`; plus a pg_cron job for
   `/api/public/hooks/session-articles` every 10 minutes.
 
@@ -54,7 +61,11 @@ delegate implementation to **Haiku 5.5 worker sub-agents** and check every diff 
    list gaps as tasks in a new `specs/025-store-future-proof/tasks.md`; do not change payment logic; HitPay stays
    SANDBOX. Marketplace sites often block scraping: record which adapters work as `UNVERIFIED — needs live test`.
 5. **Open-checkbox reconciliation** (`OPEN_TASKS_INVENTORY.md`): docs-only, cheap; tick done boxes with SHAs.
-6. **Phase D addendum**: append to `docs/agentic/bus/PHASE_D_PROMPT_WEAK_MODEL.md` the 023 checks (slug review link,
+6. **Merge + live** (after T25 at least): merge `cloud/023` → `main` by `CLOUD_SESSION.md` §4, apply the 3
+   migrations + the session-articles cron live, owner Publishes, verify the live domain.
+7. **Phase D** (live testing, `CLOUD_SESSION.md` §6) with the addendum below. Older lane reports (only if the owner uploaded them):
+   `docs/agentic/pc-archive/evidence/store-first/phase-d-v4/`.
+8. **Phase D addendum** (write before 7): append to `docs/agentic/bus/PHASE_D_PROMPT_WEAK_MODEL.md` the 023 checks (slug review link,
    check-in route, ended-session cleanup, lineup 2–4 teams, GK + 1-2-1 = 5, paid tick "Pending host approval",
    WhatsApp copy-then-open, session article noindex→index, reviews as comments, MCP payment-by-name + receipt link)
    and the store checks (MCP create/edit/archive/delete/import a Shopee + AliExpress link, admin orders flow).
@@ -89,8 +100,10 @@ delegate implementation to **Haiku 5.5 worker sub-agents** and check every diff 
 - Plugins enabled on the PC: superpowers, frontend-design. In cloud they exist only if your environment has them.
 
 ## 6. Hard rules (any break = work rejected)
-- Never push `main`, never force-push, never `--no-verify`. Push only `cloud/023`.
-- Never run live SQL, never `vite build`, never contact the Lovable agent, never read or print secrets.
+- Push `main` only by the MERGE LAW in `CLOUD_SESSION.md` §4 (guard OK, ff-only). Never force-push, never
+  `--no-verify`. Workers never push; only you do.
+- Live SQL: SELECT freely; DDL only by `CLOUD_SESSION.md` §4 (dry-run, lock_timeout 8 s). Never `vite build`,
+  never contact the Lovable agent, never read or print secrets.
 - Never edit an applied migration; new SQL in new files. Never ALTER `session_participants`.
 - HitPay SANDBOX. Never invent users, prices, reviews, XP, attendance or mosque/prayer claims.
 - Never weaken a test. Keep the A-B-A guard in `src/integrations/supabase/previewAuthStorage.ts`.
@@ -99,9 +112,8 @@ delegate implementation to **Haiku 5.5 worker sub-agents** and check every diff 
 ## 7. Sync with the PC (one writer at a time)
 - After every task: update `PROGRESS.md`, append a line to `docs/agentic/AGENT_BUS.md`, commit, `git push origin
   cloud/023`. That is how the PC sees your work (git only — never claim live sync).
-- When you stop: CHECK-OUT in AGENT_BUS.md with `DID / EVIDENCE / NOT DONE / NEXT`, push, and tell the owner:
-  "Paste this into the PC session: merge cloud/023". The PC coordinator then reviews, applies migrations live, pushes
-  `main` through the guard, asks the owner to Publish, verifies the live site, and runs Phase D.
+- When you stop: CHECK-OUT in AGENT_BUS.md with `DID / EVIDENCE / NOT DONE / NEXT`, update `HANDOFF.md` (top
+  entry only, short), push. The PC mirror pulls GitHub every 15 minutes, so the PC sees it (not live; git only).
 
 ## 8. Report to the owner (plain words, short)
 `DID / EVIDENCE (SHAs, test file → pass count) / FAILED / BLOCKED / NOT DONE (mandatory) / NEW MIGRATIONS / NEXT /
