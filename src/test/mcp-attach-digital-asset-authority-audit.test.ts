@@ -58,7 +58,8 @@ describe("attachDigitalAsset audits the attach (behaviour, real authority)", () 
       { supabase: {} as never, userId: "staff-1" } as never,
     );
 
-    expect(row).toEqual(INSERTED_ROW);
+    // C2-06 (788b2acd7): the result now also reports whether the audit write failed.
+    expect(row).toEqual({ ...INSERTED_ROW, audit_failed: false });
     expect(h.audit).toHaveBeenCalledTimes(1);
     expect(h.audit.mock.calls[0][1]).toBe("staff-1");
     expect(h.audit.mock.calls[0][2]).toBe("store.product_asset_attach");

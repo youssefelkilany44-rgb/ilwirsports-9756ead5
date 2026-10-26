@@ -4,13 +4,13 @@ Source: `specs/025-store-future-proof/audit.md`. One task per GAP, plus Phase D 
 
 ## Gaps
 
-- [ ] S001 Marketing tool has no test and no change protection (audit row 7b)
+- [x] S001 Marketing tool has no test and no change protection (audit row 7b) — DONE (cloud lane STORE): src/test/025-store-marketing-tool.test.ts Tests  9 passed (9)
   - Missing: `store_manage_marketing` has no test referencing the tool or module. Live items are gated only by a boolean `confirm`.
   - Files: `src/lib/mcp/tools/store-manage-marketing.ts` (guard `:66`, `wantLive` `:102`).
   - Test first: `src/test/025-store-marketing-tool.test.ts`. Cases: non-staff refused; `upsert_banner` with `active=true` and no `confirm` saves INACTIVE and returns the note; `deactivate` requires kind and id; overview returns no invented values.
   - Acceptance: test green. Decide whether live marketing should also get a previewed diff (note in the test, not required for green).
 
-- [ ] S002 Promo-code tool has no behaviour test (audit row 7a)
+- [x] S002 Promo-code tool has no behaviour test (audit row 7a) — DONE (cloud lane STORE): src/test/025-store-promo-tool.test.ts Tests  7 passed (7)
   - Missing: only `022-sm-error-mapping.test.ts` mentions the tool. The upsert/publish gate is untested.
   - Files: `src/lib/mcp/tools/store-manage-promo-code.ts` (guard `:42`, publish gate `:73`).
   - Test first: `src/test/025-store-promo-tool.test.ts`. Cases: new code is `draft` without `confirm`; `status=published` without `confirm` stays draft; `percent` value outside 1-100 is refused; `amount` is MYR; `pause` sets draft; non-staff refused.
@@ -34,31 +34,31 @@ Source: `specs/025-store-future-proof/audit.md`. One task per GAP, plus Phase D 
   - Test first: `src/test/025-article-status-drip.test.ts`. Case: `published` on an editorial article without a confirm token is refused; `scheduled` with `published_at` in a slot already taken is refused. Owner must confirm the exact rule first.
   - Acceptance: owner-confirmed rule encoded; `s019-article-tools.test.ts` (7) and `022-mcp-store-articles.test.ts` (7) still green. Session story pages (spec 023) keep their own rule and are not changed.
 
-- [ ] S006 Attach-media-from-URL has only read-error tests (audit row 4b)
+- [x] S006 Attach-media-from-URL has only read-error tests (audit row 4b) — DONE (cloud lane STORE): src/test/025-attach-media-confirm.test.ts Tests  6 passed (6)
   - Missing: no test for a successful attach, a rights refusal, or the confirm step.
   - Files: `src/lib/mcp/tools/attach-product-media-with-confirmation.ts` (requireAdmin `:30`, confirm `:64`).
   - Test first: `src/test/025-attach-media-confirm.test.ts`. Cases: no `confirm` returns a preview and writes nothing; missing rights returns `rights_confirmation_required`; confirm rehosts once and never publishes the product.
   - Acceptance: test green; product stays inactive after attach.
 
-- [ ] S007 Retry-import has no success-path test (audit row 2c)
+- [x] S007 Retry-import has no success-path test (audit row 2c) — DONE (cloud lane STORE): src/test/025-retry-import.test.ts Tests  5 passed (5)
   - Missing: `store_retry_import` is referenced only by the read-error file.
   - Files: `src/lib/mcp/tools/store-retry-import.ts` (requireAdmin `:35`).
   - Test first: `src/test/025-retry-import.test.ts`. Cases: a retry with an existing `original_request_id` returns the existing draft unchanged; a new `retry_request_id` creates one inactive draft; non-admin refused.
   - Acceptance: test green; no publish path reached.
 
-- [ ] S008 Validate-JSON-LD tool has no tool-level test (audit row 11d)
+- [x] S008 Validate-JSON-LD tool has no tool-level test (audit row 11d) — DONE (cloud lane STORE): src/test/025-validate-jsonld-tool.test.ts Tests  4 passed (4)
   - Missing: `seo-jsonld-validate.test.ts` covers the library, not the MCP handler.
   - Files: `src/lib/mcp/tools/validate-product-jsonld.ts` (requireAdmin `:89`).
   - Test first: `src/test/025-validate-jsonld-tool.test.ts`. Cases: valid product JSON-LD returns a pass verdict; missing price returns a fail verdict without a guessed value; non-admin refused.
   - Acceptance: test green.
 
-- [ ] S009 Share-article tool has no handler test (audit row 10g)
+- [x] S009 Share-article tool has no handler test (audit row 10g) — DONE (cloud lane STORE): src/test/025-share-article.test.ts Tests  7 passed (7)
   - Missing: `022-rv-connector-guide.test.tsx` only lists the name.
   - Files: `src/lib/mcp/tools/share-article.ts`.
   - Test first: `src/test/025-share-article.test.ts`. Cases: unpublished or future-dated slug returns `not_found`; published slug returns article URL, OG card and share links; no secret or private field in the output.
   - Acceptance: test green.
 
-- [ ] S010 Failing test: digital asset attach audit row (audit row 10i)
+- [x] S010 Failing test: digital asset attach audit row (audit row 10i) — coordinator: stale assertion after C2-06 (788b2acd7) added `audit_failed`; expectation now the full new shape `{...INSERTED_ROW, audit_failed:false}` (2/2).
   - Missing: `mcp-attach-digital-asset-authority-audit.test.ts` fails 1 of 2: `expected { id: 'asset-1', …(4) } to deeply equal { id: 'asset-1', …(3) }` on "writes exactly one store.product_asset_attach audit row attributed to the staff user".
   - Files: `src/test/mcp-attach-digital-asset-authority-audit.test.ts`, `src/lib/mcp/tools/store-attach-digital-asset.ts` (guard `:46`).
   - Test first: reproduce with the single file. Decide whether the test expects a stale field (test bug) or the audit row lost a field (product bug). Fix the right side only.
@@ -70,7 +70,7 @@ Source: `specs/025-store-future-proof/audit.md`. One task per GAP, plus Phase D 
   - Test first: none new; the existing 49 are the test. Fix the mock to match the query chain used by the handler, or fix the handler if it drifted.
   - Acceptance: 49 of 49 passing. Confirm first whether the mock or the handler is wrong.
 
-- [ ] S012 Marketplace adapter routing is tested only for Shopee (audit adapters table)
+- [x] S012 Marketplace adapter routing is tested only for Shopee (audit adapters table) — DONE (cloud lane STORE): src/test/025-marketplace-adapter-routing.test.ts Tests  9 passed (9)
   - Missing: no per-provider chain test for AliExpress, Lazada or Amazon. No test that missing Apify credentials falls through cleanly for every protected provider.
   - Files: `src/lib/product-source-adapters.server.ts` (`DEFAULT_ACTORS` `:59-64`, `apifyCredentials` `:73`, `adaptersForUrl` `:498`), `src/lib/product-source-types.ts` (`:88`, `:103`).
   - Test first: extend `src/test/product-source-adapters.test.ts` with a table test for shopee, aliexpress, lazada, amazon: `adaptersForUrl` order is apify, public_reader, direct_html; with no env creds the apify adapter throws the "not connected" message and the chain moves on. Use stubbed fetch only.

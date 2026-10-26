@@ -95,7 +95,31 @@ export default defineTool({
     let payload: unknown = json;
     let builtFrom: "product" | undefined;
     if (product) {
-      const normalised = normaliseProductRow(product as Record<string, unknown>);
+      // A row with no numeric price must not be read as a free product: the normaliser would default it to 0.
+      const rawRow = product as Record<string, unknown>;
+      const rawPrice = rawRow.price_cents ?? rawRow.priceCents;
+      if (typeof rawPrice !== "number" || !Number.isFinite(rawPrice)) {
+        return jsonResult(
+          {
+            ok: false,
+            builtFrom: "product",
+            validatedTypes: [],
+            errors: [
+              {
+                severity: "error" as const,
+                type: "Offer",
+                missing: ["price_cents"],
+                detail: "The product row has no price. Nothing was filled in.",
+              },
+            ],
+            warnings: [],
+            blockingErrorCount: 1,
+            acknowledgeableWarningCount: 0,
+          },
+          "validation",
+        );
+      }
+      const normalised = normaliseProductRow(rawRow);
       const canonicalUrl = url ?? `https://ilwirsports.app/product/${normalised.slug}`;
       payload = buildProductJsonLdGraph(normalised, { url: canonicalUrl });
       builtFrom = "product";
@@ -119,6 +143,20 @@ export default defineTool({
       }
       return [node];
     });
+
+    // Product offers must state a price. The shared validator has no Product rule, so the check is made here.
+    for (const node of nodes) {
+      if (!node || typeof node !== "object" || (node as any)["@type"] !== "Product") continue;
+      const offers = [(node as any).offers].flat().filter((o: any) => o && typeof o === "object");
+      if (offers.length === 0 || offers.some((o: any) => o.price == null && o.lowPrice == null && o.priceSpecification == null)) {
+        errors.push({
+          severity: "error" as const,
+          type: "Offer",
+          missing: ["price"],
+          detail: "An Offer states no price. Nothing was filled in.",
+        });
+      }
+    }
 
     // FAQPage honesty: emitted with no real Q/A pairs.
     for (const node of nodes) {
