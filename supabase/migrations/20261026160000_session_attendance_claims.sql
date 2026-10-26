@@ -277,7 +277,12 @@ SET search_path = ''
 AS $$
 BEGIN
   IF NEW.status IN ('visible', 'pending', 'flagged') THEN
-    PERFORM public.apply_review_attendance(NEW.id);
+    -- Fail-safe: the XP side feature must never stop a review from being saved. A failure is logged.
+    BEGIN
+      PERFORM public.apply_review_attendance(NEW.id);
+    EXCEPTION WHEN OTHERS THEN
+      RAISE WARNING 'apply_review_attendance failed for review % (%): %', NEW.id, SQLSTATE, SQLERRM;
+    END;
   END IF;
   RETURN NEW;
 END;
@@ -292,7 +297,12 @@ SET search_path = ''
 AS $$
 BEGIN
   IF NEW.status IN ('hidden', 'deleted') THEN
-    PERFORM public.apply_review_attendance(NEW.id);
+    -- Fail-safe: a moderation action must still succeed if the reversal logic errors. A failure is logged.
+    BEGIN
+      PERFORM public.apply_review_attendance(NEW.id);
+    EXCEPTION WHEN OTHERS THEN
+      RAISE WARNING 'apply_review_attendance (release) failed for review % (%): %', NEW.id, SQLSTATE, SQLERRM;
+    END;
   END IF;
   RETURN NEW;
 END;
@@ -315,7 +325,13 @@ BEGIN
        AND sr.reviewer_id = NEW.user_id
        AND sr.reviewer_kind = 'member'
   LOOP
-    PERFORM public.apply_review_attendance(v_review_id);
+    -- Fail-safe: this runs on the payment path. A payment decision must NEVER fail because of the XP
+    -- side feature, so any error here is logged as a warning and the payment write proceeds.
+    BEGIN
+      PERFORM public.apply_review_attendance(v_review_id);
+    EXCEPTION WHEN OTHERS THEN
+      RAISE WARNING 'apply_review_attendance (payment) failed for review % (%): %', v_review_id, SQLSTATE, SQLERRM;
+    END;
   END LOOP;
   RETURN NEW;
 END;
