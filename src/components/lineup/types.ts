@@ -1,37 +1,16 @@
 /**
- * Local copy of the lineup data contract (spec 023 FR-008/FR-009/FR-016).
+ * Lineup data contract for client components (spec 023 T14: unified).
  *
- * Identical in shape to the types the server module exports. Components import
- * from here so they stay pure and never pull server code into the client bundle.
+ * The server module is the single source of the shapes. These are type-only re-exports, so
+ * no server code reaches the client bundle. LineupView there also carries sport and format,
+ * which the pitch uses to pick the formation geometry.
  */
-import type { TickSymbol } from "@/lib/lineup/payment-tick";
-
-export type LineupTick = { symbol: TickSymbol; label: string };
-
-export type LineupSpot = {
-  teamIndex: number;
-  /** Formation slot key, for example "CB2", or "SUB" for the bench. */
-  slot: string;
-  userId: string;
-  displayName: string;
-  tick: LineupTick | null;
-};
-
-export type LineupTeam = { index: number; name: string; color: string };
-
-export type LineupView = {
-  sessionId: string;
-  enabled: boolean;
-  teamCount: number;
-  /** Formation name, outfield players only, for example "4-3-3" or "1-2-1". */
-  formation: string;
-  teams: LineupTeam[];
-  /** Map of slot key to cap. The bench cap is stored under "SUB". */
-  positionLimits: Record<string, number>;
-  spots: LineupSpot[];
-  mySpot: { teamIndex: number; slot: string } | null;
-  canEdit: boolean;
-};
+export type {
+  LineupSpot,
+  LineupTeam,
+  LineupTick,
+  LineupView,
+} from "@/lib/lineup/lineup.server";
 
 /** Brand tone for a team, mapped from the team colour string. */
 export type TeamTone = "green" | "gold" | "white" | "graphite";

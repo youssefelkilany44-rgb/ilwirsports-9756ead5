@@ -301,6 +301,20 @@ describe("claim and join-and-claim: real RPC codes become short human messages",
     expect(result).toEqual({ ok: false, code: "SLOT_TAKEN", message: "Just taken — pick another" });
   });
 
+  it.each(["PHONE_REQUIRED", "CATEGORY_RESTRICTED", "SESSION_LOCKED"])(
+    "passes the join refusal %s through by code so the page can open its own sheet",
+    async (code) => {
+      const { client } = makeDb({
+        tables: baseTables(),
+        user: OUTSIDER,
+        rpc: () => ({ data: null, error: { message: `P0001: ${code}` } }),
+      });
+      const result = await joinAndClaimSpot(client, { sessionId: SESSION, teamIndex: 1, slot: "ST" });
+      expect(result).toMatchObject({ ok: false, code });
+      if (!result.ok) expect(result.message).not.toContain("P0001");
+    },
+  );
+
   it("maps NO_FREE_SPOT from join-and-claim to a plain message", async () => {
     const { client } = makeDb({
       tables: baseTables(),

@@ -143,6 +143,14 @@ import { SessionReviewCard } from "@/components/sessions/SessionReviewCard";
 import { HowThisSessionWorks } from "@/components/sessions/HowThisSessionWorks";
 import { MatchdayInfo } from "@/components/sessions/MatchdayInfo";
 import { HostToolsSection } from "@/components/sessions/HostToolsSection";
+import {
+  SessionLineupBlock,
+  buildLineupShareText,
+  useSessionLineupQuery,
+} from "@/components/lineup/SessionLineupBlock";
+import { PickSpotSheet, type PickSpot, type PickSpotDone } from "@/components/lineup/PickSpotSheet";
+import { YoureInSheet } from "@/components/lineup/YoureInSheet";
+import { tickFor } from "@/lib/lineup/payment-tick";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -283,6 +291,12 @@ function SessionDetailPageInner() {
   const [paymentHighlight, setPaymentHighlight] = useState(false);
   const [mounted, setMounted] = useState(false);
   const [justLeft, setJustLeft] = useState(false);
+  // 023 T14: lineup pick sheet and "You're in" sheet. Used only when the lineup is enabled.
+  const [pickOpen, setPickOpen] = useState(false);
+  const [pickMode, setPickMode] = useState<"join" | "claim">("join");
+  const [pickInitial, setPickInitial] = useState<PickSpot | null>(null);
+  const [youreIn, setYoureIn] = useState<PickSpotDone | null>(null);
+  const lastJoinOkRef = useRef(false);
   const paymentSectionRef = useRef<HTMLElement | null>(null);
 
   const redeem = useServerFn(redeemSessionInvite);
@@ -526,6 +540,21 @@ function SessionDetailPageInner() {
   const isJoinedPlayer =
     !isHost && !!myPart && (myPart.status === "joined" || myPart.status === "attended");
   const [playerShareOpen, setPlayerShareOpen] = useState(false);
+
+  // 023 T14: the lineup decides which block the Participants slot shows. When the lineup is off or
+  // missing, the Participants block renders exactly as before (see the participants section).
+  const lineupQuery = useSessionLineupQuery(sessionId, authUser?.id ?? null);
+  const lineupEnabled = lineupQuery.data?.view?.enabled === true;
+  const memberLineup = lineupQuery.data?.kind === "member" ? lineupQuery.data.view : null;
+  const privateLinksQuery = useQuery({
+    queryKey: ["session-private-links", sessionId, authUser?.id ?? null],
+    enabled: youreIn !== null && !!authUser?.id,
+    queryFn: async (): Promise<string | null> => {
+      const mod = await import("@/lib/lineup/lineup.functions");
+      const r: any = await mod.getSessionPrivateLinks({ data: { session_id: sessionId } });
+      return r?.ok ? (r.whatsappUrl ?? null) : null;
+    },
+  });
 
   // ── Parse ?r=<token> referral param once auth is hydrated; credit the
   // sharer idempotently and strip the param from the URL.
@@ -829,6 +858,7 @@ function SessionDetailPageInner() {
     // call resolves.
     if (joinInFlightRef.current) return;
     joinInFlightRef.current = true;
+    lastJoinOkRef.current = false;
     setShowDua(false);
     setActing(true);
     const flow = (s.fee_cents ?? 0) > 0 ? "paid" : "free";
@@ -882,6 +912,7 @@ function SessionDetailPageInner() {
         throw new Error(r.message ?? "Could not join session");
       }
       qc.invalidateQueries({ queryKey: ["session", sessionId] });
+      lastJoinOkRef.current = true;
       const outcome = r?.status === "waitlist" ? "waitlist" : flow;
       track("join_success", {
         session_id: sessionId,
@@ -943,6 +974,53 @@ function SessionDetailPageInner() {
       joinInFlightRef.current = false;
     }
   }
+
+  // 023 T14: opens the pick sheet. "join" comes from the Join button (after the Dua step);
+  // "claim" comes from a joined player who has no spot yet.
+  function openPicker(mode: "join" | "claim", initial: PickSpot | null = null) {
+    setPickMode(mode);
+    setPickInitial(initial);
+    setPickOpen(true);
+  }
+
+  // Paid join from the sheet runs the existing doJoin unchanged. The payment stage opens on this page.
+  async function joinPaidFromPicker(): Promise<boolean> {
+    await doJoin();
+    return lastJoinOkRef.current;
+  }
+
+  async function onPickerDone(result: PickSpotDone) {
+    setPickOpen(false);
+    await qc.invalidateQueries({ queryKey: ["session-lineup", sessionId] });
+    qc.invalidateQueries({ queryKey: ["session", sessionId] });
+    if (result.free || result.mode === "claim") {
+      setYoureIn(result);
+    } else {
+      toast.success("You're in the lineup. Finish the payment below.");
+    }
+  }
+
+  // Plain text for the lineup list (host share and "You're in"). Null when the lineup is off.
+  const lineupText =
+    lineupEnabled && memberLineup && s
+      ? buildLineupShareText({
+          view: memberLineup,
+          title: String(s.title ?? "Session"),
+          startAt: s.start_at ?? null,
+          venue: s.venue_name ?? null,
+          joinPath: (s as any).slug ? `/join/${(s as any).slug}` : `/sessions/${sessionId}`,
+          origin: APP_ORIGIN,
+        })
+      : null;
+  const youreInTick =
+    youreIn === null
+      ? null
+      : (memberLineup?.spots.find((spot) => spot.userId === authUser?.id)?.tick ??
+        tickFor({
+          sessionIsFree: (s?.fee_cents ?? 0) <= 0,
+          participantStatus: "joined",
+          payment: null,
+        }));
 
   async function doRequestAccess() {
     setActing(true);
@@ -1533,12 +1611,22 @@ function SessionDetailPageInner() {
       <section className="mt-6 px-5" data-session-section="participants">
         <YourTeamCallout sessionId={sessionId} meId={me?.id ?? null} />
         <div className="mt-4" />
-        <ParticipantsSection
-          participants={participants}
-          meId={me?.id ?? null}
-          isHost={isHost}
-          sessionId={sessionId}
-        />
+        {lineupEnabled ? (
+          <SessionLineupBlock
+            sessionId={sessionId}
+            viewerId={authUser?.id ?? null}
+            canPick={isJoinedPlayer && !!memberLineup && !memberLineup.mySpot}
+            onPick={(teamIndex, slot) => openPicker("claim", { teamIndex, slot })}
+            onPickYourSpot={() => openPicker("claim")}
+          />
+        ) : (
+          <ParticipantsSection
+            participants={participants}
+            meId={me?.id ?? null}
+            isHost={isHost}
+            sessionId={sessionId}
+          />
+        )}
         {!isHost && isJoinedPlayer && s.host_id && me?.id && (
           <Link
             to="/sessions/$sessionId/dm/$participantUserId"
@@ -1674,7 +1762,7 @@ function SessionDetailPageInner() {
       )}
       </section>
 
-      <HostToolsSection isHost={isHost}>
+      <HostToolsSection isHost={isHost} shareLineupText={lineupText}>
       {/* Sessions created before the paid-needs-a-QR rule existed can still be
           charging players with nothing to pay to, and no validator will ever
           run on them again. The host is the only one who can fix it, so tell
@@ -1865,10 +1953,43 @@ function SessionDetailPageInner() {
       <DuaBeforeLeavingModal
         open={showDua}
         onClose={() => setShowDua(false)}
-        onConfirm={doJoin}
+        onConfirm={
+          lineupEnabled && authUser?.id
+            ? () => {
+                setShowDua(false);
+                openPicker("join");
+              }
+            : doJoin
+        }
         loading={acting}
         mode="join"
       />
+
+      {lineupEnabled && memberLineup && (
+        <PickSpotSheet
+          open={pickOpen}
+          onOpenChange={setPickOpen}
+          sessionId={sessionId}
+          view={memberLineup}
+          mode={pickMode}
+          isFree={(s?.fee_cents ?? 0) <= 0}
+          initial={pickInitial}
+          onJoinPaid={joinPaidFromPicker}
+          onDone={(result) => void onPickerDone(result)}
+          onRefresh={() => void qc.invalidateQueries({ queryKey: ["session-lineup", sessionId] })}
+        />
+      )}
+
+      {youreIn && youreInTick && lineupText !== null && memberLineup && s && (
+        <YoureInSheet
+          sessionTitle={String(s.title ?? "Session")}
+          spotLabel={`${memberLineup.teams.find((t) => t.index === youreIn.teamIndex)?.name ?? `Team ${youreIn.teamIndex + 1}`} · ${youreIn.slot}`}
+          tick={youreInTick}
+          shareText={lineupText}
+          groupUrl={privateLinksQuery.data ?? null}
+          onClose={() => setYoureIn(null)}
+        />
+      )}
 
       <AddPhoneToJoinSheet
         open={showPhoneSheet}

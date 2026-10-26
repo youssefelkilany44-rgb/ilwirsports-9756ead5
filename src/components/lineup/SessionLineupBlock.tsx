@@ -1,0 +1,275 @@
+/**
+ * Spec 023 T14 (FR-007 item 4, FR-016): the lineup block on the session page.
+ *
+ * `useSessionLineupQuery` is the one query for the lineup. The page calls it to decide whether the
+ * lineup is on (then this block replaces Participants) and this block reads the same cached data
+ * (same key, so one request). Members get the full view; guests get the public view, which shows names
+ * only for a public session and team counts only for a private one.
+ */
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { LineupPitch } from "@/components/lineup/LineupPitch";
+import { LineupTeamTabs } from "@/components/lineup/LineupTeamTabs";
+import type { LineupView } from "@/components/lineup/types";
+import type { PublicLineupView } from "@/lib/lineup/lineup.server";
+import { formationsFor } from "@/lib/lineup/formations";
+import {
+  buildWhatsAppListText,
+  type WhatsAppSlot,
+  type WhatsAppTeam,
+} from "@/lib/lineup/whatsapp-list";
+
+// T20: move to i18n
+const COPY = {
+  heading: "Lineup",
+  loading: "Loading lineup",
+  error: "Couldn't load the lineup. Check your connection and try again.",
+  retry: "Try again",
+  pickYourSpot: "Pick your spot",
+  countsTitle: "Team counts",
+  joined: (n: number) => `${n} joined`,
+  subPrefix: "Sub",
+};
+
+export type SessionLineupQueryData =
+  { kind: "member"; view: LineupView | null } | { kind: "guest"; view: PublicLineupView | null };
+
+export function lineupQueryKey(sessionId: string, viewerId: string | null) {
+  return ["session-lineup", sessionId, viewerId ?? null] as const;
+}
+
+/**
+ * The lineup for this viewer. Signed-in viewers use the member read; everyone else the public read.
+ * The queryFn always resolves to an object or null, never undefined.
+ */
+export function useSessionLineupQuery(sessionId: string, viewerId: string | null) {
+  return useQuery<SessionLineupQueryData>({
+    queryKey: lineupQueryKey(sessionId, viewerId),
+    queryFn: async (): Promise<SessionLineupQueryData> => {
+      // Loaded on demand, so the server-function module is not on the page's first render path.
+      const mod = await import("@/lib/lineup/lineup.functions");
+      if (viewerId) {
+        const r = await mod.getSessionLineup({ data: { session_id: sessionId } });
+        return { kind: "member", view: (r?.lineup ?? null) as LineupView | null };
+      }
+      const r = await mod.getPublicSessionLineup({ data: { session_id: sessionId } });
+      return { kind: "guest", view: (r?.lineup ?? null) as PublicLineupView | null };
+    },
+    retry: 1,
+    refetchOnWindowFocus: false,
+  });
+}
+
+/** The public view as the pitch expects it. Guests never get ticks or user ids. */
+function guestAsView(v: PublicLineupView): LineupView {
+  return {
+    sessionId: v.sessionId,
+    enabled: v.enabled,
+    sport: null,
+    format: null,
+    teamCount: v.teamCount,
+    formation: v.formation,
+    teams: v.teams,
+    positionLimits: v.positionLimits,
+    spots: (v.spots ?? []).map((spot) => ({
+      teamIndex: spot.teamIndex,
+      slot: spot.slot,
+      userId: "",
+      displayName: spot.displayName,
+      tick: null,
+    })),
+    mySpot: null,
+    canEdit: false,
+  };
+}
+
+function mytLabels(startAt: string | null): { dayLabel: string; timeLabel: string } {
+  const date = startAt ? new Date(startAt) : null;
+  if (!date || Number.isNaN(date.getTime())) return { dayLabel: "", timeLabel: "" };
+  const zone = "Asia/Kuala_Lumpur";
+  return {
+    dayLabel: new Intl.DateTimeFormat("en-GB", {
+      timeZone: zone,
+      weekday: "short",
+      day: "numeric",
+      month: "short",
+    }).format(date),
+    timeLabel: new Intl.DateTimeFormat("en-GB", {
+      timeZone: zone,
+      hour: "numeric",
+      minute: "2-digit",
+    }).format(date),
+  };
+}
+
+/**
+ * The plain-text lineup for WhatsApp. Built from the same view as the pitch, so the list and the
+ * pitch never disagree. Only display names and tick labels are included.
+ */
+export function buildLineupShareText(input: {
+  view: LineupView;
+  title: string;
+  startAt: string | null;
+  venue?: string | null;
+  joinPath: string;
+  origin?: string;
+}): string {
+  const { view } = input;
+  const formation =
+    formationsFor(view.sport, view.format).find((f) => f.name === view.formation) ?? null;
+  const defs = formation?.slots ?? [];
+  const benchCap = view.positionLimits.SUB ?? 0;
+
+  const teams: WhatsAppTeam[] = view.teams.map((team) => {
+    const spots = view.spots.filter((s) => s.teamIndex === team.index);
+    const outfield = spots.filter((s) => s.slot !== "SUB");
+    const bySlot = new Map(outfield.map((s) => [s.slot, s]));
+    const slots: WhatsAppSlot[] = defs.map((def) => {
+      const spot = bySlot.get(def.key);
+      return {
+        label: def.label,
+        displayName: spot?.displayName ?? null,
+        tick: spot?.tick ?? null,
+      };
+    });
+    if (defs.length === 0) {
+      for (const spot of outfield) {
+        slots.push({ label: spot.slot, displayName: spot.displayName, tick: spot.tick });
+      }
+    }
+    const bench = spots.filter((s) => s.slot === "SUB");
+    bench.forEach((spot, i) => {
+      slots.push({
+        label: `${COPY.subPrefix} ${i + 1}`,
+        displayName: spot.displayName,
+        tick: spot.tick,
+      });
+    });
+    const openBench = Math.max(0, benchCap - bench.length);
+    for (let i = 0; i < openBench; i += 1) {
+      slots.push({
+        label: `${COPY.subPrefix} ${bench.length + i + 1}`,
+        displayName: null,
+        tick: null,
+      });
+    }
+    return { name: team.name, slots };
+  });
+
+  const { dayLabel, timeLabel } = mytLabels(input.startAt);
+  return buildWhatsAppListText({
+    title: input.title,
+    dayLabel,
+    timeLabel,
+    venue: input.venue ?? null,
+    teams,
+    joinPath: input.joinPath,
+    origin: input.origin,
+  });
+}
+
+export type SessionLineupBlockProps = {
+  sessionId: string;
+  viewerId: string | null;
+  /** True only for a joined player with no spot yet. Guests and hosts are never picking here. */
+  canPick: boolean;
+  /** A "+" was tapped on the pitch. */
+  onPick?: (teamIndex: number, slot: string) => void;
+  /** The "Pick your spot" button was tapped. */
+  onPickYourSpot?: () => void;
+};
+
+export function SessionLineupBlock({
+  sessionId,
+  viewerId,
+  canPick,
+  onPick,
+  onPickYourSpot,
+}: SessionLineupBlockProps) {
+  const query = useSessionLineupQuery(sessionId, viewerId);
+  const [chosenTeam, setChosenTeam] = useState<number | null>(null);
+  const data = query.data ?? null;
+
+  if (query.isLoading && !data) {
+    return (
+      <div
+        role="status"
+        aria-label={COPY.loading}
+        className="mx-auto aspect-[3/4] w-full max-w-sm animate-pulse rounded-3xl bg-card/60 motion-reduce:animate-none"
+      />
+    );
+  }
+
+  if (query.isError && !data) {
+    return (
+      <div role="alert" className="space-y-3 rounded-2xl border border-border bg-card p-4">
+        <p className="text-sm text-pearl">{COPY.error}</p>
+        <button
+          type="button"
+          onClick={() => void query.refetch()}
+          className="min-h-11 rounded-full border border-border px-4 text-sm font-semibold text-pearl"
+        >
+          {COPY.retry}
+        </button>
+      </div>
+    );
+  }
+
+  const member = data?.kind === "member" ? data.view : null;
+  const guest = data?.kind === "guest" ? data.view : null;
+  if (!member && !guest) return null;
+
+  if (guest && !guest.isPublic) {
+    // Private session: names and slots stay hidden from guests. Team counts only.
+    return (
+      <section aria-labelledby="lineup-heading" data-session-lineup="counts" className="space-y-3">
+        <h2 id="lineup-heading" className="font-display text-lg text-pearl">
+          {COPY.heading}
+        </h2>
+        <p className="text-sm text-mist">{COPY.countsTitle}</p>
+        <ul className="grid gap-2">
+          {guest.teams.map((team, i) => (
+            <li
+              key={team.index}
+              className="flex items-center justify-between rounded-2xl border border-border bg-card px-4 py-3 text-sm text-pearl"
+            >
+              <span>{team.name}</span>
+              <span className="text-mist">{COPY.joined(guest.filledByTeam[i] ?? 0)}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
+    );
+  }
+
+  const view = member ?? guestAsView(guest as PublicLineupView);
+  const pickable = canPick && !!member && !member.mySpot;
+  const active = chosenTeam ?? view.teams[0]?.index ?? 0;
+
+  return (
+    <section aria-labelledby="lineup-heading" data-session-lineup="pitch" className="space-y-4">
+      <h2 id="lineup-heading" className="font-display text-lg text-pearl">
+        {COPY.heading}
+      </h2>
+      <LineupTeamTabs teams={view.teams} active={active} onChange={setChosenTeam} />
+      <LineupPitch
+        view={view}
+        teamIndex={active}
+        mode={pickable ? "pick" : "view"}
+        canPick={pickable}
+        sport={view.sport}
+        format={view.format}
+        onPick={(teamIndex, slot) => onPick?.(teamIndex, slot)}
+      />
+      {pickable && (
+        <button
+          type="button"
+          onClick={() => onPickYourSpot?.()}
+          className="min-h-11 w-full rounded-xl border border-emerald-core bg-emerald-core/15 px-4 text-sm font-semibold text-emerald-glow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow"
+        >
+          {COPY.pickYourSpot}
+        </button>
+      )}
+    </section>
+  );
+}

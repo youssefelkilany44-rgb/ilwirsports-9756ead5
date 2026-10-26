@@ -10,6 +10,7 @@
  * host or staff check here runs FIRST so a non-host is refused before any write RPC is called.
  */
 import { writeAdminAudit } from "@/lib/admin-audit.server";
+import { JOIN_REFUSAL_CODES } from "@/lib/sessions/join-refusal";
 import { notifyUsers } from "@/lib/notify.server";
 import { defaultLimits, formationsFor, type Formation } from "./formations";
 import { tickFor, type TickPayment, type TickResult } from "./payment-tick";
@@ -122,7 +123,11 @@ function fail(code: string, message?: string): LineupFailure {
 function fromRpcError(error: { message?: string } | null | undefined): LineupFailure {
   const text = String(error?.message ?? "");
   const code = KNOWN_CODES.find((known) => text.includes(known));
-  return code ? fail(code) : fail("UNKNOWN");
+  if (code) return fail(code);
+  // Join refusals from join_session pass through by code so the page can open
+  // its own phone / category sheets (the raw text is still never shown).
+  const refusal = JOIN_REFUSAL_CODES.find((known) => text.includes(known));
+  return refusal ? fail(refusal) : fail("UNKNOWN");
 }
 
 type SessionRow = {

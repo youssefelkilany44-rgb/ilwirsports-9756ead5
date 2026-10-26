@@ -43,6 +43,8 @@ function lineup(over: Partial<LineupView> = {}): LineupView {
   return {
     sessionId: "sess-1",
     enabled: true,
+    sport: "Futsal",
+    format: "5v5",
     teamCount: 2,
     formation: "1-2-1",
     teams: TEAMS2,
