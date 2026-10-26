@@ -22,7 +22,7 @@ import type {
   SessionReviewSubmitResult,
 } from "@/components/reviews/SessionReviewForm";
 
-export const Route = createFileRoute("/sessions/$sessionId/review")({
+export const Route = createFileRoute("/sessions_/$sessionId/review")({
   head: () => ({
     meta: [
       { title: "Leave a Session Review — ILWIR SPORTS" },

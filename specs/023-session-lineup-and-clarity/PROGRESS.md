@@ -4,3 +4,167 @@ Start: main = c31765339 + docs commit (articles, skills, cloud guide), 2026-10-2
 
 | Task | Status | SHA | Tests | Notes |
 |---|---|---|---|---|
+| T01 | DONE | pending task commit | 023-route-contract.test.ts: 1 passed | Red: found check-in nested under SessionsSessionIdRoute; negative control re-parented check-in and failed as expected. Public paths preserved. |
+
+## Baseline before T01 — 2026-10-26
+
+Ran each matching src/test session, join, checkin, review, and payment test file as its own Vitest invocation using Node 22.22.2-6. The requested D:/tmp-claude temp path caused EPERM before assertions; successful runs used ignored node_modules/.cache/spec023-temp. Total: 147 files; 142 exited 0, 5 failed.
+
+| Test file | Baseline result |
+|---|---|
+| src/test/015-join-errors.test.ts | Tests  7 passed (7) |
+| src/test/015-session-hooks.test.ts | Tests  17 passed (17) |
+| src/test/015-session-registry.test.ts | Tests  12 passed (12) |
+| src/test/015-session-ux.test.tsx | Tests  11 passed (11) |
+| src/test/021-d5-session-state-machine.pglite.test.ts | Tests  25 passed (25) |
+| src/test/021-sessions-radius-contract.test.ts | Tests  6 passed (6) |
+| src/test/021-sessions-radius-races.test.ts | Tests  7 passed (7) |
+| src/test/021-sessions-radius-recovery.test.ts | Tests  6 passed (6) |
+| src/test/021-ver-sessions-access.test.ts | Tests  16 passed (16) |
+| src/test/021-ver-sessions-host-actions-sql.test.ts | Tests  9 passed (9) |
+| src/test/021-ver-sessions-join-sql.test.ts | Tests  15 passed / 1 todo (16) |
+| src/test/021-ver-sessions-lifecycle.test.ts | Tests  5 passed (5) |
+| src/test/021-ver-sessions-lock-direct-update.test.ts | Tests  2 passed (2) |
+| src/test/021-ver-sessions-mcp-join.test.ts | Tests  6 passed (6) |
+| src/test/021-ver-sessions-privacy-qr-sql.test.ts | Tests  8 passed (8) |
+| src/test/021-ver-sessions-share-identity.test.ts | Tests  5 passed / 2 todo (7) |
+| src/test/021-ver-sessions-waitlist-sql.test.ts | Tests  12 passed / 1 todo (13) |
+| src/test/022-ad-review-mode.test.ts | Tests  4 passed (4) |
+| src/test/022-adm-sessions.test.tsx | Tests  12 passed (12) |
+| src/test/022-c-public-review-list.test.ts | Tests  5 passed (5) |
+| src/test/022-c3-f-reviews-moderate.test.ts | Tests  10 passed (10) |
+| src/test/022-c3-f-standings-review.test.ts | Tests  6 passed (6) |
+| src/test/022-mcp-admin-payments.test.ts | Tests  11 passed (11) |
+| src/test/022-mcp-admin-sessions.test.ts | Tests  11 passed (11) |
+| src/test/022-mcp-host-create-session-confirm.test.ts | Tests  2 passed (2) |
+| src/test/022-rv-admin-reviews.test.tsx | Tests  6 passed (6) |
+| src/test/022-rv-guest-reviews.pglite.test.ts | Tests  11 passed (11) |
+| src/test/022-rv-review-link.test.ts | Tests  7 passed (7) |
+| src/test/022-rv-review-moderation.pglite.test.ts | Tests  9 passed (9) |
+| src/test/022-rv-review-photos-gallery.test.ts | Tests  4 passed (4) |
+| src/test/022-rv-review-route-submit.test.tsx | Tests  6 passed (6) |
+| src/test/022-rv-review-ui-kinds.test.tsx | Tests  5 passed (5) |
+| src/test/022-rv-review-ui.test.tsx | Tests  18 passed (18) |
+| src/test/022-rv-review-xp.pglite.test.ts | Tests  3 passed (3) |
+| src/test/022-rv-session-reviews.pglite.test.ts | Tests  36 passed (36) |
+| src/test/022-s-preview-empty.test.tsx | Tests  2 passed (2) |
+| src/test/022-se-session-indexing.test.ts | Tests  5 passed (5) |
+| src/test/022-se-sessions-filter-perf.test.tsx | Tests  23 passed (23) |
+| src/test/022-sm-session-mcp-matrix.test.ts | Tests  16 passed (16) |
+| src/test/admin-payment-server-boundary.test.ts | Tests  8 passed (8) |
+| src/test/cart-digital-preview-no-shipping.test.ts | Tests  8 passed (8) |
+| src/test/catalog-sql-supersession.test.ts | Tests  1 failed / 2 passed (3) |
+| src/test/club-fee-payment-rail.test.ts | Tests  5 passed (5) |
+| src/test/club-join-requests-fk.test.ts | Tests  3 passed (3) |
+| src/test/club-join-requests.test.ts | Tests  30 passed (30) |
+| src/test/club-limit-and-free-join.test.ts | Tests  13 passed (13) |
+| src/test/club-session-bell-inbox.test.tsx | Tests  2 passed (2) |
+| src/test/club-session-journey-t011-t012.test.ts | Tests  2 passed (2) |
+| src/test/commerce-payment.test.ts | Tests  16 passed (16) |
+| src/test/conv-b-auth-session-regressions.test.ts | Tests  42 passed (42) |
+| src/test/friendly-join-error.test.ts | Tests  2 passed (2) |
+| src/test/guest-checkout-payment-resume.test.tsx | Tests  4 passed (4) |
+| src/test/join-phone-inline-017.test.ts | Tests  10 passed (10) |
+| src/test/join-session-current-schema-regression.test.ts | Tests  14 passed (14) |
+| src/test/live-join-session-slug-regression.test.ts | Tests  6 passed (6) |
+| src/test/manual-payment-approval-guard.test.ts | Tests  9 passed (9) |
+| src/test/manual-payment-funnel-parity.test.ts | Tests  2 passed (2) |
+| src/test/mcp-feed-preview-diff-ids.test.ts | Tests  3 passed (3) |
+| src/test/mcp-guided-session-017.test.ts | Tests  10 passed (10) |
+| src/test/mcp-sessions-fixes-1008.test.ts | Tests  25 passed (25) |
+| src/test/no-raw-auth-getsession.test.ts | Tests  1 passed (1) |
+| src/test/oauth-callback-session.test.ts | Tests  3 passed (3) |
+| src/test/payment-mode.test.ts | Tests  17 passed (17) |
+| src/test/payment-notice-idempotent.test.ts | Tests  4 passed (4) |
+| src/test/payment-suspicious.test.ts | Tests  4 passed (4) |
+| src/test/payments-console-no-duplicates.test.ts | Tests  3 passed (3) |
+| src/test/payments-fixes-1008.test.ts | Tests  11 passed (11) |
+| src/test/payments-needs-review.test.tsx | Tests  3 passed (3) |
+| src/test/payments-optimistic.test.tsx | Tests  4 passed (4) |
+| src/test/pdp-preview-parity.test.tsx | Tests  3 failed / 3 passed (6) |
+| src/test/personalization-draft-session.test.ts | Tests  10 passed (10) |
+| src/test/phase-c-payer-payment-rpcs.test.ts | Tests  23 passed (23) |
+| src/test/phase-c-payment-rpc-wrapper.test.ts | Tests  24 passed (24) |
+| src/test/premium-session-card-realtime-cleanup.test.tsx | Tests  2 passed (2) |
+| src/test/preview-auth-storage-race.test.ts | Tests  5 passed (5) |
+| src/test/public-session-share-privacy.test.ts | Tests  2 passed (2) |
+| src/test/receipt-badge-needs-review.test.ts | Tests  3 passed (3) |
+| src/test/release-payment-boundaries.test.ts | Tests  1 failed / 7 passed (8) |
+| src/test/rls-payments-invites-scope.test.ts | Tests  15 passed (15) |
+| src/test/rls-session-chat-lifecycle.test.ts | FAILED:  FAIL  /unit/ src/test/rls-session-chat-lifecycle.test.ts [ src/test/rls-session-chat-lifecycle.test.ts ] / Error: Hook timed out in 10000ms. |
+| src/test/routes-sessions-search.test.ts | Tests  6 passed (6) |
+| src/test/session-access-approval.test.ts | Tests  8 passed (8) |
+| src/test/session-access-authorization.test.ts | Tests  8 passed (8) |
+| src/test/session-access-gate.test.ts | Tests  13 passed (13) |
+| src/test/session-access-realtime.test.tsx | 0 passed; 1 skipped (exit 0) |
+| src/test/session-access.test.ts | Tests  11 passed (11) |
+| src/test/session-ask-ilwir-contract.test.ts | Tests  5 passed (5) |
+| src/test/session-auth-wall.test.ts | Tests  9 passed (9) |
+| src/test/session-auto-broadcast-tier.test.ts | Tests  13 passed (13) |
+| src/test/session-broadcast-frequency-cap.test.ts | Tests  7 passed (7) |
+| src/test/session-capacity-hub-idempotency.test.ts | Tests  5 passed (5) |
+| src/test/session-capacity-hub.test.ts | Tests  5 passed (5) |
+| src/test/session-chat-lifecycle-single-source.test.ts | Tests  5 passed (5) |
+| src/test/session-chat-rls-narrow.test.ts | Tests  5 passed (5) |
+| src/test/session-cohost.test.ts | Tests  7 passed (7) |
+| src/test/session-core-contract.test.ts | Tests  9 passed (9) |
+| src/test/session-creation-full-matrix.test.ts | Tests  18 passed (18) |
+| src/test/session-detail-cta.test.tsx | 0 passed; 4 skipped (exit 0) |
+| src/test/session-detail-hook-order.test.tsx | 0 passed; 2 skipped (exit 0) |
+| src/test/session-detail-payment-qr-access.test.ts | Tests  7 passed (7) |
+| src/test/session-detail-projection-postgres.test.ts | 0 passed; 6 skipped (exit 0) |
+| src/test/session-detail-skeleton-no-spinner.test.ts | Tests  3 passed (3) |
+| src/test/session-detail-state.test.ts | Tests  18 passed (18) |
+| src/test/session-direct-join-cta.test.ts | Tests  5 passed (5) |
+| src/test/session-dm-history.test.ts | Tests  5 passed (5) |
+| src/test/session-dm-inbox.test.ts | Tests  19 passed (19) |
+| src/test/session-gender-chip.test.tsx | Tests  7 passed (7) |
+| src/test/session-grant-boundary.test.ts | Tests  1 failed / 5 passed (6) |
+| src/test/session-invite-flows.test.tsx | 0 passed; 8 skipped (exit 0) |
+| src/test/session-invite-revoke-flows.test.tsx | 0 passed; 5 skipped (exit 0) |
+| src/test/session-invite-rules.test.ts | Tests  13 passed (13) |
+| src/test/session-lock-copy.test.ts | Tests  15 passed (15) |
+| src/test/session-lock-propagation.test.ts | Tests  12 passed (12) |
+| src/test/session-lock-ui-parity.test.ts | Tests  3 passed (3) |
+| src/test/session-mcp-join-contract.test.ts | Tests  6 passed (6) |
+| src/test/session-notification-best-effort.test.ts | Tests  2 passed (2) |
+| src/test/session-occupancy-pglite.test.ts | Tests  5 passed (5) |
+| src/test/session-occupancy.test.ts | Tests  9 passed (9) |
+| src/test/session-participation-occupancy.test.tsx | Tests  3 passed (3) |
+| src/test/session-payment-rules.test.ts | Tests  26 passed (26) |
+| src/test/session-play-format-chip.test.tsx | Tests  14 passed (14) |
+| src/test/session-position-balancer-wire.test.ts | Tests  12 passed (12) |
+| src/test/session-query-actor.test.ts | Tests  6 passed (6) |
+| src/test/session-recovery-copy.test.ts | Tests  8 passed (8) |
+| src/test/session-reminder-and-audit.test.ts | Tests  4 passed (4) |
+| src/test/session-share-facts.test.ts | Tests  14 passed (14) |
+| src/test/session-signal-status.test.ts | Tests  8 passed (8) |
+| src/test/session-state-guarantees.test.tsx | Tests  12 passed (12) |
+| src/test/session-timezone-malaysia.test.ts | Tests  5 passed (5) |
+| src/test/session-unlock-matrix.test.ts | 0 passed; 12 skipped (exit 0) |
+| src/test/session-waitlist-wire.test.ts | Tests  12 passed (12) |
+| src/test/session3-team-registration-integrity.test.ts | Tests  3 passed (3) |
+| src/test/session4-attendance-trust-boundary.test.ts | Tests  11 passed (11) |
+| src/test/sessions-authorized-qr-path-postgres.test.ts | 0 passed; 5 skipped (exit 0) |
+| src/test/sessions-cancel-waitlist-integrity.test.ts | Tests  18 passed (18) |
+| src/test/sessions-discovery-loading-not-empty.test.ts | Tests  4 passed (4) |
+| src/test/sessions-effective-privilege-postgres.test.ts | 0 passed; 7 skipped (exit 0) |
+| src/test/sessions-mine-redirect.test.ts | Tests  4 passed (4) |
+| src/test/sessions-search-debounce.test.ts | Tests  4 passed (4) |
+| src/test/sessions-single-filter-row.test.tsx | Tests  7 passed (7) |
+| src/test/smart-session-card-realtime-cleanup.test.tsx | Tests  4 passed (4) |
+| src/test/sponsors-preview-safety.test.ts | Tests  5 passed (5) |
+| src/test/staff-action-preview.test.ts | Tests  2 passed (2) |
+| src/test/store-preview-boundary.test.ts | Tests  8 passed (8) |
+| src/test/store-preview-personalization.test.ts | Tests  5 passed (5) |
+| src/test/twelve-create-join-flows.test.tsx | Tests  26 passed (26) |
+| src/test/webhook-late-payment-closed-order.test.ts | Tests  9 passed (9) |
+
+Baseline failures to compare against after each phase:
+- catalog-sql-supersession.test.ts: 1 failed / 2 passed; test timed out at 30000ms (unrelated filename match).
+- pdp-preview-parity.test.tsx: 3 failed / 3 passed (unrelated filename match; gallery parity assertions).
+- release-payment-boundaries.test.ts: 1 failed / 7 passed; source-text idempotency assertion.
+- rls-session-chat-lifecycle.test.ts: hook timed out at 10000ms.
+- session-grant-boundary.test.ts: 1 failed / 5 passed; scanner test timed out at 30000ms.
+
+Nine files were all skipped at baseline because their configured prerequisites were unavailable; counts are recorded as skipped, not passed.

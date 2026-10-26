@@ -3,7 +3,7 @@
 Legend: **Files** = touch only these (+ their test). **Test first** = write it, see it FAIL, then implement.
 
 ## P1 — links never break
-- [ ] **T01 (FR-001, FR-004).** Un-nest the review and check-in routes.
+- [x] **T01 (FR-001, FR-004).** Un-nest the review and check-in routes.
   - **Files:**
     - `git mv` `src/routes/sessions.$sessionId.review.tsx` → `src/routes/sessions_.$sessionId.review.tsx`;
     - `git mv` `src/routes/sessions.$sessionId.checkin.tsx` → `src/routes/sessions_.$sessionId.checkin.tsx`;

@@ -13,7 +13,7 @@ import { transitions } from "@/lib/motion";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
-export const Route = createFileRoute("/sessions/$sessionId/checkin")({
+export const Route = createFileRoute("/sessions_/$sessionId/checkin")({
   beforeLoad: async () => requireAuthClient(),
   validateSearch: (s: Record<string, unknown>) => ({
     token: typeof s.token === "string" ? s.token : "",

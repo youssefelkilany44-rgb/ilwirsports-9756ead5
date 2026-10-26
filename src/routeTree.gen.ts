@@ -332,17 +332,17 @@ import { Route as LeaguesLeagueIdConsoleRouteImport } from './routes/leagues.$le
 import { Route as LovableEmailEventsRouteImport } from './routes/lovable/email/events'
 import { Route as MatchMatchIdScanAuditRouteImport } from './routes/match.$matchId.scan-audit'
 import { Route as MatchMatchIdVerifyRouteImport } from './routes/match.$matchId.verify'
-import { Route as SessionsSessionIdCheckinRouteImport } from './routes/sessions.$sessionId.checkin'
 import { Route as SessionsSessionIdQrRouteImport } from './routes/sessions.$sessionId.qr'
-import { Route as SessionsSessionIdReviewRouteImport } from './routes/sessions.$sessionId.review'
 import { Route as SessionsNewPinRouteImport } from './routes/sessions.new.pin'
 import { Route as SessionsSessionIdArenaRouteImport } from './routes/sessions_.$sessionId.arena'
 import { Route as SessionsSessionIdChatRouteImport } from './routes/sessions_.$sessionId.chat'
+import { Route as SessionsSessionIdCheckinRouteImport } from './routes/sessions_.$sessionId.checkin'
 import { Route as SessionsSessionIdHostRouteImport } from './routes/sessions_.$sessionId.host'
 import { Route as SessionsSessionIdInfoRouteImport } from './routes/sessions_.$sessionId.info'
 import { Route as SessionsSessionIdPaymentsRouteImport } from './routes/sessions_.$sessionId.payments'
 import { Route as SessionsSessionIdRecapRouteImport } from './routes/sessions_.$sessionId.recap'
 import { Route as SessionsSessionIdRequestsRouteImport } from './routes/sessions_.$sessionId.requests'
+import { Route as SessionsSessionIdReviewRouteImport } from './routes/sessions_.$sessionId.review'
 import { Route as SessionsSessionIdScanRouteImport } from './routes/sessions_.$sessionId.scan'
 import { Route as SessionsSessionIdSettingsRouteImport } from './routes/sessions_.$sessionId.settings'
 import { Route as SettingsAccountChangePasswordRouteImport } from './routes/settings.account.change-password'
@@ -2074,20 +2074,9 @@ const MatchMatchIdVerifyRoute = MatchMatchIdVerifyRouteImport.update({
   path: '/match/$matchId/verify',
   getParentRoute: () => rootRouteImport,
 } as any)
-const SessionsSessionIdCheckinRoute =
-  SessionsSessionIdCheckinRouteImport.update({
-    id: '/checkin',
-    path: '/checkin',
-    getParentRoute: () => SessionsSessionIdRoute,
-  } as any)
 const SessionsSessionIdQrRoute = SessionsSessionIdQrRouteImport.update({
   id: '/qr',
   path: '/qr',
-  getParentRoute: () => SessionsSessionIdRoute,
-} as any)
-const SessionsSessionIdReviewRoute = SessionsSessionIdReviewRouteImport.update({
-  id: '/review',
-  path: '/review',
   getParentRoute: () => SessionsSessionIdRoute,
 } as any)
 const SessionsNewPinRoute = SessionsNewPinRouteImport.update({
@@ -2105,6 +2094,12 @@ const SessionsSessionIdChatRoute = SessionsSessionIdChatRouteImport.update({
   path: '/sessions/$sessionId/chat',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SessionsSessionIdCheckinRoute =
+  SessionsSessionIdCheckinRouteImport.update({
+    id: '/sessions_/$sessionId/checkin',
+    path: '/sessions/$sessionId/checkin',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const SessionsSessionIdHostRoute = SessionsSessionIdHostRouteImport.update({
   id: '/sessions_/$sessionId/host',
   path: '/sessions/$sessionId/host',
@@ -2132,6 +2127,11 @@ const SessionsSessionIdRequestsRoute =
     path: '/sessions/$sessionId/requests',
     getParentRoute: () => rootRouteImport,
   } as any)
+const SessionsSessionIdReviewRoute = SessionsSessionIdReviewRouteImport.update({
+  id: '/sessions_/$sessionId/review',
+  path: '/sessions/$sessionId/review',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SessionsSessionIdScanRoute = SessionsSessionIdScanRouteImport.update({
   id: '/sessions_/$sessionId/scan',
   path: '/sessions/$sessionId/scan',
@@ -2884,17 +2884,17 @@ export interface FileRoutesByFullPath {
   '/lovable/email/events': typeof LovableEmailEventsRoute
   '/match/$matchId/scan-audit': typeof MatchMatchIdScanAuditRoute
   '/match/$matchId/verify': typeof MatchMatchIdVerifyRoute
-  '/sessions/$sessionId/checkin': typeof SessionsSessionIdCheckinRoute
   '/sessions/$sessionId/qr': typeof SessionsSessionIdQrRoute
-  '/sessions/$sessionId/review': typeof SessionsSessionIdReviewRoute
   '/sessions/new/pin': typeof SessionsNewPinRoute
   '/sessions/$sessionId/arena': typeof SessionsSessionIdArenaRoute
   '/sessions/$sessionId/chat': typeof SessionsSessionIdChatRoute
+  '/sessions/$sessionId/checkin': typeof SessionsSessionIdCheckinRoute
   '/sessions/$sessionId/host': typeof SessionsSessionIdHostRoute
   '/sessions/$sessionId/info': typeof SessionsSessionIdInfoRoute
   '/sessions/$sessionId/payments': typeof SessionsSessionIdPaymentsRoute
   '/sessions/$sessionId/recap': typeof SessionsSessionIdRecapRoute
   '/sessions/$sessionId/requests': typeof SessionsSessionIdRequestsRoute
+  '/sessions/$sessionId/review': typeof SessionsSessionIdReviewRoute
   '/sessions/$sessionId/scan': typeof SessionsSessionIdScanRoute
   '/sessions/$sessionId/settings': typeof SessionsSessionIdSettingsRoute
   '/settings/account/change-password': typeof SettingsAccountChangePasswordRoute
@@ -3290,17 +3290,17 @@ export interface FileRoutesByTo {
   '/lovable/email/events': typeof LovableEmailEventsRoute
   '/match/$matchId/scan-audit': typeof MatchMatchIdScanAuditRoute
   '/match/$matchId/verify': typeof MatchMatchIdVerifyRoute
-  '/sessions/$sessionId/checkin': typeof SessionsSessionIdCheckinRoute
   '/sessions/$sessionId/qr': typeof SessionsSessionIdQrRoute
-  '/sessions/$sessionId/review': typeof SessionsSessionIdReviewRoute
   '/sessions/new/pin': typeof SessionsNewPinRoute
   '/sessions/$sessionId/arena': typeof SessionsSessionIdArenaRoute
   '/sessions/$sessionId/chat': typeof SessionsSessionIdChatRoute
+  '/sessions/$sessionId/checkin': typeof SessionsSessionIdCheckinRoute
   '/sessions/$sessionId/host': typeof SessionsSessionIdHostRoute
   '/sessions/$sessionId/info': typeof SessionsSessionIdInfoRoute
   '/sessions/$sessionId/payments': typeof SessionsSessionIdPaymentsRoute
   '/sessions/$sessionId/recap': typeof SessionsSessionIdRecapRoute
   '/sessions/$sessionId/requests': typeof SessionsSessionIdRequestsRoute
+  '/sessions/$sessionId/review': typeof SessionsSessionIdReviewRoute
   '/sessions/$sessionId/scan': typeof SessionsSessionIdScanRoute
   '/sessions/$sessionId/settings': typeof SessionsSessionIdSettingsRoute
   '/settings/account/change-password': typeof SettingsAccountChangePasswordRoute
@@ -3703,17 +3703,17 @@ export interface FileRoutesById {
   '/lovable/email/events': typeof LovableEmailEventsRoute
   '/match/$matchId/scan-audit': typeof MatchMatchIdScanAuditRoute
   '/match/$matchId/verify': typeof MatchMatchIdVerifyRoute
-  '/sessions/$sessionId/checkin': typeof SessionsSessionIdCheckinRoute
   '/sessions/$sessionId/qr': typeof SessionsSessionIdQrRoute
-  '/sessions/$sessionId/review': typeof SessionsSessionIdReviewRoute
   '/sessions/new/pin': typeof SessionsNewPinRoute
   '/sessions_/$sessionId/arena': typeof SessionsSessionIdArenaRoute
   '/sessions_/$sessionId/chat': typeof SessionsSessionIdChatRoute
+  '/sessions_/$sessionId/checkin': typeof SessionsSessionIdCheckinRoute
   '/sessions_/$sessionId/host': typeof SessionsSessionIdHostRoute
   '/sessions_/$sessionId/info': typeof SessionsSessionIdInfoRoute
   '/sessions_/$sessionId/payments': typeof SessionsSessionIdPaymentsRoute
   '/sessions_/$sessionId/recap': typeof SessionsSessionIdRecapRoute
   '/sessions_/$sessionId/requests': typeof SessionsSessionIdRequestsRoute
+  '/sessions_/$sessionId/review': typeof SessionsSessionIdReviewRoute
   '/sessions_/$sessionId/scan': typeof SessionsSessionIdScanRoute
   '/sessions_/$sessionId/settings': typeof SessionsSessionIdSettingsRoute
   '/settings/account/change-password': typeof SettingsAccountChangePasswordRoute
@@ -4115,17 +4115,17 @@ export interface FileRouteTypes {
     | '/lovable/email/events'
     | '/match/$matchId/scan-audit'
     | '/match/$matchId/verify'
-    | '/sessions/$sessionId/checkin'
     | '/sessions/$sessionId/qr'
-    | '/sessions/$sessionId/review'
     | '/sessions/new/pin'
     | '/sessions/$sessionId/arena'
     | '/sessions/$sessionId/chat'
+    | '/sessions/$sessionId/checkin'
     | '/sessions/$sessionId/host'
     | '/sessions/$sessionId/info'
     | '/sessions/$sessionId/payments'
     | '/sessions/$sessionId/recap'
     | '/sessions/$sessionId/requests'
+    | '/sessions/$sessionId/review'
     | '/sessions/$sessionId/scan'
     | '/sessions/$sessionId/settings'
     | '/settings/account/change-password'
@@ -4521,17 +4521,17 @@ export interface FileRouteTypes {
     | '/lovable/email/events'
     | '/match/$matchId/scan-audit'
     | '/match/$matchId/verify'
-    | '/sessions/$sessionId/checkin'
     | '/sessions/$sessionId/qr'
-    | '/sessions/$sessionId/review'
     | '/sessions/new/pin'
     | '/sessions/$sessionId/arena'
     | '/sessions/$sessionId/chat'
+    | '/sessions/$sessionId/checkin'
     | '/sessions/$sessionId/host'
     | '/sessions/$sessionId/info'
     | '/sessions/$sessionId/payments'
     | '/sessions/$sessionId/recap'
     | '/sessions/$sessionId/requests'
+    | '/sessions/$sessionId/review'
     | '/sessions/$sessionId/scan'
     | '/sessions/$sessionId/settings'
     | '/settings/account/change-password'
@@ -4933,17 +4933,17 @@ export interface FileRouteTypes {
     | '/lovable/email/events'
     | '/match/$matchId/scan-audit'
     | '/match/$matchId/verify'
-    | '/sessions/$sessionId/checkin'
     | '/sessions/$sessionId/qr'
-    | '/sessions/$sessionId/review'
     | '/sessions/new/pin'
     | '/sessions_/$sessionId/arena'
     | '/sessions_/$sessionId/chat'
+    | '/sessions_/$sessionId/checkin'
     | '/sessions_/$sessionId/host'
     | '/sessions_/$sessionId/info'
     | '/sessions_/$sessionId/payments'
     | '/sessions_/$sessionId/recap'
     | '/sessions_/$sessionId/requests'
+    | '/sessions_/$sessionId/review'
     | '/sessions_/$sessionId/scan'
     | '/sessions_/$sessionId/settings'
     | '/settings/account/change-password'
@@ -5184,11 +5184,13 @@ export interface RootRouteChildren {
   MatchMatchIdVerifyRoute: typeof MatchMatchIdVerifyRoute
   SessionsSessionIdArenaRoute: typeof SessionsSessionIdArenaRoute
   SessionsSessionIdChatRoute: typeof SessionsSessionIdChatRoute
+  SessionsSessionIdCheckinRoute: typeof SessionsSessionIdCheckinRoute
   SessionsSessionIdHostRoute: typeof SessionsSessionIdHostRoute
   SessionsSessionIdInfoRoute: typeof SessionsSessionIdInfoRoute
   SessionsSessionIdPaymentsRoute: typeof SessionsSessionIdPaymentsRoute
   SessionsSessionIdRecapRoute: typeof SessionsSessionIdRecapRoute
   SessionsSessionIdRequestsRoute: typeof SessionsSessionIdRequestsRoute
+  SessionsSessionIdReviewRoute: typeof SessionsSessionIdReviewRoute
   SessionsSessionIdScanRoute: typeof SessionsSessionIdScanRoute
   SessionsSessionIdSettingsRoute: typeof SessionsSessionIdSettingsRoute
   TournamentsTournamentIdManageRoute: typeof TournamentsTournamentIdManageRoute
@@ -7502,25 +7504,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MatchMatchIdVerifyRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/sessions/$sessionId/checkin': {
-      id: '/sessions/$sessionId/checkin'
-      path: '/checkin'
-      fullPath: '/sessions/$sessionId/checkin'
-      preLoaderRoute: typeof SessionsSessionIdCheckinRouteImport
-      parentRoute: typeof SessionsSessionIdRoute
-    }
     '/sessions/$sessionId/qr': {
       id: '/sessions/$sessionId/qr'
       path: '/qr'
       fullPath: '/sessions/$sessionId/qr'
       preLoaderRoute: typeof SessionsSessionIdQrRouteImport
-      parentRoute: typeof SessionsSessionIdRoute
-    }
-    '/sessions/$sessionId/review': {
-      id: '/sessions/$sessionId/review'
-      path: '/review'
-      fullPath: '/sessions/$sessionId/review'
-      preLoaderRoute: typeof SessionsSessionIdReviewRouteImport
       parentRoute: typeof SessionsSessionIdRoute
     }
     '/sessions/new/pin': {
@@ -7542,6 +7530,13 @@ declare module '@tanstack/react-router' {
       path: '/sessions/$sessionId/chat'
       fullPath: '/sessions/$sessionId/chat'
       preLoaderRoute: typeof SessionsSessionIdChatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sessions_/$sessionId/checkin': {
+      id: '/sessions_/$sessionId/checkin'
+      path: '/sessions/$sessionId/checkin'
+      fullPath: '/sessions/$sessionId/checkin'
+      preLoaderRoute: typeof SessionsSessionIdCheckinRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/sessions_/$sessionId/host': {
@@ -7577,6 +7572,13 @@ declare module '@tanstack/react-router' {
       path: '/sessions/$sessionId/requests'
       fullPath: '/sessions/$sessionId/requests'
       preLoaderRoute: typeof SessionsSessionIdRequestsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sessions_/$sessionId/review': {
+      id: '/sessions_/$sessionId/review'
+      path: '/sessions/$sessionId/review'
+      fullPath: '/sessions/$sessionId/review'
+      preLoaderRoute: typeof SessionsSessionIdReviewRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/sessions_/$sessionId/scan': {
@@ -8748,15 +8750,11 @@ const LeaguesLeagueIdRouteWithChildren = LeaguesLeagueIdRoute._addFileChildren(
 )
 
 interface SessionsSessionIdRouteChildren {
-  SessionsSessionIdCheckinRoute: typeof SessionsSessionIdCheckinRoute
   SessionsSessionIdQrRoute: typeof SessionsSessionIdQrRoute
-  SessionsSessionIdReviewRoute: typeof SessionsSessionIdReviewRoute
 }
 
 const SessionsSessionIdRouteChildren: SessionsSessionIdRouteChildren = {
-  SessionsSessionIdCheckinRoute: SessionsSessionIdCheckinRoute,
   SessionsSessionIdQrRoute: SessionsSessionIdQrRoute,
-  SessionsSessionIdReviewRoute: SessionsSessionIdReviewRoute,
 }
 
 const SessionsSessionIdRouteWithChildren =
@@ -8964,11 +8962,13 @@ const rootRouteChildren: RootRouteChildren = {
   MatchMatchIdVerifyRoute: MatchMatchIdVerifyRoute,
   SessionsSessionIdArenaRoute: SessionsSessionIdArenaRoute,
   SessionsSessionIdChatRoute: SessionsSessionIdChatRoute,
+  SessionsSessionIdCheckinRoute: SessionsSessionIdCheckinRoute,
   SessionsSessionIdHostRoute: SessionsSessionIdHostRoute,
   SessionsSessionIdInfoRoute: SessionsSessionIdInfoRoute,
   SessionsSessionIdPaymentsRoute: SessionsSessionIdPaymentsRoute,
   SessionsSessionIdRecapRoute: SessionsSessionIdRecapRoute,
   SessionsSessionIdRequestsRoute: SessionsSessionIdRequestsRoute,
+  SessionsSessionIdReviewRoute: SessionsSessionIdReviewRoute,
   SessionsSessionIdScanRoute: SessionsSessionIdScanRoute,
   SessionsSessionIdSettingsRoute: SessionsSessionIdSettingsRoute,
   TournamentsTournamentIdManageRoute: TournamentsTournamentIdManageRoute,
