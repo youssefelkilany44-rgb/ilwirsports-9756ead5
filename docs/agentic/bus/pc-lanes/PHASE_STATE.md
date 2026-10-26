@@ -21,12 +21,12 @@ Latest owner model instruction overrides older Haiku text: GPT-6 Luna, reasoning
 
 | Lane | Priority | Agent | Status | Depends on | Next |
 |---|---|---|---|---|---|
-| RV1 | P1 | rv1_resume | running | existing claims migration | Resume remaining RV1 items; B6 enum sync |
+| RV1 | P1 | rv1_resume | running | existing claims migration | B2–B4 reported complete; coordinator review pending; continue B5–B6 |
 | RV2 | P1 | unassigned | queued | RV1 integration | Reminder nudge/MCP/router leftovers |
 | RV3 | P1 | unassigned | queued | RV2 integration | Wire review cards |
 | RV4 | P1 | unassigned | queued | RV3 integration | Verified-email guest claim |
-| SB-A | P1 | sba_resume | running | none | SB-06 7/7 coordinator-verified; SB-17 reported 4/4, verify after lane; continue SB-30 |
-| SB-B | P1 | sbb_resume | running | none | SB-04 reported 8/8; coordinator verification pending; continue SB-12 |
+| SB-A | P1 | sba_resume | running | none | SB-06 7/7 coordinator-verified; SB-17 4/4 and SB-30 1/1 reported, root verification pending; continue SB-32 |
+| SB-B | P1 | sbb_resume | running | none | SB-04 8/8 and SB-12 2/2 reported; SB-22 map/import pins in progress; coordinator verification pending |
 | SB-C | P1 | unassigned | ready | none | Co-host grant/revoke UI |
 | SB-D | P1 | unassigned | ready | none | Host move pitch UI |
 | SB-E | P1 | unassigned | ready | none | Waitlist on Out |
@@ -56,4 +56,11 @@ Latest owner model instruction overrides older Haiku text: GPT-6 Luna, reasoning
 - 2026-10-27 interruption recovery: confirmed no child agents remained active; resumed RV1/SB-A/SB-B with GPT-6 Luna max in their existing isolated worktrees. Confirmed SB-A reported SB-06 as 7/7; independent rerun pending. SB-B retained recurrence/i18n partials; worker asked to validate/fix syntax before continuing. RV1 worktree clean; worker restarted from full prompt.
 - 2026-10-27 coordinator verification: SB-A `sessions-filter-persistence.test.ts` passed 7/7 in its isolated worktree. This confirms SB-06's focused test only; remaining SB-A tasks are still open.
 - 2026-10-27 worker checkpoint (unverified): SB-B reports SB-04 recurrence/i18n syntax fixed; focused recurrence suite 8/8 and daily-to-weekly negative control 1/8, byte-identical restore recorded in lane status. Coordinator rerun/source review pending; SB-12 is next.
+- 2026-10-27 worker checkpoint (unverified): SB-B reports SB-12 chip-state tests 2/2; injective negative control made both fail, restored source hash matches SB-04. Coordinator rerun/review pending; SB-22 next.
+- 2026-10-27 SB-B SB-22 checkpoint: production-import sweep found only `_tabs.sessions.tsx` importing `SessionMapView` (its use is dead); worker will preserve the component while fixing route/map pins and verify actual imports. Implementation and tests pending.
 - 2026-10-27 worker checkpoint (unverified): SB-A reports SB-17 `/play` head pins plus crawlability evidence complete, focused test 4/4. Coordinator rerun/source review pending; SB-30 is next. E2E not run by instruction.
+- 2026-10-27 worker checkpoint (unverified): SB-A reports the real `llms.txt` GET handler filter/slug test passed 1/1, with a test-double negative control showing thin slug leakage when filtering is disabled; restore hash recorded in lane status. Root rerun/review pending; SB-32 next.
+- 2026-10-27 worker checkpoint (unverified): RV1 reports B2 tests red 3/4 for missing member copy and ur/fr locale coverage. Clean-base checks report `022-rv-nudges` 11/13 (2 expected player-list failures) and `leaderboards-period-override` 0/3 (missing locale-store provider); root must confirm classification before final report. B2 production fix has not started.
+- 2026-10-27 worker checkpoint (unverified): RV1 reports B2 member-specific copy implemented, four app locale entries plus preserved zh/ta, focused test 4/4 and negative control 1/4 with byte-identical restore hash in status. Root review pending; B3 next.
+- 2026-10-27 worker checkpoint (unverified): RV1 reports B3 translated `review_attendance` reason label and attendance filter; focused suite 2/2, red-first 2/2, negative control 1/2 with byte-identical restore. Root review pending; B4 next.
+- 2026-10-27 worker checkpoint (unverified): RV1 reports B4 retained the no-streak reason set, added the default-no policy comment and source guard, 2/2 pass, negative control 1/2 with byte-identical restore. Root review pending; B5 next.
