@@ -178,7 +178,7 @@ async function assertCanReadSeasonCloseReadiness(
   supabase: any,
   userId: string,
   seasonId: string,
-  assertStaffRole: (supabase: any, userId: string, roles: readonly string[]) => Promise<unknown>,
+  assertStaffRole: (supabase: any, userId: string, roles: readonly any[]) => Promise<unknown>,
 ): Promise<void> {
   const { data: season } = await supabase
     .from("league_seasons")

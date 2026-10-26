@@ -115,9 +115,13 @@ describe("bulk enable / disable", () => {
     const payload = h.setFlags.mock.calls[0][0];
     expect(payload.data.flags.every((f: { enabled: boolean }) => f.enabled === true)).toBe(true);
     // Phase C re-review: the switches show the saved state without waiting for realtime.
-    await waitFor(() =>
-      expect(screen.getAllByRole("switch").every((s) => s.getAttribute("aria-checked") === "true")).toBe(true),
-    );
+    // 024 FR-028: "Enable all" switches every module on, and never the policy switch. The policy switch
+    // (clubs_may_create_leagues) is registered last, so it is the last switch rendered and must stay off.
+    await waitFor(() => {
+      const states = screen.getAllByRole("switch").map((s) => s.getAttribute("aria-checked"));
+      expect(states.slice(0, -1).every((v) => v === "true")).toBe(true);
+      expect(states[states.length - 1]).toBe("false");
+    });
   });
 
   it("a refused bulk write leaves every switch where it was", async () => {

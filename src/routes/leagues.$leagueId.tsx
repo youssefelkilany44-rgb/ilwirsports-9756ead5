@@ -20,8 +20,7 @@ import { MemberFeeDiscount } from "@/components/membership/MemberFeeDiscount";
 import { AvatarTier, asDisplayTier } from "@/components/identity/AvatarTier";
 import { createSafeChannel } from "@/integrations/supabase/safe-channel";
 import { useUserId } from "@/hooks/use-user-id";
-import { getSeasonScorers } from "@/lib/league-match-events.functions";
-import { playerLineLabel } from "@/lib/league-match-events";
+import { LeaderBoards } from "@/components/leagues/LeaderBoards";
 import { getSeasonMvps, getFixtureMvp } from "@/lib/league-sheet-confirm.functions";
 import { useMembership } from "@/hooks/use-membership";
 import { StandingsRankUp } from "@/components/leagues/StandingsRankUp";
@@ -392,7 +391,7 @@ function LeagueDetail() {
       {tab === "teams" && activeSeasonId && (
         <TeamsTab seasonId={activeSeasonId} leagueId={leagueId} />
       )}
-      {tab === "scorers" && activeSeasonId && <ScorersTab seasonId={activeSeasonId} />}
+      {tab === "scorers" && activeSeasonId && <ScorersTab leagueId={leagueId} seasonId={activeSeasonId} />}
       {tab === "mvp" && activeSeasonId && <SeasonMvpTab seasonId={activeSeasonId} />}
 
       {scoringOpen && (
@@ -1445,54 +1444,13 @@ function TeamsTab({ seasonId, leagueId }: { seasonId: string; leagueId: string }
 }
 
 /**
- * Season scorers — the golden boot, the assists chart, the discipline table.
- * A league could not answer any of these until league_match_events existed
- * (migration 20260831060000), because a fixture stored two integers and
- * nothing about who put them there.
+ * Season leaders (spec 024 US4, T033): top scorers, assists, yellow and red cards, and the season MVP
+ * award board, five each with "View all". Confirmed events only (see src/lib/leagues/leaders.ts).
  */
-function ScorersTab({ seasonId }: { seasonId: string }) {
-  const scorersFn = useServerFn(getSeasonScorers);
-  const { data, isLoading } = useQuery({
-    queryKey: ["league-scorers", seasonId],
-    queryFn: () => scorersFn({ data: { season_id: seasonId, limit: 25 } }),
-  });
-
-  if (isLoading) return <div className="px-4 mt-6 text-sm text-muted-foreground">Loading…</div>;
-  const scorers = data?.scorers ?? [];
-  if (scorers.length === 0)
-    return (
-      <div className="px-4 mt-6">
-        <div className="rounded-2xl border border-border bg-card/40 p-6 text-center text-sm text-muted-foreground">
-          No score sheets recorded yet. The organizer fills these in from the league console after
-          each match.
-        </div>
-      </div>
-    );
-
+function ScorersTab({ leagueId, seasonId }: { leagueId: string; seasonId: string }) {
   return (
     <div className="px-4 mt-5">
-      <ul className="divide-y divide-border/60 overflow-hidden rounded-2xl border border-border">
-        {scorers.map((p, i) => (
-          <li
-            key={`${p.teamId}:${p.userId}`}
-            className="flex items-center gap-3 bg-card/60 px-3 py-3"
-          >
-            <span className="w-6 shrink-0 text-right font-mono text-[13px] tabular-nums text-mist">
-              {i + 1}
-            </span>
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm text-pearl">{p.displayName ?? "Player"}</p>
-              <p className="truncate font-mono text-[11px] text-mist">{playerLineLabel(p)}</p>
-            </div>
-            <span className="shrink-0 font-mono text-lg tabular-nums text-emerald-glow">
-              {p.goals}
-            </span>
-          </li>
-        ))}
-      </ul>
-      <p className="mt-3 text-center text-[11px] text-muted-foreground">
-        Ranked by goals, then assists. Own goals are not counted against a player here.
-      </p>
+      <LeaderBoards leagueId={leagueId} seasonId={seasonId} mode="top" />
     </div>
   );
 }

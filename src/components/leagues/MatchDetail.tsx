@@ -36,6 +36,15 @@ export interface MatchDetailSquad {
   is_starter: boolean;
 }
 
+export type MatchDetailMediaKind = "full_match" | "veo" | "gallery";
+
+/** A pasted, validated https link on this fixture (spec 024 FR-031). Links only: never embedded. */
+export interface MatchDetailMedia {
+  kind: MatchDetailMediaKind;
+  url: string;
+  label: string;
+}
+
 export interface MatchDetailProps {
   fixture: MatchDetailFixture;
   state: MatchDetailState;
@@ -43,8 +52,16 @@ export interface MatchDetailProps {
   squads: MatchDetailSquad[];
   /** Set only when the player of the match is decided. */
   mvp?: { name: string } | null;
+  /** Public match media (FR-012). The section is hidden when this is empty or absent. */
+  media?: MatchDetailMedia[];
   onRetry?: () => void;
 }
+
+const MEDIA_KIND_LABEL: Record<MatchDetailMediaKind, string> = {
+  full_match: "Full Match",
+  veo: "Veo",
+  gallery: "Gallery",
+};
 
 const minuteLabel = (m: number | null) => (m == null ? "—" : `${m}'`);
 
@@ -56,7 +73,15 @@ function byMinute(a: MatchDetailEvent, b: MatchDetailEvent): number {
   return a.minute - b.minute;
 }
 
-export function MatchDetail({ fixture, state, events, squads, mvp, onRetry }: MatchDetailProps) {
+export function MatchDetail({
+  fixture,
+  state,
+  events,
+  squads,
+  mvp,
+  media,
+  onRetry,
+}: MatchDetailProps) {
   const [tab, setTab] = useState<"summary" | "lineups">("summary");
   const confirmed = isConfirmedResult(fixture);
   const { home, away } = fixture;
@@ -80,6 +105,12 @@ export function MatchDetail({ fixture, state, events, squads, mvp, onRetry }: Ma
         {confirmed && (
           <p className="text-center text-[10px] font-bold uppercase tracking-[0.2em] text-gold">
             FT
+          </p>
+        )}
+        {fixture.status === "void" && (
+          // FR-023: a void match counts for neither team. Label only; no points, GD or GS.
+          <p className="text-center text-[10px] font-bold uppercase tracking-[0.2em] text-rose-200">
+            Void
           </p>
         )}
       </header>
@@ -143,6 +174,29 @@ export function MatchDetail({ fixture, state, events, squads, mvp, onRetry }: Ma
       {state === "ready" && tab === "lineups" && (
         <LineupsPane home={home} away={away} squads={squads} />
       )}
+
+      {media && media.length > 0 && (
+        <section aria-label="Match media" className="space-y-2 border-t border-white/10 pt-4">
+          <ul className="flex flex-wrap gap-2">
+            {media.map((m, i) => (
+              <li key={`${m.kind}-${i}`}>
+                <a
+                  href={m.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex min-h-11 items-center gap-2 rounded-full border border-gold/40 bg-gold/10 px-4 text-[11px] font-bold uppercase tracking-[0.16em] text-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow"
+                >
+                  <span>{MEDIA_KIND_LABEL[m.kind]}</span>
+                  <span className="font-medium normal-case tracking-normal text-pearl">
+                    {m.label}
+                  </span>
+                  <span className="sr-only">(opens in a new tab)</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </section>
   );
 }
@@ -161,15 +215,16 @@ function SummaryPane({
   sideName: (teamId: string) => string;
 }) {
   if (!confirmed) {
+    // A void match is labelled Void whatever its sheet says: an open dispute on a void match is moot.
     const message =
-      fixture.sheet_status === "disputed"
-        ? "Result under dispute"
-        : fixture.status === "played"
-          ? "Result awaiting captain confirmation"
-          : fixture.status === "postponed"
-            ? "Postponed"
-            : fixture.status === "void"
-              ? "Void"
+      fixture.status === "void"
+        ? "Void"
+        : fixture.sheet_status === "disputed"
+          ? "Result under dispute"
+          : fixture.status === "played"
+            ? "Result awaiting captain confirmation"
+            : fixture.status === "postponed"
+              ? "Postponed"
               : "Not played yet";
     return <p className="text-sm text-mist">{message}</p>;
   }

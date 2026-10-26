@@ -6,6 +6,9 @@ import { useId, type ReactNode } from "react";
 import { useI18n } from "@/lib/i18n";
 import type { StaffStage } from "@/lib/leagues/staff-stages";
 import { STAGE_ORDER, type StageReason } from "./stage-model";
+import { MediaLinks, type MediaLinksFixture } from "./MediaLinks";
+import { ResultsReview } from "./ResultsReview";
+import { Disputes } from "./Disputes";
 
 export interface ShellStage {
   key: StaffStage;
@@ -22,6 +25,30 @@ export interface LeagueAdminShellProps {
   error: string | null;
   /** Optional detail per stage, rendered inside that stage's section. */
   details?: Partial<Record<StaffStage, ReactNode>>;
+  /** Fixtures for the staff Media panel. Mounted only in the Media stage, and only when that stage is editable. */
+  mediaFixtures?: MediaLinksFixture[];
+  /** The league the page is for. Results and Disputes mount only when this is set and the stage is editable. */
+  leagueId?: string;
+}
+
+/**
+ * The Media stage shows the staff panel when it is editable for this holder. Results and Disputes mount
+ * their review panels (T027) when editable. Other stages render `details` only.
+ */
+function stageDetail(
+  stage: ShellStage,
+  details: LeagueAdminShellProps["details"],
+  mediaFixtures: MediaLinksFixture[] | undefined,
+  leagueId: string | undefined,
+): ReactNode {
+  if (stage.key === "media" && stage.access === "editable" && mediaFixtures) {
+    return <MediaLinks fixtures={mediaFixtures} />;
+  }
+  if (stage.access === "editable" && leagueId) {
+    if (stage.key === "results") return <ResultsReview leagueId={leagueId} />;
+    if (stage.key === "disputes") return <Disputes leagueId={leagueId} />;
+  }
+  return details?.[stage.key];
 }
 
 function StageSection({
@@ -80,6 +107,8 @@ export function LeagueAdminShell({
   loading,
   error,
   details,
+  mediaFixtures,
+  leagueId,
 }: LeagueAdminShellProps) {
   const { t } = useI18n();
 
@@ -132,7 +161,11 @@ export function LeagueAdminShell({
       <ol className="space-y-3">
         {ordered.map((stage) => (
           <li key={stage.key}>
-            <StageSection stage={stage} details={details?.[stage.key]} t={t} />
+            <StageSection
+              stage={stage}
+              details={stageDetail(stage, details, mediaFixtures, leagueId)}
+              t={t}
+            />
           </li>
         ))}
       </ol>

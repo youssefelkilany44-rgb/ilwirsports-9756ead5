@@ -128,3 +128,55 @@ describe("MatchDetail — lineups (T020)", () => {
     expect(screen.getByText(/no lineup submitted/i)).toBeTruthy();
   });
 });
+
+// Spec 024 T037 (US5, FR-012): public match media. Pasted links only; no embeds; visible to guests.
+describe("MatchDetail — public media links (T037, FR-012)", () => {
+  const media = [
+    { kind: "full_match" as const, url: "https://www.youtube.com/watch?v=full1", label: "Full match" },
+    { kind: "veo" as const, url: "https://youtu.be/veo1", label: "Veo angle" },
+    { kind: "gallery" as const, url: "https://photos.app.goo.gl/album1", label: "Match photos" },
+  ];
+
+  it("shows Full Match, Veo and Gallery as external links that open in a new tab safely", () => {
+    render(<MatchDetail fixture={confirmed} state="ready" events={events} squads={[]} media={media} />);
+    const region = screen.getByRole("region", { name: /match media/i });
+    const links = within(region).getAllByRole("link");
+    expect(links).toHaveLength(3);
+    for (const link of links) {
+      expect(link).toHaveAttribute("target", "_blank");
+      expect(link.getAttribute("rel")).toBe("noopener noreferrer");
+    }
+    expect(within(region).getByRole("link", { name: /Full Match/ })).toHaveAttribute(
+      "href",
+      "https://www.youtube.com/watch?v=full1",
+    );
+    expect(within(region).getByRole("link", { name: /Veo/ })).toHaveAttribute("href", "https://youtu.be/veo1");
+    expect(within(region).getByRole("link", { name: /Gallery/ })).toHaveAttribute(
+      "href",
+      "https://photos.app.goo.gl/album1",
+    );
+  });
+
+  it("hides the media section when there are no links", () => {
+    render(<MatchDetail fixture={confirmed} state="ready" events={events} squads={[]} media={[]} />);
+    expect(screen.queryByRole("region", { name: /match media/i })).toBeNull();
+  });
+
+  it("hides the media section when no media prop is passed", () => {
+    render(<MatchDetail fixture={confirmed} state="ready" events={events} squads={[]} />);
+    expect(screen.queryByRole("region", { name: /match media/i })).toBeNull();
+  });
+
+  it("renders no embedded player or frame, only links", () => {
+    const { container } = render(
+      <MatchDetail fixture={confirmed} state="ready" events={events} squads={[]} media={media} />,
+    );
+    expect(container.querySelector("iframe, video, embed, object")).toBeNull();
+  });
+
+  it("still shows the links to a signed-out visitor, because the public read is open to guests", () => {
+    render(<MatchDetail fixture={confirmed} state="signed_out" events={[]} squads={[]} media={media} />);
+    const region = screen.getByRole("region", { name: /match media/i });
+    expect(within(region).getAllByRole("link")).toHaveLength(3);
+  });
+});

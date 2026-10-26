@@ -7,7 +7,13 @@ import { Home as HomeIcon, Calendar, MessageCircle, Shield, ShoppingBag, Trophy,
 import { supabase } from "@/integrations/supabase/client";
 import { safeSubscribe, safeRemoveChannel } from "@/integrations/supabase/safe-channel";
 import { setFeatureFlags } from "@/lib/feature-flags.functions";
-import { FEATURE_KEYS, type FeatureFlag, type FeatureKey } from "@/lib/feature-flags";
+import {
+  FEATURE_KEYS,
+  MODULE_FEATURE_KEYS,
+  flagDefaultEnabled,
+  type FeatureFlag,
+  type FeatureKey,
+} from "@/lib/feature-flags";
 import { Switch } from "@/components/ui/switch";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -57,6 +63,11 @@ const META: Record<FeatureKey, { label: string; desc: string; Icon: typeof HomeI
     desc: "Bland-powered voice call to unconfirmed players near kickoff",
     Icon: PhoneCall,
   },
+  clubs_may_create_leagues: {
+    label: "Clubs may create leagues",
+    desc: "Off: only ILWIR creates leagues. On: a club league waits in the review queue until ILWIR approves it.",
+    Icon: Trophy,
+  },
 };
 
 type Draft = Record<FeatureKey, FeatureFlag>;
@@ -93,7 +104,7 @@ function AdminFeaturesPage() {
         const row = data?.find((r: any) => r.key === k);
         map[k] = {
           key: k,
-          enabled: row?.enabled ?? true,
+          enabled: row?.enabled ?? flagDefaultEnabled(k),
           status: row?.status === "maintenance" ? "maintenance" : "coming_soon",
           title: row?.title ?? null,
           message: row?.message ?? null,
@@ -197,7 +208,7 @@ function AdminFeaturesPage() {
 
   async function bulkSet(enabled: boolean) {
     if (!draft) return;
-    const rows = FEATURE_KEYS.map((k) => ({
+    const rows = MODULE_FEATURE_KEYS.map((k) => ({
       key: k,
       enabled,
       status: draft[k].status,
@@ -210,7 +221,7 @@ function AdminFeaturesPage() {
       return;
     }
     // The switches show the saved state without waiting for the realtime echo.
-    for (const k of FEATURE_KEYS) {
+    for (const k of MODULE_FEATURE_KEYS) {
       update(k, { enabled });
       markSaved(k);
     }
@@ -268,7 +279,7 @@ function AdminFeaturesPage() {
     );
   }
 
-  const enabledCount = FEATURE_KEYS.filter((k) => draft[k].enabled).length;
+  const enabledCount = MODULE_FEATURE_KEYS.filter((k) => draft[k].enabled).length;
 
   return (
     <div className="mx-auto max-w-5xl p-6 md:p-8">
@@ -285,7 +296,7 @@ function AdminFeaturesPage() {
         <div className="mt-4 flex flex-wrap items-center gap-2">
           <div className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1 text-[11px] text-muted-foreground">
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-            {enabledCount} of {FEATURE_KEYS.length} modules live
+            {enabledCount} of {MODULE_FEATURE_KEYS.length} modules live
           </div>
           <button
             onClick={() => setBulkConfirm(true)}

@@ -12,7 +12,8 @@ export type FeatureKey =
   | "tournaments"
   | "memberships"
   | "home_store_drops"
-  | "ai_calls";
+  | "ai_calls"
+  | "clubs_may_create_leagues";
 
 export const FEATURE_KEYS: FeatureKey[] = [
   "home",
@@ -24,7 +25,27 @@ export const FEATURE_KEYS: FeatureKey[] = [
   "memberships",
   "home_store_drops",
   "ai_calls",
+  "clubs_may_create_leagues",
 ];
+
+/**
+ * Switches that set who may act (spec 024 FR-028), not whether a module is on. Bulk enable and disable never
+ * touch them, so "enable all modules" can never open league creation to clubs.
+ */
+export const POLICY_FEATURE_KEYS: FeatureKey[] = ["clubs_may_create_leagues"];
+
+/** Module switches: the keys the admin "enable all" and the live count apply to. */
+export const MODULE_FEATURE_KEYS: FeatureKey[] = FEATURE_KEYS.filter(
+  (k) => !POLICY_FEATURE_KEYS.includes(k),
+);
+
+/**
+ * What the admin switch shows for a key with no feature_flags row. Module switches keep the historical ON
+ * (unchanged). Policy switches fail closed: no row means OFF (spec 024 FR-028).
+ */
+export function flagDefaultEnabled(key: FeatureKey): boolean {
+  return !POLICY_FEATURE_KEYS.includes(key);
+}
 
 export type FeatureFlag = {
   key: FeatureKey;
@@ -90,6 +111,16 @@ DEFAULTS.ai_calls = {
   status: "coming_soon",
   title: "AI Confirm Calls",
   message: "ILWIR will call players who don't reply, so you never chase anyone.",
+};
+
+// Policy switch, fail closed. No row means OFF: clubs cannot create leagues until ILWIR turns this on.
+// Mirrored by src/test/league-club-flag-ui.test.tsx.
+DEFAULTS.clubs_may_create_leagues = {
+  key: "clubs_may_create_leagues",
+  enabled: false,
+  status: "coming_soon",
+  title: "Clubs may create leagues",
+  message: "Leagues are created by ILWIR.",
 };
 
 const Ctx = createContext<FlagMap>(DEFAULTS);

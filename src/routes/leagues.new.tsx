@@ -1,10 +1,11 @@
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { SignInToContinue } from "@/components/auth/SignInToContinue";
-import { useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { ArrowLeft, Loader2, Trophy } from "lucide-react";
 import { toast } from "sonner";
-import { createLeague } from "@/lib/leagues.functions";
+import { createClubLeague, getClubLeaguePolicy } from "@/lib/leagues/club-league-create.functions";
+import type { ClubCreatePolicy } from "@/lib/leagues/club-league-create";
 import { useUserId } from "@/hooks/use-user-id";
 import { BackButton } from "@/components/navigation/BackButton";
 import { useI18n } from "@/lib/i18n";
@@ -30,17 +31,71 @@ function NewLeague() {
   const uid = useUserId();
   const navigate = useNavigate();
   const { clubId, clubIdInvalid } = Route.useSearch();
-  const create = useServerFn(createLeague);
+  const create = useServerFn(createClubLeague);
+  const sportLabelId = useId();
 
   const [name, setName] = useState("");
   const [sport, setSport] = useState<(typeof SPORTS)[number]>("futsal");
   const [city, setCity] = useState("");
   const [description, setDescription] = useState("");
   const [busy, setBusy] = useState(false);
+  // The server decides who may create (spec 024 FR-029, FR-030). Null means "not known yet".
+  const [policy, setPolicy] = useState<ClubCreatePolicy | null>(null);
+
+  useEffect(() => {
+    if (!uid) return;
+    let alive = true;
+    getClubLeaguePolicy()
+      .then((p) => {
+        if (alive) setPolicy(p as ClubCreatePolicy);
+      })
+      .catch(() => {
+        // Fail closed: if the policy cannot be read, the form stays hidden.
+        if (alive) setPolicy({ canCreate: false, reason: "flag_off" });
+      });
+    return () => {
+      alive = false;
+    };
+  }, [uid]);
 
   if (!uid) {
     return (
       <SignInToContinue message={t("leagues.new.signInBody")} action={t("leagues.new.signIn")} />
+    );
+  }
+
+  if (policy === null) {
+    return (
+      <div className="min-h-dvh px-4 pt-6 pb-[calc(var(--bottom-nav-h)+1.25rem)]">
+        <p role="status" className="text-sm text-muted-foreground">
+          {/* i18n: move to resources */}
+          Checking who can create a league…
+        </p>
+      </div>
+    );
+  }
+
+  if (!policy.canCreate) {
+    return (
+      <div className="min-h-dvh pb-[calc(var(--bottom-nav-h)+1.25rem)]">
+        <div className="px-4 pt-6 flex items-center gap-3">
+          <BackButton fallbackTo="/compete" />
+        </div>
+        <section className="mx-4 mt-6 space-y-3 rounded-2xl border border-border bg-card p-5">
+          {/* i18n: move to resources */}
+          <h1 className="text-lg font-semibold text-foreground">Leagues are created by ILWIR</h1>
+          <p className="text-sm text-muted-foreground">
+            League creation is run by ILWIR staff for now. Contact us and we will set your league up
+            with you.
+          </p>
+          <Link
+            to="/contact"
+            className="inline-flex min-h-11 items-center rounded-xl border border-primary/40 bg-primary/10 px-4 text-sm font-semibold text-primary"
+          >
+            Contact ILWIR
+          </Link>
+        </section>
+      </div>
     );
   }
 
@@ -108,15 +163,19 @@ function NewLeague() {
             className="mt-2 w-full rounded-xl bg-background border border-border px-4 py-3 text-sm"
           />
         </label>
-        <label className="block">
-          <span className="text-xs uppercase tracking-wider text-muted-foreground">
+        <div className="block">
+          <span
+            id={sportLabelId}
+            className="text-xs uppercase tracking-wider text-muted-foreground"
+          >
             {t("leagues.new.sport")}
           </span>
-          <div className="mt-2 grid grid-cols-4 gap-2">
+          <div role="group" aria-labelledby={sportLabelId} className="mt-2 grid grid-cols-4 gap-2">
             {SPORTS.map((s) => (
               <button
                 key={s}
                 type="button"
+                aria-pressed={sport === s}
                 onClick={() => setSport(s)}
                 className={`rounded-xl border px-3 py-2 text-xs capitalize ${sport === s ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground"}`}
               >
@@ -124,7 +183,7 @@ function NewLeague() {
               </button>
             ))}
           </div>
-        </label>
+        </div>
         <label className="block">
           <span className="text-xs uppercase tracking-wider text-muted-foreground">
             {t("leagues.new.city")}

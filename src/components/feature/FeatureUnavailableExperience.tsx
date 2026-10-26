@@ -99,6 +99,15 @@ const CONFIG: Record<FeatureKey, FeatureUnavailableConfig> = {
     fallbackLabel: "Open chats",
     fallbackTo: "/chats",
   },
+  // Policy switch, not a page: the create page renders its own "Leagues are created by ILWIR" state.
+  // The entry exists so every FeatureKey has copy and the Record stays exhaustive.
+  clubs_may_create_leagues: {
+    Icon: Trophy,
+    eyebrow: "Club leagues",
+    capabilities: ["Staff-run leagues", "Club leagues after approval", "Clear review status"],
+    fallbackLabel: "Open Compete",
+    fallbackTo: "/compete",
+  },
 };
 
 export function FeatureUnavailableExperience({ flag }: { flag: FeatureFlag }) {

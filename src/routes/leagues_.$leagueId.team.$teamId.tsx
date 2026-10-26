@@ -23,6 +23,7 @@ import { MvpVote } from "@/components/leagues/MvpVote";
 import { PostponeRequest } from "@/components/leagues/PostponeRequest";
 import { listPublicLeagueTeams } from "@/lib/public-league-teams";
 import { ClubAffiliationBadge } from "@/components/clubs/ClubAffiliationBadge";
+import { TeamSquadAndResults } from "@/components/leagues/TeamSquadAndResults";
 import { useI18n } from "@/lib/i18n";
 
 export const Route = createFileRoute("/leagues_/$leagueId/team/$teamId")({
@@ -168,6 +169,11 @@ function TeamHq() {
         >
           {t("league.hq.leagueLink")}
         </Link>
+      </div>
+
+      {/* Team page content (spec 024 T034): squad by display name and confirmed results, above the captain tabs. */}
+      <div className="mt-5 px-4">
+        <TeamSquadAndResults teamId={teamId} />
       </div>
 
       <div className="mt-5 flex gap-2 px-4">

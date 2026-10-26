@@ -240,18 +240,20 @@ describe("the console mounts it", () => {
 
 describe("the season scorers reach a screen", () => {
   const page = read("src/routes/leagues.$leagueId.tsx");
+  // Spec 024 T033: the scorers tab renders the confirmed-event leaders (LeaderBoards). The copy moved there.
+  const leaders = read("src/components/leagues/LeaderBoards.tsx");
 
   it("Scorers is a tab on the league page, not an unreachable server fn", () => {
     expect(page).toContain('["scorers", "Scorers"]');
     expect(page).toContain("<ScorersTab");
-    expect(page).toContain("getSeasonScorers");
+    expect(page).toContain("<LeaderBoards");
   });
 
   it("says what to do when nothing has been recorded yet", () => {
-    expect(page).toContain("No score sheets recorded yet");
+    expect(leaders).toContain("Leaders appear after the first recorded event");
   });
 
   it("declares how the ranking works rather than leaving it to guesswork", () => {
-    expect(page).toContain("Ranked by goals, then assists");
+    expect(leaders).toContain("Equal counts share a rank");
   });
 });
