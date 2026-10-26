@@ -3055,16 +3055,16 @@ export async function grantSessionCoHostCore(
   if (coHostCan("grant_session_co_host")) {
     throw new Error("FORBIDDEN: Co-hosts cannot grant co-host permissions.");
   }
-  const { error: upsertError } = await supabaseAdmin.from("session_co_hosts").upsert(
-    {
-      session_id: sessionId,
-      user_id: targetUserId,
-      granted_by: context.userId,
-      revoked_at: null,
-    },
-    { onConflict: "session_id,user_id" },
-  );
-  if (upsertError) throw new Error(upsertError.message);
+  // Plain insert against the partial-unique active-row index (uq_active_co_host).
+  // A 23505 means an active row already exists for this pair: the grant is
+  // already in effect, so it is idempotent success (still audited below).
+  const { error: insertError } = await supabaseAdmin.from("session_co_hosts").insert({
+    session_id: sessionId,
+    user_id: targetUserId,
+    granted_by: context.userId,
+    revoked_at: null,
+  });
+  if (insertError && insertError.code !== "23505") throw new Error(insertError.message);
   await auditCoHostChange(
     supabaseAdmin,
     "grant_session_co_host",

@@ -51,6 +51,7 @@ const PARTICIPANT_ID = "22222222-2222-4222-8222-222222222222";
 const adminFrom = supabaseAdmin.from as unknown as ReturnType<typeof vi.fn>;
 
 let auditInserts: any[];
+let inserts: Array<{ row: any }>;
 let upserts: Array<{ row: any; conf: any }>;
 let updates: Array<{ patch: any; steps: Array<[string, unknown]> }>;
 
@@ -59,10 +60,12 @@ function stubAdmin(opts: {
   session?: any;
   sessionError?: { message: string };
   auditError?: { message: string };
+  insertError?: { message: string; code?: string };
   upsertError?: { message: string };
   updateError?: { message: string };
 }) {
   auditInserts = [];
+  inserts = [];
   upserts = [];
   updates = [];
   adminFrom.mockImplementation((table: string) => {
@@ -82,6 +85,12 @@ function stubAdmin(opts: {
     }
     if (table === "session_co_hosts") {
       return {
+        insert: (row: any) => {
+          inserts.push({ row });
+          return Promise.resolve(
+            opts.insertError ? { error: opts.insertError } : { error: null },
+          );
+        },
         upsert: (row: any, conf: any) => {
           upserts.push({ row, conf });
           return Promise.resolve(
@@ -229,14 +238,16 @@ describe("Packet S1 — session co-host management", () => {
     });
     expect(res).toEqual({ success: true, sessionId: SESSION_ID, targetUserId: TARGET });
 
-    expect(upserts).toHaveLength(1);
-    expect(upserts[0].row).toMatchObject({
+    // Plain insert: the only unique index is (session_id,user_id,revoked_at)
+    // NULLS NOT DISTINCT, so an ON CONFLICT (session_id,user_id) target is invalid.
+    expect(upserts).toHaveLength(0);
+    expect(inserts).toHaveLength(1);
+    expect(inserts[0].row).toMatchObject({
       session_id: SESSION_ID,
       user_id: TARGET,
       granted_by: HOST,
       revoked_at: null,
     });
-    expect(upserts[0].conf).toMatchObject({ onConflict: "session_id,user_id" });
 
     expect(auditInserts).toHaveLength(1);
     expect(auditInserts[0]).toMatchObject({
@@ -262,6 +273,35 @@ describe("Packet S1 — session co-host management", () => {
       (grantSessionCoHost as any)({ data: grantInput, context: { userId: STRANGER } }),
     ).rejects.toThrow("FORBIDDEN: Only the session host can grant co-host permissions.");
     expect(upserts).toHaveLength(0);
+    expect(inserts).toHaveLength(0);
+    expect(auditInserts).toHaveLength(0);
+  });
+
+  it("s1-grant-already-active-idempotent: a 23505 duplicate on an active row is success, audited", async () => {
+    stubAdminSession();
+    // Simulate the partial-unique violation: the target already holds an active row.
+    stubAdmin({
+      session: { id: SESSION_ID, host_id: HOST },
+      insertError: { code: "23505", message: "duplicate key value violates unique constraint uq_active_co_host" },
+    });
+    const res = await (grantSessionCoHost as any)({
+      data: grantInput,
+      context: { userId: HOST },
+    });
+    expect(res).toEqual({ success: true, sessionId: SESSION_ID, targetUserId: TARGET });
+    expect(inserts).toHaveLength(1);
+    expect(auditInserts).toHaveLength(1);
+    expect(auditInserts[0]).toMatchObject({ action: "grant_session_co_host" });
+  });
+
+  it("s1-grant-insert-error-surfaced: a non-duplicate insert error is thrown and not audited", async () => {
+    stubAdmin({
+      session: { id: SESSION_ID, host_id: HOST },
+      insertError: { code: "42501", message: "permission denied for table session_co_hosts" },
+    });
+    await expect(
+      (grantSessionCoHost as any)({ data: grantInput, context: { userId: HOST } }),
+    ).rejects.toThrow("permission denied for table session_co_hosts");
     expect(auditInserts).toHaveLength(0);
   });
 

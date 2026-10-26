@@ -12,6 +12,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { requireAuthClient, getClientUserId } from "@/lib/require-auth-client";
 import { SportSettingsPanel } from "@/components/sessions/SportSettingsPanel";
+import { CoHostSection } from "@/components/sessions/CoHostSection";
 import { PremiumButton } from "@/components/ui/ilwir";
 import { StickyActionBar } from "@/components/layout/StickyActionBar";
 import {
@@ -116,6 +117,8 @@ function SessionSettingsEdit() {
         ) : (
           <SportSettingsPanel sportName={sportName} value={value} onChange={setValue} />
         )}
+        {/* Mounted outside the sport branch so co-host management works for sessions with no sport. */}
+        <CoHostSection sessionId={sessionId} isHost />
       </main>
 
       {sportName && (

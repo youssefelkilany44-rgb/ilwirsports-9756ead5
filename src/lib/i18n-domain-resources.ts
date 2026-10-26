@@ -15,9 +15,11 @@ import { leaguesCopy } from "@/lib/i18n/domains/leagues";
 import { membershipCopy } from "@/lib/i18n/domains/membership";
 import { paymentsCopy } from "@/lib/i18n/domains/payments";
 import { sessionsLineupCopy } from "@/lib/i18n/domains/sessions-lineup";
+import { sessionsLineupHostCopy } from "@/lib/i18n/domains/sessions-lineup-host";
 import { sessionsPageCopy } from "@/lib/i18n/domains/sessions-page";
 import { sessionsReviewCopy } from "@/lib/i18n/domains/sessions-review";
 import { sessionsReviewNudgeCopy } from "@/lib/i18n/domains/sessions-review-nudge";
+import { sessionCoHostsCopy } from "@/lib/i18n/domains/session-cohosts";
 import { shellCopy } from "@/lib/i18n/domains/shell";
 import { storeCopy } from "@/lib/i18n/domains/store";
 
@@ -42,9 +44,11 @@ const DOMAIN_FILES = [
   membershipCopy,
   paymentsCopy,
   sessionsLineupCopy,
+  sessionsLineupHostCopy,
   sessionsPageCopy,
   sessionsReviewCopy,
   sessionsReviewNudgeCopy,
+  sessionCoHostsCopy,
   shellCopy,
   storeCopy,
 ] as const;
@@ -66,9 +70,11 @@ const en = {
   ...membershipCopy.en,
   ...paymentsCopy.en,
   ...sessionsLineupCopy.en,
+  ...sessionsLineupHostCopy.en,
   ...sessionsPageCopy.en,
   ...sessionsReviewCopy.en,
   ...sessionsReviewNudgeCopy.en,
+  ...sessionCoHostsCopy.en,
   ...shellCopy.en,
   ...storeCopy.en,
 } as const;

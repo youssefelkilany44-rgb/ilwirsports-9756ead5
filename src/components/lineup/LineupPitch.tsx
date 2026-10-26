@@ -45,6 +45,8 @@ export type LineupPitchProps = {
   onPick?: (teamIndex: number, slot: string) => void;
   /** The viewer tapped their own filled spot. Makes that badge a button. */
   onMineTap?: (teamIndex: number, slot: string) => void;
+  /** Host or admin only: a Move action on each filled token. Gets the team, slot and player id. */
+  onHostTap?: (teamIndex: number, slot: string, userId: string) => void;
 };
 
 /** Obsidian turf: a soft graphite vignette. The faint stripes are an SVG pattern, never bright green. */
@@ -103,6 +105,7 @@ export function LineupPitch({
   format,
   onPick,
   onMineTap,
+  onHostTap,
 }: LineupPitchProps) {
   const { t } = useI18n();
   const turfId = useId();
@@ -156,7 +159,7 @@ export function LineupPitch({
         data-pitch-field
         className="relative mx-auto aspect-[3/4] w-full max-w-sm overflow-hidden rounded-3xl border border-white/10 shadow-[inset_0_0_70px_rgba(0,0,0,0.75),0_18px_40px_-18px_rgba(0,0,0,0.9)]"
         style={{ backgroundColor: "#0e1014", backgroundImage: FIELD_BACKGROUND }}
-        aria-hidden={mode === "view" && !interactiveMine ? true : undefined}
+        aria-hidden={mode === "view" && !interactiveMine && !onHostTap ? true : undefined}
       >
         <svg
           viewBox="0 0 100 133"
@@ -249,6 +252,16 @@ export function LineupPitch({
                 <span className="text-[10px] uppercase tracking-[0.18em] text-mist">
                   {slot.label}
                 </span>
+                {onHostTap && (
+                  <button
+                    type="button"
+                    aria-label={t("sessions.lineup.host.moveLabel", { name: spot.displayName })}
+                    onClick={() => onHostTap(teamIndex, slot.key, spot.userId)}
+                    className="min-h-11 min-w-11 rounded-full px-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-glow motion-safe:transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow"
+                  >
+                    {t("sessions.lineup.host.move")}
+                  </button>
+                )}
               </div>
             );
           }

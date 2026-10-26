@@ -11,6 +11,7 @@ import { useQuery } from "@tanstack/react-query";
 import { PremiumButton, PremiumSheet } from "@/components/ui/ilwir";
 import { LineupPitch } from "@/components/lineup/LineupPitch";
 import { LineupTeamTabs } from "@/components/lineup/LineupTeamTabs";
+import { HostMoveSheet, type HostMovePlayer } from "@/components/lineup/HostMoveSheet";
 import type { LineupView } from "@/components/lineup/types";
 import type { PublicLineupView } from "@/lib/lineup/lineup-types";
 import { formationsFor } from "@/lib/lineup/formations";
@@ -22,7 +23,8 @@ import {
 import { useI18n } from "@/lib/i18n";
 
 export type SessionLineupQueryData =
-  { kind: "member"; view: LineupView | null } | { kind: "guest"; view: PublicLineupView | null };
+  | { kind: "member"; view: LineupView | null }
+  | { kind: "guest"; view: PublicLineupView | null };
 
 export function lineupQueryKey(sessionId: string, viewerId: string | null) {
   return ["session-lineup", sessionId, viewerId ?? null] as const;
@@ -185,6 +187,8 @@ export function SessionLineupBlock({
   const [mineOpen, setMineOpen] = useState(false);
   const [releasing, setReleasing] = useState(false);
   const [releaseError, setReleaseError] = useState<string | null>(null);
+  // SB-23: the host (or admin, per the server's canEdit) moves a player from a token on the pitch.
+  const [hostPlayer, setHostPlayer] = useState<HostMovePlayer | null>(null);
   const data = query.data ?? null;
   const { t } = useI18n();
 
@@ -293,7 +297,36 @@ export function SessionLineupBlock({
         format={view.format}
         onPick={(teamIndex, slot) => onPick?.(teamIndex, slot)}
         onMineTap={member && mine ? () => setMineOpen(true) : undefined}
+        onHostTap={
+          member?.canEdit
+            ? (teamIndex, slot, userId) => {
+                const who = member.spots.find((s) => s.userId === userId);
+                setHostPlayer({
+                  userId,
+                  displayName: who?.displayName ?? "",
+                  teamIndex,
+                  slot,
+                });
+              }
+            : undefined
+        }
       />
+      {member?.canEdit && (
+        <HostMoveSheet
+          open={hostPlayer !== null}
+          onOpenChange={(open) => {
+            if (!open) setHostPlayer(null);
+          }}
+          sessionId={sessionId}
+          view={member}
+          player={hostPlayer}
+          onMoved={() => {
+            setHostPlayer(null);
+            void query.refetch();
+          }}
+          onRefresh={() => void query.refetch()}
+        />
+      )}
       {member && mine && (
         <PremiumSheet
           open={mineOpen}
