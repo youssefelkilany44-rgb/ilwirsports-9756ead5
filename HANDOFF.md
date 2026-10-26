@@ -1,3 +1,11 @@
+## 2026-10-27 — RV3/SB-F returned, repair workers + SB-G active
+
+- Main remains the verified implementation release 29c8f3b0e; latest coordinator docs before this checkpoint 473acee66 on cloud/023. No RV3/SB-F source integrated or pushed.
+- RV3: incomplete; negative control left cancelled-session guard mutated. Correct implementation backup is retained in w-rv3-1027. Coordinator normalized comparison confirmed only guard mutation versus backup, plus line-ending differences. New worker sa-0-16bf2ec4 restores through normal tools and tests; must also review missing authoritative progress count.
+- SB-F: first pass claims 142 passed/10 skipped, not coordinator-verified. New worker sa-1-d6ff5f50 reviews production query operator, shared QA parity, own lint debt and narrowed waterfall pin before acceptance.
+- SB-G: sa-2-aaa372fb started in w-sb-g-1027 @473acee66 after integrated SB-E. Migration file allowed; no live SQL. All three workers use Haiku 5.5 max. No tsc/build while these workers run.
+- NOT DONE: repairs/review/final tests, remaining session and league lanes, Lovable sync/build/Publish/live verification, C5 and Phase D. Canonical record: docs/agentic/bus/pc-lanes/PHASE_STATE.md.
+
 ## 2026-10-27 — Hermes wave 0 pushed to main; wave 1 workers active
 
 - RELEASE: origin/main verified at 29c8f3b0e342f1c78176f9489e50962fe2f112ca, same as the cloud/023 implementation checkpoint. Fast-forward push succeeded after the mandatory hook printed PRE-PUSH GUARD: OK.
