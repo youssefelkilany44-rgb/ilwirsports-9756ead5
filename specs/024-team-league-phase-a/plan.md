@@ -268,3 +268,145 @@ Verdict: **NEEDS WORK** (default for a spec with no built or live evidence).
 - What is not proven: anything in journey.md is a design. The futbola.my reference page was not fetched (network); its layout is from the owner's screenshot only (`research.md` tags). Competitor claims are secondhand.
 - Required before "ready": T001 answers the UNVERIFIED names; T024 settles `confirmed`; owner accepts or overrides O-1..O-3; T055 apply; T056 live evidence at 375 px; T057 measured.
 - Not claimed here: any live behaviour, any deployed build, any test pass in the target database.
+
+## T001/T002 findings (024-A1 lane, 2026-10-26)
+
+Worker: lane 024-A1, branch `cloud/023`. Evidence is grep and file reads only; no tsc, no build, no install, no commit. Local vitest runs only.
+
+### T001 — UNVERIFIED names resolved
+
+| Name | Finding | Evidence (file:line) | Status |
+|---|---|---|---|
+| Feature-flag registry behind `@/lib/feature-flags` | Resolves to `src/lib/feature-flags.tsx`. `FEATURE_KEYS` is declared there; `admin.features.tsx` imports it. Sibling modules: `feature-flags.functions.ts`, `feature-flag-cache.ts`. | `src/routes/admin.features.tsx:10`; `src/lib/feature-flags.tsx:17` (`export const FEATURE_KEYS`) | Verified |
+| Fixture generator RPC for team leagues | Still not found. No league-specific generator exists in SQL or TS. The generation action is `generate_fixtures` in the staff MCP tool. | `src/lib/mcp/tools/staff-team-league-action.ts:42,47` | Verified absent. Owner task: T034/T041 |
+| Approve-registration | Not an RPC. It is a server function that updates `league_teams` directly with `.update({status:"confirmed", approved_by, approved_at})`. It applies only when the team is `pending_payment` and the season fee is 0. The MCP tool calls it. | `src/lib/leagues.functions.ts:520` (`approveRegistration`), `:541` (guard), `:547` (update); `src/lib/mcp/tools/staff-team-league-action.ts:14,47,123,212` | Verified. The name for the RPC in the spec is wrong. |
+| `league_teams` crest and short-code columns | Absent. The base table has no crest, logo, badge or short-code column. The only later additions are `club_id`, `featured`, `currency`. | Table def `supabase/migrations/20260617211958_eb330809-d3ed-41fe-87b9-cdebddbacb66.sql:95-109`; `20260903010000_league_teams_club_id.sql:24`; `20260704192948_6f528f03-76ec-4457-83ee-88191900f563.sql:1-2`; `20260926101000_team_registration_authority.sql:3` | Verified absent. Crest work in T033 needs a new column in M-series or a later migration. |
+| `league_mvp_votes` result shape | Not re-read in this lane (not in T001's acceptance path beyond the table above). Still UNVERIFIED for shape; the table name exists per the verified-names table. | plan.md §Verified names | Still UNVERIFIED (owner: T001 follow-up) |
+| `admin.competitions-queue` lists league drafts | Yes, when the league is submitted. The queue calls `listCompetitionsPendingReview`, which filters on `review_status` (default `pending_review`), not on the draft `status` column. Non-admin league creation sets `review_status = "pending_review"`. Admin creation sets `approved`. A league that is still an unsubmitted draft with `review_status` other than `pending_review` is not listed. | `src/routes/admin.competitions-queue.tsx:49-50`; `src/lib/organizer.functions.ts:830` (export), `:835` (status enum), `:846` (`reviewStatus = data.status ?? "pending_review"`), `:851-859` (`.eq("review_status", reviewStatus)` on `leagues`); `:642` (non-admin → `pending_review`) | Verified (yes, for submitted leagues) |
+| `sheet_status` confirm semantics | `confirmed` is set by captain confirmation, never by staff publish. `confirm_league_match_sheet` sets `confirmed` only when both `home_sheet_confirmed_at` and `away_sheet_confirmed_at` are set. A single captain's sign leaves the fixture `pending_confirm`. The enum is `draft, pending_confirm, confirmed, disputed`. Staff publish is a separate path. This settles spec A-3 and T024. | `supabase/migrations/20260831070000_league_sheet_confirmation_and_mvp.sql:21` (enum), `:87` (RPC), `:110-127` (both-sides rule, `_status := 'confirmed'` at `:126`); `src/lib/league-sheet-confirm.functions.ts:123,126` | Verified |
+| PGlite harness path | `@electric-sql/pglite` is imported directly in each `*.pglite.test.ts`; there is no shared harness module. Examples: `src/test/022-c3-league-lifecycle.pglite.test.ts:9`, `src/test/022-sec-rpc-exposure.pglite.test.ts:18`. `src/test/_helpers/` has no PGlite helper (`fcm-timers.ts`, `redirect-contract.ts`). | as cited | Verified: per-file import, no shared helper |
+| Veo and Google Photos share-link hosts | Not checked (no network fetch in this lane). Allow-list uses the five initial hosts only. Veo host still UNVERIFIED (owner: T004 follow-up with a real link). | spec.md §Unverified | Still UNVERIFIED |
+| Futbola/Sofascore/FotMob/LeagueApps/TeamSnap/Spond pages | Not fetched (network). Out of scope for T001. | spec.md §Unverified | Still UNVERIFIED |
+
+Note on the `www.` host: the spec allow-list is exact-match. `www.youtube.com` is refused by `validateLeagueMediaUrl` (only `youtube.com`, `m.youtube.com`, `youtu.be`, `photos.app.goo.gl`, `photos.google.com` pass). Whether `www.` should be added is an owner or coordinator decision, not made here.
+
+### T002 — migration baseline and M1–M4 timestamps
+
+- Latest `.sql` in `supabase/migrations/`: **`20261026130300_marketing_email_consent.sql`**. tasks.md says `20261026130200_session_articles.sql` is the latest. That is stale: `130300` exists and is newer.
+- Reserved timestamps, all after `20261026130300`:
+  - M1 `20261026140000` league_phase_a_foundation (present in the worktree as an untracked file from the other worker; not touched in this lane)
+  - M2 `20261026140100`
+  - M3 `20261026140200`
+  - M4 `20261026140300`
+- Drizzle mirror: `drizzle/migrations/` has one `.sql` (`0000_club_verification_audit_admin_read.sql`). `supabase/migrations/20261022080000_mirror_drizzle_club_verification_audit_admin_read.sql` mirrors it. A bot commit `fa7a98d88 "Changes"` touched `drizzle/migrations`. Mirror files: none outstanding.
+
+### Baseline (existing league, standings, flex, fixture, season tests), run once each on the current tree
+
+Command per file: `npx vitest run src/test/<file>`. Reds are baseline and were not fixed. 79 files, 6 with reds.
+
+| File | Test Files | Tests |
+|---|---|---|
+| `015-flex-ops.test.tsx` | Test Files 1 passed (1) | Tests 7 passed (7) |
+| `015-flex-qualifier.test.ts` | Test Files 1 passed (1) | Tests 10 passed (10) |
+| `015-flex-scan.test.ts` | Test Files 1 passed (1) | Tests 14 passed (14) |
+| `021-d6-season-readiness-flex.test.ts` | Test Files 1 passed (1) | Tests 7 passed (7) |
+| `021-ver-flex-authority.test.ts` | Test Files 1 passed (1) | Tests 4 passed (4) |
+| `021-ver-flex-set-score.test.ts` | Test Files 1 passed (1) | Tests 13 passed (13) |
+| `022-c-flex-close-resume.test.ts` | Test Files 1 passed (1) | Tests 4 passed (4) |
+| `022-c3-e-admin-close-season.test.ts` | Test Files 1 passed (1) | Tests 6 passed (6) |
+| `022-c3-e-admin-league-flow.test.ts` | Test Files 1 passed (1) | Tests 3 passed (3) |
+| `022-c3-e-league-delete-guard.test.ts` | Test Files 1 passed (1) | Tests 12 passed (12) |
+| `022-c3-e-season-close-dispute-overridable.test.ts` | Test Files 1 passed (1) | Tests 6 passed (6) |
+| `022-c3-e-season-close-override.test.ts` | Test Files 1 passed (1) | Tests 18 passed (18) |
+| `022-c3-e1-season-auto-close.test.ts` | Test Files 1 passed (1) | Tests 16 passed (16) |
+| `022-c3-f-standings-review.test.ts` | Test Files 1 passed (1) | Tests 6 passed (6) |
+| `022-c3-league-lifecycle.pglite.test.ts` | Test Files 1 passed (1) | Tests 29 passed (29) |
+| `022-c3-mcp-league-lifecycle.test.ts` | Test Files 1 passed (1) | Tests 21 passed (21) |
+| `022-c3-public-flex-visibility.test.ts` | Test Files 1 passed (1) | Tests 5 passed (5) |
+| `022-c3-season-reopen-guard.test.ts` | Test Files 1 passed (1) | Tests 9 passed (9) |
+| `022-lg-d6-flex-flow.test.ts` | Test Files 1 passed (1) | Tests 24 passed (24) |
+| `022-lg-d6-flex-readiness.test.ts` | Test Files 1 passed (1) | Tests 13 passed (13) |
+| `022-lg-flex-journey-deleted.test.ts` | Test Files 1 passed (1) | Tests 12 passed (12) |
+| `022-lg-flex-rules.test.ts` | Test Files 1 failed (1) | Tests 1 failed |
+| `022-lg-flex-steps.test.ts` | Test Files 1 failed (1) | Tests 1 failed |
+| `022-mcp-staff-flex.test.ts` | Test Files 1 passed (1) | Tests 13 passed (13) |
+| `022-mcp-staff-team-league.test.ts` | Test Files 1 passed (1) | Tests 9 passed (9) |
+| `022-ux-leagues-cls.test.tsx` | Test Files 1 passed (1) | Tests 6 passed (6) |
+| `022-w4-flex-reschedule.test.ts` | Test Files 1 passed (1) | Tests 9 passed (9) |
+| `022-w4-flex-route-ui.test.ts` | Test Files 1 passed (1) | Tests 11 passed (11) |
+| `022-w4-flex-walkover-season.test.ts` | Test Files 1 passed (1) | Tests 6 passed (6) |
+| `022-w4-league-quick-guide.test.tsx` | Test Files 1 passed (1) | Tests 4 passed (4) |
+| `022-w4-season-close-flex-unplayed.test.ts` | Test Files 1 passed (1) | Tests 9 passed (9) |
+| `023-flex-visuals.test.tsx` | Test Files 1 passed (1) | Tests 27 passed (27) |
+| `admin-league-season1-seed.test.ts` | Test Files 1 failed (1) | Tests 1 failed |
+| `admin-telemetry-club-fixtures.test.ts` | Test Files 1 passed (1) | Tests 23 passed (23) |
+| `club-league-entry.test.ts` | Test Files 1 passed (1) | Tests 23 passed (23) |
+| `confirm-flex-match-repair.test.ts` | Test Files 1 passed (1) | Tests 5 passed (5) |
+| `flex-attendance-integrity.test.ts` | Test Files 1 passed (1) | Tests 12 passed (12) |
+| `flex-club-affiliation.test.ts` | Test Files 1 passed (1) | Tests 29 passed (29) |
+| `flex-entry-discount-badge.test.ts` | Test Files 1 passed (1) | Tests 8 passed (8) |
+| `flex-entry-member-discount-server.test.ts` | Test Files 1 passed (1) | Tests 6 passed (6) |
+| `flex-league-team-security.test.ts` | Test Files 1 passed (1) | Tests 4 passed (4) |
+| `flex-links.test.ts` | Test Files 1 passed (1) | Tests 27 passed (27) |
+| `flex-match-result-guard.test.ts` | Test Files 1 passed (1) | Tests 5 passed (5) |
+| `flex-player-exit.test.ts` | Test Files 1 passed (1) | Tests 4 passed (4) |
+| `flex-pro-insights.test.ts` | Test Files 1 passed (1) | Tests 6 passed (6) |
+| `flex-rating-history-access.test.ts` | Test Files 1 passed (1) | Tests 7 passed (7) |
+| `flex-rating-history-server-boundary.test.ts` | Test Files 1 passed (1) | Tests 7 passed (7) |
+| `flex-representation-states.test.ts` | Test Files 1 passed (1) | Tests 12 passed (12) |
+| `flex-scan-attendance-race.test.ts` | Test Files 1 passed (1) | Tests 8 passed (8) |
+| `flex-set-score.test.ts` | Test Files 1 passed (1) | Tests 24 passed (24) |
+| `flex-settled-results.test.ts` | Test Files 1 passed (1) | Tests 12 passed (12) |
+| `flex-write-authority-postgres.test.ts` | Test Files 1 passed (1) | Tests 39 passed (39) |
+| `lane-a-flex-integrity.test.ts` | Test Files 1 passed (1) | Tests 12 passed (12) |
+| `league-fixture-regeneration.test.ts` | Test Files 1 passed (1) | Tests 12 passed (12) |
+| `league-formats-and-club-cta.test.ts` | Test Files 1 failed (1) | Tests 1 failed |
+| `league-match-events.test.ts` | Test Files 1 passed (1) | Tests 32 passed (32) |
+| `league-postponement.test.ts` | Test Files 1 passed (1) | Tests 26 passed (26) |
+| `league-publish.test.ts` | Test Files 1 failed (1) | Tests 2 failed |
+| `league-roster.test.ts` | Test Files 1 passed (1) | Tests 48 passed (48) |
+| `league-sheet-confirm.test.ts` | Test Files 1 passed (1) | Tests 57 passed (57) |
+| `league-team-club-claim.test.ts` | Test Files 1 passed (1) | Tests 3 passed (3) |
+| `leagues-fixes-1008.test.ts` | Test Files 1 passed (1) | Tests 25 passed (25) |
+| `leagues-honours-lock.test.ts` | Test Files 1 passed (1) | Tests 55 passed (55) |
+| `phase-c-flex-doubles.test.tsx` | Test Files 1 passed (1) | Tests 5 passed (5) |
+| `public-league-seasons-permission.test.ts` | Test Files 1 passed (1) | Tests 5 passed (5) |
+| `season-close-blocks-on-dispute.test.ts` | Test Files 1 passed (1) | Tests 1 passed (1) |
+| `season-close-dispatch.test.ts` | Test Files 1 passed (1) | Tests 4 passed (4) |
+| `season-close-finals.test.ts` | Test Files 1 passed (1) | Tests 13 passed (13) |
+| `season-close-idempotency.test.ts` | Test Files 1 passed (1) | Tests 3 passed (3) |
+| `season-close-idempotent.test.ts` | Test Files 1 passed (1) | Tests 1 passed (1) |
+| `season-close-notification-contract.test.ts` | Test Files 1 passed (1) | Tests 2 passed (2) |
+| `season-close-readiness-surface.test.ts` | Test Files 1 passed (1) | Tests 3 passed (3) |
+| `season-close-readiness.test.ts` | Test Files 1 failed (1) | Tests 2 failed |
+| `season-close-scheduler.test.ts` | Test Files 1 passed (1) | Tests 3 passed (3) |
+| `season-qualification-copy.test.ts` | Test Files 1 passed (1) | Tests 2 passed (2) |
+| `season1-seed-migration.test.ts` | Test Files 1 passed (1) | Tests 14 passed (14) |
+| `standings-h2h-real-status.test.ts` | Test Files 1 passed (1) | Tests 6 passed (6) |
+| `standings-head-to-head-wired.test.ts` | Test Files 1 passed (1) | Tests 5 passed (5) |
+| `standings-order.test.ts` | Test Files 1 passed (1) | Tests 12 passed (12) |
+
+Baseline reds (pre-existing, not caused by this lane):
+- `022-lg-flex-rules.test.ts`: T039 R1 divisions, default set E/A/B/C/V.
+- `022-lg-flex-steps.test.ts`: T035 "the season row wires the flex close through the shared close path".
+- `admin-league-season1-seed.test.ts`: SEED-2, generated Supabase types vs migration enum (drift detector).
+- `league-formats-and-club-cta.test.ts`: "stamps it from the sport rather than leaving the column empty".
+- `league-publish.test.ts`: createLeague "still creates a draft" and "sets organizer_user_id".
+- `season-close-readiness.test.ts`: two admin-checklist cases (checklist rendering and close-control enabled).
+
+### T003–T008 record (this lane)
+
+| Task | File | Result |
+|---|---|---|
+| T003 red | `src/test/league-media-url.test.ts` | Failed to resolve `@/lib/leagues/media-url` before T004 |
+| T004 green | `src/lib/leagues/media-url.ts` | 25/25 |
+| T005 red | `src/test/league-tiebreak-v2.test.ts` | 3 v1 cases plus v2 cases failed, `orderStandings` and `ORDERING_VERSION_V2` missing |
+| T006 green | `src/lib/leagues/standings-order.ts` (additive) | 17/17. The v1 code is unchanged: the diff against the pre-change copy has 0 removed lines |
+| T007 red | `src/test/league-staff-stages.test.ts` | Failed to resolve `@/lib/leagues/staff-stages` before T008 |
+| T008 green | `src/lib/leagues/staff-stages.ts` | 13/13 |
+
+v1 unchanged proof: existing `standings-order.test.ts` 12/12, `standings-h2h-real-status.test.ts` 6/6, `standings-head-to-head-wired.test.ts` 5/5, `w3-team-entry-guards.test.ts` 12/12, `competition-entry-rail-and-playoffs.test.ts` 16/16. Plus the v1 cases in `league-tiebreak-v2.test.ts`.
+
+Negative controls (mutate, run, restore, md5 check): media scheme (http allowed) red after the fixture fix; media 60-char cap removed red; stage revocation ignored red; stage league scope ignored red; v2 fair play removed red (2 cases); v2 staff flag inverted red (2 cases); v2 head-to-head removed red (1 case). All restored; md5 matched.
+
+Honest gaps: local vitest only. No tsc (coordinator). No target database, no PGlite of M1, no live. Lint on the six new/changed files shows one error, at `standings-order.ts:113`, in the untouched v1 `compareStandings` signature. It already exists at HEAD and was not changed.

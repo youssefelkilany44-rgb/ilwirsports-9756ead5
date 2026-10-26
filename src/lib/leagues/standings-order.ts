@@ -143,3 +143,149 @@ export function compareStandings(
   if (a.team_id !== b.team_id) return a.team_id < b.team_id ? -1 : 1;
   return 0;
 }
+
+// ─── v2 (spec 024 FR-037) ────────────────────────────────────────────────────
+// Additive. v1 above is the default and is not touched. A season opts into v2
+// through `league_seasons.tiebreak_version`; the caller passes that value here.
+
+/** Version string for the v2 tie-break (points, GD, GS, head-to-head, fair play, staff). */
+export const ORDERING_VERSION_V2 = "v2-pts-gd-gs-h2h-fairplay";
+
+export type TiebreakVersion = typeof ORDERING_VERSION | typeof ORDERING_VERSION_V2;
+
+/** A row that may carry card counts for the fair-play rung. Missing counts read as zero. */
+export interface StandingRowV2 extends StandingRow {
+  yellow_cards?: number | null;
+  red_cards?: number | null;
+}
+
+/**
+ * Fair-play points: one per yellow card, three per red (a red is treated as
+ * three yellows, O-2). Fewer points ranks higher.
+ */
+export function fairPlayPoints(row: StandingRowV2): number {
+  const yellows = Math.max(0, Number(row.yellow_cards) || 0);
+  const reds = Math.max(0, Number(row.red_cards) || 0);
+  return yellows + 3 * reds;
+}
+
+const goalDifference = (r: StandingRow) => r.goals_for - r.goals_against;
+
+/** Points, then goal difference, then goals scored. Never reordered by v2. */
+function countingCompare(a: StandingRow, b: StandingRow): number {
+  if (b.points !== a.points) return b.points - a.points;
+  const gd = goalDifference(b) - goalDifference(a);
+  if (gd !== 0) return gd;
+  return b.goals_for - a.goals_for;
+}
+
+/** Placeholder order for still-tied teams: name then team_id. Not a ranking decision. */
+function placeholderCompare(a: StandingRow, b: StandingRow): number {
+  const nameA = (a.name ?? "").toLowerCase();
+  const nameB = (b.name ?? "").toLowerCase();
+  if (nameA !== nameB) return nameA < nameB ? -1 : 1;
+  if (a.team_id !== b.team_id) return a.team_id < b.team_id ? -1 : 1;
+  return 0;
+}
+
+/** Splits an already-ordered list into runs where `same` holds between neighbours. */
+function runsOf<T>(items: T[], same: (a: T, b: T) => boolean): T[][] {
+  const runs: T[][] = [];
+  for (const item of items) {
+    const last = runs[runs.length - 1];
+    if (last && same(last[0], item)) last.push(item);
+    else runs.push([item]);
+  }
+  return runs;
+}
+
+type FlaggedRow<R> = R & { staff_decision_required: boolean };
+
+/**
+ * Orders one group of teams level on points, GD and GS.
+ * 1. Head-to-head: each team's points against the others in the group (a mini
+ *    league). Higher ranks first.
+ * 2. Fair play: fewer fair-play points ranks first, within each head-to-head run.
+ * 3. Anything still level is flagged `staff_decision_required` and listed in
+ *    placeholder order.
+ */
+function resolveTieGroup<R extends StandingRowV2>(
+  group: R[],
+  h2h: HeadToHeadIndex | undefined,
+): FlaggedRow<R>[] {
+  if (group.length === 1) return [{ ...group[0], staff_decision_required: false }];
+
+  const miniPoints = new Map<string, number>();
+  for (const m of group) {
+    let total = 0;
+    for (const o of group) {
+      if (o.team_id === m.team_id) continue;
+      total += h2h?.[m.team_id]?.[o.team_id] ?? 0;
+    }
+    miniPoints.set(m.team_id, total);
+  }
+
+  const byH2H = [...group].sort(
+    (a, b) => (miniPoints.get(b.team_id) ?? 0) - (miniPoints.get(a.team_id) ?? 0),
+  );
+
+  const out: FlaggedRow<R>[] = [];
+  const sameMini = (a: R, b: R) => miniPoints.get(a.team_id) === miniPoints.get(b.team_id);
+  for (const h2hRun of runsOf(byH2H, sameMini)) {
+    const byFairPlay = [...h2hRun].sort((a, b) => fairPlayPoints(a) - fairPlayPoints(b));
+    for (const fpRun of runsOf(byFairPlay, (a, b) => fairPlayPoints(a) === fairPlayPoints(b))) {
+      if (fpRun.length === 1) {
+        out.push({ ...fpRun[0], staff_decision_required: false });
+      } else {
+        const placeholder = [...fpRun].sort(placeholderCompare);
+        for (const r of placeholder) out.push({ ...r, staff_decision_required: true });
+      }
+    }
+  }
+  return out;
+}
+
+export interface OrderStandingsOptions {
+  /** Head-to-head index. Optional; without it the head-to-head rung is skipped. */
+  h2h?: HeadToHeadIndex;
+  /** Season tie-break version. Omitted means v1. */
+  tiebreak_version?: TiebreakVersion;
+}
+
+/**
+ * Orders standings for one season.
+ *
+ * - `v1` (default): exactly `[...rows].sort(compareStandings)`. Output is
+ *   identical to the pre-v2 behaviour; rows are not flagged.
+ * - `v2`: points, GD and GS are never reordered. Teams level on all three are
+ *   ordered by head-to-head mini-league points, then by fair play (fewest
+ *   cards, red = 3 yellows). Teams still level are flagged
+ *   `staff_decision_required: true` and shown in placeholder order.
+ *
+ * Does not mutate `rows`.
+ */
+export function orderStandings<R extends StandingRowV2>(
+  rows: readonly R[],
+  options?: OrderStandingsOptions & { tiebreak_version?: typeof ORDERING_VERSION },
+): R[];
+export function orderStandings<R extends StandingRowV2>(
+  rows: readonly R[],
+  options: OrderStandingsOptions & { tiebreak_version: typeof ORDERING_VERSION_V2 },
+): FlaggedRow<R>[];
+export function orderStandings<R extends StandingRowV2>(
+  rows: readonly R[],
+  options: OrderStandingsOptions = {},
+): R[] | FlaggedRow<R>[] {
+  const { h2h, tiebreak_version } = options;
+
+  if (tiebreak_version !== ORDERING_VERSION_V2) {
+    return [...rows].sort((a, b) => compareStandings(a, b, h2h));
+  }
+
+  const sorted = [...rows].sort((a, b) => countingCompare(a, b) || placeholderCompare(a, b));
+  const out: FlaggedRow<R>[] = [];
+  for (const group of runsOf(sorted, (a, b) => countingCompare(a, b) === 0)) {
+    out.push(...resolveTieGroup(group, h2h));
+  }
+  return out;
+}
