@@ -1,7 +1,7 @@
 # PC lane phase state — canonical coordinator record
 
 Updated: 2026-10-27 MYT. Coordinator: Codex /root.
-Current work: resume the existing spec 023 session backlog, then spec 024 league lanes. Do not restart spec 022 Phase B or redo completed spec 023 T01–T26.
+Current work: interrupted handoff snapshot for the existing spec 023 session backlog, then spec 024 league lanes. Do not restart spec 022 Phase B or redo completed spec 023 T01–T26. Three workers were interrupted by the latest owner turn; preserve their dirty worktrees and resume from this record.
 Branch: cloud/023. Verified remote base: cc03b3972 (origin/main and origin/cloud/023, fetched this session).
 Coordinator worktree: D:/app/ilwirsports2/_codex_work/workspace-move-recovery/pc-coordinate-1027.
 Latest owner model instruction overrides older Haiku text: GPT-6 Luna, reasoning effort max. Three worker slots available concurrently.
@@ -21,12 +21,12 @@ Latest owner model instruction overrides older Haiku text: GPT-6 Luna, reasoning
 
 | Lane | Priority | Agent | Status | Depends on | Next |
 |---|---|---|---|---|---|
-| RV1 | P1 | rv1_resume | running | existing claims migration | Regression report 30/42 files, 432/478 tests; session-core 9/9; fix own matcher issue and classify remaining reds |
+| RV1 | P1 | rv1_resume | interrupted | existing claims migration | B2–B6 implementation reported complete; regression 30/42 files (432/478), 12 failed/46 tests; fix own matcher issue, classify reds, root-review and tsc pending |
 | RV2 | P1 | unassigned | queued | RV1 integration | Reminder nudge/MCP/router leftovers |
 | RV3 | P1 | unassigned | queued | RV2 integration | Wire review cards |
 | RV4 | P1 | unassigned | queued | RV3 integration | Verified-email guest claim |
-| SB-A | P1 | sba_resume | running | none | SB-06 7/7 coordinator-verified; SB-17 4/4, SB-30 1/1, SB-32 2/2 reported; SB-19 drafted but not run; continue SB-16/18 evidence |
-| SB-B | P1 | sbb_resume | running | none | SB-04 8/8 and SB-12 2/2 reported; SB-22 map/import pins in progress; coordinator verification pending |
+| SB-A | P1 | sba_resume | interrupted | none | SB-06 7/7 coordinator-verified; SB-17 4/4, SB-30 1/1, SB-32 2/2 reported; SB-19 drafted/unrun; SB-16 file exists without checkpoint; SB-18 absent; root review pending |
+| SB-B | P1 | sbb_resume | interrupted | none | SB-04 8/8 and SB-12 2/2 reported; SB-22 source/test edits are partial and untested; SB-05/T082 completion pending |
 | SB-C | P1 | unassigned | ready | none | Co-host grant/revoke UI |
 | SB-D | P1 | unassigned | ready | none | Host move pitch UI |
 | SB-E | P1 | unassigned | ready | none | Waitlist on Out |
@@ -46,6 +46,7 @@ Latest owner model instruction overrides older Haiku text: GPT-6 Luna, reasoning
 - LIVE_DB_PROVEN: a read-only query this session confirmed tracking rows for migrations 140000/140100/140150/140200/140300/160000; do not reapply. Runtime effects remain separately verified.
 - Available tools discovered: Lovable query_database and ILWIR SPORTS connector. No Lovable-agent messaging authorized.
 - No local production build. Publish/live verification, native-speaker review and owner-gated store/marketing work remain open.
+- Handoff snapshot at coordinator HEAD `a0d2737f5`: all three child workers are interrupted, none active. Their worktrees are dirty at base `cc03b3972`; no implementation commits exist and no worker changes are integrated. Root coordinator worktree is clean before this ledger update. Do not reset or remove the worker worktrees.
 - The prior turn was interrupted: the original RV1/SB-A/SB-B agents are no longer active. Their isolated worktrees remain; retained SB-A/SB-B edits were inspected and assigned to replacement workers. SB-A status records SB-06 complete; coordinator reran `src/test/sessions-filter-persistence.test.ts`: 7/7 pass. Prior coordinator tsc process/session disappeared at interruption, so no baseline tsc result is claimed; only one typecheck will run after integration.
 - `spec-implement` SKILL.md and its implementation/TDD references were read. Its prerequisite script selected `specs/020-release-journey-closure`, which is outside this active lane scope; the canonical RV/SB/LG lane prompts for specs 023/024 remain the scope. No spec/task docs were rewritten and no extensions file exists.
 
@@ -70,3 +71,4 @@ Latest owner model instruction overrides older Haiku text: GPT-6 Luna, reasoning
 - 2026-10-27 worker checkpoint (unverified): RV1 reports B5 translated the realtime `review_attendance` label via `useI18n`; focused label test 4/4 with fallback negative control 2/4 and byte-identical watcher restore. Root review pending; B6 enum sync next.
 - 2026-10-27 worker checkpoint (unverified): RV1 reports B6 added `review_attendance` only to both generated `xp_reason` declarations and a focused enum-sync test; test 1/1 red before, 1/1 green after, negative control 1/1 with byte-identical type-file restore. Full RV1 regression/core-contract reruns are in progress; root review pending.
 - 2026-10-27 RV1 regression checkpoint (worker-reported): 30/42 files passed (432/478 tests); 12 files failed (46 tests). `session-core-contract` 9/9 and review-claim PGlite suites passed; `022-rv-nudges` remains 11/13 with the same two baseline player-list mismatches. Many UI failures are `Invalid Chai property` matcher setup, including the touched review-kind test; MCP output failures are outside RV1. Worker will fix only its changed test and provide exact remaining results.
+- 2026-10-27 switch snapshot: user interruption stopped RV1/SB-A/SB-B. RV1 implementation and regression worktree retained; lane's last status file does not include the later 30/42 failure report, so this central record governs until the worker resumes. SB-A has an uncheckpointed `identity-coverage.md` in addition to SB-06/17/30/32 reports; `native-readiness.md` is absent. SB-B has partial untested SB-22 edits in `_tabs.sessions.tsx` and `022-ux-a11y.test.tsx`; its status file still ends after SB-12. Resume by inspecting diffs and continue the same worktrees; do not duplicate tasks.
