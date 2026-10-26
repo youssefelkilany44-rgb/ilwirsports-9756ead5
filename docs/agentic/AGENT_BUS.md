@@ -239,3 +239,8 @@ BOUNDARIES: release/022 only; no subagents, push, live SQL, build/install, Lovab
 ### CHECK-IN 2026-10-26 — Codex GPT-6 — Spec 022 Phase C release/022
 TASK: Continue the verified Phase C work from SWITCH_PROMPT_WORKER.md; finish C3-E-e and proceed in the prescribed task order.
 BOUNDARIES: One worker only; no push, live SQL, build/install, Lovable contact, or secrets. Preserve untracked PROMPT_TEMPLATE.md. Changes stay in the release/022 worktree.
+
+### CHECK-IN 2026-10-26 — Claude (cloud coordinator) — spec 023 on cloud/023
+TASK: Coordinate the cloud queue from CLOUD_SWITCH_PROMPT.md: R1 → T25 → T26 → rest of 023 → 024 Phase A → store audit → reconciliation → merge + live → Phase D.
+TOOLS: `ILWIR_SPORTS` MCP tools present (echo OK). Lovable `query_database` present (SELECT OK on project 30f83fcd; live latest migration 20261026110000; 3 articles). Production domain ilwirsports.app is NOT reachable from this container (proxy 403), so live-domain probes are BLOCKED here. `bun.lock` mirror hosts are also refused: deps come from public npm with `--no-package-lock`.
+BOUNDARIES: Only writer. Branch cloud/023 only until merge law. Haiku workers commit, never push. HitPay SANDBOX. No vite build, no Lovable agent contact, no secrets.
