@@ -7,6 +7,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { spacedStoreFeedAvailability } from "@/lib/store-feed-availability";
+import { feedTitleMatchesStorefront, storefrontForFeedItem } from "@/lib/store-feed-storefront";
 
 async function assertAdmin(supabase: any, userId: string) {
   const { data, error } = await supabase.rpc("has_role", {
@@ -34,7 +35,9 @@ export const getFeedDiff = createServerFn({ method: "GET" })
     const ids = [...new Set(items.map((i) => productIdOf(i.itemGroupId)))];
     const { data: products, error: productsError } = await supabaseAdmin
       .from("products")
-      .select("id, slug, title, description, price_cents, currency, product_variants(stock)")
+      .select(
+        "id, slug, title, description, price_cents, currency, product_variants(id, stock, price_cents)",
+      )
       .in("id", ids.length ? ids : ["00000000-0000-0000-0000-000000000000"]);
     // Never discard the error: a silent null storefront is what hid this bug.
     if (productsError) throw new Error(productsError.message);
@@ -43,13 +46,7 @@ export const getFeedDiff = createServerFn({ method: "GET" })
 
     const rows = items.map((it) => {
       const p = byId.get(productIdOf(it.itemGroupId));
-      const storefront = p
-        ? {
-            title: p.title as string,
-            price: `${((p.price_cents ?? 0) / 100).toFixed(2)} ${(p.currency ?? "MYR").toUpperCase()}`,
-            stock: (p.product_variants ?? []).reduce((n: number, v: any) => n + (v.stock ?? 0), 0),
-          }
-        : null;
+      const storefront = p ? storefrontForFeedItem(p, it.id) : null;
       const google = {
         title: it.title,
         price: it.price,
@@ -68,7 +65,8 @@ export const getFeedDiff = createServerFn({ method: "GET" })
       };
       const warnings: string[] = [];
       if (storefront) {
-        if (storefront.title !== it.title) warnings.push("Title differs from storefront");
+        if (!feedTitleMatchesStorefront(it.title, storefront.title))
+          warnings.push("Title differs from storefront");
         if (storefront.price !== it.price) warnings.push("Price differs from storefront");
         const feedAvailable = it.availability === "preorder" || it.availability === "in_stock";
         const storeAvailable = it.availability === "preorder" || (storefront.stock ?? 0) > 0;

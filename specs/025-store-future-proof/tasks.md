@@ -94,7 +94,7 @@ Source: `specs/025-store-future-proof/audit.md`. One task per GAP, plus Phase D 
   - Test first: `src/test/025-live-edit-preview.test.ts`. Case: a live title edit with no `dry_run` and no token returns a preview, not a write. OWNER DECISION: is preview required for live text edits or only for price?
   - Acceptance: decision recorded; live catalog truth still enforced (existing tests stay green).
 
-- [ ] S016 Feed preview diff not verified this run (audit row 11b) — UNVERIFIED — coordinator: the diff tools were fixed on branch `integration/root-glm-canonical-0909-sy0pld` commit `8bb70d07` (per-variant price, preorder kept for Meta/TikTok; 11/11 tests). Not yet on cloud/023 or main: cherry-pick it as the S016 fix.
+- [x] S016 Feed preview diff not verified this run (audit row 11b) — UNVERIFIED — coordinator: the diff tools were fixed on branch `integration/root-glm-canonical-0909-sy0pld` commit `8bb70d07` (per-variant price, preorder kept for Meta/TikTok; 11/11 tests). Not yet on cloud/023 or main: cherry-pick it as the S016 fix.
   - Missing: `mcp-feed-preview-diff-ids.test.ts` and `021-d3f6-feed-diff.test.ts` were excluded (another worker editing `feed-preview-diff`).
   - Files: `src/lib/mcp/tools/feed-preview-diff.ts` (requireAdmin `:15`).
   - Test first: none new. When the other worker lands, run both excluded files one at a time and record Tests lines.

@@ -7,6 +7,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
+import { spacedStoreFeedAvailability } from "@/lib/store-feed-availability";
 
 async function assertAdmin(supabase: any, userId: string) {
   const { data, error } = await supabase.rpc("has_role", {
@@ -66,7 +67,7 @@ export const getProductFeedDiff = createServerFn({ method: "POST" })
         if (!titleMatches) w.push("Title differs from storefront");
         if (!storefront.hasVariants && storefront.price !== it.price)
           w.push("Price differs from storefront");
-        if (!storefront.hasVariants) {
+        if (!storefront.hasVariants && it.availability !== "preorder") {
           const feedInStock = it.availability === "in_stock";
           const storeInStock = (storefront.stock ?? 0) > 0;
           if (feedInStock !== storeInStock) w.push("Availability differs from live stock");
@@ -92,13 +93,13 @@ export const getProductFeedDiff = createServerFn({ method: "POST" })
       meta: {
         title: it.title,
         price: it.price,
-        availability: it.availability === "in_stock" ? "in stock" : "out of stock",
+        availability: spacedStoreFeedAvailability(it.availability),
         warnings: allWarnings,
       },
       tiktok: {
         title: it.title,
         price: it.price,
-        availability: it.availability === "in_stock" ? "in stock" : "out of stock",
+        availability: spacedStoreFeedAvailability(it.availability),
         warnings: allWarnings,
       },
     };
