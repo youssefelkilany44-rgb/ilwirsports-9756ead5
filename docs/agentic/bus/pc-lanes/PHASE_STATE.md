@@ -21,12 +21,12 @@ Latest owner model instruction overrides older Haiku text: GPT-6 Luna, reasoning
 
 | Lane | Priority | Agent | Status | Depends on | Next |
 |---|---|---|---|---|---|
-| RV1 | P1 | rv1_luna | running | existing claims migration | Honest member XP copy, labels, streak exclusion |
+| RV1 | P1 | rv1_resume | running | existing claims migration | Resume remaining RV1 items; B6 enum sync |
 | RV2 | P1 | unassigned | queued | RV1 integration | Reminder nudge/MCP/router leftovers |
 | RV3 | P1 | unassigned | queued | RV2 integration | Wire review cards |
 | RV4 | P1 | unassigned | queued | RV3 integration | Verified-email guest claim |
-| SB-A | P1 | sba_luna | running | none | Pins and evidence |
-| SB-B | P1 | sbb_luna | running | none | Recurrence/chips/map pins/scroll |
+| SB-A | P1 | sba_resume | running | none | SB-06 reported complete; coordinator rerun pending; continue SB-17 onward |
+| SB-B | P1 | sbb_resume | running | none | Resume recurrence/chips/map pins/scroll; review retained partial diff |
 | SB-C | P1 | unassigned | ready | none | Co-host grant/revoke UI |
 | SB-D | P1 | unassigned | ready | none | Host move pitch UI |
 | SB-E | P1 | unassigned | ready | none | Waitlist on Out |
@@ -46,8 +46,12 @@ Latest owner model instruction overrides older Haiku text: GPT-6 Luna, reasoning
 - LIVE_DB_PROVEN: a read-only query this session confirmed tracking rows for migrations 140000/140100/140150/140200/140300/160000; do not reapply. Runtime effects remain separately verified.
 - Available tools discovered: Lovable query_database and ILWIR SPORTS connector. No Lovable-agent messaging authorized.
 - No local production build. Publish/live verification, native-speaker review and owner-gated store/marketing work remain open.
+- The prior turn was interrupted: the original RV1/SB-A/SB-B agents are no longer active. Their isolated worktrees remain; retained SB-A/SB-B edits were inspected and assigned to replacement workers. SB-A status records SB-06 complete; coordinator reran `src/test/sessions-filter-persistence.test.ts`: 7/7 pass. Prior coordinator tsc process/session disappeared at interruption, so no baseline tsc result is claimed; only one typecheck will run after integration.
+- `spec-implement` SKILL.md and its implementation/TDD references were read. Its prerequisite script selected `specs/020-release-journey-closure`, which is outside this active lane scope; the canonical RV/SB/LG lane prompts for specs 023/024 remain the scope. No spec/task docs were rewritten and no extensions file exists.
 
 ## History
 
 - 2026-10-27: fetched both remote branches at cc03b3972, preserved release/022, created dedicated coordinator and isolated RV1/SB-A/SB-B worktrees. No implementation changes yet.
 - 2026-10-27 checkpoint: RV1/SB-A/SB-B running; session-core verifier PASS 39 assertions. Skill-tool capability is not exposed; workers must record actual SKILL.md reads rather than invent Skill-tool invocations.
+- 2026-10-27 interruption recovery: confirmed no child agents remained active; resumed RV1/SB-A/SB-B with GPT-6 Luna max in their existing isolated worktrees. Confirmed SB-A reported SB-06 as 7/7; independent rerun pending. SB-B retained recurrence/i18n partials; worker asked to validate/fix syntax before continuing. RV1 worktree clean; worker restarted from full prompt.
+- 2026-10-27 coordinator verification: SB-A `sessions-filter-persistence.test.ts` passed 7/7 in its isolated worktree. This confirms SB-06's focused test only; remaining SB-A tasks are still open.
