@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { BackButton } from "@/components/navigation/BackButton";
@@ -14,6 +15,13 @@ import {
   submitGuestSessionReview,
   submitSessionReview,
 } from "@/lib/session-reviews.functions";
+import { claimGuestReview } from "@/lib/session-guest-claim.functions";
+import {
+  clearReviewClaimToken,
+  loadReviewClaimToken,
+  readClaimReviewIdFromLocation,
+} from "@/lib/review-claim-token";
+import { useI18n } from "@/lib/i18n";
 import { uploadReviewPhotosToGallery } from "@/lib/review-photos";
 import { getReviewLocaleCopy, type SupportedReviewLocale } from "@/lib/review-i18n";
 import type {
@@ -97,7 +105,7 @@ export async function submitRouteReview(
       throw friendlyReviewError(new Error("guest_details_missing"), GUEST_DETAILS_COPY);
     }
     try {
-      await deps.submitGuestReview({
+      const saved = await deps.submitGuestReview({
         data: {
           session_id: draft.sessionId,
           stars: draft.stars,
@@ -107,8 +115,15 @@ export async function submitRouteReview(
           guest_name: guestName,
           guest_email: guestEmail,
           turnstile_token: turnstileToken,
+          ...(draft.claimToken ? { claim_token: draft.claimToken } : {}),
         },
       });
+      // RV4 — the review is saved. Offer the verified-email claim for it, but never report the
+      // submit as failed because the claim could not be set up.
+      const reviewId = (saved as { review_id?: unknown } | null)?.review_id;
+      if (draft.claimToken && typeof reviewId === "string" && reviewId) {
+        return { warning: null, guestClaim: { reviewId, claimToken: draft.claimToken } };
+      }
     } catch (err: unknown) {
       throw friendlyReviewError(err, "That review could not be saved. Please try again.");
     }
@@ -142,8 +157,7 @@ export async function submitRouteReview(
     return { warning: null };
   } catch {
     return {
-      warning:
-        deps.photoWarningCopy ?? getReviewLocaleCopy("en").photoUploadWarning,
+      warning: deps.photoWarningCopy ?? getReviewLocaleCopy("en").photoUploadWarning,
     };
   }
 }
@@ -230,12 +244,20 @@ export function SessionReviewDeepLinkSheet({
   );
 }
 
-function ReviewRouteFrame({ sessionId, children }: { sessionId: string; children: React.ReactNode }) {
+function ReviewRouteFrame({
+  sessionId,
+  children,
+}: {
+  sessionId: string;
+  children: React.ReactNode;
+}) {
   return (
     <div className="min-h-screen bg-background pb-16">
       <header className="flex items-center gap-3 border-b border-border bg-background/85 px-5 py-3 backdrop-blur">
         <BackButton fallbackTo={`/sessions/${sessionId}`} />
-        <p className="text-[10px] font-bold uppercase tracking-[0.26em] text-gold">Session review</p>
+        <p className="text-[10px] font-bold uppercase tracking-[0.26em] text-gold">
+          Session review
+        </p>
       </header>
       <main className="mx-auto max-w-xl px-5 py-6">{children}</main>
     </div>
@@ -274,10 +296,13 @@ function SessionReviewRoutePage() {
 
 export function SessionReviewRouteComponent({ sessionId }: { sessionId: string }) {
   const { user, loading: authLoading } = useAuth();
+  const { t } = useI18n();
   const fetchDetail = useServerFn(getSessionDetail);
   const fetchReviewState = useServerFn(getSessionReviewState);
   const submitReview = useServerFn(submitSessionReview);
   const submitGuestReview = useServerFn(submitGuestSessionReview);
+  const claimReview = useServerFn(claimGuestReview);
+  const [claimResult, setClaimResult] = useState<"idle" | "linked" | "refused">("idle");
 
   const detailQ = useQuery({
     queryKey: ["session-review-deeplink-detail", sessionId],
@@ -296,12 +321,56 @@ export function SessionReviewRouteComponent({ sessionId }: { sessionId: string }
   const sessionTitle = String(session?.title ?? "Session");
   const reviewState = reviewStateQ.data;
 
+  // RV4 — the one-tap link comes back here with `?claim_review=<id>`. The token lives in this tab's
+  // sessionStorage, so only the browser that posted the review can finish the claim. Any failure is
+  // reported as one neutral sentence: the server never says which rule refused.
+  useEffect(() => {
+    if (!signedIn) return;
+    const reviewId = readClaimReviewIdFromLocation();
+    if (!reviewId) return;
+    const claimToken = loadReviewClaimToken(reviewId);
+    if (!claimToken) {
+      setClaimResult("refused");
+      return;
+    }
+    let cancelled = false;
+    claimReview({ data: { review_id: reviewId, claim_token: claimToken } })
+      .then(() => {
+        if (cancelled) return;
+        clearReviewClaimToken(reviewId);
+        setClaimResult("linked");
+        void reviewStateQ.refetch();
+      })
+      .catch(() => {
+        if (!cancelled) setClaimResult("refused");
+      });
+    return () => {
+      cancelled = true;
+    };
+    // `claimReview` and `reviewStateQ` are stable per mount; re-running would re-claim on every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [signedIn, sessionId]);
+
   // Never show the member form before the viewer's state is known: wait for auth,
   // the session, and (for a signed-in viewer) the review state.
   const stateKnown = !authLoading && (!signedIn || reviewStateQ.isSuccess);
 
   return (
     <ReviewRouteFrame sessionId={sessionId}>
+      {claimResult !== "idle" ? (
+        <p
+          data-testid="guest-review-claim-result"
+          role="status"
+          aria-live="polite"
+          className="mb-4 rounded-xl border border-emerald-300/25 bg-emerald-300/10 p-3 text-sm leading-relaxed text-emerald-100"
+        >
+          {t(
+            claimResult === "linked"
+              ? "sessions.review.guest.claimReturned"
+              : "sessions.review.guest.claimReturnedRefused",
+          )}
+        </p>
+      ) : null}
       {detailQ.isPending ? (
         <ReviewRouteSkeleton />
       ) : detailQ.isError ? (

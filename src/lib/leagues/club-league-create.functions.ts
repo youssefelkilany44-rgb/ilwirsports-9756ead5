@@ -51,8 +51,11 @@ function depsFor(supabase: CallerRpc, userId: string): ClubCreateDeps {
         Promise.resolve(supabase.rpc("has_role", { _user_id: userId, _role: role })),
       ),
     flagOn: () => readClubCreateFlag(supabaseAdmin as unknown as FlagReadClient),
-    mayOrganize: () => assertMayCreateLeague(supabase, userId),
-    createDraft: async (input) => {
+    mayOrganize: async () => {
+      await assertMayCreateLeague(supabase, userId);
+    },
+    authorize: () => assertMayCreateLeague(supabase, userId),
+    createLeague: async (input, grant) => {
       const row = await createLeagueWithLifecycleAudit({
         name: input.name,
         slug: slugify(input.name) + "-" + Math.random().toString(36).slice(2, 6),
@@ -65,21 +68,9 @@ function depsFor(supabase: CallerRpc, userId: string): ClubCreateDeps {
         actorId: userId,
         sportConfig: defaultTeamLeagueSportConfig(input.sport),
         playFormat: defaultTeamLeaguePlayFormat(input.sport),
+        grant,
       });
-      return { id: row.id };
-    },
-    markPendingReview: async (leagueId) => {
-      // Draft-only: this can only move the league this request just created out of the approved default.
-      const { data, error } = await supabaseAdmin
-        .from("leagues")
-        .update({ review_status: "pending_review" })
-        .eq("id", leagueId)
-        .eq("status", "draft")
-        .select("id");
-      if (error || !data || data.length === 0) throw new Error("pending step did not apply");
-    },
-    discardDraft: async (leagueId) => {
-      await supabaseAdmin.from("leagues").delete().eq("id", leagueId).eq("status", "draft");
+      return { id: row.id, reviewStatus: grant.reviewStatus };
     },
   };
 }

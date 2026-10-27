@@ -82,6 +82,14 @@ vi.mock("@/lib/mcp/tools/_confirm-token", () => ({
 }));
 
 vi.mock("@/lib/leagues/lifecycle-create.server", () => ({
+  // The shared gate every create path must pass (FR-029/FR-030). Staff hold a competition role, so the tool
+  // receives an approved grant; the flag and the pending step are exercised in league-create-gate-every-path.
+  assertMayCreateLeague: async (_supabase: unknown, userId: string) => ({
+    kind: "league-create-grant",
+    actorId: userId,
+    isStaff: true,
+    reviewStatus: "approved",
+  }),
   createLeagueWithLifecycleAudit: async (input: Record<string, unknown>) => {
     h.leagueCreates.push(input);
     return { id: "33333333-3333-4333-8333-333333333333", name: input.name, format: input.format };

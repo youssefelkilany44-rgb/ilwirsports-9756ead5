@@ -332,7 +332,8 @@ export const createFlexLeague = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as { supabase: any; userId: string };
-    await assertMayCreateLeague(supabase, userId);
+    // Same gate as createLeague: staff, or a club while the switch is ON (saved pending_review).
+    const grant = await assertMayCreateLeague(supabase, userId);
     const league = await createLeagueWithLifecycleAudit({
       name: data.name,
       slug: data.slug,
@@ -343,6 +344,7 @@ export const createFlexLeague = createServerFn({ method: "POST" })
       description: data.description,
       clubId: data.club_id,
       actorId: userId,
+      grant,
     });
     return { leagueId: league.id };
   });

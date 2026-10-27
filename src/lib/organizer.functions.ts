@@ -632,14 +632,13 @@ export const createOrganizerLeague = createServerFn({ method: "POST" })
   .handler(async ({ context, data }) => {
     const { supabase, userId } = context as any;
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const gate = await loadCanOrganize(supabase, supabaseAdmin, userId);
-    if (!gate.canOrganize) {
-      throw new Error(
-        "Forbidden: you need to be an approved ILWIR Organizer to create a competition.",
-      );
-    }
+    // FR-029/FR-030: this door used to bypass the switch entirely. The shared gate now decides: staff create
+    // approved leagues, a club creates only while `clubs_may_create_leagues` is ON and is saved pending_review.
+    const { assertMayCreateLeague } = await import("@/lib/leagues/lifecycle-create.server");
+    const grant = await assertMayCreateLeague(supabase, userId);
+    const isStaff = grant.isStaff;
 
-    const reviewStatus = gate.isAdmin ? "approved" : "pending_review";
+    const reviewStatus = grant.reviewStatus;
     const { data: profile } = await supabaseAdmin
       .from("profiles")
       .select("display_name")
@@ -648,7 +647,7 @@ export const createOrganizerLeague = createServerFn({ method: "POST" })
 
     // Lock commission rate at creation time (tier-discounted)
     const { resolveCommissionBpsForOrganizer } = await import("@/lib/commission");
-    const commissionBps = gate.isAdmin
+    const commissionBps = isStaff
       ? null // platform-owned leagues have no commission
       : await resolveCommissionBpsForOrganizer(supabase, userId);
 
@@ -680,14 +679,14 @@ export const createOrganizerLeague = createServerFn({ method: "POST" })
       const { writeAdminAudit } = await import("@/lib/admin-audit.server");
       await writeAdminAudit({
         actorUserId: userId,
-        action: gate.isAdmin ? "league.created" : "league.submitted_for_review",
+        action: isStaff ? "league.created" : "league.submitted_for_review",
         targetTable: "leagues",
         targetId: leagueId,
         after: { name: data.name, sport: data.sport, review_status: reviewStatus },
       });
     } catch {}
 
-    if (!gate.isAdmin) {
+    if (!isStaff) {
       const threadId = await ensureOrganizerSupportThread(supabaseAdmin, userId);
       if (threadId) {
         try {

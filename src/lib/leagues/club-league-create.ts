@@ -18,6 +18,41 @@ export type ClubCreateDecision =
   | { allowed: true; reviewStatus: "approved" | "pending_review"; via: "staff" | "club" }
   | { allowed: false; reason: "clubs_may_not_create" };
 
+const LEAGUE_CREATE_GRANT = "league-create-grant" as const;
+
+/**
+ * Proof that the create gate ran for one caller, and what that caller may write.
+ *
+ * Every league create path must obtain one from the shared gate and hand it to the shared create engine. The
+ * engine refuses a create without it, so a new path that forgets the gate fails loudly instead of silently
+ * writing an approved league while the switch is OFF.
+ */
+export type LeagueCreateGrant = {
+  readonly kind: typeof LEAGUE_CREATE_GRANT;
+  readonly actorId: string;
+  readonly isStaff: boolean;
+  readonly reviewStatus: "approved" | "pending_review";
+};
+
+export function isLeagueCreateGrant(value: unknown): value is LeagueCreateGrant {
+  const grant = value as LeagueCreateGrant | null | undefined;
+  return (
+    !!grant &&
+    typeof grant === "object" &&
+    grant.kind === LEAGUE_CREATE_GRANT &&
+    typeof grant.actorId === "string" &&
+    (grant.reviewStatus === "approved" || grant.reviewStatus === "pending_review")
+  );
+}
+
+/** Thrown when a caller reaches the create engine without going through the gate. */
+export class LeagueCreateGateMissingError extends Error {
+  constructor() {
+    super("League creation must go through the create gate: no create grant was supplied.");
+    this.name = "LeagueCreateGateMissingError";
+  }
+}
+
 /** Staff create approved leagues. A non-staff caller creates a pending league only when the switch is ON. */
 export function decideClubLeagueCreate(input: {
   isStaff: boolean;
@@ -76,39 +111,27 @@ export interface ClubCreateDeps {
   flagOn(): Promise<boolean>;
   /** Resolves when the caller may create leagues at all; throws otherwise. */
   mayOrganize(): Promise<void>;
-  /** The existing create engine: writes a draft league and its audit row, returns its id. */
-  createDraft(input: ClubLeagueInput): Promise<{ id: string }>;
-  /** Sets review_status to pending_review on a draft this caller just created. Throws on failure. */
-  markPendingReview(leagueId: string): Promise<void>;
-  /** Removes a draft this caller just created, after a failed pending step. */
-  discardDraft(leagueId: string): Promise<void>;
+  /** The shared create gate: refuses a non-staff caller while the switch is OFF, else returns the grant. */
+  authorize(): Promise<LeagueCreateGrant>;
+  /** The shared create engine. Applies pending_review for a club grant; discards the draft if that fails. */
+  createLeague(
+    input: ClubLeagueInput,
+    grant: LeagueCreateGrant,
+  ): Promise<{ id: string; reviewStatus: "approved" | "pending_review" }>;
 }
 
 /**
  * Creates a league for the caller, or refuses with no write.
- * Refusal order: the switch and the caller's role are decided before any write, so a refused call writes nothing.
+ *
+ * Both halves are the shared ones every other create path uses: `authorize` is the gate, `createLeague` is the
+ * engine. This function exists so the page has one call site; it decides nothing itself.
  */
 export async function createClubLeagueForCaller(
   deps: ClubCreateDeps,
   input: ClubLeagueInput,
 ): Promise<{ id: string; reviewStatus: "approved" | "pending_review" }> {
-  const isStaff = await deps.isStaff();
-  const flagOn = isStaff ? false : await deps.flagOn();
-  const decision = decideClubLeagueCreate({ isStaff, flagOn });
-  if (!decision.allowed) throw new Error(CLUB_CREATE_REFUSED_MESSAGE);
-
-  await deps.mayOrganize();
-  const row = await deps.createDraft(input);
-
-  if (decision.reviewStatus === "approved") return { id: row.id, reviewStatus: "approved" };
-
-  try {
-    await deps.markPendingReview(row.id);
-  } catch {
-    await deps.discardDraft(row.id).catch(() => undefined);
-    throw new Error("Could not send the league for review. Nothing was saved.");
-  }
-  return { id: row.id, reviewStatus: "pending_review" };
+  const grant = await deps.authorize();
+  return deps.createLeague(input, grant);
 }
 
 export type ClubCreatePolicy =

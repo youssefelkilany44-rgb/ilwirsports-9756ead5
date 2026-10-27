@@ -7,6 +7,7 @@ import { leagueDeleteDecision, type LeagueDeleteFacts } from "@/lib/leagues/leag
 import { readLifecycleSnapshot } from "@/lib/leagues/lifecycle-snapshot";
 import { seasonReopenDecision, type SeasonReopenDecision } from "@/lib/leagues/season-reopen-guard";
 import {
+  assertMayCreateLeague,
   createLeagueWithLifecycleAudit,
   createSeasonWithLifecycleAudit,
   defaultTeamLeaguePlayFormat,
@@ -292,6 +293,9 @@ export default defineTool({
 
     try {
       if (action === "league.create") {
+        // The same gate every other create path uses. requireStaff already refused a non-staff caller; this
+        // keeps the engine's grant contract honest for this door too, so the check cannot be dropped here alone.
+        const grant = await assertMayCreateLeague(sb, guard.userId);
         const league = await createLeagueWithLifecycleAudit({
           name: createData!.name,
           slug: createData!.slug,
@@ -304,6 +308,7 @@ export default defineTool({
           actorId: guard.userId,
           sportConfig: createData!.format === "team" ? defaultTeamLeagueSportConfig(createData!.sport) : null,
           playFormat: createData!.format === "team" ? defaultTeamLeaguePlayFormat(createData!.sport) : null,
+          grant,
         });
         return jsonResult({ ok: true, mode: "confirmed", action, target_id: league.id, result: league, audit: "written in the same database transaction as the create" });
       }

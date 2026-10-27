@@ -9,6 +9,8 @@ function clients(args: {
   profile?: { can_organize?: boolean } | null;
   league?: { id: string; organizer_id: string | null; organizer_user_id: string | null } | null;
   roleError?: boolean;
+  /** The clubs_may_create_leagues switch. Absent or anything but true reads as OFF (FR-029, fail closed). */
+  flagOn?: boolean;
 } = {}) {
   const calls: string[] = [];
   const supabase = {
@@ -22,7 +24,15 @@ function clients(args: {
       const q: any = {
         select: () => q,
         eq: () => q,
-        maybeSingle: async () => ({ data: table === "leagues" ? (args.league ?? null) : (args.profile ?? null), error: null }),
+        maybeSingle: async () => ({
+          data:
+            table === "leagues"
+              ? (args.league ?? null)
+              : table === "feature_flags"
+                ? (args.flagOn === undefined ? null : { enabled: args.flagOn })
+                : (args.profile ?? null),
+          error: null,
+        }),
         then: (resolve: (value: unknown) => unknown, reject?: (reason: unknown) => unknown) =>
           Promise.resolve({ count: 0, error: null }).then(resolve, reject),
       };
@@ -33,19 +43,36 @@ function clients(args: {
 }
 
 describe("league lifecycle create authorization", () => {
-  it("allows an approved organizer through the existing create paths", async () => {
-    const { supabase, admin } = clients({ profile: { can_organize: true } });
-    await expect(assertMayCreateLeagueWith(supabase, admin, "organizer-1")).resolves.toBeUndefined();
+  it("refuses an approved organizer while clubs_may_create_leagues is OFF (FR-029)", async () => {
+    const off = clients({ profile: { can_organize: true } });
+    await expect(assertMayCreateLeagueWith(off.supabase, off.admin, "organizer-1"))
+      .rejects.toThrow("Leagues are created by ILWIR");
+    const readFails = clients({ profile: { can_organize: true }, flagOn: false });
+    await expect(assertMayCreateLeagueWith(readFails.supabase, readFails.admin, "organizer-1"))
+      .rejects.toThrow("Leagues are created by ILWIR");
   });
 
-  it("allows competition staff even without organizer profile capability", async () => {
+  it("allows an approved organizer with the switch ON, and grants pending_review (FR-030)", async () => {
+    const { supabase, admin } = clients({ profile: { can_organize: true }, flagOn: true });
+    await expect(assertMayCreateLeagueWith(supabase, admin, "organizer-1")).resolves.toMatchObject({
+      actorId: "organizer-1",
+      isStaff: false,
+      reviewStatus: "pending_review",
+    });
+  });
+
+  it("allows competition staff even without organizer profile capability, and grants approved", async () => {
     const { supabase, admin, calls } = clients({ roles: ["tournament_manager"] });
-    await expect(assertMayCreateLeagueWith(supabase, admin, "staff-1")).resolves.toBeUndefined();
+    await expect(assertMayCreateLeagueWith(supabase, admin, "staff-1")).resolves.toMatchObject({
+      actorId: "staff-1",
+      isStaff: true,
+      reviewStatus: "approved",
+    });
     expect(calls).toEqual(["admin", "super_admin", "tournament_manager"]);
   });
 
   it("refuses ordinary users and role-check failures fail closed", async () => {
-    const ordinary = clients({ profile: { can_organize: false } });
+    const ordinary = clients({ profile: { can_organize: false }, flagOn: true });
     await expect(assertMayCreateLeagueWith(ordinary.supabase, ordinary.admin, "user-1"))
       .rejects.toThrow(/approved ILWIR Organizer/);
     const unavailable = clients({ roleError: true });

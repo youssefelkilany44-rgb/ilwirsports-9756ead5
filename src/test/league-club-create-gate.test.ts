@@ -34,23 +34,27 @@ function flagClient(result: { data: unknown; error: unknown } | "throw") {
   };
 }
 
+const CLUB_GRANT = {
+  kind: "league-create-grant",
+  actorId: "club-1",
+  isStaff: false,
+  reviewStatus: "pending_review",
+} as const;
+
 function deps(overrides: Partial<ClubCreateDeps> = {}): ClubCreateDeps & {
-  createDraft: ReturnType<typeof vi.fn>;
-  markPendingReview: ReturnType<typeof vi.fn>;
-  discardDraft: ReturnType<typeof vi.fn>;
+  authorize: ReturnType<typeof vi.fn>;
+  createLeague: ReturnType<typeof vi.fn>;
 } {
   return {
     isStaff: vi.fn(async () => false),
     flagOn: vi.fn(async () => true),
     mayOrganize: vi.fn(async () => undefined),
-    createDraft: vi.fn(async () => ({ id: "league-1" })),
-    markPendingReview: vi.fn(async () => undefined),
-    discardDraft: vi.fn(async () => undefined),
+    authorize: vi.fn(async () => CLUB_GRANT),
+    createLeague: vi.fn(async () => ({ id: "league-1", reviewStatus: "pending_review" })),
     ...overrides,
   } as ClubCreateDeps & {
-    createDraft: ReturnType<typeof vi.fn>;
-    markPendingReview: ReturnType<typeof vi.fn>;
-    discardDraft: ReturnType<typeof vi.fn>;
+    authorize: ReturnType<typeof vi.fn>;
+    createLeague: ReturnType<typeof vi.fn>;
   };
 }
 
@@ -102,11 +106,13 @@ describe("decideClubLeagueCreate (FR-029, FR-030)", () => {
 
 describe("createClubLeagueForCaller: OFF refuses with no write (FR-029, SC-007)", () => {
   it("refuses with the ILWIR message and writes nothing", async () => {
-    const d = deps({ flagOn: vi.fn(async () => false) });
+    const d = deps({
+      authorize: vi.fn(async () => {
+        throw new Error(CLUB_CREATE_REFUSED_MESSAGE);
+      }),
+    });
     await expect(createClubLeagueForCaller(d, INPUT)).rejects.toThrow(CLUB_CREATE_REFUSED_MESSAGE);
-    expect(d.createDraft).not.toHaveBeenCalled();
-    expect(d.markPendingReview).not.toHaveBeenCalled();
-    expect(d.discardDraft).not.toHaveBeenCalled();
+    expect(d.createLeague).not.toHaveBeenCalled();
   });
 
   it("the refusal message is the one the page shows", () => {
@@ -115,33 +121,46 @@ describe("createClubLeagueForCaller: OFF refuses with no write (FR-029, SC-007)"
 });
 
 describe("createClubLeagueForCaller: ON saves pending_review (FR-030)", () => {
-  it("creates the draft, then marks it pending_review, and returns that status", async () => {
+  it("creates through the shared engine with the pending grant and returns that status", async () => {
     const d = deps();
     await expect(createClubLeagueForCaller(d, INPUT)).resolves.toEqual({
       id: "league-1",
       reviewStatus: "pending_review",
     });
-    expect(d.createDraft).toHaveBeenCalledTimes(1);
-    expect(d.markPendingReview).toHaveBeenCalledWith("league-1");
-    expect(d.discardDraft).not.toHaveBeenCalled();
+    expect(d.authorize).toHaveBeenCalledTimes(1);
+    expect(d.createLeague).toHaveBeenCalledTimes(1);
+    expect(d.createLeague).toHaveBeenCalledWith(INPUT, CLUB_GRANT);
   });
 
   it("a non-eligible caller is refused before any write, even with the switch ON", async () => {
-    const d = deps({ mayOrganize: vi.fn(async () => { throw new Error("Forbidden: organizer only"); }) });
+    const d = deps({
+      authorize: vi.fn(async () => {
+        throw new Error("Forbidden: organizer only");
+      }),
+    });
     await expect(createClubLeagueForCaller(d, INPUT)).rejects.toThrow(/Forbidden/);
-    expect(d.createDraft).not.toHaveBeenCalled();
+    expect(d.createLeague).not.toHaveBeenCalled();
   });
 
-  it("when the pending write fails, the draft is discarded and nothing is reported as saved", async () => {
-    const d = deps({ markPendingReview: vi.fn(async () => { throw new Error("db down"); }) });
+  it("when the pending step fails the caller is told nothing was saved", async () => {
+    const d = deps({
+      createLeague: vi.fn(async () => {
+        throw new Error("Could not send the league for review. Nothing was saved.");
+      }),
+    });
     await expect(createClubLeagueForCaller(d, INPUT)).rejects.toThrow(/Nothing was saved/);
-    expect(d.discardDraft).toHaveBeenCalledWith("league-1");
   });
 
   it("staff with the switch OFF create approved leagues and skip the pending step", async () => {
-    const d = deps({ isStaff: vi.fn(async () => true), flagOn: vi.fn(async () => false) });
+    const staffGrant = { kind: "league-create-grant", actorId: "staff-1", isStaff: true, reviewStatus: "approved" } as const;
+    const d = deps({
+      isStaff: vi.fn(async () => true),
+      flagOn: vi.fn(async () => false),
+      authorize: vi.fn(async () => staffGrant),
+      createLeague: vi.fn(async () => ({ id: "league-1", reviewStatus: "approved" as const })),
+    });
     await expect(createClubLeagueForCaller(d, INPUT)).resolves.toEqual({ id: "league-1", reviewStatus: "approved" });
-    expect(d.markPendingReview).not.toHaveBeenCalled();
+    expect(d.createLeague).toHaveBeenCalledWith(INPUT, staffGrant);
   });
 });
 

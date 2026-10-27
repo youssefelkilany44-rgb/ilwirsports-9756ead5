@@ -417,6 +417,11 @@ const guestSubmitInput = z
     guest_name: z.string().trim().min(1).max(80),
     guest_email: z.string().trim().email().max(254),
     turnstile_token: z.string().min(10).max(2048),
+    /**
+     * RV4 — the browser's claim token. Optional so an older client still posts a review; without it
+     * the review simply cannot be claimed later. Only its SHA-256 hash is stored.
+     */
+    claim_token: z.string().trim().min(32).max(128).optional(),
   })
   .strict();
 
@@ -463,6 +468,11 @@ export const submitGuestSessionReview = createServerFn({ method: "POST" })
     }
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    // RV4 — the claim token is hashed here and stored with the review, so the review id alone is not
+    // a credential. The nine-argument overload records it in the same transaction as the insert.
+    const claimTokenHash = data.claim_token
+      ? (await import("./session-guest-claim.server")).hashClaimToken(data.claim_token)
+      : null;
     const { data: reviewId, error } = await (supabaseAdmin as any).rpc(
       "submit_guest_session_review",
       {
@@ -474,6 +484,7 @@ export const submitGuestSessionReview = createServerFn({ method: "POST" })
         _guest_name: data.guest_name.trim(),
         _guest_email_hash: guestEmailHash,
         _ip_hash: ipHash,
+        ...(claimTokenHash ? { _claim_token_hash: claimTokenHash } : {}),
       },
     );
     if (error) throw new Error(error.message);

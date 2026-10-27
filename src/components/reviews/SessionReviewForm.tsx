@@ -3,6 +3,7 @@ import { motion, useReducedMotion } from "framer-motion";
 import { Star } from "lucide-react";
 import { VerifiedTick } from "@/components/identity/VerifiedTick";
 import { TurnstileWidget } from "@/components/auth/turnstile-widget";
+import { GuestReviewClaimPanel } from "@/components/reviews/GuestReviewClaimPanel";
 import {
   clearReviewDraftFromSessionStorage,
   formatReviewXpCopy,
@@ -12,6 +13,7 @@ import {
   saveReviewDraftToSessionStorage,
   type SupportedReviewLocale,
 } from "@/lib/review-i18n";
+import { createReviewClaimToken, saveReviewClaimToken } from "@/lib/review-claim-token";
 import { MAX_REVIEW_PHOTOS } from "@/lib/review-photos";
 
 const REVIEW_TAGS = ["Organised", "Fair play", "Good level", "Welcoming", "Great venue"] as const;
@@ -28,14 +30,22 @@ export type SessionReviewDraft = {
   guestName?: string;
   guestEmail?: string;
   turnstileToken?: string;
+  /** RV4 — the browser-held token that makes this review claimable by its verified email. */
+  claimToken?: string;
   photoFiles?: File[];
 };
+
+/** RV4 — what a guest submit reports back so the claim can be offered without a reload. */
+export type GuestReviewClaim = { reviewId: string; claimToken: string };
 
 /**
  * What a successful submit may report back. The review is already saved when this
  * is returned; `warning` is a non-blocking note (for example, photos that did not upload).
  */
-export type SessionReviewSubmitResult = { warning?: string | null };
+export type SessionReviewSubmitResult = {
+  warning?: string | null;
+  guestClaim?: GuestReviewClaim | null;
+};
 
 export type SessionReviewFormProps = {
   sessionId: string;
@@ -97,6 +107,7 @@ export function SessionReviewForm({
   const [warning, setWarning] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [guestClaim, setGuestClaim] = useState<GuestReviewClaim | null>(null);
   const draftLoadedRef = useRef(false);
 
   const activePhotos = photoFiles ?? internalPhotos;
@@ -210,6 +221,16 @@ export function SessionReviewForm({
     setBusy(true);
     setError("");
     setWarning(null);
+    // RV4 — generated here, in the browser that posts the review. If the platform cannot give us
+    // secure randomness the review still posts; it just cannot be claimed later.
+    let claimToken: string | undefined;
+    if (reviewerKind === "guest") {
+      try {
+        claimToken = createReviewClaimToken();
+      } catch {
+        claimToken = undefined;
+      }
+    }
     try {
       const payload: SessionReviewDraft = {
         sessionId,
@@ -223,6 +244,7 @@ export function SessionReviewForm({
               guestName: guestName.trim(),
               guestEmail: guestEmail.trim(),
               turnstileToken: turnstileToken.trim(),
+              ...(claimToken ? { claimToken } : {}),
             }
           : {}),
         ...(activePhotos.length > 0 ? { photoFiles: activePhotos } : {}),
@@ -231,6 +253,10 @@ export function SessionReviewForm({
       clearReviewDraftFromSessionStorage(sessionId);
       setSubmitted(true);
       if (result?.warning) setWarning(result.warning);
+      if (result?.guestClaim) {
+        saveReviewClaimToken(result.guestClaim.reviewId, result.guestClaim.claimToken);
+        setGuestClaim(result.guestClaim);
+      }
       if (reviewerKind === "guest") {
         setStatus("Guest review submitted and queued for verification.");
       } else if (reviewerKind === "member") {
@@ -491,6 +517,14 @@ export function SessionReviewForm({
         <p role="status" aria-live="polite" className="min-h-5 text-sm text-emerald-100">
           {status}
         </p>
+        {submitted && reviewerKind === "guest" && guestClaim ? (
+          <GuestReviewClaimPanel
+            reviewId={guestClaim.reviewId}
+            claimToken={guestClaim.claimToken}
+            defaultEmail={guestEmail.trim()}
+            locale={locale}
+          />
+        ) : null}
         {warning ? (
           <p data-testid="review-photo-warning" role="status" className="text-sm text-amber-100">
             {warning}

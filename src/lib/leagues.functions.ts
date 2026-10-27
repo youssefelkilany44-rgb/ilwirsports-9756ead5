@@ -116,7 +116,9 @@ export const createLeague = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    await assertMayCreateLeague(supabase, userId);
+    // FR-029/FR-030: staff create approved leagues; a club creates only while the switch is ON, and then the
+    // grant makes the shared engine save the league pending_review. No caller may skip this.
+    const grant = await assertMayCreateLeague(supabase, userId);
     const slug = slugify(data.name) + "-" + Math.random().toString(36).slice(2, 6);
     const row = await createLeagueWithLifecycleAudit({
       name: data.name,
@@ -130,6 +132,7 @@ export const createLeague = createServerFn({ method: "POST" })
       actorId: userId,
       sportConfig: defaultTeamLeagueSportConfig(data.sport),
       playFormat: defaultTeamLeaguePlayFormat(data.sport),
+      grant,
     });
     // No club fanout here. A league is created as a draft, and the leagues
     // SELECT policy is `review_status = 'approved' AND status <> 'draft'` —
