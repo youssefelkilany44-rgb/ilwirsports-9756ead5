@@ -19,6 +19,14 @@ export type AssistantStatus = {
   connected: boolean;
   /** ISO timestamp of the most recent assistant action, if any. */
   lastUsedAt: string | null;
+  /** ISO timestamp of the most recent *successful* action, if any. */
+  lastOkAt: string | null;
+  /**
+   * Error code of the most recent call when it failed, else null. Only
+   * `unauthenticated` means the assistant's sign-in was refused; other codes
+   * describe a failed action, not a dead connection.
+   */
+  lastErrorCode: string | null;
   /** Successful tool calls in the last 30 days. */
   calls30d: number;
   /**
@@ -32,6 +40,8 @@ export type AssistantStatus = {
 const UNKNOWN: AssistantStatus = {
   connected: false,
   lastUsedAt: null,
+  lastOkAt: null,
+  lastErrorCode: null,
   calls30d: 0,
   unknown: true,
 };
@@ -49,11 +59,19 @@ export const getMyAssistantStatus = createServerFn({ method: "GET" })
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
 
-      const [{ data: latest }, { count }] = await Promise.all([
+      const [{ data: latest }, { data: lastOk }, { count }] = await Promise.all([
+        supabaseAdmin
+          .from("mcp_tool_calls")
+          .select("created_at, ok, error_code")
+          .eq("user_id", context.userId)
+          .order("created_at", { ascending: false })
+          .limit(1)
+          .maybeSingle(),
         supabaseAdmin
           .from("mcp_tool_calls")
           .select("created_at")
           .eq("user_id", context.userId)
+          .eq("ok", true)
           .order("created_at", { ascending: false })
           .limit(1)
           .maybeSingle(),
@@ -68,6 +86,8 @@ export const getMyAssistantStatus = createServerFn({ method: "GET" })
       return {
         connected: Boolean(latest?.created_at),
         lastUsedAt: latest?.created_at ?? null,
+        lastOkAt: lastOk?.created_at ?? null,
+        lastErrorCode: latest && latest.ok === false ? (latest.error_code ?? "tool_error") : null,
         calls30d: count ?? 0,
         unknown: false,
       };

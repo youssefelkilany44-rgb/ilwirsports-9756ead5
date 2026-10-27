@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { describeAssistantStatus } from "@/lib/assistant-status";
 
-const base = { connected: false, lastUsedAt: null, calls30d: 0, unknown: false };
+const base = {
+  connected: false,
+  lastUsedAt: null,
+  lastOkAt: null,
+  lastErrorCode: null,
+  calls30d: 0,
+  unknown: false,
+};
 
 describe("describeAssistantStatus", () => {
   it("says 'checking' while the query is in flight", () => {
@@ -14,14 +21,14 @@ describe("describeAssistantStatus", () => {
     for (const s of [undefined, { ...base, unknown: true }]) {
       const d = describeAssistantStatus(s, false);
       expect(d.tone).toBe("unknown");
-      expect(d.tone).not.toBe("disconnected");
+      expect(d.tone).not.toBe("never");
       expect(d.label.toLowerCase()).not.toContain("not connected");
     }
   });
 
-  it("reports disconnected only on a real, complete answer", () => {
+  it("reports never only on a real, complete answer", () => {
     const d = describeAssistantStatus({ ...base, unknown: false, connected: false }, false);
-    expect(d.tone).toBe("disconnected");
+    expect(d.tone).toBe("never");
     expect(d.badge).toBe("Not connected");
   });
 

@@ -7,6 +7,8 @@ import { getMyAssistantStatus } from "@/lib/mcp-connection.functions";
 import { BackButton } from "@/components/navigation/BackButton";
 import { useUserId } from "@/hooks/use-user-id";
 import { describeAssistantStatus } from "@/lib/assistant-status";
+import type { AssistantTone } from "@/lib/assistant-status";
+import { AssistantReconnectSteps } from "@/components/settings/AssistantReconnectSteps";
 import type { AssistantStatus } from "@/lib/mcp-connection.functions";
 
 export const Route = createFileRoute("/connect")({
@@ -24,19 +26,32 @@ export const Route = createFileRoute("/connect")({
   component: ConnectPage,
 });
 
-const TONE_STYLES: Record<string, { box: string; title: string; body: string }> = {
+const TONE_STYLES: Record<AssistantTone, { box: string; title: string; body: string }> = {
   loading: { box: "border-border bg-card/40", title: "text-pearl", body: "text-mist" },
   unknown: { box: "border-border bg-card/60", title: "text-pearl", body: "text-mist" },
-  disconnected: {
+  never: {
     box: "border-amber-400/25 bg-amber-400/[0.07]",
     title: "text-amber-100",
     body: "text-amber-200/75",
+  },
+  expired: {
+    box: "border-amber-400/30 bg-amber-400/[0.09]",
+    title: "text-amber-100",
+    body: "text-amber-200/80",
   },
   connected: {
     box: "border-emerald-400/30 bg-emerald-400/[0.08]",
     title: "text-emerald-100",
     body: "text-emerald-200/80",
   },
+};
+
+const TONE_ICON: Record<AssistantTone, typeof PlugZap> = {
+  loading: HelpCircle,
+  unknown: HelpCircle,
+  never: Unplug,
+  expired: Unplug,
+  connected: PlugZap,
 };
 
 function ConnectionStatus({
@@ -53,13 +68,14 @@ function ConnectionStatus({
     );
   }
   const tone = TONE_STYLES[d.tone];
-  const Icon = d.tone === "connected" ? PlugZap : d.tone === "disconnected" ? Unplug : HelpCircle;
+  const Icon = TONE_ICON[d.tone];
   return (
     <div className={`mb-6 flex items-start gap-3 rounded-2xl border p-4 ${tone.box}`}>
       <Icon className={`mt-0.5 h-5 w-5 shrink-0 ${tone.title}`} aria-hidden />
-      <div>
+      <div className="min-w-0 flex-1">
         <p className={`text-sm font-semibold ${tone.title}`}>{d.label}</p>
         {d.detail ? <p className={`mt-0.5 text-xs ${tone.body}`}>{d.detail}</p> : null}
+        {d.tone === "expired" ? <AssistantReconnectSteps /> : null}
       </div>
     </div>
   );
