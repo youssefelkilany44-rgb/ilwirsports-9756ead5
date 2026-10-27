@@ -81,12 +81,12 @@ exact 1-line change into your lane status file for the coordinator.
 
 ## N6 — MCP: 24/7 health, store tool error contract, photos (P1 store part first)
 
-- [ ] T062 [N6] Store MCP error contract — `src/lib/mcp/tools/store-*.ts` (wrap only), helper `_safe-store-error.ts`
-  - Test: `src/test/026-mcp-store-error-contract.test.ts` (static scan: every `store-*.ts` tool handler routes thrown errors through `_safe-store-error`; one runtime case returns `[code] message — hint`).
+- [x] T062 [N6] Store MCP error contract — `src/lib/mcp/tools/store-*.ts` (wrap only), helper `_safe-store-error.ts`
+  - Test: `src/test/026-mcp-store-error-contract.test.ts` (static scan: every `store-*.ts` tool handler routes thrown errors through `_safe-store-error`; one runtime case returns `[code] message — hint`). — done 2026-10-28: 5/5; every store tool that catches routes through `safeStoreToolError` or the local `safeDatabaseError`, and no tool returns a raw `error.message`.
   - Skills: `mcp-server-patterns`, `agent-mcp-builder` (global). Done when: green.
-- [ ] T063 [N6] Product photos through MCP — `src/lib/mcp/tools/store-manage-product-media.ts`, `attach-product-media-with-confirmation.ts`
+- [x] T063 [N6] Product photos through MCP — `src/lib/mcp/tools/store-manage-product-media.ts`, `attach-product-media-with-confirmation.ts`
   - Verify attach/replace by public image URL rehosts to Supabase Storage as WebP per `ilwir-product-media-standard`; add the missing path only if absent. Preview → confirm token (S013/S015 decisions).
-  - Test: `src/test/026-mcp-product-photo.test.ts` (mock storage: URL → WebP upload → media row; refusal without confirm token).
+  - Test: `src/test/026-mcp-product-photo.test.ts` (mock storage: URL → WebP upload → media row; refusal without confirm token). — done 2026-10-28: the path already existed (`rehostImage` → `brandImageAssetForStore` → `products/*.webp`, confirm-only). Pinned 4/4.
   - Skills: `ilwir-product-media-standard`, `ilwir-product-importer`, `security-review`. Done when: green.
 - [ ] T060 [N6] Assistant connection health + reconnect guidance — `src/routes/settings.account.connections.tsx`, `src/lib/assistant-status.ts`
   - States connected / expired / never, with plain reconnect steps ("Open ChatGPT/Claude → Connectors → ILWIR → Reconnect; finish within 2 minutes so the app's callback is still listening").
