@@ -1,3 +1,24 @@
+## 2026-10-28 07:35 — P1-04 partial: T081 pixel ids fixed, T082 channel doc (cloud/023 @ 2deae8518)
+
+- **T081 found a real defect.** `commerce-events.ts` handed the *GA4* payload to `fbq`
+  (`{items:[…]}`). Meta does not read `items`; its reference marks `content_ids`/`contents` as
+  "Required for Advantage+ catalog ads" on ViewContent/AddToCart/Purchase. So every pixel event we
+  ever sent was unmatchable to a catalog product. The pixel now gets its own payload built from the
+  same ids the feed publishes; the GA4 payload is untouched. `026-meta-pixel-feed-ids.test.ts` 7/7,
+  1 NC (content_type mutation → 2 red).
+- New `src/components/admin/MetaCatalogReadinessCard.tsx` mounted on `/admin/connectors`. It cites
+  Meta's pixel reference and the domain-verification page, and **does not claim** Malaysia's Shop
+  eligibility — the country list was not readable, so the card says so instead of guessing.
+- **T082** `specs/026-owner-requests-1028/social-commerce-channels.md`: seven channels, each with a
+  **Verified** column. Only the two Meta rows rest on a page read today; no platform cost figure is
+  quoted; the TikTok Shop row names the real blocker (no parcel weight/dimensions in the model).
+- **T080 is owner-gated, not started.** Its rule is "refuse a row when parcel weight/length/width/
+  height is missing", and no such field exists anywhere in `products`, `product_variants` or
+  `metadata`. A button built now would always export zero rows. Question recorded in `tasks.md`.
+- Ledger rows **P1-01 and P1-02 closed** (their tasks were already done); **P1-05 done** (T090).
+- **Next:** P1-06 (108-row P1-store reconciliation), then the owner's answers on T080 / S003 / S005 /
+  S014. Spec 024 (58 league tasks) is untouched; P0-03 stays blocked on host-seat atomicity.
+
 ## 2026-10-28 07:05 — T060, T064, S013, S015, T090 (cloud/023 @ 45da667e7)
 
 - **T060 assistant connection health** (`src/lib/assistant-status.ts`, `settings.account.connections.tsx`,
