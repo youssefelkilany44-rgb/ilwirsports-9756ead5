@@ -1,3 +1,41 @@
+## 2026-10-28 07:05 — T060, T064, S013, S015, T090 (cloud/023 @ 45da667e7)
+
+- **T060 assistant connection health** (`src/lib/assistant-status.ts`, `settings.account.connections.tsx`,
+  new `src/components/settings/AssistantReconnectSteps.tsx`). `expired` is evidence-only: the server now
+  returns the latest call's `error_code` and `lastOkAt`, so a refused sign-in is a fact; a last success
+  older than the same 30-day window `calls30d` counts over reads as *may need reconnecting*, never as a
+  claim that a token died. Steps are shared by `/connect` and Settings, with the 2-minute callback
+  deadline. `src/test/026-assistant-health.test.tsx` 8/8, 4 NC red then byte-identical restore.
+- **T064 D9 smoke list**: `scripts/mcp-d9-smoke-list.mjs` generates 150 rows from the registration
+  surface (role 41 Admin / 55 Staff / 19 Host / 35 User) into `docs/agentic/bus/MCP_D9_SMOKE.md`.
+  `--check` fails on a stale table, on a registered identifier with no file, and on an orphan tool file.
+  **161 files = 150 tools + 11 `_*.ts` helpers, 0 orphans.**
+- **S013** (owner decision §E): `store_import_marketplace_product` and `store_retry_import` now preview
+  and write only with `confirm=true`, matching `import_product_url_as_draft`. `store_retry_import` was
+  delegating straight into the write, so it was the second protocol hiding inside the first.
+  `025-import-protocol-parity.test.ts` 8/8, 2 NC.
+- **S015** (owner decision §E): a live product's title, description and SEO text now need a preview and
+  a confirm token, like price already did. One fingerprint covers the whole live edit, so a token issued
+  for one title cannot apply another; drafts are unchanged. `025-live-edit-preview.test.ts` 6/6, 2 NC.
+- **T090 HitPay panel**: core 15/15 already green; new `026-hitpay-panel-ui.test.tsx` 4/4 (password
+  fields, last-four only, disabled until `liveReady`, exact GO LIVE phrase) + 2 NC. Phase D row **D4-07**.
+  No production change was needed. GO LIVE was never pressed.
+- Gates: `tsc --noEmit` **clean**; store-MCP regression set **137/137**; import suites **29/29**;
+  guardrails **25/25**. eslint on `store-update-live-product.ts` went 23 → 19 errors (all prettier,
+  pre-existing; proved by linting the HEAD blob with `--stdin`). New test files carry `no-explicit-any`
+  like the rest of `src/test/`.
+- **Owner-gated, with the exact question in `specs/025-store-future-proof/tasks.md`:**
+  S003 (spec calls bulk update money-path; no go/no-go recorded), S005 (exact article drip rule),
+  S014 (should a `store_manager` import/retry/attach/read feed status?).
+- **Next:** P1-04 — T081 Meta readiness card (`src/routes/admin.connectors.tsx` + `026-meta-pixel-feed-ids`),
+  T082 channel matrix doc, then T080 TikTok xlsx export (blocked in practice: the product model has **no
+  parcel weight/dimensions**, so the export's own rule would refuse every row until that data exists —
+  confirm with the owner before inventing a default). Then P1-06 (108-row P1-store reconciliation).
+- **Still unapplied:** `20261026170000_guest_review_claim.sql` and `20261028100000_whatsapp_opt_in_and_log.sql`.
+  No deploy proof; Lovable's commit and the custom domain are unverified.
+- Runner reminder: `node node_modules/vitest/vitest.mjs run …` — `npx vitest` resolves the parent 2.1.9
+  and breaks every jest-dom matcher.
+
 ## 2026-10-28 06:35 — store/MCP round: T072, T062, T063, T061 (cloud/023 @ 69e65066b)
 
 - `cloud/023` now ends at **69e65066b** (6 commits this round). Pushed; review-diff 0 blocking,
