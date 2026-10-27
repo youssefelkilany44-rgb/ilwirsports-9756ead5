@@ -3,7 +3,11 @@ import { getRequest } from "@tanstack/react-start/server";
 import { createClient } from "@supabase/supabase-js";
 import { getOpenSessionSnapshot } from "@/lib/public-discovery-stats.server";
 import { isPublicCatalogueEligible } from "@/lib/store-public-catalogue.server";
+import { isQaSessionRow, SESSION_QA_POSTGRES_PATTERN } from "@/lib/session-qa";
 import type { Database } from "@/integrations/supabase/types";
+import type { PostSessionRecap } from "@/lib/home-feed";
+import { REVIEW_WINDOW_MS, reviewWindowFor } from "@/lib/session-review/window";
+import type { SupabaseClient } from "@supabase/supabase-js";
 
 const EMPTY_FEED = {
   sessions: [] as any[],
@@ -17,8 +21,14 @@ const EMPTY_FEED = {
   whatsapp: [] as any[],
   profile: null as any,
   // Public tiles are unknown (null), never a confident zero, when the feed cannot run.
-  stats: { sessions: 0, mvps: null as number | null, hostedSessions: null as number | null, hostedSessionsState: null as "error" | "stale" | null },
+  stats: {
+    sessions: 0,
+    mvps: null as number | null,
+    hostedSessions: null as number | null,
+    hostedSessionsState: null as "error" | "stale" | null,
+  },
   featuredTournament: null as any,
+  latestPostSessionRecap: null as PostSessionRecap | null,
 };
 
 // Part 1 — module-level cache so global stats don't run on every request.
@@ -33,6 +43,33 @@ const statCache = new Map<string, { v: number; exp: number; staleUntil: number }
 // fallbacks instead of holding the request/connection open.
 const DB_QUERY_TIMEOUT_MS = 5_000;
 const dbTimeout = () => AbortSignal.timeout(DB_QUERY_TIMEOUT_MS);
+
+// The route gives up at 7s. Any feed section that cannot answer inside this
+// budget is OMITTED, never guessed: a slow recap/MVP read drops its card
+// (null count / no recap) instead of holding the request open or inventing a
+// number. The deadline leaves ~2s of headroom for the batch and serialization.
+const HOME_SECTION_DEADLINE_MS = 5_000;
+
+export function withDeadline<T>(label: string, work: PromiseLike<T>, fallback: T): Promise<T> {
+  return new Promise<T>((resolve) => {
+    let settled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const finish = (value: T) => {
+      if (settled) return;
+      settled = true;
+      if (timer) clearTimeout(timer);
+      resolve(value);
+    };
+    timer = setTimeout(() => {
+      console.warn(`[home-feed] ${label} exceeded ${HOME_SECTION_DEADLINE_MS}ms — omitting section`);
+      finish(fallback);
+    }, HOME_SECTION_DEADLINE_MS);
+    Promise.resolve(work).then(finish, (err) => {
+      console.error(`[home-feed] ${label} failed — omitting section`, err);
+      finish(fallback);
+    });
+  });
+}
 
 function delay(ms: number) {
   return new Promise<void>((r) => setTimeout(r, ms));
@@ -78,47 +115,47 @@ async function cachedGlobalStat(
 // never reported as zero (spec 021 FR-004).
 const COUNT_PAGE = 1000;
 
-// Mirrors isQaSession() in src/lib/session-article/automation.server.ts, which is
-// not exported. Keep the two in step.
-const QA_TITLE_RE = /^\[qa\]|\bqa-|\bprobe\b|^klklkk$|^kll+$/i;
-export function isQaTitle(title: unknown): boolean {
-  return typeof title === "string" && QA_TITLE_RE.test(title);
-}
-
-type PageRead = { data: any[] | null; count: number | null; error: unknown };
-
-/**
- * Reads the filtered rows with one capped request and checks them against the exact count.
- * PostgREST caps an unpaged read at COUNT_PAGE rows, so a larger set is an error,
- * never a silent undercount. The app has far fewer rows than the cap.
- */
-async function readEveryRow(
-  page: (limit: number) => PromiseLike<PageRead>,
-): Promise<{ rows: any[]; error: unknown }> {
-  const res = await page(COUNT_PAGE);
-  if (res.error) return { rows: [], error: res.error };
-  if (typeof res.count !== "number") return { rows: [], error: new Error("count_unavailable") };
-  const rows = res.data ?? [];
-  if (rows.length !== res.count) return { rows: [], error: new Error("row_count_mismatch") };
-  return { rows, error: null };
-}
-
-/**
- * Sessions hosted worldwide: public, non-cancelled, non-QA sessions in any status
- * (scheduled, live, completed). Not the upcoming-open snapshot, which reads zero once
- * every session has ended. The QA filter runs in code because the title rule is a regex.
- */
+// PostgREST's exact head count is unbounded by the default 1000-row response cap.
+// The shared pattern is tested against PostgreSQL separately in session-qa-pglite.cjs.
 export async function countHostedSessions(
   sb: any,
 ): Promise<{ count: number | null; error: unknown }> {
-  const res = await readEveryRow((limit) =>
-    sb.from("sessions").select("id,title", { count: "exact" }).eq("visibility", "public")
-      .neq("status", "cancelled")
-      .limit(limit)
-      .abortSignal(dbTimeout()),
-  );
+  const res = await sb
+    .from("sessions")
+    .select("id", { count: "exact", head: true })
+    .eq("visibility", "public")
+    .neq("status", "cancelled")
+    .not("title", "match", SESSION_QA_POSTGRES_PATTERN)
+    .abortSignal(dbTimeout());
   if (res.error) return { count: null, error: res.error };
-  return { count: res.rows.filter((r: any) => !isQaTitle(r?.title)).length, error: null };
+  if (typeof res.count !== "number") return { count: null, error: new Error("count_unavailable") };
+  return { count: res.count, error: null };
+}
+
+async function readEveryRow(
+  page: (from: number, to: number) => PromiseLike<PageRead>,
+  totalCount: number,
+): Promise<{ rows: Record<string, unknown>[]; error: unknown }> {
+  // Pages are independent: start every page request before awaiting any of them,
+  // so a 3-page read costs ONE 5s budget instead of three serial 5s hops.
+  const pages: Array<PromiseLike<PageRead>> = [];
+  for (let from = 0; from < totalCount; from += COUNT_PAGE) {
+    const to = Math.min(from + COUNT_PAGE - 1, totalCount - 1);
+    pages.push(page(from, to));
+  }
+  const results = await Promise.all(pages);
+  const rows: Record<string, unknown>[] = [];
+  for (let index = 0; index < results.length; index++) {
+    const res = results[index];
+    const from = index * COUNT_PAGE;
+    const to = Math.min(from + COUNT_PAGE - 1, totalCount - 1);
+    if (res.error) return { rows: [], error: res.error };
+    const pageRows = res.data ?? [];
+    if (pageRows.length !== to - from + 1)
+      return { rows: [], error: new Error("row_count_mismatch") };
+    rows.push(...pageRows);
+  }
+  return { rows, error: null };
 }
 
 async function distinctPlayerIds(
@@ -126,16 +163,29 @@ async function distinctPlayerIds(
   table: string,
   column: string,
 ): Promise<{ ids: string[] | null; error: unknown }> {
-  const res = await readEveryRow((limit) =>
-    sb
-      .from(table)
-      .select(column, { count: "exact" })
-      .not(column, "is", null)
-      .limit(limit)
-      .abortSignal(dbTimeout()),
+  const head = await sb
+    .from(table)
+    .select("id", { count: "exact", head: true })
+    .not(column, "is", null)
+    .abortSignal(dbTimeout());
+  if (head.error) return { ids: null, error: head.error };
+  if (typeof head.count !== "number") return { ids: null, error: new Error("count_unavailable") };
+  const res = await readEveryRow(
+    (from, to) =>
+      sb
+        .from(table)
+        .select(column)
+        .not(column, "is", null)
+        .order("id", { ascending: true })
+        .range(from, to)
+        .abortSignal(dbTimeout()),
+    head.count,
   );
   if (res.error) return { ids: null, error: res.error };
-  return { ids: res.rows.map((r: any) => r?.[column]).filter((v: unknown) => typeof v === "string"), error: null };
+  return {
+    ids: res.rows.map((r) => r[column]).filter((v): v is string => typeof v === "string"),
+    error: null,
+  };
 }
 
 /**
@@ -143,9 +193,7 @@ async function distinctPlayerIds(
  * match MVPs, so a player with several awards counts once. League MVP votes are
  * votes, not decided awards, and are never counted here.
  */
-export async function countMvpPlayers(
-  sb: any,
-): Promise<{ count: number | null; error: unknown }> {
+export async function countMvpPlayers(sb: any): Promise<{ count: number | null; error: unknown }> {
   const [awards, matches] = await Promise.all([
     distinctPlayerIds(sb, "session_mvp_awards", "user_id"),
     distinctPlayerIds(sb, "tournament_matches", "mvp_user_id"),
@@ -153,6 +201,185 @@ export async function countMvpPlayers(
   const error = awards.error ?? matches.error;
   if (error) return { count: null, error };
   return { count: new Set([...(awards.ids ?? []), ...(matches.ids ?? [])]).size, error: null };
+}
+
+type PageRead = { data: Record<string, unknown>[] | null; count: number | null; error: unknown };
+type EndedSessionCandidate = Pick<
+  Database["public"]["Tables"]["sessions"]["Row"],
+  "id" | "title" | "slug" | "end_at" | "host_id" | "status" | "visibility"
+>;
+type AttendedSessionCandidate = { session: EndedSessionCandidate | null };
+
+const ATTENDANCE_SELECT =
+  "status,session:session_id!inner(id,title,slug,end_at,host_id,status,visibility)";
+
+/**
+ * The viewer's own "already reviewed" flag for one session.
+ *
+ * `session_reviews.reviewer_id` is deliberately NOT granted to `authenticated`
+ * (migration 20261022097000_session_reviews.sql — column allowlist), because
+ * every visible review is readable by any member and the column would map
+ * public reviews to reviewer ids. So this read runs with the SERVICE ROLE and
+ * authorizes the caller first:
+ *
+ *   1. Authorization proof: `session_participants` must hold a row for exactly
+ *      (session_id, user_id) with status 'attended' AND a non-null attended_at.
+ *      Without that proof no `session_reviews` row is read at all.
+ *   2. Only the EXISTENCE of the caller's own review row is returned. Reviewer
+ *      identity never leaves this function.
+ *
+ * Callers must pass a service-role client (never the viewer's token client).
+ */
+export async function callerHasReviewedSession(
+  admin: any,
+  sessionId: string,
+  userId: string,
+): Promise<{ reviewed: boolean; error: unknown }> {
+  const attendance = await admin
+    .from("session_participants")
+    .select("status,attended_at")
+    .eq("session_id", sessionId)
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (attendance?.error) return { reviewed: false, error: attendance.error };
+  const proof = (attendance?.data ?? null) as
+    | { status?: string | null; attended_at?: string | null }
+    | null;
+  if (!proof || proof.status !== "attended" || !proof.attended_at) {
+    // Not an attendee of this session: no review read, no flag.
+    return { reviewed: false, error: null };
+  }
+
+  const review = await admin
+    .from("session_reviews")
+    .select("id")
+    .eq("session_id", sessionId)
+    .eq("reviewer_id", userId)
+    .maybeSingle();
+  if (review?.error) return { reviewed: false, error: review.error };
+  return { reviewed: Boolean(review?.data), error: null };
+}
+
+export async function getLatestPostSessionRecap(
+  sb: SupabaseClient<Database>,
+  userId: string,
+  now: Date,
+  // Service-role client, supplied by the caller from inside its `.handler()` body.
+  // `session_reviews.reviewer_id` is not granted to `authenticated`, so the
+  // already-reviewed check cannot run on the viewer's token client. Omitted (focused
+  // unit tests) => treated as not reviewed; the production caller always passes it.
+  supabaseAdmin?: any,
+): Promise<PostSessionRecap | null> {
+  const upperBound = now.toISOString();
+  const lowerBound = new Date(now.getTime() - REVIEW_WINDOW_MS).toISOString();
+  const hostPromise = sb
+    .from("sessions")
+    .select("id,title,slug,end_at,host_id,status,visibility")
+    .eq("host_id", userId)
+    .eq("visibility", "public")
+    .neq("status", "cancelled")
+    .gte("end_at", lowerBound)
+    .lte("end_at", upperBound)
+    .not("title", "match", SESSION_QA_POSTGRES_PATTERN)
+    .order("end_at", { ascending: false })
+    .order("id", { ascending: true })
+    .limit(1)
+    .abortSignal(dbTimeout());
+  // Embedded ordering sorts children, not parent participant rows. Count the
+  // viewer's eligible rows, then read every page CONCURRENTLY (page 0 alongside
+  // the count and the host read) instead of walking pages serially.
+  const attendancePage = (from: number, to: number) =>
+    sb
+      .from("session_participants")
+      .select(ATTENDANCE_SELECT)
+      .eq("user_id", userId)
+      .eq("status", "attended")
+      .not("attended_at", "is", null)
+      .neq("session.status", "cancelled")
+      .eq("session.visibility", "public")
+      .gte("session.end_at", lowerBound)
+      .lte("session.end_at", upperBound)
+      .not("session.title", "match", SESSION_QA_POSTGRES_PATTERN)
+      .order("id", { ascending: true })
+      .range(from, to)
+      .abortSignal(dbTimeout());
+  const attendanceCountQ = sb
+    .from("session_participants")
+    .select(ATTENDANCE_SELECT, { count: "exact", head: true })
+    .eq("user_id", userId)
+    .eq("status", "attended")
+    .not("attended_at", "is", null)
+    .neq("session.status", "cancelled")
+    .eq("session.visibility", "public")
+    .gte("session.end_at", lowerBound)
+    .lte("session.end_at", upperBound)
+    .not("session.title", "match", SESSION_QA_POSTGRES_PATTERN)
+    .abortSignal(dbTimeout());
+
+  const [hostedResult, attendanceCount, firstPage] = await Promise.all([
+    hostPromise,
+    attendanceCountQ,
+    attendancePage(0, COUNT_PAGE - 1),
+  ]);
+  if (hostedResult.error || attendanceCount.error || firstPage.error) return null;
+  // The exact count sizes the concurrent page reads. Without it we cannot know
+  // how many pages exist, so the card is omitted rather than truncated/guessed.
+  if (typeof attendanceCount.count !== "number") return null;
+
+  const attended: AttendedSessionCandidate[] = [
+    ...((firstPage.data ?? []) as AttendedSessionCandidate[]),
+  ];
+  const total = attendanceCount.count;
+  const remaining = [];
+  for (let from = COUNT_PAGE; from < total; from += COUNT_PAGE) {
+    remaining.push(attendancePage(from, Math.min(from + COUNT_PAGE - 1, total - 1)));
+  }
+  const restPages = await Promise.all(remaining);
+  for (const page of restPages) {
+    if (page.error) return null;
+    attended.push(...((page.data ?? []) as AttendedSessionCandidate[]));
+  }
+
+  const candidates: Array<{ session: EndedSessionCandidate; role: "host" | "attended" }> = [];
+  for (const session of hostedResult.data ?? []) {
+    if (isQaSessionRow(session)) continue;
+    const window = reviewWindowFor({ endAt: session.end_at, status: session.status, now });
+    if (window.state === "open" && session.end_at)
+      candidates.push({ session: session as EndedSessionCandidate, role: "host" });
+  }
+  for (const participation of attended) {
+    const session = participation.session;
+    if (!session || isQaSessionRow(session)) continue;
+    const window = reviewWindowFor({ endAt: session.end_at, status: session.status, now });
+    if (window.state === "open" && session.end_at)
+      candidates.push({ session, role: session.host_id === userId ? "host" : "attended" });
+  }
+  candidates.sort(
+    (a, b) =>
+      Date.parse(b.session.end_at ?? "") - Date.parse(a.session.end_at ?? "") ||
+      a.session.id.localeCompare(b.session.id) ||
+      (a.role === "host" ? -1 : 1),
+  );
+  const latest = candidates[0];
+  if (!latest?.session.end_at) return null;
+
+  let alreadyReviewed = false;
+  if (latest.role === "attended" && supabaseAdmin) {
+    // Service-role read: `reviewer_id` is not granted to `authenticated`.
+    // callerHasReviewedSession proves attendance before reading the review row
+    // and returns a boolean only (never reviewer identity).
+    const state = await callerHasReviewedSession(supabaseAdmin, latest.session.id, userId);
+    if (state.error) return null;
+    alreadyReviewed = state.reviewed;
+  }
+  return {
+    id: latest.session.id,
+    title: latest.session.title,
+    slug: latest.session.slug,
+    endAt: latest.session.end_at,
+    role: latest.role,
+    alreadyReviewed,
+  };
 }
 
 /**
@@ -184,6 +411,11 @@ export const getHomeFeed = createServerFn({ method: "POST" }).handler(async () =
     auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
   });
 
+  // `session_reviews.reviewer_id` is not granted to `authenticated`, so the
+  // already-reviewed check needs the service-role client. This .handler() body is
+  // the only legal place to import it (guardrail-no-node-builtins pins that).
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
   // Public surfaces always render; user-scoped slots (profile, my joins,
   // mvp count) only run when a valid token resolves to a userId.
   let userId: string | null = null;
@@ -194,7 +426,7 @@ export const getHomeFeed = createServerFn({ method: "POST" }).handler(async () =
 
   const nowIso = new Date().toISOString();
   const weekIso = new Date(Date.now() + 7 * 24 * 3600 * 1000).toISOString();
-  void 0;
+
   const noopMaybe = Promise.resolve({ data: null, error: null });
 
   // Helper: unwrap an allSettled result, returning `fallback` on rejection
@@ -297,7 +529,12 @@ export const getHomeFeed = createServerFn({ method: "POST" }).handler(async () =
       return {};
     });
 
-  const hostProfilesQ: Promise<Record<string, { name: string | null; avatar: string | null; tier: string | null; verified: boolean }>> = Promise.resolve(sessionsQ)
+  const hostProfilesQ: Promise<
+    Record<
+      string,
+      { name: string | null; avatar: string | null; tier: string | null; verified: boolean }
+    >
+  > = Promise.resolve(sessionsQ)
     .then(({ data: sessionRows }) => {
       const hostIds = Array.from(
         new Set(((sessionRows ?? []) as any[]).map((s: any) => s?.host_id).filter(Boolean)),
@@ -371,11 +608,18 @@ export const getHomeFeed = createServerFn({ method: "POST" }).handler(async () =
     // /play can never disagree, and private/cancelled/past rows are excluded.
     getOpenSessionSnapshot({ asOf: new Date(nowIso) }).then((snapshot) => ({
       count: snapshot.openSessions.value,
-      error: snapshot.openSessions.state === "error" ? new Error("open_sessions_unavailable") : null,
+      error:
+        snapshot.openSessions.state === "error" ? new Error("open_sessions_unavailable") : null,
       data: null,
       stale: snapshot.openSessions.state === "stale",
     })),
-    cachedGlobalStat("mvps_total", () => countMvpPlayers(supabase)),
+    // Index 7 — MVP proof tile. Paginated reads run concurrently and are capped
+    // by the section deadline: an over-budget read becomes an unknown count, never 0.
+    withDeadline<{ count: number | null; error: unknown; data: null; stale: boolean }>(
+      "mvps_total",
+      cachedGlobalStat("mvps_total", () => countMvpPlayers(supabase)),
+      { count: null, error: new Error("deadline_exceeded"), data: null, stale: false },
+    ),
     supabase
       .from("tournaments")
       .select("id,name,starts_at,banner_url")
@@ -385,15 +629,32 @@ export const getHomeFeed = createServerFn({ method: "POST" }).handler(async () =
       .limit(1)
       .abortSignal(dbTimeout())
       .maybeSingle(),
-    cachedGlobalStat("clubs_joinable", () =>
-      supabase
-        .from("clubs")
-        .select("id", { count: "exact", head: true })
-        .eq("is_public", true)
-        .abortSignal(dbTimeout()),
+    withDeadline<{ count: number | null; error: unknown; data: null; stale: boolean }>(
+      "clubs_joinable",
+      cachedGlobalStat("clubs_joinable", () =>
+        supabase
+          .from("clubs")
+          .select("id", { count: "exact", head: true })
+          .eq("is_public", true)
+          .abortSignal(dbTimeout()),
+      ),
+      { count: null, error: new Error("deadline_exceeded"), data: null, stale: false },
     ),
     // Index 10 — sessions hosted worldwide (the Home "sessions" proof tile).
-    cachedGlobalStat("sessions_hosted", () => countHostedSessions(supabase)),
+    withDeadline<{ count: number | null; error: unknown; data: null; stale: boolean }>(
+      "sessions_hosted",
+      cachedGlobalStat("sessions_hosted", () => countHostedSessions(supabase)),
+      { count: null, error: new Error("deadline_exceeded"), data: null, stale: false },
+    ),
+    // Index 11 — post-session recap. Over-budget reads are omitted (null), never
+    // replaced with a guessed card.
+    userId
+      ? withDeadline<PostSessionRecap | null>(
+          "post_session_recap",
+          getLatestPostSessionRecap(supabase, userId, new Date(nowIso), supabaseAdmin),
+          null,
+        )
+      : Promise.resolve(null),
   ]);
 
   const sessions = safe<any[]>("sessions", results[0], []);
@@ -407,35 +668,45 @@ export const getHomeFeed = createServerFn({ method: "POST" }).handler(async () =
     participantCountsQ,
     hostProfilesQ,
   ]);
-  const products = productRows.map((p: any) => ({ ...p, product_images: byProduct.get(p.id) ?? [] }));
+  const products = productRows.map((p: any) => ({
+    ...p,
+    product_images: byProduct.get(p.id) ?? [],
+  }));
   const sponsors = safe<any[]>("sponsors", results[3], []);
   const whatsapp = safe<any[]>("whatsapp", results[4], []);
   const profile = safe<any>("profile", results[5], null);
   // For head:true count queries, the count lives on the value, not on data.
   const myJoinsCount =
-    results[6].status === "fulfilled" && !(results[6].value as any)?.stale ? (results[6].value as any)?.count ?? null : null;
+    results[6].status === "fulfilled" && !(results[6].value as any)?.stale
+      ? ((results[6].value as any)?.count ?? null)
+      : null;
   // Index 6 resolves to the mapper's `{count, error, stale}` (see the snapshot read above),
   // NOT to the raw OpenSessionSnapshot. A stale value is shown as a count; an error or an
   // unresolved read becomes null so the tile reports "unknown" instead of a confident zero.
   const openSessionsRead = results[6].status === "fulfilled" ? (results[6].value as any) : null;
-  const openSessionsCount = openSessionsRead && openSessionsRead.error == null
-    ? openSessionsRead.count ?? null
-    : null;
+  const openSessionsCount =
+    openSessionsRead && openSessionsRead.error == null ? (openSessionsRead.count ?? null) : null;
   const mvpCount =
-    results[7].status === "fulfilled" && !(results[7].value as any)?.stale ? (results[7].value as any)?.count ?? null : null;
+    results[7].status === "fulfilled" && !(results[7].value as any)?.stale
+      ? ((results[7].value as any)?.count ?? null)
+      : null;
   const featuredTournament = safe<any>("tournament", results[8], null);
   const myClubsCount =
-    results[9].status === "fulfilled" && !(results[9].value as any)?.stale ? (results[9].value as any)?.count ?? null : null;
+    results[9].status === "fulfilled" && !(results[9].value as any)?.stale
+      ? ((results[9].value as any)?.count ?? null)
+      : null;
   // Index 10 — hosted sessions. A rejected or errored read is "error" with no count, never zero.
   const hostedRead = results[10].status === "fulfilled" ? (results[10].value as any) : null;
   const hostedSessionsCount =
-    hostedRead && !hostedRead.stale && hostedRead.error == null ? hostedRead.count ?? null : null;
+    hostedRead && !hostedRead.stale && hostedRead.error == null ? (hostedRead.count ?? null) : null;
   const hostedSessionsState: "error" | "stale" | null =
     results[10].status === "rejected" || hostedRead?.error != null
       ? "error"
       : hostedRead?.stale
         ? "stale"
         : null;
+  const recapResult = results[11];
+  const latestPostSessionRecap = recapResult.status === "fulfilled" ? recapResult.value : null;
 
   // live sessions = starting within next 90 minutes
   const cutoff = Date.now() + 90 * 60 * 1000;
@@ -463,6 +734,7 @@ export const getHomeFeed = createServerFn({ method: "POST" }).handler(async () =
     sponsors,
     whatsapp,
     profile,
+    latestPostSessionRecap,
     // 021 FR-003 — `openSessions` is the APP-WIDE public count (the shared snapshot).
     // `sessions` stays the personal joined count it has always been; the proof tile
     // must read `openSessions`, never a personal number under a public label.

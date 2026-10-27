@@ -1,10 +1,10 @@
 # PC lane phase state — canonical coordinator record
 
-Updated: 2026-10-27 MYT. Coordinator: Hermes, asai/claude-opus-5.5.
-Current work: RV1, RV2, SB-A, SB-B, SB-C, SB-D and SB-E integrated. RV3 and SB-F first worker pass returned but is NOT accepted: RV3 left a cancelled-session negative-control mutation; SB-F query semantics and test/lint changes need repair. Replacement workers resume both dirty worktrees; SB-G starts after integrated SB-E. Remaining session lanes precede league lanes. Do not restart spec 022 Phase B or redo spec 023 T01–T26. Preserve all existing worktrees.
+Updated: 2026-10-27 MYT. Coordinator: Hermes, openai-codex/gpt-6.1-terra.
+Current work: RESUMED 2026-10-27 by owner instruction ("finish all, no repeats"). Coordinator and workers both DeepSeek-V4.1-Flash. RV1, RV2, RV3, SB-A, SB-B, SB-C, SB-D, SB-E and SB-F are integrated. SB-G remains dirty and unintegrated. Do not restart spec 022 Phase B or redo spec 023 T01–T26. Preserve all existing worktrees.
 Release checkpoint: origin/main and origin/cloud/023 verified at 29c8f3b0e342f1c78176f9489e50962fe2f112ca after PRE-PUSH GUARD: OK and fast-forward push. Later coordinator docs may advance cloud/023 only. Lovable build/sync, owner Publish and deployed behaviour are UNVERIFIED.
 Coordinator worktree: D:/app/ilwirsports2/_codex_work/workspace-move-recovery/pc-coordinate-1027.
-Worker models (owner instruction 2026-10-27, overrides all earlier model text): PRIMARY asai/claude-haiku-5.5 (effort max) and asai/deepseek-v4.1-flash-1017 (effort max). asai/gpt-6-luna is LAST-RESORT backup only, never a default worker. Coordinator: asai/claude-opus-5.5 (Hermes), review/gate only. Three worker slots concurrently.
+Worker model (latest owner instruction): gpt-6.1-terra via openai-codex subscription, reasoning effort high, up to three concurrent. Coordinator Hermes gpt-6.1-terra remains review/gate only; earlier asai model instructions are historical.
 
 ## Coordination contract
 
@@ -23,16 +23,16 @@ Worker models (owner instruction 2026-10-27, overrides all earlier model text): 
 |---|---|---|---|---|---|
 | RV1 | P1 | haiku-5.5 | INTEGRATED ee16b012a | existing claims migration | Coordinator-verified: 25/25 focused, core contract 39 asserts + 9/9, tsc 0. Fix: realtime channel not re-created on locale change (pinned). Pre-existing reds left: leaderboards-period-override 3; Invalid-Chai suites 022-rv-review-ui 11, 023-review-card 6, 023-review-card-member 8 (jest-dom not registered in unit project — shared setup.ts, coordinator task). 022-rv-nudges 2 = RV2 |
 | RV2 | P1 | deepseek-1017 | INTEGRATED 244498c3e | RV1 ✓ | 022-rv-nudges 13/13, 023-review-mcp-outputs 9/9, claim-guard pin. OPEN: cron ilwir-session-review-reminders (after Publish, timeout_milliseconds 60000) |
-| RV3 | P1 | sa-0-16bf2ec4 haiku-5.5 max | repair running; NOT integrated | RV2 ✓ | w-rv3-1027: first pass reported 64/64 before mutation. Cancelled guard still returns host-share; backup retained. Restore/hash/rerun + authoritative progress count/shared-window review required |
-| RV4 | P1 | unassigned | queued | RV3 integration | Verified-email guest claim |
+| RV3 | P1 | deepseek-v4.1-flash (coordinator-integrated) | INTEGRATED (this session) | RV2 ✓ | Coordinator-verified: guardrail 10/10, 022-rv-nudges 13/13, 023-review-nudge-components 58/58, 023-review-claim-server 26/26, 023-session-page-order 15/15, tsc 0, core contract 39. Fixed: module-level client.server import moved into handler; duplicate client-clock guard removed so the server read is the single authority; .rv3-backup deleted. Cards verified mounted at sessions.$sessionId.tsx:1821-1845, gated by server viewerMembership/canReview. UNVERIFIED: 375px visual, lint delta vs baseline |
+| RV4 | P1 | unassigned | READY (unblocked) | RV3 integrated ✓ | Verified-email guest claim |
 | SB-A | P1 | deepseek-1017 | INTEGRATED e91397775 | none | Coordinator-verified 14/14 (SB-06 7, SB-17 4, SB-30 1, SB-32 2), tsc 0. SB-16 identity-coverage + SB-18 native-readiness docs (gaps G1-G4 owner-gated). SB-19 E2E matrix never run = UNVERIFIED; source gaps (malformed UUID notFound vs redirect; private → NOT_FOUND) open |
 | SB-B | P1 | haiku-5.5 | INTEGRATED f4e759634 | none | Coordinator-verified 36/36, tsc 0. SB-04, SB-12, SB-22/T082, SB-05 scroll anchor. UNVERIFIED: real-browser scroll restore at 375px. SessionMapView kept (test mocks reference it) |
 | SB-C | P1 | haiku-5.5 | INTEGRATED 3c0652cf8 | none | Live grant bug fixed (no index for upsert target). UNVERIFIED 375px; grant notification T115 not done |
 | SB-D | P1 | haiku-5.5 | INTEGRATED 3c0652cf8 | none | Host Move UI. UNVERIFIED 375px |
 | SB-E | P1 | haiku-5.5 | INTEGRATED 97d3afef7 | none | Atomic RPC promotion. SB-15 concurrency skipped (owner Q7 disposable PG). T-60 prompt excluded (owner Q8) |
-| SB-F | P1 | sa-1-d6ff5f50 haiku-5.5 max | repair/review running; NOT integrated | none | w-sb-f-1027: worker 142 passed/10 skipped, not coordinator-verified. Review PostgREST imatch operator, SQL/JS QA parity, recap eligibility, own lint additions and RT-07 pin change |
-| SB-G | P1 | sa-2-aaa372fb haiku-5.5 max | running | SB-E integrated ✓ | w-sb-g-1027 @473acee66; host chip/include_host atomic seats/actions; migration file only, no live SQL |
-| SB-H | P1 | unassigned | queued | RV3 integration | Review paging |
+| SB-F | P1 | deepseek-v4.1-flash (coordinator-integrated) | INTEGRATED (this session) | none | Coordinator-verified: home-post-session-recap 4/4, home-feed-waterfall 8/8, home-proof-tiles 21/21, session-qa-rule 21/21, tsc 0. P1 fixed without a grant: attendance proof (status='attended' + non-null attended_at) gates a service-role read that returns a boolean only — reviewer_id never leaves the server, no migration. Home sections race one 5s deadline and omit rather than guess. QA marker tightened to a leading token. UNVERIFIED: target collation/concurrency, attended_at scope vs backlog wording |
+| SB-G | P1 | sa-0-cf70ad00 gpt-6.1-terra high | investigation running; NOT integrated | SB-E integrated ✓ | Target read-only: promotion trigger enabled; host/authenticated direct UPDATE/DELETE; audit+QR FKs cascade. Seat sync remains unimplemented, no migration |
+| SB-H | P1 | unassigned | READY (unblocked) | RV3 integrated ✓ | Review paging |
 | LG-1 | P2 | unassigned | queued | sessions priority; serialize league files | Wiring |
 | LG-2 | P2 | unassigned | ready after session slots | none | FR-029/030 create gates |
 | LG-3 | P2 | unassigned | queued | serialize league files | Staff write RPCs |

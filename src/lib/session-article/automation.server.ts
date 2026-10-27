@@ -1,4 +1,5 @@
 import { sha256Hex } from "@/lib/sha256";
+import { isQaSessionRow } from "@/lib/session-qa";
 import { buildSessionArticleFacts, type SessionArticleFacts } from "@/lib/session-article/facts";
 import { numbersAreGrounded, sessionArticleIndexable, slopLint } from "@/lib/session-article/gates";
 import { renderSessionArticleTemplate } from "@/lib/session-article/template";
@@ -42,10 +43,9 @@ type SessionRow = Record<string, any>;
 type ArticleRow = Record<string, any>;
 type SupabaseLike = { from: (table: string) => any };
 
+// SB-24: one QA rule (src/lib/session-qa.ts).
 function isQaSession(session: SessionRow): boolean {
-  if (session.is_qa === true || session.qa === true) return true;
-  const title = String(session.title ?? "");
-  return /^\[qa\]|\bqa-|\bprobe\b|^klklkk$|^kll+$/i.test(title);
+  return isQaSessionRow(session);
 }
 
 function isPrivateSession(session: SessionRow): boolean {
@@ -627,7 +627,7 @@ async function processOneArticle(
   }
 
   const facts = await loadFacts(client, session);
-  let current = await refreshFactsForArticle(client, article, facts);
+  const current = await refreshFactsForArticle(client, article, facts);
   const metadata = current.metadata && typeof current.metadata === "object" ? current.metadata : {};
   if (isPrivateSession(session)) {
     await updateArticle(client, current, {

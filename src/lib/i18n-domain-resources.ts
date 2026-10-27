@@ -20,6 +20,7 @@ import { sessionsPageCopy } from "@/lib/i18n/domains/sessions-page";
 import { sessionsReviewCopy } from "@/lib/i18n/domains/sessions-review";
 import { sessionsReviewNudgeCopy } from "@/lib/i18n/domains/sessions-review-nudge";
 import { sessionCoHostsCopy } from "@/lib/i18n/domains/session-cohosts";
+import { sessionsRecapCardCopy } from "@/lib/i18n/domains/sessions-recap-card";
 import { shellCopy } from "@/lib/i18n/domains/shell";
 import { storeCopy } from "@/lib/i18n/domains/store";
 
@@ -49,6 +50,7 @@ const DOMAIN_FILES = [
   sessionsReviewCopy,
   sessionsReviewNudgeCopy,
   sessionCoHostsCopy,
+  sessionsRecapCardCopy,
   shellCopy,
   storeCopy,
 ] as const;
@@ -75,6 +77,7 @@ const en = {
   ...sessionsReviewCopy.en,
   ...sessionsReviewNudgeCopy.en,
   ...sessionCoHostsCopy.en,
+  ...sessionsRecapCardCopy.en,
   ...shellCopy.en,
   ...storeCopy.en,
 } as const;

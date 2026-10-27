@@ -13,6 +13,8 @@ const h = vi.hoisted(() => ({
   tables: {} as Record<string, Array<Record<string, unknown>>>,
   rpcCalls: [] as Array<{ fn: string; args: Record<string, unknown> }>,
   rpcError: null as null | { message: string },
+  readErrors: {} as Record<string, { message: string } | undefined>,
+  pageOverride: null as null | { table: string; rows: Array<Record<string, unknown>> },
 }));
 
 vi.mock("@tanstack/react-start", () => ({
@@ -63,8 +65,16 @@ vi.mock("@/integrations/supabase/client.server", () => {
   function builder(table: string) {
     const filters: Array<[string, unknown]> = [];
     let single = false;
+    let range: [number, number] | null = null;
     const run = () => {
-      const rows = (h.tables[table] ?? []).filter((row) => filters.every(([c, v]) => row[c] === v));
+      const source = h.pageOverride?.table === table ? h.pageOverride.rows : (h.tables[table] ?? []);
+      const matchingRows = source.filter((row) =>
+        filters.every(([c, v]) =>
+          Array.isArray(v) ? v.includes(row[c]) : row[c] === v,
+        ),
+      );
+      const rows = range ? matchingRows.slice(range[0], range[1] + 1) : matchingRows;
+      if (h.readErrors[table]) return { data: null, error: h.readErrors[table] };
       return single
         ? { data: rows[0] ?? null, error: null }
         : { data: rows, error: null, count: rows.length };
@@ -73,6 +83,14 @@ vi.mock("@/integrations/supabase/client.server", () => {
       select: () => api,
       eq: (col: string, val: unknown) => {
         filters.push([col, val]);
+        return api;
+      },
+      in: (col: string, vals: unknown[]) => {
+        filters.push([col, vals]);
+        return api;
+      },
+      range: (from: number, to: number) => {
+        range = [from, to];
         return api;
       },
       order: () => api,
@@ -175,6 +193,23 @@ async function submitAs(userId: string | null) {
 beforeEach(() => {
   h.rpcCalls = [];
   h.rpcError = null;
+  h.readErrors = {};
+  h.pageOverride = null;
+});
+
+describe("viewer membership is independent of the roster", () => {
+  it("returns only the authenticated viewer's status beyond 1000 other participants", async () => {
+    seed({ status: "joined" });
+    h.tables.session_participants.unshift(...Array.from({ length: 1001 }, (_, i) => ({ session_id: SESSION, user_id: `other-${i}`, status: "waitlist" })));
+    const state = await getSessionReviewState({ data: { session_id: SESSION }, context: { userId: VIEWER } } as any);
+    expect(state?.viewerMembership).toBe("joined");
+    expect(JSON.stringify(state)).not.toContain("other-1000");
+  });
+  it("fails closed when the viewer membership read fails", async () => {
+    seed({ status: "joined" });
+    h.readErrors.session_participants = { message: "read failed" };
+    await expect(getSessionReviewState({ data: { session_id: SESSION }, context: { userId: VIEWER } } as any)).rejects.toThrow("read failed");
+  });
 });
 
 describe("submitSessionReview routes by the viewer's kind", () => {
@@ -255,6 +290,63 @@ describe("getSessionReviewState returns kind and claimedAttendance", () => {
       data: { session_id: SESSION },
       context: { supabase: userClient(), userId },
     } as any);
+
+  it("host receives joined-versus-reviewed aggregates without reviewer identifiers", async () => {
+    seed();
+    h.tables.session_participants = [
+      { session_id: SESSION, user_id: HOST, status: "attended", moderation_status: "active" },
+      { session_id: SESSION, user_id: VIEWER, status: "joined", moderation_status: "active" },
+      { session_id: SESSION, user_id: OTHER_PLAYER, status: "attended", moderation_status: "active" },
+      { session_id: SESSION, user_id: THIRD_PLAYER, status: "joined", moderation_status: "blocked" },
+    ];
+    h.tables.session_reviews = [
+      { session_id: SESSION, reviewer_id: VIEWER },
+      { session_id: SESSION, reviewer_id: THIRD_PLAYER },
+      { session_id: SESSION, reviewer_id: null },
+    ];
+
+    const result = await read(HOST);
+    expect(result).toMatchObject({
+      hostReviewProgress: { joinedCount: 2, reviewedCount: 1 },
+    });
+    expect(JSON.stringify(result)).not.toContain(VIEWER);
+    expect(JSON.stringify(result)).not.toContain(OTHER_PLAYER);
+  });
+
+  it("does not include host-only counts in a player response", async () => {
+    seed({ status: "joined" });
+    const result = await read(VIEWER);
+    expect(result).not.toHaveProperty("hostReviewProgress");
+  });
+
+  it("does not return partial aggregates on a failed read", async () => {
+    seed();
+    h.readErrors.session_reviews = { message: "read failed" };
+    expect(await read(HOST)).toMatchObject({ hostReviewProgress: null });
+  });
+
+  it("paginates complete counts, but fails closed when the maximum page count is reached", async () => {
+    seed();
+    const participantRows = Array.from({ length: 501 }, (_, i) => ({
+      session_id: SESSION,
+      user_id: `player-${i}`,
+      status: "joined",
+      moderation_status: "active",
+    }));
+    const reviewRows = participantRows.slice(0, 500).map((row) => ({
+      session_id: SESSION,
+      reviewer_id: row.user_id,
+    }));
+    h.pageOverride = { table: "session_participants", rows: participantRows };
+    h.tables.session_reviews = reviewRows;
+    expect(await read(HOST)).toMatchObject({ hostReviewProgress: { joinedCount: 501, reviewedCount: 500 } });
+
+    h.pageOverride = {
+      table: "session_reviews",
+      rows: Array.from({ length: 10000 }, (_, i) => ({ session_id: SESSION, reviewer_id: `r-${i}` })),
+    };
+    expect(await read(HOST)).toMatchObject({ hostReviewProgress: null });
+  });
 
   it("a joined player is a member reviewer with no claim yet", async () => {
     seed({ status: "joined" });

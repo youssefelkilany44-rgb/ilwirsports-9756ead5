@@ -23,10 +23,10 @@ export type HostReviewShareCardProps = {
   sessionTitle: string;
   /** The session's review link. The card renders nothing when it is empty or unsafe. */
   reviewUrl: string;
-  /** Players who joined. The progress line is hidden when this is zero. */
-  joinedCount: number;
-  /** Joined players who have reviewed. Shown never above joinedCount. */
-  reviewedCount: number;
+  /** Actual joined/attended player count; the progress line is hidden when this is zero. */
+  joinedCount: number | null;
+  /** Actual count of reviewed joined players, or null when no complete authoritative count is available. */
+  reviewedCount: number | null;
   /** ISO instant the review window closes. The closing line is omitted when this is not a valid date. */
   windowEndsAt: string | null;
   className?: string;
@@ -48,7 +48,7 @@ export function HostReviewShareCard({
   if (!isShareableReviewUrl(reviewUrl)) return null;
 
   const rtl = dir === "rtl";
-  const { joined, reviewed } = reviewProgressCounts(joinedCount, reviewedCount);
+  const { joined, reviewed } = reviewProgressCounts(joinedCount ?? 0, reviewedCount);
   const message = buildReviewShareMessage({ title: sessionTitle, url: reviewUrl, t });
   const whatsappHref = buildWhatsAppShareHref(message);
   const closesWhen = formatReviewNudgeWhen(windowEndsAt, locale);
@@ -86,7 +86,7 @@ export function HostReviewShareCard({
         {t("sessions.reviewNudge.share.body")}
       </p>
 
-      {joined > 0 ? (
+      {reviewedCount !== null && joinedCount !== null && joined > 0 ? (
         <p className="mt-4 text-[13px] font-semibold text-pearl">
           {t("sessions.reviewNudge.progress", { count: joined, reviewed })}
         </p>

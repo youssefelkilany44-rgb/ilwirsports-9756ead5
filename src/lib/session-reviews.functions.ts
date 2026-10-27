@@ -139,7 +139,7 @@ export function reviewRefusalMessage(code: string): string {
 
 const sessionIdInput = z.object({ session_id: z.string().uuid() }).strict();
 
-type ViewerReviewState = ReviewEligibility & { isHost: boolean };
+type ViewerReviewState = ReviewEligibility & { isHost: boolean; viewerMembership: "joined" | "attended" | "waitlist" | null };
 
 /**
  * The viewer's review state for one session, from server reads. Null when the session does not exist.
@@ -159,7 +159,7 @@ async function loadViewerReviewState(
   if (sessionError) throw new Error(sessionError.message);
   if (!session) return null;
 
-  const [{ data: mine }, { data: review }] = await Promise.all([
+  const [{ data: mine, error: mineError }, { data: review, error: reviewError }] = await Promise.all([
     supabaseAdmin
       .from("session_participants")
       .select("status, attended_at")
@@ -174,6 +174,10 @@ async function loadViewerReviewState(
       .maybeSingle(),
   ]);
 
+  if (mineError) throw new Error(mineError.message);
+  if (reviewError && (session as any).host_id !== userId) throw new Error(reviewError.message);
+  const status = (mine as any)?.status;
+  const viewerMembership = status === "joined" || status === "attended" || status === "waitlist" ? status : null;
   const eligibility = reviewEligibility({
     isHost: (session as any).host_id === userId,
     endAt: (session as any).end_at ?? null,
@@ -182,7 +186,74 @@ async function loadViewerReviewState(
     alreadyReviewed: Boolean(review),
   });
 
-  return { ...eligibility, isHost: (session as any).host_id === userId };
+  return { ...eligibility, isHost: (session as any).host_id === userId, viewerMembership };
+}
+
+async function readAllHostProgressRows<T>(
+  queryPage: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>,
+): Promise<T[] | null> {
+  const pageSize = 500;
+  const maxPages = 20;
+  const rows: T[] = [];
+  for (let page = 0; page < maxPages; page += 1) {
+    const result = await queryPage(page * pageSize, (page + 1) * pageSize - 1);
+    if (result.error || !Array.isArray(result.data)) return null;
+    rows.push(...result.data);
+    if (result.data.length < pageSize) return rows;
+  }
+  // Never turn a bounded/incomplete read into a progress count.
+  return null;
+}
+
+/**
+ * Host progress counts. The service client is passed in by the caller: this helper is module level,
+ * and a dynamic `*.server` import here would be kept in the client bundle. Every caller is inside a
+ * `.handler()` body, where importing `client.server` is legal.
+ */
+async function loadHostReviewProgress(
+  supabaseAdmin: any,
+  sessionId: string,
+  hostId: string,
+): Promise<{ joinedCount: number; reviewedCount: number } | null> {
+  const reviewDb = supabaseAdmin as any;
+  const [participants, reviews] = await Promise.all([
+    readAllHostProgressRows<{ user_id: string | null; status: string; moderation_status?: string | null }>(
+      (from, to) => reviewDb
+        .from("session_participants")
+        .select("user_id, status, moderation_status")
+        .eq("session_id", sessionId)
+        .in("status", ["joined", "attended"])
+        .order("user_id", { ascending: true })
+        .range(from, to),
+    ),
+    readAllHostProgressRows<{ reviewer_id: string | null }>(
+      (from, to) => reviewDb
+        .from("session_reviews")
+        .select("reviewer_id")
+        .eq("session_id", sessionId)
+        .order("id", { ascending: true })
+        .range(from, to),
+    ),
+  ]);
+  if (!participants || !reviews) return null;
+
+  const joinedPlayerIds = new Set<string>(
+    participants
+      .filter(
+        (row) =>
+          row.user_id &&
+          row.user_id !== hostId &&
+          (row.status === "joined" || row.status === "attended") &&
+          (row.moderation_status ?? "active") === "active",
+      )
+      .map((row) => row.user_id as string),
+  );
+  const reviewedPlayerIds = new Set<string>(
+    reviews
+      .map((row) => row.reviewer_id)
+      .filter((id): id is string => !!id && joinedPlayerIds.has(id)),
+  );
+  return { joinedCount: joinedPlayerIds.size, reviewedCount: reviewedPlayerIds.size };
 }
 
 /**
@@ -210,7 +281,14 @@ export const getSessionReviewState = createServerFn({ method: "POST" })
       .maybeSingle();
     if (claimError) throw new Error(claimError.message);
 
-    return { ...state, claimedAttendance: Boolean(claim) };
+    const progress = state.isHost
+      ? await loadHostReviewProgress(supabaseAdmin, data.session_id, userId)
+      : null;
+    return {
+      ...state,
+      claimedAttendance: Boolean(claim),
+      ...(state.isHost ? { hostReviewProgress: progress } : {}),
+    };
   });
 
 const submitInput = z

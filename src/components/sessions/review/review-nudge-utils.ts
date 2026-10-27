@@ -6,6 +6,7 @@
 import type { Locale } from "@/lib/i18n";
 import { DEFAULT_APP_TIMEZONE } from "@/lib/format-datetime";
 import { APP_ORIGIN } from "@/lib/routes";
+import { reviewWindowFor } from "@/lib/session-review/window";
 
 export type ReviewNudgeTranslate = (
   key: string,
@@ -46,10 +47,10 @@ function toCount(value: number): number {
  */
 export function reviewProgressCounts(
   joinedCount: number,
-  reviewedCount: number,
+  reviewedCount: number | null,
 ): { joined: number; reviewed: number } {
   const joined = toCount(joinedCount);
-  const reviewed = Math.min(toCount(reviewedCount), joined);
+  const reviewed = Math.min(toCount(reviewedCount ?? 0), joined);
   return { joined, reviewed };
 }
 
@@ -179,4 +180,61 @@ function copyWithSelection(text: string): boolean {
   } finally {
     field.remove();
   }
+}
+
+export type ReviewCardKind = "heads-up-host" | "heads-up-player" | "host-share" | "player-cta";
+
+export type ReviewCardsInput = {
+  /** Current epoch milliseconds. Passed in so the rule stays pure and testable. */
+  now: number;
+  /** The viewer is the session host. */
+  isHost: boolean;
+  /** The viewer's seat on the roster: joined or attended count as played; waitlist, guest and non-members do not. */
+  membership: "joined" | "attended" | "waitlist" | "guest" | null;
+  /** The viewer has already reviewed this session. */
+  reviewed: boolean;
+  /** Server-calculated eligibility; fail closed when the read failed or review is refused. */
+  canReview: boolean;
+  /** Session status. A cancelled session shows no review cards. */
+  status: string;
+  startsAt: string | null;
+  endsAt: string | null;
+  clockReady?: boolean;
+  /** The session's review link. Empty or unsafe links show no card. */
+  reviewUrl: string;
+};
+
+/**
+ * Which RV3 review card, if any, the viewer sees. Pure: no network, no clock of its own.
+ * Before the end: the host gets the heads-up; a joined or attended player gets the player heads-up.
+ * After the end, while the window is open: the host gets the share card; a joined or attended player
+ * who has not reviewed gets the CTA. Waitlist, guests, non-members and cancelled sessions get nothing.
+ * The persisted end timestamp and shared reviewWindowFor rule are authoritative; no end-time fallback is used.
+ */
+export function reviewCardsFor(input: ReviewCardsInput): ReviewCardKind[] {
+  if (input.clockReady === false || !(input.status === "scheduled" || input.status === "live" || input.status === "completed")) return [];
+  if (!isShareableReviewUrl(input.reviewUrl) || !Number.isFinite(input.now)) return [];
+
+  // Use only the session's persisted end_at. The review RPC has no start+3h fallback,
+  // so showing an after-session action on that synthetic boundary would be misleading.
+  const end = parseInstant(input.endsAt);
+  if (!end) return [];
+  const window = reviewWindowFor({
+    endAt: end.toISOString(),
+    status: input.status,
+    now: new Date(input.now),
+  });
+  if (window.state === "cancelled" || window.state === "closed") return [];
+
+  const played = input.membership === "joined" || input.membership === "attended";
+  if (window.state === "not_open") {
+    if (input.status === "completed") return [];
+    if (input.isHost) return ["heads-up-host"];
+    if (played) return ["heads-up-player"];
+    return [];
+  }
+
+  if (input.isHost) return ["host-share"];
+  if (played && input.canReview && !input.reviewed) return ["player-cta"];
+  return [];
 }

@@ -21,6 +21,7 @@ import { z } from "zod";
 import { classifyToolError, safeDatabaseError } from "../_telemetry";
 import { errorResult, guardError, jsonResult, requireAdmin, supabaseServiceRole } from "./_admin";
 import { logAdminMutation } from "./_admin-audit";
+import { isQaSessionTitle } from "@/lib/session-qa";
 import { fingerprintConfirmState, issueConfirmToken, redeemConfirmTokens } from "./_confirm-token";
 
 const TOOL_NAME = "admin_qa_data_cleanup";
@@ -49,17 +50,14 @@ export type QaMatchedRow = {
 
 export type QaBatchByTable = Record<QaCleanupTable, QaMatchedRow[]>;
 
-/** Anchored on purpose: "Latest", "Contest" and "Fastest" must not match. */
-const QA_NAME_PATTERN = /^\[qa\]|\bqa-|\bprobe\b|^klklkk$|^KLl+$/i;
-
 /** Tables a batch never touches, with the reason shown to the admin. */
 const SKIPPED_TABLE_REASONS: Partial<Record<QaCleanupTable, string>> = {
   sessions: "use host cancel flow",
 };
 
+/** SB-24: the single shared QA rule (src/lib/session-qa.ts). Anchored: "Latest", "Contest", "Fastest" never match. */
 export function matchesQaPattern(value: unknown): boolean {
-  if (typeof value !== "string") return false;
-  return QA_NAME_PATTERN.test(value.trim());
+  return isQaSessionTitle(value);
 }
 
 export function canonicalBatchIds(batch: QaBatchByTable): Record<QaCleanupTable, string[]> {

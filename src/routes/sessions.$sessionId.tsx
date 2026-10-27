@@ -140,6 +140,11 @@ import { RouteErrorFallback } from "@/components/RouteErrorFallback";
 import { BackButton } from "@/components/navigation/BackButton";
 import { SessionWrapupCard } from "@/components/sessions/SessionWrapupCard";
 import { SessionReviewCard } from "@/components/sessions/SessionReviewCard";
+import { ReviewHeadsUpCard } from "@/components/sessions/review/ReviewHeadsUpCard";
+import { HostReviewShareCard } from "@/components/sessions/review/HostReviewShareCard";
+import { PlayerReviewCta } from "@/components/sessions/review/PlayerReviewCta";
+import { reviewCardsFor } from "@/components/sessions/review/review-nudge-utils";
+import { REVIEW_WINDOW_MS } from "@/lib/session-review/window";
 import { HowThisSessionWorks } from "@/components/sessions/HowThisSessionWorks";
 import { MatchdayInfo } from "@/components/sessions/MatchdayInfo";
 import { HostToolsSection } from "@/components/sessions/HostToolsSection";
@@ -442,6 +447,35 @@ function SessionDetailPageInner() {
       }
     },
   });
+  const [, setReviewClockTick] = useState(0);
+  useEffect(() => {
+    const endMs = sBase?.end_at ? Date.parse(sBase.end_at) : Number.NaN;
+    if (!Number.isFinite(endMs)) return;
+    const closeMs = endMs + REVIEW_WINDOW_MS + 1; // close is inclusive
+    const phase = (now: number) => now < endMs ? 0 : now < closeMs ? 1 : 2;
+    let currentPhase = phase(Date.now());
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const update = () => {
+      if (timer) clearTimeout(timer);
+      const now = Date.now();
+      const nextPhase = phase(now);
+      if (nextPhase !== currentPhase) {
+        currentPhase = nextPhase;
+        setReviewClockTick((tick) => tick + 1);
+        if (authUser?.id) void qc.invalidateQueries({ queryKey: ["session-review-state", sessionId, authUser.id] });
+      }
+      const next = now < endMs ? endMs : now < closeMs ? closeMs : null;
+      if (next !== null) timer = setTimeout(update, Math.min(next - now, 2147483647));
+    };
+    update();
+    window.addEventListener("focus", update);
+    document.addEventListener("visibilitychange", update);
+    return () => {
+      if (timer) clearTimeout(timer);
+      window.removeEventListener("focus", update);
+      document.removeEventListener("visibilitychange", update);
+    };
+  }, [sBase?.end_at, sessionId, authUser?.id, qc]);
   const [reviewError, setReviewError] = useState<string | null>(null);
   const submitReview = async (draft: {
     sessionId: string;
@@ -1175,6 +1209,25 @@ function SessionDetailPageInner() {
     s.status === "completed" ||
     (mounted &&
       (end ? Date.now() > end.getTime() : Date.now() > start.getTime() + 3 * 60 * 60 * 1000));
+  // The review RPC/window requires a persisted end_at; never infer a synthetic review date.
+  const reviewEndAt = s.end_at ?? null;
+  const reviewEndMs = reviewEndAt ? Date.parse(reviewEndAt) : Number.NaN;
+  const reviewCloseAt = Number.isFinite(reviewEndMs)
+    ? new Date(reviewEndMs + REVIEW_WINDOW_MS).toISOString()
+    : null;
+  const reviewLink = `${APP_ORIGIN}${(s as any).slug ? `/session/${encodeURIComponent((s as any).slug)}/review` : `/sessions/${encodeURIComponent(sessionId)}/review`}`;
+  const reviewCardKinds = reviewCardsFor({
+    now: mounted ? Date.now() : 0,
+    isHost,
+    membership: reviewState?.viewerMembership ?? null,
+    reviewed: !!reviewState?.alreadyReviewed,
+    canReview: !!reviewState?.canReview,
+    status: s.status,
+    startsAt: s.start_at ?? null,
+    endsAt: s.end_at ?? null,
+    clockReady: mounted,
+    reviewUrl: reviewLink,
+  });
 
   return (
     <div
@@ -1764,7 +1817,32 @@ function SessionDetailPageInner() {
       </MatchdayInfo>
 
       <section className="mt-6 px-5" data-session-section="reviews">
-            {isPastSession && s.status === "completed" && (
+        <div className="mb-4 space-y-3" data-review-nudge-stack>
+          {reviewCardKinds.includes("heads-up-host") && (
+            <ReviewHeadsUpCard audience="host" startsAt={s.start_at ?? null} reviewsOpenAt={reviewEndAt} />
+          )}
+          {reviewCardKinds.includes("heads-up-player") && (
+            <ReviewHeadsUpCard audience="player" startsAt={s.start_at ?? null} reviewsOpenAt={reviewEndAt} />
+          )}
+          {/* Host-only server progress returns counts only; unavailable/incomplete reads hide the line. */}
+          {reviewCardKinds.includes("host-share") && (
+            <HostReviewShareCard
+              sessionTitle={s.title ?? "this session"}
+              reviewUrl={reviewLink}
+              joinedCount={reviewState?.hostReviewProgress?.joinedCount ?? (reviewState?.hostReviewProgress === null ? null : joinedCount)}
+              reviewedCount={reviewState?.hostReviewProgress?.reviewedCount ?? null}
+              windowEndsAt={reviewCloseAt}
+            />
+          )}
+          {reviewCardKinds.includes("player-cta") && (
+            <PlayerReviewCta
+              reviewUrl={reviewLink}
+              windowEndsAt={reviewCloseAt}
+              alreadyReviewed={!!reviewState?.alreadyReviewed}
+            />
+          )}
+        </div>
+        {isPastSession && s.status === "completed" && (
               <SessionWrapupCard sessionId={sessionId} status={s.status} />
             )}
 

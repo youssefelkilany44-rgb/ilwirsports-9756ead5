@@ -1,11 +1,23 @@
 import "@testing-library/jest-dom/vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
   sessionData: null as any,
   userId: "host-023",
   aiCallsEnabled: false,
+  invalidate: vi.fn(),
+  reviewState: {
+    canReview: false,
+    alreadyReviewed: false,
+    isHost: true,
+  } as {
+    canReview: boolean;
+    alreadyReviewed: boolean;
+    isHost: boolean;
+    viewerMembership?: "joined" | "attended" | "waitlist" | "guest" | null;
+    hostReviewProgress?: { joinedCount: number; reviewedCount: number } | null;
+  },
 }));
 
 vi.mock("@tanstack/react-router", () => ({
@@ -32,14 +44,13 @@ vi.mock("@tanstack/react-query", () => ({
     if (queryKey[0] === "session")
       return { data: state.sessionData, isLoading: false, isError: false, refetch: vi.fn() };
     if (queryKey[0] === "me") return { data: { id: state.userId }, isLoading: false };
-    if (queryKey[0] === "session-review-state")
-      return { data: { canReview: false, alreadyReviewed: false } };
+    if (queryKey[0] === "session-review-state") return { data: state.reviewState };
     return { data: null, isLoading: false, isError: false, refetch: vi.fn() };
   },
   useQueryClient: () => ({
     getQueryData: () => null,
     setQueryData: vi.fn(),
-    invalidateQueries: vi.fn(),
+    invalidateQueries: state.invalidate,
   }),
 }));
 
@@ -164,7 +175,7 @@ vi.mock("@/components/reviews/SessionReviewList", () => ({
   SessionReviewList: () => <section aria-label="Session reviews">No public reviews yet.</section>,
 }));
 vi.mock("@/components/sessions/SessionReviewCard", () => ({
-  SessionReviewCard: () => <div>Review card</div>,
+  SessionReviewCard: () => <div data-testid="session-review-card">Review card</div>,
 }));
 vi.mock("@/components/sessions/SessionDetailParts", () => ({
   SessionDetailRecovery: () => null,
@@ -278,10 +289,11 @@ function sectionOrder(): (string | null)[] {
 beforeEach(() => {
   state.userId = "host-023";
   state.aiCallsEnabled = false;
+  state.reviewState = { canReview: false, alreadyReviewed: false, isHost: true };
   setSession();
   try {
     Object.keys(window.localStorage)
-      .filter((k) => k.startsWith(GUIDE_KEY_PREFIX))
+      .filter((k) => k.startsWith(GUIDE_KEY_PREFIX) || k.startsWith("ilwir:review-nudge:"))
       .forEach((k) => window.localStorage.removeItem(k));
   } catch {
     // storage may be unavailable in this environment
@@ -368,5 +380,122 @@ describe("Spec 023 FR-007 session page order", () => {
     expect(toggle).toHaveAttribute("aria-expanded", "false");
     fireEvent.click(toggle);
     expect(toggle).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("refreshes review cards and eligibility at end and after inclusive close", () => {
+    vi.useFakeTimers();
+    try {
+      const now = Date.parse("2027-01-01T15:59:59.000Z");
+      vi.setSystemTime(now);
+      setSession({ status: "scheduled", end_at: new Date(now + 1000).toISOString() });
+      state.invalidate.mockClear();
+      render(<SessionDetailPage />);
+      expect(document.querySelector('[data-review-nudge="heads-up"]')).not.toBeNull();
+      act(() => { vi.advanceTimersByTime(1000); });
+      expect(document.querySelector('[data-review-nudge="host-share"]')).not.toBeNull();
+      expect(state.invalidate).toHaveBeenCalledWith({ queryKey: ["session-review-state", "session-023", "host-023"] });
+      act(() => { vi.advanceTimersByTime(14 * 86400000); });
+      expect(document.querySelector('[data-review-nudge="host-share"]')).not.toBeNull();
+      act(() => { vi.advanceTimersByTime(1); });
+      expect(document.querySelector('[data-review-nudge="host-share"]')).toBeNull();
+    } finally { cleanup(); vi.useRealTimers(); }
+  });
+
+  it("refreshes the player's eligibility at the opening boundary and removes the CTA after close", () => {
+    vi.useFakeTimers();
+    try {
+      const now = Date.parse("2027-01-01T15:59:59.000Z");
+      vi.setSystemTime(now);
+      state.userId = "player-023";
+      state.reviewState = { canReview: false, alreadyReviewed: false, isHost: false, viewerMembership: "joined" } as any;
+      state.invalidate.mockImplementation(() => { state.reviewState = { ...state.reviewState, canReview: true }; });
+      setSession({ status: "scheduled", end_at: new Date(now + 1000).toISOString() });
+      state.sessionData.participants = [];
+      render(<SessionDetailPage />);
+      expect(document.querySelector('[data-review-nudge="heads-up"]')).not.toBeNull();
+      act(() => { vi.advanceTimersByTime(1000); });
+      expect(document.querySelector('[data-review-nudge="player-cta"]')).not.toBeNull();
+      expect(state.invalidate).toHaveBeenCalledWith({ queryKey: ["session-review-state", "session-023", "player-023"] });
+      act(() => { vi.advanceTimersByTime(14 * 86400000 + 1); });
+      expect(document.querySelector('[data-review-nudge="player-cta"]')).toBeNull();
+    } finally { cleanup(); state.invalidate.mockReset(); vi.useRealTimers(); }
+  });
+
+  it("shows the player heads-up from viewer membership even when the roster failed", () => {
+    state.userId = "player-023";
+    state.reviewState = { canReview: false, alreadyReviewed: false, isHost: false, viewerMembership: "joined" } as any;
+    setSession({ status: "scheduled", end_at: new Date(Date.now() + 60000).toISOString() });
+    state.sessionData.participants = [];
+    render(<SessionDetailPage />);
+    expect(document.querySelector('[data-review-nudge="heads-up"][data-audience="player"]')).not.toBeNull();
+  });
+
+  it("shows host heads-up before the end above the existing review card", async () => {
+    const startsAt = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+    setSession({ status: "scheduled", start_at: startsAt, end_at: new Date(Date.parse(startsAt) + 90 * 60 * 1000).toISOString() });
+    render(<SessionDetailPage />);
+
+    const nudge = await screen.findByRole("region", { name: /your review link arrives after the session/i });
+    expect(nudge.getAttribute("data-review-nudge")).toBe("heads-up");
+    expect(nudge.getAttribute("data-audience")).toBe("host");
+    const reviewSection = document.querySelector('[data-session-section="reviews"]')!;
+    const stack = reviewSection.querySelector("[data-review-nudge-stack]")!;
+    const reviewCard = reviewSection.querySelector('[data-testid="session-review-card"]')!;
+    expect(Boolean(stack.compareDocumentPosition(reviewCard) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
+  });
+
+  it("shows the player heads-up only for a joined seat before the end", async () => {
+    state.userId = "player-023";
+    state.reviewState = { canReview: false, alreadyReviewed: false, isHost: false, viewerMembership: "joined" } as any;
+    const startsAt = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+    setSession({ status: "scheduled", start_at: startsAt, end_at: new Date(Date.parse(startsAt) + 90 * 60 * 1000).toISOString() });
+    state.sessionData.participants = [{ user_id: "player-023", status: "joined" }];
+    render(<SessionDetailPage />);
+
+    const nudge = await screen.findByRole("region", { name: /you can review this session after it ends/i });
+    expect(nudge.getAttribute("data-audience")).toBe("player");
+  });
+
+  it("shows host share after the end and keeps the existing review card", async () => {
+    setSession({ status: "completed", start_at: new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString(), end_at: new Date(Date.now() - 60 * 60 * 1000).toISOString() });
+    render(<SessionDetailPage />);
+
+    await screen.findByText("SESSION ENDED");
+    expect(document.querySelector('[data-review-nudge="host-share"]')).not.toBeNull();
+    const reviewSection = document.querySelector('[data-session-section="reviews"]')!;
+    const stack = reviewSection.querySelector("[data-review-nudge-stack]")!;
+    const reviewCard = reviewSection.querySelector('[data-testid="session-review-card"]')!;
+    expect(Boolean(stack.compareDocumentPosition(reviewCard) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
+  });
+
+  it("shows the authoritative host review progress supplied by the server", async () => {
+    state.reviewState = {
+      canReview: false,
+      alreadyReviewed: false,
+      isHost: true,
+      hostReviewProgress: { joinedCount: 2, reviewedCount: 1 },
+    };
+    setSession({ status: "completed", end_at: new Date(Date.now() - 60 * 60 * 1000).toISOString() });
+    render(<SessionDetailPage />);
+
+    expect(await screen.findByText("1 of 2 players reviewed")).toBeInTheDocument();
+  });
+
+  it("shows a joined non-reviewer CTA after the end, but not for waitlist", async () => {
+    state.userId = "player-023";
+    state.reviewState = { canReview: true, alreadyReviewed: false, isHost: false, viewerMembership: "joined" } as any;
+    const endAt = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+    setSession({ status: "completed", start_at: new Date(Date.parse(endAt) - 90 * 60 * 1000).toISOString(), end_at: endAt });
+    state.sessionData.participants = [{ user_id: "player-023", status: "joined" }];
+    const view = render(<SessionDetailPage />);
+    await screen.findByText("SESSION ENDED");
+    expect(document.querySelector('[data-review-nudge="player-cta"]')).not.toBeNull();
+    view.unmount();
+
+    state.sessionData.participants = [{ user_id: "player-023", status: "waitlist" }];
+    state.reviewState = { canReview: false, alreadyReviewed: false, isHost: false, viewerMembership: "waitlist" } as any;
+    render(<SessionDetailPage />);
+    await screen.findByText("SESSION ENDED");
+    expect(document.querySelector('[data-review-nudge="player-cta"]')).toBeNull();
   });
 });

@@ -14,6 +14,7 @@
  */
 
 import { APP_ORIGIN } from "@/lib/routes";
+import { isQaSessionRow, isQaSessionTitle } from "@/lib/session-qa";
 import {
   countRecapWords,
   recapAggregateRating,
@@ -84,10 +85,8 @@ export type AutoRecapResult = {
   };
 };
 
-export function isQaSessionTitle(title?: string | null): boolean {
-  if (!title) return false;
-  return /\[qa\]/i.test(title);
-}
+// SB-24: one QA rule, shared with automation, home and admin cleanup (src/lib/session-qa.ts).
+export { isQaSessionTitle };
 
 export function buildAutoRecapOnSessionEnd(session: AutoRecapSessionInput): AutoRecapResult {
   const cleanId = String(session.id ?? "").trim();
@@ -117,14 +116,12 @@ export function buildAutoRecapOnSessionEnd(session: AutoRecapSessionInput): Auto
   let refusalReason: AutoRecapRefusalReason | null = null;
   if (!cleanId) {
     refusalReason = "invalid_session_id";
-  } else if (session.is_qa === true || isQaSessionTitle(session.title)) {
+  } else if (isQaSessionRow(session)) {
     refusalReason = "qa_session";
-  } else if (
-    session.status &&
-    ["cancelled", "canceled"].includes(session.status.toLowerCase())
-  ) {
+  } else if (session.status && ["cancelled", "canceled"].includes(session.status.toLowerCase())) {
     refusalReason = "session_cancelled";
-  } else if ((session.visibility ?? "").toLowerCase() !== "public") { // fail closed
+  } else if ((session.visibility ?? "").toLowerCase() !== "public") {
+    // fail closed
     refusalReason = "session_private";
   } else if (Number.isNaN(endMs) || endMs > nowMs) {
     refusalReason = "session_not_ended";

@@ -45,6 +45,7 @@ import {
   internalPathFor,
   reviewNudgeStorageKey,
   reviewProgressCounts,
+  reviewCardsFor,
 } from "@/components/sessions/review/review-nudge-utils";
 
 const REVIEW_DIR = join(__dirname, "..", "components", "sessions", "review");
@@ -619,6 +620,257 @@ describe("023 RN-1b · copy, keys and layout guards", () => {
     ).toHaveLength(3);
     expect(
       ["motion-safe:animate-pulse", "motion-safe:active:scale-[0.96]"].filter(isUngatedMotion),
+    ).toEqual([]);
+  });
+});
+
+describe("RV3 review card visibility (behaviour)", () => {
+  afterEach(() => cleanup());
+  const base = {
+    now: Date.parse("2027-01-01T12:00:00.000Z"),
+    startsAt: "2027-01-01T14:30:00.000Z",
+    endsAt: "2027-01-01T16:00:00.000Z",
+    status: "scheduled",
+    clockReady: true,
+  };
+
+  it("host before the session ends sees the heads-up for the host", () => {
+    expect(
+      reviewCardsFor({
+        ...base,
+        isHost: true,
+        membership: null,
+        reviewed: false,
+        canReview: true,
+        reviewUrl: "https://ilwirsports.app/session/x/review",
+      }),
+    ).toEqual(["heads-up-host"]);
+  });
+
+  it("joined player before the end sees the heads-up for the player", () => {
+    expect(
+      reviewCardsFor({
+        ...base,
+        isHost: false,
+        membership: "joined",
+        reviewed: false,
+        canReview: true,
+        reviewUrl: "https://ilwirsports.app/session/x/review",
+      }),
+    ).toEqual(["heads-up-player"]);
+  });
+
+  it("does not show any card for a cancelled session, even for the host", () => {
+    expect(
+      reviewCardsFor({
+        ...base,
+        status: "cancelled",
+        clockReady: true,
+        isHost: true,
+        membership: null,
+        reviewed: false,
+        canReview: true,
+        reviewUrl: "https://ilwirsports.app/session/x/review",
+      }),
+    ).toEqual([]);
+  });
+
+  it("shows no SSR heads-up while the live client clock has not mounted", () => {
+    expect(
+      reviewCardsFor({
+        ...base,
+        clockReady: false,
+        isHost: true,
+        membership: null,
+        reviewed: false,
+        canReview: true,
+        reviewUrl: "https://ilwirsports.app/session/x/review",
+      }),
+    ).toEqual([]);
+  });
+
+  it("shows heads-up for scheduled/live, hides it for completed-without-window and unknown statuses", () => {
+    const url = "https://ilwirsports.app/session/x/review";
+    const host = {
+      ...base,
+      clockReady: true,
+      isHost: true,
+      membership: null,
+      reviewed: false,
+      canReview: true,
+      reviewUrl: url,
+    };
+    expect(reviewCardsFor(host)).toEqual(["heads-up-host"]);
+    expect(reviewCardsFor({ ...host, status: "live" })).toEqual(["heads-up-host"]);
+    expect(reviewCardsFor({ ...host, status: "completed" })).toEqual([]);
+    expect(reviewCardsFor({ ...host, status: "pending" })).toEqual([]);
+  });
+
+  it("never shows an after-session card without an authoritative end_at", () => {
+    expect(
+      reviewCardsFor({
+        ...base,
+        now: Date.parse("2027-01-02T10:00:00.000Z"),
+        endsAt: null,
+        clockReady: true,
+        isHost: true,
+        membership: null,
+        reviewed: false,
+        canReview: true,
+        reviewUrl: "https://ilwirsports.app/session/x/review",
+      }),
+    ).toEqual([]);
+  });
+
+  it("host after the end (window open) sees the share card, not the heads-up", () => {
+    const now = Date.parse("2027-01-02T10:00:00.000Z");
+    expect(
+      reviewCardsFor({
+        ...base,
+        now,
+        isHost: true,
+        membership: null,
+        reviewed: false,
+        canReview: true,
+        reviewUrl: "https://ilwirsports.app/session/x/review",
+      }),
+    ).toEqual(["host-share"]);
+  });
+
+  it("joined non-reviewer after the end sees the player CTA", () => {
+    const now = Date.parse("2027-01-02T10:00:00.000Z");
+    expect(
+      reviewCardsFor({
+        ...base,
+        now,
+        isHost: false,
+        membership: "attended",
+        reviewed: false,
+        canReview: true,
+        reviewUrl: "https://ilwirsports.app/session/x/review",
+      }),
+    ).toEqual(["player-cta"]);
+  });
+
+  it("uses inclusive shared-window endpoints at the persisted end and 14-day close", () => {
+    const endMs = Date.parse(base.endsAt);
+    const closeMs = endMs + 14 * 24 * 60 * 60 * 1000;
+    const host = {
+      ...base,
+      isHost: true,
+      membership: null,
+      reviewed: false,
+      canReview: true,
+      reviewUrl: "https://ilwirsports.app/session/x/review",
+    };
+    expect(reviewCardsFor({ ...host, now: endMs })).toEqual(["host-share"]);
+    expect(reviewCardsFor({ ...host, now: closeMs })).toEqual(["host-share"]);
+    expect(reviewCardsFor({ ...host, now: closeMs + 1 })).toEqual([]);
+  });
+
+  it("does not show a CTA when review state failed to load", () => {
+    const now = Date.parse("2027-01-02T10:00:00.000Z");
+    expect(
+      reviewCardsFor({
+        ...base,
+        now,
+        isHost: false,
+        membership: "joined",
+        reviewed: false,
+        canReview: false,
+        reviewUrl: "https://ilwirsports.app/session/x/review",
+      }),
+    ).toEqual([]);
+  });
+
+  it("a player who already reviewed gets no CTA", () => {
+    const now = Date.parse("2027-01-02T10:00:00.000Z");
+    expect(
+      reviewCardsFor({
+        ...base,
+        now,
+        isHost: false,
+        membership: "joined",
+        reviewed: true,
+        canReview: true,
+        reviewUrl: "https://ilwirsports.app/session/x/review",
+      }),
+    ).toEqual([]);
+  });
+
+  it("waitlist, guests, non-members and cancelled get no RV3 cards", () => {
+    const now = Date.parse("2027-01-02T10:00:00.000Z");
+    const url = "https://ilwirsports.app/session/x/review";
+    expect(
+      reviewCardsFor({
+        ...base,
+        now,
+        isHost: false,
+        membership: "waitlist",
+        reviewed: false,
+        canReview: true,
+        reviewUrl: url,
+      }),
+    ).toEqual([]);
+    expect(
+      reviewCardsFor({
+        ...base,
+        now,
+        isHost: false,
+        membership: "guest",
+        reviewed: false,
+        canReview: true,
+        reviewUrl: url,
+      }),
+    ).toEqual([]);
+    expect(
+      reviewCardsFor({
+        ...base,
+        now,
+        isHost: false,
+        membership: null,
+        reviewed: false,
+        canReview: true,
+        reviewUrl: url,
+      }),
+    ).toEqual([]);
+    expect(
+      reviewCardsFor({
+        ...base,
+        now,
+        status: "cancelled",
+        clockReady: true,
+        isHost: true,
+        membership: null,
+        reviewed: false,
+        canReview: true,
+        reviewUrl: url,
+      }),
+    ).toEqual([]);
+    expect(
+      reviewCardsFor({
+        ...base,
+        isHost: false,
+        membership: null,
+        reviewed: false,
+        canReview: true,
+        reviewUrl: url,
+      }),
+    ).toEqual([]);
+  });
+
+  it("the window closes 14 days after the end", () => {
+    const after = Date.parse("2027-01-16T17:00:00.000Z");
+    expect(
+      reviewCardsFor({
+        ...base,
+        now: after,
+        isHost: true,
+        membership: null,
+        reviewed: false,
+        canReview: true,
+        reviewUrl: "https://ilwirsports.app/session/x/review",
+      }),
     ).toEqual([]);
   });
 });

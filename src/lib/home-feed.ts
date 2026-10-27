@@ -1,6 +1,15 @@
 // Pure helpers for normalizing the home feed payload. No side effects so this
 // is easy to unit-test independently from the route component.
 
+export type PostSessionRecap = {
+  id: string;
+  title: string;
+  slug: string | null;
+  endAt: string;
+  role: "host" | "attended";
+  alreadyReviewed: boolean;
+};
+
 export type HomeFeedSession = {
   id: string;
   title?: string | null;
@@ -25,6 +34,7 @@ export type HomeFeed = {
   sponsors: any[];
   whatsapp: any[];
   profile: { display_name?: string | null } | null;
+  latestPostSessionRecap: PostSessionRecap | null;
   stats: {
     sessions: number | null;
     mvps: number | null;
@@ -56,6 +66,7 @@ const EMPTY: HomeFeed = {
   sponsors: [],
   whatsapp: [],
   profile: null,
+  latestPostSessionRecap: null,
   stats: {
     sessions: null,
     mvps: null,
@@ -70,7 +81,8 @@ const EMPTY: HomeFeed = {
 
 const arr = (v: unknown): any[] => (Array.isArray(v) ? v : []);
 const num = (v: unknown, d = 0): number => (typeof v === "number" && Number.isFinite(v) ? v : d);
-const count = (v: unknown): number | null => typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : null;
+const count = (v: unknown): number | null =>
+  typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : null;
 
 /**
  * Normalize an arbitrary/partial response into a fully-shaped HomeFeed,
@@ -87,6 +99,20 @@ export function normalizeHomeFeed(raw: unknown): HomeFeed {
   const stats = (r.stats && typeof r.stats === "object" ? r.stats : {}) as Record<string, unknown>;
   const profile =
     r.profile && typeof r.profile === "object" ? (r.profile as HomeFeed["profile"]) : null;
+
+  const recapRaw = r.latestPostSessionRecap;
+  const recap =
+    recapRaw && typeof recapRaw === "object" ? (recapRaw as Record<string, unknown>) : null;
+  const latestPostSessionRecap =
+    recap &&
+    typeof recap.id === "string" &&
+    typeof recap.title === "string" &&
+    typeof recap.endAt === "string" &&
+    (typeof recap.slug === "string" || recap.slug === null) &&
+    typeof recap.alreadyReviewed === "boolean" &&
+    (recap.role === "host" || recap.role === "attended")
+      ? (recap as PostSessionRecap)
+      : null;
 
   const ft = r.featuredTournament;
   const featuredTournament =
@@ -116,6 +142,7 @@ export function normalizeHomeFeed(raw: unknown): HomeFeed {
     sponsors: arr(r.sponsors).filter((s) => s && (s as any).id),
     whatsapp: arr(r.whatsapp).filter((w) => w && (w as any).id),
     profile,
+    latestPostSessionRecap,
     stats: {
       sessions: count(stats.sessions),
       mvps: count(stats.mvps),

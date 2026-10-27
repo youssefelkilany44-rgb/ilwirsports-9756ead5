@@ -30,6 +30,7 @@ import { SponsorDock } from "@/components/sponsors/SponsorDock";
 import { FriendActivityRail } from "@/components/social/FriendActivityRail";
 import { HomeLeaderboardCard } from "@/components/home/HomeLeaderboardCard";
 import { GlobalProofTiles } from "@/components/home/GlobalProofTiles";
+import { PostSessionRecapCard } from "@/components/sessions/PostSessionRecapCard";
 import { HomeTopMoversRail } from "@/components/home/HomeTopMoversRail";
 import { HomeFeedDiagnosticsPanel } from "@/components/home/HomeFeedDiagnosticsPanel";
 import { HomeCompeteCard } from "@/components/home/HomeCompeteCard";
@@ -610,6 +611,7 @@ function HomePage() {
     products,
     whatsapp,
     stats,
+    latestPostSessionRecap,
   } = feed;
   const isDegraded = degraded !== null;
 
@@ -768,6 +770,7 @@ function HomePage() {
         <LocationConfirmPrompt className="mx-5 mt-4" />
         <SmartRegionSuggestion className="mx-5 mt-4" />
         <LocationBenefitCard className="mx-5 mt-4" />
+        <PostSessionRecapCard session={latestPostSessionRecap} />
 
         <LiveNearYou
           sessions={sessions as any}

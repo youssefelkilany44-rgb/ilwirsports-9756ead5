@@ -282,6 +282,24 @@ describe("Node built-ins and dynamic server imports stay out of client-reachable
     ).toEqual([]);
   });
 
+  it("caps the allowlisted review client imports outside handlers at the two that predate this lane", () => {
+    const review = scanned.find((s) => s.rel === "src/lib/session-reviews.functions.ts");
+    const imports = review!.scan.dynamicServerOutsideHandler.filter(
+      (entry) => entry.spec === "@/integrations/supabase/client.server",
+    );
+    // EXISTING_OFFENDERS is keyed `file::specifier`, so it caps WHICH file may do this, never
+    // HOW MANY times. Exactly two module-level helpers predate this lane — loadViewerReviewState
+    // and notifyIndexNowIfRecapQualifies (both present at 3cd24c181). A third must move into a
+    // .handler() body instead. The control proves the scanner counts every occurrence, so a new
+    // third one fails here rather than hiding behind the per-file allow-list entry.
+    expect(imports).toHaveLength(2);
+    const control = scanSource(
+      "src/lib/x.functions.ts",
+      'async function a(){await import("x.server")} async function b(){await import("x.server")} async function c(){await import("x.server")}',
+    );
+    expect(control.dynamicServerOutsideHandler).toHaveLength(3);
+  });
+
   it("the verified allow-list covers only files that actually import a built-in", () => {
     for (const rel of Object.keys(VERIFIED_SERVER_ONLY)) {
       const hit = scanned.find((s) => s.rel === rel);
