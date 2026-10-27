@@ -91,6 +91,7 @@ packed → shipped (add tracking https URL) → delivered; refund within the pai
 → must be refused.
 Payments: `/admin/payments` HitPay settings — mode shows SANDBOX; key fields never show a saved key (only "ends in
 ••••1234"); the "GO LIVE" switch must REFUSE without live keys (do NOT add live keys). Webhook URL shown with copy button.
+- **D4-07 HitPay panel (spec 026 T090).** `/admin/payments` → HitPay settings: the mode reads SANDBOX; all four fields are password fields; a saved key reads `Saved · ends in ••••xxxx · updated <date> · by <name>` and the value is never shown; "Switch to live…" is disabled while the live key or live salt is unsaved; opening it and typing `go live` keeps "Switch to live" disabled, and only the exact `GO LIVE` enables it. **Do not press it.** Evidence: one screenshot of the disabled button with the phrase typed. Pass: no switch happens, no key is visible, no Console error.
 
 ### D5 — Messaging & campaigns (admin + host)
 Admin: create a campaign to a segment containing ONLY your `+qa` accounts → choose push + email → preview → send test to

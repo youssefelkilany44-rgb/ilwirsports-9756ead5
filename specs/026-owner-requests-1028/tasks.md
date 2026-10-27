@@ -177,10 +177,10 @@ exact 1-line change into your lane status file for the coordinator.
 
 ## N9 — HitPay sandbox/live switch: verify what exists (owner asked for the toggle + two inputs)
 
-- [ ] T090 [N9] Verify the existing admin HitPay panel (`src/components/admin/HitpaySettingsPanel.tsx` on `/admin/payments`, core `src/lib/hitpay-settings.server.ts`, migration `20261024100000` APPLIED live 2026-10-28; `hitpay_settings` has no row → mode still from `HITPAY_MODE` env = sandbox)
+- [x] T090 [N9] Verify the existing admin HitPay panel (`src/components/admin/HitpaySettingsPanel.tsx` on `/admin/payments`, core `src/lib/hitpay-settings.server.ts`, migration `20261024100000` APPLIED live 2026-10-28; `hitpay_settings` has no row → mode still from `HITPAY_MODE` env = sandbox)
   - It already has: sandbox key + salt and live key + salt write-only inputs (last 4 shown), "GO LIVE" phrase, live connectivity probe, DB refusal without probe.
     Task: run `src/test/022-c2-hitpay-settings-core.test.ts` (must be green), add a UI test `src/test/026-hitpay-panel-ui.test.tsx` (two inputs per mode render as password fields; switch disabled until both live slots saved), and a Phase D checklist row.
-  - Keep: HitPay stays SANDBOX — never press GO LIVE; never read or print a key. Skills: `hitpay`, `security-review`. Done when: both tests green.
+  - Keep: HitPay stays SANDBOX — never press GO LIVE; never read or print a key. Skills: `hitpay`, `security-review`. Done when: both tests green. — done 2026-10-28: `022-c2-hitpay-settings-core.test.ts` 15/15 green; `src/test/026-hitpay-panel-ui.test.tsx` 4/4 (password fields, last-four only, disabled until `liveReady`, exact GO LIVE phrase) with 2 negative controls red then byte-identical restore; Phase D row **D4-07** added. No production change was needed — the panel already enforced all three rules.
 
 ## Coordinator-only rows
 - [ ] T100 Wire T001's prop in `sessions.$sessionId.tsx` after SB-G/SB-H integrate (1 line). — done 2026-10-28 in the working tree: `canJoinAndPick` for eligible signed-in non-hosts opens the picker in join mode, claim mode kept for joined players, and both pick props are gated on `!pickOpen` (SHA pending commit)
