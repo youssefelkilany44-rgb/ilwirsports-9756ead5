@@ -11,8 +11,10 @@
  *  - Smooth easing when the venue changes (animated flyTo)
  *
  * Honest data only:
- *  - Distance is haversine (straight-line) — labelled as such. No ETA or
- *    drive-time is shown because no routing provider is wired.
+ *  - Distance is haversine (straight-line) and stays labelled "straight-line".
+ *    A drive time appears only when `getMapDirections` returns a real road; a
+ *    failed or unconfigured provider falls back to the straight line with no ETA,
+ *    never to a guessed one.
  *  - Metric truth table:
  *    • sessionsThisMonth / upcomingSessions / peakHourLabel / topSportName:
  *      getVenueLiveStatsFn, sessions within ~110m, current calendar month.
@@ -31,7 +33,7 @@ import {
 } from "@/lib/venue-model";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { Activity, Car, Crosshair, Expand, Flame, MapPin, Minimize2, Moon, Navigation, Sunrise, Users, X } from "lucide-react";
 
 function haptic(ms = 10) {
@@ -48,6 +50,8 @@ import { getVenueLiveStatsFn } from "@/lib/venue-stats.functions";
 import { getVenueAmenitiesFn } from "@/lib/venue-amenities.functions";
 import { attachResizeListeners, createInvalidator } from "@/lib/leaflet-resize";
 import { createBaseLayer, type MapTileProvider } from "@/lib/map/tile-provider";
+import { routePolyline } from "@/lib/map/route-layer";
+import { getMapDirections } from "@/lib/map-directions.functions";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 type Props = {
@@ -112,9 +116,32 @@ export function VenueLiveMapCard({
     return haversine(userLat, userLng, lat!, lng!);
   }, [hasVenue, lat, lng, userLat, userLng]);
 
-  // ETA intentionally removed — no routing provider is wired, so any
-  // "~X min" figure would be a hardcoded-speed fabrication. Distance below
-  // is honest straight-line haversine and is labelled as such.
+  // ── Real road route (T026) ───────────────────────────────────────
+  // Only fetched when both ends are known. A failure is not an error state for
+  // the card: the straight-line distance and the dashed line stay, and no ETA is
+  // shown, because a guessed drive time would be a fabrication.
+  const reduceMotion = useReducedMotion() ?? false;
+  const fetchDirections = useServerFn(getMapDirections);
+  const routeQuery = useQuery({
+    queryKey: ["venue-route", userLat, userLng, lat, lng],
+    enabled: hasVenue && userLat != null && userLng != null,
+    queryFn: () =>
+      fetchDirections({
+        data: {
+          from: { lat: userLat!, lng: userLng! },
+          to: { lat: lat!, lng: lng! },
+          profile: "driving" as const,
+        },
+      }),
+    staleTime: 5 * 60_000,
+    retry: false,
+  });
+
+  const routeChoice = useMemo(() => {
+    const from: [number, number] = [userLat ?? 0, userLng ?? 0];
+    const to: [number, number] = [lat ?? 0, lng ?? 0];
+    return routePolyline(routeQuery.data ?? null, { from, to }, reduceMotion);
+  }, [routeQuery.data, userLat, userLng, lat, lng, reduceMotion]);
 
   // ── Live stats (real, server-side count) ─────────────────────────
   const fetchStats = useServerFn(getVenueLiveStatsFn);
@@ -262,19 +289,15 @@ export function VenueLiveMapCard({
       userLayerRef.current,
     );
 
-    L.polyline(
-      [
-        [userLat, userLng],
-        [lat!, lng!],
-      ],
-      {
-        color: "#34d399",
-        weight: 2,
-        opacity: 0.55,
-        dashArray: "6 8",
-        className: "ilwir-route-glow",
-      },
-    ).addTo(userLayerRef.current);
+    // A real route replaces the straight line completely; without one the dashed
+    // straight line stays and the overlay keeps saying "straight-line".
+    L.polyline(routeChoice.coords, {
+      color: routeChoice.style.color,
+      weight: routeChoice.style.weight,
+      opacity: routeChoice.style.opacity,
+      ...(routeChoice.style.dashArray ? { dashArray: routeChoice.style.dashArray } : {}),
+      className: routeChoice.style.className,
+    }).addTo(userLayerRef.current);
 
     // Fit both points with padding so the user can read the route — pad
     // generously so neither marker gets hidden under the top pills or the
@@ -290,7 +313,7 @@ export function VenueLiveMapCard({
       duration: 1.0,
       easeLinearity: 0.25,
     });
-  }, [hasVenue, lat, lng, userLat, userLng]);
+  }, [hasVenue, lat, lng, userLat, userLng, routeChoice]);
 
   // Mosque marker — only when Barakah is on AND OSM actually returned one.
   useEffect(() => {
@@ -457,7 +480,7 @@ export function VenueLiveMapCard({
 
         {/* top-right pill: straight-line distance */}
         <AnimatePresence>
-          {distanceKm != null && (
+          {(distanceKm != null || routeChoice.isRealRoute) && (
             <motion.div
               key="eta"
               initial={{ opacity: 0, y: -6 }}
@@ -466,12 +489,27 @@ export function VenueLiveMapCard({
               className="absolute right-3 top-3 flex items-center gap-2 rounded-full border border-white/15 bg-black/40 px-3 py-1.5 backdrop-blur-xl"
             >
               <Navigation className="h-3.5 w-3.5 text-emerald-glow" aria-hidden="true" />
-              <span className="text-[11px] font-semibold text-pearl">
-                {formatDistance(distanceKm) ?? "—"}
-              </span>
-              <span className="ml-1 text-[10px] uppercase tracking-[0.18em] text-mist">
-                straight-line
-              </span>
+              {routeChoice.isRealRoute ? (
+                <>
+                  <span className="text-[11px] font-semibold text-pearl">{routeChoice.eta}</span>
+                  <span className="text-[11px] text-mist">·</span>
+                  <span className="text-[11px] font-semibold text-pearl">
+                    {routeChoice.distance}
+                  </span>
+                  <span className="ml-1 text-[10px] uppercase tracking-[0.18em] text-mist">
+                    drive
+                  </span>
+                </>
+              ) : (
+                <>
+                  <span className="text-[11px] font-semibold text-pearl">
+                    {formatDistance(distanceKm) ?? "—"}
+                  </span>
+                  <span className="ml-1 text-[10px] uppercase tracking-[0.18em] text-mist">
+                    straight-line
+                  </span>
+                </>
+              )}
             </motion.div>
           )}
         </AnimatePresence>

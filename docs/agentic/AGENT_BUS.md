@@ -283,3 +283,44 @@ BOUNDARIES: isolated lane worktrees; coordinator-only commits/integration; no bu
 2026-10-27 DeepSeek-V4.1-Flash coordinator takeover (owner: workers = DeepSeek-V4.1-Flash, coordinator = same, Kimi-K3.1-Pro unreachable via Agent model pin — 3 ids silently fell back to session default; recorded in memory). INTEGRATED RV3 + SB-F into pc-coordinate-1027 from their dirty worktrees. RV3: removed module-level client.server import from loadHostReviewProgress (caller now passes supabaseAdmin); 022-rv-nudges 1-red repaired by deleting a duplicate client-clock guard so the server read is the single authority; backup file deleted. SB-F: recap review flag now service-role + attendance-gated (returns boolean only, no reviewer_id, no grant); home sections race one 5s deadline and omit rather than guess; QA marker tightened to leading token. Coordinator corrections beyond worker reports: (1) lane's new guardrail pin asserted 1 module-level import but HEAD already had 2 (loadViewerReviewState + notifyIndexNowIfRecapQualifies) — corrected to 2 with a 3-occurrence control, guardrail 10/10; (2) SB-F reintroduced the exact P1 it was fixing by importing client.server inside plain getLatestPostSessionRecap — guardrail caught it, moved into the .handler and passed as supabaseAdmin; (3) 9 tsc errors in lane test files fixed test-side (stale mock types, excess props, lost narrowing) with no assertion removed. Evidence: tsc 0; guardrail 10; 022-rv-nudges 13; 023-review-nudge-components 58; 023-review-claim-server 26; 023-session-page-order 15; home-post-session-recap 4; home-feed-waterfall 8; home-proof-tiles 21; session-qa-rule 21; session-core-contract 39 asserts PASS. NOT DONE: SB-G seat sync, RV4, SB-H, LG-1..LG-5, reminder cron, Publish/live proof, Phase D, C5. No migrations, no Lovable-agent contact, no local build.
 
 2026-10-27 DeepSeek-V4.1-Flash coordinator wave 2: INTEGRATED RV4 (guest review matched by verified email) + LG-2 (FR-029/FR-030 on every create path) on top of 792a0ea79. RV4 adds migration 20261026170000_guest_review_claim.sql — WRITTEN AND REVIEWED BUT NOT APPLIED; it is SECURITY DEFINER with empty search_path, execute revoked from PUBLIC/anon/authenticated and granted to service_role only, the claim_token_hash column is deliberately outside the authenticated allowlist, the claim takes FOR UPDATE, requires BOTH email hash and token hash, returns one generic claim_refused (no email enumeration), fails closed on visibility, and never writes session_participants/XP/verified_attendance. LG-2 makes all six league create paths pass a LeagueCreateGrant that the engine validates; FR-029 was checked against the spec text ("with the toggle OFF, only ILWIR staff MUST create leagues") so refusing an approved organizer is the requirement, not a regression. Coordinator corrections: 4 tsc errors in lane test files fixed test-side (untyped pglite query generics, a mock literal widening to string) with no assertion changed. Evidence: tsc 0; guardrail 10; core contract 39 asserts PASS; review-diff 0 blocking/1 pre-existing non-blocking; rv4 pglite 15, server 16, ui 5; league-create-gate-every-path 19; league-club-create-gate 19; 022-c3-lifecycle-create-authorization 6; 022-c3-mcp-league-lifecycle 21. NOT DONE: migration not applied (needs md5-verified apply + owner Publish), create→pending is not atomic (needs p_review_status), SB-G seat sync, SB-H, LG-1/LG-3/LG-4/LG-5, reminder cron, Phase D, C5. No build, no Lovable-agent contact.
+
+### CHECK-IN 2026-10-27 — Codex PC coordinator, Luna max
+TASK: Resume Phase C/remaining 023–025 work using canonical pc-lanes/PHASE_STATE.md. SB-H implementation, SB-G safety investigation and spec audit assigned to isolated workers; preserve existing dirty work.
+EVIDENCE: coordinator base 56db6d9b7; remote fetch failed, remote state UNVERIFIED. NOT DONE: review/integrate new work, live migration and release verification. No build, live SQL or Lovable-agent contact.
+
+
+2026-10-27 Codex checkpoint: spec audit finished; SB-H and LG-1 implementation assigned in separate worktrees. GitHub API/ls-remote: cloud 56db6d9b7, main 29c8f3b0e. LIVE read-only: 170000 guest review migration absent, 130300 consent and prior listed migrations tracked, session_reviews has zero rows. No SQL writes, push, build or Lovable-agent contact. NOT DONE: worker review/integration, migration dry-run/apply, release and Phase D. Canonical: pc-lanes/PHASE_STATE.md.
+
+
+2026-10-27 Codex BLOCKER: live sessions.visibility is public.session_visibility enum; lower(coalesce(s.visibility,'')) fails SQLSTATE 22P02, and unapplied 170000 guest-claim migration uses it at line 149. Existing PGlite fixture used text; coordinator reran 15/15 but it missed live schema. RV4 repair assigned in w-rv4-fix-1027. DO NOT APPLY until enum-backed regression, review and safe dry-run. No live writes.
+
+
+2026-10-27 owner decisions: league captain/staff/fair-play/MVP defaults accepted; S013 preview→confirm for draft imports; S015 preview→confirm for live product text/SEO. See OWNER_DECISIONS_2026-10-26.md §E. Fetch retry succeeded via credential.https://github.com.helper=manager; no push or live writes.
+
+
+### CHECK-OUT 2026-10-27 — Codex coordinator, user requested switch
+DID: audited 022–025, verified GitHub heads and live migration tracking, independently ran RV4 PGlite 15/15, discovered live enum mismatch, recorded owner decisions and dispatched isolated workers.
+EVIDENCE: LIVE SELECT confirmed visibility enum and 22P02 for uncast coalesce; 170000 absent, no review rows. Worker fixture edit is uncommitted. NOT DONE: repair, apply, integration, push, Publish and Phase D. NEXT: pc-lanes/PHASE_STATE.md latest switch checkpoint; preserve all dirty files and worktrees.
+
+
+2026-10-28 Codex coordinator CHECK-IN: claimed P0-03 SB-G design, P0-04 lineup and P0-05 maps in canonical TASK_LEDGER; three isolated GPT-6 Luna max workers assigned. P0-01 and P0-02 remain reserved for other coordinator; no takeover. No SQL writes, commits, push, build or Lovable-agent contact. NOT DONE: all worker work, review, migration, release.
+
+
+2026-10-28 Codex review note (read-only): live pg_enum for public.session_visibility is public/private/club/unlisted. P0-01 worker diff currently creates only public/private/club in PGlite; add unlisted and prove it fails closed before verification/apply. Diff is in the other coordinator's w-p0-01-1028, not changed by this coordinator. Migration stays pending until their report and review.
+
+
+2026-10-28 Codex P0-03 design checkpoint: prior live facts show promotion trigger and cascading audit/QR FKs; never delete participant rows. Atomic host-seat change remains blocked on all direct writers, promotion ownership and real concurrency. Worker proceeding only with existing SB-08 roster-display partial; no migration or SQL applied.
+
+
+2026-10-28 P0-05 T020 checkpoint: worker reports focused 5/5 and mutation negative control with byte-identical restore; coordinator read source but has not rerun. Added request to cover separated errors outside the five-second window. T021 next.
+
+
+2026-10-28 Codex coordination: SB-08 worker reports 2/2 and mutation control, retained in w-sb-g-1027; SB-09 remains blocked on atomic host-seat transition, trigger/direct writers and real concurrency. P0-07 co-host notification claimed and delegated to GPT-6 Luna max in w-p0-07-codex-1028. T001 worker core 39, core suite 9/9, client guard 10/10; T100 route wiring remains open. All evidence worker-reported pending coordinator rerun.
+
+
+2026-10-28 Codex checkpoint: map worker reports T020 6/6 and T021 3/3, each with negative control; coordinator reruns pending. Current generated ledger header reads P0 54, P1 112, P2 59, P3 67, P4 145; entries require classification review and are not a completion proof.
+
+
+2026-10-28 Codex CHECK-OUT: owner requested stop/switch. Luna workers P0-04/P0-05/P0-06/P0-07 interrupted; retained worktrees and made their ledger rows open for takeover. P0-03 host-seat remains blocked; SB-08 coordinator rerun 2/2 but not integrated. Other coordinator's P0-01/P0-02 claims left untouched. NOT DONE: integrate, tsc, route T100, 170000 migration, remaining queue, push/Publish/Phase D. No production SQL, push or builds in this session. See TASK_LEDGER and status files.
+
+2026-10-28 05:15 · deepseek-v4.1-flash · P0-05/P1-01 · T026 consumer wiring done (16/16, NC ✓); T070 audit written (0 dead handlers, 2 findings); T071 wishlist error state done (3/3, NC ✓); T072 left open

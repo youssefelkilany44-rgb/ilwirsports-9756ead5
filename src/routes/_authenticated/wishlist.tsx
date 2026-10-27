@@ -30,7 +30,7 @@ function WishlistView() {
   const list = useServerFn(listWishlist);
   const toggle = useServerFn(toggleWishlist);
   const qc = useQueryClient();
-  const { data, isPending } = useQuery({
+  const { data, isPending, isError, refetch } = useQuery({
     queryKey: ["wishlist"],
     queryFn: () => list(),
   });
@@ -43,7 +43,24 @@ function WishlistView() {
     <div className="mx-auto max-w-4xl px-4 py-8">
       <h1 className="mb-6 font-display text-2xl font-semibold text-pearl">Your wishlist</h1>
       {isPending && <p className="text-mist">Loading…</p>}
-      {!isPending && (data?.length ?? 0) === 0 && (
+      {/* A failed read is not an empty wishlist. Saying "you haven't saved
+          anything yet" to a shopper whose request failed is a lie. */}
+      {isError && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center gap-3 rounded-2xl border border-border bg-card/60 p-4 text-sm text-mist"
+        >
+          <span>Couldn't load your wishlist.</span>
+          <button
+            type="button"
+            onClick={() => void refetch()}
+            className="min-h-9 rounded-lg border border-border px-3 text-xs font-semibold text-pearl"
+          >
+            Try again
+          </button>
+        </div>
+      )}
+      {!isPending && !isError && (data?.length ?? 0) === 0 && (
         <div className="rounded-2xl border border-border bg-card/60 p-8 text-center text-mist">
           <Heart className="mx-auto mb-3 h-6 w-6 text-amber-300" />
           <p>You haven't saved anything yet.</p>

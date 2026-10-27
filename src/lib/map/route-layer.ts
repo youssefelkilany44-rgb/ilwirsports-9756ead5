@@ -76,3 +76,58 @@ export function externalRouteLinks(
     waze: `https://waze.com/ul?ll=${encodeURIComponent(pair)}&navigate=yes&zoom=17`,
   };
 }
+
+export type RouteChoice = {
+  /** The points to draw. */
+  coords: LatLngTuple[];
+  style: RouteLineStyle;
+  /** True only when the points came from a real directions call. */
+  isRealRoute: boolean;
+  eta: string | null;
+  distance: string | null;
+};
+
+type DirectionsLike =
+  | { ok: true; coords: LatLngTuple[]; durationS: number; distanceM: number }
+  | { ok: false; code: string }
+  | null
+  | undefined;
+
+const STRAIGHT_LINE_STYLE: RouteLineStyle = {
+  className: "ilwir-route-glow",
+  dashArray: "6 8",
+  color: "var(--emerald-glow)",
+  weight: 2,
+  opacity: 0.55,
+};
+
+/**
+ * What to draw between the player and the venue.
+ *
+ * A real route replaces the straight line completely — no "route" that is really
+ * a straight line. When there is no route the straight line stays, with its own
+ * dashed style and no ETA, because that is what it honestly is: a straight-line
+ * distance, not a drive.
+ */
+export function routePolyline(
+  route: DirectionsLike,
+  fallback: { from: LatLngTuple; to: LatLngTuple },
+  reducedMotion: boolean,
+): RouteChoice {
+  if (route && route.ok && Array.isArray(route.coords) && route.coords.length >= 2) {
+    return {
+      coords: route.coords,
+      style: routeLineStyle(reducedMotion),
+      isRealRoute: true,
+      eta: formatEta(route.durationS),
+      distance: formatDistance(route.distanceM),
+    };
+  }
+  return {
+    coords: [fallback.from, fallback.to],
+    style: STRAIGHT_LINE_STYLE,
+    isRealRoute: false,
+    eta: null,
+    distance: null,
+  };
+}

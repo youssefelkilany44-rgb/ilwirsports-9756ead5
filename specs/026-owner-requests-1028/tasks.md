@@ -61,7 +61,7 @@ exact 1-line change into your lane status file for the coordinator.
   - Wrong: calling Mapbox from the browser with the secret; importing a `.server` module at module top of a client file.
   - Test: `src/test/026-map-directions.test.ts` (mock fetch: ok path parses geometry; missing env → not_configured; 500 → upstream).
   - Skills: `security-review`, `api-design`. Expert: `engineering-backend-architect` (global). Done when: green + guardrail test green.
-- [ ] T026 [N2] Animated route and ETA chip — `src/lib/map/route-layer.ts` (new), consumers in T021 files — open: `src/lib/map/route-layer.ts` + CSS + `src/test/026-route-layer.test.ts` 8/8 are done, but no Leaflet consumer calls them yet.
+- [x] T026 [N2] Animated route and ETA chip — `src/lib/map/route-layer.ts` (new), consumers in T021 files — done 2026-10-28: `routePolyline` + `routeLineStyle` + CSS; `VenueLiveMapCard` now calls `getMapDirections` and draws the real road, showing a drive time only when one exists. `026-route-layer.test.ts` 12/12 + `026-map-route-adoption.test.ts` 4/4, negative control restored byte-identically.
   - Draw-on polyline (`stroke-dasharray/dashoffset` transition), ETA chip moving along the route, "Open in Google Maps" + "Waze" buttons
     (existing `buildVenueDirectionsUrl`). `prefers-reduced-motion` → static line.
   - Test: `src/test/026-route-layer.test.ts` (reduced motion → no transition class; external links built from venue coords).
@@ -70,11 +70,13 @@ exact 1-line change into your lane status file for the coordinator.
 
 ## N7 — Store: zero errors, no dead buttons (P1)
 
-- [ ] T070 [N7] Click-path audit of every store route — read-only; output `specs/026-owner-requests-1028/store-click-path-audit.md`
+- [x] T070 [N7] Click-path audit of every store route — read-only; output `specs/026-owner-requests-1028/store-click-path-audit.md` — done 2026-10-28: 10 routes inventoried, 0 dead handlers, 2 non-blocking honesty findings (T071, T072).
   - Routes: store home, product, bag/cart, checkout, checkout success, orders/order detail, library, rewards/boosts, wishlist, membership checkout, guest checkout.
     For every button/link: handler exists, loading/disabled/error/success states, no `onClick={() => {}}`, no dead `href="#"`.
   - Skills: `click-path-audit` (global), `testing-reality-checker`. Expert: `wb-expert-code-review-expert`.
   - Done when: findings table with file:line and severity; each finding appended below as T071+ fix tasks (one per finding).
+- [x] T071 [N7] `/wishlist` shows a failed read as an error with retry, never as an empty wishlist — done 2026-10-28: `src/routes/_authenticated/wishlist.tsx`, `src/test/026-store-fix-1.test.tsx` 3/3, negative control restored byte-identically.
+- [ ] T072 [N7] `/rewards` keeps stale numbers with no indication when a refetch fails — open: not built; `src/routes/rewards.tsx:59` still destructures only `{ data, isLoading }`.
 - [ ] T071+ [N7] One fix task per audit finding (appended by T070). Each: focused test in `src/test/026-store-fix-<n>.test.tsx`. HitPay stays sandbox; money paths need `security-review` and coordinator line-by-line review.
 
 ## N6 — MCP: 24/7 health, store tool error contract, photos (P1 store part first)

@@ -11,6 +11,7 @@ import {
   formatDistance,
   formatEta,
   routeLineStyle,
+  routePolyline,
 } from "@/lib/map/route-layer";
 
 describe("026 T026 route line", () => {
@@ -76,5 +77,54 @@ describe("026 T026 external navigation links", () => {
     expect(externalRouteLinks({ lat: 3.139, lng: undefined })).toBeNull();
     expect(externalRouteLinks({ lat: 91, lng: 101.6869 })).toBeNull();
     expect(externalRouteLinks({ lat: 3.139, lng: 181 })).toBeNull();
+  });
+});
+
+describe("026 T026 polyline choice", () => {
+  const from: [number, number] = [3.1, 101.6];
+  const to: [number, number] = [3.2, 101.7];
+  const realRoute = {
+    ok: true as const,
+    coords: [
+      [3.1, 101.6],
+      [3.15, 101.65],
+      [3.2, 101.7],
+    ] as Array<[number, number]>,
+    durationS: 600,
+    distanceM: 4000,
+  };
+
+  it("draws the real road when the server returned one", () => {
+    const line = routePolyline(realRoute, { from, to }, false);
+    expect(line.isRealRoute).toBe(true);
+    expect(line.coords).toEqual(realRoute.coords);
+    expect(line.style.className).toContain("--draw");
+    expect(line.eta).toBe("10 min");
+    expect(line.distance).toBe("4.0 km");
+  });
+
+  it("keeps the dashed straight line — labelled as straight — when there is no route", () => {
+    const line = routePolyline(null, { from, to }, false);
+    expect(line.isRealRoute).toBe(false);
+    expect(line.coords).toEqual([from, to]);
+    expect(line.style.dashArray).toBe("6 8");
+    expect(line.eta).toBeNull();
+    expect(line.distance).toBeNull();
+  });
+
+  it("treats a failed directions call exactly like no route", () => {
+    const line = routePolyline({ ok: false, code: "upstream" }, { from, to }, true);
+    expect(line.isRealRoute).toBe(false);
+    expect(line.style.dashArray).toBe("6 8");
+  });
+
+  it("ignores a route with fewer than two points", () => {
+    const line = routePolyline(
+      { ok: true, coords: [[3.1, 101.6]], durationS: 60, distanceM: 100 },
+      { from, to },
+      false,
+    );
+    expect(line.isRealRoute).toBe(false);
+    expect(line.coords).toEqual([from, to]);
   });
 });
