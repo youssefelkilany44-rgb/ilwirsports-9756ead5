@@ -8,6 +8,13 @@
       "when": 1792613664317,
       "tag": "0000_club_verification_audit_admin_read",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1793117865259,
+      "tag": "0001_session_lineup_service_role_grants",
+      "breakpoints": true
     }
   ]
 }
