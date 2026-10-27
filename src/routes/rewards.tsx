@@ -19,6 +19,7 @@ const EtaAccuracyChart = lazy(() =>
 import { EtaToastSettings } from "@/components/rewards/EtaToastSettings";
 import { MotionPreferenceSettings } from "@/components/settings/MotionPreferenceSettings";
 import { RewardsIntelligencePanel } from "@/components/rewards/RewardsIntelligencePanel";
+import { RewardsLoadError } from "@/components/rewards/RewardsLoadError";
 import { haptic, milestoneHaptic } from "@/lib/haptics";
 import { track, trackOnce } from "@/lib/analytics";
 import { ScratchReveal } from "@/components/rewards/ScratchReveal";
@@ -56,7 +57,7 @@ function RewardsPage() {
   const reduced = useReducedMotion();
   const fn = useServerFn(getRewards);
   const alertFn = useServerFn(checkRewardExpiryAlerts);
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["rewards", user?.id],
     queryFn: () => fn({}),
     enabled: !!user,
@@ -317,6 +318,8 @@ function RewardsPage() {
           </button>
         </div>
       </div>
+
+      {isError && <RewardsLoadError stale={!!data} onRetry={() => void refetch()} />}
 
       <div className="mt-3 space-y-3">
         {isLoading && (

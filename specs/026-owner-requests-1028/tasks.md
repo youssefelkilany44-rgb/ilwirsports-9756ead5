@@ -76,7 +76,7 @@ exact 1-line change into your lane status file for the coordinator.
   - Skills: `click-path-audit` (global), `testing-reality-checker`. Expert: `wb-expert-code-review-expert`.
   - Done when: findings table with file:line and severity; each finding appended below as T071+ fix tasks (one per finding).
 - [x] T071 [N7] `/wishlist` shows a failed read as an error with retry, never as an empty wishlist — done 2026-10-28: `src/routes/_authenticated/wishlist.tsx`, `src/test/026-store-fix-1.test.tsx` 3/3, negative control restored byte-identically.
-- [ ] T072 [N7] `/rewards` keeps stale numbers with no indication when a refetch fails — open: not built; `src/routes/rewards.tsx:59` still destructures only `{ data, isLoading }`.
+- [x] T072 [N7] `/rewards` keeps stale numbers with no indication when a refetch fails — done 2026-10-28: `RewardsLoadError` banner with `stale` copy + retry, wired on `isError`/`refetch`; `src/test/026-store-fix-2.test.tsx` 5/5, negative control restored byte-identically.
 - [ ] T071+ [N7] One fix task per audit finding (appended by T070). Each: focused test in `src/test/026-store-fix-<n>.test.tsx`. HitPay stays sandbox; money paths need `security-review` and coordinator line-by-line review.
 
 ## N6 — MCP: 24/7 health, store tool error contract, photos (P1 store part first)
