@@ -15,11 +15,12 @@ export default defineTool({
   name: "store_retry_import",
   title: "Retry a failed product import",
   description:
-    "Admin-only. Retries reading a product listing, optionally with a different extractor, and creates a private draft. Existing drafts are returned unchanged; nothing is published.",
+    "Admin-only. Retries reading a product listing, optionally with a different extractor, and creates a private draft only after confirm=true — the same preview-then-confirm workflow as store_import_marketplace_product. Existing drafts are returned unchanged; nothing is published.",
   inputSchema: {
     url: z.string().url(),
     original_request_id: z.string().uuid().optional().nullable(),
     retry_request_id: z.string().uuid(),
+    confirm: z.boolean().default(false),
     preferred_extractor: z
       .enum(["direct_html", "public_reader", "apify_actor"])
       .optional()
@@ -31,7 +32,10 @@ export default defineTool({
     idempotentHint: true,
     openWorldHint: true,
   },
-  handler: async ({ url, original_request_id, retry_request_id, preferred_extractor }, ctx) => {
+  handler: async (
+    { url, original_request_id, retry_request_id, preferred_extractor, confirm },
+    ctx,
+  ) => {
     const guard = await requireAdmin(ctx);
     if (!guard.ok) return guardError(guard);
 
@@ -52,6 +56,7 @@ export default defineTool({
         url,
         preferred_extractor: preferred_extractor ?? "apify_actor",
         request_id: retry_request_id,
+        confirm,
       },
       ctx,
     );

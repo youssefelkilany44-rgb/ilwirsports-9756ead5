@@ -5,6 +5,12 @@
  * tool, no retail price, and no invented fact: a field the source did not prove
  * is reported under `missing_fields`, never filled in.
  *
+ * Protocol (spec 025 S013, owner decision): preview first, then confirm. The
+ * first call reads the listing and returns what it found without writing; the
+ * second call with `confirm=true` creates the inactive draft. This is the same
+ * workflow as `import_product_url_as_draft`, so an assistant does not have to
+ * remember two different import contracts.
+ *
  * Idempotency: `request_id` is the draft's product id, so the same request
  * repeated returns the same draft instead of a duplicate product.
  */
@@ -25,7 +31,7 @@ export default defineTool({
   name: "store_import_marketplace_product",
   title: "Import a marketplace product URL as a private draft",
   description:
-    "Admin-only. Reads a product listing (Shopee, AliExpress, Amazon or a generic public page) through the matching extractor and creates an INACTIVE ILWIR draft. Never publishes, never invents price, stock, identifiers or rights.",
+    "Admin-only. Reads a product listing (Shopee, AliExpress, Amazon or a generic public page) through the matching extractor, shows what it found, and creates an INACTIVE ILWIR draft only after confirm=true. Never publishes, never invents price, stock, identifiers or rights.",
   inputSchema: {
     url: z.string().url(),
     preferred_extractor: z
@@ -33,6 +39,7 @@ export default defineTool({
       .optional()
       .nullable(),
     request_id: z.string().uuid(),
+    confirm: z.boolean().default(false),
   },
   annotations: {
     readOnlyHint: false,
@@ -40,7 +47,7 @@ export default defineTool({
     idempotentHint: true,
     openWorldHint: true,
   },
-  handler: async ({ url, preferred_extractor, request_id }, ctx) => {
+  handler: async ({ url, preferred_extractor, request_id, confirm }, ctx) => {
     const guard = await requireAdmin(ctx);
     if (!guard.ok) return guardError(guard);
     const supabaseAdmin = supabaseServiceRole();
@@ -87,6 +94,46 @@ export default defineTool({
         attempts: preview.attempts,
         recovery_actions: recoveryLabels(preview.recovery),
       });
+    }
+
+    if (!confirm) {
+      // Same shape as import_product_url_as_draft's preview, so an assistant can
+      // follow one contract for every import entry point.
+      return jsonResult(
+        {
+          preview: {
+            source_url: url,
+            provider: c.source_provider,
+            preferred_extractor: preferred_extractor ?? null,
+            extracted: {
+              title: preview.title,
+              description: preview.description,
+              supplier_price_cents: c.supplier_price_cents,
+              currency: c.currency,
+              brand: preview.brand,
+              product_type: preview.product_type,
+              gtin: preview.gtin,
+              mpn: preview.mpn,
+              images: preview.images.slice(0, 6),
+              variant_count: c.variants.length,
+            },
+            attempts: preview.attempts,
+            degraded: preview.degraded,
+            message: preview.message,
+            recovery: preview.recovery,
+            draft_write: {
+              will_create_inactive_draft: true,
+              will_publish: false,
+              request_id,
+            },
+            missing_truth: missing,
+          },
+          confirmation_required: true,
+          next_action:
+            "Review the extracted facts, then call again with the same request_id and confirm=true to create the inactive draft.",
+        },
+        "product_import_preview",
+      );
     }
 
     const normalized = normalizeImportedProduct({

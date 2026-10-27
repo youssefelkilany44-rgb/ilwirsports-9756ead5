@@ -16,7 +16,7 @@ Source: `specs/025-store-future-proof/audit.md`. One task per GAP, plus Phase D 
   - Test first: `src/test/025-store-promo-tool.test.ts`. Cases: new code is `draft` without `confirm`; `status=published` without `confirm` stays draft; `percent` value outside 1-100 is refused; `amount` is MYR; `pause` sets draft; non-staff refused.
   - Acceptance: test green. No new promo code is created against a real database.
 
-- [ ] S003 Bulk product update is not bound to the previewed plan (audit row 3b)
+- [ ] S003 Bulk product update is not bound to the previewed plan (audit row 3b) — owner-gated: spec 025 lists S003 as a money-path task requiring approval before any code change, and no go/no-go is recorded in OWNER_DECISIONS §E (only S013 and S015 are). Question for the owner: may a bulk price/publish plan carry a hash that must match at apply time, refusing with `stale_preview` when a product changed in between?
   - Missing: `store_bulk_update_products` applies on boolean `confirm=true`. A product changed between preview and apply is not refused, unlike `diff_hash` tools.
   - Files: `src/lib/store-order-ops.server.ts` `storeBulkUpdateProducts` (`:526`, guard `:530`, confirm gate `:589`), `src/lib/mcp/tools/store-bulk-update-products.ts`.
   - Test first: extend `src/test/mcp-full-control-1008.test.ts` or add `src/test/025-bulk-update-binding.test.ts`. Case: apply with a plan hash that no longer matches the current products returns `stale_preview` and writes nothing. Case: products with `refused_reasons` are still skipped.
@@ -28,7 +28,7 @@ Source: `specs/025-store-future-proof/audit.md`. One task per GAP, plus Phase D 
   - Test first: extend `src/test/022-w4-store-refund-replay.test.ts` with: confirm with a different `amount` than the previewed one is refused; a replay with the same key still returns the recorded result (must not regress).
   - Acceptance: refund needs a preview token or hash bound to order, amount and key; replay test and ceiling test (`022-s-refund-ceiling.pglite.test.ts`) still green. Result still reads back `amount_cents` and status exactly.
 
-- [ ] S005 Article status can publish or schedule with no preview and no drip check (audit row 10d) — OWNER DECISION needed
+- [ ] S005 Article status can publish or schedule with no preview and no drip check (audit row 10d) — OWNER DECISION needed — owner-gated: AGENTS.md already says editorial articles publish by drip (one per slot, `published_at`), never by a direct status change, but the task requires the owner to confirm the exact rule (what happens to a second article for the same slot; whether `scheduled` also needs a confirm token) before code changes.
   - Missing: `store_set_article_status` accepts `published` or `scheduled` with only the readiness ≥ 60 gate. There is no preview, no confirm token, and no per-slot check. AGENTS.md says editorial articles publish by drip (one per slot, `published_at`), never by a direct status change.
   - Files: `src/lib/mcp/tools/store-set-article-status.ts` (guard `:39`, readiness `:102`), `docs/content/article-queue.md`.
   - Test first: `src/test/025-article-status-drip.test.ts`. Case: `published` on an editorial article without a confirm token is refused; `scheduled` with `published_at` in a slot already taken is refused. Owner must confirm the exact rule first.
@@ -76,19 +76,19 @@ Source: `specs/025-store-future-proof/audit.md`. One task per GAP, plus Phase D 
   - Test first: extend `src/test/product-source-adapters.test.ts` with a table test for shopee, aliexpress, lazada, amazon: `adaptersForUrl` order is apify, public_reader, direct_html; with no env creds the apify adapter throws the "not connected" message and the chain moves on. Use stubbed fetch only.
   - Acceptance: all four providers covered; no network call; no claim that any actor works.
 
-- [ ] S013 Two import protocols for the same job (audit rows 2a, 2b)
+- [x] S013 Two import protocols for the same job (audit rows 2a, 2b) — done 2026-10-28 (owner decision §E: one preview-then-confirm workflow): `store_import_marketplace_product` and `store_retry_import` now preview and write only with `confirm=true`; `src/test/025-import-protocol-parity.test.ts` 8/8, 2 negative controls red then byte-identical restore. `025-retry-import.test.ts` updated to pass confirm (the protocol is the change, not a relaxed assertion).
   - Missing: `import_product_url_as_draft` uses preview then `confirm=true`. `store_import_marketplace_product` writes the draft immediately (idempotent by `request_id`). Both create inactive drafts, but the agent experience differs.
   - Files: `src/lib/mcp/tools/import-product-url-as-draft.ts` (`:42`, `:108`), `src/lib/mcp/tools/store-import-marketplace-product.ts` (`:44`).
   - Test first: `src/test/025-import-protocol-parity.test.ts`. Both tools return an inactive draft, neither sets `is_active` or `catalog_visible`, and neither publishes.
   - Acceptance: decide the single protocol (owner); document it in the tool description; parity test green.
 
-- [ ] S014 Role split: import, retry, feed and attach tools are admin-only, the rest of the store is store-manager (audit guard model)
+- [ ] S014 Role split: import, retry, feed and attach tools are admin-only, the rest of the store is store-manager (audit guard model) — owner-gated: the current split is a fact (import/retry/attach/feed/JSON-LD call `requireAdmin`; the rest accept `STORE_ROLES`), but the task asks for the owner's intent before a matrix test pins it. Question: should a `store_manager` be able to import, retry, attach media or read feed status?
   - Missing: store managers cannot run import, retry, attach-media, feed or JSON-LD tools, although `STORE_ROLES` includes `store_manager`. This may be intended; it is not written down.
   - Files: `src/lib/mcp/tools/_admin.ts` (`requireAdmin`), `_staff.ts` (`STORE_ROLES` `:34`).
   - Test first: `src/test/025-store-role-matrix.test.ts` listing each store tool and its allowed roles. The test fails until the owner states the intent.
   - Acceptance: owner decision recorded; matrix matches it.
 
-- [ ] S015 Live product text edits apply without a preview (audit row 3a)
+- [x] S015 Live product text edits apply without a preview (audit row 3a) — done 2026-10-28 (owner decision §E: preview + confirmation for title/description/SEO on a live product): one token fingerprints the whole live edit (price + text) so a token issued for one title cannot apply another; drafts still apply directly; price still needs a reason. `src/test/025-live-edit-preview.test.ts` 6/6, 2 negative controls red then byte-identical restore.
   - Missing: only price changes need `confirm_token`. Title, description and SEO edits on a live product apply on a plain call; the description says "use dry_run=true to preview".
   - Files: `src/lib/mcp/tools/store-update-live-product.ts` (`:72`, `:75`, `:168`).
   - Test first: `src/test/025-live-edit-preview.test.ts`. Case: a live title edit with no `dry_run` and no token returns a preview, not a write. OWNER DECISION: is preview required for live text edits or only for price?

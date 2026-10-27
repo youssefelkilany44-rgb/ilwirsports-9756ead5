@@ -53,7 +53,7 @@ export default defineTool({
   name: "store_update_live_product",
   title: "Edit a live (published) product safely",
   description:
-    "Staff only (admin/super_admin/store_manager). Edits a product's title, description, price, compare-at price, kind or SEO fields (seo_title, seo_description, seo_keywords). If the product is live, the merged result must still pass catalog truth (title, slug, 40+ char description, price > 0, image) or the edit is refused with the reasons. Kind can't change once the product has orders. Never changes visibility. Use dry_run=true to preview. Never invent prices or claims — only send values the owner gave.",
+    "Staff only (admin/super_admin/store_manager). Edits a product's title, description, price, compare-at price, kind or SEO fields (seo_title, seo_description, seo_keywords). If the product is live, the merged result must still pass catalog truth (title, slug, 40+ char description, price > 0, image) or the edit is refused with the reasons. A live product's price, title, description or SEO text is previewed first and applied only with the returned confirm_token; drafts apply directly. Kind can't change once the product has orders. Never changes visibility. Use dry_run=true to preview without a token. Never invent prices or claims — only send values the owner gave.",
   inputSchema: {
     product_id: z.string().uuid(),
     patch: z
@@ -156,29 +156,52 @@ export default defineTool({
     );
 
     const priceChanged = isLive && patch.price_cents !== undefined && patch.price_cents !== before.price_cents;
-    const priceFingerprint = priceChanged
+
+    // Spec 025 S015 (owner decision): a live product's title, description and SEO
+    // text are customer-facing catalog truth — the search result and share card
+    // read them. They need the same preview-then-confirm step as price.
+    const nextMeta = (columns.metadata ?? before.metadata ?? {}) as Record<string, unknown>;
+    const textBefore = {
+      title: before.title ?? null,
+      description: before.description ?? null,
+      seo_title: before.metadata?.seo_title ?? null,
+      seo_description: before.metadata?.seo_description ?? null,
+      seo_keywords: before.metadata?.seo_keywords ?? null,
+    };
+    const textAfter = {
+      title: ("title" in columns ? columns.title : before.title) ?? null,
+      description: ("description" in columns ? columns.description : before.description) ?? null,
+      seo_title: nextMeta.seo_title ?? null,
+      seo_description: nextMeta.seo_description ?? null,
+      seo_keywords: nextMeta.seo_keywords ?? null,
+    };
+    const textChanged = isLive && JSON.stringify(textBefore) !== JSON.stringify(textAfter);
+    const needsConfirmation = priceChanged || textChanged;
+
+    const liveEditFingerprint = needsConfirmation
       ? fingerprintConfirmState({
-          op: "live_price_change",
+          op: "live_edit",
           product_id,
-          from: before.price_cents,
-          to: patch.price_cents,
+          price: priceChanged ? { from: before.price_cents, to: patch.price_cents } : null,
+          text: textChanged ? { from: textBefore, to: textAfter } : null,
         })
       : "";
-    if (priceChanged) {
+
+    if (needsConfirmation) {
+      if (priceChanged && (!reason || reason.trim().length < 8)) {
+        return errorResult("A reason of at least 8 characters is required to change the price of a live product.", "reason_required");
+      }
       if (!confirm_token) {
-        if (!reason || reason.trim().length < 8) {
-          return errorResult("A reason of at least 8 characters is required to change the price of a live product.", "reason_required");
-        }
         let token: string;
         try {
           token = issueConfirmToken({
             actorId: guard.userId,
             tool: TOOL_NAME,
             target: product_id,
-            fingerprint: priceFingerprint,
+            fingerprint: liveEditFingerprint,
           });
         } catch {
-          return errorResult("Price change preview unavailable: confirm signing is not configured.", "confirm_unavailable");
+          return errorResult("Live edit preview unavailable: confirm signing is not configured.", "confirm_unavailable");
         }
         return jsonResult(
           {
@@ -188,13 +211,12 @@ export default defineTool({
             is_live: true,
             would_change: diff,
             public_url: publicUrl,
-            next_action: "Show the old and new price to the owner. Call again with the same patch, reason and confirm_token to apply.",
+            next_action: priceChanged
+              ? "Show the old and new price to the owner. Call again with the same patch, reason and confirm_token to apply."
+              : "Show the old and new text to the owner. Call again with the same patch and confirm_token to apply.",
           },
           "live_product_edit",
         );
-      }
-      if (!reason || reason.trim().length < 8) {
-        return errorResult("A reason of at least 8 characters is required to change the price of a live product.", "reason_required");
       }
       let verified: ReturnType<typeof verifyConfirmToken>;
       try {
@@ -203,13 +225,16 @@ export default defineTool({
           actorId: guard.userId,
           tool: TOOL_NAME,
           target: product_id,
-          fingerprint: priceFingerprint,
+          fingerprint: liveEditFingerprint,
         });
       } catch {
-        return errorResult("Price change confirm unavailable: confirm signing is not configured.", "confirm_unavailable");
+        return errorResult("Live edit confirm unavailable: confirm signing is not configured.", "confirm_unavailable");
       }
       if (!verified.ok) {
-        return errorResult(`Price change refused (${verified.code}). Request a fresh preview first.`, verified.code);
+        return errorResult(
+          `Live edit refused (${verified.code}). Request a fresh preview first.`,
+          verified.code,
+        );
       }
     }
 
@@ -220,15 +245,18 @@ export default defineTool({
       );
     }
 
-    // Spend the price-change token (single use) immediately before the write.
-    if (priceChanged && confirm_token) {
+    // Spend the confirm token (single use) immediately before the write.
+    if (needsConfirmation && confirm_token) {
       const redeemed = await redeemConfirmTokens(sb, {
         actorId: guard.userId,
         tool: TOOL_NAME,
-        entries: [{ token: confirm_token, target: product_id, fingerprint: priceFingerprint }],
+        entries: [{ token: confirm_token, target: product_id, fingerprint: liveEditFingerprint }],
       });
       if (!redeemed.ok) {
-        return errorResult(`Price change refused (${redeemed.code}). Request a fresh preview first.`, redeemed.code);
+        return errorResult(
+          `Live edit refused (${redeemed.code}). Request a fresh preview first.`,
+          redeemed.code,
+        );
       }
     }
 

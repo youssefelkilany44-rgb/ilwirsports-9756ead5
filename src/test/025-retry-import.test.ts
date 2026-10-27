@@ -127,7 +127,13 @@ describe("025 S007 store_retry_import", () => {
   });
 
   it("a new retry request id creates exactly one private draft, reported as unpublished", async () => {
-    const result = await run({ original_request_id: null, retry_request_id: RETRY_ID });
+    // Spec 025 S013: retry follows the same preview-then-confirm protocol as
+    // the other import entries, so the write needs the explicit confirm.
+    const result = await run({
+      original_request_id: null,
+      retry_request_id: RETRY_ID,
+      confirm: true,
+    });
 
     expect(h.extract).toHaveBeenCalledTimes(1);
     expect(h.persist).toHaveBeenCalledTimes(1);
@@ -148,7 +154,13 @@ describe("025 S007 store_retry_import", () => {
   });
 
   it("when the retry id is already a draft, the import replays it and writes nothing new", async () => {
-    h.products.push({ id: RETRY_ID, slug: "again", status: "draft", is_active: false, metadata: {} });
+    h.products.push({
+      id: RETRY_ID,
+      slug: "again",
+      status: "draft",
+      is_active: false,
+      metadata: {},
+    });
 
     const result = await run({ retry_request_id: RETRY_ID });
 
