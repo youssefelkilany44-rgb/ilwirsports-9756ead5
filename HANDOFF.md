@@ -1,3 +1,84 @@
+## 2026-10-28 06:35 — store/MCP round: T072, T062, T063, T061 (cloud/023 @ 69e65066b)
+
+- `cloud/023` now ends at **69e65066b** (6 commits this round). Pushed; review-diff 0 blocking,
+  1 non-blocking (transitive `@supabase/postgrest-js` in `src/test/session-qa-rule.test.ts`).
+- Done with tests: **T072** rewards refetch banner (5/5, NC 2 red) · **T062** MCP store error
+  contract (5/5, NC 3 red) · **T063** photo rehost path pinned (4/4, NC 1 red) · **T026** venue
+  map draws the real route (16/16, NC 1 red) · **T070** store audit · **T071** wishlist error state
+  (3/3, NC 1 red). **T061** lifetimes doc: `docs/agentic/bus/MCP_D9_SMOKE.md` §Lifetimes.
+- T062/T063 needed **no production change** — both paths already existed and are now pinned.
+- **Open:** T060 assistant connection health, T064 D9 smoke list (161 tool files, no flat registry),
+  P1-03 (S003/S013/S015), P1-04 (T080), P1-05 (T090), P1-06 reconciliation, P0-03 (blocked),
+  specs 024 (58) and the rest of 026. Migrations `20261026170000` and `20261028100000` still
+  **unapplied**. No deploy proof.
+- Reminder: run tests with `node node_modules/vitest/vitest.mjs run …`; `npx vitest` resolves a
+  parent 2.1.9 and breaks jest-dom.
+
+## 2026-10-28 04:45 — P0 session lanes committed and pushed (bf0fb513c, eceed4860)
+
+- `cloud/023` now carries P0-01 RV4 enum fix, P0-02 review paging, P0-04 T100 lineup join-pick
+  wiring, P0-05 T020–T025 map work, P0-06 reconciliation and P0-07 co-host grant. Pushed to
+  `origin/cloud/023` (`288651238..eceed4860`); review-diff reported **0 blocking, 1 non-blocking**
+  (an undeclared transitive `@supabase/postgrest-js` import in `src/test/session-qa-rule.test.ts`).
+  A push is not a deploy: Lovable's commit and the custom domain are still unverified.
+- Gates actually run in this tree: `tsc --noEmit` **clean**; `node scripts/verify-session-core-contract.cjs`
+  **PASS 39 assertions**; `guard-session-detail-integration.mjs` **passed**; session-core + RV4 +
+  co-host **40/40**; map suites **34/34**; guardrail **10/10**; review suites **25/25**; lineup and
+  join suites **28/28**.
+- **Runner trap, read this before running tests here:** `npx vitest` resolves the *parent*
+  `workspace-move-recovery/node_modules/vitest@2.1.9`, not this worktree's `3.2.7`, and every
+  jest-dom matcher then fails with `Invalid Chai property`. Always run
+  `node node_modules/vitest/vitest.mjs run …`.
+- **Still open:** P0-03 SB-G host seat atomicity (blocked, needs a migration and design review);
+  P0-05 T026 Leaflet consumers (the route layer, ETA copy and external links are tested but no map
+  component calls them yet) and T027 Mapbox connector owner-assist; P0-01 migration
+  `20261026170000_guest_review_claim.sql` is committed but **not applied** — it still needs a
+  md5-verified dry run under `lock_timeout 8s`; `20261028100000_whatsapp_opt_in_and_log.sql` is
+  also unapplied.
+- **Untouched by this session, still dirty in the tree:** `HANDOFF.md` (this entry excepted),
+  `OWNER_REQUEST_LEDGER.md`, `docs/agentic/AGENT_BUS.md`, `docs/agentic/OWNER_DECISIONS_2026-10-26.md`,
+  `docs/agentic/PROMPT_TEMPLATE.md`, `src/assets/tiktok-shop/`.
+- **Next queue:** P0-05 T026 consumer wiring → P1-01 store click-path audit (T070) → P1-02 MCP
+  error contract/photos → P1-03 spec 025 S003/S013/S015 → spec 024 (58) and the rest of spec 026.
+
+## 2026-10-28 — Codex switch checkpoint
+
+- Owner requested immediate stop. P0-04/05/06/07 workers interrupted; their worktrees contain uncommitted work. Read docs/agentic/bus/TASK_LEDGER.md for exact next steps. P0-01/02 are claimed by another coordinator; verify status before touching.
+- SB-08 focused rerun 2/2, not integrated. Host-seat atomicity remains blocked. RV4 170000 still requires enum fix, review and safe dry-run before apply. No live SQL, build or push in this session.
+
+## 2026-10-27 — Codex switch checkpoint
+
+- Current coordinator cloud/023 HEAD 56db6d9b7; see docs/agentic/bus/pc-lanes/PHASE_STATE.md latest switch checkpoint. RV4 migration 170000 NOT applied: enum coercion defect confirmed live; partial test edit in w-rv4-fix-1027. SB-H/LG-1/RV4 workers interrupted. Preserve prior dirty work; no SQL writes, commits or push this session.
+- Owner selected league defaults and S013/S015 preview-confirm rules; recorded in OWNER_DECISIONS_2026-10-26.md §E. Remaining work and evidence in phase state.
+
+## 2026-10-27 — target SB-G inventory and RV3 review
+
+- RV3 independent reviewer: NOT SAFE; P1 server-only import outside handler, RV2 regression 1 failed/35 passed, lint +211 vs measured base. Worker sa-0-333e7a3a repairing.
+- SB-F worker reports 43 SQL/JS parity classifications, 102 focused tests + PGlite contract39; reviewer sa-1-2a31eaa7 checks independently, including attended_at scope. Not integrated.
+- SB-G live SELECT-only inventory: session_participants_promote enabled after status update/delete; authenticated retains participant UPDATE/DELETE and sessions UPDATE, subject to RLS; both attendance audit and QR challenge participant FKs ON DELETE CASCADE. New worker sa-0-cf70ad00 has these facts; seat sync remains NOT DONE. No live changes or new migration.
+- All three gpt-6.1-terra high; no tsc during worker runs. Phase C5, Phase D and publication remain open.
+
+## 2026-10-27 — RV3 repaired pending review; SB-F/G blockers
+
+- RV3 worker reports 157/157 + 23/23, PGlite contract 39 after time/membership fixes; lint 908 errors/11 warnings with baseline unknown. Independent reviewer sa-0-97cc8c0b running; NOT integrated.
+- SB-F worker reports 83 focused passing + contract39; PGlite found SQL/JS QA mismatch on Unicode/whitespace, so unsafe to integrate. sa-1-2612ea3e repairing and comparing lint.
+- SB-G worker reports 18/18 + contract39 but include_host remains blocked on QR/audit cascades, trigger inventory, atomic mixed edits and MCP bypass. sa-2-e327ad90 investigating; no migration or live SQL claimed.
+- All three gpt-6.1-terra high. Canonical lane ledger: docs/agentic/bus/pc-lanes/PHASE_STATE.md; no tsc with active workers. Phase C5/D and publication remain open.
+
+## 2026-10-27 — RV3 review findings; workers continue
+
+- Independent RV3 reviewer reports 152 focused tests + PGlite 39, but NOT SAFE TO INTEGRATE: review cards do not refresh reliably at time boundaries, and viewer membership depends on a capped or failed roster. Repair worker sa-0-8b2a2ccd is handling both.
+- SB-F worker reports 38 passed/4 failed and lint 81 errors/7 warnings (baseline unmeasured); recap selection/eligibility and QA parity remain. Worker sa-1-b0114990 continues in its dirty worktree.
+- SB-G worker reports 12/12 + PGlite 39, but include_host not done due to possible attendance/QR cascade and atomicity concerns; sa-2-8aa90107 investigates safely. No live SQL or money changes.
+- All workers gpt-6.1-terra high. No typecheck while workers run. Neither RV3, SB-F nor SB-G integrated. See canonical docs/agentic/bus/pc-lanes/PHASE_STATE.md.
+
+## 2026-10-27 — Codex subscription workers resumed
+
+- Owner switched all workers to openai-codex gpt-6.1-terra, reasoning high. Actual child list confirmed three running: SB-F sa-0-d047369d; SB-G sa-1-4d6239aa; RV3 independent review sa-2-921a7d0e.
+- Previous RV3 worker reports restored cancellation guard and 158 tests; independent review pending. SB-F repair was interrupted by asai HTTP 402; preserve partial work. SB-G previous worker completed only host filtering; include_host and idempotency remain.
+- NOT DONE: integrate/retest these lanes, remaining 023/024/025 work, Phase C5 and Phase D; Publish and live proof. Main remains at prior checkpoint unless independently rechecked. No worker commits/pushes/SQL.
+- Canonical phase state: docs/agentic/bus/pc-lanes/PHASE_STATE.md. Typecheck only with zero workers active.
+
 ## 2026-10-27 — RV3/SB-F returned, repair workers + SB-G active
 
 - Main remains the verified implementation release 29c8f3b0e; latest coordinator docs before this checkpoint 473acee66 on cloud/023. No RV3/SB-F source integrated or pushed.
