@@ -30,8 +30,41 @@ type CommercePayload = {
   transaction_id?: string;
 };
 
+/**
+ * Meta does not read the GA4 payload. `content_ids` / `contents` are what it
+ * matches an event to a catalog product with, and Meta's reference marks them
+ * "Required for Advantage+ catalog ads" on ViewContent, AddToCart and Purchase
+ * (developers.facebook.com/docs/meta-pixel/reference, read 2026-10-28). Sending
+ * `items` alone recorded an event that could never be attributed to a product.
+ */
+type MetaPayload = {
+  content_ids: string[];
+  content_type: "product";
+  contents: Array<{ id: string; quantity: number; item_price: number }>;
+  value: number;
+  currency: string;
+  num_items: number;
+  transaction_id?: string;
+};
+
 type Gtag = (command: "event", eventName: string, payload: CommercePayload) => void;
-type Fbq = (command: "track", eventName: string, payload: CommercePayload) => void;
+type Fbq = (command: "track", eventName: string, payload: MetaPayload) => void;
+
+function toMetaPayload(payload: CommercePayload): MetaPayload {
+  return {
+    content_ids: payload.items.map((item) => item.item_id),
+    content_type: "product",
+    contents: payload.items.map((item) => ({
+      id: item.item_id,
+      quantity: item.quantity,
+      item_price: item.price,
+    })),
+    value: payload.value,
+    currency: payload.currency,
+    num_items: payload.items.reduce((sum, item) => sum + item.quantity, 0),
+    ...(payload.transaction_id ? { transaction_id: payload.transaction_id } : {}),
+  };
+}
 
 function normalizePayload(input: CommerceEventInput): CommercePayload | null {
   try {
@@ -115,7 +148,7 @@ function dispatchCommerceEvent(
   }
   try {
     if (allowMeta && typeof w.fbq === "function") {
-      w.fbq("track", metaEventName, payload);
+      w.fbq("track", metaEventName, toMetaPayload(payload));
       dispatched = true;
     }
   } catch {

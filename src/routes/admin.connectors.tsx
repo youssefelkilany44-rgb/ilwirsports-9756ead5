@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { AlertTriangle, CheckCircle2, CircleHelp, ExternalLink, RefreshCw, Settings2, XCircle } from "lucide-react";
 import { AdminSurfaceGuide } from "@/components/admin/AdminSurfaceGuide";
+import { MetaCatalogReadinessCard } from "@/components/admin/MetaCatalogReadinessCard";
 import { getAdminConnectorStatuses } from "@/lib/admin-connectors.functions";
 import { summarizeConnectorEvidence, type ConnectorEvidence, type ConnectorState } from "@/lib/admin-connector-status";
 import { useI18n } from "@/lib/i18n";
@@ -309,6 +310,8 @@ function ConnectorsPage() {
               })}
             </ul>
           </section>
+
+          <MetaCatalogReadinessCard pixelConfigured={metaPixelConfigured} />
 
           <p className="text-xs leading-relaxed text-muted-foreground">
             {t("admin.connectors.footer")}

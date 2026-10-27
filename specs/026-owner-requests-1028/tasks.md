@@ -166,12 +166,12 @@ exact 1-line change into your lane status file for the coordinator.
     Physical active products only; digital/XP items excluded (TikTok Shop forbids them).
   - Test: `src/test/026-tiktok-shop-export.test.ts` (fixture product with 2 sizes → 2 rows, row 2 config untouched, digital product excluded, missing weight → row refused with reason).
   - Skills: `ilwir-product-media-standard`, `tdd`. Expert: `wb-expert-senior-developer`. Done when: green; downloaded file opens with TikTok headers intact.
-- [ ] T081 [N8] Meta catalog + Reels readiness card — `src/routes/admin.connectors.tsx` (card only)
+- [x] T081 [N8] Meta catalog + Reels readiness card — `src/routes/admin.connectors.tsx` (card only)
   - Facts to show (VERIFY each on Meta's own pages before writing copy; cite in the PR): product tags in posts/Reels need a Meta Shop, which requires a **supported country**;
     a secondary source (2026) states Malaysia is not supported, so Malaysian sellers use the **catalog** (our `/api/public/store-feed/meta.csv`) + **Meta Pixel** for
     Advantage+ catalog ads in Reels/Stories. Checklist: catalog fetching the feed daily, pixel present, pixel `content_ids` equal feed `id`s, domain verified.
   - Test: `src/test/026-meta-pixel-feed-ids.test.ts` (ids emitted by `src/lib/commerce-events.ts` for a product equal the `id` column the meta feed writes for that product).
-  - Skills: `ads` (global), `seo`, `deep-research`. Done when: green; copy cites Meta URLs.
+  - Skills: `ads` (global), `seo`, `deep-research`. Done when: green; copy cites Meta URLs. — done 2026-10-28: the test found a real defect — the pixel sent the GA4 `items` key, which Meta does not read, so no event could be matched to a catalog product. `commerce-events.ts` now sends `content_ids`/`contents`/`content_type` alongside the unchanged GA4 payload. `026-meta-pixel-feed-ids.test.ts` 7/7, 1 NC; card `MetaCatalogReadinessCard` mounted on `/admin/connectors`, cites the pixel reference and the domain-verification page, and states that Shop eligibility for Malaysia is **not claimed** (the country list was not readable).
 - [ ] T082 [N8] Channel matrix doc — `specs/026-owner-requests-1028/social-commerce-channels.md`: Google Merchant (live feed), Meta catalog ads, TikTok Ads catalog (live feed) vs TikTok Shop (xlsx, physical only),
   Shopee/Lazada (batch upload, parked), Pinterest catalog (CSV, could). Each: requirement, cost, what ILWIR already has, owner step. Skills: `deep-research`, `competitive-platform-analysis`.
 
