@@ -4247,6 +4247,47 @@ export type Database = {
           },
         ]
       }
+      league_fixture_media: {
+        Row: {
+          added_by: string
+          created_at: string
+          fixture_id: string
+          id: string
+          is_published: boolean
+          kind: string
+          label: string
+          url: string
+        }
+        Insert: {
+          added_by: string
+          created_at?: string
+          fixture_id: string
+          id?: string
+          is_published?: boolean
+          kind: string
+          label: string
+          url: string
+        }
+        Update: {
+          added_by?: string
+          created_at?: string
+          fixture_id?: string
+          id?: string
+          is_published?: boolean
+          kind?: string
+          label?: string
+          url?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "league_fixture_media_fixture_id_fkey"
+            columns: ["fixture_id"]
+            isOneToOne: false
+            referencedRelation: "league_fixtures"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       league_fixture_squads: {
         Row: {
           created_at: string
@@ -4576,6 +4617,7 @@ export type Database = {
           registration_open: boolean
           starts_at: string | null
           status: Database["public"]["Enums"]["league_season_status"]
+          tiebreak_version: string
           updated_at: string
         }
         Insert: {
@@ -4592,6 +4634,7 @@ export type Database = {
           registration_open?: boolean
           starts_at?: string | null
           status?: Database["public"]["Enums"]["league_season_status"]
+          tiebreak_version?: string
           updated_at?: string
         }
         Update: {
@@ -4608,11 +4651,53 @@ export type Database = {
           registration_open?: boolean
           starts_at?: string | null
           status?: Database["public"]["Enums"]["league_season_status"]
+          tiebreak_version?: string
           updated_at?: string
         }
         Relationships: [
           {
             foreignKeyName: "league_seasons_league_id_fkey"
+            columns: ["league_id"]
+            isOneToOne: false
+            referencedRelation: "leagues"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      league_staff_grants: {
+        Row: {
+          created_at: string
+          expires_at: string | null
+          granted_by: string
+          id: string
+          league_id: string
+          revoked_at: string | null
+          stages: string[]
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          expires_at?: string | null
+          granted_by: string
+          id?: string
+          league_id: string
+          revoked_at?: string | null
+          stages: string[]
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          expires_at?: string | null
+          granted_by?: string
+          id?: string
+          league_id?: string
+          revoked_at?: string | null
+          stages?: string[]
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "league_staff_grants_league_id_fkey"
             columns: ["league_id"]
             isOneToOne: false
             referencedRelation: "leagues"
@@ -8846,6 +8931,48 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "session_arena_finalization_audit_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "sessions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      session_attendance_claims: {
+        Row: {
+          created_at: string
+          id: string
+          review_id: string
+          session_id: string
+          source: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          review_id: string
+          session_id: string
+          source?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          review_id?: string
+          session_id?: string
+          source?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "session_attendance_claims_review_id_fkey"
+            columns: ["review_id"]
+            isOneToOne: true
+            referencedRelation: "session_reviews"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "session_attendance_claims_session_id_fkey"
             columns: ["session_id"]
             isOneToOne: false
             referencedRelation: "sessions"
@@ -14358,6 +14485,7 @@ export type Database = {
         }
         Returns: Json
       }
+      apply_review_attendance: { Args: { p_review_id: string }; Returns: Json }
       approve_club_join_request: {
         Args: { _request_id: string }
         Returns: undefined
@@ -14472,6 +14600,21 @@ export type Database = {
       cancel_tournament_registration: {
         Args: { _reason?: string; _registration_id: string }
         Returns: Json
+      }
+      captain_add_league_match_event: {
+        Args: {
+          p_fixture_id: string
+          p_kind: string
+          p_minute?: number
+          p_note?: string
+          p_player_id: string
+          p_team_id: string
+        }
+        Returns: string
+      }
+      captain_remove_league_match_event: {
+        Args: { p_event_id: string }
+        Returns: undefined
       }
       check_email_send_failures: { Args: never; Returns: undefined }
       checkin_with_qr_self: {
@@ -15118,6 +15261,15 @@ export type Database = {
           venue_id: string
         }[]
       }
+      grant_league_staff: {
+        Args: {
+          p_expires_at?: string
+          p_league_id: string
+          p_stages: string[]
+          p_user_id: string
+        }
+        Returns: string
+      }
       grant_membership_days: {
         Args: {
           _days: number
@@ -15223,6 +15375,10 @@ export type Database = {
         Args: { _season_id: string; _uid: string }
         Returns: boolean
       }
+      is_league_staff: {
+        Args: { p_league_id: string; p_stage: string }
+        Returns: boolean
+      }
       is_league_team_captain: {
         Args: { _team_id: string; _user_id: string }
         Returns: boolean
@@ -15281,7 +15437,46 @@ export type Database = {
         Returns: string
       }
       league_delete_counts: { Args: { p_league_id: string }; Returns: Json }
+      league_media_host_allowed: { Args: { p_host: string }; Returns: boolean }
       league_squad_lock_window: { Args: never; Returns: string }
+      league_staff_decide_sheet: {
+        Args: {
+          p_action: string
+          p_events: Json
+          p_fixture_id: string
+          p_reason: string
+        }
+        Returns: Json
+      }
+      list_league_fixture_media_staff: {
+        Args: { p_fixture_id: string }
+        Returns: {
+          created_at: string
+          id: string
+          kind: string
+          label: string
+          url: string
+        }[]
+      }
+      list_league_staff_grants: {
+        Args: { p_league_id: string }
+        Returns: {
+          created_at: string
+          expires_at: string | null
+          granted_by: string
+          id: string
+          league_id: string
+          revoked_at: string | null
+          stages: string[]
+          user_id: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "league_staff_grants"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
       list_public_flex_players: {
         Args: { _season_id?: string; _user_id?: string; _user_ids?: string[] }
         Returns: {
@@ -15308,6 +15503,14 @@ export type Database = {
           computed_at: string
           rating_after: number
           season_id: string
+        }[]
+      }
+      list_public_league_fixture_media: {
+        Args: { p_fixture_id: string }
+        Returns: {
+          kind: string
+          label: string
+          url: string
         }[]
       }
       list_public_league_teams: {
@@ -15404,6 +15607,25 @@ export type Database = {
           status: string
           tier: string
         }[]
+      }
+      my_league_staff_grants: {
+        Args: never
+        Returns: {
+          created_at: string
+          expires_at: string | null
+          granted_by: string
+          id: string
+          league_id: string
+          revoked_at: string | null
+          stages: string[]
+          user_id: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "league_staff_grants"
+          isOneToOne: false
+          isSetofReturn: true
+        }
       }
       open_or_reuse_support_thread: {
         Args: { _user_id: string }
@@ -15578,6 +15800,7 @@ export type Database = {
       }
       release_discount_code: { Args: { _code_id: string }; Returns: undefined }
       release_expired_reservations: { Args: never; Returns: undefined }
+      release_my_lineup_spot: { Args: { p_session_id: string }; Returns: Json }
       remove_article_reaction: {
         Args: { _article_id: string }
         Returns: boolean
@@ -15739,6 +15962,10 @@ export type Database = {
         Args: { _note?: string; _recurring_id: string; _user_id: string }
         Returns: Json
       }
+      revoke_league_staff: {
+        Args: { p_grant_id: string; p_reason: string }
+        Returns: undefined
+      }
       revoke_product_entitlements_for_order: {
         Args: { _order_id: string; _reason: string }
         Returns: number
@@ -15787,6 +16014,10 @@ export type Database = {
         Returns: boolean
       }
       session_review_text_is_safe: { Args: { _text: string }; Returns: boolean }
+      set_league_tiebreak_version: {
+        Args: { p_season_id: string; p_version: string }
+        Returns: undefined
+      }
       set_my_badge_pin: {
         Args: { _code: string; _pinned: boolean }
         Returns: boolean
@@ -15806,6 +16037,19 @@ export type Database = {
       }
       settle_order_refund: { Args: { _key: string }; Returns: Json }
       soft_delete_album: { Args: { _album_id: string }; Returns: undefined }
+      staff_add_league_fixture_media: {
+        Args: {
+          p_fixture_id: string
+          p_kind: string
+          p_label: string
+          p_url: string
+        }
+        Returns: string
+      }
+      staff_remove_league_fixture_media: {
+        Args: { p_media_id: string; p_reason: string }
+        Returns: undefined
+      }
       staff_store_overview_totals: { Args: { p_actor: string }; Returns: Json }
       storage_collect_orphans: {
         Args: never

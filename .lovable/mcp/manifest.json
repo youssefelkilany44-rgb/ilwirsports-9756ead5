@@ -8792,7 +8792,7 @@
       {
         "name": "host_request_reviews",
         "title": "Host: request session reviews",
-        "description": "Host-only. Sends a gentle review reminder to QR-attended players who have not reviewed. Existing notification preferences apply and each player can receive at most two reminders.",
+        "description": "Host-only. Sends one gentle review reminder to players who were in the session and have not reviewed: joined players and QR-attended players. Existing notification preferences apply and each player receives at most one reminder. Before the session ends it returns when reviews open and sends nothing; after the 14-day window it reports that reviews are closed and sends nothing.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": false,
@@ -8935,7 +8935,7 @@
       {
         "name": "get_session_review_link",
         "title": "Get session review deep link & share card",
-        "description": "Returns the direct review deep link (/session/<slug>/review, with an ID fallback), recap link, article readiness, pre-filled WhatsApp share text, and OG card image URL for the session host, an active participant (joined, attended or waitlist), or staff (admin, super_admin, moderator).",
+        "description": "Returns the direct review deep link (/session/<slug>/review, with an ID fallback), recap link, article readiness, pre-filled WhatsApp share text, and OG card image URL for the session host, an active participant (joined, attended or waitlist), or staff (admin, super_admin, moderator). Before the session ends it returns no link, only when reviews open; after the 14-day window it reports that reviews are closed; a cancelled session has no review link at all.",
         "annotations": {
           "readOnlyHint": true,
           "destructiveHint": false,
