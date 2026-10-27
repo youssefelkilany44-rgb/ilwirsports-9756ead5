@@ -12,7 +12,7 @@ exact 1-line change into your lane status file for the coordinator.
 
 ## N0 — Sessions: lineup tap-to-pick for players who have not joined (P0)
 
-- [ ] T001 [N0] Let a signed-in, not-yet-joined player tap an open circle and reach the pick-and-join confirmation — `src/components/lineup/SessionLineupBlock.tsx`
+- [x] T001 [N0] Let a signed-in, not-yet-joined player tap an open circle and reach the pick-and-join confirmation — `src/components/lineup/SessionLineupBlock.tsx` — done 2026-10-28 bf0fb513c: `canJoinAndPick` + join-mode picker wiring; `026-lineup-join-and-pick.test.tsx` 2/2 and the join suites 28/28.
   - Purpose: today `pickable = canPick && member && !mySpot` and `canPick` is documented "joined player only", so a
     player who has not joined sees the pitch in view mode and cannot tap a circle (owner O2).
   - Surface: add optional prop `canJoinAndPick?: boolean`; `pickable = (canPick || canJoinAndPick) && !!member && !member.mySpot`.
@@ -28,7 +28,7 @@ exact 1-line change into your lane status file for the coordinator.
 
 ## N2 — Discovery map: Mapbox with premium OSM fallback, pins, live location, directions (P0)
 
-- [ ] T020 [N2] Tile provider module with runtime fallback — `src/lib/map/tile-provider.ts` (new) — done 2026-10-28: `src/test/026-map-tile-provider.test.ts` 6/6 in the coordinator tree.
+- [x] T020 [N2] Tile provider module with runtime fallback — `src/lib/map/tile-provider.ts` (new) — done 2026-10-28 bf0fb513c: `src/test/026-map-tile-provider.test.ts` 6/6 in the coordinator tree.
   - Mapbox raster: `https://api.mapbox.com/styles/v1/mapbox/dark-v11/tiles/512/{z}/{x}/{y}@2x?access_token=${import.meta.env.VITE_LOVABLE_CONNECTOR_MAPBOX_PUBLIC_TOKEN}`
     (`tileSize: 512, zoomOffset: -1`, attribution "© Mapbox © OpenStreetMap"). Fallback CARTO Dark Matter
     `https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png` (attribution "© OpenStreetMap contributors © CARTO").
@@ -36,23 +36,23 @@ exact 1-line change into your lane status file for the coordinator.
   - Keep: token only from `import.meta.env`; never log it. No new npm dependency.
   - Test: `src/test/026-map-tile-provider.test.ts` (token present → mapbox url; absent → carto; error burst → swap; negative: 3 errors no swap).
   - Skills: `search-first`, `react-patterns`. Done when: test green.
-- [ ] T021 [N2] Use the provider in all maps — `src/routes/sessions.map.tsx`, `src/components/sessions/PremiumSessionMap.tsx`, `src/components/sessions/VenueLiveMapCard.tsx` — done 2026-10-28: `src/test/026-map-provider-adoption.test.ts` green in the coordinator tree.
+- [x] T021 [N2] Use the provider in all maps — `src/routes/sessions.map.tsx`, `src/components/sessions/PremiumSessionMap.tsx`, `src/components/sessions/VenueLiveMapCard.tsx` — done 2026-10-28 bf0fb513c: `src/test/026-map-provider-adoption.test.ts` green in the coordinator tree.
   - Test: `src/test/026-map-provider-adoption.test.ts` (static: none of the 3 files contains a raw `tile.openstreetmap.org` URL; each imports `createBaseLayer`).
   - Skills: `react-patterns`. Done when: green.
-- [ ] T022 [N2] Branded pins, cluster bubbles, selected state — `src/lib/map/pins.ts` (new), map CSS block appended to `src/styles.css` (`/* map-026 */` section only) — done 2026-10-28: `src/test/026-map-pins.test.ts` green in the coordinator tree.
+- [x] T022 [N2] Branded pins, cluster bubbles, selected state — `src/lib/map/pins.ts` (new), map CSS block appended to `src/styles.css` (`/* map-026 */` section only) — done 2026-10-28 bf0fb513c: `src/test/026-map-pins.test.ts` green in the coordinator tree.
   - Pins: `L.divIcon` with sport glyph, emerald core + gold ring for joined/hosted, ≥ 44 px hit area, selected = scale + glow
     (`motion-safe`). Clusters: `iconCreateFunction` rendering count in a dark glass bubble.
   - Test: `src/test/026-map-pins.test.ts` (icon html contains aria-label with session title; selected class toggles; cluster count rendered).
   - Skills: `impeccable`, `better-ui`, `better-colors`, `emil-design-eng`. Expert: `design-ui-designer` (global). Done when: green.
-- [ ] T023 [N2] Chip and sheet contrast — `src/routes/sessions.map.tsx` — done 2026-10-28: `src/test/026-map-chip-contrast.test.tsx` 4/4; ratios pearl/onyx 18.13:1, onyx/emerald 10.31:1.
+- [x] T023 [N2] Chip and sheet contrast — `src/routes/sessions.map.tsx` — done 2026-10-28 bf0fb513c: `src/test/026-map-chip-contrast.test.tsx` 4/4; ratios pearl/onyx 18.13:1, onyx/emerald 10.31:1.
   - Chips: solid dark surface + 1 px border, text ≥ 4.5:1, active chip emerald fill; sheet shows real `listNearbySessions` rows or the existing honest empty state.
   - Test: `src/test/026-map-chip-contrast.test.tsx` (render chips; assert class tokens from the contrast-safe set; empty state copy present when no rows).
   - Skills: `better-colors`, `better-accessibility`, `apple-design`. Done when: green.
-- [ ] T024 [N2] Live location dot with accuracy ring — `src/lib/map/use-live-location.ts` (new), consumers in T021 files — done 2026-10-28: `src/test/026-live-location.test.ts` 6/6 (hook only; the dot is not rendered yet).
+- [x] T024 [N2] Live location dot with accuracy ring — `src/lib/map/use-live-location.ts` (new), consumers in T021 files — done 2026-10-28 bf0fb513c: `src/test/026-live-location.test.ts` 6/6 (hook only; the dot is not rendered yet).
   - `watchPosition` with states `idle|prompt|granted|denied|unavailable`; pulsing dot (`motion-safe`), accuracy circle; "Enable location" CTA on denied. Client-only; never sent to the server.
   - Test: `src/test/026-live-location.test.ts` (mock geolocation: granted updates coords; denied state; cleanup calls `clearWatch`).
   - Skills: `react-patterns`, `better-accessibility`. Done when: green.
-- [ ] T025 [N2] Directions server function via Mapbox connector gateway — `src/lib/map-directions.functions.ts` (new) — done 2026-10-28: `src/test/026-map-directions.test.ts` 8/8 and the guardrail suite 10/10.
+- [x] T025 [N2] Directions server function via Mapbox connector gateway — `src/lib/map-directions.functions.ts` (new) — done 2026-10-28 bf0fb513c: `src/test/026-map-directions.test.ts` 8/8 and the guardrail suite 10/10.
   - `createServerFn` POST, input `{from:{lat,lng}, to:{lat,lng}, profile:"driving"|"walking"}` (zod, bounds-checked);
     calls `https://connector-gateway.lovable.dev/mapbox/directions/v5/mapbox/{profile}/{lng,lat;lng,lat}?geometries=geojson&overview=full`
     with headers exactly like `src/lib/geocode.server.ts` (`Authorization: Bearer LOVABLE_API_KEY`, `X-Connection-Api-Key`).
