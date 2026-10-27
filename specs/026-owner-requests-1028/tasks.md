@@ -91,8 +91,8 @@ exact 1-line change into your lane status file for the coordinator.
 - [ ] T060 [N6] Assistant connection health + reconnect guidance — `src/routes/settings.account.connections.tsx`, `src/lib/assistant-status.ts`
   - States connected / expired / never, with plain reconnect steps ("Open ChatGPT/Claude → Connectors → ILWIR → Reconnect; finish within 2 minutes so the app's callback is still listening").
   - Test: `src/test/026-assistant-health.test.tsx`. Skills: `better-writing`, `react-testing`. Done when: green.
-- [ ] T061 [N6] Document OAuth/session lifetimes — `docs/agentic/bus/MCP_D9_SMOKE.md` §Lifetimes (read Supabase Auth docs for refresh-token rotation/reuse interval and session inactivity; read-only check of current settings is OWNER/dashboard). Skills: `documentation-lookup`, `study-first`.
-- [ ] T064 [N6] MCP D9 smoke list — `docs/agentic/bus/MCP_D9_SMOKE.md` (every tool in `src/lib/mcp/index.ts`: one call, expected result, role). Skills: `mcp-server-patterns`.
+- [x] T061 [N6] Document OAuth/session lifetimes — `docs/agentic/bus/MCP_D9_SMOKE.md` §Lifetimes (read Supabase Auth docs for refresh-token rotation/reuse interval and session inactivity; read-only check of current settings is OWNER/dashboard). Skills: `documentation-lookup`, `study-first`. — done 2026-10-28: `docs/agentic/bus/MCP_D9_SMOKE.md` §Lifetimes (1 h JWT default, one-shot refresh tokens, 10 s reuse interval, reuse outside it revokes the session, time-box/inactivity are Pro and off by default, 24 h cleanup) plus the owner dashboard checklist marked UNVERIFIED.
+- [ ] T064 [N6] MCP D9 smoke list — open: 161 tool files and no flat name registry in `src/lib/mcp/index.ts`; the doc records the exact generation step. — `docs/agentic/bus/MCP_D9_SMOKE.md` (every tool in `src/lib/mcp/index.ts`: one call, expected result, role). Skills: `mcp-server-patterns`.
 
 ## N1 — Clubs: policy toggle and club→team→league (P3, small)
 
