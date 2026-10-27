@@ -495,7 +495,35 @@ export const submitGuestSessionReview = createServerFn({ method: "POST" })
     };
   });
 
-const listInput = z.object({ session_id: z.string().uuid() }).strict();
+/**
+ * One public review row. Fixed at the columns below — never reviewer identity,
+ * email or IP hash.
+ */
+const PUBLIC_REVIEW_COLUMNS =
+  "id, stars, tags, review_text, created_at, host_reply, host_replied_at, reviewer_kind, verified_attendance, guest_name";
+
+type PublicReviewRow = {
+  id: string;
+  stars: number;
+  tags: string[];
+  review_text: string;
+  created_at: string;
+  host_reply: string | null;
+  host_replied_at: string | null;
+  reviewer_kind?: string;
+  verified_attendance?: boolean;
+  guest_name?: string | null;
+};
+
+const listInput = z
+  .object({
+    session_id: z.string().uuid(),
+    /** Rows to skip. Paging is stable because the read orders by (created_at, id). */
+    offset: z.number().int().min(0).max(10_000).optional(),
+    /** Page size. 10 by default; 50 is the hard ceiling so one call cannot dump the table. */
+    limit: z.number().int().min(1).max(50).optional(),
+  })
+  .strict();
 
 /**
  * Reviews the public may see: visible and consented, on a PUBLIC session only.
@@ -504,11 +532,24 @@ const listInput = z.object({ session_id: z.string().uuid() }).strict();
  * and is itself the gate: public session, visible + consented rows, and a fixed
  * column list that never includes reviewer identity, email or IP hashes.
  * Guest/member/unverified rows are returned as-is but never enter the aggregate.
+ *
+ * SB-31: pages at 10 rows by default. `hasMore` comes from reading one row past
+ * the page, so it is a fact rather than a guess, and `nextOffset` is what the
+ * caller sends next. `aggregateRating` is computed over every visible + consented
+ * row of the session, not over the page — a rating must not shrink as you scroll.
  */
 export const listPublicSessionReviews = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => listInput.parse(d))
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const offset = data.offset ?? 0;
+    const limit = data.limit ?? 10;
+    const emptyPage = {
+      reviews: [] as PublicReviewRow[],
+      aggregateRating: computeVerifiedAggregateRating([]),
+      hasMore: false,
+      nextOffset: null as number | null,
+    };
     // Same fail-closed rule as getRecapPublicData: a private (or unknown) session's
     // reviews are never listed, even to someone who has its id.
     const { data: session, error: sessionError } = await (supabaseAdmin as any)
@@ -518,34 +559,42 @@ export const listPublicSessionReviews = createServerFn({ method: "POST" })
       .maybeSingle();
     if (sessionError) throw new Error(sessionError.message);
     if (String(session?.visibility ?? "").toLowerCase() !== "public") {
-      return { reviews: [], aggregateRating: computeVerifiedAggregateRating([]) };
+      return emptyPage;
     }
+    // Read one row past the page: its presence is the whole proof of `hasMore`.
     const { data: rows, error } = await (supabaseAdmin as any)
       .from("session_reviews")
-      .select(
-        "id, stars, tags, review_text, created_at, host_reply, host_replied_at, reviewer_kind, verified_attendance, guest_name",
-      )
+      .select(PUBLIC_REVIEW_COLUMNS)
       .eq("session_id", data.session_id)
       .eq("status", "visible")
       .eq("consent_public", true)
       .order("created_at", { ascending: false })
-      .limit(50);
+      .order("id", { ascending: false })
+      .range(offset, offset + limit);
     if (error) throw new Error(error.message);
-    const list = (rows ?? []) as Array<{
-      id: string;
-      stars: number;
-      tags: string[];
-      review_text: string;
-      created_at: string;
-      host_reply: string | null;
-      host_replied_at: string | null;
-      reviewer_kind?: string;
-      verified_attendance?: boolean;
-      guest_name?: string | null;
-    }>;
+    const fetched = (rows ?? []) as PublicReviewRow[];
+    const reviews = fetched.slice(0, limit);
+    const hasMore = fetched.length > limit;
+
+    const { data: ratingRows, error: ratingError } = await (supabaseAdmin as any)
+      .from("session_reviews")
+      .select("stars, reviewer_kind, verified_attendance")
+      .eq("session_id", data.session_id)
+      .eq("status", "visible")
+      .eq("consent_public", true);
+    if (ratingError) throw new Error(ratingError.message);
+
     return {
-      reviews: list,
-      aggregateRating: computeVerifiedAggregateRating(list),
+      reviews,
+      aggregateRating: computeVerifiedAggregateRating(
+        (ratingRows ?? []) as Array<{
+          stars: number;
+          reviewer_kind?: string | null;
+          verified_attendance?: boolean | null;
+        }>,
+      ),
+      hasMore,
+      nextOffset: hasMore ? offset + reviews.length : null,
     };
   });
 

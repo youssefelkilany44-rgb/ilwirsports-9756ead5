@@ -15,6 +15,7 @@ const state = vi.hoisted(() => ({
 
 function builder(table: string) {
   const filters: Array<[string, unknown]> = [];
+  let window: [number, number] | null = null;
   const api: any = {
     select: (...args: unknown[]) => {
       state.calls.push({ table, method: "select", args });
@@ -27,15 +28,24 @@ function builder(table: string) {
     },
     order: () => api,
     limit: () => api,
+    range: (from: number, to: number) => {
+      window = [from, to];
+      state.calls.push({ table, method: "range", args: [from, to] });
+      return api;
+    },
     maybeSingle: async () => ({
       data: table === "sessions" && state.sessionFound ? { visibility: state.visibility } : null,
       error: null,
     }),
-    then: (resolve: (v: unknown) => unknown) =>
-      resolve({
-        data: state.reviews.filter((row) => filters.every(([k, v]) => k === "session_id" || row[k] === v)),
+    then: (resolve: (v: unknown) => unknown) => {
+      const matched = state.reviews.filter((row) =>
+        filters.every(([k, v]) => k === "session_id" || row[k] === v),
+      );
+      return resolve({
+        data: window ? matched.slice(window[0], window[1] + 1) : matched,
         error: null,
-      }),
+      });
+    },
   };
   return api;
 }
@@ -123,5 +133,22 @@ describe("listPublicSessionReviews — privacy gate", () => {
     const out = await list();
     expect(out.reviews).toEqual([]);
     expect(state.calls.some((c) => c.table === "session_reviews")).toBe(false);
+  });
+
+  it("accepts only a real session id and a bounded page window", async () => {
+    const { listPublicSessionReviews } = await import("@/lib/session-reviews.functions");
+    const call = (data: unknown) =>
+      (listPublicSessionReviews as unknown as (o: unknown) => Promise<any>)({ data });
+
+    await expect(call({ session_id: SESSION, offset: -1 })).rejects.toThrow();
+    await expect(call({ session_id: SESSION, limit: 0 })).rejects.toThrow();
+    await expect(call({ session_id: SESSION, limit: 51 })).rejects.toThrow();
+    await expect(call({ session_id: SESSION, page: 2 })).rejects.toThrow();
+    await expect(call({ session_id: "not-a-uuid" })).rejects.toThrow();
+
+    const ok = await call({ session_id: SESSION, offset: 0, limit: 10 });
+    expect(ok.reviews).toHaveLength(1);
+    expect(ok.hasMore).toBe(false);
+    expect(ok.nextOffset).toBeNull();
   });
 });

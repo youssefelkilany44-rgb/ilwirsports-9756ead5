@@ -112,6 +112,9 @@ vi.mock("@/lib/share-analytics", () => ({ trackShareEvent: vi.fn() }));
 vi.mock("@/lib/review-photos", () => ({ uploadReviewPhotosToGallery: vi.fn() }));
 vi.mock("@/lib/venue-badge-analytics", () => ({ trackVenueTrustLineClick: vi.fn() }));
 vi.mock("@/lib/session-access", () => ({
+  // The route asks the gate whether the viewer may join; access gating itself is
+  // covered by session-access.s own tests, so these page tests allow the read.
+  evaluateSessionAccess: () => ({ allowed: true, reason: "public" }),
   getJoinStateCopy: () => ({ title: "Join session", tone: "emerald" }),
   isApprovalRequiredError: () => false,
   isPrivateAccessError: () => false,

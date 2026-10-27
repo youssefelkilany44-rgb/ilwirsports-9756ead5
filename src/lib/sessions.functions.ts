@@ -3056,15 +3056,35 @@ export async function grantSessionCoHostCore(
     throw new Error("FORBIDDEN: Co-hosts cannot grant co-host permissions.");
   }
   // Plain insert against the partial-unique active-row index (uq_active_co_host).
-  // A 23505 means an active row already exists for this pair: the grant is
-  // already in effect, so it is idempotent success (still audited below).
-  const { error: insertError } = await supabaseAdmin.from("session_co_hosts").insert({
-    session_id: sessionId,
-    user_id: targetUserId,
-    granted_by: context.userId,
-    revoked_at: null,
-  });
+  // A 23505 means an active row already exists for this pair. Resolve that
+  // row's ID so a retry after an audit or notification failure reuses the
+  // same notification dedupe key.
+  const { data: insertedCoHost, error: insertError } = await supabaseAdmin
+    .from("session_co_hosts")
+    .insert({
+      session_id: sessionId,
+      user_id: targetUserId,
+      granted_by: context.userId,
+      revoked_at: null,
+    })
+    .select("id")
+    .single();
   if (insertError && insertError.code !== "23505") throw new Error(insertError.message);
+  let grantId = (insertedCoHost as { id?: string } | null)?.id ?? null;
+  if (insertError?.code === "23505") {
+    const { data: activeCoHost, error: activeReadError } = await supabaseAdmin
+      .from("session_co_hosts")
+      .select("id")
+      .eq("session_id", sessionId)
+      .eq("user_id", targetUserId)
+      .is("revoked_at", null)
+      .maybeSingle();
+    if (activeReadError) throw new Error(activeReadError.message);
+    grantId = (activeCoHost as { id?: string } | null)?.id ?? null;
+  }
+  if (!grantId) {
+    throw new Error("The active co-host grant could not be identified.");
+  }
   await auditCoHostChange(
     supabaseAdmin,
     "grant_session_co_host",
@@ -3072,7 +3092,70 @@ export async function grantSessionCoHostCore(
     context.userId,
     targetUserId,
   );
-  return { success: true, sessionId, targetUserId };
+  return { success: true, sessionId, targetUserId, grantId };
+}
+
+type SessionCoHostGrantNotification = {
+  userId: string;
+  category: "host_op";
+  type: string;
+  title: string;
+  body: string;
+  link: string;
+  dedupKey: string;
+  priority: number;
+  metadata: Record<string, string>;
+};
+
+type SessionCoHostNotificationResult =
+  | { sent: true; notificationId: string }
+  | { sent: false; reason: string };
+
+type SessionCoHostNotificationEnqueuer = (
+  args: SessionCoHostGrantNotification,
+) => Promise<SessionCoHostNotificationResult>;
+
+async function notifySessionCoHostGrant(
+  args: {
+    targetUserId: string;
+    sessionId: string;
+    grantId: string;
+  },
+  enqueueNotification: SessionCoHostNotificationEnqueuer,
+) {
+  try {
+    const notification = {
+      userId: args.targetUserId,
+      category: "host_op" as const,
+      type: "session_co_host_granted",
+      title: "You're now a co-host",
+      body: "The session host added you to help with check-in.",
+      link: `/sessions/${args.sessionId}`,
+      dedupKey: `session-cohost-granted:${args.grantId}`,
+      priority: 7,
+      metadata: {
+        session_id: args.sessionId,
+        co_host_grant_id: args.grantId,
+      },
+    };
+
+    let result = await enqueueNotification(notification);
+    const transientRpcFailure = !result.sent &&
+      (result.reason.startsWith("rpc_exception:") ||
+        (result.reason.startsWith("rpc_error:") &&
+          !result.reason.includes("uq_notif_deliv_dedup")));
+    if (transientRpcFailure) {
+      // A lost response may follow a committed enqueue. The grant ID keeps
+      // this retry idempotent while giving transient RPC failures one retry.
+      result = await enqueueNotification(notification);
+    }
+    if (!result.sent) {
+      console.warn("[grantSessionCoHost] notification not sent");
+    }
+  } catch {
+    // The grant and audit are authoritative; notification delivery is best-effort.
+    console.warn("[grantSessionCoHost] notification failed");
+  }
 }
 
 /**
@@ -3115,7 +3198,25 @@ export const grantSessionCoHost = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { userId } = context as any;
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    return grantSessionCoHostCore(supabaseAdmin as any, data, { userId });
+    const grant = await grantSessionCoHostCore(supabaseAdmin as any, data, { userId });
+    try {
+      const { enqueueNotification } = await import("@/lib/notify.server");
+      await notifySessionCoHostGrant(
+        {
+          targetUserId: grant.targetUserId,
+          sessionId: grant.sessionId,
+          grantId: grant.grantId,
+        },
+        enqueueNotification,
+      );
+    } catch {
+      console.warn("[grantSessionCoHost] notification unavailable");
+    }
+    return {
+      success: grant.success,
+      sessionId: grant.sessionId,
+      targetUserId: grant.targetUserId,
+    };
   });
 
 export const revokeSessionCoHost = createServerFn({ method: "POST" })

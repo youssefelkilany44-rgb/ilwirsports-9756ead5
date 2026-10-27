@@ -23,7 +23,10 @@ export function SessionReviewList({ sessionId }: { sessionId: string }) {
   const listFn = useServerFn(listPublicSessionReviews);
   const reviewsQ = useQuery({
     queryKey: ["session-public-reviews", sessionId],
-    queryFn: () => listFn({ data: { session_id: sessionId } }),
+    // This list is a flat summary of the session, not a paged reading surface, so
+    // it keeps the pre-SB-31 ceiling explicitly instead of taking the 10-row page
+    // default meant for the article section.
+    queryFn: () => listFn({ data: { session_id: sessionId, limit: 50 } }),
   });
 
   if (reviewsQ.isPending) {

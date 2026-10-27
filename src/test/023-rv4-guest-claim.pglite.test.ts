@@ -77,6 +77,10 @@ const SESSION_PUBLIC = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const SESSION_PRIVATE = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 const SESSION_WAIT = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
 const SESSION_DUP = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+const SESSION_UNLISTED = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
+
+/** The labels deployed on public.session_visibility (docs/db-dump, src/integrations/supabase/types.ts). */
+const DEPLOYED_VISIBILITY_LABELS = ["public", "private", "club", "unlisted"];
 
 const GUEST_EMAIL = "Guest.Player@Example.com";
 const CLAIM_TOKEN = "claim-token-0123456789abcdef0123456789abcdef";
@@ -151,6 +155,7 @@ beforeAll(async () => {
       LANGUAGE sql STABLE AS $$ SELECT NULLIF(current_setting('test.uid', true), '')::uuid $$;
     CREATE TABLE auth.users (id uuid PRIMARY KEY);
     CREATE TYPE public.app_role AS ENUM ('admin','super_admin','moderator','store_manager','tournament_manager','user');
+    CREATE TYPE public.session_visibility AS ENUM ('public','private','club','unlisted');
     CREATE TYPE public.xp_reason AS ENUM (
       'session_joined','session_attended','session_hosted','mvp','prayer','streak_bonus','manual',
       'review_submitted','review_attendance','boost_bonus'
@@ -160,7 +165,7 @@ beforeAll(async () => {
       id uuid PRIMARY KEY,
       host_id uuid NOT NULL,
       end_at timestamptz NOT NULL,
-      visibility text NOT NULL DEFAULT 'public',
+      visibility public.session_visibility NOT NULL DEFAULT 'public',
       fee_cents integer NOT NULL DEFAULT 0
     );
     CREATE TABLE public.session_participants (
@@ -226,6 +231,29 @@ beforeEach(async () => {
       ('${SESSION_WAIT}', '${WAITLISTED}', 'waitlist', NULL),
       ('${SESSION_DUP}', '${OTHER}', 'joined', NULL);
   `);
+});
+
+describe("RV4 fixture schema", () => {
+  it("models sessions.visibility with the deployed public enum", async () => {
+    const { rows } = await db.query(`
+      SELECT n.nspname, t.typname, t.typtype
+        FROM pg_catalog.pg_attribute AS a
+        JOIN pg_catalog.pg_type AS t ON t.oid = a.atttypid
+        JOIN pg_catalog.pg_namespace AS n ON n.oid = t.typnamespace
+       WHERE a.attrelid = 'public.sessions'::regclass
+         AND a.attname = 'visibility'
+         AND NOT a.attisdropped
+    `);
+    expect(rows).toEqual([
+      { nspname: "public", typname: "session_visibility", typtype: "e" },
+    ]);
+  });
+
+  it("executes the real claim visibility guard against the enum-backed column", async () => {
+    const { id, emailHash, tokenHash } = await createGuestReview(SESSION_PUBLIC);
+
+    await expect(claim(id, MEMBER, emailHash, tokenHash)).resolves.toBeUndefined();
+  });
 });
 
 describe("RV4 — a guest review is a guest record: no attendance, no XP", () => {

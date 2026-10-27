@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
@@ -30,9 +30,11 @@ vi.mock("@/integrations/supabase/auth-middleware", () => ({
 }));
 
 const adminStubs = vi.hoisted(() => ({ from: vi.fn(), rpc: vi.fn() }));
+const notifyStubs = vi.hoisted(() => ({ enqueueNotification: vi.fn() }));
 vi.mock("@/integrations/supabase/client.server", () => ({
   supabaseAdmin: adminStubs,
 }));
+vi.mock("@/lib/notify.server", () => notifyStubs);
 
 import { grantSessionCoHost, revokeSessionCoHost } from "@/lib/sessions.functions";
 import { isAuthorizedScanner, scanAttendance } from "@/lib/attendance.functions";
@@ -47,6 +49,7 @@ const STRANGER = "66666666-6666-4666-8666-666666666666";
 const PLAYER = "77777777-7777-4777-8777-777777777777";
 const SESSION_ID = "11111111-1111-4111-8111-111111111111";
 const PARTICIPANT_ID = "22222222-2222-4222-8222-222222222222";
+const COHOST_GRANT_ID = "99999999-9999-4999-8999-999999999999";
 
 const adminFrom = supabaseAdmin.from as unknown as ReturnType<typeof vi.fn>;
 
@@ -61,6 +64,9 @@ function stubAdmin(opts: {
   sessionError?: { message: string };
   auditError?: { message: string };
   insertError?: { message: string; code?: string };
+  insertRowId?: string;
+  activeCoHostId?: string;
+  activeReadError?: { message: string };
   upsertError?: { message: string };
   updateError?: { message: string };
 }) {
@@ -85,11 +91,36 @@ function stubAdmin(opts: {
     }
     if (table === "session_co_hosts") {
       return {
+        select: (_cols: string) => ({
+          eq: (_sessionKey: string, _sessionValue: string) => ({
+            eq: (_userKey: string, _userValue: string) => ({
+              is: (_revokedKey: string, _revokedValue: null) => ({
+                maybeSingle: () =>
+                  Promise.resolve(
+                    opts.activeReadError
+                      ? { data: null, error: opts.activeReadError }
+                      : {
+                          data: opts.activeCoHostId ? { id: opts.activeCoHostId } : null,
+                          error: null,
+                        },
+                  ),
+              }),
+            }),
+          }),
+        }),
         insert: (row: any) => {
           inserts.push({ row });
-          return Promise.resolve(
-            opts.insertError ? { error: opts.insertError } : { error: null },
-          );
+          return {
+            error: opts.insertError ?? null,
+            select: (_cols: string) => ({
+              single: () =>
+                Promise.resolve(
+                  opts.insertError
+                    ? { data: null, error: opts.insertError }
+                    : { data: { id: opts.insertRowId ?? COHOST_GRANT_ID }, error: null },
+                ),
+            }),
+          };
         },
         upsert: (row: any, conf: any) => {
           upserts.push({ row, conf });
@@ -228,10 +259,23 @@ const grantInput = { sessionId: SESSION_ID, targetUserId: TARGET };
 describe("Packet S1 — session co-host management", () => {
   beforeEach(() => {
     __resetProfileCacheForTests();
+    notifyStubs.enqueueNotification.mockReset();
+    notifyStubs.enqueueNotification.mockResolvedValue({
+      sent: true,
+      notificationId: "notification-default",
+    });
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it("s1-grant-by-host-ok: host granting a participant creates an active row and an audit entry", async () => {
     stubAdmin({ session: { id: SESSION_ID, host_id: HOST } });
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    notifyStubs.enqueueNotification.mockImplementation(async () => {
+      expect(auditInserts).toHaveLength(1);
+      return { sent: true, notificationId: "notification-1" };
+    });
     const res = await (grantSessionCoHost as any)({
       data: grantInput,
       context: { userId: HOST },
@@ -257,6 +301,21 @@ describe("Packet S1 — session co-host management", () => {
     const auditBlob = JSON.stringify(auditInserts[0]);
     expect(auditBlob).toContain(SESSION_ID);
     expect(auditBlob).toContain(TARGET);
+    expect(notifyStubs.enqueueNotification).toHaveBeenCalledTimes(1);
+    expect(notifyStubs.enqueueNotification).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userId: TARGET,
+        category: "host_op",
+        type: "session_co_host_granted",
+        link: `/sessions/${SESSION_ID}`,
+        dedupKey: `session-cohost-granted:${COHOST_GRANT_ID}`,
+        metadata: {
+          session_id: SESSION_ID,
+          co_host_grant_id: COHOST_GRANT_ID,
+        },
+      }),
+    );
+    expect(warnSpy).not.toHaveBeenCalled();
 
     // Negative check folded in: the host cannot co-host their own session.
     await expect(
@@ -265,6 +324,7 @@ describe("Packet S1 — session co-host management", () => {
         context: { userId: HOST },
       }),
     ).rejects.toThrow(/own session/);
+    expect(notifyStubs.enqueueNotification).toHaveBeenCalledTimes(1);
   });
 
   it("s1-grant-by-nonhost-forbidden: a stranger cannot grant and writes nothing", async () => {
@@ -275,14 +335,25 @@ describe("Packet S1 — session co-host management", () => {
     expect(upserts).toHaveLength(0);
     expect(inserts).toHaveLength(0);
     expect(auditInserts).toHaveLength(0);
+    expect(notifyStubs.enqueueNotification).not.toHaveBeenCalled();
   });
 
-  it("s1-grant-already-active-idempotent: a 23505 duplicate on an active row is success, audited", async () => {
-    stubAdminSession();
-    // Simulate the partial-unique violation: the target already holds an active row.
+  it("s1-grant-already-active-idempotent: retry keeps the same event key and does not emit twice", async () => {
+    stubAdmin({
+      session: { id: SESSION_ID, host_id: HOST },
+      insertRowId: COHOST_GRANT_ID,
+    });
+    await (grantSessionCoHost as any)({ data: grantInput, context: { userId: HOST } });
+
+    notifyStubs.enqueueNotification.mockResolvedValueOnce({
+      sent: false,
+      reason: "duplicate",
+    });
+    // Simulate a retry after the active-row unique index rejected the insert.
     stubAdmin({
       session: { id: SESSION_ID, host_id: HOST },
       insertError: { code: "23505", message: "duplicate key value violates unique constraint uq_active_co_host" },
+      activeCoHostId: COHOST_GRANT_ID,
     });
     const res = await (grantSessionCoHost as any)({
       data: grantInput,
@@ -292,6 +363,106 @@ describe("Packet S1 — session co-host management", () => {
     expect(inserts).toHaveLength(1);
     expect(auditInserts).toHaveLength(1);
     expect(auditInserts[0]).toMatchObject({ action: "grant_session_co_host" });
+    expect(notifyStubs.enqueueNotification).toHaveBeenCalledTimes(2);
+    expect(notifyStubs.enqueueNotification.mock.calls.map(([args]) => args.dedupKey)).toEqual([
+      `session-cohost-granted:${COHOST_GRANT_ID}`,
+      `session-cohost-granted:${COHOST_GRANT_ID}`,
+    ]);
+  });
+
+  it("s1-grant-audit-failure-sends-no-notification", async () => {
+    stubAdmin({
+      session: { id: SESSION_ID, host_id: HOST },
+      auditError: { message: "audit sink down" },
+    });
+    await expect(
+      (grantSessionCoHost as any)({ data: grantInput, context: { userId: HOST } }),
+    ).rejects.toThrow("audit sink down");
+    expect(notifyStubs.enqueueNotification).not.toHaveBeenCalled();
+  });
+
+  it("s1-grant-retries-after-audit-recovers-with-the-active-row-event-key", async () => {
+    stubAdmin({
+      session: { id: SESSION_ID, host_id: HOST },
+      insertRowId: COHOST_GRANT_ID,
+      auditError: { message: "audit sink down" },
+    });
+    await expect(
+      (grantSessionCoHost as any)({ data: grantInput, context: { userId: HOST } }),
+    ).rejects.toThrow("audit sink down");
+    expect(notifyStubs.enqueueNotification).not.toHaveBeenCalled();
+
+    stubAdmin({
+      session: { id: SESSION_ID, host_id: HOST },
+      insertError: {
+        code: "23505",
+        message: "duplicate key value violates unique constraint uq_active_co_host",
+      },
+      activeCoHostId: COHOST_GRANT_ID,
+    });
+    const res = await (grantSessionCoHost as any)({
+      data: grantInput,
+      context: { userId: HOST },
+    });
+    expect(res).toEqual({ success: true, sessionId: SESSION_ID, targetUserId: TARGET });
+    expect(auditInserts).toHaveLength(1);
+    expect(notifyStubs.enqueueNotification).toHaveBeenCalledTimes(1);
+    expect(notifyStubs.enqueueNotification.mock.calls[0][0].dedupKey).toBe(
+      `session-cohost-granted:${COHOST_GRANT_ID}`,
+    );
+  });
+
+  it("s1-grant-notification-retries-transient-enqueue-failure-with-same-event-key", async () => {
+    stubAdmin({ session: { id: SESSION_ID, host_id: HOST } });
+    notifyStubs.enqueueNotification
+      .mockResolvedValueOnce({ sent: false, reason: "rpc_exception:temporary" })
+      .mockResolvedValueOnce({ sent: true, notificationId: "notification-1" });
+    await (grantSessionCoHost as any)({ data: grantInput, context: { userId: HOST } });
+    expect(notifyStubs.enqueueNotification).toHaveBeenCalledTimes(2);
+    expect(notifyStubs.enqueueNotification.mock.calls[0][0].dedupKey).toBe(
+      `session-cohost-granted:${COHOST_GRANT_ID}`,
+    );
+    expect(notifyStubs.enqueueNotification.mock.calls[1][0].dedupKey).toBe(
+      `session-cohost-granted:${COHOST_GRANT_ID}`,
+    );
+  });
+
+  it("s1-grant-notification-respects-quiet-hours-without-failing-or-retrying-the-grant", async () => {
+    stubAdmin({ session: { id: SESSION_ID, host_id: HOST } });
+    notifyStubs.enqueueNotification.mockResolvedValueOnce({
+      sent: false,
+      reason: "quiet_hours",
+    });
+    const res = await (grantSessionCoHost as any)({
+      data: grantInput,
+      context: { userId: HOST },
+    });
+    expect(res).toEqual({ success: true, sessionId: SESSION_ID, targetUserId: TARGET });
+    expect(notifyStubs.enqueueNotification).toHaveBeenCalledTimes(1);
+  });
+
+  it("s1-grant-revoke-regrant-uses-a-fresh-notification-event-identity", async () => {
+    stubAdmin({
+      session: { id: SESSION_ID, host_id: HOST },
+      insertRowId: COHOST_GRANT_ID,
+    });
+    await (grantSessionCoHost as any)({ data: grantInput, context: { userId: HOST } });
+
+    stubAdmin({ session: { id: SESSION_ID, host_id: HOST } });
+    await (revokeSessionCoHost as any)({ data: grantInput, context: { userId: HOST } });
+
+    const secondGrantId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+    stubAdmin({
+      session: { id: SESSION_ID, host_id: HOST },
+      insertRowId: secondGrantId,
+    });
+    await (grantSessionCoHost as any)({ data: grantInput, context: { userId: HOST } });
+
+    expect(notifyStubs.enqueueNotification).toHaveBeenCalledTimes(2);
+    expect(notifyStubs.enqueueNotification.mock.calls.map(([args]) => args.dedupKey)).toEqual([
+      `session-cohost-granted:${COHOST_GRANT_ID}`,
+      `session-cohost-granted:${secondGrantId}`,
+    ]);
   });
 
   it("s1-grant-insert-error-surfaced: a non-duplicate insert error is thrown and not audited", async () => {
@@ -303,6 +474,7 @@ describe("Packet S1 — session co-host management", () => {
       (grantSessionCoHost as any)({ data: grantInput, context: { userId: HOST } }),
     ).rejects.toThrow("permission denied for table session_co_hosts");
     expect(auditInserts).toHaveLength(0);
+    expect(notifyStubs.enqueueNotification).not.toHaveBeenCalled();
   });
 
   it("s1-grant-by-cohost-forbidden: an active co-host cannot grant another user", async () => {

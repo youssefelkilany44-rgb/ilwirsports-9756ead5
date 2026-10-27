@@ -1513,3 +1513,102 @@ body.modal-open .leaflet-container:not(.leaflet-active) * {
   background-size: 200% 100%;
   animation: ilwir-live-glint 3.4s ease-in-out infinite;
 }
+
+/* map-026 */
+.ilwir-map-pin-icon,
+.ilwir-map-cluster-icon {
+  background: transparent;
+  border: 0;
+}
+.ilwir-map-pin {
+  --map-pin-fill: var(--emerald-core);
+  --map-pin-ring: var(--emerald-glow);
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+}
+.ilwir-map-pin--filling {
+  --map-pin-fill: var(--gold);
+  --map-pin-ring: var(--gold-soft);
+}
+.ilwir-map-pin--last {
+  --map-pin-fill: oklch(0.7 0.18 18);
+  --map-pin-ring: oklch(0.95 0.04 18);
+}
+.ilwir-map-pin--unknown {
+  --map-pin-fill: oklch(0.62 0 0);
+  --map-pin-ring: oklch(0.85 0 0);
+}
+.ilwir-map-pin__core {
+  display: grid;
+  width: 25px;
+  height: 25px;
+  place-items: center;
+  border: 2px solid var(--map-pin-ring);
+  border-radius: 9999px;
+  background: radial-gradient(circle at 32% 28%, color-mix(in oklab, var(--map-pin-fill) 78%, white 22%), var(--map-pin-fill) 76%);
+  color: var(--obsidian);
+  box-shadow: 0 3px 10px -4px color-mix(in oklab, var(--map-pin-fill) 75%, transparent);
+}
+.ilwir-map-pin--personal {
+  --map-pin-fill: var(--emerald-core);
+  --map-pin-ring: var(--gold-soft);
+}
+.ilwir-map-pin--selected .ilwir-map-pin__core {
+  transform: scale(1.14);
+  box-shadow:
+    0 0 0 3px color-mix(in oklab, var(--emerald-core) 28%, transparent),
+    0 0 18px 2px color-mix(in oklab, var(--emerald-glow) 65%, transparent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ilwir-map-pin__core {
+    transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1), box-shadow 160ms ease-out;
+  }
+}
+.ilwir-map-cluster {
+  display: grid;
+  width: 48px;
+  height: 48px;
+  place-items: center;
+  border: 1px solid color-mix(in oklab, var(--gold-soft) 48%, var(--hairline-strong));
+  border-radius: 9999px;
+  background: color-mix(in oklab, var(--graphite) 80%, var(--obsidian));
+  color: var(--pearl);
+  box-shadow:
+    0 1px 0 color-mix(in oklab, white 8%, transparent) inset,
+    0 8px 22px -12px color-mix(in oklab, black 80%, transparent),
+    0 0 0 3px color-mix(in oklab, var(--emerald-core) 18%, transparent);
+  backdrop-filter: blur(14px) saturate(135%);
+}
+.ilwir-map-cluster__count {
+  font-size: 12px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+/* map-026 — T026 route line. The dash pattern comes from routeLineStyle(); the
+   animation is the only motion, and it is disabled again in CSS so a media-query
+   change mid-session cannot leave a moving line behind. */
+.ilwir-route-line {
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ilwir-route-line--draw {
+  animation: ilwir-route-draw 900ms ease-out both;
+}
+@keyframes ilwir-route-draw {
+  from {
+    stroke-dashoffset: 220;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ilwir-route-line--draw {
+    animation: none;
+    stroke-dasharray: none;
+  }
+}

@@ -1,12 +1,12 @@
-import { useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useState } from "react";
 import { listPublicSessionReviews } from "@/lib/session-reviews.functions";
 import { useI18n } from "@/lib/i18n";
 
 type Translate = (key: string, values?: Record<string, string | number>) => string;
 
+/** SB-31: the server page size. The section never slices client-side. */
 const PAGE_SIZE = 10;
 
 type ArticleReviewRow = {
@@ -56,21 +56,25 @@ function formatDate(value: string): string | null {
  * FR-023 — the Reviews section under a session article on /blog/<slug>.
  *
  * Reads the public reviews through `listPublicSessionReviews`, which already
- * keeps only visible, consented rows of a public session. Newest first, 10 at a
- * time. Read-only for everyone; the review link appears only after the session
- * has ended. The aggregate rating the server returns is deliberately not shown
- * here (spec 022 FR-073).
+ * keeps only visible, consented rows of a public session. Newest first, ten at a
+ * time, paged on the server (SB-31): "Show more reviews" asks for the next
+ * offset and appends it, so a long list costs one small read per page instead of
+ * one big read. Read-only for everyone; the review link appears only after the
+ * session has ended. The aggregate rating the server returns is deliberately not
+ * shown here (spec 022 FR-073).
  */
 export function SessionReviewsSection({ sessionId, sessionSlug, sessionEnded }: Props) {
   const listFn = useServerFn(listPublicSessionReviews);
   const { t } = useI18n();
-  const [shownCount, setShownCount] = useState(PAGE_SIZE);
-  const reviewsQ = useQuery({
+  const reviewsQ = useInfiniteQuery({
     queryKey: ["session-article-reviews", sessionId],
-    queryFn: async () => {
-      const result = await listFn({ data: { session_id: sessionId } });
-      return result ?? null;
-    },
+    initialPageParam: 0,
+    queryFn: async ({ pageParam }) =>
+      (await listFn({
+        data: { session_id: sessionId, offset: pageParam, limit: PAGE_SIZE },
+      })) ?? null,
+    getNextPageParam: (last) =>
+      last?.hasMore && typeof last.nextOffset === "number" ? last.nextOffset : undefined,
   });
 
   const headingId = "session-article-reviews-heading";
@@ -88,7 +92,7 @@ export function SessionReviewsSection({ sessionId, sessionSlug, sessionEnded }: 
         </div>
       </>
     );
-  } else if (reviewsQ.isError) {
+  } else if (reviewsQ.isError && !reviewsQ.data) {
     body = (
       <div
         role="alert"
@@ -105,7 +109,8 @@ export function SessionReviewsSection({ sessionId, sessionSlug, sessionEnded }: 
       </div>
     );
   } else {
-    const rows = ((reviewsQ.data?.reviews ?? []) as ArticleReviewRow[])
+    const rows = (reviewsQ.data?.pages ?? [])
+      .flatMap((page) => (page?.reviews ?? []) as ArticleReviewRow[])
       .slice()
       .sort((a, b) => (Date.parse(b.created_at) || 0) - (Date.parse(a.created_at) || 0));
 
@@ -127,11 +132,10 @@ export function SessionReviewsSection({ sessionId, sessionSlug, sessionEnded }: 
         </div>
       );
     } else {
-      const shown = rows.slice(0, shownCount);
       body = (
         <>
           <ul className="mt-4 space-y-3">
-            {shown.map((row) => {
+            {rows.map((row) => {
               const stars = starGlyphs(row.stars, t);
               const date = formatDate(row.created_at);
               return (
@@ -166,11 +170,28 @@ export function SessionReviewsSection({ sessionId, sessionSlug, sessionEnded }: 
               );
             })}
           </ul>
-          {shown.length < rows.length ? (
+          {/* A failed next page must never hide the page already read. */}
+          {reviewsQ.isFetchNextPageError ? (
+            <div
+              role="alert"
+              className="mt-4 flex flex-wrap items-center gap-3 text-sm text-muted-foreground"
+            >
+              <span>{t("articles.reviews.error")}</span>
+              <button
+                type="button"
+                onClick={() => void reviewsQ.fetchNextPage()}
+                className="inline-flex min-h-[44px] items-center rounded-full border border-border px-4 text-sm font-semibold text-foreground"
+              >
+                {t("articles.reviews.retry")}
+              </button>
+            </div>
+          ) : reviewsQ.hasNextPage ? (
             <button
               type="button"
-              onClick={() => setShownCount((count) => count + PAGE_SIZE)}
-              className="mt-4 inline-flex min-h-[44px] items-center rounded-full border border-border px-4 text-sm font-semibold text-foreground"
+              onClick={() => void reviewsQ.fetchNextPage()}
+              disabled={reviewsQ.isFetchingNextPage}
+              aria-busy={reviewsQ.isFetchingNextPage}
+              className="mt-4 inline-flex min-h-[44px] items-center rounded-full border border-border px-4 text-sm font-semibold text-foreground disabled:opacity-60"
             >
               {t("articles.reviews.showMore")}
             </button>

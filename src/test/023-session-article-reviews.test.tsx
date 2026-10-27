@@ -97,6 +97,11 @@ function makeDb(sessions: any[], reviews: any[]) {
         rows = rows.slice(0, n);
         return builder;
       },
+      // PostgREST range is inclusive on both ends.
+      range(from: number, to: number) {
+        rows = rows.slice(from, to + 1);
+        return builder;
+      },
       maybeSingle: () => Promise.resolve({ data: project(rows)[0] ?? null, error: null }),
       then(resolve: (v: unknown) => unknown, reject?: (e: unknown) => unknown) {
         return Promise.resolve({ data: project(rows), error: null }).then(resolve, reject);
@@ -191,23 +196,77 @@ describe("FR-023 SessionReviewsSection states", () => {
     expect(items[1]).toContain("Older text");
   });
 
-  it("shows 10 reviews per page and reveals the next 10 on Show more", async () => {
-    const many = Array.from({ length: 12 }, (_, i) =>
-      review({
-        id: `r${i}`,
-        review_text: `Review number ${i}`,
-        created_at: `2026-10-${String(i + 10).padStart(2, "0")}T10:00:00.000Z`,
-      }),
-    );
-    mocks.listPublicSessionReviews.mockResolvedValue({ reviews: many });
+  it("asks the server for ten reviews at a time and appends the next page on Show more", async () => {
+    const page = (start: number, count: number, hasMore: boolean) => ({
+      reviews: Array.from({ length: count }, (_, i) =>
+        review({
+          id: `r${start + i}`,
+          review_text: `Review number ${start + i}`,
+          created_at: `2026-10-${String(start + i + 1).padStart(2, "0")}T10:00:00.000Z`,
+        }),
+      ),
+      hasMore,
+      nextOffset: hasMore ? start + count : null,
+      aggregateRating: { reviewCount: 12, ratingValue: 4.5 },
+    });
+    mocks.listPublicSessionReviews
+      .mockResolvedValueOnce(page(0, 10, true))
+      .mockResolvedValueOnce(page(10, 2, false));
+
     const { container } = renderWithClient(
       <SessionReviewsSection sessionId="s1" sessionSlug="sat-futsal" sessionEnded />,
     );
-    await screen.findByText("Review number 11");
+    await screen.findByText("Review number 0");
     expect(container.querySelectorAll("li")).toHaveLength(10);
+    expect(mocks.listPublicSessionReviews).toHaveBeenCalledWith({
+      data: { session_id: "s1", offset: 0, limit: 10 },
+    });
 
     fireEvent.click(screen.getByRole("button", { name: /show more reviews/i }));
-    expect(container.querySelectorAll("li")).toHaveLength(12);
+    await waitFor(() => expect(container.querySelectorAll("li")).toHaveLength(12));
+    // The second page is a real server read at offset 10 — not a client-side slice.
+    expect(mocks.listPublicSessionReviews).toHaveBeenLastCalledWith({
+      data: { session_id: "s1", offset: 10, limit: 10 },
+    });
+    expect(screen.queryByRole("button", { name: /show more reviews/i })).toBeNull();
+  });
+
+  it("keeps the loaded page visible when the next page fails, and retries it in place", async () => {
+    const first = {
+      reviews: Array.from({ length: 10 }, (_, i) =>
+        review({ id: `p${i}`, review_text: `Kept review ${i}` }),
+      ),
+      hasMore: true,
+      nextOffset: 10,
+      aggregateRating: { reviewCount: 11, ratingValue: 4 },
+    };
+    const second = {
+      reviews: [review({ id: "p10", review_text: "Recovered review" })],
+      hasMore: false,
+      nextOffset: null,
+      aggregateRating: { reviewCount: 11, ratingValue: 4 },
+    };
+    mocks.listPublicSessionReviews
+      .mockResolvedValueOnce(first)
+      .mockRejectedValueOnce(new Error("permission denied for table session_reviews"))
+      .mockResolvedValueOnce(second);
+
+    const { container } = renderWithClient(
+      <SessionReviewsSection sessionId="s1" sessionSlug="sat-futsal" sessionEnded />,
+    );
+    await screen.findByText("Kept review 0");
+
+    fireEvent.click(screen.getByRole("button", { name: /show more reviews/i }));
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Reviews could not load right now.");
+    expect(alert).not.toHaveTextContent(/permission denied/i);
+    // The page already on screen is not thrown away by a failed next page.
+    expect(container.querySelectorAll("li")).toHaveLength(10);
+    expect(screen.getByText("Kept review 0")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /try again/i }));
+    expect(await screen.findByText("Recovered review")).toBeInTheDocument();
+    expect(container.querySelectorAll("li")).toHaveLength(11);
     expect(screen.queryByRole("button", { name: /show more reviews/i })).toBeNull();
   });
 
@@ -308,6 +367,45 @@ describe("FR-023 visibility filter on listPublicSessionReviews", () => {
       data: { session_id: PRIVATE_SESSION },
     });
     expect(privOut.reviews).toEqual([]);
+    expect(privOut.hasMore).toBe(false);
+    expect(privOut.aggregateRating.reviewCount).toBe(0);
+  });
+
+  it("pages with offset/limit, reports hasMore, and keeps the aggregate over every row", async () => {
+    const sessions = [{ id: PUBLIC_SESSION, visibility: "public" }];
+    const reviews = Array.from({ length: 12 }, (_, i) => ({
+      ...review({ id: `r${String(i).padStart(2, "0")}`, stars: 5 }),
+      session_id: PUBLIC_SESSION,
+      status: "visible",
+      consent_public: true,
+      created_at: `2026-10-${String(i + 1).padStart(2, "0")}T10:00:00.000Z`,
+    }));
+    mocks.db = makeDb(sessions, reviews);
+    const actual: any = await vi.importActual("@/lib/session-reviews.functions");
+
+    const first = await actual.listPublicSessionReviews({
+      data: { session_id: PUBLIC_SESSION, offset: 0, limit: 10 },
+    });
+    expect(first.reviews).toHaveLength(10);
+    expect(first.hasMore).toBe(true);
+    expect(first.nextOffset).toBe(10);
+    // The rating is a fact about the session, not about the page in front of you.
+    expect(first.aggregateRating).toEqual({ reviewCount: 12, ratingValue: 5 });
+
+    const second = await actual.listPublicSessionReviews({
+      data: { session_id: PUBLIC_SESSION, offset: 10, limit: 10 },
+    });
+    expect(second.reviews).toHaveLength(2);
+    expect(second.hasMore).toBe(false);
+    expect(second.nextOffset).toBeNull();
+    expect(second.aggregateRating).toEqual({ reviewCount: 12, ratingValue: 5 });
+
+    // Default page is 10, so a caller that sends no paging gets the first ten.
+    const noPaging = await actual.listPublicSessionReviews({
+      data: { session_id: PUBLIC_SESSION },
+    });
+    expect(noPaging.reviews).toHaveLength(10);
+    expect(noPaging.hasMore).toBe(true);
   });
 });
 

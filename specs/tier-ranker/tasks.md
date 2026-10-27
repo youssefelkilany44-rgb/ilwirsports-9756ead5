@@ -12,7 +12,7 @@
 ## Phase 3 — wire ordering (behind Phase 1 helper; live-render verified)
 - [ ] `discovery-rails.functions.ts` clubs rail (tie-break member_count) + sessions rail (start_at)
 - [ ] `sessions.functions.ts` Sessions-tab list
-- [ ] live render: Pro/Elite host outranks equal free host
+- [ ] live render: Pro/Elite host outranks equal free host — open: not built; Phase 1 helper `src/lib/tier-ranker.ts` was added at `cd3befaed` then removed at `75bc3d9ce`, Phase 2 migration is owner-gated (founder decision A/B unresolved), and live-render proof needs a deploy after Publish (G-01)
 
 ## Phase 4 — badge + marketing honesty
 - [ ] "Featured" chip on boosted cards (brand-guardian checked)

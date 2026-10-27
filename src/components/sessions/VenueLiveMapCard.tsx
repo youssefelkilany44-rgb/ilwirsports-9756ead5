@@ -47,6 +47,7 @@ import { formatDistance } from "@/lib/distance";
 import { getVenueLiveStatsFn } from "@/lib/venue-stats.functions";
 import { getVenueAmenitiesFn } from "@/lib/venue-amenities.functions";
 import { attachResizeListeners, createInvalidator } from "@/lib/leaflet-resize";
+import { createBaseLayer, type MapTileProvider } from "@/lib/map/tile-provider";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 type Props = {
@@ -88,6 +89,7 @@ export function VenueLiveMapCard({
   const hasVenue = lat != null && lng != null;
   const [expanded, setExpanded] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [tileProvider, setTileProvider] = useState<MapTileProvider>("carto-dark");
 
   const recenter = useCallback(() => {
     const map = mapRef.current;
@@ -167,10 +169,7 @@ export function VenueLiveMapCard({
         // for vertical page scroll, but we still allow drag for desktop.
         L.control.zoom({ position: "bottomright" }).addTo(mapRef.current);
 
-        L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-          attribution: "© OpenStreetMap contributors",
-          maxZoom: 19,
-        }).addTo(mapRef.current);
+        createBaseLayer(L, { onProviderChange: setTileProvider }).addTo(mapRef.current);
       }
 
       const invalidate = createInvalidator(() => mapRef.current);
@@ -374,7 +373,7 @@ export function VenueLiveMapCard({
           role="img"
           animate={{ height: expanded ? 460 : 280 }}
           transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-          className="relative w-full ilwir-dark-map"
+          className={"relative w-full ilwir-dark-map ilwir-map-provider-" + tileProvider}
           style={{ perspective: "1200px" }}
         />
 
@@ -389,6 +388,7 @@ export function VenueLiveMapCard({
 
         {/* OSM legal attribution — visible linked badge; clicks never reach the map. */}
         <div className="pointer-events-none absolute left-3 top-3 z-[400] select-none rounded bg-onyx/80 px-2 py-0.5 text-[9px] backdrop-blur-sm">
+          {tileProvider === "mapbox" && <span>© Mapbox · </span>}
           <a
             href="https://www.openstreetmap.org/copyright"
             target="_blank"
@@ -399,6 +399,7 @@ export function VenueLiveMapCard({
           >
             © OpenStreetMap contributors
           </a>
+          {tileProvider === "carto-dark" && <span> · © CARTO</span>}
         </div>
 
         {/* right-side floating controls */}

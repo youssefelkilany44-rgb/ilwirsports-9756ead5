@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { attachResizeListeners, createInvalidator, installModalLock } from "@/lib/leaflet-resize";
+import { createBaseLayer, type MapTileProvider } from "@/lib/map/tile-provider";
 import { notifyOutdoorWeatherRisk } from "@/lib/weather-alerts.functions";
 import { listNearbyMosques } from "@/lib/nearest-mosque.functions";
 import { buildVenueDirectionsUrl } from "@/lib/venue-directions";
@@ -425,6 +426,7 @@ export function PremiumSessionMap(props: Props) {
 
   const ref = useRef<HTMLDivElement>(null);
   const mapRef = useRef<any>(null);
+  const [tileProvider, setTileProvider] = useState<MapTileProvider>("carto-dark");
 
   // userPos is derived from the explicit Qibla GPS opt-in below — see
   // `qiblaGpsPos`. Kept as a variable so distance-to-venue math still works
@@ -517,10 +519,7 @@ export function PremiumSessionMap(props: Props) {
           dragging: true,
           doubleClickZoom: true,
         }).setView([lat, lng], 14);
-        L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-          attribution: "© OpenStreetMap contributors",
-          maxZoom: 19,
-        }).addTo(mapRef.current);
+        createBaseLayer(L, { onProviderChange: setTileProvider }).addTo(mapRef.current);
 
         const icon = L.divIcon({
           className: "psm-divicon",
@@ -1105,7 +1104,7 @@ export function PremiumSessionMap(props: Props) {
       >
         <div
           ref={ref}
-          className="ilwir-dark-map"
+          className={"ilwir-dark-map ilwir-map-provider-" + tileProvider}
           style={{ height: "100%", width: "100%" }}
           role="region"
           aria-label={`Live map for ${title}`}
@@ -1114,6 +1113,7 @@ export function PremiumSessionMap(props: Props) {
 
         {/* OSM legal attribution — visible linked badge; clicks never reach the map. */}
         <div className="pointer-events-none absolute left-3 top-3 z-[500] select-none rounded bg-onyx/80 px-2 py-0.5 text-[9px] backdrop-blur-sm">
+          {tileProvider === "mapbox" && <span>© Mapbox · </span>}
           <a
             href="https://www.openstreetmap.org/copyright"
             target="_blank"
@@ -1124,6 +1124,7 @@ export function PremiumSessionMap(props: Props) {
           >
             © OpenStreetMap contributors
           </a>
+          {tileProvider === "carto-dark" && <span> · © CARTO</span>}
         </div>
 
         {/* Loading pill — appears while nearby mosques are being fetched */}

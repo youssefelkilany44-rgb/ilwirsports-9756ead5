@@ -168,6 +168,8 @@ export type SessionLineupBlockProps = {
   viewerId: string | null;
   /** True only for a joined player with no spot yet. Guests and hosts are never picking here. */
   canPick: boolean;
+  /** True only for a signed-in, non-host player who may join and pick. */
+  canJoinAndPick?: boolean;
   /** A "+" was tapped on the pitch. */
   onPick?: (teamIndex: number, slot: string) => void;
   /** The "Pick your spot" button was tapped. */
@@ -178,6 +180,7 @@ export function SessionLineupBlock({
   sessionId,
   viewerId,
   canPick,
+  canJoinAndPick = false,
   onPick,
   onPickYourSpot,
 }: SessionLineupBlockProps) {
@@ -269,7 +272,7 @@ export function SessionLineupBlock({
   }
 
   const view = member ?? guestAsView(guest as PublicLineupView);
-  const pickable = canPick && !!member && !member.mySpot;
+  const pickable = (canPick || canJoinAndPick) && !!member && !member.mySpot;
   const active = chosenTeam ?? view.teams[0]?.index ?? 0;
   const mine = member?.mySpot ?? null;
   const mineTeamName = mine
@@ -384,7 +387,7 @@ export function SessionLineupBlock({
           </div>
         </PremiumSheet>
       )}
-      {pickable && (
+      {canPick && !!member && !member.mySpot && (
         <button
           type="button"
           onClick={() => onPickYourSpot?.()}

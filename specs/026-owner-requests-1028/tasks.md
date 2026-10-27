@@ -1,0 +1,186 @@
+# Tasks — spec 026 (execution-grade; Phase B workers implement exactly this)
+
+Format: `- [ ] T### [Lane] Action — files`. Each task lists **Test** (the ONE focused file to write first, red →
+green, plus one negative control), **Skills** (read the SKILL.md before coding; list them in your SKILLS TABLE only
+if you really read them), **Keep** (invariants), **Wrong** (tempting bad implementation), **Done when**.
+Skill paths: repo skills under `.claude/skills/<name>/SKILL.md`; global skills under
+`C:\Users\joo\.agents\skills\<name>\SKILL.md`. Expert personas are skills too (e.g. `wb-expert-code-review-expert`).
+
+Priority order (owner, 2026-10-28): **N0 → N2 → N7/N6-store → N1 → N3 → N4 → N5 → N8 → N9**.
+Never edit `src/routes/sessions.$sessionId.tsx` (SB-G/SB-H own it); if a task needs a prop wired there, write the
+exact 1-line change into your lane status file for the coordinator.
+
+## N0 — Sessions: lineup tap-to-pick for players who have not joined (P0)
+
+- [ ] T001 [N0] Let a signed-in, not-yet-joined player tap an open circle and reach the pick-and-join confirmation — `src/components/lineup/SessionLineupBlock.tsx`
+  - Purpose: today `pickable = canPick && member && !mySpot` and `canPick` is documented "joined player only", so a
+    player who has not joined sees the pitch in view mode and cannot tap a circle (owner O2).
+  - Surface: add optional prop `canJoinAndPick?: boolean`; `pickable = (canPick || canJoinAndPick) && !!member && !member.mySpot`.
+    No other behaviour change. Record for the coordinator: `sessions.$sessionId.tsx` passes
+    `canJoinAndPick={signedIn && !isHost && !joined && joinsOpen}` and its existing `onPick` opens `PickSpotSheet` in `join` mode.
+  - Keep: guests (signed out) never pick; hosts never pick; private guest view unchanged; paid sessions still go
+    through `onJoinPaid` (PickSpotSheet already handles it).
+  - Wrong: calling `joinAndClaimLineupSpot` from the block directly; showing pick mode to signed-out visitors.
+  - Test: `src/test/026-lineup-join-and-pick.test.tsx` (render block with `canJoinAndPick`, assert "+" buttons are
+    enabled and `onPick` fires with team/slot; negative control: signed-out/guest view shows no pick buttons).
+  - Skills: `react-testing`, `tdd`, `better-accessibility`. Expert: `wb-expert-senior-developer`.
+  - Done when: test green; coordinator wiring line recorded; 375 px check listed for Phase D.
+
+## N2 — Discovery map: Mapbox with premium OSM fallback, pins, live location, directions (P0)
+
+- [ ] T020 [N2] Tile provider module with runtime fallback — `src/lib/map/tile-provider.ts` (new) — done 2026-10-28: `src/test/026-map-tile-provider.test.ts` 6/6 in the coordinator tree.
+  - Mapbox raster: `https://api.mapbox.com/styles/v1/mapbox/dark-v11/tiles/512/{z}/{x}/{y}@2x?access_token=${import.meta.env.VITE_LOVABLE_CONNECTOR_MAPBOX_PUBLIC_TOKEN}`
+    (`tileSize: 512, zoomOffset: -1`, attribution "© Mapbox © OpenStreetMap"). Fallback CARTO Dark Matter
+    `https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png` (attribution "© OpenStreetMap contributors © CARTO").
+    Export `createBaseLayer(L, opts)` that swaps to fallback after > 6 `tileerror` events in 5 s and reports which provider is active.
+  - Keep: token only from `import.meta.env`; never log it. No new npm dependency.
+  - Test: `src/test/026-map-tile-provider.test.ts` (token present → mapbox url; absent → carto; error burst → swap; negative: 3 errors no swap).
+  - Skills: `search-first`, `react-patterns`. Done when: test green.
+- [ ] T021 [N2] Use the provider in all maps — `src/routes/sessions.map.tsx`, `src/components/sessions/PremiumSessionMap.tsx`, `src/components/sessions/VenueLiveMapCard.tsx` — done 2026-10-28: `src/test/026-map-provider-adoption.test.ts` green in the coordinator tree.
+  - Test: `src/test/026-map-provider-adoption.test.ts` (static: none of the 3 files contains a raw `tile.openstreetmap.org` URL; each imports `createBaseLayer`).
+  - Skills: `react-patterns`. Done when: green.
+- [ ] T022 [N2] Branded pins, cluster bubbles, selected state — `src/lib/map/pins.ts` (new), map CSS block appended to `src/styles.css` (`/* map-026 */` section only) — done 2026-10-28: `src/test/026-map-pins.test.ts` green in the coordinator tree.
+  - Pins: `L.divIcon` with sport glyph, emerald core + gold ring for joined/hosted, ≥ 44 px hit area, selected = scale + glow
+    (`motion-safe`). Clusters: `iconCreateFunction` rendering count in a dark glass bubble.
+  - Test: `src/test/026-map-pins.test.ts` (icon html contains aria-label with session title; selected class toggles; cluster count rendered).
+  - Skills: `impeccable`, `better-ui`, `better-colors`, `emil-design-eng`. Expert: `design-ui-designer` (global). Done when: green.
+- [ ] T023 [N2] Chip and sheet contrast — `src/routes/sessions.map.tsx` — done 2026-10-28: `src/test/026-map-chip-contrast.test.tsx` 4/4; ratios pearl/onyx 18.13:1, onyx/emerald 10.31:1.
+  - Chips: solid dark surface + 1 px border, text ≥ 4.5:1, active chip emerald fill; sheet shows real `listNearbySessions` rows or the existing honest empty state.
+  - Test: `src/test/026-map-chip-contrast.test.tsx` (render chips; assert class tokens from the contrast-safe set; empty state copy present when no rows).
+  - Skills: `better-colors`, `better-accessibility`, `apple-design`. Done when: green.
+- [ ] T024 [N2] Live location dot with accuracy ring — `src/lib/map/use-live-location.ts` (new), consumers in T021 files — done 2026-10-28: `src/test/026-live-location.test.ts` 6/6 (hook only; the dot is not rendered yet).
+  - `watchPosition` with states `idle|prompt|granted|denied|unavailable`; pulsing dot (`motion-safe`), accuracy circle; "Enable location" CTA on denied. Client-only; never sent to the server.
+  - Test: `src/test/026-live-location.test.ts` (mock geolocation: granted updates coords; denied state; cleanup calls `clearWatch`).
+  - Skills: `react-patterns`, `better-accessibility`. Done when: green.
+- [ ] T025 [N2] Directions server function via Mapbox connector gateway — `src/lib/map-directions.functions.ts` (new) — done 2026-10-28: `src/test/026-map-directions.test.ts` 8/8 and the guardrail suite 10/10.
+  - `createServerFn` POST, input `{from:{lat,lng}, to:{lat,lng}, profile:"driving"|"walking"}` (zod, bounds-checked);
+    calls `https://connector-gateway.lovable.dev/mapbox/directions/v5/mapbox/{profile}/{lng,lat;lng,lat}?geometries=geojson&overview=full`
+    with headers exactly like `src/lib/geocode.server.ts` (`Authorization: Bearer LOVABLE_API_KEY`, `X-Connection-Api-Key`).
+    Returns `{ok:true, coords, durationS, distanceM}` or `{ok:false, code:"not_configured"|"no_route"|"upstream"}`. 6 s timeout.
+  - Keep: server-only file imported lazily (`await import`) from client handlers; never a fake straight line as a "route".
+  - Wrong: calling Mapbox from the browser with the secret; importing a `.server` module at module top of a client file.
+  - Test: `src/test/026-map-directions.test.ts` (mock fetch: ok path parses geometry; missing env → not_configured; 500 → upstream).
+  - Skills: `security-review`, `api-design`. Expert: `engineering-backend-architect` (global). Done when: green + guardrail test green.
+- [ ] T026 [N2] Animated route and ETA chip — `src/lib/map/route-layer.ts` (new), consumers in T021 files — open: `src/lib/map/route-layer.ts` + CSS + `src/test/026-route-layer.test.ts` 8/8 are done, but no Leaflet consumer calls them yet.
+  - Draw-on polyline (`stroke-dasharray/dashoffset` transition), ETA chip moving along the route, "Open in Google Maps" + "Waze" buttons
+    (existing `buildVenueDirectionsUrl`). `prefers-reduced-motion` → static line.
+  - Test: `src/test/026-route-layer.test.ts` (reduced motion → no transition class; external links built from venue coords).
+  - Skills: `motion-ui`, `emil-design-eng`, `make-interfaces-feel-better`. Done when: green.
+- [ ] T027 [N2] OWNER-ASSIST (Mapbox only): confirm the Lovable Mapbox connection has a **public** token (`pk.`) so `VITE_LOVABLE_CONNECTOR_MAPBOX_PUBLIC_TOKEN` exists in the build, and a **secret** token for directions. Ask the Lovable bot ONLY this Mapbox question if the owner allows a message; otherwise ask the owner. Record the answer in `docs/agentic/bus/pc-lanes/PHASE_STATE.md`.
+
+## N7 — Store: zero errors, no dead buttons (P1)
+
+- [ ] T070 [N7] Click-path audit of every store route — read-only; output `specs/026-owner-requests-1028/store-click-path-audit.md`
+  - Routes: store home, product, bag/cart, checkout, checkout success, orders/order detail, library, rewards/boosts, wishlist, membership checkout, guest checkout.
+    For every button/link: handler exists, loading/disabled/error/success states, no `onClick={() => {}}`, no dead `href="#"`.
+  - Skills: `click-path-audit` (global), `testing-reality-checker`. Expert: `wb-expert-code-review-expert`.
+  - Done when: findings table with file:line and severity; each finding appended below as T071+ fix tasks (one per finding).
+- [ ] T071+ [N7] One fix task per audit finding (appended by T070). Each: focused test in `src/test/026-store-fix-<n>.test.tsx`. HitPay stays sandbox; money paths need `security-review` and coordinator line-by-line review.
+
+## N6 — MCP: 24/7 health, store tool error contract, photos (P1 store part first)
+
+- [ ] T062 [N6] Store MCP error contract — `src/lib/mcp/tools/store-*.ts` (wrap only), helper `_safe-store-error.ts`
+  - Test: `src/test/026-mcp-store-error-contract.test.ts` (static scan: every `store-*.ts` tool handler routes thrown errors through `_safe-store-error`; one runtime case returns `[code] message — hint`).
+  - Skills: `mcp-server-patterns`, `agent-mcp-builder` (global). Done when: green.
+- [ ] T063 [N6] Product photos through MCP — `src/lib/mcp/tools/store-manage-product-media.ts`, `attach-product-media-with-confirmation.ts`
+  - Verify attach/replace by public image URL rehosts to Supabase Storage as WebP per `ilwir-product-media-standard`; add the missing path only if absent. Preview → confirm token (S013/S015 decisions).
+  - Test: `src/test/026-mcp-product-photo.test.ts` (mock storage: URL → WebP upload → media row; refusal without confirm token).
+  - Skills: `ilwir-product-media-standard`, `ilwir-product-importer`, `security-review`. Done when: green.
+- [ ] T060 [N6] Assistant connection health + reconnect guidance — `src/routes/settings.account.connections.tsx`, `src/lib/assistant-status.ts`
+  - States connected / expired / never, with plain reconnect steps ("Open ChatGPT/Claude → Connectors → ILWIR → Reconnect; finish within 2 minutes so the app's callback is still listening").
+  - Test: `src/test/026-assistant-health.test.tsx`. Skills: `better-writing`, `react-testing`. Done when: green.
+- [ ] T061 [N6] Document OAuth/session lifetimes — `docs/agentic/bus/MCP_D9_SMOKE.md` §Lifetimes (read Supabase Auth docs for refresh-token rotation/reuse interval and session inactivity; read-only check of current settings is OWNER/dashboard). Skills: `documentation-lookup`, `study-first`.
+- [ ] T064 [N6] MCP D9 smoke list — `docs/agentic/bus/MCP_D9_SMOKE.md` (every tool in `src/lib/mcp/index.ts`: one call, expected result, role). Skills: `mcp-server-patterns`.
+
+## N1 — Clubs: policy toggle and club→team→league (P3, small)
+
+- [ ] T010 [N1] Gate the club CTAs — `src/components/clubs/detail/Competitions.tsx`
+  - `const flagOn = useFeatureFlag("clubs_may_create_leagues").enabled`; `isIlwirStaff` from `useStaffPermissions()` (ILWIR roles, NOT club roles; fall back to `useIsAdmin()`).
+    Show "Launch a league" and "Run a tournament" only when `isAdmin && (flagOn || isIlwirStaff)`; otherwise show the "Enter a league" path.
+  - Test: `src/test/026-club-cta-policy.test.tsx` (4 cases: flag off/on × club admin/staff; negative control: flag off + club admin → neither CTA).
+  - Skills: `react-testing`, `tdd`. Done when: green.
+- [ ] T011 [N1] Server gate for club-scoped tournament create — `src/routes/tournaments.new.tsx` + its server fn
+  - Mirror LG-2 (`src/lib/leagues/club-league-create.ts`): club-scoped create refused when flag OFF and actor is not ILWIR staff, fixed message.
+  - Test: `src/test/026-tournament-create-gate.test.ts`. Skills: `security-review`. Done when: green.
+- [ ] T012 [N1] Regression pin for the honours read (fixed live 2026-10-28) — `src/test/026-club-honours-grant.test.ts` (static: migration `20261028090100` grants SELECT to anon+authenticated; `getClubDetail` reads `club_honours`). Done when: green.
+- [ ] T013 [N1] Club → team → league explainer — `Competitions.tsx` copy + `src/lib/i18n/domains/clubs*.ts` (7 locales)
+  - Two-line explainer on the "Enter a league" card: "Your club creates a team. The team enters an ILWIR league." Test: i18n key parity test. Skills: `better-writing`, `engineering-i18n-engineer`.
+
+## N3 — Ask ILWIR: live chat feel + guides (P3)
+
+- [ ] T030 [N3] Harvest PRD 11 / PIP 11 leftovers — read `specs/021-trust-admin-mcp-closure/prds-v2/11-chats-notifications.md` and `pips/11-chats-notifications.md`; list every unbuilt Ask ILWIR item as T038+ rows below with file + test. No code. Skills: `spec-converge`.
+- [ ] T031 [N3] Message list never hides messages — extract `src/components/ask-ilwir/AskMessageList.tsx` from `FloatingAskPill.tsx`
+  - Flex column: header, chips row (collapses to one horizontal scroll row after first message), scroll container (`min-h-0 flex-1 overflow-y-auto`), sticky composer.
+    Auto-scroll on new message when near bottom; "New messages" pill when scrolled up; `aria-live="polite"`.
+  - Test: `src/test/026-ask-message-list.test.tsx` (20 messages → last in view; scrolled up → pill; negative: chips row hidden doesn't remove messages).
+  - Skills: `impeccable`, `better-layout`, `react-testing`, `better-accessibility`. Expert: `design-ux-architect`. Done when: green; existing `src/test/*ask*` suites green.
+- [ ] T032 [N3] Typing indicator + timestamps — `AskTypingIndicator.tsx` (new), list rows. Test: `src/test/026-ask-typing-timestamps.test.tsx`. Skills: `motion-ui`, `better-typography`.
+- [ ] T033 [N3] Curated voice picker — `src/components/ask-ilwir/AskVoicePicker.tsx` (new), `src/lib/ask-ilwir/voice-locale.ts`
+  - Default: best 1–5 voices for the active locale (prefer "Natural"/"Online" matching locale), "More voices" opens a searchable list; persisted; unsupported → honest note.
+  - Test: `src/test/026-ask-voice-picker.test.tsx` (mock 60 voices → ≤ 5 defaults for en-MY/en-GB; search filters). Skills: `better-ui`, `better-accessibility`.
+- [ ] T034 [N3] Small talk + never dead-end — `src/lib/ask-ilwir/registry.server.ts` (add intent), reply chips
+  - Greeting/small-talk intent returns a warm grounded line + 3 suggestion chips (Find a session · My profile · How check-in works); unknown → same chips + "Ask me about sessions, clubs, store, Deen".
+  - Test: `src/test/026-ask-small-talk.test.ts` ("how is everything" → non-empty reply + 3 chips). Skills: `better-writing`, `brand-voice`.
+- [ ] T035 [N3] Guides surfaced — cards from `src/lib/ask-ilwir/walkthrough-guides.ts` in the chips/empty state. Test: `src/test/026-ask-guides.test.tsx`.
+- [ ] T036 [N3] i18n for all new Ask copy (7 locales, RTL) — `src/lib/i18n/domains/ask*.ts`. Test: key parity. Skills: `engineering-i18n-engineer`.
+
+## N4 — Staff home pulse (P3)
+
+- [ ] T040 [N4] Staff pulse server function — `src/lib/staff-pulse.functions.ts` (new)
+  - Staff check (`has_role` admin/staff) before any read; service-role counts (`count: "exact", head: true`): signups today/2 d/7 d (MYT day boundary),
+    distinct users in `client_errors` 2 d/7 d (+ ids for admin links, no contact data), visitors/active from `analytics_events` 7 d (738 rows live on
+    2026-10-28 → tracked), needs-action counts (pending club join requests, open reports, payment checks). Each section independent `{ok, value}|{ok:false}`.
+  - Test: `src/test/026-staff-pulse.test.ts` (non-staff refused before any read; one failing section does not fail others).
+  - Skills: `security-review`, `postgres-patterns`. Expert: `engineering-database-optimizer`.
+- [ ] T041 [N4] Render in staff-lens diagnostics — `src/components/home/HomeFeedDiagnosticsPanel.tsx`. Test: `src/test/026-staff-pulse-panel.test.tsx` (loading/empty/error/"not tracked"). Skills: `dashboard-builder` (global), `better-ui`.
+- [ ] T042 [N4] Admin route sweep — `src/test/026-admin-routes-error-states.test.ts` (glob `src/routes/admin*.tsx` + `_authenticated/admin*`; each declares `errorComponent` or renders an error state). Fix gaps as T043+.
+
+## N5 — WhatsApp review link, code-ready, flag OFF (P3)
+
+- [ ] T050 [N5] Migration `supabase/migrations/20261028100000_whatsapp_opt_in_and_log.sql`
+  - `whatsapp_preferences(user_id uuid pk references auth.users on delete cascade, opted_in bool not null default false, opted_in_at timestamptz)`; RLS: owner select/upsert own row.
+    `whatsapp_message_log(id, kind text, session_id uuid, user_id uuid, status text, provider_message_id text, created_at)` service-role only; `prune_whatsapp_message_log()` deletes > 90 days.
+    `SET lock_timeout='8s'`, idempotent, GRANTs explicit (learned 2026-10-28: policies without GRANTs fail). Never ALTER `session_participants`.
+  - Test: `src/test/026-whatsapp-migration.pglite.test.ts`. Skills: `database-migrations`, `postgres-patterns`. Coordinator applies.
+- [ ] T051 [N5] Opt-in toggle in Settings (requires verified phone) — settings notifications route file. Test: `src/test/026-whatsapp-optin-ui.test.tsx`. Skills: `better-writing`, `better-accessibility`.
+- [ ] T052 [N5] Adapter + gateway + policy — `src/lib/whatsapp/adapter.server.ts`, `gateway.server.ts`, `policy.server.ts` (new)
+  - Policy: flag `whatsapp_review_links` (feature flag, default OFF) AND connector env present AND opted in AND monthly sent < cap (default 950, env `WHATSAPP_MONTHLY_CAP`).
+    Gateway returns `not_configured` until the owner links the connector (env names confirmed then).
+  - Test: `src/test/026-whatsapp-policy.test.ts` (each gate blocks; cap reached → fallback reason). Skills: `security-review`, `api-connector-builder` (global).
+- [ ] T053 [N5] Hook into the review pipeline — one call in `src/lib/session-review/reminders.server.ts`; idempotent per (session, user) via log; non-WhatsApp users keep push + email.
+  - Test: `src/test/026-whatsapp-review-dispatch.test.ts`. Skills: `tdd`.
+- [ ] T054 [N5] Receiver route — `src/routes/api/public/whatsapp/webhook.ts`: accept forwarded status/inbound, store status only, no raw payload/phone in logs. Test: `src/test/026-whatsapp-webhook.test.ts`. Skills: `security-review`.
+- [ ] T055 [N5] Host one-tap WhatsApp share card for the review link (existing share pattern, `src/test/whatsapp-share-*.test.ts` must stay green). Test: `src/test/026-review-share-card.test.tsx`. — open: not built; N5 lane not started and the named test file does not exist
+- [ ] T056 [N5] Template spec doc — `specs/026-owner-requests-1028/whatsapp-template.md` (`session_review_request`, Utility, en + ms, variables {name},{session},{link}).
+- [ ] T057 [N5] OWNER: link the WhatsApp Business connector to project `30f83fcd…` in Lovable, then submit/approve the template; then coordinator flips the flag in sandbox for one test send.
+
+## N8 — Social commerce: TikTok Shop export, Meta catalog/Reels readiness (P1-adjacent, store)
+
+- [ ] T080 [N8] "Export TikTok Shop template (.xlsx)" button in admin store products — `src/routes/admin.store.products*.tsx` (button only), `src/lib/store/tiktok-shop-export.ts` (new, pure), template asset `src/assets/tiktok-shop/batchupload_template_v5.0.2.xlsx` (copy of the owner's `C:\Users\joo\Downloads\Tiktoksellercenter_batchupload_20261024_template.xlsx`)
+  - Fill the owner's template, not a new workbook: keep rows 1–5 (row 2 holds TikTok's `V5.0.2 create_product` config) and all hidden sheets; write data from row 6 into sheet `Template`
+    using `fflate` (already a dependency) to unzip/zip and inline-string cells. Columns (row 1 keys): category (`Ball Sports/Football` or the matching Category-sheet value), brand
+    `ILWIR SPORTS (7700129694745659144)` only if present in the Brand sheet, product_name ≤ 255, product_description, main_image + image_2..9 (public URLs, 3:4–4:3, ≤ 5 MB),
+    property_name_1 `Size` + property_value_1 per variant row, parcel_weight/length/width/height from product data (refuse row if missing — never invent), price (MYR, no symbol), quantity (real stock), seller_sku.
+    Physical active products only; digital/XP items excluded (TikTok Shop forbids them).
+  - Test: `src/test/026-tiktok-shop-export.test.ts` (fixture product with 2 sizes → 2 rows, row 2 config untouched, digital product excluded, missing weight → row refused with reason).
+  - Skills: `ilwir-product-media-standard`, `tdd`. Expert: `wb-expert-senior-developer`. Done when: green; downloaded file opens with TikTok headers intact.
+- [ ] T081 [N8] Meta catalog + Reels readiness card — `src/routes/admin.connectors.tsx` (card only)
+  - Facts to show (VERIFY each on Meta's own pages before writing copy; cite in the PR): product tags in posts/Reels need a Meta Shop, which requires a **supported country**;
+    a secondary source (2026) states Malaysia is not supported, so Malaysian sellers use the **catalog** (our `/api/public/store-feed/meta.csv`) + **Meta Pixel** for
+    Advantage+ catalog ads in Reels/Stories. Checklist: catalog fetching the feed daily, pixel present, pixel `content_ids` equal feed `id`s, domain verified.
+  - Test: `src/test/026-meta-pixel-feed-ids.test.ts` (ids emitted by `src/lib/commerce-events.ts` for a product equal the `id` column the meta feed writes for that product).
+  - Skills: `ads` (global), `seo`, `deep-research`. Done when: green; copy cites Meta URLs.
+- [ ] T082 [N8] Channel matrix doc — `specs/026-owner-requests-1028/social-commerce-channels.md`: Google Merchant (live feed), Meta catalog ads, TikTok Ads catalog (live feed) vs TikTok Shop (xlsx, physical only),
+  Shopee/Lazada (batch upload, parked), Pinterest catalog (CSV, could). Each: requirement, cost, what ILWIR already has, owner step. Skills: `deep-research`, `competitive-platform-analysis`.
+
+## N9 — HitPay sandbox/live switch: verify what exists (owner asked for the toggle + two inputs)
+
+- [ ] T090 [N9] Verify the existing admin HitPay panel (`src/components/admin/HitpaySettingsPanel.tsx` on `/admin/payments`, core `src/lib/hitpay-settings.server.ts`, migration `20261024100000` APPLIED live 2026-10-28; `hitpay_settings` has no row → mode still from `HITPAY_MODE` env = sandbox)
+  - It already has: sandbox key + salt and live key + salt write-only inputs (last 4 shown), "GO LIVE" phrase, live connectivity probe, DB refusal without probe.
+    Task: run `src/test/022-c2-hitpay-settings-core.test.ts` (must be green), add a UI test `src/test/026-hitpay-panel-ui.test.tsx` (two inputs per mode render as password fields; switch disabled until both live slots saved), and a Phase D checklist row.
+  - Keep: HitPay stays SANDBOX — never press GO LIVE; never read or print a key. Skills: `hitpay`, `security-review`. Done when: both tests green.
+
+## Coordinator-only rows
+- [ ] T100 Wire T001's prop in `sessions.$sessionId.tsx` after SB-G/SB-H integrate (1 line). — done 2026-10-28 in the working tree: `canJoinAndPick` for eligible signed-in non-hosts opens the picker in join mode, claim mode kept for joined players, and both pick props are gated on `!pickOpen` (SHA pending commit)
+- [ ] T101 Apply `20261028100000` after review (lock-timeout method), regenerate `src/integrations/supabase/types.ts`. — open: migration not applied; owner-gated release action
+- [ ] T102 Phase C gate for spec 026: tsc once, guardrail, review-diff, session-core-contract; then push. — open: gate not yet run for spec 026

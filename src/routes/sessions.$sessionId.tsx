@@ -79,6 +79,8 @@ import {
   SESSION_DETAIL_SETTLE_DEADLINE_MS,
 } from "@/lib/session-detail-state";
 import { sessionSignInRedirect } from "@/lib/session-access-gate";
+import { evaluateSessionAccess } from "@/lib/session-access";
+import { sessionLockCopy } from "@/lib/session-lock-copy";
 import { isJoinRefusalCode, JOIN_REFUSAL_I18N_KEY } from "@/lib/sessions/join-refusal";
 import { useI18n } from "@/lib/i18n";
 import {
@@ -1209,6 +1211,34 @@ function SessionDetailPageInner() {
     s.status === "completed" ||
     (mounted &&
       (end ? Date.now() > end.getTime() : Date.now() > start.getTime() + 3 * 60 * 60 * 1000));
+
+  // Spec 026 T001/T100: an eligible signed-in player who has not joined may tap
+  // an open circle and join through the same sheet. This mirrors the existing
+  // join CTA gates; it never opens join mode for guests, hosts, waitlisted or
+  // joined players, private-approval sessions, locked sessions, or full sessions.
+  const joinAccess = evaluateSessionAccess({
+    visibility: (s as any).visibility,
+    hostId: s.host_id,
+    clubId: (s as any).club_id,
+    userId: me?.id ?? null,
+    isClubMember: accessState?.isClubMember ?? false,
+    hasInvite: accessState?.hasInvite ?? false,
+  });
+  const joinLock = sessionLockCopy(s as any, me?.id === s.host_id ? "host" : "player");
+  const capacity = typeof s.capacity === "number" ? s.capacity : null;
+  const lineupJoinEligible =
+    !!authUser?.id &&
+    !isHost &&
+    !myPart &&
+    !isPastSession &&
+    !accessLoading &&
+    !accessError &&
+    joinAccess.allowed &&
+    !joinLock.isBlocked &&
+    (s as any).access !== "private" &&
+    !(s as any).joins_locked &&
+    (capacity === null || joinedCount === null || joinedCount < capacity);
+
   // The review RPC/window requires a persisted end_at; never infer a synthetic review date.
   const reviewEndAt = s.end_at ?? null;
   const reviewEndMs = reviewEndAt ? Date.parse(reviewEndAt) : Number.NaN;
@@ -1703,8 +1733,13 @@ function SessionDetailPageInner() {
           <SessionLineupBlock
             sessionId={sessionId}
             viewerId={authUser?.id ?? null}
-            canPick={isJoinedPlayer && !!memberLineup && !memberLineup.mySpot}
-            onPick={(teamIndex, slot) => openPicker("claim", { teamIndex, slot })}
+            // While the picker is open its own pitch owns the spot controls; leaving
+            // the block behind it pickable would put two identical buttons on screen.
+            canPick={isJoinedPlayer && !!memberLineup && !memberLineup.mySpot && !pickOpen}
+            canJoinAndPick={lineupJoinEligible && !pickOpen}
+            onPick={(teamIndex, slot) =>
+              openPicker(lineupJoinEligible ? "join" : "claim", { teamIndex, slot })
+            }
             onPickYourSpot={() => openPicker("claim")}
           />
         ) : (

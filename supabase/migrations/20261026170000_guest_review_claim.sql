@@ -146,7 +146,7 @@ BEGIN
   END IF;
 
   -- Fail closed on visibility, exactly like the public review reads.
-  SELECT lower(COALESCE(s.visibility, '')) INTO v_visibility
+  SELECT lower(COALESCE(s.visibility::text, '')) INTO v_visibility
     FROM public.sessions AS s
    WHERE s.id = v_review.session_id;
   IF v_visibility IS DISTINCT FROM 'public' THEN

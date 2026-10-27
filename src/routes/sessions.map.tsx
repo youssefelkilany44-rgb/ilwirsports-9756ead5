@@ -2,12 +2,13 @@ import { createFileRoute, Link, redirect, useNavigate, useSearch } from "@tansta
 import { isUUID } from "@/lib/routes";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useInfiniteQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { motion, AnimatePresence } from "framer-motion";
 import { ArrowLeft, CalendarDays, ChevronRight, Clock, Crown, Flame, Loader2, MapPin, MapPinOff, Radar, Search, ShieldCheck, Users2, X as XIcon } from "lucide-react";
 import { deterministicReason, getSessionFacts } from "@/lib/recommendation-text";
 import { z } from "zod";
+import { MapChip as Chip } from "@/components/map/MapChip";
 import { cn } from "@/lib/utils";
 import { requireAuthClient } from "@/lib/require-auth-client";
 import { listNearbySessions } from "@/lib/sessions.functions";
@@ -19,9 +20,12 @@ import { transitions, dur, ease } from "@/lib/motion";
 import { haptic } from "@/lib/haptics";
 import { attachResizeListeners, createInvalidator, installModalLock } from "@/lib/leaflet-resize";
 import { useSessionParticipation } from "@/hooks/use-session-participation";
+import { supabase } from "@/integrations/supabase/client";
 import { useBackNavigation } from "@/components/navigation/BackButton";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
+import { createBaseLayer, type MapTileProvider } from "@/lib/map/tile-provider";
+import { createSessionClusterIcon, createSessionPinIcon } from "@/lib/map/pins";
 
 const RADIUS_OPTIONS = [5, 15, 25, 50, 100] as const;
 type RadiusKm = (typeof RADIUS_OPTIONS)[number];
@@ -63,10 +67,15 @@ type Marker = {
   lat: number;
   lng: number;
   title: string;
-  featured?: boolean;
-  /** Activity tone — drives glow color: green=open, gold=filling, red=last spots, blue=mine */
-  tone?: "open" | "filling" | "last" | "mine" | "unknown";
+  sportSlug?: string | null;
+  hostId?: string | null;
+  /** Occupancy tone: emerald=open, gold=filling, rose=last spots, neutral=unknown. */
+  tone?: "open" | "filling" | "last" | "unknown";
+  isJoinedOrHosted?: boolean;
 };
+
+const MAX_PERSONAL_MAP_SESSION_IDS = 100;
+const EMPTY_PERSONAL_MAP_SESSION_IDS: ReadonlySet<string> = new Set();
 
 function SessionsMapPage() {
   const navigate = useNavigate();
@@ -173,7 +182,6 @@ function SessionsMapPage() {
   }, [rawSessions, mode, user?.id, when]);
 
   const toneFor = (s: any): Marker["tone"] => {
-    if (mode === "hosting" || (user?.id && s.host_id === user.id)) return "mine";
     const cap = Number(s.capacity ?? 0);
     const joined = s.joined_count;
     if (typeof joined !== "number") return "unknown";
@@ -194,11 +202,63 @@ function SessionsMapPage() {
           lat: s.lat,
           lng: s.lng,
           title: s.title,
-          featured: !!s.featured,
+          sportSlug: s.sports?.slug ?? null,
+          hostId: s.host_id ?? null,
           tone: toneFor(s),
         })),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [sessions, mode, user?.id],
+  );
+
+  // Mark only map sessions whose own participation row is confirmed. The
+  // query selects the current user's session IDs/statuses only and stays
+  // scoped to the nearby IDs already returned for this map. It runs beside
+  // the map render; pending, failed, or oversized lookups leave neutral pins.
+  const mapSessionIds = useMemo(() => markers.map((marker) => marker.id).sort(), [markers]);
+  const ownMapParticipation = useQuery({
+    queryKey: ["session-map-own-participation", user?.id ?? null, mapSessionIds],
+    enabled: Boolean(user?.id) && mapSessionIds.length > 0 && mapSessionIds.length <= MAX_PERSONAL_MAP_SESSION_IDS,
+    staleTime: 15_000,
+    queryFn: async () => {
+      const viewerId = user?.id;
+      if (!viewerId) return new Set<string>();
+      return readForSessionActor(viewerId, async () => {
+        const { data: rows, error } = await supabase
+          .from("session_participants")
+          .select("session_id, status")
+          .eq("user_id", viewerId)
+          .in("session_id", mapSessionIds)
+          .in("status", ["joined", "attended"])
+          .limit(mapSessionIds.length + 1);
+        if (error) throw error;
+        if (!Array.isArray(rows) || rows.length > mapSessionIds.length) {
+          throw new Error("Map participation lookup exceeded its session scope");
+        }
+        return new Set(
+          rows
+            .filter((row) => row.status === "joined" || row.status === "attended")
+            .map((row) => row.session_id)
+            .filter((sessionId): sessionId is string => mapSessionIds.includes(sessionId)),
+        );
+      });
+    },
+  });
+  const ownMapParticipationAvailable =
+    Boolean(user?.id) &&
+    mapSessionIds.length <= MAX_PERSONAL_MAP_SESSION_IDS &&
+    ownMapParticipation.isSuccess &&
+    !ownMapParticipation.isError;
+  const ownMapSessionIds = ownMapParticipationAvailable
+    ? ownMapParticipation.data ?? EMPTY_PERSONAL_MAP_SESSION_IDS
+    : EMPTY_PERSONAL_MAP_SESSION_IDS;
+  const visibleMarkers = useMemo(
+    () => markers.map((marker) => ({
+      ...marker,
+      isJoinedOrHosted:
+        ownMapParticipationAvailable &&
+        (marker.hostId === user?.id || ownMapSessionIds.has(marker.id)),
+    })),
+    [markers, ownMapParticipationAvailable, ownMapSessionIds, user?.id],
   );
 
   // Auto-focus a session passed via ?focus=:id once results arrive.
@@ -255,7 +315,8 @@ function SessionsMapPage() {
     >
       <DarkLeafletMap
         center={center}
-        markers={markers}
+        markers={visibleMarkers}
+        selectedId={selected?.id ?? null}
         onSelect={(id) => {
           const s = sessions.find((x: any) => x.id === id);
           if (s) {
@@ -443,34 +504,6 @@ function SessionsMapPage() {
   );
 }
 
-function Chip({
-  active,
-  onClick,
-  label,
-  ariaLabel,
-}: {
-  active?: boolean;
-  onClick?: () => void;
-  label: string;
-  ariaLabel?: string;
-}) {
-  return (
-    <button
-      onClick={onClick}
-      aria-pressed={!!active}
-      aria-label={ariaLabel ?? label}
-      className={cn(
-        "shrink-0 rounded-full px-3.5 py-1.5 text-[11px] font-semibold uppercase tracking-[0.16em] backdrop-blur-xl transition active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-onyx",
-        active
-          ? "bg-gradient-to-r from-[var(--tab-accent)] to-[var(--tab-accent-glow)] text-onyx glow-emerald-sm"
-          : "bg-[var(--surface-glass)] text-mist hairline-soft hover:text-pearl",
-      )}
-    >
-      {label}
-    </button>
-  );
-}
-
 function ModeTab({
   active,
   onClick,
@@ -616,15 +649,18 @@ const DEFAULT_CITIES: Array<{ label: string; lat: number; lng: number }> = [
 function DarkLeafletMap({
   center,
   markers,
+  selectedId,
   onSelect,
 }: {
   center: { lat: number; lng: number };
   markers: Marker[];
+  selectedId: string | null;
   onSelect: (id: string) => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const mapRef = useRef<any>(null);
   const layerRef = useRef<any>(null);
+  const [tileProvider, setTileProvider] = useState<MapTileProvider>("carto-dark");
 
   useEffect(() => {
     let cancelled = false;
@@ -646,10 +682,7 @@ function DarkLeafletMap({
           // Cheaper compositor — Leaflet uses transform-only panning when on.
           preferCanvas: true,
         }).setView([center.lat, center.lng], 13);
-        L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-          attribution: "© OpenStreetMap contributors",
-          maxZoom: 19,
-        }).addTo(mapRef.current);
+        createBaseLayer(L, { onProviderChange: setTileProvider }).addTo(mapRef.current);
       } else {
         mapRef.current.setView([center.lat, center.lng], mapRef.current.getZoom());
       }
@@ -666,49 +699,20 @@ function DarkLeafletMap({
         chunkInterval: 32,
         chunkDelay: 16,
         iconCreateFunction: (c: any) => {
-          const count = c.getChildCount();
-          const size = count >= 50 ? 52 : count >= 10 ? 44 : 36;
-          const hitSize = Math.max(44, size);
-          return L.divIcon({
-            html: `<div role="img" aria-label="${count} nearby sessions" style="display:grid;place-items:center;width:${hitSize}px;height:${hitSize}px;"><div style="
-              display:grid;place-items:center;
-              width:${size}px;height:${size}px;border-radius:9999px;
-              background:radial-gradient(circle at 35% 30%, oklch(0.82 0.15 156 / 0.95), oklch(0.55 0.16 156 / 0.85));
-              color:#0a0a0a;font-weight:800;font-size:${size >= 44 ? 13 : 12}px;
-              box-shadow:0 0 0 2px oklch(0.95 0.04 156 / 0.85), 0 6px 16px -4px oklch(0.55 0.16 156 / 0.6);
-              ">${count}</div></div>`,
-            className: "ilwir-cluster",
-            iconSize: [hitSize, hitSize],
-          });
+          return createSessionClusterIcon(L, c.getChildCount());
         },
       });
       layerRef.current = cluster;
-      // Tone palette: open=emerald, filling=gold, last=rose, mine=cyan.
-      const TONE: Record<string, { fill: string; ring: string }> = {
-        unknown: { fill: "oklch(0.62 0 0)", ring: "oklch(0.85 0 0)" },
-        open: { fill: "oklch(0.78 0.16 156)", ring: "oklch(0.95 0.04 156)" },
-        filling: { fill: "oklch(0.82 0.15 86)", ring: "oklch(0.95 0.06 86)" },
-        last: { fill: "oklch(0.70 0.18 18)", ring: "oklch(0.95 0.04 18)" },
-        mine: { fill: "oklch(0.74 0.13 220)", ring: "oklch(0.95 0.04 220)" },
-      };
-      const escapeAttr = (value: string) =>
-        value
-          .replace(/&/g, "&amp;")
-          .replace(/"/g, "&quot;")
-          .replace(/</g, "&lt;")
-          .replace(/>/g, "&gt;");
       markers.forEach((m) => {
-        const tone = TONE[m.tone ?? "open"] ?? TONE.open;
-        const dotSize = m.featured ? 24 : 20;
-        const safeTitle = escapeAttr(m.title || "Session");
         const mk = L.marker([m.lat, m.lng], {
           title: m.title || "Session",
           alt: m.title || "Session",
-          icon: L.divIcon({
-            className: "ilwir-session-marker",
-            iconSize: [44, 44],
-            iconAnchor: [22, 22],
-            html: `<div role="img" aria-label="${safeTitle}" style="display:grid;place-items:center;width:44px;height:44px;"><span aria-hidden="true" style="display:block;width:${dotSize}px;height:${dotSize}px;border-radius:9999px;background:${tone.fill};border:2.5px solid ${tone.ring};opacity:0.92;"></span></div>`,
+          icon: createSessionPinIcon(L, {
+            title: m.title || "Session",
+            sportSlug: m.sportSlug,
+            tone: m.tone,
+            selected: m.id === selectedId,
+            isJoinedOrHosted: m.isJoinedOrHosted,
           }),
         });
         mk.on("click", () => onSelect(m.id));
@@ -731,7 +735,7 @@ function DarkLeafletMap({
       cleanup?.();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [center.lat, center.lng, JSON.stringify(markers)]);
+  }, [center.lat, center.lng, JSON.stringify(markers), selectedId]);
 
   return (
     <>
@@ -739,9 +743,10 @@ function DarkLeafletMap({
         ref={ref}
         role="region"
         aria-label="Session discovery map"
-        className="absolute inset-0 h-full w-full ilwir-dark-map"
+        className={"absolute inset-0 h-full w-full ilwir-dark-map ilwir-map-provider-" + tileProvider}
       />
       <div className="pointer-events-none absolute bottom-1 right-2 z-[400] select-none rounded bg-onyx/80 px-2 py-0.5 text-[9px] backdrop-blur-sm">
+          {tileProvider === "mapbox" && <span>© Mapbox · </span>}
         <a
           href="https://www.openstreetmap.org/copyright"
           target="_blank"
@@ -752,6 +757,7 @@ function DarkLeafletMap({
         >
           © OpenStreetMap contributors
         </a>
+          {tileProvider === "carto-dark" && <span> · © CARTO</span>}
       </div>
     </>
   );
