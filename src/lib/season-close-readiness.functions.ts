@@ -81,7 +81,8 @@ export async function computeSeasonCloseReadiness(seasonId: string): Promise<Sea
     sheet_dispute_note: string | null;
   }>;
 
-  const unplayedFixtures = rows.filter((f) => f.status !== "played").length;
+  // A disputed sheet is counted once, as an (overridable) dispute, never also as unplayed.
+  const unplayedFixtures = rows.filter((f) => f.status !== "played" && f.sheet_status !== "disputed").length;
 
   // A flex season keeps its matches in flex_matches (lifecycle proposed ->
   // accepted -> confirmed; void is terminal) and has no league_fixtures rows
