@@ -50,7 +50,7 @@ Full inventory of every open spec checkbox: `TASK_LEDGER.generated.md` (regenera
 | P3-02 | P3 | Spec 026 N3 Ask ILWIR T030–T036 (+ T038+ from T030) | `src/components/ask-ilwir/*`, `src/lib/ask-ilwir/*`, ask i18n | per task | open | — | — | |
 | P3-03 | P3 | Spec 026 N4 staff pulse T040–T042 | `src/lib/staff-pulse.functions.ts`, `HomeFeedDiagnosticsPanel.tsx` | per task | open | — | — | |
 | P3-04 | P3 | Spec 026 N5 WhatsApp T050–T056 (flag OFF) | `src/lib/whatsapp/*`, receiver route, migration `20261028100000`, one call in `reminders.server.ts` | per task | open | — | — | |
-| P3-05 | P3 | Spec 026 N6 T060, T061, T064 | connections settings, assistant-status, `MCP_D9_SMOKE.md` | per task | in-progress | deepseek-v4.1-flash | 2026-10-28 04:50 | T060 8/8 + 4 NC, T061 lifetimes doc done. T064 D9 smoke list still open (161 tool files). |
+| P3-05 | P3 | Spec 026 N6 T060, T061, T064 | connections settings, assistant-status, `MCP_D9_SMOKE.md` | per task | done | deepseek-v4.1-flash | 2026-10-28 05:05 | T060 8/8 + 4 NC; T061 lifetimes; T064 150-row generated smoke list, 0 orphans. |
 | P3-06 | P3 | R0 reconcile **P3-surfaces** generated rows (53) | docs | — | open | — | — | |
 | P4-01 | P4 | R0 reconcile **P4-other** generated rows (134) | docs | — | open | — | — | |
 
