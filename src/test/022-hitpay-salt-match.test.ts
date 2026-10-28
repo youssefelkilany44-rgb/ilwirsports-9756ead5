@@ -10,7 +10,11 @@ import { saltCandidateReport, saltFingerprint } from "@/lib/hitpay-mode";
  * a way to prove *match* without copying the secret out of the server.
  */
 describe("022 T250 — salt match is provable without printing the salt", () => {
-  const SANDBOX_SALT = "sk_test_7f3a9c1e5b2d4f6a8c0e";
+  // Deliberately not shaped like a HitPay key. An earlier draft used `sk_test_…`
+  // and the pre-push review flagged it as a committed credential — correctly, in
+  // the sense that a string which looks like a secret in source is a smell even
+  // when it is a fixture. Nothing here depends on the value looking real.
+  const SANDBOX_SALT = "fixture-salt-alpha-do-not-use";
 
   it("fingerprints a salt to six hex characters", async () => {
     const fp = await saltFingerprint(SANDBOX_SALT);
