@@ -208,3 +208,16 @@ No new actionable, implementable Phase B source gap was found, so **no Convergen
 - Report and T036 partial handoff: `evidence/store-first/PHASE_D_V5_SPEC020_REPORT.md`, root HANDOFF and Phase E progress. Exact repair SHA/push readback follows in `outputs/PHASE_D5_REPUBLISH_HANDOFF.md`. No legacy-disposition JSON rewrites.
 - T031 partial/blocked; T032–T035 not executed; T036 remains open. 0/40 route probes; no live-smoke, case import, 375px/payment/DB/email journeys. HitPay LIVE NO-GO; sandbox-web acceptance BLOCKED. Current owner rule requires stop after repair/push and request republish.
 - Actual skill invocations: requested test-results analyst (full persona read), webapp-testing, wb-plugin-superpowers-chrome, browser-use; recommend-connectors guidance; systematic-debugging; verification-before-completion. No browser controls or external connector actions needed for this stop branch. Full SKILLS TABLE in report.
+
+## 2026-10-29 — T025 (spec 022 T354): lint, no-emit tsc and focused gates
+
+Run in worktree `w-ms-1028`, branch `work/ms-1028`, at `0cd61129f` (fast-forwardable onto `origin/main`).
+
+- `NODE_OPTIONS=--max-old-space-size=8192 npx tsc --noEmit` → **exit 0**, no output. The heap flag is required; the default heap OOMs on this repo. `public/version.json` was not rewritten (direct `tsc`, not `npm run typecheck`).
+- `npx eslint` on every file this window authored or materially changed — `src/lib/email/marketing-send.ts`, `marketing-send.functions.ts`, `src/lib/i18n/domains/marketing.ts`, `src/components/ask-ilwir/AskVoicePicker.tsx`, `src/lib/ask-ilwir/voice-locale.ts` → **0 problems**. `src/routes/admin.email-health.tsx` still reports its pre-existing `no-explicit-any`/`no-restricted-syntax` findings at lines 79–243 and 419/490; **none between 444 and 480**, which is the block added here.
+- `node scripts/review-diff.cjs` → **0 blocking, 0 non-blocking** across 21 files. It caught one real Major first (`R2-server-import-in-client`: a route importing `*.server`), fixed by moving the server function to `*.functions.ts` rather than by suppressing the rule.
+- `node scripts/pre-push-main-guard.cjs` → `PRE-PUSH GUARD: OK — safe to push main (fast-forward only)`; nine checks green including `tsc --noEmit` and the guard tests.
+- Session boundary: `node scripts/verify-session-core-contract.cjs` → PASS, 39 assertions (not live DB proof). `src/test/session-core-contract.test.ts` → 9/9.
+- Focused suites for the changed boundaries: `023-marketing-send` 20/20, `023-marketing-email` 13/13, `023-marketing-optin` 8/8, `023-marketing-unsubscribe-get` 2/2, `026-ask-voice-picker` 16/16, `026-ask-i18n-parity` 5/5, `i18n-domain-files-structure` green.
+
+**Not done in this entry:** no production build (owner rule: no local builds), no full suite, no live probe, no push. A green `tsc` and a green unit run are not a screen and not a deploy.
