@@ -5,6 +5,7 @@ import { Fragment, useState } from "react";
 import { listReports, resolveReport } from "@/lib/admin.functions";
 import { TabGuide } from "@/components/admin/TabGuide";
 import { AdminPager } from "@/components/admin/AdminPager";
+import { StoreAdminSurfaceState } from "@/components/admin/StoreAdminSurfaceState";
 import { Button } from "@/components/ui/button";
 import {
   Table,
@@ -88,7 +89,7 @@ function ReportsPage() {
   const qc = useQueryClient();
 
   // 021 T030: the status and type filters, the page and the exact total all come from the server.
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, error, refetch } = useQuery({
     queryKey: ["admin-reports", status, typeFilter, page],
     queryFn: () =>
       listFn({
@@ -220,6 +221,19 @@ function ReportsPage() {
             </TableRow>
           </TableHeader>
           <TableBody>
+            {error && (
+              <TableRow>
+                <TableCell colSpan={8} className="p-0">
+                  <StoreAdminSurfaceState
+                    surfaceId="reports"
+                    surfaceName="reports"
+                    isLoading={false}
+                    error={error}
+                    onRetry={() => refetch()}
+                  />
+                </TableCell>
+              </TableRow>
+            )}
             {isLoading && (
               <TableRow>
                 <TableCell colSpan={8} className="py-8 text-center text-muted-foreground">

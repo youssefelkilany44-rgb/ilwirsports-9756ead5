@@ -26,6 +26,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { PlayerChip } from "@/components/identity/PlayerChip";
+import { StoreAdminSurfaceState } from "@/components/admin/StoreAdminSurfaceState";
 
 import {
   listOrganizerPayouts,
@@ -80,7 +81,7 @@ function AdminPayouts() {
   const retryFn = useServerFn(retryOrganizerPayout);
   const revealFn = useServerFn(adminRevealBankAccount);
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, error, refetch } = useQuery({
     queryKey: ["admin-payouts", tab],
     queryFn: () => listFn({ data: { status: tab } }),
   });
@@ -213,7 +214,15 @@ function AdminPayouts() {
         ))}
       </div>
 
-      {isLoading ? (
+      {error ? (
+        <StoreAdminSurfaceState
+          surfaceId="payouts"
+          surfaceName="the payout queue"
+          isLoading={false}
+          error={error}
+          onRetry={() => refetch()}
+        />
+      ) : isLoading ? (
         <div className="grid gap-3">
           {[0, 1, 2].map((i) => (
             <div key={i} className="h-24 rounded-2xl border border-border bg-card/60" />

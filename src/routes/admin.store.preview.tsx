@@ -8,6 +8,7 @@ import {
   setPreviewVersionPref,
 } from "@/lib/store-preview.functions";
 import { getStagingState } from "@/lib/store-admin.functions";
+import { StoreAdminSurfaceState } from "@/components/admin/StoreAdminSurfaceState";
 import {
   Eye,
   ShoppingBag,
@@ -29,19 +30,20 @@ function PreviewShell() {
   const setPref = useServerFn(setPreviewVersionPref);
   const qc = useQueryClient();
 
-  const { data: cart } = useQuery({
+  const { data: cart, error: cartError, refetch: refetchCart } = useQuery({
     queryKey: ["preview-cart"],
     queryFn: () => fetchCart(),
     refetchOnWindowFocus: false,
   });
-  const { data: pref } = useQuery({
+  const { data: pref, error: prefError, refetch: refetchPref } = useQuery({
     queryKey: ["preview-version-pref"],
     queryFn: () => fetchPref(),
   });
-  const { data: state } = useQuery({
+  const { data: state, error: stateError, refetch: refetchState } = useQuery({
     queryKey: ["staging-state"],
     queryFn: () => fetchState(),
   });
+  const previewError = cartError ?? prefError ?? stateError;
 
   const pinMut = useMutation({
     mutationFn: (version_id: string | null) => setPref({ data: { version_id } }),
@@ -66,6 +68,21 @@ function PreviewShell() {
 
   return (
     <div className="relative min-h-[calc(100dvh-7rem)] bg-[radial-gradient(60rem_40rem_at_50%_-10%,rgba(16,185,129,0.08),transparent_60%)]">
+      {previewError && (
+        <div className="px-4 pt-4 md:px-10">
+          <StoreAdminSurfaceState
+            surfaceId="store-preview"
+            surfaceName="the storefront preview"
+            isLoading={false}
+            error={previewError}
+            onRetry={() => {
+              void refetchCart();
+              void refetchPref();
+              void refetchState();
+            }}
+          />
+        </div>
+      )}
       <div className="sticky top-[6.75rem] z-10 border-b border-amber-500/30 bg-gradient-to-r from-amber-500/10 via-amber-400/15 to-amber-500/10 px-4 py-2 backdrop-blur-md md:px-10">
         <div className="flex flex-wrap items-center gap-3 text-xs">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-400/20 px-2.5 py-1 font-display font-semibold uppercase tracking-[0.18em] text-amber-100 ring-1 ring-amber-300/40">

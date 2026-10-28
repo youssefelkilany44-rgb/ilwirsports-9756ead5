@@ -57,6 +57,7 @@ import {
   type ScanMetaRow,
 } from "@/lib/admin-security-findings.functions";
 import { AdminSurfaceGuide } from "@/components/admin/AdminSurfaceGuide";
+import { StoreAdminSurfaceState } from "@/components/admin/StoreAdminSurfaceState";
 
 export const Route = createFileRoute("/admin/security-findings")({
   beforeLoad: ({ location }) => requireAdminSession("/admin/security-findings", location.pathname),
@@ -104,7 +105,7 @@ function SecurityFindingsScreen() {
   const [wDir, setWDir] = useState<"asc" | "desc">("desc");
   const PAGE_SIZE = 50;
 
-  const { data, isFetching, refetch } = useQuery({
+  const { data, isFetching, error, refetch } = useQuery({
     queryKey: ["admin", "security-findings", fPage, fSort, fDir, fStatus, wPage, wSort, wDir],
     queryFn: () =>
       fnList({
@@ -317,6 +318,15 @@ function SecurityFindingsScreen() {
   return (
     <div className="mx-auto max-w-6xl space-y-6 p-6 pb-24">
       <AdminSurfaceGuide routePattern="/admin/security-findings" />
+      {error && (
+        <StoreAdminSurfaceState
+          surfaceId="security-findings"
+          surfaceName="security findings"
+          isLoading={false}
+          error={error}
+          onRetry={() => refetch()}
+        />
+      )}
       <div
         className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-4 text-amber-200"
         data-testid="class-d-demo-banner"

@@ -9,6 +9,7 @@ import {
   setVenueAdminFlagsFn,
 } from "@/lib/venues.functions";
 import { AdminSurfaceGuide } from "@/components/admin/AdminSurfaceGuide";
+import { StoreAdminSurfaceState } from "@/components/admin/StoreAdminSurfaceState";
 import { Switch } from "@/components/ui/switch";
 import {
   Table,
@@ -43,7 +44,7 @@ function AdminVenuesPage() {
   const qc = useQueryClient();
 
   const queryKey = ["admin", "venues", q, filter];
-  const { data, isLoading, isFetching } = useQuery({
+  const { data, isLoading, isFetching, error, refetch } = useQuery({
     queryKey,
     queryFn: () => listFn({ data: { q, filter } }),
   });
@@ -138,34 +139,31 @@ function AdminVenuesPage() {
         </div>
       </div>
 
-      <div className="rounded-xl border border-border bg-card">
-        <Table>
-          <TableHeader>
-            <TableRow className="border-border hover:bg-transparent">
-              <TableHead className="text-muted-foreground">Venue</TableHead>
-              <TableHead className="text-muted-foreground">Location</TableHead>
-              <TableHead className="text-muted-foreground text-right">Sessions</TableHead>
-              <TableHead className="text-muted-foreground text-right">Favs</TableHead>
-              <TableHead className="text-muted-foreground text-right">Trending</TableHead>
-              <TableHead className="text-muted-foreground text-center">Featured</TableHead>
-              <TableHead className="text-muted-foreground text-center">Verified</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {isLoading ? (
-              <TableRow>
-                <TableCell colSpan={7} className="py-10 text-center text-muted-foreground">
-                  Loading venues…
-                </TableCell>
+      <StoreAdminSurfaceState
+        surfaceId="venues"
+        surfaceName="venues"
+        isLoading={isLoading}
+        error={error}
+        isEmpty={venues.length === 0}
+        emptyTitle="No venues match your filters."
+        emptyMessage="Clear the search or pick a different filter."
+        onRetry={() => refetch()}
+      >
+        <div className="rounded-xl border border-border bg-card">
+          <Table>
+            <TableHeader>
+              <TableRow className="border-border hover:bg-transparent">
+                <TableHead className="text-muted-foreground">Venue</TableHead>
+                <TableHead className="text-muted-foreground">Location</TableHead>
+                <TableHead className="text-muted-foreground text-right">Sessions</TableHead>
+                <TableHead className="text-muted-foreground text-right">Favs</TableHead>
+                <TableHead className="text-muted-foreground text-right">Trending</TableHead>
+                <TableHead className="text-muted-foreground text-center">Featured</TableHead>
+                <TableHead className="text-muted-foreground text-center">Verified</TableHead>
               </TableRow>
-            ) : venues.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={7} className="py-10 text-center text-muted-foreground">
-                  No venues match your filters.
-                </TableCell>
-              </TableRow>
-            ) : (
-              venues.map((v) => {
+            </TableHeader>
+            <TableBody>
+              {venues.map((v) => {
                 const s = signals[v.id] ?? {};
                 return (
                   <TableRow key={v.id} className="border-border">
@@ -210,11 +208,11 @@ function AdminVenuesPage() {
                     </TableCell>
                   </TableRow>
                 );
-              })
-            )}
-          </TableBody>
-        </Table>
-      </div>
+              })}
+            </TableBody>
+          </Table>
+        </div>
+      </StoreAdminSurfaceState>
 
       {isFetching && !isLoading ? (
         <div className="text-xs text-muted-foreground">Updating…</div>

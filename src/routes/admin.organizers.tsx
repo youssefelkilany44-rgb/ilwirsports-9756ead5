@@ -16,6 +16,7 @@ import { requireAdminSession } from "@/lib/admin-guard";
 import { VerifiedTick } from "@/components/identity/VerifiedTick";
 import { BackButton } from "@/components/navigation/BackButton";
 import { AdminSurfaceGuide } from "@/components/admin/AdminSurfaceGuide";
+import { StoreAdminSurfaceState } from "@/components/admin/StoreAdminSurfaceState";
 
 export const Route = createFileRoute("/admin/organizers")({
   beforeLoad: async ({ location }) => {
@@ -42,7 +43,7 @@ function AdminOrganizersPage() {
   const [decideFor, setDecideFor] = useState<any | null>(null);
   const [note, setNote] = useState("");
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, error, refetch } = useQuery({
     queryKey: ["admin-organizer-applications", filter],
     queryFn: () => fetchList({ data: { status: filter, page: 1, pageSize: 50 } }),
     staleTime: 15_000,
@@ -98,7 +99,15 @@ function AdminOrganizersPage() {
           })}
         </div>
 
-        {isLoading ? (
+        {error ? (
+          <StoreAdminSurfaceState
+            surfaceId="organizers"
+            surfaceName="organizer applications"
+            isLoading={false}
+            error={error}
+            onRetry={() => refetch()}
+          />
+        ) : isLoading ? (
           <div className="grid place-items-center py-16">
             <Loader2 className="h-5 w-5 animate-spin text-emerald-glow" />
           </div>

@@ -13,7 +13,8 @@ export interface StoreAdminSurfaceStateProps {
   emptyMessage?: string;
   emptyIcon?: ReactNode;
   onRetry?: () => void;
-  children: ReactNode;
+  /** Only rendered on success, so a route that keeps its own loading/empty JSX may omit it. */
+  children?: ReactNode;
   skeleton?: ReactNode;
 }
 

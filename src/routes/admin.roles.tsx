@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { TabGuide } from "@/components/admin/TabGuide";
+import { StoreAdminSurfaceState } from "@/components/admin/StoreAdminSurfaceState";
 import { showingLabel } from "@/lib/admin-page-window";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -169,6 +170,19 @@ function AdminRolesPage() {
           invite link is generated and copied to your clipboard — share it with the recipient.
         </p>
       </section>
+
+      {(admins.error || invites.error) && (
+        <StoreAdminSurfaceState
+          surfaceId="roles"
+          surfaceName="roles and invites"
+          isLoading={false}
+          error={admins.error ?? invites.error}
+          onRetry={() => {
+            void admins.refetch();
+            void invites.refetch();
+          }}
+        />
+      )}
 
       <section className="rounded-2xl border border-border bg-card p-5">
         <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">

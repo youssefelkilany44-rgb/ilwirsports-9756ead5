@@ -22,6 +22,7 @@ import { Button } from "@/components/ui/button";
 import { PlayerChip } from "@/components/identity/PlayerChip";
 import { listCompetitionsPendingReview, decideCompetitionReview } from "@/lib/organizer.functions";
 import { AdminSurfaceGuide } from "@/components/admin/AdminSurfaceGuide";
+import { StoreAdminSurfaceState } from "@/components/admin/StoreAdminSurfaceState";
 
 export const Route = createFileRoute("/admin/competitions-queue")({
   head: () => ({
@@ -45,7 +46,7 @@ function Page() {
   const listFn = useServerFn(listCompetitionsPendingReview);
   const decideFn = useServerFn(decideCompetitionReview);
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, error, refetch } = useQuery({
     queryKey: ["admin-competitions-queue", status],
     queryFn: () => listFn({ data: { status } }),
   });
@@ -106,7 +107,15 @@ function Page() {
         ))}
       </div>
 
-      {isLoading ? (
+      {error ? (
+        <StoreAdminSurfaceState
+          surfaceId="competitions-queue"
+          surfaceName="competition reviews"
+          isLoading={false}
+          error={error}
+          onRetry={() => refetch()}
+        />
+      ) : isLoading ? (
         <div className="grid gap-3">
           {[0, 1, 2].map((i) => (
             <div key={i} className="h-20 rounded-2xl border border-border bg-card/60" />
