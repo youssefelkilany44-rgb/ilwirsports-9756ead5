@@ -102,28 +102,28 @@ Source: `specs/025-store-future-proof/audit.md`. One task per GAP, plus Phase D 
 
 ## Phase D tasks (live: run only after owner authorization of the exact action)
 
-- [ ] D01 (Phase D, live) Import a real Shopee product link as a draft
+- [ ] D01 (Phase D, live) Import a real Shopee product link as a draft — **BLOCKED (owner-gated):** the owner must name the exact Shopee listing and authorize running the importer against production. Also needs the Apify env names present in the live environment (names only, never values).
   - Run `import_product_url_as_draft` (preview, then confirm) and `store_import_marketplace_product` on one real Shopee listing the owner chooses.
   - Record: which adapter won (apify_actor, public_reader or direct_html), `attempts`, `missing_fields`, and whether the Apify env names are set in the live environment (names only, never values).
   - Expected: an INACTIVE draft; no price, stock or rights invented. Mark result UNVERIFIED until this runs.
 
-- [ ] D02 (Phase D, live) Import a real AliExpress product link as a draft
+- [ ] D02 (Phase D, live) Import a real AliExpress product link as a draft — **BLOCKED (owner-gated):** same as D01 with one AliExpress listing the owner names. No listing has been provided, and inventing one would fabricate product truth.
   - Same steps as D01 on one AliExpress listing.
 
-- [ ] D03 (Phase D, live) Import a real Lazada or Amazon link as a draft (optional, owner picks one)
+- [ ] D03 (Phase D, live) Import a real Lazada or Amazon link as a draft (optional, owner picks one) — **BLOCKED (owner-gated):** the owner picks Lazada **or** Amazon and names the listing. Neither has a direct routing test (S012), so an `unsupported` result must be recorded as such, not worked around.
   - Same steps as D01. Amazon and Lazada have no direct routing test (see S012).
 
-- [ ] D04 (Phase D, live) Create, edit, archive and delete a QA product
+- [ ] D04 (Phase D, live) Create, edit, archive and delete a QA product — **BLOCKED (owner-gated):** needs a product the owner explicitly marks as QA. The delete leg additionally needs a product with zero orders — never a real one.
   - Use only a product the owner marks as QA. `store_create_product_from_json` (inactive draft), `store_update_live_product` (price with `confirm_token`), `store_set_product_active` archive (diff_hash), `store_delete_product` (diff_hash, never with orders).
   - Never hard-delete a real product. Record every audit row.
 
-- [ ] D05 (Phase D, live) Admin orders flow on a sandbox order only
+- [ ] D05 (Phase D, live) Admin orders flow on a sandbox order only — **BLOCKED (owner-gated):** needs a QA order the owner authorizes. The refund leg needs a **HitPay sandbox** order, S004 complete, and an explicit owner yes; HitPay stays in sandbox regardless (AGENTS.md).
   - `store_list_orders`, `store_get_order`, then `store_update_order_status` paid → packed → shipped with a tracking number on a QA order.
   - Refund: only on a HitPay sandbox order, and only after S004 is done and the owner says yes. Read back `amount_cents` and status. UNVERIFIED unless the provider confirms.
   - Never change HitPay to live mode (AGENTS.md).
 
-- [ ] D06 (Phase D, live) Promo and marketing draft check
+- [ ] D06 (Phase D, live) Promo and marketing draft check — **BLOCKED (owner-gated):** creating even an inactive promo/banner writes to production, so the owner must authorize the exact drafts. Nothing may go live; go-live is a separate owner decision.
   - `store_manage_promo_code` upsert as draft, and `store_manage_marketing` upsert_banner inactive. Confirm nothing is live. Owner says go-live separately.
 
-- [ ] D07 (Phase D, live) Post-publish live check after any store change
+- [ ] D07 (Phase D, live) Post-publish live check after any store change — **BLOCKED (owner-gated):** needs a store change the owner has published. Measured 2026-10-29: `/version.json` serves `build: "unknown"`, so the SHA check cannot pass until a deploy lands after the `bump-version.mjs` fix (`docs/agentic/DEPLOY_PROOF_2026-10-29.md`); until then the build must be fingerprinted by behaviour and labelled UNVERIFIED.
   - `curl https://ilwirsports.app/version.json` must show the pushed SHA. Probe `/`, `/store`, `/sessions`, `/about` 10 times each, all 200 under 5 s. Then `node scripts/live-smoke.mjs`. If `build: unknown`, fingerprint by behaviour.

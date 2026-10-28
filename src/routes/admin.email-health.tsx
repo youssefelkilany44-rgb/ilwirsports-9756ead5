@@ -5,7 +5,7 @@ import { safeSubscribe, safeRemoveChannel } from "@/integrations/supabase/safe-c
 import { currentSession } from "@/lib/current-user";
 import { toast } from "sonner";
 import { listEmailDispatches } from "@/lib/admin/email-failures.functions";
-import { sendMarketingTestEmail } from "@/lib/email/marketing-send.server";
+import { sendMarketingTestEmail } from "@/lib/email/marketing-send.functions";
 import { useI18n } from "@/lib/i18n";
 import {
   listRecentEmailSendFailures,

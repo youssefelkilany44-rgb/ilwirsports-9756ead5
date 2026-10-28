@@ -1,5 +1,10 @@
 /**
- * 023 T27 — marketing email sender (server half).
+ * 023 T27 — marketing email sender (server half, behind a server function).
+ *
+ * Named `.functions.ts`, not `.server.ts`, because a route imports it: the repo's
+ * client-reachability guard (scripts/review-diff.cjs R2) refuses a `.server`
+ * import from a route, and `createServerFn` is what makes this module safe to
+ * name from a route.
  *
  * Wires the pure flow in `marketing-send.ts` to the real ledger, the real
  * provider and the real secret. Two things are deliberately different from the

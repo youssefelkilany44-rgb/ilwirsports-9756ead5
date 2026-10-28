@@ -271,7 +271,7 @@ describe("023 T27 — the two mail streams stay separate", () => {
     expect(transactional).not.toContain("marketing-send");
     expect(transactional).not.toContain("marketing-consent");
     // ...and the marketing sender never borrows the transactional send function.
-    const marketing = read("src/lib/email/marketing-send.server.ts");
+    const marketing = read("src/lib/email/marketing-send.functions.ts");
     expect(marketing).not.toContain("sendTransactionalEmailServer");
   });
 
