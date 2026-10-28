@@ -47,6 +47,7 @@ import { lastFiveForm, type FormFixture, type FormResult } from "@/lib/leagues/f
 import {
   MatchDetail,
   type MatchDetailEvent,
+  type MatchDetailMedia,
   type MatchDetailState,
   type MatchDetailSquad,
 } from "@/components/leagues/MatchDetail";
@@ -1212,6 +1213,17 @@ export function FixturesTab({ seasonId, leagueId }: { seasonId: string; leagueId
 function FixtureDetailPanel({ fixture }: { fixture: PublicFixture }) {
   const uid = useUserId();
   const fetchMvp = useServerFn(getFixtureMvp);
+  // FR-012/FR-035: published links only, through the public projection RPC. Guests read it too.
+  const mediaQuery = useQuery({
+    queryKey: ["league-fixture-media", fixture.id],
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("list_public_league_fixture_media", {
+        p_fixture_id: fixture.id,
+      });
+      if (error) throw new Error(error.message);
+      return (data ?? []) as MatchDetailMedia[];
+    },
+  });
   const detail = useQuery({
     queryKey: ["league-fixture-detail", fixture.id, uid],
     enabled: !!uid,
@@ -1312,6 +1324,7 @@ function FixtureDetailPanel({ fixture }: { fixture: PublicFixture }) {
         state={state}
         events={detail.data?.events ?? []}
         squads={detail.data?.squads ?? []}
+        media={mediaQuery.data ?? []}
         mvp={detail.data?.mvp ?? null}
         onRetry={() => detail.refetch()}
       />

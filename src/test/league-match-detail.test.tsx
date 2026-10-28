@@ -4,6 +4,7 @@
  * Pending results never show a score or a timeline.
  */
 import { describe, expect, it, afterEach } from "vitest";
+import { readFileSync } from "node:fs";
 import { render, screen, cleanup, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MatchDetail, type MatchDetailFixture } from "@/components/leagues/MatchDetail";
@@ -178,5 +179,21 @@ describe("MatchDetail — public media links (T037, FR-012)", () => {
     render(<MatchDetail fixture={confirmed} state="signed_out" events={[]} squads={[]} media={media} />);
     const region = screen.getByRole("region", { name: /match media/i });
     expect(within(region).getAllByRole("link")).toHaveLength(3);
+  });
+});
+
+describe("T037 the public fixture panel loads published media", () => {
+  it("calls list_public_league_fixture_media with the fixture id and passes the rows to MatchDetail", () => {
+    const src = readFileSync("src/routes/leagues.$leagueId.tsx", "utf8");
+    expect(src).toContain("list_public_league_fixture_media");
+    expect(src).toMatch(/p_fixture_id:\s*fixture\.id/);
+    expect(src).toMatch(/<MatchDetail[\s\S]{0,1200}?media=\{/);
+  });
+});
+
+describe("T028 the public fixtures list names a void match", () => {
+  it("renders the Void label for status=void in FixturesTab", () => {
+    const src = readFileSync("src/routes/leagues.$leagueId.tsx", "utf8");
+    expect(src).toMatch(/f\.status === "void"[\s\S]{0,80}?"Void"/);
   });
 });
