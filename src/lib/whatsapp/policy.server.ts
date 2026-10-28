@@ -10,9 +10,9 @@
  *   4. the month's send count is still under the cap.
  *
  * Order matters: the first failing gate names the fallback reason the caller
- * records, so the reasons read from "nothing is set up" outward to "this
- * particular player". A blocked send is never an error — the player still gets
- * push and email, which is why the result is a reason and not a throw.
+ * records, so the reasons run from the setup outward to this particular player.
+ * A blocked send is never an error — the player still gets push and email,
+ * which is why the result is a reason and not a throw.
  *
  * Server-only by filename: it reads process env.
  */
