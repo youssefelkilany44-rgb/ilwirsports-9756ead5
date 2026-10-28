@@ -46,3 +46,30 @@ describe("the leaders board reads only confirmed sheets", () => {
     expect(scorers).toContain("playerLines((rows ?? []) as MatchEvent[])");
   });
 });
+
+describe("the leaders board survives a real PostgREST read", () => {
+  it("never embeds profiles without an FK; it reads the names separately", () => {
+    expect(scorers).not.toMatch(/profiles:profiles/);
+    expect(scorers).toContain('.from("profiles")');
+    expect(scorers).toContain('.in("id", userIds)');
+  });
+
+  it("drops void fixtures before reading any event", () => {
+    const fixturesAt = scorers.indexOf('.from("league_fixtures")');
+    const eventsAt = scorers.indexOf('.from("league_match_events")');
+    const fixtureQuery = scorers.slice(fixturesAt, eventsAt);
+    expect(fixtureQuery).toMatch(/\.eq\("status",\s*"played"\)/);
+  });
+});
+
+describe("the captain sheet survives a real PostgREST read", () => {
+  it("listMatchEvents reads the names separately, never through a missing FK", () => {
+    const start = fns.indexOf("export const listMatchEvents");
+    const end = fns.indexOf("export const getSeasonScorers");
+    expect(start).toBeGreaterThan(-1);
+    expect(end).toBeGreaterThan(start);
+    const block = fns.slice(start, end);
+    expect(block).not.toMatch(/profiles:profiles/);
+    expect(block).toContain('.from("profiles")');
+  });
+});

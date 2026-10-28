@@ -21,7 +21,9 @@ import { AvatarTier, asDisplayTier } from "@/components/identity/AvatarTier";
 import { createSafeChannel } from "@/integrations/supabase/safe-channel";
 import { useUserId } from "@/hooks/use-user-id";
 import { LeaderBoards } from "@/components/leagues/LeaderBoards";
-import { getSeasonMvps, getFixtureMvp } from "@/lib/league-sheet-confirm.functions";
+import { getFixtureMvp } from "@/lib/league-sheet-confirm.functions";
+import { loadSeasonLeaderData } from "@/lib/leagues/leaders-data";
+import { mvpAwardsBoard } from "@/lib/leagues/leaders";
 import { useMembership } from "@/hooks/use-membership";
 import { StandingsRankUp } from "@/components/leagues/StandingsRankUp";
 import { FlexLeagueShell } from "@/components/leagues/flex/FlexLeagueShell";
@@ -1469,25 +1471,46 @@ function ScorersTab({ leagueId, seasonId }: { leagueId: string; seasonId: string
 }
 
 /**
- * Season MVP board — most player-of-the-match votes across the season.
- * Tournaments have had MVP voting since 20260510152021; a league had none
- * until league_mvp_votes (20260831070000).
+ * Season MVP board — decided player-of-the-match awards across the season.
+ * FR-038/O-3: the board counts decided matches (mvpAwardsBoard), never raw votes.
  */
 function SeasonMvpTab({ seasonId }: { seasonId: string }) {
-  const mvpFn = useServerFn(getSeasonMvps);
-  const { data, isLoading } = useQuery({
-    queryKey: ["league-season-mvps", seasonId],
-    queryFn: () => mvpFn({ data: { season_id: seasonId, limit: 25 } }),
+  const uid = useUserId();
+  const { data, isLoading, isError, refetch } = useQuery({
+    queryKey: ["league-season-mvp-board", seasonId, uid ?? null],
+    queryFn: () => loadSeasonLeaderData(seasonId, !!uid),
   });
 
   if (isLoading) return <div className="px-4 mt-6 text-sm text-muted-foreground">Loading…</div>;
-  const mvps = data?.mvps ?? [];
+  if (isError)
+    return (
+      <div className="px-4 mt-6">
+        <div
+          role="alert"
+          className="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-4 text-sm text-rose-100"
+        >
+          The MVP board could not load.{" "}
+          <button type="button" onClick={() => refetch()} className="underline underline-offset-4">
+            Try again
+          </button>
+        </div>
+      </div>
+    );
+  if (!data?.signedIn)
+    return (
+      <div className="px-4 mt-6">
+        <div className="rounded-2xl border border-border bg-card/40 p-6 text-center text-sm text-muted-foreground">
+          Sign in to see the season MVP board.
+        </div>
+      </div>
+    );
+
+  const mvps = mvpAwardsBoard(data.mvpResults);
   if (mvps.length === 0)
     return (
       <div className="px-4 mt-6">
         <div className="rounded-2xl border border-border bg-card/40 p-6 text-center text-sm text-muted-foreground">
-          No player-of-the-match votes yet. Players named in a squad vote from Team HQ once the
-          result is in.
+          No player-of-the-match awards yet. The board fills in as matches are decided.
         </div>
       </div>
     );
@@ -1495,21 +1518,19 @@ function SeasonMvpTab({ seasonId }: { seasonId: string }) {
   return (
     <div className="px-4 mt-5">
       <ul className="divide-y divide-border/60 overflow-hidden rounded-2xl border border-border">
-        {mvps.map((m, i) => (
-          <li key={m.userId} className="flex items-center gap-3 bg-card/60 px-3 py-3">
+        {mvps.map((m) => (
+          <li key={m.user_id} className="flex items-center gap-3 bg-card/60 px-3 py-3">
             <span className="w-6 shrink-0 text-right font-mono text-[13px] tabular-nums text-mist">
-              {i + 1}
+              {m.rank}
             </span>
-            {i === 0 && <Crown className="size-4 shrink-0 text-gold" />}
-            <p className="min-w-0 flex-1 truncate text-sm text-pearl">
-              {m.displayName ?? "Player"}
-            </p>
-            <span className="shrink-0 font-mono text-lg tabular-nums text-gold">{m.votes}</span>
+            {m.rank === 1 && <Crown className="size-4 shrink-0 text-gold" />}
+            <p className="min-w-0 flex-1 truncate text-sm text-pearl">{m.name ?? "Player"}</p>
+            <span className="shrink-0 font-mono text-lg tabular-nums text-gold">{m.count}</span>
           </li>
         ))}
       </ul>
       <p className="mt-3 text-center text-[11px] text-muted-foreground">
-        One vote per player per match, changeable. You cannot vote for yourself.
+        One award per decided match. Pending or disputed sheets and void matches count for nobody.
       </p>
     </div>
   );

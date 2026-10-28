@@ -350,7 +350,7 @@ describe("the surfaces", () => {
   it("the league page has a season MVP board", () => {
     expect(page).toContain('["mvp", "MVP"]');
     expect(page).toContain("<SeasonMvpTab");
-    expect(page).toContain("getSeasonMvps");
+    expect(page).toContain("mvpAwardsBoard");
   });
 });
 

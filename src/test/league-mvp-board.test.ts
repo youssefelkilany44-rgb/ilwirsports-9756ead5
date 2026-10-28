@@ -7,6 +7,7 @@
  * does not happen: the earliest first vote always settles it.
  */
 import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
 import {
   decideMatchMvp,
   mvpAwardsBoard,
@@ -118,5 +119,18 @@ describe("mvpAwardsBoard (T032)", () => {
     const winner = decideMatchMvp(votes).winner_user_id;
     const board = mvpAwardsBoard([result({ fixture_id: "f1", winner_user_id: winner })]);
     expect(board).toEqual([{ user_id: "a", name: "Aisyah", count: 1, rank: 1 }]);
+  });
+});
+
+describe("the public MVP tab reads the derived board (FR-038)", () => {
+  it("uses mvpAwardsBoard and never the raw vote server function", () => {
+    const src = readFileSync("src/routes/leagues.$leagueId.tsx", "utf8");
+    const start = src.indexOf("function SeasonMvpTab");
+    const end = src.indexOf("function ScoringSheet");
+    expect(start).toBeGreaterThan(-1);
+    expect(end).toBeGreaterThan(start);
+    const tab = src.slice(start, end);
+    expect(tab).toContain("mvpAwardsBoard");
+    expect(tab).not.toContain("getSeasonMvps");
   });
 });

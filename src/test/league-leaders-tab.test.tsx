@@ -5,6 +5,7 @@
  * wins, never raw votes. States: loading, error, signed out, "Leaders appear after the first recorded event".
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactElement } from "react";
@@ -203,5 +204,14 @@ describe("the View all page (T033)", () => {
     const section = goals.closest("section") as HTMLElement;
     expect(within(section).getAllByRole("listitem")).toHaveLength(6);
     expect(within(section).queryByRole("link", { name: "View all" })).toBeNull();
+  });
+});
+
+describe("the leaders board reaches the dedicated View all route", () => {
+  it("links to /leagues/$leagueId/leaders and the route tree contains it", () => {
+    const board = readFileSync("src/components/leagues/LeaderBoards.tsx", "utf8");
+    expect(board).toContain('to="/leagues/$leagueId/leaders"');
+    const tree = readFileSync("src/routeTree.gen.ts", "utf8");
+    expect(tree).toContain("'/leagues/$leagueId/leaders'");
   });
 });
