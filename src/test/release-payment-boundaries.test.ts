@@ -7,6 +7,15 @@ const webhook = readFileSync("src/routes/api.public.webhooks.hitpay.ts", "utf8")
 const audit = readFileSync("src/lib/payment-audit.server.ts", "utf8");
 const membership = readFileSync("src/lib/membership-billing.functions.ts", "utf8");
 
+/**
+ * Static assertions below read source text, so they break when a formatter
+ * wraps a condition — not when the condition changes. T205 exists because five
+ * of these had gone stale that way. Collapsing whitespace keeps the assertion
+ * about the code and not about its line breaks.
+ */
+const squash = (source: string) => source.replace(/\s+/g, " ");
+const webhookFlat = squash(webhook);
+
 describe("release payment boundaries", () => {
   it("binds successful store callbacks to the persisted provider reference and ledger money", () => {
     expect(webhook).toContain('select("id, status, provider_ref, amount_cents, currency")');
@@ -24,7 +33,7 @@ describe("release payment boundaries", () => {
   it("uses one idempotency key for return-page and initial webhook activation", () => {
     expect(webhook).toContain("`hitpay:membership-initial:${intent.id}`");
     expect(membership).toContain("`hitpay:membership-initial:${intent.id}`");
-    expect(webhook).toContain("isMembershipInitial && status === \"active\"");
+    expect(webhookFlat).toContain('isMembershipInitial && status === "active"');
   });
 
   it("makes payment status updates compare-and-set against the read snapshot", () => {
