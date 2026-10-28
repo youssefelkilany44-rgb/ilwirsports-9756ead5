@@ -77,15 +77,27 @@ function repoIdentity() {
   };
 }
 
-const sha =
-  clean(
-    process.env.GITHUB_SHA ||
-      process.env.CF_PAGES_COMMIT_SHA ||
-      process.env.VERCEL_GIT_COMMIT_SHA ||
-      process.env.COMMIT_REF ||
-      git(["rev-parse", "HEAD"], root) ||
-      git(["log", "-1", "--format=%H"], root),
-  ) || "unknown";
+/**
+ * `sha` is deliberately the ONLY field with no fallback to the committed file.
+ *
+ * `timestamp` and `branch` do fall back (lines below), because a wrong timestamp
+ * is merely imprecise. A wrong SHA is worse than no SHA: it attributes a
+ * measurement to a commit that may not be the one running. Lovable's build has
+ * no git metadata, so this resolves to "unknown" there — and consumers must
+ * treat that as a failure, not as a value. `e2e/_helpers/build-sha.ts` does.
+ *
+ * `build_source` records which branch produced the value so a reader can tell a
+ * real commit from a placeholder without guessing.
+ */
+const envSha = clean(
+  process.env.GITHUB_SHA ||
+    process.env.CF_PAGES_COMMIT_SHA ||
+    process.env.VERCEL_GIT_COMMIT_SHA ||
+    process.env.COMMIT_REF,
+);
+const gitSha = clean(git(["rev-parse", "HEAD"], root) || git(["log", "-1", "--format=%H"], root));
+const sha = envSha || gitSha || "unknown";
+const buildSource = envSha ? "env" : gitSha ? "git" : "unknown";
 
 let timestamp = Number(git(["log", "-1", "--format=%ct"], root));
 if (!Number.isFinite(timestamp) || timestamp <= 0) {
@@ -102,6 +114,9 @@ const branch = branchName();
 const { owner, name } = repoIdentity();
 const version = {
   build: sha,
+  /** "env" | "git" | "unknown" — where `build` came from. A reader must not
+   *  treat `build: "unknown"` as a commit, whatever this field says. */
+  build_source: buildSource,
   timestamp,
   branch,
   repo_owner: owner,
@@ -122,6 +137,7 @@ const ts = [
   "export const REPO_OWNER: string | null = " + ownerLiteral + ";",
   "export const REPO_NAME: string | null = " + nameLiteral + ";",
   "export const BUILD_SHA: string = " + JSON.stringify(sha) + ";",
+  "export const BUILD_SHA_SOURCE: string = " + JSON.stringify(buildSource) + ";",
   "export const BUILD_TIMESTAMP: number = " + timestamp + ";",
   "export const BUILD_BRANCH: string = " + JSON.stringify(branch) + ";",
   "",

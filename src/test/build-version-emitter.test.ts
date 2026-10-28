@@ -80,7 +80,16 @@ describe("bump-version.mjs artifact emission", { timeout: 30000 }, () => {
   it("every emitted export sits on a single line", () => {
     const { repoInfoTs } = emit({ GITHUB_REF_NAME: "HEAD\n<no-branch>" });
     const exports = repoInfoTs.split("\n").filter((l) => l.startsWith("export const"));
-    expect(exports).toHaveLength(5);
+    // Names, not a bare count: adding an export should be a deliberate act that
+    // updates this list, and a count alone would not say which one appeared.
+    expect(exports.map((l) => l.match(/^export const (\w+)/)?.[1])).toEqual([
+      "REPO_OWNER",
+      "REPO_NAME",
+      "BUILD_SHA",
+      "BUILD_SHA_SOURCE",
+      "BUILD_TIMESTAMP",
+      "BUILD_BRANCH",
+    ]);
     for (const line of exports) expect(line.trimEnd().endsWith(";")).toBe(true);
   });
 

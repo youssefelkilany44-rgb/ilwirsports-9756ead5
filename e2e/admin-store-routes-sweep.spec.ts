@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { execSync } from "node:child_process";
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { readBuildSha } from "./_helpers/build-sha";
 
 // Spec 009 S-W01/S-W02 store sweep — mirrors e2e/admin-w0-runtime-inventory.spec.ts
 // (W0, 91 non-store routes) exactly, restricted to the 25 admin.store.* files.
@@ -40,17 +41,10 @@ type Row = { file: string; route: string; classification: Class | "UNCLASSIFIED"
 let measuredSha = "UNKNOWN";
 
 async function measureSha(base: string): Promise<string> {
-  let res: Response;
-  try {
-    res = await fetch(base.replace(/\/$/, "") + "/version.json", { signal: AbortSignal.timeout(15_000) });
-  } catch (e) {
-    throw new Error(`UNREACHABLE: ${(e as Error).message} — network/CDN outage, NOT an auth failure. Do not classify anything in this state.`);
-  }
-  if (!res.ok) throw new Error(`UNREACHABLE: target answered HTTP ${res.status} — network/CDN fault, NOT an auth failure. Do not classify anything in this state.`);
-  const json = (await res.json()) as { build?: string };
-  const sha = (json.build ?? "").slice(0, 9);
-  if (!sha) throw new Error("UNREACHABLE: version.json answered but carried no build field — refusing to stamp rows with UNKNOWN.");
-  return sha;
+  // Was: `if (!sha) throw`. "unknown" is truthy, so that guard returned it and
+  // stamped every row with a value that names no commit — while the error text
+  // claimed it refused exactly that. readBuildSha validates the shape instead.
+  return readBuildSha(base);
 }
 
 function discoveredRoutes() {
