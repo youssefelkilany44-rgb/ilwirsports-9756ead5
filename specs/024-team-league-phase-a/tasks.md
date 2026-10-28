@@ -138,7 +138,7 @@ Independent test: grant L1; L1 panel opens with seven stages; L2 shows "You do n
   Acceptance: test green.
 - [ ] T044 [US6] Grant UI in `src/routes/admin.leagues.$leagueId.tsx` (A6): user lookup, seven stage checkboxes, optional expiry, revoke with reason; `admin` is not offered. Test first: `src/test/league-grant-ui.test.tsx`. [FR-024, FR-025, FR-026]
   Acceptance: test green.
-- [ ] T045 [US6] MCP guard review (no new MCP writes in Phase B): read every write path in `src/lib/mcp/tools/staff-team-league-action.ts`; confirm each requires ILWIR staff or a stage check; add a test for any path that lacks one: `src/test/league-mcp-guard.test.ts`. [FR-024, FR-025]
+- [x] T045 [US6] MCP guard review (no new MCP writes in Phase B): read every write path in `src/lib/mcp/tools/staff-team-league-action.ts`; confirm each requires ILWIR staff or a stage check; add a test for any path that lacks one: `src/test/league-mcp-guard.test.ts`. [FR-024, FR-025] — done 75a3adb0a
   Acceptance: review note in plan.md; test green.
 
 ## Phase 9: User Story 7 — "Clubs may create leagues" toggle (P2)

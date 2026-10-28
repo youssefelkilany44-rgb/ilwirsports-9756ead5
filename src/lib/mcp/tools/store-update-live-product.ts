@@ -8,6 +8,7 @@ import { productKindSchema } from "@/lib/store-product-schema";
 import { brandedUrl } from "@/lib/routes";
 import { classifyToolError } from "../_telemetry";
 import { logAdminMutation } from "./_admin-audit";
+import { withAuditOutcome } from "./_safe-store-error";
 import {
   fingerprintConfirmState,
   issueConfirmToken,
@@ -288,13 +289,17 @@ export default defineTool({
       }
     }
     return jsonResult(
-      {
+      withAuditOutcome(row, {
         product_id,
         is_live: isLive,
         changed_fields: Object.keys(columns),
         public_url: publicUrl,
-        product: { id: row?.id ?? product_id, title: row?.title ?? null, price_cents: row?.price_cents ?? null },
-      },
+        product: {
+          id: row?.id ?? product_id,
+          title: row?.title ?? null,
+          price_cents: row?.price_cents ?? null,
+        },
+      }),
       "live_product_edit",
     );
   },

@@ -63,6 +63,7 @@ describe("every audited store write tool surfaces the outcome", () => {
     "store-create-product-from-json",
     "store-attach-digital-asset",
     "store-set-product-active",
+    "store-update-live-product",
   ] as const;
 
   for (const tool of TOOLS) {
