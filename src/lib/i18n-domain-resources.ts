@@ -13,6 +13,7 @@ import { leagueCaptainCopy } from "@/lib/i18n/domains/league-captain";
 import { leagueStaffCopy } from "@/lib/i18n/domains/league-staff";
 import { leagueTeamCopy } from "@/lib/i18n/domains/league-team";
 import { leaguesCopy } from "@/lib/i18n/domains/leagues";
+import { marketingCopy } from "@/lib/i18n/domains/marketing";
 import { membershipCopy } from "@/lib/i18n/domains/membership";
 import { paymentsCopy } from "@/lib/i18n/domains/payments";
 import { sessionsLineupCopy } from "@/lib/i18n/domains/sessions-lineup";
@@ -45,6 +46,7 @@ const DOMAIN_FILES = [
   leagueStaffCopy,
   leagueTeamCopy,
   leaguesCopy,
+  marketingCopy,
   membershipCopy,
   paymentsCopy,
   sessionsLineupCopy,
@@ -74,6 +76,7 @@ const en = {
   ...leagueStaffCopy.en,
   ...leagueTeamCopy.en,
   ...leaguesCopy.en,
+  ...marketingCopy.en,
   ...membershipCopy.en,
   ...paymentsCopy.en,
   ...sessionsLineupCopy.en,

@@ -1,0 +1,214 @@
+/**
+ * 023 T27 — marketing email sender (server half).
+ *
+ * Wires the pure flow in `marketing-send.ts` to the real ledger, the real
+ * provider and the real secret. Two things are deliberately different from the
+ * transactional dispatcher:
+ *
+ *   1. This module is never imported by `send.server.ts`, and `send.server.ts`
+ *      is never imported here. The two streams share only the sender identity
+ *      (SITE_NAME / SENDER_DOMAIN / FROM_DOMAIN) exported from `send-email.ts`.
+ *   2. The ledger write goes through the service role because
+ *      `marketing_email_deliveries` is service_role-only by grant. Consent is
+ *      read with the CALLER's client, so RLS still limits it to their own row.
+ *
+ * The only user-facing entry point is a test-send: it takes no recipient, reads
+ * the caller's own verified address, and refuses when the caller has not opted
+ * in. There is no campaign blast in this file — a campaign needs an owner
+ * decision and a reviewed audience, and inventing one here would be the exact
+ * mass-mailing risk the spec forbids.
+ */
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { EmailAPIError, sendLovableEmail } from "@lovable.dev/email-js";
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { FROM_DOMAIN, SENDER_DOMAIN, SITE_NAME } from "@/lib/email-templates/send-email";
+import { DOMAIN_DICTIONARIES } from "@/lib/i18n-domain-resources";
+import type { Locale } from "@/lib/i18n";
+import {
+  signUnsubscribeToken,
+  unsubscribeUrlFor,
+  type MarketingConsentRow,
+} from "@/lib/email/marketing-consent";
+import {
+  deliverMarketingEmail,
+  marketingFooter,
+  type MarketingLedger,
+  type MarketingSendResult,
+  type MarketingTransport,
+} from "@/lib/email/marketing-send";
+
+/** Postgres unique-violation. The partial index from 20261029120000 raises it. */
+const UNIQUE_VIOLATION = "23505";
+
+const ledger: MarketingLedger = {
+  async claim({ campaignId, userId }) {
+    // Insert-first: the database decides, so two workers racing on the same
+    // (campaign, user) cannot both get "claimed".
+    const { error } = await supabaseAdmin
+      .from("marketing_email_deliveries")
+      .insert({ campaign_id: campaignId, user_id: userId, status: "queued" });
+    if (!error) return "claimed";
+    if (error.code === UNIQUE_VIOLATION) return "duplicate";
+    throw new Error(`marketing_ledger_claim_failed:${error.code ?? "unknown"}`);
+  },
+
+  async settle({ campaignId, userId, status, providerMessageId, errorCode }) {
+    // Scoped to the `queued` row we claimed, so a late settle can never
+    // overwrite a different delivery.
+    const { error } = await supabaseAdmin
+      .from("marketing_email_deliveries")
+      .update({
+        status,
+        provider_message_id: providerMessageId ?? null,
+        error_code: errorCode ?? null,
+      })
+      .eq("campaign_id", campaignId)
+      .eq("user_id", userId)
+      .eq("status", "queued");
+    if (error) console.error("[marketing] ledger settle failed", { code: error.code });
+  },
+};
+
+const transport: MarketingTransport = {
+  async send(args) {
+    const apiKey = process.env.LOVABLE_API_KEY;
+    if (!apiKey) throw new Error("LOVABLE_API_KEY is not configured");
+    try {
+      const res = await sendLovableEmail(
+        {
+          to: args.to,
+          from: `${SITE_NAME} <noreply@${FROM_DOMAIN}>`,
+          sender_domain: SENDER_DOMAIN,
+          subject: args.subject,
+          html: args.html,
+          text: args.text,
+          purpose: args.purpose,
+          label: args.label,
+          // The managed API has no `headers` field: it attaches
+          // List-Unsubscribe from this token. `args.headers` is produced by the
+          // sender and is what a raw-SMTP transport would set verbatim.
+          unsubscribe_token: args.unsubscribeToken,
+          idempotency_key: args.idempotencyKey,
+        },
+        { apiKey, sendUrl: process.env.LOVABLE_SEND_URL },
+      );
+      if (!res.success) throw new Error("provider returned success=false");
+      return { sent: true, messageId: res.message_id ?? args.idempotencyKey };
+    } catch (error) {
+      if (error instanceof EmailAPIError && error.code === "recipient_suppressed") {
+        return { sent: false, reason: "recipient_suppressed" };
+      }
+      throw error;
+    }
+  },
+};
+
+function marketingOrigin(): string {
+  return (process.env.PUBLIC_APP_ORIGIN ?? "").replace(/\/+$/, "") || "https://ilwirsports.app";
+}
+
+function footerLabel(locale: Locale, key: "marketing.footer.why" | "marketing.footer.unsubscribe"): string {
+  const dictionary = DOMAIN_DICTIONARIES[locale] as Record<string, string>;
+  return dictionary[key] ?? DOMAIN_DICTIONARIES.en[key];
+}
+
+/** A plain, truthful test message. No offer, no price, no invented product. */
+function testMessage(locale: Locale, unsubscribeUrl: string) {
+  const footer = marketingFooter({
+    labels: {
+      why: footerLabel(locale, "marketing.footer.why"),
+      unsubscribe: footerLabel(locale, "marketing.footer.unsubscribe"),
+    },
+    unsubscribeUrl,
+  });
+  const subject = "ILWIR SPORTS — marketing email test";
+  const html = [
+    `<div style="font-family:system-ui,-apple-system,sans-serif;max-width:560px;margin:0 auto;padding:24px;color:#18181b">`,
+    `<h1 style="font-size:20px;margin:0 0 12px">Marketing email test</h1>`,
+    `<p style="font-size:14px;line-height:1.6;margin:0 0 12px">This is a test of the ILWIR SPORTS marketing email path, sent to your own address.</p>`,
+    `<p style="font-size:14px;line-height:1.6;margin:0">It is not an offer and nothing in it can be bought.</p>`,
+    footer.html,
+    `</div>`,
+  ].join("");
+  const text = [
+    "Marketing email test",
+    "",
+    "This is a test of the ILWIR SPORTS marketing email path, sent to your own address.",
+    "It is not an offer and nothing in it can be bought.",
+    "",
+    footer.text,
+  ].join("\n");
+  return { subject, html, text };
+}
+
+const TestSendInput = z.object({
+  /** The caller's own UI locale. Only affects the footer copy. */
+  locale: z.enum(["en", "ms", "ar", "id", "tr", "ur", "fr"]).optional(),
+});
+
+/**
+ * Send one marketing email to the signed-in admin's own address.
+ *
+ * - No recipient parameter exists, so this cannot be pointed at a player.
+ * - Admin role is re-checked server-side before anything is read or sent.
+ * - Consent is honoured, not bypassed: an admin who has not opted in gets
+ *   `not_opted_in` and must turn the switch on first. The gate has no exception
+ *   for testing, because an exception is how a gate stops being a gate.
+ */
+export const sendMarketingTestEmail = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => TestSendInput.parse(d ?? {}))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as { supabase: any; userId: string };
+
+    const { data: isAdmin, error: roleErr } = await supabase.rpc("has_role", {
+      _user_id: userId,
+      _role: "admin",
+    });
+    if (roleErr) throw new Error("role_check_failed");
+    if (!isAdmin) throw new Error("Forbidden: admin role required");
+
+    // The recipient is the caller's own verified address. It is read from the
+    // session, never from the request, so this cannot be aimed at a player.
+    const { data: auth } = await supabase.auth.getUser();
+    const recipientEmail = auth?.user?.email as string | undefined;
+    if (!recipientEmail) throw new Error("no_verified_email");
+
+    const { data: consentRow } = await supabase
+      .from("marketing_email_consent")
+      .select("user_id, opted_in, opted_in_at, unsubscribed_at")
+      .eq("user_id", userId)
+      .maybeSingle();
+
+    const origin = marketingOrigin();
+    if (!/^https:\/\//.test(origin)) {
+      throw new Error("Marketing email needs an https origin (set PUBLIC_APP_ORIGIN).");
+    }
+
+    const locale = (data?.locale ?? "en") as Locale;
+    const campaignId = crypto.randomUUID();
+    const unsubscribeToken = await signUnsubscribeToken({
+      userId,
+      secret: process.env.SIGNED_ACTION_SECRET,
+      nowMs: Date.now(),
+    });
+    const unsubscribeUrl = unsubscribeUrlFor(origin, unsubscribeToken);
+    const message = testMessage(locale, unsubscribeUrl);
+
+    const result = await deliverMarketingEmail({
+      campaignId,
+      userId,
+      recipientEmail,
+      subject: message.subject,
+      html: message.html,
+      text: message.text,
+      unsubscribeToken,
+      unsubscribeUrl,
+      consent: (consentRow as MarketingConsentRow | null) ?? null,
+      ledger,
+      transport,
+    });
+    return { ...result, campaignId };
+  });

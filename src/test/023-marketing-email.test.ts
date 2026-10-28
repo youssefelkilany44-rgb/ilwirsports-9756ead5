@@ -18,7 +18,9 @@ import {
   type MarketingConsentRow,
 } from "@/lib/email/marketing-consent";
 
-const ROOT = "/home/user/ilwirsports-9756ead5";
+// Repo-relative, like every other source-scanning test. A hardcoded absolute
+// path made the whole separation block skip on any other machine.
+const ROOT = process.cwd();
 const SECRET = "marketing-test-secret-0123456789abcdef-0123456789";
 const UID_A = "11111111-1111-4111-8111-111111111111";
 const UID_B = "22222222-2222-4222-8222-222222222222";

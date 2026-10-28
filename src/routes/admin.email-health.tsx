@@ -5,6 +5,8 @@ import { safeSubscribe, safeRemoveChannel } from "@/integrations/supabase/safe-c
 import { currentSession } from "@/lib/current-user";
 import { toast } from "sonner";
 import { listEmailDispatches } from "@/lib/admin/email-failures.functions";
+import { sendMarketingTestEmail } from "@/lib/email/marketing-send.server";
+import { useI18n } from "@/lib/i18n";
 import {
   listRecentEmailSendFailures,
   listEmailAlerts,
@@ -55,6 +57,7 @@ function redact(e?: string | null) {
 }
 
 function EmailHealthPage() {
+  const { locale } = useI18n();
   const [data, setData] = useState<{
     rows: Row[];
     counts: Record<string, number>;
@@ -75,6 +78,13 @@ function EmailHealthPage() {
   const [testEmail, setTestEmail] = useState("");
   const [testResult, setTestResult] = useState<any>(null);
   const [testRunning, setTestRunning] = useState(false);
+
+  // 023 T27 — marketing test send. No recipient field on purpose: the server
+  // fn reads the caller's own address, so this control cannot be aimed at anyone.
+  const [marketingSending, setMarketingSending] = useState(false);
+  const [marketingResult, setMarketingResult] = useState<
+    { sent: boolean; reason?: string; campaignId?: string } | { error: string } | null
+  >(null);
 
   // Email-send-log failures + alerts state
   const [failures, setFailures] = useState<RecentEmailFailure[]>([]);
@@ -186,6 +196,23 @@ function EmailHealthPage() {
       );
     } catch (e: any) {
       toast.error(e?.message ?? "Failed to acknowledge");
+    }
+  }
+
+  /**
+   * 023 T27 — send one marketing email to the caller's own address.
+   * The server fn takes no recipient; `locale` only picks the footer language.
+   */
+  async function runMarketingTest() {
+    setMarketingSending(true);
+    setMarketingResult(null);
+    try {
+      const res = await sendMarketingTestEmail({ data: { locale } });
+      setMarketingResult(res);
+    } catch (e: any) {
+      setMarketingResult({ error: e?.message ?? "Marketing test send failed" });
+    } finally {
+      setMarketingSending(false);
     }
   }
 
@@ -413,6 +440,45 @@ function EmailHealthPage() {
             {JSON.stringify(testResult, null, 2)}
           </pre>
         )}
+      </section>
+
+      {/* 023 T27 — marketing test send */}
+      <section className="mb-6 rounded-xl border border-border bg-card p-4">
+        <h2 className="text-sm font-semibold text-foreground">Marketing test send</h2>
+        <p className="mt-1 text-xs text-muted-foreground">
+          Sends one marketing email to <strong>your own</strong> address, in your language, with the
+          unsubscribe footer and one-click headers. There is no recipient field: this control cannot
+          reach a player. It is not an offer. Requires marketing opt-in in Settings — the consent gate
+          has no test exception.
+        </p>
+        <div className="mt-3 flex flex-wrap items-center gap-3">
+          <button
+            onClick={runMarketingTest}
+            disabled={marketingSending}
+            className="rounded-md bg-emerald-500/20 px-3 py-2 text-sm font-semibold text-foreground ring-1 ring-emerald-400/30 hover:bg-emerald-500/30 disabled:opacity-50"
+          >
+            {marketingSending ? "Sending…" : "Send marketing test to myself"}
+          </button>
+          {marketingResult && "error" in marketingResult && (
+            <span className="text-xs text-rose-300">{marketingResult.error}</span>
+          )}
+          {marketingResult && !("error" in marketingResult) && marketingResult.sent && (
+            <span className="text-xs text-emerald-300">
+              Sent · message {marketingResult.campaignId?.slice(0, 8)}
+            </span>
+          )}
+          {marketingResult && !("error" in marketingResult) && !marketingResult.sent && (
+            <span className="text-xs text-amber-300">
+              {marketingResult.reason === "not_opted_in"
+                ? "Not sent — turn on marketing emails in Settings first."
+                : marketingResult.reason === "already_sent"
+                  ? "Not sent — this campaign already went to you."
+                  : marketingResult.reason === "suppressed"
+                    ? "Not sent — the provider suppressed this address."
+                    : "Not sent — the send failed. Check the failure log above."}
+            </span>
+          )}
+        </div>
       </section>
 
       {/* Filters */}
