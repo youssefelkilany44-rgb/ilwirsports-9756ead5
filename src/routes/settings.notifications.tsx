@@ -19,6 +19,7 @@ import { sendTestPushToSelf } from "@/lib/push-test.functions";
 import { track } from "@/lib/analytics";
 import { toast } from "sonner";
 import { PushSubscribeCard } from "@/components/notifications/PushSubscribeCard";
+import { WhatsAppOptInRow } from "@/components/settings/WhatsAppOptInRow";
 import { usePushState } from "@/hooks/use-push-state";
 import { BackButton } from "@/components/navigation/BackButton";
 import {
@@ -533,6 +534,11 @@ function NotificationsSettingsPage() {
         {/* Marketing email opt-in (default OFF; transactional mail is unaffected) */}
         <SettingsGroup title="Marketing emails" icon={AtSign}>
           <MarketingEmailRow />
+        </SettingsGroup>
+
+        {/* WhatsApp session links (026 T051; default OFF, phone-verified only) */}
+        <SettingsGroup title="WhatsApp" icon={MessageCircle}>
+          <WhatsAppOptInRow />
         </SettingsGroup>
 
         {/* Test push */}

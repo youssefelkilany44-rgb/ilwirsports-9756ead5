@@ -13531,6 +13531,57 @@ export type Database = {
           },
         ]
       }
+      whatsapp_message_log: {
+        Row: {
+          created_at: string
+          id: string
+          kind: string
+          provider_message_id: string | null
+          session_id: string | null
+          status: string
+          template: string
+          user_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          kind: string
+          provider_message_id?: string | null
+          session_id?: string | null
+          status?: string
+          template: string
+          user_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          kind?: string
+          provider_message_id?: string | null
+          session_id?: string | null
+          status?: string
+          template?: string
+          user_id?: string | null
+        }
+        Relationships: []
+      }
+      whatsapp_preferences: {
+        Row: {
+          opted_in: boolean
+          opted_in_at: string | null
+          user_id: string
+        }
+        Insert: {
+          opted_in?: boolean
+          opted_in_at?: string | null
+          user_id: string
+        }
+        Update: {
+          opted_in?: boolean
+          opted_in_at?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       wishlist_alert_events: {
         Row: {
           created_at: string
