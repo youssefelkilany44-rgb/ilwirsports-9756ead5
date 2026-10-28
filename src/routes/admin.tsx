@@ -49,6 +49,14 @@ import { useI18n } from "@/lib/i18n";
 // authorize, so let the browser run beforeLoad on initial navigation too.
 export const Route = createFileRoute("/admin")({
   ssr: false,
+  // Hovering a nav link must not spend a server call. With the router's
+  // `defaultPreload: "intent"` this route was re-running the staff gate on
+  // every hover and touch, so a single slow answer could park the match in
+  // error before the user even clicked.
+  preload: false,
+  // A child navigation (store tab → store tab) reuses the loaded layout. The
+  // gate is re-checked when this window expires, not on every click.
+  staleTime: 5 * 60_000,
   pendingComponent: () => <FullPageLoader label="Loading admin" />,
   head: () => ({
     meta: [{ title: "Admin · ILWIR" }, { name: "robots", content: "noindex,nofollow" }],
@@ -72,15 +80,17 @@ export const Route = createFileRoute("/admin")({
       await authBoot.ready();
     }
 
-    await requireAdminSession("admin.beforeLoad", location.pathname);
+    const { userId } = await requireAdminSession("admin.beforeLoad", location.pathname);
 
     try {
-      // Spec 017 FR-017-12 (D-018): a cold hard-reload could sit on
-      // "Loading admin" forever when this server call never settled. Cap it,
-      // so the errorComponent (with retry) renders instead of an endless spinner.
-      const { withTimeout } = await import("@/lib/timeout");
-      const res = await withTimeout(getStaffRole(), 8_000, "admin staff check");
-      if (!res?.isStaff) {
+      // Spec 017 FR-017-12 (D-018) kept the cold-reload spinner honest, but an
+      // 8 s cap with no cache turned one slow answer into a console-wide
+      // "Admin unavailable". The gate now answers from a 10-minute cache, caps
+      // at 15 s, retries a timeout once, and falls back to the last known
+      // answer before it ever gives up.
+      const { ensureStaffAccess } = await import("@/lib/admin-staff-gate");
+      const isStaff = await ensureStaffAccess({ userId, check: () => getStaffRole() });
+      if (!isStaff) {
         traceRedirect("admin.beforeLoad", "/", {
           pathname: location.pathname,
           reason: "not-staff",
@@ -94,7 +104,7 @@ export const Route = createFileRoute("/admin")({
     }
   },
   component: AdminShellGated,
-  errorComponent: ({ error: rawError }) => { const error = rawError instanceof Error ? rawError : new Error(String(rawError));
+  errorComponent: ({ error: rawError, reset }) => { const error = rawError instanceof Error ? rawError : new Error(String(rawError));
     // D3-F5 / D4-F4 — a deliberate denial is not a crash. A store_manager IS
     // staff, so beforeLoad lets them in; the read behind the page then refuses
     // them, and this boundary used to render "Admin unavailable" for that —
@@ -135,11 +145,27 @@ export const Route = createFileRoute("/admin")({
               </p>
             </>
           ) : (
-            <p className="text-sm text-muted-foreground">{error.message}</p>
+            <p className="text-sm text-muted-foreground">
+              {/timed out/i.test(error.message)
+                ? "The console could not confirm your staff role in time. You are still signed in — try again, or reload the page."
+                : error.message}
+            </p>
           )}
-          <Link to={"/admin/login" as any} className="tap-44 inline-block text-emerald-300 underline">
-            Go to admin sign-in
-          </Link>
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            <button
+              type="button"
+              onClick={reset}
+              className="tap-44 rounded-lg border border-emerald-400/40 bg-emerald-500/10 px-4 py-2 text-sm font-medium text-emerald-200 hover:bg-emerald-500/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/70"
+            >
+              Try again
+            </button>
+            <Link
+              to={"/admin/login" as any}
+              className="tap-44 inline-block text-sm text-emerald-300 underline"
+            >
+              Go to admin sign-in
+            </Link>
+          </div>
         </div>
       </div>
     );
