@@ -192,7 +192,12 @@ function NewSessionPage() {
   const { t } = useI18n();
   const [step, setStep] = useState(0);
   const [submitting, setSubmitting] = useState(false);
-  const [completion, setCompletion] = useState<{ id: string; title: string } | null>(null);
+  const [completion, setCompletion] = useState<{
+    id: string;
+    title: string;
+    /** Additional occurrences created for a recurring session. */
+    seriesCreated?: number;
+  } | null>(null);
   // Live session id, set immediately after server returns — drives realtime slots indicator.
   const [liveSessionId, setLiveSessionId] = useState<string | null>(null);
   const [draftRestored, setDraftRestored] = useState(false);
@@ -545,7 +550,11 @@ function NewSessionPage() {
       qc.invalidateQueries({ queryKey: ["my-sessions-grouped"] });
 
       setLiveSessionId(row.id);
-      setCompletion({ id: row.id, title: form.title });
+      setCompletion({
+        id: row.id,
+        title: form.title,
+        seriesCreated: Number(row.series_created) || 0,
+      });
       clearDraft();
 
       // FR-011: the lineup is saved after the session exists. A failure here is a soft
@@ -652,7 +661,11 @@ function NewSessionPage() {
         tone="emerald"
         eyebrow="Session live"
         title={completion ? `${completion.title} is on.` : ""}
-        subtitle={tagline || "Your matchday is locked in. Rally your squad and step on."}
+        subtitle={
+          completion?.seriesCreated
+            ? `${completion.seriesCreated + 1} sessions created in this series.`
+            : tagline || "Your matchday is locked in. Rally your squad and step on."
+        }
         icon={Flame}
         autoCloseMs={1700}
         onDone={() =>

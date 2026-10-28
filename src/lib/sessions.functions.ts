@@ -462,6 +462,35 @@ export async function createSessionCore(supabase: any, userId: string, data: Ses
       }
     }
 
+    // FR-014 / T231: a recurrence rule creates the rest of the series. The
+    // parent is already committed, so a series failure is reported on the row
+    // rather than thrown — a host must never see "failed" for a session that
+    // exists. The RPC is idempotent on (parent_session_id, start_at).
+    if (cleaned.recurrence_rule) {
+      try {
+        const { additionalOccurrenceStarts } = await import("@/lib/session-recurrence");
+        const starts = additionalOccurrenceStarts(
+          cleaned.recurrence_rule,
+          (row.start_at as string | null) ?? cleaned.start_at,
+        );
+        if (starts.length) {
+          const { data: created, error: seriesErr } = await supabase.rpc(
+            "create_session_series" as never,
+            { p_parent_id: row.id, p_starts: starts } as never,
+          );
+          if (seriesErr) {
+            console.warn("[createSession] series creation failed", seriesErr.message);
+            row.series_created = 0;
+          } else {
+            row.series_created = ((created ?? []) as unknown[]).length;
+          }
+        }
+      } catch (seriesErr) {
+        console.warn("[createSession] series creation skipped", (seriesErr as Error).message);
+        row.series_created = 0;
+      }
+    }
+
     return row;
   }
 }
