@@ -37,6 +37,8 @@ import { cn } from "@/lib/utils";
 import { useI18n, LOCALES, LOCALE_META, type Locale } from "@/lib/i18n";
 import { LOCALE_TO_BCP47, recognizerLangFor, pickBestVoice } from "@/lib/ask-ilwir/voice-locale";
 import { classifyAsk } from "@/lib/ask-ilwir/intent";
+import { chipsForIntent } from "@/lib/ask-ilwir/reply-chips";
+import { AskMessageList, type AskMessage } from "@/components/ask-ilwir/AskMessageList";
 
 // Auto-hide route guards. Pathname prefixes hide the pill entirely.
 // Store + product surfaces own the bottom-right zone with the sticky buy bar,
@@ -61,7 +63,7 @@ const HIDDEN_MATCHERS: RegExp[] = [
   /^\/staff\/arena(\/|$)/,
 ];
 
-type Msg = { id: string; role: "user" | "assistant"; text: string };
+type Msg = AskMessage;
 
 function shouldHide(path: string): boolean {
   if (HIDDEN_PREFIXES.some((p) => path === p || path.startsWith(`${p}/`))) return true;
@@ -376,6 +378,8 @@ function FloatingAskPillInner() {
   const [open, setOpen] = React.useState(false);
   const [dismissed, setDismissed] = React.useState(false);
   const [messages, setMessages] = React.useState<Msg[]>([]);
+  /** Ways forward after a conversational reply; cleared by a data answer. */
+  const [suggestions, setSuggestions] = React.useState<readonly string[]>([]);
   const [input, setInput] = React.useState("");
   const [listening, setListening] = React.useState(false);
   const [speakOn, setSpeakOn] = React.useState(false);
@@ -665,7 +669,7 @@ function FloatingAskPillInner() {
     async (text: string) => {
       const clean = text.trim();
       if (!clean || pending) return;
-      const userMsg: Msg = { id: safeUuid(), role: "user", text: clean };
+      const userMsg: Msg = { id: safeUuid(), role: "user", text: clean, at: Date.now() };
       setMessages((m) => [...m, userMsg]);
       setInput("");
       setErrorNote(null);
@@ -673,6 +677,9 @@ function FloatingAskPillInner() {
       let answer = "";
       try {
         const intent = classify(clean);
+        // 026 T034: a conversational reply always leaves a way forward; a
+        // data answer (sessions found, profile shown) does not need chips.
+        setSuggestions(chipsForIntent(intent.kind));
         switch (intent.kind) {
           case "greeting":
             answer =
@@ -752,7 +759,10 @@ function FloatingAskPillInner() {
       } finally {
         setPending(false);
       }
-      setMessages((m) => [...m, { id: safeUuid(), role: "assistant", text: answer }]);
+      setMessages((m) => [
+        ...m,
+        { id: safeUuid(), role: "assistant", text: answer, at: Date.now() },
+      ]);
       speak(answer);
     },
     [classify, speak, pending],
@@ -1121,57 +1131,21 @@ function FloatingAskPillInner() {
                 <span>{errorNote}</span>
               </div>
             )}
-            {pending && (
-              <div
-                role="status"
-                aria-live="polite"
-                className="mx-4 mt-2 rounded-xl border border-emerald-400/25 bg-emerald-500/10 px-3 py-2 text-[11px] text-emerald-200"
-              >
-                Thinking…
-              </div>
-            )}
-
             {/* Body */}
             <div className="flex-1 overflow-y-auto px-4 pt-3">
               <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-3">
-                {messages.length === 0 ? (
-                  <div className="space-y-3">
-                    <p className="text-[13px] text-white/80">
-                      As-Salāmu 'Alaykum — pick a topic or ask anything.
-                    </p>
-                    <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
-                      {promptsForMode.map((s) => (
-                        <button
-                          key={s}
-                          type="button"
-                          onClick={() => {
-                            void send(s);
-                          }}
-                          disabled={pending}
-                          className="rounded-xl border border-white/10 bg-neutral-900/60 px-3 py-2 text-left text-[12px] font-medium text-white/90 transition hover:border-emerald-400/50 hover:bg-emerald-500/10 disabled:opacity-50"
-                        >
-                          {s}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                ) : (
-                  <ul className="space-y-2">
-                    {messages.map((m) => (
-                      <li
-                        key={m.id}
-                        className={cn(
-                          "max-w-[85%] rounded-2xl px-3 py-2 text-[13px] leading-snug",
-                          m.role === "user"
-                            ? "ml-auto bg-emerald-600 text-white"
-                            : "bg-white/[0.05] text-white/90",
-                        )}
-                      >
-                        {m.text}
-                      </li>
-                    ))}
-                  </ul>
-                )}
+                <AskMessageList
+                  messages={messages}
+                  prompts={promptsForMode}
+                  pending={pending}
+                  onPrompt={(prompt) => {
+                    void send(prompt);
+                  }}
+                  locale={locale}
+                  typingLabel="Thinking…"
+                  suggestions={suggestions}
+                  greeting="As-Salāmu 'Alaykum — pick a topic or ask anything."
+                />
               </div>
             </div>
 
