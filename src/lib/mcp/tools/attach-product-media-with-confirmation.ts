@@ -1,13 +1,14 @@
 import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
-import { requireAdmin, guardError, errorResult, jsonResult, supabaseServiceRole } from "./_admin";
+import { requireStaff, guardStaffError, STORE_ROLES } from "./_staff";
+import { errorResult, jsonResult, supabaseServiceRole } from "./_admin";
 import { safeStoreToolError } from "./_safe-store-error";
 
 export default defineTool({
   name: "attach_product_media_with_confirmation",
   title: "Attach approved media to a product draft",
   description:
-    "Admin-only. Preview, then confirm attachment of an owned/licensed public image to an inactive product draft. Rehosts the asset in ILWIR storage, optionally applies the catalog frame, and never publishes the product. Media must meet docs/store/product-media-standard.md (1600x2000 4:5 main, 1200px min edge, alt required, <=1.5MB webp/avif); publish readiness refuses missing_alt and bad_image_format.",
+    "Admin or store manager. Preview, then confirm attachment of an owned/licensed public image to an inactive product draft. Rehosts the asset in ILWIR storage, optionally applies the catalog frame, and never publishes the product. Media must meet docs/store/product-media-standard.md (1600x2000 4:5 main, 1200px min edge, alt required, <=1.5MB webp/avif); publish readiness refuses missing_alt and bad_image_format.",
   inputSchema: {
     product_id: z.string().uuid(),
     image_url: z.string().url(),
@@ -27,8 +28,10 @@ export default defineTool({
     { product_id, image_url, rights, use_ilwir_frame, alt, confirm, trace_id },
     ctx,
   ) => {
-    const guard = await requireAdmin(ctx);
-    if (!guard.ok) return guardError(guard);
+    // 025 S014: attaching media to an existing product is day-to-day store work and
+    // does not change money or publication state, so the store manager may do it.
+    const guard = await requireStaff(ctx, STORE_ROLES);
+    if (!guard.ok) return guardStaffError(guard);
     const sb = supabaseServiceRole();
     const { data: product, error } = await sb
       .from("products")

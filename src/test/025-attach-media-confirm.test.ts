@@ -17,6 +17,19 @@ const db = vi.hoisted(() => ({
 
 vi.mock("@/lib/brand-image-asset.server", () => ({ brandImageAssetForStore: db.stored }));
 
+// 025 S014: the guard is the store-manager one now, so the mock lives on _staff.
+vi.mock("@/lib/mcp/tools/_staff", async (importOriginal) => {
+  const real = await importOriginal<typeof import("@/lib/mcp/tools/_staff")>();
+  return {
+    ...real,
+    requireStaff: db.requireAdmin,
+    guardStaffError: (g: { code: string; error: string }) => ({
+      isError: true,
+      structuredContent: { error: { code: g.code, message: g.error } },
+    }),
+  };
+});
+
 vi.mock("@/lib/mcp/tools/_admin", async (importOriginal) => {
   const real = await importOriginal<typeof import("@/lib/mcp/tools/_admin")>();
   return {

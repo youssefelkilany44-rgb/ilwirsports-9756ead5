@@ -20,10 +20,15 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/mcp/tools/_admin", () => ({
-  requireAdmin: mocks.requireAdmin,
-  guardError: mocks.guardError,
   errorResult: mocks.errorResult,
   jsonResult: mocks.jsonResult,
+}));
+
+// 025 S014: reading feed status is store-manager work now.
+vi.mock("@/lib/mcp/tools/_staff", () => ({
+  STORE_ROLES: ["admin", "super_admin", "store_manager"],
+  requireStaff: mocks.requireAdmin,
+  guardStaffError: mocks.guardError,
 }));
 
 vi.mock("@/lib/store-feed.server", () => ({
