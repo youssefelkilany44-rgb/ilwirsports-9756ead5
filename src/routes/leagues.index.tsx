@@ -69,7 +69,7 @@ function LeaguesIndex() {
       {/* The page listed leagues and said nothing about where they come from:
           no create control for a club owner who is allowed one, and no
           explanation for a member who is not. Both sides now get an answer. */}
-      <div className="mt-5 px-4">
+      <div className="mt-5 flex flex-wrap items-center gap-2 px-4">
         {canOrganize ? (
           <Link
             to="/leagues/new"
@@ -81,6 +81,14 @@ function LeaguesIndex() {
         ) : (
           <CompeteGuide canOrganize={false} />
         )}
+        {/* A league is a competition; a team is who plays in it. The two were
+            only reachable through a season page, so the directory had no door. */}
+        <Link
+          to="/teams"
+          className="inline-flex items-center gap-2 rounded-full border border-border px-4 py-2 text-sm text-foreground"
+        >
+          {t("teams.title")}
+        </Link>
       </div>
 
       {/* Two products have always shared this list: a Team League season with

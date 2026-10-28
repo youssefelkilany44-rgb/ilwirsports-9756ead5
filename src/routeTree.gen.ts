@@ -252,6 +252,8 @@ import { Route as SettingsSportsRouteImport } from './routes/settings.sports'
 import { Route as SettingsSupportRouteImport } from './routes/settings.support'
 import { Route as SportsSportRouteImport } from './routes/sports.$sport'
 import { Route as StaffArenaRouteImport } from './routes/staff.arena'
+import { Route as TeamsIndexRouteImport } from './routes/teams.index'
+import { Route as TeamsTeamIdRouteImport } from './routes/teams.$teamId'
 import { Route as TournamentIdRouteImport } from './routes/tournament.$id'
 import { Route as TournamentsIndexRouteImport } from './routes/tournaments.index'
 import { Route as TournamentsTournamentIdRouteImport } from './routes/tournaments.$tournamentId'
@@ -1669,6 +1671,16 @@ const StaffArenaRoute = StaffArenaRouteImport.update({
   path: '/staff/arena',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TeamsIndexRoute = TeamsIndexRouteImport.update({
+  id: '/teams/',
+  path: '/teams/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TeamsTeamIdRoute = TeamsTeamIdRouteImport.update({
+  id: '/teams/$teamId',
+  path: '/teams/$teamId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TournamentIdRoute = TournamentIdRouteImport.update({
   id: '/tournament/$id',
   path: '/tournament/$id',
@@ -2848,6 +2860,7 @@ export interface FileRoutesByFullPath {
   '/settings/support': typeof SettingsSupportRouteWithChildren
   '/sports/$sport': typeof SportsSportRouteWithChildren
   '/staff/arena': typeof StaffArenaRoute
+  '/teams/$teamId': typeof TeamsTeamIdRoute
   '/tournament/$id': typeof TournamentIdRoute
   '/tournaments/$tournamentId': typeof TournamentsTournamentIdRouteWithChildren
   '/tournaments/new': typeof TournamentsNewRoute
@@ -2859,6 +2872,7 @@ export interface FileRoutesByFullPath {
   '/admin/': typeof AdminIndexRoute
   '/blog/': typeof BlogIndexRoute
   '/leagues/': typeof LeaguesIndexRoute
+  '/teams/': typeof TeamsIndexRoute
   '/tournaments/': typeof TournamentsIndexRoute
   '/$locale/club/$slug': typeof LocaleClubSlugRoute
   '/$locale/session/$slug': typeof LocaleSessionSlugRoute
@@ -3262,6 +3276,7 @@ export interface FileRoutesByTo {
   '/settings/support': typeof SettingsSupportRouteWithChildren
   '/sports/$sport': typeof SportsSportRouteWithChildren
   '/staff/arena': typeof StaffArenaRoute
+  '/teams/$teamId': typeof TeamsTeamIdRoute
   '/tournament/$id': typeof TournamentIdRoute
   '/tournaments/$tournamentId': typeof TournamentsTournamentIdRouteWithChildren
   '/tournaments/new': typeof TournamentsNewRoute
@@ -3273,6 +3288,7 @@ export interface FileRoutesByTo {
   '/admin': typeof AdminIndexRoute
   '/blog': typeof BlogIndexRoute
   '/leagues': typeof LeaguesIndexRoute
+  '/teams': typeof TeamsIndexRoute
   '/tournaments': typeof TournamentsIndexRoute
   '/$locale/club/$slug': typeof LocaleClubSlugRoute
   '/$locale/session/$slug': typeof LocaleSessionSlugRoute
@@ -3680,6 +3696,7 @@ export interface FileRoutesById {
   '/settings/support': typeof SettingsSupportRouteWithChildren
   '/sports/$sport': typeof SportsSportRouteWithChildren
   '/staff/arena': typeof StaffArenaRoute
+  '/teams/$teamId': typeof TeamsTeamIdRoute
   '/tournament/$id': typeof TournamentIdRoute
   '/tournaments/$tournamentId': typeof TournamentsTournamentIdRouteWithChildren
   '/tournaments/new': typeof TournamentsNewRoute
@@ -3692,6 +3709,7 @@ export interface FileRoutesById {
   '/admin/': typeof AdminIndexRoute
   '/blog/': typeof BlogIndexRoute
   '/leagues/': typeof LeaguesIndexRoute
+  '/teams/': typeof TeamsIndexRoute
   '/tournaments/': typeof TournamentsIndexRoute
   '/$locale/club/$slug': typeof LocaleClubSlugRoute
   '/$locale/session/$slug': typeof LocaleSessionSlugRoute
@@ -4100,6 +4118,7 @@ export interface FileRouteTypes {
     | '/settings/support'
     | '/sports/$sport'
     | '/staff/arena'
+    | '/teams/$teamId'
     | '/tournament/$id'
     | '/tournaments/$tournamentId'
     | '/tournaments/new'
@@ -4111,6 +4130,7 @@ export interface FileRouteTypes {
     | '/admin/'
     | '/blog/'
     | '/leagues/'
+    | '/teams/'
     | '/tournaments/'
     | '/$locale/club/$slug'
     | '/$locale/session/$slug'
@@ -4514,6 +4534,7 @@ export interface FileRouteTypes {
     | '/settings/support'
     | '/sports/$sport'
     | '/staff/arena'
+    | '/teams/$teamId'
     | '/tournament/$id'
     | '/tournaments/$tournamentId'
     | '/tournaments/new'
@@ -4525,6 +4546,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/blog'
     | '/leagues'
+    | '/teams'
     | '/tournaments'
     | '/$locale/club/$slug'
     | '/$locale/session/$slug'
@@ -4931,6 +4953,7 @@ export interface FileRouteTypes {
     | '/settings/support'
     | '/sports/$sport'
     | '/staff/arena'
+    | '/teams/$teamId'
     | '/tournament/$id'
     | '/tournaments/$tournamentId'
     | '/tournaments/new'
@@ -4943,6 +4966,7 @@ export interface FileRouteTypes {
     | '/admin/'
     | '/blog/'
     | '/leagues/'
+    | '/teams/'
     | '/tournaments/'
     | '/$locale/club/$slug'
     | '/$locale/session/$slug'
@@ -5237,6 +5261,7 @@ export interface RootRouteChildren {
   SessionsNewRoute: typeof SessionsNewRouteWithChildren
   SportsSportRoute: typeof SportsSportRouteWithChildren
   StaffArenaRoute: typeof StaffArenaRoute
+  TeamsTeamIdRoute: typeof TeamsTeamIdRoute
   TournamentIdRoute: typeof TournamentIdRoute
   TournamentsTournamentIdRoute: typeof TournamentsTournamentIdRouteWithChildren
   TournamentsNewRoute: typeof TournamentsNewRoute
@@ -5246,6 +5271,7 @@ export interface RootRouteChildren {
   WishlistManageRoute: typeof WishlistManageRoute
   BlogIndexRoute: typeof BlogIndexRoute
   LeaguesIndexRoute: typeof LeaguesIndexRoute
+  TeamsIndexRoute: typeof TeamsIndexRoute
   TournamentsIndexRoute: typeof TournamentsIndexRoute
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
   Char91DotmcpChar93InvokeToolToolRoute: typeof Char91DotmcpChar93InvokeToolToolRoute
@@ -7035,6 +7061,20 @@ declare module '@tanstack/react-router' {
       path: '/staff/arena'
       fullPath: '/staff/arena'
       preLoaderRoute: typeof StaffArenaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/teams/': {
+      id: '/teams/'
+      path: '/teams'
+      fullPath: '/teams/'
+      preLoaderRoute: typeof TeamsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/teams/$teamId': {
+      id: '/teams/$teamId'
+      path: '/teams/$teamId'
+      fullPath: '/teams/$teamId'
+      preLoaderRoute: typeof TeamsTeamIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/tournament/$id': {
@@ -9073,6 +9113,7 @@ const rootRouteChildren: RootRouteChildren = {
   SessionsNewRoute: SessionsNewRouteWithChildren,
   SportsSportRoute: SportsSportRouteWithChildren,
   StaffArenaRoute: StaffArenaRoute,
+  TeamsTeamIdRoute: TeamsTeamIdRoute,
   TournamentIdRoute: TournamentIdRoute,
   TournamentsTournamentIdRoute: TournamentsTournamentIdRouteWithChildren,
   TournamentsNewRoute: TournamentsNewRoute,
@@ -9082,6 +9123,7 @@ const rootRouteChildren: RootRouteChildren = {
   WishlistManageRoute: WishlistManageRoute,
   BlogIndexRoute: BlogIndexRoute,
   LeaguesIndexRoute: LeaguesIndexRoute,
+  TeamsIndexRoute: TeamsIndexRoute,
   TournamentsIndexRoute: TournamentsIndexRoute,
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
   Char91DotmcpChar93InvokeToolToolRoute: Char91DotmcpChar93InvokeToolToolRoute,

@@ -7233,14 +7233,101 @@ const PROFILE_MESSAGES: Record<Locale, Dict> = Object.fromEntries(
   LOCALES.map((locale, index) => [locale, Object.fromEntries(Object.entries(PROFILE_ROWS).map(([key, values]) => [key, values[index]]))]),
 ) as Record<Locale, Dict>;
 
+/**
+ * Spec 022 T216 — the team directory and team profile. Order per row:
+ * en, ms, ar, id, tr, ur, fr.
+ */
+const TEAM_ROWS: Record<string, readonly [string, string, string, string, string, string, string]> = {
+  "teams.eyebrow": ["TEAM LEAGUE", "LIGA PASUKAN", "دوري الفرق", "LIGA TIM", "TAKIM LİGİ", "ٹیم لیگ", "LIGUE PAR ÉQUIPE"],
+  "teams.title": ["Teams", "Pasukan", "الفرق", "Tim", "Takımlar", "ٹیمیں", "Équipes"],
+  "teams.subtitle": [
+    "Every Team League squad, by sport and region.",
+    "Setiap skuad Liga Pasukan, mengikut sukan dan wilayah.",
+    "كل تشكيلة في دوري الفرق، حسب الرياضة والمنطقة.",
+    "Setiap skuad Liga Tim, menurut olahraga dan wilayah.",
+    "Takım Ligi kadrolarının tamamı, spora ve bölgeye göre.",
+    "ٹیم لیگ کی ہر ٹیم، کھیل اور علاقے کے حساب سے۔",
+    "Toutes les équipes de la Ligue par équipe, par sport et par région.",
+  ],
+  "teams.search": [
+    "Search teams, clubs or captains",
+    "Cari pasukan, kelab atau kapten",
+    "ابحث عن فريق أو نادٍ أو قائد",
+    "Cari tim, klub, atau kapten",
+    "Takım, kulüp veya kaptan ara",
+    "ٹیم، کلب یا کپتان تلاش کریں",
+    "Rechercher une équipe, un club ou un capitaine",
+  ],
+  "teams.sport": ["Sport", "Sukan", "الرياضة", "Olahraga", "Spor", "کھیل", "Sport"],
+  "teams.region": ["Region", "Wilayah", "المنطقة", "Wilayah", "Bölge", "علاقہ", "Région"],
+  "teams.all": ["All", "Semua", "الكل", "Semua", "Tümü", "سب", "Tout"],
+  "teams.count": ["{count} teams", "{count} pasukan", "{count} فريق", "{count} tim", "{count} takım", "{count} ٹیمیں", "{count} équipes"],
+  "teams.empty.title": [
+    "No teams match",
+    "Tiada pasukan sepadan",
+    "لا توجد فرق مطابقة",
+    "Tidak ada tim yang cocok",
+    "Eşleşen takım yok",
+    "کوئی ٹیم نہیں ملی",
+    "Aucune équipe ne correspond",
+  ],
+  "teams.empty.body": [
+    "Try a different sport, region or search.",
+    "Cuba sukan, wilayah atau carian lain.",
+    "جرّب رياضة أو منطقة أو بحثًا آخر.",
+    "Coba olahraga, wilayah, atau pencarian lain.",
+    "Başka bir spor, bölge veya arama deneyin.",
+    "دوسرا کھیل، علاقہ یا تلاش آزمائیں۔",
+    "Essayez un autre sport, une autre région ou une autre recherche.",
+  ],
+  "teams.error": [
+    "The team directory could not load.",
+    "Direktori pasukan tidak dapat dimuatkan.",
+    "تعذّر تحميل دليل الفرق.",
+    "Direktori tim tidak dapat dimuat.",
+    "Takım dizini yüklenemedi.",
+    "ٹیم ڈائریکٹری لوڈ نہیں ہو سکی۔",
+    "L’annuaire des équipes n’a pas pu se charger.",
+  ],
+  "teams.retry": ["Retry", "Cuba lagi", "أعد المحاولة", "Coba lagi", "Yeniden dene", "دوبارہ کوشش کریں", "Réessayer"],
+  "teams.captain": ["Captain", "Kapten", "القائد", "Kapten", "Kaptan", "کپتان", "Capitaine"],
+  "teams.season": ["Season", "Musim", "الموسم", "Musim", "Sezon", "سیزن", "Saison"],
+  "teams.club": ["Club", "Kelab", "النادي", "Klub", "Kulüp", "کلب", "Club"],
+  "teams.noClub": ["Independent", "Bebas", "مستقل", "Mandiri", "Bağımsız", "خودمختار", "Indépendant"],
+  "teams.noSeason": ["No season", "Tiada musim", "بلا موسم", "Tanpa musim", "Sezon yok", "کوئی سیزن نہیں", "Aucune saison"],
+  "teams.open": ["Open team", "Buka pasukan", "افتح الفريق", "Buka tim", "Takımı aç", "ٹیم کھولیں", "Ouvrir l’équipe"],
+  "teams.back": ["Back", "Kembali", "رجوع", "Kembali", "Geri", "واپس", "Retour"],
+  "teams.squad": ["Squad", "Skuad", "التشكيلة", "Skuad", "Kadro", "اسکواڈ", "Effectif"],
+  "teams.leaders": ["Leaders", "Ketua", "القادة", "Pemimpin", "Liderler", "قائدین", "Leaders"],
+  "teams.restricted": [
+    "The squad list is private to its members.",
+    "Senarai skuad adalah peribadi kepada ahlinya.",
+    "قائمة التشكيلة خاصة بأعضائها.",
+    "Daftar skuad bersifat pribadi bagi anggotanya.",
+    "Kadro listesi yalnızca üyelerine açıktır.",
+    "اسکواڈ کی فہرست صرف اراکین کے لیے ہے۔",
+    "La liste de l’effectif est réservée à ses membres.",
+  ],
+  "teams.notFound": ["Team not found", "Pasukan tidak ditemui", "الفريق غير موجود", "Tim tidak ditemukan", "Takım bulunamadı", "ٹیم نہیں ملی", "Équipe introuvable"],
+  "teams.upcoming": ["Upcoming", "Akan datang", "القادمة", "Akan datang", "Yaklaşan", "آنے والے", "À venir"],
+  "teams.results": ["Results", "Keputusan", "النتائج", "Hasil", "Sonuçlar", "نتائج", "Résultats"],
+};
+
+const TEAM_MESSAGES: Record<Locale, Dict> = Object.fromEntries(
+  LOCALES.map((locale, index) => [
+    locale,
+    Object.fromEntries(Object.entries(TEAM_ROWS).map(([key, values]) => [key, values[index]])),
+  ]),
+) as Record<Locale, Dict>;
+
 const BASE_DICTIONARIES: Record<Locale, Dict> = {
-  en: { ...en, ...STORE_MESSAGES.en, ...PROFILE_MESSAGES.en },
-  ms: { ...ms, ...STORE_MESSAGES.ms, ...PROFILE_MESSAGES.ms },
-  ar: { ...ar, ...STORE_MESSAGES.ar, ...PROFILE_MESSAGES.ar },
-  id: { ...id, ...STORE_MESSAGES.id, ...PROFILE_MESSAGES.id },
-  tr: { ...tr, ...STORE_MESSAGES.tr, ...PROFILE_MESSAGES.tr },
-  ur: { ...ur, ...STORE_MESSAGES.ur, ...PROFILE_MESSAGES.ur },
-  fr: { ...fr, ...STORE_MESSAGES.fr, ...PROFILE_MESSAGES.fr },
+  en: { ...en, ...STORE_MESSAGES.en, ...PROFILE_MESSAGES.en, ...TEAM_MESSAGES.en },
+  ms: { ...ms, ...STORE_MESSAGES.ms, ...PROFILE_MESSAGES.ms, ...TEAM_MESSAGES.ms },
+  ar: { ...ar, ...STORE_MESSAGES.ar, ...PROFILE_MESSAGES.ar, ...TEAM_MESSAGES.ar },
+  id: { ...id, ...STORE_MESSAGES.id, ...PROFILE_MESSAGES.id, ...TEAM_MESSAGES.id },
+  tr: { ...tr, ...STORE_MESSAGES.tr, ...PROFILE_MESSAGES.tr, ...TEAM_MESSAGES.tr },
+  ur: { ...ur, ...STORE_MESSAGES.ur, ...PROFILE_MESSAGES.ur, ...TEAM_MESSAGES.ur },
+  fr: { ...fr, ...STORE_MESSAGES.fr, ...PROFILE_MESSAGES.fr, ...TEAM_MESSAGES.fr },
 };
 /**
  * 022 / Phase C W5 — staff-only copy: Staff Lens banner, the diagnostics card and
