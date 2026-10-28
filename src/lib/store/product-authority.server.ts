@@ -17,7 +17,7 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createHash, randomUUID } from "node:crypto";
-import { mutationKey } from "@/lib/store/mutation-protocol.server";
+import { mutationKey, canonicalJson } from "@/lib/store/mutation-protocol.server";
 import { normalizeVariantInput, type VariantInput } from "@/lib/store-variant-input";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import {
@@ -101,14 +101,6 @@ type MutationPreview = {
   diff: Record<string, { before: unknown; after: unknown }>;
   diffHash: string;
 };
-
-function canonicalJson(value: unknown): string {
-  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
-  if (value !== null && typeof value === "object") return `{${Object.entries(value)
-    .filter(([, item]) => item !== undefined).sort(([a], [b]) => a.localeCompare(b))
-    .map(([key, item]) => `${JSON.stringify(key)}:${canonicalJson(item)}`).join(",")}}`;
-  return JSON.stringify(value) ?? "null";
-}
 
 async function readMutation(input: StoreMutationInput, ctx: ProductAuthorityContext) {
   await assertStaff(ctx);

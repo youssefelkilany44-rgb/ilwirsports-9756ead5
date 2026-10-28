@@ -12,6 +12,8 @@
  * city + postcode + country.
  */
 import type { ToolContext } from "@lovable.dev/mcp-js";
+import { createHash } from "node:crypto";
+import { canonicalJson } from "@/lib/store/mutation-protocol.server";
 import { errorResult, jsonResult, supabaseForUser, supabaseServiceRole } from "@/lib/mcp/tools/_admin";
 import { requireStaff, STORE_ROLES } from "@/lib/mcp/tools/_staff";
 import { maskEmail, maskPhone } from "@/lib/mcp/tools/_mask";
@@ -523,9 +525,47 @@ export async function storeSalesReport(
 // ============================================================================
 export type BulkSet = { active?: boolean; price_cents?: number; compare_at_cents?: number | null; tags_add?: string[] };
 
+/**
+ * 025 S003 — the pre-image a bulk plan is bound to.
+ *
+ * Everything the plan reads must be in the hash, or a concurrent edit slips through
+ * the confirm. Bookkeeping timestamps are excluded (they change on an edit that does
+ * not alter what this plan sees) and the nested reads are sorted, because PostgREST
+ * returns them without an ORDER BY and an unstable array order would refuse a plan
+ * that never changed.
+ */
+function bulkPreimage(product: Record<string, any> | undefined, id: string): unknown {
+  if (!product) return { id, missing: true };
+  const byUrl = (a: any, b: any) => String(a?.url ?? "").localeCompare(String(b?.url ?? ""));
+  const byVariant = (a: any, b: any) =>
+    `${a?.size ?? ""}|${a?.color ?? ""}`.localeCompare(`${b?.size ?? ""}|${b?.color ?? ""}`);
+  const byPath = (a: any, b: any) => String(a?.storage_path ?? "").localeCompare(String(b?.storage_path ?? ""));
+  const { updated_at: _u, created_at: _c, ...rest } = product;
+  return {
+    ...rest,
+    product_images: [...(product.product_images ?? [])].sort(byUrl),
+    product_variants: [...(product.product_variants ?? [])].sort(byVariant),
+    product_digital_assets: [...(product.product_digital_assets ?? [])].sort(byPath),
+  };
+}
+
+/** True when the row already holds every value this plan would write. */
+function bulkRowSatisfied(
+  plan: { columns: Record<string, unknown>; visibility: "publish" | "unpublish" | null },
+  product: Record<string, any> | undefined,
+): boolean {
+  if (!product) return false;
+  for (const [key, value] of Object.entries(plan.columns)) {
+    if (canonicalJson(product[key] ?? null) !== canonicalJson(value ?? null)) return false;
+  }
+  if (plan.visibility === "publish") return product.is_active === true && product.status === "published";
+  if (plan.visibility === "unpublish") return product.is_active !== true && product.status !== "published";
+  return true;
+}
+
 export async function storeBulkUpdateProducts(
   ctx: ToolContext,
-  input: { product_ids: string[]; set: BulkSet; dry_run?: boolean; confirm?: boolean },
+  input: { product_ids: string[]; set: BulkSet; dry_run?: boolean; confirm?: boolean; plan_hash?: string },
 ): Promise<StoreOpResult> {
   const g = await guardStore(ctx);
   if (!g.ok) return g;
@@ -585,13 +625,50 @@ export async function storeBulkUpdateProducts(
     will_apply: pl.refused.length === 0,
     refused_reasons: pl.refused,
   }));
-  if (input.dry_run) return ok({ dry_run: true, plan: summary });
+
+  // 025 S003 — the hash the operator saw. It covers the set AND the state of every
+  // product in the plan, so a price changed in another tab cannot be overwritten by
+  // a confirm prepared before that change.
+  const normalisedSet = {
+    ...set,
+    tags_add: set.tags_add ? [...set.tags_add].sort() : undefined,
+  };
+  const planHash = createHash("sha256")
+    .update(canonicalJson({ set: normalisedSet, rows: ids.map((id) => bulkPreimage(byId.get(id), id)) }))
+    .digest("hex");
+
+  if (input.dry_run) return ok({ dry_run: true, plan: summary, plan_hash: planHash });
   if (input.confirm !== true) {
     return ok({
       confirmation_required: true,
       plan: summary,
-      next_action: "Show this plan to the owner. Products with refused_reasons are skipped. Call again with confirm=true to apply.",
+      plan_hash: planHash,
+      next_action:
+        "Show this plan to the owner. Products with refused_reasons are skipped. Call again with confirm=true and this plan_hash to apply.",
     });
+  }
+
+  if (input.plan_hash !== planHash) {
+    // A retry after a successful apply recomputes a different hash, because the rows
+    // now hold the intended values. That is a replay, not a stale plan: say so instead
+    // of asking the operator to preview work that is already done.
+    const pending = plans.filter((pl) => pl.refused.length === 0 && !bulkRowSatisfied(pl, byId.get(pl.product_id)));
+    if (pending.length === 0) {
+      return ok({
+        applied: 0,
+        skipped: plans.filter((pl) => pl.refused.length > 0).length,
+        already_applied: true,
+        results: plans.map((pl) => ({
+          product_id: pl.product_id,
+          applied: false,
+          ...(pl.refused.length ? { error: pl.refused.join("; ") } : { already_applied: true }),
+        })),
+      });
+    }
+    return fail(
+      "stale_preview",
+      "The products changed after the preview. Preview again for a new plan_hash, then apply.",
+    );
   }
 
   const authority = await import("@/lib/store/product-authority.server");

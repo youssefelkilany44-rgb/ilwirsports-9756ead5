@@ -29,6 +29,19 @@ export function mutationKey(tool: string, productId: string, diffHash: string): 
   return createHash("sha256").update(`${tool}|${productId}|${diffHash}`).digest("hex");
 }
 
+/**
+ * Deterministic JSON: sorted keys, undefined dropped, so a hash of the same state
+ * is the same string on every run. The single serialiser for every preview hash —
+ * product authority diff hashes and the bulk plan hash both use it.
+ */
+export function canonicalJson(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
+  if (value !== null && typeof value === "object") return `{${Object.entries(value)
+    .filter(([, item]) => item !== undefined).sort(([a], [b]) => a.localeCompare(b))
+    .map(([key, item]) => `${JSON.stringify(key)}:${canonicalJson(item)}`).join(",")}}`;
+  return JSON.stringify(value) ?? "null";
+}
+
 export function planConfirm(input: ConfirmInput): ConfirmPlan {
   if (!input.confirm) return { mode: "preview", writes: 0, audit: 0 };
   if (input.currentDiffHash !== input.diffHash) {

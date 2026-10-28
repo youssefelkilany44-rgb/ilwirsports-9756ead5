@@ -6,7 +6,7 @@ export default defineTool({
   name: "store_bulk_update_products",
   title: "Store: bulk edit products",
   description:
-    "Staff only. Applies one change to up to 50 products through the product authority: publish/unpublish (active), price, compare-at price, or add tags (SEO keywords). Every product is checked first — live products must keep full catalog truth, publishing needs complete readiness, and compare-at must stay above price; failing products are skipped with reasons. Preview the plan, then apply with confirm=true. Never invent prices.",
+    "Staff only. Applies one change to up to 50 products through the product authority: publish/unpublish (active), price, compare-at price, or add tags (SEO keywords). Every product is checked first — live products must keep full catalog truth, publishing needs complete readiness, and compare-at must stay above price; failing products are skipped with reasons. Call once to preview the plan and its plan_hash, then call again with confirm=true and that exact plan_hash. A product that changed in between is refused as stale_preview and nothing is written; a retry of a plan already applied reports already_applied. Never invent prices.",
   inputSchema: {
     product_ids: z.array(z.string().uuid()).min(1).max(50),
     set: z
@@ -20,6 +20,7 @@ export default defineTool({
       .refine((s) => Object.keys(s).length > 0, "set must not be empty"),
     dry_run: z.boolean().default(false),
     confirm: z.boolean().default(false),
+    plan_hash: z.string().length(64).optional(),
   },
   annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
   handler: async (input, ctx) => storeToolResult(await storeBulkUpdateProducts(ctx, input), "bulk_update"),

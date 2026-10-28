@@ -384,7 +384,14 @@ describe("store orders", () => {
   it("bulk update goes through the product authority and skips catalog-truth failures", async () => {
     const plan = await call("store-bulk-update-products", { product_ids: [PROD], set: { compare_at_cents: 100 } }, STAFF);
     expect(body(plan).plan[0].will_apply).toBe(false);
-    const r = await call("store-bulk-update-products", { product_ids: [PROD], set: { price_cents: 9900, tags_add: ["futsal"] }, confirm: true }, STAFF);
+    // 025 S003: the apply must present the plan_hash the preview returned.
+    const set = { price_cents: 9900, tags_add: ["futsal"] };
+    const preview = await call("store-bulk-update-products", { product_ids: [PROD], set }, STAFF);
+    const r = await call(
+      "store-bulk-update-products",
+      { product_ids: [PROD], set, confirm: true, plan_hash: body(preview).plan_hash },
+      STAFF,
+    );
     expect(body(r).applied).toBe(1);
     expect(authority.updateProductDraft).toHaveBeenCalledWith(
       expect.objectContaining({ id: PROD, price_cents: 9900, metadata: { seo_keywords: ["futsal"] } }),
