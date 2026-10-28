@@ -410,3 +410,44 @@ v1 unchanged proof: existing `standings-order.test.ts` 12/12, `standings-h2h-rea
 Negative controls (mutate, run, restore, md5 check): media scheme (http allowed) red after the fixture fix; media 60-char cap removed red; stage revocation ignored red; stage league scope ignored red; v2 fair play removed red (2 cases); v2 staff flag inverted red (2 cases); v2 head-to-head removed red (1 case). All restored; md5 matched.
 
 Honest gaps: local vitest only. No tsc (coordinator). No target database, no PGlite of M1, no live. Lint on the six new/changed files shows one error, at `standings-order.ts:113`, in the untouched v1 `compareStandings` signature. It already exists at HEAD and was not changed.
+
+### T045 record — MCP guard review (2026-10-28)
+
+Scope: every write branch of `src/lib/mcp/tools/staff-team-league-action.ts`, plus the league
+server function each branch delegates to. No MCP call is made; the review is a static read plus
+pins in `src/test/league-mcp-guard.test.ts` (12/12).
+
+Tool-level boundary (all five branches): `requireStaff(ctx, COMPETITION_ROLES)`, an audit reason
+of at least 8 characters, a preview that mints a `confirm_token`, and redemption of that token
+before any write. A league grant is not a staff role, so it never satisfies the tool gate.
+
+Delegated authority, per branch:
+
+| Branch | Server function | Authority check |
+|---|---|---|
+| `generate_fixtures` | `generateFixtures` (`src/lib/leagues.functions.ts:631`) | organizer **or** `holdsLeagueStage(leagueId, "fixtures")` |
+| `approve_registration` | `approveRegistration` (`:544`) | organizer **or** `holdsLeagueStage(…, "teams")`, plus the paid-registration guard (`pending_payment` + zero fee) |
+| `reject_registration` | `rejectRegistration` (`:593`) | **organizer only** — `organizerId !== userId` throws `Forbidden`; no stage grant, no admin bypass |
+| `enter_result` | `enterResult` (`:751`) | organizer **or** `holdsLeagueStage(…, "results")` |
+| `reopen_sheet` | `reopenMatchSheet` (`src/lib/league-sheet-confirm.functions.ts:179`) | `assertOrganizer` — organizer **or** `has_role(admin)`, called before the fixture write |
+
+Findings:
+
+- **No unguarded path.** Every branch reaches a function that resolves the season's organizer and
+  refuses a caller who is neither the organizer nor (where allowed) a stage holder or admin.
+- **F-045-1 (asymmetry, not a hole).** `approve_registration` honours a `"teams"` stage grant but
+  `reject_registration` does not, even though both decide the same registration. The stricter side
+  is the reject path, so this cannot over-grant; it does mean a teams-stage staffer can approve a
+  registration they cannot reject. Pinned as-is. Changing it is an authorization decision for the
+  owner, not a defect fix.
+- **F-045-2 (admin bypass is sheet-only).** `reopen_sheet` admits an admin through `has_role`;
+  the four `leagues.functions.ts` branches do not. Also pinned as-is: an admin who needs to act on
+  a registration can hold the organizer account or a stage grant.
+- **No league-scoped grant is trusted.** The tool source contains no reference to `league_staff`,
+  `is_league_staff` or `league_staff_grants`.
+
+Negative control: neutralising the `reject_registration` organizer guard (`if (false)`) reddens
+the organizer-only pin and leaves the other 11 green; the file was restored byte-identically
+(md5 `1632a050c01f376d72110c38610d3680`).
+
+Evidence class: LOCAL_TESTED (static source pins). Not LIVE_DB_PROVEN.
