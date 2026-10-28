@@ -353,13 +353,23 @@ describe("store orders", () => {
     const preview = await call("store-refund-order", { order_id: ORDER, amount: 2000, reason: "damaged" }, STAFF);
     expect(body(preview).would_refund.idempotency_key).toBe(`mcp:${ORDER}:2000`);
     expect(executeRefundOrder).not.toHaveBeenCalled();
-    const r = await call("store-refund-order", { order_id: ORDER, amount: 2000, reason: "damaged", confirm: true }, STAFF);
+    // 025 S004: the confirm must present the token the preview returned.
+    const r = await call(
+      "store-refund-order",
+      { order_id: ORDER, amount: 2000, reason: "damaged", confirm: true, confirm_token: body(preview).refund_token },
+      STAFF,
+    );
     expect(executeRefundOrder).toHaveBeenCalledTimes(1);
     expect((executeRefundOrder.mock.calls[0] as any[])[0]).toMatchObject({ orderId: ORDER, amount: 2000, idempotencyKey: `mcp:${ORDER}:2000` });
     expect((executeRefundOrder.mock.calls[0] as any[])[0]).not.toHaveProperty("rail");
     expect(body(r).status).toBe("UNVERIFIED");
     expect(process.env.HITPAY_MODE).toBeUndefined();
-    await call("store-refund-order", { order_id: ORDER, reason: "full", confirm: true }, STAFF);
+    const fullPreview = await call("store-refund-order", { order_id: ORDER, reason: "full" }, STAFF);
+    await call(
+      "store-refund-order",
+      { order_id: ORDER, reason: "full", confirm: true, confirm_token: body(fullPreview).refund_token },
+      STAFF,
+    );
     expect((executeRefundOrder.mock.calls[1] as any[])[0].idempotencyKey).toBe(`mcp:${ORDER}:full`);
     const src = readFileSync("src/lib/store-order-ops.server.ts", "utf8");
     expect(src).not.toMatch(/HITPAY_MODE\s*=/);

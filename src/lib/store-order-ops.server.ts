@@ -14,6 +14,7 @@
 import type { ToolContext } from "@lovable.dev/mcp-js";
 import { createHash } from "node:crypto";
 import { canonicalJson } from "@/lib/store/mutation-protocol.server";
+import { fingerprintConfirmState, issueConfirmToken, redeemConfirmTokens } from "@/lib/mcp/tools/_confirm-token";
 import { errorResult, jsonResult, supabaseForUser, supabaseServiceRole } from "@/lib/mcp/tools/_admin";
 import { requireStaff, STORE_ROLES } from "@/lib/mcp/tools/_staff";
 import { maskEmail, maskPhone } from "@/lib/mcp/tools/_mask";
@@ -327,7 +328,15 @@ async function findAppliedRefund(
 
 export async function storeRefundOrder(
   ctx: ToolContext,
-  input: { order_id: string; amount?: number; reason: string; restock?: boolean; dry_run?: boolean; confirm?: boolean },
+  input: {
+    order_id: string;
+    amount?: number;
+    reason: string;
+    restock?: boolean;
+    dry_run?: boolean;
+    confirm?: boolean;
+    confirm_token?: string;
+  },
 ): Promise<StoreOpResult> {
   const g = await guardStore(ctx, REFUND_TOOL_ROLES);
   if (!g.ok) return g;
@@ -410,13 +419,50 @@ export async function storeRefundOrder(
     p_amount_cents: requestedCents,
   } as never);
   if (ceilingError) return fail("refund_refused", ceilingError.message);
-  if (input.dry_run) return ok({ dry_run: true, would_refund: { ...preview, ceiling } });
+
+  // 025 S004 — the token binds order + amount + idempotency key, so a confirm prepared
+  // for RM 50 cannot execute a refund that is now RM 500. The ceiling trigger prevents
+  // over-refunding, not mis-refunding; the token is what proves the human saw the number
+  // that will leave the account. Minted AFTER the ceiling read so the token covers it.
+  const refundFingerprint = fingerprintConfirmState({
+    order_id: input.order_id,
+    amount_cents: requestedCents,
+    idempotency_key: key,
+    currency: order.currency,
+    provider: pay.provider ?? null,
+  });
+  const refundToken = issueConfirmToken({
+    actorId: userId,
+    tool: "store_refund_order",
+    target: input.order_id,
+    fingerprint: refundFingerprint,
+  });
+
+  if (input.dry_run) return ok({ dry_run: true, would_refund: { ...preview, ceiling }, refund_token: refundToken });
   if (input.confirm !== true) {
     return ok({
       confirmation_required: true,
       would_refund: preview,
-      next_action: "Refunds return real money. Read the amount back to the owner and only call again with confirm=true after a clear yes.",
+      refund_token: refundToken,
+      next_action:
+        "Refunds return real money. Read the amount back to the owner and only call again with confirm=true and this refund_token after a clear yes.",
     });
+  }
+
+  if (!input.confirm_token) {
+    return fail(
+      "stale_preview",
+      "Call without confirm first to get the refund_token for this exact amount, then confirm with it.",
+    );
+  }
+  const verified = await redeemConfirmTokens(sb, {
+    actorId: userId,
+    tool: "store_refund_order",
+    entries: [{ token: input.confirm_token, target: input.order_id, fingerprint: refundFingerprint }],
+  });
+  if (!verified.ok) {
+    const code = verified.code === "confirm_token_stale" ? "stale_preview" : verified.code;
+    return fail(code, "The refund changed after the preview. Preview again for a new refund_token.");
   }
   try {
     const result = await refundModule.executeRefundOrder(

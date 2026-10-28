@@ -11,6 +11,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const state = vi.hoisted(() => ({
   tables: {} as Record<string, any[]>,
   audits: [] as any[],
+  nonces: new Set<string>(),
   rpc: vi.fn(),
   executeRefundOrder: vi.fn(),
   sb: null as any,
@@ -34,6 +35,12 @@ function builder(table: string) {
     maybeSingle: async () => ({ data: rows()[0] ?? null, error: null }),
     insert: async (payload: any) => {
       if (table === "store_audit_log") state.audits.push(payload);
+      if (table === "mcp_confirm_token_uses") {
+        if (state.nonces.has(payload?.nonce)) {
+          return { data: null, error: { code: "23505", message: "duplicate key value" } };
+        }
+        state.nonces.add(payload?.nonce);
+      }
       return { data: null, error: null };
     },
     then: (resolve: any, reject: any) =>
@@ -58,6 +65,7 @@ vi.mock("@/lib/refund/refund-order", () => ({
 }));
 
 const ORDER_ID = "22222222-2222-4222-8222-222222222222";
+const ORDER_B = "33333333-3333-4333-8333-333333333339";
 const KEY = `mcp:${ORDER_ID}:full`;
 
 function seed(ledgerStatus: string | null) {
@@ -70,11 +78,26 @@ function seed(ledgerStatus: string | null) {
         currency: "MYR",
         payment_mode: "sandbox",
       },
+      {
+        id: ORDER_B,
+        status: "delivered",
+        total_cents: 5000,
+        currency: "MYR",
+        payment_mode: "sandbox",
+      },
     ],
     payments: [
       {
         id: "p1",
         order_id: ORDER_ID,
+        provider: "hitpay",
+        status: "succeeded",
+        amount_cents: 5000,
+        created_at: "2026-10-01",
+      },
+      {
+        id: "p2",
+        order_id: ORDER_B,
         provider: "hitpay",
         status: "succeeded",
         amount_cents: 5000,
@@ -96,6 +119,7 @@ function seed(ledgerStatus: string | null) {
       : [],
   };
   state.audits = [];
+  state.nonces.clear();
   state.sb = {
     from: (table: string) => builder(table),
     // The ceiling refuses an order that is already fully refunded, exactly as the database does.
@@ -105,6 +129,7 @@ function seed(ledgerStatus: string | null) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  process.env.SUPABASE_SERVICE_ROLE_KEY = "svc-test-key";
   state.rpc.mockResolvedValue({ data: null, error: { message: "EXCEEDS_CAPTURED_AMOUNT" } });
   state.executeRefundOrder.mockResolvedValue({
     status: "refunded",
@@ -170,13 +195,83 @@ describe("storeRefundOrder replay", () => {
   it("a fresh refund that passes the pre-check reaches the provider path once", async () => {
     seed(null);
     state.rpc.mockResolvedValue({ data: { allowed: true }, error: null });
-    const result = await refund({ confirm: true });
+    // 025 S004: the apply must present the token the preview returned.
+    const preview: any = await refund({ amount: 2000 });
+    const result = await refund({ amount: 2000, confirm: true, confirm_token: preview.data.refund_token });
 
-    expect(state.rpc).toHaveBeenCalledTimes(1);
+    expect(state.rpc).toHaveBeenCalledTimes(2);
     expect(state.executeRefundOrder).toHaveBeenCalledTimes(1);
     expect(result).toMatchObject({
       ok: true,
       data: { status: "refunded", already_applied: false },
     });
+  });
+});
+
+describe("S004 — the refund token binds order, amount and idempotency key", () => {
+  beforeEach(() => {
+    seed(null);
+    state.rpc.mockResolvedValue({ data: { allowed: true }, error: null });
+  });
+
+  it("preview returns a token and moves no money", async () => {
+    const preview: any = await refund({ amount: 2000 });
+    expect(preview.ok).toBe(true);
+    expect(typeof preview.data.refund_token).toBe("string");
+    expect(preview.data.refund_token.split(".")).toHaveLength(6);
+    expect(preview.data.would_refund.refund_cents).toBe(2000);
+    expect(state.executeRefundOrder).not.toHaveBeenCalled();
+  });
+
+  it("confirm without a token is refused and never reaches the provider", async () => {
+    const r: any = await refund({ amount: 2000, confirm: true });
+    expect(r.ok).toBe(false);
+    expect(r.code).toBe("stale_preview");
+    expect(state.executeRefundOrder).not.toHaveBeenCalled();
+    expect(state.audits).toHaveLength(0);
+  });
+
+  it("a token minted for 2000 cannot execute a 5000 refund", async () => {
+    const preview: any = await refund({ amount: 2000 });
+    const r: any = await refund({ amount: 5000, confirm: true, confirm_token: preview.data.refund_token });
+    expect(r.ok).toBe(false);
+    expect(r.code).toBe("stale_preview");
+    expect(state.executeRefundOrder).not.toHaveBeenCalled();
+  });
+
+  it("a token minted for one order cannot execute another order", async () => {
+    const preview: any = await refund({ amount: 2000 });
+    const { storeRefundOrder } = await import("@/lib/store-order-ops.server");
+    const r: any = await storeRefundOrder(
+      {} as never,
+      {
+        order_id: ORDER_B,
+        amount: 2000,
+        reason: "customer request",
+        confirm: true,
+        confirm_token: preview.data.refund_token,
+      } as never,
+    );
+    expect(r.ok).toBe(false);
+    expect(["stale_preview", "confirm_token_invalid"]).toContain(r.code);
+    expect(state.executeRefundOrder).not.toHaveBeenCalled();
+  });
+
+  it("the same token cannot be spent twice", async () => {
+    const preview: any = await refund({ amount: 2000 });
+    await refund({ amount: 2000, confirm: true, confirm_token: preview.data.refund_token });
+    expect(state.executeRefundOrder).toHaveBeenCalledTimes(1);
+
+    const again: any = await refund({ amount: 2000, confirm: true, confirm_token: preview.data.refund_token });
+    expect(again.ok).toBe(false);
+    expect(again.code).toBe("confirm_token_used");
+    expect(state.executeRefundOrder).toHaveBeenCalledTimes(1);
+  });
+
+  it("a replay with the same key still returns the recorded result without a token", async () => {
+    seed("refunded");
+    const r: any = await refund({ confirm: true });
+    expect(r).toMatchObject({ ok: true, data: { already_applied: true, status: "refunded" } });
+    expect(state.executeRefundOrder).not.toHaveBeenCalled();
   });
 });
