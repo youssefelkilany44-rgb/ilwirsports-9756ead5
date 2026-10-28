@@ -37,7 +37,8 @@ import { cn } from "@/lib/utils";
 import { useI18n, LOCALES, LOCALE_META, type Locale } from "@/lib/i18n";
 import { LOCALE_TO_BCP47, recognizerLangFor, pickBestVoice } from "@/lib/ask-ilwir/voice-locale";
 import { classifyAsk } from "@/lib/ask-ilwir/intent";
-import { chipsForIntent } from "@/lib/ask-ilwir/reply-chips";
+import { chipsForIntent, type ReplyChip } from "@/lib/ask-ilwir/reply-chips";
+import { homeGuides } from "@/lib/ask-ilwir/guide-cards";
 import { AskMessageList, type AskMessage } from "@/components/ask-ilwir/AskMessageList";
 
 // Auto-hide route guards. Pathname prefixes hide the pill entirely.
@@ -379,7 +380,7 @@ function FloatingAskPillInner() {
   const [dismissed, setDismissed] = React.useState(false);
   const [messages, setMessages] = React.useState<Msg[]>([]);
   /** Ways forward after a conversational reply; cleared by a data answer. */
-  const [suggestions, setSuggestions] = React.useState<readonly string[]>([]);
+  const [suggestions, setSuggestions] = React.useState<readonly ReplyChip[]>([]);
   const [input, setInput] = React.useState("");
   const [listening, setListening] = React.useState(false);
   const [speakOn, setSpeakOn] = React.useState(false);
@@ -409,6 +410,8 @@ function FloatingAskPillInner() {
   );
   const prefersReducedMotion = useReducedMotion();
   const { locale, t } = useI18n();
+  // 026 T035: the three guided walks shown while the thread is empty.
+  const guides = React.useMemo(() => homeGuides(locale), [locale]);
 
   // Effective locale for voice/recognizer: chat override wins, else app locale.
 
@@ -1142,9 +1145,36 @@ function FloatingAskPillInner() {
                     void send(prompt);
                   }}
                   locale={locale}
-                  typingLabel="Thinking…"
-                  suggestions={suggestions}
-                  greeting="As-Salāmu 'Alaykum — pick a topic or ask anything."
+                  typingLabel={t("ask.pill.thinking")}
+                  suggestions={suggestions.map((chip) => ({
+                    label: t(chip.labelKey),
+                    prompt: chip.prompt,
+                  }))}
+                  greeting={t("ask.pill.greeting")}
+                  footer={
+                    guides.length > 0 ? (
+                      <div data-testid="ask-guides" className="space-y-1.5">
+                        <p className="text-[11px] font-medium text-white/50">
+                          {t("ask.pill.guides")}
+                        </p>
+                        {guides.map((guide) => (
+                          <Link
+                            key={guide.destination.to}
+                            to={guide.destination.to}
+                            onClick={() => setOpen(false)}
+                            className="block rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 transition hover:border-emerald-400/40 hover:bg-emerald-500/10"
+                          >
+                            <span className="block text-[12px] font-medium text-white/90">
+                              {guide.title}
+                            </span>
+                            <span className="mt-0.5 block text-[11px] leading-snug text-white/55">
+                              {guide.intro}
+                            </span>
+                          </Link>
+                        ))}
+                      </div>
+                    ) : null
+                  }
                 />
               </div>
             </div>

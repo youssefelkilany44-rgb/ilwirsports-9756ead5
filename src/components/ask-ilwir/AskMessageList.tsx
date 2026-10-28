@@ -40,7 +40,7 @@ export type AskMessageListProps = {
   /** Greeting shown above the prompts, empty state only. */
   greeting?: string;
   /** Ways forward after a conversational reply. Empty after a data answer. */
-  suggestions?: readonly string[];
+  suggestions?: readonly { label: string; prompt: string }[];
 };
 
 function clock(at: number, locale?: string): string {
@@ -119,12 +119,12 @@ export function AskMessageList({
         <div className="flex flex-wrap gap-1.5" data-testid="ask-suggestions">
           {suggestions.map((suggestion) => (
             <button
-              key={suggestion}
+              key={suggestion.prompt}
               type="button"
-              onClick={() => onPrompt(suggestion)}
+              onClick={() => onPrompt(suggestion.prompt)}
               className="rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[11px] font-medium text-white/80 transition hover:border-emerald-400/50 hover:bg-emerald-500/10"
             >
-              {suggestion}
+              {suggestion.label}
             </button>
           ))}
         </div>
