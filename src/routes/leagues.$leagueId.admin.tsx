@@ -31,6 +31,7 @@ interface Overview {
   seasonIds: string[];
   leagueName: string | null;
   counts: { setup: number; teams: number; fixtures: number; results: number };
+  fixtures: Array<{ id: string; label: string }>;
 }
 
 /** Counts for the seven stages. Reads go through the viewer's RLS; staff-only rows may not be visible here (see report). */
@@ -46,8 +47,9 @@ async function loadOverview(leagueId: string): Promise<Overview> {
   let teams = 0;
   let fixtures = 0;
   let results = 0;
+  let mediaFixtures: Overview["fixtures"] = [];
   if (seasonIds.length > 0) {
-    const [t, f, p] = await Promise.all([
+    const [t, f, p, fx] = await Promise.all([
       supabase
         .from("league_teams")
         .select("id", { count: "exact", head: true })
@@ -61,17 +63,34 @@ async function loadOverview(leagueId: string): Promise<Overview> {
         .select("id", { count: "exact", head: true })
         .in("season_id", seasonIds)
         .eq("status", "played"),
+      supabase
+        .from("league_fixtures")
+        .select("id, round, home:home_team_id(name), away:away_team_id(name)")
+        .in("season_id", seasonIds)
+        .order("round", { ascending: true }),
     ]);
-    for (const r of [t, f, p]) if (r.error) throw new Error(r.error.message);
+    for (const r of [t, f, p, fx]) if (r.error) throw new Error(r.error.message);
     teams = t.count ?? 0;
     fixtures = f.count ?? 0;
     results = p.count ?? 0;
+    mediaFixtures = (
+      (fx.data ?? []) as unknown as Array<{
+        id: string;
+        round: number | null;
+        home: { name: string } | null;
+        away: { name: string } | null;
+      }>
+    ).map((row) => ({
+      id: row.id,
+      label: `Round ${row.round ?? "—"} · ${row.home?.name ?? "TBD"} v ${row.away?.name ?? "TBD"}`,
+    }));
   }
 
   return {
     seasonIds,
     leagueName: (league.data?.name as string | undefined) ?? null,
     counts: { setup: seasonIds.length, teams, fixtures, results },
+    fixtures: mediaFixtures,
   };
 }
 
@@ -140,6 +159,8 @@ function LeagueStaffAdminPage() {
         leagueName={overviewQuery.data?.leagueName ?? null}
         hasAccess={hasAccess}
         stages={stages}
+        leagueId={leagueId}
+        mediaFixtures={overviewQuery.data?.fixtures ?? []}
         loading={loading}
         error={error}
         details={{

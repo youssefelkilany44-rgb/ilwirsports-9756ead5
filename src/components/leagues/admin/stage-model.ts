@@ -19,13 +19,12 @@ export const STAGE_ORDER: readonly StaffStage[] = STAFF_STAGE_KEYS;
  * Stages whose server write path checks is_league_staff(league, stage). Media: the staff_add and
  * staff_remove_league_fixture_media RPCs (M3, 20261026140200) check is_league_staff(league, 'media').
  * Results and disputes: league_staff_decide_sheet (M2, 20261026140100) checks is_league_staff(league,
- * 'results') or 'disputes' and ILWIR competition staff. Not listed yet: the panels mount only when the admin
- * route passes leagueId to LeagueAdminShell, and that route is outside spec 024 lane D. Add both stages here
- * in the same change that adds the prop. M2 needs the owner-gated apply (T055) before it works live.
+ * 'results') or 'disputes' and ILWIR competition staff. Both are listed below because the admin route now
+ * passes leagueId to LeagueAdminShell, which mounts ResultsReview and Disputes. M2 is applied live (D13).
  * The existing approve, generate, enter-result and close functions accept only the organizer
  * (src/lib/leagues.functions.ts), so they stay out until they are wired. Add a stage only after its server action is wired and tested.
  */
-export const WIRED_STAGES: readonly StaffStage[] = ["media"];
+export const WIRED_STAGES: readonly StaffStage[] = ["media", "results", "disputes"];
 
 export type StageReason = "no_grant_for_stage" | "wiring_pending";
 
