@@ -19,6 +19,7 @@ const state = vi.hoisted(() => ({
   markOrganizerPayoutFailed: vi.fn(),
   replayHitpayCompletedWebhook: vi.fn(),
   checkHitpayBootStatus: vi.fn(),
+  saltCandidateReport: vi.fn(),
   auditRows: [] as Array<{ table: string; row: Record<string, unknown> }>,
 }));
 
@@ -38,6 +39,7 @@ vi.mock("@/lib/hitpay-replay.functions", () => ({
 
 vi.mock("@/lib/hitpay-mode", () => ({
   checkHitpayBootStatus: state.checkHitpayBootStatus,
+  saltCandidateReport: state.saltCandidateReport,
 }));
 
 vi.mock("@/lib/mcp/tools/_admin", () => ({
@@ -172,6 +174,11 @@ describe("T065 MCP admin_payments_action & admin_payments_health", () => {
       },
       sharedVarsPresent: false,
     });
+    // T250: the health tool now reports salt fingerprints so the owner can prove
+    // the environment holds the endpoint's salt without printing it.
+    state.saltCandidateReport.mockReset().mockResolvedValue([
+      { name: "HITPAY_SANDBOX_WEBHOOK_SALT", fingerprint: "a1b2c3", length: 32 },
+    ]);
   });
 
   it("refuses non-admin players on both admin_payments_action and admin_payments_health", async () => {

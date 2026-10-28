@@ -247,6 +247,50 @@ export async function saltFingerprint(value: string): Promise<string> {
   return Array.from(new Uint8Array(buf).slice(0, 3), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
+export interface SaltCandidateReport {
+  /** The environment variable that supplied this salt (with `#n` when one var held several). */
+  name: string;
+  /** 6-hex SHA-256 prefix. Identifies a salt without being one. */
+  fingerprint: string;
+  /** Character count — surfaces a truncated paste without revealing content. */
+  length: number;
+}
+
+export type SaltPurpose = "api" | "event";
+
+/**
+ * T250 S-Z22 — "`HITPAY_SALT` must equal that endpoint's salt … verify presence
+ * and match, never print the value."
+ *
+ * Presence was already reported by `checkHitpayBootStatus`. *Match* was not:
+ * the owner had no way to tell whether the salt in the environment is the one
+ * printed on the HitPay endpoint without copying a secret off the server. The
+ * fingerprint closes that gap — compute `sha256(dashboard salt)` locally, take
+ * the first six hex characters, and compare.
+ *
+ * Returns names, fingerprints and lengths. Never a value, never a fragment of
+ * one. A 6-hex prefix of a high-entropy salt is not invertible; it is shown
+ * only on admin-gated surfaces.
+ */
+export async function saltCandidateReport(
+  purpose: SaltPurpose,
+  mode?: HitpayMode,
+  env: HitpayEnv = process.env as HitpayEnv,
+): Promise<SaltCandidateReport[]> {
+  // Mode defaults from the SAME env object the salts come from, so a caller
+  // that injects a test environment cannot get sandbox salts labelled live.
+  const resolved = mode ?? resolveHitpayMode(env.HITPAY_MODE);
+  const candidates =
+    purpose === "event" ? resolveEventWebhookSalts(resolved, env) : resolveWebhookSalts(resolved, env);
+  return Promise.all(
+    candidates.map(async (c) => ({
+      name: c.name,
+      fingerprint: await saltFingerprint(c.value),
+      length: c.value.length,
+    })),
+  );
+}
+
 export interface HitpayCredentialCheck {
   ok: boolean;
   mode: HitpayMode;

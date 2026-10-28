@@ -1,6 +1,6 @@
 import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
-import { checkHitpayBootStatus } from "@/lib/hitpay-mode";
+import { checkHitpayBootStatus, saltCandidateReport } from "@/lib/hitpay-mode";
 import { resolveHitpayCurrentMode, resolveHitpayRuntime } from "@/lib/hitpay-runtime.server";
 import { guardError, jsonResult, requireAdmin } from "./_admin";
 
@@ -52,6 +52,18 @@ export default defineTool({
     const status = checkHitpayBootStatus();
     const sandboxEnv = status.environments.sandbox;
     const liveEnv = status.environments.live;
+
+    /**
+     * T250 S-Z22 — presence is not match. A wrong salt fails exactly the way a
+     * missing one does: every delivery 401s and every order stays pending. The
+     * owner can now compare a fingerprint against the salt shown on the HitPay
+     * endpoint without the salt leaving the server.
+     */
+    const [eventSalts, apiSalts] = await Promise.all([
+      saltCandidateReport("event"),
+      saltCandidateReport("api"),
+    ]);
+
     const liveCredentialsPresent = Boolean(
       liveEnv.apiKey && liveEnv.salt && liveEnv.webhookSalt,
     );
@@ -93,6 +105,16 @@ export default defineTool({
         },
       },
       runtime: await resolverTruth(),
+      /**
+       * Names, 6-hex SHA-256 prefixes and lengths only — never a salt, never a
+       * fragment of one. Compare a fingerprint against
+       * `sha256(<salt shown on the HitPay endpoint>)[0..6]` to prove the
+       * environment holds the endpoint's salt.
+       */
+      salt_fingerprints: {
+        event: eventSalts,
+        api: apiSalts,
+      },
       reason: input.reason,
     });
   },

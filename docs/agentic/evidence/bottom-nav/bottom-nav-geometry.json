@@ -1,0 +1,293 @@
+{
+  "base": "https://ilwirsports.app",
+  "authenticated": false,
+  "checkedAt": "2026-10-28T21:39:20.552Z",
+  "measuredAt": [
+    320,
+    375,
+    414
+  ],
+  "negativeControlPassed": true,
+  "results": [
+    {
+      "width": 320,
+      "found": true,
+      "rowWidth": 320,
+      "itemCount": 7,
+      "items": [
+        {
+          "accent": "home",
+          "label": "Home",
+          "width": 44,
+          "height": 59.5,
+          "left": 3,
+          "right": 47
+        },
+        {
+          "accent": "sessions",
+          "label": "Sessions",
+          "width": 44,
+          "height": 59.5,
+          "left": 48,
+          "right": 92
+        },
+        {
+          "accent": "chats",
+          "label": "Chats",
+          "width": 44,
+          "height": 59.5,
+          "left": 93,
+          "right": 137
+        },
+        {
+          "accent": "clubs",
+          "label": "Clubs",
+          "width": 44,
+          "height": 59.5,
+          "left": 138,
+          "right": 182
+        },
+        {
+          "accent": "deen",
+          "label": "Deen",
+          "width": 44,
+          "height": 59.5,
+          "left": 183,
+          "right": 227
+        },
+        {
+          "accent": "store",
+          "label": "Store",
+          "width": 44,
+          "height": 59.5,
+          "left": 228,
+          "right": 272
+        },
+        {
+          "accent": "profile",
+          "label": "Profile",
+          "width": 44,
+          "height": 59.5,
+          "left": 273,
+          "right": 317
+        }
+      ],
+      "gaps": [
+        {
+          "between": "home→sessions",
+          "gap": 1
+        },
+        {
+          "between": "sessions→chats",
+          "gap": 1
+        },
+        {
+          "between": "chats→clubs",
+          "gap": 1
+        },
+        {
+          "between": "clubs→deen",
+          "gap": 1
+        },
+        {
+          "between": "deen→store",
+          "gap": 1
+        },
+        {
+          "between": "store→profile",
+          "gap": 1
+        }
+      ],
+      "minWidth": 44,
+      "minHeight": 59.5,
+      "minGap": 1
+    },
+    {
+      "width": 375,
+      "found": true,
+      "rowWidth": 375,
+      "itemCount": 7,
+      "items": [
+        {
+          "accent": "home",
+          "label": "Home",
+          "width": 49.84,
+          "height": 59.5,
+          "left": 4,
+          "right": 53.84
+        },
+        {
+          "accent": "sessions",
+          "label": "Sessions",
+          "width": 49.86,
+          "height": 59.5,
+          "left": 56.84,
+          "right": 106.7
+        },
+        {
+          "accent": "chats",
+          "label": "Chats",
+          "width": 49.86,
+          "height": 59.5,
+          "left": 109.7,
+          "right": 159.56
+        },
+        {
+          "accent": "clubs",
+          "label": "Clubs",
+          "width": 49.86,
+          "height": 59.5,
+          "left": 162.56,
+          "right": 212.42
+        },
+        {
+          "accent": "deen",
+          "label": "Deen",
+          "width": 49.86,
+          "height": 59.5,
+          "left": 215.42,
+          "right": 265.28
+        },
+        {
+          "accent": "store",
+          "label": "Store",
+          "width": 49.86,
+          "height": 59.5,
+          "left": 268.28,
+          "right": 318.14
+        },
+        {
+          "accent": "profile",
+          "label": "Profile",
+          "width": 49.86,
+          "height": 59.5,
+          "left": 321.14,
+          "right": 371
+        }
+      ],
+      "gaps": [
+        {
+          "between": "home→sessions",
+          "gap": 3
+        },
+        {
+          "between": "sessions→chats",
+          "gap": 3
+        },
+        {
+          "between": "chats→clubs",
+          "gap": 3
+        },
+        {
+          "between": "clubs→deen",
+          "gap": 3
+        },
+        {
+          "between": "deen→store",
+          "gap": 3
+        },
+        {
+          "between": "store→profile",
+          "gap": 3
+        }
+      ],
+      "minWidth": 49.84,
+      "minHeight": 59.5,
+      "minGap": 3
+    },
+    {
+      "width": 414,
+      "found": true,
+      "rowWidth": 414,
+      "itemCount": 7,
+      "items": [
+        {
+          "accent": "home",
+          "label": "Home",
+          "width": 55.42,
+          "height": 59.5,
+          "left": 4,
+          "right": 59.42
+        },
+        {
+          "accent": "sessions",
+          "label": "Sessions",
+          "width": 55.44,
+          "height": 59.5,
+          "left": 62.42,
+          "right": 117.86
+        },
+        {
+          "accent": "chats",
+          "label": "Chats",
+          "width": 55.42,
+          "height": 59.5,
+          "left": 120.86,
+          "right": 176.28
+        },
+        {
+          "accent": "clubs",
+          "label": "Clubs",
+          "width": 55.44,
+          "height": 59.5,
+          "left": 179.28,
+          "right": 234.72
+        },
+        {
+          "accent": "deen",
+          "label": "Deen",
+          "width": 55.42,
+          "height": 59.5,
+          "left": 237.72,
+          "right": 293.14
+        },
+        {
+          "accent": "store",
+          "label": "Store",
+          "width": 55.44,
+          "height": 59.5,
+          "left": 296.14,
+          "right": 351.58
+        },
+        {
+          "accent": "profile",
+          "label": "Profile",
+          "width": 55.42,
+          "height": 59.5,
+          "left": 354.58,
+          "right": 410
+        }
+      ],
+      "gaps": [
+        {
+          "between": "home→sessions",
+          "gap": 3
+        },
+        {
+          "between": "sessions→chats",
+          "gap": 3
+        },
+        {
+          "between": "chats→clubs",
+          "gap": 3
+        },
+        {
+          "between": "clubs→deen",
+          "gap": 3
+        },
+        {
+          "between": "deen→store",
+          "gap": 3
+        },
+        {
+          "between": "store→profile",
+          "gap": 3
+        }
+      ],
+      "minWidth": 55.42,
+      "minHeight": 59.5,
+      "minGap": 3
+    }
+  ],
+  "conclusion": "PASS — every target is at least 44x44 and every gap is strictly greater than zero at all three widths."
+}
