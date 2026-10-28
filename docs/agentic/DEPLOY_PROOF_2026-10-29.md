@@ -60,9 +60,25 @@ consecutive polls before turning 200.
 the *committed* `public/version.json` still says. So the build regenerates the file,
 keeps the old timestamp and branch from the committed copy, and loses the SHA.
 
+### The same experiment, one build later — this is the proof
+
+After Lovable rebuilt again, the committed and the served file can be compared directly:
+
+| | committed `public/version.json` | served `/version.json` |
+|---|---|---|
+| `build` | `28d7e76d93c3e9cf56416f622b7379a1565ac8ce` | `unknown` |
+| `timestamp` | `1793221625` | `1793221625` |
+| `branch` | `edit/edt-01bb9826-…` | `edit/edt-01bb9826-…` |
+
+Identical timestamp, identical branch, **only `build` differs**. The commit is right there
+in the file the build reads, and the build still serves `unknown`. That rules out "the
+build had no git metadata to find" as the whole story: whatever writes the served copy
+is replacing a value it already had.
+
 **Root cause.** `scripts/bump-version.mjs` gives `timestamp` and `branch` a fallback to
 the previously committed file (lines 49-57, 90-99) and gives `sha` none (line 80-88).
-Lovable's build environment has no git metadata, so `build` becomes `"unknown"`.
+So when git metadata is unavailable, the two fields survive from the old file and the
+third is overwritten with `"unknown"`.
 
 That is not a harmless placeholder, because `"unknown"` is a truthy string. Seven e2e
 specs read it as `?? "UNKNOWN"` and stamped their evidence with it.
