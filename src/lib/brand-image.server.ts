@@ -26,17 +26,37 @@ import { squareCropBox, thumbSide } from "@/lib/image-crop";
 // runtime even with an absolute URL — only build-time imported modules run.
 // Branding/thumbnails are therefore an ENHANCEMENT: every caller below keeps
 // the plain upload when photon cannot start, so publishing never depends on
-// it. (Restoring branding on Workers needs a build-time CompiledWasm import —
-// tracked in Spec 017 OI-4.)
+// it. The Workers path now loads `@cf-wasm/photon/workerd`, whose wasm import
+// resolves through the CompiledWasm rule in wrangler.jsonc; Node/Vite keeps the
+// emitted-asset fetch below.
 // @ts-ignore - vite ?url query
 import photonWasmUrl from "@cf-wasm/photon/photon.wasm?url";
 
 let photonReady: Promise<void> | null = null;
+
+/**
+ * workerd reports this exact user agent; no browser or Node runtime does.
+ * (Cloudflare Workers Web Standards reference.)
+ */
+function isWorkersRuntime(): boolean {
+  return typeof navigator !== "undefined" && navigator.userAgent === "Cloudflare-Workers";
+}
+
 async function ensurePhoton(): Promise<void> {
   if (!photonReady) {
     photonReady = (async () => {
+      if (isWorkersRuntime()) {
+        // The workerd entry imports the wasm as a build-time module (the
+        // CompiledWasm rule in wrangler.jsonc) and initialises it on import.
+        // workerd refuses to compile wasm from bytes, and a `?url` asset is a
+        // relative path it cannot fetch, so this is the only shape that works.
+        await import("@cf-wasm/photon/workerd");
+        return;
+      }
       const base =
-        (globalThis as any).location?.origin ?? process.env.PUBLIC_SITE_URL ?? "https://ilwirsports.app";
+        (globalThis as { location?: { origin?: string } }).location?.origin ??
+        process.env.PUBLIC_SITE_URL ??
+        "https://ilwirsports.app";
       const res = await fetch(new URL(String(photonWasmUrl), base));
       if (!res.ok) throw new Error(`photon wasm fetch ${res.status}`);
       const bytes = new Uint8Array(await res.arrayBuffer());

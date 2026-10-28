@@ -4,4 +4,8 @@
   "compatibility_date": "2025-09-24",
   "compatibility_flags": ["nodejs_compat"],
   "main": "src/server.ts",
+  // @cf-wasm/photon's workerd entry imports its wasm as a module. Workers can
+  // only use wasm that was compiled at build time (compiling from bytes at
+  // runtime is refused), so the import has to resolve through this rule.
+  "rules": [{ "type": "CompiledWasm", "globs": ["**/*.wasm"], "fallthrough": true }]
 }
