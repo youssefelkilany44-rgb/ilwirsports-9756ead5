@@ -210,9 +210,6 @@ type EndedSessionCandidate = Pick<
 >;
 type AttendedSessionCandidate = { session: EndedSessionCandidate | null };
 
-const ATTENDANCE_SELECT =
-  "status,session:session_id!inner(id,title,slug,end_at,host_id,status,visibility)";
-
 /**
  * The viewer's own "already reviewed" flag for one session.
  *
@@ -291,7 +288,7 @@ export async function getLatestPostSessionRecap(
   const attendancePage = (from: number, to: number) =>
     sb
       .from("session_participants")
-      .select(ATTENDANCE_SELECT)
+      .select("status,session:session_id!inner(id,title,slug,end_at,host_id,status,visibility)")
       .eq("user_id", userId)
       .eq("status", "attended")
       .not("attended_at", "is", null)
@@ -305,7 +302,10 @@ export async function getLatestPostSessionRecap(
       .abortSignal(dbTimeout());
   const attendanceCountQ = sb
     .from("session_participants")
-    .select(ATTENDANCE_SELECT, { count: "exact", head: true })
+    .select("status,session:session_id!inner(id,title,slug,end_at,host_id,status,visibility)", {
+      count: "exact",
+      head: true,
+    })
     .eq("user_id", userId)
     .eq("status", "attended")
     .not("attended_at", "is", null)

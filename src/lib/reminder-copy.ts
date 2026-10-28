@@ -182,3 +182,38 @@ export function reminderCopy(tone: SportTone, window: ReminderWindow, sessionTit
       return { title: `📅 Tomorrow · ${t}`, body: "We gather tomorrow, inshaAllah." };
   }
 }
+
+/**
+ * The promoted-player prompt (022 T296 = 007 T039).
+ *
+ * A waitlisted player promoted after the T-24h ask never answered it, so the
+ * ordinary T-60 re-confirm (which targets already-confirmed players) skips
+ * them. This is their single T-60 ask: confirm the seat, and give an ETA if
+ * they are running late. Deliberately transactional — it is not decorated with
+ * the prayer/punctuality rotation, so the ask stays one tap.
+ */
+export function promotedWaitlistCopy(tone: SportTone, sessionTitle: string): Copy {
+  const t = sessionTitle.trim();
+  switch (tone) {
+    case "competitive":
+      return {
+        title: `You're in · ${t}`,
+        body: "A seat opened up. 1 hour to go — tap to confirm you're coming, or tell us your ETA if you're running late.",
+      };
+    case "social":
+      return {
+        title: `You're in · ${t}`,
+        body: "A place opened up. 1 hour to go — tap to confirm, or tell us your ETA if you're running late.",
+      };
+    case "calm":
+      return {
+        title: `You're in · ${t}`,
+        body: "A place opened up for you. 1 hour to go — confirm when you can, or share your ETA if you're running late.",
+      };
+    case "deen":
+      return {
+        title: `You're in · ${t}`,
+        body: "A place opened up. 1 hour to go — please confirm, or share your ETA if you'll be delayed.",
+      };
+  }
+}

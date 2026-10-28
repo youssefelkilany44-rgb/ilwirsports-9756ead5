@@ -35,8 +35,10 @@ import {
   toneForSport,
   pickPunctualityLine,
   prayerReminderLine,
+  promotedWaitlistCopy,
   type ReminderWindow,
 } from "@/lib/reminder-copy";
+import { promotedPendingIds } from "@/lib/session-reminder-targets";
 import { getVenuePrayerContext } from "@/lib/rsvp.functions";
 import { resolveActiveMembershipTier } from "@/lib/membership.functions";
 
@@ -159,13 +161,14 @@ async function handler() {
     // Resolve roster + RSVP buckets. Host is NOT in the loop.
     const { data: parts } = await supabaseAdmin
       .from("session_participants")
-      .select("user_id, status, moderation_status, rsvp_status, reconfirmed_at")
+      .select("user_id, status, moderation_status, rsvp_status, reconfirmed_at, promoted_at")
       .eq("session_id", s.id);
 
     const joined: {
       user_id: string;
       rsvp_status: string;
       reconfirmed_at: string | null;
+      promoted_at: string | null;
     }[] = [];
     for (const p of parts ?? []) {
       if (!p.user_id) continue;
@@ -175,6 +178,7 @@ async function handler() {
         user_id: p.user_id,
         rsvp_status: ((p as any).rsvp_status as string) ?? "pending",
         reconfirmed_at: ((p as any).reconfirmed_at as string | null) ?? null,
+        promoted_at: p.promoted_at ?? null,
       });
     }
     if (joined.length === 0) continue;
@@ -188,6 +192,16 @@ async function handler() {
     const confirmedNotReconfirmedIds = joined
       .filter((p) => isConfirmed(p.rsvp_status) && !p.reconfirmed_at)
       .map((p) => p.user_id);
+    // T296: a waitlisted player promoted after the T-24h ask never answered it,
+    // so the confirmed-only T-60 touch would skip them. Ask that cohort once,
+    // with an ETA option, instead of waiting for the T-45 "last call".
+    const promotedPending = promotedPendingIds(
+      joined.map((p) => ({
+        userId: p.user_id,
+        rsvpStatus: p.rsvp_status,
+        promotedAt: p.promoted_at,
+      })),
+    );
 
     // Prayer-aware copy injection at 90m/60m windows (one shared venue time).
     if (match.key === "90m" || match.key === "60m") {
@@ -218,7 +232,7 @@ async function handler() {
     if (match.key === "24h") {
       targetIds = joined.map((p) => p.user_id);
     } else if (match.key === "60m") {
-      targetIds = confirmedNotReconfirmedIds;
+      targetIds = [...confirmedNotReconfirmedIds, ...promotedPending];
     } else {
       targetIds = pendingIds;
     }
@@ -243,6 +257,10 @@ async function handler() {
     // T-60m reminders only target confirmed-not-reconfirmed players, so the
     // deep link routes them straight to the "on my way" one-tap action.
     const link = match.key === "60m" ? `/sessions/${s.id}?rsvp=enroute` : `/sessions/${s.id}`;
+    // The promoted cohort has not answered yet, so "on my way" would dead-end
+    // (RsvpCard asks them to confirm first). Send them to the one-tap confirm.
+    const promotedSet = new Set(promotedPending);
+    const promotedCopy = promotedPending.length ? promotedWaitlistCopy(tone, s.title) : null;
     let sent = 0;
     let skipped = 0;
     for (const uid of targetIds) {
@@ -250,13 +268,14 @@ async function handler() {
         skipped += 1;
         continue;
       }
+      const promotedAsk = promotedSet.has(uid) && promotedCopy !== null;
       const res = await enqueueNotification({
         userId: uid,
         category: "session_reminder",
-        type: `reminder_${match.key}`,
-        title,
-        body,
-        link,
+        type: promotedAsk ? "reminder_60m_promoted" : `reminder_${match.key}`,
+        title: promotedAsk ? promotedCopy.title : title,
+        body: promotedAsk ? promotedCopy.body : body,
+        link: promotedAsk ? `/sessions/${s.id}?rsvp=in` : link,
         dedupKey: dedup,
         priority: match.priority,
         metadata: {
@@ -265,6 +284,7 @@ async function handler() {
           tone,
           rsvp_ask: match.key === "24h",
           reconfirm_ask: match.key === "60m",
+          promoted_prompt: promotedAsk,
           email_idempotency_key: EMAIL_TEMPLATE_BY_WINDOW[match.key]
             ? `reminder-email:${s.id}:${match.key}:${uid}`
             : undefined,
@@ -372,7 +392,7 @@ async function handler() {
         const promo = waiters[wIdx++];
         const { error: promErr } = await supabaseAdmin
           .from("session_participants")
-          .update({ status: "joined" } as any)
+          .update({ status: "joined", promoted_at: new Date().toISOString() } as any)
           .eq("session_id", s.id)
           .eq("user_id", promo.user_id)
           .eq("status", "waitlist");
@@ -419,7 +439,7 @@ async function handler() {
         const promo = waiters[wIdx++];
         const { error: promErr } = await supabaseAdmin
           .from("session_participants")
-          .update({ status: "joined" } as any)
+          .update({ status: "joined", promoted_at: new Date().toISOString() } as any)
           .eq("session_id", s.id)
           .eq("user_id", promo.user_id)
           .eq("status", "waitlist");

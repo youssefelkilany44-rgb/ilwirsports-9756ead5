@@ -10122,6 +10122,7 @@ export type Database = {
           moderation_reason: string | null
           moderation_status: string
           position: string | null
+          promoted_at: string | null
           reconfirmed_at: string | null
           reference_id: string | null
           rsvp_at: string | null
@@ -10144,6 +10145,7 @@ export type Database = {
           moderation_reason?: string | null
           moderation_status?: string
           position?: string | null
+          promoted_at?: string | null
           reconfirmed_at?: string | null
           reference_id?: string | null
           rsvp_at?: string | null
@@ -10166,6 +10168,7 @@ export type Database = {
           moderation_reason?: string | null
           moderation_status?: string
           position?: string | null
+          promoted_at?: string | null
           reconfirmed_at?: string | null
           reference_id?: string | null
           rsvp_at?: string | null
