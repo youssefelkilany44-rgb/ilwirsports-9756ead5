@@ -6373,3 +6373,27 @@ NEXT: coordinator reviews the 10 origin commits and reconciles `release/022`, re
 - EVIDENCE: `sha256Hex` verified byte-identical to `node:crypto` createHash("sha256") over empty/ASCII/multibyte/100k-char samples; `023-session-article-create` + `023-session-article-backfill` 9/9. Note: the first hand-transcribed K-table was corrupt and caught by the node comparison — the shipped file is extracted mechanically from the proven implementation.
 - NOT DONE: automatic preview build entry for this fix not yet observed (harness builds after the turn); no push, no publish.
 - NEXT: check /tmp/observability/build-errors.log for "build OK", then publish gate as usual.
+
+## 2026-10-29 — Owner session: four store decisions, admin walk, architecture, /teams (not pushed)
+
+- **DID:** Closed the four owner-gated store decisions and implemented them: S003 bulk product update
+  bound to the previewed plan hash (`stale_preview` / `already_applied`), S004 refund confirm bound to
+  order+amount+idempotency key, S005 article status behind a confirm token with a UTC-day drip slot,
+  S014 the store role matrix pinned with exactly two guards widened. Deleted
+  `src/lib/mcp/tools/_store-publish-confirm.ts` (zero production importers; superseded by
+  `_confirm-token.ts`) and wrote `docs/agentic/STORE_HITPAY_ARCHITECTURE.md`. Fixed `/admin/import-audit`
+  (three 400s from `created_at` probes on tables without that column, one 403 from `select=*` on
+  `profiles`, whose SELECT is column-granted only). Built `/teams` and `/teams/:teamId`
+  (T210–T214, T216, T217). Ran a live walk of all 119 admin URLs on `ilwirsports.app`.
+- **EVIDENCE:** `025-bulk-update-binding` 8, `022-w4-store-refund-replay` 11, `025-article-status-drip` 8,
+  `025-store-role-matrix` 5, `026-import-audit-tables` 5, `022-team-directory` 13, `022-team-identity` 6,
+  `022-team-i18n` 4, `015-mcp-store-tools` / `015-security-negatives` / `mcp-registry-count` /
+  `guardrail-no-node-builtins-in-client-reachable` 52 combined; `tsc --noEmit` clean.
+  Walk: 119/119 render, 0 crashes, 0 alerts, 0 horizontal overflow at 1440 and 375, 1 defect
+  (`/admin/import-audit`, fixed in source, not deployed). `docs/agentic/ADMIN_WALK_2026-10-29.md`.
+- **NOT DONE:** nothing pushed. The walk tested the deployed build, not this branch — 57 commits are
+  local. T215 (team identity across seasons) is blocked: `league_teams` has no cross-season key.
+  `docs/agentic/SPEC_LEDGER_2026-10-29.md` records 200 open rows: 17 need a deploy, 10 are
+  owner-gated, 173 are unstarted build work.
+- **NEXT:** publish the branch, then re-run `scripts/admin-live-walk.mjs` — the defect list should be
+  empty. Answer the ten remaining Group 2 questions in the ledger.
