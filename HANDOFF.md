@@ -6397,3 +6397,37 @@ NEXT: coordinator reviews the 10 origin commits and reconciles `release/022`, re
   owner-gated, 173 are unstarted build work.
 - **NEXT:** publish the branch, then re-run `scripts/admin-live-walk.mjs` — the defect list should be
   empty. Answer the ten remaining Group 2 questions in the ledger.
+
+## 2026-10-29 (later) — Published to main; deploy proven; build SHA defect found
+
+- **DID:** Pushed `28d7e76d9` to `main` (fast-forward, 58 commits, 0 behind). The first attempt was
+  rejected by this repo's own pre-push guard, which `exec`s `pre-push-main-guard.cjs` in the pushing
+  shell's environment and OOM'd on `tsc`; the fix was `NODE_OPTIONS=--max-old-space-size=8192`, not a
+  bypass — `ILWIR_SKIP_PUSH_GUARD` was never set and `--no-verify` was never used. Proved the deploy
+  with `scripts/verify-deploy.mjs` (negative control first): `/__negative_control_*` → 404,
+  `/teams` → 200 after ~9 minutes of 404s, `/` → 200. Then: audited all 31 `get_*`/`list_*` SQL
+  functions for row-removing predicates (`scripts/audit-read-path-exclusions.mjs`, 12 findings, all
+  now classified — 2 product rules, 6 publication rules, 1 authorization, 2 guards, 1 parameter);
+  added salt fingerprints to the admin payments health tool so `HITPAY_SALT` match is provable
+  without printing it; measured the live bottom nav at 320/375/414; closed eight spec-022 rows whose
+  named tests already existed and pass.
+- **EVIDENCE:** `022-read-path-exclusions` 7, `022-hitpay-salt-match` 8, `022-build-sha-guard` 12,
+  `022-mcp-admin-payments` + hitpay salt suites 48, `build-version-emitter` 7, `021-version-branch` 5,
+  `bottom-nav-seven-tabs` 9, eight session/admin suites 53 → **66/66** on the final combined run,
+  `tsc --noEmit` clean twice. `docs/agentic/DEPLOY_PROOF_2026-10-29.md`.
+- **FAILED / FOUND:** production `/version.json` serves `build: "unknown"`. Lovable's build has no git
+  metadata and `bump-version.mjs` gives `timestamp` and `branch` a fallback to the committed file but
+  gives `sha` none. `"unknown"` is truthy, so seven e2e specs stamped evidence with it —
+  `admin-store-routes-sweep` threw an error reading "refusing to stamp rows with UNKNOWN" while
+  returning exactly that. Fixed the helper (`e2e/_helpers/build-sha.ts`) and the producer
+  (`build_source`), but six consumers still accept the placeholder and the build still needs a real
+  SHA. **Until then, every "verified against production" claim is UNVERIFIED as to which commit it
+  saw.** Also found: 15 of 21 pg_cron jobs post to one Lovable project host, one at a route that
+  answers 404; and `net.http_post` discards the response, so a dead `cron_secret` looks identical to
+  success in `cron.job_run_details` — which is how the sweeper can be dead while cron reports healthy.
+- **NOT DONE:** the admin live walk was **not** re-run — this session had no admin credentials, and
+  neither `WALK_EMAIL`/`WALK_PASSWORD` nor a `.env` entry was available. `scripts/sweeper-observation.mjs`
+  is written and ready for the same reason. T271 stays open (the row wants an observed transition).
+- **NEXT:** run `WALK_EMAIL=… WALK_PASSWORD=… node scripts/admin-live-walk.mjs` and
+  `node scripts/sweeper-observation.mjs`; give the build a real SHA; run the T254–T266 sandbox
+  checkout proofs once a sandbox payment is authorised.
