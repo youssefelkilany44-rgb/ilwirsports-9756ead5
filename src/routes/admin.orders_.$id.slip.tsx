@@ -33,12 +33,26 @@ function money(cents: number, currency = "MYR") {
 function PackingSlipPage() {
   const { id } = Route.useParams() as { id: string };
   const fetchDetail = useServerFn(getOrderDetailAdmin);
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, error, refetch } = useQuery({
     queryKey: ["admin-order-detail", id],
     queryFn: () => fetchDetail({ data: { order_id: id } }),
   });
 
   if (isLoading) return <p className="p-10 text-sm text-neutral-500">Loading…</p>;
+  if (error) {
+    return (
+      <div className="p-10 text-sm text-red-600" role="alert">
+        <p className="mb-3">Couldn't load this order's packing slip.</p>
+        <button
+          type="button"
+          onClick={() => void refetch()}
+          className="min-h-11 rounded border border-red-300 px-4 font-semibold hover:bg-red-50"
+        >
+          Retry
+        </button>
+      </div>
+    );
+  }
   const order = (data as any)?.order;
   if (!order) return <p className="p-10 text-sm text-red-600">Order not found</p>;
 

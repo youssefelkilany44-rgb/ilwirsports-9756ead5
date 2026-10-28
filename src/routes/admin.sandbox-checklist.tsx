@@ -50,7 +50,7 @@ function Step({ done, children }: { done: boolean; children: React.ReactNode }) 
 
 function SandboxChecklist() {
   const fn = useServerFn(getMyOrders);
-  const { data } = useQuery({
+  const { data, error, refetch } = useQuery({
     queryKey: ["my-orders-checklist"],
     queryFn: () => fn() as any,
     refetchInterval: 4000,
@@ -169,6 +169,22 @@ function SandboxChecklist() {
           <Download className="h-3 w-3" /> Export CSV
         </button>
       </header>
+
+      {error && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-sm text-rose-200"
+        >
+          <span>Couldn't read your recent orders, so every step below is stale.</span>
+          <button
+            type="button"
+            onClick={() => void refetch()}
+            className="min-h-11 rounded-lg border border-rose-300/30 px-4 font-semibold text-foreground hover:bg-rose-300/10"
+          >
+            Retry
+          </button>
+        </div>
+      )}
 
       <section className="rounded-2xl border border-border bg-card p-5">
         <h2 className="font-semibold text-foreground">Rail 1 · HitPay (card/FPX/e-wallet)</h2>

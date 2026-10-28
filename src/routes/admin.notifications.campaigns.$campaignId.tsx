@@ -34,7 +34,7 @@ function CampaignTracking() {
   const [status, setStatus] = useState<StatusFilter>("all");
   const fetchFn = useServerFn(listCampaignDeliveries);
 
-  const { data, isLoading, refetch, isFetching } = useQuery({
+  const { data, isLoading, error, refetch, isFetching } = useQuery({
     queryKey: ["campaign-deliveries", campaignId, status],
     queryFn: () => fetchFn({ data: { campaignId, status, limit: 200 } }),
     staleTime: 15_000,
@@ -149,7 +149,20 @@ function CampaignTracking() {
             </tr>
           </thead>
           <tbody>
-            {isLoading ? (
+            {error ? (
+              <tr>
+                <td colSpan={6} className="px-3 py-8 text-center text-mist">
+                  <p className="mb-2">Couldn't load this campaign's deliveries.</p>
+                  <button
+                    type="button"
+                    onClick={() => void refetch()}
+                    className="min-h-11 rounded-lg border border-rose-300/30 px-4 font-semibold text-foreground hover:bg-rose-300/10"
+                  >
+                    Retry
+                  </button>
+                </td>
+              </tr>
+            ) : isLoading ? (
               <tr>
                 <td colSpan={6} className="px-3 py-8 text-center text-mist">
                   <Loader2 className="mx-auto h-4 w-4 animate-spin" />
