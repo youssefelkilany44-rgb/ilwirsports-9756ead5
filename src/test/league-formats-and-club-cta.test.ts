@@ -28,6 +28,7 @@ const page =
   "\n" +
   read("src/components/clubs/detail/ClubPrimaryAction.tsx");
 const leagues = read("src/lib/leagues.functions.ts");
+const createEngine = read("src/lib/leagues/lifecycle-create.server.ts");
 
 describe("two lists, deliberately different", () => {
   it("a league offers one format per sport", () => {
@@ -83,7 +84,11 @@ describe("sanitizeLeaguePlayFormat", () => {
 
 describe("league creation records the format", () => {
   it("stamps it from the sport rather than leaving the column empty", () => {
-    expect(leagues).toContain("play_format: sanitizeLeaguePlayFormat(data.sport)");
+    // Creation moved behind the lifecycle engine so the row and its audit share
+    // one transaction; the sport→format rule moved with it and is still the
+    // only source of the value.
+    expect(leagues).toContain("playFormat: defaultTeamLeaguePlayFormat(data.sport)");
+    expect(createEngine).toContain("return sanitizeLeaguePlayFormat(sport);");
   });
 
   it("keeps null for a sport with no squad shape", () => {

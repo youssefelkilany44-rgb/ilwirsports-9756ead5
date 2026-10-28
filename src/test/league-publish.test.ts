@@ -21,6 +21,8 @@ import { describe, expect, it } from "vitest";
 
 const read = (p: string) => readFileSync(resolve(process.cwd(), p), "utf8");
 const leagues = read("src/lib/leagues.functions.ts");
+const createEngine = read("src/lib/leagues/lifecycle-create.server.ts");
+const createRpc = read("supabase/migrations/20261026090100_league_lifecycle_guarded_delete.sql");
 const console_ = read("src/routes/leagues.$leagueId.console.tsx");
 
 /** The body of one exported server fn, from its name to the next banner. */
@@ -55,12 +57,18 @@ describe("the RLS rules that make a publish control necessary", () => {
 });
 
 describe("createLeague", () => {
+  // Creation moved into the SQL engine so the league row, its divisions and its
+  // audit entry land in one transaction. The two properties this suite exists
+  // for are still asserted — against the layer that now owns them.
   it("still creates a draft", () => {
-    expect(createBody).toContain('status: "draft"');
+    expect(createBody).toContain("createLeagueWithLifecycleAudit(");
+    expect(createEngine).toContain('"create_league_with_lifecycle_audit"');
+    expect(createRpc).toContain("'draft'::public.league_status");
   });
 
   it("sets organizer_user_id, so the organizer can actually update their own league", () => {
-    expect(createBody).toContain("organizer_user_id: userId");
+    expect(createRpc).toContain("organizer_id, organizer_user_id");
+    expect(createRpc).toContain("p_actor_id, p_actor_id,");
   });
 
   it("no longer announces a page the club cannot open", () => {
