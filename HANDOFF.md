@@ -1,3 +1,50 @@
+## 2026-10-29 — the dead admin console, the club switch, the staff pulse and the Ask thread (work/ms-1028 @ 8a05c3f62)
+
+Twelve commits on `work/ms-1028` (base `172e68de5`). **Nothing pushed, no migration applied,
+no deploy claimed.** `tsc --noEmit` clean (8 GiB heap), `review-diff` 0 blocking, session-core
+contract 39 assertions PASS.
+
+- **The owner's "dead admin console"** (`39e83c577`). Root cause was not a slow query: `/admin`
+  `beforeLoad` capped `getStaffRole()` at 8 s with **no cache**, and the router preloads on
+  intent with `defaultPreloadStaleTime: 0` — so every hover spent two server hops and one miss
+  parked the `/admin` match in `error`, which then re-rendered on every later tab click.
+  Fixed with a 10-minute `sessionStorage` gate keyed by user id, `preload: false`,
+  `staleTime: 5 min`, and a real "Try again" button (`reset`). Raising the timeout would have
+  hidden it, not fixed it.
+- **The three admin routes with no failure state** (`3b0074fb8`). The sweep proved the five
+  surfaces the owner named already had retry states; only campaign detail, order slip and
+  sandbox checklist were blank on error. T042 ticked.
+- **Spec 024 convergence** (`2cd839390`, `19f3ab992`). 66 test files / 933 tests run; 3 stale
+  pins re-pointed at `createLeagueWithLifecycleAudit` (creation moved behind the RPC), the
+  missing no-XP test written (11 tests), 53 ledger rows ticked with their proving test. T054
+  stays **blocked** (the pre-push guard cannot print OK without `git fetch`), T055–T058 owner-gated.
+- **The club switch** (`aec913a72`, `74fbdfa60`). Flag OFF now hides "Launch a league" **and**
+  "Run a tournament" from club admins; ILWIR staff keep both. The tournament gate is server-side
+  inside `if (data.club_id)`, before any `.from("tournaments")`, so a hidden button cannot be
+  replayed. T010–T013 ticked.
+- **Staff pulse** (`7f674501e`). `staff-pulse.functions.ts`: role check before any read, four
+  independent sections (MYT-day signups, distinct error users, analytics visitors, needs-action
+  queue), each `{ok,value}|{ok:false}`; capped reads report `truncated`. Rendered in
+  `HomeFeedDiagnosticsPanel` with loading / partial / total failure / "not tracked" / empty states,
+  in all 7 locales. T040–T041 ticked.
+- **Store decisions and the MCP callback** (`5db0b88d6`). `specs/025-store-future-proof/decisions.md`
+  turns S003/S004/S005/S014 into one answer sheet with recommended defaults — **no code changed**;
+  S003/S004 stay money-path gated. `MCP_D9_SMOKE.md` gains §Reconnect: the consent screen is a
+  Supabase refresh-token event, not an app bug, with a four-step recovery and a table separating
+  normal expiry from a real fault.
+- **Ask thread** (`2706af4b7`, `8a05c3f62`). `AskMessageList` + `AskTypingIndicator` extracted from
+  the 1 261-line pill; every message renders, timestamps are `<time dateTime>`, the dots stop under
+  reduced motion. Never-dead-end chips (label key + canonical English prompt, so an Arabic label
+  still routes correctly). Three guided walks in the empty state. New copy in all 7 locales.
+
+**Not done in this window:** 026 T030 (PRD-11 harvest), T033 (curated voice picker), T027 (Mapbox
+token, owner), T057 (WhatsApp template, owner), T080 (TikTok parcel fields, owner), T101 (migration
+apply, owner), T102 push (owner). 025 S003/S004/S005/S014 await the answer sheet.
+
+**Pre-existing failures, not touched:** 36 club tests + 4 `floating-ask-pill` tests fail at HEAD with
+`useLocaleStore must be used inside LocaleStoreProvider`; verified by stashing the changed files and
+re-running.
+
 ## 2026-10-28 21:00 — A3, B1–B3 and the WhatsApp chain T050–T056, flag OFF (work/ms-1028 @ 28d0e8870)
 
 Ten commits on `work/ms-1028` (base `172e68de5`). **Nothing pushed, no migration

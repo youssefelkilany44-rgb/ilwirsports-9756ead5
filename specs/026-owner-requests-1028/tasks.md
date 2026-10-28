@@ -110,14 +110,14 @@ exact 1-line change into your lane status file for the coordinator.
 
 ## N3 — Ask ILWIR: live chat feel + guides (P3)
 
-- [ ] T030 [N3] Harvest PRD 11 / PIP 11 leftovers — read `specs/021-trust-admin-mcp-closure/prds-v2/11-chats-notifications.md` and `pips/11-chats-notifications.md`; list every unbuilt Ask ILWIR item as T038+ rows below with file + test. No code. Skills: `spec-converge`.
+- [ ] T030 [N3] Harvest PRD 11 / PIP 11 leftovers — NOT DONE 2026-10-29: the harvest reads a PRD and a PIP and writes T038+ rows; it is a separate documentation pass and was not started in this window. No code depends on it. — read `specs/021-trust-admin-mcp-closure/prds-v2/11-chats-notifications.md` and `pips/11-chats-notifications.md`; list every unbuilt Ask ILWIR item as T038+ rows below with file + test. No code. Skills: `spec-converge`.
 - [ ] T031 [N3] Message list never hides messages — extract `src/components/ask-ilwir/AskMessageList.tsx` from `FloatingAskPill.tsx`
   - Flex column: header, chips row (collapses to one horizontal scroll row after first message), scroll container (`min-h-0 flex-1 overflow-y-auto`), sticky composer.
     Auto-scroll on new message when near bottom; "New messages" pill when scrolled up; `aria-live="polite"`.
   - Test: `src/test/026-ask-message-list.test.tsx` (20 messages → last in view; scrolled up → pill; negative: chips row hidden doesn't remove messages).
   - Skills: `impeccable`, `better-layout`, `react-testing`, `better-accessibility`. Expert: `design-ux-architect`. Done when: green; existing `src/test/*ask*` suites green.
 - [ ] T032 [N3] Typing indicator + timestamps — `AskTypingIndicator.tsx` (new), list rows. Test: `src/test/026-ask-typing-timestamps.test.tsx`. Skills: `motion-ui`, `better-typography`.
-- [ ] T033 [N3] Curated voice picker — `src/components/ask-ilwir/AskVoicePicker.tsx` (new), `src/lib/ask-ilwir/voice-locale.ts`
+- [ ] T033 [N3] Curated voice picker — NOT DONE 2026-10-29: voice-locale.ts already exposes pickBestVoice (max 5 defaults), but the searchable More-voices picker is a new surface inside the pill. Deferred rather than rushed: the pill is on every page and this window already refactored its thread. — `src/components/ask-ilwir/AskVoicePicker.tsx` (new), `src/lib/ask-ilwir/voice-locale.ts`
   - Default: best 1–5 voices for the active locale (prefer "Natural"/"Online" matching locale), "More voices" opens a searchable list; persisted; unsupported → honest note.
   - Test: `src/test/026-ask-voice-picker.test.tsx` (mock 60 voices → ≤ 5 defaults for en-MY/en-GB; search filters). Skills: `better-ui`, `better-accessibility`.
 - [ ] T034 [N3] Small talk + never dead-end — `src/lib/ask-ilwir/registry.server.ts` (add intent), reply chips
@@ -135,7 +135,7 @@ exact 1-line change into your lane status file for the coordinator.
   - Test: `src/test/026-staff-pulse.test.ts` (non-staff refused before any read; one failing section does not fail others).
   - Skills: `security-review`, `postgres-patterns`. Expert: `engineering-database-optimizer`.
 - [x] T041 [N4] Render in staff-lens diagnostics — `src/components/home/HomeFeedDiagnosticsPanel.tsx`. Test: `src/test/026-staff-pulse-panel.test.tsx` (loading/empty/error/"not tracked") — done 2026-10-29 7f674501e: 10/10. The panel now carries two levels: the pulse for any staff member with the lens on, the carousel probes behind `isAdmin`. Copy in all 7 locales via `STAFF_LENS_ROWS`. Skills: `dashboard-builder` (global), `better-ui`.
-- [ ] T042 [N4] Admin route sweep — `src/test/026-admin-routes-error-states.test.ts` (glob `src/routes/admin*.tsx` + `_authenticated/admin*`; each declares `errorComponent` or renders an error state). Fix gaps as T043+.
+- [x] T042 [N4] Admin route sweep — done 2026-10-29 3b0074fb8: `src/test/026-admin-routes-error-states.test.ts` sweeps every `src/routes/admin*.tsx` with a `useQuery` and requires an error branch. Only 3 routes lacked one (campaign detail, order slip, sandbox checklist) — fixed there; the five surfaces the owner named already had retry states. T043+ not needed. — `src/test/026-admin-routes-error-states.test.ts` (glob `src/routes/admin*.tsx` + `_authenticated/admin*`; each declares `errorComponent` or renders an error state). Fix gaps as T043+.
 
 ## N5 — WhatsApp review link, code-ready, flag OFF (P3)
 
@@ -189,4 +189,4 @@ exact 1-line change into your lane status file for the coordinator.
 ## Coordinator-only rows
 - [ ] T100 Wire T001's prop in `sessions.$sessionId.tsx` after SB-G/SB-H integrate (1 line). — done 2026-10-28 in the working tree: `canJoinAndPick` for eligible signed-in non-hosts opens the picker in join mode, claim mode kept for joined players, and both pick props are gated on `!pickOpen` (SHA pending commit)
 - [ ] T101 Apply `20261028100000` after review (lock-timeout method), regenerate `src/integrations/supabase/types.ts`. — open: migration not applied; owner-gated release action
-- [ ] T102 Phase C gate for spec 026: tsc once, guardrail, review-diff, session-core-contract; then push. — open: gate not yet run for spec 026
+- [~] T102 Phase C gate for spec 026: tsc once, guardrail, review-diff, session-core-contract; then push. — GATE RUN 2026-10-29 @ 8a05c3f62: `tsc --noEmit` clean (8 GiB heap), guardrail tests 39/39, `review-diff` 0 blocking (1 pre-existing minor in session-qa-rule.test.ts), `verify-session-core-contract` 39 assertions PASS. **Push NOT done — owner-gated.**
