@@ -6431,3 +6431,25 @@ NEXT: coordinator reviews the 10 origin commits and reconciles `release/022`, re
 - **NEXT:** run `WALK_EMAIL=… WALK_PASSWORD=… node scripts/admin-live-walk.mjs` and
   `node scripts/sweeper-observation.mjs`; give the build a real SHA; run the T254–T266 sandbox
   checkout proofs once a sandbox payment is authorised.
+
+## 2026-10-29 (Phase B, worker `w-ms-1028`, branch `work/ms-1028`)
+
+- **DID:** closed 026 N3 (T030–T036), 023 T27, 024 T054, and 022 T204/T231/T349/T354. Built the
+  curated voice picker, the marketing sender + ledger idempotency + admin test-send, and the real
+  i18n parity test the domain resolver was hiding.
+- **EVIDENCE:** `026-ask-voice-picker` 16, `026-ask-message-list` 10, `026-ask-i18n-parity` 5,
+  `026-ask-typing-timestamps` 3, `026-ask-small-talk` 6, `026-ask-guides` 4, `023-marketing-send` 20,
+  `023-marketing-email` 13, `023-marketing-optin` 8, `023-marketing-unsubscribe-get` 2,
+  `recurring-sessions` 7, `session-waitlist-backfill` 8, `auth-callback-never-hangs-1008`,
+  `session-core-contract` 9, `verify-session-core-contract.cjs` PASS 39 assertions,
+  `tsc --noEmit` exit 0, `review-diff.cjs` 0 blocking, `pre-push-main-guard.cjs` **OK**.
+- **FOUND:** `023-marketing-email.test.ts` pinned `ROOT` to `/home/user/ilwirsports-9756ead5`, so its
+  whole "transactional path untouched" block had never executed on this machine. Repaired to
+  `process.cwd()`. Also: `review-diff.cjs` correctly refused a route importing `*.server` — fixed by
+  moving the server fn to `*.functions.ts`, not by suppressing the rule.
+- **NOT DONE:** 022 still has 158 open rows, mostly Phase R mirrors of other specs' gates plus
+  Phase C/D owner gates. T296 is PARTIAL — backfill proven, the T-60 confirmation and arrival prompt
+  are not built and promotion emits no notification. No campaign blast was built (needs an owner
+  decision and a reviewed audience). Migration `20261029120000` is authored, **not applied**.
+- **NEXT:** coordinator applies `20261029120000`; owner publishes so `/version.json` stops serving
+  `build: "unknown"`; then 022's Phase D rows can be measured instead of annotated.
