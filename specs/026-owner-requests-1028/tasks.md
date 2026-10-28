@@ -96,16 +96,16 @@ exact 1-line change into your lane status file for the coordinator.
 
 ## N1 — Clubs: policy toggle and club→team→league (P3, small)
 
-- [ ] T010 [N1] Gate the club CTAs — `src/components/clubs/detail/Competitions.tsx`
+- [x] T010 [N1] Gate the club CTAs — `src/components/clubs/detail/Competitions.tsx` — done 2026-10-29 aec913a72: `src/test/026-club-cta-policy.test.tsx` 8/8. Flag OFF hides all seven create testids from a club owner; staff bypass shows them; the "Enter a league" action stays. Note: `useStaffPermissions()` never exposed `isStaff`, so the staff signal comes from `useStaffLens()` (same cached read, same server check).
   - `const flagOn = useFeatureFlag("clubs_may_create_leagues").enabled`; `isIlwirStaff` from `useStaffPermissions()` (ILWIR roles, NOT club roles; fall back to `useIsAdmin()`).
     Show "Launch a league" and "Run a tournament" only when `isAdmin && (flagOn || isIlwirStaff)`; otherwise show the "Enter a league" path.
   - Test: `src/test/026-club-cta-policy.test.tsx` (4 cases: flag off/on × club admin/staff; negative control: flag off + club admin → neither CTA).
   - Skills: `react-testing`, `tdd`. Done when: green.
-- [ ] T011 [N1] Server gate for club-scoped tournament create — `src/routes/tournaments.new.tsx` + its server fn
+- [x] T011 [N1] Server gate for club-scoped tournament create — `src/lib/tournaments.functions.ts` + `src/lib/tournaments/club-tournament-create.ts` (new) — done 2026-10-29 aec913a72: `src/test/026-tournament-create-gate.test.ts` 7/7. The gate runs inside `if (data.club_id)` before any `.from("tournaments")`; deleting the block turns 4 tests red.
   - Mirror LG-2 (`src/lib/leagues/club-league-create.ts`): club-scoped create refused when flag OFF and actor is not ILWIR staff, fixed message.
   - Test: `src/test/026-tournament-create-gate.test.ts`. Skills: `security-review`. Done when: green.
-- [ ] T012 [N1] Regression pin for the honours read (fixed live 2026-10-28) — `src/test/026-club-honours-grant.test.ts` (static: migration `20261028090100` grants SELECT to anon+authenticated; `getClubDetail` reads `club_honours`). Done when: green.
-- [ ] T013 [N1] Club → team → league explainer — `Competitions.tsx` copy + `src/lib/i18n/domains/clubs*.ts` (7 locales)
+- [x] T012 [N1] Regression pin for the honours read (fixed live 2026-10-28) — `src/test/026-club-honours-grant.test.ts` (static: migration `20261028090100` grants SELECT to anon+authenticated; `getClubDetail` reads `club_honours`). Done when: green. — done 2026-10-29 aec913a72: 6/6.
+- [x] T013 [N1] Club → team → league explainer — `Competitions.tsx` copy + `src/lib/i18n/domains/clubs*.ts` (7 locales) — done 2026-10-29 aec913a72: `clubs.competitions.flowTitle` / `.flowBody` in en/ms/ar/id/tr/ur/fr, none carrying the English string; pinned in `026-club-cta-policy.test.tsx`.
   - Two-line explainer on the "Enter a league" card: "Your club creates a team. The team enters an ILWIR league." Test: i18n key parity test. Skills: `better-writing`, `engineering-i18n-engineer`.
 
 ## N3 — Ask ILWIR: live chat feel + guides (P3)
@@ -128,13 +128,13 @@ exact 1-line change into your lane status file for the coordinator.
 
 ## N4 — Staff home pulse (P3)
 
-- [ ] T040 [N4] Staff pulse server function — `src/lib/staff-pulse.functions.ts` (new)
+- [x] T040 [N4] Staff pulse server function — `src/lib/staff-pulse.functions.ts` (new) — done 2026-10-29 7f674501e: `src/test/026-staff-pulse.test.ts` 9/9. Role check before any read (0 `from:` calls for a non-staff caller); sections independent (visitors failing leaves the other three real); MYT day boundary pinned at 2026-10-28T16:00Z; error ids carry no contact data; row reads capped and flagged `truncated`.
   - Staff check (`has_role` admin/staff) before any read; service-role counts (`count: "exact", head: true`): signups today/2 d/7 d (MYT day boundary),
     distinct users in `client_errors` 2 d/7 d (+ ids for admin links, no contact data), visitors/active from `analytics_events` 7 d (738 rows live on
     2026-10-28 → tracked), needs-action counts (pending club join requests, open reports, payment checks). Each section independent `{ok, value}|{ok:false}`.
   - Test: `src/test/026-staff-pulse.test.ts` (non-staff refused before any read; one failing section does not fail others).
   - Skills: `security-review`, `postgres-patterns`. Expert: `engineering-database-optimizer`.
-- [ ] T041 [N4] Render in staff-lens diagnostics — `src/components/home/HomeFeedDiagnosticsPanel.tsx`. Test: `src/test/026-staff-pulse-panel.test.tsx` (loading/empty/error/"not tracked"). Skills: `dashboard-builder` (global), `better-ui`.
+- [x] T041 [N4] Render in staff-lens diagnostics — `src/components/home/HomeFeedDiagnosticsPanel.tsx`. Test: `src/test/026-staff-pulse-panel.test.tsx` (loading/empty/error/"not tracked") — done 2026-10-29 7f674501e: 10/10. The panel now carries two levels: the pulse for any staff member with the lens on, the carousel probes behind `isAdmin`. Copy in all 7 locales via `STAFF_LENS_ROWS`. Skills: `dashboard-builder` (global), `better-ui`.
 - [ ] T042 [N4] Admin route sweep — `src/test/026-admin-routes-error-states.test.ts` (glob `src/routes/admin*.tsx` + `_authenticated/admin*`; each declares `errorComponent` or renders an error state). Fix gaps as T043+.
 
 ## N5 — WhatsApp review link, code-ready, flag OFF (P3)

@@ -1,6 +1,6 @@
 # MCP D9 — smoke list and connection lifetimes
 
-Status: **§Lifetimes written (T061). §D9 smoke list generated from the registration surface (T064).**
+Status: **§Lifetimes written (T061). §Reconnect written (2026-10-29). §D9 smoke list generated from the registration surface (T064).**
 
 ## §Lifetimes — why the ILWIR MCP connector disconnects (T061)
 
@@ -44,6 +44,54 @@ These are read-only checks only the owner can make, in Supabase → Authenticati
 
 If the connector must survive longer than an hour unattended, the fix is client-side reconnection
 guidance (T060), not a longer JWT.
+
+## §Reconnect — what to do when the consent screen comes back (T062)
+
+The owner reported the connector dropping and the consent screen reappearing. That screen is **not an
+app bug**: it is what Supabase does when a refresh cannot be completed (§Lifetimes rows 1–3). The
+connector is not broken and nothing needs to be rebuilt. What follows is the exact recovery, and how to
+tell a normal expiry from a real fault.
+
+### The one-minute recovery
+
+The app shows the same verdict at **Settings → Account → Connections** (`src/lib/assistant-status.ts`,
+`describeAssistantStatus`): a `connected` / `expired` / `never` badge, with "Reconnect" when the last
+request was refused. That badge is evidence, not a fix — the fix is below.
+
+1. In the MCP client, **remove** the ILWIR connector (do not just "retry" it — a retry replays the dead
+   refresh token, which is what revoked the session in the first place).
+2. **Close every other tab or client** that is signed in as the same staff account. Two holders of one
+   refresh token is the most common cause (§Lifetimes row 2).
+3. Add the connector again and complete the consent screen **in the window it opens**. The callback must
+   land on a page that is still listening; a closed listener is fatal for the first connect
+   (§Lifetimes row 3).
+4. Immediately call one cheap read — `get_my_staff_status` or any `store_*` read — to prove the token
+   works before relying on it.
+
+### Telling a normal expiry from a real fault
+
+| What you see | What it is | What to do |
+|---|---|---|
+| Consent screen after roughly an hour of use | Normal JWT expiry; the client could not refresh | The four steps above |
+| Consent screen minutes after connecting | A second client spent the refresh token | Close the other client, then the four steps |
+| Consent screen every time, even on a fresh connect | The callback page is not listening, or the redirect URL changed | Check the connector's redirect URL against the Supabase Auth → URL Configuration allow-list; the callback must be reachable and open |
+| `403` / "staff role required" after a successful connect | The token is fine; the account lost its role | Staff role problem, not a connector problem — check `user_roles` |
+| Tools list empty after a successful connect | The client cached an old tool manifest | Remove and re-add the connector once; the manifest is rebuilt from `src/lib/mcp/tools/` |
+
+### What is deliberately not done
+
+- **No longer JWT.** Raising JWT expiry trades a visible reconnect for a longer-lived stolen token. The
+  owner has not asked for it and Supabase does not recommend going below 5 minutes.
+- **No silent refresh loop in app code.** The app is not the OAuth client for the connector; it cannot
+  refresh a token it never receives.
+- **No second session per staff account.** Running the connector and a browser as the same user is what
+  triggers reuse detection. If both are needed, use a separate staff account for the connector and
+  record it in the owner decisions file.
+
+### Proof this section is about configuration, not code
+
+`UNVERIFIED —` the five dashboard values in the checklist above are still unread. Until they are read,
+the lifetimes in §Lifetimes are the documented defaults, not this project's configured values.
 
 ## §D9 smoke list (T064)
 
