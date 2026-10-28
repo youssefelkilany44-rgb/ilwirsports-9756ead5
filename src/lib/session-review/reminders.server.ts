@@ -8,7 +8,11 @@
  *      is what stops a repeat, so a second run finds the row and sends nothing.
  *   2. bell row: create_notification (service role) writes the in-app
  *      notification. It runs only when step 1 recorded a new claim.
- *   3. email: sendTransactionalEmailServer, idempotent on the dedupe key. An
+ *   3. WhatsApp (026 T053): optional and off by default. Only the first player
+ *      ask is eligible, the player must have opted in with a verified phone, and
+ *      the send is claimed in `whatsapp_message_log` first so it happens once.
+ *      A blocked or failed send never affects steps 1, 2 or 4.
+ *   4. email: sendTransactionalEmailServer, idempotent on the dedupe key. An
  *      email failure is logged and never stops the batch.
  *
  * It returns counts only. Never log an address, an id or a message body.
@@ -29,6 +33,11 @@ import {
   type ReviewReminderSession,
 } from "@/lib/session-review/reminders";
 import { REVIEW_WINDOW_MS } from "@/lib/session-review/window";
+import {
+  dispatchReviewWhatsApp,
+  reviewWhatsAppAvailable,
+} from "@/lib/whatsapp/review-dispatch.server";
+import { whatsappMonthStart } from "@/lib/whatsapp/policy.server";
 
 /** Sessions read per run: soonest upcoming first, then the newest ended. */
 export const REVIEW_REMINDER_MAX_SESSIONS = 25;
@@ -51,6 +60,10 @@ export type ReviewReminderRunResult = {
   bell_failed: number;
   failed: number;
   deferred: number;
+  whatsapp_sent: number;
+  whatsapp_skipped: number;
+  whatsapp_already: number;
+  whatsapp_failed: number;
 };
 
 type SessionRow = {
@@ -62,7 +75,12 @@ type SessionRow = {
   status: string;
   visibility: string;
 };
-type ParticipantRow = { session_id: string; user_id: string; status: string; moderation_status: string | null };
+type ParticipantRow = {
+  session_id: string;
+  user_id: string;
+  status: string;
+  moderation_status: string | null;
+};
 type ReviewRow = { session_id: string; reviewer_id: string | null };
 type PrefRow = {
   id: string;
@@ -88,6 +106,10 @@ function emptyResult(sessions: number, hasMore: boolean): ReviewReminderRunResul
     bell_failed: 0,
     failed: 0,
     deferred: 0,
+    whatsapp_sent: 0,
+    whatsapp_skipped: 0,
+    whatsapp_already: 0,
+    whatsapp_failed: 0,
   };
 }
 
@@ -128,7 +150,10 @@ async function loadCandidateSessions(now: Date): Promise<{ rows: SessionRow[]; h
     seen.add(row.id);
     merged.push(row);
   }
-  return { rows: merged.slice(0, REVIEW_REMINDER_MAX_SESSIONS), hasMore: merged.length > REVIEW_REMINDER_MAX_SESSIONS };
+  return {
+    rows: merged.slice(0, REVIEW_REMINDER_MAX_SESSIONS),
+    hasMore: merged.length > REVIEW_REMINDER_MAX_SESSIONS,
+  };
 }
 
 async function loadParticipants(sessionIds: string[]): Promise<ParticipantRow[]> {
@@ -156,7 +181,9 @@ async function loadPrefs(userIds: string[]): Promise<PrefRow[]> {
   for (const ids of chunked(userIds, ID_CHUNK)) {
     const { data, error } = await supabaseAdmin
       .from("profiles_private")
-      .select("id,notif_minimal_mode,notif_sessions,notif_session_emails,notif_quiet_start,notif_quiet_end,reminder_timezone")
+      .select(
+        "id,notif_minimal_mode,notif_sessions,notif_session_emails,notif_quiet_start,notif_quiet_end,reminder_timezone",
+      )
       .in("id", ids);
     if (error) throw new Error("prefs_failed");
     rows.push(...((data ?? []) as PrefRow[]));
@@ -189,6 +216,64 @@ function policyFor(row: PrefRow): ReviewReminderPolicy {
   };
 }
 
+type WhatsAppContact = { phone: string | null; displayName: string | null };
+type WhatsAppContext = {
+  optedIn: ReadonlySet<string>;
+  contacts: ReadonlyMap<string, WhatsAppContact>;
+  /** Mutable within a run: each send raises it so one batch cannot pass the cap. */
+  sentThisMonth: number;
+};
+
+/**
+ * Everything the optional WhatsApp channel needs, read once per run. Returns
+ * null while the capability is off or the connector is unlinked — the normal
+ * state today — so the pipeline pays no extra reads for a channel it cannot use.
+ *
+ * A failed read is also null, not an exception: a broken optional channel must
+ * never stop the push and the email that are the real reminder.
+ */
+async function loadWhatsAppContext(userIds: string[], now: Date): Promise<WhatsAppContext | null> {
+  if (!reviewWhatsAppAvailable()) return null;
+  try {
+    const optedIn = new Set<string>();
+    const contacts = new Map<string, WhatsAppContact>();
+    for (const ids of chunked(userIds, ID_CHUNK)) {
+      const [prefs, profiles] = await Promise.all([
+        supabaseAdmin.from("whatsapp_preferences").select("user_id,opted_in").in("user_id", ids),
+        supabaseAdmin
+          .from("profiles")
+          .select("id,phone,phone_verified_at,display_name")
+          .in("id", ids),
+      ]);
+      if (prefs.error || profiles.error) return null;
+      for (const row of (prefs.data ?? []) as { user_id: string; opted_in: boolean }[]) {
+        if (row.opted_in) optedIn.add(row.user_id);
+      }
+      for (const row of (profiles.data ?? []) as {
+        id: string;
+        phone: string | null;
+        phone_verified_at: string | null;
+        display_name: string | null;
+      }[]) {
+        contacts.set(row.id, {
+          phone: row.phone_verified_at ? row.phone : null,
+          displayName: row.display_name,
+        });
+      }
+    }
+
+    const { count, error } = await supabaseAdmin
+      .from("whatsapp_message_log")
+      .select("id", { count: "exact", head: true })
+      .gte("created_at", whatsappMonthStart(now));
+    if (error) return null;
+
+    return { optedIn, contacts, sentThisMonth: count ?? 0 };
+  } catch {
+    return null;
+  }
+}
+
 /** A bad stored timezone falls back to the home market rather than failing the run. */
 function safeTimeZone(tz: string | null): string {
   if (!tz) return QUIET_HOURS_TZ;
@@ -200,7 +285,10 @@ function safeTimeZone(tz: string | null): string {
   }
 }
 
-async function addressFor(userId: string, cache: Map<string, string | null>): Promise<string | null> {
+async function addressFor(
+  userId: string,
+  cache: Map<string, string | null>,
+): Promise<string | null> {
   if (cache.has(userId)) return cache.get(userId) ?? null;
   const { data, error } = await supabaseAdmin.auth.admin.getUserById(userId);
   if (error) throw new Error("email_lookup_failed");
@@ -213,6 +301,7 @@ async function deliver(
   reminder: DueReminder,
   result: ReviewReminderRunResult,
   addresses: Map<string, string | null>,
+  whatsapp: WhatsAppContext | null,
 ): Promise<void> {
   const message = reviewReminderMessage(reminder);
 
@@ -248,6 +337,38 @@ async function deliver(
   });
   if (!bellOk) result.bell_failed += 1;
 
+  // Optional fourth channel. Only the first player ask is eligible: a second
+  // message would be nagging, and the log's unique triple would refuse it anyway.
+  if (whatsapp && reminder.kind === "player_review_prompt") {
+    const contact = whatsapp.contacts.get(reminder.userId);
+    try {
+      const outcome = await dispatchReviewWhatsApp({
+        userId: reminder.userId,
+        sessionId: reminder.sessionId,
+        sessionTitle: reminder.sessionTitle,
+        reviewUrl: message.templateData.reviewUrl ?? "",
+        displayName: contact?.displayName ?? null,
+        phone: contact?.phone ?? null,
+        optedIn: whatsapp.optedIn.has(reminder.userId),
+        sentThisMonth: whatsapp.sentThisMonth,
+      });
+      if (outcome.outcome === "sent") {
+        result.whatsapp_sent += 1;
+        whatsapp.sentThisMonth += 1;
+      } else if (outcome.outcome === "skipped") {
+        result.whatsapp_skipped += 1;
+      } else if (outcome.outcome === "already") {
+        result.whatsapp_already += 1;
+      } else {
+        result.whatsapp_failed += 1;
+      }
+    } catch {
+      // An optional channel never takes the batch down with it.
+      result.whatsapp_failed += 1;
+      console.warn("[session-review-reminders] whatsapp dispatch threw", { kind: reminder.kind });
+    }
+  }
+
   if (!reminder.channels.email) return;
   try {
     const address = await addressFor(reminder.userId, addresses);
@@ -276,14 +397,19 @@ async function deliver(
   }
 }
 
-export async function runSessionReviewReminders(options: { now?: Date } = {}): Promise<ReviewReminderRunResult> {
+export async function runSessionReviewReminders(
+  options: { now?: Date } = {},
+): Promise<ReviewReminderRunResult> {
   const now = options.now ?? new Date();
   const { rows, hasMore } = await loadCandidateSessions(now);
   const result = emptyResult(rows.length, hasMore);
   if (rows.length === 0) return result;
 
   const sessionIds = rows.map((row) => row.id);
-  const [roster, reviews] = await Promise.all([loadParticipants(sessionIds), loadReviews(sessionIds)]);
+  const [roster, reviews] = await Promise.all([
+    loadParticipants(sessionIds),
+    loadReviews(sessionIds),
+  ]);
 
   const participantsBySession = new Map<string, ReviewReminderParticipant[]>();
   for (const row of roster) {
@@ -299,9 +425,14 @@ export async function runSessionReviewReminders(options: { now?: Date } = {}): P
     reviewerIdsBySession.set(row.session_id, set);
   }
 
-  const recipientIds = Array.from(new Set([...rows.map((row) => row.host_id), ...roster.map((row) => row.user_id)]))
-    .filter(Boolean);
-  const [prefRows, sentDedupeKeys] = await Promise.all([loadPrefs(recipientIds), loadSentKeys(recipientIds)]);
+  const recipientIds = Array.from(
+    new Set([...rows.map((row) => row.host_id), ...roster.map((row) => row.user_id)]),
+  ).filter(Boolean);
+  const [prefRows, sentDedupeKeys, whatsapp] = await Promise.all([
+    loadPrefs(recipientIds),
+    loadSentKeys(recipientIds),
+    loadWhatsAppContext(recipientIds, now),
+  ]);
 
   const policies = new Map<string, ReviewReminderPolicy>();
   const prefsByUser = new Map<string, PrefRow>();
@@ -330,7 +461,12 @@ export async function runSessionReviewReminders(options: { now?: Date } = {}): P
     isQuietHours: (userId, at) => {
       const pref = prefsByUser.get(userId);
       if (!pref) return false;
-      return isInQuietHours(pref.notif_quiet_start, pref.notif_quiet_end, at, safeTimeZone(pref.reminder_timezone));
+      return isInQuietHours(
+        pref.notif_quiet_start,
+        pref.notif_quiet_end,
+        at,
+        safeTimeZone(pref.reminder_timezone),
+      );
     },
   });
 
@@ -340,7 +476,7 @@ export async function runSessionReviewReminders(options: { now?: Date } = {}): P
 
   const addresses = new Map<string, string | null>();
   for (const reminder of batch) {
-    await deliver(reminder, result, addresses);
+    await deliver(reminder, result, addresses, whatsapp);
   }
   return result;
 }

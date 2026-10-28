@@ -20,6 +20,7 @@ import {
   evaluateWhatsAppPolicy,
   parseWhatsAppMonthlyCap,
   whatsappFlagEnabled,
+  whatsappMonthStart,
   whatsappMonthlyCap,
   type WhatsAppPolicyInput,
 } from "@/lib/whatsapp/policy.server";
@@ -152,6 +153,14 @@ describe("T052 cap — a bad value never removes the ceiling", () => {
     expect(whatsappMonthlyCap()).toBe(950);
     process.env.WHATSAPP_MONTHLY_CAP = "40";
     expect(whatsappMonthlyCap()).toBe(40);
+  });
+
+  it("resets at midnight on the 1st in the market, not in UTC", () => {
+    // 2026-10-28 12:00Z is 20:00 in Kuala Lumpur, still October.
+    expect(whatsappMonthStart(new Date("2026-10-28T12:00:00Z"))).toBe("2026-09-30T16:00:00.000Z");
+    // 2026-10-31 15:59Z is 23:59 MYT on the 31st; one minute later it is November.
+    expect(whatsappMonthStart(new Date("2026-10-31T15:59:00Z"))).toBe("2026-09-30T16:00:00.000Z");
+    expect(whatsappMonthStart(new Date("2026-10-31T16:00:00Z"))).toBe("2026-10-31T16:00:00.000Z");
   });
 });
 

@@ -21,11 +21,12 @@ connector is configured, and the monthly cap has not been reached.
 | Footer | `ILWIR SPORTS` |
 | Buttons | 1 quick-reply? **No.** One URL button: `Leave a review` → `{link}` |
 
-Meta requires the URL button's base to be a fixed domain with the variable as a
-suffix. The base is `https://ilwirsports.app/sessions/`, and `{link}` supplies
-the session-scoped path and query. The exact suffix form is confirmed at
-submission time; the button must not carry a token that expires before the
-review window closes.
+Meta requires the URL button's base to be a fixed prefix with the variable as a
+suffix. The button is `https://ilwirsports.app/sessions/{{1}}/review`, and
+`{{1}}` is the session id. That is the real route
+(`src/routes/sessions_.$sessionId.review.tsx`), so the button opens the review
+sheet directly. A `?review=1` query was considered and rejected: no route reads
+it, so the player would land on the session page with no review form.
 
 ### Body — English (`en`)
 
@@ -45,14 +46,14 @@ Assalamualaikum {name}, terima kasih kerana menyertai {session}. Ulasan anda mem
 |---|---|---|
 | `{name}` | `profiles.display_name` | First name or the whole display name; never an email, phone number or user id. Fall back to `kawan` / `there` when empty — never to a raw identifier. |
 | `{session}` | `sessions.title` | The session title as the host wrote it. Truncate at 60 characters on a word boundary. |
-| `{link}` | signed review link | `https://ilwirsports.app/sessions/<id>?review=1`. No phone number, no user id, no payment reference in the query. |
+| `{link}` | review link | `https://ilwirsports.app/sessions/<id>/review`, the same URL the push and email use (`reviewPagePath`). No phone number, no user id, no payment reference. |
 
 Sample values for submission:
 
 ```
 {name} = Aiman
 {session} = Saturday Night Futsal
-{link} = https://ilwirsports.app/sessions/6f1c2a3e-...?review=1
+{link} = https://ilwirsports.app/sessions/6f1c2a3e-.../review
 ```
 
 ## Rules the sender must enforce

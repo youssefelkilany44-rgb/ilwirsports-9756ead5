@@ -59,6 +59,20 @@ export function whatsappMonthlyCap(): number {
   return parseWhatsAppMonthlyCap(env?.WHATSAPP_MONTHLY_CAP);
 }
 
+/** The market is Malaysia and MYT has no DST, so the month boundary is a fixed offset. */
+const MARKET_OFFSET_MS = 8 * 60 * 60 * 1000;
+
+/**
+ * The first instant of the current market month, as an ISO string. The cap is a
+ * monthly allowance, so it resets at 00:00 MYT on the 1st — not at the UTC
+ * boundary, which would split a Malaysian evening across two months.
+ */
+export function whatsappMonthStart(now: Date): string {
+  const shifted = new Date(now.getTime() + MARKET_OFFSET_MS);
+  const startOfMonthUtc = Date.UTC(shifted.getUTCFullYear(), shifted.getUTCMonth(), 1);
+  return new Date(startOfMonthUtc - MARKET_OFFSET_MS).toISOString();
+}
+
 export function whatsappFlagEnabled(): boolean {
   return whatsappReviewLinksEnabled();
 }
