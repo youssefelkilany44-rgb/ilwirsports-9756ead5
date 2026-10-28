@@ -451,3 +451,44 @@ the organizer-only pin and leaves the other 11 green; the file was restored byte
 (md5 `1632a050c01f376d72110c38610d3680`).
 
 Evidence class: LOCAL_TESTED (static source pins). Not LIVE_DB_PROVEN.
+
+### T024 convergence record — 2026-10-29
+
+The 57 unticked rows were not an unbuilt phase. Every named file already existed: the four
+migrations (`20261026140000`–`20261026140300`), `src/lib/leagues/*` (27 files), the league and team
+routes, the admin shell, and 65 of the 66 test files the tasks name. The boxes had never been
+ticked, so the ledger read as if none of it existed.
+
+What was actually run:
+
+- **66 league files / 933 tests green** — `src/test/league-*.test.{ts,tsx}`, `022-c3-*league*`,
+  `022-mcp-staff-team-league`, `club-league-entry`, `flex-league-team-security`,
+  `public-league-seasons-permission`.
+- **Three tests were red, all stale pins rather than defects.** `league-publish` and
+  `league-formats-and-club-cta` still asserted the shape of `createLeague` before it moved behind
+  `createLeagueWithLifecycleAudit`. The guarantees are unchanged and the assertions now follow them
+  to the layer that owns them: the SQL engine sets `status = 'draft'` and
+  `organizer_user_id = p_actor_id` in the same transaction as the audit row, and
+  `defaultTeamLeaguePlayFormat` still delegates to `sanitizeLeaguePlayFormat`.
+- **One test was genuinely missing:** T051 `src/test/league-no-xp-change.test.ts`. It walks 27 lib
+  files, 34 components, 9 `league-*.ts` helpers, 8 routes and the four migrations for `award_xp`,
+  `xp_events`, `xp_boosts`, `product_xp_rules` and `get_my_total_xp`, and asserts the surface size
+  first so a broken glob cannot pass by finding nothing. Negative control: an `award_xp` call
+  appended to a league file turns it red.
+- **Gates:** `node scripts/verify-session-core-contract.cjs` PASS (39 assertions);
+  `node scripts/review-diff.cjs` 0 blocking (1 pre-existing minor in `session-qa-rule.test.ts`);
+  `node scripts/pre-push-main-guard.cjs` passes 8 local checks including `tsc --noEmit`, and is
+  blocked only at `git fetch origin main` because this worktree is offline.
+
+Still open, and deliberately not ticked:
+
+| Row | Why |
+|---|---|
+| T054 | The guard cannot print `PRE-PUSH GUARD: OK` without a networked `git fetch`. Everything it checks locally passes. |
+| T055 | Migrations are authored, not applied. Applying needs the owner gate. |
+| T056 | Needs a deployed SHA and a 375 px browser pass on `ilwirsports.app`. |
+| T057 | A human must time a captain entering a match on a phone. |
+| T058 | Needs every journey screen open in a browser. |
+
+Evidence class: LOCAL_TESTED for everything above. Nothing here is LIVE_DB_PROVEN, and no
+migration has been applied.
