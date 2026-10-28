@@ -7,6 +7,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { fetchProfilesByIds, sortByProfileCompleteness } from "@/lib/profile-cache.server";
 import { recordRefundLedgerRow } from "@/lib/payment-rpc";
+import { splitHostFromRoster } from "@/lib/session-roster";
 
 async function assertHost(_supabase: any, userId: string, sessionId: string) {
   // Authorization must not depend on RLS row visibility. Use the service-role
@@ -86,8 +87,12 @@ export const getHostDashboard = createServerFn({ method: "POST" })
       ]);
 
     const rawParticipants = participantsRes.data ?? [];
-    // CHANGE 1: exclude the host from participant roster & counts.
-    const nonHostParticipants = rawParticipants.filter((p: any) => p.user_id !== session.host_id);
+    // FR-010 / contract C1: the host is shown once, in the host slot, and never
+    // counted again as a player — even when the host holds their own row.
+    const { players: nonHostParticipants } = splitHostFromRoster(
+      rawParticipants as Array<{ user_id?: string | null }>,
+      session.host_id,
+    );
     const rawScans = scansRes.data ?? [];
     // Hydrate profiles via cached helper instead of PostgREST FK embeds.
     const profileIds = Array.from(
@@ -677,6 +682,17 @@ export const markParticipantNoShow = createServerFn({ method: "POST" })
     if ((p.status as string) === "attended") {
       throw new Error("Already marked attended — cannot flip to no-show");
     }
+    // Contract C5: a second tap is a no-op. The audit trail is the record, so
+    // it must not gain a duplicate row when the host double-taps.
+    const { count: alreadyLogged } = await supabase
+      .from("attendance_audit_log")
+      .select("id", { count: "exact", head: true })
+      .eq("session_id", data.sessionId)
+      .eq("participant_id", p.id)
+      .eq("action", "no_show");
+    if ((alreadyLogged ?? 0) > 0) {
+      return { ok: true, alreadyRecorded: true };
+    }
     const { error: aErr } = await supabase.from("attendance_audit_log").insert({
       session_id: data.sessionId,
       participant_id: p.id,
@@ -733,11 +749,11 @@ export const issueManualRefund = createServerFn({ method: "POST" })
       .maybeSingle();
     if (payErr) throw new Error(payErr.message);
     if (!pay) throw new Error("No payment record for this participant");
-    if ((pay.status as string) !== "approved") {
-      throw new Error(`Only approved payments can be refunded (current: ${pay.status})`);
-    }
 
     // Idempotency: skip if this payment already carries a manual refund entry.
+    // This must run BEFORE the approved-status guard: the first tap moves the
+    // payment to `refund_requested`, so a second tap would otherwise fail with
+    // "only approved payments can be refunded" instead of being a no-op.
     const { count } = await supabase
       .from("payment_refund_events")
       .select("id", { count: "exact", head: true })
@@ -745,6 +761,10 @@ export const issueManualRefund = createServerFn({ method: "POST" })
       .eq("action", "manual_host_refund");
     if ((count ?? 0) > 0) {
       return { ok: true, alreadyIssued: true };
+    }
+
+    if ((pay.status as string) !== "approved") {
+      throw new Error(`Only approved payments can be refunded (current: ${pay.status})`);
     }
 
     // Ledger row first, through the host-gated RPC. The direct insert it replaces
@@ -853,6 +873,11 @@ export const removeParticipant = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     if (!p) throw new Error("Participant not found");
     if (p.user_id === userId) throw new Error("Cannot remove the host");
+    // Contract C5: the second tap is a no-op — no second audit row, and no
+    // second promotion attempt for the same freed seat.
+    if ((p.status as string) === "kicked") {
+      return { ok: true, alreadyRemoved: true, promoted: null };
+    }
     const prev = p.status;
     const { error: uErr } = await supabase
       .from("session_participants")

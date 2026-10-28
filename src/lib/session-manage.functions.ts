@@ -520,7 +520,6 @@ export const updateSessionFields = createServerFn({ method: "POST" })
       "game_template",
       "play_format",
       "min_games_per_team",
-      "include_host",
       "gender",
       "photographer",
       "recurrence_rule",
@@ -533,6 +532,26 @@ export const updateSessionFields = createServerFn({ method: "POST" })
         .update(dbPatch as any)
         .eq("id", data.session_id);
       if (error) throw new Error(error.message);
+    }
+
+    // FR-013: flipping `include_host` must move the participant count, not only
+    // the audit line. The RPC seats or unseats the host row in the same
+    // transaction as the flag, under the session row lock.
+    if (p.include_host !== undefined && p.include_host !== (current as any).include_host) {
+      // The generated Database types do not know this RPC until the migration
+      // is applied, so the client is narrowed rather than widened to `any`.
+      const rpcClient = supabaseAdmin as unknown as {
+        rpc: (
+          fn: string,
+          args: Record<string, unknown>,
+        ) => Promise<{ data: unknown; error: { message: string } | null }>;
+      };
+      const { error: seatError } = await rpcClient.rpc("set_session_include_host", {
+        p_session_id: data.session_id,
+        p_include_host: p.include_host,
+        p_actor_id: userId,
+      });
+      if (seatError) throw new Error(seatError.message);
     }
 
     // Highest priority drives notification + chat surfacing
