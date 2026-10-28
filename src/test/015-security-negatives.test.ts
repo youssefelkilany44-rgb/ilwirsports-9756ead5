@@ -70,17 +70,17 @@ describe("T090 MCP + Ask — staff-only, audited, two-step publish", () => {
     expect(authority).toContain("store_audit_log");
   });
 
-  it("publish tokens are HMAC-bound, fingerprinted and expiring", () => {
-    const confirm = read("src/lib/mcp/tools/_store-publish-confirm.ts");
+  it("confirm tokens are HMAC-bound, fingerprinted and expiring", () => {
+    const confirm = read("src/lib/mcp/tools/_confirm-token.ts");
     expect(confirm).toContain("timingSafeEqual");
     expect(confirm).toContain("createHmac");
-    expect(confirm).toContain("PUBLISH_CONFIRM_TTL_MS");
+    expect(confirm).toContain("CONFIRM_TOKEN_TTL_MS");
     expect(confirm).toContain("confirm_token_expired");
     expect(confirm).toContain("confirm_token_stale");
   });
 
   it("the signing key is server env, never a literal", () => {
-    const confirm = read("src/lib/mcp/tools/_store-publish-confirm.ts");
+    const confirm = read("src/lib/mcp/tools/_confirm-token.ts");
     expect(confirm).toContain("process.env.SUPABASE_SERVICE_ROLE_KEY");
     expect(confirm).not.toMatch(/eyJ[A-Za-z0-9_-]{10,}/);
   });

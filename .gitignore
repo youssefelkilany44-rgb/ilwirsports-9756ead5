@@ -75,3 +75,6 @@ qa-auth/
 *.storageState.json
 specs/**/phase-d/*.py
 specs/**/phase-d/screenshots/
+
+# Live admin walk screenshots (238 PNG/JPG per run) — evidence stays on disk, not in git
+docs/agentic/evidence/**/shots/

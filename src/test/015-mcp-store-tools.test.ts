@@ -13,18 +13,20 @@ import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import {
-  PUBLISH_CONFIRM_TTL_MS,
-  fingerprintPublishState,
-  issuePublishConfirmToken,
-  verifyPublishConfirmToken,
-} from "@/lib/mcp/tools/_store-publish-confirm";
+  CONFIRM_TOKEN_TTL_MS,
+  fingerprintConfirmState,
+  issueConfirmToken,
+  verifyConfirmToken,
+} from "@/lib/mcp/tools/_confirm-token";
 
 const read = (p: string) => readFileSync(resolve(process.cwd(), p), "utf8");
 const tool = (name: string) => read(`src/lib/mcp/tools/${name}.ts`);
 const INDEX = read("src/lib/mcp/index.ts");
 
 const PID = "11111111-2222-4333-8444-555555555555";
-const FP = fingerprintPublishState({ reasons: [], title: "Tee", price_cents: 100 });
+const ACTOR = "99999999-2222-4333-8444-555555555555";
+const TOOL = "store_publish_product_with_confirmation";
+const FP = fingerprintConfirmState({ reasons: [], title: "Tee", price_cents: 100 });
 
 describe("T042 confirm tokens — bind preview, expire, refuse tamper", () => {
   const OLD_ENV = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -36,54 +38,60 @@ describe("T042 confirm tokens — bind preview, expire, refuse tamper", () => {
   });
 
   it("round-trips a fresh token", () => {
-    const token = issuePublishConfirmToken({ productId: PID, fingerprint: FP });
-    expect(verifyPublishConfirmToken({ token, productId: PID, fingerprint: FP })).toEqual({
-      ok: true,
-    });
+    const token = issueConfirmToken({ actorId: ACTOR, tool: TOOL, target: PID, fingerprint: FP });
+    const out = verifyConfirmToken({ token, actorId: ACTOR, tool: TOOL, target: PID, fingerprint: FP });
+    expect(out.ok).toBe(true);
+    if (out.ok) expect(out.nonce.length).toBeGreaterThan(8);
   });
 
   it("refuses expired tokens", () => {
-    const token = issuePublishConfirmToken({
-      productId: PID,
+    const token = issueConfirmToken({
+      actorId: ACTOR,
+      tool: TOOL,
+      target: PID,
       fingerprint: FP,
-      nowMs: Date.now() - PUBLISH_CONFIRM_TTL_MS - 1000,
+      nowMs: Date.now() - CONFIRM_TOKEN_TTL_MS - 1000,
     });
     expect(
-      verifyPublishConfirmToken({ token, productId: PID, fingerprint: FP }).ok,
-    ).toBe(false);
-    expect(
-      verifyPublishConfirmToken({ token, productId: PID, fingerprint: FP }),
+      verifyConfirmToken({ token, actorId: ACTOR, tool: TOOL, target: PID, fingerprint: FP }),
     ).toEqual({ ok: false, code: "confirm_token_expired" });
   });
 
   it("reads a changed fingerprint as stale (the re-run-readiness binding)", () => {
-    const token = issuePublishConfirmToken({ productId: PID, fingerprint: FP });
-    const changed = fingerprintPublishState({ reasons: ["missing_price"], title: "Tee", price_cents: 100 });
+    const token = issueConfirmToken({ actorId: ACTOR, tool: TOOL, target: PID, fingerprint: FP });
+    const changed = fingerprintConfirmState({ reasons: ["missing_price"], title: "Tee", price_cents: 100 });
     expect(changed).not.toBe(FP);
-    expect(verifyPublishConfirmToken({ token, productId: PID, fingerprint: changed })).toEqual({
-      ok: false,
-      code: "confirm_token_stale",
-    });
+    expect(
+      verifyConfirmToken({ token, actorId: ACTOR, tool: TOOL, target: PID, fingerprint: changed }),
+    ).toEqual({ ok: false, code: "confirm_token_stale" });
   });
 
-  it("refuses cross-product replay and tampered signatures", () => {
-    const token = issuePublishConfirmToken({ productId: PID, fingerprint: FP });
+  it("refuses cross-target, cross-actor and cross-tool replay, and tampered signatures", () => {
+    const token = issueConfirmToken({ actorId: ACTOR, tool: TOOL, target: PID, fingerprint: FP });
+    const other = "22222222-2222-4333-8444-555555555555";
     expect(
-      verifyPublishConfirmToken({ token, productId: "22222222-2222-4333-8444-555555555555", fingerprint: FP }),
+      verifyConfirmToken({ token, actorId: ACTOR, tool: TOOL, target: other, fingerprint: FP }),
+    ).toEqual({ ok: false, code: "confirm_token_invalid" });
+    expect(
+      verifyConfirmToken({ token, actorId: other, tool: TOOL, target: PID, fingerprint: FP }),
+    ).toEqual({ ok: false, code: "confirm_token_invalid" });
+    expect(
+      verifyConfirmToken({ token, actorId: ACTOR, tool: "store_refund_order", target: PID, fingerprint: FP }),
     ).toEqual({ ok: false, code: "confirm_token_invalid" });
     const tampered = token.slice(0, -1) + (token.endsWith("0") ? "1" : "0");
-    expect(verifyPublishConfirmToken({ token: tampered, productId: PID, fingerprint: FP }).ok).toBe(false);
-    expect(verifyPublishConfirmToken({ token: "not-a-token", productId: PID, fingerprint: FP })).toEqual({
-      ok: false,
-      code: "confirm_token_invalid",
-    });
+    expect(
+      verifyConfirmToken({ token: tampered, actorId: ACTOR, tool: TOOL, target: PID, fingerprint: FP }).ok,
+    ).toBe(false);
+    expect(
+      verifyConfirmToken({ token: "not-a-token", actorId: ACTOR, tool: TOOL, target: PID, fingerprint: FP }),
+    ).toEqual({ ok: false, code: "confirm_token_invalid" });
   });
 
   it("fails closed without a signing key", () => {
     delete process.env.SUPABASE_SERVICE_ROLE_KEY;
-    expect(() => issuePublishConfirmToken({ productId: PID, fingerprint: FP })).toThrow(
-      /service key not configured/,
-    );
+    expect(() =>
+      issueConfirmToken({ actorId: ACTOR, tool: TOOL, target: PID, fingerprint: FP }),
+    ).toThrow(/service key not configured/);
   });
 });
 

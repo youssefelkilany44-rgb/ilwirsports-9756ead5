@@ -129,7 +129,6 @@ const VERIFIED_SERVER_ONLY: Record<string, string> = Object.fromEntries(
   [
     "src/lib/mcp/session-lineup-mcp.ts",
     "src/lib/mcp/tools/_confirm-token.ts",
-    "src/lib/mcp/tools/_store-publish-confirm.ts",
     "src/lib/mcp/tools/admin-campaign-action.ts",
     "src/lib/mcp/tools/admin-close-season.ts",
     "src/lib/mcp/tools/admin-feature-flags.ts",

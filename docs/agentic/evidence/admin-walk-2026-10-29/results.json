@@ -1,0 +1,3971 @@
+{
+ "base": "https://ilwirsports.app",
+ "ranAt": "2026-10-28T20:48:59.712Z",
+ "routes": [
+  {
+   "route": "/admin",
+   "index": 1,
+   "status": 200,
+   "finalPath": "/admin",
+   "desktop": {
+    "title": "Mission Control · ILWIR Admin",
+    "h1": "Mission Control",
+    "textLen": 3908,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "Mission Control · ILWIR Admin",
+    "h1": "Mission Control",
+    "textLen": 3840,
+    "textHead": "App Search or jump to… ILWIR ADMIN Mission Control Every operator surface in one place — KPIs, activity, and every admin tool. Mission Control VERIFIED Landing screen for admin qui",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /assets/chevron-left-BBo7f5H4.js",
+    "FAILED /_serverFn/78be00670624d08c6eb097a9be7dcd89ea1de604d78d82de956c394d63b5e6cf",
+    "FAILED /assets/FeatureGate-BP6zRC3m.js",
+    "FAILED /assets/use-sports-catalog-Db4YsF_W.js",
+    "FAILED /rest/v1/rpc/get_my_chat_unreads",
+    "FAILED /assets/use-transform-D9KHCDVi.js",
+    "FAILED /assets/leaderboards.functions-CzSdrhkx.js",
+    "FAILED /assets/social-extras.functions-C2uX_Qjn.js",
+    "FAILED /_serverFn/a1a5db672363d6c083afd70dcf199ca0d5278ff25e91b82aa6cf03becea11954",
+    "FAILED /assets/season-close-readiness.functions-BT_sgrX3.js",
+    "FAILED /rest/v1/profiles_private?select=terms_version_accepted%2Cprivacy_version_accepted%2Cguidelines_version_accepted&id=eq.428c162c-ecb1-44e0-98f2-a71fb6274410",
+    "FAILED /assets/index-BdQq_4o_.js"
+   ]
+  },
+  {
+   "route": "/admin/ai-calls",
+   "index": 2,
+   "status": 200,
+   "finalPath": "/admin/ai-calls",
+   "desktop": {
+    "title": "AI Confirm Calls · ILWIR Admin",
+    "h1": "AI Confirm Calls",
+    "textLen": 5636,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "AI Confirm Calls · ILWIR Admin",
+    "h1": "AI Confirm Calls",
+    "textLen": 3560,
+    "textHead": "AI Calls App Search or jump to… AI Confirm Calls Global kill switch lives at /admin/features (the ai_calls flag). Test to yourself before enabling for hosts. AI Confirm Calls VERIF",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/analytics",
+   "index": 3,
+   "status": 200,
+   "finalPath": "/admin/analytics",
+   "desktop": {
+    "title": "Onboarding Analytics · ILWIR",
+    "h1": "Onboarding Funnel",
+    "textLen": 6599,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "Onboarding Analytics · ILWIR",
+    "h1": "Onboarding Funnel",
+    "textLen": 5233,
+    "textHead": "Analytics App Search or jump to… Onboarding & Account Analytics VERIFIED Authoritative onboarding & account truth using onboarding-manifest v6.2026-06. MAIN SOURCE Account truth · ",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/announcements",
+   "index": 4,
+   "status": 200,
+   "finalPath": "/admin/announcements",
+   "desktop": {
+    "title": "Broadcast Center · Admin · ILWIR",
+    "h1": "Send an announcement",
+    "textLen": 2549,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "Broadcast Center · Admin · ILWIR",
+    "h1": "Send an announcement",
+    "textLen": 473,
+    "textHead": "Announcements App Search or jump to… BROADCAST CENTER Send an announcement Pushes flow through user preferences, quiet hours, and the 1/day admin cap. Audience filters AND-combine.",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/article-clusters",
+   "index": 5,
+   "status": 200,
+   "finalPath": "/admin/article-clusters",
+   "desktop": {
+    "title": "Article Clusters · ILWIR Admin",
+    "h1": "Grounded Article Clusters",
+    "textLen": 2508,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "Article Clusters · ILWIR Admin",
+    "h1": "Grounded Article Clusters",
+    "textLen": 432,
+    "textHead": "Article Clusters App Search or jump to… Grounded Article Clusters Generates draft articles only for sport+city pairs with ≥1 real session AND ≥1 real club. Country-only, empty-city",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/articles",
+   "index": 6,
+   "status": 200,
+   "finalPath": "/admin/articles",
+   "desktop": {
+    "title": "Admin · ILWIR",
+    "h1": "SEO Articles",
+    "textLen": 10081,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "Admin · ILWIR",
+    "h1": "SEO Articles",
+    "textLen": 8005,
+    "textHead": "Articles App Search or jump to… SEO TABS Articles Insights Findings Audit Scan SEO Articles City × Sport hubs published at /blog/<slug>. Every published article must pass SEO Readi",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/attendance-anomalies",
+   "index": 7,
+   "status": 200,
+   "finalPath": "/admin/attendance-anomalies",
+   "desktop": {
+    "title": "Attendance anomalies · ILWIR Admin",
+    "h1": "Attendance anomalies",
+    "textLen": 2454,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "Attendance anomalies · ILWIR Admin",
+    "h1": "Attendance anomalies",
+    "textLen": 378,
+    "textHead": "Attendance Anomalies App Search or jump to… TRUST & SAFETY Attendance anomalies Automated sweep findings — shared devices, impossible travel, scans outside the window, repeated rej",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/audit",
+   "index": 8,
+   "status": 200,
+   "finalPath": "/admin/audit-log",
+   "desktop": {
+    "title": "Admin Audit Log · ILWIR",
+    "h1": "Admin audit log",
+    "textLen": 9905,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "Admin Audit Log · ILWIR",
+    "h1": "Admin audit log",
+    "textLen": 7829,
+    "textHead": "Audit Log App Search or jump to… Admin Audit Log VERIFIED Immutable admin action log — every privileged mutation with actor, target, and before/after. MAIN SOURCE Account truth · a",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/audit-log",
+   "index": 9,
+   "status": 200,
+   "finalPath": "/admin/audit-log",
+   "desktop": {
+    "title": "Admin Audit Log · ILWIR",
+    "h1": "Admin audit log",
+    "textLen": 9905,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "Admin Audit Log · ILWIR",
+    "h1": "Admin audit log",
+    "textLen": 7829,
+    "textHead": "Audit Log App Search or jump to… Admin Audit Log VERIFIED Immutable admin action log — every privileged mutation with actor, target, and before/after. MAIN SOURCE Account truth · a",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/auth-email-diagnostics",
+   "index": 10,
+   "status": 200,
+   "finalPath": "/admin/auth-email-diagnostics",
+   "desktop": {
+    "title": "Auth Email Diagnostics · Admin · ILWIR",
+    "h1": "Auth Email Diagnostics",
+    "textLen": 2426,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "Auth Email Diagnostics · Admin · ILWIR",
+    "h1": "Auth Email Diagnostics",
+    "textLen": 350,
+    "textHead": "Auth Email Diagnostics App Search or jump to… Auth Email Diagnostics OTP and password-reset emails (template auth_emails) — enqueued vs sent in the selected window. Last 1h Last 6h",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/auth-emails",
+   "index": 11,
+   "status": 200,
+   "finalPath": "/admin/auth-emails",
+   "desktop": {
+    "title": "Auth Emails · Admin · ILWIR",
+    "h1": "Auth Emails",
+    "textLen": 2863,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "Auth Emails · Admin · ILWIR",
+    "h1": "Auth Emails",
+    "textLen": 787,
+    "textHead": "Auth Emails App Search or jump to… EMAIL DELIVERY Auth Emails Monitor password reset, signup verification, and OTP entries from email_send_log. Export CSV (0) Refresh Hook health c",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents",
+    "FAILED /_serverFn/849c5e60626bec6f8d53f2707f1b0271c34441c410f37caee5c5a07f2636fd8b"
+   ]
+  },
+  {
+   "route": "/admin/authorization-outcomes",
+   "index": 12,
+   "status": 200,
+   "finalPath": "/admin/authorization-outcomes",
+   "desktop": {
+    "title": "Authorization Outcomes · ILWIR Admin",
+    "h1": "Authorization Outcomes",
+    "textLen": 10019,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "Authorization Outcomes · ILWIR Admin",
+    "h1": "Authorization Outcomes",
+    "textLen": 7943,
+    "textHead": "Authorization Outcomes App Search or jump to… Admin Authorization Outcomes From To Refresh CSV When Source Category / Action User Status Detail Link 10/29/2026, 12:15:03 AM notific",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/branding",
+   "index": 13,
+   "status": 200,
+   "finalPath": "/admin/branding",
+   "desktop": {
+    "title": "App Identity · ILWIR Admin",
+    "h1": "App Icon",
+    "textLen": 2419,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "App Identity · ILWIR Admin",
+    "h1": "App Icon",
+    "textLen": 343,
+    "textHead": "App Identity App Search or jump to… BRANDING · APP IDENTITY App Icon Upload one master icon (PNG, ≥512×512). All PWA, iOS, Android, favicon, and maskable variants are generated aut",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/clubs",
+   "index": 14,
+   "status": 200,
+   "finalPath": "/admin/clubs",
+   "desktop": {
+    "title": "Clubs Management · Admin — ILWIR",
+    "h1": "Clubs & Directories",
+    "textLen": 8518,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "Clubs Management · Admin — ILWIR",
+    "h1": "Clubs & Directories",
+    "textLen": 6442,
+    "textHead": "Clubs App Search or jump to… Clubs & Directories S-X20: Manage club classification. Toggle between member-led Community clubs and public Directory hubs. All flips are recorded with",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/competitions",
+   "index": 15,
+   "status": 200,
+   "finalPath": "/admin/competitions",
+   "desktop": {
+    "title": "Competitions Ops · ILWIR Admin",
+    "h1": "Competitions ops",
+    "textLen": 3387,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "Competitions Ops · ILWIR Admin",
+    "h1": "Competitions ops",
+    "textLen": 1311,
+    "textHead": "Competitions App Search or jump to… ADMIN Competitions ops Approvals, payments, disputes, missing scores — everything that needs a human. REVIEW QUEUE Competition Approvals VERIFIE",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/competitions-queue",
+   "index": 16,
+   "status": 200,
+   "finalPath": "/admin/competitions-queue",
+   "desktop": {
+    "title": "Competitions Review · ILWIR Admin",
+    "h1": "Competition review queue",
+    "textLen": 2691,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "Competitions Review · ILWIR Admin",
+    "h1": "Competition review queue",
+    "textLen": 615,
+    "textHead": "Competitions Queue App Search or jump to… ADMIN Competition review queue Community-organized leagues and tournaments awaiting admin approval. Competition Approvals VERIFIED Review ",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/competitions/new",
+   "index": 17,
+   "status": 200,
+   "finalPath": "/admin/competitions/new",
+   "desktop": {
+    "title": "New competition · ILWIR Admin",
+    "h1": "Competitions ops",
+    "textLen": 3403,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "New competition · ILWIR Admin",
+    "h1": "Competitions ops",
+    "textLen": 1314,
+    "textHead": "New Competition App Search or jump to… ADMIN Competitions ops Approvals, payments, disputes, missing scores — everything that needs a human. REVIEW QUEUE Competition Approvals VERI",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/connectors",
+   "index": 18,
+   "status": 200,
+   "finalPath": "/admin/connectors",
+   "desktop": {
+    "title": "Connectors · Admin · ILWIR",
+    "h1": "Connectors",
+    "textLen": 5600,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "Connectors · Admin · ILWIR",
+    "h1": "Connectors",
+    "textLen": 3524,
+    "textHead": "Connectors App Search or jump to… Registry entry missing No canonical registry entry for /admin/connectors. Add one tosrc/lib/admin-operations-registry.tsand open /admin/operations",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/debug",
+   "index": 19,
+   "status": 200,
+   "finalPath": "/admin/debug",
+   "desktop": {
+    "title": "Admin Debug · ILWIR",
+    "h1": "Admin debug",
+    "textLen": 3054,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "Admin Debug · ILWIR",
+    "h1": "Admin debug",
+    "textLen": 978,
+    "textHead": "Debug Panel App Search or jump to… DIAGNOSTICS Admin debug Live view of getStaffRole and session flags used by the /admin guard. Refresh GETSTAFFROLE() RESULT { \"roles\": [ \"admin\" ",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/debug-clubs",
+   "index": 20,
+   "status": 200,
+   "finalPath": "/admin/debug-clubs",
+   "desktop": {
+    "title": "Debug · Clubs by user — ILWIR",
+    "h1": "Debug · Clubs by user_id",
+    "textLen": 141,
+    "textHead": "Debug · Clubs by user_id Admin only. Lists raw club_members rows for a user_id and shows every tab/component that consumes that data. Inspect",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": false
+   },
+   "mobile": {
+    "title": "Debug · Clubs by user — ILWIR",
+    "h1": "Debug · Clubs by user_id",
+    "textLen": 141,
+    "textHead": "Debug · Clubs by user_id Admin only. Lists raw club_members rows for a user_id and shows every tab/component that consumes that data. Inspect",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": false
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/debug-serverfn",
+   "index": 21,
+   "status": 200,
+   "finalPath": "/admin/debug-serverfn",
+   "desktop": {
+    "title": "Debug · Server functions — ILWIR",
+    "h1": "Debug · Server functions",
+    "textLen": 410,
+    "textHead": "Debug · Server functions Admin only. Shows the last server-fn dispatcher failure captured by the server runtime. Refresh No server-fn failures captured Reload the affected page, th",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": false
+   },
+   "mobile": {
+    "title": "Debug · Server functions — ILWIR",
+    "h1": "Debug · Server functions",
+    "textLen": 410,
+    "textHead": "Debug · Server functions Admin only. Shows the last server-fn dispatcher failure captured by the server runtime. Refresh No server-fn failures captured Reload the affected page, th",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": false
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/diagnostics",
+   "index": 22,
+   "status": 200,
+   "finalPath": "/admin/diagnostics",
+   "desktop": {
+    "title": "Admin Diagnostics · ILWIR",
+    "h1": "Admin Diagnostics",
+    "textLen": 4628,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "Admin Diagnostics · ILWIR",
+    "h1": "Admin Diagnostics",
+    "textLen": 2552,
+    "textHead": "Admin Diagnostics App Search or jump to… Diagnostics DIAGNOSTICS SOURCE PENDING Aggregate operational diagnostics for the signed-in admin session. This is NOT a business dashboard.",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/dm-security",
+   "index": 23,
+   "status": 200,
+   "finalPath": "/admin/dm-security",
+   "desktop": {
+    "title": "DM & Realtime Security — Admin",
+    "h1": "DM & Realtime Security",
+    "textLen": 2497,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "DM & Realtime Security — Admin",
+    "h1": "DM & Realtime Security",
+    "textLen": 421,
+    "textHead": "DM Security App Search or jump to… DM & Realtime Security Live auth + RLS-rejection feed. 0/0 failing events loaded.Browser-session tool — spike detection & webhook alerts only fir",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/email-domains",
+   "index": 24,
+   "status": 200,
+   "finalPath": "/admin/email-domains",
+   "desktop": {
+    "title": "Email Domains · Admin · ILWIR",
+    "h1": "Email Health",
+    "textLen": 2763,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "Email Domains · Admin · ILWIR",
+    "h1": "Email Health",
+    "textLen": 687,
+    "textHead": "Email Domains App Search or jump to… Email Health All email (auth + app) on updates.ilwirsports.app via Lovable Emails. Window Last 24h Last 3 days Last 7 days Last 30 days updates",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/email-health",
+   "index": 25,
+   "status": 200,
+   "finalPath": "/admin/email-health",
+   "desktop": {
+    "title": "Email Health · Admin · ILWIR",
+    "h1": "Email Health",
+    "textLen": 4076,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "Email Health · Admin · ILWIR",
+    "h1": "Email Health",
+    "textLen": 2000,
+    "textHead": "Email Health App Search or jump to… Email Health Transactional session-email dispatch history. Filter by session, template, recipient. SENT 2 QUEUED 0 SKIPPED 0 FAILED 0 Sender dom",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/entity-backfill",
+   "index": 26,
+   "status": 200,
+   "finalPath": "/admin/entity-backfill",
+   "desktop": {
+    "title": "Entity Backfill · ILWIR Admin",
+    "h1": "Entity Backfill",
+    "textLen": 5995,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "Entity Backfill · ILWIR Admin",
+    "h1": "Entity Backfill",
+    "textLen": 4289,
+    "textHead": "Entity Backfill App Search or jump to… Entity Backfill Backfill sessions with real city/venue values and seed clubs so the sport→city→club→session graph can power grounded article ",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/errors",
+   "index": 27,
+   "status": 200,
+   "finalPath": "/admin/errors",
+   "desktop": {
+    "title": "Client Errors · Admin · ILWIR",
+    "h1": "Client errors",
+    "textLen": 6242,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "Client Errors · Admin · ILWIR",
+    "h1": "Client errors",
+    "textLen": 4166,
+    "textHead": "Client Errors App Search or jump to… Client Error Forensics VERIFIED Investigate grouped client issues and safe individual occurrences affecting players. MAIN SOURCE Browser teleme",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/features",
+   "index": 28,
+   "status": 200,
+   "finalPath": "/admin/features",
+   "desktop": {
+    "title": "Feature Control · ILWIR Admin",
+    "h1": "Feature Control",
+    "textLen": 5505,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "Feature Control · ILWIR Admin",
+    "h1": "Feature Control",
+    "textLen": 3429,
+    "textHead": "Feature Control App Search or jump to… Feature Flags VERIFIED Globally enable or disable major app modules without a deploy. Toggling a flag changes the runtime behaviour for every",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/flex-disputes",
+   "index": 29,
+   "status": 200,
+   "finalPath": "/admin/flex-disputes",
+   "desktop": {
+    "title": "Flex Disputes · ILWIR Admin",
+    "h1": "Flex Disputes",
+    "textLen": 2876,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "Flex Disputes · ILWIR Admin",
+    "h1": "Flex Disputes",
+    "textLen": 800,
+    "textHead": "Flex Disputes App Search or jump to… Back to Admin Flex Disputes Flex Dispute Timeline VERIFIED Read-only forensic timeline for ONE flex match: side A / side B server-confirmed sca",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/funnel",
+   "index": 30,
+   "status": 200,
+   "finalPath": "/admin/funnel",
+   "desktop": {
+    "title": "Join funnel · Admin",
+    "h1": "Join Funnel",
+    "textLen": 5525,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "Join funnel · Admin",
+    "h1": "Join Funnel",
+    "textLen": 3449,
+    "textHead": "Join Funnel App Search or jump to… Join Funnel — REAL session-joining lifecycle (NOT sign-up) This page tracks session-JOINING (roster → payment → attendance) keyed on (user, sessi",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/import-audit",
+   "index": 31,
+   "status": 200,
+   "finalPath": "/admin/import-audit",
+   "desktop": {
+    "title": "Import Audit Report · ILWIR",
+    "h1": "Import Audit Report",
+    "textLen": 3752,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "Import Audit Report · ILWIR",
+    "h1": "Import Audit Report",
+    "textLen": 1676,
+    "textHead": "Import Audit App Search or jump to… MIGRATION Import Audit Report Per-table row counts, conflict handling, and discrepancies vs. the imported CSVs.Last run: 10/29/2026, 4:44:01 AM ",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 400 ()",
+    "Failed to load resource: the server responded with a status of 400 ()",
+    "Failed to load resource: the server responded with a status of 400 ()",
+    "Failed to load resource: the server responded with a status of 403 ()"
+   ],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents",
+    "400 /rest/v1/club_members?select=created_at&order=created_at.desc&limit=1",
+    "FAILED /rest/v1/sports?select=*",
+    "400 /rest/v1/user_deen_settings?select=created_at&order=created_at.desc&limit=1",
+    "400 /rest/v1/prayer_logs?select=created_at&order=created_at.desc&limit=1",
+    "FAILED /rest/v1/shipping_rates?select=*",
+    "FAILED /rest/v1/sponsors?select=*",
+    "FAILED /rest/v1/duas?select=*",
+    "403 /rest/v1/profiles?select=*",
+    "FAILED /rest/v1/user_roles?select=*",
+    "FAILED /rest/v1/user_sports?select=*",
+    "FAILED /rest/v1/carts?select=*"
+   ]
+  },
+  {
+   "route": "/admin/import-verify",
+   "index": 32,
+   "status": 200,
+   "finalPath": "/admin/import-verify",
+   "desktop": {
+    "title": "Import Verify · Analytics · ILWIR",
+    "h1": "Imported Analytics Events",
+    "textLen": 38849,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "Import Verify · Analytics · ILWIR",
+    "h1": "Imported Analytics Events",
+    "textLen": 36773,
+    "textHead": "Import Verify App Search or jump to… VERIFICATION Imported Analytics Events Confirm imported rows and inspect recent events. From To Refresh TOTAL EVENTS IN RANGE 251 TOP EVENT NAM",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents",
+    "FAILED /rest/v1/analytics_events?select=*&created_at=gte.2026-09-28T00%3A00%3A00.000Z&created_at=lte.2026-10-29T23%3A59%3A59.000Z"
+   ]
+  },
+  {
+   "route": "/admin/installs",
+   "index": 33,
+   "status": 200,
+   "finalPath": "/admin/installs",
+   "desktop": {
+    "title": "Install Analytics · ILWIR Admin",
+    "h1": "Install Analytics",
+    "textLen": 2501,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "Install Analytics · ILWIR Admin",
+    "h1": "Install Analytics",
+    "textLen": 425,
+    "textHead": "Install Analytics App Search or jump to… Install Analytics Last 30 days · 0 rows loaded Period 7 days 30 days 90 days Refresh These rows track prompt outcomes, not completed app in",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/invite-analytics",
+   "index": 34,
+   "status": 200,
+   "finalPath": "/admin/invite-analytics",
+   "desktop": {
+    "title": "Invite Share Analytics · ILWIR",
+    "h1": "Invite Share Analytics",
+    "textLen": 2445,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "Invite Share Analytics · ILWIR",
+    "h1": "Invite Share Analytics",
+    "textLen": 369,
+    "textHead": "Invite Analytics App Search or jump to… DEBUG Invite Share Analytics Filter invite_share events by session, invite, stage, and method. REFRESH CSV OPENED 0 COMPLETED 0 CLOSED 0 CAN",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/invite-tokens",
+   "index": 35,
+   "status": 200,
+   "finalPath": "/admin/invite-tokens",
+   "desktop": {
+    "title": "Invite Tokens · ILWIR Admin",
+    "h1": "Invite token health",
+    "textLen": 2604,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "Invite Tokens · ILWIR Admin",
+    "h1": "Invite token health",
+    "textLen": 528,
+    "textHead": "Invite Tokens App Search or jump to… ILWIR · ADMIN Invite token health Premium signed invites · last 30 days · auto-refresh 60s REFRESH CREATED 0 last 30d REDEMPTIONS 0 total uses ",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/leagues",
+   "index": 36,
+   "status": 200,
+   "finalPath": "/admin/leagues",
+   "desktop": {
+    "title": "Leagues · ILWIR Admin",
+    "h1": "Leagues",
+    "textLen": 3316,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "Leagues · ILWIR Admin",
+    "h1": "Leagues",
+    "textLen": 1240,
+    "textHead": "Leagues App Search or jump to… MISSION CONTROL Leagues Create leagues and seasons, edit competition fields, and manage registration. Refresh Seed Season 1 New league Leagues VERIFI",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/memberships",
+   "index": 37,
+   "status": 200,
+   "finalPath": "/admin/memberships",
+   "desktop": {
+    "title": "Admin · ILWIR",
+    "h1": "Memberships",
+    "textLen": 3965,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "Admin · ILWIR",
+    "h1": "Memberships",
+    "textLen": 1889,
+    "textHead": "Memberships App Search or jump to… Memberships Grant, revoke, approve manual receipts. VIEW /MEMBERSHIP MRR RM 387.00 PLUS 3 PRO 6 ELITE 3 PAST DUE 0 PENDING 0 CHURN 30D 3 PENDING ",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/mosque-metrics",
+   "index": 38,
+   "status": 200,
+   "finalPath": "/admin/mosque-metrics",
+   "desktop": {
+    "title": "Mosque & Prayer Metrics — Admin",
+    "h1": "Mosque & Prayer Metrics",
+    "textLen": 2469,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "Mosque & Prayer Metrics — Admin",
+    "h1": "Mosque & Prayer Metrics",
+    "textLen": 393,
+    "textHead": "Mosque Metrics App Search or jump to… Mosque & Prayer Metrics Latency and cache-source hit rates from analytics events. Last 1h Last 6h Last 24h Last 7d Last 30d nearest_mosque_loa",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/mvp",
+   "index": 39,
+   "status": 200,
+   "finalPath": "/admin/mvp",
+   "desktop": {
+    "title": "MVP Audit · ILWIR",
+    "h1": "MVP Decision Log",
+    "textLen": 2412,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "MVP Audit · ILWIR",
+    "h1": "MVP Decision Log",
+    "textLen": 336,
+    "textHead": "MVP Audit App Search or jump to… FAIRNESS AUDIT MVP Decision Log Every MVP award, revocation, and suggestion view recorded for fairness review. BACK FILTERS FROM TO CATEGORY All mv",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/notifications",
+   "index": 40,
+   "status": 200,
+   "finalPath": "/admin/notifications/campaigns",
+   "desktop": {
+    "title": "Campaign Center · ILWIR Admin",
+    "h1": "Campaign Center",
+    "textLen": 3340,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "Campaign Center · ILWIR Admin",
+    "h1": "Campaign Center",
+    "textLen": 1245,
+    "textHead": "Campaign Center App Search or jump to… Campaign Center Compose, schedule, and segment notification campaigns. Campaigns can target topics, user segments, or individual devices and ",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/notifications/audit",
+   "index": 41,
+   "status": 200,
+   "finalPath": "/admin/notifications/audit",
+   "desktop": {
+    "title": "Notification Audit · ILWIR Admin",
+    "h1": "Notification Audit",
+    "textLen": 3734,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "Notification Audit · ILWIR Admin",
+    "h1": "Notification Audit",
+    "textLen": 1639,
+    "textHead": "Notification Audit App Search or jump to… Notification Audit All MCP actions that touch notifications, campaigns, promos, and push delivery. ← Campaign Center WHEN TOOL ACTOR STATU",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/notifications/campaigns",
+   "index": 42,
+   "status": 200,
+   "finalPath": "/admin/notifications/campaigns",
+   "desktop": {
+    "title": "Campaign Center · ILWIR Admin",
+    "h1": "Campaign Center",
+    "textLen": 3340,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "Campaign Center · ILWIR Admin",
+    "h1": "Campaign Center",
+    "textLen": 1245,
+    "textHead": "Campaign Center App Search or jump to… Campaign Center Compose, schedule, and segment notification campaigns. Campaigns can target topics, user segments, or individual devices and ",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/notifications/campaigns/status",
+   "index": 43,
+   "status": 200,
+   "finalPath": "/admin/notifications/campaigns/status",
+   "desktop": {
+    "title": "Campaign Status · ILWIR Admin",
+    "h1": "Campaign Center",
+    "textLen": 3356,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "Campaign Status · ILWIR Admin",
+    "h1": "Campaign Center",
+    "textLen": 1245,
+    "textHead": "Campaign Status App Search or jump to… Campaign Center Compose, schedule, and segment notification campaigns. Campaigns can target topics, user segments, or individual devices and ",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/notifications/deep-link-tester",
+   "index": 44,
+   "status": 200,
+   "finalPath": "/admin/notifications/deep-link-tester",
+   "desktop": {
+    "title": "Deep Link Tester · ILWIR Admin",
+    "h1": "Deep-Link Testing Center",
+    "textLen": 3944,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "Deep Link Tester · ILWIR Admin",
+    "h1": "Deep-Link Testing Center",
+    "textLen": 1849,
+    "textHead": "Deep-Link Tester App Search or jump to… Deep-Link Testing Center Device: browser TARGET session club tournament chat deen store profile notifications ID / SLUG — pick one — Sunday ",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/notifications/hitpay-simulator",
+   "index": 45,
+   "status": 200,
+   "finalPath": "/admin/notifications/hitpay-simulator",
+   "desktop": {
+    "title": "HitPay Webhook Simulator · ILWIR Admin",
+    "h1": "HitPay Webhook Simulator",
+    "textLen": 355,
+    "textHead": "Back to monitoring HitPay Webhook Simulator Replays an order_shipped event against any order to verify dedupe and notification fallback. Payments cannot be simulated: an order is m",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": false
+   },
+   "mobile": {
+    "title": "HitPay Webhook Simulator · ILWIR Admin",
+    "h1": "HitPay Webhook Simulator",
+    "textLen": 355,
+    "textHead": "Back to monitoring HitPay Webhook Simulator Replays an order_shipped event against any order to verify dedupe and notification fallback. Payments cannot be simulated: an order is m",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": false
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/notifications/monitoring",
+   "index": 46,
+   "status": 200,
+   "finalPath": "/admin/notifications/monitoring",
+   "desktop": {
+    "title": "Delivery Monitoring · ILWIR Admin",
+    "h1": "Delivery Monitoring",
+    "textLen": 3493,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "Delivery Monitoring · ILWIR Admin",
+    "h1": "Delivery Monitoring",
+    "textLen": 1398,
+    "textHead": "Delivery Monitoring App Search or jump to… Delivery Monitoring Live campaign performance · 1 of 1 campaigns shown Export CSV Send me a test through the full pipeline New campaign F",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/notifications/sw-failures",
+   "index": 47,
+   "status": 200,
+   "finalPath": "/admin/notifications/sw-failures",
+   "desktop": {
+    "title": "Push SW Failures · ILWIR Admin",
+    "h1": "Push SW failures",
+    "textLen": 2419,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "Push SW Failures · ILWIR Admin",
+    "h1": "Push SW failures",
+    "textLen": 324,
+    "textHead": "Service Worker Failures App Search or jump to… Back to Notifications Push SW failures Service Worker & FCM registration failures logged from user devices. Use this to diagnose Andr",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /_serverFn/09eea49c2a520fe61b8f79e2d224c6a9f45f8b6b34122f854b7e60fdeece7e78",
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/onboarding-diagnostics",
+   "index": 48,
+   "status": 200,
+   "finalPath": "/admin/onboarding-diagnostics",
+   "desktop": {
+    "title": "Onboarding Diagnostics · ILWIR Admin",
+    "h1": "Onboarding & Data API",
+    "textLen": 3409,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "Onboarding Diagnostics · ILWIR Admin",
+    "h1": "Onboarding & Data API",
+    "textLen": 1333,
+    "textHead": "Onboarding & Grants App Search or jump to… DIAGNOSTICS Onboarding & Data API Explains why a user might be redirected to /onboarding, and verifies that required tables are reachable",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/operations-coverage",
+   "index": 49,
+   "status": 200,
+   "finalPath": "/admin/operations-coverage",
+   "desktop": {
+    "title": "Admin Operations Coverage · ILWIR",
+    "h1": "Admin Operations Coverage",
+    "textLen": 20484,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "Admin Operations Coverage · ILWIR",
+    "h1": "Admin Operations Coverage",
+    "textLen": 18408,
+    "textHead": "Operations Coverage App Search or jump to… ADMIN · DIAGNOSTICS · NOT A BUSINESS DASHBOARD Admin Operations Coverage Truth check for the canonical admin registry. Amber/red = gap. N",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/orders",
+   "index": 50,
+   "status": 200,
+   "finalPath": "/admin/orders",
+   "desktop": {
+    "title": "Admin · ILWIR",
+    "h1": "Orders",
+    "textLen": 15814,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "Admin · ILWIR",
+    "h1": "Orders",
+    "textLen": 13738,
+    "textHead": "Orders App Search or jump to… Orders Every store and session order across the platform with status, fulfillment, and payment links. Use filters at the top to focus on pending, paid",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/organizers",
+   "index": 51,
+   "status": 200,
+   "finalPath": "/admin/organizers",
+   "desktop": {
+    "title": "Organizer applications — Admin",
+    "h1": "Organizer applications",
+    "textLen": 2668,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "Organizer applications — Admin",
+    "h1": "Organizer applications",
+    "textLen": 592,
+    "textHead": "Organizers App Search or jump to… ADMIN Organizer applications Organizer Applications VERIFIED Decide organizer-application requests: approve (grants organizer authority + verifies",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/payments",
+   "index": 52,
+   "status": 200,
+   "finalPath": "/admin/payments",
+   "desktop": {
+    "title": "Admin · Payments — ILWIR",
+    "h1": "Pending receipts",
+    "textLen": 3628,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "Admin · Payments — ILWIR",
+    "h1": "Pending receipts",
+    "textLen": 1552,
+    "textHead": "Payments & HitPay App Search or jump to… Manual payments review Approve or reject DuitNow / manual transfer receipts uploaded by players. Approval unlocks their session join; rejec",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/payments-health",
+   "index": 53,
+   "status": 200,
+   "finalPath": "/admin/payments-health",
+   "desktop": {
+    "title": "Admin · Payments Health — ILWIR",
+    "h1": "Payments health",
+    "textLen": 2956,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "Admin · Payments Health — ILWIR",
+    "h1": "Payments health",
+    "textLen": 880,
+    "textHead": "Payments Health App Search or jump to… ADMIN Payments health Verification events, OCR/flag rates, and alert posture. 1H 24H 7D Refresh Dry-run alerts Run alerts PAYMENT RAIL 1 HitP",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/payouts",
+   "index": 54,
+   "status": 200,
+   "finalPath": "/admin/payouts",
+   "desktop": {
+    "title": "Payouts · ILWIR Admin",
+    "h1": "Payouts queue",
+    "textLen": 2355,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "Payouts · ILWIR Admin",
+    "h1": "Payouts queue",
+    "textLen": 279,
+    "textHead": "Payouts App Search or jump to… ADMIN Payouts queue Weekly (Pro / Elite) and monthly (Free / Plus) batches. Execute the bank transfer in HitPay then mark paid here with the referenc",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/perf",
+   "index": 55,
+   "status": 200,
+   "finalPath": "/admin/perf",
+   "desktop": {
+    "title": "Performance · ILWIR Admin",
+    "h1": "Performance",
+    "textLen": 3124,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "Performance · ILWIR Admin",
+    "h1": "Performance",
+    "textLen": 1048,
+    "textHead": "Performance App Search or jump to… Performance — real-user page speed Real-device numbers emitted by the app itself: image decode time, scroll frame-rate, and tab-switch time-to-in",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/permission-denied-analytics",
+   "index": 56,
+   "status": 200,
+   "finalPath": "/admin/permission-denied-analytics",
+   "desktop": {
+    "title": "Permission-Denied Analytics · ILWIR",
+    "h1": "Permission-Denied Analytics",
+    "textLen": 2425,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "Permission-Denied Analytics · ILWIR",
+    "h1": "Permission-Denied Analytics",
+    "textLen": 349,
+    "textHead": "Permission Denied Analytics App Search or jump to… ADMIN · RELIABILITY Permission-Denied Analytics 42501 / RLS denials, bucketed by route + sub-case over the last 7 days. WINDOW 1d",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/permissions-test",
+   "index": 57,
+   "status": 200,
+   "finalPath": "/admin/permissions-test",
+   "desktop": {
+    "title": "Permissions Self-Test · ILWIR",
+    "h1": "Permissions Self-Test",
+    "textLen": 3518,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "Permissions Self-Test · ILWIR",
+    "h1": "Permissions Self-Test",
+    "textLen": 1442,
+    "textHead": "Permissions Test App Search or jump to… DIAGNOSTICS Permissions Self-Test Run RLS and role checks under two accounts side-by-side without signing out of admin. Run both Clear histo",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/personal-motivation-errors",
+   "index": 58,
+   "status": 200,
+   "finalPath": "/admin/personal-motivation-errors",
+   "desktop": {
+    "title": "Admin · ILWIR",
+    "h1": "Personal Motivation · Runtime Errors",
+    "textLen": 2309,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "Admin · ILWIR",
+    "h1": "Personal Motivation · Runtime Errors",
+    "textLen": 233,
+    "textHead": "Motivation Errors App Search or jump to… Personal Motivation · Runtime Errors 0 of 0 loaded (buffer cap 500). Persisted across redeploys. 50 100 200 500 Refresh All reasons All sur",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/play-page-audit",
+   "index": 59,
+   "status": 200,
+   "finalPath": "/admin/play-page-audit",
+   "desktop": {
+    "title": "Admin · ILWIR",
+    "h1": "Play Page Audit",
+    "textLen": 17052,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "Admin · ILWIR",
+    "h1": "Play Page Audit",
+    "textLen": 14976,
+    "textHead": "Play Page Audit App Search or jump to… Play Page Audit Every sponsor & /play config rewrite, with actor + payload. Refresh Access Verification Checklist updatePlayPageConfig requir",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/prayer-tz-debug",
+   "index": 60,
+   "status": 200,
+   "finalPath": "/admin/prayer-tz-debug",
+   "desktop": {
+    "title": "Prayer TZ Debug · Admin · ILWIR",
+    "h1": "Prayer TZ debug",
+    "textLen": 3066,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "Prayer TZ Debug · Admin · ILWIR",
+    "h1": "Prayer TZ debug",
+    "textLen": 990,
+    "textHead": "Prayer Tz Debug App Search or jump to… Prayer TZ debug Client-side simulator for the shared next-prayer selection. Same helpers power the map chip and the host prayer-context panel",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/promo-codes",
+   "index": 61,
+   "status": 200,
+   "finalPath": "/admin/promo-codes",
+   "desktop": {
+    "title": "Promo codes · ILWIR SPORTS Admin",
+    "h1": "Promo codes",
+    "textLen": 2993,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "Promo codes · ILWIR SPORTS Admin",
+    "h1": "Promo codes",
+    "textLen": 917,
+    "textHead": "Promo Codes App Search or jump to… Promo codes Promo codes PERCENT · AMOUNT · FREE-SHIP · REDEEMABLE AT CHECKOUT Only published codes work at checkout, and only within their date w",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/push-diagnostics",
+   "index": 62,
+   "status": 200,
+   "finalPath": "/admin/push-diagnostics",
+   "desktop": {
+    "title": "Push Diagnostics · ILWIR Admin",
+    "h1": "Push Diagnostics",
+    "textLen": 13267,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "Push Diagnostics · ILWIR Admin",
+    "h1": "Push Diagnostics",
+    "textLen": 11191,
+    "textHead": "Push Diagnostics App Search or jump to… Push Diagnostics FCM registration + dispatch attempt log. Use this when a user reports missing pushes: confirm a token exists, then check th",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/pwa",
+   "index": 63,
+   "status": 200,
+   "finalPath": "/admin/pwa",
+   "desktop": {
+    "title": "PWA Install · ILWIR Admin",
+    "h1": "Install & update prompts",
+    "textLen": 3565,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "PWA Install · ILWIR Admin",
+    "h1": "Install & update prompts",
+    "textLen": 1489,
+    "textHead": "Install & Update App Search or jump to… PWA INSTALL Install & update prompts Controls when and how the install card and update prompt appear. MASTER Enable install prompt Master sw",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/qr",
+   "index": 64,
+   "status": 200,
+   "finalPath": "/admin/qr",
+   "desktop": {
+    "title": "Admin · DuitNow QR — ILWIR",
+    "h1": "DuitNow QR",
+    "textLen": 3424,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "Admin · DuitNow QR — ILWIR",
+    "h1": "DuitNow QR",
+    "textLen": 1348,
+    "textHead": "DuitNow QR App Search or jump to… DuitNow QR Customers see this on the manual payment step. Replace it any time. DuitNow QR & Branded QR VERIFIED Manage the DuitNow payment QR imag",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents",
+    "FAILED /storage/v1/object/public/store-assets/duitnow-qr.png?v=1793220348613"
+   ]
+  },
+  {
+   "route": "/admin/reports",
+   "index": 65,
+   "status": 200,
+   "finalPath": "/admin/reports",
+   "desktop": {
+    "title": "Reports · Admin · ILWIR",
+    "h1": "Reports",
+    "textLen": 2909,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "Reports · Admin · ILWIR",
+    "h1": "Reports",
+    "textLen": 833,
+    "textHead": "Reports App Search or jump to… Reports Triage flagged content: review the reported item, mark Reviewing while you investigate, then Resolve (action taken) or Dismiss (no violation)",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/reputation-verify",
+   "index": 66,
+   "status": 200,
+   "finalPath": "/admin/reputation-verify",
+   "desktop": {
+    "title": "Reputation Verifier · ILWIR Admin",
+    "h1": "Reputation parity verifier",
+    "textLen": 2723,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "Reputation Verifier · ILWIR Admin",
+    "h1": "Reputation parity verifier",
+    "textLen": 647,
+    "textHead": "Reputation Verify App Search or jump to… ADMIN · DIAGNOSTICS Reputation parity verifier Compare self vs public reputation for a userId and surface any mismatches in the canonical a",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/reviews",
+   "index": 67,
+   "status": 200,
+   "finalPath": "/admin/reviews",
+   "desktop": {
+    "title": "Admin · ILWIR",
+    "h1": "Reviews & Comments Moderation",
+    "textLen": 2290,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "Admin · ILWIR",
+    "h1": "Reviews & Comments Moderation",
+    "textLen": 214,
+    "textHead": "Reviews App Search or jump to… Reviews & Comments Moderation Pending guest reviews, hidden items, and soft-deleted items recoverable for 30 days. Refresh queue Pending Hidden Delet",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/roles",
+   "index": 68,
+   "status": 200,
+   "finalPath": "/admin/roles",
+   "desktop": {
+    "title": "Admin Roles · ILWIR",
+    "h1": "Admin role management",
+    "textLen": 3185,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "Admin Roles · ILWIR",
+    "h1": "Admin role management",
+    "textLen": 1109,
+    "textHead": "Roles App Search or jump to… Roles & invites Grant or revoke staff roles (admin, moderator, store_manager, tournament_manager) and create invite links for new staff. Roles control ",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/rpc-errors",
+   "index": 69,
+   "status": 200,
+   "finalPath": "/admin/rpc-errors",
+   "desktop": {
+    "title": "Admin RPC Errors · Admin · ILWIR",
+    "h1": "Admin RPC Errors",
+    "textLen": 390,
+    "textHead": "Admin RPC Errors Failures reported by admin server functions via withAdminErrorReporting. Back Action Critical All Refresh listAdminAuditLog non-critical ×1 · 10/21/2026, 12:22:26 ",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": false
+   },
+   "mobile": {
+    "title": "Admin RPC Errors · Admin · ILWIR",
+    "h1": "Admin RPC Errors",
+    "textLen": 390,
+    "textHead": "Admin RPC Errors Failures reported by admin server functions via withAdminErrorReporting. Back Action Critical All Refresh listAdminAuditLog non-critical ×1 · 10/21/2026, 12:22:26 ",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": false
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/sandbox-checklist",
+   "index": 70,
+   "status": 200,
+   "finalPath": "/admin/sandbox-checklist",
+   "desktop": {
+    "title": "Sandbox Checklist — Admin",
+    "h1": "Sandbox Test Checklist",
+    "textLen": 2958,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "Sandbox Checklist — Admin",
+    "h1": "Sandbox Test Checklist",
+    "textLen": 882,
+    "textHead": "Sandbox Checklist App Search or jump to… Sandbox Test Checklist Polls your most recent orders every 4s. Each step ticks itself when the corresponding DB row appears. Export CSV Rai",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/security-findings",
+   "index": 71,
+   "status": 200,
+   "finalPath": "/admin/security-findings",
+   "desktop": {
+    "title": "Security Findings · ILWIR Admin",
+    "h1": "Security Register",
+    "textLen": 3998,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "Security Findings · ILWIR Admin",
+    "h1": "Security Register",
+    "textLen": 1922,
+    "textHead": "Security Findings App Search or jump to… Security Register VERIFIED A manually maintained register of recorded security findings and follow-up actions. This is NOT an automated sca",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/seo-audit",
+   "index": 72,
+   "status": 200,
+   "finalPath": "/admin/seo-audit",
+   "desktop": {
+    "title": "SEO Audit Trend · ILWIR Admin",
+    "h1": "SEO Audit Trend",
+    "textLen": 2359,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "SEO Audit Trend · ILWIR Admin",
+    "h1": "SEO Audit Trend",
+    "textLen": 283,
+    "textHead": "SEO Audit App Search or jump to… SEO TABS Articles Insights Findings Audit Scan SEO Audit Trend Per-run history written by scripts/seo-audit.mjs and uploaded as a CI artifact. Expo",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/seo-dispatch",
+   "index": 73,
+   "status": 200,
+   "finalPath": "/admin/seo-dispatch",
+   "desktop": {
+    "title": "SEO Dispatch · ILWIR Admin",
+    "h1": "SEO Dispatch",
+    "textLen": 2591,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "SEO Dispatch · ILWIR Admin",
+    "h1": "SEO Dispatch",
+    "textLen": 515,
+    "textHead": "SEO Dispatch App Search or jump to… SEO Dispatch Verify GitHub credentials, workflow trigger, and dispatch the SEO scan. Refresh SECRETS & WORKFLOW GITHUB_TOKEN Token with actions:",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/seo-findings",
+   "index": 74,
+   "status": 200,
+   "finalPath": "/admin/seo-findings",
+   "desktop": {
+    "title": "SEO Findings · ILWIR Admin",
+    "h1": "SEO Findings Registry",
+    "textLen": 3331,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "SEO Findings · ILWIR Admin",
+    "h1": "SEO Findings Registry",
+    "textLen": 1255,
+    "textHead": "SEO Findings App Search or jump to… SEO TABS Articles Insights Findings Audit Scan SEO Findings Registry Last updated 6/9/2026, 4:45:00 PM · 3 tracked · 0 failing TRIGGER CI AUDIT ",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/seo-hub-qa",
+   "index": 75,
+   "status": 200,
+   "finalPath": "/admin/seo-hub-qa",
+   "desktop": {
+    "title": "Admin · ILWIR",
+    "h1": "Sport hub QA",
+    "textLen": 7580,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "Admin · ILWIR",
+    "h1": "Sport hub QA",
+    "textLen": 5504,
+    "textHead": "Hub QA App Search or jump to… Sport hub QA Last run 9/20/2026, 7:42:13 PM · thresholds: ≥800 words · ≥5 FAQs · ≥5 links HUBS 38 PASSING 38 FAILING 0 AVG WORDS 878 AVG FAQS 7.5 AVG ",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents",
+    "FAILED /_serverFn/0fb148daebc9453e2f367de803924a855c06e3d7b1fd060d89b4a867c3944eef"
+   ]
+  },
+  {
+   "route": "/admin/seo-insights",
+   "index": 76,
+   "status": 200,
+   "finalPath": "/admin/seo-insights",
+   "desktop": {
+    "title": "Admin · ILWIR",
+    "h1": "SEO Insights",
+    "textLen": 2367,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "Admin · ILWIR",
+    "h1": "SEO Insights",
+    "textLen": 291,
+    "textHead": "SEO Insights App Search or jump to… SEO TABS Articles Insights Findings Audit Scan SEO Insights Sitemap coverage, hub routes, content freshness. Live GSC impressions/clicks when th",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/seo-scan",
+   "index": 77,
+   "status": 200,
+   "finalPath": "/admin/seo-scan",
+   "desktop": {
+    "title": "SEO scan — ILWIR",
+    "h1": "SEO scan results",
+    "textLen": 2290,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "SEO scan — ILWIR",
+    "h1": "SEO scan results",
+    "textLen": 214,
+    "textHead": "SEO Scan App Search or jump to… SEO TABS Articles Insights Findings Audit Scan ILWIR · SEO OPERATIONS SEO scan results JSON-LD + internal-link coverage across high-value public pag",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents",
+    "FAILED /_serverFn/eea5f8d9a29652cbed3b578fc444c80cdc4258d0eea0e804cb2790b739adb082"
+   ]
+  },
+  {
+   "route": "/admin/session-edit-emails",
+   "index": 78,
+   "status": 200,
+   "finalPath": "/admin/session-edit-emails",
+   "desktop": {
+    "title": "Session Edit Notifications · Admin · ILWIR",
+    "h1": "Session Edit Notifications",
+    "textLen": 2458,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "Session Edit Notifications · Admin · ILWIR",
+    "h1": "Session Edit Notifications",
+    "textLen": 382,
+    "textHead": "Session Edit Emails App Search or jump to… Session Edit Notifications Host session edit events (reschedule / venue / cancel) with email dispatches (source=host) + FCM push results.",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /api/public/seo-coverage?b=0",
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/sessions",
+   "index": 79,
+   "status": 200,
+   "finalPath": "/admin/sessions",
+   "desktop": {
+    "title": "Admin · ILWIR",
+    "h1": "Sessions",
+    "textLen": 6795,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "Admin · ILWIR",
+    "h1": "Sessions",
+    "textLen": 4719,
+    "textHead": "Sessions App Search or jump to… Sessions Every session, newest first. Cancel requires a reason and is audited. Search sessions by title Filter by status All statuses scheduled open",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/shipping",
+   "index": 80,
+   "status": 200,
+   "finalPath": "/admin/shipping",
+   "desktop": {
+    "title": "Admin · ILWIR",
+    "h1": "Shipping rates",
+    "textLen": 2494,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "Admin · ILWIR",
+    "h1": "Shipping rates",
+    "textLen": 418,
+    "textHead": "Shipping App Search or jump to… Shipping rates Region rates apply to checkout totals. Use ISO code (MY, SG, ID…). ADD / UPDATE RATE Save Brunei BN MYR Rate 28.00 Free above — Edit ",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/signups",
+   "index": 81,
+   "status": 200,
+   "finalPath": "/admin/signups",
+   "desktop": {
+    "title": "Admin · ILWIR",
+    "h1": "Signups",
+    "textLen": 2510,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "Admin · ILWIR",
+    "h1": "Signups",
+    "textLen": 434,
+    "textHead": "Signups App Search or jump to… Signups Newest first. Onboarding status is the number that matters — a signup that never finishes onboarding is not an activated player. Search signu",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/splash",
+   "index": 82,
+   "status": 200,
+   "finalPath": "/admin/splash",
+   "desktop": {
+    "title": "Splash Screen · ILWIR Admin",
+    "h1": "Splash Screen",
+    "textLen": 2413,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "Splash Screen · ILWIR Admin",
+    "h1": "Splash Screen",
+    "textLen": 337,
+    "textHead": "Splash Screen App Search or jump to… Splash Screen Static, premium first impression. Motion is one-shot only. Enabled Show splash on cold app start. Show once per session Skip spla",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/sponsors",
+   "index": 83,
+   "status": 200,
+   "finalPath": "/admin/sponsors",
+   "desktop": {
+    "title": "Admin · ILWIR",
+    "h1": "Sponsors",
+    "textLen": 2421,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "Admin · ILWIR",
+    "h1": "Sponsors",
+    "textLen": 283,
+    "textHead": "Sponsors App Search or jump to… Sponsors Manage partners, tiers, and homepage visibility. New sponsor ALL SPONSORS PLAY PAGE All status Active Inactive Featured Hidden from home Al",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/store",
+   "index": 84,
+   "status": 200,
+   "finalPath": "/admin/store",
+   "desktop": {
+    "title": "Admin · ILWIR",
+    "h1": "",
+    "textLen": 4237,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "Admin · ILWIR",
+    "h1": "",
+    "textLen": 2104,
+    "textHead": "Store App Search or jump to… STAGING · CHANGES READY View store Deploy live Store Manage the entire commerce surface: products, collections, homepage, deployments, and analytics. C",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/store/analytics",
+   "index": 85,
+   "status": 200,
+   "finalPath": "/admin/store/analytics",
+   "desktop": {
+    "title": "Admin · ILWIR",
+    "h1": "Store analytics",
+    "textLen": 3471,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "Admin · ILWIR",
+    "h1": "Store analytics",
+    "textLen": 1367,
+    "textHead": "Store Analytics App Search or jump to… STAGING · CHANGES READY View store Deploy live Store Manage the entire commerce surface: products, collections, homepage, deployments, and an",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/store/audit",
+   "index": 86,
+   "status": 200,
+   "finalPath": "/admin/store/audit",
+   "desktop": {
+    "title": "Admin · ILWIR",
+    "h1": "Audit log",
+    "textLen": 7014,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "Admin · ILWIR",
+    "h1": "Audit log",
+    "textLen": 4875,
+    "textHead": "Store Audit App Search or jump to… STAGING · CHANGES READY View store Deploy live Store Manage the entire commerce surface: products, collections, homepage, deployments, and analyt",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/store/audit-trail",
+   "index": 87,
+   "status": 200,
+   "finalPath": "/admin/store/audit-trail",
+   "desktop": {
+    "title": "Admin · ILWIR",
+    "h1": "Product audit trail",
+    "textLen": 3088,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "Admin · ILWIR",
+    "h1": "Product audit trail",
+    "textLen": 949,
+    "textHead": "Audit Trail App Search or jump to… STAGING · CHANGES READY View store Deploy live Store Manage the entire commerce surface: products, collections, homepage, deployments, and analyt",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/store/automation",
+   "index": 88,
+   "status": 200,
+   "finalPath": "/admin/store/automation",
+   "desktop": {
+    "title": "Automation · Store · ILWIR",
+    "h1": "Webhook deliveries",
+    "textLen": 17815,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "Automation · Store · ILWIR",
+    "h1": "Webhook deliveries",
+    "textLen": 15676,
+    "textHead": "Automation App Search or jump to… STAGING · CHANGES READY View store Deploy live Store Manage the entire commerce surface: products, collections, homepage, deployments, and analyti",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/store/boosts",
+   "index": 89,
+   "status": 200,
+   "finalPath": "/admin/store/boosts",
+   "desktop": {
+    "title": "Admin · ILWIR",
+    "h1": "XP Boosts",
+    "textLen": 4072,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "Admin · ILWIR",
+    "h1": "XP Boosts",
+    "textLen": 2217,
+    "textHead": "Power-ups App Search or jump to… STAGING · CHANGES READY View store Deploy live Store Manage the entire commerce surface: products, collections, homepage, deployments, and analytic",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/store/brain",
+   "index": 90,
+   "status": 200,
+   "finalPath": "/admin/store/brain",
+   "desktop": {
+    "title": "Admin · ILWIR",
+    "h1": "Store Brain",
+    "textLen": 3180,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "Admin · ILWIR",
+    "h1": "Store Brain",
+    "textLen": 2695,
+    "textHead": "Brain App Search or jump to… STAGING · CHANGES READY View store Deploy live Store Manage the entire commerce surface: products, collections, homepage, deployments, and analytics. C",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/store/bundles",
+   "index": 91,
+   "status": 200,
+   "finalPath": "/admin/store/bundles",
+   "desktop": {
+    "title": "Admin · ILWIR",
+    "h1": "Product bundles",
+    "textLen": 3499,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "Admin · ILWIR",
+    "h1": "Product bundles",
+    "textLen": 1360,
+    "textHead": "Bundles App Search or jump to… STAGING · CHANGES READY View store Deploy live Store Manage the entire commerce surface: products, collections, homepage, deployments, and analytics.",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/store/collections",
+   "index": 92,
+   "status": 200,
+   "finalPath": "/admin/store/collections",
+   "desktop": {
+    "title": "Admin · ILWIR",
+    "h1": "Collections",
+    "textLen": 3097,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "Admin · ILWIR",
+    "h1": "Collections",
+    "textLen": 958,
+    "textHead": "Collections App Search or jump to… STAGING · CHANGES READY View store Deploy live Store Manage the entire commerce surface: products, collections, homepage, deployments, and analyt",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/store/feed-diff",
+   "index": 93,
+   "status": 200,
+   "finalPath": "/admin/store/feed-diff",
+   "desktop": {
+    "title": "Admin · ILWIR",
+    "h1": "Feed vs Storefront",
+    "textLen": 19948,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "Admin · ILWIR",
+    "h1": "Feed vs Storefront",
+    "textLen": 17809,
+    "textHead": "Feed Diff App Search or jump to… STAGING · CHANGES READY View store Deploy live Store Manage the entire commerce surface: products, collections, homepage, deployments, and analytic",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/store/health",
+   "index": 94,
+   "status": 200,
+   "finalPath": "/admin/store/health",
+   "desktop": {
+    "title": "Health · Store · ILWIR",
+    "h1": "Health",
+    "textLen": 3203,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "Health · Store · ILWIR",
+    "h1": "Health",
+    "textLen": 2809,
+    "textHead": "Store Health App Search or jump to… STAGING · CHANGES READY View store Deploy live Store Manage the entire commerce surface: products, collections, homepage, deployments, and analy",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/store/homepage",
+   "index": 95,
+   "status": 200,
+   "finalPath": "/admin/store/homepage",
+   "desktop": {
+    "title": "Admin · ILWIR",
+    "h1": "Homepage builder",
+    "textLen": 3014,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "Admin · ILWIR",
+    "h1": "Homepage builder",
+    "textLen": 875,
+    "textHead": "Store Homepage App Search or jump to… STAGING · CHANGES READY View store Deploy live Store Manage the entire commerce surface: products, collections, homepage, deployments, and ana",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/store/import",
+   "index": 96,
+   "status": 200,
+   "finalPath": "/admin/store/import",
+   "desktop": {
+    "title": "Import · Catalog · ILWIR",
+    "h1": "Import",
+    "textLen": 3477,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "Import · Catalog · ILWIR",
+    "h1": "Import",
+    "textLen": 1338,
+    "textHead": "Import App Search or jump to… STAGING · CHANGES READY View store Deploy live Store Manage the entire commerce surface: products, collections, homepage, deployments, and analytics. ",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/store/jsonld-check",
+   "index": 97,
+   "status": 200,
+   "finalPath": "/admin/store/jsonld-check",
+   "desktop": {
+    "title": "Admin · ILWIR",
+    "h1": "JSON-LD validator",
+    "textLen": 3039,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "Admin · ILWIR",
+    "h1": "JSON-LD validator",
+    "textLen": 900,
+    "textHead": "Jsonld Check App Search or jump to… STAGING · CHANGES READY View store Deploy live Store Manage the entire commerce surface: products, collections, homepage, deployments, and analy",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/store/mcp-audit",
+   "index": 98,
+   "status": 200,
+   "finalPath": "/admin/store/mcp-audit",
+   "desktop": {
+    "title": "Admin · ILWIR",
+    "h1": "MCP admin tool audit",
+    "textLen": 5456,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "Admin · ILWIR",
+    "h1": "MCP admin tool audit",
+    "textLen": 3317,
+    "textHead": "Store MCP Audit App Search or jump to… STAGING · CHANGES READY View store Deploy live Store Manage the entire commerce surface: products, collections, homepage, deployments, and an",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/store/mcp-control",
+   "index": 99,
+   "status": 200,
+   "finalPath": "/admin/store/mcp-control",
+   "desktop": {
+    "title": "MCP Control Tower — ILWIR Admin",
+    "h1": "MCP Control Tower",
+    "textLen": 3194,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "MCP Control Tower — ILWIR Admin",
+    "h1": "MCP Control Tower",
+    "textLen": 1055,
+    "textHead": "Store MCP Control App Search or jump to… STAGING · CHANGES READY View store Deploy live Store Manage the entire commerce surface: products, collections, homepage, deployments, and ",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/store/offers",
+   "index": 100,
+   "status": 200,
+   "finalPath": "/admin/store/offers",
+   "desktop": {
+    "title": "Admin · ILWIR",
+    "h1": "AOV boosters",
+    "textLen": 5191,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "Admin · ILWIR",
+    "h1": "AOV boosters",
+    "textLen": 3052,
+    "textHead": "Offers App Search or jump to… STAGING · CHANGES READY View store Deploy live Store Manage the entire commerce surface: products, collections, homepage, deployments, and analytics. ",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/store/pdp-check",
+   "index": 101,
+   "status": 200,
+   "finalPath": "/admin/store/pdp-check",
+   "desktop": {
+    "title": "Admin · ILWIR",
+    "h1": "Mobile PDP layout checklist",
+    "textLen": 3480,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "Admin · ILWIR",
+    "h1": "Mobile PDP layout checklist",
+    "textLen": 1341,
+    "textHead": "Pdp Check App Search or jump to… STAGING · CHANGES READY View store Deploy live Store Manage the entire commerce surface: products, collections, homepage, deployments, and analytic",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/store/preview",
+   "index": 102,
+   "status": 200,
+   "finalPath": "/admin/store/preview",
+   "desktop": {
+    "title": "Admin · ILWIR",
+    "h1": "Official Store",
+    "textLen": 4868,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "Admin · ILWIR",
+    "h1": "Official Store",
+    "textLen": 2722,
+    "textHead": "Preview App Search or jump to… STAGING · CHANGES READY View store Deploy live Store Manage the entire commerce surface: products, collections, homepage, deployments, and analytics.",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents",
+    "FAILED /store/ilwir-home-kit/home-kit-film.mp4"
+   ]
+  },
+  {
+   "route": "/admin/store/preview/cart",
+   "index": 103,
+   "status": 200,
+   "finalPath": "/admin/store/preview/cart",
+   "desktop": {
+    "title": "Admin · ILWIR",
+    "h1": "Your bag",
+    "textLen": 3211,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "Admin · ILWIR",
+    "h1": "Your bag",
+    "textLen": 1064,
+    "textHead": "Cart App Search or jump to… STAGING · CHANGES READY View store Deploy live Store Manage the entire commerce surface: products, collections, homepage, deployments, and analytics. Ch",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/store/preview/checkout",
+   "index": 104,
+   "status": 200,
+   "finalPath": "/admin/store/preview/checkout",
+   "desktop": {
+    "title": "Admin · ILWIR",
+    "h1": "",
+    "textLen": 3132,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "Admin · ILWIR",
+    "h1": "",
+    "textLen": 985,
+    "textHead": "Checkout App Search or jump to… STAGING · CHANGES READY View store Deploy live Store Manage the entire commerce surface: products, collections, homepage, deployments, and analytics",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/store/products",
+   "index": 105,
+   "status": 200,
+   "finalPath": "/admin/store/products",
+   "desktop": {
+    "title": "Admin · ILWIR",
+    "h1": "Products",
+    "textLen": 6530,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "Admin · ILWIR",
+    "h1": "Products",
+    "textLen": 4391,
+    "textHead": "Products App Search or jump to… STAGING · CHANGES READY View store Deploy live Store Manage the entire commerce surface: products, collections, homepage, deployments, and analytics",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/store/settings",
+   "index": 106,
+   "status": 200,
+   "finalPath": "/admin/store/settings",
+   "desktop": {
+    "title": "Admin · ILWIR",
+    "h1": "Store settings",
+    "textLen": 6128,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "Admin · ILWIR",
+    "h1": "Store settings",
+    "textLen": 3989,
+    "textHead": "Store Settings App Search or jump to… STAGING · CHANGES READY View store Deploy live Store Manage the entire commerce surface: products, collections, homepage, deployments, and ana",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents",
+    "FAILED /api/public/store-feed/tiktok.csv",
+    "FAILED /api/public/store-feed/google.xml",
+    "FAILED /api/public/store-feed/meta.csv"
+   ]
+  },
+  {
+   "route": "/admin/store/versions",
+   "index": 107,
+   "status": 200,
+   "finalPath": "/admin/store/versions",
+   "desktop": {
+    "title": "Admin · ILWIR",
+    "h1": "Version history",
+    "textLen": 3195,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "Admin · ILWIR",
+    "h1": "Version history",
+    "textLen": 1056,
+    "textHead": "Store Versions App Search or jump to… STAGING · CHANGES READY View store Deploy live Store Manage the entire commerce surface: products, collections, homepage, deployments, and ana",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/store/wishlist",
+   "index": 108,
+   "status": 200,
+   "finalPath": "/admin/store/wishlist",
+   "desktop": {
+    "title": "Wishlist alerts · Admin",
+    "h1": "Wishlist alerts",
+    "textLen": 3409,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "Wishlist alerts · Admin",
+    "h1": "Wishlist alerts",
+    "textLen": 1304,
+    "textHead": "Wishlist App Search or jump to… STAGING · CHANGES READY View store Deploy live Store Manage the entire commerce surface: products, collections, homepage, deployments, and analytics",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/support",
+   "index": 109,
+   "status": 200,
+   "finalPath": "/admin/support",
+   "desktop": {
+    "title": "Support inbox — Admin",
+    "h1": "Support inbox",
+    "textLen": 2915,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "Support inbox — Admin",
+    "h1": "Support inbox",
+    "textLen": 839,
+    "textHead": "Support App Search or jump to… Support Threads VERIFIED Manage real player support conversations using ILWIR's support thread and message system. MAIN SOURCE Account truth · suppor",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/sw-errors",
+   "index": 110,
+   "status": 200,
+   "finalPath": "/admin/sw-errors",
+   "desktop": {
+    "title": "Service Worker Errors · Admin · ILWIR",
+    "h1": "Service Worker Errors",
+    "textLen": 534,
+    "textHead": "Service Worker Errors Recent reports from firebase-messaging-sw.js. Back Kind all Permission state Context Refresh fetch fcm-sw@2026.09.09-4 Failed to fetch URL: https://ilwirsport",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": false
+   },
+   "mobile": {
+    "title": "Service Worker Errors · Admin · ILWIR",
+    "h1": "Service Worker Errors",
+    "textLen": 534,
+    "textHead": "Service Worker Errors Recent reports from firebase-messaging-sw.js. Back Kind all Permission state Context Refresh fetch fcm-sw@2026.09.09-4 Failed to fetch URL: https://ilwirsport",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": false
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/uk-seo",
+   "index": 111,
+   "status": 200,
+   "finalPath": "/admin/uk-seo",
+   "desktop": {
+    "title": "UK SEO Dashboard — ILWIR Admin",
+    "h1": "UK SEO Dashboard",
+    "textLen": 425,
+    "textHead": "ILWIR ADMIN · SEO UK SEO Dashboard Google Search Console performance for ilwirsports.app, filtered to the United Kingdom. Top Queries Top Pages Competitors 7d 28d 90d Refresh UK CL",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": false
+   },
+   "mobile": {
+    "title": "UK SEO Dashboard — ILWIR Admin",
+    "h1": "UK SEO Dashboard",
+    "textLen": 425,
+    "textHead": "ILWIR ADMIN · SEO UK SEO Dashboard Google Search Console performance for ilwirsports.app, filtered to the United Kingdom. Top Queries Top Pages Competitors 7d 28d 90d Refresh UK CL",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": false
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/users",
+   "index": 112,
+   "status": 200,
+   "finalPath": "/admin/users",
+   "desktop": {
+    "title": "Player Command Center · Admin · ILWIR",
+    "h1": "Player Command Center",
+    "textLen": 6721,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "Player Command Center · Admin · ILWIR",
+    "h1": "Player Command Center",
+    "textLen": 4645,
+    "textHead": "Users App Search or jump to… Player Command Center Know every player, support them in context, protect the community, and grow ILWIR with real data. Player Command Center VERIFIED ",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/venue-coverage",
+   "index": 113,
+   "status": 200,
+   "finalPath": "/admin/venue-coverage",
+   "desktop": {
+    "title": "Venue Coverage Audit · Admin · ILWIR",
+    "h1": "Venue Coverage Audit",
+    "textLen": 4844,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "Venue Coverage Audit · Admin · ILWIR",
+    "h1": "Venue Coverage Audit",
+    "textLen": 2768,
+    "textHead": "Venue Coverage App Search or jump to… Venue Coverage VERIFIED Live ecosystem → country → state → city venue count audit. Answers 'where do we have zero venues right now?' so seedin",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/venue-coverage-reports",
+   "index": 114,
+   "status": 200,
+   "finalPath": "/admin/venue-coverage-reports",
+   "desktop": {
+    "title": "Coverage Reports · Admin · ILWIR",
+    "h1": "Coverage Reports & Seeding Progress",
+    "textLen": 5504,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "Coverage Reports · Admin · ILWIR",
+    "h1": "Coverage Reports & Seeding Progress",
+    "textLen": 3428,
+    "textHead": "Coverage Reports App Search or jump to… Venue Coverage Reports VERIFIED Historical + scheduled venue coverage snapshots and the per-ecosystem seeding job queue. Use this to compare",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/venue-signals",
+   "index": 115,
+   "status": 200,
+   "finalPath": "/admin/venue-signals",
+   "desktop": {
+    "title": "Venue Signals · Admin · ILWIR",
+    "h1": "Venue Signals",
+    "textLen": 5803,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "Venue Signals · Admin · ILWIR",
+    "h1": "Venue Signals",
+    "textLen": 3727,
+    "textHead": "Venue Signals App Search or jump to… Venue Signals DIAGNOSTICS VERIFIED Diagnostic surface for the discovery ranking pipeline: cron run history, failures, notification alerts, and ",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/venues",
+   "index": 116,
+   "status": 200,
+   "finalPath": "/admin/venues",
+   "desktop": {
+    "title": "Venues · Admin · ILWIR",
+    "h1": "Venues",
+    "textLen": 8145,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "Venues · Admin · ILWIR",
+    "h1": "Venues",
+    "textLen": 6069,
+    "textHead": "Venues App Search or jump to… Venues VERIFIED Curate the venue directory used by real sessions, clubs and competitions: search venues, filter by Featured/Verified state, flip Featu",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/webhook-logs",
+   "index": 117,
+   "status": 200,
+   "finalPath": "/admin/webhook-logs",
+   "desktop": {
+    "title": "Webhook Logs — Admin",
+    "h1": "Webhook & Audit Logs",
+    "textLen": 12785,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": true,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "Webhook Logs — Admin",
+    "h1": "Webhook & Audit Logs",
+    "textLen": 10709,
+    "textHead": "Webhook Logs App Search or jump to… Webhook & Audit Logs Auto-refreshing every 20s Refresh now All providers HitPay DuitNow All HMAC HMAC valid HMAC invalid HMAC n/a Events CSV Aud",
+    "alerts": [],
+    "retry": true,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/wishlist-alerts-preview",
+   "index": 118,
+   "status": 200,
+   "finalPath": "/admin/wishlist-alerts-preview",
+   "desktop": {
+    "title": "Wishlist Alerts Preview · Admin · ILWIR",
+    "h1": "Wishlist Alerts Preview",
+    "textLen": 2632,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "Wishlist Alerts Preview · Admin · ILWIR",
+    "h1": "Wishlist Alerts Preview",
+    "textLen": 556,
+    "textHead": "Wishlist Alerts Preview App Search or jump to… Wishlist Alerts Preview Render and resend sample stock/price alert emails. Every rendered product link is validated to use /product/{",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  },
+  {
+   "route": "/admin/xp-audit",
+   "index": 119,
+   "status": 200,
+   "finalPath": "/admin/xp-audit",
+   "desktop": {
+    "title": "XP Audit · ILWIR Admin",
+    "h1": "XP audit",
+    "textLen": 2253,
+    "textHead": "IL ILWIR Admin OPERATIONS OVERVIEW The day at a glance, and the switches that change the app. Dashboard Analytics Join Funnel Feature Control STORE Products, collections, offers, p",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "mobile": {
+    "title": "XP Audit · ILWIR Admin",
+    "h1": "XP audit",
+    "textLen": 177,
+    "textHead": "XP Audit App Search or jump to… DIAGNOSTICS XP audit Compare xp_events totals, computed level, and surface counts for any user. Dry-run backfill (all users) Apply backfill Audit",
+    "alerts": [],
+    "retry": false,
+    "overflow": 0,
+    "offenders": [],
+    "shell": true
+   },
+   "consoleErrors": [],
+   "pageErrors": [],
+   "netFailures": [
+    "FAILED /__l5e/trackevents"
+   ]
+  }
+ ]
+}

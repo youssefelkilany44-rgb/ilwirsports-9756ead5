@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { AUDIT_TABLES, countColumn, tablesWithCreatedAt } from "@/lib/import-audit-tables";
 import {
   Download,
   FileText,
@@ -19,60 +20,6 @@ export const Route = createFileRoute("/admin/import-audit")({
 
 const DEFAULT_BATCH = "Initial CSV import (post auth-user remap)";
 
-const AUDIT_TABLES: { table: string; expected: number; conflict: string; notes: string }[] = [
-  { table: "sports", expected: 11, conflict: "DO NOTHING", notes: "Reference data" },
-  { table: "shipping_rates", expected: 2, conflict: "DO NOTHING", notes: "Reference data" },
-  {
-    table: "sponsors",
-    expected: 1,
-    conflict: "DO NOTHING",
-    notes: "Logo URL remapped to new bucket",
-  },
-  { table: "duas", expected: 6, conflict: "DO NOTHING", notes: "Reference data" },
-  {
-    table: "profiles",
-    expected: 1,
-    conflict: "DO UPDATE",
-    notes: "Merged with handle_new_user row",
-  },
-  {
-    table: "user_roles",
-    expected: 2,
-    conflict: "DO NOTHING",
-    notes: "user + admin (auto-user deduped)",
-  },
-  { table: "user_sports", expected: 4, conflict: "DO NOTHING", notes: "User-scoped, remapped uid" },
-  { table: "carts", expected: 1, conflict: "DO NOTHING", notes: "User-scoped, remapped uid" },
-  {
-    table: "clubs",
-    expected: 1,
-    conflict: "DO NOTHING",
-    notes: "Owner remapped; trigger created member",
-  },
-  {
-    table: "club_members",
-    expected: 1,
-    conflict: "DO NOTHING",
-    notes: "Auto-created by clubs_after_insert",
-  },
-  { table: "gallery_albums", expected: 3, conflict: "DO NOTHING", notes: "created_by remapped" },
-  { table: "prayer_logs", expected: 5, conflict: "DO NOTHING", notes: "User-scoped, remapped uid" },
-  { table: "user_deen_settings", expected: 1, conflict: "DO UPDATE", notes: "Upserted by user_id" },
-  {
-    table: "dua_bookmarks",
-    expected: 1,
-    conflict: "DO NOTHING",
-    notes: "User-scoped, remapped uid",
-  },
-  { table: "tournaments", expected: 1, conflict: "DO NOTHING", notes: "created_by remapped" },
-  { table: "tournament_teams", expected: 1, conflict: "DO NOTHING", notes: "captain_id remapped" },
-  {
-    table: "analytics_events",
-    expected: 35,
-    conflict: "DO NOTHING",
-    notes: "Imported after initial pass",
-  },
-];
 
 type Row = (typeof AUDIT_TABLES)[number] & {
   actual: number | null;
@@ -170,7 +117,7 @@ function ImportAuditPage() {
       const t = AUDIT_TABLES[i];
       const { count, error } = await supabase
         .from(t.table as any)
-        .select("*", { count: "exact", head: true });
+        .select(countColumn(t), { count: "exact", head: true });
       if (error) {
         next[i] = { ...t, actual: null, status: "error", error: error.message };
       } else {
@@ -189,7 +136,7 @@ function ImportAuditPage() {
     setAutoDetecting(true);
     setDetectedNote(null);
     const results = await Promise.all(
-      AUDIT_TABLES.map(async (t) => {
+      tablesWithCreatedAt().map(async (t) => {
         const { data } = await supabase
           .from(t.table as any)
           .select("created_at")
@@ -216,7 +163,7 @@ function ImportAuditPage() {
       `Auto-detected batch · ${new Date(clusterEarliest).toLocaleString()} → ${new Date(latest).toLocaleString()}`,
     );
     setDetectedNote(
-      `Detected from ${AUDIT_TABLES.length} tables. Latest insert: ${new Date(latest).toLocaleString()}.`,
+      `Detected from ${tablesWithCreatedAt().length} tables. Latest insert: ${new Date(latest).toLocaleString()}.`,
     );
     setAutoDetecting(false);
   }
