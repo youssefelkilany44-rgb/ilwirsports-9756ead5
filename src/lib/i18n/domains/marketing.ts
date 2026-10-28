@@ -17,8 +17,7 @@ export const marketingCopy = {
     "marketing.footer.unsubscribe": "Berhenti melanggan",
   },
   ar: {
-    "marketing.footer.why":
-      "تصلك هذه الرسالة لأنك وافقت على استلام رسائل التسويق من ILWIR SPORTS.",
+    "marketing.footer.why": "تصلك هذه الرسالة لأنك وافقت على استلام رسائل التسويق من ILWIR SPORTS.",
     "marketing.footer.unsubscribe": "إلغاء الاشتراك",
   },
   id: {

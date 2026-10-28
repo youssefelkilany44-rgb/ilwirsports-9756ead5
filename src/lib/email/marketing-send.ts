@@ -41,11 +41,7 @@ export function marketingLabel(campaignId: string): string {
 export type MarketingDeliveryStatus = "sent" | "failed" | "suppressed";
 
 /** Closed set. A provider message never becomes a reason code. */
-export type MarketingSendReason =
-  | "not_opted_in"
-  | "already_sent"
-  | "suppressed"
-  | "send_failed";
+export type MarketingSendReason = "not_opted_in" | "already_sent" | "suppressed" | "send_failed";
 
 export type MarketingSendResult =
   | { sent: true; messageId: string }
@@ -115,10 +111,10 @@ function escapeHtml(value: string): string {
  * Both parts are plain text in the `text` alternative, because a link that only
  * exists in HTML is invisible to a text-only client.
  */
-export function marketingFooter(args: {
-  labels: MarketingFooterLabels;
-  unsubscribeUrl: string;
-}): { html: string; text: string } {
+export function marketingFooter(args: { labels: MarketingFooterLabels; unsubscribeUrl: string }): {
+  html: string;
+  text: string;
+} {
   const url = args.unsubscribeUrl;
   const html = [
     `<hr style="border:0;border-top:1px solid #e4e4e7;margin:24px 0" />`,

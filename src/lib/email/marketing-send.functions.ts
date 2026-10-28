@@ -27,6 +27,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { EmailAPIError, sendLovableEmail } from "@lovable.dev/email-js";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { reportServerError } from "@/lib/error-reporter.server";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { FROM_DOMAIN, SENDER_DOMAIN, SITE_NAME } from "@/lib/email-templates/send-email";
 import { DOMAIN_DICTIONARIES } from "@/lib/i18n-domain-resources";
@@ -72,7 +73,16 @@ const ledger: MarketingLedger = {
       .eq("campaign_id", campaignId)
       .eq("user_id", userId)
       .eq("status", "queued");
-    if (error) console.error("[marketing] ledger settle failed", { code: error.code });
+    if (error) {
+      // A settle that fails leaves the row `queued`, which blocks a retry.
+      // That is an operator problem, so it goes to the error reporter rather
+      // than a console line nobody reads.
+      await reportServerError({
+        source: "marketing.settle",
+        message: `ledger settle failed: ${error.code ?? "unknown"}`,
+        context: { status },
+      });
+    }
   },
 };
 
@@ -114,7 +124,10 @@ function marketingOrigin(): string {
   return (process.env.PUBLIC_APP_ORIGIN ?? "").replace(/\/+$/, "") || "https://ilwirsports.app";
 }
 
-function footerLabel(locale: Locale, key: "marketing.footer.why" | "marketing.footer.unsubscribe"): string {
+function footerLabel(
+  locale: Locale,
+  key: "marketing.footer.why" | "marketing.footer.unsubscribe",
+): string {
   const dictionary = DOMAIN_DICTIONARIES[locale] as Record<string, string>;
   return dictionary[key] ?? DOMAIN_DICTIONARIES.en[key];
 }
@@ -166,7 +179,33 @@ export const sendMarketingTestEmail = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => TestSendInput.parse(d ?? {}))
   .handler(async ({ data, context }) => {
-    const { supabase, userId } = context as { supabase: any; userId: string };
+    const { supabase, userId } = context as unknown as {
+      userId: string;
+      supabase: {
+        rpc: (
+          fn: string,
+          args: Record<string, unknown>,
+        ) => Promise<{ data: unknown; error: { message: string } | null }>;
+        auth: {
+          getUser: () => Promise<{
+            data: { user: { email?: string | null } | null } | null;
+          }>;
+        };
+        from: (table: string) => {
+          select: (cols: string) => {
+            eq: (
+              col: string,
+              val: string,
+            ) => {
+              maybeSingle: () => Promise<{
+                data: MarketingConsentRow | null;
+                error: { message: string } | null;
+              }>;
+            };
+          };
+        };
+      };
+    };
 
     const { data: isAdmin, error: roleErr } = await supabase.rpc("has_role", {
       _user_id: userId,

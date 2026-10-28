@@ -209,8 +209,10 @@ function EmailHealthPage() {
     try {
       const res = await sendMarketingTestEmail({ data: { locale } });
       setMarketingResult(res);
-    } catch (e: any) {
-      setMarketingResult({ error: e?.message ?? "Marketing test send failed" });
+    } catch (e) {
+      setMarketingResult({
+        error: e instanceof Error ? e.message : "Marketing test send failed",
+      });
     } finally {
       setMarketingSending(false);
     }
@@ -448,8 +450,8 @@ function EmailHealthPage() {
         <p className="mt-1 text-xs text-muted-foreground">
           Sends one marketing email to <strong>your own</strong> address, in your language, with the
           unsubscribe footer and one-click headers. There is no recipient field: this control cannot
-          reach a player. It is not an offer. Requires marketing opt-in in Settings — the consent gate
-          has no test exception.
+          reach a player. It is not an offer. Requires marketing opt-in in Settings — the consent
+          gate has no test exception.
         </p>
         <div className="mt-3 flex flex-wrap items-center gap-3">
           <button
