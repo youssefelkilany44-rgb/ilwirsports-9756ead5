@@ -24,6 +24,8 @@ import { ClubHeader } from "@/components/clubs/detail/ClubHeader";
 import { ClubActionTiersView } from "@/components/clubs/ClubActionTiersView";
 import { NextSession } from "@/components/clubs/detail/NextSession";
 import { Competitions } from "@/components/clubs/detail/Competitions";
+import { useStaffPermissions } from "@/hooks/use-staff-permissions";
+import { useI18n } from "@/lib/i18n";
 import { Announcements } from "@/components/clubs/detail/Announcements";
 import { SocialLinks } from "@/components/clubs/detail/SocialLinks";
 import { Roster } from "@/components/clubs/detail/Roster";
@@ -169,6 +171,10 @@ export function ClubDetailPage() {
   const { clubId } = Route.useParams();
   const nav = useNavigate();
   const qc = useQueryClient();
+  const { t } = useI18n();
+  // T010: ILWIR staff keep the create controls while the club switch is OFF.
+  // The hook shares one cached read with every other staff-lens consumer.
+  const { isStaff: isIlwirStaff } = useStaffPermissions();
   const [tab, setTab] = useState<Tab>("Overview");
   const [busy, setBusy] = useState(false);
   const [feeSheetOpen, setFeeSheetOpen] = useState(false);
@@ -513,6 +519,11 @@ export function ClubDetailPage() {
             teamsState={(sections.teams ?? "unavailable") as SectionState}
             teamsReason={reasons.teams ?? "unshipped"}
             authority={authority}
+            isIlwirStaff={isIlwirStaff}
+            flowCopy={{
+              title: t("clubs.competitions.flowTitle"),
+              body: t("clubs.competitions.flowBody"),
+            }}
             onRetry={() => refetch()}
           />
         );

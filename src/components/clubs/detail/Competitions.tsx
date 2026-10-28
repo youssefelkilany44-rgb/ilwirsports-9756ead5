@@ -3,6 +3,7 @@ import { Trophy, Shield, Users2, Swords, Clock, AlertCircle } from "lucide-react
 import { leagueFormatLabel } from "@/lib/competition-format";
 import type { SectionState, UnavailableReason } from "@/lib/club-sections";
 import { canManageClub, type Authority } from "@/lib/club-authority";
+import { useFeatureFlag } from "@/lib/feature-flags";
 
 export interface TournamentItem {
   id: string;
@@ -55,7 +56,20 @@ export interface CompetitionsProps {
   teamsReason?: UnavailableReason;
   authority: Authority;
   onRetry?: () => void;
+  /**
+   * ILWIR staff see the create CTAs even while `clubs_may_create_leagues` is
+   * OFF. The club's own admins do not: the switch is the owner's decision, and
+   * until it is ON a club admin gets the "Enter a league" path only.
+   */
+  isIlwirStaff?: boolean;
+  /** Translated club → team → league explainer. English default for tests. */
+  flowCopy?: { title: string; body: string };
 }
+
+const DEFAULT_FLOW_COPY = {
+  title: "Your club creates a team. The team enters an ILWIR league.",
+  body: "The club is the home. The team is the squad that plays. The league is the competition you enter.",
+};
 
 /**
  * Contract C4 — Competitions Component.
@@ -80,9 +94,17 @@ export function Competitions({
   teamsReason = "unshipped",
   authority,
   onRetry,
+  isIlwirStaff = false,
+  flowCopy = DEFAULT_FLOW_COPY,
 }: CompetitionsProps) {
   const isAdmin = canManageClub(authority);
   const isMember = authority === "member" || authority === "admin" || authority === "owner";
+
+  // T010: a club admin may create a league or tournament only when the owner's
+  // switch is ON. ILWIR staff keep the controls either way, because they run the
+  // review queue the club-created leagues land in.
+  const flagOn = useFeatureFlag("clubs_may_create_leagues").enabled;
+  const canCreate = flagOn || isIlwirStaff;
 
   const hasTournaments = tournaments.length > 0;
   const hasLeagues = leagues.length > 0;
@@ -141,7 +163,7 @@ export function Competitions({
         ) : leagues.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-border bg-card/30 p-4 text-center text-xs text-mist">
             <p>No club leagues yet.</p>
-            {isAdmin && (
+            {isAdmin && canCreate && (
               <Link
                 to="/leagues/new"
                 search={{ clubId, clubIdInvalid: false }}
@@ -199,7 +221,7 @@ export function Competitions({
         ) : tournaments.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-border bg-card/30 p-4 text-center text-xs text-mist">
             <p>No tournaments organized yet.</p>
-            {isAdmin && (
+            {isAdmin && canCreate && (
               <Link
                 to="/tournaments/new"
                 search={{ clubId, clubIdInvalid: false }}
@@ -337,6 +359,16 @@ export function Competitions({
           <p className="mt-0.5 text-xs text-mist">
             Enter this club into an active league season.
           </p>
+          {/* T013: the three nouns were used interchangeably on this page. */}
+          <p
+            data-testid="club-competition-flow-title"
+            className="mt-2 text-[11px] font-medium text-pearl/90"
+          >
+            {flowCopy.title}
+          </p>
+          <p data-testid="club-competition-flow-body" className="mt-0.5 text-[11px] text-mist">
+            {flowCopy.body}
+          </p>
         </div>
 
         {/* T022: Show team picker ONLY when the club already has more than one team (FR-017).
@@ -372,7 +404,7 @@ export function Competitions({
       </div>
 
       {/* Admin Organiser Controls — placed below participation in separate gold container (FR-004, FR-005, T008, T013) */}
-      {isAdmin && (
+      {isAdmin && canCreate && (
         <div
           data-testid="club-organiser-controls"
           className="rounded-2xl border border-gold/30 bg-gold/5 p-4 space-y-3"
@@ -416,7 +448,7 @@ export function Competitions({
 
       {/* Overall empty callout for empty club */}
       {isAllEmpty && (
-        isAdmin ? (
+        isAdmin && canCreate ? (
           <div
             data-testid="club-empty-competition-admin-cta"
             className="rounded-2xl border border-gold/40 bg-gold/5 p-5 text-center space-y-3"

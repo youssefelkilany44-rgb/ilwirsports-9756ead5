@@ -9,6 +9,14 @@ const { mockGetClubDetail, mockListClubPlans, mockListClubMemberships } = vi.hoi
   mockListClubMemberships: vi.fn(),
 }));
 
+// T010: a club owner sees "Launch a league" / "Run a tournament" only while
+// the owner's switch `clubs_may_create_leagues` is ON. These suites exercise
+// that experience, so the switch is ON here. The OFF case is pinned in
+// src/test/026-club-cta-policy.test.tsx.
+vi.mock("@/lib/feature-flags", () => ({
+  useFeatureFlag: () => ({ key: "clubs_may_create_leagues", enabled: true, source: "test" }),
+}));
+
 vi.mock("@tanstack/react-router", () => {
   const Route = {
     useParams: () => ({ clubId: "club-alpha-123" }),

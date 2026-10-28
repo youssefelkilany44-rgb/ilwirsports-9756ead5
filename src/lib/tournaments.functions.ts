@@ -4,6 +4,11 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { assertCanOrganize } from "@/lib/organizer-capability";
 import { knockoutWinner, nextSeed, seededRoundOneSlots } from "@/lib/tournament-bracket";
 import { hasCompetitionRole } from "@/lib/competition-roles";
+import {
+  CLUB_TOURNAMENT_REFUSED_MESSAGE,
+  decideClubTournamentCreate,
+} from "@/lib/tournaments/club-tournament-create";
+import { readClubCreateFlag, type FlagReadClient } from "@/lib/leagues/club-league-create";
 
 export const createTournament = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -47,6 +52,22 @@ export const createTournament = createServerFn({ method: "POST" })
       if (!clubRole) {
         throw new Error("You must be a club owner or admin to create a tournament for this club.");
       }
+
+      // T011 (026 N1): a club-scoped tournament obeys the same switch as a
+      // club-scoped league. A club admin with the switch OFF gets the fixed
+      // message and no write; ILWIR staff keep the path they use to set
+      // competitions up. `assertCanOrganize` above is not this gate — it asks
+      // whether the caller may organise at all, not whether a club may create.
+      const isCompetitionStaff = await hasCompetitionRole((role) =>
+        supabase.rpc("has_role", { _user_id: userId, _role: role }),
+      );
+      const decision = decideClubTournamentCreate({
+        isStaff: isCompetitionStaff,
+        flagOn: isCompetitionStaff
+          ? false
+          : await readClubCreateFlag(supabaseAdmin as unknown as FlagReadClient),
+      });
+      if (!decision.allowed) throw new Error(CLUB_TOURNAMENT_REFUSED_MESSAGE);
     }
     const { data: t, error } = await supabase
       .from("tournaments")

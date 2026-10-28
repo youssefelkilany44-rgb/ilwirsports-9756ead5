@@ -1,6 +1,9 @@
 // Clubs directory, club cards and club founding copy (clubs.*).
 export const clubsCopy = {
   en: {
+    "clubs.competitions.flowTitle": "Your club creates a team. The team enters an ILWIR league.",
+    "clubs.competitions.flowBody":
+      "The club is the home. The team is the squad that plays. The league is the competition you enter.",
     "clubs.eyebrow": "Members · by invitation",
     "clubs.title": "The Clubs",
     "clubs.subtitle":
@@ -59,6 +62,9 @@ export const clubsCopy = {
     "clubs.when.date": "{date} {time}",
   },
   ms: {
+    "clubs.competitions.flowTitle": "Kelab anda membentuk pasukan. Pasukan menyertai liga ILWIR.",
+    "clubs.competitions.flowBody":
+      "Kelab ialah rumah. Pasukan ialah skuad yang bermain. Liga ialah pertandingan yang anda sertai.",
     "clubs.eyebrow": "Ahli · melalui jemputan",
     "clubs.title": "Kelab",
     "clubs.subtitle":
@@ -118,6 +124,9 @@ export const clubsCopy = {
     "clubs.when.date": "{date} {time}",
   },
   ar: {
+    "clubs.competitions.flowTitle": "ناديكم يُنشئ فريقًا. الفريق ينضم إلى دوري ILWIR.",
+    "clubs.competitions.flowBody":
+      "النادي هو البيت. الفريق هو التشكيلة التي تلعب. الدوري هو المنافسة التي تدخلونها.",
     "clubs.eyebrow": "الأعضاء · بالدعوة",
     "clubs.title": "الأندية",
     "clubs.subtitle": "فروع خاصة يقودها المؤسسون. الدخول بالدعوة أو بطلب منظم.",
@@ -173,6 +182,9 @@ export const clubsCopy = {
     "clubs.when.date": "{date} {time}",
   },
   id: {
+    "clubs.competitions.flowTitle": "Klub Anda membentuk tim. Tim mengikuti liga ILWIR.",
+    "clubs.competitions.flowBody":
+      "Klub adalah rumah. Tim adalah skuad yang bermain. Liga adalah kompetisi yang Anda ikuti.",
     "clubs.eyebrow": "Anggota · melalui undangan",
     "clubs.title": "Klub",
     "clubs.subtitle":
@@ -232,6 +244,9 @@ export const clubsCopy = {
     "clubs.when.date": "{date} {time}",
   },
   tr: {
+    "clubs.competitions.flowTitle": "Kulübünüz bir takım oluşturur. Takım bir ILWIR ligine girer.",
+    "clubs.competitions.flowBody":
+      "Kulüp evdir. Takım sahaya çıkan kadrodur. Lig, girdiğiniz yarışmadır.",
     "clubs.eyebrow": "Üyeler · davet ile",
     "clubs.title": "Kulüpler",
     "clubs.subtitle":
@@ -290,6 +305,9 @@ export const clubsCopy = {
     "clubs.when.date": "{date} {time}",
   },
   ur: {
+    "clubs.competitions.flowTitle": "آپ کا کلب ایک ٹیم بناتا ہے۔ ٹیم ILWIR لیگ میں شامل ہوتی ہے۔",
+    "clubs.competitions.flowBody":
+      "کلب گھر ہے۔ ٹیم وہ اسکواڈ ہے جو کھیلتا ہے۔ لیگ وہ مقابلہ ہے جس میں آپ شامل ہوتے ہیں۔",
     "clubs.eyebrow": "ارکان · دعوت کے ذریعے",
     "clubs.title": "کلبز",
     "clubs.subtitle":
@@ -348,6 +366,10 @@ export const clubsCopy = {
     "clubs.when.date": "{date} {time}",
   },
   fr: {
+    "clubs.competitions.flowTitle":
+      "Votre club crée une équipe. L'équipe entre dans une ligue ILWIR.",
+    "clubs.competitions.flowBody":
+      "Le club est la maison. L'équipe est l'effectif qui joue. La ligue est la compétition que vous rejoignez.",
     "clubs.eyebrow": "Membres · sur invitation",
     "clubs.title": "Les Clubs",
     "clubs.subtitle":
