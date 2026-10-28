@@ -99,20 +99,16 @@ export function brokeredPreviewStorage(): PreviewAuthStorage | undefined {
   const RETRY_DELAY = 250;
   // Blocked third-party storage throws here; seeding must not break broker reads.
   const readLocal = (key: string): string | null | undefined => { try { return localStorage.getItem(key); } catch { return undefined; } };
-  // A-B-A guard (ILWIR, restored 2026-10-24 after the bot's 7th removal): a broker reply that
-  // arrives after a newer local set/remove for the same key must not overwrite it.
+  // Revision guard (restored 2026-10-24, again 2026-10-28): a broker reply that arrives
+  // after a newer local set/remove for the same key must never overwrite it (incl. A-B-A).
   const revisions = new Map<string, number>();
-  const revision = (key: string) => revisions.get(key) ?? 0;
-  const changed = (key: string) => {
-    const next = revision(key) + 1;
-    revisions.set(key, next);
-    return next;
-  };
+  const revision = (key: string): number => revisions.get(key) ?? 0;
+  const changed = (key: string): number => { const next = revision(key) + 1; revisions.set(key, next); return next; };
 
   return {
     getItem: async (key) => {
-      const startedAt = revision(key);
       // Sent with GET and REMOVE so an editor that never cached this session can check or revoke it.
+      const startedAt = revision(key);
       const local = readLocal(key);
       let res = await request('lovable-preview-auth:get', key, local ?? undefined);
       if (!res && firstGet) {
@@ -120,10 +116,7 @@ export function brokeredPreviewStorage(): PreviewAuthStorage | undefined {
         res = await request('lovable-preview-auth:get', key, local ?? undefined);
       }
       firstGet = false;
-      // A local write happened while the broker answered: the newer local value wins.
-      if (revision(key) !== startedAt || readLocal(key) !== local) {
-        return readLocal(key) ?? null;
-      }
+      if (revision(key) !== startedAt || readLocal(key) !== local) return readLocal(key) ?? null;
       // '' is the logout tombstone: clear the local copy too so it can't resurrect if
       // the broker later goes silent. A null value means never-synced -> keep local.
       if (res?.ok && res.value !== null) {

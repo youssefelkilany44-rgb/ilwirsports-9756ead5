@@ -275,7 +275,7 @@
       {
         "name": "admin_get_channel_feed_status",
         "title": "Admin: channel feed status",
-        "description": "Admin-only. Canonical Google/Meta/TikTok feed URLs + included/skipped counts and reason breakdown.",
+        "description": "Admin or store manager. Canonical Google/Meta/TikTok feed URLs + included/skipped counts and reason breakdown.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -527,7 +527,7 @@
       {
         "name": "store_import_marketplace_product",
         "title": "Import a marketplace product URL as a private draft",
-        "description": "Admin-only. Reads a product listing (Shopee, AliExpress, Amazon or a generic public page) through the matching extractor and creates an INACTIVE ILWIR draft. Never publishes, never invents price, stock, identifiers or rights.",
+        "description": "Admin-only. Reads a product listing (Shopee, AliExpress, Amazon or a generic public page) through the matching extractor, shows what it found, and creates an INACTIVE ILWIR draft only after confirm=true. Never publishes, never invents price, stock, identifiers or rights.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": false,
@@ -566,6 +566,10 @@
             "request_id": {
               "type": "string",
               "format": "uuid"
+            },
+            "confirm": {
+              "type": "boolean",
+              "default": false
             }
           },
           "required": [
@@ -606,7 +610,7 @@
       {
         "name": "store_retry_import",
         "title": "Retry a failed product import",
-        "description": "Admin-only. Retries reading a product listing, optionally with a different extractor, and creates a private draft. Existing drafts are returned unchanged; nothing is published.",
+        "description": "Admin-only. Retries reading a product listing, optionally with a different extractor, and creates a private draft only after confirm=true — the same preview-then-confirm workflow as store_import_marketplace_product. Existing drafts are returned unchanged; nothing is published.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": false,
@@ -641,6 +645,10 @@
             "retry_request_id": {
               "type": "string",
               "format": "uuid"
+            },
+            "confirm": {
+              "type": "boolean",
+              "default": false
             },
             "preferred_extractor": {
               "anyOf": [
@@ -677,7 +685,7 @@
       {
         "name": "attach_product_media_with_confirmation",
         "title": "Attach approved media to a product draft",
-        "description": "Admin-only. Preview, then confirm attachment of an owned/licensed public image to an inactive product draft. Rehosts the asset in ILWIR storage, optionally applies the catalog frame, and never publishes the product. Media must meet docs/store/product-media-standard.md (1600x2000 4:5 main, 1200px min edge, alt required, <=1.5MB webp/avif); publish readiness refuses missing_alt and bad_image_format.",
+        "description": "Admin or store manager. Preview, then confirm attachment of an owned/licensed public image to an inactive product draft. Rehosts the asset in ILWIR storage, optionally applies the catalog frame, and never publishes the product. Media must meet docs/store/product-media-standard.md (1600x2000 4:5 main, 1200px min edge, alt required, <=1.5MB webp/avif); publish readiness refuses missing_alt and bad_image_format.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": false,
@@ -4118,7 +4126,7 @@
       {
         "name": "store_update_live_product",
         "title": "Edit a live (published) product safely",
-        "description": "Staff only (admin/super_admin/store_manager). Edits a product's title, description, price, compare-at price, kind or SEO fields (seo_title, seo_description, seo_keywords). If the product is live, the merged result must still pass catalog truth (title, slug, 40+ char description, price > 0, image) or the edit is refused with the reasons. Kind can't change once the product has orders. Never changes visibility. Use dry_run=true to preview. Never invent prices or claims — only send values the owner gave.",
+        "description": "Staff only (admin/super_admin/store_manager). Edits a product's title, description, price, compare-at price, kind or SEO fields (seo_title, seo_description, seo_keywords). If the product is live, the merged result must still pass catalog truth (title, slug, 40+ char description, price > 0, image) or the edit is refused with the reasons. A live product's price, title, description or SEO text is previewed first and applied only with the returned confirm_token; drafts apply directly. Kind can't change once the product has orders. Never changes visibility. Use dry_run=true to preview without a token. Never invent prices or claims — only send values the owner gave.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": false,
@@ -6061,7 +6069,7 @@
       {
         "name": "store_refund_order",
         "title": "Store: refund an order",
-        "description": "Admin or store manager only. Refunds an order (full, or a partial amount in cents) through the store's refund engine: idempotent (retrying the same order+amount never refunds twice), capped at the captured amount, and sent to the payment environment the order was paid in. The result status is reported exactly — 'UNVERIFIED' or 'processing' means NOT confirmed. Preview first; refund only with confirm=true after the owner clearly agrees to the amount.",
+        "description": "Admin or store manager only. Refunds an order (full, or a partial amount in cents) through the store's refund engine: idempotent (retrying the same order+amount never refunds twice), capped at the captured amount, and sent to the payment environment the order was paid in. The result status is reported exactly — 'UNVERIFIED' or 'processing' means NOT confirmed. Call once without confirm to read back the amount and receive a refund_token; only call again with confirm=true and that exact refund_token after the owner clearly agrees to the amount. A different amount or order is refused as stale_preview before any provider call.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": true,
@@ -6095,6 +6103,10 @@
             "confirm": {
               "type": "boolean",
               "default": false
+            },
+            "confirm_token": {
+              "type": "string",
+              "maxLength": 512
             }
           },
           "required": [
@@ -6143,7 +6155,7 @@
       {
         "name": "store_bulk_update_products",
         "title": "Store: bulk edit products",
-        "description": "Staff only. Applies one change to up to 50 products through the product authority: publish/unpublish (active), price, compare-at price, or add tags (SEO keywords). Every product is checked first — live products must keep full catalog truth, publishing needs complete readiness, and compare-at must stay above price; failing products are skipped with reasons. Preview the plan, then apply with confirm=true. Never invent prices.",
+        "description": "Staff only. Applies one change to up to 50 products through the product authority: publish/unpublish (active), price, compare-at price, or add tags (SEO keywords). Every product is checked first — live products must keep full catalog truth, publishing needs complete readiness, and compare-at must stay above price; failing products are skipped with reasons. Call once to preview the plan and its plan_hash, then call again with confirm=true and that exact plan_hash. A product that changed in between is refused as stale_preview and nothing is written; a retry of a plan already applied reports already_applied. Never invent prices.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": true,
@@ -6202,6 +6214,11 @@
             "confirm": {
               "type": "boolean",
               "default": false
+            },
+            "plan_hash": {
+              "type": "string",
+              "minLength": 64,
+              "maxLength": 64
             }
           },
           "required": [
@@ -6414,7 +6431,7 @@
       {
         "name": "store_set_article_status",
         "title": "Set a store article's status",
-        "description": "Staff only (admin/super_admin/store_manager). Sets an article's status to draft, published or scheduled, by id OR slug. Publishing and scheduling require SEO readiness score >= 60; scheduling also requires published_at. Publishing stamps published_at only when it is currently null. Audited. Returns the updated row.",
+        "description": "Staff only (admin/super_admin/store_manager). Sets an article's status to draft, published or scheduled, by id OR slug. Publishing and scheduling are two-step: call once to preview the target date and receive a confirm_token, then call again with that token. Publishing and scheduling require SEO readiness score >= 60; scheduling also requires published_at. One article publishes per slot — the slot is the UTC date of published_at — so a date already held by another published or scheduled article is refused as slot_taken and nothing is written. Publishing stamps published_at only when it is currently null. Audited. Returns the updated row.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": false,
@@ -6464,6 +6481,10 @@
               "type": "string",
               "minLength": 8,
               "maxLength": 500
+            },
+            "confirm_token": {
+              "type": "string",
+              "maxLength": 512
             },
             "trace_id": {
               "anyOf": [
