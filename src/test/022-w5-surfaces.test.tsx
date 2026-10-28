@@ -108,8 +108,10 @@ describe("home hero and orphaned keys (022 W5)", () => {
     // The panel is no longer behind the debug gate (the DevGpsSimulator gate further down is unrelated).
     expect(home).not.toMatch(/isDebugSurfaceVisible\(\)\s*\?\s*<HomeFeedDiagnosticsPanel/);
     const panel = read("src/components/home/HomeFeedDiagnosticsPanel.tsx");
-    expect(panel).toMatch(/const isLive = enabled && isAdmin;/);
-    expect(panel).toMatch(/if \(!isLive\) return null;/);
+    // 026 T041: the lens gate still decides whether anything renders; the
+    // carousel probes stay behind the admin check inside that gate.
+    expect(panel).toMatch(/if \(!enabled\) return null;/);
+    expect(panel).toMatch(/\{isAdmin \? <HomeFeedCarouselDiagnostics \/> : null\}/);
   });
 
   it("home.proof.aria and home.proof.loading are gone from every locale and the code", () => {

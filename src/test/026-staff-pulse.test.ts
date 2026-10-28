@@ -1,0 +1,285 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+/**
+ * 026 T040 — the staff home pulse.
+ *
+ * The contract this file holds the implementation to:
+ *   1. the staff check runs BEFORE any table read, and a non-staff caller
+ *      never reaches the service client at all;
+ *   2. every section is independent — one failing read leaves the other
+ *      three reporting real numbers instead of blanking the whole panel;
+ *   3. "today" is a Malaysia (MYT, UTC+8) calendar day, not a rolling 24 h.
+ *
+ * The transport below returns `{ data, error }` the way PostgREST does — it
+ * never throws — so a section that forgets to check `error` will be caught
+ * here rather than in production.
+ */
+
+const DAY = 86_400_000;
+const NOW = new Date("2026-10-29T02:00:00.000Z"); // 10:00 MYT, 29 Oct 2026
+
+const fixture = vi.hoisted(() => ({
+  role: "admin" as string | null,
+  calls: [] as string[],
+  limits: [] as Array<{ table: string; head: boolean; limit: number }>,
+  rows: {} as Record<string, Array<Record<string, unknown>>>,
+  failing: new Set<string>(),
+}));
+
+vi.mock("@tanstack/react-start", () => ({
+  createServerFn: () => {
+    const builder = {
+      middleware: () => builder,
+      inputValidator: () => builder,
+      handler: (fn: (...args: unknown[]) => unknown) => fn,
+    };
+    return builder;
+  },
+}));
+vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
+
+/** The slice of the PostgREST builder the fixture transport has to answer. */
+type FixtureQuery = {
+  select: (columns: string, options?: { head?: boolean }) => FixtureQuery;
+  eq: (column: string, value: unknown) => FixtureQuery;
+  gte: (column: string, value: unknown) => FixtureQuery;
+  limit: (count: number) => FixtureQuery;
+  then: (
+    resolve: (result: unknown) => unknown,
+    reject: (reason: unknown) => unknown,
+  ) => Promise<unknown>;
+};
+
+function adminClient() {
+  return {
+    from(table: string) {
+      fixture.calls.push(`from:${table}`);
+      const filters: Array<[string, unknown]> = [];
+      let head = false;
+      let maximumRows = Infinity;
+      const query: FixtureQuery = {
+        select: (_columns: string, options?: { head?: boolean }) => {
+          head = options?.head === true;
+          return query;
+        },
+        eq: (column: string, value: unknown) => {
+          filters.push([`eq:${column}`, value]);
+          return query;
+        },
+        gte: (column: string, value: unknown) => {
+          filters.push([`gte:${column}`, value]);
+          return query;
+        },
+        limit: (count: number) => {
+          maximumRows = count;
+          return query;
+        },
+        then(resolve: (result: unknown) => unknown, reject: (reason: unknown) => unknown) {
+          fixture.limits.push({ table, head, limit: maximumRows });
+          if (fixture.failing.has(table)) {
+            return Promise.resolve({
+              data: null,
+              count: null,
+              error: { message: `${table} is down`, code: "PGRST500" },
+            }).then(resolve, reject);
+          }
+          const matched = (fixture.rows[table] ?? []).filter((row) =>
+            filters.every(([predicate, value]) => {
+              const [operator, column] = predicate.split(":") as [string, string];
+              const current = row[column];
+              if (operator === "eq") return current === value;
+              if (operator === "gte") return String(current) >= String(value);
+              throw new Error(`Unsupported fixture filter: ${predicate}`);
+            }),
+          );
+          return Promise.resolve({
+            data: head ? null : matched.slice(0, maximumRows),
+            count: matched.length,
+            error: null,
+          }).then(resolve, reject);
+        },
+      };
+      return query;
+    },
+  };
+}
+
+vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: adminClient() }));
+
+function callerClient() {
+  return {
+    rpc: (fn: string, args: { _role?: string }) => {
+      fixture.calls.push(`rpc:${fn}`);
+      return Promise.resolve({ data: fixture.role === args._role, error: null });
+    },
+  };
+}
+
+async function callPulse() {
+  const { getStaffPulse } = await import("@/lib/staff-pulse.functions");
+  // The sections are a discriminated union; these assertions narrow them one at a time.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const call = getStaffPulse as unknown as (input: unknown) => Promise<any>;
+  return call({ context: { supabase: callerClient(), userId: "staff-1" } });
+}
+
+beforeEach(() => {
+  vi.resetModules();
+  vi.useFakeTimers();
+  vi.setSystemTime(NOW);
+  fixture.role = "admin";
+  fixture.calls = [];
+  fixture.limits = [];
+  fixture.failing = new Set();
+  fixture.rows = {
+    profiles: [
+      { id: "p1", created_at: "2026-10-28T15:59:00.000Z" }, // 23:59 MYT on the 28th
+      { id: "p2", created_at: "2026-10-28T16:01:00.000Z" }, // 00:01 MYT on the 29th
+      { id: "p3", created_at: "2026-10-27T10:00:00.000Z" },
+      { id: "p4", created_at: "2026-10-23T10:00:00.000Z" },
+    ],
+    client_errors: [
+      { user_id: "u1", created_at: "2026-10-29T00:00:00.000Z" },
+      { user_id: "u1", created_at: "2026-10-28T00:00:00.000Z" },
+      { user_id: "u2", created_at: "2026-10-28T12:00:00.000Z" },
+      { user_id: null, created_at: "2026-10-28T12:00:00.000Z" },
+      { user_id: "u3", created_at: "2026-10-25T12:00:00.000Z" },
+    ],
+    analytics_events: [
+      { user_id: "u9", session_id: null, created_at: "2026-10-28T01:00:00.000Z" },
+      { user_id: "u9", session_id: null, created_at: "2026-10-28T02:00:00.000Z" },
+      { user_id: null, session_id: "s1", created_at: "2026-10-27T01:00:00.000Z" },
+    ],
+    club_join_requests: [
+      { id: "j1", status: "pending" },
+      { id: "j2", status: "pending" },
+      { id: "j3", status: "approved" },
+    ],
+    reports: [
+      { id: "r1", status: "open" },
+      { id: "r2", status: "resolved" },
+    ],
+    participant_payments: [
+      { id: "pay1", status: "pending" },
+      { id: "pay2", status: "pending" },
+      { id: "pay3", status: "pending" },
+      { id: "pay4", status: "approved" },
+      { id: "pay5", status: "approved" },
+    ],
+  };
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe("026 T040 staff pulse", () => {
+  it("refuses a non-staff caller before touching a single table", async () => {
+    fixture.role = null;
+
+    await expect(callPulse()).rejects.toThrow(/forbidden/i);
+
+    expect(fixture.calls.filter((c) => c.startsWith("from:"))).toEqual([]);
+    expect(fixture.calls[0]).toBe("rpc:has_role");
+  });
+
+  it("checks the role before any read, even for a real staff member", async () => {
+    await callPulse();
+
+    expect(fixture.calls[0]).toBe("rpc:has_role");
+    const firstRead = fixture.calls.findIndex((c) => c.startsWith("from:"));
+    expect(firstRead).toBeGreaterThan(0);
+  });
+
+  it("counts signups on the MYT calendar day, not a rolling 24 hours", async () => {
+    const pulse = await callPulse();
+
+    // 23:59 MYT on the 28th is yesterday; 00:01 MYT on the 29th is today.
+    // The 2-day window opens at 2026-10-27T02:00Z, so it holds p1, p2 and p3.
+    expect(pulse.signups).toEqual({ ok: true, value: { today: 1, d2: 3, d7: 4 } });
+    expect(pulse.mytDayStart).toBe("2026-10-28T16:00:00.000Z");
+  });
+
+  it("reports distinct error users per window and never carries contact data", async () => {
+    const pulse = await callPulse();
+
+    expect(pulse.errors.ok).toBe(true);
+    expect(pulse.errors.value.users2d).toBe(2);
+    expect(pulse.errors.value.users7d).toBe(3);
+    expect(pulse.errors.value.userIds.sort()).toEqual(["u1", "u2", "u3"]);
+    expect(pulse.errors.value.truncated).toBe(false);
+    // Ids only — no email, phone or display name may ride along.
+    expect(JSON.stringify(pulse.errors)).not.toMatch(/@|phone|email|display_name/);
+  });
+
+  it("reads visitors from analytics_events and says whether tracking is live", async () => {
+    const pulse = await callPulse();
+
+    expect(pulse.visitors).toEqual({
+      ok: true,
+      value: { visitors: 2, events: 3, tracked: true, truncated: false },
+    });
+
+    fixture.rows.analytics_events = [];
+    vi.resetModules();
+    const empty = await callPulse();
+    expect(empty.visitors).toEqual({
+      ok: true,
+      value: { visitors: 0, events: 0, tracked: false, truncated: false },
+    });
+  });
+
+  it("counts what is waiting on staff", async () => {
+    const pulse = await callPulse();
+
+    expect(pulse.needsAction).toEqual({
+      ok: true,
+      value: { pendingClubJoins: 2, openReports: 1, pendingPayments: 3 },
+    });
+  });
+
+  it("keeps the other sections when one read fails", async () => {
+    fixture.failing.add("analytics_events");
+
+    const pulse = await callPulse();
+
+    expect(pulse.visitors).toEqual({ ok: false });
+    expect(pulse.signups.ok).toBe(true);
+    expect(pulse.errors.ok).toBe(true);
+    expect(pulse.needsAction.ok).toBe(true);
+  });
+
+  it("still resolves when every section fails, so the panel can show partial truth", async () => {
+    for (const table of [
+      "profiles",
+      "client_errors",
+      "analytics_events",
+      "club_join_requests",
+      "reports",
+      "participant_payments",
+    ]) {
+      fixture.failing.add(table);
+    }
+
+    const pulse = await callPulse();
+
+    expect(pulse.signups).toEqual({ ok: false });
+    expect(pulse.errors).toEqual({ ok: false });
+    expect(pulse.visitors).toEqual({ ok: false });
+    expect(pulse.needsAction).toEqual({ ok: false });
+  });
+
+  it("bounds every row read so one noisy table cannot stall the home tab", async () => {
+    await callPulse();
+
+    const rowReads = fixture.limits.filter((r) => !r.head);
+    expect(rowReads.map((r) => r.table).sort()).toEqual(["analytics_events", "client_errors"]);
+    for (const read of rowReads) {
+      expect(Number.isFinite(read.limit)).toBe(true);
+    }
+    // Counts use head: true, so they never transfer rows.
+    expect(fixture.limits.filter((r) => r.head).every((r) => r.table !== "analytics_events")).toBe(
+      true,
+    );
+  });
+});

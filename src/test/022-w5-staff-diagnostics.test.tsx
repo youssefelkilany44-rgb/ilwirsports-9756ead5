@@ -24,11 +24,26 @@ const lens = vi.hoisted(() => ({
 }));
 const probe = vi.hoisted(() => ({ run: vi.fn() }));
 
+/**
+ * 026 T041 added a second server function to the panel (the staff pulse). Both
+ * go through `useServerFn`, so the mock dispatches on the function identity —
+ * otherwise the carousel payload would be handed to the pulse tiles.
+ */
+const fns = vi.hoisted(() => ({
+  diagnostics: { kind: "diagnostics" },
+  pulse: { kind: "pulse" },
+  pulseRun: vi.fn(),
+}));
+
 vi.mock("@/hooks/use-staff-lens", () => ({ useStaffLens: () => lens }));
 vi.mock("@tanstack/react-start", () => ({
-  useServerFn: () => (...args: unknown[]) => probe.run(...args),
+  useServerFn: (fn: { kind?: string }) => (...args: unknown[]) =>
+    fn?.kind === "pulse" ? fns.pulseRun(...args) : probe.run(...args),
 }));
-vi.mock("@/lib/home-feed-diagnostics.functions", () => ({ getHomeFeedDiagnostics: () => undefined }));
+vi.mock("@/lib/home-feed-diagnostics.functions", () => ({
+  getHomeFeedDiagnostics: fns.diagnostics,
+}));
+vi.mock("@/lib/staff-pulse.functions", () => ({ getStaffPulse: fns.pulse }));
 vi.mock("@tanstack/react-router", () => ({
   Link: ({ children, ...rest }: any) => <a href="/admin" {...rest}>{children}</a>,
 }));
@@ -51,12 +66,23 @@ const ROWS = {
   ],
 };
 
+const PULSE = {
+  signups: { ok: true, value: { today: 1, d2: 2, d7: 3 } },
+  errors: { ok: true, value: { users2d: 0, users7d: 0, userIds: [], truncated: false } },
+  visitors: { ok: true, value: { visitors: 0, events: 0, tracked: false, truncated: false } },
+  needsAction: { ok: true, value: { pendingClubJoins: 0, openReports: 0, pendingPayments: 0 } },
+  mytDayStart: "2026-10-28T16:00:00.000Z",
+  generatedAt: "2026-10-29T02:00:00.000Z",
+};
+
 beforeEach(() => {
   lens.enabled = true;
   lens.isAdmin = true;
   lens.isStaff = true;
   probe.run.mockReset();
   probe.run.mockResolvedValue(ROWS);
+  fns.pulseRun.mockReset();
+  fns.pulseRun.mockResolvedValue(PULSE);
   lens.setEnabled.mockClear();
 });
 afterEach(() => {
@@ -82,12 +108,16 @@ describe("HomeFeedDiagnosticsPanel (production importer of DiagnosticsCard)", ()
     const { container } = render(wrap(<HomeFeedDiagnosticsPanel />));
     expect(container.innerHTML).toBe("");
     expect(probe.run).not.toHaveBeenCalled();
+    expect(fns.pulseRun).not.toHaveBeenCalled();
   });
 
-  it("negative control: hidden when the server does not confirm admin, even with the lens ON", () => {
+  it("negative control: the carousel probes stay admin-only, even with the lens ON", async () => {
+    // 026 T041: the panel now also carries the staff pulse, which is staff-level
+    // by design. What must stay admin-only is the carousel permission probe.
     lens.isAdmin = false;
-    const { container } = render(wrap(<HomeFeedDiagnosticsPanel />));
-    expect(container.innerHTML).toBe("");
+    render(wrap(<HomeFeedDiagnosticsPanel />));
+    expect(await screen.findByTestId("staff-pulse")).toBeTruthy();
+    expect(screen.queryByText("Clubs carousel")).toBeNull();
     expect(probe.run).not.toHaveBeenCalled();
   });
 

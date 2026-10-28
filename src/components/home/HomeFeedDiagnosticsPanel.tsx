@@ -1,8 +1,20 @@
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { RefreshCw } from "lucide-react";
+import type { ReactNode } from "react";
 import { useStaffLens } from "@/hooks/use-staff-lens";
-import { getHomeFeedDiagnostics, type HomeFeedDiagRow } from "@/lib/home-feed-diagnostics.functions";
+import {
+  getHomeFeedDiagnostics,
+  type HomeFeedDiagRow,
+} from "@/lib/home-feed-diagnostics.functions";
+import {
+  getStaffPulse,
+  type ErrorPulse,
+  type NeedsActionPulse,
+  type PulseSection,
+  type SignupPulse,
+  type VisitorPulse,
+} from "@/lib/staff-pulse.functions";
 import { Button } from "@/components/ui/button";
 import { DiagnosticsCard, type DiagnosticCheck } from "@/components/staff/DiagnosticsCard";
 import { useI18n } from "@/lib/i18n";
@@ -20,22 +32,276 @@ const CAROUSEL_NAME_KEYS: Record<string, string> = {
 };
 
 /**
- * Admin-only diagnostics for the Home tab carousels, rendered as a DiagnosticsCard.
+ * Staff diagnostics for the Home tab.
  *
- * Shown only when BOTH hold: the staff lens is ON for this browser (`enabled`), and
- * the server has confirmed the caller is an admin (`isAdmin`, from getMyStaffStatus).
- * The probe itself is admin-only on the server, so the query never runs otherwise.
- * `enabled` already requires staff status and the admin kill switch.
+ * Two levels, on purpose:
+ *
+ *  - The **staff pulse** (026 T041) is for any staff member with the lens on.
+ *    `useStaffLens().enabled` already requires a server-confirmed staff role
+ *    and the admin kill switch, so no second role check is invented here.
+ *  - The **carousel probes** stay admin-only. They report table permissions,
+ *    which is an admin concern; a store manager has no action to take on them.
+ *
+ * Both read from the server, which is where the real gate lives — hiding the
+ * panel is presentation, never authorization.
  */
 export function HomeFeedDiagnosticsPanel() {
-  const { t, locale } = useI18n();
   const { enabled, isAdmin } = useStaffLens();
-  const isLive = enabled && isAdmin;
+
+  if (!enabled) return null;
+
+  return (
+    <div className="space-y-3">
+      <StaffPulsePanel />
+      {isAdmin ? <HomeFeedCarouselDiagnostics /> : null}
+    </div>
+  );
+}
+
+/**
+ * The numbers a staff member checks first: signups, people hitting errors,
+ * visitors, and what is waiting on them.
+ *
+ * Every tile renders independently. One section failing shows its own honest
+ * message and leaves the other three with real numbers.
+ */
+export function StaffPulsePanel() {
+  const { t, locale } = useI18n();
+  const run = useServerFn(getStaffPulse);
+  const q = useQuery({
+    queryKey: ["staff-pulse"],
+    queryFn: () => run(),
+    // Counts move slowly; a minute of cache keeps the home tab from re-reading
+    // six tables every time the staff member scrolls back to the top.
+    staleTime: 60_000,
+    gcTime: 300_000,
+    refetchOnWindowFocus: false,
+    retry: false,
+  });
+
+  const updatedAt = q.dataUpdatedAt
+    ? new Date(q.dataUpdatedAt).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" })
+    : undefined;
+
+  return (
+    <section
+      data-testid="staff-pulse"
+      aria-labelledby="staff-pulse-title"
+      className="rounded-2xl border border-border bg-card p-4"
+    >
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <h2 id="staff-pulse-title" className="text-sm font-semibold">
+            {t("staff.pulse.title")}
+          </h2>
+          <p className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">
+            {t("staff.pulse.summary")}
+          </p>
+        </div>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="min-h-11 min-w-11 shrink-0"
+          onClick={() => q.refetch()}
+          disabled={q.isFetching}
+          aria-label={t("home.diagnostics.refresh")}
+        >
+          <RefreshCw
+            className={`h-3.5 w-3.5 ${q.isFetching ? "animate-spin" : ""}`}
+            aria-hidden="true"
+          />
+        </Button>
+      </div>
+
+      {q.isLoading ? (
+        <p data-testid="staff-pulse-loading" className="mt-3 text-xs text-muted-foreground">
+          {t("staff.pulse.loading")}
+        </p>
+      ) : q.error ? (
+        <div
+          data-testid="staff-pulse-error"
+          role="alert"
+          className="mt-3 rounded-xl border border-destructive/40 p-3 text-xs text-destructive"
+        >
+          <p>{t("staff.pulse.failed")}</p>
+          <p className="mt-1 break-words text-[11px] opacity-80">{(q.error as Error).message}</p>
+          <Button variant="outline" size="sm" className="mt-2 min-h-11" onClick={() => q.refetch()}>
+            {t("staff.pulse.retry")}
+          </Button>
+        </div>
+      ) : q.data ? (
+        <div className="mt-3 grid gap-2 sm:grid-cols-2">
+          <SignupTile section={q.data.signups} />
+          <ErrorsTile section={q.data.errors} />
+          <VisitorsTile section={q.data.visitors} />
+          <NeedsActionTile section={q.data.needsAction} />
+        </div>
+      ) : null}
+
+      {updatedAt ? (
+        <p className="mt-2 text-[11px] text-muted-foreground">
+          {t("staff.diag.checked", { time: updatedAt })}
+        </p>
+      ) : null}
+    </section>
+  );
+}
+
+function Tile({ testId, label, children }: { testId: string; label: string; children: ReactNode }) {
+  return (
+    <div data-testid={testId} className="rounded-xl border border-border/60 p-3">
+      <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+        {label}
+      </p>
+      <div className="mt-1.5 text-sm">{children}</div>
+    </div>
+  );
+}
+
+function SectionFailed() {
+  const { t } = useI18n();
+  return <p className="text-xs text-destructive">{t("staff.pulse.failed")}</p>;
+}
+
+/** A count that says "at least" when the read hit its row cap. */
+function Count({ value, truncated }: { value: number; truncated?: boolean }) {
+  const { t } = useI18n();
+  if (truncated) return <>{t("staff.pulse.truncated", { count: value })}</>;
+  return <>{value}</>;
+}
+
+function NumberCell({ value, label }: { value: number; label: string }) {
+  return (
+    <div className="min-w-0">
+      <p className="text-lg font-semibold tabular-nums leading-tight">{value}</p>
+      <p className="text-[10px] uppercase tracking-wide text-muted-foreground">{label}</p>
+    </div>
+  );
+}
+
+function SignupTile({ section }: { section: PulseSection<SignupPulse> }) {
+  const { t } = useI18n();
+  return (
+    <Tile testId="staff-pulse-signups" label={t("staff.pulse.signups")}>
+      {section.ok ? (
+        <div className="flex items-start gap-4">
+          <NumberCell value={section.value.today} label={t("staff.pulse.today")} />
+          <NumberCell value={section.value.d2} label={t("staff.pulse.d2")} />
+          <NumberCell value={section.value.d7} label={t("staff.pulse.d7")} />
+        </div>
+      ) : (
+        <SectionFailed />
+      )}
+    </Tile>
+  );
+}
+
+function ErrorsTile({ section }: { section: PulseSection<ErrorPulse> }) {
+  const { t } = useI18n();
+  return (
+    <Tile testId="staff-pulse-errors" label={t("staff.pulse.errors")}>
+      {section.ok ? (
+        <div className="flex items-start gap-4">
+          <div className="min-w-0">
+            <p className="text-lg font-semibold tabular-nums leading-tight">
+              <Count value={section.value.users2d} truncated={section.value.truncated} />
+            </p>
+            <p className="text-[10px] uppercase tracking-wide text-muted-foreground">
+              {t("staff.pulse.d2")}
+            </p>
+          </div>
+          <div className="min-w-0">
+            <p className="text-lg font-semibold tabular-nums leading-tight">
+              <Count value={section.value.users7d} truncated={section.value.truncated} />
+            </p>
+            <p className="text-[10px] uppercase tracking-wide text-muted-foreground">
+              {t("staff.pulse.d7")}
+            </p>
+          </div>
+        </div>
+      ) : (
+        <SectionFailed />
+      )}
+    </Tile>
+  );
+}
+
+function VisitorsTile({ section }: { section: PulseSection<VisitorPulse> }) {
+  const { t } = useI18n();
+  return (
+    <Tile testId="staff-pulse-visitors" label={t("staff.pulse.visitors")}>
+      {!section.ok ? (
+        <SectionFailed />
+      ) : section.value.tracked ? (
+        <div className="flex items-start gap-4">
+          <div className="min-w-0">
+            <p className="text-lg font-semibold tabular-nums leading-tight">
+              <Count value={section.value.visitors} truncated={section.value.truncated} />
+            </p>
+            <p className="text-[10px] uppercase tracking-wide text-muted-foreground">
+              {t("staff.pulse.d7")}
+            </p>
+          </div>
+          <p className="self-center text-[11px] text-muted-foreground">
+            {t("staff.pulse.events", { count: section.value.events })}
+          </p>
+        </div>
+      ) : (
+        <div data-testid="staff-pulse-not-tracked">
+          <p className="text-xs font-medium">{t("staff.pulse.notTracked")}</p>
+          <p className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">
+            {t("staff.pulse.notTrackedWhy")}
+          </p>
+        </div>
+      )}
+    </Tile>
+  );
+}
+
+function NeedsActionTile({ section }: { section: PulseSection<NeedsActionPulse> }) {
+  const { t } = useI18n();
+  if (!section.ok) {
+    return (
+      <Tile testId="staff-pulse-needs-action" label={t("staff.pulse.needsAction")}>
+        <SectionFailed />
+      </Tile>
+    );
+  }
+
+  const rows: Array<{ label: string; value: number }> = [
+    { label: t("staff.pulse.clubJoins"), value: section.value.pendingClubJoins },
+    { label: t("staff.pulse.openReports"), value: section.value.openReports },
+    { label: t("staff.pulse.pendingPayments"), value: section.value.pendingPayments },
+  ];
+  const total = rows.reduce((sum, row) => sum + row.value, 0);
+
+  return (
+    <Tile testId="staff-pulse-needs-action" label={t("staff.pulse.needsAction")}>
+      {total === 0 ? (
+        <p data-testid="staff-pulse-empty" className="text-xs text-muted-foreground">
+          {t("staff.pulse.empty")}
+        </p>
+      ) : (
+        <ul className="space-y-1">
+          {rows.map((row) => (
+            <li key={row.label} className="flex items-baseline justify-between gap-2 text-xs">
+              <span className="min-w-0 truncate text-muted-foreground">{row.label}</span>
+              <span className="font-semibold tabular-nums">{row.value}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Tile>
+  );
+}
+
+/** Admin-only: are the five home carousels readable, and how fast? */
+function HomeFeedCarouselDiagnostics() {
+  const { t, locale } = useI18n();
   const run = useServerFn(getHomeFeedDiagnostics);
   const q = useQuery({
     queryKey: ["home-feed-diagnostics"],
     queryFn: () => run(),
-    enabled: isLive,
     // Short-lived cache: dedupe rapid re-renders and tab focus refetches
     // (repeated per-table probes are expensive) while still surfacing
     // regressions within a couple of minutes.
@@ -45,8 +311,6 @@ export function HomeFeedDiagnosticsPanel() {
     refetchOnMount: false,
     retry: false,
   });
-
-  if (!isLive) return null;
 
   const rows = q.data?.rows ?? [];
   const checks = rows.map((r) => toCheck(r, t));
@@ -65,7 +329,10 @@ export function HomeFeedDiagnosticsPanel() {
           disabled={q.isFetching}
           aria-label={t("home.diagnostics.refresh")}
         >
-          <RefreshCw className={`h-3.5 w-3.5 ${q.isFetching ? "animate-spin" : ""}`} aria-hidden="true" />
+          <RefreshCw
+            className={`h-3.5 w-3.5 ${q.isFetching ? "animate-spin" : ""}`}
+            aria-hidden="true"
+          />
         </Button>
       </div>
       {q.isLoading ? (
@@ -73,7 +340,10 @@ export function HomeFeedDiagnosticsPanel() {
           {t("home.diagnostics.running")}
         </p>
       ) : q.error ? (
-        <p role="alert" className="rounded-2xl border border-destructive/40 bg-card p-4 text-xs text-destructive">
+        <p
+          role="alert"
+          className="rounded-2xl border border-destructive/40 bg-card p-4 text-xs text-destructive"
+        >
           {(q.error as Error).message}
         </p>
       ) : (
@@ -88,7 +358,10 @@ export function HomeFeedDiagnosticsPanel() {
   );
 }
 
-function toCheck(r: HomeFeedDiagRow, t: (key: string, values?: Record<string, string | number>) => string): DiagnosticCheck {
+function toCheck(
+  r: HomeFeedDiagRow,
+  t: (key: string, values?: Record<string, string | number>) => string,
+): DiagnosticCheck {
   const seconds = (r.latencyMs / 1000).toFixed(2);
   const latency = t("staff.homeFeed.latency", { seconds });
   const name = CAROUSEL_NAME_KEYS[r.table] ? t(CAROUSEL_NAME_KEYS[r.table]) : r.table;
