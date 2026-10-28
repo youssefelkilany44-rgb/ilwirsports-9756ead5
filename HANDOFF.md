@@ -1,3 +1,70 @@
+## 2026-10-28 21:00 — A3, B1–B3 and the WhatsApp chain T050–T056, flag OFF (work/ms-1028 @ 28d0e8870)
+
+Ten commits on `work/ms-1028` (base `172e68de5`). **Nothing pushed, no migration
+applied, no deploy claimed.** The WhatsApp feature ships code-ready and OFF: the
+capability flag, the connector and the consent row must all be live before one
+message is attempted, and none of them are.
+
+- **A3 — T296/T297** (`39f992d91`). `session-waitlist-backfill.test.ts` had been
+  `describe.skipIf(!SESSION_TEST_PG_URL)` since it was written — skipped in every
+  run, so the "two Out events, one seat" guarantee had never executed. It now runs
+  the shipped body on PGlite (9 tests), with the pre-20260930 body as a **live
+  negative control that overfills the same fixture** — that is what makes the
+  attended-recount assertion mean anything. Also closed a real gap: a player
+  promoted after the T-24h ask fell through both the T-24h and T-60 touches and
+  first heard from us at T-45. `promoted_at` is stamped by both promotion paths
+  (trigger first, RPC as fallback) and the T-60 ask targets that cohort with
+  `?rsvp=in` — `?rsvp=enroute` dead-ends for someone who has not confirmed.
+- **B1 — T045** (`75a3adb0a`). Reviewed every MCP league write branch and pinned
+  each one's authority by slicing the function body, not grepping the file. No
+  hole; two asymmetries recorded rather than silently "fixed":
+  `reject_registration` is organizer-only while `approve_registration` honours the
+  `"teams"` stage grant (stricter — cannot over-grant), and the `has_role(admin)`
+  bypass exists only on `reopen_sheet`.
+- **B2 — T204** (`fe7734739`). The old comment claimed restoring branding on
+  Workers needed a build-time CompiledWasm import "tracked in Spec 017 OI-4" —
+  that is exactly what was built. Proved in artifacts, not by assertion:
+  `.output/server/wrangler.json` carries the CompiledWasm rule,
+  `.output/server/wasm/photon_rs_bg-*.wasm` is emitted, `_libs/@cf-wasm/photon.mjs`
+  imports it, and `grep -c "wasm.inline"` over the output is **0** — the Node entry
+  was not bundled.
+- **B3 — C2-06** (`d524d7e9f`). `store-update-live-product` now returns through
+  `withAuditOutcome`, so a failed audit is visible on the payload instead of only
+  in a log. Three wrappers already hoisted; this was the fourth.
+  `evidence/phase-c2/store-scenarios.md` records which tools hoist, the C2-07
+  registry proof (11 helpers / 150 tool files / 150 identifiers) and what is still
+  unproven. **C2-06 stays PARTIAL** — the three remaining tools need a decision,
+  not a wrapper.
+- **C — T050–T056, WhatsApp review links, flag OFF.** Migration
+  `20261028100000_whatsapp_opt_in_and_log.sql` (consent + outbound log; the
+  consent instant is trigger-owned so a client cannot forge or backdate it; the
+  log is service-role only with `UNIQUE (user_id, session_id, template)` so a
+  retry is a no-op; 90-day prune). `WhatsAppOptInRow` on Settings is off unless a
+  stored row says otherwise and disabled until the phone is verified. Every send
+  passes four gates — flag, connector, consent, monthly cap (950, reset at 00:00
+  MYT) — and a blocked send is a reason, never an error, so push and email are
+  untouched. The pipeline claims the log row **before** the send and messages only
+  the first player ask. The receiver stores status only, requires a valid
+  `X-Hub-Signature-256`, never moves a row backwards, and ignores inbound messages
+  entirely (they carry a phone number we must not keep). The host share card was
+  already mounted; T055 is the proof that one tap opens WhatsApp outside the app
+  with no referrer and no PII.
+- **Corrected a doc defect I had written myself:** the T056 template pointed the
+  review button at `?review=1`, which no route reads — the player would have
+  landed on the session page with no review form. It is `/sessions/<id>/review`,
+  the same URL push and email use (`reviewPagePath`).
+- **Gates:** 130/130 across the eight WhatsApp + review suites (PGlite 13, opt-in
+  UI 9, policy 21, dispatch 9, webhook 12, share 7, plus the pre-existing 023
+  claim 1 and nudge 58). Seven negative controls, each red then restored to the
+  same md5: unique index removed, phone gate removed, opt-in gate removed,
+  player-only guard removed, duplicate-claim branch removed, signature
+  short-circuited, `encodeURI` instead of `encodeURIComponent`.
+- **NOT DONE:** the migration is not applied; the flag is OFF; no WhatsApp message
+  has ever been sent; T057 (owner links the connector and submits the template) is
+  still the gate and the env names in `gateway.server.ts` stay provisional until
+  then; the WhatsApp opt-in row is not in a browser at 375px; `C2-06` remains
+  partial; every Phase D/R row still needs a deployed SHA.
+
 ## 2026-10-28 07:35 — P1-04 partial: T081 pixel ids fixed, T082 channel doc (cloud/023 @ 2deae8518)
 
 - **T081 found a real defect.** `commerce-events.ts` handed the *GA4* payload to `fbq`

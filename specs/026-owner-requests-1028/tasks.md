@@ -139,21 +139,25 @@ exact 1-line change into your lane status file for the coordinator.
 
 ## N5 — WhatsApp review link, code-ready, flag OFF (P3)
 
-- [ ] T050 [N5] Migration `supabase/migrations/20261028100000_whatsapp_opt_in_and_log.sql`
+- [x] T050 [N5] Migration `supabase/migrations/20261028100000_whatsapp_opt_in_and_log.sql`
   - `whatsapp_preferences(user_id uuid pk references auth.users on delete cascade, opted_in bool not null default false, opted_in_at timestamptz)`; RLS: owner select/upsert own row.
     `whatsapp_message_log(id, kind text, session_id uuid, user_id uuid, status text, provider_message_id text, created_at)` service-role only; `prune_whatsapp_message_log()` deletes > 90 days.
     `SET lock_timeout='8s'`, idempotent, GRANTs explicit (learned 2026-10-28: policies without GRANTs fail). Never ALTER `session_participants`.
   - Test: `src/test/026-whatsapp-migration.pglite.test.ts`. Skills: `database-migrations`, `postgres-patterns`. Coordinator applies.
-- [ ] T051 [N5] Opt-in toggle in Settings (requires verified phone) — settings notifications route file. Test: `src/test/026-whatsapp-optin-ui.test.tsx`. Skills: `better-writing`, `better-accessibility`.
-- [ ] T052 [N5] Adapter + gateway + policy — `src/lib/whatsapp/adapter.server.ts`, `gateway.server.ts`, `policy.server.ts` (new)
+- [x] T051 [N5] Opt-in toggle in Settings (requires verified phone) — settings notifications route file. Test: `src/test/026-whatsapp-optin-ui.test.tsx`. Skills: `better-writing`, `better-accessibility`.
+- [x] T052 [N5] Adapter + gateway + policy — `src/lib/whatsapp/adapter.server.ts`, `gateway.server.ts`, `policy.server.ts` (new)
   - Policy: flag `whatsapp_review_links` (feature flag, default OFF) AND connector env present AND opted in AND monthly sent < cap (default 950, env `WHATSAPP_MONTHLY_CAP`).
     Gateway returns `not_configured` until the owner links the connector (env names confirmed then).
   - Test: `src/test/026-whatsapp-policy.test.ts` (each gate blocks; cap reached → fallback reason). Skills: `security-review`, `api-connector-builder` (global).
-- [ ] T053 [N5] Hook into the review pipeline — one call in `src/lib/session-review/reminders.server.ts`; idempotent per (session, user) via log; non-WhatsApp users keep push + email.
+- [x] T053 [N5] Hook into the review pipeline — one call in `src/lib/session-review/reminders.server.ts`; idempotent per (session, user) via log; non-WhatsApp users keep push + email.
   - Test: `src/test/026-whatsapp-review-dispatch.test.ts`. Skills: `tdd`.
-- [ ] T054 [N5] Receiver route — `src/routes/api/public/whatsapp/webhook.ts`: accept forwarded status/inbound, store status only, no raw payload/phone in logs. Test: `src/test/026-whatsapp-webhook.test.ts`. Skills: `security-review`.
-- [ ] T055 [N5] Host one-tap WhatsApp share card for the review link (existing share pattern, `src/test/whatsapp-share-*.test.ts` must stay green). Test: `src/test/026-review-share-card.test.tsx`. — open: not built; N5 lane not started and the named test file does not exist
-- [ ] T056 [N5] Template spec doc — `specs/026-owner-requests-1028/whatsapp-template.md` (`session_review_request`, Utility, en + ms, variables {name},{session},{link}).
+- [x] T054 [N5] Receiver route — `src/routes/api/public/whatsapp/webhook.ts`: accept forwarded status/inbound, store status only, no raw payload/phone in logs. Test: `src/test/026-whatsapp-webhook.test.ts`. Skills: `security-review`.
+- [x] T055 [N5] Host one-tap WhatsApp share card for the review link (existing share pattern, `src/test/whatsapp-share-*.test.ts` must stay green). Test: `src/test/026-review-share-card.test.tsx`. — done 28d0e8870
+- [x] T056 [N5] Template spec doc — `specs/026-owner-requests-1028/whatsapp-template.md` (`session_review_request`, Utility, en + ms, variables {name},{session},{link}).
+- [x] T050–T056 record (2026-10-28, lane N5, flag still OFF). Commits: T050 `474253fc2`, T051 `944cdd7d8`, T052 `a4d905e71`, T053 `8505ffbf8`, T054 `3a3a4cbdd`, T055 `28d0e8870`, T056 `d524d7e9f` (corrected `8505ffbf8`).
+  - Built: `20261028100000_whatsapp_opt_in_and_log.sql` (consent + log, trigger-owned `opted_in_at`, unique retry triple, 90-day prune), `WhatsAppOptInRow` on Settings, `src/lib/whatsapp/{policy,gateway,adapter,review-dispatch,webhook}.server.ts`, the pipeline call, the receiver route, the share proof.
+  - Evidence: PGlite 13/13 (unique index removed → red), happy-dom 9/9 (phone gate removed → red), policy 21 + dispatch 9 (opt-in gate and duplicate branch removed → red), webhook 12/12 (signature short-circuited → red), share 7/7 (`encodeURI` → red). Existing `023-review-reminders-claim` and the five `whatsapp-share-*` suites stay green.
+  - NOT DONE: nothing is deployed, the migration is not applied, the flag is OFF, and no message has been sent. T057 (owner links the connector, submits the template) is still the gate; the env names in `gateway.server.ts` are provisional until then.
 - [ ] T057 [N5] OWNER: link the WhatsApp Business connector to project `30f83fcd…` in Lovable, then submit/approve the template; then coordinator flips the flag in sandbox for one test send.
 
 ## N8 — Social commerce: TikTok Shop export, Meta catalog/Reels readiness (P1-adjacent, store)

@@ -37,11 +37,15 @@ let db: PGlite;
 let source: string;
 
 /** Run `sql` as `role`, with `auth.uid()` returning `uid`. */
-async function asRole(role: string, uid: string | null, sql: string) {
+async function asRole<T extends Record<string, unknown> = Record<string, unknown>>(
+  role: string,
+  uid: string | null,
+  sql: string,
+): Promise<{ rows: T[] }> {
   await db.exec(`SELECT set_config('test.uid', '${uid ?? ""}', false);`);
   await db.exec(`SET ROLE ${role};`);
   try {
-    return await db.query(sql);
+    return await db.query<T>(sql);
   } finally {
     await db.exec(`RESET ROLE;`);
   }
@@ -101,7 +105,7 @@ describe("whatsapp_preferences — consent is the player's own", () => {
   });
 
   it("stamps opted_in_at when the player turns it on, and clears it when they turn it off", async () => {
-    const on = await asRole(
+    const on = await asRole<{ opted_in: boolean; opted_in_at: string | null }>(
       "authenticated",
       OWNER,
       `UPDATE public.whatsapp_preferences SET opted_in = true WHERE user_id = '${OWNER}' RETURNING opted_in, opted_in_at`,
@@ -112,7 +116,7 @@ describe("whatsapp_preferences — consent is the player's own", () => {
     const stamped = on.rows[0].opted_in_at;
 
     // A client cannot backdate or forge the consent instant: the trigger owns it.
-    const forged = await asRole(
+    const forged = await asRole<{ opted_in_at: string | null }>(
       "authenticated",
       OWNER,
       `UPDATE public.whatsapp_preferences
@@ -121,7 +125,7 @@ describe("whatsapp_preferences — consent is the player's own", () => {
     );
     expect(forged.rows[0].opted_in_at).toEqual(stamped);
 
-    const off = await asRole(
+    const off = await asRole<{ opted_in_at: string | null }>(
       "authenticated",
       OWNER,
       `UPDATE public.whatsapp_preferences SET opted_in = false WHERE user_id = '${OWNER}' RETURNING opted_in_at`,

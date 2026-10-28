@@ -64,7 +64,7 @@ export function whatsappNameParam(displayName: string | null): string {
 }
 
 /** `{session}`: the host's title, cut at 60 characters on a word boundary. */
-export function whatsappSessionParam(title: string, maxLength = 60): string {
+export function whatsappSessionParam(title: string | null, maxLength = 60): string {
   const clean = (title ?? "").replace(/\s+/g, " ").trim() || "your session";
   if (clean.length <= maxLength) return clean;
   const cut = clean.slice(0, maxLength);
