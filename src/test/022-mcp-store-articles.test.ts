@@ -62,6 +62,14 @@ function installMocks() {
         let pendingPatch: Record<string, unknown> | null = null;
         const chain: Record<string, unknown> = {
           select: () => chain,
+          neq: () => chain,
+          in: () => chain,
+          gte: () => chain,
+          lt: () => chain,
+          limit: () => chain,
+          order: () => chain,
+          // The drip slot query is the only chain awaited without .maybeSingle().
+          then: (res: any, rej: any) => Promise.resolve({ data: [], error: null }).then(res, rej),
           eq: (col: string, val: string) => {
             filterCol = col;
             filterVal = val;
@@ -428,16 +436,20 @@ describe("Spec 022 T058 (FR-027): store article MCP tools", () => {
     expect(lowReadiness.isError).toBe(true);
     expect(lowReadiness.structuredContent.error.code).toBe("readiness_below_threshold");
 
-    // 3. Scheduled with published_at and readiness >= 60 succeeds and writes audit row
+    // 3. Scheduled with published_at and readiness >= 60 succeeds after the preview token
     state.readinessScore = 76;
     state.readinessVerdict = "warn";
+    const scheduleInput = {
+      id: ARTICLE_ID,
+      status: "scheduled" as const,
+      published_at: "2026-10-26T12:00:00.000Z",
+      reason: "Schedule ready guide for next drip slot",
+    };
+    const schedulePreview: any = await (storeSetArticleStatus as any).handler(scheduleInput, ctx);
+    expect(schedulePreview.isError).toBeFalsy();
+    expect(schedulePreview.structuredContent.article_status_preview.confirmation_required).toBe(true);
     const okSchedule: any = await (storeSetArticleStatus as any).handler(
-      {
-        id: ARTICLE_ID,
-        status: "scheduled",
-        published_at: "2026-10-26T12:00:00.000Z",
-        reason: "Schedule ready guide for next drip slot",
-      },
+      { ...scheduleInput, confirm_token: schedulePreview.structuredContent.article_status_preview.confirm_token },
       ctx,
     );
     expect(okSchedule.isError).toBeFalsy();
@@ -479,11 +491,21 @@ describe("Spec 022 T058 (FR-027): store article MCP tools", () => {
       message: "duplicate key value violates unique constraint articles_slug_key",
     };
 
+    const writeFailPreview: any = await (storeSetArticleStatus as any).handler(
+      {
+        id: ARTICLE_ID,
+        status: "published",
+        reason: "Publish verified article",
+      },
+      ctx,
+    );
+    expect(writeFailPreview.isError).toBeFalsy();
     const writeFail: any = await (storeSetArticleStatus as any).handler(
       {
         id: ARTICLE_ID,
         status: "published",
         reason: "Publish verified article",
+        confirm_token: writeFailPreview.structuredContent.article_status_preview.confirm_token,
       },
       ctx,
     );

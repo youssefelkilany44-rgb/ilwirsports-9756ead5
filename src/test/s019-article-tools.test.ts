@@ -59,6 +59,7 @@ function mockStaffRole() {
 
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllEnvs();
   vi.mocked(onProductPublished).mockClear();
 });
 
@@ -152,18 +153,24 @@ describe("Spec 019 T208: article MCP tools", () => {
 
   it("store_set_article_status stamps published_at when publishing a never-published article", async () => {
     mockStaffRole();
+    vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "test-service-role-key");
     let updatedPatch: any;
+    const existing = { id: ARTICLE_ID, slug: "jersey", status: "draft", published_at: null };
+    const slotChain: any = {
+      neq: () => slotChain,
+      in: () => slotChain,
+      gte: () => slotChain,
+      lt: () => slotChain,
+      limit: () => slotChain,
+      then: (res: any, rej: any) => Promise.resolve({ data: [], error: null }).then(res, rej),
+    };
     const mockDb = {
       from: (table: string) => {
         if (table === "articles") {
           return {
             select: () => ({
-              eq: () => ({
-                maybeSingle: async () => ({
-                  data: { id: ARTICLE_ID, slug: "jersey", status: "draft", published_at: null },
-                  error: null,
-                }),
-              }),
+              eq: () => ({ maybeSingle: async () => ({ data: existing, error: null }) }),
+              ...slotChain,
             }),
             update: (patch: any) => {
               updatedPatch = patch;
@@ -181,13 +188,20 @@ describe("Spec 019 T208: article MCP tools", () => {
           };
         }
         if (table === "store_audit_log") return { insert: async () => ({ error: null }) };
+        if (table === "mcp_confirm_token_uses") return { insert: async () => ({ error: null }) };
         return {};
       },
     };
     vi.spyOn(adminModule, "supabaseServiceRole").mockReturnValue(mockDb as any);
 
-    const res: any = await (storeSetArticleStatus as any).handler(
+    // 025 S005: publishing is two-step. The preview returns the token the confirm needs.
+    const preview: any = await (storeSetArticleStatus as any).handler(
       { id: ARTICLE_ID, status: "published" },
+      staffCtx,
+    );
+    expect(preview.isError).toBeFalsy();
+    const res: any = await (storeSetArticleStatus as any).handler(
+      { id: ARTICLE_ID, status: "published", confirm_token: preview.structuredContent.article_status_preview.confirm_token },
       staffCtx,
     );
 
@@ -198,18 +212,15 @@ describe("Spec 019 T208: article MCP tools", () => {
 
   it("store_set_article_status leaves published_at alone when it is already set", async () => {
     mockStaffRole();
+    vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "test-service-role-key");
     let updatedPatch: any;
+    const existing = { id: ARTICLE_ID, slug: "jersey", status: "draft", published_at: "2026-01-01T00:00:00Z" };
     const mockDb = {
       from: (table: string) => {
         if (table === "articles") {
           return {
             select: () => ({
-              eq: () => ({
-                maybeSingle: async () => ({
-                  data: { id: ARTICLE_ID, slug: "jersey", status: "draft", published_at: "2026-01-01T00:00:00Z" },
-                  error: null,
-                }),
-              }),
+              eq: () => ({ maybeSingle: async () => ({ data: existing, error: null }) }),
             }),
             update: (patch: any) => {
               updatedPatch = patch;
@@ -224,12 +235,21 @@ describe("Spec 019 T208: article MCP tools", () => {
           };
         }
         if (table === "store_audit_log") return { insert: async () => ({ error: null }) };
+        if (table === "mcp_confirm_token_uses") return { insert: async () => ({ error: null }) };
         return {};
       },
     };
     vi.spyOn(adminModule, "supabaseServiceRole").mockReturnValue(mockDb as any);
 
-    await (storeSetArticleStatus as any).handler({ id: ARTICLE_ID, status: "published" }, staffCtx);
+    const preview: any = await (storeSetArticleStatus as any).handler(
+      { id: ARTICLE_ID, status: "published" },
+      staffCtx,
+    );
+    expect(preview.isError).toBeFalsy();
+    await (storeSetArticleStatus as any).handler(
+      { id: ARTICLE_ID, status: "published", confirm_token: preview.structuredContent.article_status_preview.confirm_token },
+      staffCtx,
+    );
     expect(updatedPatch.published_at).toBeUndefined();
   });
 
