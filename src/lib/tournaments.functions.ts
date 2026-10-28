@@ -58,9 +58,8 @@ export const createTournament = createServerFn({ method: "POST" })
       // message and no write; ILWIR staff keep the path they use to set
       // competitions up. `assertCanOrganize` above is not this gate — it asks
       // whether the caller may organise at all, not whether a club may create.
-      const isCompetitionStaff = await hasCompetitionRole((role) =>
-        supabase.rpc("has_role", { _user_id: userId, _role: role }),
-      );
+      const isCompetitionStaff = await hasCompetitionRole(async (role) =>
+        await supabase.rpc("has_role", { _user_id: userId, _role: role }));
       const decision = decideClubTournamentCreate({
         isStaff: isCompetitionStaff,
         flagOn: isCompetitionStaff

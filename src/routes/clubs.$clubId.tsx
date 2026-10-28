@@ -24,7 +24,7 @@ import { ClubHeader } from "@/components/clubs/detail/ClubHeader";
 import { ClubActionTiersView } from "@/components/clubs/ClubActionTiersView";
 import { NextSession } from "@/components/clubs/detail/NextSession";
 import { Competitions } from "@/components/clubs/detail/Competitions";
-import { useStaffPermissions } from "@/hooks/use-staff-permissions";
+import { useStaffLens } from "@/hooks/use-staff-lens";
 import { useI18n } from "@/lib/i18n";
 import { Announcements } from "@/components/clubs/detail/Announcements";
 import { SocialLinks } from "@/components/clubs/detail/SocialLinks";
@@ -174,7 +174,7 @@ export function ClubDetailPage() {
   const { t } = useI18n();
   // T010: ILWIR staff keep the create controls while the club switch is OFF.
   // The hook shares one cached read with every other staff-lens consumer.
-  const { isStaff: isIlwirStaff } = useStaffPermissions();
+  const { isStaff: isIlwirStaff } = useStaffLens();
   const [tab, setTab] = useState<Tab>("Overview");
   const [busy, setBusy] = useState(false);
   const [feeSheetOpen, setFeeSheetOpen] = useState(false);
