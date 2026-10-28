@@ -14,10 +14,24 @@
  *  - the prompts and the optional footer (the guided walks) appear only while
  *    the thread is empty — once a conversation starts they would push the
  *    answer off a 375 px screen.
+ *
+ * The component owns its scroll region. Two rules matter and are easy to get
+ * backwards:
+ *  - a new message scrolls into view **only when the reader is already at the
+ *    bottom**. If they scrolled up to re-read something, moving the viewport
+ *    under them is a bug, not a feature;
+ *  - when the reader is scrolled up, a "New messages" control appears instead,
+ *    so the thread never silently grows off-screen.
+ *
+ * `min-h-0` on the scroll region is load-bearing: without it a flex child
+ * refuses to shrink below its content and `overflow-y-auto` never engages.
  */
-import type { ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { AskTypingIndicator } from "@/components/ask-ilwir/AskTypingIndicator";
+
+/** Within this many pixels of the bottom still counts as "following along". */
+const NEAR_BOTTOM_PX = 48;
 
 export type AskMessage = {
   id: string;
@@ -41,6 +55,8 @@ export type AskMessageListProps = {
   greeting?: string;
   /** Ways forward after a conversational reply. Empty after a data answer. */
   suggestions?: readonly { label: string; prompt: string }[];
+  /** Label for the "jump to newest" control. */
+  newMessagesLabel?: string;
 };
 
 function clock(at: number, locale?: string): string {
@@ -61,73 +77,134 @@ export function AskMessageList({
   footer,
   greeting,
   suggestions = [],
+  newMessagesLabel = "New messages",
 }: AskMessageListProps) {
   const empty = messages.length === 0;
 
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const endRef = useRef<HTMLDivElement | null>(null);
+  /** Whether the reader is following the conversation. */
+  const nearBottomRef = useRef(true);
+  const [showNewMessages, setShowNewMessages] = useState(false);
+  const lastCountRef = useRef(messages.length);
+
+  const jumpToEnd = useCallback(() => {
+    endRef.current?.scrollIntoView?.({ block: "end" });
+    nearBottomRef.current = true;
+    setShowNewMessages(false);
+  }, []);
+
+  const handleScroll = useCallback(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const distance = el.scrollHeight - el.scrollTop - el.clientHeight;
+    const atBottom = distance <= NEAR_BOTTOM_PX;
+    nearBottomRef.current = atBottom;
+    if (atBottom) setShowNewMessages(false);
+  }, []);
+
+  useEffect(() => {
+    const grew = messages.length > lastCountRef.current;
+    const startedThinking = pending;
+    lastCountRef.current = messages.length;
+    if (!grew && !startedThinking) return;
+    if (nearBottomRef.current) {
+      endRef.current?.scrollIntoView?.({ block: "end" });
+      setShowNewMessages(false);
+    } else if (grew) {
+      // Something arrived while the reader was higher up. Offer it; do not
+      // move the viewport they deliberately positioned.
+      setShowNewMessages(true);
+    }
+  }, [messages.length, pending]);
+
   return (
-    <div className="space-y-3">
-      {empty ? (
-        <div className="space-y-3">
-          {greeting ? <p className="text-[13px] text-white/80">{greeting}</p> : null}
-          {prompts.length > 0 ? (
-            <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
-              {prompts.map((prompt) => (
-                <button
-                  key={prompt}
-                  type="button"
-                  onClick={() => onPrompt(prompt)}
-                  disabled={pending}
-                  className="rounded-xl border border-white/10 bg-neutral-900/60 px-3 py-2 text-left text-[12px] font-medium text-white/90 transition hover:border-emerald-400/50 hover:bg-emerald-500/10 disabled:opacity-50"
-                >
-                  {prompt}
-                </button>
-              ))}
-            </div>
-          ) : null}
-          {footer}
-        </div>
-      ) : (
-        <ul className="space-y-2">
-          {messages.map((m) => (
-            <li
-              key={m.id}
-              className={cn(
-                "max-w-[85%] rounded-2xl px-3 py-2 text-[13px] leading-snug",
-                m.role === "user"
-                  ? "ml-auto bg-emerald-600 text-white"
-                  : "bg-white/[0.05] text-white/90",
-              )}
-            >
-              <p className="whitespace-pre-wrap break-words">{m.text}</p>
-              <time
-                dateTime={new Date(m.at).toISOString()}
+    <div className="relative flex min-h-0 flex-1 flex-col">
+      <div
+        ref={scrollRef}
+        data-testid="ask-thread-scroll"
+        onScroll={handleScroll}
+        aria-live="polite"
+        aria-relevant="additions text"
+        className="min-h-0 flex-1 space-y-3 overflow-y-auto"
+      >
+        {empty ? (
+          <div className="space-y-3">
+            {greeting ? <p className="text-[13px] text-white/80">{greeting}</p> : null}
+            {prompts.length > 0 ? (
+              <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                {prompts.map((prompt) => (
+                  <button
+                    key={prompt}
+                    type="button"
+                    onClick={() => onPrompt(prompt)}
+                    disabled={pending}
+                    className="rounded-xl border border-white/10 bg-neutral-900/60 px-3 py-2 text-left text-[12px] font-medium text-white/90 transition hover:border-emerald-400/50 hover:bg-emerald-500/10 disabled:opacity-50"
+                  >
+                    {prompt}
+                  </button>
+                ))}
+              </div>
+            ) : null}
+            {footer}
+          </div>
+        ) : (
+          <ul className="space-y-2">
+            {messages.map((m) => (
+              <li
+                key={m.id}
                 className={cn(
-                  "mt-1 block text-[10px] tabular-nums",
-                  m.role === "user" ? "text-white/60" : "text-white/40",
+                  "max-w-[85%] rounded-2xl px-3 py-2 text-[13px] leading-snug",
+                  m.role === "user"
+                    ? "ml-auto bg-emerald-600 text-white"
+                    : "bg-white/[0.05] text-white/90",
                 )}
               >
-                {clock(m.at, locale)}
-              </time>
-            </li>
-          ))}
-        </ul>
-      )}
+                <p className="whitespace-pre-wrap break-words">{m.text}</p>
+                <time
+                  dateTime={new Date(m.at).toISOString()}
+                  className={cn(
+                    "mt-1 block text-[10px] tabular-nums",
+                    m.role === "user" ? "text-white/60" : "text-white/40",
+                  )}
+                >
+                  {clock(m.at, locale)}
+                </time>
+              </li>
+            ))}
+          </ul>
+        )}
 
-      {pending ? <AskTypingIndicator label={typingLabel} /> : null}
+        {pending ? <AskTypingIndicator label={typingLabel} /> : null}
 
-      {!empty && !pending && suggestions.length > 0 ? (
-        <div className="flex flex-wrap gap-1.5" data-testid="ask-suggestions">
-          {suggestions.map((suggestion) => (
-            <button
-              key={suggestion.prompt}
-              type="button"
-              onClick={() => onPrompt(suggestion.prompt)}
-              className="rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[11px] font-medium text-white/80 transition hover:border-emerald-400/50 hover:bg-emerald-500/10"
-            >
-              {suggestion.label}
-            </button>
-          ))}
-        </div>
+        {!empty && !pending && suggestions.length > 0 ? (
+          <div className="flex flex-wrap gap-1.5" data-testid="ask-suggestions">
+            {suggestions.map((suggestion) => (
+              <button
+                key={suggestion.prompt}
+                type="button"
+                onClick={() => onPrompt(suggestion.prompt)}
+                className="rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[11px] font-medium text-white/80 transition hover:border-emerald-400/50 hover:bg-emerald-500/10"
+              >
+                {suggestion.label}
+              </button>
+            ))}
+          </div>
+        ) : null}
+
+        {/* Scroll target. Empty by design: it marks the end of the thread. */}
+        <div ref={endRef} aria-hidden="true" />
+      </div>
+
+      {showNewMessages ? (
+        <button
+          type="button"
+          data-testid="ask-new-messages"
+          onClick={jumpToEnd}
+          className="absolute bottom-2 left-1/2 -translate-x-1/2 rounded-full border border-emerald-400/40 bg-neutral-900/95 px-3 py-1 text-[11px] font-semibold text-emerald-200 shadow-lg backdrop-blur"
+        >
+          {newMessagesLabel} ↓
+        </button>
       ) : null}
     </div>
   );

@@ -32,17 +32,67 @@ export function recognizerLangFor(locale: Locale, navigatorLang?: string): strin
 }
 
 /** Minimal shape of a SpeechSynthesisVoice we need for picking. */
-export type VoiceLike = { lang: string; name?: string; default?: boolean };
+export type VoiceLike = { lang: string; name?: string; voiceURI?: string; default?: boolean };
+
+/**
+ * Names browsers give their good voices. A "Natural"/"Online" voice reads far
+ * better than the legacy one shipped alongside it, and users recognise the
+ * wording, so it breaks ties inside the same language tier.
+ */
+const QUALITY_MARKERS: ReadonlyArray<{ rx: RegExp; weight: number }> = [
+  { rx: /\bnatural\b/i, weight: 30 },
+  { rx: /\bonline\b/i, weight: 20 },
+  { rx: /\b(premium|enhanced|neural)\b/i, weight: 10 },
+];
+
+/** Index of the first preference regex the tag satisfies, or -1. */
+function tierFor(lang: string, prefs: readonly RegExp[]): number {
+  for (let i = 0; i < prefs.length; i++) if (prefs[i].test(lang)) return i;
+  return -1;
+}
+
+/**
+ * Voices for `locale`, best first.
+ *
+ * Ordering is: language tier (exact BCP-47 tag, then the documented regional
+ * fallbacks, then the bare base language), then voice quality by name, then the
+ * browser's own default flag, then the order the browser handed them over. The
+ * last key makes the sort stable, so an unchanged device never reshuffles.
+ *
+ * Voices sharing no language with the locale are dropped rather than ranked
+ * last: a Japanese voice is not a worse English voice, it is not an English
+ * voice.
+ */
+export function rankVoices<V extends VoiceLike>(
+  voices: readonly V[],
+  locale: Locale,
+  limit = 5,
+): V[] {
+  if (!voices || voices.length === 0 || limit <= 0) return [];
+  const prefs = voicePrefsFor(locale);
+
+  const scored: Array<{ voice: V; tier: number; quality: number; index: number }> = [];
+  for (let index = 0; index < voices.length; index++) {
+    const voice = voices[index];
+    const tier = tierFor(voice.lang ?? "", prefs);
+    if (tier < 0) continue;
+
+    const haystack = `${voice.name ?? ""} ${voice.voiceURI ?? ""}`;
+    let quality = 0;
+    for (const marker of QUALITY_MARKERS) if (marker.rx.test(haystack)) quality += marker.weight;
+    if (voice.default) quality += 5;
+
+    scored.push({ voice, tier, quality, index });
+  }
+
+  scored.sort((a, b) => a.tier - b.tier || b.quality - a.quality || a.index - b.index);
+  return scored.slice(0, limit).map((s) => s.voice);
+}
 
 /**
  * Pick the best synthesis voice for a locale from a candidate list.
  * Returns `null` when nothing matches even the base language.
  */
 export function pickBestVoice<V extends VoiceLike>(voices: readonly V[], locale: Locale): V | null {
-  if (!voices || voices.length === 0) return null;
-  for (const rx of voicePrefsFor(locale)) {
-    const hit = voices.find((v) => rx.test(v.lang));
-    if (hit) return hit;
-  }
-  return null;
+  return rankVoices(voices, locale, 1)[0] ?? null;
 }

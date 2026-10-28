@@ -35,11 +35,12 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useI18n, LOCALES, LOCALE_META, type Locale } from "@/lib/i18n";
-import { LOCALE_TO_BCP47, recognizerLangFor, pickBestVoice } from "@/lib/ask-ilwir/voice-locale";
+import { recognizerLangFor, pickBestVoice } from "@/lib/ask-ilwir/voice-locale";
 import { classifyAsk } from "@/lib/ask-ilwir/intent";
 import { chipsForIntent, type ReplyChip } from "@/lib/ask-ilwir/reply-chips";
 import { homeGuides } from "@/lib/ask-ilwir/guide-cards";
 import { AskMessageList, type AskMessage } from "@/components/ask-ilwir/AskMessageList";
+import { AskVoicePicker } from "@/components/ask-ilwir/AskVoicePicker";
 
 // Auto-hide route guards. Pathname prefixes hide the pill entirely.
 // Store + product surfaces own the bottom-right zone with the sticky buy bar,
@@ -870,10 +871,10 @@ function FloatingAskPillInner() {
   if (dismissed && !open) return null;
 
   const promptsForMode = PROMPTS_BY_MODE[mode];
-  const effLocaleBase = (LOCALE_TO_BCP47[effectiveLocale] || "en").split("-")[0];
-  const usableVoices = voices.filter((v) => new RegExp(`^${effLocaleBase}`, "i").test(v.lang));
-  const showVoicePicker = speakOn && usableVoices.length > 1;
-  const noGoodVoice = synthesisAvailable && hydrated && voices.length === 0;
+  // The picker owns the "which voices" question: it ranks by locale, shows a
+  // shortlist, and has its own honest note for unsupported browsers. The pill
+  // only decides whether voice is on at all.
+  const showVoicePicker = speakOn && hydrated;
 
   return (
     <>
@@ -1086,33 +1087,29 @@ function FloatingAskPillInner() {
               ))}
             </div>
 
-            {/* Optional voice picker */}
+            {/* Voice picker — curated shortlist, full list behind a search */}
             {showVoicePicker && (
               <div className="px-4 pt-2">
-                <label className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-white/50">
-                  Voice
-                </label>
-                <select
-                  value={voiceURI ?? ""}
-                  onChange={(e) => {
-                    const v = e.target.value || null;
-                    setVoiceURI(v);
-                    writePrefs({ voiceURI: v });
+                <AskVoicePicker
+                  voices={voices}
+                  locale={effectiveLocale}
+                  selectedURI={voiceURI}
+                  onSelect={(uri) => {
+                    setVoiceURI(uri);
+                    writePrefs({ voiceURI: uri });
+                    logCompanion("voice_selected");
                   }}
-                  className="w-full rounded-lg border border-white/10 bg-white/[0.04] px-2 py-1 text-xs text-white"
-                >
-                  {usableVoices.map((v) => (
-                    <option key={v.voiceURI} value={v.voiceURI} className="bg-neutral-900">
-                      {v.name} · {v.lang}
-                    </option>
-                  ))}
-                </select>
+                  supported={synthesisAvailable}
+                  labels={{
+                    label: t("ask.voice.label"),
+                    more: t("ask.voice.more"),
+                    search: t("ask.voice.search"),
+                    unsupported: t("ask.voice.unsupported"),
+                    none: t("ask.voice.none"),
+                    noMatches: t("ask.voice.noMatches"),
+                  }}
+                />
               </div>
-            )}
-            {speakOn && noGoodVoice && (
-              <p className="px-4 pt-2 text-[11px] text-amber-300/90">
-                Text mode is ready. Voice is not supported on this browser.
-              </p>
             )}
 
             {statusNote && (
@@ -1134,9 +1131,11 @@ function FloatingAskPillInner() {
                 <span>{errorNote}</span>
               </div>
             )}
-            {/* Body */}
-            <div className="flex-1 overflow-y-auto px-4 pt-3">
-              <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-3">
+            {/* Body. The thread owns its own scroll region (T031), so this is a
+                flex column that may shrink — not a second overflow container,
+                which would clip the list's own scrolling and its jump control. */}
+            <div className="flex min-h-0 flex-1 flex-col px-4 pt-3 pb-1">
+              <div className="flex min-h-0 flex-1 flex-col rounded-2xl border border-white/10 bg-white/[0.03] p-3">
                 <AskMessageList
                   messages={messages}
                   prompts={promptsForMode}
@@ -1146,6 +1145,7 @@ function FloatingAskPillInner() {
                   }}
                   locale={locale}
                   typingLabel={t("ask.pill.thinking")}
+                  newMessagesLabel={t("ask.pill.newMessages")}
                   suggestions={suggestions.map((chip) => ({
                     label: t(chip.labelKey),
                     prompt: chip.prompt,
