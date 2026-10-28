@@ -73,3 +73,13 @@ export function autoContentAutopublish(): boolean {
 export function merchantFeedsEnabled(): boolean {
   return envOn("MERCHANT_FEEDS_ENABLED", "VITE_MERCHANT_FEEDS_ENABLED");
 }
+
+/**
+ * WhatsApp review links (026 T052). Default OFF and it stays off until the owner
+ * links the WhatsApp Business connector (T057) and submits the template. This is
+ * the outer gate: the sender also requires the connector, the player's opt-in
+ * and the monthly cap. Off here means no message is even attempted.
+ */
+export function whatsappReviewLinksEnabled(): boolean {
+  return envOn("WHATSAPP_REVIEW_LINKS", "VITE_WHATSAPP_REVIEW_LINKS");
+}
