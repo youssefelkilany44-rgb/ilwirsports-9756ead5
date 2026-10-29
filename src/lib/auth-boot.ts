@@ -21,6 +21,7 @@ import { clearAuthLapse, markAuthLapse } from "@/lib/auth-lapse";
 import { consumeDeepLink, peekDeepLink } from "@/lib/deferred-deeplink";
 import { navLog } from "@/lib/nav-log";
 import { reconcilePersonalizationActor } from "@/lib/personalization-draft-session";
+import { resetQueryCacheForSignOut } from "@/lib/query-client-registry";
 
 /**
  * Replay any stashed premium deep link after a successful sign-in.
@@ -271,6 +272,10 @@ function startBoot(): Promise<void> {
           if (event === "SIGNED_IN") setTimeout(() => replayDeferredDeepLinkOnAuth(), 0);
         } else if (event === "SIGNED_OUT") {
           markAuthLapse();
+          // 026 T046: every cached query belongs to the account that just
+          // left. Emptying the cache here is what stops a second account in
+          // the same tab from being painted with the first one's data.
+          resetQueryCacheForSignOut();
         }
         // Any auth event also implies "we know the answer now".
         if (!state.ready) finish();

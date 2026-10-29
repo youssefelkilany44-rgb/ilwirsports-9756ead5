@@ -7,6 +7,7 @@ import { QueryClient } from "@tanstack/react-query";
 import { createRouter, useRouter } from "@tanstack/react-router";
 import { routeTree } from "./routeTree.gen";
 import { createAppQueryClient } from "./lib/query-client";
+import { registerQueryClient } from "./lib/query-client-registry";
 import { reportClientError } from "./lib/error-reporter";
 import { plantBackReferrer } from "./components/navigation/BackButton";
 
@@ -90,6 +91,9 @@ function DefaultErrorComponent({ error: rawError, reset }: ErrorComponentProps) 
 
 export const getRouter = () => {
   const queryClient: QueryClient = createAppQueryClient();
+  // 026 T046: auth-boot empties this cache on SIGNED_OUT. It cannot import
+  // React Query itself, so the client is registered here.
+  registerQueryClient(queryClient);
 
   const router = createRouter({
     routeTree,

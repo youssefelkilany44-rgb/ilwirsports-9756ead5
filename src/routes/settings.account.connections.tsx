@@ -10,6 +10,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable";
 import { toast } from "sonner";
 import { useI18n } from "@/lib/i18n";
+import { useUserId } from "@/hooks/use-user-id";
 import { BackButton } from "@/components/navigation/BackButton";
 
 export const Route = createFileRoute("/settings/account/connections")({
@@ -171,9 +172,14 @@ function ConnectionsPage() {
 }
 
 function AssistantSection() {
+  // 026 T046: the key carries the actor. Without it a second account in the
+  // same tab is served the first account's connection badge until the
+  // refetch lands — the content was always server-scoped, the badge was not.
+  const userId = useUserId();
   const { data, isLoading } = useQuery({
-    queryKey: ["mcp", "assistant-status"],
+    queryKey: ["mcp", "assistant-status", userId],
     queryFn: () => getMyAssistantStatus(),
+    enabled: !!userId,
     retry: false,
     staleTime: 60_000,
   });
