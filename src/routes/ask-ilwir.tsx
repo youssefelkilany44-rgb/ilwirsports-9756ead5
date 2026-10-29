@@ -8,6 +8,7 @@ import { getMcpConnectionStatus, type McpConnectionStatus } from "@/lib/mcp-conn
 import { copyTextWithFallback } from "@/lib/clipboard";
 import { useAuth } from "@/lib/auth";
 import { MCP_SERVER_URL } from "@/lib/mcp-url";
+import { validateAskSearch } from "@/lib/ask-ilwir/deep-link";
 
 const STATUS_CACHE_KEY = "ilwir.mcpConnectionStatus.v1";
 type CachedStatus = { data: McpConnectionStatus | null; error: boolean; at: number };
@@ -44,6 +45,10 @@ export const Route = createFileRoute("/ask-ilwir")({
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
+  // 026 T038: `?chat=open` opens the pill's sheet on a cold load; the pill
+  // reads the same string. `?setup=assistant` scrolls the setup block into
+  // view. Unknown values are dropped, never an error — this page is public.
+  validateSearch: validateAskSearch,
   component: AskIlwirPage,
 });
 
@@ -208,6 +213,13 @@ const UGC_SCRIPTS: ReadonlyArray<{
 const PILLARS = ["Iman", "Leadership", "Workrate", "Ikhlas", "Respect"];
 
 function AskIlwirPage() {
+  const search = Route.useSearch();
+  useEffect(() => {
+    if (search.setup !== "assistant") return;
+    const el = document.getElementById("assistant-setup");
+    el?.scrollIntoView?.({ block: "center", behavior: "smooth" });
+    el?.focus?.();
+  }, [search.setup]);
   return (
     <main className="min-h-dvh bg-background pb-24 text-pearl">
       <section className="relative overflow-hidden px-5 pt-10 pb-8">
@@ -370,7 +382,13 @@ function AskIlwirPage() {
 
 function AskIlwirConnectionShell({ children }: { children: ReactNode }) {
   return (
-    <div className="flex flex-col items-stretch gap-2 sm:flex-row sm:items-center">{children}</div>
+    <div
+      id="assistant-setup"
+      tabIndex={-1}
+      className="flex scroll-mt-24 flex-col items-stretch gap-2 outline-none sm:flex-row sm:items-center"
+    >
+      {children}
+    </div>
   );
 }
 

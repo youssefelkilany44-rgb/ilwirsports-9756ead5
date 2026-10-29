@@ -42,6 +42,7 @@ import { homeGuides } from "@/lib/ask-ilwir/guide-cards";
 import { AskMessageList, type AskMessage } from "@/components/ask-ilwir/AskMessageList";
 import { AskVoicePicker } from "@/components/ask-ilwir/AskVoicePicker";
 import { redactRoute, worshipSafeDetails } from "@/lib/privacy/worship-boundary";
+import { parseAskDeepLink } from "@/lib/ask-ilwir/deep-link";
 
 // Auto-hide route guards. Pathname prefixes hide the pill entirely.
 // Store + product surfaces own the bottom-right zone with the sticky buy bar,
@@ -427,6 +428,14 @@ function FloatingAskPillInner() {
   // Effective locale for voice/recognizer: chat override wins, else app locale.
 
   const effectiveLocale: Locale = (chatLocale ?? locale) as Locale;
+
+  // 026 T038: a cold load of /ask-ilwir?chat=open must open the sheet. The
+  // route only accepts `chat=open`; an unknown value parses to false, so a
+  // stale campaign link cannot open a panel the player did not ask for.
+  React.useEffect(() => {
+    if (!hydrated || !isBrowser()) return;
+    if (parseAskDeepLink(window.location.search).open) setOpen(true);
+  }, [hydrated]);
 
   const openSheet = React.useCallback(() => {
     if (isBrowser()) {

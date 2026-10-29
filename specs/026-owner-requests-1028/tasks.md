@@ -130,9 +130,13 @@ exact 1-line change into your lane status file for the coordinator.
 
 Every row below was checked against the working tree, not against the PRD's own claim. T040–T042 are already used by N4, so the harvest continues at T043.
 
-- [ ] T038 [N3] Ask-open deep link (MSG-FR-10 / ORL D2) — `src/routes/ask-ilwir.tsx` has **no** `validateSearch`, and the assistant CTA on `src/routes/settings.account.connections.tsx:209-218` links to `/connect`, not to Ask. D2 asks for an *already-open* conversation/setup, "not merely redirecting to an informational Ask marketing page" — today it does not reach Ask at all.
-  - Add `validateSearch` accepting `chat=open|closed` and `setup=assistant`, and have the pill open the sheet (and the setup section) from a cold load, not only from a mounted navigation. Files: `src/routes/ask-ilwir.tsx`, `src/components/ask-ilwir/FloatingAskPill.tsx`, `src/routes/settings.account.connections.tsx`.
-  - Test: `src/test/026-ask-open-deeplink.test.tsx` — cold URL with `chat=open` renders the thread; `setup=assistant` lands on the setup step; **negative control**: an unknown `chat` value must not open the sheet.
+- [x] T038 [N3] Ask-open deep link (MSG-FR-10 / ORL D2) — done 2026-10-29 `w-ms-1028`: `src/test/026-ask-open-deeplink.test.tsx` 7/7.
+  - `src/lib/ask-ilwir/deep-link.ts` (new) owns the rule: `parseAskDeepLink("?chat=open")` opens, `?chat=closed`, absent, `OPEN` and `banana` all leave the sheet shut. The pill reads it once after hydration, so a **cold** load of `/ask-ilwir?chat=open` renders the thread with no click.
+  - `src/routes/ask-ilwir.tsx` now has `validateSearch`. It returns **optional** keys (`{ chat?, setup? }`) — a validator that returns required keys makes the router demand `search` on every `<Link to="/ask-ilwir">`, which tsc caught at `deep.walkthrough.$id.tsx:174` before it shipped. Junk values are dropped, never an error, because this page is public.
+  - `?setup=assistant` scrolls `#assistant-setup` (the connection shell) into view and focuses it.
+  - Negative controls: the pill's `setOpen(true)` replaced by `void 0` → 1 red; `params.get("chat") === "open"` replaced by `params.has("chat")` → 2 red. Both restored, 7/7.
+  - Lint note: the pill and the route each carry the same number of eslint findings as at HEAD (23 and 1); none of them fall inside the blocks added here.
+
 - [ ] T039 [N3] One connect-guide model (MSG-FR-11 / ORL D4) — `src/lib/ask-ilwir/connect-guide.ts` does not exist; `/connect` and `/ask-ilwir/connect` are two separate surfaces with their own step copy.
   - Extract the step model (platform → copy/manual fallback → external browser → consent/read/revoke state) into one module both routes render. Guidance must admit an unsupported plan rather than promising a permanent menu path.
   - Test: `src/test/026-connect-guide-parity.test.ts` — both routes render the same step ids in the same order; a failed consent read shows the manual fallback, never a "connected" badge. Owner gate: the *real* connector consent/revoke test needs the owner's scope approval; the model itself does not.
