@@ -185,12 +185,18 @@ function OutdoorWeather({
         <div className="flex items-center gap-2">
           <span className={cn("h-1.5 w-1.5 rounded-full", accent.dot)} />
           <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-mist">
-            Forecast near kickoff
+            Kickoff forecast
           </p>
         </div>
-        <p className={cn("text-[10px] font-bold uppercase tracking-[0.22em]", accent.text)}>
+        <span
+          className={cn(
+            "rounded-full border px-2.5 py-0.5 text-[10px] font-semibold capitalize",
+            accent.ring,
+            accent.text,
+          )}
+        >
           {data.condition}
-        </p>
+        </span>
       </div>
       <div className="grid grid-cols-5 divide-x divide-white/5">
         <Cell

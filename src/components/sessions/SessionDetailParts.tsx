@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { BackButton } from "@/components/navigation/BackButton";
 import { AvatarTier, asDisplayTier } from "@/components/identity/AvatarTier";
+import { useOpenPlayer } from "@/components/identity/PlayerIdentityProvider";
 import { VerifiedTick } from "@/components/identity/VerifiedTick";
 import { MutualContextChip } from "@/components/identity/MutualContextChip";
 import { useMutualContext } from "@/hooks/use-mutual-context";
@@ -484,6 +485,7 @@ export function ParticipantsSection({
   isHost: boolean;
   sessionId: string;
 }) {
+  const openPlayer = useOpenPlayer();
   const otherIds = participants
     .map((p) => p.user_id)
     .filter((id): id is string => !!id && id !== meId);
@@ -612,9 +614,17 @@ export function ParticipantsSection({
             );
           }
           return (
-            <div key={p.id} className={baseClass}>
+            // Tapping a player opens their quick profile inside the session
+            // (global PlayerQuickSheet) — it never navigates away from the page.
+            <button
+              key={p.id}
+              type="button"
+              onClick={() => openPlayer(p.user_id)}
+              className={`${baseClass} transition hover:border-emerald-glow/60 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow`}
+              aria-label={`View ${p.profiles?.display_name ?? "player"}'s profile`}
+            >
               {pillInner}
-            </div>
+            </button>
           );
         })}
       </div>

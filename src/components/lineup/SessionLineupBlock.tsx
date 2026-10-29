@@ -103,6 +103,8 @@ export function buildLineupShareText(input: {
   title: string;
   startAt: string | null;
   venue?: string | null;
+  /** Host display name — the message says who is running the session. */
+  hostName?: string | null;
   joinPath: string;
   origin?: string;
   /** Localised label for bench spots ("Sub 1"). Defaults to English. */
@@ -157,6 +159,7 @@ export function buildLineupShareText(input: {
     dayLabel,
     timeLabel,
     venue: input.venue ?? null,
+    hostName: input.hostName ?? null,
     teams,
     joinPath: input.joinPath,
     origin: input.origin,

@@ -55,26 +55,31 @@ export function PerkGate({
   const brand = need === "plus" ? TIER_LABEL[need] : `ILWIR ${TIER_LABEL[need]}`;
 
   return (
-    <div className="relative overflow-hidden rounded-2xl border border-gold/30 bg-card/30">
-      <div className="pointer-events-none select-none blur-md opacity-60" aria-hidden>
+    <div className="relative overflow-hidden rounded-2xl border border-gold/35 bg-card/30 shadow-gold-soft">
+      {/* Gold hairline — the tier signal, kept to one line so it stays premium. */}
+      <span
+        aria-hidden
+        className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-gold/70 to-transparent"
+      />
+      <div className="pointer-events-none select-none blur-md opacity-50" aria-hidden>
         {children}
       </div>
-      <div className="absolute inset-0 grid place-items-center bg-gradient-to-b from-black/40 to-black/70 p-4 text-center">
-        <div className="space-y-2">
-          <div className="inline-flex items-center gap-1.5 rounded-full border border-gold/40 bg-gold/10 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.22em] text-gold">
-            <Lock className="h-3 w-3" /> {TIER_LABEL[need]} perk
+      <div className="absolute inset-0 grid place-items-center bg-gradient-to-b from-onyx/50 via-onyx/65 to-onyx/85 p-4 text-center">
+        <div className="space-y-2.5">
+          <div className="inline-flex items-center gap-1.5 rounded-full border border-gold/50 bg-gold/12 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.24em] text-gold shadow-[0_0_20px_-6px_var(--gold)]">
+            <Lock className="h-3 w-3" aria-hidden /> {TIER_LABEL[need]} perk
           </div>
-          <p className="font-display text-sm font-bold text-pearl">
+          <p className="font-display text-[15px] font-bold leading-tight text-pearl">
             {t("gate.unlockWith", { tier: brand })}
           </p>
-          <p className="text-[11px] font-semibold text-gold/90">
+          <p className="text-[11px] font-semibold tabular-nums text-gold/90">
             {t("gate.pricePerMonth", { amount: price })}
           </p>
           {flagOn ? (
             <Link
               to={"/membership" as never}
               hash={need}
-              className="inline-flex items-center rounded-full bg-gold px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-onyx hover:bg-gold/90"
+              className="inline-flex min-h-11 items-center justify-center rounded-full bg-gradient-to-r from-gold to-[var(--gold-ink,var(--gold))] px-5 text-[11px] font-bold uppercase tracking-[0.18em] text-onyx shadow-[0_8px_24px_-10px_var(--gold)] transition hover:brightness-105 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-2 focus-visible:ring-offset-onyx"
             >
               {t("gate.upgradeCta")}
             </Link>

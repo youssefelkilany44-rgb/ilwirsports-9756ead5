@@ -10,6 +10,7 @@ const BASE: WhatsAppListInput = {
   dayLabel: "Sat 1 Nov",
   timeLabel: "8:30 PM",
   venue: "Gelanggang Sukan, Shah Alam",
+  hostName: "Amir",
   teams: [
     {
       name: "Team Green",
@@ -46,6 +47,7 @@ describe("FR-015 WhatsApp list text", () => {
       "Futsal 5v5 at Gelanggang Sukan",
       "Sat 1 Nov, 8:30 PM MYT",
       "Venue: Gelanggang Sukan, Shah Alam",
+      "Hosted by: Amir",
       "",
       "Team Green",
       "  Goalkeeper  Amir ✅",
@@ -64,6 +66,8 @@ describe("FR-015 WhatsApp list text", () => {
       "Open spots: 6",
       "",
       "Join: https://ilwirsports.app/join/futsal-gelanggang-1nov",
+      "",
+      "Iman • Leadership • Workrate • Ikhlas • Respect",
     ].join("\n");
     expect(buildWhatsAppListText(BASE)).toBe(expected);
   });
@@ -71,7 +75,18 @@ describe("FR-015 WhatsApp list text", () => {
   it("omits the venue line when none is given, and the origin when none is given", () => {
     const text = buildWhatsAppListText({ ...BASE, venue: null, origin: undefined });
     expect(text.split("\n")).not.toContain("Venue: Gelanggang Sukan, Shah Alam");
-    expect(text.endsWith("Join: /join/futsal-gelanggang-1nov")).toBe(true);
+    expect(text).toContain("Join: /join/futsal-gelanggang-1nov");
+  });
+
+  it("omits the host line when no host name is given", () => {
+    const text = buildWhatsAppListText({ ...BASE, hostName: null });
+    expect(text).not.toContain("Hosted by:");
+  });
+
+  it("always ends with the five pillars", () => {
+    const text = buildWhatsAppListText({ ...BASE, hostName: undefined });
+    expect(text.endsWith("Iman • Leadership • Workrate • Ikhlas • Respect")).toBe(true);
+    expect(text).not.toContain("Brotherhood");
   });
 
   it("never shows a phone, email or payment reference, even when present in the input", () => {

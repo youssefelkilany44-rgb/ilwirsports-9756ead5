@@ -42,7 +42,21 @@ export type NearestMosqueResult = NearestMosqueHit | NearestMosqueMiss;
 //     move, so hits are cached for 30 days; misses / failures use a
 //     shorter TTL so a transient Overpass outage clears quickly.
 const HIT_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
-const MISS_TTL_MS = 30 * 60 * 1000; // 30 minutes
+const MISS_TTL_MS = 30 * 60 * 1000; // 30 minutes — a genuine "nothing here"
+// A failed lookup is not evidence that no mosque exists. Cache outages briefly
+// so one Overpass wobble does not hide the mosque for half an hour.
+const UNAVAILABLE_TTL_MS = 5 * 60 * 1000;
+
+/**
+ * Overpass is a shared free API and each instance goes down independently.
+ * Rotating mirrors on retry is the difference between "Couldn't reach the
+ * mosque directory" and a result.
+ */
+const OVERPASS_ENDPOINTS = [
+  "https://overpass-api.de/api/interpreter",
+  "https://overpass.kumi.systems/api/interpreter",
+  "https://overpass.private.coffee/api/interpreter",
+] as const;
 const cache = new Map<string, { at: number; ttl: number; value: NearestMosqueResult }>();
 
 // --- Rate limiting + backoff for Overpass ---------------------------------
@@ -186,8 +200,9 @@ async function runLookup(
       for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
         const controller = new AbortController();
         const t = setTimeout(() => controller.abort(), 8000);
+        const endpoint = OVERPASS_ENDPOINTS[attempt % OVERPASS_ENDPOINTS.length]!;
         try {
-          const res = await fetch("https://overpass-api.de/api/interpreter", {
+          const res = await fetch(endpoint, {
             method: "POST",
             headers: {
               "content-type": "application/x-www-form-urlencoded",
@@ -223,7 +238,7 @@ async function runLookup(
       cache_source: "overpass",
       overpass_latency_ms: latencyMs,
     };
-    cache.set(key, { at: now, ttl: MISS_TTL_MS, value: miss });
+    cache.set(key, { at: now, ttl: UNAVAILABLE_TTL_MS, value: miss });
     // Best-effort persist the miss so the next server also sees it.
     if (admin) {
       await (admin as any)
@@ -234,7 +249,7 @@ async function runLookup(
             found: false,
             payload: miss,
             fetched_at: new Date(now).toISOString(),
-            ttl_ms: MISS_TTL_MS,
+            ttl_ms: UNAVAILABLE_TTL_MS,
           },
           { onConflict: "cache_key" },
         )
@@ -432,8 +447,9 @@ async function runList(
       for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
         const controller = new AbortController();
         const t = setTimeout(() => controller.abort(), 8000);
+        const endpoint = OVERPASS_ENDPOINTS[attempt % OVERPASS_ENDPOINTS.length]!;
         try {
-          const res = await fetch("https://overpass-api.de/api/interpreter", {
+          const res = await fetch(endpoint, {
             method: "POST",
             headers: {
               "content-type": "application/x-www-form-urlencoded",

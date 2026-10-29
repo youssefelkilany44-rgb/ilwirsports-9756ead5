@@ -10,6 +10,7 @@
  * element that was focused before it opened, and results go to an aria-live region.
  */
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { ArrowRight } from "lucide-react";
 import { PremiumButton } from "@/components/ui/ilwir";
 import { LineupTeamTabs } from "@/components/lineup/LineupTeamTabs";
 import type { LineupView } from "@/components/lineup/types";
@@ -185,6 +186,37 @@ export function HostMoveSheet({
             slot: slots.find((slot) => slot.key === player.slot)?.label ?? player.slot,
             team: teamName(player.teamIndex),
           })}
+        </p>
+
+        {/* From → to, stated plainly. The server never swaps, so saying so here
+            stops the host hunting for a swap control that does not exist. */}
+        <div className="mt-4 grid grid-cols-[1fr_auto_1fr] items-center gap-2 rounded-2xl border border-border bg-background/40 p-3">
+          <div className="min-w-0">
+            <p className="text-[9px] font-bold uppercase tracking-[0.22em] text-mist">From</p>
+            <p className="mt-0.5 truncate text-sm font-semibold text-pearl">
+              {teamName(player.teamIndex)} ·{" "}
+              {slots.find((slot) => slot.key === player.slot)?.label ?? player.slot}
+            </p>
+          </div>
+          <ArrowRight className="h-4 w-4 shrink-0 text-gold" aria-hidden />
+          <div className="min-w-0">
+            <p className="text-[9px] font-bold uppercase tracking-[0.22em] text-mist">To</p>
+            <p
+              className={`mt-0.5 truncate text-sm font-semibold ${
+                pick ? "text-emerald-glow" : "text-mist"
+              }`}
+            >
+              {pick
+                ? `${teamName(pick.teamIndex)} · ${
+                    slots.find((slot) => slot.key === pick.slot)?.label ?? pick.slot
+                  }`
+                : "Pick an empty slot"}
+            </p>
+          </div>
+        </div>
+        <p className="mt-2 text-[11px] leading-relaxed text-mist">
+          This moves one player into an empty slot — it does not swap two players. To swap, move
+          one of them to the bench first.
         </p>
 
         <div className="mt-4 space-y-4">

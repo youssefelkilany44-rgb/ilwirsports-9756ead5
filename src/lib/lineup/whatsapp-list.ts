@@ -27,12 +27,17 @@ export type WhatsAppListInput = {
   /** Start time in Malaysia time, for example "8:30 PM". */
   timeLabel: string;
   venue?: string | null;
+  /** Host display name. The only personal data added by this builder. */
+  hostName?: string | null;
   teams: readonly WhatsAppTeam[];
   /** Relative join path, for example "/join/<slug>". */
   joinPath: string;
   /** Optional origin, for example "https://ilwirsports.app", prefixed to joinPath. */
   origin?: string;
 };
+
+/** Brand truth. Fixed order, never localised, never abbreviated. */
+export const ILWIR_PILLARS_LINE = "Iman • Leadership • Workrate • Ikhlas • Respect";
 
 const STANDARD_LABELS = new Set(["Confirmed", "Paid"]);
 
@@ -47,6 +52,8 @@ function slotLine(slot: WhatsAppSlot): string {
 export function buildWhatsAppListText(input: WhatsAppListInput): string {
   const lines: string[] = [input.title, `${input.dayLabel}, ${input.timeLabel} MYT`];
   if (input.venue) lines.push(`Venue: ${input.venue}`);
+  const host = input.hostName?.trim();
+  if (host) lines.push(`Hosted by: ${host}`);
 
   let openSpots = 0;
   for (const team of input.teams) {
@@ -57,7 +64,14 @@ export function buildWhatsAppListText(input: WhatsAppListInput): string {
     }
   }
 
-  lines.push("", `Open spots: ${openSpots}`, "", `Join: ${input.origin ?? ""}${input.joinPath}`);
+  lines.push(
+    "",
+    `Open spots: ${openSpots}`,
+    "",
+    `Join: ${input.origin ?? ""}${input.joinPath}`,
+    "",
+    ILWIR_PILLARS_LINE,
+  );
   return lines.join("\n");
 }
 

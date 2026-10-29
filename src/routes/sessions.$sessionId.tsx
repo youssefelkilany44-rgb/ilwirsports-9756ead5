@@ -1076,6 +1076,7 @@ function SessionDetailPageInner() {
           title: String(s.title ?? "Session"),
           startAt: s.start_at ?? null,
           venue: s.venue_name ?? null,
+          hostName: (s as any).host?.display_name ?? null,
           joinPath: (s as any).slug ? `/join/${(s as any).slug}` : `/sessions/${sessionId}`,
           origin: APP_ORIGIN,
           subLabel: t("sessions.lineup.sub"),

@@ -221,8 +221,8 @@ export function QiblaCompass({
                 transition: reduceMotion ? "none" : "transform 240ms ease-out",
               }}
             >
-              <circle cx={c} cy={c} r={r} className="fill-none stroke-gold/25" strokeWidth={1.5} />
-              <circle cx={c} cy={c} r={r - 10} className="fill-none stroke-white/5" strokeWidth={1} />
+              <circle cx={c} cy={c} r={r} className="fill-none stroke-gold/40" strokeWidth={1.5} />
+              <circle cx={c} cy={c} r={r - 10} className="fill-none stroke-white/10" strokeWidth={1} />
               {Array.from({ length: 72 }).map((_, i) => {
                 const a = ((i * 5 - 90) * Math.PI) / 180;
                 const major = i % 9 === 0;
@@ -234,7 +234,7 @@ export function QiblaCompass({
                     y1={c + inner * Math.sin(a)}
                     x2={c + r * Math.cos(a)}
                     y2={c + r * Math.sin(a)}
-                    className={major ? "stroke-gold/50" : "stroke-white/10"}
+                    className={major ? "stroke-gold/70" : "stroke-white/20"}
                     strokeWidth={major ? 1.5 : 1}
                   />
                 );
@@ -251,7 +251,7 @@ export function QiblaCompass({
                     dominantBaseline="central"
                     className={cn(
                       "text-[11px] font-semibold",
-                      cd.label === "N" ? "fill-gold" : "fill-mist",
+                      cd.label === "N" ? "fill-gold" : "fill-pearl/75",
                     )}
                   >
                     {cd.label}
@@ -265,7 +265,7 @@ export function QiblaCompass({
                 x2={markerX}
                 y2={markerY}
                 className={aligned ? "stroke-emerald-glow" : "stroke-gold"}
-                strokeWidth={3}
+                strokeWidth={4}
                 strokeLinecap="round"
               />
               <circle

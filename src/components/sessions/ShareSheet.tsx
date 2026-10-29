@@ -250,7 +250,9 @@ export function buildWhatsAppCaption(
     `🕒 ${when.day} • ${when.time}\n` +
     `${factLine}` +
     `${posterLine}` +
-    `\nBuilt on:\nWorkrate • Brotherhood • Respect\n\n` +
+    // The five pillars are fixed brand truth (Iman, Leadership, Workrate,
+    // Ikhlas, Respect). "Brotherhood" is off-brand — see ProductDetail.tsx.
+    `\nBuilt on:\nIman • Leadership • Workrate • Ikhlas • Respect\n\n` +
     `${tagline}\n\n` +
     `${ctaForState(state)}\n${url}`
   );
