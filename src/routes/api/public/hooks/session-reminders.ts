@@ -159,10 +159,15 @@ async function handler() {
     let body = override?.body ?? base.body;
 
     // Resolve roster + RSVP buckets. Host is NOT in the loop.
-    const { data: parts } = await supabaseAdmin
+    const { data: parts, error: partsErr } = await supabaseAdmin
       .from("session_participants")
       .select("user_id, status, moderation_status, rsvp_status, reconfirmed_at, promoted_at")
       .eq("session_id", s.id);
+    if (partsErr) {
+      // Never let a schema mismatch silently look like an empty roster.
+      console.error("[session-reminders] roster read failed", s.id, partsErr.message);
+      continue;
+    }
 
     const joined: {
       user_id: string;
