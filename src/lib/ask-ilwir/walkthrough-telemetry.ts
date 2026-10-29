@@ -13,6 +13,7 @@
  *  - fetch_failed    → error boundary reset (guide failed to load)
  */
 import { reportClientError } from "@/lib/error-reporter";
+import { redactRoute, worshipSafeDetails } from "@/lib/privacy/worship-boundary";
 
 export const LOADING_TIMEOUT_MS = 6000;
 
@@ -51,14 +52,16 @@ export function reportWalkthroughEvent(p: WalkthroughTelemetryPayload): void {
     void reportClientError({
       source: `walkthrough.${p.event}`,
       message: `walkthrough:${p.event} id=${p.id}`,
-      route: typeof window !== "undefined" ? window.location.pathname : null,
-      context: {
+      // 026 T045: same boundary as the companion log — no route on a worship
+      // surface, and no worship-shaped key in the context anywhere.
+      route: redactRoute(typeof window !== "undefined" ? window.location.pathname : null),
+      context: worshipSafeDetails({
         id: p.id,
         target: p.target ?? null,
         from: p.from ?? null,
         locale: p.locale ?? null,
         ...(p.extra ?? {}),
-      },
+      }, typeof window !== "undefined" ? window.location.pathname : null),
     });
   } catch {
     /* best-effort */

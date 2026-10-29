@@ -41,6 +41,7 @@ import { chipsForIntent, type ReplyChip } from "@/lib/ask-ilwir/reply-chips";
 import { homeGuides } from "@/lib/ask-ilwir/guide-cards";
 import { AskMessageList, type AskMessage } from "@/components/ask-ilwir/AskMessageList";
 import { AskVoicePicker } from "@/components/ask-ilwir/AskVoicePicker";
+import { redactRoute, worshipSafeDetails } from "@/lib/privacy/worship-boundary";
 
 // Auto-hide route guards. Pathname prefixes hide the pill entirely.
 // Store + product surfaces own the bottom-right zone with the sticky buy bar,
@@ -136,12 +137,16 @@ export type CompanionTelemetryDetail = {
 
 export function logCompanion(event: string, details?: Record<string, unknown>): void {
   if (!isBrowser()) return;
+  // 026 T045: worship use is private. On a worship surface the event carries
+  // neither the route nor any detail; elsewhere worship-shaped keys are
+  // dropped. See `@/lib/privacy/worship-boundary`.
+  const here = window.location?.pathname ?? null;
   const detail: CompanionTelemetryDetail = {
     event,
-    route: window.location?.pathname ?? null,
+    route: redactRoute(here),
     sessionState: document.readyState === "complete" ? "ready" : "hydrating",
     ts: Date.now(),
-    details,
+    details: worshipSafeDetails(details, here),
   };
   try {
     console.debug(`[AskILWIR] ${event}`, detail);
