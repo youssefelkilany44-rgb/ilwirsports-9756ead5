@@ -6453,3 +6453,28 @@ NEXT: coordinator reviews the 10 origin commits and reconciles `release/022`, re
   decision and a reviewed audience). Migration `20261029120000` is authored, **not applied**.
 - **NEXT:** coordinator applies `20261029120000`; owner publishes so `/version.json` stops serving
   `build: "unknown"`; then 022's Phase D rows can be measured instead of annotated.
+
+## 2026-10-29 (Phase B, batch 2 — worker `w-ms-1028`)
+
+- **DID:** closed 026 T038, T043, T044, T045, T046 — the five rows that carried security or
+  privacy weight in the T030 harvest. 026 is now 8 open, all owner-gated, coordinator-gated, or the
+  two remaining code rows (T039, T047) annotated as the next batch.
+- **EVIDENCE:** `026-companion-worship-boundary` 23, `026-connect-status-scope` 8,
+  `026-connect-status-signout-wiring` 2, `026-ask-action-state` 6, `026-companion-snapshot` 18,
+  `026-companion-snapshot-note` 6, `026-ask-open-deeplink` 7. Whole-suite regression: **55 files /
+  425 tests passed**. `tsc --noEmit` exit 0. `review-diff.cjs` **0 blocking, 0 non-blocking** across
+  44 files. `pre-push-main-guard.cjs` **OK**.
+- **FOUND (each caught by my own negative control, not by review):**
+  1. Key-dropping alone was not enough for T045 — `mode: "deen"` is a worship *value* behind a
+     generic key, so on a worship surface the whole detail is now dropped.
+  2. The first T046 test was weak: it called the reset directly, so it stayed green with the call
+     commented out of `auth-boot.ts`. Added a wiring test that drives the real `onAuthStateChange`.
+  3. The T046 source scanner filtered `"/test/"`, which never matches Windows `\test\` — so it was
+     scanning the file that contained its own planted literal.
+  4. `validateSearch` returning required keys made the router demand `search` on every
+     `<Link to="/ask-ilwir">`; `tsc` caught it at `deep.walkthrough.$id.tsx:174`.
+- **NOT DONE:** T039 and T047 (next code batch). T048 needs the owner's deployment **and** a build
+  that reports a real SHA — `/version.json` still serves `build: "unknown"`. No production build, no
+  live probe, no push of `main`.
+- **NEXT:** T039 (one connect-guide model) and T047 (role-scoped recipes) are the last two code rows
+  in 026. Everything else in 022–026 now names its gate.
