@@ -49,6 +49,15 @@ export interface CompletionSceneProps {
   /** Auto-dismiss after N ms; if onDone provided it fires at end. */
   autoCloseMs?: number;
   onDone?: () => void;
+  /**
+   * True while the work being celebrated is still in flight (e.g. the create
+   * request has not returned a real id yet). Holds the auto-close timer and the
+   * success chime/haptic until the parent flips it false, so a slow network can
+   * never dismiss the scene into a route that does not exist yet.
+   */
+  pending?: boolean;
+  /** Status line shown only while `pending` is true. */
+  pendingLabel?: string;
   children?: ReactNode;
 }
 
@@ -67,6 +76,8 @@ export function CompletionScene({
   icon: Icon = Check,
   autoCloseMs,
   onDone,
+  pending = false,
+  pendingLabel,
   children,
 }: CompletionSceneProps) {
   const t = TONES[tone];
@@ -83,10 +94,12 @@ export function CompletionScene({
   }, [open]);
 
   useEffect(() => {
-    if (!open || !autoCloseMs) return;
+    // While pending there is no countdown at all: the timer only starts once the
+    // parent confirms the real result, so autoCloseMs always measures from success.
+    if (!open || !autoCloseMs || pending) return;
     const id = setTimeout(() => onDone?.(), autoCloseMs);
     return () => clearTimeout(id);
-  }, [open, autoCloseMs, onDone]);
+  }, [open, autoCloseMs, onDone, pending]);
 
   useEffect(() => {
     if (!open || typeof window === "undefined") return;
@@ -101,6 +114,8 @@ export function CompletionScene({
   // Suppressed when the user prefers reduced motion or has muted ILWIR.
   useEffect(() => {
     if (!open) return;
+    // No success cue before there is a success — fires when pending clears instead.
+    if (pending) return;
     if (typeof window === "undefined") return;
     if (feedbackFiredRef.current) return;
     feedbackFiredRef.current = true;
@@ -143,7 +158,7 @@ export function CompletionScene({
     } catch {
       /* ignore audio failures (autoplay restrictions etc.) */
     }
-  }, [open]);
+  }, [open, pending]);
 
   const particles = Array.from({ length: 18 }, (_, i) => ({
     id: i,
@@ -350,6 +365,25 @@ export function CompletionScene({
                 className="mt-3 max-w-[28ch] text-sm leading-relaxed text-mist"
               >
                 {subtitle}
+              </motion.p>
+            )}
+
+            {pending && pendingLabel && (
+              <motion.p
+                data-testid="completion-pending"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={{ duration: 0.2 }}
+                className="mt-5 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-4 py-2 text-xs font-semibold text-mist"
+              >
+                <motion.span
+                  aria-hidden
+                  className="h-1.5 w-1.5 rounded-full"
+                  style={{ background: t.ring }}
+                  animate={reduced ? { opacity: 1 } : { opacity: [0.35, 1, 0.35] }}
+                  transition={reduced ? { duration: 0.2 } : { duration: 1.4, repeat: Infinity }}
+                />
+                {pendingLabel}
               </motion.p>
             )}
 

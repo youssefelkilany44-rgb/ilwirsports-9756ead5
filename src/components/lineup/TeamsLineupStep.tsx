@@ -114,8 +114,33 @@ export function lineupTeamsPayload(
   return names.map((name) => ({ name }));
 }
 
-/** The client check for a WhatsApp invite link. Blank is valid (no link). Same rule as the server. */
-export function whatsappLinkProblem(raw: string | null | undefined): string | null {
+/**
+ * Where the host sits when `include_host` is on, or null when there is no team
+ * sheet to sit on (sport without lineups, lineup off, or no formation yet).
+ *
+ * The wizard renders this picker and the submit path claims the same resolved
+ * seat, so what the host saw selected is exactly what gets claimed.
+ */
+export function hostSeatFromDraft(
+  sport: string | null | undefined,
+  format: string | null | undefined,
+  draft: TeamsLineupDraft | null | undefined,
+  teamIndex: unknown,
+  slotKey: unknown,
+): { teamIndex: number; slot: string } | null {
+  const d = draft ?? DEFAULT_TEAMS_LINEUP;
+  if (!d.enabled || !lineupSportSupported(sport)) return null;
+  const formation = resolveTeamsLineup(sport, format, d);
+  if (!formation) return null;
+  const teamCount = Math.max(2, Math.min(4, Number(d.teamCount) || 2));
+  const raw = Number(teamIndex);
+  const team = Number.isInteger(raw) ? Math.min(Math.max(0, raw), teamCount - 1) : 0;
+  const allowed = [...formation.slots.map((s) => s.key), "SUB"];
+  const slot = typeof slotKey === "string" && allowed.includes(slotKey) ? slotKey : allowed[0]!;
+  return { teamIndex: team, slot };
+}
+
+/** The client check for a WhatsApp invite link. Blank is valid (no link). Same rule as the server. */export function whatsappLinkProblem(raw: string | null | undefined): string | null {
   const url = (raw ?? "").trim();
   if (!url) return null;
   return WHATSAPP_INVITE.test(url) ? null : WHATSAPP_LINK_MESSAGE;

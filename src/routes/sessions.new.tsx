@@ -81,9 +81,13 @@ import {
   DEFAULT_TEAMS_LINEUP,
   lineupSavePayload,
   lineupTeamsPayload,
+  lineupSportSupported,
+  resolveTeamsLineup,
+  hostSeatFromDraft,
   whatsappLinkProblem,
 } from "@/components/lineup/TeamsLineupStep";
-import { saveSessionLineupSettings, setSessionWhatsappLink } from "@/lib/lineup/lineup.functions";
+import { HostSeatPicker, hostSeatSlotOptions } from "@/components/lineup/HostSeatPicker";
+import { claimLineupSpot, saveSessionLineupSettings, setSessionWhatsappLink } from "@/lib/lineup/lineup.functions";
 import { useI18n } from "@/lib/i18n";
 import { BackButton } from "@/components/navigation/BackButton";
 
@@ -180,6 +184,10 @@ const DEFAULT_FORM = {
   sport_settings: {} as Record<string, string | string[] | boolean>,
   // FR-011 Teams & lineup. Saved after the session exists; never blocks the create.
   lineup: DEFAULT_TEAMS_LINEUP,
+  // Where the host sits when `include_host` is on. Claimed after the lineup
+  // settings exist — a slot cannot exist before that.
+  host_team_index: 0,
+  host_slot_key: null as string | null,
 };
 
 const SESSION_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -410,6 +418,8 @@ function NewSessionPage() {
       return toast.error(Object.values(settingsErrors)[0]!);
     }
     setSubmitting(true);
+    // A previous attempt must never leak its real id into this attempt's scene.
+    setLiveSessionId(null);
     const lineupPayload = lineupSavePayload(form.sport_name, form.play_format, form.lineup);
     const lineupTeams = lineupPayload
       ? lineupTeamsPayload(form.lineup ?? DEFAULT_TEAMS_LINEUP, lineupPayload.team_count)
@@ -570,6 +580,32 @@ function NewSessionPage() {
           });
           if (!saved?.ok) {
             toast.message(t("sessions.lineup.createLineupSoft"));
+          } else if (form.include_host) {
+            // The host is a player: put them on the team sheet where they chose.
+            // Soft failure only — the session and the lineup are already saved.
+            const seat = hostSeatFromDraft(
+              form.sport_name,
+              form.play_format,
+              form.lineup,
+              form.host_team_index,
+              form.host_slot_key,
+            );
+            if (seat) {
+              try {
+                const claimed: any = await claimLineupSpot({
+                  data: {
+                    session_id: row.id,
+                    team_index: seat.teamIndex,
+                    slot: seat.slot,
+                  },
+                });
+                if (!claimed?.ok) {
+                  toast.message("Your seat was taken — pick another spot on the session page.");
+                }
+              } catch {
+                toast.message("Your seat was taken — pick another spot on the session page.");
+              }
+            }
           }
         } catch {
           toast.message(t("sessions.lineup.createLineupSoft"));
@@ -659,19 +695,27 @@ function NewSessionPage() {
       <CompletionScene
         open={!!completion}
         tone="emerald"
-        eyebrow="Session live"
+        eyebrow={liveSessionId ? "Session live" : "Creating session"}
         title={completion ? `${completion.title} is on.` : ""}
         subtitle={
-          completion?.seriesCreated
-            ? `${completion.seriesCreated + 1} sessions created in this series.`
-            : tagline || "Your matchday is locked in. Rally your squad and step on."
+          !liveSessionId
+            ? "Locking in your matchday."
+            : completion?.seriesCreated
+              ? `${completion.seriesCreated + 1} sessions created in this series.`
+              : tagline || "Your matchday is locked in. Rally your squad and step on."
         }
         icon={Flame}
         autoCloseMs={1700}
-        onDone={() =>
-          completion &&
-          navigate({ to: "/sessions/$sessionId", params: { sessionId: completion.id } })
-        }
+        // The scene opens on the optimistic row so the CTA feels instant, but it
+        // must not dismiss — and therefore must not navigate — until the server
+        // has returned the real session id.
+        pending={!!completion && !liveSessionId}
+        pendingLabel="Securing your pitch…"
+        onDone={() => {
+          // Never route on the optimistic id: /sessions/optimistic-* 404s.
+          if (!completion || !liveSessionId || !SESSION_ID_RE.test(liveSessionId)) return;
+          navigate({ to: "/sessions/$sessionId", params: { sessionId: liveSessionId } });
+        }}
       />
 
       <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-border/60 bg-background/80 px-5 py-3 backdrop-blur-xl">
@@ -1353,6 +1397,34 @@ function FormatStep({
             Exclude host
           </Pill>
         </div>
+
+        {(() => {
+          const lineup = form.lineup ?? DEFAULT_TEAMS_LINEUP;
+          if (!form.include_host) return null;
+          const seat = hostSeatFromDraft(
+            form.sport_name,
+            form.play_format,
+            lineup,
+            form.host_team_index,
+            form.host_slot_key,
+          );
+          if (!seat) return null;
+          const formation = resolveTeamsLineup(form.sport_name, form.play_format, lineup);
+          const slots = hostSeatSlotOptions(formation);
+          if (!slots.length) return null;
+          return (
+            <HostSeatPicker
+              teamCount={Math.max(2, Math.min(4, Number(lineup.teamCount) || 2))}
+              teamNames={lineup.teamNames}
+              slots={slots}
+              teamIndex={seat.teamIndex}
+              slotKey={seat.slot}
+              onChange={(next) =>
+                update({ host_team_index: next.teamIndex, host_slot_key: next.slotKey })
+              }
+            />
+          );
+        })()}
       </Field>
     </div>
   );
