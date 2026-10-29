@@ -28,6 +28,8 @@ import { updateReminderSettings, fetchReminderEvents } from "@/lib/profile.funct
 import { callServerFnWithRetry } from "@/lib/serverfn-client";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 import { useI18n } from "@/lib/i18n";
+import { getMyCompanionSnapshot } from "@/lib/companion.functions";
+import { CompanionSnapshotNote } from "@/components/profile/CompanionSnapshotNote";
 
 type Personality = "gentle" | "focused" | "competitive" | "spiritual";
 
@@ -121,6 +123,15 @@ export function ReminderCompanionCard({
   const { t } = useI18n();
   const { user } = useAuth();
   const qc = useQueryClient();
+  // 026 T044: the actor's own snapshot. Keyed by user id (T046's rule) and
+  // enabled only once auth has resolved, so a signed-out paint never fires it.
+  const snapshotQuery = useQuery({
+    queryKey: ["companion", "snapshot", user?.id],
+    queryFn: () => getMyCompanionSnapshot(),
+    enabled: !!user?.id,
+    retry: false,
+    staleTime: 5 * 60_000,
+  });
   const fn = useServerFn(updateReminderSettings);
   const reduced = useReducedMotion();
 
@@ -436,6 +447,11 @@ export function ReminderCompanionCard({
           </p>
         </div>
       </div>
+
+      <CompanionSnapshotNote
+        view={snapshotQuery.data}
+        loading={snapshotQuery.isLoading}
+      />
 
       {/* ===== Hero card ===== */}
       <motion.div
