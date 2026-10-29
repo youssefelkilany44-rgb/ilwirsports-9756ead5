@@ -395,6 +395,11 @@ function FloatingAskPillInner() {
   const [statusNote, setStatusNote] = React.useState<string | null>(null);
   const [pending, setPending] = React.useState(false);
   const [errorNote, setErrorNote] = React.useState<string | null>(null);
+  // 026 T043: the in-flight request, so the player can stop waiting, and the
+  // prompt that failed, so Retry re-runs the same action instead of asking
+  // them to type it again.
+  const abortRef = React.useRef<AbortController | null>(null);
+  const [retryText, setRetryText] = React.useState<string | null>(null);
   const [pulseOnce, setPulseOnce] = React.useState(false);
   const [voices, setVoices] = React.useState<SpeechSynthesisVoice[]>([]);
   const [voiceURI, setVoiceURI] = React.useState<string | null>(null);
@@ -674,16 +679,35 @@ function FloatingAskPillInner() {
     [],
   );
 
+  const cancelSend = React.useCallback(() => {
+    abortRef.current?.abort();
+  }, []);
+
   const send = React.useCallback(
-    async (text: string) => {
+    async (text: string, opts?: { retry?: boolean }) => {
       const clean = text.trim();
       if (!clean || pending) return;
+      // A retry re-runs the request that failed; the player's message is
+      // already in the thread, so appending it again would read as a new ask.
       const userMsg: Msg = { id: safeUuid(), role: "user", text: clean, at: Date.now() };
-      setMessages((m) => [...m, userMsg]);
+      if (!opts?.retry) setMessages((m) => [...m, userMsg]);
       setInput("");
       setErrorNote(null);
+      setRetryText(null);
       setPending(true);
-      let answer = "";
+      const controller = new AbortController();
+      abortRef.current = controller;
+      // Cancelling must end the wait even when the request never settles.
+      // Racing the abort is what makes `pending` false again — awaiting a
+      // promise that ignores the signal would leave the UI spinning forever.
+      const aborted = new Promise<never>((_, reject) => {
+        controller.signal.addEventListener(
+          "abort",
+          () => reject(new DOMException("aborted", "AbortError")),
+          { once: true },
+        );
+      });
+      let answer: string | null = "";
       try {
         const intent = classify(clean);
         // 026 T034: a conversational reply always leaves a way forward; a
@@ -713,10 +737,15 @@ function FloatingAskPillInner() {
             answer = "Open the session and tap Check in — point your camera at the QR to confirm.";
             break;
           case "action": {
-            const mod = await import("@/lib/ask-ilwir/actions.functions");
-            const res: any = await mod.runAskActionFn({
-              data: { action: intent.action!, input: intent.input ?? {} },
-            });
+            const res: any = await Promise.race([
+              import("@/lib/ask-ilwir/actions.functions").then((mod) =>
+                mod.runAskActionFn({
+                  data: { action: intent.action!, input: intent.input ?? {} },
+                  signal: controller.signal,
+                }),
+              ),
+              aborted,
+            ]);
             if (!res?.ok) {
               answer = res?.message ?? "That didn't work — try again in a moment.";
               break;
@@ -745,10 +774,18 @@ function FloatingAskPillInner() {
             break;
           }
           case "tour": {
-            const mod = await import("@/lib/ask-ilwir/actions.functions");
-            const res: any = await mod.runAskActionFn({
-              data: { action: "start_walkthrough", input: { walkthrough_id: intent.tourTarget } },
-            });
+            const res: any = await Promise.race([
+              import("@/lib/ask-ilwir/actions.functions").then((mod) =>
+                mod.runAskActionFn({
+                  data: {
+                    action: "start_walkthrough",
+                    input: { walkthrough_id: intent.tourTarget },
+                  },
+                  signal: controller.signal,
+                }),
+              ),
+              aborted,
+            ]);
             answer =
               res?.ok && res?.deep_link
                 ? `Opening the walkthrough — tap here: ${res.deep_link}`
@@ -762,19 +799,29 @@ function FloatingAskPillInner() {
               "I don't have an answer for that one yet. I can find sessions near you, walk you through booking or checking in, show your profile, or open Deen tools.";
         }
       } catch (err) {
-        logCompanion("send_failed", { error: String(err) });
-        setErrorNote("Couldn't reach ILWIR right now — please retry.");
-        answer = "Something went wrong reaching ILWIR. Please try again.";
+        if (controller.signal.aborted) {
+          // Cancelled. Say nothing and claim nothing: a cancelled request
+          // has no answer, and inventing one is the failure this task closes.
+          answer = null;
+        } else {
+          logCompanion("send_failed", { error: String(err) });
+          setErrorNote(t("ask.pill.actionFailed"));
+          setRetryText(clean);
+          answer = null;
+        }
       } finally {
+        if (abortRef.current === controller) abortRef.current = null;
         setPending(false);
       }
-      setMessages((m) => [
-        ...m,
-        { id: safeUuid(), role: "assistant", text: answer, at: Date.now() },
-      ]);
-      speak(answer);
+      if (answer) {
+        setMessages((m) => [
+          ...m,
+          { id: safeUuid(), role: "assistant", text: answer, at: Date.now() },
+        ]);
+        speak(answer);
+      }
     },
-    [classify, speak, pending],
+    [classify, speak, pending, t],
   );
 
   const toggleMic = React.useCallback(async () => {
@@ -1133,7 +1180,18 @@ function FloatingAskPillInner() {
                 className="mx-4 mt-2 flex items-start gap-2 rounded-xl border border-red-400/30 bg-red-500/10 px-3 py-2 text-[11px] text-red-200"
               >
                 <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" aria-hidden />
-                <span>{errorNote}</span>
+                <span className="min-w-0 flex-1">{errorNote}</span>
+                {/* 026 T043: a failure offers the same request again rather
+                    than asking the player to retype it. */}
+                {retryText && (
+                  <button
+                    type="button"
+                    onClick={() => void send(retryText, { retry: true })}
+                    className="shrink-0 rounded-full border border-red-300/40 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-red-100 hover:bg-red-400/20"
+                  >
+                    {t("ask.pill.retry")}
+                  </button>
+                )}
               </div>
             )}
             {/* Body. The thread owns its own scroll region (T031), so this is a
@@ -1186,6 +1244,17 @@ function FloatingAskPillInner() {
 
             {/* Composer & Footer */}
             <div className="sticky bottom-0 z-10 border-t border-white/10 bg-neutral-950/95 pb-[calc(env(safe-area-inset-bottom,0px)+0.5rem)] backdrop-blur-md">
+              {pending && (
+                <div className="flex justify-end px-4 pt-2">
+                  <button
+                    type="button"
+                    onClick={cancelSend}
+                    className="rounded-full border border-white/15 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-white/70 hover:border-white/30 hover:text-white"
+                  >
+                    {t("ask.pill.cancel")}
+                  </button>
+                </div>
+              )}
               <form
                 className="flex items-center gap-2 px-4 pb-2 pt-3"
                 onSubmit={(e) => {
