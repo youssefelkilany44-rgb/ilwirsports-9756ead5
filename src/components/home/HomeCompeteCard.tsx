@@ -5,6 +5,7 @@
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
+import { Trophy, Zap } from "lucide-react";
 import { getHomeCompeteCounts } from "@/lib/leagues.functions";
 import { sportIcon } from "@/lib/sport-icons";
 import { useAuthReady } from "@/hooks/use-user-id";
@@ -44,7 +45,7 @@ export function HomeCompeteCard() {
 
       <div className="relative p-5">
         <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.3em] text-emerald-glow">
-          <span aria-hidden>⚡</span> {t("home.compete.label")}
+          <Zap aria-hidden className="h-3 w-3" strokeWidth={2.6} /> {t("home.compete.label")}
         </p>
 
         {/*
@@ -90,17 +91,21 @@ export function HomeCompeteCard() {
         <div className="no-scrollbar mt-4 grid grid-cols-3 gap-2 overflow-x-auto border-t border-emerald-core/15 pb-1 pt-3">
           {[
             // Gateway icons resolve through sportIcon() (FR-062). Tournaments
-            // keeps a trophy literal — sport-icons.ts has no tournament key.
+            // keeps a trophy, now as a Lucide SVG so it matches the chrome
+            // rather than rendering as a platform-specific colour emoji.
             { key: "home.compete.flexLeague", icon: sportIcon("tennis") },
             { key: "home.compete.teamLeagues", icon: sportIcon("football") },
-            { key: "home.compete.tournaments", icon: "🏆" },
+            { key: "home.compete.tournaments", icon: null },
           ].map(({ key, icon }) => (
             <div
               key={key}
-              className="flex min-w-0 flex-col items-center justify-center gap-1 rounded-xl border border-emerald-core/20 bg-emerald-core/5 px-1 py-2 text-center min-h-[58px]"
+              className="flex min-w-0 flex-col items-center justify-center gap-1.5 rounded-xl border border-emerald-core/20 bg-emerald-core/5 px-1 py-2 text-center min-h-[58px]"
             >
-              <span className="shrink-0 text-[13px]" aria-hidden>
-                {icon}
+              <span
+                aria-hidden
+                className="grid h-7 w-7 shrink-0 place-items-center rounded-lg border border-emerald-core/25 bg-onyx/70 text-[13px] leading-none"
+              >
+                {icon ?? <Trophy className="h-3.5 w-3.5 text-gold" strokeWidth={2.2} />}
               </span>
               <span className="text-[10px] sm:text-[11px] font-semibold text-pearl/80 leading-tight text-center break-words">
                 {t(key)}

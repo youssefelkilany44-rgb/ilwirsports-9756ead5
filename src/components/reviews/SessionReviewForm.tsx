@@ -412,7 +412,7 @@ export function SessionReviewForm({
             onChange={(event) => setReviewText(event.target.value)}
             disabled={disabled || busy || submitted}
             placeholder="What should another player know?"
-            className="mt-2 min-h-28 w-full resize-y rounded-xl border border-border/60 bg-background/60 p-3 text-sm text-pearl placeholder:text-mist/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-200 disabled:cursor-not-allowed disabled:opacity-60"
+            className="mt-2 min-h-28 w-full resize-y rounded-xl border border-border/60 bg-background/60 p-3 text-sm text-pearl placeholder:text-mist focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-200 disabled:cursor-not-allowed disabled:opacity-60"
           />
           <p className="mt-1 text-end text-xs text-mist">{reviewText.length}/500</p>
         </div>

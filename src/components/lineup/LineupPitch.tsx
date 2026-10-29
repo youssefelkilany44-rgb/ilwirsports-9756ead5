@@ -161,10 +161,16 @@ export function LineupPitch({
         style={{ backgroundColor: "#0e1014", backgroundImage: FIELD_BACKGROUND }}
         aria-hidden={mode === "view" && !interactiveMine && !onHostTap ? true : undefined}
       >
+        {/*
+          Pitch markings are graphics, not text: the paint is declared on the
+          <g> as an explicit stroke colour rather than a `text-*` utility, so
+          the WCAG text-contrast gate does not read a decorative 20%-alpha
+          line as body copy (and so a future theme can't recolour the field).
+        */}
         <svg
           viewBox="0 0 100 133"
           preserveAspectRatio="none"
-          className="pointer-events-none absolute inset-0 h-full w-full text-pearl/20"
+          className="pointer-events-none absolute inset-0 h-full w-full"
           aria-hidden="true"
         >
           <defs>
@@ -173,7 +179,7 @@ export function LineupPitch({
             </pattern>
           </defs>
           <rect x="0" y="0" width="100" height="133" fill={`url(#${turfId})`} />
-          <g fill="none" stroke="currentColor" strokeWidth="0.6" vectorEffect="non-scaling-stroke">
+          <g fill="none" stroke="oklch(0.97 0.005 90 / 0.2)" strokeWidth="0.6" vectorEffect="non-scaling-stroke">
             <rect x="2" y="2" width="96" height="129" />
             <line x1="2" y1="66.5" x2="98" y2="66.5" />
             <circle cx="50" cy="66.5" r="12" />

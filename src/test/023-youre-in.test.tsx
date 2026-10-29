@@ -90,15 +90,15 @@ describe("023 T15 YoureInSheet", () => {
     vi.restoreAllMocks();
   });
 
-  it("opens the wa.me link with the encoded lineup text", () => {
+  it("opens the whatsapp:// link with the encoded lineup text", () => {
     render(<YoureInSheet {...baseProps()} />);
 
     fireEvent.click(screen.getByRole("button", { name: "Share to WhatsApp" }));
 
     expect(openSpy).toHaveBeenCalledTimes(1);
     const url = openSpy.mock.calls[0][0] as string;
-    expect(url).toBe(`https://wa.me/?text=${encodeURIComponent(shareText)}`);
-    expect(url.startsWith("https://wa.me/?text=")).toBe(true);
+    expect(url).toBe(`whatsapp://send?text=${encodeURIComponent(shareText)}`);
+    expect(url.startsWith("whatsapp://send?text=")).toBe(true);
     // Newlines and ampersands must be percent-encoded, not raw.
     expect(url).toContain("%0A");
     expect(url).not.toContain("\n");
@@ -154,13 +154,13 @@ describe("023 T15 YoureInSheet", () => {
     expect(await screen.findByText("List copied — paste it in the group")).toBeTruthy();
   });
 
-  it("ShareLineupButton copies the list and then opens wa.me", async () => {
+  it("ShareLineupButton copies the list and then opens WhatsApp", async () => {
     render(<ShareLineupButton shareText={shareText} />);
 
     fireEvent.click(screen.getByRole("button", { name: "Share lineup" }));
 
     await waitFor(() => expect(openSpy).toHaveBeenCalled());
     expect(calls).toEqual(["copy", "open"]);
-    expect(openSpy.mock.calls[0][0]).toBe(`https://wa.me/?text=${encodeURIComponent(shareText)}`);
+    expect(openSpy.mock.calls[0][0]).toBe(`whatsapp://send?text=${encodeURIComponent(shareText)}`);
   });
 });

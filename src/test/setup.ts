@@ -107,3 +107,46 @@ vi.mock("@/integrations/supabase/client", () => {
 beforeEach(() => {
   __resetAuthLapseForTests();
 });
+
+/**
+ * Locale provider for component tests.
+ *
+ * 021 FR-001 moved the locale store from a module singleton to a per-request
+ * `LocaleStoreProvider`, and `useLocaleStore` now throws when the provider is
+ * missing — correct for SSR (no request may read another request's locale),
+ * but it means every component test that touches `useI18n` has to mount the
+ * provider that the real tree always supplies.
+ *
+ * Rather than edit ~40 test files (and re-break them the next time a component
+ * starts using `useI18n`), this setup wraps `render` / `rerender` in the same
+ * provider the app mounts, seeded to `"en"` so English assertions stay
+ * deterministic. Tests that need another locale still wrap explicitly with
+ * their own `<LocaleStoreProvider initial="…">` — the inner provider wins.
+ *
+ * The production guard is untouched: outside the test runner a missing
+ * provider still throws.
+ */
+vi.mock("@testing-library/react", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@testing-library/react")>();
+  const React = await import("react");
+  // `importActual`, not a plain import: a test file may `vi.mock("@/lib/i18n")`
+  // to pin translations, and that factory need not re-export the provider. The
+  // provider is only a context — the real one composes with a mocked `t()`.
+  const { LocaleStoreProvider } = await vi.importActual<typeof import("@/lib/i18n")>(
+    "@/lib/i18n",
+  );
+
+  const wrap = (ui: React.ReactNode) =>
+    React.createElement(LocaleStoreProvider, { initial: "en", children: ui } as never);
+
+  return {
+    ...actual,
+    render: (ui: React.ReactElement, options?: Parameters<typeof actual.render>[1]) => {
+      const result = actual.render(wrap(ui), options);
+      const rerender = result.rerender;
+      // `rerender` replaces the tree wholesale, so it has to re-apply the wrapper.
+      result.rerender = (next: React.ReactNode) => rerender(wrap(next));
+      return result;
+    },
+  };
+});

@@ -13,7 +13,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Maximize2, Minimize2, Volume2, VolumeX, X, Crown, QrCode, RotateCcw, Loader2, Minus, Plus, Wifi, WifiOff, RefreshCw, Trophy, Share2, ListChecks, Info, Megaphone, MicOff, MoreHorizontal, ChevronLeft } from "lucide-react";
+import { Maximize2, Minimize2, Volume2, VolumeX, X, Crown, QrCode, RotateCcw, Loader2, Minus, Plus, Wifi, WifiOff, RefreshCw, Trophy, Share2, ListChecks, Info, Megaphone, MicOff, MoreHorizontal, ChevronLeft, Flag, AlertTriangle, Pencil, Bell, Zap } from "lucide-react";
 import {
   useArenaAnnouncer,
   announcerScoreWord,
@@ -1672,7 +1672,7 @@ function ArenaInner({
               aria-label="Finalize session now and bank stats to leaderboards"
               title="Finalize anytime — ends scoring and banks stats"
             >
-              🏁 Finalize
+              <Flag aria-hidden className="h-3.5 w-3.5" /> Finalize
             </button>
           )}
           {canControl && (
@@ -1834,7 +1834,7 @@ function ArenaInner({
                   background: "linear-gradient(180deg,#3a2e07,#1a1404)",
                 }}
               >
-                🏁 Finalize
+                <Flag aria-hidden className="h-3.5 w-3.5" /> Finalize
               </button>
             )}
             <label className="col-span-2 flex items-center gap-3 rounded-xl border border-white/15 bg-white/[0.04] px-3 py-3">
@@ -1926,7 +1926,7 @@ function ArenaInner({
                       className="h-1.5 w-1.5 rounded-full"
                       style={{ background: m.color, boxShadow: `0 0 8px ${m.color}` }}
                     />
-                    {m.kind === "buzzer" ? "🔔 " : "⚡ "}
+                    {m.kind === "buzzer" ? <Bell aria-hidden className="mr-0.5 inline h-3 w-3 align-[-1px]" /> : <Zap aria-hidden className="mr-0.5 inline h-3 w-3 align-[-1px]" />}
                     {m.text}
                   </motion.span>
                 ))}
@@ -2904,7 +2904,7 @@ function NextUpPanel({
               color: stayColor,
             }}
           >
-            🏆 {stayLabel} stays
+            <Trophy aria-hidden className="mr-1 inline h-3.5 w-3.5 align-[-2px]" />{stayLabel} stays
           </span>
         ) : (
           <span className="rounded-full border border-white/15 px-3 py-1 text-xs font-bold text-white/70">
@@ -3557,7 +3557,7 @@ const GameDetailSheet = memo(function GameDetailSheet({
         {canHost && !finalized && confirmReopen && (
           <div className="mt-5 rounded-2xl border border-rose-400/40 bg-rose-950/30 p-3">
             <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-rose-300">
-              ⚠ Reopen Game {game.game_number}
+              <AlertTriangle aria-hidden className="mr-1 inline h-3 w-3 align-[-1px]" />Reopen Game {game.game_number}
             </p>
             <p className="mt-1 text-[12px] text-white/80">
               Reopening Game {game.game_number} makes it the live game again. The current recorded
@@ -3595,7 +3595,7 @@ const GameDetailSheet = memo(function GameDetailSheet({
                 className="min-h-[44px] rounded-full border border-white/20 px-4 text-xs font-bold uppercase tracking-[0.18em] text-white"
                 title="Adjust this game's recorded score"
               >
-                ✏ Edit game
+                <Pencil aria-hidden className="mr-1 inline h-3 w-3 align-[-1px]" />Edit game
               </button>
               <button
                 onClick={() => setConfirmReopen(true)}
@@ -3666,7 +3666,7 @@ const FinalizeConfirmSheet = memo(function FinalizeConfirmSheet({
           Finalize session
         </p>
         <h3 className="mt-1 font-display text-2xl font-bold text-white">
-          🏁 Bank stats to leaderboards
+          <Flag aria-hidden className="mr-2 inline h-5 w-5 align-[-3px]" />Bank stats to leaderboards
         </h3>
         <p className="mt-2 text-sm text-white/75">
           {zero
@@ -3793,7 +3793,7 @@ const FinalizeSummary = memo(function FinalizeSummary({
             >
               Session finalized
             </p>
-            <h2 className="mt-1 font-display text-3xl font-bold text-white">🏆 Match Records</h2>
+            <h2 className="mt-1 flex items-center justify-center gap-2 font-display text-3xl font-bold text-white"><Trophy aria-hidden className="h-6 w-6 text-gold" />Match Records</h2>
             <p className="mt-1 text-sm text-white/60">
               These now count on the Top Scorers & Top Assists leaderboards.
             </p>

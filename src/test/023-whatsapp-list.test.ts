@@ -137,11 +137,11 @@ describe("FR-015 WhatsApp list text", () => {
     expect(decodeURIComponent(buildWhatsAppShareUrl(text).split("?text=")[1])).toBe(text);
   });
 
-  it("the share URL is wa.me with the text URL-encoded", () => {
+  it("the share URL uses the whatsapp scheme with the text URL-encoded", () => {
     const text = buildWhatsAppListText(BASE);
     const url = buildWhatsAppShareUrl(text);
-    expect(url.startsWith("https://wa.me/?text=")).toBe(true);
-    const encoded = url.slice("https://wa.me/?text=".length);
+    expect(url.startsWith("whatsapp://send?text=")).toBe(true);
+    const encoded = url.slice("whatsapp://send?text=".length);
     expect(encoded).not.toContain("\n");
     expect(encoded).not.toContain(" ");
     expect(encoded).toContain("%0A");

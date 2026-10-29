@@ -157,7 +157,7 @@ export function AddPhoneToJoinSheet({
                   onBlur={() => setTouched(true)}
                   aria-invalid={showInvalid ? true : undefined}
                   aria-describedby="join-phone-help"
-                  className="h-14 min-w-0 flex-1 bg-transparent font-mono text-lg tracking-wide text-pearl outline-none placeholder:text-mist/50"
+                  className="h-14 min-w-0 flex-1 bg-transparent font-mono text-lg tracking-wide text-pearl outline-none placeholder:text-mist"
                   data-testid="add-phone-input"
                 />
                 {v?.ok && <Check className="h-5 w-5 shrink-0 text-emerald-glow" aria-hidden />}

@@ -32,9 +32,14 @@ export function buildReviewShareMessage({
     : t("sessions.reviewNudge.share.messageNoTitle", { url });
 }
 
-/** wa.me share link. encodeURIComponent keeps &, #, emoji-free Arabic and spaces inside the one `text` value. */
+/**
+ * WhatsApp share link on the `whatsapp://` scheme (never `wa.me`, which 302s
+ * to `api.whatsapp.com` and is refused inside the in-app webview).
+ * `encodeURIComponent` keeps `&`, `#`, Arabic and spaces inside the one
+ * `text` value.
+ */
 export function buildWhatsAppShareHref(message: string): string {
-  return `https://wa.me/?text=${encodeURIComponent(message)}`;
+  return `whatsapp://send?text=${encodeURIComponent(message)}`;
 }
 
 function toCount(value: number): number {

@@ -66,7 +66,7 @@ export function SessionReviewCard({
     : `/sessions/${encodeURIComponent(sessionId)}/review`;
   const reviewUrl = `${APP_ORIGIN}${reviewPath}`;
   const whatsappText = `${t("sessions.review.whatsappIntro", { title: sessionTitle })} ${reviewUrl}`;
-  const whatsappHref = `https://wa.me/?text=${encodeURIComponent(whatsappText)}`;
+  const whatsappHref = `whatsapp://send?text=${encodeURIComponent(whatsappText)}`;
   const storyUrl = story.data?.article_url ?? null;
 
   // A member (joined, not scanned) is never promised the verified check-in XP label.

@@ -142,7 +142,7 @@ export function RsvpCard({
         return;
       }
       if (myReconfirmedAt) {
-        toast.message("You've already tapped on your way. 🟢");
+        toast.message("You've already tapped on your way.");
         return;
       }
       if (!inWindow) {
@@ -160,7 +160,7 @@ export function RsvpCard({
       // route straight to the one-tap "on my way" action.
       if ((v === "in" || v === "late") && alreadyConfirmed) {
         if (myReconfirmedAt) {
-          toast.message("You've already tapped on your way. 🟢");
+          toast.message("You've already tapped on your way.");
           return;
         }
         if (inWindow) {
@@ -251,7 +251,7 @@ export function RsvpCard({
       const res = await submitEnRoute({ data: { session_id: sessionId } });
       if (!res?.ok) throw new Error((res as any)?.error ?? "ENROUTE_FAILED");
       setEnRouteAt((res as any).reconfirmed_at ?? optimistic);
-      toast.success("On your way — see you there. 🟢");
+      toast.success("On your way — see you there.");
       loadSummary();
     } catch (err: any) {
       setEnRouteAt(null);
@@ -363,7 +363,7 @@ export function RsvpCard({
       )}
       {collapsed && isEnRoute && (
         <p className="mt-2 text-[11px] font-semibold uppercase tracking-wider text-emerald-glow">
-          ✅ On your way — see you there
+          <Check aria-hidden className="mr-1 inline h-3 w-3 align-[-1px]" />On your way — see you there
         </p>
       )}
 
@@ -459,8 +459,17 @@ export function RsvpCard({
             )}
           </div>
           <p className="min-w-0 text-xs text-mist">
-            <span className="font-bold text-emerald-glow">🟢 {enRouteCount} on their way</span>
-            <span className="text-mist/80"> · ✅ {confirmed} confirmed</span>
+            <span className="inline-flex items-center gap-1.5 font-bold text-emerald-glow">
+              <span
+                aria-hidden
+                className="h-1.5 w-1.5 rounded-full bg-emerald-glow shadow-[0_0_6px_var(--emerald-glow)]"
+              />
+              {enRouteCount} on their way
+            </span>
+            <span className="text-mist/80">
+              {" · "}
+              <Check aria-hidden className="inline h-3 w-3 align-[-2px]" /> {confirmed} confirmed
+            </span>
             {summary.counts.pending > 0 && (
               <span className="text-mist"> · {summary.counts.pending} still to reply</span>
             )}

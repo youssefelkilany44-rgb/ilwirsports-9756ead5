@@ -1,7 +1,7 @@
 /**
  * FR-015 "You're in" sheet and the Host-tools "Share lineup" button.
  *
- * Share to WhatsApp opens the wa.me link with the list as its text.
+ * Share to WhatsApp opens the `whatsapp://send` link with the list as its text.
  * Open the group copies the list first, then opens the chat.whatsapp.com link.
  * WhatsApp group links cannot carry pre-filled text, so the copy is the only way
  * the list reaches the group. The group button is hidden without a valid link.

@@ -75,7 +75,11 @@ export function buildWhatsAppListText(input: WhatsAppListInput): string {
   return lines.join("\n");
 }
 
-/** The wa.me share link. WhatsApp opens and the user picks the group. */
+/**
+ * The `whatsapp://send` share link. WhatsApp opens and the user picks the
+ * group. Never `wa.me` — it 302s to `api.whatsapp.com`, which refuses to load
+ * inside the in-app webview.
+ */
 export function buildWhatsAppShareUrl(text: string): string {
-  return `https://wa.me/?text=${encodeURIComponent(text)}`;
+  return `whatsapp://send?text=${encodeURIComponent(text)}`;
 }

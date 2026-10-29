@@ -13,7 +13,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Crown, History, Loader2, Lock, Pencil, Shuffle, Users } from "lucide-react";
+import { Crown, History, Loader2, Lock, Pencil, Shuffle, Users, Zap } from "lucide-react";
 import { AvatarTier } from "@/components/identity/AvatarTier";
 import { PremiumCard } from "@/components/ui/ilwir/PremiumCard";
 import {
@@ -169,7 +169,9 @@ export default function FixturesBody({ sessionId, sportSlug }: Props) {
   if (effectiveSportSlug && SOLO_SLUGS.has(effectiveSportSlug.toLowerCase())) {
     return (
       <PremiumCard className="p-5 text-center">
-        <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-gold">⚡ Fixtures</p>
+        <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.3em] text-gold">
+          <Zap aria-hidden className="h-3 w-3" strokeWidth={2.6} /> Fixtures
+        </p>
         <h2 className="mt-1 font-display text-lg text-pearl">Not for solo sports</h2>
         <p className="mt-2 text-sm text-mist">
           Fixtures don't apply to {effectiveSportSlug}. Track personal times instead.
@@ -224,7 +226,9 @@ export default function FixturesBody({ sessionId, sportSlug }: Props) {
     return (
       <PremiumCard className="space-y-4 p-5">
         <div>
-          <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-gold">⚡ Fixtures</p>
+          <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.3em] text-gold">
+          <Zap aria-hidden className="h-3 w-3" strokeWidth={2.6} /> Fixtures
+        </p>
           <h2 className="mt-1 font-display text-xl text-pearl">Generate teams</h2>
           <p className="mt-2 text-sm text-mist">
             Let ILWIR pick balanced teams — or split them yourself. Captains step up. No ego.

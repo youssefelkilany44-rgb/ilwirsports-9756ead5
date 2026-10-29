@@ -1217,7 +1217,7 @@ function SessionRow({
     >
       <PremiumSessionCard s={s} highlighted={highlighted} innerRef={innerRef} isPast={isPast} />
       {isPast && (
-        <span className="pointer-events-none absolute right-3 top-3 z-30 rounded-full bg-zinc-700/70 px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.22em] text-zinc-300 ring-1 ring-zinc-500/40">
+        <span className="pointer-events-none absolute right-3 top-3 z-30 rounded-full border border-white/15 bg-graphite/85 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.22em] text-pearl/80 backdrop-blur-sm">
           {isCancelled ? t("sessions.status.cancelled") : t("sessions.status.ended")}
         </span>
       )}
@@ -1227,7 +1227,7 @@ function SessionRow({
         </span>
       )}
       {isPast && dateTimeLabel && (
-        <span className="pointer-events-none absolute left-3 bottom-3 z-30 max-w-[calc(100%-1.5rem)] truncate rounded-full bg-zinc-800/80 px-2.5 py-1 text-[10px] font-medium tracking-wide text-zinc-300 ring-1 ring-zinc-600/40 backdrop-blur-sm">
+        <span className="pointer-events-none absolute left-3 bottom-3 z-30 line-clamp-2 max-w-[calc(100%-1.5rem)] rounded-2xl border border-white/15 bg-onyx/85 px-2.5 py-1 text-[11px] font-medium leading-snug tracking-wide text-pearl/80 backdrop-blur-sm">
           {dateTimeLabel}
         </span>
       )}

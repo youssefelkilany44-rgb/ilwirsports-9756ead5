@@ -178,7 +178,7 @@ const pillBase =
 const pillOn = "border-emerald-core bg-emerald-core/15 text-emerald-glow";
 const pillOff = "border-border bg-background text-mist hover:text-pearl";
 const fieldBase =
-  "min-h-11 w-full rounded-xl border border-border bg-background px-3 text-sm text-pearl placeholder:text-mist/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow";
+  "min-h-11 w-full rounded-xl border border-border bg-background px-3 text-sm text-pearl placeholder:text-mist focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow";
 
 export function TeamsLineupStep({
   sportName,

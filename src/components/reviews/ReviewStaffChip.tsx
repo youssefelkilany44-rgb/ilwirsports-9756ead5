@@ -102,7 +102,7 @@ export function ReviewStaffChip({
         onChange={(e) => setReason(e.target.value)}
         placeholder="Reason (min 8 chars)…"
         aria-label="Moderation reason"
-        className="min-w-[160px] flex-1 rounded-md border border-white/15 bg-black/40 px-2 py-1 text-xs text-ivory placeholder:text-mist/60 focus:border-emerald-400 focus:outline-none"
+        className="min-w-[160px] flex-1 rounded-md border border-white/15 bg-black/40 px-2 py-1 text-xs text-ivory placeholder:text-mist focus:border-emerald-400 focus:outline-none"
       />
       <button
         type="button"

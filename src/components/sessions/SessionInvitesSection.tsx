@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { AnimatePresence, motion } from "framer-motion";
-import { Copy, Trash2, Loader2, Plus, RefreshCw, Link2, User, Lock, Check, Share2, QrCode, Activity, Clock, Download, FileText, Search, ArrowUpDown, X as XIcon, Info, Flame, TrendingUp, EyeOff, Zap, AlertTriangle } from "lucide-react";
+import { Copy, Trash2, Loader2, Plus, RefreshCw, Link2, User, Lock, Check, Share2, QrCode, Activity, Clock, Download, FileText, Search, ArrowUpDown, X as XIcon, Info, Flame, TrendingUp, EyeOff, Zap, AlertTriangle, Shield, Crown, Target, Handshake, Radio, type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
 import {
   createSessionInvite,
@@ -270,13 +270,13 @@ function formatCountdown(ms: number) {
 
 /* ───────────────────────── Smart guidance helper banner ───────────────────────── */
 
-const HELPER_TIPS: Array<{ icon: string; text: string }> = [
-  { icon: "⚡", text: "Share your invite on WhatsApp to fill sessions faster." },
-  { icon: "📡", text: "Live links help track who joined through your community." },
-  { icon: "🛡️", text: "Revoked links instantly deactivate old QR access." },
-  { icon: "🤝", text: "Every join through your invite builds ILWIR brotherhood." },
-  { icon: "👑", text: "Hosts with strong communities unlock premium reputation." },
-  { icon: "🎯", text: "Refresh an expired link to keep the access circle alive." },
+const HELPER_TIPS: Array<{ Icon: LucideIcon; text: string }> = [
+  { Icon: Zap, text: "Share your invite on WhatsApp to fill sessions faster." },
+  { Icon: Radio, text: "Live links help track who joined through your community." },
+  { Icon: Shield, text: "Revoked links instantly deactivate old QR access." },
+  { Icon: Handshake, text: "Every join through your invite builds ILWIR brotherhood." },
+  { Icon: Crown, text: "Hosts with strong communities unlock premium reputation." },
+  { Icon: Target, text: "Refresh an expired link to keep the access circle alive." },
 ];
 
 function useRotatingTip(intervalMs = 5200) {
@@ -295,7 +295,7 @@ function communityLine(usedCount: number, isActive: boolean): string | null {
   if (usedCount < 5) return `${usedCount} players joined through this invite.`;
   if (usedCount < 10)
     return `${usedCount} brothers joined — your invite is helping grow the community.`;
-  return `${usedCount} joins · Brotherhood expanding ⚡`;
+  return `${usedCount} joins · Brotherhood expanding`;
 }
 
 /* ───────────────────────── Component ───────────────────────── */
@@ -527,7 +527,7 @@ export function SessionInvitesSection({
     const joins = invForToast?.used_count ?? 0;
     const perfDesc =
       joins >= 5
-        ? `${joins} players already joined through this invite — performing well ⚡`
+        ? `${joins} players already joined through this invite — performing well`
         : joins > 0
           ? `${joins} player${joins === 1 ? "" : "s"} joined through this invite`
           : "Brotherhood is one share closer.";
@@ -849,8 +849,8 @@ export function SessionInvitesSection({
         {/* Smart guidance helper banner */}
         <div className="mb-3 overflow-hidden rounded-2xl border border-emerald-core/25 bg-gradient-to-r from-emerald-core/10 via-card/60 to-gold/5 px-3 py-2 backdrop-blur">
           <div className="flex items-center gap-2">
-            <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-emerald-core/15 text-[12px] ring-1 ring-emerald-core/30">
-              {tip.icon}
+            <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-emerald-core/15 ring-1 ring-emerald-core/30">
+              <tip.Icon aria-hidden className="h-3.5 w-3.5 text-emerald-glow" />
             </span>
             <AnimatePresence mode="wait">
               <motion.p
@@ -859,7 +859,7 @@ export function SessionInvitesSection({
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -4 }}
                 transition={{ duration: 0.35 }}
-                className="min-w-0 flex-1 truncate text-[11px] font-medium text-pearl/90"
+                className="min-w-0 flex-1 line-clamp-2 text-[11px] font-medium leading-snug text-pearl/90"
               >
                 {tip.text}
               </motion.p>

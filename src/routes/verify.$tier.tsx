@@ -40,7 +40,24 @@ function VerifyTier() {
   return (
     <div className="min-h-screen bg-black text-foreground flex items-center justify-center px-6">
       <div className={`max-w-md w-full text-center rounded-3xl bg-card/90 p-10 ring-1 ${ring}`}>
-        <div className="text-6xl mb-4">{t === "elite" ? "👑" : t === "pro" ? "⚡" : "🌿"}</div>
+        <div
+          aria-hidden
+          className={
+            "mx-auto mb-4 grid h-20 w-20 place-items-center rounded-3xl border " +
+            (t === "elite"
+              ? "border-gold/40 bg-gold/10"
+              : t === "pro"
+                ? "border-gold-soft/30 bg-gold-soft/10"
+                : "border-emerald-core/40 bg-emerald-core/10")
+          }
+        >
+          <Icon
+            className={
+              "h-10 w-10 " + (t === "plus" ? "text-emerald-glow" : "text-gold")
+            }
+            strokeWidth={1.6}
+          />
+        </div>
         <div className="inline-flex items-center gap-2 rounded-full bg-foreground/10 px-3 py-1 text-xs tracking-widest">
           <Icon className="h-3.5 w-3.5" /> VERIFIED · {TIER_LABEL[t].toUpperCase()}
         </div>

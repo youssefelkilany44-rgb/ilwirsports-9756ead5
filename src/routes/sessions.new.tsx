@@ -31,6 +31,7 @@ import {
   ScanLine,
   Shield,
   ShieldCheck,
+  Sparkles,
   SunDim,
   Type,
   Users,
@@ -974,7 +975,8 @@ function BasicsStep({
               aria-live="polite"
               className="inline-flex items-center gap-1 rounded-full border border-emerald-400/30 bg-emerald-400/10 px-2.5 py-1 text-[10px] font-semibold text-emerald-200"
             >
-              🔒 Manual edits locked
+              <Lock aria-hidden className="h-3 w-3" />
+              Manual edits locked
             </span>
           ) : form.title_prev != null && form.title_prev !== form.title ? (
             <span
@@ -982,7 +984,8 @@ function BasicsStep({
               aria-live="polite"
               className="inline-flex items-center gap-1 rounded-full border border-sky-400/30 bg-sky-400/10 px-2.5 py-1 text-[10px] font-semibold text-sky-200"
             >
-              ✨ Auto-filled from sport
+              <Sparkles aria-hidden className="h-3 w-3" />
+              Auto-filled from sport
             </span>
           ) : null}
           {form.title_prev != null && form.title_prev !== form.title && (
@@ -992,7 +995,8 @@ function BasicsStep({
               className="inline-flex items-center gap-1 rounded-full border border-amber-400/30 bg-amber-400/10 px-2.5 py-1 text-[10px] font-semibold text-amber-200 transition hover:bg-amber-400/20"
               aria-label="Undo title change"
             >
-              ↺ Undo title
+              <RefreshCw aria-hidden className="h-3 w-3" />
+              Undo title
             </button>
           )}
         </div>
@@ -1258,11 +1262,13 @@ function FormatStep({
           </button>
         </div>
         {(tooFew || tooMany) && (
-          <p className="mt-1.5 text-[11px] text-amber-300/80">
-            ⚠{" "}
-            {tooFew
-              ? `Most ${sportMeta!.name} sessions need ${min}+ players.`
-              : `That's a lot for ${sportMeta!.name} — capped recommendations are ${max}.`}
+          <p className="mt-1.5 flex items-start gap-1.5 text-[11px] text-amber-300/80">
+            <AlertTriangle aria-hidden className="mt-px h-3 w-3 shrink-0" />
+            <span>
+              {tooFew
+                ? `Most ${sportMeta!.name} sessions need ${min}+ players.`
+                : `That's a lot for ${sportMeta!.name} — capped recommendations are ${max}.`}
+            </span>
           </p>
         )}
       </Field>
@@ -1291,8 +1297,9 @@ function FormatStep({
             ))}
           </div>
           {!form.play_format && (
-            <p className="mt-1.5 text-[11px] text-amber-300/80">
-              ⚠ Choose a play format to continue.
+            <p className="mt-1.5 flex items-start gap-1.5 text-[11px] text-amber-300/80">
+              <AlertTriangle aria-hidden className="mt-px h-3 w-3 shrink-0" />
+              <span>Choose a play format to continue.</span>
             </p>
           )}
         </Field>

@@ -99,8 +99,8 @@ describe("SessionReviewCard (FR-024)", () => {
 
     const wa = screen.getByRole("link", { name: /whatsapp/i });
     const href = wa.getAttribute("href") ?? "";
-    expect(href.startsWith("https://wa.me/?text=")).toBe(true);
-    const text = decodeURIComponent(href.slice("https://wa.me/?text=".length));
+    expect(href.startsWith("whatsapp://send?text=")).toBe(true);
+    const text = decodeURIComponent(href.slice("whatsapp://send?text=".length));
     expect(text).toContain(`/session/${SLUG}/review`);
   });
 

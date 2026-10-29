@@ -15,31 +15,64 @@
 ---
 
 ## 2. Color Tokens (OKLCH Native)
-All colors use OKLCH color space for perceptually uniform gradients and high-dynamic-range depth:
+All colors use OKLCH color space for perceptually uniform gradients and high-dynamic-range depth.
+
+**Source of truth is `src/styles.css`.** The values below are copied from it; if the two ever
+disagree, the CSS wins and this table is the bug.
 
 * **Backgrounds & Surfaces**:
-  * `--color-obsidian`: `oklch(0.12 0.01 250)` — Root canvas and deepest background.
-  * `--color-onyx`: `oklch(0.16 0.015 250)` — Primary card, surface, and container background.
-  * `--color-graphite`: `oklch(0.22 0.02 250)` — Elevated cards, dropdowns, sheets, borders.
+  * `--obsidian`: `oklch(0.18 0 0)` — Primary card, surface, and container background.
+  * `--onyx`: `oklch(0.13 0 0)` — Root canvas and deepest background.
+  * `--graphite`: `oklch(0.23 0 0)` — Elevated cards, dropdowns, sheets, borders.
+  * Note the naming inversion: the *darker* neutral is `--onyx`, the *lighter* one is
+    `--obsidian`. Roles are wired correctly (`--background: var(--onyx)`,
+    `--card: var(--obsidian)`); only the words are counter-intuitive, and renaming them
+    would churn every surface for no visual change.
 * **Emerald Energy (Action & Vitality)**:
-  * `--color-emerald-core`: `oklch(0.68 0.22 152)` — Primary brand accent, primary buttons, active indicators.
-  * `--color-emerald-glow`: `oklch(0.78 0.18 152)` — Interactive hover, active borders, subtle rim glows.
-  * `--color-emerald-deep`: `oklch(0.38 0.14 152)` — Badge fills, soft translucent backdrops.
+  * `--emerald-core`: `oklch(0.68 0.16 158)` — Primary brand accent, primary buttons, active indicators.
+  * `--emerald-glow`: `oklch(0.78 0.17 156)` — Interactive hover, active borders, subtle rim glows.
+  * `--emerald-deep`: `oklch(0.42 0.12 160)` — Badge fills, soft translucent backdrops.
 * **Gold Prestige (Elite, Tier, Heritage)**:
-  * `--color-gold`: `oklch(0.82 0.14 85)` — VIP badges, elite competition badges, currency diamond.
-  * `--color-gold-soft`: `oklch(0.72 0.10 85)` — Subdued gold borders, secondary highlights.
+  * `--gold`: `oklch(0.78 0.12 82)` — VIP badges, elite competition badges, currency diamond.
+  * `--gold-soft`: `oklch(0.86 0.08 84)` — Subdued gold borders, secondary highlights.
 * **Text & Contrast**:
-  * `--color-pearl`: `oklch(0.96 0.01 250)` — High-contrast primary headings and hero text.
-  * `--color-mist`: `oklch(0.65 0.02 250)` — Secondary body copy, timestamps, captions, metadata.
+  * `--pearl`: `oklch(0.97 0.005 90)` — High-contrast primary headings and hero text.
+  * `--mist`: `oklch(0.72 0.005 90)` — Secondary body copy, timestamps, captions, metadata.
+* **Semantic roles** (never hard-code a neutral): `--background: var(--onyx)`,
+  `--foreground: var(--pearl)`, `--card: var(--obsidian)`, `--border: oklch(1 0 0 / 8%)`,
+  `--ring: var(--emerald-core)`.
+
+### Day mode
+`.day` overrides the same *semantic roles*, not the brand accents: `--onyx` becomes a cool
+pearl canvas, `--obsidian` a crisp white card, and `--pearl` / `--mist` invert to dark text.
+Consequence for authors: `--pearl` means "primary text", **not** "white". A surface that
+paints `text-pearl` on a `bg-gold` fill must be re-checked in day mode.
+
+### Contrast floor
+`src/test/contrast-wcag-aa.test.ts` fails the build on any sub-4.5:1 alpha text class
+(`text-mist/70` and below, `text-pearl/20`, …). Placeholders count. SVG paint that only
+looks like a text class must use an explicit `stroke` / `fill` colour, not `text-*`, so a
+decorative 20 %-alpha pitch line is not read as body copy.
 
 ---
 
 ## 3. Typography Hierarchy
+Fonts are loaded once in `src/routes/__root.tsx` (Google Fonts, `display=swap`):
+`Space+Grotesk:wght@500;600;700`, `DM+Sans:wght@400;500;600;700`,
+`JetBrains+Mono:wght@400;500;700`, `Amiri:wght@400;700`.
+
 * **Display Font**: `Space Grotesk` (`--font-display`), geometric, athletic, technical.
   * Headings: Uppercase tracking (`tracking-wider` / `tracking-tight`), tight line-heights.
+  * **Weight ceiling is 700.** Space Grotesk ships 300–700; there is no 800 or 900, so
+    `font-extrabold` / `font-black` on display text is browser-synthesised (a smeared
+    pseudo-bold, and it collapses to 700 on platforms that refuse synthesis). Use
+    `font-bold` for display headings and let size + tracking carry the emphasis.
 * **Body Font**: `DM Sans` (`--font-body`), humanist sans-serif with high legibility.
+  * Same ceiling: 700. `font-black` body copy is synthesised.
 * **Monospace Font**: `JetBrains Mono` (`--font-mono`), timestamps, coordinates, prices, SKUs, stats.
 * **Arabic Font**: `Amiri` / `Scheherazade New` (`--font-arabic`), Quranic / Hadith / Deen typography.
+  * Amiri is loaded at 400/700 only. Do not apply `tracking-*` to Arabic — letter-spacing
+    breaks the cursive joins.
 
 ---
 
@@ -62,14 +95,28 @@ Defined canonically in `src/styles.css`:
 ---
 
 ## 6. Components & Interaction Rules
-* **Cards**: Obsidian/Onyx background with subtle `border-white/10` and `hover:border-emerald-500/30`. No heavy shadows; rely on luminous borders.
+* **Icons — vector only.** UI chrome uses `lucide-react` at a fixed 3.5/4/5/6 px scale step.
+  Never use an emoji as an interface icon: it renders as Apple / Noto / Segoe colour art
+  depending on platform, ignores the token palette, and reads as a chat message rather
+  than a control. Emoji remain correct in exactly three places:
+  * message bodies sent to WhatsApp / share sheets (emoji are native there);
+  * user-authored content and reaction pickers;
+  * `src/lib/sport-icons.ts` + `src/lib/allowed-sports.ts` sport glyphs (a deliberate,
+    single-sourced sport language, always rendered `aria-hidden`).
+  Icon-only controls carry `aria-label`; decorative icons carry `aria-hidden`.
+* **Cards**: `bg-card` (obsidian) with `border-white/10` and `hover:border-emerald-core/40`.
+  No heavy shadows; rely on luminous borders and the `shadow-gold-soft` / `shadow-emerald-soft`
+  tokens for prestige surfaces.
 * **Chips & Pills**:
   * Never truncate primary navigation chips on viewports >= 360px.
   * On mobile `< 400px`, multi-chip groups must wrap gracefully (`flex-wrap` or 2-row grid), never truncate core words into `Flex L...`.
+  * A chip that carries a warning or a risk statement never truncates — `whitespace-normal break-words`, `rounded-2xl`, and grow vertically instead.
 * **Buttons**:
-  * Primary: High-contrast Emerald Core with dark text or white text, rounded corners (`rounded-xl` or `rounded-2xl`). Touch target minimum `44x44px`.
+  * Primary: High-contrast Emerald Core with dark text or white text, rounded corners (`rounded-xl` or `rounded-2xl`). Touch target minimum `44x44px` (`min-h-11`).
   * Ghost/Outline: Subtle graphite borders, emerald or pearl text.
-  * Accessibility: Every icon-only button must have `aria-label`.
+  * Accessibility: Every icon-only button must have `aria-label`, and every button a visible
+    `focus-visible:ring-2` ring offset against its own surface.
+  * An icon in the label must not be repeated as an emoji inside the label text.
 * **Sheets & Modals**:
   * Always bind `Escape` key listener on `window` to dismiss.
   * Trap focus while open; restore focus on dismiss.
@@ -77,6 +124,9 @@ Defined canonically in `src/styles.css`:
 * **Maps**:
   * Leaflet/MapLibre must use reliable basemap tile providers (OSM or Carto anonymous CDN without requiring broken private API keys).
   * Map canvas clicks must NOT bubble into external link redirects.
+  * Outbound directions use Google Maps / Waze universal links built by
+    `src/lib/venue-directions.ts`. Never the OpenStreetMap `/directions` endpoint — it is
+    Varnish-rate-limited and answers `429` to real users.
 
 ---
 

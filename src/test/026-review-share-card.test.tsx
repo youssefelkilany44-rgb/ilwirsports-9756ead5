@@ -4,7 +4,7 @@
  * The card already existed (023 RN-1b); what this file proves is the share
  * contract the owner asked for:
  *
- *   1. the action is a real `wa.me` link, so one tap opens WhatsApp without any
+ *   1. the action is a real `whatsapp://send` link, so one tap opens WhatsApp without any
  *      JavaScript and without an in-app browser frame;
  *   2. it opens in a new context and leaks no referrer (`noopener noreferrer`);
  *   3. the message carries the session title and the review URL, and nothing
@@ -63,13 +63,13 @@ function shareLink(): HTMLAnchorElement {
 }
 
 describe("T055 host WhatsApp share", () => {
-  it("is a single wa.me link that carries the title and the review URL", () => {
+  it("is a single whatsapp:// link that carries the title and the review URL", () => {
     renderInLocale(<HostReviewShareCard {...base} />, "en");
 
     const href = shareLink().getAttribute("href") ?? "";
-    expect(href.startsWith("https://wa.me/?text=")).toBe(true);
+    expect(href.startsWith("whatsapp://send?text=")).toBe(true);
 
-    const message = decodeURIComponent(href.slice("https://wa.me/?text=".length));
+    const message = decodeURIComponent(href.slice("whatsapp://send?text=".length));
     expect(message).toContain(TITLE);
     expect(message).toContain(REVIEW_URL);
     expect(message).toContain("XP");
@@ -95,7 +95,7 @@ describe("T055 host WhatsApp share", () => {
     const href = shareLink().getAttribute("href") ?? "";
 
     // Raw & or # in the query would truncate the message or add a fragment.
-    const text = href.slice("https://wa.me/?text=".length);
+    const text = href.slice("whatsapp://send?text=".length);
     expect(text).not.toContain("&");
     expect(text).not.toContain("#");
     expect(decodeURIComponent(text)).toContain("Futsal & Friends #2");
@@ -104,7 +104,7 @@ describe("T055 host WhatsApp share", () => {
   it("carries no phone number, email or user id", () => {
     renderInLocale(<HostReviewShareCard {...base} />, "en");
     const href = shareLink().getAttribute("href") ?? "";
-    const message = decodeURIComponent(href.slice("https://wa.me/?text=".length));
+    const message = decodeURIComponent(href.slice("whatsapp://send?text=".length));
 
     expect(message).not.toMatch(/@/);
     expect(message).not.toMatch(/\+?\d{9,}/);

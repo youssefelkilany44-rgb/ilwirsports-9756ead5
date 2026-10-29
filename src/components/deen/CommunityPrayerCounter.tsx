@@ -23,16 +23,18 @@ export function CommunityPrayerCounter() {
   if (!data || data.weekTotal === 0) return null;
 
   return (
-    <section className="mx-5 mt-4 rounded-2xl border border-border bg-gradient-to-br from-emerald-500/5 to-amber-500/5 p-4">
-      <div className="flex items-center gap-2 text-xs uppercase tracking-[0.18em] text-muted-foreground mb-2">
-        <Heart className="size-3.5 text-emerald-500" />
+    <section className="mx-5 mt-4 rounded-2xl border border-white/10 bg-gradient-to-br from-emerald-core/[0.06] to-gold/[0.06] p-4">
+      <div className="mb-2 flex items-center gap-2 text-[11px] uppercase tracking-[0.18em] text-mist">
+        <Heart aria-hidden className="size-3.5 text-emerald-glow" />
         {t("deen.community.togetherThisWeek")}
       </div>
-      <div className="text-2xl font-bold tabular-nums">{data.weekTotal.toLocaleString()} 🤲</div>
-      <div className="text-sm text-muted-foreground mt-1">
+      <div className="font-display text-2xl font-black tabular-nums text-pearl">
+        {data.weekTotal.toLocaleString()}
+      </div>
+      <div className="mt-1 text-sm text-mist">
         {t("deen.community.prayersLogged", { count: data.weekTotal })}
       </div>
-      <p className="text-[11px] text-muted-foreground/80 mt-3 italic leading-relaxed">
+      <p className="mt-3 text-[11px] italic leading-relaxed text-mist/80">
         {t("deen.community.intentionReminder")}
       </p>
     </section>

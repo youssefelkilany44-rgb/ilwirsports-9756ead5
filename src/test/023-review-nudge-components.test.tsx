@@ -272,7 +272,7 @@ describe("023 RN-1b · HostReviewShareCard (after the session ends)", () => {
     const title = "Futsal & Friends #7 جولة الجمعة";
     renderInLocale(<HostReviewShareCard {...base} sessionTitle={title} />, "en");
     const href = screen.getByRole("link", { name: "Share on WhatsApp" }).getAttribute("href") ?? "";
-    expect(href.startsWith("https://wa.me/?text=")).toBe(true);
+    expect(href.startsWith("whatsapp://send?text=")).toBe(true);
     expect(href).toContain("%26");
     expect(href).toContain("%23");
     const text = new URL(href).searchParams.get("text") ?? "";

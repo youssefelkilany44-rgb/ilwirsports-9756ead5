@@ -142,7 +142,6 @@ const TIER_DETAILS: Record<
   {
     label: string;
     Icon: typeof DiamondIcon;
-    crest: string;
     monthly: number;
     yearly: number;
     glow: string;
@@ -158,7 +157,6 @@ const TIER_DETAILS: Record<
   plus: {
     label: "ILWIR+",
     Icon: DiamondIcon,
-    crest: "🌿",
     monthly: MEMBERSHIP_PRICING.plus.monthly,
     yearly: MEMBERSHIP_PRICING.plus.yearly,
     glow: "shadow-[0_0_60px_-15px_oklch(0.78_0.17_156/0.35)]",
@@ -172,7 +170,6 @@ const TIER_DETAILS: Record<
   pro: {
     label: "Pro",
     Icon: Zap,
-    crest: "⚡",
     monthly: MEMBERSHIP_PRICING.pro.monthly,
     yearly: MEMBERSHIP_PRICING.pro.yearly,
     glow: "shadow-[0_0_80px_-12px_oklch(0.78_0.17_156/0.55)]",
@@ -187,7 +184,6 @@ const TIER_DETAILS: Record<
   elite: {
     label: "Elite",
     Icon: Crown,
-    crest: "👑",
     monthly: MEMBERSHIP_PRICING.elite.monthly,
     yearly: MEMBERSHIP_PRICING.elite.yearly,
     glow: "shadow-[0_0_100px_-10px_oklch(0.92_0.16_84/0.6)]",
@@ -386,7 +382,12 @@ function MembershipLanding() {
     return (
       <div className="min-h-[80vh] flex items-center justify-center px-6 bg-background text-foreground">
         <div className="max-w-md text-center space-y-4">
-          <div className="text-5xl">👑</div>
+          <div
+            aria-hidden
+            className="mx-auto grid h-16 w-16 place-items-center rounded-2xl border border-gold/30 bg-gold/10 shadow-gold-soft"
+          >
+            <Crown className="h-8 w-8 text-gold" strokeWidth={1.8} />
+          </div>
           <h1 className="text-3xl font-semibold tracking-tight">Membership · Coming soon</h1>
           <p className="text-muted-foreground">
             {flag.message ?? "We're polishing the ILWIR membership experience."}
@@ -644,7 +645,8 @@ function MembershipLanding() {
                           {previewName}
                         </span>
                         <span className="text-[9px] uppercase tracking-[0.18em] text-muted-foreground leading-none text-center">
-                          You · {d.label} <span aria-hidden>{d.crest}</span>
+                          You · {d.label}{" "}
+                          <d.Icon aria-hidden className="inline h-2.5 w-2.5 align-[-1px]" />
                         </span>
                       </div>
                     </div>

@@ -1,19 +1,20 @@
 import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { Zap, Loader2, ShieldCheck } from "lucide-react";
+import { Zap, Loader2, ShieldCheck, Hand, Shield, Target, type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
 import { motion, AnimatePresence } from "framer-motion";
 import { autoBalanceSessionTeams } from "@/lib/sessions.functions";
 
 /**
  * Position glyph + label per pickup slot. Kept local so the host dashboard
- * never imports the pure balancer (zero client-bundle cost).
+ * never imports the pure balancer (zero client-bundle cost). Icons match
+ * `PositionPicker` exactly so the same slot reads the same way everywhere.
  */
-const POSITION_META: Record<string, { icon: string; label: string; tone: string }> = {
-  GK: { icon: "🧤", label: "GK", tone: "text-gold" },
-  DEF: { icon: "🛡️", label: "DEF", tone: "text-emerald-glow" },
-  MID: { icon: "⚡", label: "MID", tone: "text-emerald-glow" },
-  FWD: { icon: "🎯", label: "FWD", tone: "text-pearl" },
+const POSITION_META: Record<string, { Icon: LucideIcon; label: string; tone: string }> = {
+  GK: { Icon: Hand, label: "GK", tone: "text-gold" },
+  DEF: { Icon: Shield, label: "DEF", tone: "text-emerald-glow" },
+  MID: { Icon: Zap, label: "MID", tone: "text-emerald-glow" },
+  FWD: { Icon: Target, label: "FWD", tone: "text-pearl" },
 };
 
 type BalancedPlayer = { id: string; position: string; glicko: number };
@@ -60,7 +61,7 @@ function TeamColumn({
           const meta = POSITION_META[p.position] ?? POSITION_META.MID;
           return (
             <li key={p.id} className="flex items-center gap-2 text-[12px]">
-              <span aria-hidden>{meta.icon}</span>
+              <meta.Icon aria-hidden className={`h-3 w-3 shrink-0 ${meta.tone}`} />
               <span className={`font-bold uppercase tracking-wider ${meta.tone}`}>{meta.label}</span>
               <span className="ml-auto text-mist">{p.glicko}</span>
             </li>
@@ -117,14 +118,14 @@ export function AutoBalanceCard({ sessionId }: { sessionId: string }) {
           type="button"
           onClick={handleBalance}
           disabled={loading}
-          className="flex shrink-0 items-center gap-1.5 rounded-full border border-emerald-glow bg-emerald-core/15 px-4 py-2 text-[10px] font-bold uppercase tracking-[0.22em] text-emerald-glow transition hover:bg-emerald-core/25 disabled:opacity-50"
+          className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border border-emerald-glow bg-emerald-core/15 px-4 py-2 text-[10px] font-bold uppercase tracking-[0.22em] text-emerald-glow transition hover:bg-emerald-core/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-card disabled:opacity-50"
         >
           {loading ? (
             <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
           ) : (
             <Zap className="h-3.5 w-3.5" aria-hidden />
           )}
-          {loading ? "Balancing…" : "⚡ Auto-Balance Teams"}
+          {loading ? "Balancing…" : "Auto-Balance Teams"}
         </button>
       </div>
 

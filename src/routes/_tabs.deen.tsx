@@ -31,7 +31,7 @@ import { QiblaFullScreen } from "@/components/deen/QiblaFullScreen";
 import { withAuthFallback } from "@/lib/query-client";
 import { useIsAuthLapsed } from "@/lib/auth-lapse";
 import { AuthLapseEmpty } from "@/components/AuthLapseEmpty";
-import { BookOpen, Heart, Flame, Moon, Sun, RotateCcw, ChevronLeft, ChevronRight, X, Check, BookmarkCheck, Bell, BellOff, AlertTriangle, Settings as SettingsIcon, Maximize2 } from "lucide-react";
+import { BookOpen, Heart, Flame, Moon, Sun, RotateCcw, ChevronLeft, ChevronRight, X, Check, BookmarkCheck, Bell, BellOff, AlertTriangle, Info, Settings as SettingsIcon, Maximize2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { getFriendlyDataError } from "@/lib/data-errors";
@@ -1053,7 +1053,6 @@ function DeenPage() {
                    {t("deen.streak.days", { count: streak })} · {t("deen.streak.allPrayers")}
                 </p>
               </div>
-              <p className="font-display text-2xl">{streak > 0 ? "🔥" : "·"}</p>
             </div>
 
             <div className="mt-4 flex h-16 items-end gap-1.5">
@@ -1791,13 +1790,17 @@ function PrayerDebugPanel({
         </div>
       </div>
       {fallbackReason && (
-        <div className="mt-1 rounded border border-amber-500/40 bg-amber-500/10 px-2 py-1 text-[10px] text-amber-200">
-           ⚠ {t("deen.debug.fallback")}: {fallbackReason}
+        <div className="mt-1 flex items-start gap-1.5 rounded border border-amber-500/40 bg-amber-500/10 px-2 py-1 text-[10px] text-amber-200">
+          <AlertTriangle aria-hidden className="mt-px h-3 w-3 shrink-0" />
+          <span>
+            {t("deen.debug.fallback")}: {fallbackReason}
+          </span>
         </div>
       )}
       {estimated && (
-        <div className="mt-1 rounded border border-sky-500/30 bg-sky-500/10 px-2 py-1 text-[10px] text-sky-200">
-           ℹ {t("deen.debug.estimated", { offsets: ihtiyatiStr })}
+        <div className="mt-1 flex items-start gap-1.5 rounded border border-sky-500/30 bg-sky-500/10 px-2 py-1 text-[10px] text-sky-200">
+          <Info aria-hidden className="mt-px h-3 w-3 shrink-0" />
+          <span>{t("deen.debug.estimated", { offsets: ihtiyatiStr })}</span>
         </div>
       )}
       {lines.map((l, i) => (

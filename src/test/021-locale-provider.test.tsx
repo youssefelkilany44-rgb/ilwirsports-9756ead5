@@ -1,10 +1,21 @@
 // 021 T011 / FR-001 / FR-040 — the provider owns one store per app instance and never lets
 // a stored value override an explicit request locale. Renders real components.
-import { describe, expect, it, afterEach } from "vitest";
+import { describe, expect, it, afterEach, vi } from "vitest";
 import * as React from "react";
 import { cleanup, render, screen } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
 import { LocaleStoreProvider, useLocaleStore, LOCALE_STORAGE_KEY } from "@/lib/i18n";
+
+/**
+ * Opt out of the setup-level render wrapper.
+ *
+ * `src/test/setup.ts` mounts `<LocaleStoreProvider initial="en">` around every
+ * `render` so component tests don't each have to. This file is the one place
+ * that must NOT have it: its last case asserts the hook throws when no provider
+ * is mounted, which an auto-wrapper would silently satisfy. Returning the real
+ * module (per-file mocks beat setup mocks) restores the bare render.
+ */
+vi.mock("@testing-library/react", async (importOriginal) => await importOriginal());
 
 function ShowLocale() {
   const locale = useLocaleStore((s) => s.locale);
