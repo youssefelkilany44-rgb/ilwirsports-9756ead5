@@ -2155,6 +2155,11 @@ const variantSchema = z.object({
   mpn: z.string().min(1).max(70).nullable().optional(),
   stock: z.number().int().min(0),
   price_cents: z.number().int().min(0).nullable().optional(),
+  // Parcel overrides — null falls back to the product default.
+  weight_g: z.number().int().positive().nullable().optional(),
+  length_cm: z.number().int().positive().nullable().optional(),
+  width_cm: z.number().int().positive().nullable().optional(),
+  height_cm: z.number().int().positive().nullable().optional(),
 });
 
 export const upsertVariant = createServerFn({ method: "POST" })

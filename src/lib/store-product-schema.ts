@@ -82,6 +82,13 @@ export const productSchema = z.object({
   compare_at_price_cents: z.number().int().min(0).nullable().optional(),
   preorder: z.boolean().optional(),
   unlock_level: z.number().int().min(0).nullable().optional(),
+  // Parcel defaults for marketplace export (TikTok Shop / Shopee). Nullable:
+  // an uncaptured weight is refused at export, never guessed. Variants carry
+  // their own nullable overrides through upsertVariant.
+  weight_g: z.number().int().positive().nullable().optional(),
+  length_cm: z.number().int().positive().nullable().optional(),
+  width_cm: z.number().int().positive().nullable().optional(),
+  height_cm: z.number().int().positive().nullable().optional(),
   validation_intent: z.enum(["edit", "publish"]).optional(),
   club_id: z.string().uuid().nullable().optional(),
   collection_id: z.string().uuid().nullable().optional(),

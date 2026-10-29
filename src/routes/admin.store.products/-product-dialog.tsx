@@ -164,6 +164,13 @@ export function ProductDialog({
     preorder: (editing as any).preorder === true,
     unlock_level_text:
       (editing as any).unlock_level != null ? String((editing as any).unlock_level) : "",
+    // Parcel defaults for marketplace export. Strings so blank means "not
+    // captured yet" — the exporter refuses an incomplete physical SKU rather
+    // than shipping a zero weight.
+    weight_g_text: (editing as any).weight_g != null ? String((editing as any).weight_g) : "",
+    length_cm_text: (editing as any).length_cm != null ? String((editing as any).length_cm) : "",
+    width_cm_text: (editing as any).width_cm != null ? String((editing as any).width_cm) : "",
+    height_cm_text: (editing as any).height_cm != null ? String((editing as any).height_cm) : "",
     currency: editing.currency || "MYR",
     is_active: editing.is_active ?? true,
     product_kind: (editing.product_kind as string) || "physical",
@@ -664,6 +671,77 @@ export function ProductDialog({
               </span>
             )}
           </label>
+
+          {/* Parcel data for marketplace batch upload (TikTok Shop / Shopee).
+              Blank is honest: the exporter refuses an incomplete physical SKU
+              instead of guessing a weight. Variants can override per SKU. */}
+          <fieldset className="rounded-xl border border-border/60 bg-card/60 p-3">
+            <legend className="px-1 text-[11px] uppercase tracking-widest text-muted-foreground">
+              Shipping parcel
+            </legend>
+            <p className="mb-2 text-[11px] text-muted-foreground">
+              Required for physical products before a marketplace export. Digital goods are
+              skipped.
+            </p>
+            <div className="grid grid-cols-2 gap-2">
+              <label className="block">
+                <span className="mb-1 block text-[11px] uppercase tracking-widest text-muted-foreground">
+                  Weight (g)
+                </span>
+                <input
+                  type="number"
+                  min="1"
+                  step="1"
+                  value={v.weight_g_text}
+                  onChange={(e) => setV({ ...v, weight_g_text: e.target.value })}
+                  className={inputCls}
+                  placeholder="e.g. 450"
+                />
+              </label>
+              <label className="block">
+                <span className="mb-1 block text-[11px] uppercase tracking-widest text-muted-foreground">
+                  Length (cm)
+                </span>
+                <input
+                  type="number"
+                  min="1"
+                  step="1"
+                  value={v.length_cm_text}
+                  onChange={(e) => setV({ ...v, length_cm_text: e.target.value })}
+                  className={inputCls}
+                  placeholder="e.g. 30"
+                />
+              </label>
+              <label className="block">
+                <span className="mb-1 block text-[11px] uppercase tracking-widest text-muted-foreground">
+                  Width (cm)
+                </span>
+                <input
+                  type="number"
+                  min="1"
+                  step="1"
+                  value={v.width_cm_text}
+                  onChange={(e) => setV({ ...v, width_cm_text: e.target.value })}
+                  className={inputCls}
+                  placeholder="e.g. 20"
+                />
+              </label>
+              <label className="block">
+                <span className="mb-1 block text-[11px] uppercase tracking-widest text-muted-foreground">
+                  Height (cm)
+                </span>
+                <input
+                  type="number"
+                  min="1"
+                  step="1"
+                  value={v.height_cm_text}
+                  onChange={(e) => setV({ ...v, height_cm_text: e.target.value })}
+                  className={inputCls}
+                  placeholder="e.g. 5"
+                />
+              </label>
+            </div>
+          </fieldset>
 
           {/* T-014-052 — group 8 "inventory/preorder/unlimited". Both fields are
               already consumed by the storefront: ProductDetail branches its
@@ -1457,6 +1535,10 @@ export function ProductDialog({
                   unlock_level_text,
                   billing_free,
                   external_url,
+                  weight_g_text,
+                  length_cm_text,
+                  width_cm_text,
+                  height_cm_text,
                   ...rest
                 } = v;
                 const compareAtPriceCents = compare_at_price_text.trim()
@@ -1465,6 +1547,10 @@ export function ProductDialog({
                 const unlockLevel = unlock_level_text.trim()
                   ? Math.max(0, Math.round(Number(unlock_level_text)))
                   : null;
+                const parcelInt = (text: string): number | null => {
+                  const n = Number(text.trim());
+                  return text.trim() && Number.isFinite(n) && n > 0 ? Math.round(n) : null;
+                };
                 const keywords = seo_keywords_text
                   .split(",")
                   .map((s: string) => s.trim())
@@ -1521,6 +1607,10 @@ export function ProductDialog({
                   compare_at_price_cents: compareAtPriceCents,
                   preorder: rest.preorder === true,
                   unlock_level: unlockLevel,
+                  weight_g: parcelInt(weight_g_text),
+                  length_cm: parcelInt(length_cm_text),
+                  width_cm: parcelInt(width_cm_text),
+                  height_cm: parcelInt(height_cm_text),
                   validation_intent: mode === "publish" ? "publish" : "edit",
                 };
                 if (mode === "publish") {

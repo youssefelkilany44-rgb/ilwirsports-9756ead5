@@ -19,6 +19,7 @@ import {
   listPendingDraftProductIds,
   auditProductSeo,
 } from "@/lib/admin.functions";
+import { exportStoreParcels } from "@/lib/store/parcel-export.functions";
 import {
   Plus,
   Trash2,
@@ -122,6 +123,41 @@ function ProductsPage() {
   const [filter, setFilter] = useState<"all" | "pending">("all");
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [exporting, setExporting] = useState(false);
+  const [parcelExporting, setParcelExporting] = useState<null | "tiktok" | "shopee">(null);
+  const exportParcels = useServerFn(exportStoreParcels);
+
+  // Marketplace batch upload: a real .xlsx with the parcel columns the seller
+  // centre requires. Incomplete physical SKUs are refused and reported.
+  async function exportMarketplace(format: "tiktok" | "shopee") {
+    setParcelExporting(format);
+    try {
+      const result = await exportParcels({ data: { format } });
+      const binary = atob(result.base64);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+      const blob = new Blob([bytes], {
+        type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = result.filename;
+      a.click();
+      URL.revokeObjectURL(url);
+
+      if (result.rejectedCount > 0) {
+        toast.warning(
+          `Exported ${result.rowCount} rows · ${result.rejectedCount} refused for missing parcel data (see the Rejected sheet)`,
+        );
+      } else {
+        toast.success(`Exported ${result.rowCount} rows · ${result.version}`);
+      }
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Couldn't build the marketplace file");
+    } finally {
+      setParcelExporting(null);
+    }
+  }
 
   // Every mutation on this page handles its own error with a toast. The app
   // QueryClient defaults mutations to `throwOnError` (non-auth), which would
@@ -363,6 +399,22 @@ function ProductsPage() {
         ))}
         <div className="ml-auto flex items-center gap-2 text-[11px] text-muted-foreground">
           {selected.size > 0 && <span>{selected.size} selected</span>}
+          <button
+            onClick={() => void exportMarketplace("tiktok")}
+            disabled={parcelExporting !== null}
+            title="Download the TikTok Shop batch-upload .xlsx (parcel data required)"
+            className="rounded-full bg-amber-400/15 px-3 py-1.5 text-xs text-amber-100 ring-1 ring-amber-300/40 hover:bg-amber-400/25 disabled:opacity-40"
+          >
+            {parcelExporting === "tiktok" ? "Building…" : "TikTok .xlsx"}
+          </button>
+          <button
+            onClick={() => void exportMarketplace("shopee")}
+            disabled={parcelExporting !== null}
+            title="Download the Shopee batch-upload .xlsx (parcel data required)"
+            className="rounded-full bg-amber-400/15 px-3 py-1.5 text-xs text-amber-100 ring-1 ring-amber-300/40 hover:bg-amber-400/25 disabled:opacity-40"
+          >
+            {parcelExporting === "shopee" ? "Building…" : "Shopee .xlsx"}
+          </button>
           <button
             onClick={() => exportAudit("csv")}
             disabled={exporting || selected.size === 0}
