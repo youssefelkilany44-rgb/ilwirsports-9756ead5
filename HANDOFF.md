@@ -6478,3 +6478,20 @@ NEXT: coordinator reviews the 10 origin commits and reconciles `release/022`, re
   live probe, no push of `main`.
 - **NEXT:** T039 (one connect-guide model) and T047 (role-scoped recipes) are the last two code rows
   in 026. Everything else in 022–026 now names its gate.
+
+## 2026-10-29 (Phase B, batch 3 — worker `w-ms-1028`)
+
+- **DID:** closed the last two code rows in 026 — **T039** (one connect-guide model) and **T047**
+  (role-scoped task recipes). 026 now has **6 open**, every one an owner gate or the standing T071+
+  template row; there is no buildable row left in it.
+- **EVIDENCE:** `026-connect-guide-parity` 11, `026-connect-guide-steps` 5, `026-role-recipes` 9.
+  Regression: **60 files / 459 tests passed** across 026, ask-ilwir, the registry and i18n.
+  `tsc --noEmit` exit 0. `review-diff.cjs` **0 blocking, 0 non-blocking** across 54 files.
+  `pre-push-main-guard.cjs` **OK**.
+- **FOUND:** `/connect` and `/ask-ilwir/connect` carried five and six steps respectively, with
+  different wording and order — two different sets of instructions for one task. `/ask-ilwir/connect`
+  also had no way to distinguish "status read failed" from "not connected", so a network failure
+  looked like a disconnected account.
+- **NOT DONE:** T048 needs the owner's deployment and a build that reports a real SHA. The real
+  connector consent/revoke test needs the owner's scope approval. No production build, no live probe.
+- **NEXT:** 026 has no code left. 022's Phase C/D rows need the owner; 024/025 are owner-gated.
