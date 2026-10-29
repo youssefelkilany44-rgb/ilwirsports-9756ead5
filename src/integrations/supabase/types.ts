@@ -10122,7 +10122,6 @@ export type Database = {
           moderation_reason: string | null
           moderation_status: string
           position: string | null
-          promoted_at: string | null
           reconfirmed_at: string | null
           reference_id: string | null
           rsvp_at: string | null
@@ -10145,7 +10144,6 @@ export type Database = {
           moderation_reason?: string | null
           moderation_status?: string
           position?: string | null
-          promoted_at?: string | null
           reconfirmed_at?: string | null
           reference_id?: string | null
           rsvp_at?: string | null
@@ -10168,7 +10166,6 @@ export type Database = {
           moderation_reason?: string | null
           moderation_status?: string
           position?: string | null
-          promoted_at?: string | null
           reconfirmed_at?: string | null
           reference_id?: string | null
           rsvp_at?: string | null
@@ -13454,62 +13451,6 @@ export type Database = {
           user_id?: string
           week_start?: string
           xp_awarded?: number
-        }
-        Relationships: []
-      }
-      // Hand-derived from supabase/migrations/20261028100000_whatsapp_opt_in_and_log.sql
-      // because the generator was not re-run after that migration landed and tsc
-      // failed on the component that reads it. Regenerate with the Supabase CLI
-      // when database access is available; the column list here is the source of
-      // truth only until then.
-      whatsapp_message_log: {
-        Row: {
-          created_at: string
-          id: string
-          kind: string
-          provider_message_id: string | null
-          session_id: string | null
-          status: string
-          template: string
-          user_id: string | null
-        }
-        Insert: {
-          created_at?: string
-          id?: string
-          kind: string
-          provider_message_id?: string | null
-          session_id?: string | null
-          status?: string
-          template: string
-          user_id?: string | null
-        }
-        Update: {
-          created_at?: string
-          id?: string
-          kind?: string
-          provider_message_id?: string | null
-          session_id?: string | null
-          status?: string
-          template?: string
-          user_id?: string | null
-        }
-        Relationships: []
-      }
-      whatsapp_preferences: {
-        Row: {
-          opted_in: boolean
-          opted_in_at: string | null
-          user_id: string
-        }
-        Insert: {
-          opted_in?: boolean
-          opted_in_at?: string | null
-          user_id: string
-        }
-        Update: {
-          opted_in?: boolean
-          opted_in_at?: string | null
-          user_id?: string
         }
         Relationships: []
       }
