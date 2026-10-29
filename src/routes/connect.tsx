@@ -9,6 +9,8 @@ import { useUserId } from "@/hooks/use-user-id";
 import { describeAssistantStatus } from "@/lib/assistant-status";
 import type { AssistantTone } from "@/lib/assistant-status";
 import { AssistantReconnectSteps } from "@/components/settings/AssistantReconnectSteps";
+import { ConnectGuideSteps } from "@/components/connect/ConnectGuideSteps";
+import { buildConnectGuide, type ConsentRead } from "@/lib/ask-ilwir/connect-guide";
 import type { AssistantStatus } from "@/lib/mcp-connection.functions";
 
 export const Route = createFileRoute("/connect")({
@@ -54,13 +56,7 @@ const TONE_ICON: Record<AssistantTone, typeof PlugZap> = {
   connected: PlugZap,
 };
 
-function ConnectionStatus({
-  status,
-  loading,
-}: {
-  status?: AssistantStatus;
-  loading: boolean;
-}) {
+function ConnectionStatus({ status, loading }: { status?: AssistantStatus; loading: boolean }) {
   const d = describeAssistantStatus(status, loading);
   if (d.tone === "loading") {
     return (
@@ -88,13 +84,27 @@ function ConnectPage() {
   // connection status once a session has actually hydrated, or the server
   // function 401s for every signed-out visitor.
   const userId = useUserId();
-  const { data: status, isLoading: statusLoading } = useQuery({
+  const {
+    data: status,
+    isLoading: statusLoading,
+    isError: statusError,
+  } = useQuery({
     queryKey: ["mcp", "assistant-status", userId],
     queryFn: () => getMyAssistantStatus(),
     enabled: !!userId,
     retry: false,
     staleTime: 60_000,
   });
+
+  // 026 T039: one model, shared with /ask-ilwir/connect. A read that failed is
+  // `failed`, never "disconnected" and never "connected".
+  const consentRead: ConsentRead = !userId
+    ? { status: "idle" }
+    : statusLoading
+      ? { status: "idle" }
+      : statusError
+        ? { status: "failed", reason: "assistant_status_read_failed" }
+        : { status: "ok", connected: status?.connected === true };
 
   async function copy() {
     if (!mcpUrl) return;
@@ -155,64 +165,13 @@ function ConnectPage() {
 
         <section className="mt-6 rounded-2xl border border-border bg-card/60 p-5">
           <h2 className="font-display text-lg font-semibold text-pearl">ChatGPT</h2>
-          <ol className="mt-3 space-y-2 text-sm text-mist list-decimal list-inside">
-            <li>
-              Open{" "}
-              <a
-                href="https://chatgpt.com/"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 text-emerald-300 underline"
-              >
-                ChatGPT <ExternalLink className="h-3 w-3" />
-              </a>{" "}
-              and go to <span className="text-pearl">Settings &rarr; Connectors &rarr; Advanced</span>, then enable Developer mode (read the risk notice shown there).
-            </li>
-            <li>In the chat composer's "+" menu, turn on Developer mode.</li>
-            <li>
-              Click <span className="text-pearl">Add sources</span>, then{" "}
-              <span className="text-pearl">Connect more</span>.
-            </li>
-            <li>
-              Name the connector <span className="text-pearl">ILWIR</span> and paste the URL above.
-            </li>
-            <li>Sign in to ILWIR when prompted, then ask ChatGPT to use ILWIR.</li>
-          </ol>
+          <ConnectGuideSteps className="mt-3" guide={buildConnectGuide("chatgpt", consentRead)} />
         </section>
 
         <section className="mt-4 rounded-2xl border border-border bg-card/60 p-5">
           <h2 className="font-display text-lg font-semibold text-pearl">Claude</h2>
-          <ol className="mt-3 space-y-2 text-sm text-mist list-decimal list-inside">
-            <li>
-              Open{" "}
-              <a
-                href="https://claude.ai/"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 text-emerald-300 underline"
-              >
-                Claude <ExternalLink className="h-3 w-3" />
-              </a>{" "}
-              and go to <span className="text-pearl">Settings &rarr; Connectors</span>, then{" "}
-              <span className="text-pearl">Add custom connector</span>.
-            </li>
-            <li>
-              Name the connector <span className="text-pearl">ILWIR</span> and paste the URL above.
-            </li>
-            <li>Sign in to ILWIR when prompted.</li>
-            <li>
-              Enable the ILWIR connector from the chat composer, then ask Claude to use ILWIR.
-            </li>
-          </ol>
+          <ConnectGuideSteps className="mt-3" guide={buildConnectGuide("claude", consentRead)} />
         </section>
-
-        <p className="mt-6 text-center text-[11px] text-mist">
-          Your assistant acts as your signed-in ILWIR account. You can revoke access anytime from{" "}
-          <a href="/settings/account/connections" className="text-emerald-300 underline">
-            Settings → Connections
-          </a>
-          .
-        </p>
       </div>
     </main>
   );

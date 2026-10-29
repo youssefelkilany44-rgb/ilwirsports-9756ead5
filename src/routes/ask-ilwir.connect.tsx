@@ -2,7 +2,18 @@ import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Copy, ExternalLink, MessageSquare, Shield, CheckCircle2, RefreshCw, Wifi, WifiOff, Loader2, LogOut } from "lucide-react";
+import {
+  Copy,
+  ExternalLink,
+  MessageSquare,
+  Shield,
+  CheckCircle2,
+  RefreshCw,
+  Wifi,
+  WifiOff,
+  Loader2,
+  LogOut,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -15,6 +26,13 @@ import {
   disconnectMcp,
   type McpConnectionStatus,
 } from "@/lib/mcp-connect.functions";
+import { ConnectGuideSteps } from "@/components/connect/ConnectGuideSteps";
+import {
+  buildConnectGuide,
+  type ConnectGuide,
+  type ConnectPlatform,
+  type ConsentRead,
+} from "@/lib/ask-ilwir/connect-guide";
 
 const MCP_URL = "https://ilwirsports.app/mcp";
 
@@ -32,24 +50,6 @@ const TEST_PROMPTS = [
   "@ilwirsports find me a futsal session near KL tonight",
   "@ilwirsports show my upcoming sessions",
   "@ilwirsports give me my match-day checklist",
-];
-
-const CHATGPT_STEPS = [
-  "Tap Copy MCP link below",
-  "Open ChatGPT → Apps / Developer mode",
-  "Create app or add a custom connector",
-  `Paste ${MCP_URL}`,
-  "Approve ILWIR login when prompted",
-  'Ask: "@ilwirsports find me a session near me"',
-];
-
-const CLAUDE_STEPS = [
-  "Tap Copy MCP link below",
-  "Open Claude → Connectors / Integrations",
-  "Add a custom MCP connector (plan dependent)",
-  `Paste ${MCP_URL}`,
-  "Approve ILWIR login when prompted",
-  'Ask: "Find my upcoming ILWIR sessions"',
 ];
 
 const AFTER_CONNECT = [
@@ -107,6 +107,8 @@ export function ConnectPage() {
   const [refreshKey, setRefreshKey] = useState(0);
   const [status, setStatus] = useState<McpConnectionStatus | null>(null);
   const [statusLoading, setStatusLoading] = useState(true);
+  // 026 T039: "we could not read it" is its own state, not "disconnected".
+  const [statusError, setStatusError] = useState<string | null>(null);
   const [disconnecting, setDisconnecting] = useState(false);
   const [disconnectError, setDisconnectError] = useState<string | null>(null);
   const [disconnectAttempts, setDisconnectAttempts] = useState(0);
@@ -127,10 +129,12 @@ export function ConnectPage() {
       setAuthed(true);
       const s = await fetchStatus();
       setStatus(s);
+      setStatusError(null);
       void trackConnect("status_check", { ok: true, connected: s.connected });
     } catch (e) {
       void trackConnect("status_check", { ok: false, error: (e as Error).message });
       setStatus(null);
+      setStatusError((e as Error).message || "assistant_status_read_failed");
     } finally {
       setStatusLoading(false);
     }
@@ -266,6 +270,15 @@ export function ConnectPage() {
   }
 
   const connected = status?.connected ?? false;
+  // 026 T039: the same model /connect renders. A failed read is `failed`, and
+  // the guide shows the manual fallback instead of implying "connected".
+  const consentRead: ConsentRead = statusLoading
+    ? { status: "idle" }
+    : statusError
+      ? { status: "failed", reason: statusError }
+      : authed === false
+        ? { status: "idle" }
+        : { status: "ok", connected };
 
   return (
     <main className="min-h-screen bg-gradient-to-b from-background via-background to-background text-foreground pb-24">
@@ -478,10 +491,16 @@ export function ConnectPage() {
           </TabsList>
 
           <TabsContent value="chatgpt">
-            <GuideCard title="Connect with ChatGPT" steps={CHATGPT_STEPS} platform="chatgpt" />
+            <GuideCard
+              title="Connect with ChatGPT"
+              guide={buildConnectGuide("chatgpt", consentRead)}
+            />
           </TabsContent>
           <TabsContent value="claude">
-            <GuideCard title="Connect with Claude" steps={CLAUDE_STEPS} platform="claude" />
+            <GuideCard
+              title="Connect with Claude"
+              guide={buildConnectGuide("claude", consentRead)}
+            />
           </TabsContent>
         </Tabs>
 
@@ -606,41 +625,19 @@ export function ConnectPage() {
   );
 }
 
-function GuideCard({
-  title,
-  steps,
-  platform,
-}: {
-  title: string;
-  steps: string[];
-  platform: Platform;
-}) {
+function GuideCard({ title, guide }: { title: string; guide: ConnectGuide }) {
   return (
     <Card className="mt-3 bg-black/40 border-emerald-500/20">
       <CardHeader>
         <CardTitle className="text-emerald-100">{title}</CardTitle>
       </CardHeader>
       <CardContent>
-        <ol className="space-y-3">
-          {steps.map((step, i) => (
-            <li key={step} className="flex gap-3 text-sm text-emerald-100/90">
-              <span className="w-7 h-7 rounded-full bg-gradient-to-br from-amber-400 to-amber-600 text-black flex items-center justify-center text-xs font-bold shrink-0">
-                {i + 1}
-              </span>
-              <span className="pt-1 flex-1">{step}</span>
-              {i === 4 && (
-                <button
-                  onClick={() =>
-                    void trackConnect("approve", { platform, ok: true, marked_by_user: true })
-                  }
-                  className="text-[10px] uppercase tracking-wide text-emerald-300/70 hover:text-amber-300 shrink-0"
-                >
-                  Mark done
-                </button>
-              )}
-            </li>
-          ))}
-        </ol>
+        <ConnectGuideSteps
+          guide={guide}
+          onStepAction={(platform: ConnectPlatform, stepId: string) =>
+            void trackConnect("approve", { platform, ok: true, marked_by_user: true, stepId })
+          }
+        />
       </CardContent>
     </Card>
   );

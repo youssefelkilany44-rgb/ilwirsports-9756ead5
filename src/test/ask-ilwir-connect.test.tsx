@@ -42,6 +42,13 @@ vi.mock("@/lib/mcp-connect.functions", () => ({
 }));
 vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => () => ({}),
+  // The shared connect guide renders a revoke Link (026 T039). The mock was
+  // written before anything on this route linked, so it simply lacked it.
+  Link: ({ children, to, ...rest }: any) => (
+    <a href={typeof to === "string" ? to : "#"} {...rest}>
+      {children}
+    </a>
+  ),
 }));
 vi.mock("sonner", () => ({
   toast: { success: vi.fn(), error: vi.fn() },
