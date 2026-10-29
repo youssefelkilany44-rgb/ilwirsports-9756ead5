@@ -12,9 +12,10 @@ import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Crown, ShieldCheck, X } from "lucide-react";
+import { Crown, Shield, ShieldCheck, X } from "lucide-react";
 import { AvatarTier } from "@/components/identity/AvatarTier";
 import { PremiumCard } from "@/components/ui/ilwir/PremiumCard";
+import { useSessionLineupQuery } from "@/components/lineup/SessionLineupBlock";
 import { createSafeChannel } from "@/integrations/supabase/safe-channel";
 import {
   getSessionFixturesSnapshot,
@@ -40,6 +41,12 @@ export default function YourTeamCallout({ sessionId, meId }: Props) {
     queryFn: () => snapshotFn({ data: { session_id: sessionId } }) as any,
     enabled: !!sessionId,
   });
+
+  // The team sheet (lineup) and fixtures are two different records. Before the
+  // host publishes fixtures this callout used to claim "Teams not set yet" even
+  // when the player was already on the pitch — two sources of truth disagreeing
+  // on screen. Same query key as SessionLineupBlock, so this costs no request.
+  const lineupQuery = useSessionLineupQuery(sessionId, meId ?? null);
 
   useEffect(() => {
     const invalidate = () => qc.invalidateQueries({ queryKey: ["session-fixtures", sessionId] });
@@ -76,12 +83,68 @@ export default function YourTeamCallout({ sessionId, meId }: Props) {
     () => teams.find((t: any) => t.members.some((m: any) => m.user_id === meId)),
     [teams, meId],
   );
+  // The team sheet is the surface the player can see and edit; fixtures are the
+  // host's matchday squads. When both exist the header follows the team sheet,
+  // and any disagreement is stated instead of silently showing two answers.
+  const lineupTeamForMe = useMemo(() => {
+    const data = lineupQuery.data;
+    const view = data?.kind === "member" ? data.view : null;
+    if (!view?.enabled) return null;
+    const spot = view.mySpot;
+    if (!spot) return null;
+    return view.teams.find((t) => t.index === spot.teamIndex) ?? null;
+  }, [lineupQuery.data]);
+  const headerTeam = lineupTeamForMe ?? myTeam;
+  const fixtureTeamDiffers =
+    !!lineupTeamForMe && !!myTeam && lineupTeamForMe.name !== myTeam.name;
   const onBench = !myTeam && bench.some((b) => b.user_id === meId);
 
   // Pre-fixture teaching line — players always know where to look so they
   // don't ping the host with "what team am I on?". Renders prominently
   // under the live strip until the host publishes fixtures.
   if (!fixture) {
+    const data = lineupQuery.data;
+    const lineup = data?.kind === "member" ? data.view : null;
+    const mySpot = lineup?.enabled ? lineup.mySpot : null;
+    const lineupTeam = mySpot
+      ? lineup?.teams.find((t) => t.index === mySpot.teamIndex) ?? null
+      : null;
+
+    if (mySpot && lineupTeam) {
+      return (
+        <div className="rounded-2xl border border-emerald-core/30 bg-emerald-core/5 px-4 py-3">
+          <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-emerald-glow">
+            Your team
+          </p>
+          <div className="mt-1 flex flex-wrap items-center gap-2">
+            <span
+              aria-hidden
+              className="h-2.5 w-2.5 rounded-full"
+              style={{ background: lineupTeam.color }}
+            />
+            <p className="font-display text-base font-semibold text-pearl">{lineupTeam.name}</p>
+            <span className="rounded-full border border-border bg-background px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.18em] text-mist">
+              {mySpot.slot}
+            </span>
+          </div>
+          <p className="mt-1 text-xs text-mist">
+            From the team sheet. Captain and fixtures appear when your host publishes them.
+          </p>
+        </div>
+      );
+    }
+
+    if (lineup?.enabled) {
+      return (
+        <div className="rounded-2xl border border-white/10 bg-black/30 px-4 py-3 text-sm text-pearl">
+          <p className="font-display text-base font-semibold">Your team</p>
+          <p className="mt-1 text-xs text-mist">
+            You haven't picked a spot yet — tap an empty place on the team sheet to claim it.
+          </p>
+        </div>
+      );
+    }
+
     return (
       <div className="rounded-2xl border border-white/10 bg-black/30 px-4 py-3 text-sm text-pearl">
         <p className="font-display text-base font-semibold">Your team</p>
@@ -157,13 +220,21 @@ export default function YourTeamCallout({ sessionId, meId }: Props) {
           <div
             aria-hidden="true"
             className="pointer-events-none absolute -right-10 -top-10 h-32 w-32 rounded-full opacity-30 blur-3xl"
-            style={{ background: myTeam.color }}
+            style={{ background: headerTeam?.color ?? myTeam.color }}
           />
           <div className="relative">
-            <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-gold">
-              ⛨ You're on
+            <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.3em] text-gold">
+              <Shield className="h-3 w-3" aria-hidden /> You're on
             </p>
-            <h3 className="font-display text-2xl text-pearl">{myTeam.name}</h3>
+            <h3 className="font-display text-2xl text-pearl">
+              {headerTeam?.name ?? myTeam.name}
+            </h3>
+            {fixtureTeamDiffers && (
+              <p className="mt-0.5 text-[11px] text-mist">
+                Team sheet and matchday squad differ — the sheet above is yours; your host
+                finalises matchday squads.
+              </p>
+            )}
           </div>
 
           {myTeam.captain_profile && (
@@ -229,8 +300,8 @@ export default function YourTeamCallout({ sessionId, meId }: Props) {
 
       {onBench && !myTeam && (
         <PremiumCard className="p-4">
-          <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-gold">
-            ⛨ You're on bench
+          <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.3em] text-gold">
+            <Shield className="h-3 w-3" aria-hidden /> You're on bench
           </p>
           <p className="mt-1 text-sm text-mist">Captain will rotate you in. Stay ready.</p>
         </PremiumCard>

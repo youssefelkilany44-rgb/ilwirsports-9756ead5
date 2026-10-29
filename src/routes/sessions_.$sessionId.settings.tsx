@@ -24,7 +24,6 @@ import {
 } from "@/lib/sport-settings";
 import { updateSessionSportSettings } from "@/lib/sessions.functions";
 import { BackButton } from "@/components/navigation/BackButton";
-import { HostSurfaceGuideSlot } from "@/components/host/HostSurfaceGuideSlot";
 
 export const Route = createFileRoute("/sessions_/$sessionId/settings")({
   beforeLoad: async ({ params }) => {
@@ -103,7 +102,6 @@ function SessionSettingsEdit() {
         </div>
       </header>
 
-      <HostSurfaceGuideSlot routePattern="/sessions/$sessionId/settings" />
 
       <main className="relative z-10 px-5 pt-5">
         {isLoading ? (

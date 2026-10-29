@@ -14,12 +14,14 @@ import {
   type SquadSummary,
 } from "@/lib/squad-composition";
 import type { PickupPosition } from "@/lib/position-balance";
+import { Hand, Shield, Target, Zap, type LucideIcon } from "lucide-react";
 
-const META: Record<PickupPosition, { emoji: string; name: string }> = {
-  GK: { emoji: "🧤", name: "Goalkeeper" },
-  DEF: { emoji: "🛡️", name: "Defender" },
-  MID: { emoji: "⚡", name: "Midfielder" },
-  FWD: { emoji: "🎯", name: "Forward" },
+// Icons, not emoji — DESIGN.md bans emoji as iconography.
+const META: Record<PickupPosition, { icon: LucideIcon; name: string }> = {
+  GK: { icon: Hand, name: "Goalkeeper" },
+  DEF: { icon: Shield, name: "Defender" },
+  MID: { icon: Zap, name: "Midfielder" },
+  FWD: { icon: Target, name: "Forward" },
 };
 
 const VERDICT_TONE: Record<SquadSummary["verdict"], string> = {
@@ -66,6 +68,7 @@ export function PositionPicker({
       <div className="grid grid-cols-4 gap-1.5">
         {POSITIONS.map((p) => {
           const selected = value === p;
+          const Icon = META[p].icon;
           return (
             <button
               key={p}
@@ -74,13 +77,14 @@ export function PositionPicker({
               onClick={() => onChange(p)}
               aria-pressed={selected}
               aria-label={META[p].name}
-              className={`flex flex-col items-center gap-0.5 rounded-xl border px-1 py-2 transition-colors disabled:opacity-50 ${
+              className={`flex min-h-11 flex-col items-center gap-0.5 rounded-xl border px-1 py-2 transition-colors disabled:opacity-50 ${
                 selected ? "border-primary bg-primary/10" : "border-border bg-card/60"
               }`}
             >
-              <span aria-hidden="true" className="text-base leading-none">
-                {META[p].emoji}
-              </span>
+              <Icon
+                aria-hidden
+                className={`h-4 w-4 ${selected ? "text-primary" : "text-mist"}`}
+              />
               <span
                 className={`text-[11px] font-bold tracking-wide ${
                   selected ? "text-primary" : "text-pearl"

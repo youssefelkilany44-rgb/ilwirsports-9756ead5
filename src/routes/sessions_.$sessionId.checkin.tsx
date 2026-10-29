@@ -6,7 +6,6 @@ import { CheckCircle2, AlertTriangle } from "lucide-react";
 import { requireAuthClient } from "@/lib/require-auth-client";
 import { checkInWithQr } from "@/lib/sessions.functions";
 import { BackButton } from "@/components/navigation/BackButton";
-import { HostSurfaceGuideSlot } from "@/components/host/HostSurfaceGuideSlot";
 import { Shimmer } from "@/components/ui/Shimmer";
 import { milestoneHaptic, haptic } from "@/lib/haptics";
 import { transitions } from "@/lib/motion";
@@ -64,7 +63,6 @@ function CheckinPage() {
         <h1 className="font-display text-base font-bold text-pearl">Check in</h1>
       </header>
 
-      <HostSurfaceGuideSlot routePattern="/sessions/$sessionId/checkin" />
 
       <div className="px-5 pt-14">
         {/* CHANGE 3: layout-mirroring skeleton — no spinner flash */}

@@ -52,7 +52,7 @@ export function summariseSquad(positions: Array<PickupPosition | string | null>)
   const total = counts.GK + counts.DEF + counts.MID + counts.FWD;
 
   if (total === 0) {
-    return { counts, total, verdict: "empty", stackedLine: null, label: "No positions yet" };
+    return { counts, total, verdict: "empty", stackedLine: null, label: "Be the first to pick" };
   }
   if (total < MIN_MEANINGFUL) {
     return { counts, total, verdict: "thin", stackedLine: null, label: "Filling up" };

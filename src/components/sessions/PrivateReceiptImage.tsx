@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Eye, EyeOff } from "lucide-react";
+import { Expand, Eye, EyeOff } from "lucide-react";
 
 /**
  * Wraps an <img> with a privacy blur that hides sensitive account numbers,
@@ -21,16 +21,19 @@ export function PrivateReceiptImage({
   imgClassName,
   bands = true,
   thumbnail = false,
-  onClick,
 }: {
   src: string;
   alt: string;
   className?: string;
   imgClassName?: string;
   bands?: boolean;
-  /** Thumbnail mode renders no reveal button; whole tile triggers onClick. */
+  /**
+   * Thumbnail mode: no reveal button, the whole tile is one "view receipt"
+   * button. It still blurs (privacy), but it must *look* tappable — a blurred
+   * square with no affordance reads as a broken image, which is exactly how the
+   * host saw it in the payments console.
+   */
   thumbnail?: boolean;
-  onClick?: () => void;
 }) {
   const [revealed, setRevealed] = useState(false);
   const timerRef = useRef<number | null>(null);
@@ -44,13 +47,11 @@ export function PrivateReceiptImage({
   }, [revealed]);
 
   return (
-    <div
-      className={`relative overflow-hidden ${className ?? ""}`}
-      onClick={thumbnail ? onClick : undefined}
-    >
+    <div className={`relative overflow-hidden ${className ?? ""}`}>
       <img
         src={src}
-        alt={alt}
+        alt={thumbnail ? "" : alt}
+        aria-hidden={thumbnail || undefined}
         className={`${imgClassName ?? ""} transition-[filter] duration-300`}
         style={{ filter: revealed ? "none" : "blur(14px)" }}
       />
@@ -85,6 +86,19 @@ export function PrivateReceiptImage({
           {revealed ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
           {revealed ? "Hide" : "Reveal"}
         </button>
+      )}
+
+      {thumbnail && (
+        // Visual affordance only — the parent tile is the interactive button, so
+        // this must never be a nested <button>. Blur stays: privacy is not a bug.
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-0 grid place-items-center bg-gradient-to-t from-black/70 via-black/20 to-black/40"
+        >
+          <span className="grid h-8 w-8 place-items-center rounded-full border border-white/25 bg-black/60 text-pearl shadow-lg backdrop-blur-xl">
+            <Expand className="h-4 w-4" />
+          </span>
+        </div>
       )}
 
       {!revealed && !thumbnail && (

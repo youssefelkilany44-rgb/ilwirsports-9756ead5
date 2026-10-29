@@ -25,7 +25,6 @@ import {
 } from "@/lib/payments-flow.functions";
 import { ReceiptModal, getAiBadge, aiBadgeTone } from "@/components/sessions/ReceiptModal";
 import { PrivateReceiptImage } from "@/components/sessions/PrivateReceiptImage";
-import { HostSurfaceGuideSlot } from "@/components/host/HostSurfaceGuideSlot";
 
 export const Route = createFileRoute("/sessions_/$sessionId/payments")({
   // Gated on the browser session (localStorage): render on the client, or a
@@ -498,7 +497,6 @@ function PaymentsConsole() {
 
   return (
     <>
-      <HostSurfaceGuideSlot routePattern="/sessions/$sessionId/payments" />
       <div className="min-h-screen bg-background pb-16">
         <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-border/60 bg-background/80 px-5 py-3 backdrop-blur-xl">
           <BackButton fallbackTo={`/sessions/${sessionId}/host`} />
@@ -1050,9 +1048,10 @@ function PaymentRow({
         </div>
         {isUpload && row.receipt_url && (
           <button
+            type="button"
             onClick={onPreview}
-            className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-xl border border-border bg-card text-emerald-glow"
-            aria-label="Preview receipt"
+            className="relative grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-xl border border-border bg-card text-emerald-glow transition hover:border-emerald-core/60 hover:shadow-emerald-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-background active:scale-95"
+            aria-label="View payment receipt full screen"
           >
             <PrivateReceiptImage
               src={row.receipt_url}
@@ -1526,21 +1525,26 @@ function ReceiptPreviewModal({
         </div>
         <div className="flex items-center gap-2">
           <button
+            type="button"
             onClick={() => setZoom((z) => Math.max(0.5, z - 0.25))}
-            className="grid h-9 w-9 place-items-center rounded-full bg-white/10 text-pearl"
+            aria-label="Zoom out"
+            className="grid h-11 w-11 place-items-center rounded-full bg-white/10 text-pearl transition hover:bg-white/20 active:scale-95"
           >
-            <ZoomOut className="h-4 w-4" />
+            <ZoomOut className="h-4 w-4" aria-hidden />
           </button>
           <button
+            type="button"
             onClick={() => setZoom((z) => Math.min(3, z + 0.25))}
-            className="grid h-9 w-9 place-items-center rounded-full bg-white/10 text-pearl"
+            aria-label="Zoom in"
+            className="grid h-11 w-11 place-items-center rounded-full bg-white/10 text-pearl transition hover:bg-white/20 active:scale-95"
           >
-            <ZoomIn className="h-4 w-4" />
+            <ZoomIn className="h-4 w-4" aria-hidden />
           </button>
           <button
+            type="button"
             onClick={onClose}
             aria-label="Close payment thread"
-            className="grid h-9 w-9 place-items-center rounded-full bg-white/10 text-pearl"
+            className="grid h-11 w-11 place-items-center rounded-full bg-white/10 text-pearl transition hover:bg-white/20 active:scale-95"
           >
             <X className="h-4 w-4" aria-hidden />
           </button>

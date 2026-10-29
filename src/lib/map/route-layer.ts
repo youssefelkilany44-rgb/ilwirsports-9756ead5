@@ -10,6 +10,8 @@
  *    opens a search for an address we do not have would be a lie, so it returns
  *    null instead.
  */
+import { externalNavigationLinks } from "../venue-directions";
+
 export type LatLngTuple = [number, number];
 
 export type RouteLineStyle = {
@@ -63,18 +65,16 @@ export function formatDistance(distanceM: number): string | null {
 
 export type ExternalRouteLinks = { google: string; waze: string };
 
-/** Both links carry the destination only; the app asks for the origin itself. */
+/**
+ * Both links carry the destination only; the app asks for the origin itself.
+ * The URL shapes live in `venue-directions.ts` so there is exactly one place
+ * that knows how to hand a coordinate to a navigation app.
+ */
 export function externalRouteLinks(
   to: { lat: unknown; lng: unknown },
   profile: "driving" | "walking" = "driving",
 ): ExternalRouteLinks | null {
-  if (!isCoord(to.lat) || !isCoord(to.lng)) return null;
-  if (to.lat < -90 || to.lat > 90 || to.lng < -180 || to.lng > 180) return null;
-  const pair = `${to.lat},${to.lng}`;
-  return {
-    google: `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(pair)}&travelmode=${profile}`,
-    waze: `https://waze.com/ul?ll=${encodeURIComponent(pair)}&navigate=yes&zoom=17`,
-  };
+  return externalNavigationLinks(to, profile);
 }
 
 export type RouteChoice = {

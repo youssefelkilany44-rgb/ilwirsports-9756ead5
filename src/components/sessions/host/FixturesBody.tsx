@@ -660,8 +660,12 @@ function ConfirmPublishDialog({
           </DialogTitle>
           <DialogDescription>
             {state?.regenerate
-              ? `This replaces the current teams using ${methodLabel}. Every joined player will be re-notified.`
-              : `This publishes teams using ${methodLabel} and notifies every joined player. You can still move players or rename teams afterwards.`}
+              ? `This replaces the current matchday squads using ${methodLabel}. Every joined player will be re-notified.`
+              : `This publishes matchday squads using ${methodLabel} and notifies every joined player. You can still move players or rename teams afterwards.`}
+            <span className="mt-2 block text-[11px] text-mist">
+              Matchday squads are separate from the team sheet. Player positions on the pitch are
+              not changed here.
+            </span>
           </DialogDescription>
         </DialogHeader>
         {error && (

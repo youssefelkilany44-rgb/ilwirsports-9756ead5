@@ -24,7 +24,6 @@ import { Shimmer } from "@/components/ui/Shimmer";
 import { BackButton } from "@/components/navigation/BackButton";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
 import { useChatSystemNotifEnabled } from "@/lib/chat-system-notif-prefs";
-import { HostSurfaceGuideSlot } from "@/components/host/HostSurfaceGuideSlot";
 import { useUserId } from "@/hooks/use-user-id";
 import { useVisibleChatRead } from "@/hooks/use-visible-chat-read";
 import { latestReadCursor, mergeReadCursors, isReadThrough } from "@/lib/chat-read-cursor";
@@ -1146,7 +1145,6 @@ function ChatPage() {
 
   return (
     <>
-      <HostSurfaceGuideSlot routePattern="/sessions/$sessionId/chat" />
       <div
         data-tab-accent="chats"
         data-chat-detached

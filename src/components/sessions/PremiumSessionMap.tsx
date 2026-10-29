@@ -1265,7 +1265,7 @@ export function PremiumSessionMap(props: Props) {
               )}
               {risk && (
                 <p
-                  className={`mt-2 inline-flex items-start gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-medium ${t.chip}`}
+                  className={`mt-2 flex items-start gap-1.5 rounded-2xl border px-2.5 py-1.5 text-[10px] font-medium ${t.chip}`}
                 >
                   {riskTone === "storm" ? (
                     <ShieldAlert className="mt-px h-3 w-3 shrink-0" />
@@ -1274,7 +1274,11 @@ export function PremiumSessionMap(props: Props) {
                   ) : (
                     <ShieldCheck className="mt-px h-3 w-3 shrink-0" />
                   )}
-                  <span className="truncate">{risk.message}</span>
+                  {/* Chips must never truncate (DESIGN.md) — this one carries a full
+                      weather sentence, so it wraps inside the pill instead. */}
+                  <span className="min-w-0 whitespace-normal break-words leading-snug">
+                    {risk.message}
+                  </span>
                 </p>
               )}
             </div>

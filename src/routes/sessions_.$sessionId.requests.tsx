@@ -5,7 +5,6 @@ import { supabase } from "@/integrations/supabase/client";
 import { requireAuthClient, getClientUserId } from "@/lib/require-auth-client";
 import { SessionAccessRequestsSection } from "@/components/sessions/SessionAccessRequestsSection";
 import { BackButton } from "@/components/navigation/BackButton";
-import { HostSurfaceGuideSlot } from "@/components/host/HostSurfaceGuideSlot";
 
 export const Route = createFileRoute("/sessions_/$sessionId/requests")({
   // Gated on the browser session (localStorage): render on the client, or a
@@ -58,7 +57,6 @@ function RequestsConsole() {
         </div>
       </header>
 
-      <HostSurfaceGuideSlot routePattern="/sessions/$sessionId/requests" />
       <SessionAccessRequestsSection sessionId={sessionId} />
     </div>
   );

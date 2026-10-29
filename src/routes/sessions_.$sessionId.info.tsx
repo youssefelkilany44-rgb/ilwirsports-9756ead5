@@ -27,7 +27,6 @@ import {
 import { cn } from "@/lib/utils";
 import { useOnceAction } from "@/hooks/use-once-action";
 import { BackButton } from "@/components/navigation/BackButton";
-import { HostSurfaceGuideSlot } from "@/components/host/HostSurfaceGuideSlot";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 export const Route = createFileRoute("/sessions_/$sessionId/info")({
@@ -398,7 +397,6 @@ function SessionInfoPage() {
 
   return (
     <>
-      <HostSurfaceGuideSlot routePattern="/sessions/$sessionId/info" />
       <div data-tab-accent="chats" className="relative min-h-screen bg-background pb-32">
         {/* Ambient glow */}
         <div
