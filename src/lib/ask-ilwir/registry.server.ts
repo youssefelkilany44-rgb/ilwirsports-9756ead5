@@ -634,6 +634,110 @@ export function listActions(includeStaffActions = false) {
     }));
 }
 
+/* ---------------------------------------------------------------------- */
+/*  026 T047 — role-scoped task recipes (display only)                     */
+/* ---------------------------------------------------------------------- */
+
+export type RecipeGroupId = "find_and_join" | "your_account" | "guided_walks" | "store_staff";
+
+export type Recipe = {
+  id: string;
+  title: string;
+  description: string;
+  requiresConfirmation: boolean;
+};
+
+export type RecipeGroup = {
+  id: RecipeGroupId;
+  title: string;
+  description: string;
+  role: "player" | "staff";
+  recipes: Recipe[];
+};
+
+/**
+ * The grouping is **display only**. It decides what a surface shows, never
+ * what a caller may do: `runAskAction` re-checks the role inside every staff
+ * action's `execute`, so an id learned out of band — from an old client, the
+ * MCP schema, or a screenshot — is refused on the same terms as one that was
+ * never listed.
+ */
+const PLAYER_RECIPE_GROUPS: ReadonlyArray<{
+  id: RecipeGroupId;
+  title: string;
+  description: string;
+  actions: readonly AskActionId[];
+}> = [
+  {
+    id: "find_and_join",
+    title: "Find & join",
+    description: "Real sessions and clubs, with a preview before anything is confirmed.",
+    actions: ["find_sessions", "join_session", "leave_session"],
+  },
+  {
+    id: "your_account",
+    title: "Your account",
+    description: "Your own profile and contact details — you confirm every change.",
+    actions: ["my_profile_summary", "update_profile_contact"],
+  },
+  {
+    id: "guided_walks",
+    title: "Guided walks",
+    description: "Step-by-step help for joining, checking in and hosting.",
+    actions: ["start_walkthrough"],
+  },
+];
+
+const STAFF_RECIPE_GROUP = {
+  id: "store_staff" as RecipeGroupId,
+  title: "Store (staff)",
+  description: "Catalogue changes. Staff only, and every one needs an explicit confirm.",
+  actions: ["store_draft_product", "store_update_price_stock", "store_publish_product"] as const,
+};
+
+function toRecipe(action: ActionDef<any, any>): Recipe {
+  return {
+    id: action.id,
+    title: action.title,
+    description: action.description,
+    requiresConfirmation: action.requiresConfirmation,
+  };
+}
+
+function resolveGroup(
+  group: { id: RecipeGroupId; title: string; description: string; actions: readonly string[] },
+  role: "player" | "staff",
+): RecipeGroup {
+  return {
+    id: group.id,
+    title: group.title,
+    description: group.description,
+    role,
+    // Missing ids are dropped rather than thrown: a rename must not blank the
+    // whole surface. A test asserts the list is complete, so a drop is caught
+    // in CI instead of at runtime.
+    recipes: group.actions
+      .map((id) => (ASK_ACTIONS as Record<string, ActionDef<any, any> | undefined>)[id])
+      .filter((a): a is ActionDef<any, any> => !!a)
+      .map(toRecipe),
+  };
+}
+
+/**
+ * The recipe groups a caller may see. `isStaff` comes from the same role check
+ * the listing already used; it is a display decision, not an authorization.
+ */
+export function recipeGroups(isStaff: boolean): RecipeGroup[] {
+  const groups = PLAYER_RECIPE_GROUPS.map((g) => resolveGroup(g, "player"));
+  if (isStaff) groups.push(resolveGroup(STAFF_RECIPE_GROUP, "staff"));
+  return groups;
+}
+
+/** Every id the grouping covers — used by the completeness test. */
+export function recipeActionIds(isStaff: boolean): string[] {
+  return recipeGroups(isStaff).flatMap((g) => g.recipes.map((r) => r.id));
+}
+
 /**
  * Central dispatcher. Validates input, enforces confirm gating, calls
  * execute(), and attaches a deep_link. Never throws — always returns an

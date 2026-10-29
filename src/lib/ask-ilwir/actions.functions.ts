@@ -7,7 +7,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { runAskAction, ASK_ACTIONS, listActions } from "./registry.server";
+import { runAskAction, ASK_ACTIONS, listActions, recipeGroups } from "./registry.server";
 
 const InputSchema = z.object({
   action: z.string().min(1),
@@ -46,5 +46,8 @@ export const listAskActionsFn = createServerFn({ method: "GET" })
     return {
       actions,
       ids: actions.map((a) => a.id),
+      // 026 T047: the same actions, grouped by the task a player is doing.
+      // Display only — execute re-checks every role independently.
+      groups: recipeGroups(staff),
     };
   });
