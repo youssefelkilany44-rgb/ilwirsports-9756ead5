@@ -123,6 +123,20 @@ export function GrowthAtlas({ includeInternalTest, onToggleInternalTest }: Props
   );
 }
 
+/**
+ * T019 / FR-005 — an untraceable city is never pinned to a guess; it is counted
+ * here instead. Hidden at zero.
+ */
+export function UnmappedLocationNote({ unmapped }: { unmapped: number }) {
+  if (!(unmapped > 0)) return null;
+  return (
+    <p className="rounded-lg border border-emerald-900/40 bg-emerald-950/20 px-3 py-2 text-xs text-emerald-200/80">
+      <span className="font-medium text-emerald-100">Location not available</span>
+      {` — ${unmapped} eligible player${unmapped === 1 ? "" : "s"} have no traceable city and are not pinned.`}
+    </p>
+  );
+}
+
 function OperationsView({
   totals,
   cities,
@@ -144,6 +158,8 @@ function OperationsView({
         <Stat label="Online now (5m)" value={totals.onlineNow ?? 0} />
         <Stat label="Active 7d" value={totals.active7d ?? 0} />
       </div>
+
+      <UnmappedLocationNote unmapped={totals.unmapped ?? 0} />
 
       <div className="rounded-xl border border-emerald-900/40 bg-emerald-950/20 p-2">
         {/* Shopify-style 360 live view: realtime shockwaves + polling feed.

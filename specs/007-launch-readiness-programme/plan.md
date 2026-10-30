@@ -100,9 +100,10 @@ Every row that touches a user-visible surface additionally carries **`in-main`**
 | **W3** | Arena and deen: FR-017, FR-018, FR-019, FR-020, FR-021, FR-022 · Identity truth: FR-023, FR-024, FR-025, FR-026 · Growth: FR-027, FR-028, FR-029 | No fabricated data reaches a user on any surface |
 | **W4** | FR-035 seven-tab sweep · FR-036 i18n/RTL · FR-037 light mode on core journeys · FR-038 visual and a11y pass | **Owner has published.** These are runtime requirements and cannot be closed against a build that is not deployed |
 | **W5** | FR-033 SECURITY DEFINER sweep (owner-executed) · FR-030, FR-031 native · §J1 AI Companion server backing | — |
+| **W6** | FR-039 CUJ naming and mapping · FR-040 one transaction per journey · FR-041 axe-core accessibility gate · FR-042 synthetic monitoring after publish · FR-043 no unit or source-read proof for journey rows (Phase 11, T071–T088) | **Owner has published and the sandbox runbook is run.** CUJ rows are proven only against the deployed SHA recorded with each result |
 
 Wave rows enumerate every requirement id rather than using range notation, so a
-coverage check can verify the schedule mechanically. All 38 are scheduled exactly once.
+coverage check can verify the schedule mechanically. All 43 are scheduled exactly once.
 
 **W0 is not parallel.** FR-001 gates every guide task in W2, and scheduling guide work
 before it exists is exactly the ~100-document filler the constitution forbids.

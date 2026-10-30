@@ -264,6 +264,55 @@ export const ADMIN_QUICK_ACTION_PATHS: readonly string[] = [
 // ---------------------------------------------------------------------------
 // REGISTRY — one entry per reachable admin surface.
 // ---------------------------------------------------------------------------
+// Per-sheet operator copy for the Player Command Center sheets (T020 / FR-006).
+// Each sentence is grounded in that sheet's own source list in the PCC factory
+// below. No sentence may repeat across sheets — admin-guide-clauses.test.ts
+// fails on any shared empty-meaning or next-action text.
+const PCC_SHEET_COPY: Record<string, { empty: string; next: string }> = {
+  "pcc-overview": {
+    empty:
+      "No profile row came back for this player, so there is no identity or account state to show.",
+    next: "Check the identity and account state here against the Directory row before any action.",
+  },
+  "pcc-activity": {
+    empty:
+      "No auth, session, payment or support event in the stored window — NOT proof the player was inactive.",
+    next: "Open the newest support or payment event and confirm a matching record exists before acting on it.",
+  },
+  "pcc-sessions": {
+    empty:
+      "No session_participants or club_members rows for this player — the stored data shows no session or club activity.",
+    next: "Confirm the latest session_participants row before changing any attendance state.",
+  },
+  "pcc-payments": {
+    empty:
+      "No payments or orders rows for this player — this is not a claim that the player never paid.",
+    next: "Reconcile the newest payments row against its order before any refund decision.",
+  },
+  "pcc-errors": {
+    empty: "No rows for this user in the current window — NOT proof the player never hit an error.",
+    next: "Open the newest grouped client error and check whether it recurs for this user.",
+  },
+  "pcc-safety": {
+    empty:
+      "No reports and no user_suspensions rows for this player. Nothing has been filed; no risk score is implied.",
+    next: "Read the open report and the suspension history before suspending anyone.",
+  },
+  "pcc-roles": {
+    empty: "No user_roles rows beyond the default — the player holds no admin or moderator role.",
+    next: "Confirm current role set before granting anything new.",
+  },
+  "pcc-support": {
+    empty:
+      "No support threads for this player yet — a staff-created empty shell would not notify them.",
+    next: "Reply to the oldest unanswered player message.",
+  },
+  "pcc-lifecycle": {
+    empty: "Account is active — no suspension, no deletion request, no orphan condition detected.",
+    next: "Confirm state honestly; never introduce a casual delete path from this panel.",
+  },
+};
+
 export const ADMIN_OPERATIONS_REGISTRY: AdminRouteEntry[] = [
   // ---- Batch 1: Core Founder Operations ------------------------------------
   entry({
@@ -621,14 +670,7 @@ export const ADMIN_OPERATIONS_REGISTRY: AdminRouteEntry[] = [
                 ? "admin_audit_log (account_lifecycle_view) — read-only panel; deletion is user-initiated"
                 : null,
       freshnessModel: "polling",
-      emptyMeaning:
-        id === "pcc-errors"
-          ? "No rows for this user in the current window — NOT proof the player never hit an error."
-          : id === "pcc-support"
-            ? "No support threads for this player yet — a staff-created empty shell would not notify them."
-            : id === "pcc-lifecycle"
-              ? "Account is active — no suspension, no deletion request, no orphan condition detected."
-              : "No source data for this player in scope.",
+      emptyMeaning: PCC_SHEET_COPY[id]?.empty ?? "No source data for this player in scope.",
       warningMeaning:
         id === "pcc-safety"
           ? "Open report or active suspension against this player."
@@ -638,14 +680,7 @@ export const ADMIN_OPERATIONS_REGISTRY: AdminRouteEntry[] = [
               ? "Deletion requested (30-day grace), active suspension, or orphaned profile row (no auth identity)."
               : "None recorded.",
       failureMeaning: "Detail RPC error blocks this panel.",
-      firstFounderAction:
-        id === "pcc-support"
-          ? "Reply to the oldest unanswered player message."
-          : id === "pcc-roles"
-            ? "Confirm current role set before granting anything new."
-            : id === "pcc-lifecycle"
-              ? "Confirm state honestly; never introduce a casual delete path from this panel."
-              : "Read-only inspection.",
+      firstFounderAction: PCC_SHEET_COPY[id]?.next ?? "Read-only inspection.",
       safeNextDrilldown: null,
       dangerousActions:
         id === "pcc-roles"
@@ -2967,7 +3002,7 @@ export const ADMIN_OPERATIONS_REGISTRY: AdminRouteEntry[] = [
     safeNextDrilldown: "/sessions/$sessionId/info",
     privacyBoundary:
       "Host-only. beforeLoad selects sessions.host_id and sets hostAccessError in route context when host_id !== auth uid; component renders ErrorShell before any host-only UI, so non-hosts never see the operating guide. Admin override is NOT wired on this route — only the session host passes the gate. No 'co-host' role exists in schema (app_role enum: user/moderator/admin/super_admin/store_manager/tournament_manager) — prior 'co-host' allowedRole was aspirational.",
-    guideStatus: "full_guide",
+    guideStatus: "compact_only",
     evidenceStatus: "source_read_only",
     batch: "host_operations",
     notes:
@@ -3002,7 +3037,7 @@ export const ADMIN_OPERATIONS_REGISTRY: AdminRouteEntry[] = [
       "Approve one real pending request; verify (a) session_access_requests row has status='approved', decided_by=host, decided_at set, (b) exactly one session_access_request_audit row with action='approve', previous_status='pending', new_status='approved', actor_id=self, (c) requester receives 'Access approved by <host>' notification. Re-invoke on the same request → no duplicate audit row, no duplicate notification (changed=false).",
     privacyBoundary:
       "Route-level host ownership gate: beforeLoad (src/routes/sessions_.$sessionId.requests.tsx:11-23) calls requireAuthClient(), reads sessions.host_id, and throws redirect({ to: '/sessions/$sessionId' }) when host_id !== auth.uid(). The host-only surface and the request list never mount for non-hosts, so no host-only guide content is exposed before authorization. Mutation safety hardened in PART 5B: the two decision paths are SECURITY DEFINER RPCs (SET search_path=''; PUBLIC/anon EXECUTE revoked; authenticated EXECUTE granted; actor derived from auth.uid()) and re-check sessions.host_id inside the function. session_access_request_audit is host/admin-read-only; requester UI never surfaces audit metadata. Requester PII (phone/email) is not surfaced in guide copy.",
-    guideStatus: "full_guide",
+    guideStatus: "compact_only",
     evidenceStatus: "needs_live_proof",
     batch: "host_operations",
     notes:
@@ -3040,7 +3075,7 @@ export const ADMIN_OPERATIONS_REGISTRY: AdminRouteEntry[] = [
       "Review one real pending payment via decidePayment; confirm payment_audit_logs row and that attendance is unchanged.",
     privacyBoundary:
       "Route-level host ownership gate: beforeLoad (src/routes/sessions_.$sessionId.payments.tsx:52-66) calls requireAuthClient(), reads sessions.host_id, and throws redirect to /sessions/$sessionId when host_id !== auth.uid(). The host-only surface and the payments console never render for non-hosts. Mutations remain safe — each server fn (decidePayment/markPaymentReviewed/confirmVenuePayment/moderateParticipant/revokeParticipantQr) uses requireSupabaseAuth and re-checks host + RLS on participant_payments/payment_audit_logs. Receipt image bytes and payment QR secrets are not rendered in guide copy.",
-    guideStatus: "full_guide",
+    guideStatus: "compact_only",
     evidenceStatus: "source_read_only",
     batch: "host_operations",
     notes:
@@ -3067,7 +3102,7 @@ export const ADMIN_OPERATIONS_REGISTRY: AdminRouteEntry[] = [
       "Scan one live participant and confirm (a) session_qr_scan_attempts row with success=true, (b) scan_audit_log row with reason='ok', (c) session_participants row flipped to status='attended' with attended_at set. attendance_audit_log will NOT gain a row from a camera scan.",
     privacyBoundary:
       "Route-level host ownership gate: beforeLoad (src/routes/sessions_.$sessionId.scan.tsx:28-42) calls requireAuthClient(), reads sessions.host_id, and throws redirect to /sessions/$sessionId when host_id !== auth.uid(). The host-only surface and the scanner UI never mount for non-hosts. Camera-side scan RPC verify_qr_scan remains authenticated-only (20260512205733: anon EXECUTE revoked, authenticated granted) and re-validates scanner role and session ownership inside the SECURITY DEFINER function. scan_audit_log RLS ('scan_audit insert host') still requires scanner_id = auth.uid() AND is_session_host(session_id, uid) OR is_staff(uid). Raw QR nonce values are never rendered.",
-    guideStatus: "full_guide",
+    guideStatus: "compact_only",
     evidenceStatus: "source_read_only",
     batch: "host_operations",
     notes:
@@ -3104,7 +3139,7 @@ export const ADMIN_OPERATIONS_REGISTRY: AdminRouteEntry[] = [
     ],
     privacyBoundary:
       "Not host-only: file path is src/routes/sessions.$sessionId.checkin.tsx (no `_` on `sessions`), so this is a participant landing sibling to /sessions/$sessionId, not a `sessions_` host surface. beforeLoad = requireAuthClient() only; access is gated by ownership of a valid QR token (matched inside checkin_with_qr_self RPC) plus check-in window of start_at−30min to COALESCE(end_at, start+6h). Guide copy must not imply this is a host console. Audit rows produced here are only readable by hosts (RLS: is_session_host) and admins — participant UI never surfaces audit metadata.",
-    guideStatus: "full_guide",
+    guideStatus: "compact_only",
     evidenceStatus: "needs_live_proof",
     batch: "host_operations",
     notes:
@@ -3138,7 +3173,7 @@ export const ADMIN_OPERATIONS_REGISTRY: AdminRouteEntry[] = [
     ],
     privacyBoundary:
       "Host-only, hard-gated. beforeLoad (src/routes/sessions_.$sessionId.settings.tsx:29-39) selects sessions.host_id and THROWS redirect({ to: '/sessions/$sessionId' }) when host_id !== auth uid — non-hosts never render this route and never see the guide. Admin override NOT wired at route level (admins who are not the session host are also redirected). Direct sessions UPDATE additionally gated by RLS 'host owns session' policy.",
-    guideStatus: "full_guide",
+    guideStatus: "compact_only",
     evidenceStatus: "source_read_only",
     batch: "host_operations",
     notes:
@@ -3166,7 +3201,7 @@ export const ADMIN_OPERATIONS_REGISTRY: AdminRouteEntry[] = [
       "No dedicated audit on participant self-join/leave; state visible in session_participants only.",
     privacyBoundary:
       "Participant-shared. beforeLoad = requireAuthClient() only. Component derives isHost = (auth uid === session.host_id) at src/routes/sessions_.$sessionId.info.tsx:207 and conditionally renders host-only controls (line 720+). Guide copy on this route is participant-safe.",
-    guideStatus: "full_guide",
+    guideStatus: "compact_only",
     evidenceStatus: "source_read_only",
     batch: "host_operations",
     notes:
@@ -3194,7 +3229,7 @@ export const ADMIN_OPERATIONS_REGISTRY: AdminRouteEntry[] = [
     ],
     privacyBoundary:
       "Participant-shared, read-only. beforeLoad = requireAuthClient(). No mutations originate from this route so no ownership check needed at route level. RLS on session_participants / session_mvp_awards / attendance_audit_log filters host-only rows for non-hosts.",
-    guideStatus: "full_guide",
+    guideStatus: "compact_only",
     evidenceStatus: "source_read_only",
     batch: "host_operations",
     notes:
@@ -3239,7 +3274,7 @@ export const ADMIN_OPERATIONS_REGISTRY: AdminRouteEntry[] = [
       "No rollback surface for finalize — finalized_at is one-way. Repeat calls are safe no-ops. Score corrections after finalize require a support/DB path, not a route action. session_game_log rows are append-only and can be inspected as history.",
     privacyBoundary:
       "Route remains open to participants (participant-safe scoring mirror). Host-only Arena Operations guide is gated behind canControl === true (src/routes/sessions_.$sessionId.arena.tsx:727-749). Every write server fn (adjustScore/startClock/pauseClock/resumeClock/resetClock/endGameAndRotate/setArenaConfig/finalizeSessionArena) uses requireSupabaseAuth and re-checks host/scorekeeper ownership against sessions.host_id + public.session_scorekeepers. Host-Not-Playing (include_host=false) retains full Arena authority via sessions.host_id — no participant row required. arena_finalize_atomic is a locked server-only writer. session_arena_finalization_audit stores only session_id, actor_id (auth.uid()), scores, labels, game number — no PII, chat, or private metadata.",
-    guideStatus: "full_guide",
+    guideStatus: "compact_only",
     evidenceStatus: "source_read_only",
     batch: "host_operations",
     notes:
@@ -3273,7 +3308,7 @@ export const ADMIN_OPERATIONS_REGISTRY: AdminRouteEntry[] = [
       "session_chat_moderation_audit (append-only). Each host moderation RPC (host_lock_chat, host_unlock_chat, host_end_chat, host_pin_message, host_delete_message) writes exactly one audit row in the same transaction as the state change. Normal messages/reactions/reads are NOT audited — they are their own operational history. Message body/media URLs are never copied into the audit row.",
     privacyBoundary:
       "Participant-shared. beforeLoad = requireAuthClient(). Component then computes canAccess = (auth uid === host_id) OR (session_participants.status IN ('joined','attended')) at src/routes/sessions_.$sessionId.chat.tsx:265-275 and sets `allowed` state. Host chat moderation authority derives from sessions.host_id (is_session_host), NOT from a participant row — Host-Not-Playing sessions (include_host=false, no host participant row) retain full moderation control. All chat writes are RLS-gated by public.can_access_session_chat. Audit reads are host-or-staff only.",
-    guideStatus: "full_guide",
+    guideStatus: "compact_only",
     evidenceStatus: "source_read_only",
     batch: "host_operations",
     notes:
