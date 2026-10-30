@@ -26,6 +26,7 @@ export const getAdminUsersGeo = createServerFn({ method: "GET" })
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { normalizeCountryName, resolveCity } = await import("@/lib/admin-cities");
+    const { selectMetricProfiles } = await import("@/lib/admin-metric-scope");
 
     const now = Date.now();
     const ONLINE_NOW_WINDOW_MS = 5 * 60 * 1000;
@@ -63,19 +64,43 @@ export const getAdminUsersGeo = createServerFn({ method: "GET" })
     const totalRealCount = realCountRes.count ?? 0;
 
     const rawProfiles = profilesRes.data ?? [];
+    // T023 / FR-008 — orphan profile rows (no auth.users identity) are a
+    // data-integrity condition, never an account kind. They are excluded from
+    // every metric scope, including the widened internal/test scope, and are
+    // never deleted or relabelled. The report is staff-gated and read-only; if
+    // it is unavailable we say so rather than silently counting orphans as real.
+    const orphanIds = new Set<string>();
+    let orphanScope: "excluded" | "unknown" = "excluded";
+    {
+      const { data: integrity, error: integrityErr } = await (supabase as any).rpc(
+        "get_profile_integrity_report",
+      );
+      if (integrityErr) {
+        orphanScope = "unknown";
+      } else {
+        for (const row of (integrity ?? []) as Array<{ profile_id?: string }>) {
+          if (row?.profile_id) orphanIds.add(row.profile_id);
+        }
+      }
+    }
     // Default metric scope: `real` only. Internal/test/needs_classification and
     // unclassified (orphaned/no row) accounts are excluded unless the caller
-    // explicitly passes includeInternalTest=true.
+    // explicitly passes includeInternalTest=true. Orphans stay excluded either
+    // way — see admin-metric-scope.ts.
     const kindByUser = new Map<string, string>(
       ((classRes as any).data ?? []).map((r: any) => [r.user_id, r.account_kind]),
     );
     const preferredCountryByUser = new Map<string, string | null>(
       (privatePrefsRes.data ?? []).map((row) => [row.id, row.preferred_country]),
     );
-    const profiles = includeInternalTest
-      ? rawProfiles
-      : rawProfiles.filter((p: any) => kindByUser.get(p.id) === "real");
+    const profiles = selectMetricProfiles(
+      rawProfiles,
+      kindByUser,
+      orphanIds,
+      includeInternalTest,
+    );
     const excludedByClassification = rawProfiles.length - profiles.length;
+    const excludedOrphans = rawProfiles.filter((p: any) => orphanIds.has(p.id)).length;
 
     const sportsById = new Map<string, string>(
       (sportsRes.data ?? []).map((s: any) => [s.id, s.name]),
@@ -195,6 +220,8 @@ export const getAdminUsersGeo = createServerFn({ method: "GET" })
         activeNow: active7d,
         unmapped,
         excludedByClassification,
+        excludedOrphans,
+        orphanScope,
         scope: includeInternalTest ? "all_accounts" : "real_only",
       },
       growth,
