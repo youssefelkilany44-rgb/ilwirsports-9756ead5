@@ -1,7 +1,7 @@
 # Spec 007 — Launch Readiness Programme — Final Report (T070)
 
 Date: 2026-10-30 · Branch `work/ms-1028` · Worktree `w-ms-1028`
-Task rows: **77 done / 12 open** of 89.
+Task rows: **78 done / 11 open** of 89.
 
 ---
 
@@ -151,7 +151,7 @@ Not earned:
   one under-reported.
 - **T053 covers 5 of 7 routes.** Two are auth-gated and I could not sign in.
 - **T066 untouched.** Light mode is still whatever it was.
-- **7 of 12 open rows are blocked on infrastructure**, not on effort — but they
+- **7 of the 11 open rows are blocked on infrastructure**, not on effort — but they
   are still open.
 - The 65 new guides are `source_read_only`. None was verified against live data,
   so the strongest claim available is "the guide matches the source".
