@@ -1,16 +1,5 @@
 [
   {
-    "generatedAt": "2026-08-24T08:49:12.490Z",
-    "totals": {
-      "hubs": 38,
-      "failing": 0,
-      "passing": 38,
-      "avgWordCount": 878,
-      "avgFaqs": 7.5,
-      "avgLinks": 14.9
-    }
-  },
-  {
     "generatedAt": "2026-08-24T08:51:48.559Z",
     "totals": {
       "hubs": 38,
@@ -987,6 +976,17 @@
       "avgWordCount": 878,
       "avgFaqs": 7.5,
       "avgLinks": 14.9
+    }
+  },
+  {
+    "generatedAt": "2026-10-30T00:16:18.696Z",
+    "totals": {
+      "hubs": 38,
+      "failing": 0,
+      "passing": 38,
+      "avgWordCount": 151,
+      "avgFaqs": 2,
+      "avgLinks": 20.9
     }
   }
 ]

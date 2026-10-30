@@ -8,6 +8,7 @@
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import * as React from "react";
+import { LocaleStoreProvider } from "@/lib/i18n";
 import { render, screen, cleanup } from "@testing-library/react";
 
 // Router mock — read from a mutable var so we can flip the path per test.
@@ -178,7 +179,14 @@ describe("FloatingAskPill — SSR safety", () => {
     delete g.document;
     try {
       const { renderToString } = await import("react-dom/server");
-      const html = renderToString(<FloatingAskPill />);
+      // The real server tree always mounts the request-owned locale provider
+      // (021 FR-001); renderToString has no RTL wrapper to supply it, so mount
+      // it explicitly or `useI18n` throws before the SSR branch can return null.
+      const html = renderToString(
+        <LocaleStoreProvider initial="en">
+          <FloatingAskPill />
+        </LocaleStoreProvider>,
+      );
       // useHydrated() is false on SSR → the inner returns null; boundary
       // wraps nothing → empty string.
       expect(html).toBe("");

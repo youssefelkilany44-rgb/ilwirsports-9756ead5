@@ -186,12 +186,16 @@ function ClubsPage() {
                   (active ? "bg-pearl text-onyx" : "text-mist hover:text-pearl")
                 }
               >
-                <Icon className="h-3.5 w-3.5" strokeWidth={2.2} />
-                <span className="truncate">{t("clubs.tab." + key)}</span>
+                <Icon className="h-3.5 w-3.5 shrink-0" strokeWidth={2.2} />
+                {/* No `truncate`: DESIGN.md §6 forbids truncating primary nav
+                    chips. These three words are short enough to wrap instead. */}
+                <span className="min-w-0 whitespace-normal break-words text-center leading-tight">
+                  {t("clubs.tab." + key)}
+                </span>
                 {key === "mine" && mineCount > 0 ? (
                   <span
                     className={
-                      "rounded-full px-1.5 text-[9px] " +
+                      "shrink-0 rounded-full px-1.5 text-[10px] font-bold tabular-nums " +
                       (active ? "bg-onyx/15" : "bg-gold/15 text-gold")
                     }
                   >
