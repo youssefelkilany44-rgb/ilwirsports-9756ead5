@@ -25,7 +25,10 @@ const STORAGE_PREFIX = "ilwir.xp-guide.dismissed.";
 type EarnRow = { label: string; xp: string; note?: string };
 type EarnGroup = { title: string; rows: EarnRow[] };
 
-const EARN_GROUPS: EarnGroup[] = [
+// T056 / FR-023 — display copy only. Every amount here must match a real award
+// rule; `src/test/xp-sources-canonical.test.ts` fails if this table and the
+// engine disagree, in either direction.
+export const EARN_GROUPS: EarnGroup[] = [
   {
     title: "Show up & play",
     rows: [

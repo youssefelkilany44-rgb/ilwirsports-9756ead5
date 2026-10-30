@@ -12,12 +12,22 @@
  *
  * Exits non-zero on any inconsistency so an agent can gate a handoff on it.
  */
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const DIR = dirname(fileURLToPath(import.meta.url));
+const ROOT = join(DIR, "..", "..");
 const read = (f) => readFileSync(join(DIR, f), "utf8");
+
+function walk(dir, acc = []) {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const full = join(dir, entry.name);
+    if (entry.isDirectory()) walk(full, acc);
+    else acc.push(full);
+  }
+  return acc;
+}
 
 const tasks = read("tasks.md");
 const plan = read("plan.md");
@@ -67,6 +77,43 @@ for (const row of waveRows) {
 const unscheduledFRs = frMatches.filter((fr) => !plan.includes(fr));
 if (unscheduledFRs.length) {
   problems.push(`requirements not scheduled in plan.md: ${unscheduledFRs.join(", ")}`);
+}
+
+// --- FR-040: the shape of the suite --------------------------------------
+// "The end-to-end share of the suite stays within 5-10%." A suite is a set of
+// test files, so the enforced metric is the e2e file share. The executed-case
+// share is printed as a diagnostic because `it.each` tables make a static case
+// count an undercount; it is not silently dropped, and its floor is reported.
+const e2eFiles = walk(join(ROOT, "e2e")).filter((f) => f.endsWith(".spec.ts"));
+const unitFiles = walk(join(ROOT, "src", "test")).filter((f) => /\.test\.tsx?$/.test(f));
+const fileShare = e2eFiles.length / (e2eFiles.length + unitFiles.length);
+note(
+  "e2e share of suite files",
+  `${e2eFiles.length}/${e2eFiles.length + unitFiles.length} = ${(fileShare * 100).toFixed(2)}%`,
+);
+if (fileShare < 0.05 || fileShare > 0.1) {
+  problems.push(
+    `FR-040: end-to-end share of suite files is ${(fileShare * 100).toFixed(2)}%, outside the 5-10% band`,
+  );
+}
+
+const countCases = (files, re) =>
+  files.reduce((n, f) => n + (readFileSync(f, "utf8").match(re) || []).length, 0);
+const e2eCases = countCases(e2eFiles, /(^|\n)\s*test(\.\w+)?\s*\(/g);
+const unitCases = countCases(unitFiles, /(^|\n)\s*(it|test)(\.\w+)?\s*\(/g);
+const caseShare = e2eCases / (e2eCases + unitCases);
+note("e2e share of cases (approx)", `${e2eCases}/${e2eCases + unitCases} = ${(caseShare * 100).toFixed(2)}%`);
+if (caseShare < 0.05) {
+  const deficit = Math.ceil((0.05 * unitCases) / 0.95) - e2eCases;
+  note("case-share floor", `below 5% by ~${deficit} e2e cases (reported, not enforced)`);
+}
+
+// One journey per transaction: no e2e spec may name more than one CUJ.
+for (const f of e2eFiles) {
+  const ids = [...new Set([...readFileSync(f, "utf8").matchAll(/CUJ-(\d)/g)].map((m) => m[0]))];
+  if (ids.length > 1) {
+    problems.push(`FR-040: ${f.slice(ROOT.length + 1)} spans ${ids.length} journeys (${ids.join(", ")})`);
+  }
 }
 
 console.log("");

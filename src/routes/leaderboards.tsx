@@ -64,7 +64,7 @@ export const BOARD_GUIDE: Record<string, { title: string; body: string }> = {
     body: "Wickets taken in FINALIZED cricket Arena sessions. Bowl tight lines, take the prize.",
   },
   streak: {
-    title: "How Streak Works",
+    title: "How to climb Streak",
     body: "Tracks consecutive calendar days with an attended or hosted session. Daily countdown expires at midnight local time. Pro carries 2 streak freezes per month to safeguard missed days.",
   },
   club: {
