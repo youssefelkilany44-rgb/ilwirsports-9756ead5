@@ -1,3 +1,120 @@
+## 2026-10-30 — create redirect, Navigate 429, receipt affordance, host seating, parcel export, and a measured luxury pass (work/ms-1028 @ 68664e7f8)
+
+Seven commits on `work/ms-1028` since `08fb7f5a0`. **Nothing pushed, no migration applied, no
+deploy claimed, no ILWIR MCP call made.** `tsc --noEmit` clean (8 GiB heap), `review-diff` 0
+blocking / 0 non-blocking, `verify-pending-migrations` PASS (3/3 non-destructive).
+
+**ILWIR MCP is still absent.** `ToolSearch` for `mcp__ilwir__echo` / `mcp__ilwir__get_my_profile`
+returns only `mcp__brain__*` and `mcp__lovable__*`. Every live step below therefore stays blocked,
+per the owner's rule: never substitute REST, scraping or the public site for MCP.
+
+### Fixed defects
+
+- **"Session not found" after creating a session** (`3e26c896c`). Not a routing bug: the wizard
+  set `completion` to the optimistic temp id *before* `await create(...)`, and
+  `CompletionScene` closed on an unconditional 1 700 ms timer, so the navigate fired with a
+  non-UUID. `CompletionScene` gained `pending`/`pendingLabel`; the timer and the chime now
+  return early while pending; `onDone` refuses to navigate unless `SESSION_ID_RE` matches.
+- **Navigate → 429** (`43ffc243b`). The browser was opening OpenStreetMap's `/directions`
+  endpoint, which is Varnish rate-limited. `src/lib/venue-directions.ts` now emits Google Maps
+  and Waze universal links only, range-checks coordinates, and `route-layer.ts` delegates to it
+  so no second URL shape can drift. 29 tests, including per-file assertions that ten map-URL
+  owners contain no OSM directions link.
+- **Host guide banner on every host sub-page**, **receipt thumbnail that read as a broken image**,
+  **two disagreeing team sheets** — all fixed in the same commit; details in the diff.
+- **Host had no seat** (`3e26c896c`). `include_host` already seats the participant; the missing
+  piece was team + position. New `HostSeatPicker` + a pure `hostSeatFromDraft` resolver, and the
+  wizard claims the seat through the existing `claimLineupSpot` (so `SLOT_TAKEN` /
+  `TEAM_OUT_OF_RANGE` / `LINEUP_DISABLED` still enforce themselves), soft-failing to a toast.
+- **Matchday disclosure, standalone Qibla, share truth, profile sheet** (`0e0cb3a3d`).
+- **TikTok / Shopee `.xlsx` export** (`8cb17085e`). `fulfillment_type` already modelled physical
+  vs digital, so the migration only adds `weight_g / length_cm / width_cm / height_cm` to
+  `products` and `product_variants` (variant overrides product). The exporter is a hand-written
+  OOXML writer on `fflate` because the app runs on Workers where `exceljs` does not; incomplete
+  physical SKUs are refused with the exact missing fields rather than shipped with guessed
+  numbers, and the server fn degrades honestly if the migration is not applied.
+
+### Luxury pass (`4c22c4b8d`, `7b9842c76`, `68664e7f8`)
+
+- Emoji-as-icon replaced with Lucide across the named surfaces: home proof tiles, compete card,
+  leaderboard eyebrow, Deen streak + community counter, membership tier crests and hero,
+  `verify/:tier`, squad-balancer positions (now identical to `PositionPicker`), fixtures eyebrow,
+  invite tips, RSVP markers, arena finalize/bank/reopen/edit, the create wizard's status pills,
+  and the **five brand pillars on `/play`** — the last of which were colour emoji on the first
+  page a visitor sees. Emoji remain only where they are content: WhatsApp share text, reaction
+  pickers, and `sport-icons.ts`.
+- `zinc-700/800` overlays on past-session cards and the ended/locked panel moved to
+  `graphite`/`onyx` + `white/10` + `pearl`.
+- `docs/ai/DESIGN.md` rewritten against `src/styles.css`: **every colour in the token table had
+  drifted**, `obsidian`/`onyx` were described inverted, and the documented display weight (900)
+  does not exist in Space Grotesk (300–700). Added the icon rule, the contrast floor, and the
+  OSM-directions ban.
+
+### Gates that were red before this window
+
+- **Contrast** (`contrast-wcag-aa`): 5 sub-4.5:1 alpha text classes, one of them mine
+  (`placeholder:text-mist/70` in `TeamsLineupStep`). `LineupPitch` was painting pitch markings
+  with `text-pearl/20` — an SVG paint is not body copy, so it now carries an explicit `stroke`.
+  Gate green 5/5.
+- **WhatsApp** (`022-c2-external-links` R7 + the project-wide regression): `wa.me` 302s to
+  `api.whatsapp.com`, which refuses to load in the in-app webview, and the repo banned it — while
+  four `023` tests still asserted it. Two share builders and four test files migrated to
+  `whatsapp://send`. Both gates green.
+- **Locale provider**: 127 tests across 27 files failed with "useLocaleStore must be used inside
+  LocaleStoreProvider" after 021 moved the store into a per-request provider. `src/test/setup.ts`
+  now wraps `render`/`rerender` in the same provider the app mounts (seeded `en`), using
+  `vi.importActual` so a file that mocks `@/lib/i18n` still gets a real provider. The 021 guard
+  test opts out so it can still prove the hook throws without one; `FloatingAskPill`'s SSR case
+  mounts it explicitly because `renderToString` bypasses RTL.
+
+**Unit suite: 71 failed files / 189 failed tests → 41 / 83 measured** (14 599 → 14 717 passing),
+with the ask-pill fix afterwards taking one more file and four more tests. **Zero regressions** —
+every remaining failure was already failing at `08fb7f5a0`.
+
+### Measured on a real DOM (not inferred from classes)
+
+`npm run dev` on `:8080`, Chrome DevTools, viewport `375x812x3` mobile+touch, dark:
+
+- `documentElement.scrollWidth === 375` — no horizontal scroll.
+- **0** interactive targets under 44×44.
+- **0** real contrast failures across 232 text nodes (the single flag was `text-onyx` on an
+  emerald gradient, i.e. the documented primary button).
+- **0** console errors/warnings.
+- Bottom nav: seven items at 50×61; the widest label ("Sessions") is 47 px with
+  `scrollWidth === clientWidth`, so 10 px is the ceiling — 9 px was the old value and was too
+  small to read. `bottom-nav-seven-tabs` now pins 10 and says why both directions fail.
+- `/play` footer pills: `tap-44` grew each 32 px pill's hit area to 44 px while `gap-2` left only
+  28 px of pitch — **25 pairs of neighbouring hit areas overlapped** and a tap on the seam hit
+  whichever link painted last. `gap-3` makes the pitch exactly 44.
+
+**Operational note:** `npx vite dev --port <n>` serves Vite's 404 fallback for every route (the
+Start SSR middleware never attaches). Use `npm run dev` unchanged; it binds `:8080`. It rewrites
+`public/version.json` and `src/generated/repo-info.ts`, so restore those before committing.
+
+**Not done in this window**
+
+- **P1 migrations** — blocked on ILWIR MCP. Six migrations await the read-only applied-state
+  probe and the gated, md5-verified apply: `20261026170000`, `20261028100000`, `20261028110000`,
+  `20261028130000`, `20261029120000`, plus the new `20261030100000_product_parcels`.
+- **P5** — HitPay dual-env end-to-end, the active-gateway badge, FCM token idempotency and the
+  honest iOS lock-screen limits, mail-ship campaigns, and the MCP store/session tool-gap audit.
+- **P2 remainder** — map token verification, the venue-map surface audit, prayer + nearest-mosque
+  UI near a venue, and the recap-article CTA.
+- **P3 remainder** — the admin tabs/subtabs/analytics and the store detail surfaces were only
+  token-checked (no zinc/slate drift, admin header tap targets raised to 44 px), not opened and
+  measured. The data-driven screens could not be rendered at all: Supabase is unreachable from
+  this sandbox, so `/`, `/sessions`, `/deen`, `/store` and `/admin` all sit in their skeleton or
+  gate state. **UNVERIFIED —** no screenshot of a populated session, club, store or admin screen.
+- **Phase C converge 001→026** — not started this window.
+- **39 pre-existing failing files** remain, all present at `08fb7f5a0`: DB-backed suites
+  (`privilege-least-privilege-invariant`, `profiles-column-grants`, `season-close-readiness`,
+  `server-roster-*`, `s019-membership-mode-reclaim`, `promo-code-redemption`, `021-public-*`),
+  the spawn-based validators (`validate-snapshot-names`, `validate-trend-json-strict` — the child
+  process returns `status: null` in this sandbox), `fcm-integration-full` (Capacitor
+  `PushNotifications` unimplemented on web), and a set of implementation-pinning tests that assert
+  exact source strings (`022-ux-a11y` sessions-map marker, `admin-presentation-scope-guard`,
+  `batch-d-map-convergence` `tile.openstreetmap.org`, `all-mcp-tools-registered`).
+
 ## 2026-10-29 — the dead admin console, the club switch, the staff pulse and the Ask thread (work/ms-1028 @ 8a05c3f62)
 
 Twelve commits on `work/ms-1028` (base `172e68de5`). **Nothing pushed, no migration applied,
