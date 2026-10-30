@@ -90,6 +90,20 @@ describe("bottom nav: seven primary tabs", () => {
     const src = readFileSync(NAV, "utf8");
     // 0.12em tracking on an uppercase label is what widened each item past its box.
     expect(src).not.toMatch(/tracking-\[0\.12em\][^"]*transition-colors/);
-    expect(src).toMatch(/px-0[^\"]*text-\[9px\][^\"]*tracking-normal/);
+    expect(src).toMatch(/px-0[^"]*tracking-normal/);
+
+    /*
+     * The label size is a CEILING, not a pinned value. 9px was below the
+     * smallest legible tab label; 10px is the measured maximum — rendered at
+     * 375x812 with touch emulation, the widest label ("Sessions") measures
+     * 47px inside a 50px item with scrollWidth == clientWidth, so nothing
+     * clips and the nav stays 375px. 11px would overflow the item.
+     */
+    const match = src.match(/text-\[(\d+(?:\.\d+)?)px\][^"]*tracking-normal/);
+    expect(match, "bottom-nav label must declare an explicit px size with tracking-normal").toBeTruthy();
+    const px = Number(match![1]);
+    // Exactly 10: below it the label stops being legible, above it the widest
+    // label clips its 50px item. Both directions are failures.
+    expect(px).toBe(10);
   });
 });

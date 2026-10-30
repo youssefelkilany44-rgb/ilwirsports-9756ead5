@@ -48,9 +48,15 @@ export function PrivateReceiptImage({
 
   return (
     <div className={`relative overflow-hidden ${className ?? ""}`}>
+      {/*
+        The wrapper always forwards the caller's `alt`. In thumbnail mode the
+        parent passes `alt=""` and this img is `aria-hidden`: the surrounding
+        tile is the button and already carries "View payment receipt full
+        screen", so naming the image too would double-announce the action.
+      */}
       <img
         src={src}
-        alt={thumbnail ? "" : alt}
+        alt={alt}
         aria-hidden={thumbnail || undefined}
         className={`${imgClassName ?? ""} transition-[filter] duration-300`}
         style={{ filter: revealed ? "none" : "blur(14px)" }}

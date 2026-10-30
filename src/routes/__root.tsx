@@ -934,7 +934,13 @@ function SiteFooterLinks() {
       <h2 className="text-[11px] font-bold uppercase tracking-[0.3em] text-gold">
         Explore the network
       </h2>
-      <ul className="mt-3 flex flex-wrap gap-2 text-[12px]">
+      {/*
+        `gap-3` (12px) is not cosmetic: each pill is 32px tall and `tap-44`
+        expands its hit area to 44px, so the vertical pitch has to be >= 44px
+        or neighbouring hit areas overlap and a tap on the 4px seam lands on
+        whichever link paints last. 32 + 12 = 44 exactly.
+      */}
+      <ul className="mt-3 flex flex-wrap gap-3 text-[12px]">
         {hubs.map((h) => (
           <li key={h.href}>
             <a

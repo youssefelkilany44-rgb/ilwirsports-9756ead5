@@ -11,6 +11,12 @@ import {
   Facebook,
   ChevronRight,
   Check,
+  MoonStar,
+  Flag,
+  Zap,
+  Sparkles,
+  Handshake,
+  type LucideIcon,
 } from "lucide-react";
 import {
   detectPlatform,
@@ -271,14 +277,20 @@ export const Route = createFileRoute("/play")({
 });
 
 type PillarTone = "gold" | "emerald";
-type PillarItem = { label: string; icon: string };
+type PillarItem = { label: string; Icon: LucideIcon };
 
+/**
+ * The five pillars are the brand's public statement. They used to be colour
+ * emoji (mosque, crown, bolt, gem, handshake), which render as Apple / Noto /
+ * Segoe art and ignore the gold-emerald palette — on the one page a
+ * first-time visitor sees first. Vector icons keep the meaning and the tint.
+ */
 const PILLAR_ITEMS: PillarItem[] = [
-  { label: "IMAN", icon: "🕌" },
-  { label: "LEADERSHIP", icon: "👑" },
-  { label: "WORKRATE", icon: "⚡" },
-  { label: "IKHLAS", icon: "💎" },
-  { label: "RESPECT", icon: "🤝" },
+  { label: "IMAN", Icon: MoonStar },
+  { label: "LEADERSHIP", Icon: Flag },
+  { label: "WORKRATE", Icon: Zap },
+  { label: "IKHLAS", Icon: Sparkles },
+  { label: "RESPECT", Icon: Handshake },
 ];
 
 const PILLAR_TONES: Record<PillarTone, { border: string; text: string; bg: string; glow: string }> =
@@ -320,9 +332,7 @@ function PillarPill({ item, tone }: { item: PillarItem; tone: PillarTone }) {
         backdropFilter: "blur(4px)",
       }}
     >
-      <span aria-hidden className="play-pillar-icon" style={{ fontSize: "1.15rem", lineHeight: 1 }}>
-        {item.icon}
-      </span>
+      <item.Icon aria-hidden className="play-pillar-icon" size={18} strokeWidth={2.2} />
       {item.label}
     </span>
   );
@@ -808,8 +818,10 @@ function PlayPage() {
             animation-play-state: paused;
           }
           .play-pillar-icon {
-            filter: drop-shadow(0 4px 6px rgba(0,0,0,0.55)) drop-shadow(0 1px 0 rgba(255,255,255,0.25));
-            transform: translateZ(0);
+            /* Vector icon, not emoji art: one soft shadow for depth, no white
+               inner highlight (that trick only exists to fake emoji bevel). */
+            filter: drop-shadow(0 2px 3px rgba(0,0,0,0.45));
+            flex-shrink: 0;
           }
           @media (max-width: 640px) {
             .play-pillars-left  { animation-duration: 22s; }

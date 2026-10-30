@@ -819,7 +819,7 @@ function AdminShell() {
             {/* Command palette trigger */}
             <button
               onClick={() => setPaletteOpen(true)}
-              className="group relative flex h-9 max-w-md flex-1 items-center gap-2 rounded-lg border border-border bg-card px-3 text-left text-sm text-muted-foreground transition hover:border-emerald-500/30 hover:text-muted-foreground"
+              className="group relative flex min-h-11 max-w-md flex-1 items-center gap-2 rounded-lg border border-border bg-card px-3 text-left text-sm text-muted-foreground transition hover:border-emerald-core/30 hover:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow/70 focus-visible:ring-offset-2 focus-visible:ring-offset-background"
               aria-label="Open command palette"
             >
               <Search className="h-4 w-4 shrink-0" />
@@ -834,7 +834,7 @@ function AdminShell() {
                 to="/admin/notifications"
                 aria-label="Open notification center"
                 title="Notification center"
-                className="relative grid h-9 w-9 place-items-center rounded-lg border border-border bg-card text-muted-foreground transition hover:bg-emerald-500/10"
+                className="relative grid min-h-11 min-w-11 place-items-center rounded-lg border border-border bg-card text-muted-foreground transition hover:bg-emerald-core/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow/70 focus-visible:ring-offset-2 focus-visible:ring-offset-background"
               >
                 <Bell className="h-4 w-4" />
               </Link>
