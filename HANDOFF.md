@@ -1,3 +1,104 @@
+## 2026-10-30 (later) — spec 007 converge: admin guides, tab i18n, crawlability, RTL, final report (work/ms-1028 @ dbcc79072)
+
+Four commits since `68664e7f8`: `bbd893df4` (T020 + T051 JSX layer), `341e5d262`
+(T061/T062/T053/T070), `dbcc79072` (report count fix), plus the earlier
+`fd1b59af6`…`6a273e3c2` run. **Nothing pushed, no migration applied, no deploy
+claimed, no ILWIR MCP call made.** `tsc --noEmit` exit 0 (8 GiB heap),
+`analyze.mjs` OK, admin-guide-clauses 103/103, admin-registry-inventory 5/5,
+resolvers 6/6, globe/funnel 21/21, i18n structure 10/10, i18n aria 5/5,
+tab-adjacent 100/100.
+
+**Row count: 78 done / 11 open of 89.** Final report:
+`specs/007-launch-readiness-programme/final-report.md` (self-score 6/10, skills
+table states none were invoked).
+
+### READ THIS FIRST — the vitest binary trap
+
+`npx vitest` resolves **2.1.9** from the repo root; the project pins **3.2.7**.
+`@testing-library/jest-dom/vitest` does not register its matchers under 2.1.9, so
+suites fail with `Invalid Chai property: toHaveTextContent`. Every earlier
+"41 failed files / 83 failed tests" figure in this file was taken with the wrong
+binary and is suspect. Use:
+
+```
+node ./node_modules/vitest/vitest.mjs run --config <unit-only config> <files>
+```
+
+The checked-in `vitest.workspace.ts` also declares a **Storybook browser project**
+that needs Playwright/Chromium; a plain `vitest run` on this machine sits for 30+
+minutes without producing output. Run a temp config that declares only the unit
+project (same `include`/`setupFiles`/`env` as the workspace's `unit` entry).
+
+### T020 — 65 admin surfaces got real guides
+
+`src/lib/admin-operations-registry.ts` now holds `SURFACE_GUIDES` (four
+`SURFACE_GUIDES_BATCH_*` consts, merged), applied by the `entry()` factory before
+`...rest`. Same pattern as `PCC_SHEET_COPY`; entry skeletons stay readable and an
+explicit field on an entry still wins.
+
+- **100/106 admin surfaces are `full_guide`; `not_started` is 0.**
+- `notifications` is `intentionally_excluded` + `classification: "redirect"`: it is
+  the layout parent of every `/admin/notifications/*` child *and* a retired index
+  that redirects to `/campaigns`, so a guide would have had to invent a source.
+  Precedent: `audit-legacy`. Its four children each carry their own guide.
+- Every guide is `evidenceStatus: "source_read_only"`. **A full guide is not a
+  claim the surface was exercised live.**
+- `exactInputSources` names tables/RPCs the module actually reads; empty/warning
+  copy quotes the route; `freshnessModel` follows the real `refetchInterval`.
+
+**Test change, stated plainly:** `admin-registry-inventory.test.ts` asserted "at
+least 30 surfaces lack a full guide", which encoded the pre-T020 state and would
+fail once the work was done. Replaced with id-set equality in both directions plus
+summary-table agreement with `buildCoverageReport`, and two negative controls.
+
+### T051 — the JSX layer is done, the JS layer is not
+
+80 keys × 7 locales: `src/lib/i18n/domains/tabs-shell.ts` (14) and
+`tabs-profile.ts` (66). Includes every `aria-label`, `title` and `alt`.
+`src/components/TabErrorFallback.tsx` was itself fully hardcoded and now takes
+`labelKey` (its callers are module-level route configs, so it translates
+internally). The JSX scanner returns **0** real literals on all seven tabs.
+
+**Still open: 121 code-level literals** — strings in variables, ternaries and
+toast arguments (profile 71, index 16, deen 16, store 11, sessions 3, chats 2,
+clubs 2). Measured with `scripts/_scan-i18n-code.mjs`. T051 is **not** ticked.
+
+Line endings matter here: the domain-file structure test splits on `\n`, so a
+CRLF domain file parses as zero keys and fails the text-vs-module count. Write
+those files LF.
+
+### T061 / T062 — measured locally, production unverified
+
+Signed-out GETs of `/`, `/play`, `/sessions`, `/clubs`, `/deen` → 200 with
+production canonicals; control `/definitely-not-a-route-xyz` → 404. Sitemap index
+and child urlset serve `application/xml` **over GET** (HEAD misreports it).
+`/play` JSON-LD: Organization, MobileApplication, Offer, FAQPage, Country — and
+**no** `aggregateRating` / `ratingValue` / `reviewCount`. Evidence:
+`evidence/public-crawlability.md`, `evidence/seo-audit.md`.
+
+### T053 — 5 of 7 routes, not ticked
+
+`resize_page(375,…)` is not enough: the browser window enforces a 500px minimum
+and `clientWidth` stays 500. Use
+`emulate({viewport:"375x812x3,mobile,touch"})`. At a real 375px in `ar`/`rtl` the
+five public tabs are clean (`scrollWidth == clientWidth == 375`) and the bottom nav
+is correctly mirrored (Home x=321 → Store x=57).
+
+**`/chats` and `/profile` redirect to `/login` when signed out** — their RTL layout
+is unmeasured. Found on the way: `/login` renders English under `dir="rtl"`, and
+the nav `aria-label`s are still English. Evidence: `evidence/rtl-audit.md`.
+
+### Still blocked (unchanged)
+
+ILWIR MCP absent → migrations `20261026170000`, `20261028100000`,
+`20261028110000`, `20261028130000`, `20261029120000`,
+`20261030100000_product_parcels` unapplied. T074–T077/T079 need a deployed build
+and a second account; T078b needs HitPay sandbox webhook config (owner-gated);
+T080 needs e-Solat comparison; T086 needs a deployed URL; T066 (light mode) not
+started.
+
+---
+
 ## 2026-10-30 — create redirect, Navigate 429, receipt affordance, host seating, parcel export, and a measured luxury pass (work/ms-1028 @ 68664e7f8)
 
 Seven commits on `work/ms-1028` since `08fb7f5a0`. **Nothing pushed, no migration applied, no
