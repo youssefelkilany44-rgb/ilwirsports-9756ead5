@@ -3,51 +3,90 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { ADMIN_OPERATIONS_REGISTRY, buildCoverageReport } from "@/lib/admin-operations-registry";
 
-describe("T006 / FR-001: Admin Operations Registry Inventory Guard", () => {
-  const inventoryPath = resolve(process.cwd(), "specs/007-launch-readiness-programme/registry-inventory.md");
+/**
+ * T006 / FR-001 — inventory guard.
+ *
+ * The original guard asserted "at least 30 surfaces lack a full guide". That
+ * floor encoded the state of the programme *before* T020, so completing T020
+ * would fail the guard even though the inventory was correct. A guard must
+ * fail when the artifact is wrong, not when the work is finished.
+ *
+ * The guard now asserts completeness instead of volume: every admin entry whose
+ * guideStatus is not full_guide must appear in the inventory, exactly once, and
+ * the summary table must agree with the live coverage report. That is strictly
+ * stronger than a count floor — a truncated or stale inventory fails either way.
+ */
+const inventoryPath = resolve(process.cwd(), "specs/007-launch-readiness-programme/registry-inventory.md");
 
+function parseInventoryIds(md: string): string[] {
+  return [...md.matchAll(/^\|\s*\d+\s*\|\s*`([^`]+)`\s*\|/gm)].map((m) => m[1]);
+}
+
+describe("T006 / FR-001: Admin Operations Registry Inventory Guard", () => {
   it("registry inventory file exists and is not empty", () => {
     expect(existsSync(inventoryPath)).toBe(true);
     const content = readFileSync(inventoryPath, "utf8");
     expect(content.length).toBeGreaterThan(100);
   });
 
-  it("parses inventory and fails if fewer than 30 entries are found", () => {
+  it("lists every non-full_guide admin surface exactly once", () => {
     const content = readFileSync(inventoryPath, "utf8");
+    const ids = parseInventoryIds(content);
 
-    // Extract table rows: | number | `id` | `pattern` | ...
-    const rowMatches = content.match(/^\|\s*\d+\s*\|\s*`[^`]+`\s*\|/gm) || [];
-    
-    // Guard: Must find AT LEAST 30 surfaces lacking full guide
-    expect(rowMatches.length).toBeGreaterThanOrEqual(30);
-
-    // Cross-check against live registry coverage report
     const report = buildCoverageReport([]);
     const adminEntries = ADMIN_OPERATIONS_REGISTRY.filter((e) => e.scope === "admin");
     const lackingGuide = adminEntries.filter((e) => e.guideStatus !== "full_guide");
 
-    expect(rowMatches.length).toBe(lackingGuide.length);
+    // Completeness: the id sets must match, in both directions.
+    expect([...ids].sort()).toEqual(lackingGuide.map((e) => e.id).sort());
+    expect(new Set(ids).size).toBe(ids.length);
+
+    // The registry itself must stay large enough that "nothing parsed" cannot pass.
     expect(report.registryCount).toBeGreaterThanOrEqual(100);
   });
 
-  it("negative control: parser rejects inventory payloads with fewer than 30 entries", () => {
-    function validateInventoryFloor(md: string, floor = 30): number {
-      const rows = md.match(/^\|\s*\d+\s*\|\s*`[^`]+`\s*\|/gm) || [];
-      if (rows.length < floor) {
-        throw new Error(`Inventory count ${rows.length} is below safety floor of ${floor}`);
-      }
-      return rows.length;
-    }
+  it("summary table agrees with the live coverage report", () => {
+    const content = readFileSync(inventoryPath, "utf8");
+    const report = buildCoverageReport([]);
 
-    // Mock truncated inventory with only 5 entries
-    const fakeTruncated = `
+    const adminRow = content.match(/^\| \*\*Admin Operations\*\* \|([^\n]+)$/m);
+    expect(adminRow, "Admin Operations summary row").toBeTruthy();
+
+    const cells = adminRow![1]
+      .split("|")
+      .map((c) => c.trim())
+      .filter(Boolean);
+    // Total | Full Guide | Compact Only | Not Started | Intentionally Excluded
+    expect(Number(cells[0])).toBe(report.registryCount);
+    expect(Number(cells[1])).toBe(report.guideStatusCounts.full_guide);
+    expect(Number(cells[2])).toBe(report.guideStatusCounts.compact_only);
+    expect(Number(cells[3])).toBe(report.guideStatusCounts.not_started);
+    expect(Number(cells[4])).toBe(report.guideStatusCounts.intentionally_excluded);
+  });
+
+  it("negative control: a truncated inventory fails the completeness check", () => {
+    const truncated = `
 | # | ID | Route Pattern | Title | Category | Classification | Guide Status | Batch |
 |---|---|---|---|---|---|---|---|
 | 1 | \`funnel\` | \`/admin/funnel\` | Session Join Funnel | Analytics | \`primary_operational\` | \`compact_only\` | \`1\` |
-| 2 | \`audit\` | \`/admin/audit\` | Audit | Security | \`redirect\` | \`intentionally_excluded\` | \`1\` |
-| 3 | \`mvp\` | \`/admin/mvp\` | MVP Awards | Competitions | \`primary_operational\` | \`not_started\` | \`2\` |
 `;
+    const ids = parseInventoryIds(truncated);
+    const expected = ADMIN_OPERATIONS_REGISTRY.filter(
+      (e) => e.scope === "admin" && e.guideStatus !== "full_guide",
+    ).map((e) => e.id);
 
-    expect(() => validateInventoryFloor(fakeTruncated, 30)).toThrow("below safety floor of 30");
+    expect(ids).toEqual(["funnel"]);
+    expect(ids.length).toBeLessThan(expected.length);
+    expect([...ids].sort()).not.toEqual([...expected].sort());
+  });
+
+  it("negative control: a duplicate row fails the exactly-once check", () => {
+    const duplicated = `
+| 1 | \`funnel\` | \`/admin/funnel\` | Session Join Funnel | Analytics | \`primary_operational\` | \`compact_only\` | \`1\` |
+| 2 | \`funnel\` | \`/admin/funnel\` | Session Join Funnel | Analytics | \`primary_operational\` | \`compact_only\` | \`1\` |
+`;
+    const ids = parseInventoryIds(duplicated);
+    expect(ids.length).toBe(2);
+    expect(new Set(ids).size).toBe(1);
   });
 });

@@ -26,6 +26,8 @@ import { sessionCoHostsCopy } from "@/lib/i18n/domains/session-cohosts";
 import { sessionsRecapCardCopy } from "@/lib/i18n/domains/sessions-recap-card";
 import { shellCopy } from "@/lib/i18n/domains/shell";
 import { storeCopy } from "@/lib/i18n/domains/store";
+import { tabsProfileCopy } from "@/lib/i18n/domains/tabs-profile";
+import { tabsShellCopy } from "@/lib/i18n/domains/tabs-shell";
 
 // Domain copy lives in src/lib/i18n/domains/*.ts. Each file owns a disjoint set of keys and exports one
 // object with an `en` block and a block per translated locale. The English base is the union of the `en`
@@ -59,6 +61,8 @@ const DOMAIN_FILES = [
   sessionsRecapCardCopy,
   shellCopy,
   storeCopy,
+  tabsProfileCopy,
+  tabsShellCopy,
 ] as const;
 
 const en = {
@@ -89,6 +93,8 @@ const en = {
   ...sessionsRecapCardCopy.en,
   ...shellCopy.en,
   ...storeCopy.en,
+  ...tabsProfileCopy.en,
+  ...tabsShellCopy.en,
 } as const;
 
 export type DomainTranslationKey = keyof typeof en;

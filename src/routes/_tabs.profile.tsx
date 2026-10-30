@@ -492,7 +492,7 @@ function ProfilePage() {
         >
           <img
             src={ilwirLogo}
-            alt="ILWIR Sports"
+            alt={t("tabs.profile.logoAlt")}
             width={40}
             height={40}
             loading="eager"
@@ -502,7 +502,7 @@ function ProfilePage() {
         </div>
         <div className="min-w-0 flex-1">
           <p className="font-mono text-[10px] uppercase tracking-[0.32em] text-gold">
-            ILWIR Sports
+            {t("tabs.profile.logoAlt")}
           </p>
           <h1 className="font-display text-base font-black uppercase tracking-[0.18em] text-pearl">
             {t("profile.identity.title")}
@@ -661,10 +661,10 @@ function ProfilePage() {
                   to={"/leagues" as never}
                   data-testid="profile-honours-total"
                   className="text-gold hover:underline"
-                  title="Flex match honours earned from peers"
+                  title={t("tabs.profile.honoursTitle")}
                 >
                   {id?.honours ?? athleteStatsQ.data?.totals?.honours ?? 0}{" "}
-                  <span className="text-gold/70">Honours</span>
+                  <span className="text-gold/70">{t("tabs.profile.honours")}</span>
                 </Link>
               </div>
             </div>
@@ -855,7 +855,7 @@ function ProfilePage() {
                 key={l}
                 to={href as never}
                 className="block transition hover:opacity-90"
-                title="View competitions and honours"
+                title={t("tabs.profile.competitionsTitle")}
               >
                 {tile}
               </Link>
@@ -1056,7 +1056,10 @@ function ProfileServerFnError({
   isFetching: boolean;
   onRetry: () => void;
 }) {
-  const title = isServerHiccupError(error) ? "Server hiccup" : "Profile unavailable";
+  const { t } = useI18n();
+  const title = isServerHiccupError(error)
+    ? t("tabs.profile.serverHiccup")
+    : t("tabs.profile.profileUnavailable");
   return (
     <>
       <div className="flex min-h-[70vh] items-center justify-center px-5 pb-[calc(env(safe-area-inset-bottom)+6rem)]">
@@ -1066,7 +1069,7 @@ function ProfileServerFnError({
           </div>
           <h1 className="mt-4 font-display text-xl font-bold text-pearl">{title}</h1>
           <p className="mt-2 text-sm text-mist">
-            We tried reconnecting but your profile still didn’t load. Retry keeps you on this page.
+            {t("tabs.profile.reconnectFailed")}
           </p>
           <button
             onClick={onRetry}
@@ -1084,6 +1087,7 @@ function ProfileServerFnError({
 }
 
 function ProfileServerFnDebugPanel() {
+  const { t } = useI18n();
   const snapshot = useServerFnDebugSnapshot();
   const [enabled, setEnabled] = useState(false);
   const [open, setOpen] = useState(false);
@@ -1118,7 +1122,7 @@ function ProfileServerFnDebugPanel() {
       >
         <span className="min-w-0">
           <span className="block font-display text-[12px] font-bold uppercase tracking-[0.18em] text-pearl">
-            Profile serverFn
+            {t("tabs.profile.serverFnDebug")}
           </span>
           <span className="block truncate font-mono text-[10px] text-mist">
             {snapshot.endpoint} · {snapshot.status}
@@ -1155,18 +1159,19 @@ function ProfileServerFnDebugPanel() {
 }
 
 function AiPlanCardFallback({ reset }: { error: Error; reset: () => void }) {
+  const { t } = useI18n();
   return (
     <section className="mx-5 mt-6">
       <div className="rounded-2xl border border-emerald-core/25 bg-card/60 p-5 text-center backdrop-blur-md">
-        <p className="font-display text-base font-bold text-pearl">Weekly plan unavailable</p>
+        <p className="font-display text-base font-bold text-pearl">{t("tabs.profile.weeklyPlanUnavailable")}</p>
         <p className="mx-auto mt-1.5 max-w-xs text-[12px] leading-snug text-mist">
-          Something went wrong rendering this card. The rest of your profile still works.
+          {t("tabs.profile.weeklyPlanFallbackBody")}
         </p>
         <button
           onClick={reset}
           className="mt-3 inline-flex items-center justify-center rounded-full border border-emerald-glow/40 bg-emerald-core/15 px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.2em] text-emerald-glow hover:bg-emerald-core/25"
         >
-          Try again
+          {t("tabs.profile.tryAgain")}
         </button>
       </div>
     </section>
@@ -1185,6 +1190,7 @@ export function AiPlanCard(props: { whyDeen: string | null; profile: any }) {
 }
 
 function AiPlanCardInner({ whyDeen, profile }: { whyDeen: string | null; profile: any }) {
+  const { t } = useI18n();
   const { user } = useAuth();
   const reduced = useReducedMotion();
   const qc = useQueryClient();
@@ -1452,14 +1458,14 @@ function AiPlanCardInner({ whyDeen, profile }: { whyDeen: string | null; profile
     return (
       <section className="mx-5 mt-6">
         <div className="mb-2 flex items-center gap-2 px-1">
-          <h2 className="font-display text-lg font-bold text-pearl">Weekly Momentum</h2>
+          <h2 className="font-display text-lg font-bold text-pearl">{t("tabs.profile.weeklyMomentum")}</h2>
           <span className="rounded-full border border-emerald-glow/40 bg-emerald-core/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.22em] text-emerald-glow">
-            by AI
+            {t("tabs.profile.byAi")}
           </span>
         </div>
         <div className="rounded-2xl border border-emerald-core/25 bg-card/60 p-5 text-center backdrop-blur-md">
           <p className="font-display text-base font-bold text-pearl">
-            Sign in to unlock your weekly plan
+            {t("tabs.profile.signInToUnlock")}
           </p>
           <p className="mx-auto mt-1.5 max-w-xs text-[12px] leading-snug text-mist">
             {(data as any)?.error ??
@@ -1478,7 +1484,7 @@ function AiPlanCardInner({ whyDeen, profile }: { whyDeen: string | null; profile
             to="/login"
             className="mt-4 inline-flex items-center justify-center rounded-full border border-emerald-glow/40 bg-emerald-core/15 px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.2em] text-emerald-glow hover:bg-emerald-core/25"
           >
-            Sign in
+            {t("tabs.profile.signIn")}
           </Link>
         </div>
       </section>
@@ -1491,9 +1497,9 @@ function AiPlanCardInner({ whyDeen, profile }: { whyDeen: string | null; profile
 
       <div className="mb-2 flex items-center justify-between px-1">
         <div className="flex items-center gap-2">
-          <h2 className="font-display text-lg font-bold text-pearl">Weekly Momentum</h2>
+          <h2 className="font-display text-lg font-bold text-pearl">{t("tabs.profile.weeklyMomentum")}</h2>
           <span className="rounded-full border border-emerald-glow/40 bg-emerald-core/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.22em] text-emerald-glow">
-            by AI
+            {t("tabs.profile.byAi")}
           </span>
         </div>
         <button
@@ -1609,7 +1615,7 @@ function AiPlanCardInner({ whyDeen, profile }: { whyDeen: string | null; profile
           <div className="mt-4">
             <div className="flex items-baseline justify-between">
               <p className="font-display text-[10px] uppercase tracking-[0.28em] text-mist">
-                Weekly progress
+                {t("tabs.profile.weeklyProgress")}
               </p>
               {encouragement && <p className="text-[11px] text-pearl/70 italic">{encouragement}</p>}
             </div>
@@ -1631,7 +1637,7 @@ function AiPlanCardInner({ whyDeen, profile }: { whyDeen: string | null; profile
         {plan && (
           <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
             <PlanColumn
-              title="Sport"
+              title={t("tabs.profile.columnSport")}
               icon={Dumbbell}
               tone="emerald"
               category="sport"
@@ -1642,7 +1648,7 @@ function AiPlanCardInner({ whyDeen, profile }: { whyDeen: string | null; profile
               reduced={!!reduced}
             />
             <PlanColumn
-              title="Deen"
+              title={t("tabs.profile.columnDeen")}
               icon={Moon}
               tone="gold"
               category="deen"
@@ -1670,6 +1676,7 @@ function AiPlanCardInner({ whyDeen, profile }: { whyDeen: string | null; profile
 }
 
 function MilestoneCard({ reduced, animateEntry }: { reduced: boolean; animateEntry: boolean }) {
+  const { t } = useI18n();
   // Entry animation runs ONLY for the unlock event. Back-nav / refresh
   // (animateEntry === false) shows the card in its final state immediately.
   const shouldEnter = animateEntry && !reduced;
@@ -1692,10 +1699,10 @@ function MilestoneCard({ reduced, animateEntry }: { reduced: boolean; animateEnt
           </div>
           <div className="flex-1 min-w-0">
             <p className="font-display text-sm font-bold tracking-wide text-pearl">
-              Weekly Milestone · MashaAllah
+              {t("tabs.profile.weeklyMilestone")}
             </p>
             <p className="text-[11px] text-mist">
-              All six missions complete. <span className="font-semibold text-gold">+150 XP</span>{" "}
+              {t("tabs.profile.missionsComplete")} <span className="font-semibold text-gold">+150 XP</span>{" "}
               awarded.
             </p>
           </div>
@@ -1922,6 +1929,7 @@ function loadPrefs(): XpPrefs {
 }
 
 function XpActivityFeed() {
+  const { t } = useI18n();
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const reduced = useReducedMotion();
@@ -2068,7 +2076,7 @@ function XpActivityFeed() {
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <h2 id="xp-activity-heading" className="font-display text-lg font-bold text-pearl">
-              XP Activity
+              {t("tabs.profile.xpActivity")}
             </h2>
             <span className="rounded-full border border-emerald-glow/40 bg-emerald-core/15 px-2 py-0.5 font-mono text-[10px] font-bold text-emerald-glow">
               {totalLabel}
@@ -2090,7 +2098,7 @@ function XpActivityFeed() {
               </motion.span>
             )}
           </div>
-          <p className="text-[12px] text-mist">Every action that built your identity.</p>
+          <p className="text-[12px] text-mist">{t("tabs.profile.identitySubtitle")}</p>
         </div>
         <div className="flex items-center gap-1.5">
           <button
@@ -2116,7 +2124,7 @@ function XpActivityFeed() {
       <div
         className="mt-3 flex gap-2 overflow-x-auto px-5 pb-1"
         role="tablist"
-        aria-label="Filter XP activity"
+        aria-label={t("tabs.profile.filterXpAria")}
       >
         {FEED_FILTERS.map((f, i) => {
           const active = filter === f.key;
@@ -2147,10 +2155,10 @@ function XpActivityFeed() {
       </div>
 
       <div className="mx-5 mt-3 overflow-hidden rounded-3xl border border-border bg-card/60 backdrop-blur-xl">
-        {isLoading && <div className="px-5 py-6 text-center text-[12px] text-mist">Loading…</div>}
+        {isLoading && <div className="px-5 py-6 text-center text-[12px] text-mist">{t("tabs.profile.loading")}</div>}
         {!isLoading && rows.length === 0 && (
           <div className="px-5 py-6 text-center text-[12px] text-mist">
-            No XP yet for this filter.
+            {t("tabs.profile.noXpForFilter")}
           </div>
         )}
 
@@ -2204,6 +2212,7 @@ function XpActivityFeed() {
 }
 
 function VirtualizedRows({ rows, compact }: { rows: FeedRow[]; compact: boolean }) {
+  const { t } = useI18n();
   const parentRef = useRef<HTMLDivElement | null>(null);
   const estimate = compact ? 52 : 64;
   const virt = useVirtualizer({
@@ -2220,7 +2229,7 @@ function VirtualizedRows({ rows, compact }: { rows: FeedRow[]; compact: boolean 
       style={{ height: maxH }}
       className="overflow-y-auto"
       role="list"
-      aria-label="Older XP activity"
+      aria-label={t("tabs.profile.olderXpAria")}
     >
       <div
         style={{
@@ -2324,6 +2333,7 @@ function pluralLabel(label: string) {
 }
 
 function ReminderSettingsCard({ profile }: { profile: any }) {
+  const { t } = useI18n();
   const { user } = useAuth();
   const qc = useQueryClient();
   const fn = useServerFn(updateReminderSettings);
@@ -2542,7 +2552,7 @@ function ReminderSettingsCard({ profile }: { profile: any }) {
     <section className="mx-5 mt-6">
       <div className="mb-2 flex items-center gap-2 px-1">
         <Bell className="h-4 w-4 text-emerald-glow" />
-        <h2 className="font-display text-lg font-bold text-pearl">Daily reminder</h2>
+        <h2 className="font-display text-lg font-bold text-pearl">{t("tabs.profile.dailyReminder")}</h2>
       </div>
       <div className="rounded-3xl border border-border bg-card/60 p-4 backdrop-blur-xl">
         <div className="flex items-center justify-between gap-3">
@@ -2550,7 +2560,7 @@ function ReminderSettingsCard({ profile }: { profile: any }) {
             <p className="font-display text-sm font-semibold text-pearl">
               Weekly Sport &amp; Deen nudge
             </p>
-            <p className="text-[11px] text-mist">Sent once per day at your local time.</p>
+            <p className="text-[11px] text-mist">{t("tabs.profile.dailyReminderBody")}</p>
           </div>
           <button
             type="button"
@@ -2572,7 +2582,7 @@ function ReminderSettingsCard({ profile }: { profile: any }) {
 
         <div className="mt-3 grid grid-cols-2 gap-3">
           <label className="block">
-            <span className="block text-[10px] uppercase tracking-[0.2em] text-mist">Time</span>
+            <span className="block text-[10px] uppercase tracking-[0.2em] text-mist">{t("tabs.profile.time")}</span>
             <input
               type="time"
               value={time}
@@ -2582,7 +2592,7 @@ function ReminderSettingsCard({ profile }: { profile: any }) {
             />
           </label>
           <label className="block">
-            <span className="block text-[10px] uppercase tracking-[0.2em] text-mist">Timezone</span>
+            <span className="block text-[10px] uppercase tracking-[0.2em] text-mist">{t("tabs.profile.timezone")}</span>
             <select
               value={tz}
               disabled={!enabled}
@@ -2601,7 +2611,7 @@ function ReminderSettingsCard({ profile }: { profile: any }) {
         <div className="mt-3 grid grid-cols-2 gap-3">
           <label className="block">
             <span className="block text-[10px] uppercase tracking-[0.2em] text-mist">
-              Frequency
+              {t("tabs.profile.frequency")}
             </span>
             <select
               value={frequency}
@@ -2609,13 +2619,13 @@ function ReminderSettingsCard({ profile }: { profile: any }) {
               onChange={(e) => setFrequency(e.target.value as "daily" | "once")}
               className="mt-1 w-full rounded-xl border border-border bg-background/60 px-2 py-2 text-sm text-pearl disabled:opacity-50"
             >
-              <option value="daily">Daily</option>
-              <option value="once">Once per week</option>
+              <option value="daily">{t("tabs.profile.frequencyDaily")}</option>
+              <option value="once">{t("tabs.profile.frequencyWeekly")}</option>
             </select>
           </label>
           <label className="block">
             <span className="block text-[10px] uppercase tracking-[0.2em] text-mist">
-              Reward expiry alert
+              {t("tabs.profile.rewardExpiryAlert")}
             </span>
             <div className="mt-1 flex items-center gap-2">
               <input
@@ -2626,7 +2636,7 @@ function ReminderSettingsCard({ profile }: { profile: any }) {
                 onChange={(e) => setExpiryDays(Math.max(1, Math.min(60, +e.target.value || 1)))}
                 className="w-full rounded-xl border border-border bg-background/60 px-3 py-2 font-mono text-sm text-pearl"
               />
-              <span className="text-[11px] text-mist">days</span>
+              <span className="text-[11px] text-mist">{t("tabs.profile.days")}</span>
             </div>
           </label>
         </div>
@@ -2635,10 +2645,9 @@ function ReminderSettingsCard({ profile }: { profile: any }) {
         <div className="mt-4 rounded-2xl border border-border/70 bg-background/40 p-3">
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0">
-              <p className="font-display text-sm font-semibold text-pearl">Reward expiry alerts</p>
+              <p className="font-display text-sm font-semibold text-pearl">{t("tabs.profile.rewardExpiryAlerts")}</p>
               <p className="text-[11px] text-mist">
-                In-app heads-up when an unlocked code is about to expire. Independent from weekly
-                reminders.
+                {t("tabs.profile.rewardExpiryBody")}
               </p>
             </div>
             <button
@@ -2651,7 +2660,7 @@ function ReminderSettingsCard({ profile }: { profile: any }) {
                   : "border-border bg-background/60",
               )}
               aria-pressed={expiryAlertsEnabled}
-              aria-label="Toggle reward expiry alerts"
+              aria-label={t("tabs.profile.toggleExpiryAria")}
             >
               <span
                 className={cn(
@@ -2664,7 +2673,7 @@ function ReminderSettingsCard({ profile }: { profile: any }) {
           <div className="mt-3">
             <label className="block">
               <span className="block text-[10px] uppercase tracking-[0.2em] text-mist">
-                Delivery channel
+                {t("tabs.profile.deliveryChannel")}
               </span>
               <select
                 value={expiryChannel}
@@ -2672,7 +2681,7 @@ function ReminderSettingsCard({ profile }: { profile: any }) {
                 onChange={(e) => setExpiryChannel(e.target.value as "in_app" | "email" | "push")}
                 className="mt-1 w-full rounded-xl border border-border bg-background/60 px-2 py-2 text-sm text-pearl disabled:opacity-50"
               >
-                <option value="in_app">In-app only</option>
+                <option value="in_app">{t("tabs.profile.inAppOnly")}</option>
               </select>
             </label>
           </div>
@@ -2760,7 +2769,7 @@ function ReminderSettingsCard({ profile }: { profile: any }) {
             </div>
             <div className="flex-1 min-w-0">
               <p className="text-[10px] uppercase tracking-[0.22em] text-emerald-glow">
-                Next reminder
+                {t("tabs.profile.nextReminder")}
               </p>
               <p className="font-display text-sm font-bold text-pearl">{nextReminder.dateStr}</p>
               <p className="text-[11px] text-mist">
@@ -2775,7 +2784,7 @@ function ReminderSettingsCard({ profile }: { profile: any }) {
           </div>
         ) : !enabled ? (
           <p className="mt-4 rounded-xl border border-border bg-background/40 px-3 py-2 text-center text-[11px] text-mist">
-            Reminders are off — toggle on to schedule the next nudge.
+            {t("tabs.profile.remindersOff")}
           </p>
         ) : null}
 
@@ -2873,6 +2882,7 @@ function formatAcceptedAt(iso: string | null | undefined) {
 
 function LegalAcceptanceCard({ profile }: { profile: any }) {
   const termsAt = profile?.terms_accepted_at as string | null | undefined;
+  const { t } = useI18n();
   const privacyAt = profile?.privacy_accepted_at as string | null | undefined;
   const [busy, setBusy] = useState(false);
   const meId = useUserId();
@@ -2910,8 +2920,8 @@ function LegalAcceptanceCard({ profile }: { profile: any }) {
           <ShieldCheck className="h-4 w-4 text-emerald-glow" />
         </div>
         <div className="flex-1">
-          <p className="font-display text-sm font-semibold text-pearl">Legal acceptance</p>
-          <p className="text-[11px] text-mist">Your record of consent for our policies.</p>
+          <p className="font-display text-sm font-semibold text-pearl">{t("tabs.profile.legalAcceptance")}</p>
+          <p className="text-[11px] text-mist">{t("tabs.profile.legalAcceptanceBody")}</p>
         </div>
       </div>
 
@@ -2924,11 +2934,11 @@ function LegalAcceptanceCard({ profile }: { profile: any }) {
         >
           <FileText className="h-4 w-4 text-mist" />
           <div className="flex-1">
-            <p className="text-[12px] font-semibold text-pearl">Terms of Service</p>
+            <p className="text-[12px] font-semibold text-pearl">{t("tabs.profile.terms")}</p>
             <p className="text-[11px] text-mist">
               {termsStr ? (
                 <>
-                  Accepted <span className="text-emerald-glow">{termsStr}</span>
+                  {t("tabs.profile.accepted")}<span className="text-emerald-glow">{termsStr}</span>
                 </>
               ) : (
                 "Not yet recorded"
@@ -2945,11 +2955,11 @@ function LegalAcceptanceCard({ profile }: { profile: any }) {
         >
           <Lock className="h-4 w-4 text-mist" />
           <div className="flex-1">
-            <p className="text-[12px] font-semibold text-pearl">Privacy Policy</p>
+            <p className="text-[12px] font-semibold text-pearl">{t("tabs.profile.privacy")}</p>
             <p className="text-[11px] text-mist">
               {privacyStr ? (
                 <>
-                  Accepted <span className="text-emerald-glow">{privacyStr}</span>
+                  {t("tabs.profile.accepted")}<span className="text-emerald-glow">{privacyStr}</span>
                 </>
               ) : (
                 "Not yet recorded"
@@ -2963,8 +2973,7 @@ function LegalAcceptanceCard({ profile }: { profile: any }) {
       {missing && (
         <div className="border-t border-border bg-amber-500/5 px-4 py-3">
           <p className="text-[11px] leading-relaxed text-mist">
-            We don't have a recorded acceptance for one of these policies — likely because your
-            account predates this feature. Tap below to record it now.
+            {t("tabs.profile.noRecordedAcceptance")}
           </p>
           <button
             type="button"
@@ -3004,6 +3013,7 @@ function CommunityBuilderSection({
   latestLinkQ: any;
 }) {
   const [copied, setCopied] = useState(false);
+  const { t } = useI18n();
   const [mounted, setMounted] = useState(false);
   useEffect(() => {
     setMounted(true);
@@ -3068,21 +3078,21 @@ function CommunityBuilderSection({
               <p className="font-display text-base font-bold text-pearl leading-none">
                 {builderQ.isLoading ? "·" : (builder?.shares ?? 0)}
               </p>
-              <p className="text-[9px] uppercase tracking-[0.22em] text-mist">Shares</p>
+              <p className="text-[9px] uppercase tracking-[0.22em] text-mist">{t("tabs.profile.shares")}</p>
             </div>
           </div>
 
           {/* States */}
           {builderQ.isLoading && (
             <div className="relative mt-4 flex items-center gap-2 text-[11px] text-mist">
-              <Loader2 className="h-3 w-3 animate-spin" /> Loading Community Builder…
+              <Loader2 className="h-3 w-3 animate-spin" /> {t("tabs.profile.loadingBuilder")}
             </div>
           )}
           {!builderQ.isLoading && hasError && (
             <div className="relative mt-4 flex items-start gap-2 rounded-xl border border-rose-500/30 bg-rose-500/5 p-3 text-[11px] text-rose-200">
               <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
               <div className="flex-1">
-                <p className="font-semibold">We couldn't load your builder stats.</p>
+                <p className="font-semibold">{t("tabs.profile.builderStatsError")}</p>
                 <button
                   onClick={() => {
                     builderQ.refetch();
@@ -3092,17 +3102,16 @@ function CommunityBuilderSection({
                   }}
                   className="mt-1 inline-flex items-center gap-1 text-rose-100 underline-offset-2 hover:underline"
                 >
-                  <RefreshCw className="h-3 w-3" /> Retry
+                  <RefreshCw className="h-3 w-3" /> {t("tabs.profile.retry")}
                 </button>
               </div>
             </div>
           )}
           {!builderQ.isLoading && !hasError && (builder?.shares ?? 0) === 0 && (
             <div className="relative mt-4 rounded-xl border border-emerald-core/30 bg-emerald-core/5 p-3">
-              <p className="text-[11px] font-semibold text-pearl">No shares yet.</p>
+              <p className="text-[11px] font-semibold text-pearl">{t("tabs.profile.noShares")}</p>
               <p className="mt-0.5 text-[10px] text-mist">
-                Open a session and tap Share to drop your first premium poster. Brothers who join
-                through your link earn you XP.
+                {t("tabs.profile.noSharesBody")}
               </p>
             </div>
           )}
@@ -3130,7 +3139,7 @@ function CommunityBuilderSection({
                 </p>
                 {latestLinkQ.data?.source === "past_share" ? (
                   <p className="mt-0.5 truncate text-[9px] text-mist">
-                    Past session — host or join one and share it to refresh this.
+                    {t("tabs.profile.pastSession")}
                   </p>
                 ) : null}
               </div>
@@ -3140,14 +3149,14 @@ function CommunityBuilderSection({
                   params={{ sessionId: latestLinkQ.data.sessionId }}
                   className="shrink-0 rounded-lg border border-emerald-core/40 bg-emerald-core/10 px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wider text-emerald-glow"
                 >
-                  Share it
+                  {t("tabs.profile.shareIt")}
                 </Link>
               ) : (
                 <button
                   onClick={copyLink}
                   disabled={!latestLinkQ.data?.token}
                   className="grid h-8 w-8 place-items-center rounded-lg border border-emerald-core/40 bg-emerald-core/10 text-emerald-glow transition hover:bg-emerald-core/20 disabled:opacity-40"
-                  aria-label="Copy invite link"
+                  aria-label={t("tabs.profile.copyInviteAria")}
                 >
                   {copied ? (
                     <CheckIcon className="h-3.5 w-3.5" />
@@ -3163,15 +3172,15 @@ function CommunityBuilderSection({
           {!builderQ.isLoading && !hasError && (builder?.shares ?? 0) > 0 && (
             <div id="community-builder-breakdown" className="relative mt-3 scroll-mt-24">
               <p className="mb-2 text-[9px] font-bold uppercase tracking-[0.22em] text-mist">
-                By mood
+                {t("tabs.profile.byMood")}
               </p>
               <div className="overflow-hidden rounded-xl border border-border/60">
                 <table className="w-full text-[11px]">
                   <thead className="bg-background/40 text-[9px] uppercase tracking-[0.18em] text-mist">
                     <tr>
-                      <th className="px-2 py-1.5 text-left font-semibold">Mood</th>
-                      <th className="px-2 py-1.5 text-right font-semibold">Shares</th>
-                      <th className="px-2 py-1.5 text-right font-semibold">Joined</th>
+                      <th className="px-2 py-1.5 text-left font-semibold">{t("tabs.profile.mood")}</th>
+                      <th className="px-2 py-1.5 text-right font-semibold">{t("tabs.profile.shares")}</th>
+                      <th className="px-2 py-1.5 text-right font-semibold">{t("tabs.profile.joined")}</th>
                       <th className="px-2 py-1.5 text-right font-semibold">XP</th>
                     </tr>
                   </thead>
@@ -3215,7 +3224,7 @@ function CommunityBuilderSection({
                     {breakdownQ.data && (
                       <tr className="border-t border-border bg-background/30">
                         <td className="px-2 py-1.5 text-[9px] font-bold uppercase tracking-[0.18em] text-mist">
-                          Total
+                          {t("tabs.profile.total")}
                         </td>
                         <td className="px-2 py-1.5 text-right font-mono text-pearl">
                           {breakdownQ.data.totals.shares}
@@ -3244,20 +3253,20 @@ function CommunityBuilderSection({
       {/* Activity timeline */}
       <section className="mx-5 mt-3">
         <p className="mb-2 px-1 text-[9px] font-bold uppercase tracking-[0.28em] text-mist">
-          Share & referral activity
+          {t("tabs.profile.shareActivity")}
         </p>
         <div className="overflow-hidden rounded-2xl border border-border bg-card/60 backdrop-blur-xl">
           {timelineQ.isLoading ? (
             <div className="flex items-center gap-2 p-4 text-[11px] text-mist">
-              <Loader2 className="h-3 w-3 animate-spin" /> Loading activity…
+              <Loader2 className="h-3 w-3 animate-spin" /> {t("tabs.profile.loadingActivity")}
             </div>
           ) : timelineQ.isError ? (
             <div className="flex items-center gap-2 p-4 text-[11px] text-rose-200">
-              <AlertTriangle className="h-3 w-3" /> Couldn't load activity
+              <AlertTriangle className="h-3 w-3" /> {t("tabs.profile.activityError")}
             </div>
           ) : (timelineQ.data?.items?.length ?? 0) === 0 ? (
             <div className="p-4 text-[11px] text-mist">
-              No share activity yet. Your shares and referral joins appear here with timestamps.
+              {t("tabs.profile.noShareActivity")}
             </div>
           ) : (
             <ul className="divide-y divide-border/60">

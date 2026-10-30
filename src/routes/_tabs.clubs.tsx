@@ -49,7 +49,7 @@ export const Route = createFileRoute("/_tabs/clubs")({
       <ReportingErrorBoundary
         source="clubs-tab"
         fallback={({ error, reset }) => (
-          <TabErrorFallback error={error} reset={reset} label="Clubs" />
+          <TabErrorFallback error={error} reset={reset} labelKey="tabs.clubs.label" />
         )}
       >
         <ClubsPage />

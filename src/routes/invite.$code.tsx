@@ -60,7 +60,7 @@ export const Route = createFileRoute("/invite/$code")({
     <ReportingErrorBoundary
       source="invite-deep-link"
       fallback={({ error, reset }) => (
-        <TabErrorFallback error={error} reset={reset} label="Invite" />
+        <TabErrorFallback error={error} reset={reset} labelKey="tabs.invite.label" />
       )}
     >
       <InviteReader />

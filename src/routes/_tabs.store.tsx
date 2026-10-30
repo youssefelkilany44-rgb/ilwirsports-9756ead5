@@ -82,7 +82,7 @@ export const Route = createFileRoute("/_tabs/store")({
         <ReportingErrorBoundary
           source="store-tab"
           fallback={({ error, reset }) => (
-            <TabErrorFallback error={error} reset={reset} label="Store" />
+            <TabErrorFallback error={error} reset={reset} labelKey="tabs.store.label" />
           )}
         >
           <ReportingErrorBoundary source="store-promo-banner" fallback={() => null}>

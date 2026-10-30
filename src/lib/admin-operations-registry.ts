@@ -160,6 +160,10 @@ function entry(
     guideStatus: "not_started",
     evidenceStatus: "needs_live_proof",
     batch: 5,
+    // Guide content lives in SURFACE_GUIDES so the entry skeletons stay
+    // readable. An explicit field on the entry still wins, because `...rest`
+    // is applied last.
+    ...(SURFACE_GUIDES[partial.id] ?? {}),
     ...rest,
     visibility: { ...defaultVisibility, ...(overrideVisibility ?? {}) },
   };
@@ -311,6 +315,1817 @@ const PCC_SHEET_COPY: Record<string, { empty: string; next: string }> = {
     empty: "Account is active — no suspension, no deletion request, no orphan condition detected.",
     next: "Confirm state honestly; never introduce a casual delete path from this panel.",
   },
+};
+
+// ---------------------------------------------------------------------------
+// Surface guides (T020 / FR-006).
+//
+// Each block below fills the seven C2 clauses for one surface the T005
+// inventory named as lacking a full guide. Content is derived from the route
+// file and the server module it calls — never from the surface title. Every
+// `exactInputSources` value is a table or RPC that module actually reads, and
+// every empty/warning sentence quotes or paraphrases copy that exists in the
+// route.
+//
+// `evidenceStatus` is "source_read_only" throughout: the guides are proven
+// against the source, not against live data. A full guide is not a claim that
+// the surface was exercised in production.
+// ---------------------------------------------------------------------------
+type SurfaceGuide = Partial<
+  Pick<
+    AdminRouteEntry,
+    | "founderPurpose"
+    | "sourceCategory"
+    | "exactInputSources"
+    | "outputs"
+    | "actions"
+    | "actionTrace"
+    | "auditDestination"
+    | "freshnessModel"
+    | "emptyMeaning"
+    | "warningMeaning"
+    | "failureMeaning"
+    | "firstFounderAction"
+    | "safeNextDrilldown"
+    | "rollbackOrRecovery"
+    | "privacyBoundary"
+    | "guideStatus"
+    | "evidenceStatus"
+    | "notes"
+  >
+>;
+
+/** Batch 3 — revenue and store. */
+const SURFACE_GUIDES_BATCH_3: Record<string, SurfaceGuide> = {
+  orders: {
+    founderPurpose:
+      "Read and move customer store orders through their paid → packed → shipped → delivered lifecycle.",
+    sourceCategory: "account_truth",
+    exactInputSources: ["orders", "order_items", "payments", "store_audit_log", "orders.functions"],
+    outputs: ["Order list by status", "Order detail with line items", "Fulfilment actions"],
+    actions: [
+      "Filter by status",
+      "Open an order",
+      "Advance fulfilment state",
+      "Export a shipping slip",
+    ],
+    actionTrace: "traced",
+    auditDestination: "store_audit_log",
+    freshnessModel: "manual",
+    emptyMeaning:
+      "Three sentences mean three different things: 'No orders yet' is an empty store, 'Nothing in this status right now' is a filter that is too narrow, and a search miss is a query that found nothing.",
+    warningMeaning:
+      "There is no banner warning here — the status column is the signal. A row sitting in paid that never advances to packed is the fulfilment risk.",
+    failureMeaning:
+      "A failed order read shows no rows; reload before reading a quiet list as an empty store.",
+    firstFounderAction:
+      "Open the oldest paid order, confirm its line items and stock, then advance it one state at a time.",
+    safeNextDrilldown: "/admin/shipping",
+    rollbackOrRecovery:
+      "Fulfilment transitions are appended to store_audit_log; correct a wrong transition with a new one, never by editing history.",
+    privacyBoundary: "Admin-only. Order rows carry customer name, address and contact detail.",
+    guideStatus: "full_guide",
+    evidenceStatus: "source_read_only",
+  },
+
+  payments: {
+    founderPurpose:
+      "Review pending session payment receipts and confirm or reject them against the participant and session they claim.",
+    sourceCategory: "account_truth",
+    exactInputSources: [
+      "participant_payments",
+      "payment_audit_logs",
+      "sessions",
+      "session_participants",
+      "admin.functions",
+    ],
+    outputs: ["Pending receipt queue", "Receipt detail", "Confirm / reject controls"],
+    actions: ["Open a pending receipt", "Confirm a receipt", "Reject a receipt"],
+    actionTrace: "traced",
+    auditDestination: "payment_audit_logs",
+    freshnessModel: "manual",
+    emptyMeaning:
+      "An empty pending list means nothing is awaiting review at this moment — it is not proof every receipt was settled.",
+    warningMeaning:
+      "'Pending receipts could not be loaded. Try again in a minute.' is a load failure. It must never be read as an empty queue.",
+    failureMeaning:
+      "A failed load shows that banner and leaves the queue unknown; confirm nothing is pending before reporting it clear.",
+    firstFounderAction:
+      "Open the oldest pending receipt and match amount and reference to the participant and session before confirming.",
+    safeNextDrilldown: "/admin/payments-health",
+    rollbackOrRecovery:
+      "A wrong confirmation is corrected by a recorded reversal in payment_audit_logs, not by editing the payment row.",
+    privacyBoundary: "Admin-only. Receipt images are player financial data.",
+    guideStatus: "full_guide",
+    evidenceStatus: "source_read_only",
+  },
+
+  "payments-health": {
+    founderPurpose:
+      "Watch HitPay integration health — webhook delivery, verification stats and alert thresholds — across session payments.",
+    sourceCategory: "derived",
+    exactInputSources: [
+      "webhook_events",
+      "payment_audit_logs",
+      "verification_stats RPC",
+      "participant_payments",
+      "payments-flow.functions",
+    ],
+    outputs: ["Alert threshold state", "Recent events", "Verification statistics"],
+    actions: ["Read alert state", "Inspect recent events", "Log a verification event"],
+    actionTrace: "read_only",
+    auditDestination: "payment_audit_logs",
+    freshnessModel: "polling",
+    emptyMeaning:
+      "'No alert thresholds breached' is a healthy state, not missing data. 'No events in window' means the window is too narrow to judge either way.",
+    warningMeaning:
+      "A breached threshold means webhook or verification drift is already happening — payments can be stuck before any player complains.",
+    failureMeaning:
+      "A failed health read leaves the last known state on screen; do not treat a stale panel as healthy.",
+    firstFounderAction:
+      "If a threshold is breached, open Webhook Logs and find the first failing event before touching configuration.",
+    safeNextDrilldown: "/admin/webhook-logs",
+    rollbackOrRecovery: "Read-only diagnostic; nothing to roll back.",
+    guideStatus: "full_guide",
+    evidenceStatus: "source_read_only",
+  },
+
+  payouts: {
+    founderPurpose:
+      "Verify organizer bank accounts and move earned balances through the payout queue.",
+    sourceCategory: "account_truth",
+    exactInputSources: [
+      "organizer_earnings",
+      "organizer_payouts",
+      "tournament_registrations",
+      "profiles",
+      "payouts.functions",
+    ],
+    outputs: ["Payout queue by state", "Bank account verification state"],
+    actions: [
+      "Verify a bank account (verify_payout_bank)",
+      "Set a bank account (set_payout_bank_account)",
+      "Advance a payout state",
+    ],
+    actionTrace: "traced",
+    auditDestination: "organizer_payouts (state changes)",
+    freshnessModel: "manual",
+    emptyMeaning:
+      "'No account on file' is a missing prerequisite that blocks payout entirely. 'No payouts in this state' is a filter result. Neither is an empty queue.",
+    warningMeaning:
+      "An unverified bank account must never receive a payout; verification is the gate, not a formality.",
+    failureMeaning:
+      "A failed verification leaves the account unverified and payouts stay blocked — the safe direction.",
+    firstFounderAction:
+      "Verify the bank account before advancing any payout to paid.",
+    safeNextDrilldown: "/admin/payments-health",
+    rollbackOrRecovery:
+      "Reverse with a recorded adjustment; never delete a payout row that money already moved against.",
+    privacyBoundary:
+      "Admin-only. Bank account data is highly sensitive — never export it or paste it into external tools.",
+    guideStatus: "full_guide",
+    evidenceStatus: "source_read_only",
+  },
+
+  "webhook-logs": {
+    founderPurpose:
+      "Read raw HitPay webhook events and the payment status transitions they did or did not cause.",
+    sourceCategory: "provider_reported",
+    exactInputSources: [
+      "webhook_events",
+      "hitpay_webhook_events",
+      "payment_audit_logs",
+      "payment-debug.functions",
+      "staff-surfaces.functions",
+    ],
+    outputs: ["Event list by type", "Raw payload", "Status transition list"],
+    actions: ["Filter by event type", "Read a raw payload", "Read status transitions"],
+    actionTrace: "read_only",
+    auditDestination: null,
+    freshnessModel: "polling",
+    emptyMeaning:
+      "'No events match these filters' is a filter result. An empty transition list after a payment is the finding — the webhook did not arrive or did not apply.",
+    warningMeaning:
+      "A received webhook that produced no status transition is the signal to chase; receipt alone is not fulfilment.",
+    failureMeaning:
+      "A failed read shows no events. Never conclude a webhook never arrived from a query that itself failed.",
+    firstFounderAction:
+      "Filter to the order or payment id you are chasing and read the transition list, not just the event count.",
+    safeNextDrilldown: "/admin/payments-health",
+    rollbackOrRecovery: "Read-only view over recorded events.",
+    privacyBoundary: "Admin-only; payloads contain payer identifiers.",
+    guideStatus: "full_guide",
+    evidenceStatus: "source_read_only",
+  },
+
+  shipping: {
+    founderPurpose: "Maintain the shipping rate table that store checkout quotes from.",
+    sourceCategory: "manually_entered",
+    exactInputSources: ["shipping_rates", "admin.functions"],
+    outputs: ["Rate table by destination", "Save confirmation"],
+    actions: ["Add a shipping rate", "Edit a rate", "Remove a rate"],
+    actionTrace: "traced",
+    auditDestination: "store_audit_log",
+    freshnessModel: "manual",
+    emptyMeaning:
+      "'No shipping rates yet' means checkout has nothing to quote — that blocks a paid order rather than being a cosmetic gap.",
+    warningMeaning:
+      "'No rate data was changed' confirms a save did nothing. Do not assume the edit landed.",
+    failureMeaning:
+      "A failed save leaves the previous rate table live and checkout keeps quoting it.",
+    firstFounderAction:
+      "Add one rate per destination you actually ship to, then run a sandbox checkout to confirm it is quoted.",
+    safeNextDrilldown: "/admin/store/preview/checkout",
+    rollbackOrRecovery: "Re-enter the previous rate; each change is recorded in store_audit_log.",
+    guideStatus: "full_guide",
+    evidenceStatus: "source_read_only",
+  },
+
+  memberships: {
+    founderPurpose:
+      "Grant, revoke and inspect memberships, and clear pending DuitNow receipts that are holding billing state.",
+    sourceCategory: "account_truth",
+    exactInputSources: [
+      "memberships",
+      "membership_billing_intents",
+      "profiles",
+      "admin_list_memberships RPC",
+      "admin_membership_kpis RPC",
+    ],
+    outputs: ["Membership KPIs", "Member list", "Pending DuitNow receipts"],
+    actions: [
+      "Grant a membership (admin_grant_membership)",
+      "Revoke (admin_revoke_membership)",
+      "Reset a test membership",
+      "Clear a DuitNow receipt",
+    ],
+    actionTrace: "traced",
+    auditDestination: "admin_audit_log",
+    freshnessModel: "manual",
+    emptyMeaning:
+      "'No pending receipts' means the DuitNow queue is clear. 'No memberships match' is a filter result. Neither proves billing is healthy.",
+    warningMeaning:
+      "'Pending DuitNow receipts' is money received but not yet applied — a membership can look unpaid while the player has already transferred.",
+    failureMeaning:
+      "A failed grant leaves the player without a membership; nothing is partially applied.",
+    firstFounderAction:
+      "Clear pending receipts before revoking anyone for non-payment.",
+    safeNextDrilldown: "/admin/payments",
+    rollbackOrRecovery:
+      "Revoke reverses a grant and is recorded; the billing intent stays for audit.",
+    privacyBoundary: "Admin-only; billing intents carry payment references.",
+    guideStatus: "full_guide",
+    evidenceStatus: "source_read_only",
+  },
+
+  store: {
+    founderPurpose:
+      "Publish the storefront, roll back to a previous version, and read live-versus-preview state with an inventory summary.",
+    sourceCategory: "account_truth",
+    exactInputSources: [
+      "store_deployment",
+      "store_versions",
+      "store_public_products",
+      "store-inventory-summary.functions",
+    ],
+    outputs: ["Currently live version", "Deploy and rollback controls", "Inventory summary"],
+    actions: [
+      "Deploy live (deploy_store_live)",
+      "Preview rollback (rollback_store_version)",
+      "Read inventory summary",
+    ],
+    actionTrace: "traced",
+    auditDestination: "store_audit_log",
+    freshnessModel: "polling",
+    emptyMeaning:
+      "'No inventory data available' is a failed or empty read, not proof the store sells nothing — check Products before publishing.",
+    warningMeaning:
+      "'Nothing here is simulated' means you are on the live store, so a deploy reaches customers. The sandbox banner means the opposite.",
+    failureMeaning:
+      "'Store state unavailable · Try again' leaves deploy and rollback without a known target, so nothing is published blind.",
+    firstFounderAction:
+      "Read which version is 'Currently live' before pressing Deploy live — a deploy is customer-visible.",
+    safeNextDrilldown: "/admin/store/versions",
+    rollbackOrRecovery: "rollback_store_version returns the storefront to a prior published version.",
+    guideStatus: "full_guide",
+    evidenceStatus: "source_read_only",
+  },
+
+  "store-products": {
+    founderPurpose:
+      "Author product drafts, review them, and publish to the live catalog; also exports parcels and drafts product articles.",
+    sourceCategory: "manually_entered",
+    exactInputSources: [
+      "products",
+      "product_variants",
+      "product_images",
+      "store_product_input_drafts",
+      "parcel-export.functions",
+      "product-article.functions",
+    ],
+    outputs: ["Product list", "Draft editor", "Publish review", "Parcel export"],
+    actions: [
+      "Create or edit a product draft",
+      "Publish a draft (publish_store_product_input_draft)",
+      "Export parcels",
+      "Generate a product article draft",
+    ],
+    actionTrace: "traced",
+    auditDestination: "store_audit_log",
+    freshnessModel: "manual",
+    emptyMeaning:
+      "'No products yet' means the catalog is empty. 'Nothing to review' means every draft is already published. Only the first blocks launch.",
+    warningMeaning:
+      "'Review & publish' is the gate — a draft that is never reviewed never reaches the storefront, and no price or stock is invented for it.",
+    failureMeaning: "A failed save leaves the draft unpublished and the catalog in its previous state.",
+    firstFounderAction:
+      "Open the oldest draft, complete its catalog truth (price, stock, image), then review and publish.",
+    safeNextDrilldown: "/admin/store/preview",
+    rollbackOrRecovery:
+      "Revert the draft and republish; published rows stay recorded in store_audit_log.",
+    guideStatus: "full_guide",
+    evidenceStatus: "source_read_only",
+  },
+
+  "store-collections": {
+    founderPurpose: "Group products into ordered collections that the storefront renders.",
+    sourceCategory: "manually_entered",
+    exactInputSources: ["store_collections", "products", "store-admin.functions"],
+    outputs: ["Collection list", "Ordered product membership"],
+    actions: ["Create a collection", "Assign or reorder products", "Save collection order"],
+    actionTrace: "traced",
+    auditDestination: "store_audit_log",
+    freshnessModel: "manual",
+    emptyMeaning:
+      "'No collections yet' means the storefront has no curated grouping — it does not mean products are missing.",
+    warningMeaning:
+      "A collection pointing at an unpublished product renders an empty slot; check product publish state before blaming the collection.",
+    failureMeaning: "A failed write leaves the previous collection order live.",
+    firstFounderAction:
+      "Create the first collection from published products only, then open Preview to confirm the order.",
+    safeNextDrilldown: "/admin/store/preview/",
+    rollbackOrRecovery: "Restore the previous ordering; store_audit_log records each change.",
+    guideStatus: "full_guide",
+    evidenceStatus: "source_read_only",
+  },
+
+  "store-homepage": {
+    founderPurpose: "Compose the storefront homepage from ordered, individually editable sections.",
+    sourceCategory: "manually_entered",
+    exactInputSources: ["store_homepage_sections", "store-admin.functions"],
+    outputs: ["Section canvas", "Per-section payload editor"],
+    actions: ["Add a section", "Reorder sections", "Edit a section payload"],
+    actionTrace: "traced",
+    auditDestination: "store_audit_log",
+    freshnessModel: "manual",
+    emptyMeaning:
+      "'Empty canvas' means no section has been added — the storefront renders with no homepage content, not with default content.",
+    warningMeaning:
+      "'No structured preview for this kind yet' means the builder cannot show you the result. The payload is still applied, so verify in Preview.",
+    failureMeaning: "An unsaved section stays local; the live homepage keeps its last published layout.",
+    firstFounderAction:
+      "Add one section, save, then open /admin/store/preview/ and confirm it renders before adding the next.",
+    safeNextDrilldown: "/admin/store/preview/",
+    rollbackOrRecovery: "Remove the section and republish; store_audit_log keeps the prior layout.",
+    guideStatus: "full_guide",
+    evidenceStatus: "source_read_only",
+  },
+
+  "store-analytics": {
+    founderPurpose: "Read store conversion and revenue signals for a chosen period.",
+    sourceCategory: "derived",
+    exactInputSources: ["store_events", "analytics_events", "orders", "store-admin.functions"],
+    outputs: ["Period revenue", "Checkout activity", "Tagged traffic breakdown"],
+    actions: ["Change the period", "Read the tagged-source breakdown"],
+    actionTrace: "read_only",
+    auditDestination: null,
+    freshnessModel: "polling",
+    emptyMeaning:
+      "'No customer orders or checkout activity recorded for this period yet' is a real zero for the selected window — widen the period before concluding the store does not convert.",
+    warningMeaning:
+      "Tagged and untagged traffic are different populations; a conversion rate that mixes them overstates the tagged channel.",
+    failureMeaning:
+      "If the period read fails, treat the numbers as unknown rather than zero — no revenue is inferred from a failed query.",
+    firstFounderAction:
+      "Compare the same period before and after a publish before crediting a change to the storefront.",
+    safeNextDrilldown: "/admin/store",
+    rollbackOrRecovery: "Read-only; nothing to roll back.",
+    guideStatus: "full_guide",
+    evidenceStatus: "source_read_only",
+  },
+
+  "store-audit": {
+    founderPurpose: "Read every recorded store mutation and the staff account that made it.",
+    sourceCategory: "account_truth",
+    exactInputSources: ["store_audit_log", "store-admin.functions"],
+    outputs: ["Activity log", "Actor and action filters"],
+    actions: ["Filter by actor or action", "Page through activity"],
+    actionTrace: "read_only",
+    auditDestination: "store_audit_log",
+    freshnessModel: "polling",
+    emptyMeaning:
+      "'No matching activity' is a filter result. The surface states that an unavailable result is never rendered as an empty log.",
+    warningMeaning:
+      "'The activity result is unavailable. Nothing here is being treated as an empty log.' Believe that banner — do not record it as proof nothing changed.",
+    failureMeaning:
+      "A failed read shows the unavailable banner and is explicitly not downgraded to an empty log.",
+    firstFounderAction:
+      "Search the exact action you just took to confirm it was written before reporting a change as done.",
+    safeNextDrilldown: "/admin/store/versions",
+    rollbackOrRecovery: "Read-only.",
+    privacyBoundary: "Admin-only; actor ids are staff identifiers.",
+    guideStatus: "full_guide",
+    evidenceStatus: "source_read_only",
+  },
+
+  "store-versions": {
+    founderPurpose: "Compare published storefront versions and choose a rollback target.",
+    sourceCategory: "account_truth",
+    exactInputSources: ["store_versions", "store_deployment", "store-admin.functions"],
+    outputs: ["Version history", "Version diff", "Rollback control"],
+    actions: ["Open a version", "Diff two versions", "Roll back (rollback_store_version)"],
+    actionTrace: "traced",
+    auditDestination: "store_audit_log",
+    freshnessModel: "manual",
+    emptyMeaning:
+      "'No deployments yet' means the storefront has never been published, so there is no version to roll back to.",
+    warningMeaning:
+      "A diff shows what changed between publishes; it is not a preview of how the storefront will look.",
+    failureMeaning: "A failed version read blocks rollback, which is the safe direction.",
+    firstFounderAction:
+      "Diff the currently live version against the previous one before rolling back.",
+    safeNextDrilldown: "/admin/store",
+    rollbackOrRecovery: "A rollback is itself a new deployment and is recorded as one.",
+    guideStatus: "full_guide",
+    evidenceStatus: "source_read_only",
+  },
+
+  "store-settings": {
+    founderPurpose:
+      "Set store payment methods, delivery and returns copy, WhatsApp settings, channel feeds and product badges.",
+    sourceCategory: "external_configuration",
+    exactInputSources: [
+      "store_settings",
+      "store_deployment",
+      "feature_flags",
+      "store-settings.functions",
+      "store-feed.functions",
+    ],
+    outputs: ["Settings sections", "Feed regeneration status", "Badge assignments"],
+    actions: [
+      "Save payment methods",
+      "Save delivery & returns",
+      "Regenerate a channel feed",
+      "Toggle product badges",
+    ],
+    actionTrace: "traced",
+    auditDestination: "store_audit_log",
+    freshnessModel: "manual",
+    emptyMeaning:
+      "'No skipped products match' is a filter result — it does not mean every product carries a badge.",
+    warningMeaning:
+      "'The current value is unknown, so saving is disabled to avoid overwriting it' is the warning that matters: a save over an unread value would silently reset live configuration.",
+    failureMeaning:
+      "A failed settings read disables saving rather than writing defaults over live configuration.",
+    firstFounderAction:
+      "Reload the section until its current value is known, then change one setting at a time.",
+    safeNextDrilldown: "/admin/store",
+    rollbackOrRecovery: "Re-enter the previous value; each save is written to store_audit_log.",
+    guideStatus: "full_guide",
+    evidenceStatus: "source_read_only",
+  },
+
+  "store-preview": {
+    founderPurpose:
+      "Render the storefront against draft data with a pinned version in sandbox mode, so a publish can be checked before it reaches customers.",
+    sourceCategory: "derived",
+    exactInputSources: [
+      "store_versions",
+      "products",
+      "store_collections",
+      "store_homepage_sections",
+      "admin_preview_prefs",
+      "store-preview.functions",
+    ],
+    outputs: ["Draft storefront render", "Pinned version indicator", "Sandbox banner"],
+    actions: ["Pin a version", "Browse the draft storefront", "Open a sandbox order"],
+    actionTrace: "read_only",
+    auditDestination: null,
+    freshnessModel: "manual",
+    emptyMeaning:
+      "'No version pinned' means you are previewing whatever drafts exist now, not a fixed snapshot — pin a version before comparing two states.",
+    warningMeaning:
+      "'Sandbox — not the live store' is the whole meaning of this surface: nothing is sent, deducted or fulfilled, so a passing preview is not proof a customer can buy.",
+    failureMeaning:
+      "If the draft read fails the preview cannot be trusted; do not publish from a failed preview.",
+    firstFounderAction:
+      "Pin the version you intend to publish, walk the draft storefront, then publish from /admin/store.",
+    safeNextDrilldown: "/admin/store/preview/cart",
+    rollbackOrRecovery: "Nothing to roll back — sandbox writes stay in preview_* tables.",
+    guideStatus: "full_guide",
+    evidenceStatus: "source_read_only",
+  },
+
+  "store-preview-index": {
+    founderPurpose:
+      "The draft storefront home: the same shared Storefront component the public store renders, with source=preview and mode=sandbox.",
+    sourceCategory: "derived",
+    exactInputSources: [
+      "Storefront component (shared with the public store)",
+      "store-preview.functions (draft reads, honors the pinned version)",
+    ],
+    outputs: ["Draft home render"],
+    actions: ["Browse the draft home"],
+    actionTrace: "read_only",
+    auditDestination: null,
+    freshnessModel: "manual",
+    emptyMeaning:
+      "An empty draft home means no homepage section is published in the previewed state; the public store is unaffected.",
+    warningMeaning:
+      "This is the same component as the public store, so a layout defect here becomes a customer-visible defect once published.",
+    failureMeaning:
+      "A draft read failure renders the shared component without data; that is not an empty catalog.",
+    firstFounderAction: "Compare this render against the pinned version before publishing.",
+    safeNextDrilldown: "/admin/store/preview/product/$slug",
+    rollbackOrRecovery: "Read-only.",
+    guideStatus: "full_guide",
+    evidenceStatus: "source_read_only",
+  },
+
+  "store-preview-cart": {
+    founderPurpose:
+      "Sandbox cart for the draft storefront; add-to-cart routes through preview_carts and never touches a customer cart.",
+    sourceCategory: "derived",
+    exactInputSources: [
+      "Cart component (shared with the public store)",
+      "preview_cart_items",
+      "ensure_store_preview_cart / add_store_preview_line RPCs",
+    ],
+    outputs: ["Sandbox cart lines", "Sandbox totals"],
+    actions: ["Add a draft product", "Change quantity", "Remove a line"],
+    actionTrace: "traced",
+    auditDestination: null,
+    freshnessModel: "manual",
+    emptyMeaning:
+      "An empty sandbox cart means no preview line was added — it says nothing about whether the real cart works.",
+    warningMeaning:
+      "Sandbox writes never touch a customer cart or a payment; a successful sandbox cart is not proof the live cart works.",
+    failureMeaning: "A preview cart RPC error leaves the sandbox cart unchanged.",
+    firstFounderAction:
+      "Add one draft product, then continue to the sandbox checkout to exercise the flow end to end.",
+    safeNextDrilldown: "/admin/store/preview/checkout",
+    rollbackOrRecovery: "Clear the sandbox cart; preview rows are disposable.",
+    guideStatus: "full_guide",
+    evidenceStatus: "source_read_only",
+  },
+
+  "store-preview-checkout": {
+    founderPurpose:
+      "Sandbox checkout that exercises shipping, discounts and the order write without capturing payment.",
+    sourceCategory: "derived",
+    exactInputSources: [
+      "Checkout component (shared with the public store)",
+      "shipping_rates",
+      "preview_orders",
+      "checkout_store_preview_cart RPC",
+    ],
+    outputs: ["Sandbox order", "Quoted shipping rate"],
+    actions: ["Complete a sandbox checkout", "Apply a shipping rate"],
+    actionTrace: "traced",
+    auditDestination: null,
+    freshnessModel: "manual",
+    emptyMeaning:
+      "A sandbox checkout that produces no order is a failed exercise, not a customer-visible outage.",
+    warningMeaning:
+      "No payment is captured in sandbox; a green sandbox checkout says the wiring is plausible, not that HitPay will charge.",
+    failureMeaning: "A checkout RPC error leaves no preview order behind.",
+    firstFounderAction:
+      "Run one checkout with a real shipping rate, then open the resulting preview order.",
+    safeNextDrilldown: "/admin/store/preview/order/$id",
+    rollbackOrRecovery: "Discard the preview order.",
+    privacyBoundary: "Admin-only; use test addresses only.",
+    guideStatus: "full_guide",
+    evidenceStatus: "source_read_only",
+  },
+
+  "store-preview-order": {
+    founderPurpose: "Read one sandbox order produced by the preview checkout.",
+    sourceCategory: "derived",
+    exactInputSources: ["preview_orders", "preview_order_items", "store-preview.functions"],
+    outputs: ["Sandbox order lines", "Simulated payment state"],
+    actions: ["Read the sandbox order"],
+    actionTrace: "read_only",
+    auditDestination: null,
+    freshnessModel: "manual",
+    emptyMeaning:
+      "'No sandbox preview order matches this identifier' means the id is wrong or the sandbox order was never written — not that a customer order is missing.",
+    warningMeaning:
+      "'This was a simulated HitPay transaction. No real payment was captured.' The paid state here is synthetic and must never be read as revenue.",
+    failureMeaning:
+      "A failed read shows no order; confirm the id before concluding the checkout did not run.",
+    firstFounderAction: "Read the line items and totals against the draft prices you intended.",
+    safeNextDrilldown: "/admin/store/preview",
+    rollbackOrRecovery: "Read-only.",
+    guideStatus: "full_guide",
+    evidenceStatus: "source_read_only",
+  },
+
+  "store-preview-product": {
+    founderPurpose:
+      "Draft product page: the same ProductDetail component the public /product/$slug renders, with source=preview.",
+    sourceCategory: "derived",
+    exactInputSources: [
+      "ProductDetail component (shared with the public store)",
+      "products",
+      "product_variants",
+      "store-preview.functions",
+    ],
+    outputs: ["Draft product page", "Variant availability"],
+    actions: ["Read the draft page", "Add to the sandbox cart"],
+    actionTrace: "read_only",
+    auditDestination: null,
+    freshnessModel: "manual",
+    emptyMeaning:
+      "A slug that renders nothing means the draft product is unpublished or the slug is wrong; the public page is a separate lookup.",
+    warningMeaning:
+      "Because this is the public component, a price or stock error here is exactly what a customer would see after publish.",
+    failureMeaning:
+      "A draft read failure renders no product; do not publish on the strength of a failed preview.",
+    firstFounderAction:
+      "Check price, stock and variant availability here, then publish from /admin/store/products.",
+    safeNextDrilldown: "/admin/store/preview/cart",
+    rollbackOrRecovery: "Read-only.",
+    guideStatus: "full_guide",
+    evidenceStatus: "source_read_only",
+  },
+
+  "xp-audit": {
+    founderPurpose:
+      "Audit XP grants against xp_events and backfill missing weekly missions and milestone XP, with a dry run before any write.",
+    sourceCategory: "account_truth",
+    exactInputSources: [
+      "xp_events",
+      "plan_item_completions",
+      "weekly_milestone_unlocks",
+      "profiles",
+      "admin/xp-audit.functions",
+    ],
+    outputs: ["Anomaly scan", "Dry-run counts", "JSON and CSV export"],
+    actions: [
+      "Run a dry run (counts only)",
+      "Backfill missions and milestone XP",
+      "Export JSON",
+      "Export CSV",
+    ],
+    actionTrace: "verified",
+    auditDestination: "xp_events (append-only)",
+    freshnessModel: "manual",
+    emptyMeaning:
+      "'No anomalies detected' means the checks found nothing in the audited scope — it is not proof every XP grant is correct.",
+    warningMeaning:
+      "The dry run is the warning system: it reports missionsToInsert and milestoneXpRows before anything is written. A backfill without a dry run has no such control.",
+    failureMeaning: "A failed backfill writes nothing; re-run the dry run to confirm the counts are unchanged.",
+    firstFounderAction:
+      "Dry run first, read the two counts, then backfill only if they match what you expect.",
+    safeNextDrilldown: "/admin/store/audit",
+    rollbackOrRecovery:
+      "XP is append-only: a wrong backfill is corrected by a compensating xp_events row, never by editing history.",
+    privacyBoundary: "Admin-only; exports contain player ids.",
+    guideStatus: "full_guide",
+    evidenceStatus: "source_read_only",
+    notes:
+      "The XP engine is locked: award_xp is the only writer of xp_events. This surface backfills derived rows; it does not mint XP arbitrarily.",
+  },
+};
+
+/** Batch 2 — competitions and safety. */
+const SURFACE_GUIDES_BATCH_2: Record<string, SurfaceGuide> = {
+  mvp: {
+    founderPurpose:
+      "Award, review and revoke session MVP honours from a decision log, where AI-suggested candidates stay suggestions until a staff member awards.",
+    sourceCategory: "account_truth",
+    exactInputSources: [
+      "session_mvp_awards",
+      "mvp_audit_log",
+      "sessions",
+      "profiles",
+      "suggest_mvp_candidates RPC",
+    ],
+    outputs: ["MVP decision log", "Per-session award state", "Suggested candidate list"],
+    actions: [
+      "Suggest candidates (suggest_mvp_candidates)",
+      "Award MVP (award_session_mvp)",
+      "Revoke an award (revoke_session_mvp)",
+    ],
+    actionTrace: "traced",
+    auditDestination: "mvp_audit_log",
+    freshnessModel: "polling",
+    emptyMeaning:
+      "No award rows match the current filter — that is a filter result, not proof no MVP was ever awarded. Clear the filters before concluding a session has none.",
+    warningMeaning:
+      "A suggested candidate is a model proposal, never an award; the honour only exists once award_session_mvp writes the row.",
+    failureMeaning:
+      "A failing suggest or award call leaves the decision log unchanged; nothing is awarded on failure.",
+    firstFounderAction:
+      "Filter to one finished session, read the suggestion list, then award only players you can defend from the session record.",
+    safeNextDrilldown: "/admin/sessions",
+    rollbackOrRecovery:
+      "Revoke writes a compensating mvp_audit_log row instead of deleting the original decision.",
+    privacyBoundary: "Admin-only. Suggestion prompts include player display names.",
+    guideStatus: "full_guide",
+    evidenceStatus: "source_read_only",
+    notes: "Refresh is 60 s. The award is reversible; the decision log is append-only.",
+  },
+
+  reports: {
+    founderPurpose:
+      "Triage player-filed reports and decide whether a report escalates to a suspension.",
+    sourceCategory: "account_truth",
+    exactInputSources: ["reports", "profiles", "user_suspensions", "admin.functions"],
+    outputs: ["Report queue", "Reporter and reported profile summary"],
+    actions: ["Open a report", "Resolve or dismiss a report", "Suspend a reported account"],
+    actionTrace: "traced",
+    auditDestination: "admin_audit_log",
+    freshnessModel: "manual",
+    emptyMeaning:
+      "No reports in the queue means nobody has filed one in the loaded scope — not that nobody has a complaint pending elsewhere.",
+    warningMeaning:
+      "A report is an allegation, not a finding. A suspension resting on a report alone is not evidence of misconduct.",
+    failureMeaning:
+      "If the report query errors, triage nothing until it reloads — an unloaded queue is not an empty queue.",
+    firstFounderAction:
+      "Read the newest report's context before suspending anyone; resolve only what you can evidence.",
+    safeNextDrilldown: "/admin/users",
+    rollbackOrRecovery:
+      "Unsuspend from the same account panel; every suspension and reversal writes an audit row.",
+    privacyBoundary: "Admin-only. Report bodies contain player PII.",
+    guideStatus: "full_guide",
+    evidenceStatus: "source_read_only",
+  },
+};
+
+/** Batch 4 — content, SEO, comms and growth. */
+const SURFACE_GUIDES_BATCH_4: Record<string, SurfaceGuide> = {
+  articles: {
+    founderPurpose:
+      "Manage the SEO article catalog — draft, generate, publish and measure clicks per article.",
+    sourceCategory: "manually_entered",
+    exactInputSources: [
+      "articles",
+      "sports",
+      "country_sports",
+      "admin_audit_log",
+      "admin-articles.functions",
+    ],
+    outputs: ["Article list", "Draft creation", "Per-article click count"],
+    actions: ["Create a draft", "Generate an article draft (spends credits)", "Publish or unpublish"],
+    actionTrace: "traced",
+    auditDestination: "admin_audit_log",
+    freshnessModel: "manual",
+    emptyMeaning:
+      "'No articles yet — start the content engine' is an empty catalog. 'No click recorded yet' is a zero for one article and does not mean it is unpublished.",
+    warningMeaning:
+      "'Credit safeguard: the draft is created first. Credits are not deducted unless a later AI step succeeds' — do not retry a generation blindly once the draft exists.",
+    failureMeaning:
+      "A failed generation leaves the draft without AI content and, per the safeguard, without spending credits.",
+    firstFounderAction:
+      "Open the draft, confirm its sport, country and city grounding, then generate and review the SEO score.",
+    safeNextDrilldown: "/admin/articles/$id",
+    rollbackOrRecovery:
+      "Unpublish rather than delete — a URL that already ranks should not start returning 404.",
+    guideStatus: "full_guide",
+    evidenceStatus: "source_read_only",
+  },
+
+  "articles-detail": {
+    founderPurpose:
+      "Author one article: slug, body, SEO score, JSON-LD validation and the hero image job.",
+    sourceCategory: "manually_entered",
+    exactInputSources: [
+      "articles",
+      "admin_audit_log",
+      "sports",
+      "admin-articles.functions",
+      "admin-articles-ai.functions",
+    ],
+    outputs: ["Slug and body editor", "SEO score", "JSON-LD validation result", "Hero image job"],
+    actions: [
+      "Save slug and body",
+      "Auto-fix SEO",
+      "Validate JSON-LD",
+      "Generate a hero image",
+      "Re-run a failed job",
+    ],
+    actionTrace: "traced",
+    auditDestination: "admin_audit_log",
+    freshnessModel: "manual",
+    emptyMeaning:
+      "'No automated background cron runs' means nothing regenerates this article on its own — every change here is made by a person.",
+    warningMeaning:
+      "'Concurrent re-runs blocked' means another job is already running; starting a second would duplicate the work and the spend.",
+    failureMeaning:
+      "'Save a slug first' and 'Save the article first so the hero job can be tracked' mean the dependent action did not run — not that it failed.",
+    firstFounderAction:
+      "Save the slug and body, then auto-fix and re-read the SEO score before publishing.",
+    safeNextDrilldown: "/admin/articles",
+    rollbackOrRecovery: "Re-save the previous body; revisions stay in admin_audit_log.",
+    guideStatus: "full_guide",
+    evidenceStatus: "source_read_only",
+  },
+
+  "article-clusters": {
+    founderPurpose:
+      "Generate grounded article clusters — one hub plus supporting articles — on demand from real sessions and clubs.",
+    sourceCategory: "manually_entered",
+    exactInputSources: ["sports", "sessions", "clubs", "articles", "admin-article-batch.functions"],
+    outputs: ["Cluster run summary", "Generated article count"],
+    actions: ["Run a cluster generation", "Read the run summary"],
+    actionTrace: "traced",
+    auditDestination: "admin_audit_log",
+    freshnessModel: "manual",
+    emptyMeaning:
+      "Nothing has been generated and nothing will be generated automatically — this surface is manual-trigger only.",
+    warningMeaning:
+      "'Manual Trigger Only — No automated background cron is active' means an empty cluster list is expected rather than broken.",
+    failureMeaning:
+      "A failed run creates no articles; the summary reports what was generated, so a zero summary is the failure signal.",
+    firstFounderAction:
+      "Run one cluster for a sport that has real sessions, then read the generated article count in the summary.",
+    safeNextDrilldown: "/admin/articles",
+    rollbackOrRecovery:
+      "Unpublish the generated articles; the run does not delete pre-existing ones.",
+    guideStatus: "full_guide",
+    evidenceStatus: "source_read_only",
+  },
+
+  "seo-audit": {
+    founderPurpose: "Read the SEO audit trend across runs and the detail of each recent run.",
+    sourceCategory: "derived",
+    exactInputSources: ["seo-audit.functions (run history)", "user_roles"],
+    outputs: ["Audit trend", "Recent run list"],
+    actions: ["Open a recent run", "Compare runs over time"],
+    actionTrace: "read_only",
+    auditDestination: null,
+    freshnessModel: "manual",
+    emptyMeaning:
+      "'No audit runs recorded yet' means the audit has never been run — it is not a clean bill of health.",
+    warningMeaning:
+      "'Could not load history' means the trend is unknown; a blank chart is not zero findings.",
+    failureMeaning: "A failed history read leaves the trend unknown and is labelled as such.",
+    firstFounderAction:
+      "Run the audit, then compare the new run against the previous one rather than reading a single score.",
+    safeNextDrilldown: "/admin/seo-findings",
+    rollbackOrRecovery: "Read-only.",
+    guideStatus: "full_guide",
+    evidenceStatus: "source_read_only",
+  },
+
+  "seo-scan": {
+    founderPurpose:
+      "Crawl the public routes and report JSON-LD validity, schema types and internal-link coverage per URL.",
+    sourceCategory: "derived",
+    exactInputSources: ["/api/public/seo-coverage", "seo-jsonld-fixes.ts (suggested fixes)"],
+    outputs: ["Per-URL pass/fail", "Validated schema types", "Internal link coverage"],
+    actions: ["Re-run the scan (cache bust)", "Read a failing URL's suggested fix"],
+    actionTrace: "read_only",
+    auditDestination: null,
+    freshnessModel: "manual",
+    emptyMeaning:
+      "An empty result set means the crawl returned no rows — that is a failed scan, not a site with no public pages.",
+    warningMeaning:
+      "'Scan failed. Retry.' is the whole warning: results stay stale until a scan succeeds.",
+    failureMeaning: "A non-OK response throws 'Scan failed' and no fresh verdict is shown.",
+    firstFounderAction:
+      "Re-run the scan, then fix the first failing URL's missing schema type before scanning again.",
+    safeNextDrilldown: "/admin/seo-findings",
+    rollbackOrRecovery: "Read-only; fixes are code changes.",
+    guideStatus: "full_guide",
+    evidenceStatus: "source_read_only",
+  },
+
+  "seo-findings": {
+    founderPurpose: "Triage the SEO findings registry and record an approval decision per finding.",
+    sourceCategory: "manually_entered",
+    exactInputSources: ["seo_finding_approvals", "seo-findings.functions"],
+    outputs: ["Finding list", "Approval decisions"],
+    actions: ["Filter findings", "Approve a finding's fix", "Record a decision"],
+    actionTrace: "traced",
+    auditDestination: "seo_finding_approvals",
+    freshnessModel: "manual",
+    emptyMeaning:
+      "'No findings match these filters' is a filter result — clear the filters before concluding there are no open findings.",
+    warningMeaning:
+      "An approval records a decision, not a fix; the finding stays open until the underlying URL changes.",
+    failureMeaning:
+      "A failed findings read shows an empty table; never report zero findings from a failed query.",
+    firstFounderAction: "Filter to unapproved findings and work the oldest one first.",
+    safeNextDrilldown: "/admin/seo-scan",
+    rollbackOrRecovery: "Approvals are recorded rows; withdraw by recording the opposite decision.",
+    guideStatus: "full_guide",
+    evidenceStatus: "source_read_only",
+  },
+
+  "seo-dispatch": {
+    founderPurpose:
+      "Dispatch the SEO GitHub workflow with typed, validated inputs and read the dispatch response.",
+    sourceCategory: "external_configuration",
+    exactInputSources: [
+      "SEO workflow input schema (fetched on GET)",
+      "GitHub Actions dispatch API",
+      "x-csrf-token issued by GET",
+    ],
+    outputs: ["Typed input form", "Request/response debug panel", "GitHub rate-limit metadata"],
+    actions: ["Fill the declared inputs", "Dispatch the workflow", "Read the GitHub response"],
+    actionTrace: "traced",
+    auditDestination: null,
+    freshnessModel: "manual",
+    emptyMeaning:
+      "'No inputs declared' means the workflow declares no inputs — dispatch would send nothing, so do not fire it.",
+    warningMeaning:
+      "The CSRF token is issued by the GET; a stale page fails the POST instead of dispatching unauthenticated.",
+    failureMeaning:
+      "A failed dispatch reports the HTTP status and GitHub response id; it never claims the workflow ran.",
+    firstFounderAction:
+      "Reload to refresh the CSRF token, fill every required input, then dispatch once and read the status.",
+    safeNextDrilldown: "/admin/seo-audit",
+    rollbackOrRecovery: "A dispatched workflow is cancelled in GitHub, not from this surface.",
+    privacyBoundary: "Admin-only; the debug panel shows GitHub response metadata.",
+    guideStatus: "full_guide",
+    evidenceStatus: "source_read_only",
+  },
+
+  "seo-insights": {
+    founderPurpose:
+      "Read Search Console trend snapshots and per-URL inspection results alongside thin-page detection.",
+    sourceCategory: "provider_reported",
+    exactInputSources: ["seo-trend.functions", "seo-url-inspection.functions", "clubs", "sessions"],
+    outputs: ["GSC trend", "Per-URL inspection", "Thin page list"],
+    actions: ["Read the trend", "Inspect one URL", "Read thin pages"],
+    actionTrace: "read_only",
+    auditDestination: null,
+    freshnessModel: "scheduled",
+    emptyMeaning:
+      "'No daily snapshots yet. The daily cron populates these.' means the cron has not run — it is not a flat trend.",
+    warningMeaning:
+      "'No thin pages detected in the last scan' is scoped to that scan; it says nothing about pages added since.",
+    failureMeaning:
+      "A failed inspection leaves that URL's verdict unknown; it is never reported as clean.",
+    firstFounderAction:
+      "Read the trend before inspecting a single URL — one URL's verdict does not explain a site-wide move.",
+    safeNextDrilldown: "/admin/seo-scan",
+    rollbackOrRecovery: "Read-only.",
+    privacyBoundary: "Admin-only; GSC data is property-level, not user-level.",
+    guideStatus: "full_guide",
+    evidenceStatus: "source_read_only",
+  },
+
+  "seo-hub-qa": {
+    founderPurpose: "Read the latest sport and city hub QA report and its 90-run history.",
+    sourceCategory: "derived",
+    exactInputSources: [
+      "/sport-hub-qa-report.json",
+      "/sport-hub-qa-history.json",
+      "src/test/sport-hub-qa.test.ts (producer)",
+    ],
+    outputs: ["Failing hubs", "Per-hub word, FAQ and link counts", "Run history"],
+    actions: ["Read failing hubs", "Read one hub's counts"],
+    actionTrace: "read_only",
+    auditDestination: null,
+    freshnessModel: "scheduled",
+    emptyMeaning:
+      "No report file means the QA test has not produced one — it does not mean every hub passes.",
+    warningMeaning:
+      "'Failed to load' means the report is missing or malformed; treat all hub verdicts as unknown.",
+    failureMeaning:
+      "A load failure shows 'Failed to load:' and no rows; do not read it as zero failing hubs.",
+    firstFounderAction: "Open the failing hubs tab and fix the lowest word-count hub first.",
+    safeNextDrilldown: "/admin/seo-scan",
+    rollbackOrRecovery: "Read-only; the report is produced by a test.",
+    guideStatus: "full_guide",
+    evidenceStatus: "source_read_only",
+  },
+
+  "notifications-campaigns": {
+    founderPurpose:
+      "Compose, schedule and send push campaigns to a targeted audience, and test delivery to your own devices.",
+    sourceCategory: "manually_entered",
+    exactInputSources: [
+      "push_campaigns",
+      "notification_history",
+      "fcm_tokens",
+      "fcm_topic_subscriptions",
+      "profiles",
+      "profiles_private",
+      "campaigns.functions",
+      "fcm.functions",
+    ],
+    outputs: ["Audience builder", "Message composer", "Draft and scheduled list"],
+    actions: [
+      "Build an audience",
+      "Load a template",
+      "Send a test to your own devices",
+      "Schedule a campaign",
+    ],
+    actionTrace: "traced",
+    auditDestination: "notification_history",
+    freshnessModel: "polling",
+    emptyMeaning:
+      "'No drafts or scheduled campaigns yet' is an empty campaign list. 'No registered push devices were found for your admin account' blocks the test send only, not the campaign.",
+    warningMeaning:
+      "'Campaigns could not be loaded. Nothing was changed.' is a load failure, and 'Missing:' lists the audience inputs that stop a send — neither means a campaign went out.",
+    failureMeaning:
+      "A failed load or a rejected schedule changes nothing; the campaign list keeps its previous state.",
+    firstFounderAction:
+      "Send a test to your own device before scheduling, and confirm every audience input is filled.",
+    safeNextDrilldown: "/admin/notifications/monitoring",
+    rollbackOrRecovery: "A scheduled campaign can be cancelled before send; a sent campaign cannot be recalled.",
+    privacyBoundary: "Admin-only; audience previews expose player identifiers.",
+    guideStatus: "full_guide",
+    evidenceStatus: "source_read_only",
+    notes: "Send is irreversible once dispatched — audience and message are frozen at schedule time.",
+  },
+
+  "notifications-campaign-detail": {
+    founderPurpose: "Read one campaign's delivery progression, filtered by delivery state.",
+    sourceCategory: "account_truth",
+    exactInputSources: ["push_campaigns", "notification_history", "campaigns.functions"],
+    outputs: ["Delivery progression", "Per-recipient outcome"],
+    actions: ["Filter deliveries by state", "Read one recipient's outcome"],
+    actionTrace: "read_only",
+    auditDestination: "notification_history",
+    freshnessModel: "polling",
+    emptyMeaning:
+      "'No deliveries match this filter yet' is a filter result — a campaign can be scheduled with zero deliveries so far.",
+    warningMeaning: "A delivery row means the push was accepted, not that the device displayed it.",
+    failureMeaning:
+      "A failed read leaves delivery state unknown; do not report the campaign as delivered.",
+    firstFounderAction: "Filter to failed deliveries first; a clean filter is not a clean send.",
+    safeNextDrilldown: "/admin/notifications/monitoring",
+    rollbackOrRecovery: "Read-only.",
+    privacyBoundary: "Admin-only; delivery rows carry recipient ids.",
+    guideStatus: "full_guide",
+    evidenceStatus: "source_read_only",
+  },
+
+  "notifications-deep-link": {
+    founderPurpose:
+      "Send a test push to your own device and confirm the deep link resolves to the intended route.",
+    sourceCategory: "diagnostic",
+    exactInputSources: ["deep_link_test_events", "fcm_tokens", "deep-link-test.functions"],
+    outputs: ["Recent test events", "Resolved route"],
+    actions: ["Enter a deep link", "Send a test push", "Read the resolved route"],
+    actionTrace: "traced",
+    auditDestination: "deep_link_test_events",
+    freshnessModel: "polling",
+    emptyMeaning:
+      "'No events yet — send a test push' means no test has been run from this surface; it says nothing about production delivery.",
+    warningMeaning:
+      "'No FCM token registered on this device' means the test cannot be sent from here — register this device first.",
+    failureMeaning:
+      "A send that cannot resolve reports the failure rather than claiming 'Sent'; the success toast names the route it actually resolved.",
+    firstFounderAction:
+      "Send one test and read the resolved route — a wrong route here is a wrong route in production.",
+    safeNextDrilldown: "/admin/notifications/campaigns",
+    rollbackOrRecovery: "Test events are recorded; nothing is sent to players.",
+    privacyBoundary: "Admin-only; tests target your own device.",
+    guideStatus: "full_guide",
+    evidenceStatus: "source_read_only",
+  },
+
+  "notifications-monitoring": {
+    founderPurpose:
+      "Watch campaign delivery, recent failures and the retry event registry, and dispatch test notifications.",
+    sourceCategory: "account_truth",
+    exactInputSources: [
+      "notification_history",
+      "push_campaigns",
+      "fcm_tokens",
+      "campaigns.functions",
+      "notification-events.functions",
+    ],
+    outputs: ["Campaign delivery view", "Recent failures", "Retry registry"],
+    actions: ["Filter campaigns", "Read recent failures", "Retry a delivery", "Dispatch a test"],
+    actionTrace: "traced",
+    auditDestination: "notification_history",
+    freshnessModel: "polling",
+    emptyMeaning:
+      "'No failures in the last batch' is scoped to that batch, and 'No deliveries yet' means nothing has been sent — neither is proof delivery is healthy.",
+    warningMeaning:
+      "'Delivery monitoring could not be loaded. No campaign data was changed.' is a load failure and must not be read as a quiet queue.",
+    failureMeaning: "A failed monitoring read leaves campaign state unknown and says so.",
+    firstFounderAction:
+      "Read the recent failures before retrying anything; a retry without reading the failure repeats it.",
+    safeNextDrilldown: "/admin/notifications/campaigns",
+    rollbackOrRecovery: "Retries are recorded as new events; the original attempt is not deleted.",
+    guideStatus: "full_guide",
+    evidenceStatus: "source_read_only",
+  },
+
+  announcements: {
+    founderPurpose:
+      "Send an in-app announcement to a chosen audience — everyone, onboarded players, a role, or a sport.",
+    sourceCategory: "manually_entered",
+    exactInputSources: ["notification_campaigns", "profiles", "user_sports", "sports", "broadcasts.functions"],
+    outputs: ["Audience selector", "Announcement composer", "Campaign list"],
+    actions: ["Choose an audience", "Compose the announcement", "Dispatch"],
+    actionTrace: "traced",
+    auditDestination: "notification_campaigns",
+    freshnessModel: "manual",
+    emptyMeaning:
+      "'No campaigns yet' means nothing has been announced — it is not a failed send.",
+    warningMeaning:
+      "'Pick an audience first' blocks dispatch: a blank audience would notify everyone, so the surface refuses instead of defaulting to all.",
+    failureMeaning: "'Dispatch failed' reports the error and sends nothing.",
+    firstFounderAction:
+      "Pick the narrowest audience that answers the need, then read the recipient count before dispatching.",
+    safeNextDrilldown: "/admin/notifications/campaigns",
+    rollbackOrRecovery: "A dispatched announcement cannot be recalled; only the record remains.",
+    privacyBoundary: "Admin-only; audience selection touches player attributes.",
+    guideStatus: "full_guide",
+    evidenceStatus: "source_read_only",
+  },
+
+  "invite-analytics": {
+    founderPurpose: "Read invite-share funnel events to see where sharing stops converting.",
+    sourceCategory: "browser_telemetry",
+    exactInputSources: ["analytics_events (invite_share events)"],
+    outputs: ["Share event list", "Window filters"],
+    actions: ["Filter the event window"],
+    actionTrace: "read_only",
+    auditDestination: null,
+    freshnessModel: "manual",
+    emptyMeaning:
+      "'No invite_share events match these filters' is a filter result; widen the window before concluding sharing does not happen.",
+    warningMeaning:
+      "Browser telemetry is not account truth — an invite counted here may never have been minted as a token.",
+    failureMeaning: "A failed read shows no events; do not report zero shares from a failed query.",
+    firstFounderAction:
+      "Compare this window against invite token health before changing anything.",
+    safeNextDrilldown: "/admin/invite-tokens",
+    rollbackOrRecovery: "Read-only.",
+    privacyBoundary: "Aggregate only; no invitee identities.",
+    guideStatus: "full_guide",
+    evidenceStatus: "source_read_only",
+  },
+
+  "invite-tokens": {
+    founderPurpose: "Read invite token health — mints, redemptions and activity per token.",
+    sourceCategory: "account_truth",
+    exactInputSources: ["invite_short_codes", "profiles", "sessions", "invite-tokens.functions"],
+    outputs: ["Token health list", "Mint and redemption counts"],
+    actions: ["Read one token's mint and redemption history"],
+    actionTrace: "read_only",
+    auditDestination: "invite_short_codes",
+    freshnessModel: "polling",
+    emptyMeaning:
+      "'No invites minted yet' is a real empty state; 'No activity in this window' is a narrow window — neither proves tokens are unused.",
+    warningMeaning:
+      "'Access denied' means your role cannot read tokens; it is a permission result, not an empty list.",
+    failureMeaning: "A denied read is labelled as denied and never rendered as zero tokens.",
+    firstFounderAction: "Read the mint-to-redemption ratio per token before minting more.",
+    safeNextDrilldown: "/admin/invite-analytics",
+    rollbackOrRecovery: "Read-only.",
+    privacyBoundary:
+      "Admin-only; an invite token grants access, so never paste one into external tools.",
+    guideStatus: "full_guide",
+    evidenceStatus: "source_read_only",
+  },
+
+  "invite-token-child": {
+    founderPurpose:
+      "Accept an admin invite addressed to the signed-in email, with typed refusals for invalid, used, expired and mismatched invites.",
+    sourceCategory: "account_truth",
+    exactInputSources: ["admin_invites", "acceptAdminInvite (admin.functions)", "auth session email"],
+    outputs: ["Invite state", "Typed refusal reason"],
+    actions: ["Accept the invite", "Read the refusal code"],
+    actionTrace: "traced",
+    auditDestination: "admin_audit_log",
+    freshnessModel: "realtime",
+    emptyMeaning:
+      "An invite that resolves to no row reports 'invalid or has been revoked' — it never renders as an empty form.",
+    warningMeaning:
+      "'This invite is for a different email' means the link is valid but bound to another address; signing in as that address is the only fix.",
+    failureMeaning:
+      "Used, expired and revoked invites each carry their own refusal copy, so a failure is never reported as a generic error.",
+    firstFounderAction:
+      "Sign in with the invited address, then accept once — a second accept is refused as already used.",
+    safeNextDrilldown: "/admin/roles",
+    rollbackOrRecovery: "An accepted invite cannot be undone here; revoke the role from /admin/roles.",
+    privacyBoundary: "Admin-only; the page displays the signed-in email.",
+    guideStatus: "full_guide",
+    evidenceStatus: "source_read_only",
+  },
+
+  sponsors: {
+    founderPurpose:
+      "Manage the sponsors and ad placements that render on /play, including AdSense and Adsterra banners and the /play link grid.",
+    sourceCategory: "manually_entered",
+    exactInputSources: ["sponsors", "play_page_config", "admin.functions", "play-page.functions"],
+    outputs: ["Sponsor list", "Ad placement configuration", "Enabled /play links"],
+    actions: [
+      "Add a sponsor",
+      "Upload a creative",
+      "Save an AdSense or Adsterra snippet",
+      "Edit /play links",
+    ],
+    actionTrace: "traced",
+    auditDestination: "admin_audit_log",
+    freshnessModel: "manual",
+    emptyMeaning:
+      "'No enabled links — /play grid would be empty' is the one empty state that blocks launch; the others are filter or first-use states.",
+    warningMeaning:
+      "'Simulated Mode' means ads do not render for real, and 'Legacy Adsterra config detected' means the stored snippet predates the current format and may not render.",
+    failureMeaning: "'AdSense save failed' reports the error and keeps the previous snippet.",
+    firstFounderAction:
+      "Confirm at least one enabled /play link and one live sponsor before treating the play page as sellable inventory.",
+    safeNextDrilldown: "/admin/play-page-audit",
+    rollbackOrRecovery: "Re-save the previous snippet; changes are recorded in admin_audit_log.",
+    guideStatus: "full_guide",
+    evidenceStatus: "source_read_only",
+  },
+
+  pwa: {
+    founderPurpose: "Configure the install and update prompts the PWA shows.",
+    sourceCategory: "manually_entered",
+    exactInputSources: ["pwa_install_config"],
+    outputs: ["Prompt settings form", "Saved configuration"],
+    actions: ["Edit prompt copy and timing", "Save configuration"],
+    actionTrace: "traced",
+    auditDestination: "pwa_install_config (updated row)",
+    freshnessModel: "manual",
+    emptyMeaning:
+      "No saved configuration means the built-in defaults apply — it does not mean install prompts are disabled.",
+    warningMeaning:
+      "'Changes apply on the next page load for users' means a save is not instant and cannot be recalled for users already on the old bundle.",
+    failureMeaning:
+      "'Failed to load PWA config' leaves the form unsaved; never save over a value you could not read.",
+    firstFounderAction: "Change one prompt field, save, then reload the app to see it.",
+    safeNextDrilldown: "/admin/installs",
+    rollbackOrRecovery: "Re-enter the previous value and save.",
+    guideStatus: "full_guide",
+    evidenceStatus: "source_read_only",
+  },
+
+  installs: {
+    founderPurpose: "Read PWA install analytics and the most recent install events.",
+    sourceCategory: "browser_telemetry",
+    exactInputSources: ["pwa_install_events"],
+    outputs: ["Install counts by period", "Recent install events"],
+    actions: ["Change the period", "Read recent events"],
+    actionTrace: "read_only",
+    auditDestination: null,
+    freshnessModel: "manual",
+    emptyMeaning:
+      "'No install events in this period' is a zero for that window — widen it before concluding nobody installs.",
+    warningMeaning:
+      "The surface states where its figures come from; read that line before quoting a number, because an incomplete window understates installs.",
+    failureMeaning: "A failed read shows no events; do not report zero installs from a failed query.",
+    firstFounderAction: "Compare installs against the prompt-change date before crediting the prompt.",
+    safeNextDrilldown: "/admin/pwa",
+    rollbackOrRecovery: "Read-only.",
+    privacyBoundary: "Aggregate only.",
+    guideStatus: "full_guide",
+    evidenceStatus: "source_read_only",
+  },
+
+  branding: {
+    founderPurpose: "Upload a master app icon, preview the generated set, and publish it.",
+    sourceCategory: "manually_entered",
+    exactInputSources: ["branding", "branding_assets"],
+    outputs: ["Master icon upload", "Generated icon set preview", "Published set"],
+    actions: ["Upload a master icon", "Preview the generated set", "Publish the icon set"],
+    actionTrace: "traced",
+    auditDestination: "branding_assets (published set)",
+    freshnessModel: "manual",
+    emptyMeaning:
+      "'No icon set published yet' means the app still shows the previous or default icon — the generated preview does not ship until published.",
+    warningMeaning:
+      "The live preview shows the generated set, not what users currently have; a preview is not a publish.",
+    failureMeaning: "'Failed to load branding' leaves the previous icon set live.",
+    firstFounderAction:
+      "Upload the master icon, check every generated size in the preview, then publish once.",
+    safeNextDrilldown: "/admin/splash",
+    rollbackOrRecovery: "Re-publish the previous asset set; branding_assets keeps prior uploads.",
+    guideStatus: "full_guide",
+    evidenceStatus: "source_read_only",
+  },
+
+  splash: {
+    founderPurpose: "Configure the app splash screen.",
+    sourceCategory: "manually_entered",
+    exactInputSources: ["splash_config"],
+    outputs: ["Splash settings form"],
+    actions: ["Edit splash settings", "Save"],
+    actionTrace: "traced",
+    auditDestination: "splash_config (updated row)",
+    freshnessModel: "manual",
+    emptyMeaning:
+      "No saved splash configuration means the built-in splash applies — it is not a missing screen.",
+    warningMeaning:
+      "A saved splash only appears on the next cold start, so a save cannot be judged from the current session.",
+    failureMeaning: "'Failed to load splash config' leaves the form unsaved.",
+    firstFounderAction: "Save, then cold-start the app to see the splash rather than hot-reloading.",
+    safeNextDrilldown: "/admin/branding",
+    rollbackOrRecovery: "Re-enter the previous value and save.",
+    guideStatus: "full_guide",
+    evidenceStatus: "source_read_only",
+  },
+
+  "play-page-audit": {
+    founderPurpose:
+      "Verify that /play configuration mutations were recorded, as an access and audit checklist.",
+    sourceCategory: "account_truth",
+    exactInputSources: ["admin_audit_log (play_page.* actions)", "profiles", "admin-audit-list.functions"],
+    outputs: ["Recorded play_page mutations"],
+    actions: ["Read the recorded mutations"],
+    actionTrace: "read_only",
+    auditDestination: "admin_audit_log",
+    freshnessModel: "manual",
+    emptyMeaning:
+      "'No play_page.* mutations recorded yet' means nothing has been changed on /play — not that auditing is broken.",
+    warningMeaning:
+      "This checklist proves a mutation was recorded; it does not prove the mutation was correct.",
+    failureMeaning: "A failed read shows no rows; never sign the checklist off from a failed query.",
+    firstFounderAction:
+      "Make one /play change, then return here to confirm it appears before signing the checklist.",
+    safeNextDrilldown: "/admin/sponsors",
+    rollbackOrRecovery: "Read-only.",
+    privacyBoundary: "Admin-only; actor ids are staff identifiers.",
+    guideStatus: "full_guide",
+    evidenceStatus: "source_read_only",
+  },
+};
+
+/** Batch 5 — security, diagnostics, email and data. */
+const SURFACE_GUIDES_BATCH_5: Record<string, SurfaceGuide> = {
+  roles: {
+    founderPurpose: "Grant and revoke admin roles, and mint or revoke admin invites.",
+    sourceCategory: "account_truth",
+    exactInputSources: ["user_roles", "admin_invites", "profiles", "admin.functions"],
+    outputs: ["Admin list", "Invite list"],
+    actions: ["Grant a role", "Revoke a role", "Create an admin invite", "Revoke an invite"],
+    actionTrace: "traced",
+    auditDestination: "admin_audit_log",
+    freshnessModel: "manual",
+    emptyMeaning:
+      "'No admins yet' would be a catastrophic state rather than a filter; 'No invites yet' is first-use, and 'No account found — sending an invite instead' means the email has no account so an invite is the only path.",
+    warningMeaning:
+      "Least privilege applies: a granted role takes effect immediately and is not time-boxed.",
+    failureMeaning:
+      "'Role revoked' and 'Invite created' are the confirmations — no toast means the change did not happen.",
+    firstFounderAction:
+      "Grant the narrowest role that does the job, and prefer an invite over promoting an account you have not verified.",
+    safeNextDrilldown: "/admin/users",
+    rollbackOrRecovery: "Revoke the role; both grant and revoke are recorded.",
+    privacyBoundary: "Admin-only; an invite binds to an email address.",
+    guideStatus: "full_guide",
+    evidenceStatus: "source_read_only",
+  },
+
+  "permissions-test": {
+    founderPurpose:
+      "Probe the live RLS and role predicates from the browser to see what the current session can actually read and write.",
+    sourceCategory: "diagnostic",
+    exactInputSources: [
+      "user_roles",
+      "profiles",
+      "sponsors",
+      "notifications",
+      "has_role / is_staff / is_suspended RPCs",
+    ],
+    outputs: ["Per-table probe result", "Predicate outcomes"],
+    actions: ["Run a probe against a table", "Read the predicate results"],
+    actionTrace: "read_only",
+    auditDestination: null,
+    freshnessModel: "manual",
+    emptyMeaning:
+      "'No active session' means there is nothing to test — every probe result would be a false negative.",
+    warningMeaning:
+      "A probe runs as your session, not as another user; a pass here does not prove what a player can reach.",
+    failureMeaning:
+      "A failed probe reports the error rather than a pass — never record an errored probe as allowed.",
+    firstFounderAction:
+      "Sign in as the role you are testing, then probe the table that role should and should not reach.",
+    safeNextDrilldown: "/admin/authorization-outcomes",
+    rollbackOrRecovery: "Read-only.",
+    privacyBoundary: "Admin-only; probes read real rows under your own session.",
+    guideStatus: "full_guide",
+    evidenceStatus: "source_read_only",
+  },
+
+  "authorization-outcomes": {
+    founderPurpose:
+      "Read recorded authorization outcomes, including delivery and payment audit rows, and export them.",
+    sourceCategory: "account_truth",
+    exactInputSources: ["notification_deliveries", "payment_audit_logs", "authorization-outcomes.functions"],
+    outputs: ["Outcome list", "CSV export"],
+    actions: ["Filter outcomes", "Export to CSV"],
+    actionTrace: "read_only",
+    auditDestination: null,
+    freshnessModel: "manual",
+    emptyMeaning:
+      "'No outcomes yet' means nothing has been recorded in the window; it is not proof every action was authorised.",
+    warningMeaning:
+      "'Authorization outcomes could not be loaded. No records were changed.' is a load failure, and the export toast states plainly when no CSV was downloaded.",
+    failureMeaning:
+      "'Export failed. No CSV was downloaded.' — an empty file is never produced as a stand-in.",
+    firstFounderAction:
+      "Filter to denied outcomes first; an allowed list alone does not show what was refused.",
+    safeNextDrilldown: "/admin/permission-denied-analytics",
+    rollbackOrRecovery: "Read-only.",
+    privacyBoundary: "Admin-only; rows carry actor and subject identifiers.",
+    guideStatus: "full_guide",
+    evidenceStatus: "source_read_only",
+  },
+
+  "permission-denied-analytics": {
+    founderPurpose: "Read the breakdown of permission-denied events by surface and role.",
+    sourceCategory: "derived",
+    exactInputSources: [
+      "permission_denied_breakdown RPC",
+      "user_roles",
+      "permission-denied-breakdown.functions",
+    ],
+    outputs: ["Denial counts by surface", "Window selector"],
+    actions: ["Change the window", "Read the breakdown"],
+    actionTrace: "read_only",
+    auditDestination: null,
+    freshnessModel: "manual",
+    emptyMeaning:
+      "'No permission-denied events in this window' is a clean window, not a clean permission model — a mis-scoped role can fail silently elsewhere.",
+    warningMeaning:
+      "A spike in denials after a role change is the signal; a flat zero after a change is equally worth checking.",
+    failureMeaning:
+      "A failed breakdown read leaves the window unknown and is not shown as zero denials.",
+    firstFounderAction: "Compare denial counts before and after the last role change.",
+    safeNextDrilldown: "/admin/roles",
+    rollbackOrRecovery: "Read-only.",
+    privacyBoundary: "Aggregate only.",
+    guideStatus: "full_guide",
+    evidenceStatus: "source_read_only",
+  },
+
+  "dm-security": {
+    founderPurpose:
+      "Watch DM media access rejections and spikes, and set the alert thresholds that fire webhook alerts.",
+    sourceCategory: "diagnostic",
+    exactInputSources: ["auth_event_log", "client_errors", "dm_threads", "dm-media storage policy events"],
+    outputs: ["Rejection event list", "Spike counts", "Alert thresholds"],
+    actions: ["Set alert thresholds", "Simulate a dm-media upload or read", "Filter events"],
+    actionTrace: "traced",
+    auditDestination: "auth_event_log",
+    freshnessModel: "manual",
+    emptyMeaning:
+      "'No dm-media storage/RLS rejections logged' is a clean window; a zero does not prove the policy is correct, only that nothing was refused.",
+    warningMeaning:
+      "'Browser-session tool — spike detection & webhook alerts only fire while this tab is open' means an unwatched tab is an unwatched control.",
+    failureMeaning: "A failed read shows no events; do not report a clean DM posture from a failed query.",
+    firstFounderAction:
+      "Set the thresholds, leave the tab open during a test upload, and confirm a rejection is logged.",
+    safeNextDrilldown: "/admin/security-findings",
+    rollbackOrRecovery: "Threshold changes are saved settings; re-enter the previous values.",
+    privacyBoundary: "Admin-only; DM metadata is private correspondence.",
+    guideStatus: "full_guide",
+    evidenceStatus: "source_read_only",
+  },
+
+  debug: {
+    founderPurpose:
+      "Read the server-side session snapshot and the staff role the server sees, next to the client session.",
+    sourceCategory: "diagnostic",
+    exactInputSources: [
+      "getAdminDebugSnapshot (admin_audit_log, profiles)",
+      "getStaffRole (user_roles)",
+      "client authBoot session",
+    ],
+    outputs: ["Server session snapshot", "Server-observed staff role", "Client session"],
+    actions: ["Refresh the snapshot"],
+    actionTrace: "read_only",
+    auditDestination: null,
+    freshnessModel: "realtime",
+    emptyMeaning:
+      "An empty snapshot means the server returned no session — that is the finding, not a rendering gap.",
+    warningMeaning:
+      "Client and server sessions can disagree; when they do, the server's view is the one that decides access.",
+    failureMeaning:
+      "If the snapshot query fails, treat the client/server comparison as unavailable rather than as a signed-out session.",
+    firstFounderAction:
+      "Compare the client session against the server snapshot before debugging any access denial.",
+    safeNextDrilldown: "/admin/permissions-test",
+    rollbackOrRecovery: "Read-only.",
+    privacyBoundary: "Admin-only; the snapshot includes the signed-in identity.",
+    guideStatus: "full_guide",
+    evidenceStatus: "source_read_only",
+  },
+
+  perf: {
+    founderPurpose:
+      "Read browser performance telemetry — image load, scroll FPS and tab-switch TTI — for a range.",
+    sourceCategory: "browser_telemetry",
+    exactInputSources: ["analytics_events (image_load, scroll_fps, tab_switch_tti)"],
+    outputs: ["Per-metric series", "Range selector"],
+    actions: ["Change the range", "Read a metric series"],
+    actionTrace: "read_only",
+    auditDestination: null,
+    freshnessModel: "manual",
+    emptyMeaning:
+      "Each metric has its own empty sentence: no events in this range means the range is too narrow or the metric is not reported — not that performance is good.",
+    warningMeaning:
+      "Browser telemetry is sampled from real devices and is not a controlled benchmark; compare like devices before drawing a conclusion.",
+    failureMeaning: "A failed read shows no series; do not report a metric as healthy from a failed query.",
+    firstFounderAction:
+      "Widen the range until each series has samples, then compare against the previous release window.",
+    safeNextDrilldown: "/admin/analytics",
+    rollbackOrRecovery: "Read-only.",
+    privacyBoundary: "Aggregate only.",
+    guideStatus: "full_guide",
+    evidenceStatus: "source_read_only",
+  },
+
+  "sandbox-checklist": {
+    founderPurpose:
+      "Walk the two payment rails — HitPay and DuitNow — against real order state to confirm sandbox readiness.",
+    sourceCategory: "derived",
+    exactInputSources: ["orders", "payments", "orders.functions"],
+    outputs: ["Rail 1 HitPay checklist", "Rail 2 DuitNow checklist"],
+    actions: ["Read each rail's checklist state", "Follow the order that proves the rail"],
+    actionTrace: "read_only",
+    auditDestination: null,
+    freshnessModel: "polling",
+    emptyMeaning:
+      "An unchecked item means the rail has not been proven yet — that is not a failure of the rail, and it is not a pass either.",
+    warningMeaning:
+      "Sandbox readiness is not live readiness: HitPay stays in sandbox until live mode is explicitly authorised.",
+    failureMeaning: "A failed order read leaves items unchecked; never tick an item you could not verify.",
+    firstFounderAction: "Walk Rail 1 end to end on a real sandbox order before touching Rail 2.",
+    safeNextDrilldown: "/admin/webhook-logs",
+    rollbackOrRecovery: "Read-only.",
+    guideStatus: "full_guide",
+    evidenceStatus: "source_read_only",
+  },
+
+  "email-domains": {
+    founderPurpose: "Read per-domain sending health for the two sending domains.",
+    sourceCategory: "provider_reported",
+    exactInputSources: ["email_send_log", "suppressed_emails", "dual-domain-health.functions"],
+    outputs: ["Per-domain statistics"],
+    actions: ["Read domain statistics"],
+    actionTrace: "read_only",
+    auditDestination: null,
+    freshnessModel: "manual",
+    emptyMeaning:
+      "'No emails in this window yet. Domain may still be verifying' — an empty window is ambiguous between no sends and an unverified domain, so check verification before concluding either.",
+    warningMeaning:
+      "A suppressed address is a deliberate block; sending to it again damages sender reputation.",
+    failureMeaning: "A failed read shows no statistics; it does not report the domain as healthy.",
+    firstFounderAction: "Check verification state first, then read send volume for the same window.",
+    safeNextDrilldown: "/admin/email-health",
+    rollbackOrRecovery: "Read-only.",
+    privacyBoundary: "Aggregate only.",
+    guideStatus: "full_guide",
+    evidenceStatus: "source_read_only",
+  },
+
+  "email-health": {
+    founderPurpose:
+      "Watch sender-domain health, active email alerts and recent send failures, and send a marketing test email.",
+    sourceCategory: "provider_reported",
+    exactInputSources: [
+      "session_email_dispatches",
+      "email_send_log",
+      "admin_email_alerts",
+      "email-failures.functions",
+      "marketing-send.functions",
+    ],
+    outputs: ["Sender domain state", "Active alerts", "Recent failures"],
+    actions: ["Read active alerts", "Read recent failures", "Send a marketing test email"],
+    actionTrace: "traced",
+    auditDestination: "email_send_log",
+    freshnessModel: "manual",
+    emptyMeaning:
+      "'No failures in the last 24h' is scoped to 24 hours, and 'No dispatches in this window' means nothing was sent — which is not the same as everything succeeding.",
+    warningMeaning:
+      "'Active alerts' is the live warning list; a failure row is a delivery that did not happen, not a delayed one.",
+    failureMeaning: "A failed read leaves alerts unknown; do not clear an alert you could not re-read.",
+    firstFounderAction: "Read active alerts before sending any test — a test on a broken domain adds a failure.",
+    safeNextDrilldown: "/admin/auth-emails",
+    rollbackOrRecovery: "Sending is irreversible; a wrong test send cannot be recalled.",
+    privacyBoundary: "Admin-only; test sends must target your own address.",
+    guideStatus: "full_guide",
+    evidenceStatus: "source_read_only",
+  },
+
+  "auth-emails": {
+    founderPurpose: "Read the auth email entries recorded for a window.",
+    sourceCategory: "provider_reported",
+    exactInputSources: ["email_send_log", "admin.functions (auth email entries)"],
+    outputs: ["Auth email entry list"],
+    actions: ["Change the window", "Read an entry"],
+    actionTrace: "read_only",
+    auditDestination: null,
+    freshnessModel: "manual",
+    emptyMeaning:
+      "'No auth email entries in this window' means no auth mail was recorded in that window — a wider window may show traffic.",
+    warningMeaning:
+      "An auth email entry proves a send was attempted, not that the recipient received it; delivery lives on Email Health.",
+    failureMeaning: "A failed read shows no entries; do not report auth mail as silent from a failed query.",
+    firstFounderAction: "Widen the window, then cross-check any failure against Email Health.",
+    safeNextDrilldown: "/admin/email-health",
+    rollbackOrRecovery: "Read-only.",
+    privacyBoundary: "Admin-only; auth mail rows identify recipients.",
+    guideStatus: "full_guide",
+    evidenceStatus: "source_read_only",
+  },
+
+  "auth-email-diagnostics": {
+    founderPurpose: "Diagnose why a specific auth email did or did not arrive, from the send log.",
+    sourceCategory: "provider_reported",
+    exactInputSources: ["email_send_log", "user_roles", "auth-email-diagnostics.functions"],
+    outputs: ["Per-message diagnostic detail"],
+    actions: ["Select a window", "Read a message's diagnostic detail"],
+    actionTrace: "read_only",
+    auditDestination: null,
+    freshnessModel: "manual",
+    emptyMeaning:
+      "'No auth emails in the selected window' means the window missed the message; move the window before concluding it was never sent.",
+    warningMeaning:
+      "A diagnostic row explains the provider's response; it does not prove the recipient's inbox accepted the mail.",
+    failureMeaning:
+      "A failed diagnostic read leaves the cause unknown and is not reported as 'not sent'.",
+    firstFounderAction:
+      "Narrow the window to the minute of the missing email, then read its provider response.",
+    safeNextDrilldown: "/admin/auth-emails",
+    rollbackOrRecovery: "Read-only.",
+    privacyBoundary: "Admin-only; diagnostics expose recipient addresses.",
+    guideStatus: "full_guide",
+    evidenceStatus: "source_read_only",
+  },
+
+  "import-audit": {
+    founderPurpose:
+      "Compare expected import counts against actual row counts per table and drill into discrepancies.",
+    sourceCategory: "derived",
+    exactInputSources: [
+      "AUDIT_TABLES manifest (import-audit-tables.ts)",
+      "live row counts per imported table",
+      "created_at columns",
+    ],
+    outputs: ["Discrepancy summary", "Per-table results", "CSV export"],
+    actions: ["Refresh counts", "Drill into a discrepant table", "Export the report"],
+    actionTrace: "read_only",
+    auditDestination: null,
+    freshnessModel: "manual",
+    emptyMeaning:
+      "'No created_at timestamps found across imported tables' is a schema finding, not a count of zero rows; 'No rows visible' is a permissions or filter result.",
+    warningMeaning:
+      "'Discrepancies — click a table to drill in' means expected and actual counts disagree; the discrepancy is the finding, not a rounding error.",
+    failureMeaning: "A failed count is marked as an error per table rather than shown as zero.",
+    firstFounderAction:
+      "Drill into the first discrepant table and compare its rows against the import source before re-importing.",
+    safeNextDrilldown: "/admin/import-verify",
+    rollbackOrRecovery: "Read-only.",
+    privacyBoundary: "Admin-only; row counts are aggregate.",
+    guideStatus: "full_guide",
+    evidenceStatus: "source_read_only",
+  },
+
+  "import-verify": {
+    founderPurpose: "Verify the import events recorded in analytics_events for a range.",
+    sourceCategory: "browser_telemetry",
+    exactInputSources: ["analytics_events (import events)"],
+    outputs: ["Import event list"],
+    actions: ["Change the range", "Read the events"],
+    actionTrace: "read_only",
+    auditDestination: null,
+    freshnessModel: "manual",
+    emptyMeaning:
+      "'No events in this range' means the range missed the import; it is not proof the import failed.",
+    warningMeaning:
+      "These are client-recorded events; an import performed server-side may leave no event here at all.",
+    failureMeaning:
+      "A failed read shows no events, so the import stays unverified rather than being reported as failed.",
+    firstFounderAction: "Match the import timestamp to the range, then cross-check counts in Import Audit.",
+    safeNextDrilldown: "/admin/import-audit",
+    rollbackOrRecovery: "Read-only.",
+    privacyBoundary: "Aggregate only.",
+    guideStatus: "full_guide",
+    evidenceStatus: "source_read_only",
+  },
+
+  "entity-backfill": {
+    founderPurpose:
+      "Backfill missing session cities and seed clubs from city evidence, then optionally run an article cluster.",
+    sourceCategory: "derived",
+    exactInputSources: [
+      "sessions",
+      "sports",
+      "clubs",
+      "admin-entity-backfill.functions",
+      "admin-article-batch.functions",
+    ],
+    outputs: ["Sessions updated count", "Seeded clubs", "Cluster run summary"],
+    actions: ["Backfill session cities", "Seed clubs for a city", "Create a club", "Run an article cluster"],
+    actionTrace: "traced",
+    auditDestination: "admin_audit_log",
+    freshnessModel: "manual",
+    emptyMeaning:
+      "'No sessions missing city. ✓' is a clean state, not an empty table; 'No city has ≥3 sessions or ≥2 clubs' means the seeding threshold is not met so nothing is created.",
+    warningMeaning:
+      "Seeding clubs from city evidence creates an entity only when the threshold is met — do not lower the threshold to make a city appear.",
+    failureMeaning: "A failed backfill reports its update count; zero updated rows means nothing changed.",
+    firstFounderAction: "Backfill cities first, then read which cities now meet the seeding threshold.",
+    safeNextDrilldown: "/admin/venue-coverage",
+    rollbackOrRecovery: "Correct the entity; the backfill is recorded in admin_audit_log.",
+    guideStatus: "full_guide",
+    evidenceStatus: "source_read_only",
+  },
+
+  "personal-motivation-errors": {
+    founderPurpose: "Read the runtime errors raised by the personal motivation surface.",
+    sourceCategory: "diagnostic",
+    exactInputSources: [
+      "personal_motivation_errors",
+      "analytics_events",
+      "xp_events",
+      "personal-motivation.functions",
+    ],
+    outputs: ["Error list", "Per-error context"],
+    actions: ["Filter errors", "Read one error's context"],
+    actionTrace: "read_only",
+    auditDestination: "personal_motivation_errors",
+    freshnessModel: "manual",
+    emptyMeaning:
+      "'No personal-motivation runtime errors recorded' is a clean record, while 'No issues match the current filters' is a filter result — the two are different.",
+    warningMeaning:
+      "An error row is a client-reported failure; the absence of rows does not prove the feature worked.",
+    failureMeaning: "A failed read shows no rows; do not report the surface healthy from a failed query.",
+    firstFounderAction: "Read the newest error's context and reproduce it before shipping a fix.",
+    safeNextDrilldown: "/admin/errors",
+    rollbackOrRecovery: "Read-only.",
+    privacyBoundary: "Admin-only; error context can include player ids.",
+    guideStatus: "full_guide",
+    evidenceStatus: "source_read_only",
+  },
+
+  "onboarding-diagnostics": {
+    founderPurpose:
+      "Probe one user's onboarding state and check the Data API GRANTs the server depends on.",
+    sourceCategory: "diagnostic",
+    exactInputSources: [
+      "profiles",
+      "user_roles",
+      "pg_catalog_acl_check RPC",
+      "onboarding-diagnostics.functions",
+    ],
+    outputs: ["Per-user probe", "Data API GRANT check"],
+    actions: ["Probe a user", "Read the GRANT check"],
+    actionTrace: "read_only",
+    auditDestination: null,
+    freshnessModel: "manual",
+    emptyMeaning:
+      "An unprobed user shows no result — that is 'not checked', not 'onboarding complete'.",
+    warningMeaning:
+      "A missing GRANT explains a 403 the user sees; it is a server configuration fault, not a user error.",
+    failureMeaning:
+      "A failed probe reports the error; it is never rendered as a completed onboarding state.",
+    firstFounderAction:
+      "Probe the exact user who reported the problem, then read the GRANT check before changing any policy.",
+    safeNextDrilldown: "/admin/users",
+    rollbackOrRecovery: "Read-only.",
+    privacyBoundary: "Admin-only; a probe reads one user's account state.",
+    guideStatus: "full_guide",
+    evidenceStatus: "source_read_only",
+  },
+
+  "push-diagnostics": {
+    founderPurpose:
+      "Diagnose push delivery: probe FCM tokens, read dispatch attempts, delete dead tokens and retry deliveries.",
+    sourceCategory: "diagnostic",
+    exactInputSources: ["fcm_tokens", "profiles", "push_dispatch_attempts", "push-diagnostics.functions"],
+    outputs: ["Token probe results", "Dispatch attempts", "Retry outcome"],
+    actions: ["Probe tokens", "Delete dead tokens", "Retry a delivery", "Export attempts"],
+    actionTrace: "traced",
+    auditDestination: "push_dispatch_attempts",
+    freshnessModel: "manual",
+    emptyMeaning:
+      "'No devices' means no token is registered for the probed scope, and 'No attempts recorded yet' means nothing was dispatched — neither is a delivery failure.",
+    warningMeaning:
+      "'Dispatch failed · HTTP n' is the provider's verdict; a 401 points at credentials, not at the device.",
+    failureMeaning: "A failed dispatch reports its HTTP status instead of claiming delivery.",
+    firstFounderAction: "Probe first, delete only tokens the probe proved dead, then retry.",
+    safeNextDrilldown: "/admin/notifications/monitoring",
+    rollbackOrRecovery: "A deleted token must be re-registered by the device; deletion is not reversible here.",
+    privacyBoundary: "Admin-only; tokens are device identifiers.",
+    guideStatus: "full_guide",
+    evidenceStatus: "source_read_only",
+  },
+};
+
+const SURFACE_GUIDES: Record<string, SurfaceGuide> = {
+  ...SURFACE_GUIDES_BATCH_2,
+  ...SURFACE_GUIDES_BATCH_3,
+  ...SURFACE_GUIDES_BATCH_4,
+  ...SURFACE_GUIDES_BATCH_5,
 };
 
 export const ADMIN_OPERATIONS_REGISTRY: AdminRouteEntry[] = [
@@ -2128,15 +3943,45 @@ export const ADMIN_OPERATIONS_REGISTRY: AdminRouteEntry[] = [
     routePattern: "/admin/notifications",
     title: "Notifications",
     category: "Comms",
-    classification: "primary_operational",
+    // T020 decision: this path is not an operational surface. It is the layout
+    // parent of every /admin/notifications/* child AND a retired index that
+    // redirects to /campaigns. A full guide would have to invent a source,
+    // freshness model and audit trail for a page that renders only <Outlet/>.
+    // Recorded as an exclusion rather than written as filler — same precedent
+    // as `audit-legacy`.
+    classification: "redirect",
     visibility: {
       sidebar: true,
       contextual: false,
       hidden: false,
       diagnostic: false,
-      redirect: false,
+      redirect: true,
       authOnly: false,
     },
+    founderPurpose:
+      "Retired notifications index: redirects the exact path to /admin/notifications/campaigns and renders the shared layout for every notifications child.",
+    sourceCategory: "derived",
+    exactInputSources: ["route tree (admin.notifications.* children)"],
+    outputs: ["<Outlet/> for child routes"],
+    actions: ["Redirect the index path to /admin/notifications/campaigns"],
+    actionTrace: "read_only",
+    auditDestination: null,
+    freshnessModel: "static",
+    emptyMeaning:
+      "Not applicable — the index never renders content; a child route renders inside the layout's Outlet.",
+    warningMeaning:
+      "The redirect must fire for the exact index path only. A conditional regression here sends every child route to /campaigns.",
+    failureMeaning:
+      "If the redirect fires unconditionally, /monitoring, /audit and /campaigns/$id all land on /campaigns and the child never renders.",
+    firstFounderAction:
+      "Use the child surfaces — Campaigns, Monitoring, Deep Link Tester — which each carry their own guide.",
+    safeNextDrilldown: "/admin/notifications/campaigns",
+    rollbackOrRecovery:
+      "Revert admin.notifications.tsx; the guard is notificationsIndexRedirect(pathname).",
+    guideStatus: "intentionally_excluded",
+    evidenceStatus: "source_read_only",
+    notes:
+      "Excluded from guide coverage by decision, not by omission. The 2026-09-04 re-probe found the redirect had been firing unconditionally; the guard now compares against NOTIFICATIONS_INDEX_PATH only.",
     batch: 4,
   }),
   entry({

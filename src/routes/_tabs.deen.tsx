@@ -844,7 +844,7 @@ function DeenPage() {
         <div className="relative flex items-start justify-between gap-3">
           <div>
             <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-gold">
-               Bismillāh
+               {t("tabs.deen.bismillah")}
             </p>
              <h1 className="mt-1 font-display text-3xl font-bold text-pearl">{t("deen.title")}</h1>
             <p className="mt-1 text-sm text-mist">
@@ -886,7 +886,7 @@ function DeenPage() {
            {t("deen.eyebrow")}
         </p>
         <p className="mt-2 font-display text-lg font-bold text-pearl">
-          Iman · Leadership · Workrate · Ikhlas · Respect
+          {t("tabs.deen.values")}
         </p>
         <p className="mt-2 text-[12px] leading-relaxed text-mist">
            {t("deen.promise.before")} <span className="text-pearl">{t("deen.promise.freeForever")}</span>{t("deen.promise.after")}
@@ -1020,7 +1020,7 @@ function DeenPage() {
                 className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-gold/30 bg-gold/10 px-3.5 text-[10px] font-bold uppercase tracking-[0.22em] text-gold transition hover:border-gold/60 active:scale-95"
               >
                 <Maximize2 className="h-3.5 w-3.5" aria-hidden />
-                Full screen
+                {t("tabs.deen.fullScreen")}
               </button>
             </div>
             <QiblaCompass
@@ -1159,7 +1159,7 @@ function DeenPage() {
                    {t("deen.dhikr.counter")}
                 </p>
                 <p className="mt-1 font-display text-base font-bold text-pearl">
-                  Subhanallah · Alhamdulillah · Allahu Akbar
+                  {t("tabs.deen.tasbih")}
                 </p>
               </div>
               <button

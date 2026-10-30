@@ -629,7 +629,7 @@ function HomePage() {
               {degraded === "timeout" ? t("home.feedSlow") : t("home.feedError")}
             </p>
             <p className="text-mist">{t("home.limited")}</p>
-            {data && <p className="text-mist">Showing previously loaded data. Retry to refresh.</p>}
+            {data && <p className="text-mist">{t("tabs.home.staleData")}</p>}
           </div>
           <button
             type="button"
@@ -1307,14 +1307,14 @@ function DiscoveryFeed() {
                 onClick={() => setPrefsOpen(true)}
                 className="rounded-full border border-emerald-core/40 bg-emerald-core/10 px-4 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-emerald-glow"
               >
-                Adjust filters
+                {t("tabs.home.adjustFilters")}
               </button>
             )}
             <Link
               to="/sessions/new"
               className="rounded-full bg-gradient-emerald px-4 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-primary-foreground"
             >
-              Host a session
+              {t("tabs.home.hostSession")}
             </Link>
           </div>
         </div>
