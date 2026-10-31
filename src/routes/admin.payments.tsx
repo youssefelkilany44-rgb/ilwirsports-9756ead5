@@ -106,6 +106,25 @@ function AdminPaymentsPage() {
                     <p className="mt-2 text-lg font-bold text-pearl">
                       {fmt(p.amount_cents, p.currency)}
                     </p>
+                    {p.receipt_confidence && (
+                      <p
+                        className={`mt-1 inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider ring-1 ${
+                          p.receipt_confidence === "high_confidence"
+                            ? "bg-emerald-500/15 text-emerald-200 ring-emerald-400/40"
+                            : p.receipt_confidence === "mismatch"
+                              ? "bg-rose-500/15 text-rose-200 ring-rose-400/40"
+                              : "bg-amber-500/15 text-amber-200 ring-amber-400/40"
+                        }`}
+                      >
+                        OCR {String(p.receipt_confidence).replace(/_/g, " ")}
+                      </p>
+                    )}
+                    {p.receipt_ocr?.amount_cents != null && (
+                      <p className="mt-1 text-[11px] text-mist">
+                        Receipt reads {fmt(Number(p.receipt_ocr.amount_cents), p.currency)}
+                        {p.receipt_ocr?.txn_id ? ` · ref ${p.receipt_ocr.txn_id}` : ""}
+                      </p>
+                    )}
                     <ul className="mt-2 space-y-0.5 text-xs text-mist">
                       {(o?.order_items ?? []).map((it: any) => (
                         <li key={it.id}>

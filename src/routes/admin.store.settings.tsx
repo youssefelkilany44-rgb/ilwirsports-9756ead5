@@ -13,7 +13,7 @@ import {
   getStoreTrustSettings,
   setStoreTrustSettings,
 } from "@/lib/store-trust.functions";
-import { DUITNOW_FLAG_KEY, usePaymentSettings } from "@/lib/store-payment-settings";
+import { PaymentCommandCenter } from "@/components/admin/payments/PaymentCommandCenter";
 import { BADGE_TYPES, BADGE_FLAG_KEY, useBadgeSettings } from "@/lib/store-badge-settings";
 import { BADGE_LABEL } from "@/lib/store-badges";
 import { getStoreFeedPreview } from "@/lib/store-feed.functions";
@@ -97,80 +97,10 @@ function StoreSettingsPage() {
         </div>
       )}
 
-      <PaymentMethodsPanel />
+      <PaymentCommandCenter />
       <TrustSettingsPanel />
       <BadgeSettingsPanel />
       <ChannelFeedsPanel />
-    </div>
-  );
-}
-
-function PaymentMethodsPanel() {
-  const { duitnowEnabled } = usePaymentSettings();
-  const qc = useQueryClient();
-  const [busy, setBusy] = useState(false);
-
-  const toggleDuitnow = async (next: boolean) => {
-    setBusy(true);
-    try {
-      const { error } = await supabase.from("feature_flags").upsert(
-        {
-          key: DUITNOW_FLAG_KEY,
-          enabled: next,
-          status: "coming_soon",
-          title: "Payment: DuitNow manual QR",
-          message: null,
-        },
-        { onConflict: "key" },
-      );
-      if (error) throw error;
-      await qc.invalidateQueries({ queryKey: ["payment-settings"] });
-      toast.success(`DuitNow manual transfer ${next ? "enabled" : "disabled"}`);
-    } catch (e: any) {
-      toast.error(e?.message ?? "Could not update payment method");
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <div className="mt-6 rounded-2xl border border-border bg-card p-5">
-      <h2 className="font-display text-lg font-bold text-foreground">Payment methods</h2>
-      <p className="mt-1 text-xs text-foreground/60">
-        Card / FPX / e-wallet (HitPay) is always on — it also carries buy-now-pay-later where HitPay
-        enables it. DuitNow is a <b>manual</b> QR transfer that needs you to review an uploaded
-        receipt, so it is off by default. Changes apply within seconds via realtime, and
-        digital-only orders never show DuitNow regardless of this switch.
-      </p>
-      <div className="mt-4 space-y-3">
-        <div className="flex items-center justify-between rounded-lg border border-emerald-900/20 bg-card px-3 py-2">
-          <div>
-            <div className="text-sm font-semibold text-foreground">
-              Card / FPX / e-wallet · HitPay
-            </div>
-            <div className="text-[11px] text-foreground/50">
-              Always enabled · automated · instant confirmation
-            </div>
-          </div>
-          <Switch checked disabled aria-label="HitPay always on" />
-        </div>
-        <div className="flex items-center justify-between rounded-lg border border-emerald-900/20 bg-card px-3 py-2">
-          <div>
-            <div className="text-sm font-semibold text-foreground">
-              DuitNow QR · manual transfer
-            </div>
-            <div className="text-[11px] text-foreground/50">
-              Buyer uploads a receipt · you verify in Admin → Payments
-            </div>
-          </div>
-          <Switch
-            checked={duitnowEnabled}
-            disabled={busy}
-            onCheckedChange={(v) => toggleDuitnow(!!v)}
-            aria-label="Toggle DuitNow manual transfer"
-          />
-        </div>
-      </div>
     </div>
   );
 }
