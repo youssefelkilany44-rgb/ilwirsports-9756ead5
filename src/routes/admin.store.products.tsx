@@ -39,6 +39,7 @@ import { ImportSourcesPanel } from "./admin.store.products/-import-sources-panel
 import { AuditModal } from "./admin.store.products/-audit-modal";
 import { PublishDiffModal } from "./admin.store.products/-publish-diff-modal";
 import { ReadyChecklist } from "./admin.store.products/-ready-checklist";
+import { MarketplacePreflightPanel } from "@/components/store/MarketplacePreflightPanel";
 import { StoreAdminSurfaceState } from "@/components/admin/StoreAdminSurfaceState";
 import { getMyStorePerms, bulkUpdateProductPaymentRails } from "@/lib/store-admin.functions";
 import { useRealtimePaymentMethods } from "@/lib/use-realtime-payment-methods";
@@ -512,6 +513,14 @@ function ProductsPage() {
       )}
 
       <ReadyChecklist products={rawProducts} pendingCount={draftSet.size} />
+
+      {/* Spec 028 T084 — marketplace readiness for the current selection (or the
+          whole catalogue when nothing is selected). */}
+      <MarketplacePreflightPanel
+        products={rawProducts}
+        selectedProductIds={Array.from(selected)}
+        className="mt-4"
+      />
 
       <div className="mt-4">
         <StoreAdminSurfaceState
