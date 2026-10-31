@@ -7,14 +7,24 @@
 import { useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Loader2, X, ShieldCheck, CreditCard, Check } from "lucide-react";
+import { Loader2, X, ShieldCheck, CreditCard, Check, QrCode, MessageCircle } from "lucide-react";
 import { toast } from "sonner";
 import {
   joinFlexDivision,
   listRepresentableClubs,
   startFlexEntryCheckout,
+  startFlexManualEntry,
 } from "@/lib/flex-leagues.functions";
+import { useRealtimePaymentMethods, railAllowed } from "@/lib/use-realtime-payment-methods";
 import { markFlexOrderState } from "@/lib/flex-order-state.functions";
+import {
+  getDuitnowQrPublicUrl,
+  getReceiptUploadUrl,
+  submitDuitNowProof,
+} from "@/lib/orders.functions";
+import { analyzeDuitNowReceipt } from "@/lib/duitnow-ocr.functions";
+import { openWhatsAppChat } from "@/lib/external-open";
+import { whatsappOrderInquiry } from "@/lib/store/order-contact";
 import { HitPayEmbed } from "@/components/payments/HitPayEmbed";
 import { MemberFeeDiscount } from "@/components/membership/MemberFeeDiscount";
 import { CheckoutCommissionBreakdown } from "@/components/organizer/CheckoutCommissionBreakdown";
@@ -106,8 +116,38 @@ export function FlexJoinSheet({
     [season.code_of_conduct_md],
   );
   // Platform leagues: HitPay only. Non-platform: HitPay default, DuitNow optional.
-  const [rail, setRail] = useState<"hitpay" | "duitnow_receipt">("hitpay");
-  const [receiptRef, setReceiptRef] = useState("");
+  const [rail, setRail] = useState<"hitpay" | "duitnow_receipt" | "whatsapp">("hitpay");
+  const [receiptFile, setReceiptFile] = useState<File | null>(null);
+  const startFlexManual = useServerFn(startFlexManualEntry);
+  const getUploadUrl = useServerFn(getReceiptUploadUrl);
+  const submitProof = useServerFn(submitDuitNowProof);
+  const analyzeReceipt = useServerFn(analyzeDuitNowReceipt);
+  const getQr = useServerFn(getDuitnowQrPublicUrl);
+  const paymentMethods = useRealtimePaymentMethods("flex_league");
+
+  // Tiles are the intersection of the admin rail matrix and real readiness.
+  // The WhatsApp tile also needs an owner-published number to be actionable.
+  const allowedRails = useMemo(() => {
+    const list: ("hitpay" | "duitnow_receipt" | "whatsapp")[] = [];
+    if (railAllowed(paymentMethods, "flex_league", "hitpay")) list.push("hitpay");
+    if (railAllowed(paymentMethods, "flex_league", "duitnow")) list.push("duitnow_receipt");
+    const digits = paymentMethods.whatsappNumber?.replace(/\D/g, "") ?? "";
+    if (digits.length >= 8 && railAllowed(paymentMethods, "flex_league", "whatsapp")) {
+      list.push("whatsapp");
+    }
+    return list;
+  }, [paymentMethods]);
+
+  useEffect(() => {
+    if (allowedRails.length === 0) return;
+    if (!allowedRails.includes(rail)) setRail(allowedRails[0]);
+  }, [allowedRails, rail]);
+
+  const qr = useQuery({
+    queryKey: ["duitnow-qr"],
+    queryFn: () => getQr(),
+    enabled: rail === "duitnow_receipt",
+  });
   const [embed, setEmbed] = useState<{
     url: string;
     id: string;
@@ -134,7 +174,11 @@ export function FlexJoinSheet({
     [entry, currency],
   );
 
-  async function doJoin(method: "free" | "hitpay" | "duitnow_receipt") {
+  async function doJoin(method: "free" | "hitpay" | "duitnow_receipt" | "whatsapp") {
+    if (method !== "free" && !isPlatformLeague && !allowedRails.includes(method)) {
+      toast.error("Payments are paused — try again shortly.");
+      return;
+    }
     if (method === "hitpay") {
       setBusy(true);
       try {
@@ -156,16 +200,117 @@ export function FlexJoinSheet({
           return;
         }
         toast.error("Couldn't start checkout");
-      } catch (e: any) {
-        toast.error("Couldn't start HitPay checkout", { description: e?.message ?? "" });
+      } catch (e: unknown) {
+        toast.error("Couldn't start HitPay checkout", {
+          description: e instanceof Error ? e.message : "",
+        });
       } finally {
         setBusy(false);
       }
       return;
     }
-    if (method === "duitnow_receipt" && receiptRef.trim().length < 4) {
-      return toast.error("Enter the DuitNow receipt reference (min 4 chars).");
+
+    if (method === "whatsapp") {
+      setBusy(true);
+      try {
+        // ONE server call: it creates the pending order + entitlement binding.
+        // `startManualEntryCheckout` never returns a chat URL, so the chat is
+        // built from the real store number and the order reference.
+        const res = await startFlexManual({
+          data: {
+            season_id: season.id,
+            division_code: divisionCode,
+            rail: "whatsapp",
+            conduct_version_hash: conductHash,
+          },
+        });
+        const inquiry = whatsappOrderInquiry(paymentMethods.whatsappNumber, res?.order_id);
+        if (inquiry) {
+          openWhatsAppChat(inquiry, { context: "flex_entry" });
+        } else {
+          toast.info("Entry created — the organizer will contact you", {
+            description: res?.order_id
+              ? `Reference ${res.order_id.slice(0, 8).toUpperCase()}.`
+              : undefined,
+          });
+        }
+        toast.success("Joined — payment pending review", {
+          description: "Spot held for 24 h. The organizer confirms your entry after payment.",
+        });
+        qc.invalidateQueries({ queryKey: ["flex-me-in-season", season.id] });
+        qc.invalidateQueries({ queryKey: ["flex-standings", season.id] });
+        qc.invalidateQueries({ queryKey: ["flex-division-players", season.id] });
+        onClose();
+      } catch (e: unknown) {
+        toast.error("Couldn't start WhatsApp registration", {
+          description: e instanceof Error ? e.message : "",
+        });
+      } finally {
+        setBusy(false);
+      }
+      return;
     }
+
+    if (method === "duitnow_receipt") {
+      if (!receiptFile) {
+        toast.error("Upload your DuitNow receipt first.");
+        return;
+      }
+      setBusy(true);
+      try {
+        // ONE server call. The previous version also called `joinFn`, which
+        // inserted a second entry for the same player and season.
+        const res = await startFlexManual({
+          data: {
+            season_id: season.id,
+            division_code: divisionCode,
+            rail: "duitnow",
+            conduct_version_hash: conductHash,
+          },
+        });
+        const orderId = res?.order_id;
+        if (!orderId) throw new Error("Entry was created without an order reference — retry.");
+
+        const ext = (receiptFile.name.split(".").pop() || "jpg").toLowerCase();
+        const { signedUrl, path } = await getUploadUrl({ data: { order_id: orderId, ext } });
+        const put = await fetch(signedUrl, {
+          method: "PUT",
+          headers: { "Content-Type": receiptFile.type || "application/octet-stream" },
+          body: receiptFile,
+        });
+        if (!put.ok) throw new Error("Receipt upload failed — try again.");
+
+        const proof = await submitProof({ data: { order_id: orderId, receipt_path: path } });
+        if (proof?.payment_id) {
+          // Best-effort OCR; the receipt is already pending review without it.
+          analyzeReceipt({ data: { payment_id: proof.payment_id } }).catch(() => {});
+        }
+        toast.success("Joined — payment pending review", {
+          description: "Receipt received. Spot held for 24 h while the organizer verifies it.",
+        });
+        qc.invalidateQueries({ queryKey: ["flex-me-in-season", season.id] });
+        qc.invalidateQueries({ queryKey: ["flex-standings", season.id] });
+        qc.invalidateQueries({ queryKey: ["flex-division-players", season.id] });
+        onClose();
+      } catch (e: unknown) {
+        const msg = e instanceof Error ? e.message : "";
+        if (msg.includes("already_joined")) toast.error("You're already in this season.");
+        else if (msg.includes(CONDUCT_REQUIRED_CODE))
+          toast.error("Accept the current Code of Conduct to join.", {
+            description: "The code was updated. Re-open the conduct step and accept it again.",
+          });
+        else if (msg.includes("division_not_found")) toast.error("Pick a different division.");
+        else if (msg.includes("rail_not_allowed_for_domain") || msg.includes("rail_not_ready"))
+          toast.error("DuitNow is unavailable right now", {
+            description: "Pick another payment method or try again shortly.",
+          });
+        else toast.error("Couldn't join", { description: msg });
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
+
     setBusy(true);
     try {
       await joinFn({
@@ -173,31 +318,23 @@ export function FlexJoinSheet({
           season_id: season.id,
           division_code: divisionCode,
           club_id: clubId,
-          payment_method: method,
+          payment_method: "free",
           conduct_version_hash: conductHash,
-          ...(method === "duitnow_receipt" ? { payment_ref: receiptRef.trim() } : {}),
         },
       });
-      toast.success(method === "free" ? "You're in" : "Joined — payment pending review", {
-        description:
-          method === "free"
-            ? `Welcome to ${leagueName}.`
-            : "Organizers will confirm your entry shortly.",
-      });
+      toast.success("You're in", { description: `Welcome to ${leagueName}.` });
       qc.invalidateQueries({ queryKey: ["flex-me-in-season", season.id] });
       qc.invalidateQueries({ queryKey: ["flex-standings", season.id] });
       qc.invalidateQueries({ queryKey: ["flex-division-players", season.id] });
       onClose();
-    } catch (e: any) {
-      const msg = e?.message ?? "";
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : "";
       if (msg.includes("already_joined")) toast.error("You're already in this season.");
       else if (msg.includes(CONDUCT_REQUIRED_CODE))
         toast.error("Accept the current Code of Conduct to join.", {
           description: "The code was updated. Re-open the conduct step and accept it again.",
         });
       else if (msg.includes("division_not_found")) toast.error("Pick a different division.");
-      else if (msg.includes("payment_ref_required"))
-        toast.error("Enter the DuitNow receipt reference.");
       else toast.error("Couldn't join", { description: msg });
     } finally {
       setBusy(false);
@@ -458,45 +595,72 @@ export function FlexJoinSheet({
                   </div>
                 ) : (
                   <>
-                    <div className="grid grid-cols-2 gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setRail("hitpay")}
-                        className={`rounded-xl border p-2.5 text-[12px] text-left ${rail === "hitpay" ? "border-primary bg-primary/10" : "border-border bg-card/60"}`}
+                    {allowedRails.length === 0 ? (
+                      <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-[11px] text-amber-200">
+                        Payments are paused — try again shortly.
+                      </div>
+                    ) : (
+                      <div
+                        className={`grid gap-2 ${
+                          allowedRails.length > 1 ? "grid-cols-1 sm:grid-cols-3" : "grid-cols-1"
+                        }`}
                       >
-                        <div className="font-semibold text-pearl flex items-center gap-1">
-                          <CreditCard className="size-3.5" />
-                          HitPay
-                        </div>
-                        <div className="text-[10px] text-muted-foreground mt-0.5">
-                          Cards · FPX · e-wallets · DuitNow QR
-                        </div>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setRail("duitnow_receipt")}
-                        className={`rounded-xl border p-2.5 text-[12px] text-left ${rail === "duitnow_receipt" ? "border-primary bg-primary/10" : "border-border bg-card/60"}`}
-                      >
-                        <div className="font-semibold text-pearl">DuitNow receipt</div>
-                        <div className="text-[10px] text-muted-foreground mt-0.5">
-                          Submit ref for review
-                        </div>
-                      </button>
-                    </div>
+                        {allowedRails.map((allowed) => {
+                          const active = rail === allowed;
+                          const meta =
+                            allowed === "hitpay"
+                              ? { label: "HitPay", sub: "Cards · FPX · e-wallets", Icon: CreditCard }
+                              : allowed === "duitnow_receipt"
+                                ? { label: "DuitNow", sub: "QR + receipt", Icon: QrCode }
+                                : { label: "WhatsApp", sub: "Chat to pay", Icon: MessageCircle };
+                          return (
+                            <button
+                              key={allowed}
+                              type="button"
+                              aria-pressed={active}
+                              onClick={() => setRail(allowed)}
+                              className={`min-h-11 rounded-xl border p-2.5 text-left text-[12px] transition-colors motion-reduce:transition-none ${
+                                active ? "border-primary bg-primary/10" : "border-border bg-card/60"
+                              }`}
+                            >
+                              <div className="flex items-center gap-1 font-semibold text-pearl">
+                                <meta.Icon className="size-3.5" />
+                                {meta.label}
+                              </div>
+                              <div className="mt-0.5 text-[10px] text-muted-foreground">{meta.sub}</div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
 
                     {rail === "duitnow_receipt" && (
-                      <div className="mt-3">
-                        <label className="text-[10px] uppercase tracking-wider text-muted-foreground">
-                          DuitNow receipt reference
+                      <div className="mt-3 space-y-2">
+                        <div className="rounded-xl border border-border bg-card/60 p-3 text-center">
+                          <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                            Scan to pay {priceLabel}
+                          </p>
+                          <img
+                            src={qr.data?.url ?? "/duitnow-qr.png"}
+                            alt="DuitNow QR"
+                            className="mx-auto mt-2 w-40 rounded-lg bg-white p-2"
+                          />
+                        </div>
+                        <label
+                          htmlFor="flex-receipt-upload"
+                          className="block text-[10px] uppercase tracking-wider text-muted-foreground"
+                        >
+                          Upload your receipt
                         </label>
                         <input
-                          value={receiptRef}
-                          onChange={(e) => setReceiptRef(e.target.value)}
-                          placeholder="e.g. DN24061900012345"
-                          className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"
+                          id="flex-receipt-upload"
+                          type="file"
+                          accept="image/png,image/jpeg,image/webp,image/heic,image/heif"
+                          onChange={(e) => setReceiptFile(e.target.files?.[0] ?? null)}
+                          className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"
                         />
-                        <p className="text-[10px] text-muted-foreground mt-1">
-                          Keep your bank screenshot — organizers may ask to verify.
+                        <p className="text-[10px] text-muted-foreground">
+                          Your spot is held for 24 h while the organizer verifies the receipt.
                         </p>
                       </div>
                     )}
@@ -525,7 +689,9 @@ export function FlexJoinSheet({
                   >
                     {isPlatformLeague || rail === "hitpay"
                       ? `Pay ${priceLabel}`
-                      : `Submit ${priceLabel}`}
+                      : rail === "whatsapp"
+                        ? "Send on WhatsApp"
+                        : `Submit ${priceLabel}`}
                   </PrimaryBtn>
                 </FooterRow>
               </>

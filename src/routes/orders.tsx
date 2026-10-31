@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { LifeBuoy, Truck, ExternalLink, Crown, Download } from "lucide-react";
+import { LifeBuoy, Truck, ExternalLink, Crown, Download, QrCode } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
@@ -30,6 +30,7 @@ import {
 import { formatOrderRef } from "@/lib/store/order-contact";
 import { customerTrackingHref, parcelTrackingVisible } from "@/lib/store/order-shipment-guard";
 import { TrackingNumberCopy } from "@/components/orders/TrackingNumberCopy";
+import { DigitalDeliveryCard, type DigitalItemDelivery } from "@/components/store/DigitalDeliveryCard";
 
 export const Route = createFileRoute("/orders")({
   head: () => ({ meta: [{ title: "My Orders — ILWIR" }] }),
@@ -466,6 +467,16 @@ function OrdersVirtualList({
                 <span className="text-xs text-mist">{t("orders.total")}</span>
                 <span className="font-bold text-pearl">{formatPriceCents(o.total_cents, o.currency)}</span>
               </div>
+              {hasDownload && (
+                <DigitalOrderPassport
+                  orderId={o.id}
+                  status={o.status}
+                  whatsappNumber={whatsappNumber}
+                  // The order list holds order items, not entitlements. Real
+                  // files are opened from /library by OrderActions.
+                  items={[]}
+                />
+              )}
               {storeContactSettled ? (
                 <OrderActions
                   orderId={o.id}
@@ -491,6 +502,51 @@ function OrdersVirtualList({
           </div>
         );
       })}
+    </div>
+  );
+}
+
+function DigitalOrderPassport({
+  orderId,
+  status,
+  items,
+  whatsappNumber,
+}: {
+  orderId: string;
+  status: string;
+  /** Real entitlement rows only. An order item is not an entitlement. */
+  items: DigitalItemDelivery[];
+  whatsappNumber?: string | null;
+}) {
+  const [open, setOpen] = useState(false);
+  const isPaid = status === "paid" || status === "packed" || status === "shipped" || status === "delivered";
+  return (
+    <div className="mt-2.5 rounded-xl border border-border/80 bg-background/50 p-2.5">
+      <div className="flex items-center justify-between">
+        <span className="flex items-center gap-1.5 text-xs font-semibold text-pearl">
+          <QrCode className="h-3.5 w-3.5 text-gold" />
+          Digital Delivery & Passcode
+        </span>
+        <button
+          type="button"
+          onClick={() => setOpen((prev) => !prev)}
+          aria-expanded={open}
+          className="min-h-11 text-xs font-medium text-gold underline underline-offset-2 hover:text-gold-soft"
+        >
+          {open ? "Hide passport" : "View passport & QR"}
+        </button>
+      </div>
+      {open && (
+        <div className="mt-3">
+          <DigitalDeliveryCard
+            orderId={orderId}
+            isPaid={isPaid}
+            status={status}
+            whatsappNumber={whatsappNumber}
+            items={items}
+          />
+        </div>
+      )}
     </div>
   );
 }

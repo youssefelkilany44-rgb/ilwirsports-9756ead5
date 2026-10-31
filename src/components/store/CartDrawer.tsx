@@ -14,7 +14,10 @@ export function CartDrawer({
 }) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="right" className="w-full overflow-y-auto p-0 sm:max-w-md">
+      <SheetContent
+        side="right"
+        className="w-full overflow-y-auto p-0 sm:max-w-md transition-transform duration-300 ease-[cubic-bezier(0.2,0.8,0.2,1)]"
+      >
         <SheetHeader className="border-b border-border px-5 py-4 text-left">
           <SheetTitle className="font-display text-xl text-foreground">Your bag</SheetTitle>
         </SheetHeader>

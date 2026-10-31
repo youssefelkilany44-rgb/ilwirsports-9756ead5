@@ -573,7 +573,7 @@ export function Cart({ source, mode }: CartProps) {
           <div
             role="region"
             aria-label="Order summary"
-            className="sticky bottom-[calc(var(--bottom-nav-h)+0.75rem)] mt-5 space-y-2 rounded-2xl border border-gold/20 bg-gradient-to-b from-card to-card/90 p-4 shadow-[0_10px_40px_rgba(0,0,0,0.45)] backdrop-blur-md"
+            className="sticky bottom-[calc(var(--bottom-nav-h)+0.75rem)] mt-5 space-y-2 rounded-2xl border border-gold/20 bg-gradient-to-b from-card to-card/90 p-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] shadow-[0_10px_40px_rgba(0,0,0,0.45)] backdrop-blur-md"
           >
             {lineIssues.length > 0 && (
               <p role="alert" data-testid="cart-line-issues-summary" className="rounded-xl border border-amber-400/40 bg-amber-500/10 px-3 py-2 text-xs font-semibold text-amber-100">
@@ -588,9 +588,13 @@ export function Cart({ source, mode }: CartProps) {
                   currency={quoteQuery.data.currency}
                 />}
                 <CommerceQuoteSummary quote={quoteQuery.data} />
-              </> : <div role={quoteQuery.isError ? "alert" : "status"} data-testid={refusal ? `cart-quote-refusal-${refusal}` : undefined}>
-                <p>{t(quoteQuery.isError ? quoteErrorKey : "commerce.quote.loading")}</p>
-                {quoteQuery.isError && <Button variant="ghost" onClick={() => quoteQuery.refetch()}><RefreshCw className="me-2 h-4 w-4" />{t("common.retry")}</Button>}
+              </> : <div role={quoteQuery.isError ? "alert" : "status"} data-testid={refusal ? `cart-quote-refusal-${refusal}` : undefined} className="space-y-2 py-2 text-center text-sm">
+                <p className="text-mist">{t(quoteQuery.isError ? quoteErrorKey : "commerce.quote.loading")}</p>
+                {quoteQuery.isError && (
+                  <Button variant="outline" size="sm" onClick={() => quoteQuery.refetch()}>
+                    <RefreshCw className="mr-2 h-4 w-4" />{t("common.retry")}
+                  </Button>
+                )}
               </div>
             )}
 

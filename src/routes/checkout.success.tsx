@@ -1,6 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { orderPaymentMode } from "@/lib/payment-mode";
-import { Mail, Crown, Zap } from "lucide-react";
+import { Mail, Crown, Zap, CheckCircle2, Download, ArrowRight } from "lucide-react";
 import { z } from "zod";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -17,6 +17,7 @@ import { claimPurchaseEmission } from "@/lib/commerce-events.functions";
 import { useMembership } from "@/hooks/use-membership";
 import { computeMembershipUpsell, formatPriceCents } from "@/lib/store-pricing";
 import { CommerceQuoteSummary } from "@/components/store/CommerceQuoteSummary";
+import { DigitalDeliveryCard } from "@/components/store/DigitalDeliveryCard";
 import {
   PostPurchaseSuggestionsRail,
   pickPostPurchaseSuggestions,
@@ -91,6 +92,7 @@ type PurchaseOrder = {
   status?: string | null;
   total_cents?: number | null;
   currency?: string | null;
+  guest_email?: string | null;
   order_items?: PurchaseItem[] | null;
 };
 
@@ -191,6 +193,61 @@ export function OrderItemsSummary({ items, currency }: { items: PurchaseItem[] |
       </span>
     </div>)}
   </section>;
+}
+
+/**
+ * Spec 028 T108 — the paid digital hand-off.
+ *
+ * The receipt payload carries no entitlement id, asset URL or digital type, so
+ * this card promises only what is true: the files are in the library, and the
+ * receipt goes to the address on the order. It replaces the bare "Download now"
+ * button and keeps that button's test id, label and destination.
+ */
+function DigitalAccessCard({
+  email,
+  onOpen,
+}: {
+  email: string | null;
+  onOpen: () => void;
+}) {
+  return (
+    <section
+      data-testid="digital-access-card"
+      className="overflow-hidden rounded-2xl border border-emerald-500/40 bg-card"
+    >
+      <div className="flex items-start gap-3 border-b border-emerald-500/20 bg-emerald-500/[0.07] p-4">
+        <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-full bg-emerald-500 text-black">
+          <CheckCircle2 className="size-5" aria-hidden />
+        </span>
+        <div className="min-w-0">
+          <h2 className="text-base font-bold text-pearl">Digital access ready</h2>
+          <p className="mt-0.5 text-xs text-mist">
+            Your files live in your library — open it on any device.
+          </p>
+        </div>
+      </div>
+      <div className="space-y-3 p-4">
+        <button
+          type="button"
+          data-testid="receipt-download-now"
+          onClick={onOpen}
+          className="flex min-h-11 w-full items-center justify-between gap-3 rounded-xl bg-emerald-500 px-4 py-3 text-sm font-bold text-black transition hover:bg-emerald-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300 motion-reduce:transition-none"
+        >
+          <span className="flex items-center gap-2">
+            <Download className="size-4" aria-hidden />
+            Download now
+          </span>
+          <ArrowRight className="size-4" aria-hidden />
+        </button>
+        {email && (
+          <p className="flex items-center gap-2 text-[11px] text-mist">
+            <Mail className="size-3.5 shrink-0" aria-hidden />
+            <span className="min-w-0 truncate">Your receipt is sent to {email}.</span>
+          </p>
+        )}
+      </div>
+    </section>
+  );
 }
 
 function SuccessPage() {
@@ -470,20 +527,18 @@ function SuccessPage() {
         {upsell && (
           <MembershipUpsellCard upsell={upsell} onExplore={() => nav({ to: "/membership" })} />
         )}
-        {/*
-          Phase E: a paid download has no shipment to wait for — the file is the
-          whole purchase. Lead with it, above order history.
-        */}
+        {orderHasDownload && order_id && (
+          // No items are passed: the order payload carries no entitlement id,
+          // asset URL or digital type, and inventing them here once made the
+          // card offer a download keyed on an order-item id. The real files are
+          // in /library (and, for guests, in GuestDownloads).
+          <DigitalDeliveryCard orderId={order_id} isPaid={isPaid} status={signedInStatus} isGuest={false} />
+        )}
         {orderHasDownload && isPaid && (
-          <PremiumButton
-            variant="gold"
-            data-testid="receipt-download-now"
-            aria-label="Download now — open my library"
-            onClick={() => nav({ to: "/library" })}
-            className="w-full"
-          >
-            Download now
-          </PremiumButton>
+          <DigitalAccessCard
+            email={user?.email ?? purchaseOrder?.guest_email ?? null}
+            onOpen={() => nav({ to: "/library" })}
+          />
         )}
         <PremiumButton
           variant={orderHasDownload && isPaid ? "ghost" : "gold"}
@@ -654,6 +709,16 @@ function GuestReceiptView({
       <div className="flex flex-col gap-3">
         <OrderItemsSummary items={o?.order_items} currency={o?.currency ?? "MYR"} />
         {o?.commerce_quote && <CommerceQuoteSummary quote={o.commerce_quote} />}
+        {guestHasDownload && (
+          <DigitalDeliveryCard
+            orderId={orderId}
+            guestToken={token}
+            isPaid={isGuestPaid}
+            status={guestStatus}
+            isGuest={!o?.accountLinked}
+            whatsappNumber={o?.whatsapp_number ?? null}
+          />
+        )}
         {isGuestPaid && guestHasDownload && !o?.accountLinked && (
           <GuestDownloads orderId={orderId} token={token} />
         )}

@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { z } from "zod";
 import { FeatureGate } from "@/components/feature/FeatureGate";
 import { Storefront } from "@/components/store/Storefront";
 import { PromoBanner } from "@/components/store/PromoBanner";
@@ -9,6 +10,13 @@ import { TabErrorFallback } from "@/components/TabErrorFallback";
 import { useI18n } from "@/lib/i18n";
 
 export const Route = createFileRoute("/_tabs/store")({
+  validateSearch: (s: Record<string, unknown>) =>
+    z
+      .object({
+        c: z.string().optional(),
+        q: z.string().optional(),
+      })
+      .parse(s),
   // Launch catalog (owner decision 2026-09-17, SUPERSEDES 2026-09-16):
   // ILWIR Obsidian Energy (preorder physical flagship) plus the Momentum /
   // Ascend / Relentless XP power-ups. The head must name the real flagship,
@@ -71,6 +79,7 @@ export const Route = createFileRoute("/_tabs/store")({
   }),
   component: function StoreRoute() {
     const { t } = useI18n();
+    const search = Route.useSearch();
     return (
       <FeatureGate feature="store">
         {/*
@@ -100,7 +109,7 @@ export const Route = createFileRoute("/_tabs/store")({
               />
             </ReportingErrorBoundary>
           </div>
-          <Storefront source="live" mode="real" />
+          <Storefront source="live" mode="real" initialCategory={search?.c} initialQuery={search?.q} />
         </ReportingErrorBoundary>
       </FeatureGate>
     );

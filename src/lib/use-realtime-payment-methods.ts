@@ -1,24 +1,23 @@
 /**
- * Zero-refresh checkout rail state.
+ * Zero-refresh checkout rail state (Spec 028 T030, T116).
  *
  * One query seeds from the public projection; one shared realtime channel keeps
  * it current. A dropped socket invalidates and refetches on reconnect or when
- * the tab becomes visible again. No screen flash, no full-page reload.
+ * the tab becomes visible again. 15s polling fallback keeps state synced.
+ * No screen flash, no full-page reload.
  */
-import { useEffect } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { createSafeChannel } from "@/integrations/supabase/safe-channel";
 import {
   DEFAULT_PAYMENT_DOMAIN_RULES,
+  isHitpayOnlyDomain,
   type PaymentDomain,
   type PaymentRail,
   type PublicPaymentMethods,
 } from "@/lib/hitpay-settings.types";
-import {
-  getPublicPaymentMethods,
-  normalizePublicPaymentMethods,
-} from "@/lib/payment-methods.functions";
+import { getPublicPaymentMethods } from "@/lib/payment-methods.functions";
 
 export const PAYMENT_METHODS_QUERY_KEY = ["payment-methods-public"] as const;
 
@@ -41,53 +40,166 @@ const FALLBACK: PublicPaymentMethods = {
   updatedAt: null,
 };
 
-export function useRealtimePaymentMethods() {
+export type RealtimePaymentMethodsOptions =
+  | PaymentDomain
+  | {
+      domain?: PaymentDomain;
+      productId?: string;
+    };
+
+export interface PaymentRailView {
+  id: PaymentRail;
+  ready: boolean;
+  label: string;
+}
+
+export interface RealtimePaymentMethodsState extends PublicPaymentMethods {
+  rails: PaymentRailView[];
+  isLive: boolean;
+  isReconnecting: boolean;
+  methods: PublicPaymentMethods;
+  data: PublicPaymentMethods;
+  isLoading: boolean;
+  refetch: () => Promise<unknown>;
+}
+
+export function useRealtimePaymentMethods(
+  options?: RealtimePaymentMethodsOptions,
+): RealtimePaymentMethodsState {
   const qc = useQueryClient();
   const load = useServerFn(getPublicPaymentMethods);
 
+  const domain: PaymentDomain =
+    typeof options === "string"
+      ? options
+      : (options?.domain ?? "store");
+  const productId =
+    typeof options === "object" && options !== null ? options.productId : undefined;
+
+  const queryKey = useMemo(() => ["payment-methods", domain] as const, [domain]);
+
+  const [isLive, setIsLive] = useState(false);
+  const [isReconnecting, setIsReconnecting] = useState(false);
+
   const query = useQuery<PublicPaymentMethods>({
-    queryKey: PAYMENT_METHODS_QUERY_KEY,
-    queryFn: () => load(),
-    initialData: FALLBACK,
-    staleTime: 30_000,
+    queryKey,
+    queryFn: () => load({ data: { domain } }),
+    // Shape only. `initialData` would mark the fallback as fresh server data and
+    // hide the real rails for staleTime; placeholderData never claims freshness.
+    placeholderData: FALLBACK,
+    staleTime: 0,
     refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
+    // Poll only while the realtime channel is down, so a live socket costs nothing.
+    refetchInterval: isLive ? false : 15_000,
   });
 
   useEffect(() => {
+    let active = true;
+    // Realtime only says "something changed" — the server projection stays the
+    // single source. Writing payload.new into the cache could seed a row from a
+    // different domain, which is how a memberships screen showed store rails.
+    const refresh = () => {
+      void qc.invalidateQueries({ queryKey: ["payment-methods"] });
+      void qc.invalidateQueries({ queryKey: PAYMENT_METHODS_QUERY_KEY });
+    };
     const cleanup = createSafeChannel(
-      "realtime:payment_gateway_settings",
-      (ch) =>
+      "rails:public",
+      (ch) => {
         ch.on(
           "postgres_changes",
           { event: "*", schema: "public", table: "public_payment_methods" },
-          (payload) => {
-            if (payload.new && typeof payload.new === "object") {
-              qc.setQueryData(PAYMENT_METHODS_QUERY_KEY, normalizePublicPaymentMethods(payload.new));
-            } else {
-              void qc.invalidateQueries({ queryKey: PAYMENT_METHODS_QUERY_KEY });
-            }
-          },
-        ),
+          refresh,
+        );
+
+        if (productId) {
+          ch.on(
+            "postgres_changes",
+            {
+              event: "UPDATE",
+              schema: "public",
+              table: "products",
+              filter: `id=eq.${productId}`,
+            },
+            () => {
+              refresh();
+              // storefrontProductKey(source, slug) = ["storefront", source, "product", slug]
+              void qc.invalidateQueries({
+                predicate: (q) => q.queryKey[0] === "storefront" && q.queryKey[2] === "product",
+              });
+            },
+          );
+        }
+      },
       (status) => {
+        if (!active) return;
         if (status === "SUBSCRIBED") {
-          void qc.invalidateQueries({ queryKey: PAYMENT_METHODS_QUERY_KEY });
+          setIsLive(true);
+          setIsReconnecting(false);
+          refresh();
+        } else if (
+          status === "CHANNEL_ERROR" ||
+          status === "TIMED_OUT" ||
+          status === "CLOSED"
+        ) {
+          setIsLive(false);
+          setIsReconnecting(true);
         }
       },
     );
 
     const onVisible = () => {
-      if (document.visibilityState === "visible") {
-        void qc.invalidateQueries({ queryKey: PAYMENT_METHODS_QUERY_KEY });
-      }
+      if (document.visibilityState === "visible") refresh();
     };
     document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("online", refresh);
+
     return () => {
+      active = false;
       document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("online", refresh);
       cleanup();
     };
-  }, [qc]);
+  }, [qc, domain, productId]);
 
-  return query.data ?? FALLBACK;
+  const rails = useMemo(() => {
+    const methods = query.data ?? FALLBACK;
+    const hitpayReady = Boolean(
+      methods.hitpayReady &&
+        methods.hitpayEnabled &&
+        (methods.domainRules?.[domain]?.hitpay ?? DEFAULT_PAYMENT_DOMAIN_RULES[domain]?.hitpay),
+    );
+    const duitnowReady = Boolean(
+      !isHitpayOnlyDomain(domain) &&
+        methods.duitnowReady &&
+        methods.duitnowEnabled &&
+        (methods.domainRules?.[domain]?.duitnow ?? DEFAULT_PAYMENT_DOMAIN_RULES[domain]?.duitnow),
+    );
+    const whatsappReady = Boolean(
+      !isHitpayOnlyDomain(domain) &&
+        methods.whatsappReady &&
+        methods.whatsappEnabled &&
+        (methods.domainRules?.[domain]?.whatsapp ?? DEFAULT_PAYMENT_DOMAIN_RULES[domain]?.whatsapp),
+    );
+
+    return [
+      { id: "hitpay" as const, ready: hitpayReady, label: "Card / FPX (HitPay)" },
+      { id: "duitnow" as const, ready: duitnowReady, label: "DuitNow QR" },
+      { id: "whatsapp" as const, ready: whatsappReady, label: "WhatsApp Order" },
+    ];
+  }, [query.data, domain]);
+
+  const currentData = query.data ?? FALLBACK;
+  return {
+    ...currentData,
+    rails,
+    isLive,
+    isReconnecting,
+    methods: currentData,
+    data: currentData,
+    isLoading: query.isLoading,
+    refetch: query.refetch,
+  };
 }
 
 export function railAllowed(
@@ -95,11 +207,24 @@ export function railAllowed(
   domain: PaymentDomain,
   rail: PaymentRail,
 ): boolean {
+  if (isHitpayOnlyDomain(domain)) {
+    return rail === "hitpay" && Boolean(methods.hitpayReady ?? methods.hitpay_ready);
+  }
   const global =
     rail === "hitpay"
-      ? methods.hitpayEnabled
+      ? (methods.hitpayEnabled ?? true)
       : rail === "whatsapp"
-        ? methods.whatsappEnabled
-        : methods.duitnowEnabled;
-  return global && methods.domainRules[domain]?.[rail] === true;
+        ? (methods.whatsappEnabled ?? false)
+        : (methods.duitnowEnabled ?? false);
+  const ready =
+    rail === "hitpay"
+      ? (methods.hitpayReady ?? methods.hitpay_ready ?? false)
+      : rail === "whatsapp"
+        ? (methods.whatsappReady ?? methods.whatsapp_ready ?? false)
+        : (methods.duitnowReady ?? methods.duitnow_ready ?? false);
+  const domainRule =
+    methods.domainRules?.[domain]?.[rail] ??
+    DEFAULT_PAYMENT_DOMAIN_RULES[domain]?.[rail] ??
+    false;
+  return Boolean(global && ready && domainRule);
 }

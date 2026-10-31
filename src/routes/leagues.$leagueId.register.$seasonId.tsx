@@ -13,15 +13,25 @@ import { goBackOr } from "@/lib/safe-back";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowLeft, Loader2, Trophy, Crown, Shield, Check, Search, X } from "lucide-react";
+import { ArrowLeft, Loader2, Trophy, Crown, Shield, Check, Search, X, QrCode, MessageCircle, CreditCard } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import {
   registerForLeagueSeason,
   searchTeamRegistrationCandidates,
   startLeagueTeamCheckout,
+  startLeagueTeamManualPayment,
   getMyLeagueRegistration,
 } from "@/lib/leagues.functions";
+import { useRealtimePaymentMethods, railAllowed } from "@/lib/use-realtime-payment-methods";
+import {
+  getDuitnowQrPublicUrl,
+  getReceiptUploadUrl,
+  submitDuitNowProof,
+} from "@/lib/orders.functions";
+import { analyzeDuitNowReceipt } from "@/lib/duitnow-ocr.functions";
+import { openWhatsAppChat } from "@/lib/external-open";
+import { whatsappOrderInquiry } from "@/lib/store/order-contact";
 import { PendingEntryResume } from "@/components/competition/PendingEntryResume";
 import { useUserId } from "@/hooks/use-user-id";
 import { useMembership } from "@/hooks/use-membership";
@@ -56,8 +66,88 @@ function RegisterSeason() {
   const register = useServerFn(registerForLeagueSeason);
   const searchPlayers = useServerFn(searchTeamRegistrationCandidates);
   const startCheckout = useServerFn(startLeagueTeamCheckout);
+  const startManualPayment = useServerFn(startLeagueTeamManualPayment);
+  const paymentMethods = useRealtimePaymentMethods("team_league");
+  const [selectedRail, setSelectedRail] = useState<"hitpay" | "duitnow" | "whatsapp">("hitpay");
+  const [receiptFile, setReceiptFile] = useState<File | null>(null);
+  const getUploadUrl = useServerFn(getReceiptUploadUrl);
+  const submitProof = useServerFn(submitDuitNowProof);
+  const analyzeReceipt = useServerFn(analyzeDuitNowReceipt);
+  const getQr = useServerFn(getDuitnowQrPublicUrl);
   const pendingFn = useServerFn(getMyLeagueRegistration);
   const [resumeBusy, setResumeBusy] = useState(false);
+
+  // Team-league rails come from the admin matrix ∩ readiness. WhatsApp also
+  // needs an owner-published number before it can open a chat.
+  const allowedRails = useMemo(() => {
+    const list: ("hitpay" | "duitnow" | "whatsapp")[] = [];
+    if (railAllowed(paymentMethods, "team_league", "hitpay")) list.push("hitpay");
+    if (railAllowed(paymentMethods, "team_league", "duitnow")) list.push("duitnow");
+    const digits = paymentMethods.whatsappNumber?.replace(/\D/g, "") ?? "";
+    if (digits.length >= 8 && railAllowed(paymentMethods, "team_league", "whatsapp")) {
+      list.push("whatsapp");
+    }
+    return list;
+  }, [paymentMethods]);
+
+  useEffect(() => {
+    if (allowedRails.length === 0) return;
+    if (!allowedRails.includes(selectedRail)) setSelectedRail(allowedRails[0]);
+  }, [allowedRails, selectedRail]);
+
+  // What the submit will actually use: the selection only when it is still
+  // allowed, otherwise the first allowed rail (the effect then catches up).
+  const activeRail: "hitpay" | "duitnow" | "whatsapp" = allowedRails.includes(selectedRail)
+    ? selectedRail
+    : (allowedRails[0] ?? "hitpay");
+
+  const qr = useQuery({
+    queryKey: ["duitnow-qr"],
+    queryFn: () => getQr(),
+    enabled: selectedRail === "duitnow",
+  });
+
+  /**
+   * One manual rail, one server order. `startLeagueTeamManualPayment` returns
+   * the pending order; WhatsApp opens a chat keyed to it, DuitNow uploads the
+   * receipt into `manual-payments` and submits the proof. Neither calls
+   * `registerForLeagueSeason` again — the team already exists.
+   */
+  async function startManualRail(teamId: string, rail: "duitnow" | "whatsapp") {
+    if (rail === "duitnow" && !receiptFile) {
+      throw new Error("Upload your DuitNow receipt first.");
+    }
+    const manual = await startManualPayment({ data: { team_id: teamId, rail } });
+    const orderId = manual?.order_id;
+    if (!orderId) {
+      throw new Error("Entry saved without an order reference — retry from your registrations.");
+    }
+    if (rail === "whatsapp") {
+      const inquiry = whatsappOrderInquiry(paymentMethods.whatsappNumber, orderId);
+      if (inquiry) {
+        openWhatsAppChat(inquiry, { context: "team_league_entry" });
+      } else {
+        toast.info("Entry saved — the organizer will contact you", {
+          description: `Reference ${orderId.slice(0, 8).toUpperCase()}.`,
+        });
+      }
+      return;
+    }
+    const file = receiptFile;
+    if (!file) throw new Error("Upload your DuitNow receipt first.");
+    const ext = (file.name.split(".").pop() || "jpg").toLowerCase();
+    const { signedUrl, path } = await getUploadUrl({ data: { order_id: orderId, ext } });
+    const put = await fetch(signedUrl, {
+      method: "PUT",
+      headers: { "Content-Type": file.type || "application/octet-stream" },
+      body: file,
+    });
+    if (!put.ok) throw new Error("Receipt upload failed — try again.");
+    const proof = await submitProof({ data: { order_id: orderId, receipt_path: path } });
+    if (proof?.payment_id) {
+      analyzeReceipt({ data: { payment_id: proof.payment_id } }).catch(() => {});
+    }
+  }
 
   // T074 — an unpaid entry from an earlier visit gets a resume link instead
   // of a second registration (UNIQUE blocks re-entry while it stands).
@@ -72,14 +162,20 @@ function RegisterSeason() {
     if (!pending || pending.status !== "pending_payment") return;
     setResumeBusy(true);
     try {
-      const checkout = await startCheckout({ data: { team_id: pending.team_id } });
-      if (checkout?.url) {
-        window.location.href = checkout.url;
-        return;
+      if (activeRail === "hitpay") {
+        const checkout = await startCheckout({ data: { team_id: pending.team_id } });
+        if (checkout?.url) {
+          window.location.href = checkout.url;
+          return;
+        }
+        throw new Error("Could not start the payment. Try again.");
+      } else {
+        await startManualRail(pending.team_id, activeRail);
+        toast.success("Registration pending review — spot held for 24 hours");
+        navigate({ to: "/leagues/$leagueId", params: { leagueId } });
       }
-      throw new Error("Could not start the payment. Try again.");
     } catch (e) {
-      toast.error((e as Error).message);
+      toast.error(e instanceof Error ? e.message : "Could not start the payment. Try again.");
     } finally {
       setResumeBusy(false);
     }
@@ -164,12 +260,21 @@ function RegisterSeason() {
       // registration is already safely stored as pending_payment, so a failure
       // to reach HitPay costs the captain a retry, never their place.
       if (!isFree && res.status !== "confirmed") {
-        const checkout = await startCheckout({ data: { team_id: res.team_id } });
-        if (checkout?.url) {
-          window.location.href = checkout.url;
+        if (activeRail === "hitpay") {
+          const checkout = await startCheckout({ data: { team_id: res.team_id } });
+          if (checkout?.url) {
+            window.location.href = checkout.url;
+            return;
+          }
+          throw new Error("Could not start the payment. Your team is saved — try paying again.");
+        } else {
+          await startManualRail(res.team_id, activeRail);
+          toast.success("Team registered — pending payment review", {
+            description: "Spot held for 24 hours while organizer confirms.",
+          });
+          navigate({ to: "/leagues/$leagueId", params: { leagueId } });
           return;
         }
-        throw new Error("Could not start the payment. Your team is saved — try paying again.");
       }
       const msg =
         res.status === "confirmed"
@@ -489,15 +594,95 @@ function RegisterSeason() {
                 <div className="text-xs uppercase tracking-wider text-muted-foreground">
                   Payment method
                 </div>
-                <div className="rounded-xl border border-primary bg-primary/10 p-3 text-sm">
-                  <div className="font-medium">Card / FPX / DuitNow</div>
-                  <div className="text-[11px] text-muted-foreground mt-0.5">
-                    Secure checkout · confirms your place instantly
+                {allowedRails.length === 0 ? (
+                  <div className="rounded-xl border border-amber-400/30 bg-amber-400/10 p-3 text-xs text-amber-200">
+                    Payments are paused — try again shortly.
                   </div>
-                </div>
-                <p className="text-[11px] text-muted-foreground">
-                  You'll be redirected to HitPay after submitting.
-                </p>
+                ) : allowedRails.length === 1 ? (
+                  <div className="rounded-xl border border-primary bg-primary/10 p-3 text-sm">
+                    <div className="font-medium">
+                      {activeRail === "hitpay"
+                        ? "Card / FPX / DuitNow (HitPay)"
+                        : activeRail === "duitnow"
+                          ? "DuitNow QR"
+                          : "WhatsApp"}
+                    </div>
+                    <div className="mt-0.5 text-[11px] text-muted-foreground">
+                      {activeRail === "hitpay"
+                        ? "Secure checkout · confirms your place instantly"
+                        : "Manual review · spot held for 24 h"}
+                    </div>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                    {allowedRails.map((allowed) => {
+                      const active = activeRail === allowed;
+                      const meta =
+                        allowed === "hitpay"
+                          ? { label: "HitPay", sub: "Cards · FPX · QR", Icon: CreditCard }
+                          : allowed === "duitnow"
+                            ? { label: "DuitNow", sub: "QR + receipt", Icon: QrCode }
+                            : { label: "WhatsApp", sub: "Chat to pay", Icon: MessageCircle };
+                      return (
+                        <button
+                          key={allowed}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => setSelectedRail(allowed)}
+                          className={`min-h-11 rounded-xl border p-2.5 text-left text-xs transition-colors motion-reduce:transition-none ${
+                            active ? "border-primary bg-primary/10" : "border-border bg-card/60"
+                          }`}
+                        >
+                          <div className="flex items-center gap-1 font-semibold text-pearl">
+                            <meta.Icon className="size-3.5" />
+                            {meta.label}
+                          </div>
+                          <div className="mt-0.5 text-[10px] text-muted-foreground">{meta.sub}</div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {activeRail === "hitpay" && allowedRails.length > 0 && (
+                  <p className="text-[11px] text-muted-foreground">
+                    You'll be redirected to HitPay after submitting · confirms your place instantly.
+                  </p>
+                )}
+
+                {activeRail === "duitnow" && (
+                  <div className="space-y-2">
+                    <div className="rounded-xl border border-border bg-card/60 p-3 text-center">
+                      <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                        Scan to pay your entry fee
+                      </p>
+                      <img
+                        src={qr.data?.url ?? "/duitnow-qr.png"}
+                        alt="DuitNow QR"
+                        className="mx-auto mt-2 w-40 rounded-lg bg-white p-2"
+                      />
+                    </div>
+                    <label
+                      htmlFor="team-entry-receipt"
+                      className="block text-[10px] uppercase tracking-wider text-muted-foreground"
+                    >
+                      Upload your receipt
+                    </label>
+                    <input
+                      id="team-entry-receipt"
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp,image/heic,image/heif"
+                      onChange={(e) => setReceiptFile(e.target.files?.[0] ?? null)}
+                      className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"
+                    />
+                  </div>
+                )}
+
+                {activeRail !== "hitpay" && allowedRails.length > 0 && (
+                  <div className="rounded-xl border border-amber-400/30 bg-amber-400/10 p-2.5 text-xs text-amber-200">
+                    Spot held for 24 h · Status: <span className="font-semibold">In review</span> until approved by organizer.
+                  </div>
+                )}
               </div>
             </>
           )}
@@ -505,11 +690,15 @@ function RegisterSeason() {
           <button
             onClick={handleSubmit}
             // W4: no submit until conductHash is computed, so the registration never goes out with an empty hash.
-            disabled={busy || !conductHash}
+            disabled={busy || !conductHash || (!isFree && !isElite && allowedRails.length === 0)}
             className="w-full rounded-xl bg-primary text-primary-foreground py-3 font-semibold inline-flex items-center justify-center gap-2 disabled:opacity-50"
           >
             {busy ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}
-            {isFree || isElite ? "Register team" : "Submit registration"}
+            {isFree || isElite
+              ? "Register team"
+              : activeRail === "hitpay"
+                ? "Pay & register team"
+                : "Submit registration (In review)"}
           </button>
         </div>
       )}

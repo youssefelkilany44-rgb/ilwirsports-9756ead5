@@ -1,7 +1,7 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -44,7 +44,8 @@ import {
   simulatePreviewPayment,
 } from "@/lib/store-preview.functions";
 
-import { openWhatsAppShare } from "@/lib/external-open";
+import { openWhatsAppChat, openWhatsAppShare } from "@/lib/external-open";
+import { whatsappOrderInquiry } from "@/lib/store/order-contact";
 import { useOnceAction } from "@/hooks/use-once-action";
 import { formatPriceCents } from "@/lib/store-pricing";
 import {
@@ -54,6 +55,8 @@ import {
 import { useI18n } from "@/lib/i18n";
 import { useAuth } from "@/lib/auth";
 import { railAllowed, useRealtimePaymentMethods } from "@/lib/use-realtime-payment-methods";
+import { getResolvedCheckoutRails } from "@/lib/payment-methods.functions";
+import { AsyncButton } from "@/components/ui/async-button";
 import { trackBeginCheckout, trackAddShippingInfo, trackAddPaymentInfo } from "@/lib/commerce-events";
 import { parseQuoteLineIssues, useCommerceQuote } from "@/hooks/useCommerceQuote";
 import { parseQuoteRefusal } from "@/lib/commerce-quote";
@@ -920,14 +923,65 @@ function RealPaymentStep({
   onHitpayComplete: (orderId: string) => void;
 }) {
   const { t } = useI18n();
-  const methods = useRealtimePaymentMethods();
-  // DuitNow and WhatsApp are manual-review rails and never offered for digital
-  // orders. HitPay follows the same global + Store domain switch.
-  const showHitpay = railAllowed(methods, "store", "hitpay");
-  const showDuitNow = railAllowed(methods, "store", "duitnow") && !digital;
-  const showWhatsApp = railAllowed(methods, "store", "whatsapp") && !digital;
+  const navigate = useNavigate();
+  const methods = useRealtimePaymentMethods("store");
+  const resolveRails = useServerFn(getResolvedCheckoutRails);
+
+  // The order payload carries only what the order row stores; `product_id` is
+  // optional in the rail query, so it is passed only when the server sent it.
+  type OrderItemLite = { product_id?: string; variant_id?: string; quantity?: number };
+  const orderItems = useMemo(() => {
+    return ((order?.order_items ?? []) as OrderItemLite[]).map((it) => ({
+      ...(it.product_id ? { product_id: it.product_id } : {}),
+      ...(it.variant_id ? { variant_id: it.variant_id } : {}),
+      quantity: it.quantity ?? 1,
+    }));
+  }, [order?.order_items]);
+
+  const resolvedQuery = useQuery({
+    queryKey: ["checkout-rails", "store", order?.id],
+    queryFn: () => resolveRails({ data: { domain: "store", items: orderItems } }),
+    enabled: Boolean(order?.id),
+    retry: false,
+  });
+
+  // Server result is the ONLY source of tiles. `null` means "still resolving",
+  // which renders skeletons instead of a client guess that then disappears.
+  const effectiveRails = useMemo<("hitpay" | "duitnow" | "whatsapp")[] | null>(() => {
+    if (!order?.id || resolvedQuery.isLoading) return null;
+    if (!resolvedQuery.data?.rails) return [];
+    return resolvedQuery.data.rails.filter((r) => railAllowed(methods, "store", r));
+  }, [order?.id, resolvedQuery.isLoading, resolvedQuery.data, methods]);
+
+  const railsLoading = effectiveRails === null;
+  const rails = effectiveRails ?? [];
+  const noCommonRail = Boolean(
+    resolvedQuery.data && resolvedQuery.data.rails.length === 0 && !resolvedQuery.data.free,
+  );
+  const railsEmpty = !railsLoading && rails.length === 0 && !resolvedQuery.data?.free && !noCommonRail;
+
+  const showHitpay = rails.includes("hitpay");
+  const showDuitNow = rails.includes("duitnow");
+  const showWhatsApp = rails.includes("whatsapp");
+
+  // A server refusal means the rail matrix moved under the shopper. Say so and
+  // re-read both sources instead of letting the click fail silently.
+  const lastRailError = useRef<string | null>(null);
+  useEffect(() => {
+    const err = resolvedQuery.error;
+    if (!err) return;
+    const msg = err instanceof Error ? err.message : "";
+    if (!/\[(rail_not_allowed_for_domain|rail_not_ready|no_common_payment_rail)\]/.test(msg)) return;
+    if (lastRailError.current === msg) return;
+    lastRailError.current = msg;
+    toast.error("Payment options changed — refreshed");
+    void methods.refetch();
+    void resolvedQuery.refetch();
+  }, [resolvedQuery.error, resolvedQuery, methods]);
+
   useEffect(() => {
     if (!showDuitNow && method === "duitnow" && showHitpay) setMethod("hitpay");
+    if (!showHitpay && method === "hitpay" && showDuitNow) setMethod("duitnow");
   }, [showDuitNow, showHitpay, method, setMethod]);
   const startHitpay = useServerFn(startHitpayCheckout);
   const submitProof = useServerFn(submitDuitNowProof);
@@ -1103,46 +1157,114 @@ function RealPaymentStep({
         </>}
       </div>
 
-      <div className={showDuitNow ? "grid grid-cols-2 gap-3" : "grid grid-cols-1 gap-3"}>
-        {showHitpay && (
-          <PayOpt
-            active={method === "hitpay"}
-            title={t("checkout.cardFpxWallet")}
-            sub={t("checkout.poweredByHitPay")}
-            onClick={() => setMethod("hitpay")}
-          />
-        )}
-        {showDuitNow && (
-          <PayOpt
-            active={method === "duitnow"}
-            title={t("store.checkout.duitNowQr")}
-            sub={t("checkout.manualTransfer")}
-            onClick={() => setMethod("duitnow")}
-          />
-        )}
-      </div>
-      {showWhatsApp && methods.whatsappNumber && (
-        <Button
-          variant="outline"
-          className="w-full"
-          onClick={() => {
-            const message = `Assalamu alaikum ILWIR. I want to pay for order ${order.id.slice(0, 8)} (${fmt(order.total_cents, order.currency)}). Please send the payment instructions.`;
-            openWhatsAppShare(message, { context: "whatsapp_checkout" });
-          }}
+      {noCommonRail && resolvedQuery.data && (
+        <div
+          role="alert"
+          data-testid="no-common-payment-rail-card"
+          className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-5 text-sm"
         >
-          Continue on WhatsApp
-        </Button>
-      )}
-      {!showHitpay && !showDuitNow && !showWhatsApp && (
-        <p className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-200">
-          No online rail is enabled for the store right now. Please contact support.
-        </p>
+          <p className="font-semibold text-pearl">Items require different payment methods</p>
+          <p className="mt-1 text-xs text-mist">
+            Some items in your order cannot be purchased together under the same payment method:
+          </p>
+          <ul className="mt-3 space-y-1.5 text-xs text-amber-200">
+            {resolvedQuery.data.limited_by.map((item) => (
+              <li key={item.product_id} className="flex justify-between">
+                <span>{item.title}</span>
+                <span className="text-mist uppercase">Allowed: {item.rails.join(", ")}</span>
+              </li>
+            ))}
+          </ul>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => navigate({ to: "/cart" })}
+            className="mt-4 w-full border-amber-400/40 text-amber-300 hover:bg-amber-400/10"
+          >
+            Split order in bag
+          </Button>
+        </div>
       )}
 
+      {railsEmpty && (
+        <div
+          role="status"
+          className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 text-center text-xs text-amber-200"
+        >
+          {(() => {
+            const digits = methods.whatsappNumber?.replace(/\D/g, "") ?? "";
+            if (!methods.whatsappReady || digits.length < 8) {
+              return <p>Checkout is paused, please try again shortly</p>;
+            }
+            const inquiry = whatsappOrderInquiry(methods.whatsappNumber, order.id);
+            return (
+              <div className="space-y-2">
+                <p>Payments are being set up — message us on WhatsApp</p>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() =>
+                    inquiry && openWhatsAppChat(inquiry, { context: "whatsapp_checkout" })
+                  }
+                >
+                  Message on WhatsApp
+                </Button>
+              </div>
+            );
+          })()}
+        </div>
+      )}
+
+      {railsLoading && (order?.total_cents ?? 0) > 0 ? (
+        <div className="grid grid-cols-2 gap-3" aria-hidden>
+          <div className="h-[68px] animate-pulse rounded-xl border border-border bg-card/60 motion-reduce:animate-none" />
+          <div className="h-[68px] animate-pulse rounded-xl border border-border bg-card/60 motion-reduce:animate-none" />
+        </div>
+      ) : (
+        <div className={showDuitNow ? "grid grid-cols-2 gap-3" : "grid grid-cols-1 gap-3"}>
+          {showHitpay && (
+            <PayOpt
+              active={method === "hitpay"}
+              title={t("checkout.cardFpxWallet")}
+              sub={t("checkout.poweredByHitPay")}
+              onClick={() => setMethod("hitpay")}
+            />
+          )}
+          {showDuitNow && (
+            <PayOpt
+              active={method === "duitnow"}
+              title={t("store.checkout.duitNowQr")}
+              sub={t("checkout.manualTransfer")}
+              onClick={() => setMethod("duitnow")}
+            />
+          )}
+        </div>
+      )}
+      {showWhatsApp &&
+        (() => {
+          const inquiry = whatsappOrderInquiry(methods.whatsappNumber, order.id);
+          if (!inquiry) return null;
+          return (
+            <Button
+              variant="outline"
+              className="min-h-11 w-full"
+              onClick={() => openWhatsAppChat(inquiry, { context: "whatsapp_checkout" })}
+            >
+              Continue on WhatsApp
+            </Button>
+          );
+        })()}
+
       {showHitpay && method === "hitpay" && !embed && (
-        <Button className="w-full" onClick={onStartHitpay} disabled={startHitpayMut.isPending}>
+        <AsyncButton
+          className="w-full"
+          onClick={async () => {
+            await startHitpayMut.mutateAsync();
+          }}
+          disabled={startHitpayMut.isPending}
+        >
           {startHitpayMut.isPending ? t("checkout.openingSecure") : t("checkout.paySecurely")}
-        </Button>
+        </AsyncButton>
       )}
 
       {showHitpay && method === "hitpay" && embed && (
