@@ -25,6 +25,7 @@ import {
   type ParcelExportItem,
 } from "./parcel-export";
 import { buildMarketplaceWorkbook } from "./marketplace-template";
+import { loadMarketplaceTemplateBytes } from "./marketplace-template.server";
 
 const Input = z
   .object({
@@ -193,7 +194,8 @@ export const exportStoreParcels = createServerFn({ method: "POST" })
         }));
 
     // Generate workbook with full seller-centre template parity + Rejected sheet
-    const bytes = buildMarketplaceWorkbook(format, result.rawRows, rejected);
+    const templateBytes = loadMarketplaceTemplateBytes(format);
+    const bytes = buildMarketplaceWorkbook(format, result.rawRows, rejected, templateBytes);
     const filename = `ilwir-${format}-parcels-${stamp()}.xlsx`;
 
     return {

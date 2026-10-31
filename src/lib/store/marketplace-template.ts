@@ -10,6 +10,9 @@
  *  - Category/HS/tax codes from product.metadata.
  *  - templateStatus "tiktok.v2" / "shopee.v2".
  *  - Always include "Rejected" worksheet.
+ *
+ * Pure module: client and server safe. Server template loader lives in
+ * `marketplace-template.server.ts`.
  */
 import { gramsToKg, type ResolvedParcel } from "./parcel";
 import { fillMarketplaceTemplate, type RejectedEntry } from "./template-xlsx";
@@ -143,39 +146,6 @@ export type MarketplaceRowContext = {
   parcel: ResolvedParcel;
   images: string[]; // [main, img1, img2, ..., img8]
 };
-
-/** Load template binary bytes from filesystem when running under Node.js */
-export function loadMarketplaceTemplateBytes(format: MarketplaceFormat): Uint8Array | null {
-  try {
-    if (typeof process !== "undefined" && process.versions?.node) {
-      // Dynamic require / fs to remain safe for non-node bundlers
-      const fs = (globalThis as any).require?.("node:fs") ?? null;
-      const path = (globalThis as any).require?.("node:path") ?? null;
-      if (!fs || !path) return null;
-
-      const filename =
-        format === "tiktok"
-          ? "tiktok-20261024.xlsx"
-          : "shopee-2026-10-29.xlsx";
-
-      const candidates = [
-        path.resolve(process.cwd(), "src/assets/marketplaces", filename),
-        path.resolve(process.cwd(), "dist/assets/marketplaces", filename),
-        path.resolve("C:/Users/joo/Downloads", format === "tiktok" ? "Tiktoksellercenter_batchupload_20261024_template.xlsx" : "Shopee_mass_upload_2026-10-29_basic_template.xlsx"),
-      ];
-
-      for (const p of candidates) {
-        if (fs.existsSync(p)) {
-          const buf = fs.readFileSync(p);
-          return new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength);
-        }
-      }
-    }
-  } catch {
-    // Graceful fallback if filesystem is inaccessible (e.g. browser or edge)
-  }
-  return null;
-}
 
 /** Map product and variant to TikTok 44-column row (Row 6 start, grams) */
 export function mapTikTokRow(ctx: MarketplaceRowContext): Array<string | number | null | undefined> {
@@ -315,18 +285,16 @@ export function buildMarketplaceWorkbook(
   rejected: RejectedEntry[],
   templateBytes?: Uint8Array | null,
 ): Uint8Array {
-  const bytes = templateBytes ?? loadMarketplaceTemplateBytes(format);
-
-  if (bytes) {
+  if (templateBytes) {
     if (format === "tiktok") {
-      return fillMarketplaceTemplate(bytes, {
+      return fillMarketplaceTemplate(templateBytes, {
         targetSheetPath: "xl/worksheets/sheet1.xml",
         startRow: 6,
         rows: dataRows,
         rejected,
       });
     } else {
-      return fillMarketplaceTemplate(bytes, {
+      return fillMarketplaceTemplate(templateBytes, {
         targetSheetPath: "xl/worksheets/sheet2.xml",
         startRow: 7,
         rows: dataRows,
