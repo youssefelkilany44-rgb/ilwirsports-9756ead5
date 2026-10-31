@@ -15,10 +15,10 @@
  */
 
 export type ParcelFields = {
-  weight_g: number | null;
-  length_cm: number | null;
-  width_cm: number | null;
-  height_cm: number | null;
+  weight_g?: number | null;
+  length_cm?: number | null;
+  width_cm?: number | null;
+  height_cm?: number | null;
 };
 
 export type ParcelProduct = ParcelFields & {
