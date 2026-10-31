@@ -1,3 +1,9 @@
+## 2026-11-01 MYT — Spec 028 Phase C reopened
+
+Coordinator candidate is `codex/028-repair-integrate` at `ceb182e29` before ongoing documentation edits. Session repairs (`3df884e59`) and payment regression repairs (`ceb182e29`) are locally integrated: coordinator observed 118/118 tests, TypeScript 0 and session-core SQL 39/39. Money/QR, guest store/MCP and league carry-over workers are active in isolated worktrees. The independent review found additional payment and product blockers; see `specs/028-unified-commerce-sessions-release/evidence/phase-c/repair-state.md`. Release remains NO-GO; production SQL and main release require their exact owner gates.
+
+---
+
 ## 2026-11-01 MYT — Scoped Spec 028 repairs locally verified
 
 Branch: codex/028-repair-integrate; verified code commit: 63815cc46. Root observed 124 passed / 5 Docker-only skipped, 39 session SQL assertions, TypeScript 0, new-module ESLint 0, static review 0 and full diff hygiene clean. R028-01..07 source/local accepted. No production SQL, push, build, publish or deployed verification. Unsafe P2 carry-over source excluded; see specs/028-unified-commerce-sessions-release/evidence/phase-c/PHASE_C_HANDOFF.md and repair-state.md before continuing. Overall release remains NO-GO.

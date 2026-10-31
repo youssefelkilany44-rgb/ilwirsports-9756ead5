@@ -339,3 +339,16 @@ These repair checkboxes describe source/local acceptance only; SQL application a
 - [x] R028-06 [P1] Resolve checkout rails through the authorized order API and its verified persisted commerce_quote lines when the returned order has no joined order_items; never send an accidental empty discovery request. Owner: UI; linked R028-04.
 
 - [x] R028-07 [P1] Unify checkout display and payment enforcement behind an owner/valid-guest order resolver using verified frozen quote prices, identities and delivery capabilities; current-catalog edits must not alter quoted boost/digital payment semantics. Owner: server + UI; evidence: real hashed quote and owner/guest negative controls.
+
+### Phase R continuation — review findings (2026-11-01)
+
+- [x] R028-08 [P1] Repair truthful anonymous arena scores and current, active, realtime team sheets with recoverable error states. Owner: sessions_cfix; evidence: RED/GREEN behavioral tests and session-core checks; local commit `3df884e59`.
+- [x] R028-09 [P1] Reconcile existing webhook regression tests with atomic fulfilment and classify/fix the two baseline credential-test failures without weakening their intent. Owner: regression_cfix; local commit `ceb182e29`.
+- [ ] R028-10 [P1] Block generic `refunded` order transitions that bypass the provider refund workflow; direct server negative tests required. Owner: pending money worker.
+- [ ] R028-11 [P1] Serve the verified active DuitNow QR across checkout and league paths; close generic verification bypass and surface failed QR activation/restore/removal. Owner: pending money worker.
+- [ ] R028-12 [P1] Enforce advertised product tier restrictions through authoritative quote and claim paths or safely refuse unsupported configurations. Owner: pending.
+- [ ] R028-13 [P1] Repair product-launch audience mapping and report only channels actually queued by a supported dispatcher. Owner: pending.
+- [ ] R028-14 [P2] Repair guest digital receipt QR and account-link CTA using established guest flows. Owner: pending store worker.
+- [ ] R028-15 [P2] Correct historical payment-mode labels, double-subtracted refund analytics and unsupported deterministic product-copy claims. Owner: pending.
+- [ ] R028-16 [P1] Repair and review required p2 carry-over before integration, with compatibility, authorization and concurrency proof. Owner: pending.
+- [ ] R028-17 [P1] Complete and record seven-day candidate review, cross-spec task dispositions, migration reconciliation and remaining Phase C/D evidence. Owner: coordinator and independent reviewers.
