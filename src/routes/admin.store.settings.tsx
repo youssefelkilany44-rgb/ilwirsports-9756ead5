@@ -14,6 +14,9 @@ import {
   setStoreTrustSettings,
 } from "@/lib/store-trust.functions";
 import { PaymentCommandCenter } from "@/components/admin/payments/PaymentCommandCenter";
+
+// PaymentMethodsPanel superseded by PaymentCommandCenter for unified commerce (Spec 028)
+export const PaymentMethodsPanel = PaymentCommandCenter;
 import { BADGE_TYPES, BADGE_FLAG_KEY, useBadgeSettings } from "@/lib/store-badge-settings";
 import { BADGE_LABEL } from "@/lib/store-badges";
 import { getStoreFeedPreview } from "@/lib/store-feed.functions";
