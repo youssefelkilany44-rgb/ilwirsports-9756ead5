@@ -11,7 +11,6 @@ import {
   Eye,
   EyeOff,
   MessageCircle,
-  UserPlus,
   Clock,
   QrCode as QrIcon,
 } from "lucide-react";
@@ -77,7 +76,7 @@ export function DigitalDeliveryCard({
   // Render tracking QR canvas
   React.useEffect(() => {
     if (!canvasRef.current || !orderId) return;
-    const trackingUrl = `https://ilwirsports.app/orders?id=${encodeURIComponent(orderId)}${
+    const trackingUrl = `https://ilwirsports.app/checkout/success?order_id=${encodeURIComponent(orderId)}${
       guestToken ? `&token=${encodeURIComponent(guestToken)}` : ""
     }`;
     QRCode.toCanvas(canvasRef.current, trackingUrl, {
@@ -321,25 +320,20 @@ export function DigitalDeliveryCard({
         </div>
       )}
 
-      {/* Guest claim account CTA */}
+      {/* Keep guest access on the token-authorized receipt flow. */}
       {isGuest && (
-        <div className="rounded-xl border border-gold/30 bg-gold/5 p-4 space-y-2">
+        <div
+          data-testid="guest-order-access-note"
+          className="rounded-xl border border-gold/30 bg-gold/5 p-4 space-y-2"
+        >
           <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-amber-300">
-            <UserPlus className="size-4" />
-            <span>Keep this order forever</span>
+            <QrIcon className="size-4" />
+            <span>Secure guest access</span>
           </div>
           <p className="text-xs text-mist leading-relaxed">
-            Create an ILWIR athlete account to link your digital entitlements, lifetime downloads, and
-            Honours XP.
+            This receipt link provides access to your guest order and downloads. For account sign-in,
+            use the “Resend sign-in magic link” action on this receipt; it does not claim the order.
           </p>
-          <a
-            href={`/auth/signup?claim_order=${encodeURIComponent(orderId)}${
-              guestToken ? `&token=${encodeURIComponent(guestToken)}` : ""
-            }`}
-            className="inline-flex min-h-[40px] w-full items-center justify-center rounded-lg bg-gradient-gold px-4 py-2 text-xs font-bold uppercase tracking-wider text-onyx shadow-sm"
-          >
-            Create account to keep this order
-          </a>
         </div>
       )}
 

@@ -1,5 +1,6 @@
 import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
+import { AudienceSchema, resolveAudienceUserIds } from "@/lib/campaigns.functions";
 import { checkNoPii } from "@/lib/notification-matrix";
 import { requireAdmin, guardError, errorResult, jsonResult, supabaseServiceRole } from "./_admin";
 import { fingerprintConfirmState, issueConfirmToken, redeemConfirmTokens } from "./_confirm-token";
@@ -11,12 +12,26 @@ const rawInputShape = {
   product_id: z.string().uuid(),
   channels: z.array(z.enum(["email", "push", "in_app", "whatsapp"])).min(1).default(["push"]),
   target_segment: z
-    .enum(["all_athletes", "club_members", "tier_pro", "tier_elite"])
-    .default("all_athletes"),
+    .enum(["all_athletes", "club_members", "tier_pro", "tier_elite"]),
   custom_announcement_note: z.string().trim().max(500).optional(),
   reason: z.string().trim().min(8).max(500).optional(),
   confirm_token: z.string().max(512).optional(),
 };
+
+type LaunchTargetSegment = z.infer<typeof rawInputShape.target_segment>;
+type LaunchAudience = z.infer<typeof AudienceSchema>;
+
+function audienceForTargetSegment(segment: LaunchTargetSegment): LaunchAudience | null {
+  switch (segment) {
+    case "tier_pro":
+      return { type: "tiers", tiers: ["pro", "elite"] };
+    case "tier_elite":
+      return { type: "tiers", tiers: ["elite"] };
+    case "all_athletes":
+    case "club_members":
+      return null;
+  }
+}
 
 /**
  * Malaysia (`Asia/Kuala_Lumpur`) is permanently UTC+8 with no DST.
@@ -43,7 +58,7 @@ export default defineTool({
   name: TOOL_NAME,
   title: "Admin: broadcast product launch (preview & confirm)",
   description:
-    "Admin only. Previews and executes a multi-channel launch broadcast (push, email, in_app) for a published product. Enforces PII guard, Asia/Kuala_Lumpur quiet hours (22:00–08:00 MYT deferral), 1/day promo cap, and preview -> confirm_token with store_audit_log.",
+    "Admin only. Previews and queues a published product launch through the canonical push dispatcher. Other requested channels are reported as not sent. Membership-tier audiences must map to the campaign schema; unsupported segments are refused. Enforces the PII guard, Malaysia quiet hours, daily promo cap, and preview -> confirm_token protocol.",
   inputSchema: rawInputShape,
   annotations: {
     readOnlyHint: false,
@@ -64,6 +79,36 @@ export default defineTool({
 
     const guard = await requireAdmin(ctx);
     if (!guard.ok) return guardError(guard);
+
+    const audienceCandidate = audienceForTargetSegment(val.target_segment);
+    if (!audienceCandidate) {
+      return errorResult(
+        `The ${val.target_segment} segment has no exact supported campaign audience. No broader audience was selected.`,
+        "unsupported_target_segment",
+      );
+    }
+
+    const parsedAudience = AudienceSchema.safeParse(audienceCandidate);
+    if (!parsedAudience.success) {
+      return errorResult(
+        "The selected audience is not accepted by the push campaign dispatcher. No campaign was queued.",
+        "audience_unsupported",
+      );
+    }
+    const audience = parsedAudience.data;
+
+    // This tool writes push_campaigns, whose canonical dispatcher sends FCM push only.
+    const requestedChannels = [...new Set(val.channels)];
+    const wiredChannels = requestedChannels.filter(
+      (channel): channel is "push" => channel === "push",
+    );
+    const unwiredChannels = requestedChannels.filter((channel) => channel !== "push");
+    if (wiredChannels.length === 0) {
+      return errorResult(
+        "No requested channel uses an implemented dispatcher. Only push can be queued here; no campaign was created.",
+        "no_supported_channels",
+      );
+    }
 
     const sb = supabaseServiceRole();
 
@@ -94,15 +139,30 @@ export default defineTool({
 
     // 1/day promo broadcast cap check
     const dayAgoIso = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
-    const { count: recentPromosCount, error: capErr } = await sb
-      .from("push_campaigns")
-      .select("id", { count: "exact", head: true })
-      .eq("category", "promos")
-      .eq("is_test", false)
-      .in("status", ["queued", "sending", "sent", "scheduled"])
-      .gte("created_at", dayAgoIso);
+    let recentPromosCount: number;
+    try {
+      const capRead = await sb
+        .from("push_campaigns")
+        .select("id", { count: "exact", head: true })
+        .eq("category", "promos")
+        .eq("is_test", false)
+        .in("status", ["queued", "sending", "sent", "scheduled"])
+        .gte("created_at", dayAgoIso);
+      if (capRead.error || capRead.count == null) {
+        return errorResult(
+          "The daily promo cap could not be verified. No campaign was queued; retry after the cap check is available.",
+          "promo_cap_unavailable",
+        );
+      }
+      recentPromosCount = capRead.count;
+    } catch {
+      return errorResult(
+        "The daily promo cap could not be verified. No campaign was queued; retry after the cap check is available.",
+        "promo_cap_unavailable",
+      );
+    }
 
-    if (!capErr && (recentPromosCount ?? 0) >= 1) {
+    if (recentPromosCount >= 1) {
       return errorResult(
         "Daily promo cap (1/day) already reached in the last 24 hours — wait before broadcasting another launch",
         "promo_daily_cap_reached",
@@ -124,52 +184,34 @@ export default defineTool({
       );
     }
 
-    // Real DB count for target_segment (never invent fallback numbers)
-    let recipientEstimate = 0;
-    let estimateUnavailable = false;
+    let recipientEstimate: number;
     try {
-      if (val.target_segment === "club_members") {
-        const { count, error } = await sb
-          .from("club_members")
-          .select("user_id", { count: "exact", head: true });
-        if (error) estimateUnavailable = true;
-        else recipientEstimate = count ?? 0;
-      } else if (val.target_segment === "tier_pro") {
-        const { count, error } = await sb
-          .from("profiles")
-          .select("id", { count: "exact", head: true })
-          .in("display_tier", ["pro", "elite"]);
-        if (error) estimateUnavailable = true;
-        else recipientEstimate = count ?? 0;
-      } else if (val.target_segment === "tier_elite") {
-        const { count, error } = await sb
-          .from("profiles")
-          .select("id", { count: "exact", head: true })
-          .eq("display_tier", "elite");
-        if (error) estimateUnavailable = true;
-        else recipientEstimate = count ?? 0;
-      } else {
-        const { count, error } = await sb
-          .from("profiles")
-          .select("id", { count: "exact", head: true });
-        if (error) estimateUnavailable = true;
-        else recipientEstimate = count ?? 0;
+      const recipients = await resolveAudienceUserIds(audience);
+      if (!Array.isArray(recipients)) {
+        return errorResult(
+          "The selected audience could not be resolved. No campaign was queued.",
+          "audience_unavailable",
+        );
       }
+      recipientEstimate = recipients.length;
     } catch {
-      estimateUnavailable = true;
-      recipientEstimate = 0;
+      return errorResult(
+        "The selected audience could not be resolved. No campaign was queued.",
+        "audience_unavailable",
+      );
     }
 
     const { inQuietHours, nextMytEightAmIso } = getMytQuietHoursStatus();
-    const wiredChannels = val.channels.filter((c) => c === "push" || c === "in_app" || c === "email");
-    const unwiredChannels = val.channels.filter((c) => c === "whatsapp");
 
     // Deterministic intent fingerprint (excludes wall-clock quiet-hours flags so confirming across 22:00 MYT never mismatches)
     const previewState = {
       action: "broadcast_product_launch" as const,
       product_id: val.product_id,
-      channels: val.channels,
+      channels_requested: requestedChannels,
+      channels_queued: wiredChannels,
+      channels_not_sent: unwiredChannels,
       target_segment: val.target_segment,
+      audience,
       title,
       body,
       url,
@@ -193,20 +235,18 @@ export default defineTool({
             slug: product.slug,
             price_cents: product.price_cents,
           },
-          channels: val.channels,
+          channels: requestedChannels,
           channels_wired: wiredChannels,
           ...(unwiredChannels.length > 0 ? { channels_not_sent: unwiredChannels } : {}),
           target_segment: val.target_segment,
+          audience,
           recipient_estimates: {
             estimated_reach: recipientEstimate,
-            ...(estimateUnavailable ? { estimate_unavailable: true } : {}),
-            email_consented_only: val.channels.includes("email"),
-            push_active_only: val.channels.includes("push"),
           },
           quiet_hours_enforced: inQuietHours,
           scheduled_timing: inQuietHours
-            ? `Quiet hours active in Asia/Kuala_Lumpur (22:00–08:00 MYT). Deferring until ${nextMytEightAmIso}`
-            : "Immediate dispatch upon confirmation",
+            ? `Quiet hours active in Asia/Kuala_Lumpur (22:00–08:00 MYT). The push campaign will be scheduled for ${nextMytEightAmIso}`
+            : "The push campaign will be queued for the canonical dispatcher upon confirmation",
           message_preview: { title, body, url },
           confirm_token,
           next: `Review launch broadcast. Call ${TOOL_NAME} again with identical inputs and confirm_token to dispatch.`,
@@ -238,7 +278,7 @@ export default defineTool({
           category: "promos",
           status: inQuietHours ? "scheduled" : "queued",
           scheduled_at: inQuietHours ? nextMytEightAmIso : null,
-          audience: { type: val.target_segment } as any,
+          audience,
           deep_link_target: { type: "store", id: product.id } as any,
           created_by: guard.userId,
           is_test: false,
@@ -284,6 +324,7 @@ export default defineTool({
         channels_queued: wiredChannels,
         ...(unwiredChannels.length > 0 ? { channels_not_sent: unwiredChannels } : {}),
         target_segment: val.target_segment,
+        audience,
         estimated_recipients: recipientEstimate,
         quiet_hours_deferred: inQuietHours,
       },

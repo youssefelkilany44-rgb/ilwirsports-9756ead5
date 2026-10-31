@@ -14,24 +14,20 @@ const rawInputShape = {
   ]),
 };
 
-function buildDeterministicPillarCopy(title: string, category: string, specsStr: string) {
+function buildDeterministicPillarCopy(title: string, specsStr: string) {
   return {
-    headline: `${title} — Disciplined Athletic Craft`,
-    short_summary: `Engineered specifically for ${category || "athletes"}. Grounded in uncompromising durability, pure materials, and purposeful performance for training and match day.`,
-    bullet_highlights: [
-      `Pure athletic performance: designed for active agility and functional breathability`,
-      `Resilient construction: reinforced seam integrity withstands intensive training sessions`,
-      `Restrained aesthetic: obsidian and metallic foundation free of unnecessary synthetic clutter`,
-      `Specifications verified: built directly according to genuine manufacturer measurements`,
-    ],
+    headline: title,
+    short_summary:
+      "No product-specific copy was generated. Review the supplied specifications before writing product claims.",
+    bullet_highlights: [],
     pillar_alignment: {
-      iman: "Honors modesty and dignified athletic presence; compression and coverage respect prayer-ready boundaries.",
-      leadership: "Exemplifies high standards on and off the pitch through disciplined focus and restraint.",
-      workrate: "Engineered to endure grueling training sessions without premature breakdown or seam separation.",
-      ikhlas: "Zero artificial hype, fake scarcity, or fabricated claims — pure authenticity in materials and purpose.",
-      respect: "Respects opponents, teammates, and the sport itself through modest, honorable sportsmanship.",
+      iman: "Use sincere, respectful language without unsupported product claims.",
+      leadership: "Keep descriptions clear and grounded in supplied details.",
+      workrate: "Make no performance or durability claims unless the specifications support them.",
+      ikhlas: "Do not infer materials, construction, durability, or certification.",
+      respect: "Do not add claims beyond the supplied information.",
     },
-    raw_specs_grounding: specsStr.slice(0, 500),
+    raw_specs_grounding: specsStr,
   };
 }
 
@@ -39,7 +35,7 @@ export default defineTool({
   name: TOOL_NAME,
   title: "Admin: generate pillar copy (read-only draft)",
   description:
-    "Staff only (admin/super_admin/store_manager). Generates athlete-focused draft product copy and pillar alignment grounded strictly in the five ILWIR pillars (Iman, Leadership, Workrate, Ikhlas, Respect) and real specifications. Strictly read-only; never writes to the database, never invents reviews or scarcity, and always flags requires_owner_approval: true.",
+    "Staff only (admin/super_admin/store_manager). Returns an unpersisted product-copy draft for review against the supplied specifications. If model generation is unavailable, the fallback makes no product-specific claims and retains the raw specifications. Strictly read-only; never writes to the database, never invents reviews or scarcity, and always flags requires_owner_approval: true.",
   inputSchema: rawInputShape,
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
   handler: async (input: unknown, ctx) => {
@@ -62,7 +58,8 @@ export default defineTool({
         : JSON.stringify(val.raw_specs, null, 2);
 
     const category = val.category?.trim() || "sports";
-    let draftCopy = buildDeterministicPillarCopy(val.product_title, category, specsStr);
+    let draftCopy = buildDeterministicPillarCopy(val.product_title, specsStr);
+    let generationMode: "neutral_fallback" | "ai_draft" = "neutral_fallback";
 
     const key = process.env.LOVABLE_API_KEY || process.env.OPENAI_API_KEY;
     if (key) {
@@ -106,8 +103,9 @@ export default defineTool({
                   ? parsedAi.bullet_highlights
                   : draftCopy.bullet_highlights,
                 pillar_alignment: parsedAi.pillar_alignment || draftCopy.pillar_alignment,
-                raw_specs_grounding: specsStr.slice(0, 500),
+                raw_specs_grounding: specsStr,
               };
+              generationMode = "ai_draft";
             }
           }
         }
@@ -121,10 +119,15 @@ export default defineTool({
       {
         product_title: val.product_title,
         category,
+        raw_specs: val.raw_specs,
         copy: draftCopy,
+        generation_mode: generationMode,
         requires_owner_approval: true,
         persisted: false,
-        note: "This copy is a proposed draft grounded in specs. It requires owner/admin review before applying to a product.",
+        note:
+          generationMode === "neutral_fallback"
+            ? "No model-generated product copy was available. The neutral fallback and supplied specifications are retained for owner review."
+            : "This generated draft is not persisted. Verify every product-specific claim against the supplied specifications before applying it.",
       },
       "pillar_copy",
     );
