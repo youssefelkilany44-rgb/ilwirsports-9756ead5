@@ -1,3 +1,59 @@
+## 2026-10-30 — spec 027 safe-release convergence: US1–US6 source/local checkpoint (work/ms-1028 @ a19798752)
+
+**Nothing pushed, no migration applied, no deploy claimed, no live MCP call made, no Lovable
+message sent.** All work is uncommitted in this worktree; baseline `a19798752`.
+
+**Rows: 48 done / 7 open of 55** (49 planned + 6 appended by convergence). Open:
+`T038` (local half done, live browser-vs-assistant half blocked), `T045` (rendered sweep done,
+populated recap blocked by a missing service-role key), and convergence `C-T01`..`C-T05`.
+`C-T06` (five pre-existing MCP test failures) was repaired 2026-10-30.
+
+### Rendered run 2026-10-30 (T045 local half)
+`npm run dev` on `:8080` + headless Chrome, `375x812x3,mobile,touch`, `prefersReducedMotion: reduce`
+(verified `matchMedia(...) === true`). Eight routes opened. Public routes have **0 product
+overflow**; the populated session detail (`Sunday Kickabout`, 2/14 joined, MYR 6.00) measured
+`scrollWidth 375 = clientWidth 375`. `/profile` signed out is a real sign-in gate.
+**Blocked:** `.env` has no `SUPABASE_SERVICE_ROLE_KEY`, so `supabaseAdmin` throws and the session
+detail boundary replaces the page ("We couldn't load this session") and the recap route never paints
+("Something went wrong"). No populated screenshot, no deployed tap-through. Details, plus three
+defects recorded not repaired, in `evidence/us6-rendered-acceptance.md`; blocker #11 in
+`evidence/external-blockers.md`. `public/version.json` reverted after the run.
+
+### Source/local proof
+- Spec 027 suites: **11 files / 142 tests / 0 failed**.
+- `027 023 026` filters: **120 files / 1,341 tests / 0 failed**.
+- `tsc --noEmit` exit 0 with `--max-old-space-size=8192` (`npm run typecheck` OOMs at default heap).
+- `npm run build` exit 0 (client built in 1m 51s, Nitro `.output/nitro.json`).
+- Repo-wide `npm run lint` is **red** (55,396 pre-existing errors). The six new files lint clean;
+  `lineup.server.ts` keeps its pre-existing `no-explicit-any` debt.
+- Evidence: `specs/027-safe-release-convergence/evidence/` (13 files) and
+  `specs/027-safe-release-convergence/final-report.md`.
+
+### What changed (product)
+- `sessions.new.tsx`: persisted-UUID gate, delayed/unknown outcome, recovery panel, no auto-retry;
+  fixed the 350 ms draft debounce that rewrote a cleared draft after a successful create.
+- Bench per team through `position_limits.SUB` (wizard, edit sheet, assistant
+  `host_set_lineup`), no migration, no capacity change; `LineupView` gained `capacity`.
+- Realtime: participant all-events + lineup spots/settings invalidation + `SUBSCRIBED` and
+  visibility reconciliation; failed lineup reads no longer look like "off".
+- Marketplace export: source-backed rows only, structured rejections, selection-aware scope,
+  digital excluded, `templateStatus: provisional`.
+- Recap: failure-aware story read (`failed` ≠ `absent`), `RecapStoryLink` with five honest states,
+  admin-only "Turn into article" removed.
+- Test-only: two `@tanstack/react-start` mocks gained `createMiddleware`/`client`/`server`.
+
+### Blocked (one owner action each; see `evidence/external-blockers.md`)
+Live MCP/database access · marketplace workbooks · HitPay sandbox webhook · second account ·
+deployed build identity · devices · TestSprite staging URL · live prayer/Overpass probe.
+
+### Runner traps (unchanged, repeat)
+`npx vitest` is the wrong binary — use `node ./node_modules/vitest/vitest.mjs` with
+`.tmp/vitest.unit.config.ts` and the pinned-runner loader; run from the worktree root; `npm run
+typecheck`/`build` rewrite `public/version.json` (revert it); `npm run build` takes ~6 min wall
+time. See `specs/027-safe-release-convergence/evidence/local-gates.md` for the full list.
+
+---
+
 ## 2026-10-30 (later) — spec 007 converge: admin guides, tab i18n, crawlability, RTL, final report (work/ms-1028 @ dbcc79072)
 
 Four commits since `68664e7f8`: `bbd893df4` (T020 + T051 JSX layer), `341e5d262`

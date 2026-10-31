@@ -58,6 +58,7 @@ qa-out-0914/
 
 # Test-run temp artifacts (build-version-emitter + vitest config cache).
 # Left behind when the sandbox bulk-delete guard blocks the test's own cleanup.
+.tmp/
 .bumpver-*/
 vitest.config.ts.timestamp-*.mjs
 .t208-fixture-*/

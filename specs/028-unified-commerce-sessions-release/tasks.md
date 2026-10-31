@@ -1,0 +1,328 @@
+# Spec 028 — Tasks (for the Phase B implementer)
+
+Format: `T### [P?] [Lane] [Pri] Title — path`. `[P]` = can run in parallel inside its lane. Fields absent → WORKER_PROMPT §Defaults. Every task starts with R0 (`git log --all --grep T###` + `rg`). Every UI task follows DESIGN_SYSTEM_LUXURY §3–§7. "Skills" are search keywords for the skills index; always also run auto-discovery.
+
+---
+## L0-VERIFY (single writer, runs first, blocks all lanes)
+
+### T001 [L0] [P0] Inventory unpushed multi-rail WIP — `specs/028-unified-commerce-sessions-release/evidence/r0-inventory.md`
+- Do: in `w-ms-1028`: `git status --porcelain`, `git log --oneline origin/main..HEAD`, `git diff --stat`, `git stash list`. For each path in plan.md file map, mark PRESENT / PARTIAL / ABSENT with 1-line proof (function names found via `rg -n`). List the 45+ dirty paths.
+- Keep: every local change. Wrong: `git stash`, `reset`, `checkout --`, `clean`.
+- Proof: SOURCE. Done when the table covers every plan.md row.
+- Skills: git, verification-before-completion, deep-research.
+
+### T002 [L0] [P0] Preserve WIP as commits — branch `work/028-l0-verify`
+- Do: create the branch from local HEAD `a197987527`; commit the dirty paths grouped by lane (`git add <paths>`), message `chore(028): preserve multi-rail WIP <group>`. Run tsc. Then `git merge --no-ff origin/main` (bot commits `0d90beb8..9a387626`); resolve conflicts preferring origin for files outside plan.md; record conflicts.
+- Wrong: `git add -A`, committing `skills-external.zip`, `.env*`, `.tmp/`.
+- Proof: tsc 0 errors; `git log --oneline -15` in lane file. All lane worktrees branch from this result.
+- Skills: git, receiving-code-review.
+
+### T003 [L0] [P0] Reconcile 20261031000000 file vs live — `evidence/r0-migration-reconcile.md`
+- Do: list every object in `supabase/migrations/20261031000000_multirail_payment_orchestration.sql`; run quickstart Q2–Q6, Q11–Q14 (SELECT only). Table: object · in file · live · match?. Paste Q8, Q9, Q13 outputs for L1/L4.
+- Wrong: editing that migration. Proof: REAL_DB (read-only).
+- Skills: database-migrations, supabase. Expert: database reviewer.
+
+### T004 [L0] [P0] Drift dispositions for 9 unapplied migrations — `evidence/r0-migration-drift.md`
+- Do: for each file in PIP G6: list objects, probe live (Q7 pattern), classify NO-OP-COMPATIBLE / NEEDS-APPLY / CONFLICT, note lock risk (tables touched, row counts via `select count(*)`).
+- Proof: REAL_DB read-only. Output consumed by Phase C C2/C3.
+
+### T005 [L0] [P1] Patch Supabase types to live — `src/integrations/supabase/types.ts`
+- Do: add live columns/fns only (hitpay_settings 14 cols, public_payment_methods, payments.receipt_*, 3 admin RPCs, get_public_payment_methods) + M1/M2 columns marked as optional reads guarded in code. Never add objects from unapplied migrations except M1–M3.
+- Proof: tsc 0. Negative: `rg "product_type" src/integrations` = 0.
+
+### T006 [L0] [P2] Ledger recount — `evidence/r0-ledger.md`
+- Do: `node scripts/build-task-ledger.mjs` (static script, allowed) or count `- [ ]` per spec 022–027 `tasks.md`; resolve "200 vs 364" with per-spec numbers; map 026/027 open rows to Spec 028 tasks or BACKLOG.
+
+---
+## L1-PAY (backend payments)
+
+### T010 [L1] [P0] Settings functions finish — `src/lib/hitpay-settings.types.ts`, `.server.ts`, `.functions.ts`
+- Purpose FR-001/009. Do: implement/verify every fn in contracts §Server functions with Zod `.strict()`, admin check, RPC calls, `active_mode` mapping, masks (last 4). Audits via RPC/`admin_audit_log` actions `payment.rail_mode_toggled`, `payment.hitpay_secrets_updated`, `payment.hitpay_mode_switch`, `payment.domain_rule_updated`, `payment.manual_rails_updated`.
+- Wrong: returning secrets; writing to `payment_audit_logs`; calling service client from client code.
+- Proof: tsc; `rg -n "api_key|salt" src/routes src/components` shows only masked fields. Negative: unknown key in input → `[invalid_input]`.
+- Skills: hitpay, payments, security-review. Expert: payments-billing engineer.
+
+### T011 [L1] [P0] Runtime selector — `src/lib/hitpay-runtime.server.ts`
+- Do: `resolveHitpayRuntime()` → `{ mode, apiBase, apiKey, salts: [active, standby?] }`; bases `https://api.sandbox.hit-pay.com` / `https://api.hit-pay.com`; missing key/salt → throw `[hitpay_not_configured]`; `resolveDomainRails(domain)` from projection. Keep `hitpay-mode.ts` pure.
+- Negative: mode=live with no live key → error, never sandbox fallback.
+
+### T012 [L1] [P0] Webhook dual-salt verify — HitPay webhook route
+- Do: verify HMAC with active salt, then standby; `crypto.timingSafeEqual` on equal-length buffers; dedupe via `webhook_events`; keep paid CAS `639feb1e` untouched; log `salt_slot: active|standby` only.
+- Negative: wrong signature → 401, no state change. Proof: SOURCE + read-only `webhook_events` sample.
+
+### T013 [L1] [P0] Migration M1 rail readiness — `supabase/migrations/20261101090000_payment_rail_effective_availability.sql`
+- Do: data-model §M1 exactly; fill VERIFY spots from T003 outputs. Proof: SOURCE (Phase C applies). Negative documented: has_qr=false ⇒ duitnow_ready=false.
+- Skills: database-migrations, security-review.
+
+### T014 [L1] [P0] DuitNow proof + OCR — `src/lib/duitnow-ocr.functions.ts`
+- Do: `submitDuitNowProof` (contracts): verify order ownership or guest token; file in private bucket; `payments.provider_ref`=path; set payment+order `pending_review`; OCR via the AI-vision pattern in `payments-flow.functions.ts` (8 s timeout, failure → `receipt_status='ocr_failed'`, still reviewable). Never set paid.
+- Wrong: public bucket; trusting OCR amount for payment.
+
+### T015 [L1] [P0] Approve / Reject manual — `src/lib/payments-flow.functions.ts`
+- Do: approve → call the same paid-CAS function the webhook uses; reject → note ≥ 5 chars, order back to `pending` or `failed` per existing flow; confirm token; audit `payment.manual_approved|rejected`; queue sort Elite, Pro, others, oldest (`member_tier_snapshot`).
+- Negative: approving twice → second returns `[already_paid]`, no duplicate entitlement.
+
+### T016 [L1] [P0] GO LIVE gate — `switchHitpayMode`
+- Do: live requires `confirm_phrase === 'GO LIVE REAL MONEY'` + live probe (authenticated GET to a harmless HitPay endpoint with 8 s timeout; non-2xx → `[hitpay_live_probe_failed]`). Code only — executing the switch is OWNER-GATED.
+
+---
+## L2-ADMIN-PAY (UI)
+
+### T020 [L2] [P1] PaymentCommandCenter shell + Telemetry Header — `src/components/admin/payments/PaymentCommandCenter.tsx`, `TelemetryHeader.tsx`; mount in `src/routes/admin.store.settings.tsx` replacing `PaymentMethodsPanel`
+- UI: title "HitPay Payment Architecture"; badge `[ ACTIVE: SANDBOX ]` amber pulse / `[ ACTIVE: LIVE (REAL MONEY) ]` emerald; counters today: payments, pending review, webhook failures (tabular); "updated N s ago".
+- Proof: tsc; `rg PaymentMethodsPanel src` = only the old file or 0. Skills: react-patterns, frontend-design, accessibility.
+
+### T021 [L2] [P1] Domain Flexibility Matrix — `DomainMatrix.tsx`
+- UI: rows = domains from `domain_rules` keys (do not hardcode; R0 shows them), cols HitPay / DuitNow / WhatsApp; cell switch with optimistic toggle + rollback; tile states Ready (emerald) / "Enabled · Not configured" (amber) / Off (muted); digital row HitPay locked on with tooltip "Digital items are paid online only".
+
+### T022 [L2] [P0] Dual secret cards — `SecretCards.tsx`
+- UI: Sandbox and Live cards, fields API key / Salt / Standby salt (password inputs, show-once), "Saved Key: ****xxxx | Saved Salt: ****xxxx", toast "Saved to encrypted vault", webhook URL with "Copy URL" (`https://ilwirsports.app/api/public/webhooks/hitpay`). Mode switch button opens confirm dialog requiring the typed phrase.
+- Wrong: echoing secrets back into inputs after save.
+
+### T023 [L2] [P1] WhatsApp & DuitNow setup — `ManualRailsCard.tsx`
+- UI: WhatsApp number (E.164 hint "+60…"), DuitNow account name/number, QR upload with preview (image only, ≤ 5 MB), readiness checklist with ticks.
+
+### T024 [L2] [P1] Live Transaction & Webhook Stream — `TransactionStream.tsx`
+- UI: columns Time · Rail · Mode · Entity · Status · Amount · Action; realtime `admin:payments`; row-flash on new; 50 rows, "Load more"; mobile = stacked cards.
+
+### T025 [L2] [P0] Manual review queue — `ManualReviewQueue.tsx` in `src/routes/admin.payments.tsx`
+- UI: Elite/Pro gold badge first; receipt via signed URL (zoom); OCR fields with confidence chip; buttons "Approve & Fulfil" (emerald) / "Reject with Note" (danger, note required); AsyncButton lifecycle.
+
+---
+## L3-STOREFRONT (buyer journey)
+
+### T030 [L3] [P0] Realtime rails hook — `src/lib/use-realtime-payment-methods.ts`; shim `src/lib/store-payment-settings.ts`
+- Do: TanStack Query on `getPublicPaymentMethods({domain})` + channel `rails:public` → invalidate; 15 s polling on channel error; returns `{ rails: Array<{id, ready, label}>, isLive, isReconnecting }`. Old module re-exports the new hook (LZ deletes it if 0 refs).
+- Proof: tsc; `rg "store-payment-settings" src` lists only the shim. Negative: all rails not ready → checkout shows "Payments are being set up — message us on WhatsApp" only if whatsapp_ready, else "Checkout is paused, please try again shortly".
+- Skills: supabase-realtime, react-query, react-patterns.
+
+### T031 [L3] [P1] Catalog chips + search — `src/components/store/Storefront.tsx`, `src/routes/_tabs.store.tsx`
+- UI: horizontal chip rail (snap scroll, 44 px) All / Physical Gear / Digital Drills / Community Free / Member Exclusive; filters: kind from `metadata.product_kind` (verify key in R0), Free = price_cents 0, Member Exclusive = `metadata.tier_restriction` not none; 250 ms debounced search on title; URL params `?c=&q=` (back button works); empty state "Nothing here yet — explore All gear" + CTA; skeleton grid 2 cols at 375.
+- Wrong: fetching all products client-side when a server filter already exists (check first).
+
+### T032 [L3] [P1] PDP upgrade — `src/components/store/ProductDetail.tsx`, `ProductGallery.tsx`, new `PillarGuaranteeCard.tsx`, `src/routes/_tabs.product.$slug.tsx`
+- UI: swipe gallery (aspect 4:5, dots, pinch zoom optional), video tile (poster, muted, playsinline, lazy) from `video_url`; variant chips S M L XL Custom (Custom → WhatsApp click-to-chat with prefilled product); "Notify Me" at stock 0 only via the existing restock mechanism (`rg -n restock`; if none → hide button and file BACKLOG); price block shows server tier price for signed-in tiers; Pillar card only when `metadata.pillar_guarantee_approved === true`; FAQ accordion from `metadata.faq` if present; JSON-LD Product + Offer (MYR, availability) without AggregateRating; OG title/description/image in route head.
+- Proof: tsc; view-source JSON-LD valid (Phase D Rich Results). Skills: seo, structured-data, frontend-design.
+
+### T033 [L3] [P0] CartDrawer with server quote — new `src/components/store/CartDrawer.tsx`, `Cart.tsx`
+- UI: right drawer 320 ms; lines with qty stepper (optimistic, server re-quote debounced 300 ms); totals ONLY from `calculateCommerceQuote` response; free-shipping meter (meter-fill) using quote's threshold; tier line e.g. "Pro Member 15% Savings Applied + 50 Honours Points Earned" composed from quote fields (never literals); sticky "Checkout" CTA with safe area.
+- Wrong: summing prices in the client. Negative: quote fails → totals hidden, "Recalculating…" + retry, Checkout disabled.
+
+### T034 [L3] [P0] Checkout rails + rules — `src/components/store/Checkout.tsx`, `src/routes/checkout.tsx`, `checkout.guest.tsx`
+- Do: rails from T030 filtered by domain `store`; digital-only cart → HitPay only (server also enforces; reject `[rail_not_allowed]`); guest path collects email+phone+address; client sends only `{items:[{variant_id,quantity}], promo_code?}`; idempotency key per attempt; AsyncButton.
+- Negative: tamper payload with price → server ignores (quote hash).
+
+### T035 [L3] [P1] Confirmation page — `src/routes/checkout.success.tsx`, `orders.tsx`
+- UI: order number large tabular, status chip live (realtime orders), tracking QR (existing QR lib), downloads list from `order_entitlements`, WhatsApp support button (click-to-chat with order number), guest "Create account to keep this order" claim CTA; DuitNow path shows "In review — usually within <owner SLA> " (text from settings, else omit time).
+
+### T036 [L3] [P1] Memberships + league entry rails — memberships route and league-entry checkout route (find via `rg -n "store-payment-settings|getPublicPaymentMethods" src/routes`)
+- Do: switch to T030 hook with domains `memberships` / `league_entry` (verify domain keys).
+
+### T037 [L3] [P1] AsyncButton lifecycle — reuse existing if `rg -n "AsyncButton|LoadingButton" src/components` finds one; else `src/components/ui/async-button.tsx`
+- States idle → pending (spinner, `aria-busy`, disabled) → success (check 600 ms) → error (shake + message, retry). Prevent double submit. Use in T022, T025, T033–T035, T041.
+
+---
+## L4-ADMIN-OPS
+
+### T040 [L4] [P0] Migration M2 production lock — `supabase/migrations/20261101091000_order_production_lock.sql`
+- Do: data-model §M2; fill audit insert from T003 Q13 output. Proof SOURCE.
+
+### T041 [L4] [P0] Order transitions — `src/lib/store-admin.functions.ts`, `src/routes/admin.orders.$id.tsx`
+- Do: `transitionOrder` with allowed map (spec FR-031), SQL CAS `where status = <from>`; shipped requires carrier + tracking_number, builds `tracking_url` from the official J&T Malaysia URL (verify on jtexpress.my, record the URL in lane file); `setOrderProductionLock` → M2 RPC (guard: if RPC missing, return `[feature_pending_migration]`); notifications via existing senders (T045).
+- UI: horizontal stepper Pending → Paid → Production Locked → Packed → Shipped → Delivered with current step emerald; next-action primary button only.
+
+### T042 [L4] [P1] Realtime orders list — `src/routes/admin.orders.tsx`
+- UI: channel `admin:orders`; INSERT → ding (short local audio asset, only after a user gesture), row-flash, title badge "(n) new"; mute toggle persisted in `localStorage`; reduced motion → badge only; filters by status chips; mobile cards.
+
+### T043 [L4] [P2] Packing slip — `src/routes/admin.orders_.$id.slip.tsx`
+- UI: print CSS for A4 and 80 mm (`@page` + toggle), SKU table, QR (order id), address, notes, signature line, ILWIR mark (existing asset).
+
+### T044 [L4] [P1] Live SQL analytics — `getStoreAnalytics` in `store-admin.functions.ts`, `src/routes/admin.store.analytics.tsx`
+- Do: one server fn, ranges 24h/7d/30d/all with previous-period deltas; GMV = sum total_cents of paid/packed/shipped/delivered; net subtracts refunds; AOV; UPT from order_items; funnel counts from `analytics_events.name` (list distinct names first; map views/cart/checkout/payment); top 10 and low stock (stock ≤ 3); guest→registered = guest orders whose email later has a user.
+- UI: KPI cards with number-tick, sparkline (existing chart lib only), "updated N s ago", auto refresh 60 s.
+- Wrong: new tracking SDK.
+
+### T045 [L4] [P1] Buyer notifications — existing email/push senders
+- Do: on paid/shipped/delivered send once (idempotency key `order:<id>:<status>`); respect consent for non-transactional only.
+
+---
+## L5-MCP
+
+### T050–T054 [L5] [P1] Five tools — `src/lib/mcp/tools/admin-create-advanced-product.ts`, `admin-attach-product-video.ts`, `admin-generate-pillar-copy.ts`, `admin-broadcast-product-launch.ts`, `admin-get-store-analytics.ts`
+- Do: contracts §MCP tools mapping; copy the structure of an existing store tool (`rg -n "store_create_product_from_json" src/lib/mcp`); mutations use `mutation-protocol.server.ts` + `_confirm-token.ts` + `store_audit_log`; pillar copy never writes and flags `requires_owner_approval`.
+- Proof: tsc; registry count script or `rg -c "name:" src/lib/mcp/index.ts` → 155. Skills: mcp-server-patterns, security-review.
+
+### T055 [L5] [P1] Registry + parity audit — `src/lib/mcp/index.ts`, `evidence/mcp-parity.md`
+- Do: register 5 tools; write session control parity matrix (contracts §Session control) host/player/admin/staff + staff links; gaps → BACKLOG rows with proposed tool names.
+
+---
+## L6-SESSIONS-ARENA
+
+### T060 [L6] [P0] R1 service-role crash — `src/routes/sessions.$sessionId.tsx` + offending import chain
+- Do: find why the public path reads `SUPABASE_SERVICE_ROLE_KEY` (`rg -n "SUPABASE_SERVICE_ROLE_KEY|supabaseAdmin" src`); move to `*.server.ts` behind a server fn; wrap each section in its own error boundary with retry.
+- Negative: unset key in a local env read → page still renders public sections.
+
+### T061 [L6] [P0] R2 anon match-state — `use-session-detail-realtime.ts`, `ArenaLiveStrip`
+- Do: anon → no authenticated `session_match_state` query/subscription; render static snapshot from public data + "Sign in to follow live" (D7).
+
+### T062 [L6] [P1] Migration M3 + lineup realtime — `supabase/migrations/20261101092000_realtime_session_lineup_spots.sql`, `use-session-detail-realtime.ts`
+- Do: data-model §M3; subscribe lineup spots on `session:<id>:detail`, invalidate lineup query; DELETE checks `old.session_id`.
+
+### T063 [L6] [P1] Bench SUB — `src/components/sessions/LineupPitch.tsx`
+- UI: bench row under pitch, quick toggle "Move to bench"/"Bring on", counts vs `view.positionLimits.SUB`, full → disabled with "Bench full (n/n)".
+
+### T064 [L6] [P1] Hide host guide on public — recap/payment surfaces
+- Do: `rg -n HostSurfaceGuideSlot src`; render only for host role on host surfaces.
+
+### T065 [L6] [P1] Review link + share — session recap
+- UI: "Rate this session" card linking `/session/<slug>/review`; WhatsApp share via `openWhatsAppShare` (`@/lib/external-open`) context `session_review_share`.
+
+### T066 [L6] [P2] TeamSheetDrawer + spectator mirror — new `src/components/sessions/TeamSheetDrawer.tsx`
+- UI: bottom drawer listing teams (`session_teams` name/color), players by display_name, captains; read-only mirror for spectators.
+
+### T067 [L6] [P1] Arena layout — `src/routes/sessions_.$sessionId.arena.tsx`, `src/lib/arena-engine.tsx`
+- UI: portrait stacked / landscape 3-col (`@media (orientation: landscape)`), `ArenaDigits` clamp, 56 px control bar [+1 Goal] [Pause] [-1], safe areas, 320 px; keep 250 ms tick and `fireBuzzer`; wake lock if supported.
+
+### T068 [L6] [P2] QuickKickoffCard — new `src/components/sessions/QuickKickoffCard.tsx` in host route
+- UI: "3 of 10 checked in · Kickoff in 20 mins" (live counts/time), [Launch Arena] [Scan Player QR], progress ring.
+
+### T069 [L6] [P2] Poll share — new `src/lib/poll-share.ts`
+- Do: `sharePollToWhatsApp({slug, pollId, sessionTitle, question})` lines exactly: "📊 *ILWIR SQUAD POLL*", "⚽ *${sessionTitle}*", "❓ *${question}*", "👉 *Vote live in 1 tap:*", `https://ilwirsports.app/sessions/${slug}?tab=polls#poll-${pollId}`, "_No ego. Just ILWIR._"; context `session_poll_share`; URL-encode via existing helper.
+
+### T070 [L6] [P2] Chat delivery states — `src/routes/sessions_.$sessionId.chat.tsx`
+- UI: sending (clock, 60 % opacity) → sent (tick) → failed (red, "Tap to retry"); client id dedupe; keep `safeSubscribe`.
+
+### T071 [L6] [P0] QR nonce + host_attested + XP — check-in path, `rsvp.functions.ts`
+- Do: verify nonce single-use + expiry; `host_attested` badge when host marks manually; XP awarded only where `attended_at is not null`. ESCALATE if RLS change needed.
+
+### T072 [L6] [P1] Prayer / Overpass hardening — `rg -n "overpass|prayer" src`
+- Do: 8 s timeout, AbortController, cache last good (localStorage, 24 h), 429 back-off, auth check on any server proxy, friendly empty state.
+
+---
+## L7-MARKETPLACE + FEEDS
+
+### T080 [L7] [P1] Template assets — `src/assets/marketplaces/tiktok-20261024.xlsx`, `shopee-2026-10-29.xlsx`
+- Do: copy from `C:\Users\joo\Downloads\Tiktoksellercenter_batchupload_20261024_template.xlsx` and `Shopee_mass_upload_2026-10-29_basic_template.xlsx` (owner file; if missing → ESCALATE). Ensure `.gitattributes` binary.
+
+### T081–T082 [L7] [P1] TikTok + Shopee parity — `src/lib/store/marketplace-template.ts`, `template-xlsx.ts`
+- Do: read sheet names + header rows from the template at export time; fill rows by header name; image columns = public 1200 px URLs (main + up to 8); category/HS/tax codes from `products.metadata`; `templateStatus` `tiktok.v2`/`shopee.v2`; write `evidence/marketplace-template-parity.md` (sheet · header count · match).
+
+### T083 [L7] [P1] Parcels — `parcel-export*.ts`
+- Do: `getParcel(product)` reads `product_parcels` when table exists (`to_regclass` via server fn) else `metadata.parcel {weight_g,length_cm,width_cm,height_cm}`; missing → preflight reject.
+
+### T084 [L7] [P1] Preflight panel — `admin.store.products` route
+- UI: per product checks (image 4:5 ≥ 1200, price > 0, SKU, parcel, category code) with chips; "Rejected" sheet in workbook with reasons.
+
+### T085 [L7] [P1] Feed filters — `/api/public/store-feed/google.xml`, `meta.csv`, `tiktok.csv`
+- Do: exclude inactive, zero price, deleted variants, missing 4:5 1200 px main image.
+
+---
+## L8-COMMS
+
+### T090 [L8] [P0] WhatsApp transactional flag — `src/lib/whatsapp/*`
+- Do: flag `whatsapp_transactional_enabled` (existing settings/flags mechanism; default false); send only with opt-in record (tables from 20261028100000 once applied; until then return `[feature_pending_migration]`) + approved template name + daily cap.
+
+### T091 [L8] [P1] Auto review links — `src/lib/whatsapp/*`, session end hook in `automation.server.ts`
+- Do: after session ends, for attended + opted-in participants enqueue one review-link message (idempotent `review:<session>:<user>`); quiet hours.
+
+### T092 [L8] [P0] Campaign compliance — campaign send fns (`admin_send_promo_campaign`, email campaigns)
+- Do: recipients = consented only (`marketing_email_consent`), opt-out link + header, quiet hours 22:00–08:00 MYT defer, preview step → confirm token → send, per-user cap (1/day), log to `notification_campaigns`.
+
+### T093 [L8] [P1] Push path check — FCM registration + `fcm_tokens`, `fcm_sw_failures`
+- Do: read-only review; fix only proven defects; prepare Phase D emulator steps in lane file.
+
+### T094 [L8] [P2] Reminders — `reminders.server.ts`
+- Do: idempotency keys + quiet hours.
+
+---
+## LZ (last)
+
+### T099 [LZ] [P0] Self-audit — `evidence/lz-self-audit.md`
+- Do: every T### has DONE/ESCALATED with proof; tsc 0; `git diff --check`; `review-diff.cjs`; grep bans (`console.log` new, `any`, `@ts-ignore`, secrets, `.test.`); write-set violations; shim removal; FR→T coverage from analyze.md. Print `BUILD CONVERGED — READY FOR REVIEW`.
+
+---
+## Phase C carry-over (executed by PHASE_C_PROMPT, not Phase B)
+| Row | Action | Disposition |
+|---|---|---|
+| C0 | Fetch main `9a387626`; bot-sync 4 commits; re-check `previewAuthStorage.ts` A-B-A guard | SHIP |
+| C1 | Branch triage: L0–L8 branches + `work/ms-1028` `08fb7f5a` + local `work/p2-*` (merge order p2-02→p2-03→p2-07→p2-01→p2-06→p2-08) | SHIP |
+| C2 | Migration dispositions from T004 | SHIP |
+| C3 | Apply migrations chronologically (plan.md order) with dry run, lock_timeout, read-back, record rows | OWNER-GATED (production SQL) |
+| C4 | Regenerate/patch types after C3 | SHIP |
+| C5 | Review diffs by lane (P0 lanes first: L1, L4, L6, L8) | SHIP |
+| C6 | Marketplace parity verify | SHIP |
+| C7 | Build identity check (`bump-version.mjs`, `REQUIRE_BUILD_SHA=1`) | SHIP |
+| C8 | Gates: tsc, review-diff, verify-repo-info, diff --check, CI workflows green or RUNNER_DEAD proven | SHIP |
+| C9 | Push to main through guard, Lovable sync, Publish | OWNER-GATED |
+| C10 | Bus snapshot to `SPEC_DIR/bus-snapshot/`, handoff, Phase D trigger | SHIP |
+| Spec 014 items | P1 attendance nonce → T071; XP attended_at → T071; session_chat RLS → C5 review; `apply_membership_event` guard → C5; CLS re-measure → Phase D; PR #10/#11 → close as superseded after Phase D GO | PHASE D / BACKLOG-OBSOLETE |
+| 026 T027 Mapbox, T057 WhatsApp connector | owner tokens | OWNER-GATED |
+
+
+---
+## Amendment A1 tasks (2026-10-31 17:28) — read `amendments/A1-rail-scoping-digital-qr.md` first
+Same format and rules as above. These tasks are part of Phase B. They run in the lane shown, after that lane's existing tasks unless marked BEFORE.
+
+### T100 [L0] [P0] A1 evidence (read-only) — `evidence/a1-rails-evidence.md`
+- Do: Q18–Q21 (A1 §Quickstart). `rg -n "domain_rules|resolveDomainRails|getPublicPaymentMethods" src` on local WIP (main has 0 hits: matrix code is only in local WIP). Find the payment entry for each of memberships, power_up/boosts, flex league and **team league** (`rg -n "hitpay|createPayment|checkout" src/lib/*league* src/lib/*membership* src/lib/*boost* src/lib/*power*`). Record file:function for each, and whether it can reach DuitNow or WhatsApp today.
+- Proof: SOURCE + REAL_DB read-only.
+
+### T101 [L1] [P0] Migration M4 — `supabase/migrations/20261101093000_rail_scoping_and_product_rails.sql`
+- Do: A1 §M4 exactly. Domain lock, `products.payment_rails`, the power_up check, `store_duitnow_qr_history`, and the `duitnow_ready` amendment to M1. Phase C applies it.
+- Negative: `update products set payment_rails='{"hitpay":false,"whatsapp":true,"duitnow":false}' where product_kind='power_up'` must fail the check.
+
+### T102 [L1] [P0] Server rail resolver + enforcement — `src/lib/payment-rails.server.ts` (new); call sites from T100
+- Do: `resolveCheckoutRails({ domain, items })` per FR-102. Enforce it inside every create-payment path (store checkout, guest checkout, memberships, boosts, flex entry, team-league entry): the selected rail must be in the result, else `[rail_not_allowed_for_domain]` / `[no_common_payment_rail]`. Total 0 → free-claim path only.
+- Wrong: trusting a client-sent rail list; duplicating the rule in UI code.
+
+### T103 [L1] [P0] Store DuitNow QR studio backend — `src/lib/hitpay-settings.functions.ts` (+ `.server.ts`)
+- Do: `uploadStoreDuitNowQr` (preview: decode via `payment-qr-verify.server.ts`, return merchant name + checks + diff_hash) → `confirmStoreDuitNowQr` (writes `hitpay_settings.duitnow_qr_image_url`, `duitnow_account_name` = decoded merchant name unless owner overrides, `duitnow_qr_verified_at`, history row) → `restoreStoreDuitNowQr(history_id)` → `removeStoreDuitNowQr`. Audit `payment.duitnow_qr_uploaded|restored|removed`.
+- Negative: non-MY or bad-checksum QR → `[duitnow_qr_invalid] <reason> — upload a clear, uncropped DuitNow QR`.
+
+### T104 [L1] [P1] Migration M5 + code delivery — `supabase/migrations/20261101094000_product_license_codes.sql`, paid-CAS fulfilment
+- Do: A1 §M5. Assign codes inside the same transaction as entitlement creation (`for update skip locked`). Out of codes → the order stays paid, entitlement `status='awaiting_code'`, admin alert. Never oversell silently.
+
+### T105 [L1] [P1] Digital types + upload allow-list — `store_create_digital_upload` / `store_attach_digital_asset` server paths
+- Do: allow-list A1 §Digital types; magic-byte sniff (`file-type` pattern or manual signatures) must match the extension; 200 MB cap kept; `metadata.digital_type` written.
+- Negative: `.exe/.apk/.js/.html/.svg` → `[file_type_not_allowed]`.
+
+### T106 [L2] [P0] Domain matrix lock + QR studio UI — `DomainMatrix.tsx`, `ManualRailsCard.tsx`
+- Do: locked cells for the four HitPay-only domains (lock icon, tooltip "HitPay only · owner rule", not clickable). QR studio: drop zone → decoded preview card (merchant name, checks ✓/✗) → "Use this QR" → live QR thumbnail + history list with Restore. Follow DESIGN_SYSTEM_LUXURY §3–§7 (emerald success pulse, reduced motion respected).
+
+### T107 [L4] [P0] Per-product rail toggles — product editor (find via `rg -n "ProductEditor|admin.store.products" src`), `updateProductPaymentRails` in `store-admin.functions.ts`
+- Do: three toggles (HitPay / WhatsApp / DuitNow QR + OCR), each showing global readiness (amber "Enabled · Not configured" if the rail is not ready). Power_up products show HitPay locked on. Price 0 → toggles hidden, with the text "Free claim". Save via the server fn (audit `store.product_payment_rails_updated`). Also add a bulk action on the products list.
+- L7 must not edit these files; send a REQUEST on the bus if needed.
+
+### T108 [L3] [P0] Storefront rail rendering + digital delivery UI — `ProductDetail.tsx`, `CartDrawer.tsx`, `Checkout.tsx`, `checkout.success.tsx`, `orders.tsx`
+- Do: PDP payment chips per product; checkout tiles = server result only; `[no_common_payment_rail]` → elegant card listing limiting items + "Split order". Delivery per type: download button (signed URL), "Open link" (after paid), code reveal with copy and blur-until-tap, photo gallery download. "In review" state for WhatsApp/DuitNow.
+
+### T109 [L3] [P0] HitPay-only domains in UI — amends T036; memberships, boosts, flex and team-league entry screens
+- Do: show only HitPay; no DuitNow/WhatsApp tiles even when globally enabled. Copy: "Secure checkout by HitPay".
+
+### T110 [L5] [P1] MCP A1 tools — `src/lib/mcp/tools/admin-set-product-payment-rails.ts`, `admin-set-store-duitnow-qr.ts`; params added to `admin-create-advanced-product.ts`
+- Do: contracts in A1 §Contracts; registry 155 → 157; parity table rows.
+
+### T111 [LZ] [P0] A1 audit — inside T099
+- Do: FR-100…107 → T100…T110 all DONE/ESCALATED with proof; negative checks above recorded.
+
+
+---
+## Amendment A2 tasks (2026-10-31 17:49) — read `amendments/A2-league-rails-instant-sync.md`
+A2 notes on earlier tasks (kept): T101/T106/T109 lock ONLY memberships + boosts; flex/team are open with standalone toggles. T100 also checks `public_payment_methods` columns + realtime publication membership.
+
+### T112 [L1] [P0] M4 edit + narrowed lock — `supabase/migrations/20261101093000_rail_scoping_and_product_rails.sql`
+- Do: A2 §M4 changes. Negative: enabling DuitNow on `boosts` → `[rail_not_allowed_for_domain]`; on `team_league` → ok.
+
+### T113 [L1] [P0] League manual payments — league entry payment fns (from T100), `duitnow-ocr.functions.ts`, `payments-flow.functions.ts`
+- Do: FR-110. `submitDuitNowProof` + WhatsApp path accept domain `flex_league|team_league`; approve → paid CAS → activate entry once (idempotency key `league_entry:<id>`); 24 h hold (D14).
+
+### T114 [L2] [P0] Standalone domain toggles — `DomainMatrix.tsx`
+- Do: flex_league + team_league rows: 3 live switches each with readiness chip; memberships + boosts rows locked. Optimistic + rollback + "Live ✓" on Realtime echo.
+
+### T115 [L3] [P0] League entry checkout rails — flex + team entry screens
+- Do: tiles from `resolveCheckoutRails({domain})` + T030 hook; "In review" state for manual rails.
+
+### T116 [L1+L3] [P0] Instant sync — `sync_public_payment_methods`, `use-realtime-payment-methods.ts`, product query hook
+- Do: FR-111 bullets. Proof: CP14 timed ≤ 2 s (DEPLOYED_BROWSER, 2 devices); kill channel → polling recovers ≤ 15 s.
+
+### T117 [LZ] [P0] A2 audit — inside T099: FR-108…111 → T112…T116 DONE/ESCALATED with proof.
