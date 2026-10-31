@@ -1998,7 +1998,7 @@ export const approveManualPayment = createServerFn({ method: "POST" })
       .eq("id", payment.order_id)
       .single();
     if (finalErr || !updatedOrder) {
-      return { ...existingOrder, status: "paid" };
+      throw new Error(`[order_reload_failed] ${finalErr?.message ?? "Could not reload approved order"} — refresh the orders list`);
     }
     return updatedOrder;
   });
