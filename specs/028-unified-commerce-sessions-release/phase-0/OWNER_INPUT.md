@@ -34,3 +34,14 @@ Sources: `latest context.txt` (LC), `zzzzzzzzzzz … Unified Multi-Rail … Plan
 - "live prayer overpass pro but try some bug calls"; "T038 live". (LC)
 - Journey acceptance matrix Guest / Free / each tier; inspect real repo + MCP tools with file-level evidence; flag assumptions; separate live-testing phase. (LC, other-AI review adopted)
 - 2026-10-31 (NC): "make sure there is experts and the skills to use" · implementer "is like a cheaper LLM" so guide everything · "tell it to find automatically also while implementing to find experts and the skills" · "no errors and future proof" · "luxury UI/UX designs with micro animations … ILWIR SPORTS eulogy, five pillars" · give Phase B start, Phase C and Phase D prompts (cheap variants too) · "gentle workflow on the PC" · put files on the repo · "spec 028" · "use all connector ilwirsports and lovable and github".
+
+## Amendment A1 — owner message 2026-10-31 17:28 MYT (NC), key lines verbatim
+- "There is memberships and there is boost products. There is the Flex League and the Team League. They are HitPay payments. The boost XP, the memberships, the Flex League, and the Team League, they are HitPay payments."
+- "But for PDF, on the store thing, PDF physical and PDF and physical, PDF and physical and free products. That's all the physical and digital products on the store."
+- "Digital products meaning whether adding a PDF or kind of digital products there, whether adding a link ... famous digital products ... any type of digital product, right? Whether photo or whether a PDF or a link or a code or anything. So these ones ... are with HitPay, with WhatsApp, with DoItNow [DuitNow] QR OCR."
+- "make sure every product on the store, whether physical or digital ... have a toggle for HitPay or WhatsApp or DoItNow QR OCR."
+- "I also have full control of DoItNow QR. I can upload any DoItNow QR OCR. So double check on that."
+- "Update the spec only. Do edit. Don't delete anything." · "Double make sure that what I've said already before, everything is there."
+- Opening words "for crypto application" are read as "for the payment application" (speech-to-text). No crypto rail is added; see A1 §Q1.
+- "implementing the tax" is read as "implementing the tasks".
+Full detail: `amendments/A1-rail-scoping-digital-qr.md`.
