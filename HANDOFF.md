@@ -1,18 +1,18 @@
-## 2026-11-01 — Spec 028 Phase B converged (work/028-lz @ 983f212db)
+## 2026-11-01 — Spec 028 Phase B converged (work/028-lz @ 4c753a06a)
 
 **Nothing pushed. No migration applied. No build, dev server, vitest or browser run. HitPay stays
 in sandbox. No Lovable message sent.** Everything below is local to `_codex_work/workspace-move-recovery/w-028-lz`.
 
 `work/028-lz` carries all 8 lane branches merged in the required order
 (l1-pay → l4-ops → l6-sessions → l7-market → l2-adminpay → l3-store → l5-mcp → l8-comms),
-71 commits, 128 files (+18 215 / −2 115, 33 new), on top of `work/028-l0-verify @ 18cd8a377`.
+73 commits, 130 files (+18 649 / −2 115, 33 new), on top of `work/028-l0-verify @ 18cd8a377`.
 
 - One conflict: `src/components/ui/async-button.tsx` (ADD/ADD between L2 and L3). Resolved to
   L3's superset, which satisfies both prop contracts.
 - LZ also mounted `MarketplacePreflightPanel` in `admin.store.products.tsx` (`4816e39f1`) — the
   L7 → LZ bus request.
 - Gates at the converged head: locked tsc `[LZ] TSC_EXIT:0 ELAPSED_SEC:124`;
-  `git diff --check` CLEAN; `review-diff.cjs --base work/028-l0-verify` 128 files,
+  `git diff --check` CLEAN; `review-diff.cjs --base work/028-l0-verify` 130 files,
   **0 blocking / 0 non-blocking**. Added-line bans all zero: `console.log`, `@ts-ignore`, `any`,
   hardcoded MY phone numbers, `wa.me`, "within 24 h", secret-shaped literals, `.test.`/`.spec.`
   files. MCP registry = 157 tools.
