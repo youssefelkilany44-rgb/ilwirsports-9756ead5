@@ -37,7 +37,7 @@ import {
   dispatchReviewWhatsApp,
   reviewWhatsAppAvailable,
 } from "@/lib/whatsapp/review-dispatch.server";
-import { whatsappMonthStart } from "@/lib/whatsapp/policy.server";
+import { whatsappDayStart, whatsappMonthStart } from "@/lib/whatsapp/policy.server";
 
 /** Sessions read per run: soonest upcoming first, then the newest ended. */
 export const REVIEW_REMINDER_MAX_SESSIONS = 25;
@@ -222,6 +222,7 @@ type WhatsAppContext = {
   contacts: ReadonlyMap<string, WhatsAppContact>;
   /** Mutable within a run: each send raises it so one batch cannot pass the cap. */
   sentThisMonth: number;
+  sentToday: number;
 };
 
 /**
@@ -262,13 +263,24 @@ async function loadWhatsAppContext(userIds: string[], now: Date): Promise<WhatsA
       }
     }
 
-    const { count, error } = await supabaseAdmin
-      .from("whatsapp_message_log")
-      .select("id", { count: "exact", head: true })
-      .gte("created_at", whatsappMonthStart(now));
-    if (error) return null;
+    const [monthCount, dayCount] = await Promise.all([
+      supabaseAdmin
+        .from("whatsapp_message_log")
+        .select("id", { count: "exact", head: true })
+        .gte("created_at", whatsappMonthStart(now)),
+      supabaseAdmin
+        .from("whatsapp_message_log")
+        .select("id", { count: "exact", head: true })
+        .gte("created_at", whatsappDayStart(now)),
+    ]);
+    if (monthCount.error || dayCount.error) return null;
 
-    return { optedIn, contacts, sentThisMonth: count ?? 0 };
+    return {
+      optedIn,
+      contacts,
+      sentThisMonth: monthCount.count ?? 0,
+      sentToday: dayCount.count ?? 0,
+    };
   } catch {
     return null;
   }
@@ -351,10 +363,12 @@ async function deliver(
         phone: contact?.phone ?? null,
         optedIn: whatsapp.optedIn.has(reminder.userId),
         sentThisMonth: whatsapp.sentThisMonth,
+        sentToday: whatsapp.sentToday,
       });
       if (outcome.outcome === "sent") {
         result.whatsapp_sent += 1;
         whatsapp.sentThisMonth += 1;
+        whatsapp.sentToday += 1;
       } else if (outcome.outcome === "skipped") {
         result.whatsapp_skipped += 1;
       } else if (outcome.outcome === "already") {

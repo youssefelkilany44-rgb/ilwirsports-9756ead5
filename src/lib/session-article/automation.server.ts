@@ -627,6 +627,19 @@ async function processOneArticle(
   }
 
   const facts = await loadFacts(client, session);
+  if (facts.session.isEnded && !facts.session.isCancelled) {
+    try {
+      const { whatsappTransactionalEnabled } = await import("@/lib/capability-flags");
+      if (whatsappTransactionalEnabled()) {
+        const { enqueueSessionEndReviewWhatsApp } = await import(
+          "@/lib/whatsapp/transactional.server"
+        );
+        await enqueueSessionEndReviewWhatsApp(String(session.id));
+      }
+    } catch {
+      /* optional WhatsApp review dispatch must never fail session article processing */
+    }
+  }
   const current = await refreshFactsForArticle(client, article, facts);
   const metadata = current.metadata && typeof current.metadata === "object" ? current.metadata : {};
   if (isPrivateSession(session)) {

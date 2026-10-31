@@ -1162,6 +1162,20 @@ export const finalizeSessionArena = createServerFn({ method: "POST" })
       console.warn("[arena] refresh_leaderboards failed", (e as Error).message);
     }
 
+    if (!alreadyFinalized) {
+      try {
+        const { whatsappTransactionalEnabled } = await import("@/lib/capability-flags");
+        if (whatsappTransactionalEnabled()) {
+          const { enqueueSessionEndReviewWhatsApp } = await import(
+            "@/lib/whatsapp/transactional.server"
+          );
+          await enqueueSessionEndReviewWhatsApp(data.session_id);
+        }
+      } catch {
+        /* optional WhatsApp review dispatch is best-effort */
+      }
+    }
+
     const totalGoals = (goals ?? []).length;
     const gamesPlayed = (games ?? []).length;
 

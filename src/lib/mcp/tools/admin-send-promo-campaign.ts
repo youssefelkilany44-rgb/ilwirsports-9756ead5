@@ -103,6 +103,11 @@ export default defineTool({
         requires_confirmation: true,
         reason: input.reason,
         preview: payload,
+        compliance: {
+          quiet_hours_myt: "22:00-08:00 Asia/Kuala_Lumpur (deferred)",
+          per_user_daily_cap: 1,
+          opt_in_required: true,
+        },
         confirm_token,
         next_action: "Re-call admin_send_promo_campaign with the exact same inputs and confirm_token to create the campaign.",
       });
@@ -130,6 +135,22 @@ export default defineTool({
         .single();
       if (error || !data) {
         return errorResult(`Insert failed: ${error?.message ?? "no campaign row returned"}`, "campaign_insert_failed");
+      }
+
+      try {
+        const campaignLog: TablesInsert<"notification_campaigns"> = {
+          title: input.title,
+          body: input.body,
+          link: url,
+          category: "promos",
+          audience: audience as Json,
+          scheduled_for: payload.scheduled_at ?? null,
+          status: "queued",
+          created_by: guard.userId,
+        };
+        await sb.from("notification_campaigns").insert(campaignLog);
+      } catch {
+        /* best-effort mirror to notification_campaigns */
       }
 
       let auditFailed = false;

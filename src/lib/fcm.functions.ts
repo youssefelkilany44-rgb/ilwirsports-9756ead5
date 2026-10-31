@@ -2,7 +2,14 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
-const PlatformSchema = z.enum(["android-apk", "android-pwa", "ios-pwa", "desktop", "web"]);
+const PlatformSchema = z.enum([
+  "android-apk",
+  "ios-app",
+  "android-pwa",
+  "ios-pwa",
+  "desktop",
+  "web",
+]);
 const TopicSchema = z
   .string()
   .min(1)

@@ -196,7 +196,7 @@ async function logSwFailure(
     const uid = await currentUserId();
     await supabase.from("fcm_sw_failures").insert({
       user_id: uid,
-      platform: "web",
+      platform: detectFcmPlatform(),
       user_agent: typeof navigator !== "undefined" ? navigator.userAgent : null,
       stage,
       error_code: errorCode,
